@@ -50,7 +50,7 @@ test('the delivered document, policy and optional preload come from the same com
     headers: {'x-hh-public-home-encoding': key.endsWith('-gzip')?'gzip':'identity', ...fields}
   }), { params: Promise.resolve({ locale: key }) })
   const policy = "default-src 'self'; script-src 'sha256-fixture' 'strict-dynamic'"
-  const snapshot = { buildId: 'build-a', html: '<!DOCTYPE html><html lang="ru"><body>fixture</body></html>', policy, portrait: '/images/holistic-house/ali-inner-alchemist-hero.webp' }
+  const snapshot = { buildId: 'build-a', html: '<!DOCTYPE html><html lang="ru"><body>fixture</body></html>', policy, portrait: '/images/holistic-house/my-coach-motion/mira-still.webp' }
   try {
     process.chdir(dir)
     await mkdir('.home-documents')
@@ -74,7 +74,7 @@ test('the delivered document, policy and optional preload come from the same com
       {cookie:'session=fixture'}, {authorization:'Bearer fixture'}, {rsc:'1'},
       {'x-hh-public-home-encoding':'gzip'}, {'cache-control':'no-cache'}
     ]) {
-      const excluded=await response('ru',fields)
+      const excluded=await response('my-coach-ru',fields)
       assert.equal(excluded.status,307)
       assert.match(excluded.headers.get('cache-control'),/private, no-store/)
       assert.equal(excluded.headers.get('vercel-cdn-cache-control'),null)
@@ -93,7 +93,7 @@ test('the delivered document, policy and optional preload come from the same com
     assert.equal(reply.status, 307)
     assert.equal(reply.headers.get('location'), '/ru/my-coach?full=1')
     assert.match(reply.headers.get('cache-control'), /no-store/)
-    assert.equal((await response('en')).headers.get('location'), '/?full=1')
+    assert.equal((await response('my-coach-en')).headers.get('location'), '/?full=1')
     await writeFile('.home-documents/my-coach-es.json', 'invalid')
     assert.equal((await response('my-coach-es')).headers.get('location'), '/es/my-coach?full=1')
     assert.equal((await response('../other')).status, 404)

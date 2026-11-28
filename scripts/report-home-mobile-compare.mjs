@@ -87,6 +87,11 @@ async function main() {
     }
     pages[locale] = { beforeRuns: results.before, afterRuns: results.after,
       summary: summarizePair(results.before, results.after) };
+    const targets = pages[locale].summary.mobileTargets;
+    assert.ok(targets.performance90, locale + ": mobile Performance must be >= 90");
+    assert.ok(targets.fcpUnder1800, locale + ": mobile FCP must be < 1800 ms");
+    assert.ok(targets.lcpUnder2500, locale + ": mobile LCP must be < 2500 ms");
+    assert.ok(targets.clsUnder01, locale + ": mobile CLS must be < 0.1");
   }
   const output = {
     measuredAt: new Date().toISOString(), method: "Lighthouse 13.6 simulated slow-4G mobile, two runs on local Next production builds using identical " + transport + " transport, same runner and Chrome",

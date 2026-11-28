@@ -87,6 +87,19 @@ async function sample(stage, locale, pass) {
     return {image:null,report:reports.at(-1)};
   } finally { await ctx.close(); }
 }
+async function verifyRootRedirects() {
+  const targets=[['/','/en/my-coach'],['/ru','/ru/my-coach'],['/es','/es/my-coach'],['/?lang=es','/es/my-coach']];
+  for(const [source,target] of targets){
+    const ctx=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,javaScriptEnabled:false,serviceWorkers:'block'});
+    try {
+      const page=await ctx.newPage();
+      const response=await page.goto(origins.after+source,{waitUntil:'domcontentloaded',timeout:15000});
+      assert.equal(response.status(),200);
+      assert.equal(new URL(page.url()).pathname,target);
+      assert.equal(await page.locator('[data-my-coach-catalog] h1').count(),1);
+    } finally {await ctx.close();}
+  }
+}
 async function verifyIndependentFirstPaint() {
   for (const locale of Object.keys(locales)) for (const suffix of ['', '?full=1']) {
     for (const mode of ['no-js', 'blocked-chunks']) {
@@ -163,6 +176,7 @@ async function verifyCoachColdEntry() {
 }
 
 try {
+  await verifyRootRedirects();
   await verifyIndependentFirstPaint();
   await verifyCoachColdEntry();
   for (let pass=1;pass<=2;pass++) for (const locale of Object.keys(locales)) {
