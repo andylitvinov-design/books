@@ -435,7 +435,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             if (!persona) return null
             const stillImage = id === 'harry'
               ? '/images/holistic-house/my-coach-motion/harry-soft-still.webp'
-              : id === 'genie' ? '/images/holistic-house/my-coach-motion/genie-natural-opening-v2.webp'
+              : id === 'genie' ? '/images/holistic-house/my-coach-motion/genie-calm-loop-poster.webp'
               : id === 'caesar' ? '/images/holistic-house/my-coach-motion/caesar-emblem.svg'
               : `/images/holistic-house/my-coach-motion/${id}-still.webp`
             return <button type="button" key={id} className={heroStyles.railCard}
