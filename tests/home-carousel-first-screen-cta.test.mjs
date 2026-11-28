@@ -5,18 +5,20 @@ import test from "node:test";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 
-test("all Home locales begin with Ali and defer the six-slide carousel and seven-stage catalog",()=>{
+test("all Home locale entry points redirect to My Coach; legacy discovery stays outside the first screen",()=>{
  const home=read("components/holistic-house-home.tsx"),es=read("app/es/page.tsx");
  const carousel=read("components/home-section-carousel.tsx");
  const expanded=read("components/home-expanded-catalog.tsx");
  const deferred=read("components/home-deferred-sections.tsx");
- for(const page of [home,es]){
-  assert.match(page,/<HomeDialogueEntry locale=/);
-  assert.match(page,/<HomeDeferredSections locale=/);
-  assert.ok(page.indexOf("<HomeDialogueEntry")<page.indexOf("<HomeDeferredSections"));
-  assert.doesNotMatch(page,/<HomeSectionCarousel|<HomeFeaturedWorkspace|<HomeMoreDisclosure/);
-  assert.doesNotMatch(page,/<HomeFreeDiagnosisBanner|<HomepageTopicJourneys|<HomePersonalSpaceCard/);
- }
+ const root=read("app/page.tsx"),ru=read("app/[locale]/page.tsx");
+ assert.match(root,/redirect\(/);
+ assert.match(root,/\/my-coach/);
+ assert.match(ru,/redirect\("\/ru\/my-coach"\)/);
+ assert.match(es,/redirect\("\/es\/my-coach"\)/);
+ assert.match(read("components/my-coach-catalog.jsx"),/<h1 id="my-coach-heading">My Coach<\/h1>/);
+ assert.doesNotMatch(root,/HolisticHouseHome|HomeDialogueEntry/);
+ assert.doesNotMatch(es,/<HomeDialogueEntry|<HomeSectionCarousel/);
+
  assert.match(deferred,/IntersectionObserver/);
  assert.match(expanded,/<HomeSectionCarousel locale=\{locale\}\s*\/>/);
  assert.match(expanded,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
@@ -77,7 +79,7 @@ test("slider and benefit-rich banner fit the first mobile fold without impacting
 
 
 
-test("paid consultations remain reachable in optional carousel, Ali input owns first Home screen",()=>{
+test("paid consultation destinations stay in the optional legacy catalog; My Coach owns the site entry",()=>{
  const carousel=read("components/home-section-carousel.tsx");
  const browser=read("scripts/verify-home-consultation-first-screen.mjs");
  const entry=read("components/home-dialogue-entry.tsx");
@@ -86,8 +88,11 @@ test("paid consultations remain reachable in optional carousel, Ali input owns f
   assert.ok(carousel.includes('action: "'+label+'"'),"Optional paid action missing: "+label);
  assert.match(carousel,/data-home-first-screen-cta=\{slide\.key === "services" \? "paid" : undefined\}/);
  assert.match(carousel,/key === "cabinet" && locale === "es" \? "\/en\/app"/);
- assert.match(home,/<HomeDialogueEntry locale=\{locale\}/);
- assert.doesNotMatch(home,/<HomeSectionCarousel/);
+ const root=read("app/page.tsx");
+ assert.match(root,/redirect\(/);
+ assert.match(root,/\/my-coach/);
+ assert.doesNotMatch(root,/HomeDialogueEntry|HomeSectionCarousel/);
+ assert.match(read("components/my-coach-catalog.jsx"),/data-my-coach-hero=\{selected.id\}/);
  assert.match(entry,/data-home-intent-form/);
  assert.match(entry,/data-home-send-to-ali/);
  assert.match(browser,/data-home-intent-composer/);

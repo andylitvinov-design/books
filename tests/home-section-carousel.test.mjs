@@ -37,11 +37,13 @@ test("six-slide localized carousel retains destinations but is not on first Home
  const expanded=read("components/home-expanded-catalog.tsx");
  const lazy=read("components/home-deferred-content.tsx");
  for(const lang of ["en:","ru:","es:"])assert.ok(carousel.includes(lang));
- for(const page of [home,spanish]){
-  assert.match(page,/<HomeDialogueEntry locale=/);
-  assert.match(page,/<HomeDeferredSections locale=/);
-  assert.doesNotMatch(page,/<HomeSectionCarousel|<HomeFeaturedWorkspace/);
- }
+ const root=read("app/page.tsx");
+ assert.match(root,/redirect\(/);
+ assert.match(root,/\/my-coach/);
+ assert.match(spanish,/redirect\("\/es\/my-coach"\)/);
+ assert.match(read("app/[locale]/page.tsx"),/redirect\("\/ru\/my-coach"\)/);
+ assert.doesNotMatch(root,/HomeDialogueEntry|HolisticHouseHome/);
+
  assert.match(expanded,/<HomeSectionCarousel locale=\{locale\}\s*\/>/);
  assert.match(expanded,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
  assert.match(lazy,/const HomeExpandedCatalog = lazy\(/);
