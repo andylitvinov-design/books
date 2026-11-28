@@ -68,5 +68,6 @@ test('practitioner Logout clears the session and opens the public Holistic House
   assert.match(header, /<form action=\{logout\}>/)
   assert.match(action, /await clearAdminSession\(\)\s*redirect\('\/'\)/)
   assert.doesNotMatch(action, /redirect\('\/admin(?:\/login)?'\)/)
-  assert.match(homePage, /<HolisticHouseHome\b/)
+  assert.match(homePage, /redirect\(/)
+  assert.match(homePage, /\/my-coach/)
 })
