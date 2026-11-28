@@ -8,7 +8,7 @@ import Beasties from 'beasties';
 import { parse, serialize } from 'parse5';
 import { restoreStyles } from './home-deferred-css.mjs';
 
-const locales = { en: '/', ru: '/ru', es: '/es' };
+const locales = { en: '/en/my-coach', ru: '/ru/my-coach', es: '/es/my-coach' };
 const digest = source => 'sha256-' + createHash('sha256').update(source).digest('base64');
 
 function* descendants(root) {
@@ -17,7 +17,7 @@ function* descendants(root) {
   if (root.content) yield* descendants(root.content);
 }
 
-const isHomeEntry = node => node.tagName === 'section' && (node.attrs ?? []).some(attr => attr.name === 'data-home-dialogue-entry');
+const isHomeEntry = node => node.tagName === 'main' && (node.attrs ?? []).some(attr => attr.name === 'data-my-coach-catalog');
 
 // Only the disposable extraction input is narrowed. The actual React HTML,
 // attributes, below-fold sections and complete stylesheets remain untouched.
@@ -37,7 +37,7 @@ function firstScreenCssInput(source) {
   for (const node of [...descendants(document)]) {
     const attrs = Object.fromEntries((node.attrs ?? []).map(({name, value}) => [name, value]));
     const isBelowFold = (attrs.class || '').split(/\s+/).some(name => belowFoldClasses.has(name)) ||
-      'data-home-video-below-fold' in attrs || 'data-home-deferred-sections' in attrs;
+      'data-home-video-below-fold' in attrs || 'data-home-deferred-sections' in attrs || 'data-my-coach-deferred' in attrs;
     // Hidden React stream containers, inert templates and closed disclosure
     // contents are not part of the initial paint. Keep the visible summary
     // and outer container, and leave their real markup and full CSS intact.
@@ -102,7 +102,7 @@ export async function compilePublicDocument({ source, csp, origin, buildDir, bui
       foundHeading = [...descendants(node)].some(child => child.tagName === 'h1');
     }
     // Keep the original streaming fallback and all live headings unchanged.
-    if (node.tagName === 'img' && (node.parentNode?.attrs ?? []).some(attr => attr.name === 'data-home-ali-persona') &&
+    if (node.tagName === 'img' && (node.parentNode?.attrs ?? []).some(attr => attr.name === 'data-coach-motion-context' && attr.value === 'hero') &&
         attrs.loading === 'eager' && attrs.fetchpriority === 'high') portrait = attrs.src;
     if (node.tagName === 'script') {
       if (attrs.nonce !== nonce) throw new Error('Unexpected script outside the server nonce policy');

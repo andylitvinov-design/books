@@ -112,8 +112,8 @@ const nextConfig: NextConfig = {
     ];
     const key = "x-hh-public-home-encoding";
     const beforeFiles = ["en", "ru", "es"].flatMap(locale => {
-      const source = locale === "en" ? "/" : `/${locale}`;
-      const document = `/hh-public-document/${locale}`;
+      const source = `/${locale}/my-coach`;
+      const document = `/hh-public-document/my-coach-${locale}`;
       return [
         { source, has: [{ type: "header" as const, key, value: "gzip" }], missing, destination: `${document}-gzip` },
         { source, has: [{ type: "header" as const, key, value: "identity" }], missing, destination: document },
@@ -193,7 +193,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // English has one canonical root. Russian is served at its own /ru URL.
-      { source: "/en", destination: "/", permanent: true },
+      { source: "/en", destination: "/en/my-coach", permanent: true },
       // Old campaign/CTA links should always reach the public tool or cabinet.
       { source: "/:locale(en|ru|es)/cabinet", destination: "/:locale/client", permanent: true },
       { source: "/:locale(en|ru|es)/review", destination: "/:locale/services/free-situation-review", permanent: true },
@@ -217,7 +217,7 @@ const nextConfig: NextConfig = {
     ],
   },
   outputFileTracingIncludes: {
-    "/hh-public-document/*": ["./.home-documents/en.json", "./.home-documents/ru.json", "./.home-documents/es.json"],
+    "/hh-public-document/*": ["./.home-documents/my-coach-en.json", "./.home-documents/my-coach-ru.json", "./.home-documents/my-coach-es.json"],
     // Reuse the pinned encoder only when recording a missing public greeting.
     "/api/coaching/intro/*/*": ["./node_modules/ffmpeg-static/ffmpeg"],
     // The /sitemap.xml metadata route reads remedy files through fs at runtime.

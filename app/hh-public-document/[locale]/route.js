@@ -14,21 +14,25 @@ const locales = new Set(['en', 'ru', 'es'])
 const privateHeaders = { 'Cache-Control': 'private, no-store' }
 
 function fullHome(locale) {
-  return new Response('Continue to the full homepage.', { status: 307, headers: {
-    ...privateHeaders, Location: `${locale === 'en' ? '/' : `/${locale}`}?full=1`,
+  return new Response('Continue to the full My Coach page.', { status: 307, headers: {
+    ...privateHeaders, Location: `/${locale}/my-coach?full=1`,
   } })
 }
 
 export async function GET(request, { params }) {
   const { locale: key } = await params
-  if (key.endsWith('-full') && locales.has(key.slice(0, -5))) return fullHome(key.slice(0, -5))
+  const full = key.endsWith('-full')
   const gzip = key.endsWith('-gzip')
-  const locale = gzip ? key.slice(0, -5) : key
+  const suffix = full ? '-full' : gzip ? '-gzip' : ''
+  const prefix = 'my-coach-'
+  if (!key.startsWith(prefix)) return new Response(null, { status: 404, headers: privateHeaders })
+  const locale = key.slice(prefix.length, suffix ? -suffix.length : undefined)
+  if (full && locales.has(locale)) return fullHome(locale)
   if (!locales.has(locale)) return new Response(null, { status: 404, headers: privateHeaders })
   // Defense in depth after middleware selects a separate representation route.
   // Auth, session cookies, RSC, query variants and caller-supplied encodings
   // must not be admitted to the shared public document.
-  const canonical = locale === 'en' ? '/' : '/' + locale
+  const canonical = '/' + locale + '/my-coach'
   if (!request || request.headers.get('x-hh-public-home-encoding') !== (gzip ? 'gzip' : 'identity') ||
       publicHomeDocumentLocale({ pathname: canonical, method: request.method,
         search: new URL(request.url).search, headers: request.headers }) !== locale) {
@@ -37,7 +41,7 @@ export async function GET(request, { params }) {
   const expected = process.env.HH_COMPILED_PUBLIC_HOME_BUILD_ID
   if (expected) {
     try {
-      const path = join(process.cwd(), '.home-documents', `${locale}.json`)
+      const path = join(process.cwd(), '.home-documents', `my-coach-${locale}.json`)
       const snapshot = JSON.parse(await readFile(path, 'utf8'))
       if (snapshot.buildId === expected && typeof snapshot.html === 'string' &&
           snapshot.html.startsWith('<!DOCTYPE html>') && typeof snapshot.policy === 'string' &&
