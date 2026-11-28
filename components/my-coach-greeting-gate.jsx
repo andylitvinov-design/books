@@ -2,6 +2,7 @@
 import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP} from '@/lib/coaching/clarity-course.mjs'
 
 import {useEffect,useRef,useState} from 'react'
+import MyCoachAcquaintancePanel from './my-coach-acquaintance-panel'
 import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
 import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,Info,BookOpen,CalendarDays,Gift,GraduationCap,RotateCcw,Maximize,Minimize} from 'lucide-react'
@@ -92,7 +93,7 @@ function CourseProgress({progress,lang}){
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({personaId,locale='en',name,methodId,onStart,accountSaving=false,entryPending=false,resumeControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume}){
+export default function MyCoachGreetingGate({personaId,locale='en',name,methodId,onStart,accountSaving=false,accountId=null,entryPending=false,resumeControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume}){
  const lang=words[locale]?locale:'en',t=words[lang]
  const router=useRouter(),query=useSearchParams()
  const persona=getCoachPersona(personaId)
@@ -104,6 +105,8 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
  const resolveEntry=id=>resolveSavedCoachSession({accountSaving,ready:resumeLookupReady,busy:resumeBusy,error:resumeError,cursor:resumeCursor,items:savedSessions,topic:id,personaId,courseRunId,boundStart,canResume})
  const entryWords=({ru:{lookup:'Проверить историю сессий',choose:'Открыть историю сессий',saved:'Сохранено в черновике',time:'Пройдено'},en:{lookup:'Check session history',choose:'Open session history',saved:'Saved in draft',time:'Completed'},es:{lookup:'Consultar historial',choose:'Abrir historial de sesiones',saved:'Guardado en borrador',time:'Completado'}})[lang]
  const entryLabel=entry=>entry.kind==='resume'?ui.resume:entry.kind==='new'?ui.start:entryWords[entry.kind]
+ const [acquaintanceOpen,setAcquaintanceOpen]=useState(false)
+ const acquaintanceOffered=process.env.NEXT_PUBLIC_HH_COACH_ACQUAINTANCE_ENABLED==='true'&&Boolean(accountId)&&accountSaving&&!clarityDay&&!courseRunId
  const [expanded,setExpanded]=useState(false)
  const [dialogMode,setDialogMode]=useState('sessions')
  const [time,setTime]=useState(0),[duration,setDuration]=useState(null),[muted,setMuted]=useState(false)
@@ -239,6 +242,12 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
    if(topicDialog.current&&!topicDialog.current.open)topicDialog.current.showModal()
  }
  const label=name||localCoachText(persona?.name,lang)||''
+ function openAcquaintance(){
+   if(!acquaintanceOffered||entryPending||gate.busy)return
+   audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
+   setAudioActive(false);setPhase('preview');setGreetingStarted(false);setExpanded(false);setAcquaintanceOpen(true)
+ }
+ if(acquaintanceOpen&&acquaintanceOffered)return <MyCoachAcquaintancePanel key={accountId+':'+personaId} accountId={accountId} personaId={personaId} locale={lang} onClose={()=>setAcquaintanceOpen(false)}/>
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
    data-greeting-phase={phase}>
    <div className={styles.firstView}>
@@ -247,6 +256,7 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
          <span className={styles.videoLabel}><GraduationCap size={19} aria-hidden="true"/>{ui.video}</span>
+         {acquaintanceOffered&&<button type="button" className={styles.videoLabel} data-coach-acquaintance-start disabled={entryPending||gate.busy} onClick={openAcquaintance}>{({ru:'Знакомство · 3 мин',en:'Get to know me · 3 min',es:'Conóceme · 3 min'})[lang]}</button>}
        </div>
        <div className={styles.portraitSpace} data-coach-greeting-swipe={canSwitch?'true':undefined}
          onTouchStart={beginSwipe} onTouchEnd={endSwipe}
