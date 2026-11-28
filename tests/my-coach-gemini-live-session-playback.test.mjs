@@ -4,12 +4,14 @@ import {readFileSync} from 'node:fs'
 import {setImmediate as settleResume,setTimeout as nextTimer} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
 import * as duplex from '../lib/personal-coaching/coach-ios-live-duplex.mjs'
+import * as privateRecall from '../lib/coaching/coach-private-recall.mjs'
 import {coachCharacterObservedIds,getCoachCharacterSignature} from '../lib/coaching/coach-character-signature.mjs'
 import {
   GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,bytesToBase64,
   GeminiLiveReplyWatchdog,geminiLiveCanResumeStalledReply,
   GeminiLivePcmResampler,geminiLiveAudioRms,geminiLivePcmMessage,base64ToPcmFloats,
   geminiLiveSetupMessage,geminiLiveSetupForToken,geminiLiveSocketUrl,
+  geminiLiveContextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
   readGeminiLiveServerMessage,appendGeminiLiveTranscript,
 } from '../lib/coaching/gemini-live-transport.mjs'
 
@@ -21,6 +23,7 @@ const section=(start,end)=>{
 }
 const helpers=[
   section('function audioTranscription(','\n\n'),
+  section('  function silence(r){','  function teardown(r){'),
   section('  function interrupt(){','  async function checkpoint('),
   section('  function commitInput(','  // Deliver server-rechecked references'),
   section('  function finishAudibleTurn(','  async function installCapture('),
@@ -110,7 +113,7 @@ function session(sampleRate=48000,environment={}){
   }}
   const methods=runInNewContext(limits+'\n'+helpers+'\n'+playerFactory+
     '\n({handleAudio,capture,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
-    GeminiLivePcmPlayer,readGeminiLiveServerMessage,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,
+    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,...privateRecall,
     geminiLiveAudioRms,geminiLivePcmMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
     propsRef,runtime,
@@ -149,7 +152,7 @@ function session(sampleRate=48000,environment={}){
     assert.equal(track.readyState,'live')
     assert.ok(!events.notices.includes('unavailable'))
   }
-  return {r,runtime,clock,events,receive,assertLive,sent,...methods}
+  return {r,runtime,clock,events,receive,assertLive,sent,propsRef,...methods}
 }
 
 // Drive the same ~32 ms blocks that the capture worklet delivers. Echo
@@ -519,6 +522,52 @@ test('after an abrupt drop outside a checkpoint, a resumed connection surfaces t
   assert.equal(h.events.notices.at(-1),'resumed from previous checkpoint')
   assert.equal(h.events.phases.at(-1),'listening')
   h.assertLive()
+})
+
+test('approved context precedes the first provider cue and early microphone audio',async()=>{
+  let resolve
+  const context=new Promise(r=>{resolve=r})
+  const h=session(48000,{loadApprovedContext:()=>context,
+    geminiLiveContextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
+    scheduleContextFreshnessCheck:()=>{}})
+  h.r.introSent=false
+  h.propsRef.current.liveContextAccess='signed-synthetic-grant'
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  h.capture(h.r,new Float32Array(1536).fill(.2))
+  assert.equal(h.sent.length,0)
+  const note='CLIENT-APPROVED REFERENCE DATA (synthetic)'
+  resolve({note,fingerprint:'a'.repeat(64)})
+  await settleResume()
+  assert.deepEqual(h.sent,[geminiLiveStartMessage(note)])
+  assert.equal(h.sent[0].clientContent.turns[0].parts[0].text,note)
+  assert.equal(h.sent[0].clientContent.turnComplete,true)
+  assert.equal(h.r.contextSentFingerprint,'a'.repeat(64))
+})
+
+test('changing the approved key while it loads discards the old context and opens neutrally',async()=>{
+  let resolve
+  const h=session(48000,{loadApprovedContext:()=>new Promise(r=>{resolve=r}),
+    geminiLiveContextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
+    scheduleContextFreshnessCheck:()=>assert.fail('discarded context has no freshness timer')})
+  h.r.introSent=false
+  h.propsRef.current.liveContextAccess='previous-grant'
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  h.propsRef.current.liveContextAccess=''
+  resolve({note:'CLIENT-APPROVED REFERENCE DATA (revoked)',fingerprint:'a'.repeat(64)})
+  await settleResume()
+  assert.deepEqual(h.sent,[geminiLiveStartMessage()])
+})
+
+test('an unavailable approved snapshot produces only a neutral first cue',async()=>{
+  const h=session(48000,{loadApprovedContext:async()=>undefined,
+    geminiLiveContextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
+    scheduleContextFreshnessCheck:()=>assert.fail('no snapshot was sent')})
+  h.r.introSent=false
+  h.propsRef.current.liveContextAccess='signed-synthetic-grant'
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  await settleResume()
+  assert.deepEqual(h.sent,[geminiLiveStartMessage()])
 })
 
 test('socket rollover drains a completed reply and resumes the original credential and handle',()=>{
@@ -1214,4 +1263,41 @@ test('only completed live character text enters the bounded signature observatio
   h.receive({audio:[pcm(.5)],output:next.en})
   h.receive({interrupted:true})
   assert.equal(h.r.characterSeenIds.has(next.id),false)
+})
+
+// Archive loading, including a never-resolving or failed fetch, is not a voice
+// transport state. Exercise actual input, output and capture callbacks.
+test('private archive read never blocks microphone, playback or next voice turn',async()=>{
+ for(const outcome of ['pending','success','failure']){
+  const h=session(),oldToken=h.r.liveToken,oldSocket=h.r.socket
+  let deliver,fail
+  const lookup=new Promise((resolve,reject)=>{deliver=resolve;fail=reject})
+  h.propsRef.current.onInputFinal=text=>{
+    h.events.input.push(text)
+    if(text==='Remember our previous session')void lookup.catch(()=>{})
+    return false
+  }
+  h.receive({input:'Remember our previous session'})
+  h.receive({output:'We can continue talking.',audio:[pcm(.4)],turnComplete:true})
+  assert.equal(h.r.history.at(-1).content,'Remember our previous session')
+  h.clock.advanceTo(1)
+  assert.equal(h.events.final.at(-1).text,'We can continue talking.')
+  assert.ok(h.clock.heardSamples>0,'coach audio plays while archive is pending')
+  h.capture(h.r,new Float32Array(1536).fill(.1))
+  assert.ok(h.sent.length>0,'microphone PCM is delivered while archive is pending')
+  // End the synthetic human audio onset before the next provider reply.
+  for(let i=0;i<40;i++)h.capture(h.r,new Float32Array(1536))
+  if(outcome==='success')deliver('Private owner recap')
+  if(outcome==='failure')fail(Error('archive unavailable'))
+  await settleResume()
+  h.receive({input:'Here is my next question'})
+  h.receive({output:'Let us explore that.',audio:[pcm(.4)],turnComplete:true})
+  h.clock.advanceTo(3)
+  assert.equal(h.events.final.at(-1).text,'Let us explore that.')
+  assert.deepEqual(h.events.input,['Remember our previous session','Here is my next question'])
+  assert.equal(h.r.liveToken,oldToken)
+  assert.equal(h.r.socket,oldSocket)
+  assert.equal(h.events.phases.at(-1),'listening')
+  h.assertLive()
+ }
 })

@@ -1,10 +1,11 @@
 'use client'
+import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { StaticPortrait } from '@/components/static-portrait'
-import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck } from 'lucide-react'
+import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
@@ -273,7 +274,7 @@ const visualTopics = [
 const FAVORITES_KEY = 'hh-my-coach-favorites-v1'
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en' }) {
+export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
@@ -336,7 +337,7 @@ export default function MyCoachCatalog({ locale = 'en' }) {
   const updateSettings = (field, value) => setSettings(previous =>
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))
   const safeMethod=selectedMethod&&resolveCoachMethodId(selected.id,selectedMethod)||''
-  const startHref = coachSessionHref(lang, selected.id, safeSettings, safeMethod)
+  const startHref = clarityCoachHref(coachSessionHref(lang, selected.id, safeSettings, safeMethod),clarityDay,courseRunId)
   const selectedName = localCoachText(selected.name, lang)
   const followupPreview = coachStagePrompt(selected.id, 'goal', lang, safeSettings)
   // Reuse the website's service-specific, privacy-filtered messenger handoff.
@@ -394,7 +395,7 @@ export default function MyCoachCatalog({ locale = 'en' }) {
               ))}
             </div>
           </div>
-          <p className={heroStyles.tagline}>{directoryMode === 'human' ? h.intro : hw.tagline}</p>
+          {directoryMode === 'human' && <p className={heroStyles.tagline}>{h.intro}</p>}
         </div>
         {directoryMode !== 'human' && <>
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
@@ -410,8 +411,9 @@ export default function MyCoachCatalog({ locale = 'en' }) {
             {selected.id === 'mira' && !safeMethod
               ? <MyCoachExpressStart locale={lang} href={startHref} embedded data-my-coach-hero-start={selected.id} />
               : <MyCoachExpressStart locale={lang} className={heroStyles.talkButton} href={startHref}
-                  data-my-coach-hero-start={selected.id}>♩ {hw.talk} {selectedName} <ArrowRight size={17} aria-hidden="true" /></MyCoachExpressStart>}
+                  data-my-coach-hero-start={selected.id}><Mic size={19} aria-hidden="true" /> {hw.talk} {selectedName} <ArrowRight size={17} aria-hidden="true" /></MyCoachExpressStart>}
           </div>
+        </div>
           <div className={heroStyles.programPanel} data-my-coach-program-panel>
             <div className={heroStyles.programActions}>
               <Link href={'/' + lang + '/my-coach/programs'} prefetch={false} className={heroStyles.programDetails} data-my-coach-program-details>
@@ -419,7 +421,6 @@ export default function MyCoachCatalog({ locale = 'en' }) {
               </Link>
             </div>
           </div>
-        </div>
         <div className={heroStyles.coachRailHeading}>
           <h2>{hw.choose}</h2>
           <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
@@ -599,7 +600,7 @@ export default function MyCoachCatalog({ locale = 'en' }) {
                   <button type="button" className={styles.viewProfile} onClick={() => choose(persona.id)}
                     aria-expanded={isExpanded} aria-controls={'my-coach-profile-' + persona.id}>{d.showProfile}</button>
                   <MyCoachExpressStart locale={lang} className={styles.cardButton}
-                    href={coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id))}>
+                    href={clarityCoachHref(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)),clarityDay,courseRunId)}>
                     {d.startNow}<ArrowRight size={16} aria-hidden="true" /></MyCoachExpressStart>
                 </div>
               </div>
