@@ -15,7 +15,7 @@ import {MEANING_AXES_COACH_SESSION_ID} from '@/lib/coaching/coach-profile-sessio
 import {COACH_COMPARISON_IDS,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
 import {courseLaunchNeighbor,courseLaunchPresentation} from '@/lib/coach-course-launch.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
-import {projectClarityCard,resolvePrimaryCoachEntry,resolveSavedCoachSession} from '@/lib/coach-course-session-progress.mjs'
+import {projectClarityCard,projectPrimarySessionProgress,resolvePrimaryCoachEntry,resolveSavedCoachSession} from '@/lib/coach-course-session-progress.mjs'
 import {ClarityStartLink} from './app/clarity-program'
 import styles from './my-coach-greeting-gate.module.css'
 import {ReikiJoinDialog} from './reiki-join-dialog'
@@ -84,9 +84,9 @@ function clockText(seconds){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
 function CourseProgress({progress,lang}){
- const t=screenWords[lang],label=progress?progressWords[lang].known(progress.session,progress.percent):progressWords[lang].unknown
+ const t=screenWords[lang],recorded=progress?.recorded===true,recordedLabel=({en:'% recorded',ru:'% записано',es:'% registrado'})[lang],label=progress?(recorded?progress.percent+recordedLabel:progressWords[lang].known(progress.session,progress.percent)):progressWords[lang].unknown
  return <span className={styles.ctaProgress} data-course-session-progress={progress?.percent??'unknown'} aria-label={label}>
-  <span>{progress?t.progress(progress.percent):progressWords[lang].unknown}</span>
+  <span>{progress?(recorded?progress.percent+recordedLabel:t.progress(progress.percent)):progressWords[lang].unknown}</span>
   {progress&&<span className={styles.progressTrack} aria-hidden="true"><span style={{width:progress.percent+'%'}}/></span>}
  </span>
 }
@@ -128,6 +128,7 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
  const [readyTopic,setReadyTopic]=useState(null)
  const mainTopic=clarityCourseId(clarityDay)||readyTopic||(card&&!card.runId?clarityCourseId(1):INTRODUCTORY_COACH_SESSION_ID)
  const mainEntry=resolvePrimaryCoachEntry(entryInput(mainTopic),!readyTopic||clarityCourseDay(readyTopic)?card:null)
+ const displayProgress=projectPrimarySessionProgress(card&&(!clarityDay||card.progress.session===clarityDay)&&(!readyTopic||clarityCourseDay(readyTopic))?card:null,mainEntry,mainTopic)
  const gateError=({en:'Could not continue. Please try again.',ru:'Не удалось продолжить. Попробуйте ещё раз.',es:'No pudimos continuar. Inténtalo de nuevo.'})[lang]
  const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:action=>{
    // Restore only the selected topic; OAuth is never proof that audio ended.
@@ -252,7 +253,7 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
     }
     if(mainEntry.kind==='new'){chooseSession(mainTopic);return}
     setPrimaryNotice(({en:'Could not verify the current session. Please try again.',ru:'Не удалось проверить текущую сессию. Повторите попытку.',es:'No se pudo verificar la sesión actual. Inténtalo de nuevo.'})[lang])
-    if(!resumeBusy)void onReloadSessions?.()
+    if(!resumeBusy)void onReloadSessions?.(mainEntry.kind==='choose'?resumeCursor:null)
   }
   function showTopics(mode='sessions'){
    setDialogMode(mode);setExpandedGroup(null)
@@ -280,10 +281,10 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
        <div className={styles.overlay}>
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot data-ready={greetingStarted?'true':'false'}>
-           {greetingStarted&&((clarityDay||courseRunId||readyTopic)?<button type="button" className={styles.mainAction} disabled={entryPending||gate.busy||Boolean(courseRunId&&!accountSaving)} onClick={choosePrimarySession}><Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong>{entryLabel(mainEntry)}</strong>{clarityDay&&<small>{CLARITY_COURSE_GROUP.sessions[clarityDay-1]?.title[lang]}</small>}{clarityDay&&<CourseProgress progress={progress?.session===clarityDay?progress:null} lang={lang}/>}</span><ChevronRight size={23}/></button>:course.available&&program==='clarity'?(progress?.complete&&card?.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(card.runId)} className={styles.mainAction} prefetch={false}><BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/></Link>:progress?.complete?<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>
+           {greetingStarted&&((clarityDay||courseRunId||readyTopic)?<button type="button" className={styles.mainAction} disabled={entryPending||gate.busy||Boolean(courseRunId&&!accountSaving)} onClick={choosePrimarySession}><Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong>{entryLabel(mainEntry)}</strong>{clarityDay&&<small>{CLARITY_COURSE_GROUP.sessions[clarityDay-1]?.title[lang]}</small>}{clarityDay&&<CourseProgress progress={displayProgress} lang={lang}/>}</span><ChevronRight size={23}/></button>:course.available&&program==='clarity'?(progress?.complete&&card?.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(card.runId)} className={styles.mainAction} prefetch={false}><BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/></Link>:progress?.complete?<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>
              <BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
            </ClarityStartLink>:<button type="button" className={styles.mainAction} data-coach-greeting-live-start disabled={gate.busy||entryPending} onClick={choosePrimarySession}>
-             <Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong data-coach-greeting-course-start>{entryLabel(mainEntry)}</strong>{progress?<CourseProgress progress={progress} lang={lang}/>:mainEntry.item&&!mainEntry.item.courseRunId&&Number.isFinite(mainEntry.item.durationSeconds)?<span className={styles.ctaProgress}>{entryWords.saved}: {clockText(mainEntry.item.durationSeconds)}</span>:<CourseProgress progress={progress} lang={lang}/>}</span><ChevronRight size={23} aria-hidden="true"/>
+             <Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong data-coach-greeting-course-start>{entryLabel(mainEntry)}</strong><CourseProgress progress={displayProgress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
            </button>):<p className={styles.unavailable} role="status">{getCoachProgramComparison(lang).copy.preview}</p>)}
            {primaryNotice&&<p role="status" className={styles.mediaError}>{primaryNotice}</p>}
            {greetingStarted&&speechReviewControl}

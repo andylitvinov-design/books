@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLaunchNeighbor,courseLaunchPresentation} from '../lib/coach-course-launch.mjs'
-import {projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry} from '../lib/coach-course-session-progress.mjs'
+import {projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
@@ -224,4 +224,16 @@ test('card reads actual minutes from exact independent enrollment',()=>{
  const input={accountSaving:true,ready:true,topic:'intro',personaId:'alex',items:[draft]}
  assert.deepEqual(resolvePrimaryCoachEntry(input,card),{kind:'resume',item:draft})
  assert.deepEqual(resolvePrimaryCoachEntry({...input,items:[{...draft,courseRunId:'different'}]},card),{kind:'route',day:1,runId:id})
+})
+
+test('recorded legacy minutes display a percentage without granting timed completion',()=>{
+ const item={courseSessionId:'intro',durationSeconds:420}
+ assert.deepEqual(projectPrimarySessionProgress(null,{kind:'resume',item},'intro'),{session:1,percent:35,complete:false,recorded:true})
+ assert.equal(projectPrimarySessionProgress(null,{kind:'resume',item:{...item,durationSeconds:null}},'intro'),null)
+ assert.equal(projectPrimarySessionProgress(null,{kind:'resume',item},'another'),null)
+ assert.equal(projectPrimarySessionProgress(null,{kind:'resume',item:{...item,durationSeconds:1201}},'intro').complete,false)
+ assert.equal(projectPrimarySessionProgress(null,{kind:'new'},'intro').percent,0)
+ assert.equal(projectPrimarySessionProgress(null,{kind:'lookup'},'intro'),null)
+ assert.equal(projectPrimarySessionProgress(null,{kind:'resume',item:{courseSessionId:'clarity_day_2',clarityTime:{elapsedSeconds:600,remainingSeconds:600}}},'clarity_day_2').percent,50)
+ assert.equal(projectPrimarySessionProgress(null,{kind:'resume',item:{courseSessionId:'clarity_day_2',durationSeconds:600}},'clarity_day_2'),null)
 })
