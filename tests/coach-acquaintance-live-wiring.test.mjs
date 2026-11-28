@@ -36,6 +36,7 @@ test('acquaintance is a separate authenticated flow and never aliases the expres
 test('voice replies use the existing locked persona voice and separately consented Gemini Free TTS',async()=>{
  const panel=await read('components/my-coach-acquaintance-panel.jsx')
  const speech=await read('components/my-coach-speech-loop.jsx')
+ assert.match(panel,/title:'Let’s get acquainted · Free'/)
  const tts=await read('app/api/app/my-coach/voice/synthesize/route.js')
  assert.match(panel,/MyCoachSpeechLoop/)
  assert.match(panel,/enabled=\{Boolean\(live\)\}/)
