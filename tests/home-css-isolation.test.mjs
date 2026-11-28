@@ -29,12 +29,16 @@ test("every homepage URL is excluded, but existing public enquiry placements rem
     assert.ok(classifyPublicLead(path), path);
   }
 });
-test("React Home preloads the actual first-screen persona portrait and existing scenic background", () => {
-  const home=read("components/home-dialogue-entry.tsx");
-  assert.match(home, /href=\{picture\} fetchPriority="high"/);
-  assert.match(home, /ideas-pine-reference\.webp" fetchPriority="high"/);
-  assert.match(home, /loading="eager" fetchPriority="high"/);
-  assert.match(home, /data-home-dialogue-entry/);
+test("My Coach preloads the selected-coach poster and defers secondary catalogue CSS", () => {
+  const media=read("components/my-coach-motion-media.jsx");
+  const catalog=read("components/my-coach-catalog.jsx");
+  assert.match(media,/context === 'hero' && poster \? <link rel="preload" as="image"/);
+  assert.match(media,/context==='hero'\?'eager':'lazy'/);
+  assert.match(media,/context==='hero'\?'high'/);
+  assert.match(catalog,/context="hero" allowMotion=\{motionRequestedId === selected.id\}/);
+  assert.match(catalog,/data-my-coach-deferred/);
+  assert.match(catalog,/data-my-coach-real-people data-my-coach-deferred/);
+  assert.match(read("scripts/build-public-home-documents.mjs"),/data-coach-motion-context/);
 });
 test("experimental global CSS inlining cannot silently bring back multi-megabyte HTML", () => {
   const config=read("next.config.ts");
