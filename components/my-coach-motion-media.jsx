@@ -10,7 +10,7 @@ import {releasedReactionMedia,protectedCoachPresence,isCoachPresentationContext,
 import {REACTION_V4_RELEASED,REACTION_V5_CAMERA_GROUPS} from '@/lib/coaching/coach-reaction-v4-release.mjs'
 import CoachReactionDirectorMedia from './coach-reaction-director-media'
 import CoachPresentationLayers from './coach-presentation-layers'
-import {selectCoachReactionCameraGroup} from '@/lib/coaching/coach-reaction-director.mjs'
+import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-director.mjs'
 import {qualityScreenedReactionMedia,qualityScreenedPublicPresence,coachPresentationReturn} from '@/lib/coaching/coach-reaction-quality.mjs'
 import {withStagedV8Reactions,stagedV8CameraGroup,stagedV8Presentation,stagedV8Return} from '@/lib/coaching/coach-reaction-v8.mjs'
 
@@ -34,6 +34,8 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const [failedLegacy,setFailedLegacy]=useState([])
   const [openingDone,setOpeningDone]=useState(null)
   const [returnDone,setReturnDone]=useState(null)
+  const cameraVisitRef=useRef(null)
+  const [sessionCamera,setSessionCamera]=useState(null)
   const supported=PUBLIC_COACH_PERSONA_IDS.includes(personaId)
   const isGenie=personaId==='genie'
   const hasVideo=VIDEO_PERSONAS.has(personaId)
@@ -54,9 +56,26 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const activePresentation=openingActive?opening:returnActive?returnClip:presentation
   // Lock the released HD camera for the whole session. Exhaustion holds its
   // verified anchor, never switches camera or falls back to legacy SD.
-  const preferredGroup=REACTION_V5_CAMERA_GROUPS[personaId]||'primary'
-  const cameraGroup=useMemo(()=>stagedV8CameraGroup(personaId,REACTION_V4_RELEASED)||selectCoachReactionCameraGroup(personaId,REACTION_V4_RELEASED,preferredGroup),[personaId,preferredGroup])
-  const released=useMemo(()=>sessionContext&&cameraGroup?withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(personaId,REACTION_V4_RELEASED,cameraGroup))):null,[sessionContext,personaId,cameraGroup])
+  const preferredGroup=stagedV8CameraGroup(personaId,REACTION_V4_RELEASED)||REACTION_V5_CAMERA_GROUPS[personaId]||'primary'
+  // A device-local, non-personal alternating preference makes both original
+  // camera groups reachable across distinct visual visits. Lock on mount,
+  // including StrictMode effect replay. No mid-dialogue camera switching.
+  useEffect(()=>{
+    if(!sessionContext){cameraVisitRef.current=null;setSessionCamera(null);return}
+    if(cameraVisitRef.current?.persona===personaId)return
+    let visit=0
+    try{
+      const key='hh-coach-motion-visit-v1:'+personaId
+      visit=localStorage.getItem(key)==='1'?1:0
+      localStorage.setItem(key,visit?'0':'1')
+    }catch{}
+    const choice={persona:personaId,group:ownerSessionCameraPreference(preferredGroup,visit)}
+    cameraVisitRef.current=choice
+    setSessionCamera(choice)
+  },[sessionContext,personaId,preferredGroup])
+  const requestedGroup=sessionContext?(sessionCamera?.persona===personaId?sessionCamera.group:null):preferredGroup
+  const cameraGroup=useMemo(()=>!requestedGroup?null:(requestedGroup==='primary'?stagedV8CameraGroup(personaId,REACTION_V4_RELEASED):null)||selectCoachReactionCameraGroup(personaId,REACTION_V4_RELEASED,requestedGroup),[personaId,requestedGroup])
+  const released=useMemo(()=>sessionContext&&cameraGroup?withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(personaId,REACTION_V4_RELEASED,cameraGroup),{restoreApprovedOriginals:true})):null,[sessionContext,personaId,cameraGroup])
   const sessionPoster=useMemo(()=>sessionContext?protectedCoachPresence(personaId,REACTION_V4_RELEASED)?.poster:null,[sessionContext,personaId])
   function failCamera(group=cameraGroup){setUnavailableCamera(personaId+':'+group)}
   const phaseState=PHASES.has(phase)?phase:'idle'
