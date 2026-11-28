@@ -42,16 +42,19 @@ test('persisted pageshow can establish foreign restore when its document and ent
 });
 
 
-test('CSP browser audit identifies the actual dialogue-first home and keeps a nonempty hero assertion',()=>{
-  const home = readFileSync(new URL('../components/holistic-house-home.tsx',import.meta.url),'utf8');
+test('CSP browser audit identifies the canonical server-rendered My Coach page and its real hero',()=>{
+  const page = readFileSync(new URL('../app/[locale]/my-coach/page.jsx',import.meta.url),'utf8');
+  const catalog = readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8');
   const audit = readFileSync(new URL('../scripts/verify-release-reaudit.mjs',import.meta.url),'utf8');
   const history = readFileSync(new URL('../scripts/csp-history-provenance-probe.mjs',import.meta.url),'utf8');
-  assert.match(home,/data-home-design="dialogue-first-v1"/);
-  assert.match(home,/HomeDialogueEntry/);
+  assert.match(page,/data-my-coach-page/);
+  assert.match(catalog,/data-my-coach-catalog/);
+  assert.match(catalog,/<h1 id="my-coach-heading">My Coach<\/h1>/);
+  assert.match(catalog,/data-my-coach-hero=\{selected.id\}/);
   for (const source of [audit,history]) {
-    assert.ok(source.includes('main[data-home-design='), 'Homepage SSR anchor must remain an actual main element');
-    assert.match(source,/dialogue-first-v1/);
-    assert.match(source,/data-home-dialogue-entry/);
-    assert.doesNotMatch(source,/approved-v2/);
+    assert.ok(source.includes('[data-my-coach-catalog]'), 'SSR selector must identify the real My Coach root');
+    assert.match(source,/my-coach-heading/);
+    assert.match(source,/data-my-coach-hero/);
+    assert.doesNotMatch(source,/dialogue-first-v1|data-home-dialogue-entry|approved-v2/);
   }
 });

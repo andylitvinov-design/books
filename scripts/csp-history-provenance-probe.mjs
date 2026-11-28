@@ -24,11 +24,11 @@ export function assertHistoryProvenanceEvidence(result) {
   assert.equal(hashes[1].key, about.key);
   assert.notEqual(reloadedHome.document, home.document, 'Reload creates a fresh document');
   assert.notEqual(foreignAbout.document, reloadedHome.document, 'Foreign history entry must load a fresh document');
-  assert.equal(foreignAbout.pathname, '/en/about');
+  assert.equal(foreignAbout.pathname, '/en/services');
   const foreignRestore = events?.find(event =>
     (event.type === 'popstate' || (event.type === 'pageshow' && event.persisted === true))
     && event.document === reloadedHome.document && event.owned === false
-    && event.key === about.key && new URL(event.url).pathname === '/en/about');
+    && event.key === about.key && new URL(event.url).pathname === '/en/services');
   assert.ok(foreignRestore, 'Guard proof requires an unowned About restore observed inside the reloaded Home document');
   assert.deepEqual(errors, [], 'No browser JavaScript errors in provenance journey');
   return { foreignHistoryReloadVerified: true, ownedHistoryVerified: true, hashHistoryVerified: true };
@@ -58,48 +58,34 @@ export async function verifyHistoryProvenance({ browser, origin, evidencePath })
     key: window.navigation?.currentEntry?.key ?? null, owned: window.__hhOwnsHistoryEntry?.() ?? null,
     pathname: location.pathname, hash: location.hash }));
   const ready = async path => {
-    // This probe exercises the full Next.js Home while the normal entry is
-    // served as a separate, cacheable CDN document. Never conflate their
-    // navigation ownership or assume the CDN shell has a Next router.
     await expect(page).toHaveURL(origin + path, { timeout: 20000 });
-    if (path === "/") await expect(page.locator('main[data-home-design="dialogue-first-v1"] [data-home-dialogue-entry]')).toBeVisible();
-    else await expect(page.locator("#psychic-alchemy-video")).toBeVisible();
+    if (path === "/en/my-coach") {
+      const catalog = page.locator('[data-my-coach-catalog]');
+      await expect(catalog).toBeVisible();
+      await expect(catalog.locator('h1#my-coach-heading')).toHaveCount(1);
+      await expect(catalog.locator('[data-my-coach-hero]')).toBeVisible();
+      await expect(catalog.locator('[data-my-coach-rail]')).toBeVisible();
+    } else {
+      await expect(page.locator('main').first()).toBeVisible();
+    }
     await expect.poll(() => page.evaluate(() => history.pushState.toString().includes('__NA'))).toBe(true);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   };
   try {
-    // The owner's approved React Home is now canonical at the ordinary URL.
-    // Verify both first-paint identity and the real hydrated Native Navigation path;
-    // an old static shell must not satisfy this security/history provenance proof.
-    await page.goto(origin + '/', { waitUntil: 'networkidle' });
-    await expect(page.locator('body[data-fast-home]')).toHaveCount(0);
-    await expect(page.locator('main[data-home-design="dialogue-first-v1"] [data-home-dialogue-entry]')).toBeVisible();
-    await expect(page.locator('[data-home-intent-option]')).toHaveCount(4);
-    for (const intent of ['clarity', 'goal', 'business', 'reiki']) {
-      await expect(page.locator(`[data-home-intent-option="${intent}"]`)).toBeVisible();
-    }
-    await expect(page.locator('[data-home-stage-option], [data-home-mode-button], [data-home-how-it-works]')).toHaveCount(0);
-    await expect(page.locator('[data-home-intent-form]')).toBeVisible();
-    await expect(page.locator('[data-home-methods]')).toBeVisible();
-    await ready('/'); result.home = await snapshot();
-    // The lazy catalogue above About can expand when Playwright first scrolls
-    // down to the link. A single real click must land on the intended anchor.
-    // Settle that actual user-visible content before the click, just as in the
-    // cross-policy history matrix. Do not navigate programmatically or retry taps.
-    result.stage = 'prepare-about';
-    const deferredHome = page.locator('[data-home-deferred-sections]');
-    await expect(deferredHome).toHaveCount(1);
-    await deferredHome.scrollIntoViewIfNeeded();
-    await expect(deferredHome.locator('[data-home-deferred-content]')).toBeVisible({ timeout: 20000 });
-    const aboutLink = page.locator('.service-home-about a[href="/en/about"]');
-    await expect(aboutLink).toHaveCount(1);
-    await expect(aboutLink).toBeVisible();
-    await aboutLink.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
-    await expect.poll(() => aboutLink.evaluate(node => {
+    // The owner-selected entry is the complete, server-rendered My Coach page.
+    // The real shared dock link supplies a same-origin same-policy soft navigation.
+    await page.goto(origin + '/en/my-coach', { waitUntil: 'networkidle' });
+    await ready('/en/my-coach'); result.home = await snapshot();
+    result.stage = 'prepare-services';
+    const servicesLink = page.locator('[data-hh-unified-dock] [data-unified-dock-item="services"]');
+    await expect(servicesLink).toHaveCount(1);
+    await expect(servicesLink).toBeVisible();
+    await servicesLink.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+    await expect.poll(() => servicesLink.evaluate(node => {
       const rect = node.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       return Boolean(hit && node.contains(hit));
-    }), { message: 'About link center must be hit-testable after lazy Home layout' }).toBe(true);
+    }), { message: 'Services dock item must be hit-testable' }).toBe(true);
     await page.evaluate(() => {
       window.__historyProofAboutClick = null;
       document.addEventListener('click', event => {
@@ -107,16 +93,16 @@ export async function verifyHistoryProvenance({ browser, origin, evidencePath })
         window.__historyProofAboutClick = { href: link?.getAttribute('href') || null, trusted: event.isTrusted };
       }, { capture: true, once: true });
     });
-    result.stage = 'click-about';
-    await aboutLink.click();
-    await ready('/en/about');
+    result.stage = 'click-services';
+    await servicesLink.click();
+    await ready('/en/services');
     result.aboutClick = await page.evaluate(() => window.__historyProofAboutClick);
-    assert.deepEqual(result.aboutClick, { href: '/en/about', trusted: true }, 'The same-policy navigation must come from a real click on About');
+    assert.deepEqual(result.aboutClick, { href: '/en/services', trusted: true }, 'Same-policy navigation must come from the real Services dock item');
     result.about = await snapshot();
     result.stage = 'owned-back-forward';
     for (let i = 0; i < 2; i++) {
-      await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/'); result.repeated.push(await snapshot());
-      await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/about'); result.repeated.push(await snapshot());
+      await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/my-coach'); result.repeated.push(await snapshot());
+      await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/services'); result.repeated.push(await snapshot());
     }
     result.stage = 'hash-back-forward';
     // Use a real browser anchor click, not pushState, to exercise hash navigation.
@@ -127,15 +113,15 @@ export async function verifyHistoryProvenance({ browser, origin, evidencePath })
       const target = document.createElement('div'); target.id = 'hh-provenance-hash';
       document.body.append(anchor, target);
     });
-    await page.locator('#hh-provenance-link').click(); await ready('/en/about#hh-provenance-hash'); result.hashes.push(await snapshot());
-    await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/about'); result.hashes.push(await snapshot());
-    await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/about#hh-provenance-hash'); result.hashes.push(await snapshot());
-    await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/about');
-    await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/');
+    await page.locator('#hh-provenance-link').click(); await ready('/en/services#hh-provenance-hash'); result.hashes.push(await snapshot());
+    await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/services'); result.hashes.push(await snapshot());
+    await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/services#hh-provenance-hash'); result.hashes.push(await snapshot());
+    await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/services');
+    await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/my-coach');
     result.stage = 'reload-home';
-    await page.reload({ waitUntil: 'networkidle' }); await ready('/'); result.reloadedHome = await snapshot();
+    await page.reload({ waitUntil: 'networkidle' }); await ready('/en/my-coach'); result.reloadedHome = await snapshot();
     result.stage = 'restore-foreign-about';
-    await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/about');
+    await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/services');
     await expect.poll(async () => (await snapshot()).document).not.toBe(result.reloadedHome.document);
     await page.waitForLoadState('networkidle'); await ready('/en/about');
     result.foreignAbout = await snapshot();
