@@ -6,6 +6,7 @@ import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
 import {buildProfileAssessmentView} from '@/lib/profile/profile-assessment-view'
 import styles from './profile-personal-summary.module.css'
 import MyPageCourses from './my-page-courses'
+import MyPageClientProfile from './my-page-client-profile'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import {coachCourseFocusLabel} from '@/lib/coaching/coach-course-journey.mjs'
 import {selectLastCoachSession} from '@/lib/app/my-page-session-history.mjs'
@@ -111,6 +112,7 @@ export default function ProfilePersonalSummary({locale='en',profile={},data={},o
    <nav className={styles.shortcuts} aria-label={dashboard.resources} data-my-page-dashboard-shortcuts>
     {[[Target,dashboard.goals,'/'+appLocale+'/app/my-coaching-plan'],[Heart,dashboard.well,'#my-wellbeing'],[BarChart3,dashboard.progress,'#my-progress'],[NotebookPen,dashboard.journal,'#my-page-entry'],[BookOpen,dashboard.resources,'#my-resources']].map(([Icon,label,href])=>href.startsWith('#')?<a key={href} href={href}><Icon size={24} aria-hidden="true"/><span>{label}</span></a>:<Link key={href} href={href} prefetch={false}><Icon size={24} aria-hidden="true"/><span>{label}</span></Link>)}
    </nav>
+   <MyPageClientProfile key={accountId||'guest'} locale={language} accountId={accountId}/>
    <MyPageCourses locale={language} accountId={accountId} onSummary={setCourseSummary}/>
    <div className={styles.dashboardGrid} data-my-page-dashboard-grid>
    <section className={styles.guidance} data-my-page-personal-guidance>
