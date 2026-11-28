@@ -318,7 +318,9 @@ try{
     assert.equal(await page.locator('iframe').count(), 0)
     // Even after an owner republish, the withdrawn intro stays absent from the
     // new Ali-first Home; do not require the retired testimonial gallery.
-    await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1)
+    await expect(page.locator('[data-my-coach-catalog]')).toHaveCount(1);
+    await expect(page.locator('[data-my-coach-catalog] h1#my-coach-heading')).toHaveCount(1);
+    await expect(page.locator('[data-my-coach-hero]')).toBeVisible();
     await expect(page.locator('[data-personal-testimonials="home"]')).toHaveCount(0)
     pass('Archived unpublished-quality home introduction cannot reappear in public')
     await save('hide', second)

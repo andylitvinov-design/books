@@ -210,7 +210,9 @@ try {
       await expect(presentation).toHaveAttribute('data-video-locale', 'en')
       await expect(presentation.locator('iframe')).toHaveCount(0)
     }
-    await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1)
+    await expect(page.locator('[data-my-coach-catalog]')).toHaveCount(1);
+    await expect(page.locator('[data-my-coach-catalog] h1#my-coach-heading')).toHaveCount(1);
+    await expect(page.locator('[data-my-coach-hero]')).toBeVisible();
     await expect(page.locator('[data-home-intent-form]')).toHaveCount(1)
     // Testimonial galleries now load only when the visitor explicitly expands
     // the lower catalogue, never before Ali's main composer is interactive.
