@@ -20,12 +20,12 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(timer)},[])
  const encounter=data?.encounter,remaining=encounter?Math.max(0,Math.ceil((encounter.deadlineAt-now)/1000)):180
  const complete=done||encounter?.phase==='ended'&&encounter.turns?.length===0&&!encounter.candidates?.length
- const reviewing=Boolean(encounter&&!complete&&(review||remaining===0||encounter.phase==='ended'||encounter.phase==='review'))
+ const reviewing=Boolean(encounter&&!complete&&(review||remaining<=35||encounter.phase==='ended'||encounter.phase==='review'))
  const live=encounter&&!complete&&!reviewing&&remaining>0
  async function action(body){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{const value=await appFetch(endpoint,body,'POST',{accountId});if(active.current){apply(value);if(value.replyUnavailable)setError(t.replyError);if(value.saved){setDone(true);setReview(false)}if(value.deleted){setData(null);setDone(false);setReview(false);setSelected([]);await load()}}return value}catch{if(active.current)setError(t.error);return null}finally{lock.current=false;if(active.current)setBusy(false)}}
  function start(){setReview(false);setDone(false);setSelected([]);setShare(false);void action({action:'start',personaId,locale:l,accepted,privateSave,reuseProfile,policyVersion:data?.policy?.version,operationId:crypto.randomUUID()})}
  async function send(){if(!live||!draft.trim()||remaining<=35||busy)return;const message=draft.trim();const result=await action({action:'turn',encounterId:encounter.id,revision:encounter.revision,operationId:crypto.randomUUID(),message});if(result)setDraft('')}
- function finish(approvedFields){void action({action:'review',encounterId:encounter.id,revision:encounter.revision,profileRevision:data.profileRevision,approvedFields,shareApproved:true})}
+ function finish(approvedFields){void action({action:'review',encounterId:encounter.id,revision:encounter.revision,profileRevision:data.profileRevision,approvedFields,shareApproved:approvedFields.length>0})}
  return <section data-my-coach-acquaintance lang={l} style={{padding:'1rem',display:'grid',gap:12,maxWidth:680,margin:'0 auto',color:'inherit'}}>
   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8}}><h2>{t.title}</h2><button type="button" onClick={onClose}>{t.back}</button></div>
   <p>{t.privacy}</p>
