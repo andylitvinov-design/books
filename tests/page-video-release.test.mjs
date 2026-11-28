@@ -74,7 +74,7 @@ async function run(script,{live=true,present=false,badIframe=false,hydrationRead
  function loc(selector,parent='') {
    const full=parent+' '+selector;
    return {
-     full,locator:s=>loc(s,full),
+     full,locator:s=>loc(s,full),first:()=>loc(selector,parent),
      count:async()=>full.includes('home-presentation')?(home.startsWith('/ru')&&present?1:0):1,
      scrollIntoViewIfNeeded:async()=>{assert.ok(present);scrolled=true},
      click:async()=>{
@@ -93,6 +93,7 @@ async function run(script,{live=true,present=false,badIframe=false,hydrationRead
    evaluate:async()=>hydrationReady,
  };
  const expect=l=>({
+   toBeVisible:async()=>{assert.ok((await l.count())>0, 'Expected locator to be visible: '+l.full)},
    toHaveCount:async n=>{
      const actual=l.full.includes('home-intro')?0:l.full.includes('iframe')?0:
        l.full.includes('home-presentation')?(present?1:0):1;
