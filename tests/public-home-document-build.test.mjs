@@ -18,7 +18,7 @@ const source = '<!DOCTYPE html><html lang="en"><head>' +
   '<link rel="preload" as="style" href="/_next/static/css/home.css?dpl=fixture">' +
   '<link rel="stylesheet" href="/_next/static/css/home.css?dpl=fixture" data-precedence="next">' +
   '<script src="/_next/static/chunks/app.js" nonce="' + nonce + '" async></script>' +
-  '</head><body><main><h1>Loading</h1></main><div hidden id="S:0"><section data-home-dialogue-entry><h1 class="mast">Home</h1><div data-home-ali-persona="alex"><img src="/images/holistic-house/hero.webp" loading="eager" fetchpriority="high"></div><details><summary class="visible-summary">Menu</summary><p class="closed-menu">Menu content</p></details><div hidden><p class="hidden-stream">Hidden content</p></div></section></div><section class="service-home-about"><p class="below-fold-copy">Below the fold</p></section>' +
+  '</head><body><main><section data-home-dialogue-entry><h1 class="mast">Home</h1><div data-home-ali-persona="alex"><img src="/images/holistic-house/hero.webp" loading="eager" fetchpriority="high"></div><details><summary class="visible-summary">Menu</summary><p class="closed-menu">Menu content</p></details><div hidden><p class="hidden-stream">Hidden content</p></div></section></main><section class="service-home-about"><p class="below-fold-copy">Below the fold</p></section>' +
   '<script nonce="' + nonce + '">self.initial="' + nonce + '"</script></body></html>';
 const hash = bytes => 'sha256-' + createHash('sha256').update(bytes).digest('base64');
 
@@ -30,6 +30,7 @@ test('the build pins only authorized scripts, preserves the public React documen
     await writeFile(join(dir, 'static/css/home.css'), '.mast{color:green}.admin-editor{color:red}.service-home-about{display:grid}.below-fold-copy{color:purple}.visible-summary{color:blue}.closed-menu{color:orange}.hidden-stream{color:brown}');
     await writeFile(join(dir, 'static/chunks/app.js'), 'self.started=true');
     const options = {source, csp, locale: 'en', origin: 'http://127.0.0.1:8765', buildDir: dir, buildId: 'exact-build'};
+    await assert.rejects(compilePublicDocument({...options, source: source.replace('<main><section data-home-dialogue-entry>', '<main hidden><section data-home-dialogue-entry>')}), /hero is hidden behind a JavaScript-dependent boundary/);
     const result = await compilePublicDocument(options);
     assert.equal(result.buildId, 'exact-build');
     assert.equal(gunzipSync(Buffer.from(result.gzip, 'base64')).toString(), result.html);
