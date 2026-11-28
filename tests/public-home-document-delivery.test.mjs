@@ -14,15 +14,15 @@ function select(pathname = '/', fields = {}, method = 'GET', search = '') {
 }
 
 test('only canonical anonymous document navigations qualify for shared home HTML', () => {
-  for (const [path, locale] of [['/', 'en'], ['/ru', 'ru'], ['/es', 'es']]) {
+  for (const [path, locale] of [['/en/my-coach', 'en'], ['/ru/my-coach', 'ru'], ['/es/my-coach', 'es']) {
     assert.equal(select(path, { accept: 'text/html,application/xhtml+xml,*/*;q=0.8', 'sec-fetch-dest': 'document', 'sec-fetch-mode': 'navigate' }), locale)
     assert.equal(select(path, { accept: '*/*' }, 'HEAD'), locale)
     assert.equal(select(path, { 'cache-control': 'max-age=0' }), locale)
     assert.equal(select(path, { cookie: 'holistic_house_public_locale=es; holistic_house_ui_locale=ru' }), locale)
     for (const query of ['?lang=ru', '?full=1', '?_rsc=ax', '?test=1']) assert.equal(select(path, {}, 'GET', query), null)
   }
-  for (const path of ['/en', '/ru/', '/en/about', '/api/app/sessions', '/es/client', '/hh-public-document/en']) assert.equal(select(path), null)
-  for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS']) assert.equal(select('/', {}, method), null)
+  for (const path of ['/', '/en', '/ru', '/es', '/ru/', '/en/about', '/api/app/sessions', '/es/client', '/hh-public-document/my-coach-en']) assert.equal(select(path), null)
+  for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS']) assert.equal(select('/en/my-coach', {}, method), null)
   for (const headers of [
     { authorization: 'fixture' }, { 'proxy-authorization': 'fixture' }, { cookie: 'session=test' },
     { cookie: 'holistic_house_public_locale=en; new_account_cookie=1' }, { cookie: '__prerender_bypass=test' },
@@ -46,9 +46,9 @@ test('the delivered document, policy and optional preload come from the same com
   assert.deepEqual(generateStaticParams(), [])
   const cwd = process.cwd(), previous = process.env.HH_COMPILED_PUBLIC_HOME_BUILD_ID
   const dir = await mkdtemp(join(tmpdir(), 'hh-public-document-'))
-  const response = (locale, fields = {}) => GET(new Request('https://fixture.invalid/hh-public-document/'+locale, {
-    headers: {'x-hh-public-home-encoding': locale.endsWith('-gzip')?'gzip':'identity', ...fields}
-  }), { params: Promise.resolve({ locale }) })
+  const response = (key, fields = {}) => GET(new Request('https://fixture.invalid/hh-public-document/'+key, {
+    headers: {'x-hh-public-home-encoding': key.endsWith('-gzip')?'gzip':'identity', ...fields}
+  }), { params: Promise.resolve({ locale: key }) })
   const policy = "default-src 'self'; script-src 'sha256-fixture' 'strict-dynamic'"
   const snapshot = { buildId: 'build-a', html: '<!DOCTYPE html><html lang="ru"><body>fixture</body></html>', policy, portrait: '/images/holistic-house/ali-inner-alchemist-hero.webp' }
   try {
@@ -56,8 +56,8 @@ test('the delivered document, policy and optional preload come from the same com
     await mkdir('.home-documents')
     process.env.HH_COMPILED_PUBLIC_HOME_BUILD_ID = 'build-a'
     snapshot.gzip = gzipSync(snapshot.html).toString('base64')
-    await writeFile('.home-documents/ru.json', JSON.stringify(snapshot))
-    let reply = await response('ru')
+    await writeFile('.home-documents/my-coach-ru.json', JSON.stringify(snapshot))
+    let reply = await response('my-coach-ru')
     assert.equal(await reply.text(), snapshot.html)
     assert.equal(reply.headers.get('content-security-policy'), policy)
     assert.match(reply.headers.get('link'), /ali-inner-alchemist-hero\.webp>; rel=preload/)
@@ -79,23 +79,23 @@ test('the delivered document, policy and optional preload come from the same com
       assert.match(excluded.headers.get('cache-control'),/private, no-store/)
       assert.equal(excluded.headers.get('vercel-cdn-cache-control'),null)
     }
-    const encoded = await response('ru-gzip')
+    const encoded = await response('my-coach-ru-gzip')
     assert.equal(encoded.headers.get('content-encoding'), 'gzip')
     assert.equal(gunzipSync(Buffer.from(await encoded.arrayBuffer())).toString(), snapshot.html)
     assert.equal(encoded.headers.get('content-security-policy'), policy)
-    const protocolFallback = await response('en-full')
+    const protocolFallback = await response('my-coach-en-full')
     assert.equal(protocolFallback.status, 307)
-    assert.equal(protocolFallback.headers.get('location'), '/?full=1')
-    await writeFile('.home-documents/ru.json', JSON.stringify({ ...snapshot, portrait: 'https://example.com/test' }))
+    assert.equal(protocolFallback.headers.get('location'), '/en/my-coach?full=1')
+    await writeFile('.home-documents/my-coach-ru.json', JSON.stringify({ ...snapshot, portrait: 'https://example.com/test' }))
     assert.equal((await response('ru')).headers.get('link'), null)
     process.env.HH_COMPILED_PUBLIC_HOME_BUILD_ID = 'build-b'
     reply = await response('ru')
     assert.equal(reply.status, 307)
-    assert.equal(reply.headers.get('location'), '/ru?full=1')
+    assert.equal(reply.headers.get('location'), '/ru/my-coach?full=1')
     assert.match(reply.headers.get('cache-control'), /no-store/)
     assert.equal((await response('en')).headers.get('location'), '/?full=1')
     await writeFile('.home-documents/es.json', 'invalid')
-    assert.equal((await response('es')).headers.get('location'), '/es?full=1')
+    assert.equal((await response('my-coach-es')).headers.get('location'), '/es/my-coach?full=1')
     assert.equal((await response('../other')).status, 404)
   } finally {
     process.chdir(cwd)
@@ -122,7 +122,7 @@ test('built canonical CSS delivery is edge-cacheable only for anonymous requests
     assert.equal(response.headers.get('vercel-cdn-cache-control'),null)
     assert.doesNotMatch(response.headers.get('cache-control')||'',/\bs-maxage=[1-9]/i)
   }
-  for(const path of ['/', '/ru', '/es']){
+  for(const path of ['/en/my-coach', '/ru/my-coach', '/es/my-coach']){
     const first=await request(path)
     assert.equal(first.status,200,path)
     assert.ok(isHashDocument(first),path+' guest hash CSP')
@@ -133,7 +133,7 @@ test('built canonical CSS delivery is edge-cacheable only for anonymous requests
     assert.equal(first.headers.get('set-cookie'),null)
     assert.doesNotMatch(first.headers.get('vary')||'',/(?:^|,\s*)Cookie(?:,|$)/i)
     const body=await first.text()
-    assert.match(body,/data-home-dialogue-entry/)
+    assert.match(body,/data-my-coach-catalog/)
     assert.match(body,/<img\b[^>]*src="\/images\/holistic-house\/(?:ali-inner-alchemist-hero\.webp|my-coach-motion\/[a-z0-9_-]+\.webp)"[^>]*>/i,path+' original URL portrait')
     assert.doesNotMatch(body,/<img\b[^>]*src="data:image\/webp;base64,[^"]+"[^>]*>/i,path+' no inline hero data URL')
     const compressed=await request(path,{'accept-encoding':'gzip'})
@@ -163,7 +163,7 @@ test('built canonical CSS delivery is edge-cacheable only for anonymous requests
     assert.ok(isHashDocument(again))
     assert.equal(await again.text(),body)
   }
-  for(const path of ['/hh-public-document/en','/hh-public-document/ru-gzip','/hh-public-document/es']){
+  for(const path of ['/hh-public-document/my-coach-en','/hh-public-document/my-coach-ru-gzip','/hh-public-document/my-coach-es']){
     const response=await request(path,{'x-hh-public-home-encoding':'identity'})
     assert.equal(response.status,404)
     privateResponse(response)
