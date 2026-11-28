@@ -68,6 +68,21 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
    {data.ttsAvailable&&lockedCoachSessionVoice(personaId,l)&&<label><input type="checkbox" checked={ttsConsent} onChange={e=>setTtsConsent(e.target.checked)}/> {t.tts}</label>}
    <button type="button" disabled={busy||!accepted||!privateSave} onClick={start}>{t.start}</button></>}
   </div>}
+  {complete&&encounter?.protocol&&<details open style={{border:'1px solid #8ca696',borderRadius:10,padding:10}}>
+   <summary>{t.protocol} · {stageLabel(encounter.protocol.activeStageId)}</summary>
+   <div style={{display:'grid',gap:5}}>
+    {encounter.protocol.stages.map(stage=><p key={stage.id} style={{margin:'3px 0'}}>{stage.index+1}. {stageLabel(stage.id)} — {stage.status}</p>)}
+    {encounter.protocol.answers.map(answer=><div key={answer.id} style={{borderTop:'1px solid #d8e3dc',paddingTop:6,fontSize:13}}>
+     <strong>{answer.questionId} · {fieldLabel(answer.field)}</strong>
+     <div>{answer.evidenceQuote||answer.answer||'—'}</div>
+     <div>{t.answerStatus}: {statusLabel[answer.status]||answer.status}</div>
+     {answer.clarificationQuestion&&<div>{answer.clarificationQuestion}</div>}
+    </div>)}
+   </div>
+   <details><summary>Conversation and coach reactions</summary>
+    <div style={{display:'grid',gap:5}}>{encounter.turns?.map(turn=><p key={turn.id} style={{whiteSpace:'pre-wrap',margin:0}}><strong>{turn.role==='assistant'?'Coach':'You'}:</strong> {turn.content}</p>)}</div>
+   </details>
+  </details>}
   {data?.sessions?.length>0&&<details style={{border:'1px solid #8ca696',borderRadius:10,padding:10}}>
    <summary>{t.sessionHistory} ({data.sessions.length})</summary>
    {data.sessions.map(session=><details key={session.id} style={{padding:'8px 0'}}>
