@@ -60,7 +60,7 @@ test('the delivered document, policy and optional preload come from the same com
     let reply = await response('my-coach-ru')
     assert.equal(await reply.text(), snapshot.html)
     assert.equal(reply.headers.get('content-security-policy'), policy)
-    assert.match(reply.headers.get('link'), /ali-inner-alchemist-hero\.webp>; rel=preload/)
+    assert.match(reply.headers.get('link'), /mira-still\.webp>; rel=preload/)
     assert.equal(reply.headers.get('cache-control'), 'public, max-age=0, must-revalidate')
     assert.equal(reply.headers.get('vercel-cdn-cache-control'), 'public, max-age=3600')
     assert.equal(reply.headers.get('cdn-cache-control'), 'private, no-store')

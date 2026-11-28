@@ -194,7 +194,7 @@ async function prepare() {
   const directory = resolve('.home-documents');
   await mkdir(directory, {recursive: true});
   // The Next/Vercel tracer must see the exact files before the framework build.
-  for (const lang of Object.keys(locales)) await writeFile(resolve(directory, lang + '.json'), 'null');
+  for (const lang of Object.keys(locales)) await writeFile(resolve(directory, 'my-coach-' + lang + '.json'), 'null');
   await writeFile(resolve(directory, 'build-id'), randomUUID());
 }
 
@@ -214,7 +214,7 @@ async function build() {
       const res = await fetch(origin + path, {headers: { accept: 'text/html', 'x-hh-render-public-home': '1' }, redirect: 'error', signal: AbortSignal.timeout(30_000)});
       if (res.status !== 200 || res.headers.has('set-cookie') || !res.headers.get('content-type')?.includes('text/html')) throw new Error('Invalid guest response for ' + path);
       const document = await compilePublicDocument({source: await res.text(), csp: res.headers.get('content-security-policy'), origin, buildDir: resolve('.next'), buildId, locale: lang});
-      const target = resolve(directory, lang + '.json');
+      const target = resolve(directory, 'my-coach-' + lang + '.json');
       await writeFile(target + '.tmp', JSON.stringify(document));
       await rename(target + '.tmp', target);
     }

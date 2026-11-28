@@ -2,7 +2,7 @@ name: HH production-only performance baseline
 on:
   push:
     branches: ['codex/home-static-react-guest-20261124']
-    paths: ['.github/workflows/hh-live-performance-baseline.yml']
+    paths: ['.github/workflows/hh-live-performance-baseline.yml','app/page.tsx','app/[locale]/page.tsx','app/es/page.tsx','middleware.ts','components/my-coach-catalog.jsx','components/my-coach-motion-media.jsx','scripts/build-public-home-documents.mjs','next.config.ts']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
             path=/
             if [[ "$name" == my-coach ]]; then path=/en/my-coach; fi
             for pass in 1 2; do
-              curl -sS --max-time 25 -D "$name-$pass.headers" -o "$name-$pass.html" -w "$path pass=$pass HTTP=%{http_code} time_total=%{time_total} size_download=%{size_download} TTFB=%{time_starttransfer}\n" "$origin$path" | tee -a baseline.txt
+              curl -sS -L --max-time 25 -D "$name-$pass.headers" -o "$name-$pass.html" -w "$path pass=$pass HTTP=%{http_code} time_total=%{time_total} size_download=%{size_download} TTFB=%{time_starttransfer}\n" "$origin$path" | tee -a baseline.txt
               grep -iE '^(cache-control|x-vercel-cache|date|content-encoding):' "$name-$pass.headers" | tee -a baseline.txt || true
             done
             python3 -c 'import sys; s=open(sys.argv[1],encoding="utf-8").read(); print({k:s.count(k) for k in ("Request a session","<h1","loading-scene_scene","mira-original-contact-anchor-v3.png","mir-01-reaction-v4.mp4")})' "$name-2.html" | tee -a baseline.txt
