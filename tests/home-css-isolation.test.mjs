@@ -32,9 +32,9 @@ test("every homepage URL is excluded, but existing public enquiry placements rem
 test("My Coach preloads the selected-coach poster and defers secondary catalogue CSS", () => {
   const media=read("components/my-coach-motion-media.jsx");
   const catalog=read("components/my-coach-catalog.jsx");
-  assert.match(media,/context === 'hero' && poster \? <link rel="preload" as="image"/);
-  assert.match(media,/context==='hero'\?'eager':'lazy'/);
-  assert.match(media,/context==='hero'\?'high'/);
+  assert.ok(media.includes('context === "hero" && poster ? <link rel="preload" as="image"'));
+  assert.ok(media.includes("context==='greeting'||context==='hero'?'eager':'lazy'"));
+  assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':undefined}"));
   assert.match(catalog,/context="hero" allowMotion=\{motionRequestedId === selected.id\}/);
   assert.match(catalog,/data-my-coach-deferred/);
   assert.match(catalog,/data-my-coach-real-people data-my-coach-deferred/);
