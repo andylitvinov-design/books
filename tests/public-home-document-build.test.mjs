@@ -14,7 +14,7 @@ const csp = "default-src 'self'; script-src 'self' 'nonce-" + nonce + "' 'strict
 const source = '<!DOCTYPE html><html lang="en"><head>' +
   '<style>.original-inline-fixture{color:teal}</style>' +
   '<link rel="preload" as="image" fetchpriority="high" href="/images/holistic-house/scenic.webp">' +
-  '<link rel="preload" as="image" fetchpriority="high" href="/images/holistic-house/hero.webp">' +
+  '<link rel="preload" as="image" fetchpriority="high" href="/images/holistic-house/my-coach-motion/mira-still.webp">' +
   '<link rel="preload" as="style" href="/_next/static/css/home.css?dpl=fixture">' +
   '<link rel="stylesheet" href="/_next/static/css/home.css?dpl=fixture" data-precedence="next">' +
   '<script src="/_next/static/chunks/app.js" nonce="' + nonce + '" async></script>' +
