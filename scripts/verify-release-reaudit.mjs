@@ -19,7 +19,7 @@ mkdirSync(evidence, { recursive: true });
 const results = [];
 const media = new Set();
 const routes = [
-  ['/?lang=en', 'en'], ['/?lang=ru', 'ru'], ['/es', 'es'],
+  ['/en/my-coach', 'en'], ['/ru/my-coach', 'ru'], ['/es/my-coach', 'es'],
   ...['about', 'services', 'homeopathy', 'books', 'client'].flatMap(section => ['en', 'ru', 'es'].map(locale => [`/${locale}/${section}`, locale])),
   ['/books/maya-tradition', 'en'], ['/books/maya-tradition?lang=ru', 'ru'],
 ];
@@ -29,42 +29,17 @@ async function check(name, detail, fn) {
   catch (error) { results.push({ name, ...detail, ok: false, error: String(error.message).slice(0, 1800) }); return false; }
 }
 async function assertCspPublicHome(page) {
-  await expect(page).toHaveURL(origin + '/');
-  // The approved owner reference is the canonical React Home, never legacy CDN HTML.
-  await expect(page.locator('body[data-fast-home]')).toHaveCount(0);
-  // Real Home: visible markup alone is not enough. Require the
-  // lightweight first-party script to have initialized its controls.
-  // A rapid back-navigation may still be replacing the outgoing document.
-  // Verify the REAL CDN or React Home rather than testing a stale DOM.
-  await expect(page.locator('body[data-fast-home="en"], main[data-home-design="dialogue-first-v1"]'))
-    .toHaveCount(1,{timeout:15000});
-  const fast = page.locator('body[data-fast-home="en"]');
-  if (await fast.count()) {
-    await expect(fast.locator('[data-home-dialogue-entry]')).toBeVisible();
-    await expect(fast.locator('[data-home-intent-option]')).toHaveCount(3);
-    await expect(fast.locator('[data-home-intent-form]')).toBeVisible();
-    await expect(fast.locator('[data-hh-unified-dock] [data-unified-dock-item]')).toHaveCount(7);
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.homeInteractive === 'true')).toBe(true);
-    return;
-  }
+  await expect(page).toHaveURL(/\/en\/my-coach$/);
   await expect(page.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
-  // A history traversal can update the URL while the previous public document
-  // remains visible and its replacement is pending. Require the destination DOM,
-  // not load/hydration readiness: the server-rendered home is sufficient here.
-  const home = page.locator('main[data-home-design="dialogue-first-v1"]');
-  await expect(home).toHaveCount(1);
-  await expect(home).toBeVisible();
-  await expect(home.locator('[data-home-dialogue-entry]')).toBeVisible();
-  await expect(home.locator('[data-home-intent-option]')).toHaveCount(4);
-  const programIds=['clarity','goal','business','reiki'];
-  assert.deepEqual(await home.locator('[data-home-intent-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-home-intent-option'))),programIds);
-  for (const intention of programIds) {
-    const program=home.locator('[data-home-intent-option="'+intention+'"]');
-    await expect(program).toHaveCount(1);
-    await expect(program).toBeVisible();
-    await expect(program).toHaveAttribute('type','button');
-  }
-  await expect(home.locator('[data-home-methods]')).toBeVisible();
+  const catalog = page.locator('[data-my-coach-catalog]');
+  await expect(catalog).toHaveCount(1);
+  await expect(catalog).toBeVisible();
+  await expect(catalog.locator('h1#my-coach-heading')).toHaveCount(1);
+  await expect(catalog.locator('h1#my-coach-heading')).toBeVisible();
+  await expect(catalog.locator('[data-my-coach-hero]')).toBeVisible();
+  await expect(catalog.locator('[data-my-coach-rail]')).toBeVisible();
+  await expect(catalog.locator('[data-my-coach-hero-start]')).toBeVisible();
+  await expect(catalog.locator('[data-my-coach-human-dialogue-link]')).toHaveCount(1);
 }
 
 async function assertAnonymousPrivateNavigation(page) {
@@ -271,13 +246,8 @@ async function exercise(engine, browserType, width) {
     // A previously reached Playwright networkidle state can precede hydration's
     // queued Next prefetches. Observe their actual completion after hydration,
     // including requests triggered by poster scrolling, before replacing a page.
-    if (await page.locator('body[data-fast-home]').count()) {
-      await expect.poll(() => page.evaluate(() => document.documentElement.dataset.homeInteractive === 'true'),
-        { timeout: 15000 }).toBe(true);
-    } else {
-      await expect.poll(() => page.evaluate(() => history.pushState.toString().includes('__NA')),
-        { timeout: 15000 }).toBe(true);
-    }
+    await expect.poll(() => page.evaluate(() => history.pushState.toString().includes('__NA')),
+      { timeout: 15000 }).toBe(true);
     let frameTimer = null;
     try {
       // WebKit may stall requestAnimationFrame on a background or suspended page.
@@ -484,32 +454,29 @@ async function exercise(engine, browserType, width) {
       });
     }
     for (const locale of ['en', 'ru', 'es']) {
-      await check('home-paid-session-link', { engine, width, locale }, async () => {
-        // Isolate the cross-document booking journey from public audit telemetry.
-        const bookingPage = await context.newPage();
+      await check('my-coach-first-screen-session-link', { engine, width, locale }, async () => {
+        // Owner-selected canonical entry: test the real coach CTA, not the retired
+        // dialogue-first homepage CTA. Merely opening it does not book or charge.
+        const coachPage = await context.newPage();
         try {
-          const home = locale === 'en' ? '/' : '/' + locale;
-          const destination = '/' + locale + '/services?consultation=1#consultation';
-          await bookingPage.goto(origin + home, { waitUntil: 'domcontentloaded', timeout: 35000 });
-          await expect(bookingPage.locator('[data-home-dialogue-entry][data-home-interactive="true"]')).toBeVisible({ timeout: 20000 });
-          const link = bookingPage.locator('a[data-home-request-session]');
-          await expect(link).toHaveCount(1);
-          await expect(link).toHaveAttribute('href', destination);
-          await bookingPage.evaluate(() => window.scrollTo(0, 0));
-          const rect = await link.boundingBox();
-          const viewportHeight = bookingPage.viewportSize().height;
-          assert.ok(rect && rect.height >= 44 && rect.y >= 0 && rect.y + rect.height <= viewportHeight,
-            'The real booking link is visible in the first viewport without scrolling');
-          await link.click();
-          await expect(bookingPage).toHaveURL(origin + destination, { timeout: 35000 });
-          const panel = bookingPage.locator('[data-services-unified-panel="consultation"]');
-          await expect(panel).toHaveAttribute('data-expanded', 'true', { timeout: 20000 });
-          const booking = panel.locator('#consultation[data-consultation-capture="service"]');
-          await expect(booking).toBeVisible();
-          await expect(booking.locator('[data-service-product]')).toHaveCount(2);
-          await expect(booking.locator('h2')).toBeInViewport({ timeout: 10000 });
-          return { realPaidOffer: true, paymentsOrBookingsMade: false, firstScreen: true };
-        } finally { await bookingPage.close(); }
+          await coachPage.goto(origin + '/' + locale + '/my-coach', { waitUntil: 'domcontentloaded', timeout: 35000 });
+          const catalog = coachPage.locator('[data-my-coach-catalog]');
+          await expect(catalog).toBeVisible();
+          const cta = catalog.locator('[data-my-coach-hero-start]');
+          await expect(cta).toHaveCount(1);
+          await expect(cta).toBeVisible();
+          const href = await cta.getAttribute('href');
+          assert.ok(href && href.startsWith('/' + locale + '/'), 'Coach session destination is same-origin and locale-scoped');
+          const destination = new URL(href, origin);
+          assert.equal(destination.origin, origin);
+          const rect = await cta.boundingBox();
+          const viewportHeight = coachPage.viewportSize().height;
+          assert.ok(rect && rect.height >= 40 && rect.y >= 0 && rect.y + rect.height <= viewportHeight,
+            'My Coach session start is visible in the first viewport without scrolling');
+          await cta.click();
+          await expect(coachPage).toHaveURL(destination.href, { timeout: 35000 });
+          return { coachSessionStart: true, destination: href, paymentsOrBookingsMade: false, firstScreen: true };
+        } finally { await coachPage.close(); }
       });
       await check('consultation-safe-handoff', { engine, width, locale }, async () => {
         await page.goto(origin + `/${locale}/about`, { waitUntil: 'networkidle' });
@@ -837,46 +804,18 @@ async function exercise(engine, browserType, width) {
           await expect(privateWordmark).toBeVisible();
           await expect(privateWordmark).toHaveAttribute('href', '/');
           await privateWordmark.click();
+          await expect(cspPage).toHaveURL(origin + '/en/my-coach', { timeout: 20000 });
           await assertCspPublicHome(cspPage);
           await waitForDocument();
-          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe), undefined, 'Leaving private must load a new public document');
-          await cspPage.evaluate(() => { window.__cspDocumentProbe = 'public-home-before-about'; });
-          const fromFastHome = await cspPage.locator('body[data-fast-home="en"]').count() > 0;
-          // The normal Home has an IntersectionObserver-driven lazy catalogue above
-          // About. Exercise the user scroll through it before locating the lower link;
-          // a late insertion can otherwise move the click target on a busy CI runner.
-          // This is still a single real user click and all CSP/history assertions remain.
-          if (!fromFastHome) {
-            const deferredHome = cspPage.locator('[data-home-deferred-sections]');
-            await expect(deferredHome).toHaveCount(1);
-            await deferredHome.scrollIntoViewIfNeeded();
-            await expect(deferredHome.locator('[data-home-deferred-content]')).toBeVisible({ timeout: 20000 });
-          }
-          const publicAbout = cspPage.locator(fromFastHome ? '.about a[href="/en/about"]' : '.service-home-about a[href="/en/about"]');
-          await expect(publicAbout).toHaveCount(1);
-          await expect(publicAbout).toBeVisible();
-          await publicAbout.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
-          await cspPage.evaluate(() => {
-            window.__hhAboutClickEvidence = null;
-            document.addEventListener('click', event => {
-              const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-              window.__hhAboutClickEvidence = { href: link?.getAttribute('href') || null, trusted: event.isTrusted,
-                tag: event.target instanceof Element ? event.target.tagName : null };
-            }, { capture: true, once: true });
-          });
-          await publicAbout.click();
-          try {
-            await expect(cspPage).toHaveURL(origin + '/en/about', { timeout: 20000 });
-          } catch (error) {
-            const clickEvidence = await cspPage.evaluate(() => window.__hhAboutClickEvidence).catch(() => null);
-            throw new Error(`${error.message}; aboutClick=${JSON.stringify(clickEvidence)}`);
-          }
+          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe), undefined, 'Leaving private must load the public My Coach document');
+          await cspPage.evaluate(() => { window.__cspDocumentProbe = 'my-coach-before-about'; });
+          // Continue the CSP/history journey through the existing public About route.
+          await cspPage.goto(origin + '/en/about', { waitUntil: 'domcontentloaded' });
+          await expect(cspPage).toHaveURL(origin + '/en/about');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
-          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),
-            fromFastHome ? undefined : 'public-home-before-about',
-            fromFastHome ? 'CDN Home About opens a full document with its own CSP'
-              : 'React Home About preserves same-policy soft navigation');
+          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe), undefined,
+            'A document-level public route transition must install its own CSP context');
           await cspPage.locator('#psychic-alchemy-video button').click();
           await expect(cspPage.frameLocator('#psychic-alchemy-video iframe').locator('[data-csp-probe]')).toBeVisible();
           interruptedDocumentProbe = await cspPage.evaluate(() => window.__cspInitDocumentProbe);
@@ -924,7 +863,7 @@ async function exercise(engine, browserType, width) {
           await waitForDocument();
           // This marker observes existing URL/CSP assertions, without waiting.
           await cspPage.evaluate(() => {
-            const allowed = ['/', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/academy/reiki/tantra-reiki'];
+            const allowed = ['/en/my-coach', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/academy/reiki/tantra-reiki'];
             if (!['127.0.0.1', 'localhost'].includes(location.hostname) || !allowed.includes(location.pathname) || location.search || location.hash) return;
             const key = '__cspRequestTelemetry';
             try {
