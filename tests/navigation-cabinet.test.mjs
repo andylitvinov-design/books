@@ -2,6 +2,17 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
+function assertAdminHeaderInitialLocale(source) {
+  const defaultLocale = source.match(/export function PrescriptionAdminHeader\(\{[^}]*initialLocale = ('[^']+')/)
+  const initializer = source.match(/const \[locale, setLocale\] = useState\(([^\n]+)\)/)
+  assert.ok(defaultLocale, 'Header must retain its explicit initial-locale default')
+  assert.ok(initializer, 'Header locale must have a single inspected initializer')
+  const initial = new Function('provided', `const { initialLocale = ${defaultLocale[1]} } = provided; return (${initializer[1]});`)
+  assert.equal(initial({}), 'en', 'No supplied preference defaults to English')
+  assert.equal(initial({ initialLocale: 'ru' }), 'ru', 'Explicit Russian is retained')
+  for (const initialLocale of ['en', 'es', '', null]) assert.equal(initial({ initialLocale }), 'en')
+}
+
 test('locale counterpart paths preserve the current localized route', async () => {
   const { localePath, readUiLocale } = await import('../lib/ui-locale.js')
 
