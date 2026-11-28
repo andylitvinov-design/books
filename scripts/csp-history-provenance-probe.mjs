@@ -120,10 +120,10 @@ export async function verifyHistoryProvenance({ browser, origin, evidencePath })
     await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/my-coach');
     result.stage = 'reload-home';
     await page.reload({ waitUntil: 'networkidle' }); await ready('/en/my-coach'); result.reloadedHome = await snapshot();
-    result.stage = 'restore-foreign-about';
+    result.stage = 'restore-foreign-services';
     await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/services');
     await expect.poll(async () => (await snapshot()).document).not.toBe(result.reloadedHome.document);
-    await page.waitForLoadState('networkidle'); await ready('/en/about');
+    await page.waitForLoadState('networkidle'); await ready('/en/services');
     result.foreignAbout = await snapshot();
     result.events = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__historyProofEvents') || '[]'));
     // Authoritative persisted restoration is covered separately by raw CDP.
