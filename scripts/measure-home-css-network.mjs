@@ -1,34 +1,28 @@
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { requestHomeDocument } from "./public-home-http.mjs";
-const paths=["/","/ru","/es"];
+
+const paths=["/en/my-coach","/ru/my-coach","/es/my-coach"];
 export function snapshot(html) {
   const sheets=[...html.replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi,"").matchAll(/<link\b[^>]*\brel=["']stylesheet["'][^>]*>/gi)].map(x=>x[0]);
   const href=tag=>tag.match(/\bhref=["']([^"']+)/i)?.[1];
   const links=sheets.map(href).filter(Boolean);
   const blockingCssLinks=sheets.filter(tag=>!/\bmedia\s*=\s*["']print["']/i.test(tag)&&!/(?:^|\s)disabled(?:\s|=|\/?>)/i.test(tag)).map(href).filter(Boolean);
   const preloads=[...html.matchAll(/<link\b[^>]*\brel=["']preload["'][^>]*>/gi)].map(x=>x[0]);
-  // The approved guide can change: validate the ACTUAL first SSR hero image
-  // rather than accepting any preloaded asset or the old Max-only directory.
-  const heroMatch=html.match(/<div\b[^>]*\bdata-home-ali-persona=(["'])([^"']+)\1[^>]*>\s*(?:<!--[\s\S]*?-->\s*)*(<img\b[^>]*>)/i);
-  const heroTag=heroMatch?.[3];
+  const heroTag=html.match(/<span\b[^>]*\bdata-coach-motion-context=["']hero["'][^>]*>\s*(?:<!--[\s\S]*?-->\s*)*(<img\b[^>]*>)/i)?.[1];
   const attr=(tag,name)=>tag?.match(new RegExp("(?:^|\\s)"+name+"\\s*=\\s*([\"'])(.*?)\\1","i"))?.[2]??null;
-  const heroImage=heroTag?{persona:heroMatch[2],src:attr(heroTag,"src"),loading:attr(heroTag,"loading"),fetchPriority:attr(heroTag,"fetchpriority")}:null;
+  const heroImage=heroTag?{src:attr(heroTag,"src"),loading:attr(heroTag,"loading"),fetchPriority:attr(heroTag,"fetchpriority")}:null;
   return {decodedHtmlBytes:Buffer.byteLength(html),cssLinks:links,blockingCssLinks,heroImage,
     highPriorityImages:preloads.filter(x=>/\bas=["']image["']/i.test(x)&&/fetchpriority=["']high["']/i.test(x))
       .map(x=>x.match(/\bhref=["']([^"']+)/i)?.[1]).filter(Boolean)};
 }
-export function assertHeroPreload(data,path="/"){
-  // The current Home scene is hidden by the approved hero CSS. A pine
-  // preload is no longer required; it cannot substitute for the real portrait.
+export function assertHeroPreload(data,path="/en/my-coach"){
   const hero=data.heroImage;
-  assert.ok(hero,"Approved SSR persona image missing: "+path);
-  assert.equal(hero.loading,"eager","Hero image must load eagerly: "+path);
-  assert.equal(hero.fetchPriority,"high","Hero image priority missing: "+path);
-  // Keep the LCP portrait an independent, cacheable high-priority request.
-  // The inline-data experiment regressed matched mobile Lighthouse LCP.
-  assert.ok(/^\/images\/holistic-house\/(?:ali-inner-alchemist-hero\.webp|my-coach-motion\/[a-z0-9_-]+\.webp)$/i.test(hero.src??""),"Approved cacheable SSR persona image missing: "+path);
-  assert.ok(data.highPriorityImages.includes(hero.src),"Actual SSR hero image preload missing: "+path);
+  assert.ok(hero,"My Coach SSR hero image missing: "+path);
+  assert.equal(hero.loading,"eager","My Coach hero must load eagerly: "+path);
+  assert.equal(hero.fetchPriority,"high","My Coach hero priority missing: "+path);
+  assert.ok(/^\/images\/holistic-house\/my-coach-motion\/[a-z0-9_-]+\.webp$/i.test(hero.src??""),"Unexpected selected-coach poster: "+path);
+  assert.ok(data.highPriorityImages.includes(hero.src),"Actual selected-coach image preload missing: "+path);
 }
 async function main(){
   const origin=new URL(process.argv[2]||"http://127.0.0.1:3000");
@@ -46,12 +40,13 @@ async function main(){
     }
     assert.ok(data.decodedHtmlBytes<300000,"HTML payload regression >300 KB: "+path);
     assertHeroPreload(data,path);
-    list.push({path,htmlBytes:data.decodedHtmlBytes,wireHtmlBytes:response.wireBytes,deliveryPolicy:response.headers.get('content-security-policy')?.includes("'sha256-")?'hash':'nonce-or-other',cssFiles:unique.length,cssBytes,
-      blockingCssFiles:new Set(data.blockingCssLinks).size,
-      heroImage:data.heroImage,
-      highPriorityImages:data.highPriorityImages});
+    list.push({path,htmlBytes:data.decodedHtmlBytes,wireHtmlBytes:response.wireBytes,
+      deliveryPolicy:response.headers.get("content-security-policy")?.includes("'sha256-")?"hash":"nonce-or-other",
+      cssFiles:unique.length,cssBytes,blockingCssFiles:new Set(data.blockingCssLinks).size,
+      heroImage:data.heroImage,highPriorityImages:data.highPriorityImages});
   }
-  console.log(JSON.stringify({origin:origin.origin,source:"built-Next-local",note:"CSS and HTML decoded bytes are uncompressed; blockingCssFiles excludes disabled, print-media sheets and noscript fallbacks; these are not Lighthouse times",pages:list},null,2));
+  console.log(JSON.stringify({origin:origin.origin,source:"built-Next-local",
+    note:"Decoded HTML/CSS byte counts are not Lighthouse timing metrics; blockingCssFiles excludes print and noscript sheets",pages:list},null,2));
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)
   main().catch(e=>{console.error(e);process.exitCode=1});

@@ -26,7 +26,7 @@ const median = values => {
 };
 
 // Measure actual canonical documents: legacy /?lang=ru is a 308 redirect.
-for (const suffix of ['/', '/ru', '/es']) {
+for (const suffix of ['/en/my-coach', '/ru/my-coach', '/es/my-coach']) {
   const url = new URL(suffix, base);
   const measurements = [];
   for (let i = 0; i < samples; i++) {

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 const out = resolve(process.argv[2] || 'artifacts/home-perf');
 const origins = { before: 'https://127.0.0.1:3498', after: 'https://127.0.0.1:3499' };
-const locales = { en: '/', ru: '/ru', es: '/es' };
+const locales = { en: '/en/my-coach', ru: '/ru/my-coach', es: '/es/my-coach' };
 const { chromium } = await import(pathToFileURL(resolve(process.env.HH_PLAYWRIGHT_MODULE)).href);
 assert.ok(process.env.CHROME_PATH, 'Pinned audit browser path required');
 await mkdir(out, { recursive: true });
@@ -14,7 +14,7 @@ const browser = await chromium.launch({executablePath: process.env.CHROME_PATH, 
 const reports = [], pairs = [];
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function sample(stage, locale, pass) {
-  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 1, ignoreHTTPSErrors: true, isMobile: true, hasTouch: true, locale: locale === 'en' ? 'en-US' : locale});
+  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 1, ignoreHTTPSErrors: true, isMobile: true, hasTouch: true, reducedMotion: 'reduce', locale: locale === 'en' ? 'en-US' : locale});
   const page = await ctx.newPage();
   const errors = [];
   const cssRequests = new Map();
@@ -50,14 +50,14 @@ async function sample(stage, locale, pass) {
   try {
     const response = await page.goto(origins[stage] + locales[locale], {waitUntil: 'domcontentloaded', timeout: 45000});
     assert.equal(response.status(), 200);
-    await page.locator('[data-home-dialogue-entry][data-home-interactive="true"]').waitFor({timeout: 45000});
+    await page.locator('[data-my-coach-catalog]').waitFor({timeout: 45000});
     await page.waitForFunction(() => [...document.querySelectorAll('link[data-home-full-style]')].every(l => !l.disabled && l.media !== 'print' && l.sheet), {timeout: 30000});
     await page.evaluate(() => document.fonts.ready);
     await page.waitForFunction(() => [...document.images].filter(i => {const r=i.getBoundingClientRect(); return r.width && r.height && r.top < innerHeight && r.bottom > 0;}).every(i => i.complete && i.naturalWidth > 0), {timeout: 30000});
     await pause(1200);
     const metrics = await page.evaluate(() => {
       const nav=performance.getEntriesByType('navigation')[0];
-      return {...window.__hhPerf, loadMs: nav?.loadEventEnd || null, fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null, portrait:document.querySelector('[data-home-ali-persona] > img')?.getAttribute('src')};
+      return {...window.__hhPerf, loadMs: nav?.loadEventEnd || null, fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null, portrait:document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img')?.getAttribute('src')};
     });
     assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.nextHopProtocol), 'h2');
     // Keep the natural screenshot as evidence. Then apply exactly the same
@@ -74,7 +74,7 @@ async function sample(stage, locale, pass) {
     await frame();
     const image = await page.screenshot({...options,path:join(out,prefix+'.png')});
     // Exercise the already hydrated composer without submitting or contacting any service.
-    const input = page.locator('[data-home-dialogue-entry] textarea').first();
+    const input = page.locator('[data-my-coach-catalog] input[type="search"]').first();
     await input.fill('Local CSS audit');
     assert.equal(await input.inputValue(),'Local CSS audit');
     await input.fill('');
@@ -97,13 +97,13 @@ async function verifyIndependentFirstPaint() {
         if(mode==='blocked-chunks') await page.route('**/_next/static/chunks/**',route=>route.abort());
         const response=await page.goto(origins.after+locales[locale]+suffix,{waitUntil:'domcontentloaded',timeout:30000});
         assert.equal(response.status(),200);
-        const hero=page.locator('[data-home-dialogue-entry] [data-home-ali-persona] > img');
+        const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"] img').first();
         await hero.waitFor({state:'visible',timeout:3000});
-        await page.waitForFunction(()=>{const img=document.querySelector('[data-home-dialogue-entry] [data-home-ali-persona] > img');return !!(img&&img.complete&&img.naturalWidth>0);},{},{timeout:3000});
+        await page.waitForFunction(()=>{const img=document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img');return !!(img&&img.complete&&img.naturalWidth>0);},{},{timeout:3000});
         const result=await page.evaluate(()=>({ sinceHtml:performance.now()-performance.getEntriesByType('navigation')[0].responseEnd,
           splash:[...document.querySelectorAll('[class*="holistic-house-loading-scene_scene"]')].some(el=>el.getClientRects().length>0),
           headings:document.querySelectorAll('h1').length,
-          hiddenAncestor:!!document.querySelector('[data-home-dialogue-entry]')?.closest('[hidden]') }));
+          hiddenAncestor:!!document.querySelector('[data-my-coach-catalog]')?.closest('[hidden]') }));
         assert.ok(result.sinceHtml<=3000,JSON.stringify(result));
         assert.equal(result.splash,false);
         assert.equal(result.hiddenAncestor,false);
@@ -125,7 +125,7 @@ async function verifyCoachColdEntry() {
       const requests=[];
       page.on('request',r=>{if(/my-coach-motion\\/[^?]*\\.mp4(?:\\?|$)/i.test(r.url()))requests.push(r.url());});
       if(mode==='blocked-chunks') await page.route('**/_next/static/chunks/**',route=>route.abort());
-      const response=await page.goto(origins.after+'/'+locale+'/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+      const response=await page.goto(origins.after+locales[locale],{waitUntil:'domcontentloaded',timeout:30000});
       assert.equal(response.status(),200);
       const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]');
       const image=hero.locator('img').first();
@@ -150,7 +150,7 @@ async function verifyCoachColdEntry() {
   try {
     const page=await ctx.newPage(),requests=[];
     page.on('request',r=>{if(/my-coach-motion\\/[^?]*\\.mp4(?:\\?|$)/i.test(r.url()))requests.push(r.url());});
-    const response=await page.goto(origins.after+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+    const response=await page.goto(origins.after+locales.en,{waitUntil:'domcontentloaded',timeout:30000});
     assert.equal(response.status(),200);
     const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]');
     await hero.locator('img').waitFor({state:'visible',timeout:3000});
