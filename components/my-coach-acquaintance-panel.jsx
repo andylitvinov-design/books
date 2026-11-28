@@ -47,6 +47,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
   {error&&<p role="alert">{error} <button type="button" disabled={busy} onClick={load}>{t.reload}</button></p>}
   {data&&!data.available&&<p>{t.unavailable}</p>}
 
+  {data?.available&&data.policy?.notices?.[l]&&<p>{data.policy.notices[l]}</p>}
   {data?.profile?.length>0&&<details><summary>{t.known}</summary><dl>{data.profile.map(row=><div key={row.id}><dt>{fieldLabel(row.id)}</dt><dd>{row.value}</dd></div>)}</dl></details>}
   {data?.available&&(!encounter||complete)&&<div style={{display:'grid',gap:10}}>
    {done&&<p role="status">{t.profileSaved}</p>}
@@ -57,7 +58,6 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
     <label><input type="checkbox" checked={consentChoice.third_party_inference_enabled} onChange={e=>setConsentChoice(v=>({...v,third_party_inference_enabled:e.target.checked}))}/> {t.thirdPartyOptIn}</label>
     <button type="button" disabled={busy||!Object.values(consentChoice).every(Boolean)} onClick={saveConsent}>{t.enablePrivacy}</button>
    </div>:<>
-   <p>{data.policy?.notices?.[l]}</p>
    <label><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> {t.agree}</label>
    <label><input type="checkbox" checked={privateSave} onChange={e=>setPrivateSave(e.target.checked)}/> {t.save}</label>
    <label><input type="checkbox" checked={reuseProfile} onChange={e=>setReuseProfile(e.target.checked)}/> {t.reuse}</label>
