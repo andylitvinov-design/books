@@ -30,6 +30,26 @@ function privatePath(pathname: string) {
 export async function middleware(request: NextRequest) {
   const redirectTarget = canonicalRedirectTarget(request.url, request.method)
   if (redirectTarget) return NextResponse.redirect(redirectTarget, 308)
+  // Public site root now opens the existing My Coach page. Locale roots are
+  // permanent aliases; course/query variants are preserved and therefore
+  // bypass the shared HTML cache at the destination.
+  const rootLocale = request.nextUrl.pathname === "/ru" ? "ru"
+    : request.nextUrl.pathname === "/es" ? "es"
+    : request.nextUrl.pathname === "/en" ? "en"
+    : request.nextUrl.pathname === "/" ? "en" : null
+  if (rootLocale && ["GET", "HEAD"].includes(request.method)) {
+    const requested = request.nextUrl.searchParams.get("lang")
+    const locale = request.nextUrl.pathname === "/" &&
+      (requested === "ru" || requested === "es") ? requested : rootLocale
+    const destination = new URL("/" + locale + "/my-coach", request.url)
+    for (const [key, value] of request.nextUrl.searchParams) {
+      if (key !== "lang") destination.searchParams.append(key, value)
+    }
+    const response = NextResponse.redirect(destination, 308)
+    response.headers.set("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=120")
+    response.headers.set("Vercel-CDN-Cache-Control", "public, max-age=3600")
+    return response
+  }
   // Rewrites can traverse middleware again at their internal static document.
   // Exempt these two public files only; every private route keeps strict CSP.
   if (/^\/instant-home\/(?:en|ru)\.html$/.test(request.nextUrl.pathname)

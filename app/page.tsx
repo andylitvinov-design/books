@@ -1,25 +1,22 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { HolisticHouseHome } from "@/components/holistic-house-home";
 import { homeMetadataFor } from "@/lib/home-seo";
 
-type Props = { searchParams: Promise<{ lang?: string | string[]; full?: string | string[] }> };
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata(): Promise<Metadata> {
   return homeMetadataFor("en");
 }
 
 export default async function HomePage({ searchParams }: Props) {
-  const { lang, full } = await searchParams;
-  const requested = Array.isArray(lang) ? lang[0] : lang;
-  // Preserve existing shared links, but keep locale content on stable URLs.
-  if (requested === "ru" || requested === "es") {
-    // Keep the explicit full React experience across language selection,
-    // instead of accidentally returning to the CDN-first page.
-    const requestedFull = Array.isArray(full) ? full[0] : full;
-    redirect(`/${requested}${requestedFull === "1" ? "?full=1" : ""}`);
+  const params = await searchParams;
+  const requested = Array.isArray(params.lang) ? params.lang[0] : params.lang;
+  const locale = requested === "ru" || requested === "es" ? requested : "en";
+  const query = new URLSearchParams();
+  for (const [key, raw] of Object.entries(params)) {
+    if (key === "lang" || raw === undefined) continue;
+    for (const value of Array.isArray(raw) ? raw : [raw]) query.append(key, value);
   }
-  // The actual approved first screen must be visible in initial HTML, even without JS.
-  // Secondary content retains its own narrow Suspense boundaries.
-  return <HolisticHouseHome locale="en" />;
+  const suffix = query.toString();
+  redirect(`/${locale}/my-coach${suffix ? "?" + suffix : ""}`);
 }

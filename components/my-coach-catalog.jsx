@@ -461,21 +461,21 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             </button>
           })}
         </div>
-        <div className={heroStyles.benefitTiles}>
+        <div className={heroStyles.benefitTiles} data-my-coach-deferred>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
           <a href="#all-coaches"><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
           <MyCoachExpressStart locale={lang} className="" href={startHref}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
         </>}
       </section>
-      <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" aria-label={hw.browse}>
+      <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" data-my-coach-deferred aria-label={hw.browse}>
         <a href="#my-coach-top" className={heroStyles.directoryBack} aria-label={hw.back}>‹</a>
         <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro}</p></div>
       </section>
 
 
       {(directoryMode === 'all' || directoryMode === 'ai') && (
-        <div className={styles.controlTop}>
+        <div className={styles.controlTop} data-my-coach-deferred>
           <label className={styles.search}>
             <Search size={20} aria-hidden="true" />
             <span className={styles.srOnly}>{t.search}</span>
@@ -490,7 +490,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </button>
         </div>
       )}
-      <div className={styles.coachKindSwitch} role="group" aria-label={h.chooser} data-my-coach-kind-switch>
+      <div className={styles.coachKindSwitch} data-my-coach-deferred role="group" aria-label={h.chooser} data-my-coach-kind-switch>
         <button type="button" className={directoryMode === 'all' ? styles.coachKindActive : styles.coachKind}
           data-my-coach-mode="all" aria-pressed={directoryMode === 'all'}
           onClick={() => { setDirectoryMode('all'); setHumanContactOpen(false) }}>
@@ -517,7 +517,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <TaoSageIcon/><span>{h.tao}</span>
         </button>
       </div>
-      {coachModes && <section className={styles.discover} aria-label={t.topics} hidden={directoryMode === 'human'}>
+      {coachModes && <section className={styles.discover} data-my-coach-deferred aria-label={t.topics} hidden={directoryMode === 'human'}>
 
         <div className={[styles.visualTopics, styles.compactTopics].join(' ')}
           role="group" aria-label={d.topicsLabel}>
