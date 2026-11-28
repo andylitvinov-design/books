@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import Image from 'next/image'
+import { StaticPortrait } from '@/components/static-portrait'
 import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
@@ -724,7 +724,7 @@ export default function MyCoachCatalog({ locale = 'en' }) {
         <div className={styles.cardGrid}>
           <article className={styles.cardSelected} data-my-coach-human-card="andrey-litvinov">
             <div className={styles.humanPortrait}>
-              <Image src="/images/holistic-house/andy-about.png" width={320} height={380}
+              <StaticPortrait src="/images/holistic-house/andy-about.png" width={320} height={380}
                 alt={h.name} sizes="(max-width: 540px) 100px, 136px" />
             </div>
             <div className={styles.cardBody}>

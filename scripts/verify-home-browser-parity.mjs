@@ -87,7 +87,35 @@ async function sample(stage, locale, pass) {
     return {image:null,report:reports.at(-1)};
   } finally { await ctx.close(); }
 }
+async function verifyIndependentFirstPaint() {
+  for (const locale of Object.keys(locales)) for (const suffix of ['', '?full=1']) {
+    for (const mode of ['no-js', 'blocked-chunks']) {
+      const ctx=await browser.newContext({ viewport:{width:390,height:844}, deviceScaleFactor:1,
+        ignoreHTTPSErrors:true, javaScriptEnabled:mode!=='no-js', serviceWorkers:'block' });
+      try {
+        const page=await ctx.newPage();
+        if(mode==='blocked-chunks') await page.route('**/_next/static/chunks/**',route=>route.abort());
+        const response=await page.goto(origins.after+locales[locale]+suffix,{waitUntil:'domcontentloaded',timeout:30000});
+        assert.equal(response.status(),200);
+        const hero=page.locator('[data-home-dialogue-entry] [data-home-ali-persona] > img');
+        await hero.waitFor({state:'visible',timeout:3000});
+        await page.waitForFunction(()=>{const img=document.querySelector('[data-home-dialogue-entry] [data-home-ali-persona] > img');return !!(img&&img.complete&&img.naturalWidth>0);},{},{timeout:3000});
+        const result=await page.evaluate(()=>({ sinceHtml:performance.now()-performance.getEntriesByType('navigation')[0].responseEnd,
+          splash:[...document.querySelectorAll('[class*="holistic-house-loading-scene_scene"]')].some(el=>el.getClientRects().length>0),
+          headings:document.querySelectorAll('h1').length,
+          hiddenAncestor:!!document.querySelector('[data-home-dialogue-entry]')?.closest('[hidden]') }));
+        assert.ok(result.sinceHtml<=3000,JSON.stringify(result));
+        assert.equal(result.splash,false);
+        assert.equal(result.hiddenAncestor,false);
+        assert.equal(result.headings,1);
+        console.log(JSON.stringify({locale,suffix,mode,...result}));
+        await page.screenshot({path:join(out,'independent-first-paint-'+locale+'-'+(suffix?'full':'guest')+'-'+mode+'.png'),animations:'disabled'});
+      } finally { await ctx.close(); }
+    }
+  }
+}
 try {
+  await verifyIndependentFirstPaint();
   for (let pass=1;pass<=2;pass++) for (const locale of Object.keys(locales)) {
     const before=await sample('before',locale,pass), after=await sample('after',locale,pass);
     // Exact equality of lossless PNG output establishes pixel parity. Any

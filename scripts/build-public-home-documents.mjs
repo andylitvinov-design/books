@@ -91,6 +91,13 @@ export async function compilePublicDocument({ source, csp, origin, buildDir, bui
     if (node.tagName === 'html') documentLocale = attrs.lang;
     if (node.tagName === 'template' && 'data-dgst' in attrs) throw new Error('The renderer returned a failed React boundary');
     if (isHomeEntry(node)) {
+      // Fail closed: a complete guest document must not strand the actual hero in
+      // a React streaming container that only a reveal script can unhide.
+      for (let ancestor=node;ancestor;ancestor=ancestor.parentNode) {
+        if (ancestor.tagName==='template' || (ancestor.attrs??[]).some(attr=>attr.name==='hidden')) {
+          throw new Error('Public homepage hero is hidden behind a JavaScript-dependent boundary');
+        }
+      }
       foundHome = true;
       foundHeading = [...descendants(node)].some(child => child.tagName === 'h1');
     }
