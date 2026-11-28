@@ -24,7 +24,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
  const complete=done||encounter?.phase==='ended'&&encounter.turns?.length===0&&!encounter.candidates?.length
  const reviewing=Boolean(encounter&&!complete&&(review||remaining<=35||encounter.phase==='ended'||encounter.phase==='review'))
  const live=encounter&&!complete&&!reviewing&&remaining>0
- async function action(body){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{const value=await appFetch(endpoint,body,'POST',{accountId});if(active.current){apply(value);if(value.replyUnavailable)setError(t.replyError);if(value.saved){setDone(true);setReview(false)}if(value.deleted){setData(null);setDone(false);setReview(false);setSelected([]);await load()}}return value}catch{if(active.current)setError(t.error);return null}finally{lock.current=false;if(active.current)setBusy(false)}}
+ async function action(body){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{const value=await appFetch(endpoint,body,'POST',{accountId});if(active.current){apply(value);if(value.replyUnavailable)setError(t.replyError);if(value.saved){setDone(true);setReview(false);setTtsConsent(false);setAccepted(false);setPrivateSave(false);setReuseProfile(false)}if(value.deleted){setData(null);setDone(false);setReview(false);setSelected([]);setTtsConsent(false);await load()}}return value}catch{if(active.current)setError(t.error);return null}finally{lock.current=false;if(active.current)setBusy(false)}}
  function start(){setReview(false);setDone(false);setSelected([]);setShare(false);void action({action:'start',personaId,locale:l,accepted,privateSave,reuseProfile,policyVersion:data?.policy?.version,operationId:crypto.randomUUID()})}
  async function send(){if(!live||!draft.trim()||remaining<=35||busy)return;const message=draft.trim();const voiceWasActive=speechRef.current?.pauseForTypedTurn?.()===true;const result=await action({action:'turn',encounterId:encounter.id,revision:encounter.revision,operationId:crypto.randomUUID(),message});if(result){setDraft('');if(voiceWasActive&&result.reply)speechRef.current?.speakReply?.({reply:result.reply,mode:result.mode||'ai',locale:result.locale||l})}}
  function finish(approvedFields){void action({action:'review',encounterId:encounter.id,revision:encounter.revision,profileRevision:data.profileRevision,approvedFields,shareApproved:approvedFields.length>0})}
@@ -49,7 +49,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
   {encounter&&!complete&&<><p role="timer">{t.remaining}: {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</p>
    {encounter.personaId!==personaId&&<p>{t.old}</p>}
    <div aria-live="polite" style={{display:'grid',gap:8,maxHeight:'44vh',overflowY:'auto'}}>{encounter.turns?.map(turn=><p key={turn.id} style={{whiteSpace:'pre-wrap',padding:8,border:'1px solid #8ca696',borderRadius:8,textAlign:turn.role==='user'?'right':'left'}}>{turn.content}</p>)}</div>
-   {data.speechAvailable&&live&&<div style={{display:'grid',gap:6,padding:'10px 0'}} data-acquaintance-voice>
+   {data.speechAvailable&&live&&encounter.personaId===personaId&&<div style={{display:'grid',gap:6,padding:'10px 0'}} data-acquaintance-voice>
     <MyCoachSpeechLoop ref={speechRef} locale={l} speechLocale={l} initialDraft={draft} enabled={Boolean(live)}
      canStart={!busy&&!encounter.pending&&remaining>0}
      cloudAvailable={Boolean(data.ttsAvailable&&ttsConsent&&lockedCoachSessionVoice(personaId,l))}
@@ -71,6 +71,6 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
     <button type="button" disabled={busy||!share||!selected.length} onClick={()=>finish(selected)}>{t.saveReview}</button>
     <button type="button" disabled={busy} onClick={()=>finish([])}>{t.discard}</button></div>}
   </>}
-  {data&&(data.profile?.length>0||encounter)&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.deleteConfirm))void action({action:'delete',confirmed:true})}}>{t.delete}</button>}
+  {data?.available&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.deleteConfirm))void action({action:'delete',confirmed:true})}}>{t.delete}</button>}
  </section>
 }
