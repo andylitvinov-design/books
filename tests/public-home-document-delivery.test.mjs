@@ -87,14 +87,14 @@ test('the delivered document, policy and optional preload come from the same com
     assert.equal(protocolFallback.status, 307)
     assert.equal(protocolFallback.headers.get('location'), '/en/my-coach?full=1')
     await writeFile('.home-documents/my-coach-ru.json', JSON.stringify({ ...snapshot, portrait: 'https://example.com/test' }))
-    assert.equal((await response('ru')).headers.get('link'), null)
+    assert.equal((await response('my-coach-ru')).headers.get('link'), null)
     process.env.HH_COMPILED_PUBLIC_HOME_BUILD_ID = 'build-b'
-    reply = await response('ru')
+    reply = await response('my-coach-ru')
     assert.equal(reply.status, 307)
     assert.equal(reply.headers.get('location'), '/ru/my-coach?full=1')
     assert.match(reply.headers.get('cache-control'), /no-store/)
     assert.equal((await response('en')).headers.get('location'), '/?full=1')
-    await writeFile('.home-documents/es.json', 'invalid')
+    await writeFile('.home-documents/my-coach-es.json', 'invalid')
     assert.equal((await response('my-coach-es')).headers.get('location'), '/es/my-coach?full=1')
     assert.equal((await response('../other')).status, 404)
   } finally {

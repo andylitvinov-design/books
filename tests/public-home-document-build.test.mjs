@@ -18,7 +18,7 @@ const source = '<!DOCTYPE html><html lang="en"><head>' +
   '<link rel="preload" as="style" href="/_next/static/css/home.css?dpl=fixture">' +
   '<link rel="stylesheet" href="/_next/static/css/home.css?dpl=fixture" data-precedence="next">' +
   '<script src="/_next/static/chunks/app.js" nonce="' + nonce + '" async></script>' +
-  '</head><body><main data-my-coach-catalog><h1 class="mast">My Coach</h1><section data-my-coach-hero="mira"><span data-coach-motion-context="hero"><img src="/images/holistic-house/my-coach-motion/mira-still.webp" loading="eager" fetchpriority="high"></span></section><details><summary class="visible-summary">Menu</summary><p class="closed-menu">Menu content</p></details><div hidden><p class="hidden-stream">Hidden content</p></div></section></main><section class="service-home-about"><p class="below-fold-copy">Below the fold</p></section>' +
+  '</head><body><main data-my-coach-catalog><h1 class="mast">My Coach</h1><section data-my-coach-hero="mira"><span data-coach-motion-context="hero"><img src="/images/holistic-house/my-coach-motion/mira-still.webp" loading="eager" fetchpriority="high"></span></section><details><summary class="visible-summary">Menu</summary><p class="closed-menu">Menu content</p><div hidden><p class="hidden-stream">Hidden content</p></div></details></main><section class="service-home-about"><p class="below-fold-copy">Below the fold</p></section>' +
   '<script nonce="' + nonce + '">self.initial="' + nonce + '"</script></body></html>';
 const hash = bytes => 'sha256-' + createHash('sha256').update(bytes).digest('base64');
 
