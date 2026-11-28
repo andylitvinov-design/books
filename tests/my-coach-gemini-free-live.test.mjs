@@ -912,3 +912,15 @@ test('traffic light reports unknown, green, yellow and red without inventing cov
  assert.equal(result.scenarioSignal.authority,'advisory_only')
  assert.match(load('lib/coaching/gemini-live-free.mjs'),/scenarioSignal:drift/)
 })
+
+test('off-stage question is a high-priority red signal and permitted course questions are not flagged',()=>{
+ for(const [locale,question] of [['en','What will you do tomorrow?'],['ru','Что вы сделаете завтра?'],['es','¿Qué harás mañana?']]){
+  const turns=[{role:'assistant',content:'What matters most to you?'},{role:'user',content:'I want more time for family.'},{role:'assistant',content:question}]
+  const result=inspectScenarioDrift({turns,conversationAct:'substantive_reply',previousAct:'substantive_reply',offStageQuestion:true})
+  assert.equal(result.signal,'red')
+  assert.ok(result.codes.includes('possible_off_stage_question'))
+  assert.match(appendScenarioDriftGuidance('Mandatory step.',result),/RED drift/)
+ }
+ const direct=inspectScenarioDrift({turns:[],conversationAct:'question_to_coach',previousAct:'substantive_reply',offStageQuestion:true})
+ assert.equal(direct.signal,'unknown')
+})
