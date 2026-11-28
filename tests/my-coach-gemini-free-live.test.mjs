@@ -879,3 +879,36 @@ test('advisory drift checks repeated questions and overload in EN RU ES without 
  }
  assert.match(load('lib/coaching/gemini-live-free.mjs'),/appendScenarioDriftGuidance\(opening\.completed/)
 })
+
+test('traffic light reports unknown, green, yellow and red without inventing coverage or overriding safety',()=>{
+ for(const [q,a,other,multi] of [
+  ['What matters most to you?','I want more time with family.','How would that change your day?','What matters today? What will you do tomorrow?'],
+  ['Что для вас сейчас важно?','Я хочу больше времени для семьи.','Как изменится ваш обычный день?','Что важно сегодня? Что вы сделаете завтра?'],
+  ['¿Qué es importante para ti?','Quiero tener más tiempo para mi familia.','¿Cómo cambiaría tu día?','¿Qué importa hoy? ¿Qué harás mañana?']
+ ]){
+  const coach=content=>({role:'assistant',content}),user=content=>({role:'user',content})
+  const turns=[coach(q),user(a),coach(q)],input={turns,conversationAct:'substantive_reply',previousAct:'substantive_reply'}
+  const inspect=overrides=>inspectScenarioDrift({...input,...overrides})
+  assert.equal(inspect({}).signal,'yellow')
+  assert.equal(inspect({turns:[coach(q),user(a),coach(other)]}).signal,'green')
+  assert.equal(inspect({conversationAct:'question_to_coach'}).signal,'unknown')
+  assert.equal(inspect({turns:[]}).signal,'unknown')
+  assert.equal(inspect({turns:[coach(q),user(a),{...coach(q),interrupted:true}]}).signal,'unknown')
+  assert.equal(inspect({turns:[coach(q),user(a),coach(multi)],exitOffer:true}).signal,'red')
+  const repeated=[coach(q),user(a),coach(q),user(a),coach(q)]
+  assert.equal(inspect({turns:repeated}).signal,'yellow')
+  const urgent=inspect({turns:repeated,persistentRepeatEligible:true})
+  assert.equal(urgent.signal,'red')
+  assert.equal(urgent.persistentRepeat,true)
+  assert.match(appendScenarioDriftGuidance('Mandatory step.',urgent),/RED drift: gently return/)
+  assert.match(appendScenarioDriftGuidance('Mandatory step.',inspect({})),/YELLOW drift: gently return/)
+  assert.equal(appendScenarioDriftGuidance('x'.repeat(620),urgent),'x'.repeat(620))
+  assert.equal(appendScenarioDriftGuidance('Mandatory step.',inspect({conversationAct:'negation'})),'Mandatory step.')
+  assert.ok(!JSON.stringify(urgent).includes(a))
+ }
+ const {voiceName,...checkpoint}=start
+ const result=geminiFreeLiveCheckpoint({...checkpoint,message:'Здравствуйте.',turns:[]})
+ assert.equal(result.scenarioSignal.signal,'unknown')
+ assert.equal(result.scenarioSignal.authority,'advisory_only')
+ assert.match(load('lib/coaching/gemini-live-free.mjs'),/scenarioSignal:drift/)
+})
