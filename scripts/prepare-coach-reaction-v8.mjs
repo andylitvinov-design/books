@@ -4,7 +4,7 @@ import {mkdir,readFile,writeFile,rename,rm} from 'node:fs/promises'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {COACH_REACTION_V8_MANIFEST} from '../lib/coaching/coach-reaction-v8-manifest.mjs'
-const ASSETS=Object.freeze({'MIR-02':'b4a09ab4c90541b4a0e0b9725858728f','MER-01':'097449b39a064e85a1179316b5074fdf','MER-N02':'756ff3f5ee1a4165aaffbdf06f6ec2a3'})
+const ASSETS=Object.freeze({'MIR-02':'b4a09ab4c90541b4a0e0b9725858728f','MER-01':'097449b39a064e85a1179316b5074fdf','MER-N02':'756ff3f5ee1a4165aaffbdf06f6ec2a3','ALX-02':'891cf2315f9e4790be19384d69438158','HAR-03A':'e20cb676d2be4b4f828f9fb2298a5302'})
 export function validV8Bytes(bytes,item){
  return Boolean(Buffer.isBuffer(bytes)&&bytes.length===item.size&&bytes.toString('ascii',4,8)==='ftyp'&&createHash('sha256').update(bytes).digest('hex')===item.sha256)
 }
@@ -38,7 +38,7 @@ export async function stageCoachV8({directory,manifestPath,production=false,fetc
  const flags=Object.fromEntries(COACH_REACTION_V8_MANIFEST.filter(item=>verified.has(item.id)).map(item=>[item.id,item.sha256]))
  const source='// Generated after exact MP4 SHA-256/size checks; no runtime provider URLs.\nexport const COACH_REACTION_V8_STAGED=Object.freeze('+JSON.stringify(flags)+')\n'
  await writeFile(manifestPath+'.staging',source);await rename(manifestPath+'.staging',manifestPath)
- log.log('HH_COACH_V8_STAGED '+verified.size+'/3 '+[...verified].join(','))
+ log.log('HH_COACH_V8_STAGED '+verified.size+'/'+COACH_REACTION_V8_MANIFEST.length+' '+[...verified].join(','))
  return flags
 }
 export async function prepareCoachV8(){
