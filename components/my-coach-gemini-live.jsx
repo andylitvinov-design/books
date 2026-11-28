@@ -1526,7 +1526,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // provider input or consent. A fresh session still uses the normal start cue.
     if(!recovery.continuing&&p.privateGreetingText){
       p.onPrivateGreeting?.()
-      r.privateGreeting=beginPrivateCoachSalutation({text:p.privateGreetingText,locale:p.locale,muted:p.outputMuted,
+      r.privateGreeting=beginPrivateCoachSalutation({text:p.privateGreetingText,entryRecall:p.privateGreetingText.length>100,locale:p.locale,muted:p.outputMuted,
         synthesis:window.speechSynthesis,Utterance:window.SpeechSynthesisUtterance,
         schedule:setTimeout,clear:clearTimeout})
     }
