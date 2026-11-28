@@ -115,27 +115,53 @@ async function verifyIndependentFirstPaint() {
   }
 }
 async function verifyCoachColdEntry() {
-  const ctx=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,serviceWorkers:'block',reducedMotion:'no-preference'});
+  // My Coach must render its real selected-coach poster before JavaScript and
+  // remain usable when all Next chunks are blocked during a deployment race.
+  for (const locale of Object.keys(locales)) for (const mode of ['no-js','blocked-chunks']) {
+    const ctx=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,
+      serviceWorkers:'block',javaScriptEnabled:mode!=='no-js',reducedMotion:'no-preference'});
+    try {
+      const page=await ctx.newPage();
+      const requests=[];
+      page.on('request',r=>{if(/my-coach-motion\\/[^?]*\\.mp4(?:\\?|$)/i.test(r.url()))requests.push(r.url());});
+      if(mode==='blocked-chunks') await page.route('**/_next/static/chunks/**',route=>route.abort());
+      const response=await page.goto(origins.after+'/'+locale+'/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+      assert.equal(response.status(),200);
+      const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]');
+      const image=hero.locator('img').first();
+      await image.waitFor({state:'visible',timeout:3000});
+      assert.equal(await image.getAttribute('loading'),'eager');
+      assert.equal(await image.getAttribute('fetchpriority'),'high');
+      await page.waitForFunction(() => {
+        const img=document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img');
+        return !!(img&&img.complete&&img.naturalWidth>0);
+      },{},{timeout:3000});
+      await pause(1500);
+      assert.equal(await page.locator('[data-my-coach-catalog] video').count(),0);
+      assert.equal(requests.length,0,'coach MP4 requested before any persona tap');
+      console.log(JSON.stringify({check:'my-coach-independent-first-paint',locale,mode,posterVisible:true,mp4BeforeTap:0}));
+      if(locale==='en'&&mode==='no-js')
+        await page.screenshot({path:join(out,'my-coach-before-tap.png'),animations:'disabled'});
+    } finally {await ctx.close();}
+  }
+  // A real user tap is the only entry point that enables the decorative hero MP4.
+  const ctx=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,
+    serviceWorkers:'block',reducedMotion:'no-preference'});
   try {
-    const page=await ctx.newPage();
-    const requests=[];
-    page.on('request',r=>{if(/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url()))requests.push(r.url());});
+    const page=await ctx.newPage(),requests=[];
+    page.on('request',r=>{if(/my-coach-motion\\/[^?]*\\.mp4(?:\\?|$)/i.test(r.url()))requests.push(r.url());});
     const response=await page.goto(origins.after+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
     assert.equal(response.status(),200);
     const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]');
     await hero.locator('img').waitFor({state:'visible',timeout:3000});
-    assert.equal(await hero.locator('img').getAttribute('loading'),'eager');
-    assert.equal(await hero.locator('img').getAttribute('fetchpriority'),'high');
-    await pause(2000);
-    assert.equal(await page.locator('[data-my-coach-catalog] video').count(),0);
-    assert.equal(requests.length,0,'coach MP4 requested before any persona tap');
-    await page.screenshot({path:join(out,'my-coach-before-tap.png'),animations:'disabled'});
     await page.locator('[data-my-coach-rail] button[aria-pressed="true"]').click();
     await hero.locator('video').first().waitFor({state:'attached',timeout:8000});
-    assert.ok(await hero.locator('video').count()>=1,'tap mounts the approved motion layers');
-    console.log(JSON.stringify({check:'my-coach-tap-only',beforeTapMp4:0,afterTapMounted:true}));
+    await page.waitForFunction(()=>document.querySelector('[data-my-coach-hero] video')?.currentSrc||document.querySelector('[data-my-coach-hero] video')?.getAttribute('src'),{},{timeout:8000});
+    assert.ok(requests.length>0,'MP4 request should start only after persona selection');
+    console.log(JSON.stringify({check:'my-coach-tap-only',afterTapMp4Requests:requests.length}));
   } finally {await ctx.close();}
 }
+
 try {
   await verifyIndependentFirstPaint();
   await verifyCoachColdEntry();

@@ -40,6 +40,7 @@ on:
       - 'tests/home-css-isolation.test.mjs'
       - 'scripts/measure-home-css-network.mjs'
       - 'scripts/report-home-mobile-compare.mjs'
+      - 'scripts/report-my-coach-mobile.mjs'
       - 'tests/home-mobile-compare.test.mjs'
       - 'scripts/verify-home-browser-parity.mjs'
       - 'scripts/home-audit-http2-proxy.mjs'
@@ -242,10 +243,27 @@ jobs:
             done
           done
           HH_HOME_AUDIT_TRANSPORT=h2 node scripts/report-home-mobile-compare.mjs artifacts/home-perf
+          # Measure the actual My Coach entry route separately; home-page scores
+          # are not a proxy for this much larger interactive catalog.
+          for pass in 1 2; do
+            for lang in en ru es; do
+              path="/$lang/my-coach"
+              for candidate in before after; do
+                origin="https://127.0.0.1:3498"
+                if [[ "$candidate" == after ]]; then origin="https://127.0.0.1:3499"; fi
+                echo "Lighthouse 13.6 My Coach: $candidate $lang pass=$pass (mobile simulated slow 4G)"
+                timeout 135s npx --yes lighthouse@13.6.0 "$origin$path" \
+                  --quiet --port=9222 --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu --ignore-certificate-errors" \
+                  --only-categories=performance --throttling-method=simulate \
+                  --output=json --output-path="artifacts/home-perf/$candidate-my-coach-$lang-$pass.json"
+              done
+            done
+          done
           # Separate applied network/CPU throttling, not a replacement for PSI.
           npm install --prefix "$RUNNER_TEMP/hh-home-browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.63.0
           HH_PLAYWRIGHT_MODULE="$RUNNER_TEMP/hh-home-browser/node_modules/playwright/index.mjs" \
             node scripts/verify-home-browser-parity.mjs artifacts/home-perf
+          node scripts/report-my-coach-mobile.mjs artifacts/home-perf
       - name: Save matched slow-4G evidence for first-screen release review
         if: always() && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')
         uses: actions/upload-artifact@v4
