@@ -858,3 +858,24 @@ test('Clarity mint keeps the persisted expiry and never retries ambiguous issuan
  assert.equal(attempts,1)
  assert.equal(pauses,0)
 })
+
+
+import {inspectScenarioDrift,appendScenarioDriftGuidance} from '../lib/coaching/coach-scenario-drift.mjs'
+test('advisory drift checks repeated questions and overload in EN RU ES without storing words or overriding boundaries',()=>{
+ for(const [q,a,multi] of [['What matters most to you?','I want more time with family.','What matters today? What will you do tomorrow?'],['Что для вас сейчас важно?','Я хочу больше времени для семьи.','Что для вас важно? Что вы сделаете завтра?'],['¿Qué es importante para ti?','Quiero tener más tiempo para mi familia.','¿Qué importa hoy? ¿Qué harás mañana?']]){
+  const turns=[{role:'assistant',content:q},{role:'user',content:a},{role:'assistant',content:q}]
+  const input={turns,conversationAct:'elaboration',previousAct:'elaboration'}
+  const review=inspectScenarioDrift(input)
+  assert.deepEqual(review.codes,['possible_repeated_question'])
+  assert.equal(review.authority,'advisory_only')
+  assert.ok(!JSON.stringify(review).includes(a))
+  for(const act of ["greeting","topic_shift","correction","question_to_coach","clarification_request","gratitude","negation","uncertainty","hesitation","option_reference","affirmation"])assert.deepEqual(inspectScenarioDrift({...input,conversationAct:act}).codes,[])
+  assert.deepEqual(inspectScenarioDrift({...input,previousAct:'negation'}).codes,[])
+  assert.deepEqual(inspectScenarioDrift({...input,turns:[...turns.slice(0,-1),{...turns.at(-1),interrupted:true}]}).codes,[])
+  assert.deepEqual(inspectScenarioDrift({...input,turns:[...turns.slice(0,-1),{role:'assistant',content:multi}],exitOffer:true}).codes,['possible_unsolicited_exit','question_overload'])
+  assert.match(appendScenarioDriftGuidance('Mandatory course cue.',review),/avoid repeating/)
+  assert.equal(appendScenarioDriftGuidance('x'.repeat(620),review),'x'.repeat(620))
+  assert.match(appendScenarioDriftGuidance('Mandatory course cue.',review),/^Mandatory course cue\./)
+ }
+ assert.match(load('lib/coaching/gemini-live-free.mjs'),/appendScenarioDriftGuidance\(opening\.completed/)
+})
