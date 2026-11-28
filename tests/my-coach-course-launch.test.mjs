@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLaunchNeighbor,courseLaunchPresentation} from '../lib/coach-course-launch.mjs'
-import {projectCourseSession,resolveSavedCoachSession,validBoundClarityStart} from '../lib/coach-course-session-progress.mjs'
+import {projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
@@ -194,4 +194,34 @@ test('only exact owner-verified untouched bound day can start without a saved dr
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return/)
  const catalog=read('components/app/clarity-run-catalog.jsx')
  assert.match(catalog,/day.status==='not_started'&&day.elapsedMs===0&&run.currentDay===day.day&&<Link[^>]*data-clarity-start-bound-day/)
+})
+
+test('primary CTA resumes matching conversation rather than history',()=>{
+ const topic='intro',item={id:'latest',courseSessionId:topic,personaId:'alex'}
+ const input={accountSaving:true,ready:true,topic,personaId:'alex',items:[{...item,id:'other',courseSessionId:'other'},item,{...item,id:'older'}],cursor:{before:'page'}}
+ assert.deepEqual(resolvePrimaryCoachEntry(input),{kind:'resume',item})
+ assert.equal(resolvePrimaryCoachEntry({...input,personaId:'mira'}).kind,'previousCoach')
+ assert.equal(resolvePrimaryCoachEntry({...input,items:[{...item,courseRunId:'other-run'}]}).kind,'choose')
+ assert.equal(resolvePrimaryCoachEntry({...input,ready:false}).kind,'lookup')
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ const action=gate.split('function choosePrimarySession(){')[1].split('function showTopics')[0]
+ assert.match(action,/onResumeSession\(mainEntry.item\)/)
+ assert.doesNotMatch(action,/scrollIntoView|resumePanel/)
+ assert.match(gate,/clarity-course\/runs/)
+ assert.doesNotMatch(gate,/appFetch\('clarity-course\/clock'/)
+})
+test('card reads actual minutes from exact independent enrollment',()=>{
+ const id='00000000-0000-4000-8000-000000000091'
+ const days=[1,2,3].map((day,i)=>({day,protocolId:'00000000-0000-4000-8000-00000000009'+(i+2),elapsedMs:day===1?420000:0,remainingMs:day===1?780000:1200000,status:day===1?'paused':'not_started'}))
+ const run={id,ordinal:1,access:'free',status:'in_progress',totalElapsedMs:420000,currentDay:1,days}
+ const card=projectClarityCard({runs:[run],hasMore:false})
+ assert.deepEqual(card,{runId:id,protocolId:days[0].protocolId,progress:{session:1,percent:35,complete:false}})
+ assert.deepEqual(projectClarityCard({run},id),card)
+ assert.equal(projectClarityCard({run},days[0].protocolId),null)
+ assert.equal(projectClarityCard({runs:[],hasMore:true}),null)
+ assert.equal(projectClarityCard({runs:[],hasMore:false}).progress.percent,0)
+ const draft={id:days[0].protocolId,courseSessionId:'clarity_day_1',courseRunId:id,personaId:'alex'}
+ const input={accountSaving:true,ready:true,topic:'intro',personaId:'alex',items:[draft]}
+ assert.deepEqual(resolvePrimaryCoachEntry(input,card),{kind:'resume',item:draft})
+ assert.deepEqual(resolvePrimaryCoachEntry({...input,items:[{...draft,courseRunId:'different'}]},card),{kind:'route',day:1,runId:id})
 })
