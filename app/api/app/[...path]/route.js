@@ -1311,7 +1311,12 @@ async function handle(request, { params }) {
       }
       if(body?.action==='turn'){
         await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
-        return json(await turnMyCoachAcquaintance(config,actor,body,{signal:request.signal,reserveModelCall:reserveCoachingFreeCall}))
+        const reserveAcquaintanceGroqCall=async()=>{
+          await consumeRate(config,{op:'my-coach-acquaintance-groq-actor-minute',actor:actor.id},4,60)
+          await consumeRate(config,{op:'my-coach-acquaintance-groq-actor-day',actor:actor.id},12,86400)
+          await consumeRate(config,{op:'my-coach-acquaintance-groq-global-day'},90,86400)
+        }
+        return json(await turnMyCoachAcquaintance(config,actor,body,{signal:request.signal,reserveModelCall:reserveAcquaintanceGroqCall}))
       }
       throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
     }
