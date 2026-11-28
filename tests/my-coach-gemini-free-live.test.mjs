@@ -924,3 +924,16 @@ test('off-stage question is a high-priority red signal and permitted course ques
  const direct=inspectScenarioDrift({turns:[],conversationAct:'question_to_coach',previousAct:'substantive_reply',offStageQuestion:true})
  assert.equal(direct.signal,'unknown')
 })
+
+test('Gemini Live has one compact Director-led coaching hierarchy and practical one-question method discipline',()=>{
+ const liveSource=load('lib/coaching/gemini-live-free.mjs')
+ assert.match(liveSource,/LIVE DIRECTOR CONTROL — one coach, one next move/)
+ assert.match(liveSource,/latest valid APPLICATION DIRECTOR CHECKPOINT is the single current steering instruction/)
+ assert.match(liveSource,/ask at most ONE relevant, non-repeated open question/)
+ assert.match(liveSource,/YELLOW, reconnect gently/)
+ assert.match(liveSource,/RED, make the repair the priority/)
+ assert.match(liveSource,/UNKNOWN means do not assume the previous turn was checked/)
+ assert.match(liveSource,/Never announce traffic-light colors/)
+ assert.match(liveSource,/client-led topic change may require a fresh agreement/)
+ assert.match(liveSource,/no model invocation, second fee, DB transcript/)
+})
