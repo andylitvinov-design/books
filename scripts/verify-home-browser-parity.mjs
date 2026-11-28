@@ -136,7 +136,7 @@ async function verifyCoachColdEntry() {
     try {
       const page=await ctx.newPage();
       const requests=[];
-      page.on('request',r=>{if(/my-coach-motion\\/[^?]*\\.mp4(?:\\?|$)/i.test(r.url()))requests.push(r.url());});
+      page.on('request',r=>{if(/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url()))requests.push(r.url());});
       if(mode==='blocked-chunks') await page.route('**/_next/static/chunks/**',route=>route.abort());
       const response=await page.goto(origins.after+locales[locale],{waitUntil:'domcontentloaded',timeout:30000});
       assert.equal(response.status(),200);
@@ -162,7 +162,7 @@ async function verifyCoachColdEntry() {
     serviceWorkers:'block',reducedMotion:'no-preference'});
   try {
     const page=await ctx.newPage(),requests=[];
-    page.on('request',r=>{if(/my-coach-motion\\/[^?]*\\.mp4(?:\\?|$)/i.test(r.url()))requests.push(r.url());});
+      page.on('request',r=>{if(/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url()))requests.push(r.url());});
     const response=await page.goto(origins.after+locales.en,{waitUntil:'domcontentloaded',timeout:30000});
     assert.equal(response.status(),200);
     const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]');
