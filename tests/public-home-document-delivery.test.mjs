@@ -46,7 +46,9 @@ test('the delivered document, policy and optional preload come from the same com
   assert.deepEqual(generateStaticParams(), [])
   const cwd = process.cwd(), previous = process.env.HH_COMPILED_PUBLIC_HOME_BUILD_ID
   const dir = await mkdtemp(join(tmpdir(), 'hh-public-document-'))
-  const response = locale => GET(undefined, { params: Promise.resolve({ locale }) })
+  const response = (locale, fields = {}) => GET(new Request('https://fixture.invalid/hh-public-document/'+locale, {
+    headers: {'x-hh-public-home-encoding': locale.endsWith('-gzip')?'gzip':'identity', ...fields}
+  }), { params: Promise.resolve({ locale }) })
   const policy = "default-src 'self'; script-src 'sha256-fixture' 'strict-dynamic'"
   const snapshot = { buildId: 'build-a', html: '<!DOCTYPE html><html lang="ru"><body>fixture</body></html>', policy, portrait: '/images/holistic-house/ali-inner-alchemist-hero.webp' }
   try {
@@ -59,13 +61,24 @@ test('the delivered document, policy and optional preload come from the same com
     assert.equal(await reply.text(), snapshot.html)
     assert.equal(reply.headers.get('content-security-policy'), policy)
     assert.match(reply.headers.get('link'), /ali-inner-alchemist-hero\.webp>; rel=preload/)
-    assert.match(reply.headers.get('cache-control'), /private, no-store/)
+    assert.equal(reply.headers.get('cache-control'), 'public, max-age=0, must-revalidate')
+    assert.equal(reply.headers.get('vercel-cdn-cache-control'), 'public, max-age=3600')
+    assert.equal(reply.headers.get('cdn-cache-control'), 'private, no-store')
     assert.doesNotMatch(reply.headers.get('cache-control'), /\bs-maxage=[1-9]/i)
     assert.equal(reply.headers.get('set-cookie'), null)
     assert.equal(reply.headers.get('content-encoding'), null)
     assert.match(reply.headers.get('vary'), /Accept-Encoding/)
     assert.match(reply.headers.get('vary'), /X-HH-Public-Home-Encoding/)
     assert.doesNotMatch(reply.headers.get('vary'), /(?:^|,\s*)Cookie(?:,|$)/i)
+    for(const fields of [
+      {cookie:'session=fixture'}, {authorization:'Bearer fixture'}, {rsc:'1'},
+      {'x-hh-public-home-encoding':'gzip'}, {'cache-control':'no-cache'}
+    ]) {
+      const excluded=await response('ru',fields)
+      assert.equal(excluded.status,307)
+      assert.match(excluded.headers.get('cache-control'),/private, no-store/)
+      assert.equal(excluded.headers.get('vercel-cdn-cache-control'),null)
+    }
     const encoded = await response('ru-gzip')
     assert.equal(encoded.headers.get('content-encoding'), 'gzip')
     assert.equal(gunzipSync(Buffer.from(await encoded.arrayBuffer())).toString(), snapshot.html)
@@ -93,7 +106,7 @@ test('the delivered document, policy and optional preload come from the same com
 })
 
 
-test('built canonical CSS delivery remains no-store and isolates cookie, authorization and router requests', {
+test('built canonical CSS delivery is edge-cacheable only for anonymous requests and isolates cookie, authorization and router requests', {
   skip: !process.env.HH_PUBLIC_HOME_TEST_ORIGIN,
 }, async () => {
   const origin=new URL(process.env.HH_PUBLIC_HOME_TEST_ORIGIN)
@@ -106,13 +119,16 @@ test('built canonical CSS delivery remains no-store and isolates cookie, authori
   const privateResponse=response=>{
     assert.match(response.headers.get('cache-control')||'',/no-store|private/i)
     assert.ok(!isHashDocument(response),'excluded request must not receive shared guest document')
+    assert.equal(response.headers.get('vercel-cdn-cache-control'),null)
     assert.doesNotMatch(response.headers.get('cache-control')||'',/\bs-maxage=[1-9]/i)
   }
   for(const path of ['/', '/ru', '/es']){
     const first=await request(path)
     assert.equal(first.status,200,path)
     assert.ok(isHashDocument(first),path+' guest hash CSP')
-    assert.match(first.headers.get('cache-control')||'',/private.*no-store|no-store.*private/i,path+' must retain private no-store')
+    assert.match(first.headers.get('cache-control')||'',/max-age=0.*must-revalidate/i,path+' browser revalidation')
+    assert.equal(first.headers.get('vercel-cdn-cache-control'),'public, max-age=3600')
+    assert.equal(first.headers.get('cdn-cache-control'),'private, no-store')
     assert.doesNotMatch(first.headers.get('cache-control')||'',/\bs-maxage=[1-9]/i)
     assert.equal(first.headers.get('set-cookie'),null)
     assert.doesNotMatch(first.headers.get('vary')||'',/(?:^|,\s*)Cookie(?:,|$)/i)
@@ -123,7 +139,8 @@ test('built canonical CSS delivery remains no-store and isolates cookie, authori
     const compressed=await request(path,{'accept-encoding':'gzip'})
     assert.equal(compressed.status,200,path+' gzip')
     assert.equal(compressed.headers.get('content-encoding'),'gzip',path+' gzip wire representation')
-    assert.match(compressed.headers.get('cache-control')||'',/private.*no-store|no-store.*private/i)
+    assert.equal(compressed.headers.get('vercel-cdn-cache-control'),'public, max-age=3600')
+    assert.equal(compressed.headers.get('cdn-cache-control'),'private, no-store')
     assert.equal(await compressed.text(),body)
     for(const headers of [
       {cookie:'hh_test_session=fixture'},

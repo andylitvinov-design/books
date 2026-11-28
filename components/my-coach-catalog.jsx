@@ -293,6 +293,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const [favorites, setFavorites] = useState([])
   const [favoritesReady, setFavoritesReady] = useState(false)
   const [selectedId, setSelectedId] = useState('mira')
+  // Cold catalog visits show the approved poster, never fetch reaction videos.
+  // Only a deliberate persona selection may start decorative hero motion.
+  const [motionRequestedId, setMotionRequestedId] = useState(null)
   const [selectedMethod,setSelectedMethod]=useState('')
   const [expandedId, setExpandedId] = useState(null)
   const [directoryMode, setDirectoryMode] = useState('all')
@@ -347,6 +350,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     pagePath: '/' + lang + '/services/imagery-therapy',
   })
   const choose = (id) => {
+    setMotionRequestedId(id)
     setExpandedId(open => open === id ? null : id)
     if (id !== selectedId) {
       setSelectedId(id)
@@ -400,7 +404,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         {directoryMode !== 'human' && <>
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
-            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" />
+            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" allowMotion={motionRequestedId === selected.id} />
           </div>
           <div className={heroStyles.stageGreeting}>
             <h2>{selectedName}</h2>
@@ -436,7 +440,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               : `/images/holistic-house/my-coach-motion/${id}-still.webp`
             return <button type="button" key={id} className={heroStyles.railCard}
               aria-pressed={selected.id === id}
-              onClick={() => { if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
+              onClick={() => { setMotionRequestedId(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
               <span className={heroStyles.railPortrait} data-persona={id} data-genie-roster-photo={id==='genie'?'webp':undefined} aria-hidden="true">
                 <picture>
                   <source media="(prefers-reduced-motion: reduce)" type={id==='caesar'?'image/svg+xml':'image/webp'}
@@ -585,7 +589,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             return <article key={persona.id} className={isSelected ? styles.cardSelected : styles.card}
               data-my-coach-card={persona.id}>
               <div className={styles.cardPortrait} data-persona={persona.id} aria-hidden="true">
-                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" />
+                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" allowMotion={false} />
                 <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
               </div>
               <div className={styles.cardBody}>

@@ -114,8 +114,30 @@ async function verifyIndependentFirstPaint() {
     }
   }
 }
+async function verifyCoachColdEntry() {
+  const ctx=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,serviceWorkers:'block',reducedMotion:'no-preference'});
+  try {
+    const page=await ctx.newPage();
+    const requests=[];
+    page.on('request',r=>{if(/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url()))requests.push(r.url());});
+    const response=await page.goto(origins.after+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+    assert.equal(response.status(),200);
+    const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]');
+    await hero.locator('img').waitFor({state:'visible',timeout:3000});
+    assert.equal(await hero.locator('img').getAttribute('loading'),'eager');
+    assert.equal(await hero.locator('img').getAttribute('fetchpriority'),'high');
+    await pause(2000);
+    assert.equal(await page.locator('[data-my-coach-catalog] video').count(),0);
+    assert.equal(requests.length,0,'coach MP4 requested before any persona tap');
+    await page.screenshot({path:join(out,'my-coach-before-tap.png'),animations:'disabled'});
+    await page.locator('[data-my-coach-rail] button[aria-pressed="true"]').click();
+    await hero.locator('video').waitFor({state:'attached',timeout:8000});
+    console.log(JSON.stringify({check:'my-coach-tap-only',beforeTapMp4:0,afterTapMounted:true}));
+  } finally {await ctx.close();}
+}
 try {
   await verifyIndependentFirstPaint();
+  await verifyCoachColdEntry();
   for (let pass=1;pass<=2;pass++) for (const locale of Object.keys(locales)) {
     const before=await sample('before',locale,pass), after=await sample('after',locale,pass);
     // Exact equality of lossless PNG output establishes pixel parity. Any
