@@ -95,7 +95,7 @@ test('production prepares legacy URLs from versioned files without recompressing
  assert.equal(proc.status, 0, proc.stderr)
  assert.match(proc.stdout, /SKIP_NON_PROD/)
  assert.match(proc.stdout, /HH_SAMIR_OPENING_POSTER genie-natural-(?:idle-v1|encourage-v2)\.mp4/)
- const poster = await sharp(readFileSync(new URL('../public/images/holistic-house/my-coach-motion/genie-natural-opening-v2.webp',import.meta.url))).metadata()
+ const poster = await sharp(readFileSync(new URL('../public/images/holistic-house/my-coach-motion/genie-calm-loop-poster.webp',import.meta.url))).metadata()
  assert.equal(poster.format, 'webp')
  assert.ok(poster.width > 0 && poster.height > 0)
 })
