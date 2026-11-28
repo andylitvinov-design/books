@@ -93,7 +93,7 @@ test('the delivered document, policy and optional preload come from the same com
     assert.equal(reply.status, 307)
     assert.equal(reply.headers.get('location'), '/ru/my-coach?full=1')
     assert.match(reply.headers.get('cache-control'), /no-store/)
-    assert.equal((await response('my-coach-en')).headers.get('location'), '/?full=1')
+    assert.equal((await response('my-coach-en')).headers.get('location'), '/en/my-coach?full=1')
     await writeFile('.home-documents/my-coach-es.json', 'invalid')
     assert.equal((await response('my-coach-es')).headers.get('location'), '/es/my-coach?full=1')
     assert.equal((await response('../other')).status, 404)
