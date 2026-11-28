@@ -25,6 +25,7 @@ import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
 import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
+import {readMyCoachAcquaintance,startMyCoachAcquaintance,turnMyCoachAcquaintance,reviewMyCoachAcquaintance,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
@@ -1290,6 +1291,26 @@ async function handle(request, { params }) {
         gemini_live_free:Boolean(geminiFreeLiveConfig(process.env)),
         gemini_live_reason:geminiFreeLiveUnavailableReason(process.env),
         live:false})
+    }
+    // Account-bound acquaintance; no generic course or Gemini Free path.
+    // Keep disabled until signed-in provider, storage and voice acceptance.
+    if(joined==='my-coach/acquaintance'){
+      if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+      if(method==='GET')return json(await readMyCoachAcquaintance(config,actor))
+      if(method!=='POST')throw new AppError('NOT_FOUND',404)
+      const body=await readBody(request,4096)
+      if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
+      if(body?.action==='review')return json(await reviewMyCoachAcquaintance(config,actor,body))
+      if(process.env.HH_COACH_ACQUAINTANCE_ENABLED!=='true')throw new AppError('MY_COACH_ACQUAINTANCE_UNAVAILABLE',503)
+      if(body?.action==='start'){
+        await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
+        return json(await startMyCoachAcquaintance(config,actor,body))
+      }
+      if(body?.action==='turn'){
+        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
+        return json(await turnMyCoachAcquaintance(config,actor,body,{signal:request.signal,reserveModelCall:reserveCoachingFreeCall}))
+      }
+      throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
     }
     if (joined === 'my-coach/turn') {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
