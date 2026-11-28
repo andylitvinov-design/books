@@ -14,7 +14,7 @@ function select(pathname = '/', fields = {}, method = 'GET', search = '') {
 }
 
 test('only canonical anonymous document navigations qualify for shared home HTML', () => {
-  for (const [path, locale] of [['/en/my-coach', 'en'], ['/ru/my-coach', 'ru'], ['/es/my-coach', 'es']) {
+  for (const [path, locale] of [['/en/my-coach', 'en'], ['/ru/my-coach', 'ru'], ['/es/my-coach', 'es']]) {
     assert.equal(select(path, { accept: 'text/html,application/xhtml+xml,*/*;q=0.8', 'sec-fetch-dest': 'document', 'sec-fetch-mode': 'navigate' }), locale)
     assert.equal(select(path, { accept: '*/*' }, 'HEAD'), locale)
     assert.equal(select(path, { 'cache-control': 'max-age=0' }), locale)
