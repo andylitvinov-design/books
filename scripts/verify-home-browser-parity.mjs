@@ -131,7 +131,8 @@ async function verifyCoachColdEntry() {
     assert.equal(requests.length,0,'coach MP4 requested before any persona tap');
     await page.screenshot({path:join(out,'my-coach-before-tap.png'),animations:'disabled'});
     await page.locator('[data-my-coach-rail] button[aria-pressed="true"]').click();
-    await hero.locator('video').waitFor({state:'attached',timeout:8000});
+    await hero.locator('video').first().waitFor({state:'attached',timeout:8000});
+    assert.ok(await hero.locator('video').count()>=1,'tap mounts the approved motion layers');
     console.log(JSON.stringify({check:'my-coach-tap-only',beforeTapMp4:0,afterTapMounted:true}));
   } finally {await ctx.close();}
 }
