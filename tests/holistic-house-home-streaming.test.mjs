@@ -23,7 +23,7 @@ test("the real selected-coach page is SSR visible with one H1 and the approved p
   assert.match(catalog,/data-my-coach-hero=\{selected.id\}/);
   assert.match(catalog,/data-my-coach-rail/);
   assert.match(catalog,/data-my-coach-deferred/);
-  assert.match(read("components/my-coach-motion-media.jsx"),/context === 'hero' && poster \? <link rel="preload" as="image"/);
+  assert.match(read("components/my-coach-motion-media.jsx"),/context === "hero" && poster \? <link rel="preload" as="image"/);
 });
 
 test("public HTML caching admits only canonical anonymous My Coach navigations", () => {
