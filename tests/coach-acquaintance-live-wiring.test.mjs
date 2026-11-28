@@ -8,7 +8,7 @@ test('the greeting CTA is shown only after Play and leaves the existing lower co
  const styles=await read('components/my-coach-greeting-gate.module.css')
  assert.match(source,/greetingStarted&&acquaintanceOffered&&/)
  assert.match(source,/data-coach-acquaintance-start/)
- assert.match(source,/Let’s chat/)
+ assert.match(source,/Let’s chat (3 min)/)
  assert.match(source,/<Play size=\{18\} fill="currentColor"/)
  assert.ok(source.indexOf('data-coach-acquaintance-start') < source.indexOf('data-coach-greeting-course-start'),'acquaintance CTA must precede Start Course')
  assert.match(source,/Start Course/)
@@ -38,7 +38,7 @@ test('acquaintance is a separate authenticated flow and never aliases the expres
 test('voice replies use the existing locked persona voice and separately consented Gemini Free TTS',async()=>{
  const panel=await read('components/my-coach-acquaintance-panel.jsx')
  const speech=await read('components/my-coach-speech-loop.jsx')
- assert.match(panel,/title:'Let’s chat'/)
+ assert.match(panel,/title:'Let’s chat (3 min)'/)
  const tts=await read('app/api/app/my-coach/voice/synthesize/route.js')
  assert.match(panel,/MyCoachSpeechLoop/)
  assert.match(panel,/enabled=\{Boolean\(live\)\}/)
