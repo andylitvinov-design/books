@@ -261,9 +261,11 @@ try{
           await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
           assert.ok(!(await page.content()).includes(title),
             'Retired Home intro must not leak a published admin title: '+locale)
-          // The approved dialogue-first Home has no legacy testimonial gallery.
-          // Keep testing the real published home and the withdrawn video gate.
-          await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1);
+          // The canonical public entry is My Coach, not the retired Home intro.
+          // Published legacy Home video records must stay absent from this page.
+          await expect(page.locator('[data-my-coach-catalog]')).toHaveCount(1);
+          await expect(page.locator('[data-my-coach-catalog] h1')).toHaveText('My Coach');
+          await expect(page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"] img')).toBeVisible();
           await expect(page.locator('[data-personal-testimonials="home"]')).toHaveCount(0);
           continue
         }
