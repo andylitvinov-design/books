@@ -864,7 +864,7 @@ import {inspectScenarioDrift,appendScenarioDriftGuidance} from '../lib/coaching/
 test('advisory drift checks repeated questions and overload in EN RU ES without storing words or overriding boundaries',()=>{
  for(const [q,a,multi] of [['What matters most to you?','I want more time with family.','What matters today? What will you do tomorrow?'],['Что для вас сейчас важно?','Я хочу больше времени для семьи.','Что для вас важно? Что вы сделаете завтра?'],['¿Qué es importante para ti?','Quiero tener más tiempo para mi familia.','¿Qué importa hoy? ¿Qué harás mañana?']]){
   const turns=[{role:'assistant',content:q},{role:'user',content:a},{role:'assistant',content:q}]
-  const input={turns,conversationAct:'elaboration',previousAct:'elaboration'}
+  const input={turns,conversationAct:'substantive_reply',previousAct:'substantive_reply'}
   const review=inspectScenarioDrift(input)
   assert.deepEqual(review.codes,['possible_repeated_question'])
   assert.equal(review.authority,'advisory_only')
