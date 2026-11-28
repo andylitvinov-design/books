@@ -94,7 +94,7 @@ function CourseProgress({progress,lang}){
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({personaId,locale='en',name,methodId,onStart,accountSaving=false,accountId=null,entryPending=false,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume}){
+export default function MyCoachGreetingGate({acquaintanceAvailable=false,personaId,locale='en',name,methodId,onStart,accountSaving=false,accountId=null,entryPending=false,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume}){
  const lang=words[locale]?locale:'en',t=words[lang]
  const router=useRouter(),query=useSearchParams()
  const persona=getCoachPersona(personaId)
@@ -111,7 +111,7 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
  const entryLabel=entry=>entry.kind==='new'?ui.start:ui.resume
  const [expanded,setExpanded]=useState(false)
  const [acquaintanceOpen,setAcquaintanceOpen]=useState(false)
- const acquaintanceOffered=process.env.NEXT_PUBLIC_HH_COACH_ACQUAINTANCE_ENABLED==='true'&&Boolean(accountId)&&accountSaving&&!clarityDay&&!courseRunId
+ const acquaintanceOffered=acquaintanceAvailable&&process.env.NEXT_PUBLIC_HH_COACH_ACQUAINTANCE_ENABLED==='true'&&Boolean(accountId)&&accountSaving&&!clarityDay&&!courseRunId
  const [dialogMode,setDialogMode]=useState('sessions')
  const [time,setTime]=useState(0),[duration,setDuration]=useState(null),[muted,setMuted]=useState(false)
  const muteRef=useRef(false),detachAudio=useRef(()=>{})
@@ -119,6 +119,8 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
  const [phase,setPhase]=useState('preview')
  const [greetingStarted,setGreetingStarted]=useState(false)
  const [error,setError]=useState('')
+ // Only an explicit Play or Replay gesture can produce a greeting media error.
+ const acquaintanceReady=acquaintanceOffered&&(greetingStarted||Boolean(error))
  const [expandedGroup,setExpandedGroup]=useState(null)
  const topicDialog=useRef(null)
  const topicTrigger=useRef(null)
@@ -264,7 +266,7 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
  }
  const label=name||localCoachText(persona?.name,lang)||''
  function openAcquaintance(){
-   if(!acquaintanceOffered||entryPending||gate.busy)return
+   if(!acquaintanceReady||entryPending||gate.busy)return
    audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
    setAudioActive(false);setPhase('preview');setGreetingStarted(false);setExpanded(false);setAcquaintanceOpen(true)
  }
@@ -289,8 +291,8 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
        </div>
        <div className={styles.overlay}>
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
-         <div className={styles.ctaArea} data-coach-greeting-cta-slot data-ready={greetingStarted?'true':'false'}>
-           {greetingStarted&&acquaintanceOffered&&<button type="button" className={styles.acquaintanceAction} data-coach-acquaintance-start disabled={entryPending||gate.busy} onClick={openAcquaintance}><Play size={18} fill="currentColor" aria-hidden="true"/><span>{({ru:'Поговорим! (3 минуты)',en:'Let’s chat (3 min)',es:'Hablemos (3 min)'})[lang]}</span></button>}
+         <div className={styles.ctaArea} data-coach-greeting-cta-slot data-ready={greetingStarted||acquaintanceReady?'true':'false'}>
+           {acquaintanceReady&&<button type="button" className={styles.acquaintanceAction} data-coach-acquaintance-start disabled={entryPending||gate.busy} onClick={openAcquaintance}><Play size={18} fill="currentColor" aria-hidden="true"/><span>{({ru:'Поговорим! (3 минуты)',en:'Let’s chat (3 min)',es:'Hablemos (3 min)'})[lang]}</span></button>}
            {greetingStarted&&((clarityDay||courseRunId||readyTopic)?<button type="button" className={styles.mainAction} disabled={entryPending||gate.busy||Boolean(courseRunId&&!accountSaving)} onClick={choosePrimarySession}><Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong>{entryLabel(mainEntry)}</strong>{clarityDay&&<small>{CLARITY_COURSE_GROUP.sessions[clarityDay-1]?.title[lang]}</small>}{clarityDay&&<CourseProgress progress={displayProgress} lang={lang}/>}</span><ChevronRight size={23}/></button>:course.available&&program==='clarity'?(progress?.complete&&card?.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(card.runId)} className={styles.mainAction} prefetch={false}><BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/></Link>:progress?.complete?<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>
              <BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
            </ClarityStartLink>:<button type="button" className={styles.mainAction} data-coach-greeting-live-start disabled={gate.busy||entryPending} onClick={choosePrimarySession}>

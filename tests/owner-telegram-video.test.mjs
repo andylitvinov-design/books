@@ -541,7 +541,7 @@ test('Vercel installs pinned FFmpeg and ships its binary with the private Dot we
  assert.equal(pkg.allowScripts?.['ffmpeg-static@5.3.0'],true)
  assert.match(pkg.scripts.prebuild,/node scripts\/ensure-owner-video-renderer\.mjs/)
  const nextConfig=readFileSync(new URL('../next.config.ts',import.meta.url),'utf8')
- assert.match(nextConfig,/serverExternalPackages:\s*\[["']ffmpeg-static["']\]/)
+ assert.match(nextConfig.match(/serverExternalPackages:\s*\[([^\]]+)\]/)?.[1] || '', /["']ffmpeg-static["']/)
  assert.match(nextConfig,/notification-channels\/telegram\/webhook/)
  const workflow=readFileSync(new URL('../.github/workflows/hh-owner-telegram-video.yml',import.meta.url),'utf8')
  assert.match(workflow,/ensure-owner-video-renderer\.mjs --verify-trace/)

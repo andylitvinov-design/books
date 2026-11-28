@@ -25,7 +25,7 @@ import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
 import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
-import {readMyCoachAcquaintance,startMyCoachAcquaintance,turnMyCoachAcquaintance,reviewMyCoachAcquaintance,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {readMyCoachAcquaintance,startMyCoachAcquaintance,turnMyCoachAcquaintance,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
@@ -1297,13 +1297,14 @@ async function handle(request, { params }) {
       if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
       if(method==='GET')return json(await readMyCoachAcquaintance(config,actor))
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
-      const body=await readBody(request,4096)
+      const body=await readBody(request,860000)
       if(body?.action==='consent'){
         const consentInput={operationId:body.operationId,expectedRevision:body.expectedRevision,values:body.values}
         return json(await updateClientMemoryConsent(config,actor,consentInput))
       }
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
-      if(body?.action==='review')return json(await reviewMyCoachAcquaintance(config,actor,body))
+      if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
+      if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
       if(process.env.HH_COACH_ACQUAINTANCE_ENABLED!=='true')throw new AppError('MY_COACH_ACQUAINTANCE_UNAVAILABLE',503)
       if(body?.action==='start'){
         await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
@@ -1311,12 +1312,12 @@ async function handle(request, { params }) {
       }
       if(body?.action==='turn'){
         await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
-        const reserveAcquaintanceGroqCall=async()=>{
-          await consumeRate(config,{op:'my-coach-acquaintance-groq-actor-minute',actor:actor.id},4,60)
-          await consumeRate(config,{op:'my-coach-acquaintance-groq-actor-day',actor:actor.id},12,86400)
-          await consumeRate(config,{op:'my-coach-acquaintance-groq-global-day'},90,86400)
-        }
-        return json(await turnMyCoachAcquaintance(config,actor,body,{signal:request.signal,reserveModelCall:reserveAcquaintanceGroqCall}))
+        const reserveAcquaintanceGeminiLiveCall=()=>consumeRateBatch(config,[
+          {bucket:{op:'my-coach-acquaintance-gemini-live-actor-minute',actor:actor.id},limit:4,seconds:60},
+          {bucket:{op:'my-coach-acquaintance-gemini-live-actor-day',actor:actor.id},limit:12,seconds:86400},
+          {bucket:{op:'my-coach-acquaintance-gemini-live-global-day'},limit:90,seconds:86400},
+        ])
+        return json(await turnMyCoachAcquaintance(config,actor,body,{signal:request.signal,reserveModelCall:reserveAcquaintanceGeminiLiveCall}))
       }
       throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
     }

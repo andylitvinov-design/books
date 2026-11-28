@@ -84,9 +84,9 @@ test('a clear answer requires exact evidence, stays provisional until client rev
 })
 test('mismatch and partial answers keep the same question open for one clarification only',()=>{
  const p=createAcquaintanceSessionProtocol({protocolId:'encounter-3',startedAt:1000,locale:'en'})
- const issued=issueAcquaintanceProtocolQuestion(p,{questionId:'Q07',assistantTurnId:'assistant-1',issuedAt:50000})
+ const issued=issueAcquaintanceProtocolQuestion(p,{questionId:'Q07',assistantTurnId:'assistant-1',issuedAt:57000})
  const first=checkAcquaintanceProtocolAnswer(issued,{turnId:'client-1',questionId:'Q07',field:'priorities',answer:'Maybe, I am not sure yet.',check:{questionId:'Q07',field:'priorities',status:'ambiguous',confidence:'low',evidenceQuote:'',normalizedValue:'',clarificationQuestion:'Could you say a little more about what feels important?'},
-  at:55000})
+  at:59000})
  assert.equal(first.currentQuestion.status,'needs_clarification')
  assert.equal(first.currentQuestion.questionId,'Q07')
  const second=checkAcquaintanceProtocolAnswer(first,{turnId:'client-2',questionId:'Q07',field:'priorities',answer:'I still cannot say.',check:{questionId:'Q07',field:'priorities',status:'ambiguous',confidence:'low',evidenceQuote:'',normalizedValue:'',clarificationQuestion:'Could you say a little more?'},
@@ -97,9 +97,9 @@ test('mismatch and partial answers keep the same question open for one clarifica
 })
 test('mismatched question ID or unsupported answer quote can never be recorded as verified',()=>{
  const p=createAcquaintanceSessionProtocol({protocolId:'encounter-4',startedAt:1000,locale:'en'})
- const issued=issueAcquaintanceProtocolQuestion(p,{questionId:'Q07',assistantTurnId:'assistant-1',issuedAt:50000})
- assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{turnId:'client-1',questionId:'Q08',field:'self_description',answer:'Family matters',check:{questionId:'Q08',field:'self_description',status:'matched',confidence:'high',evidenceQuote:'Family matters',normalizedValue:'Family matters'},at:51000}),/QUESTION_MISMATCH/)
- assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{turnId:'client-1',questionId:'Q07',field:'priorities',answer:'Family matters',check:{questionId:'Q07',field:'priorities',status:'matched',confidence:'high',evidenceQuote:'My career',normalizedValue:'My career'},at:51000}),/EVIDENCE_INVALID/)
+ const issued=issueAcquaintanceProtocolQuestion(p,{questionId:'Q07',assistantTurnId:'assistant-1',issuedAt:57000})
+ assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{turnId:'client-1',questionId:'Q08',field:'self_description',answer:'Family matters',check:{questionId:'Q08',field:'self_description',status:'matched',confidence:'high',evidenceQuote:'Family matters',normalizedValue:'Family matters'},at:58000}),/QUESTION_MISMATCH/)
+ assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{turnId:'client-1',questionId:'Q07',field:'priorities',answer:'Family matters',check:{questionId:'Q07',field:'priorities',status:'matched',confidence:'high',evidenceQuote:'My career',normalizedValue:'My career'},at:58000}),/EVIDENCE_INVALID/)
 })
 test('stages advance on the server clock and stage six never issues a question',()=>{
  const p=createAcquaintanceSessionProtocol({protocolId:'encounter-5',startedAt:1000,locale:'ru'})
@@ -112,9 +112,51 @@ test('stages advance on the server clock and stage six never issues a question',
 })
 test('unselected verified answers remain session-only, not in the shared profile',()=>{
  const p=createAcquaintanceSessionProtocol({protocolId:'encounter-6',startedAt:1000,locale:'en'})
- const issued=issueAcquaintanceProtocolQuestion(p,{questionId:'Q07',assistantTurnId:'assistant-1',issuedAt:50000})
- const checked=checkAcquaintanceProtocolAnswer(issued,{turnId:'client-1',questionId:'Q07',field:'priorities',answer:'I want more time with my family',check:{questionId:'Q07',field:'priorities',status:'matched',confidence:'high',evidenceQuote:'I want more time with my family',normalizedValue:'I want more time with my family'},at:55000})
+ const issued=issueAcquaintanceProtocolQuestion(p,{questionId:'Q07',assistantTurnId:'assistant-1',issuedAt:57000})
+ const checked=checkAcquaintanceProtocolAnswer(issued,{turnId:'client-1',questionId:'Q07',field:'priorities',answer:'I want more time with my family',check:{questionId:'Q07',field:'priorities',status:'matched',confidence:'high',evidenceQuote:'I want more time with my family',normalizedValue:'I want more time with my family'},at:59000})
  const reviewed=markAcquaintanceProtocolReview(checked,{notSharedTurnIds:['client-1']})
  assert.equal(reviewed.answers[0].status,'not_shared_by_client')
  assert.equal(projectAcquaintanceProfile(null,{shareApproved:true,allowedFields:['priorities']}).length,0)
+})
+
+test('versioned stage boundaries preserve pre-v4 encounters while new encounters use the approved timing',()=>{
+ const current=createAcquaintanceSessionProtocol({protocolId:'new-session',startedAt:1000})
+ assert.deepEqual(acquaintanceScenario('en').stages.map(s=>s.start),[0,25,55,85,115,145])
+ const {scenarioVersion,...legacy}=current
+ assert.equal(scenarioVersion,'hh-coach-acquaintance-v4')
+ assert.equal(advanceAcquaintanceProtocolStage(legacy,51000).activeStageId,'priorities')
+ assert.equal(advanceAcquaintanceProtocolStage(current,51000).activeStageId,'continuity')
+})
+
+test('compact encrypted-envelope payload round-trips retained histories and reads existing plain subrecords',async()=>{
+ const {packAcquaintanceRecord,unpackAcquaintanceRecord}=await import('../lib/app/my-coach-acquaintance-codec.mjs')
+ const small={schema:'hh-acquaintance-store-v1',encounter:null}
+ assert.deepEqual(unpackAcquaintanceRecord(small),small)
+ const record={...small,fields:Array.from({length:70},(_,i)=>({id:i,value:'synthetic sample '.repeat(100)}))}
+ const packed=packAcquaintanceRecord(record)
+ assert.ok(packed.encoding);assert.equal(typeof packed.data,'string')
+ assert.deepEqual(unpackAcquaintanceRecord(packed),record)
+ assert.throws(()=>unpackAcquaintanceRecord({...packed,data:'bad'}))
+ assert.throws(()=>packAcquaintanceRecord({...small,tooLarge:'x'.repeat(524289)}))
+})
+
+test('field correction history is bounded, traces owner and encounter revisions, and is purged when cleared',()=>{
+ let profile=null
+ for(let n=1;n<=7;n++){
+  const value='Private revision '+n
+  profile=applyReviewedAcquaintance(profile,review({expectedRevision:n-1,sourceKind:n%2?'owner_edit':'client_reviewed_encounter',
+   protocolId:'shared',encounterId:n%2?null:'session-'+n,coachId:n%2?null:'max',consentRevision:2,
+   changes:[{field:'support_preferences',status:'confirmed',value,quote:value,turnId:'turn-'+n}]}))
+ }
+ const current=profile.fields.support_preferences
+ assert.equal(current.revision,7)
+ assert.deepEqual(current.history.map(x=>x.revision),[6,5,4,3])
+ assert.deepEqual(current.history.slice(0,2).map(x=>[x.sourceKind,x.coachId,x.encounterId]),[
+  ['client_reviewed_encounter','max','session-6'],['owner_edit',null,null]])
+ assert.ok(!JSON.stringify(current.history).includes('Private revision'))
+ assert.throws(()=>applyReviewedAcquaintance(profile,review({expectedRevision:6})),/REVISION_CONFLICT/)
+ const cleared=applyReviewedAcquaintance(profile,review({expectedRevision:7,changes:[{field:'support_preferences',
+  status:'cleared',value:'',quote:'owner_removed_field',turnId:'removed'}]}))
+ assert.deepEqual(cleared.fields.support_preferences.history,[])
+ assert.ok(!JSON.stringify(cleared).includes('Private revision'))
 })
