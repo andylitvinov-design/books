@@ -1299,7 +1299,7 @@ async function handle(request, { params }) {
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,4096)
       if(body?.action==='consent'){
-        const {action:ignored,...consentInput}=body
+        const consentInput={operationId:body.operationId,expectedRevision:body.expectedRevision,values:body.values}
         return json(await updateClientMemoryConsent(config,actor,consentInput))
       }
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
