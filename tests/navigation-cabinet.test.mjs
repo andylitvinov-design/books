@@ -67,9 +67,9 @@ test('the root and localized routes preserve locale while opening My Coach', asy
   assert.ok(page.includes('redirect(') && page.includes('/my-coach'));
   assert.ok(page.includes('key === "lang"'));
   assert.ok(russianPage.includes('redirect("/ru/my-coach")'));
-  assert.match(metadata, /Personal Sessions in Toronto & Online \\| Holistic House/);
-  assert.match(metadata, /Личные консультации в Торонто и онлайн \\| Holistic House/);
-  assert.match(metadata, /languages: \\{ en: "\\/", ru: "\\/ru", es: "\\/es", "x-default": "\\/" \\}/);
+  assert.ok(metadata.includes("Personal Sessions in Toronto & Online | Holistic House"));
+  assert.ok(metadata.includes("Личные консультации в Торонто и онлайн | Holistic House"));
+  assert.ok(metadata.includes('languages: { en: "/", ru: "/ru", es: "/es", "x-default": "/" }'));
 });
 
 test('mobile navigation keeps seven usable shared destinations and reserves space for forms', async () => {
@@ -270,16 +270,16 @@ test('My Coach is the public site entry while private Profile navigation is unch
   ]);
   assert.ok(root.includes('redirect(') && root.includes('/my-coach'));
   assert.ok(spanishHome.includes('redirect("/es/my-coach")'));
-  assert.match(hub, /<SiteNavigation locale=\\{selected\\} compact \\/>/);
-  assert.match(nav, /<SiteSearch locale=\\{activeLocale\\} pathname=\\{pathname\\} \\/>/);
+  assert.ok(hub.includes("<SiteNavigation locale={selected} compact />"));
+  assert.ok(nav.includes("<SiteSearch locale={activeLocale} pathname={pathname} />"));
   assert.match(nav, /<details className="site-main-menu"/);
-  assert.match(workspace, /target\\.closest\\('\\[data-profile-chrome-navigation\\]'\\)/);
-  assert.match(header, /<SiteNavigation locale=\\{locale\\}/);
-  assert.match(nav, /\\['energy', 'love', 'business'\\]\\.includes\\(item\\.id\\)/);
+  assert.ok(workspace.includes("target.closest('[data-profile-chrome-navigation]')"));
+  assert.ok(header.includes("<SiteNavigation locale={locale}"));
+  assert.ok(nav.includes("['energy', 'love', 'business'].includes(item.id)"));
   assert.match(nav, /site-nav-free-entry/);
   assert.match(nav, /site-nav-about-entry/);
   const space = await readFile('components/home-personal-space.tsx', 'utf8');
-  assert.match(nav, /HomePersonalSpaceNavEntry locale=\\{activeLocale\\}/);
+  assert.ok(nav.includes("HomePersonalSpaceNavEntry locale={activeLocale}"));
   assert.match(space, /className="site-cabinet-entry"/);
   assert.match(space, /data-nav-item="cabinet"/);
   assert.match(space, /aria-haspopup="dialog"/);
