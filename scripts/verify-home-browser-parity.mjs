@@ -113,11 +113,14 @@ async function verifyIndependentFirstPaint() {
         const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"] img').first();
         await hero.waitFor({state:'visible',timeout:3000});
         await page.waitForFunction(()=>{const img=document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img');return !!(img&&img.complete&&img.naturalWidth>0);},{},{timeout:3000});
-        const result=await page.evaluate(()=>({ sinceHtml:performance.now()-performance.getEntriesByType('navigation')[0].responseEnd,
+        const result=await page.evaluate(()=>({ navigationMs:performance.now(),
+          sinceHtml:performance.now()-performance.getEntriesByType('navigation')[0].responseEnd,
           splash:[...document.querySelectorAll('[class*="holistic-house-loading-scene_scene"]')].some(el=>el.getClientRects().length>0),
           headings:document.querySelectorAll('h1').length,
           hiddenAncestor:!!document.querySelector('[data-my-coach-catalog]')?.closest('[hidden]') }));
-        assert.ok(result.sinceHtml<=3000,JSON.stringify(result));
+        // The owner's 3-second promise is measured from navigation start,
+        // not merely from responseEnd (which would hide network/server delay).
+        assert.ok(result.navigationMs<=3000,JSON.stringify(result));
         assert.equal(result.splash,false);
         assert.equal(result.hiddenAncestor,false);
         assert.equal(result.headings,1);
