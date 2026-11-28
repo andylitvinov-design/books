@@ -623,3 +623,28 @@ test('V8 restoration requires exact staged digests and complete Merlin primary p
  const {validV8Bytes}=await import('../scripts/prepare-coach-reaction-v8.mjs')
  assert.equal(validV8Bytes(Buffer.alloc(20),COACH_REACTION_V8_MANIFEST[0]),false)
 })
+
+test('V9 restores Alex interest and Harry recognition without replacing their original greeting bytes',async()=>{
+ const {COACH_REACTION_V8_MANIFEST}=await import('../lib/coaching/coach-reaction-v8-manifest.mjs')
+ const {withStagedV8Reactions}=await import('../lib/coaching/coach-reaction-v8.mjs')
+ const flags=Object.fromEntries(COACH_REACTION_V8_MANIFEST.map(x=>[x.id,x.sha256]))
+ for(const [coach,id,role] of [['alex','ALX-02','interest'],['harry','HAR-03A','greeting']]){
+  const source=releasedReactionMedia(coach,REACTION_V4_RELEASED,'primary')
+  const screened=qualityScreenedReactionMedia(source)
+  const original=source.blocks.find(b=>b.id===id)
+  assert.ok(original)
+  assert.equal(withStagedV8Reactions(screened,{}),screened)
+  const updated=withStagedV8Reactions(screened,flags)
+  const restored=updated.blocks.find(b=>b.id===id)
+  assert.equal(restored.revision,'exact-v9')
+  assert.equal(restored.anchorHash,original.anchorHash)
+  assert.notEqual(restored.sha256,original.sha256)
+  assert.match(restored.src,/exact-v9\.mp4$/)
+  assert.equal(restored.duration,126/24)
+  assert.ok(updated.heldBlocks.includes(original))
+  assert.equal(chooseCoachReaction(coach,{kind:role,speaker:'none'},updated.blocks.map(b=>b.id),[],{group:'primary'}).id,id)
+  assert.equal(withStagedV8Reactions(screened,{[id]:'bad'}),screened)
+  assert.equal(withStagedV8Reactions({...screened,group:'alternate'},flags).blocks,screened.blocks)
+  assert.ok(coachPresentationOpening(coach).videoBlob)
+ }
+})
