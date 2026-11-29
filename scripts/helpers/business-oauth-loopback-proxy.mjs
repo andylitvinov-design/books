@@ -22,8 +22,9 @@ export function asLoopback(raw,authOrigin){
  assert.equal(url.pathname,'/auth/v1/authorize')
  return new URL(url.pathname+url.search,auth.origin).toString()
 }
-export async function installOAuthLoopbackBridge(context,{appOrigin,authOrigin,actor='a'}){
+export async function installOAuthLoopbackBridge(context,{appOrigin,authOrigin,actor='a',clientNumber=1}){
  assert.ok(['a','b'].includes(actor))
+ assert.ok(Number.isInteger(clientNumber)&&clientNumber>=1&&clientNumber<=254)
  const app=new URL(appOrigin)
  assert.equal(app.protocol,'http:')
  assert.ok(['localhost','127.0.0.1'].includes(app.hostname)&&app.port)
@@ -44,7 +45,8 @@ export async function installOAuthLoopbackBridge(context,{appOrigin,authOrigin,a
   await route.fulfill({status:200,contentType:'text/html',body:`<!doctype html><script>location.replace(${JSON.stringify(callback.toString())})</script>`})
  })
  await context.route(app.origin+'/api/app/auth/start',async route=>{
-  const response=await route.fetch()
+  // Distinct synthetic clients exercise the real per-IP limit without exhausting it.
+  const response=await route.fetch({headers:{...route.request().headers(),'x-forwarded-for':`192.0.2.${clientNumber}`}})
   if(!response.ok())return route.fulfill({response})
   const body=await response.json()
   body.redirectUrl=asSyntheticHttps(body.redirectUrl,authOrigin)
