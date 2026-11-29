@@ -143,3 +143,24 @@ assert.equal(clock.sample(63000),427)
 assert.ok(ui.includes('if(!recallRequested&&'))
 assert.ok(ui.includes("stage:'memory',requestedSavedContext:true"))
 assert.ok(ui.includes('recallRequestRef.current!==controller'))
+
+// Returning greeting speaks only the approved reviewed anchor, never a draft.
+import {coachReturningEntryRecall} from '../lib/coaching/coach-private-recall.mjs'
+{
+ const owner='test-owner',provider='groq'
+ const identity={owner,status:'ready',entryMemoryEnabled:true,entryContext:{kind:'next_step',value:'Walk'}}
+ const grant={owner,provider,status:'ready',reviewedEntry:{provenance:'client_reviewed_dialogue',date:'2026-11-25',topic:'Work',clientNextStep:'Walk'}}
+ const input={identity,grant,owner,provider}
+ for(const locale of ['ru','en','es']){
+   const speech=coachReturningEntryRecall(input,locale)
+   assert.ok(speech.includes('Work')&&speech.includes('Walk'))
+   assert.ok(!speech.includes('?'))
+ }
+ for(const change of [{owner:'other'},{provider:'gemini_free'},{grant:null},{paused:true},{identity:{...identity,entryMemoryEnabled:false}},{identity:{...identity,entryContext:{kind:'next_step',value:'Different'}}},{grant:{...grant,reviewedEntry:{...grant.reviewedEntry,provenance:'client_autosaved_unreviewed_draft'}}}])assert.equal(coachReturningEntryRecall({...input,...change}), '')
+ assert.equal(coachReturningEntryRecall({...input,identity:{...identity,entryContext:{kind:'none'}}}), '')
+ assert.match(coachReturningEntryRecall({...input,grant:null,identity:{...identity,entryContext:{kind:'unfinished'}}},'ru'),/незавершённая/)
+ assert.ok(!coachReturningEntryRecall({...input,identity:{...identity,entryContext:{kind:'unfinished'}}},'en').includes('Work'))
+ assert.ok(ui.includes('entryRecall].filter(Boolean).join'))
+ assert.ok(ui.includes('privateGreetingText={!turns.length?privateSalutation:'))
+ assert.ok(ui.includes('privateEntry&&!entryRecall'))
+}
