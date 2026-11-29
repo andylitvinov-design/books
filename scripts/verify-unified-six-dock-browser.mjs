@@ -1101,8 +1101,7 @@ try{
 
  const shamanicaHome=page.locator("[data-shamanica-mobile]");
  await shamanicaHome.waitFor({state:"visible",timeout:30000});
- // The approved first viewport is a six-object alchemist cabinet; the
- // unchanged three-step quiz and film open only when the user expands details.
+ // Four primary services precede the catalogue. The quiz and film are in a disclosure.
  await page.evaluate(async()=>{
   window.scrollTo({top:0,behavior:"instant"});
   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
@@ -1127,76 +1126,96 @@ try{
  assert.equal(mirrorScreen.promo,false,"Shamanic must not show the redundant promo ribbon");
  assert.ok(mirrorScreen.overflowX<=2,"Shamanic must not scroll horizontally: "+JSON.stringify(mirrorScreen));
  await page.screenshot({path:folder+"/shamanica-first-screen-ru-390-webkit.png",fullPage:false,animations:"disabled"});
- results.push({journey:"Shamanic six-shelf alchemist first screen",mirrorScreen,passed:true});
- const geanieAsk=shamanicaHome.locator('[data-shamanica-genie-ask]');
- await geanieAsk.waitFor({state:"visible",timeout:15000});
- assert.ok((await geanieAsk.innerText()).trim().length>0);
- assert.equal(await shamanicaHome.locator('[data-shamanica-ai-geanie] img').count(),1);
- await geanieAsk.click();
- const geanieHelp=page.locator('[data-hh-ihelp-dialog]:visible');
- await geanieHelp.waitFor({state:"visible",timeout:15000});
- await geanieHelp.locator('header button[aria-label]').first().click();
- await geanieHelp.waitFor({state:"hidden",timeout:15000});
- results.push({journey:"Shamanic Geanie opens existing real iHelp dialog",passed:true});
+ results.push({journey:"Shamanic four primary services and two additional practices",mirrorScreen,passed:true});
+ async function checkShamanicHelp() {
+   const trigger=page.locator("[data-shamanica-ihelp-trigger]");
+   const before=page.url();
+   await trigger.click();
+   const dialog=page.locator("[data-hh-ihelp-dialog]");
+   await expect(dialog).toBeVisible({timeout:15000});
+   await dialog.locator(":scope > header > button[aria-label]").click();
+   await expect(dialog).toBeHidden();
+   await expect(trigger).toBeFocused();
+   assert.equal(page.url(),before);
+ }
+ await checkShamanicHelp();
 
-
- // Browser-rendered iPhone first-fold acceptance for BOTH audiences.
- // No CSS-only or screenshot-of-the-other-view substitute is accepted:
- // all six photo tiles must clear the same fixed seven-item dock.
- const verifyLoungeFold=async(cardSelector,atlas)=>{
+ // Each audience has its own hero photo and four primary service tiles.
+ // The full catalogue and secondary practices remain reachable by scrolling.
+ async function verifyArtifactLayout(cardSelector, heroImage, featuredId) {
    const previous=page.viewportSize();
    const folds=[];
+   const hero=page.locator("[data-shamanic-artifact-hero]");
+   await expect(hero.locator("h1")).toBeVisible();
+   await expect(hero.locator("[data-shamanic-explore-artifacts]")).toHaveAttribute("href","#"+featuredId);
+   await expect(page.locator("#"+featuredId+" img")).toHaveCount(3);
    for(const width of [320,353,390,430]){
-     await page.setViewportSize({width,height:768});
+     const height=width>=390?844:768;
+     await page.setViewportSize({width,height});
      await page.evaluate(async()=>{
        window.scrollTo({top:0,behavior:"instant"});
        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
      });
-     const fold=await page.evaluate(selector=>{
-       const tiles=[...document.querySelectorAll(selector)];
-       const nav=document.querySelector("[data-hh-unified-dock]");
-       const heading=document.getElementById("shamanica-hero-title");
-       const room=heading?.closest("section");
-       const image=tiles[0]?.firstElementChild;
+     const fold=await page.locator(cardSelector).evaluateAll(tiles=>{
+       const dock=document.querySelector("[data-hh-unified-dock]").getBoundingClientRect();
+       const heroArt=document.querySelector("[data-shamanic-artifact-hero] > [aria-hidden]");
        return {
-         tiles:tiles.length,
-         firstTop:tiles[0]?.getBoundingClientRect().top??-1,
-         lastBottom:tiles.at(-1)?.getBoundingClientRect().bottom??Infinity,
-         dockTop:nav?.getBoundingClientRect().top??-1,
-         room:room?getComputedStyle(room,"::before").backgroundImage:"",
-         atlas:image?getComputedStyle(image).backgroundImage:"",
-         overflowX:document.documentElement.scrollWidth-innerWidth
+         boxes:tiles.map(tile=>{
+           const {left,right,top,bottom,width,height}=tile.getBoundingClientRect();
+           return {left,right,top,bottom,width,height};
+         }),
+         photos:tiles.map(tile=>{
+           const wrapper=tile.firstElementChild;
+           const img=wrapper.querySelector("img");
+           return img ? img.getAttribute("src") : getComputedStyle(wrapper).backgroundImage;
+         }),
+         heroArt:getComputedStyle(heroArt).backgroundImage,
+         dockTop:dock.top,dockBottom:dock.bottom,overflow:document.documentElement.scrollWidth-innerWidth,
        };
-     },cardSelector);
-     assert.equal(fold.tiles,6,"Both Shamanic audiences retain six real buttons: "+width);
-     assert.ok(fold.firstTop>=0&&fold.lastBottom<=fold.dockTop-4,
-       "All six cards must clear the dock on "+width+"x768: "+JSON.stringify(fold));
-     assert.ok(fold.overflowX<=2,"No sideways overflow at "+width+": "+JSON.stringify(fold));
-     assert.match(fold.room,/shamanic-genie-lounge\.webp/,
-       "Both tabs must show the same HD lounge background");
-     assert.ok(fold.atlas.includes(atlas),"Photo atlas must stay HD: "+JSON.stringify(fold));
-     folds.push({width,firstTop:fold.firstTop,lastBottom:fold.lastBottom,dockTop:fold.dockTop});
+     });
+     assert.equal(fold.boxes.length,4);
+     assert.ok(fold.heroArt.includes(heroImage),"Incorrect hero on "+width+"px: "+fold.heroArt);
+     assert.ok(fold.photos.every(photo=>photo&&photo!=="none"),"Every primary service has artwork");
+     assert.ok(fold.boxes.every(box=>box.left>=-1&&box.right<=width+1&&box.width>0&&box.height>0));
+     const [a,b,c,d]=fold.boxes;
+     assert.ok(Math.abs(a.top-b.top)<=2 && Math.abs(c.top-d.top)<=2 && b.left>a.left && d.left>c.left && c.top>=a.bottom-1,
+       "Services form a two-by-two grid: "+JSON.stringify(fold));
+     assert.ok(a.top>=0 && fold.dockBottom<=height+1 && fold.dockTop>0 && fold.overflow<=2,
+       "Landing geometry and dock at "+width+"px: "+JSON.stringify(fold));
+     if(featuredId==="shamanic-artifact-list" && height>=844){
+       assert.ok(d.bottom<=fold.dockTop+1,"Personal primary services fit above the dock: "+JSON.stringify(fold));
+     } else {
+       const last=page.locator(cardSelector).last();
+       await last.evaluate(tile=>tile.scrollIntoView({block:"center",behavior:"instant"}));
+       const box=await last.boundingBox();
+       assert.ok(box && box.y>=0 && box.y+box.height<=fold.dockTop+1,"Last service is reachable above the dock");
+     }
+     folds.push({width,firstTop:a.top,lastBottom:d.bottom,dockTop:fold.dockTop});
    }
    if(previous)await page.setViewportSize(previous);
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
    return folds;
- };
- const personalFolds=await verifyLoungeFold("[data-shamanica-service]",
-   "shamanic-genie-cards-personal.webp");
- results.push({journey:"Shamanic personal one-screen HD photos at 320/353/390/430",folds:personalFolds,passed:true});
+ }
+ const personalFolds=await verifyArtifactLayout("a[data-shamanica-service]",
+   "shamanic-owner-artifact-hero-20261127.webp","shamanic-artifact-list");
+ results.push({journey:"Personal Shamanic primary services at 320/353/390/430",folds:personalFolds,passed:true});
  await shamanicaHome.locator('nav[aria-label="Audience"] a[href="/ru/shamanica/business"]').click();
  await page.waitForURL(/\/ru\/shamanica\/business\/?$/,{timeout:45000});
  const businessCabinet=page.locator("[data-shamanica-business] [data-business-cabinet-shelves]");
  await businessCabinet.waitFor({state:"visible",timeout:30000});
- assert.equal(await page.locator('[data-shamanica-ai-geanie] [data-shamanica-genie-ask]:visible').count(),1,
- "Business shares the interactive Geanie help action");
+ await checkShamanicHelp();
  const businessCards=businessCabinet.locator("[data-business-shelf]");
  assert.deepEqual(await businessCards.evaluateAll(nodes=>nodes.map(node=>node.dataset.businessShelf)),
    ["express","remedies","strategy","artifacts","energy","energywork"],
-   "Business uses the same six-tile lounge with approved distinct categories");
- const businessFolds=await verifyLoungeFold("[data-business-shelf]",
-   "shamanic-cards-business-hd.avif");
+   "Business keeps all six secondary service shelves");
+ const businessFolds=await verifyArtifactLayout("[data-business-artifact-category]",
+   "report-lighthouse-coast.webp","business-artifact-list");
  await page.screenshot({path:folder+"/shamanica-business-first-screen-ru-390-webkit.png",
    fullPage:false,animations:"disabled"});
+ const moreBusiness=businessCabinet.locator("details").filter({has:page.locator("[data-business-shelf]")});
+ await expect(businessCards.first()).toBeHidden();
+ await moreBusiness.locator("summary").click();
+ await expect(businessCards.first()).toBeVisible();
  await businessCards.first().click();
  const businessExpress=businessCabinet.locator('[data-business-second-level="express"]');
  await businessExpress.waitFor({state:"visible",timeout:15000});
@@ -1213,7 +1232,7 @@ try{
  await page.locator('[data-shamanica-mobile] nav[aria-label="Audience"] a[href="/ru/shamanica"]').click();
  await page.waitForURL(/\/ru\/shamanica\/?$/,{timeout:45000});
  await shamanicaHome.waitFor({state:"visible",timeout:30000});
- results.push({journey:"Shamanic Business same HD lounge → 5 priced suboptions → Back → Personal",
+ results.push({journey:"Shamanic Business four primary services → More services → five priced options → Personal",
    folds:businessFolds,passed:true});
 
  const originalShamanicaViewport=page.viewportSize();
@@ -1284,12 +1303,17 @@ try{
  assert.equal(await academySubcategories.locator("[data-shamanica-subcategory]").count(),4,
    "Academy keeps the four existing course pathways");
  await academySubcategories.locator("button").click();
- await shamanicaHome.locator('[data-shamanica-service="guidance"]').click();
- const guidanceSubcategories=shamanicaHome.locator('[data-shamanica-subcategories="guidance"]');
- await guidanceSubcategories.waitFor({state:"visible",timeout:15000});
- assert.equal(await guidanceSubcategories.locator("[data-shamanica-subcategory]").count(),3,
-   "Guidance exposes three published readings");
- await guidanceSubcategories.locator("button").click();
+ const guidanceEntrance=shamanicaHome.locator('[data-shamanica-service="guidance"]');
+ await expect(guidanceEntrance).toHaveAttribute("href","/ru/shamanica/guidance");
+ await guidanceEntrance.click();
+ await expect(page).toHaveURL(origin+"/ru/shamanica/guidance");
+ await expect(page.locator("textarea[data-shamanic-question]")).toBeVisible();
+ for(const path of ["/ru/holistic-support#dao-guidance","/ru/services/spiritual-reading#spiritual-tao","/ru/services/spiritual-reading#spiritual-tarot"]){
+   await expect(page.locator('main a[href="'+path+'"]').first()).toBeVisible();
+ }
+ await page.locator('[data-shamanic-detail="guidance"] a[href="/ru/shamanica"]').click();
+ await expect(page).toHaveURL(origin+"/ru/shamanica");
+ await expect(guidanceEntrance).toBeVisible();
  await shamanicaHome.locator('[data-shamanica-service="energy"]').click();
  await shamanicaHome.locator('[data-shamanica-subcategories="energy"] a[href="/ru/shamanica/results?category=energy"]').click();
  await page.waitForURL(url => url.pathname==="/ru/shamanica/results" &&

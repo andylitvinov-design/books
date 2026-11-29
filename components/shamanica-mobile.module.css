@@ -1028,3 +1028,6 @@
 .page[data-shamanica-audience="business"] .artifactHeroArt{background-image:url("/images/holistic-house/report-lighthouse-coast.webp");background-position:center}
 .page[data-shamanica-audience="business"] .artifactHero h1{color:#fff4dc;font:700 clamp(29px,8.4vw,48px)/.98 Georgia,serif;text-align:left;letter-spacing:-.035em;margin:9px 0 7px;overflow-wrap:normal;hyphens:auto}
 .page[data-shamanica-audience="business"] .artifactHeroText p{margin:0;font:500 clamp(11.5px,3.25vw,16px)/1.26 system-ui,sans-serif}
+@media (max-width: 354px) {
+  .page[data-shamanica-audience="self"] .serviceBody strong { font-size: 12px; }
+}
