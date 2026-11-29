@@ -44,16 +44,16 @@ test("Owner-approved mobile cabinet keeps quiz, video and six authentic shelf ob
  assert.match(client,/new URLSearchParams\(\{goal,method,start:startChoice\}\)/);
 });
 
-test("Six approved real category buttons reveal subcategories before services",()=>{
+test("Four featured practices open pages and two additional categories retain their subcategories",()=>{
  const client=read("components/shamanica-mobile.tsx");
  const css=read("components/shamanica-mobile.module.css");
  assert.match(client,/shelfCatalog\.map\(/);
  for(const id of ["remedies","guidance","mysteries","rituals","energy","academy"])
-  assert.match(client,new RegExp('id:"'+id+'"'));
+  assert.match(read("lib/shamanica-personal-catalog.ts"),new RegExp('id:"'+id+'"'));
  for(const title of ["Get Hints & Ideas","Remedies for Heart & Mind",
    "Mysteries & Initiations","Rituals & Artifacts",
    "Reiki & Energy Support","Shamanic & Reiki Academy"])
-  assert.ok(client.includes(title),title);
+  assert.ok(read("lib/shamanica-personal-catalog.ts").includes(title),title);
  assert.match(client,/data-shamanica-service=\{id\}/);
  assert.match(client,/data-shamanica-cabinet-shelves/);
  assert.doesNotMatch(client,/shelfExtras/);
@@ -75,7 +75,7 @@ test("Shamanic branding and navigation are consistent without changing shared ro
  assert.match(dock,/practice: "Шаманик"/);
  assert.match(dock,/practice: "Shamanic"/);
  assert.doesNotMatch(dock,/practice: "Shamanica"/);
- assert.match(banner,/shamanica\(\?:\\\/business\)\?/);
+ assert.match(banner,/isShamanicPracticePage/);
  assert.match(meta,/Shamanic — practices/);
  assert.match(meta,/canonical:"\/"\+locale\+"\/shamanica"/);
  assert.match(results,/Your Shamanic path/);
@@ -136,15 +136,16 @@ test("Approved Shamanic lounge is six correctly ordered, distinct photo buttons 
  const css=read("components/shamanica-mobile.module.css");
  const dock=read("app/unified-mobile-dock.css");
  const expected=["guidance","rituals","remedies","mysteries","energy","academy"];
- const markers=expected.map(id=>client.indexOf('id:"'+id+'"'));
+ const catalog=read("lib/shamanica-personal-catalog.ts");
+ const markers=expected.map(id=>catalog.indexOf('id:"'+id+'"'));
  assert.ok(markers.every(pos=>pos>0), "all six offerings exist");
  assert.deepEqual([...markers].sort((a,b)=>a-b),markers,"row-major visual order matches approved screen");
- assert.match(client,/Get Hints & Ideas/);
- assert.match(client,/Remedies for Heart & Mind/);
- for(const id of expected)assert.match(client,new RegExp('id:"'+id+'"'));
+ assert.match(catalog,/Get Hints & Ideas/);
+ assert.match(catalog,/Remedies for Heart & Mind/);
+ for(const id of expected)assert.match(read("lib/shamanica-personal-catalog.ts"),new RegExp('id:"'+id+'"'));
  assert.match(client,/data-shamanica-subcategories=\{selectedShelf\}/);
  assert.match(client,/setSelectedShelf\(id\)/);
- assert.match(client,/shamanic-sun-hd\.avif/);
+ assert.match(css,/shamanic-owner-artifact-hero-20261127\.webp/);
  assert.match(css,/shamanic-lounge-hd\.avif/);
  assert.match(css,/shamanic-cards-personal-hd\.avif/);
  assert.match(css,/SHAMANIC_LUXURY_LOUNGE_APPROVED_20261121/);

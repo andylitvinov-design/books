@@ -1,5 +1,6 @@
 "use client";
 
+import { isShamanicPracticePage } from "@/lib/shamanica-personal-catalog";
 import {lazy,Suspense,useEffect,useRef,useState} from "react";
 import {usePathname} from "next/navigation";
 import Link from "next/link";
@@ -65,7 +66,7 @@ function PageHelp({pathname}:{pathname:string}){
  const dialog=useRef<HTMLElement>(null);
  const closeButton=useRef<HTMLButtonElement>(null);
  const priorPath=useRef(pathname);
- const inlineHelpRoute=/^\/(?:ru|en|es)\/(?:services|shamanica(?:\/business)?|my-page)\/?$/.test(pathname);
+ const inlineHelpRoute=isShamanicPracticePage(pathname) || /^\/(?:ru|en|es)\/(?:services|my-page)\/?$/.test(pathname);
  // The video studio reports whether its ONE real Director drawer is open.
  // We do not mount a second copy of the video chatbot here.
  useEffect(()=>{

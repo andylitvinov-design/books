@@ -1352,12 +1352,17 @@ try{
  assert.equal(await academySubcategories.locator("[data-shamanica-subcategory]").count(),4,
    "Academy keeps the four existing course pathways");
  await academySubcategories.locator("button").click();
- await shamanicaHome.locator('[data-shamanica-service="guidance"]').click();
- const guidanceSubcategories=shamanicaHome.locator('[data-shamanica-subcategories="guidance"]');
- await guidanceSubcategories.waitFor({state:"visible",timeout:15000});
- assert.equal(await guidanceSubcategories.locator("[data-shamanica-subcategory]").count(),3,
-   "Guidance exposes three published readings");
- await guidanceSubcategories.locator("button").click();
+ const guidanceEntrance=shamanicaHome.locator('[data-shamanica-service="guidance"]');
+ await expect(guidanceEntrance).toHaveAttribute("href","/ru/shamanica/guidance");
+ await guidanceEntrance.click();
+ await expect(page).toHaveURL(origin+"/ru/shamanica/guidance");
+ await expect(page.locator("textarea[data-shamanic-question]")).toBeVisible();
+ for(const path of ["/ru/holistic-support#dao-guidance","/ru/services/spiritual-reading#spiritual-tao","/ru/services/spiritual-reading#spiritual-tarot"]){
+   await expect(page.locator('main a[href="'+path+'"]').first()).toBeVisible();
+ }
+ await page.locator('[data-shamanic-detail="guidance"] a[href="/ru/shamanica"]').click();
+ await expect(page).toHaveURL(origin+"/ru/shamanica");
+ await expect(guidanceEntrance).toBeVisible();
  await shamanicaHome.locator('[data-shamanica-service="energy"]').click();
  await shamanicaHome.locator('[data-shamanica-subcategories="energy"] a[href="/ru/shamanica/results?category=energy"]').click();
  await page.waitForURL(url => url.pathname==="/ru/shamanica/results" &&
