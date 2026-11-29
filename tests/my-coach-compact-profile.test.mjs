@@ -89,7 +89,7 @@ test('public coach profile is inline before Play; only real session shows stage 
   assert.match(live,/const sessionHasStarted=sessionClockStarted\|\|voiceState\.phase!=='idle'\|\|turns\.length>0/)
   assert.match(live,/data-coach-prestart-profile=\{sessionHasStarted\?'false':'true'\}/)
   const inline=live.indexOf('{!sessionHasStarted&&<MyCoachInlineProfile')
-  const lamps=live.indexOf('{sessionHasStarted&&<details className={styles.sessionProgress}')
+  const lamps=live.indexOf('{sessionHasStarted&&!courseUnavailable&&<details className={styles.sessionProgress}')
   assert.ok(inline>0&&lamps>inline,'inline profile before director-confirmed progress')
   assert.match(live,/const stagePosition=approvedClarity\?\.position\|\|groupedSessionPosition\(openingPosition,detailPosition/)
   assert.match(live,/methodStagePosition\(stageIds,stageChecklistTitles,\s*Math\.max\(0,Math\.min\(stageIds\.length-1,visibleStageIndex\)\),progressValid,/)

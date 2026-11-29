@@ -419,12 +419,12 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  const canStart=ui.match(/enabled=\{liveVoiceReady\} canStart=\{([^}]+)\}/)[1]
  const inputs={resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
   earlyExit:null,protocolOpen:false,protocolSaved:false,protocolSaveLocked:false,clarityTimeLimit:{current:false},
-  paused:true,nameCorrectionRef:{current:null},courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
+  paused:true,nameCorrectionRef:{current:null},courseUnavailable:false,gateConflict:false,courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
  const play=overrides=>{const data={...inputs,...overrides};return Function(...Object.keys(data),controls+';return '+canStart)(...Object.values(data))}
  assert.equal(play({}),true)
  assert.equal(play({privateResumeVoice:false,restoredRelay:true}),true)
  for(const guard of [{protocolOwnerReady:false},{resumePending:false},{privateResumeVoice:false},{protocolOpen:true},{protocolSaved:true},
-  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
+  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseUnavailable:true},{gateConflict:true},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
   assert.equal(play(guard),false,JSON.stringify(guard))
  const restore=ui.slice(ui.indexOf('  async function restorePrivateDraft('),ui.indexOf('  function beginRestoredConversation('))
  assert.doesNotMatch(restore,/startSession\?\.|getUserMedia|live-token/)
