@@ -27,10 +27,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     alter table app.accounts add column display_name text, add column updated_at timestamptz default now();
     grant update(display_name, updated_at) on app.accounts to hh_app_backend;
     create policy accounts_self_update on app.accounts for update to hh_app_backend
-      using (id=auth.uid()) with check (id=auth.uid());
-    create function app_private.session_active() returns boolean language sql stable as
-      $$ select app_private.account_active() $$;
-    grant execute on function app_private.session_active() to hh_app_backend;`)
+      using (id=auth.uid()) with check (id=auth.uid());`)
   for (const migration of ['20261023183700_hh_personal_coaching_sessions.sql', '20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql']) {
     await admin.query(await readFile(new URL('../../supabase/migrations/' + migration, import.meta.url), 'utf8'))
   }
