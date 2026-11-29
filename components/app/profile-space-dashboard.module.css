@@ -1157,3 +1157,9 @@
 .dashboard[data-profile-space-section="clarity"] .expressTerms{font:500 12px/1.4 system-ui,sans-serif!important;color:#395044!important;margin:0 4px 3px!important}
 @media(max-width:374px){.expressBody{padding:9px 10px 13px;gap:8px}.expressIncludes{padding:8px}.expressScreen h2 svg{width:22px;height:22px}}
 @media(max-height:650px) and (max-width:600px){.expressArtwork{max-height:26svh}.expressBody{gap:7px}}
+
+.courseCatalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.55rem;margin:0 0 1rem}
+.courseCatalog h2{grid-column:1/-1;margin:0}
+.courseCatalog a{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.7rem .9rem;min-height:44px;color:inherit;border:1px solid #ddc9a3;border-radius:12px;text-decoration:none}
+.courseCatalog a:focus-visible{outline:2px solid #205542;outline-offset:2px}
+.courseCatalog svg{flex:none}

@@ -6,6 +6,7 @@ import {BookOpen,ChevronRight,X} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {coachCourseLaunchHref,courseLaunchPresentation} from '@/lib/coach-course-launch.mjs'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 import {clarityMyPageRunHref} from '@/lib/coaching/clarity-resume-scope.mjs'
@@ -73,12 +74,12 @@ function CourseCatalog({programs,lang,personaId}){
   const t=words[lang]
   return <section className={styles.section}><h3>{t.explore}</h3>{programs.map(course=>{
     const offer=coachCourseOffer(course.id,lang),price=offer?new Intl.NumberFormat(lang,{style:'currency',currency:offer.currency}).format(offer.amountMinor/100):course.price
-    return <article className={styles.card} key={course.id}><div className={styles.cardHead}><span className={covers.art} data-art={course.id} aria-hidden="true"/><div><h4>{course.title}</h4><small>{t.kind} · {courseLaunchPresentation(lang,course).duration}</small></div></div>
-      <p>{course.description}</p><div className={styles.actions}><strong>{offer||course.available?price:t.planned+' · '+price}</strong>
-      {offer?<CourseCartButton sku={offer.id} locale={lang}/>:<Link href={coachCourseLaunchHref(lang,course.id,personaId)} prefetch={false}>{course.available?t.details:t.preview}<ChevronRight size={16}/></Link>}</div></article>
+    return <article className={styles.card} key={course.id}><div className={styles.cardHead}><span className={covers.art} data-art={course.id} aria-hidden="true"/><div><h4>{course.title}</h4>{courseLaunchPresentation(lang,course).duration&&<small>{courseLaunchPresentation(lang,course).duration}</small>}</div></div>
+      <p>{course.description}</p><div className={styles.actions}>{price&&<strong>{offer||course.available?price:t.planned+' · '+price}</strong>}
+      {offer&&<CourseCartButton sku={offer.id} locale={lang}/>}<Link href={coachCourseLaunchHref(lang,course.id,personaId)} prefetch={false}>{t.details}<ChevronRight size={16}/></Link></div></article>
   })}</section>
 }
-export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,onClose,onMeet,onTopics}){
+export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,onClose,canMeet,onMeet,onTopics}){
   const ref=useRef(null),t=words[lang],{programs}=getVisibleCoachPrograms(lang),sessions=mode==='sessions'
   useEffect(()=>{ref.current?.showModal()},[])
   const portrait={harry:'harry-soft-still.webp',genie:'genie-calm-loop-poster.webp',caesar:'caesar-emblem.svg'}[personaId]||personaId+'-still.webp'
@@ -87,7 +88,7 @@ export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,o
     if(event.target!==event.currentTarget)return
     const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)ref.current.close()
   }}><header className={styles.header}><h2 id={'coach-sheet-'+mode}>{sessions?t.sessions:t.courses}</h2><button type="button" aria-label={t.close} onClick={()=>ref.current.close()}><X size={22}/></button></header>
-    {sessions?<div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+portrait} width="60" height="68" alt=""/><div><strong>{name}</strong><button type="button" onClick={onMeet}>{t.meet}<ChevronRight size={16}/></button></div></div>:<CourseCatalog programs={programs} lang={lang} personaId={personaId}/>}
+    {sessions?<div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+portrait} width="60" height="68" alt=""/><div><strong>{name}</strong><button type="button" disabled={!canMeet} onClick={onMeet}>{coachCourseTitle('acquaintance',lang)}<ChevronRight size={16}/></button></div></div>:<CourseCatalog programs={programs} lang={lang} personaId={personaId}/>}
     <RunHistory key={accountId||'guest'} accountId={accountId} course={programs.find(course=>course.id==='clarity')} completed={!sessions} lang={lang} personaId={personaId}/>
     {sessions&&onTopics&&<button type="button" className={styles.topics} onClick={onTopics}>{t.topics}<ChevronRight size={16}/></button>}
   </dialog>

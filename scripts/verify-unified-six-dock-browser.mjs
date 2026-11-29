@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {COACH_COURSE_IDS,coachCourseDetailsHref,coachCourseTitle} from "../lib/coaching/course-catalog.mjs";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -1352,12 +1353,17 @@ try{
  assert.equal(await academySubcategories.locator("[data-shamanica-subcategory]").count(),4,
    "Academy keeps the four existing course pathways");
  await academySubcategories.locator("button").click();
- await shamanicaHome.locator('[data-shamanica-service="guidance"]').click();
- const guidanceSubcategories=shamanicaHome.locator('[data-shamanica-subcategories="guidance"]');
- await guidanceSubcategories.waitFor({state:"visible",timeout:15000});
- assert.equal(await guidanceSubcategories.locator("[data-shamanica-subcategory]").count(),3,
-   "Guidance exposes three published readings");
- await guidanceSubcategories.locator("button").click();
+ const guidanceEntrance=shamanicaHome.locator('[data-shamanica-service="guidance"]');
+ await expect(guidanceEntrance).toHaveAttribute("href","/ru/shamanica/guidance");
+ await guidanceEntrance.click();
+ await expect(page).toHaveURL(origin+"/ru/shamanica/guidance");
+ await expect(page.locator("textarea[data-shamanic-question]")).toBeVisible();
+ for(const path of ["/ru/holistic-support#dao-guidance","/ru/services/spiritual-reading#spiritual-tao","/ru/services/spiritual-reading#spiritual-tarot"]){
+   await expect(page.locator('main a[href="'+path+'"]').first()).toBeVisible();
+ }
+ await page.locator('[data-shamanic-detail="guidance"] a[href="/ru/shamanica"]').click();
+ await expect(page).toHaveURL(origin+"/ru/shamanica");
+ await expect(guidanceEntrance).toBeVisible();
  await shamanicaHome.locator('[data-shamanica-service="energy"]').click();
  await shamanicaHome.locator('[data-shamanica-subcategories="energy"] a[href="/ru/shamanica/results?category=energy"]').click();
  await page.waitForURL(url => url.pathname==="/ru/shamanica/results" &&
@@ -1567,6 +1573,7 @@ try{
  await expect(page.locator('[data-my-page-public-fallback="error"]')).toBeVisible({timeout:45000});
  await expect(page.locator('[data-my-page-my-video]')).toHaveAttribute("href","/ru/holistic-support/mandala");
  await expect(page.locator('[data-my-page-discover]')).toHaveAttribute("href","/ru/app/portrait");
+ await expect(page.locator('[data-my-page-course-catalog]')).toHaveAttribute("href","/ru/my-coach/programs");
  await expect(page.locator('[data-my-page-google]')).toHaveCount(0);
  await expect(page.locator('[data-my-page-courses]')).toHaveCount(0);
  myPageStatus=401;
@@ -1574,6 +1581,25 @@ try{
  await expect(page.locator('[data-my-page-public-fallback="guest"]')).toBeVisible({timeout:45000});
  await expect(page.locator('[data-my-page-google]')).toBeVisible({timeout:45000});
  await expect(page.locator('[data-my-page-my-video]')).toHaveAttribute("href","/ru/holistic-support/mandala");
+ await expect(page.locator('[data-my-page-courses]')).toHaveCount(0);
+ const coursesLink=page.locator('[data-my-page-course-catalog]');
+ await expect(coursesLink).toHaveAttribute("href","/ru/my-coach/programs");
+ await expect(coursesLink).toHaveAccessibleName("Посмотреть курсы");
+ await coursesLink.click();
+ await page.waitForURL(origin+"/ru/my-coach/programs",{timeout:45000});
+ const courseCatalog=page.locator('[data-my-coach-program-comparison]');
+ await expect(courseCatalog).toBeVisible({timeout:45000});
+ const courseCards=courseCatalog.locator('[data-coach-comparison-program]');
+ await expect(courseCards).toHaveCount(COACH_COURSE_IDS.length);
+ assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),COACH_COURSE_IDS);
+ for(const courseId of COACH_COURSE_IDS){
+  const card=courseCatalog.locator('[data-coach-comparison-program="'+courseId+'"]');
+  await expect(card).toContainText(coachCourseTitle(courseId,'ru'));
+  await expect(card.getByRole('link')).toHaveAttribute("href",coachCourseDetailsHref('ru',courseId));
+ }
+ await page.goBack({waitUntil:"domcontentloaded",timeout:45000});
+ await expect(page).toHaveURL(origin+"/ru/my-page");
+ await expect(page.locator('[data-my-page-public-fallback="guest"]')).toBeVisible({timeout:45000});
  await expect(page.locator('[data-my-page-courses]')).toHaveCount(0);
  await page.unroute(myPageApi,myPageFallback);
  results.push({journey:"My Page public navigation on 503 and signed-out 401; private course data hidden",passed:true});

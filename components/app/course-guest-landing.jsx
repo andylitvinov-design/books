@@ -1,4 +1,5 @@
 'use client'
+import { coachCourseTitle } from "@/lib/coaching/course-catalog.mjs";
 import Link from 'next/link'
 import { useState } from 'react'
 import {
@@ -14,7 +15,6 @@ import styles from './course-guest-landing.module.css'
 const COPY = {
   ru: {
     breadcrumb: 'Курсы', eyebrow: 'HOLISTIC HOUSE · КУРС ОПОРА', free: 'Первый курс бесплатно',
-    brand: 'ОПОРА', title: 'Антистресс',
     headline: 'Меньше борьбы с собой. Больше внутренней опоры.',
     introduction: '14 небольших занятий, чтобы лучше понимать своё состояние и находить простые способы поддержки в повседневной жизни.',
     facts: ['14 занятий', '6 курсов', '5–12 минут в день'],
@@ -52,7 +52,6 @@ const COPY = {
   },
   en: {
     breadcrumb: 'Courses', eyebrow: 'HOLISTIC HOUSE · OPORA COURSE', free: 'Your first course is free',
-    brand: 'OPORA', title: 'Stress Relief',
     headline: 'Less pressure on yourself. More room to feel supported.',
     introduction: 'Fourteen short lessons to understand your responses and explore small, practical ways to support yourself each day.',
     facts: ['14 lessons', '5 routes', '5–12 min a day'],
@@ -90,7 +89,6 @@ const COPY = {
   },
   es: {
     breadcrumb: 'Cursos', eyebrow: 'HOLISTIC HOUSE · CURSO OPORA', free: 'Tu primer curso es gratis',
-    brand: 'OPORA', title: 'Menos estrés',
     headline: 'Menos exigencia. Más apoyo interior.',
     introduction: 'Catorce lecciones breves para comprender tus reacciones y explorar maneras sencillas de cuidarte cada día.',
     facts: ['14 clases', '5 rutas', '5–12 min al día'],
@@ -134,6 +132,7 @@ export default function CourseGuestLanding({
   locale = 'en', onStart, onTelegramStart, telegramAvailable = false, busy = false, stressSignup = false, compact = false,
   errorMessage, onRetry, legacyText, nonDiagnostic,
 }) {
+  const courseTitle = coachCourseTitle("anti-stress-skills", locale);
   const t = COPY[locale] || COPY.en
   const [previewModuleId,setPreviewModuleId]=useState('AS2')
   // The seven-day preview is mandatory before a guest may request OAuth.
@@ -147,7 +146,7 @@ export default function CourseGuestLanding({
         <img src="/images/holistic-house/course-focus-mountain-boy.webp" width="920" height="700" decoding="async" alt={t.imageAlt} />
       </figure>
       <div className={styles.compactCopy}>
-        <span className={styles.compactKicker}><Leaf size={15} aria-hidden="true"/>{t.brand} · {t.title}</span>
+        <span className={styles.compactKicker}><Leaf size={15} aria-hidden="true"/>{courseTitle}</span>
         <h1 id="course-guest-invite-title">{t.inviteTitle}</h1>
         <p className={styles.compactLead}>{t.inviteLead}</p>
         <p className={styles.compactProgress}><LockKeyhole size={17} aria-hidden="true"/>{t.inviteProgress}</p>
@@ -169,7 +168,7 @@ export default function CourseGuestLanding({
       <nav className={styles.breadcrumbs} aria-label={locale === 'ru' ? 'Навигация' : 'Breadcrumb'}>
         <Link href={`/${locale}/courses`}>{t.breadcrumb}</Link>
         <span aria-hidden="true">/</span>
-        <span aria-current="page">{t.brand} · {t.title}</span>
+        <span aria-current="page">{courseTitle}</span>
       </nav>
       <section className={styles.hero} aria-labelledby="opora-guest-title">
         <div className={styles.heroCopy}>
@@ -177,7 +176,7 @@ export default function CourseGuestLanding({
             <span className={styles.kicker}><Leaf size={15} aria-hidden="true" />{t.eyebrow}</span>
             <span className={styles.free}><CheckCircle2 size={14} aria-hidden="true" />{t.free}</span>
           </div>
-          <h1 id="opora-guest-title">{t.brand}<span>{t.title}</span></h1>
+          <h1 id="opora-guest-title">{courseTitle}</h1>
           <p className={styles.headline}>{t.headline}</p>
           <p className={styles.introduction}>{t.introduction}</p>
           <div className={styles.facts} aria-label={t.facts.join(', ')}>

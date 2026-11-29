@@ -1,5 +1,6 @@
 "use client";
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -97,7 +98,7 @@ const offers: Offer[] = [
     id: "opora", kind: "courses", topics: ["energy", "goals"],
     format: "online", priceKind: "free", path: "courses/antistress",
     image: "/images/holistic-house/course-start-heron.webp",
-    title: { en: "OPORA · 14-Day Anti-Stress", ru: "ОПОРА · 14 дней антистресса", es: "OPORA · 14 días antiestrés" },
+    title: { en: coachCourseTitle('anti-stress-skills', 'en'), ru: coachCourseTitle('anti-stress-skills', 'ru'), es: coachCourseTitle('anti-stress-skills', 'es') },
     about: {
       en: "Short daily practices to explore calm, attention and inner stability.",
       ru: "Короткие ежедневные практики для спокойствия, внимания и внутренней опоры.",
