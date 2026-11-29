@@ -27,10 +27,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     alter table app.accounts add column display_name text, add column updated_at timestamptz default now();
     grant update(display_name, updated_at) on app.accounts to hh_app_backend;
     create policy accounts_self_update on app.accounts for update to hh_app_backend
-      using (id=auth.uid()) with check (id=auth.uid());
-    create function app_private.session_active() returns boolean language sql stable as
-      $$ select app_private.account_active() $$;
-    grant execute on function app_private.session_active() to hh_app_backend;`)
+      using (id=auth.uid()) with check (id=auth.uid());`)
   for (const migration of ['20261023183700_hh_personal_coaching_sessions.sql', '20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql']) {
     await admin.query(await readFile(new URL('../../supabase/migrations/' + migration, import.meta.url), 'utf8'))
   }
@@ -47,8 +44,8 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     return encounter.reviewMyCoachAcquaintance(config, owner, { action, operationId, encounterId: state.encounter.id, revision: state.encounter.revision,
       profileRevision: state.profileRevision, approvedFields: fields, shareApproved: fields.length > 0 })
   }
-  async function answer(owner, state, message, normalizedValue, {remember, omit, spoken = false} = {}) {
-    const { questionId, field } = state.encounter.protocol.currentQuestion
+  async function answer(owner, state, message, normalizedValue, {remember, omit, spoken = false, additionalFacts, followUpQuestionId, checkStatus='matched', clarification='', coachReply='Thank you for sharing that with me.', beforeReply} = {}) {
+    const { questionId, field } = state.encounter.protocol.currentQuestion||{}
     const audio = {mimeType:'audio/pcm;rate=16000', data:Buffer.alloc(16000,0x4c).toString('base64')}
     const request = { action: 'turn', encounterId: state.encounter.id, revision: state.encounter.revision, ...(spoken?{audio}:{message}), operationId: randomUUID() }
     let calls = 0
@@ -69,9 +66,10 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         if (frame.setup) receive({ setupComplete: {} })
         if (frame.realtimeInput?.text || frame.realtimeInput?.activityEnd) {
           if(spoken)receive({serverContent:{interimInputTranscription:{text:'this interim guess is not evidence'}}})
-          receive({ toolCall: { functionCalls: [{ id: 'check-1', name: 'check_acquaintance_answer',
-            args: { questionId, field, status: 'matched', confidence: 'high', evidenceQuote: message, normalizedValue, clarificationQuestion: '' } }] } })
-          receive({ serverContent: { outputTranscription: { text: 'Thank you for sharing that with me.' }, turnComplete: true, interactionStatus:'IDLE' } })
+          beforeReply?.()
+          if(questionId)receive({ toolCall: { functionCalls: [{ id: 'check-1', name: 'check_acquaintance_answer',
+            args: { questionId, field, status: checkStatus, confidence: 'high', evidenceQuote: message, normalizedValue, clarificationQuestion: clarification, additionalFacts, followUpQuestionId } }] } })
+          receive({ serverContent: { outputTranscription: { text: coachReply }, turnComplete: true, interactionStatus:'IDLE' } })
           if(spoken)receive({serverContent:{inputTranscription:{text:message}}})
         }
       }
@@ -84,8 +82,14 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.deepEqual(frames[0].setup.generationConfig.responseModalities, ['AUDIO'])
     assert.ok(frames[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)
     assert.equal(frames[0].setup.sessionResumption, undefined)
-    assert.equal(frames[0].setup.tools[0].functionDeclarations[0].name,'check_acquaintance_answer')
-    assert.deepEqual(frames.find(x=>x.toolResponse)?.toolResponse?.functionResponses[0]?.response,{received:true,clientConfirmed:false})
+    if(questionId){
+      assert.equal(frames[0].setup.tools[0].functionDeclarations[0].name,'check_acquaintance_answer')
+      assert.deepEqual(frames.find(x=>x.toolResponse)?.toolResponse?.functionResponses[0]?.response,{received:true,clientConfirmed:false})
+    }else{
+      assert.deepEqual(frames[0].setup.tools,[])
+      assert.equal(frames.some(x=>x.toolResponse),false)
+      assert.doesNotMatch(JSON.stringify(frames[0].setup.systemInstruction),/followUpQuestionId/)
+    }
     const turns = frames.map(x => x.clientContent).filter(Boolean)
     assert.equal(frames[0].setup.historyConfig.initialHistoryInClientContent,true)
     assert.ok(turns.some(x => x.turnComplete && JSON.stringify(x).includes('DIRECTOR CHECKPOINT')))
@@ -103,7 +107,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     }
     if (omit) assert.ok(frames.every(x => !JSON.stringify(x).includes(omit)), 'declined or removed profile field stays off the wire')
     assert.equal(result.providerAnswered, true)
-    assert.equal(result.encounter.candidates.find(x => x.field === field)?.value, normalizedValue)
+    if(field&&checkStatus==='matched')assert.equal(result.encounter.candidates.find(x => x.field === field)?.value, normalizedValue)
     const replay = await encounter.turnMyCoachAcquaintance(config, owner, request, transport)
     assert.equal(replay.encounter.revision, result.encounter.revision)
     assert.equal(calls, 1)
@@ -131,6 +135,15 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   assert.ok(protocolId)
   assert.equal(mira.encounter.protocol.currentQuestion.field, 'preferred_name')
   const draft = await answer(first, mira, 'My name is Rowan', 'Rowan')
+  // A stale Start from another tab must lead the UI back to the same record.
+  await assert.rejects(launch(first, 'mira'), {code:'MY_COACH_ACQUAINTANCE_ACTIVE'})
+  await closeDatabase()
+  const fromOtherTab = await read(first)
+  assert.equal(fromOtherTab.encounter.id, draft.encounter.id)
+  assert.equal(fromOtherTab.encounter.deadlineAt, draft.encounter.deadlineAt)
+  assert.deepEqual(fromOtherTab.encounter.turns, draft.encounter.turns)
+  assert.deepEqual(fromOtherTab.encounter.candidates, draft.encounter.candidates)
+  assert.deepEqual(fromOtherTab.encounter.protocol, draft.encounter.protocol)
   assert.deepEqual((await read(first)).profile, [])
   await assert.rejects(review(first, draft, ['life_context'], 'confirm'), {status:400})
   await assert.rejects(review(second, draft, ['preferred_name'], 'confirm'), {status:409})
@@ -229,6 +242,58 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   assert.equal(retried.statusMessage,limited.statusMessage)
   assert.equal(budgetAttempts,1);assert.equal(providerAttempts,0)
   await review(first,limited)
+  const quiet=await launch(second,'merlin')
+  const reflection=await answer(second,quiet,'My name is Wren','Wren',{followUpQuestionId:''})
+  assert.equal(reflection.encounter.protocol.currentQuestion,null)
+  const freeText=await answer(second,reflection,'I am finding this new chapter encouraging.')
+  assert.equal(freeText.encounter.protocol.currentQuestion.questionId,'Q02')
+  assert.equal(freeText.encounter.turns.at(-1).questionId,'Q02')
+  assert.deepEqual(freeText.encounter.protocol.answers,reflection.encounter.protocol.answers)
+  assert.deepEqual(freeText.encounter.candidates,reflection.encounter.candidates)
+  // A clarification started before review arrives just after it: no further question or empty assistant turn.
+  const reviewEdge=freeText.encounter.deadlineAt-35000
+  const crossing=t.mock.method(Date,'now',()=>reviewEdge-500)
+  const clarify='Could you clarify that preference?'
+  let closing
+  try{
+    closing=await answer(second,freeText,'I am still thinking about that.',undefined,{checkStatus:'ambiguous',clarification:clarify,
+      coachReply:clarify,beforeReply:()=>crossing.mock.mockImplementation(()=>reviewEdge+1)})
+  }finally{crossing.mock.restore()}
+  assert.equal(closing.encounter.phase,'ended')
+  assert.equal(closing.encounter.turns.at(-1).questionId,null)
+  assert.ok(closing.reply.trim())
+  assert.doesNotMatch(closing.reply,/[?？]/u)
+  assert.equal(closing.encounter.protocol.answers.at(-1).status,'unresolved')
+  await review(second,closing)
+  // Three separately reviewable facts from one statement, plus a fabricated candidate which must never appear.
+  const opening=await launch(second,'merlin')
+  const sample='My name is Robin. I work as a teacher. My priority is family time.'
+  const multi=await answer(second,opening,sample,'Robin',{additionalFacts:[
+    {questionId:'Q05',confidence:'high',evidenceQuote:'I work as a teacher',normalizedValue:'I work as a teacher'},
+    {questionId:'Q07',confidence:'high',evidenceQuote:'My priority is family time',normalizedValue:'My priority is family time'},
+    {questionId:'Q15',confidence:'high',evidenceQuote:'I enjoy swimming',normalizedValue:'I enjoy swimming'}],followUpQuestionId:'Q06'})
+  assert.equal(multi.encounter.protocol.currentQuestion.questionId,'Q06')
+  assert.deepEqual(multi.encounter.candidates.map(row=>row.field),['preferred_name','occupation','priorities'])
+  assert.equal(new Set(multi.encounter.candidates.map(row=>row.turnId)).size,3)
+  const interim=await review(second,multi,['preferred_name'],'confirm')
+  assert.deepEqual(interim.encounter.candidates.map(row=>row.field),['occupation','priorities'])
+  assert.deepEqual(interim.profile.map(row=>row.id),['preferred_name'])
+  await closeDatabase()
+  const reloaded=await read(second)
+  const request={action:'review',encounterId:reloaded.encounter.id,operationId:randomUUID(),revision:reloaded.encounter.revision,
+    profileRevision:reloaded.profileRevision,approvedFields:['occupation'],shareApproved:true,corrections:{occupation:'I teach music'}}
+  await assert.rejects(encounter.reviewMyCoachAcquaintance(config,second,{...request,corrections:{priorities:'other'}}),{status:400})
+  const saved=await encounter.reviewMyCoachAcquaintance(config,second,request)
+  const receipt=await encounter.reviewMyCoachAcquaintance(config,second,request)
+  assert.equal(saved.profileRevision,receipt.profileRevision)
+  await assert.rejects(encounter.reviewMyCoachAcquaintance(config,second,{...request,corrections:{occupation:'Different'}}),{status:409})
+  assert.deepEqual(saved.profile.map(row=>[row.id,row.value]),[['preferred_name','Robin'],['occupation','I teach music']])
+  assert.equal(saved.encounter.protocol.answers.find(row=>row.field==='occupation').normalizedValue,'I teach music')
+  assert.equal(saved.encounter.protocol.answers.find(row=>row.field==='priorities').status,'not_shared_by_client')
+  assert.ok(saved.encounter.turns.some(row=>row.content===sample))
+  assert.ok(saved.encounter.turns.some(row=>row.content==='I teach music'&&row.role==='user'))
+  await closeDatabase()
+  assert.deepEqual((await read(second)).profile,saved.profile)
   for (const locale of ['en','ru','es']) for (const id of PUBLIC_COACH_PERSONA_IDS) {
     const run = await launch(second, id, locale)
     assert.equal(run.encounter.personaId,id)

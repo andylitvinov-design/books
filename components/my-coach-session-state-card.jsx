@@ -127,7 +127,7 @@ function ReadOnlyCheckbox({checked}){
  */
 export default function MyCoachSessionStateCard({
   locale='en',turns=[],progress=null,stageLabel='',
-  opening=null,profile=null,openingPosition,profilePosition,stagePosition,progressMode,stageGroups=[],courseProtocol=false
+  opening=null,profile=null,openingPosition,profilePosition,stagePosition,progressMode,stageGroups=[],courseProtocol=false,compactOpening=false
 }){
   const language=copy[locale]?locale:'en'
   const t=copy[language]
@@ -135,6 +135,8 @@ export default function MyCoachSessionStateCard({
   const captureT=captureCopy[language]
   const captured=useMemo(()=>coachCapturedClientTurns(turns),[turns])
   const openingCounts=coachStageCounts(openingPosition)
+  const OpeningBlock=compactOpening?'details':'section'
+  const OpeningTitle=compactOpening?'summary':'h3'
   const groupFor=(id,kind)=>stageGroups.find(g=>kind==='opening'?g.kind==='opening'&&g.children.some(r=>r.id===id):g.coreChildren?.some(r=>r.id===id))
   const review=profile?.version===COACH_PROFILE_REVIEW_VERSION
   const fields=[
@@ -156,11 +158,11 @@ export default function MyCoachSessionStateCard({
   return <div className={styles.body} data-coach-session-state-card>
     <p className={styles.intro}><BookOpenCheck size={16} aria-hidden="true"/>{t.subtitle}</p>
     {courseProtocol?<details><summary>{captureT.title} ({captured.length})</summary><CapturedStatements items={captured} t={captureT}/></details>:<CapturedStatements items={captured} t={captureT}/>}
-    {opening&&<section className={styles.stageSection} data-coach-opening-checklist
+    {opening&&<OpeningBlock className={styles.stageSection} data-coach-opening-checklist
       aria-label={language==='ru'?'Начало сессии':language==='es'?'Inicio de sesión':'Session opening'}>
-      <h3 className={styles.sectionTitle}><CheckCircle2 size={18} aria-hidden="true"/>
+      <OpeningTitle className={styles.sectionTitle}><CheckCircle2 size={18} aria-hidden="true"/>
         {language==='ru'?'Начало сессии · 6 шагов':language==='es'?'Inicio de sesión · 6 pasos':'Session opening · 6 steps'}
-      </h3>
+      </OpeningTitle>
       <p className={styles.captureCount}>{captureT.confirmed}: {openingCounts.confirmed}/{openingCounts.total}{openingCounts.skipped>0?' · '+captureT.skipped+': '+openingCounts.skipped:''}</p>
       <ol className={styles.stageList}>
         {openingPosition.rows.map(({id:key,label,status,active,quote,automatic,value},index)=>{
@@ -183,7 +185,7 @@ export default function MyCoachSessionStateCard({
           </li>
         })}
       </ol>
-    </section>}
+    </OpeningBlock>}
     {profile&&progressMode==='profile'&&<section className={styles.stageSection} data-coach-profile-checklist
       aria-label={language==='ru'?'Личный профиль':language==='es'?'Perfil personal':'Personal profile'}>
       <h3 className={styles.sectionTitle}><CheckCircle2 size={18} aria-hidden="true"/>
