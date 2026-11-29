@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   ArrowRight, BatteryCharging, BookOpen, BriefcaseBusiness, Check, ChevronDown,
   Brain, CircleHelp, ClipboardCheck, Compass, CreditCard, Flower2, Gift, GraduationCap,
@@ -17,6 +17,7 @@ import { ServicesBusinessMenu, suggestBusinessCategory, type BusinessKey } from 
 import { ProfileSpaceDashboard } from "@/components/app/profile-space-dashboard";
 import { MandatoryMessengerActions } from "@/components/mandatory-messenger-actions";
 import { whatsappEnquiryUrl } from "@/lib/whatsapp-enquiry";
+import { inlineHelpReady, subscribeInlineHelp } from "@/lib/ihelp/inline-help-readiness.mjs";
 import styles from "./services-assist-quiz.module.css";
 
 type QuestionKey = "topic" | "need" | "mode" | "budget";
@@ -988,6 +989,7 @@ function SupportBrandBar({ locale }: { locale: PublicLocale }) {
   const t = copy[locale];
   const v = supportVisualCopy[locale];
   const homeHref = locale === "en" ? "/" : "/" + locale;
+  const helpReady = useSyncExternalStore(subscribeInlineHelp, () => inlineHelpReady("/" + locale + "/services"), () => false);
   return (
     <div className={styles.brandBar}>
       <Link href={homeHref} prefetch={false} className={styles.brand} aria-label="Holistic House">
@@ -1001,8 +1003,8 @@ function SupportBrandBar({ locale }: { locale: PublicLocale }) {
             <Link href={"/" + lang + "/services"} prefetch={false} key={lang} lang={lang}
               aria-current={lang === locale ? "page" : undefined}>{lang.toUpperCase()}</Link>)}</div>
         </details>
-        <button type="button" className={styles.help} data-services-ihelp-trigger aria-haspopup="dialog"
-          aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp"))}
+        <button type="button" className={styles.help} data-services-ihelp-trigger aria-haspopup="dialog" disabled={!helpReady}
+          aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp", {cancelable:true}))}
           aria-label={v.help}><CircleHelp size={22} aria-hidden="true" /></button>
         <Link className={styles.profile} href={"/" + (locale === "es" ? "en" : locale) + "/app/portrait"}
           prefetch={false} aria-label={t.profile}><UserRound size={22} aria-hidden="true" /></Link>

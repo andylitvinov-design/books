@@ -1,45 +1,46 @@
 'use client'
 import {useEffect,useMemo,useState} from 'react'
-import dynamic from 'next/dynamic'
+import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseTitle,coachCourseDetailsHref,coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import Link from 'next/link'
 import {ArrowRight,BookOpen,Briefcase,ChevronRight,Flower2,MessageCircle,Target} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
-import {combineMyPageCourses} from '@/lib/app/my-page-courses.mjs'
+import {combineMyPageCourses,savedCoachCourseTitle} from '@/lib/app/my-page-courses.mjs'
 import {CoursePurchaseHistory} from '../commerce/course-purchase-history'
 import {clarityMyPageRunHref} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {guideGoalProgress} from '@/lib/app/daybook-guide.mjs'
 import {profileDaybookHref} from '@/lib/profile/profile-daybook-route.mjs'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
-const ProgramPanel=dynamic(()=>import('./profile-space-dashboard').then(m=>m.ProfileSpaceDashboard))
 import profileStyles from './profile-personal-summary.module.css'
 import styles from './my-page-courses.module.css'
 
 const COPY={
- en:{title:'My Courses',all:'All my courses',loading:'Loading your courses…',empty:'No courses started yet.',partial:'Some course history is unavailable or incomplete.',retry:'Try again',growth:'Personal course',calm_balance:'Anti-Stress',business_focus:'Focus & Productivity',confidence:'Confidence & Inner Strength',reiki:'Reiki Practitioner',business:'Business Growth',clarity:'Express · AI Coaching',goal:'Achieving My Goal',antistress:'Anti-Stress · My Coach',coach:'My Coach',legacyClarity:'Express · saved sessions',run:'Course',session:'Session',minutes:'min',lessons:'lessons',days:'days',slides:'Saved position',saved:'Saved sessions',active:'Continue',paused:'Paused',setup:'Continue setup',completed:'Completed',closed:'Archived',unknown:'Progress unavailable',progress:'Course progress',time:'Coaching time',review:'Open history'},
- ru:{title:'Мои курсы',all:'Все мои курсы',loading:'Загружаем ваши курсы…',empty:'Вы ещё не начали ни одного курса.',partial:'Часть истории курсов недоступна или загружена не полностью.',retry:'Повторить',growth:'Персональный курс',calm_balance:'Антистресс',business_focus:'Фокус и продуктивность',confidence:'Уверенность и опора',reiki:'Практик Рейки',business:'Развитие бизнеса',clarity:'Экспресс · AI-коучинг',goal:'Достижение моей цели',antistress:'Антистресс · Мой коуч',coach:'Мой коуч',legacyClarity:'Экспресс · сохранённые сессии',run:'Курс',session:'Сессия',minutes:'мин',lessons:'уроков',days:'дней',slides:'Сохранённая позиция',saved:'Сохранённые сессии',active:'Продолжить',paused:'На паузе',setup:'Продолжить настройку',completed:'Завершён',closed:'В архиве',unknown:'Прогресс недоступен',progress:'Прогресс курса',time:'Время коучинга',review:'Открыть историю'},
- es:{title:'Mis cursos',all:'Todos mis cursos',loading:'Cargando tus cursos…',empty:'Todavía no has iniciado ningún curso.',partial:'Parte del historial de cursos no está disponible o está incompleto.',retry:'Reintentar',growth:'Curso personal',calm_balance:'Antiestrés',business_focus:'Enfoque y productividad',confidence:'Confianza y fortaleza interior',reiki:'Practicante de Reiki',business:'Crecimiento empresarial',clarity:'Exprés · coaching IA',goal:'Alcanzar mi meta',antistress:'Antiestrés · Mi coach',coach:'Mi coach',legacyClarity:'Exprés · sesiones guardadas',run:'Curso',session:'Sesión',minutes:'min',lessons:'lecciones',days:'días',slides:'Posición guardada',saved:'Sesiones guardadas',active:'Continuar',paused:'En pausa',setup:'Continuar configuración',completed:'Completado',closed:'Archivado',unknown:'Progreso no disponible',progress:'Progreso del curso',time:'Tiempo de coaching',review:'Abrir historial'}
+ en:{title:'My Courses',all:'All my courses',loading:'Loading your courses…',empty:'No courses started yet.',partial:'Some course history is unavailable or incomplete.',retry:'Try again',growth:'Personal course',calm_balance:'Calm & Balance',business_focus:'Focus & Productivity',confidence:'Confidence & Inner Strength',reiki:'Reiki Practitioner',business:'90-day business programme',coach:'My Coach',run:'Course',session:'Session',minutes:'min',lessons:'lessons',days:'days',slides:'Saved position',saved:'Saved sessions',active:'Continue',paused:'Paused',setup:'Continue setup',completed:'Completed',closed:'Archived',unknown:'Progress unavailable',progress:'Course progress',time:'Coaching time',review:'Open history'},
+ ru:{title:'Мои курсы',all:'Все мои курсы',loading:'Загружаем ваши курсы…',empty:'Вы ещё не начали ни одного курса.',partial:'Часть истории курсов недоступна или загружена не полностью.',retry:'Повторить',growth:'Персональный курс',calm_balance:'Антистресс',business_focus:'Фокус и продуктивность',confidence:'Уверенность и опора',reiki:'Практик Рейки',business:'Бизнес-программа на 90 дней',coach:'Мой коуч',run:'Курс',session:'Сессия',minutes:'мин',lessons:'уроков',days:'дней',slides:'Сохранённая позиция',saved:'Сохранённые сессии',active:'Продолжить',paused:'На паузе',setup:'Продолжить настройку',completed:'Завершён',closed:'В архиве',unknown:'Прогресс недоступен',progress:'Прогресс курса',time:'Время коучинга',review:'Открыть историю'},
+ es:{title:'Mis cursos',all:'Todos mis cursos',loading:'Cargando tus cursos…',empty:'Todavía no has iniciado ningún curso.',partial:'Parte del historial de cursos no está disponible o está incompleto.',retry:'Reintentar',growth:'Curso personal',calm_balance:'Antiestrés',business_focus:'Enfoque y productividad',confidence:'Confianza y fortaleza interior',reiki:'Practicante de Reiki',business:'Programa empresarial de 90 días',coach:'Mi coach',run:'Curso',session:'Sesión',minutes:'min',lessons:'lecciones',days:'días',slides:'Posición guardada',saved:'Sesiones guardadas',active:'Continuar',paused:'En pausa',setup:'Continuar configuración',completed:'Completado',closed:'Archivado',unknown:'Progreso no disponible',progress:'Progreso del curso',time:'Tiempo de coaching',review:'Abrir historial'}
 }
 const CABINET={
- en:{explore:'Explore programs',newGoal:'Create a new goal',goal:'My Goal',clarity:'Express Support',business:'My Business',notStarted:'Not started',manage:'Open course',details:'Program details',coach:'My Coach',settings:'Settings',reports:'My reports',sessions:'My sessions',videos:'MyVideo',start:'Start program'},
- ru:{explore:'Выбрать программу',newGoal:'Создать новую цель',goal:'Моя цель',clarity:'Экспресс-поддержка',business:'Мой бизнес',notStarted:'Не начат',manage:'Открыть курс',details:'О программе',coach:'Мой коуч',settings:'Настройки',reports:'Мои отчёты',sessions:'Мои сессии',videos:'MyVideo',start:'Начать программу'},
- es:{explore:'Explorar programas',newGoal:'Crear una nueva meta',goal:'Mi meta',clarity:'Apoyo exprés',business:'Mi negocio',notStarted:'Sin iniciar',manage:'Abrir curso',details:'Detalles del programa',coach:'Mi coach',settings:'Ajustes',reports:'Mis informes',sessions:'Mis sesiones',videos:'MyVideo',start:'Iniciar programa'}
+ en:{explore:'Explore programs',newGoal:'Create a new goal',manage:'Open course',details:'Program details',coach:'My Coach',settings:'Settings',reports:'My reports',sessions:'My sessions',videos:'MyVideo',start:'Start program'},
+ ru:{explore:'Выбрать программу',newGoal:'Создать новую цель',manage:'Открыть курс',details:'О программе',coach:'Мой коуч',settings:'Настройки',reports:'Мои отчёты',sessions:'Мои сессии',videos:'MyVideo',start:'Начать программу'},
+ es:{explore:'Explorar programas',newGoal:'Crear una nueva meta',manage:'Abrir curso',details:'Detalles del programa',coach:'Mi coach',settings:'Ajustes',reports:'Mis informes',sessions:'Mis sesiones',videos:'MyVideo',start:'Iniciar programa'}
 }
 function courseView(c,locale,t){
  const root='/'+locale,appRoot='/'+(locale==='es'?'en':locale)+'/app'
  const fallback=c.done===null||c.total===null?'':c.done+'/'+c.total
  switch(c.kind){
-  case 'self-discovery':return {title:'Self Discovery',detail:[fallback?fallback+' '+({en:'tests',ru:'тестов',es:'pruebas'}[locale]):'',c.axes+'/16 '+({en:'axes',ru:'осей',es:'ejes'}[locale])].filter(Boolean).join(' · '),href:root+'/app/daybook/self-discovery?theme=all&view=results',Icon:BookOpen}
-  case 'goal':return {art:/health|здоров|salud|well.?being/i.test(c.title)?'health':/money|деньг|финанс|dinero|finanz/i.test(c.title)?'money':'goal',title:c.title,detail:c.progress?c.progress.completedWeeks+'/8 '+({en:'weeks',ru:'недель',es:'semanas'})[locale]:'',href:c.progress?.next?profileDaybookHref(appRoot,c.id,c.progress.next.week,c.progress.next.step):profileDaybookHref(appRoot,c.id),Icon:Target}
-  case 'growth':return {art:c.presetId==='calm_balance'?'antistress':'growth',title:t[c.presetId]||t.growth,detail:fallback?fallback+' '+t.lessons:'',href:appRoot+'/course?view=courses&courseId='+encodeURIComponent(c.id),Icon:BookOpen}
+  case 'self-discovery':return {title:coachCourseTitle('self-discovery',locale),detail:[fallback?fallback+' '+({en:'tests',ru:'тестов',es:'pruebas'}[locale]):'',c.axes+'/16 '+({en:'axes',ru:'осей',es:'ejes'}[locale])].filter(Boolean).join(' · '),href:root+'/app/daybook/self-discovery?theme=all&view=results',Icon:BookOpen}
+  case 'goal':return {art:/health|здоров|salud|well.?being/i.test(c.title)?'health':/money|деньг|финанс|dinero|finanz/i.test(c.title)?'money':'goal',title:c.title,detail:c.progress?c.progress.completedWeeks+'/8 '+({en:'weeks',ru:'недель',es:'semanas'})[locale]:'',href:c.progress?.next?profileDaybookHref(root+'/app',c.id,c.progress.next.week,c.progress.next.step):profileDaybookHref(root+'/app',c.id),Icon:Target}
+  case 'growth':return {art:c.courseId==='anti-stress-skills'||c.presetId==='calm_balance'?'antistress':'growth',title:coachCourseTitle(c.courseId,locale)||t[c.presetId]||t.growth,detail:fallback?fallback+' '+t.lessons:'',href:appRoot+'/course?view=courses&courseId='+encodeURIComponent(c.id),Icon:BookOpen}
   case 'reiki':return {title:t.reiki,detail:fallback?(c.state==='completed'?fallback+' · '+t.completed:t.slides+' · '+fallback):'',href:root+'/academy/principles-of-energywork/learn'+(c.slideId?'?slide='+encodeURIComponent(c.slideId):''),Icon:Flower2}
-  case 'business':return {title:t.business,detail:fallback+' '+t.days,href:root+'/app/daybook/business',Icon:Briefcase}
+  case 'business':return {title:t.business,detail:fallback+' '+t.days,href:appRoot+'/business',Icon:Briefcase}
   case 'clarity':{
    const href=clarityMyPageRunHref(locale,c)
-   return href?{title:t.clarity+' · '+t.run+' '+c.ordinal,detail:[c.day?t.session+' '+c.day+'/3':'',t.time+' '+Math.floor(c.done/60000)+'/60 '+t.minutes].filter(Boolean).join(' · '),href,Icon:MessageCircle}:null
+   return href?{title:coachCourseTitle('clarity',locale)+' · '+t.run+' '+c.ordinal,detail:[c.day?t.session+' '+c.day+'/3':'',t.time+' '+Math.floor(c.done/60000)+'/60 '+t.minutes].filter(Boolean).join(' · '),href,Icon:MessageCircle}:null
   }
-  case 'therapy':return {art:'antistress',title:t.antistress+' · Therapy',detail:[c.day?t.session+' '+c.day+'/3':'',Math.floor(c.done/60000)+'/45 '+t.minutes].filter(Boolean).join(' · '),href:root+'/app/my-coaching-plan?tab=reports&antiStressRun='+encodeURIComponent(c.id),Icon:Flower2}
-  case 'legacy':return {art:c.group==='antistress'?'antistress':'clarity',title:c.group==='clarity'?t.legacyClarity:t[c.group]||t.coach,detail:t.saved+' · '+c.done,href:c.group==='goal'?root+'/app/daybook?start=vector':c.group==='clarity'?root+'/app/daybook?program=clarity':root+'/my-coach',Icon:c.group==='goal'?Target:MessageCircle}
+  case 'legacy':{
+   return {art:c.group==='antistress'?'antistress':'clarity',title:savedCoachCourseTitle(c.group,locale)||t.coach,detail:t.saved+' · '+c.done,href:appRoot+'/my-coaching-plan?tab=reports',Icon:c.group==='goal'?Target:MessageCircle}
+  }
+  case 'therapy':return {art:'antistress',title:coachCourseTitle('anti-stress',locale),detail:[c.day?t.session+' '+c.day+'/3':'',Math.floor(c.done/60000)+'/45 '+t.minutes].filter(Boolean).join(' · '),href:appRoot+'/my-coaching-plan?tab=reports&antiStressRun='+encodeURIComponent(c.id),Icon:Flower2}
   default:return null
  }
 }
@@ -116,11 +117,18 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
  },[accountId,rows,current,goalSnapshot,goalRows,onSummary])
  const [showAvailable,setShowAvailable]=useState(false)
  const canExplore=Boolean(current&&goalSnapshot&&!goalSnapshot.error)
+ const entryAction={
+  'anti-stress':{en:'Open practices',ru:'Открыть практики',es:'Abrir prácticas'},
+  'anti-stress-skills':{en:'Open course',ru:'Открыть курс',es:'Abrir curso'},
+  'self-discovery':{en:'Open my map',ru:'Открыть мою карту',es:'Abrir mi mapa'}
+ }
+ const sessionUnit={ru:'сессии',en:'sessions',es:'sesiones'}[lang]
+ const sessionDescription=count=>count?count+' '+(lang==='ru'&&count===8?'сессий':sessionUnit):''
  const available=[
-  ...(!rows.some(c=>c.kind==='self-discovery')?[{key:'new:self-discovery',title:'Self Discovery',href:localRoot+'/app/daybook/self-discovery',Icon:BookOpen}]:[]),
-  ...(!rows.some(c=>c.kind==='clarity'||c.kind==='legacy'&&c.group==='clarity')?[{key:'new:clarity',title:labels.clarity,section:'clarity',Icon:MessageCircle}]:[]),
-  ...(!goalRows.length?[{key:'new:goal',title:labels.goal,section:'goals',Icon:Target}]:[]),
-  ...(!rows.some(c=>c.kind==='business')?[{key:'new:business',title:labels.business,section:'business',Icon:Briefcase}]:[]),
+  ...COACH_COURSE_IDS.map(id=>({
+   key:'new:'+id,title:coachCourseTitle(id,lang),detail:sessionDescription(coachCourseDefinition(id).sessionCount),href:coachCourseEntryHref(lang,id),
+   action:entryAction[id]?.[lang]||labels.start,details:coachCourseDetailsHref(lang,id),Icon:id==='goal'?Target:id==='clarity'||id==='acquaintance'?MessageCircle:BookOpen
+  })),
   ...(!rows.some(c=>c.kind==='reiki')?[{key:'new:reiki',title:t.reiki,href:localRoot+'/academy/principles-of-energywork',Icon:Flower2}]:[])
  ]
  function toggle(key){setOpened(previous=>previous===key?null:key)}
@@ -146,19 +154,18 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
     const label=view.title+' · '+(c.kind==='reiki'?t.slides:c.kind==='clarity'?t.time:c.kind==='self-discovery'?({en:'Test catalogue coverage',ru:'Охват каталога тестов',es:'Cobertura del catálogo'}[lang]):t.progress)
     const action=<Link href={view.href} prefetch={false} className={styles.resume} data-my-course-resume>{c.state==='completed'||c.state==='saved'||c.state==='closed'?labels.manage:status}<ArrowRight size={18} aria-hidden="true"/></Link>
     let content=action
-    if(c.kind==='goal')content=<ProfileGoalConsole key={c.id} locale={lang} root={root} accountId={accountId} selectedGoalId={c.id} cabinetSnapshot={snapshot}/>
-    else if(c.kind==='business')content=<>{action}<ProgramPanel locale={lang} root={root} accountId={accountId} embeddedSection="business"/></>
-    else if(c.kind==='clarity'||c.kind==='legacy'&&c.group==='clarity')content=<>{action}<Link className={styles.secondary} href={localRoot+'/coaching/clarity'} prefetch={false}>{labels.details}<ArrowRight size={16}/></Link></>
+    if(c.kind==='goal')content=<ProfileGoalConsole key={c.id} locale={lang} root={localRoot+'/app'} accountId={accountId} selectedGoalId={c.id} cabinetSnapshot={snapshot}/>
+    else if(c.kind==='clarity'||c.kind==='legacy'&&c.group==='clarity')content=<>{action}<Link className={styles.secondary} href={coachCourseDetailsHref(lang,'clarity')} prefetch={false}>{labels.details}<ArrowRight size={16}/></Link></>
     return expand(c.key,view,c.percent,status,label,content,c.kind)
   })}</div>:canExplore&&!current.partial&&<p className={profileStyles.empty}>{t.empty}</p>}
   {current?.coursePurchases?.length>0&&<CoursePurchaseHistory locale={lang} orders={current.coursePurchases}/>}
   {(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError)&&<div className={styles.notice} role="status">{t.partial} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></div>}
   {canExplore&&<div id="my-course-discovery" className={styles.discovery} hidden={rows.length>0&&!showAvailable}>
    <h3>{labels.explore}</h3>
-   {goalRows.length>0&&<Link className={styles.secondary} href={root+'/daybook?start=vector'} prefetch={false}>{labels.newGoal}<ArrowRight size={16}/></Link>}
+   <Link className={styles.secondary} href={localRoot+'/app/daybook?start=vector'} prefetch={false}>{labels.newGoal}<ArrowRight size={16}/></Link>
    <div className={styles.list}>{available.map(item=>{
-    const content=item.section==='goals'?<ProfileGoalConsole locale={lang} root={root} accountId={accountId} cabinetSnapshot={snapshot}/>:item.section?<ProgramPanel locale={lang} root={root} accountId={accountId} embeddedSection={item.section}/>:<Link className={styles.resume} href={item.href} prefetch={false}>{labels.start}<ArrowRight size={18}/></Link>
-    return expand(item.key,item,null,labels.notStarted,labels.notStarted,content,'available')
+    const content=<><Link className={styles.resume} href={item.href} prefetch={false}>{item.action||labels.start}<ArrowRight size={18}/></Link>{item.details&&item.details!==item.href&&<Link className={styles.secondary} href={item.details} prefetch={false}>{labels.details}<ArrowRight size={16}/></Link>}</>
+    return expand(item.key,item,null,'','',content,'available')
    })}</div>
    <Link href={root+'/course?view=courses'} prefetch={false} className={profileStyles.more}>{t.all}<ArrowRight size={16} aria-hidden="true"/></Link>
   </div>}

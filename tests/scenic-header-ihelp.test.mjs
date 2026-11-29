@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {inlineHelpReady,registerInlineHelp,subscribeInlineHelp} from "../lib/ihelp/inline-help-readiness.mjs";
 const read = path => readFileSync(new URL("../"+path, import.meta.url), "utf8");
 
 test("Support and both Shamanic headers open the shared iHelp dialog", () => {
@@ -16,4 +17,26 @@ test("Support and both Shamanic headers open the shared iHelp dialog", () => {
  assert.ok(!help.includes('services\\/?$/.test(pathname))return null'));
  assert.ok(help.includes('[data-services-ihelp-trigger]'));
  assert.ok(help.includes('<IHelpTopics locale={locale}'));
+});
+
+test("the Services help button follows the mounted listener for its locale, including overlapping mounts", () => {
+ const support=read("components/services-assist-quiz.tsx");
+ const help=read("components/sitewide-ihelp.tsx");
+ assert.match(support,/useSyncExternalStore\(subscribeInlineHelp,[^\n]+\(\) => false\)/);
+ assert.match(support,/data-services-ihelp-trigger[^>]+disabled=\{!helpReady\}/);
+ assert.match(help,/window\.addEventListener\("hh:open-ihelp",onBusinessHelp\);\s*const unregister=registerInlineHelp\(pathname\)/);
+ const path="/ru/services";
+ const states=[];
+ const unsubscribe=subscribeInlineHelp(()=>states.push(inlineHelpReady(path)));
+ assert.equal(inlineHelpReady(path),false);
+ const leaveEnglish=registerInlineHelp("/en/services");
+ const leaveFirst=registerInlineHelp(path+"/");
+ const leaveSecond=registerInlineHelp(path);
+ leaveFirst();
+ assert.equal(inlineHelpReady(path),true);
+ leaveSecond();
+ assert.equal(inlineHelpReady(path),false);
+ unsubscribe();
+ leaveEnglish();
+ assert.deepEqual(states,[false,true,true,true,false]);
 });

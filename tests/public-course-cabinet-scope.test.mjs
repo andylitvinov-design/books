@@ -1,3 +1,4 @@
+import * as coachCourseCatalog from '../lib/coaching/course-catalog.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -28,6 +29,7 @@ function mount(handler,locale='en'){
   const window={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)}
   class Channel{constructor(name){assert.equal(name,'hh-app-session');channels.push(this)}close(){this.closed=true}}
   const dependencies={react:hooks,'react/jsx-runtime':{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})},
+    '../lib/coaching/course-catalog.mjs':coachCourseCatalog,
     'next/link':{default:'Link'},'lucide-react':new Proxy({},{get:(_,key)=>String(key)}),
     './public-growth-courses.module.css':{default:new Proxy({},{get:(_,key)=>String(key)})},'@/lib/app/client-fetch':client.exports}
   const runtime={exports:{},require:name=>{assert.ok(dependencies[name],name);return dependencies[name]},window,document,BroadcastChannel:Channel,AbortController,console}

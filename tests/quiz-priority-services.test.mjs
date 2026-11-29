@@ -16,7 +16,7 @@ test("Shamanica keeps exactly two quiz-ranked categories with three real service
   assert.match(offers,/shamanica-learning/);
   assert.match(offers,/data-service-price/);
   assert.match(offers,/ServicesCardActions/);
-  assert.match(offers,/id.startsWith\\("shamanica-"\\) \\? undefined/);
+  assert.ok(offers.includes('id.startsWith("shamanica-") ? undefined'));
   for (const goal of SHAMANICA_GOALS) {
     const groups=shamanicaRecommendations({goal,method:"unsure",start:"personal"});
     assert.equal(groups.length,2);
@@ -51,7 +51,7 @@ test("Category entry has a single direct three-offer list while quiz still has t
   assert.match(page,/data-shamanica-category-offers=\{selectedCategory\}/);
   assert.match(page,/data-shamanica-priority-groups/);
   assert.match(page,/data-priority-offer-count="3"/);
-  assert.match(client,/shamanicaCategoryHref\(locale,id\)/);
+  assert.match(client,/shamanicServiceHref\(locale, id\)/);
   for(const group of ["homeopathy","shamanica-artifacts","reiki","magical","shamanica-learning"])
     assert.ok(page.includes('"'+group+'"'),group);
 });
