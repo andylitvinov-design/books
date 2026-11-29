@@ -1,6 +1,7 @@
 import test from 'node:test'
 // Keep profile contract tests inside the already-tested coaching/navigation suite.
 import './my-coach-compact-profile.test.mjs'
+import './my-coach-three-programs.test.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { isUnifiedMobileDockPath, unifiedMobileDockActive, unifiedMobileDockHref } from '../lib/unified-mobile-dock.mjs'
@@ -89,7 +90,7 @@ test('Insight foregrounds the normalized overview and collapses the transcript',
   const source=read('components/my-coach-live-dialogue.jsx')
   // The result preview and PDF projection share the same immutable reviewed snapshot.
   assert.match(source,/insightResult=protocolSaveSnapshotRef\.current\|\|currentProtocol\(\)\s*\n\s*insightOverview=myCoachProtocolPdfOptions\(insightResult,\{locale:conversationLang\}\)\.protocolOverview/)
-  assert.match(source,/insightRows=coachCourseProtocolRows\(insightResult\.courseSessionId,insightResult\.turns,insightResult\.courseFieldReview,lang\)/)
+  assert.match(source,/insightRows=coachCourseProtocolRows\(insightResult\.courseSessionId,insightResult\.turns,insightResult\.courseFieldReview,lang,\{scenarioVersion:coachReviewScenarioVersion\(insightResult\.courseFieldReview\)\|\|insightResult\.courseScenarioVersion\|\|null\}\)/)
   assert.match(source,/insightProfile=coachSavedProfileV3\(insightResult,lang\)/)
   const view=source.slice(source.indexOf('data-my-coach-protocol>'))
   assert.ok(view.indexOf('data-coach-insight-overview')>=0)
@@ -108,4 +109,35 @@ test('catalog method preference reaches the existing authenticated greeting, nev
  assert.ok(dialogue.includes('method&&protocolOwnerRef.current?{methodId:method,methodSessionId:crypto.randomUUID()'))
  assert.ok(dialogue.includes('methodSelectionEnabled={protocolOwnerReady}'))
  assert.ok(dialogue.includes("protocolOwnerReady&&!greetingAccepted?selectedMethod:''"))
+})
+
+
+test('private My Page sessions link opens actual coaching protocol and unfinished draft archive',()=>{
+ const profile=read('components/app/profile-personal-summary.jsx')
+ const plan=read('components/app/my-coaching-plan.jsx')
+ const cabinet=read('components/app/my-page-client.jsx')
+ const sessions=profile.slice(profile.indexOf('data-my-page-sessions'),profile.indexOf('</section>',profile.indexOf('data-my-page-sessions')))
+ assert.ok(sessions.includes("href={'/'+appLocale+'/app/my-coaching-plan?tab=reports'}"))
+ assert.ok(sessions.includes('data-my-page-coach-protocols'))
+ assert.ok(sessions.includes("href={'/'+appLocale+'/app/portrait?space=sessions'}"))
+ for(const label of ['AI coach protocols and drafts','Протоколы и черновики AI-коуча','Protocolos y borradores del coach IA'])assert.ok(profile.includes(label))
+ assert.ok(profile.includes("const appLocale=language==='es'?'en':language"))
+ assert.ok(profile.includes('data-private-profile-only'))
+ assert.ok(cabinet.includes("status==='ready'&&data"))
+ assert.ok(cabinet.includes('<ProfilePersonalSummary'))
+ assert.ok(plan.includes("searchParams?.get('tab')"))
+ assert.ok(plan.includes("['reports','context'].includes(requestedTab)"))
+ assert.ok(plan.includes("tab==='reports'&&"))
+ assert.ok(plan.includes('<MyCoachDraftArchive key={accountId} accountId={accountId}'))
+ assert.ok(plan.includes('data-my-coach-saved-protocol'))
+})
+
+
+test('My Coach prioritizes its first visible poster without eagerly loading the coach rail',()=>{
+ const catalog=read('components/my-coach-catalog.jsx')
+ const media=read('components/my-coach-motion-media.jsx')
+ assert.match(catalog, /<MyCoachMotionMedia[^>]*context="hero"/)
+ assert.ok(media.includes("loading={context==='hero'||context==='greeting'?'eager':'lazy'}"))
+ assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':undefined}"))
+ assert.ok(media.includes('preload="metadata"'))
 })

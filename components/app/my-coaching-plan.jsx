@@ -6,8 +6,11 @@ import {useSearchParams} from 'next/navigation'
 import {appFetch} from '@/lib/app/client-fetch'
 import MyCoachContext from './my-coach-context'
 import MyCoachDraftArchive from './my-coach-draft-archive'
+import CoachSessionArchiveHeader from './coach-session-archive-header'
+import CoachArchiveTranscript from './coach-archive-transcript'
 import CourseArchiveReview from './course-archive-review'
 import MyCoachSavedProfileV3 from './my-coach-saved-profile-v3'
+import CoachRatingRadar from '../coach-rating-radar'
 import DaybookDailySettings from './daybook-daily-settings'
 import ReikiHintsSettings from './reiki-hints-settings'
 import CoachMemoryReview from './coach-memory-review'
@@ -17,6 +20,7 @@ import styles from './my-coaching-plan.module.css'
 import {downloadCoachingSessionPdf,openCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 import {downloadCoachQualityTranscript} from '@/lib/personal-coaching/protocol-quality.mjs'
 import {myCoachProtocolPdfOptions} from '@/lib/personal-coaching/session-protocol.mjs'
+import {goalReviewedResult,isGoalReviewedResult} from '@/lib/coaching/goal-reviewed-results.mjs'
 import {COACH_PROFILE_AXES} from '@/lib/coaching/coach-profile-intake.mjs'
 
 const protocolCopy={
@@ -150,6 +154,13 @@ function savedMeaningRows(checkin,locale){
    current:status==='skipped'?null:current,desired:status==='skipped'?null:desired}
  })
 }
+function SavedGoalResults({protocol,locale,onDownload}){
+ let result
+ try{result=goalReviewedResult(protocol,locale)}catch{return <p role="status">{({en:'Results could not be verified.',ru:'Не удалось проверить итоги.',es:'No se pudieron verificar los resultados.'})[locale]}</p>}
+ if(!result)return null
+ const c=({en:{download:'Download results PDF',missing:'Not confirmed',skip:'Skipped'},ru:{download:'Скачать итоги PDF',missing:'Не подтверждено',skip:'Пропущено'},es:{download:'Descargar resultados PDF',missing:'Sin confirmar',skip:'Omitido'}})[locale]
+ return <section data-goal-reviewed-results className={styles.reportSection}><h3>{result.title}</h3><p>{result.caption}</p><progress max={result.total||1} value={result.confirmed} aria-label={result.caption}/>{result.rows.map(row=><div className={styles.reportSection} key={row.id}><b>{row.label}</b><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.answer??(row.status==='skipped'?c.skip:c.missing)}</p></div>)}<small>{result.note}</small><button type="button" className={styles.primaryButton} onClick={onDownload}><Download size={16}/>{c.download}</button></section>
+}
 function SavedProtocolOverview({protocol,locale}){
  let overview
  try{overview=myCoachProtocolPdfOptions(protocol,{locale}).protocolOverview}catch{return null}
@@ -170,9 +181,10 @@ function SavedProtocolCheckin({protocol,locale}){
   <MyCoachSavedProfileV3 protocol={protocol} locale={locale}/>
   {rows.length>0&&<div className={styles.reportSection} data-my-coach-saved-meaning-axes>
    <b>{protocol.profileCheckin.version==='hh-coach-profile-intake-v2'?words.updates:words.profile}</b>
+   <CoachRatingRadar axes={rows} title={words.profile} locale={locale} labels={words}/>
    <p>{words.current} / {words.desired}</p>
-   {rows.map(row=><p key={row.id} data-axis-id={row.id} data-rating-status={row.status}>
-    {row.label}: {row.status==='skipped'||row.status==='notCaptured'?words[row.status]:
+   {rows.map((row,index)=><p key={row.id} data-axis-id={row.id} data-rating-status={row.status}>
+    {index+1}. {row.label}: {row.status==='skipped'||row.status==='notCaptured'?words[row.status]:
      <>{row.current??'—'} / {row.desired??'—'}{row.status==='partial'?' · '+words.partial:''}</>}
    </p>)}
   </div>}
@@ -479,19 +491,15 @@ export default function MyCoachingPlan({accountId,locale='en'}){
    {reportError&&<p className={styles.inlineError} role="alert">{t.reportError}</p>}
    {protocolError&&<p className={styles.inlineError} role="alert">{protocolError}</p>}
    {visibleProtocols.map(protocol=><article key={protocol.id} className={styles.reportCard} data-my-coach-saved-protocol={protocol.id}>
-    <div className={styles.reportTop}><div><span>{protocolCopy[lang].transcript}</span><h2>{protocolCopy[lang].title} · {protocol.personaId}</h2><small>{formatDate(protocol.completedAt,lang)} · {protocol.turns?.length||0} {lang==='ru'?'реплик':lang==='es'?'turnos':'turns'}</small></div></div>
-    <SavedProtocolOverview protocol={protocol} locale={lang}/>
+    <CoachSessionArchiveHeader protocol={protocol} locale={lang} reviewed/>
+    {isGoalReviewedResult(protocol.courseSessionId)?<><SavedGoalResults protocol={protocol} locale={lang} onDownload={()=>exportProtocol(protocol,false,'results')}/><details className={styles.reportDetails}><summary>{protocolCopy[lang].title} <ChevronDown size={16}/></summary><SavedProtocolOverview protocol={protocol} locale={lang}/></details></>:<SavedProtocolOverview protocol={protocol} locale={lang}/>} 
    <SavedProtocolCheckin protocol={protocol} locale={lang}/>
     {protocol.clientSummary&&<div className={styles.reportSection}><b>{lang==='ru'?'Мой итог':lang==='es'?'Mi conclusión':'My takeaway'}</b><p>{protocol.clientSummary}</p></div>}
     {protocol.clientNextStep&&<div className={styles.reportSection}><b>{lang==='ru'?'Мой следующий шаг':lang==='es'?'Mi próximo paso':'My next step'}</b><p>{protocol.clientNextStep}</p></div>}
     <details className={styles.reportDetails}><summary>{protocolCopy[lang].transcript} <ChevronDown size={16}/></summary>
       <button type="button" className={styles.primaryButton} onClick={()=>{if(window.confirm(({en:'This file contains private conversation text. Keep it secure and share only with explicit permission. Download?',ru:'Файл содержит личный диалог. Храните его безопасно и передавайте только с явного разрешения. Скачать?',es:'El archivo contiene un diálogo privado. Guárdalo de forma segura y compártelo solo con permiso explícito. ¿Descargar?'})[lang]))downloadCoachQualityTranscript(protocol)}}>{({en:'Export private QA transcript (JSON)',ru:'Скачать стенограмму для анализа (JSON)',es:'Exportar transcripción privada (JSON)'})[lang]}</button>
      <button type="button" className={styles.primaryButton} onClick={()=>exportProtocol(protocol,false,'transcript')}><Download size={16}/>{({en:'Download transcript PDF',ru:'Скачать стенограмму PDF',es:'Descargar transcripción PDF'})[lang]}</button>
-     {(protocol.turns||[]).map((turn,index)=><div className={styles.reportSection} key={index}>
-      <b>{turn.role==='user'?({en:'You',ru:'Вы',es:'Tú'}[lang]):protocolCopy[lang].coach}</b>
-      <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{turn.content}</p>
-      {turn.interrupted===true&&<small>{lang==='ru'?'Ответ перебит (мог быть услышан не полностью)':lang==='es'?'Respuesta interrumpida':'Reply interrupted; may not have been fully heard'}</small>}
-     </div>)}
+     <CoachArchiveTranscript protocol={protocol} locale={lang} you={({en:'You',ru:'Вы',es:'Tú'})[lang]} coach={protocolCopy[lang].coach}/>
     </details>
     <div className={styles.importPanel}>
      <div style={{display:'flex',flexWrap:'wrap',gap:8}}>

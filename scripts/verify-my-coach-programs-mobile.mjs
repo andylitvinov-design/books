@@ -1,3 +1,4 @@
+import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
 // Optional browser acceptance using the existing installed browser and isolated dev server.
 // No paid preview, provider, real OAuth or additional scheduled CI.
 import assert from 'node:assert/strict'
@@ -9,19 +10,64 @@ const origin=process.env.HH_PUBLIC_QA_ORIGIN||'http://127.0.0.1:3100'
 if(!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin))throw Error('Use isolated local server')
 const out='artifacts/coaching-mobile/program-comparison'
 await mkdir(out,{recursive:true})
+const railNames = {
+ en: {mira:'Mira', max:'Max', sofia:'Sofia', alex:'Alex', merlin:'Merlin', harry:'Harry', genie:'Samir', caesar:'Caesar'},
+ ru: {mira:'Мира', max:'Макс', sofia:'София', alex:'Алекс', merlin:'Мерлин', harry:'Гарри', genie:'Самир', caesar:'Цезарь'},
+ es: {mira:'Mira', max:'Max', sofia:'Sofía', alex:'Alex', merlin:'Merlín', harry:'Harry', genie:'Samir', caesar:'César'},
+}
+
+async function verifyCoachPicker(page, lang) {
+ const rail = page.locator('[data-my-coach-rail]')
+ const choices = rail.getByRole('button')
+ assert.equal(await choices.count(), Object.keys(railNames[lang]).length)
+ const visible = await rail.evaluate(row => {
+  const frame = row.getBoundingClientRect()
+  return [...row.querySelectorAll('button')].filter(button => {
+   const card = button.getBoundingClientRect()
+   return card.left >= Math.max(0, frame.left) - 1 && card.right <= Math.min(innerWidth, frame.right) + 1
+  }).map(button => {
+   const box = button.getBoundingClientRect()
+   const photo = button.querySelector('img').getBoundingClientRect()
+   const label = document.createRange()
+   label.selectNodeContents(button.querySelector('strong'))
+   const text = label.getBoundingClientRect()
+   return {name:button.innerText.trim(), top:box.top, width:box.width, height:box.height,
+    photoVisible:photo.width > 0 && photo.height > 0 && photo.top >= box.top - 1,
+    captionFits:text.left >= box.left - 1 && text.right <= box.right + 1 &&
+     text.top >= photo.bottom - 1 && text.bottom <= box.bottom + 1}
+  })
+ })
+ const firstSix = (await choices.allInnerTexts()).slice(0, 6).map(name => name.trim())
+ assert.deepEqual(visible.map(card => card.name), firstSix, 'Six complete cards are visible before swiping')
+ for (const card of visible) {
+  assert.ok(Math.abs(card.top - visible[0].top) <= 1 && card.width >= 44 && card.height >= 44 &&
+   card.photoVisible && card.captionFits, 'Complete portrait, caption and 44px touch target: ' + JSON.stringify(card))
+ }
+ for (const [id, name] of Object.entries(railNames[lang])) {
+  const choice = rail.getByRole('button', {name, exact:true})
+  assert.equal((await choice.innerText()).trim(), name)
+  await choice.click()
+  await page.locator('[data-my-coach-hero="' + id + '"] [data-my-coach-hero-start="' + id + '"]').waitFor()
+  assert.equal(await choice.getAttribute('aria-pressed'), 'true')
+  assert.equal(await rail.locator('button[aria-pressed="true"]').count(), 1)
+ }
+}
+
 for(const engine of [chromium,webkit]){
  const browser=await engine.launch()
  try{
-  for(const [lang,width,height] of [['en',320,660],['en',390,660],['ru',390,844],['es',430,700]]){
+  for(const [lang,width,height] of [['ru',320,568],['en',320,660],['en',390,660],['en',390,844],['ru',390,844],['es',430,700]]){
    const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'})
    try{
     const page=await ctx.newPage()
     await page.route('**/api/app/bootstrap?view=portrait',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({account:{id:'12345678-1234-4234-8234-123456789012',onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]})}))
     await page.route('**/api/app/clarity-course/clock',route=>{assert.equal(route.request().headers()['x-hh-account-id'],'12345678-1234-4234-8234-123456789012');return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({clock:{currentDay:1,complete:false,days:[{day:1,status:'paused',elapsedMs:816000,remainingMs:384000},{day:2,status:'not_started',elapsedMs:0,remainingMs:1200000},{day:3,status:'not_started',elapsedMs:0,remainingMs:1200000}]}})})})
-    await page.goto(origin+'/'+lang+'/my-coach',{waitUntil:'domcontentloaded'})
+    await page.goto(origin+(lang==='en'?'/':'/'+lang),{waitUntil:'domcontentloaded'})
+    await verifyMyCoachHome(page,lang)
     const landingFilters=page.locator('[data-my-coach-landing-kind-switch]')
     const landingMode=mode=>landingFilters.locator('[data-my-coach-landing-mode="'+mode+'"]')
     await landingFilters.waitFor()
+    await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
     assert.equal(await landingMode('all').getAttribute('aria-pressed'),'true')
     assert.ok(await page.locator('header select').isVisible())
     assert.ok(await page.getByRole('button',{name:'iHelp',exact:true}).isVisible())
@@ -48,13 +94,13 @@ for(const engine of [chromium,webkit]){
     assert.equal(await programs.innerText(),({en:'All programs available',ru:'Все доступные программы',es:'Todos los programas disponibles'})[lang])
     assert.equal(await programs.getAttribute('href'),'/'+lang+'/my-coach/programs')
     assert.ok(await page.locator('[data-my-coach-hero]').evaluate(hero=>{
-     const b=hero.querySelector('[data-my-coach-program-details]')
+     const b=hero.nextElementSibling?.querySelector('[data-my-coach-program-details]')
      const talk=hero.querySelector('[data-my-coach-hero-start]')
      const media=hero.querySelector('[data-coach-motion-context="hero"]')
      if(!b||!talk||!media)return false
      const h=hero.getBoundingClientRect(),y=b.getBoundingClientRect(),t=talk.getBoundingClientRect(),m=media.getBoundingClientRect()
-     return getComputedStyle(b).flexDirection==='row'&&y.height>=44&&y.height<=60&&y.width>y.height*2&&t.bottom<=y.top+1&&y.bottom<=h.bottom&&m.width>=h.width-3&&m.height>=h.height-3
-    }), 'single compact horizontal programs action over full-width hero')
+     return getComputedStyle(b).flexDirection==='row'&&y.height>=44&&y.height<=60&&y.width>y.height*2&&t.bottom<h.bottom-5&&y.top>=h.bottom&&y.bottom<=document.querySelector('[data-my-coach-rail]').getBoundingClientRect().top&&m.width>=h.width-3&&m.height>=h.height-3
+    }), 'single compact horizontal programs action outside and below full-width hero')
     const fold=await page.evaluate(()=>{
      const rail=document.querySelector('[data-my-coach-rail]')
      const dock=document.querySelector('[data-hh-unified-dock]')
@@ -65,40 +111,38 @@ for(const engine of [chromium,webkit]){
     })
     assert.ok(fold.railTop>=0&&fold.railBottom<=fold.bottom+2&&fold.scrollY<=1&&fold.overflow<=1,
       'coach rail fully visible before the raised bottom dock: '+JSON.stringify(fold))
-    await page.screenshot({path:out+'/landing-'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})
+    await page.screenshot({path:out+'/landing-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
+    await verifyCoachPicker(page,lang)
+    const selectedCoach=await page.locator('[data-my-coach-hero]').getAttribute('data-my-coach-hero')
+    const coachQuery=selectedCoach==='mira'?'':'?coach='+selectedCoach
     await page.locator('[data-my-coach-program-details]').click()
-    await page.waitForURL('**/'+lang+'/my-coach/programs')
+    await page.waitForURL('**/'+lang+'/my-coach/programs'+coachQuery)
     const cards=page.locator('[data-coach-comparison-program]')
-    assert.equal(await cards.count(),4)
-    assert.equal(await cards.first().getAttribute('open'),'')
-    assert.equal(await cards.first().locator('ol li').count(),3)
+    const courseIds=['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery']
+    assert.deepEqual(await cards.evaluateAll(entries=>entries.map(entry=>entry.dataset.coachComparisonProgram)),courseIds)
+    for(const id of courseIds){
+     const link=cards.locator('[data-coach-comparison-launch="'+id+'"]')
+     assert.equal(await link.getAttribute('href'),'/'+lang+'/my-coach/programs/'+id+coachQuery)
+     assert.ok(await link.isVisible())
+    }
     assert.equal(await page.locator('[data-hh-unified-dock] [data-unified-dock-item="coach"]').getAttribute('aria-current'),'page')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await page.screenshot({path:out+'/'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})
-    for(const id of ['business','love','health']){
-     const card=page.locator('[data-coach-comparison-program="'+id+'"]')
-     assert.equal(await card.getAttribute('open'),null)
-     await card.locator('summary').click()
-     assert.equal(await card.getAttribute('open'),'')
-     assert.equal(await card.locator('ol li').count(),8)
-     await card.locator('summary').click()
-     assert.equal(await card.getAttribute('open'),null)
-    }
-    assert.equal(await cards.first().locator('[data-coach-comparison-launch]').getAttribute('href'),'/'+lang+'/my-coach/programs/clarity')
-    await cards.first().locator('[data-coach-comparison-launch]').click()
-    await page.waitForURL('**/'+lang+'/my-coach/programs/clarity')
+    await cards.locator('[data-coach-comparison-launch="clarity"]').click()
+    await page.waitForURL('**/'+lang+'/my-coach/programs/clarity'+coachQuery)
     const launch=page.locator('[data-coach-course-launch="clarity"]')
     await launch.waitFor()
+    assert.equal(await page.locator('[data-sitewide-personal-review-banner]').count(),0)
     const daybook=launch.locator('[data-course-daybook]')
     assert.equal(await daybook.getAttribute('href'),'/'+lang+'/app/daybook?program=clarity')
     assert.equal(await daybook.innerText(),({en:'My Daybook',ru:'Мой дневник',es:'Mi diario'})[lang])
     assert.ok(await launch.locator('[data-course-nav]').evaluate(nav=>{const [left,right]=nav.querySelectorAll('a');const a=left.getBoundingClientRect(),b=right.getBoundingClientRect();const l=getComputedStyle(left),r=getComputedStyle(right);return Math.abs(a.y-b.y)<1&&a.right<=b.left&&b.right<=innerWidth&&l.font===r.font&&r.borderTopWidth==='0px'}))
-    assert.equal(await launch.locator('[data-my-coach-hero]').getAttribute('data-my-coach-hero'),'mira')
+    assert.equal(await launch.locator('[data-my-coach-hero]').getAttribute('data-my-coach-hero'),selectedCoach)
     const merlin=launch.locator('[data-course-coach-choice="merlin"]')
     await merlin.click()
     assert.equal(await launch.locator('[data-my-coach-hero]').getAttribute('data-my-coach-hero'),'merlin')
     assert.equal(await merlin.getAttribute('aria-pressed'),'true')
-    assert.equal(await launch.locator('[data-clarity-start]').getAttribute('data-course-selected-coach'),'merlin')
+    assert.equal(await launch.locator('[data-course-greeting-start]').getAttribute('data-course-selected-coach'),'merlin')
     assert.equal(await launch.locator('[data-course-session-details] li').count(),3)
     await launch.locator('[data-course-session-progress="68"]').waitFor()
     await launch.locator('[data-course-all-coaches]').click()
@@ -113,7 +157,7 @@ for(const engine of [chromium,webkit]){
     await directory.locator('[data-course-directory-select="genie"]').click()
     await directory.waitFor({state:'detached'})
     assert.equal(await launch.locator('[data-my-coach-hero]').getAttribute('data-my-coach-hero'),'genie')
-    assert.equal(await launch.locator('[data-clarity-start]').getAttribute('data-course-selected-coach'),'genie')
+    assert.equal(await launch.locator('[data-course-greeting-start]').getAttribute('data-course-selected-coach'),'genie')
     assert.equal(await launch.locator('[data-course-session-progress]').getAttribute('data-course-session-progress'),'68')
     await launch.locator('[data-course-all-coaches]').click()
     await directory.waitFor()
@@ -121,11 +165,17 @@ for(const engine of [chromium,webkit]){
     await directory.waitFor({state:'detached'})
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await page.screenshot({path:out+'/launch-'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})
-    // Protected real launch is checked with a synthetic signed-in account,
-    // while intercepting the destination to avoid real account writes.
+    // Course CTA must open the existing cinematic greeting, not Daybook.
+    // The explicit Daybook link remains separate; intercept its destination.
     await page.route('**/'+lang+'/app/daybook?program=clarity',route=>route.fulfill({status:200,contentType:'text/html',body:'<p>synthetic destination</p>'}))
-    await launch.locator('[data-clarity-start]').click()
-    await page.waitForURL('**/'+lang+'/app/daybook?program=clarity')
+    await launch.locator('[data-course-greeting-start]').click()
+    await page.waitForURL('**/'+lang+'/coaching/sessions?**clarityDay=1')
+    const selectedGate=page.locator('[data-my-coach-greeting-gate="genie"]')
+    await selectedGate.waitFor()
+    assert.equal(await selectedGate.getAttribute('data-greeting-phase'),'preview')
+    assert.equal(await selectedGate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'clarity')
+    assert.equal(await selectedGate.locator('[data-clarity-start]').count(),0)
+    assert.equal(await page.locator('[data-sitewide-personal-review-banner]').count(),0)
     await page.goto(origin+'/'+lang+'/my-coach/programs/clarity',{waitUntil:'domcontentloaded'})
     await page.locator('[data-course-daybook]').click()
     await page.waitForURL('**/'+lang+'/app/daybook?program=clarity')
@@ -134,32 +184,57 @@ for(const engine of [chromium,webkit]){
     const pcm=Buffer.alloc(44+4*8000*2)
     pcm.write('RIFF',0);pcm.writeUInt32LE(pcm.length-8,4);pcm.write('WAVEfmt ',8);pcm.writeUInt32LE(16,16);pcm.writeUInt16LE(1,20);pcm.writeUInt16LE(1,22);pcm.writeUInt32LE(8000,24);pcm.writeUInt32LE(16000,28);pcm.writeUInt16LE(2,32);pcm.writeUInt16LE(16,34);pcm.write('data',36);pcm.writeUInt32LE(pcm.length-44,40)
     await page.route('**/api/coaching/intro/**',route=>route.fulfill({status:200,contentType:'audio/wav',body:pcm}))
-    await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin',{waitUntil:'domcontentloaded'})
+    // Hold the application scripts so the real server-rendered first frame is observable.
+    let releaseScripts
+    const scriptsReady = new Promise(resolve => { releaseScripts = resolve })
+    const chunkPattern = '**/_next/static/chunks/**'
+    const holdScripts = async route => {
+      if (route.request().resourceType() === 'script') await scriptsReady
+      await route.continue()
+    }
+    await page.route(chunkPattern, holdScripts)
     const gate=page.locator('[data-my-coach-greeting-gate]')
+    const play=gate.locator('[data-coach-greeting-play]')
+    try {
+      await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin',{waitUntil:'commit'})
+      await play.waitFor({state:'attached'})
+      assert.ok(await play.isDisabled(), 'Server-rendered Play must not discard an early tap')
+      assert.ok((await play.textContent()).trim(), 'Show a loading label until Play is ready')
+      assert.ok(await gate.locator('[data-coach-greeting-replay]').isDisabled())
+      assert.ok(await gate.locator('[data-coach-greeting-player] button').first().isDisabled())
+    } finally {
+      releaseScripts()
+      await page.unroute(chunkPattern,holdScripts)
+    }
     await gate.waitFor()
+    await page.waitForFunction(() => document.querySelector('[data-coach-greeting-play]')?.disabled === false)
     assert.equal(await gate.getAttribute('data-greeting-phase'),'preview')
-    assert.equal(await gate.locator('[data-clarity-start]').count(),0)
+    assert.equal(await gate.locator('[data-coach-greeting-live-start]').count(),0)
     assert.ok(await gate.locator('[data-coach-greeting-tiles]').isVisible())
     assert.ok(await gate.locator('[data-coach-greeting-player]').isVisible())
     await gate.locator('[data-coach-greeting-course-next]').click()
-    assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'business')
+    assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'goal')
     assert.equal(await gate.getAttribute('data-my-coach-greeting-gate'),'merlin')
     await gate.locator('[data-coach-greeting-course-previous]').click()
     await gate.locator('[data-coach-greeting-play]').click()
     await page.locator('[data-greeting-phase="playing"]').waitFor()
-    assert.equal(await gate.locator('[data-clarity-start]').count(),0)
+    await gate.locator('[data-coach-greeting-live-start]').waitFor()
+    assert.equal(await gate.getAttribute('data-greeting-phase'),'playing')
+    assert.equal(await gate.locator('[data-coach-greeting-live-start]').getAttribute('type'),'button')
+    assert.equal(await gate.locator('[data-coach-greeting-live-start]').getAttribute('href'),null)
     assert.ok(await gate.locator('[data-coach-greeting-tiles]').isVisible())
     await page.locator('[data-greeting-phase="complete"]').waitFor({timeout:15000})
-    assert.ok(await gate.locator('[data-clarity-start]').isVisible())
+    assert.ok(await gate.locator('[data-coach-greeting-live-start]').isVisible())
     await page.screenshot({path:out+'/greeting-'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})
     await gate.locator('[data-coach-greeting-replay]').click()
-    assert.equal(await gate.locator('[data-clarity-start]').count(),0)
+    assert.ok(await gate.locator('[data-coach-greeting-live-start]').isVisible())
     await gate.locator('[data-coach-greeting-course-next]').click()
     await gate.locator('[data-coach-greeting-next]').click()
-    await page.waitForURL('**/coaching/sessions?**greetingProgram=business')
+    await page.waitForURL('**/coaching/sessions?**greetingProgram=goal')
     await page.locator('[data-my-coach-greeting-gate]:not([data-my-coach-greeting-gate="merlin"])').waitFor()
-    assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'business')
+    assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'goal')
     assert.equal(await gate.getAttribute('data-greeting-phase'),'preview')
+    assert.equal(await gate.locator('[data-coach-greeting-live-start]').count(),0)
    }finally{await ctx.close()}
   }
  }finally{await browser.close()}

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {coursePercent,summarizeMyPageCourses,summarizeClarityRuns,combineMyPageCourses} from '../lib/app/my-page-courses.mjs'
+import {savedCoachCourseGroup,savedCoachCourseTitle,coursePercent,summarizeMyPageCourses,summarizeClarityRuns,combineMyPageCourses} from '../lib/app/my-page-courses.mjs'
 test('only started owned courses; completion differs from saved position',()=>{
  const rows=summarizeMyPageCourses({growth:{courses:[{id:'a',stage:4,status:'active',completedLessons:2,durationDays:14},{id:'b',stage:0},{id:'c',stage:4,status:'completed',completedLessons:14,durationDays:14}]},reiki:{enrolled:true,slideId:'b',status:'active'},sequence:['a','b','c'],business:{course:{startedAt:'2026-11-01',days:{1:{done:true},2:{done:false}}}},protocols:{protocols:[{id:'p',courseSessionId:'goal_result',completedAt:'2026-11-01',provenance:'client_reviewed_dialogue',turns:[{content:'PRIVATE'}]}]}})
  assert.deepEqual(rows.map(c=>c.percent),[14,100,33,1,null])
@@ -15,6 +15,7 @@ test('independent coaching runs use total server time and do not show ready unst
  assert.equal(combineMyPageCourses([{key:'x',state:'closed'}],runs).at(0).id,'r1')
 })
 
+import {getCourseProgram} from '../lib/inner-growth/course-programs.js'
 import {readFileSync} from 'node:fs'
 test('My Page is the private course hub; real goal selection and saved lesson routing survive',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
@@ -51,5 +52,124 @@ test('My Page keeps public navigation available during private API errors withou
  assert.ok(source.includes("err?.code==='SIGN_IN_REQUIRED'?'guest':'error'"))
  assert.ok(source.includes("status==='ready'&&data"))
  const profile=readFileSync(new URL('../components/app/profile-personal-summary.jsx',import.meta.url),'utf8')
- assert.ok(profile.includes("data-my-page-my-video={href==='/'+language+'/holistic-support/mandala'?true:undefined}"))
+ assert.match(profile, /<Link href=\{'\/'\+language\+'\/holistic-support\/mandala'\}[^>]*data-my-page-my-video>/)
+})
+
+import {summarizeDiscoveryCoverage} from '../lib/app/my-page-courses.mjs'
+test('Self Discovery catalogue coverage is ongoing, private and based on actual measurements',()=>{
+ assert.equal(summarizeDiscoveryCoverage({done:0,total:100,axes:0,attempts:0}),null)
+ assert.deepEqual(summarizeDiscoveryCoverage({done:4,total:100,axes:8,attempts:7}),{key:'self-discovery',kind:'self-discovery',state:'active',done:4,total:100,axes:8,percent:4})
+ assert.equal(summarizeDiscoveryCoverage({done:0,total:100,axes:1,attempts:0}).percent,0)
+ assert.equal(summarizeDiscoveryCoverage({done:100,total:100,axes:16,attempts:110}).state,'active')
+ assert.equal(summarizeDiscoveryCoverage({done:2,total:1,axes:0,attempts:2}),null)
+ assert.equal(summarizeDiscoveryCoverage({done:0,total:1,axes:17,attempts:0}),null)
+})
+
+test('Self Discovery is an independent expandable cabinet course and shows measured catalogue coverage',()=>{
+ const source=readFileSync(new URL('../components/app/my-page-courses.jsx',import.meta.url),'utf8')
+ assert.ok(source.includes("case 'self-discovery':"))
+ assert.ok(source.includes("COACH_COURSE_IDS.map(id=>"))
+ assert.ok(source.includes("coachCourseEntryHref(lang,id)"))
+ assert.ok(source.includes('Test catalogue coverage'))
+ assert.ok(source.includes("href:root+'/app/daybook/self-discovery?theme=all&view=results'"))
+ assert.ok(source.includes('return expand(c.key,view,c.percent,status,label,content,c.kind)'))
+})
+
+
+test('Spanish public program discovery stays localized without changing private cabinet bookmarks',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+ const route=read('app/[locale]/app/portrait/page.jsx')
+ assert.ok(route.includes("query.discover === 'programs' && Object.keys(query).length === 1"))
+ assert.ok(route.includes('<ProfileSpaceDashboard locale="es" root="/en/app" accountId={null}/>'))
+ assert.ok(route.includes("englishCabinetTarget(['portrait'], query)"))
+ assert.ok(read('components/app/my-page-client.jsx').includes("href={'/'+locale+'/my-coach/programs'}"))
+ assert.ok(read('components/app/clarity-program.jsx').includes("href={'/'+lang+'/my-coach/programs'}"))
+})
+
+
+test('approved compact My Page dashboard preserves owner-scoped data and real course disclosures',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+ const profile=read('components/app/profile-personal-summary.jsx'),courses=read('components/app/my-page-courses.jsx'),css=read('components/app/profile-personal-summary.module.css'),courseCss=read('components/app/my-page-courses.module.css'),client=read('components/app/my-page-client.jsx'),help=read('components/sitewide-ihelp.tsx')
+ for(const marker of ['data-my-page-dashboard-grid','data-my-page-today','data-my-page-overall-progress','data-my-page-sessions','data-my-page-settings'])assert.ok(profile.includes(marker))
+ assert.ok(profile.includes("currentDaily?.intention?.actionIds"))
+ assert.ok(profile.includes("daily?.owner===accountId"))
+ assert.ok(profile.includes("courseSummary?.owner===accountId"))
+ assert.ok(profile.includes("x?.provenance==='client_reviewed_dialogue'"))
+ assert.ok(courses.includes("c.state==='completed'"))
+ assert.ok(courses.includes("complete&&eligible.length?Math.round(100*done/eligible.length):null"))
+ assert.ok(courses.includes("hidden={!expanded}>{expanded&&content}"))
+ assert.ok(courses.includes("data-course-art={art}"))
+ assert.ok(css.includes(".shortcuts{grid-template-columns:repeat(5,minmax(0,1fr))"))
+ assert.ok(css.includes(".dashboardGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"))
+ assert.ok(courseCss.includes('min-height:62px'))
+ assert.ok(client.includes('data-my-page-inline-help'))
+ assert.ok(help.includes('[data-my-page-inline-help]'))
+ assert.ok(client.includes('data-my-page-private-feed'))
+})
+
+import {selectLastCoachSession} from '../lib/app/my-page-session-history.mjs'
+test('Last Session includes active saved drafts without claiming review or leaking transcript',()=>{
+ const reviewed={id:'a',personaId:'mira',completedAt:'2026-11-25T10:00:00Z',provenance:'client_reviewed_dialogue',turns:[{content:'PRIVATE'}]}
+ const draft={id:'b',personaId:'max',updatedAt:'2026-11-26T10:00:00Z',startedAt:'2026-11-26T09:58:00Z',turnCount:3,durationSeconds:120,courseSessionId:'life_direction'}
+ assert.equal(selectLastCoachSession([], [draft]).status,'draft')
+ assert.equal(selectLastCoachSession([], [draft]).startedAt,draft.startedAt)
+ assert.equal(selectLastCoachSession([], [{...draft,startedAt:'2026-11-27'}]).startedAt,null)
+ assert.equal(selectLastCoachSession([], [{...draft,startedAt:undefined}]).startedAt,null)
+ assert.equal(selectLastCoachSession([reviewed], [draft]).id,'b')
+ assert.equal(selectLastCoachSession([reviewed], [{...draft,id:'a'}]).status,'reviewed')
+ assert.equal(selectLastCoachSession(null, [{...draft,turnCount:0}]),null)
+ assert.equal(selectLastCoachSession([], [{...draft,updatedAt:'invalid'}]),null)
+ assert.equal(JSON.stringify(selectLastCoachSession([reviewed],[])).includes('PRIVATE'),false)
+ const source=readFileSync(new URL('../components/app/profile-personal-summary.jsx',import.meta.url),'utf8')
+ assert.ok(source.includes('/api/app/my-coach/draft?view=summary'))
+ assert.ok(source.includes('selectLastCoachSession(reviewed,drafts)'))
+ assert.ok(source.includes('daily?.owner===accountId'))
+})
+
+import {coachArchiveSessionMetadata} from '../lib/app/coach-archive-session-metadata.mjs'
+test('private archive shows real start date and recorded duration for drafts and reviewed sessions',()=>{
+ const p={personaId:'mira',courseSessionId:'introductory',startedAt:'2026-11-25T10:00:00Z',completedAt:'2026-11-25T10:05:00Z',durationSeconds:125,turns:[{content:'PRIVATE'}]}
+ const m=coachArchiveSessionMetadata(p,'2026-11-26T10:00:00Z')
+ assert.deepEqual(m,{date:p.startedAt,dateKind:'start',duration:'2:05',personaId:'mira',courseSessionId:'introductory'})
+ assert.equal(coachArchiveSessionMetadata(p).date,p.startedAt)
+ assert.equal(coachArchiveSessionMetadata({durationSeconds:null},p.completedAt).dateKind,'saved')
+ assert.equal(coachArchiveSessionMetadata({durationSeconds:7201}).duration,null)
+ assert.equal(coachArchiveSessionMetadata({startedAt:'2026-11-26'},'2026-11-25').date,'2026-11-25')
+ assert.equal(coachArchiveSessionMetadata({}).date,null)
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+ assert.ok(read('components/app/my-coach-draft-archive.jsx').includes('<CoachSessionArchiveHeader protocol={p}'))
+ assert.ok(read('components/app/my-coaching-plan.jsx').includes('<CoachSessionArchiveHeader protocol={protocol} locale={lang} reviewed/>'))
+})
+
+test('private dashboard opens with identity, Today, owned courses and four working section links',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+ const view=read('components/app/profile-personal-summary.jsx')
+ const client=read('components/app/my-page-client.jsx')
+ const landmarks=['className={styles.hero}', 'data-my-page-today', '<MyPageCourses', 'data-my-page-dashboard-grid']
+ const positions=landmarks.map(landmark=>view.indexOf(landmark))
+ assert.ok(positions.every((offset,i)=>offset>=0&&(i===0||offset>positions[i-1])))
+ for(const panel of ['my-profile','my-sessions','my-reports','my-settings']){
+  assert.ok(view.includes("'"+panel+"']"))
+  assert.ok(view.includes('id="'+panel+'"'))
+ }
+ assert.ok(view.includes("href={'#'+id}"))
+ assert.ok(client.includes("window.addEventListener('hashchange',readSection)"))
+ assert.ok(client.includes("section==='my-page-name'"))
+})
+
+test('archive groups keep historical topics separate from the current three- and eight-session courses',()=>{
+ const title=id=>savedCoachCourseTitle(savedCoachCourseGroup(id),'ru')
+ assert.equal(title('goal_result'),'Достижение цели (бизнес-коучинг)')
+ assert.equal(title('clarity_day_3'),'Ясность цели')
+ assert.equal(title('anti_stress_ground'),'Антистресс: опора')
+ assert.match(title('clarity_support'),/архивные темы/)
+ assert.match(title('business_strategy'),/архивные темы/)
+ assert.equal(title('unknown'),'')
+})
+
+test('My Courses recognizes the skills curriculum without relabelling independent personalized presets',()=>{
+ const base={id:'skills',stage:1,focusTags:getCourseProgram('stress').focusTags}
+ const preset={...base,id:'preset',presetId:'calm_balance'}
+ const courses=summarizeMyPageCourses({growth:{courses:[base,preset]}})
+ assert.deepEqual(courses.map(row=>row.courseId),['anti-stress-skills',null])
 })

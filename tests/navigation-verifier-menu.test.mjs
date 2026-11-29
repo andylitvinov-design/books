@@ -34,7 +34,7 @@ let pathname = '/';
 const { SiteNavigation } = loadComponent('components/site-navigation.tsx', {
   ...common,
   react: { useEffect() {}, useRef: () => ({ current: null }) },
-  'next/navigation': { usePathname: () => pathname },
+  './document-pathname': { useDocumentPathname: () => pathname },
   '@/lib/ui-locale': { localePath: (path, locale) => '/' + locale + path, saveUiLocale() {} },
   '@/lib/public-locales': { hasSpanishCounterpart: () => true, publicCounterpart: (_path, locale) => locale === 'en' ? '/' : '/' + locale, savePublicLocale() {} },
   '@/lib/site-navigation-model': navigationModel,

@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
@@ -129,7 +130,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   if(saving.current||!draft||phase!=='ready')return
   saving.current=true;setBusy(true);setStatus('saving');const token=epoch.current
   try{
-   const input={id:draft.id,revision:draft.revision,text:draft.text,tags:draft.tags.filter(tag=>tag.trim()),kind:draft.kind,locale:draft.locale,timezone:draft.timezone,localDay:draft.localDay,goalId:draft.goalId}
+   const input={id:draft.id,revision:draft.revision,text:draft.text,tags:draft.tags.filter(tag=>tag.trim()),kind:draft.kind,locale:draft.locale,timezone:draft.timezone,localDay:draft.localDay,goalId:draft.goalId,...(draft.material?{material:draft.material}:{})}
    const entry=await saver.current.save(input)
    if(token!==epoch.current)return
    setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)]);setDraft(entry);setStatus('saved')
@@ -198,12 +199,12 @@ export default function DaybookJournal({locale,...serverRoute}){
  if(antiStressMode)return <main className={phase==='ready'&&account?clarityStyles.coursePage:styles.page} data-daybook-view="anti-stress" data-cabinet-theme="daybook" data-daybook-page data-clarity-golden={phase==='ready'&&account?true:undefined}>
   {phase==='ready'&&account?<AntiStressDaybook key={account} locale={locale} accountId={account} entries={entries} hasMore={!!next} loadingAll={busy} onLoadAll={()=>void collect(false)} loadError={['failed','large'].includes(exportStatus)} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/>:<>
    <header className={styles.masthead}><Link className={styles.brand} href={'/'+locale+'/my-page'}><Sparkles size={25}/><span>Holistic House</span></Link><SiteNavigation locale={locale} compact/></header>
-   <section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<Link href={'/'+locale+'/my-page'}>{c.login}</Link>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>
+   <section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<ProgramStartLink locale={locale} program="anti-stress">{c.login}</ProgramStartLink>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>
   </>}
  </main>
  if(clarityMode)return <main className={phase==='ready'&&account?clarityStyles.coursePage:styles.page} data-daybook-view="clarity" data-cabinet-theme="daybook" data-daybook-page data-clarity-golden={phase==='ready'&&account?true:undefined}>
   {!(phase==='ready'&&account)&&<header className={styles.masthead}><Link className={styles.brand} href={root+'/portrait'}><Sparkles size={25} aria-hidden="true"/><span>Holistic House</span></Link><SiteNavigation locale={locale} compact/></header>}
-  {phase==='ready'&&account?<ClarityDaybook key={account} locale={locale} accountId={account} entries={entries} hasMore={!!next} loadingAll={busy} onLoadAll={()=>void collect(false)} loadError={['failed','large'].includes(exportStatus)} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}><details><summary>{({en:'Optional: seven independent practices',ru:'Дополнительно: семь самостоятельных практик',es:'Opcional: siete prácticas autónomas'})[locale]||'Optional: seven independent practices'}</summary><DiscoverPractice key={'discover:'+account} locale={locale} accountId={account} entries={entries} hasMore={!!next} loadingAll={busy} loadError={['failed','large'].includes(exportStatus)} onLoadAll={()=>void collect(false)} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/></details></ClarityDaybook>:
+  {phase==='ready'&&account?<ClarityDaybook key={account} initialDay={searchParams?.get('clarityDay')} locale={locale} accountId={account} entries={entries} hasMore={!!next} loadingAll={busy} onLoadAll={()=>void collect(false)} loadError={['failed','large'].includes(exportStatus)} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}><details><summary>{({en:'Optional: seven independent practices',ru:'Дополнительно: семь самостоятельных практик',es:'Opcional: siete prácticas autónomas'})[locale]||'Optional: seven independent practices'}</summary><DiscoverPractice key={'discover:'+account} locale={locale} accountId={account} entries={entries} hasMore={!!next} loadingAll={busy} loadError={['failed','large'].includes(exportStatus)} onLoadAll={()=>void collect(false)} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/></details></ClarityDaybook>:
   <section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<ClarityStartButton locale={locale}/>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>}
  </main>
  return <main className={styles.page} data-daybook-view={tab} data-cabinet-theme="daybook" data-daybook-page>
@@ -215,7 +216,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   </nav>
   {tab!=='stages'&&<><h1>{c.title}</h1><p>{c.intro}</p></>}
   {phase!=='ready'?<section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?(autoStartVector?<ProgramStartLink locale={locale} program="goal">{c.login}</ProgramStartLink>:<Link href={root+'/portrait'}>{c.login}</Link>):phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>:<>
-   <Link href={root+'/daybook?program=anti-stress'} prefetch={false}>{({en:'Anti-Stress · 3 days of practices',ru:'Антистресс · 3 дня практик',es:'Antiestrés · 3 días de prácticas'})[locale]}</Link>
+   <Link href={root+'/daybook?program=anti-stress'} prefetch={false}>{coachCourseTitle('anti-stress',locale)}</Link>
    {tab!=='stages'&&<nav data-daybook-workspace-nav className={styles.workspaceNav} aria-label={c.title}>{['stages','today','journal','growth'].map(key=><button key={key} disabled={guideLocked} aria-current={tab===key?'page':undefined} aria-label={key==='stages'?stageLabel:undefined} onClick={()=>selectTab(key)}>{key==='stages'?({en:'Guide',ru:'Гид',es:'Guía'})[locale]:c[key]}</button>)}</nav>}
    {tab==='today'&&<button onClick={()=>open(null)} disabled={busy||status==='failed'}>{c.new}</button>}
    {tab==='today'&&<DaybookToday key={account} accountId={account} locale={locale} initialDay={today} memory={todayMemory.current} onSessionLost={sessionLost}/>}

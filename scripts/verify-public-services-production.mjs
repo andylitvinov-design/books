@@ -6,18 +6,44 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.HH_PLAYWRIGHT_PACKAGE || "playwright");
 const { expect } = require((process.env.HH_PLAYWRIGHT_PACKAGE || "playwright") + "/test");
 import assert from "node:assert/strict";
+import { COACH_COURSE_IDS, coachCourseDetailsHref, coachCourseTitle } from "../lib/coaching/course-catalog.mjs";
 import { inferAssistPreferences } from "../lib/assist/service-match.mjs";
 import { rankAssistProducts } from "../lib/assist/product-recommendations.mjs";
 import { rankDiscoveryVideos } from "../lib/video-discovery/ranker.mjs";
 import { telegramServiceRequestUrl } from "../lib/assist/telegram-business-request.mjs";
 import { resolveTelegramServiceHandoffUrl } from "../lib/app/telegram-entry-url.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const origin = process.env.HH_PUBLIC_QA_ORIGIN || "http://127.0.0.1:3100";
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) {
   throw new Error("Public acceptance may run only against an isolated loopback server");
 }
-const output = "artifacts/public-services-production";
+// PR-only parallel acceptance: both independent shards must pass.
+// Standalone/manual invocation retains the original full sequential suite.
+const shard = process.env.HH_PUBLIC_SERVICES_SHARD || "all";
+assert.ok(["all", "0", "1"].includes(shard), "Invalid Public Services shard");
+if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
+  const results = await Promise.all(["0", "1"].map(id => new Promise(resolve => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+      env: { ...process.env, HH_PUBLIC_SERVICES_SHARD: id },
+      stdio: "inherit",
+    });
+    child.once("error", error => { console.error("Public Services shard launch failed", id, error); resolve(false); });
+    child.once("close", (code, signal) => {
+      console.log("Public Services shard", id, "exit", code, "signal", signal);
+      resolve(code === 0 && signal === null);
+    });
+  })));
+  assert.ok(results.every(Boolean), "Both Public Services shards must pass");
+  console.log("PASS public production service acceptance (both shards)");
+  process.exit(0);
+}
+const localesFor = (locales, offset = 0) => shard === "all"
+  ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
+const includesShard = id => shard === "all" || shard === id;
+const output = "artifacts/public-services-production" + (shard === "all" ? "" : "/shard-" + shard);
 await mkdir(output, { recursive: true });
 
 const browser = await chromium.launch();
@@ -110,6 +136,75 @@ try {
     return page;
   };
 
+  // The approved inline help entry must open the existing consultant in place,
+  // not the legacy support route or a second floating launcher.
+  async function checkInlineHelp(page, selector) {
+    const trigger=page.locator(selector);
+    const previousUrl=page.url();
+    await expect(trigger).toBeVisible();
+    await expect(page.locator("[data-hh-ihelp-trigger]")).toHaveCount(0);
+    await trigger.click();
+    const dialog=page.locator("[data-hh-ihelp-dialog]");
+    await expect(dialog).toBeVisible({timeout:30000});
+    await expect(dialog.locator("[data-hh-ihelp-welcome]")).toBeVisible({timeout:30000});
+    await expect(dialog.locator("[data-hh-assistant-service]")).toHaveCount(3);
+    assert.equal(page.url(),previousUrl,"Inline help must not navigate");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    assert.equal(page.url(),previousUrl,"Closing help must preserve the page");
+  }
+
+  async function checkPersonalShamanicPages(page, locale) {
+    const landing = "/" + locale + "/shamanica";
+    const shelves = page.locator("[data-shamanica-cabinet-shelves]");
+    const serviceQuestions = [
+      ["guidance", {ru:"С чего начать, если я выбираю между двумя проектами?", en:"Where do I start when choosing between two projects?", es:"¿Por dónde empiezo si debo elegir entre dos proyectos?"}],
+      ["rituals", {ru:"Какой предмет поможет мне помнить о моём творческом проекте?", en:"How could an object remind me of my creative project?", es:"¿Cómo podría un objeto recordarme mi proyecto creativo?"}],
+      ["remedies", {ru:"Как подготовить вопрос о волнении перед выступлением?", en:"How can I prepare a question about feeling nervous before a talk?", es:"¿Cómo preparo una pregunta sobre mis nervios antes de una charla?"}],
+      ["mysteries", {ru:"С какого образа начать, чтобы исследовать тему перемен?", en:"Which image could help me explore a life change?", es:"¿Con qué imagen puedo explorar un cambio en mi vida?"}],
+    ];
+    for (const [service, questions] of serviceQuestions) {
+      const path = landing + "/" + service;
+      const card = shelves.locator('a[href="' + path + '"]');
+      await expect(card).toBeVisible();
+      await card.click();
+      await expect(page).toHaveURL(origin + path);
+      const question = page.locator("textarea[data-shamanic-question]");
+      const form = page.locator("form").filter({has:question});
+      const submit = form.locator('button[type="submit"]');
+      const hint = page.locator("[data-shamanic-hint]");
+      await expect(hint).toBeHidden();
+      await question.fill(questions[locale]);
+      await submit.click();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText(/\S/);
+      await page.locator("[data-shamanic-example]").first().click();
+      await expect(question).not.toHaveValue(questions[locale]);
+      await expect(question).toHaveValue(/\S/);
+      await expect(hint).toBeHidden();
+      await submit.click();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText(/\S/);
+      await assertViewport(page, path);
+      if (locale === "ru") {
+        await page.screenshot({path: output + "/shamanica-" + service + "-ru-390.png"});
+      }
+      await page.goBack({waitUntil:"domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing);
+      await expect(card).toBeVisible();
+    }
+
+    for (const id of ["energy", "academy"]) {
+      await shelves.locator('[data-shamanica-service="' + id + '"]').click();
+      const panel = shelves.locator('[data-shamanica-subcategories="' + id + '"]');
+      await expect(panel).toBeVisible();
+      await expect(panel.locator("a[data-shamanica-subcategory]").first()).toBeVisible();
+      await panel.getByRole("button").click();
+      await expect(panel).toBeHidden();
+    }
+  }
+
  // Shamanica Business currently has six expandable service shelves beneath
  // the hero and quiz. Reject stale first-screen-only card assertions: verify
  // the real six photo-backed categories, their working second level, and
@@ -118,11 +213,27 @@ try {
   await page.goto(origin+"/"+locale+"/shamanica/business",{waitUntil:"domcontentloaded",timeout:75000});
   const section=page.locator("[data-shamanica-business]");
   await visible(section);
+  // The native disclosure can open before React hydration and be reset when
+  // the client subtree commits. Wait for this component, not router internals.
+  await expect(section).toHaveAttribute("data-business-hydrated","true",{timeout:30000});
   await expect(page.locator("[data-sitewide-antistress-banner]")).toHaveCount(0);
   await expect(page.locator("[data-hh-ihelp-trigger]:visible")).toHaveCount(0);
   await expect(page.locator("[data-shamanica-ihelp-trigger]")).toBeVisible();
+  if(width===390) await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
   const shelves=section.locator("[data-business-cabinet-shelves]");
   await expect(shelves).toHaveAttribute("data-expanded","false");
+  // The six classic service cards now sit inside a native disclosure.
+  // Exercise the real user interaction before checking artwork and geometry.
+  const openServiceShelves = async () => {
+    const drawer = shelves.locator("details").filter({has: page.locator("[data-business-shelf]")});
+    await expect(drawer).toHaveCount(1);
+    await expect(drawer).not.toHaveAttribute("open", "");
+    await expect(drawer.locator("[data-business-shelf]:visible")).toHaveCount(0);
+    await drawer.locator(":scope > summary").click();
+    await expect(drawer).toHaveAttribute("open", "");
+    await expect(drawer.locator("[data-business-shelf]:visible")).toHaveCount(6);
+  };
+  await openServiceShelves();
   await expect(shelves.locator("[data-business-shelf]")).toHaveCount(6);
   const artwork = shelves.locator('[data-business-shelf] > span[aria-hidden="true"]');
   await expect(artwork).toHaveCount(6);
@@ -163,8 +274,7 @@ try {
   assert.ok(m.dockTop>=0&&m.dockBottom<=m.viewportHeight+2,
     "Business fixed dock must remain inside viewport "+locale+"/"+width+" "+JSON.stringify(m));
   if(locale==="ru"&&width===390)await page.screenshot({path:output+"/shamanica-business-ru-390.png",fullPage:false});
-  await expect.poll(()=>page.evaluate(()=>history.pushState.toString().includes("__NA")),
-   {timeout:30000,message:"Business quiz hydration"}).toBe(true);
+  await expect(shelves.locator('[data-business-shelf="express"]')).toBeVisible();
   await shelves.locator('[data-business-shelf="express"]').click();
   await expect(shelves).toHaveAttribute("data-expanded","true");
   await expect(shelves.locator('[data-business-second-level="express"] [data-business-subservice]')).toHaveCount(5);
@@ -178,6 +288,7 @@ try {
   }
   await shelves.locator("[data-business-back-to-shelves]").click();
   await expect(shelves).toHaveAttribute("data-expanded","false");
+  await openServiceShelves();
   await shelves.locator('[data-business-shelf="strategy"]').click();
   await expect(shelves.locator('[data-business-second-level="strategy"] [data-business-subservice]')).toHaveCount(4);
   await expect(shelves.locator('[data-business-get-details="strategy"]')).toHaveCount(1);
@@ -199,18 +310,81 @@ try {
   await expect(section.locator("[data-recommended-business-service]")).toHaveCount(2);
  }
 
+  // Screenshot regression: compare the outer mobile program panel with the
+  // approved Shamanic 9px/6px gutter, not with the inset hero image.
+  const assertScenicGutter = async (page, panel, width, label) => {
+    if (width > 430) return;
+    const box = await panel.boundingBox();
+    assert.ok(box, label + ": scenic panel missing");
+    const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+    const gutter = width <= 354 ? 6 : 9;
+    assert.ok(Math.abs(box.x - gutter) <= 2 && Math.abs(viewport - (box.x + box.width) - gutter) <= 2,
+      label + ": asymmetric or excessive mobile gutter " + JSON.stringify(box));
+  };
+  const assertDarkScenicCanvas = async (page, label) => {
+    const colors = await page.evaluate(() => [document.documentElement, document.body].map(el => getComputedStyle(el).backgroundColor));
+    assert.deepEqual(colors, ["rgb(33, 22, 13)", "rgb(33, 22, 13)"], label + ": light iOS document canvas");
+  };
+
+  // Owner-approved Support entry: preserve the real program selector and
+  // expanded details; the old quiz/catalog may only be tested via explicit URLs.
+  for (const locale of localesFor(["en", "ru", "es"], 0)) {
+    for (const width of [320, 390, 430, 1188]) {
+      const page = await createPage(width);
+      const response = await page.goto(origin + "/" + locale + "/services", { waitUntil: "domcontentloaded" });
+      assert.equal(response?.status(), 200);
+      const main = page.locator("main[data-support-programs-only]");
+      const programs = main.locator("[data-support-program-screen]");
+      const dashboard = programs.locator("[data-profile-space-dashboard]");
+      const catalogLinks = programs.locator("[data-profile-course-catalog] a");
+      await expect(catalogLinks).toHaveCount(COACH_COURSE_IDS.length);
+      for (const [index, id] of COACH_COURSE_IDS.entries()) {
+        await expect(catalogLinks.nth(index)).toHaveText(coachCourseTitle(id, locale));
+        await expect(catalogLinks.nth(index)).toHaveAttribute("href", coachCourseDetailsHref(locale, id));
+      }
+      await visible(programs.locator("[data-goal-profile-tabs]"));
+      await expect(dashboard).toHaveAttribute("data-profile-space-section", "clarity");
+      await assertScenicGutter(page, programs, width, locale + "/support-express");
+      await expect(programs.locator("[data-express-part]")).toHaveCount(3);
+      for (const selector of ["[data-services-quiz]", "[data-support-luxe-room]", "[data-services-quick-categories]", "[data-support-catalog-panel]", "[data-services-unified-panel]", "[data-services-studio-card]", "[data-assist-mobile]"]) {
+        await expect(main.locator(selector)).toHaveCount(0);
+      }
+      for (const [key, slug] of [["diagnostics", "free-situation-review"], ["homeopathy", "alchemy-of-soul"], ["constellations", "business-consulting"]]) {
+        await expect(programs.locator('[data-express-part="' + key + '"] a[href="/' + locale + '/services/' + slug + '"]')).toHaveCount(1);
+      }
+      await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), { timeout: 30000 }).toBe(true);
+      const stage = programs.locator('[data-clarity-stage="0"] button').first();
+      await stage.click();
+      await expect(stage).toHaveAttribute("aria-expanded", "true");
+      await programs.locator('[data-goal-profile-tab="goals"]').click();
+      await expect(dashboard).toHaveAttribute("data-profile-space-section", "goals");
+      await assertScenicGutter(page, programs, width, locale + "/support-goal");
+      await programs.locator('[data-goal-profile-tab="business"]').click();
+      await expect(dashboard).toHaveAttribute("data-profile-space-section", "business");
+      await assertScenicGutter(page, programs, width, locale + "/support-business");
+      const businessStage = programs.locator('[data-business-session="0"] button').first();
+      await businessStage.click();
+      await expect(programs.locator('[data-business-session-screen="1"]')).toBeVisible();
+      await assertNoDevIssueOverlay(page, locale + "/support-programs/" + width);
+      await assertViewport(page, locale + "/support-programs/" + width);
+      await page.close();
+    }
+  }
+
   // Mobile Assist keeps issues, questions, answers, and reset in one messenger.
   // The three responsive recommendations are separate small cards BELOW the chat.
   // Preserve all locale/desktop/privacy contracts; never navigate Telegram in CI.
   const verifyMobileAssist = async (page, locale, width) => {
     // Owner's screenshot: one question per green panel with four progress dots,
     // six photographic category cards, and the existing shared seven-item dock.
-    await page.goto(origin + "/" + locale + "/services", { waitUntil: "domcontentloaded" });
+    await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
     const quiz = page.locator("[data-services-quiz]");
     await visible(quiz.locator("#services-quiz-title"));
     await expect(quiz).toHaveAttribute("data-services-quiz-questions", "4");
     await expect(quiz).toHaveAttribute("data-services-quiz-step", "1");
     await expect(page.locator("[data-hh-ihelp-trigger]")).toHaveCount(0);
+    if(width===390) await checkInlineHelp(page,"[data-services-ihelp-trigger]");
+    await expect(quiz).toHaveAttribute("data-services-quiz-step", "1");
     await expect(quiz.locator("[data-quiz-dot]")).toHaveCount(4);
     await expect(quiz.locator("[data-services-quiz-question]")).toHaveCount(1);
     await expect(quiz.locator('[data-services-quiz-question="topic"] [data-services-quiz-choice]')).toHaveCount(4);
@@ -234,7 +408,7 @@ try {
     await expect(quiz.locator("[data-support-luxe-room]")).toHaveCount(1);
     await expect(page.locator('main[data-support-luxe="true"]')).toHaveCount(1);
     await expect(quiz.locator('[data-support-choice-photo]')).toHaveCount(4);
-    const luxuryBackground = await quiz.evaluate(el=>getComputedStyle(el).backgroundImage);
+    const luxuryBackground = await quiz.locator("[data-support-luxe-room]").evaluate(el=>getComputedStyle(el).backgroundImage);
     assert.ok(luxuryBackground.includes("support-therapy-cabinet-hd.webp"),"Real two-chair therapy room image is painted");
     const hdPhotoDimensions=await page.evaluate(async()=>{
       const img=new Image();
@@ -258,8 +432,8 @@ try {
         cards:[...el.querySelectorAll('[data-services-quiz-question="topic"] [data-services-quiz-choice]')]
           .map(card=>card.getBoundingClientRect().height),
       }));
-      assert.ok(sizes.hero>=54 && sizes.hero<=76,"Room scene proportions: " + JSON.stringify(sizes));
-      assert.ok(sizes.cards.length===4 && sizes.cards.every(height=>height>=116 && height<=174),
+      assert.ok(sizes.hero>=215 && sizes.hero<=350,"Room scene proportions: " + JSON.stringify(sizes));
+      assert.ok(sizes.cards.length===4 && sizes.cards.every(height=>height>=108 && height<=174),
         "Four progressive choice cards must be large and readable: " + JSON.stringify(sizes));
     }
     await expect(quiz.locator("[data-services-hero-play]")).toHaveCount(0);
@@ -293,22 +467,50 @@ try {
           dockTop:dock.getBoundingClientRect().top,
           viewport:innerHeight};
       });
-      assert.ok(firstScreenFit && firstScreenFit.goalBottom<firstScreenFit.questionTop &&
+      assert.ok(firstScreenFit &&
         firstScreenFit.nextLeft>=firstScreenFit.goalRight-3 &&
         Math.abs(firstScreenFit.goalTop-firstScreenFit.nextTop)<12 &&
-        firstScreenFit.goalBottom<firstScreenFit.dockTop-16,
-        "390x844 goal and right-side Next must appear ABOVE four quiz buttons: "+JSON.stringify(firstScreenFit));
+        firstScreenFit.questionTop<firstScreenFit.entryTop,
+        "Goal and right-side Next follow the four quiz cards: "+JSON.stringify(firstScreenFit));
       assert.ok(firstScreenFit &&
-        firstScreenFit.roomBottom<=firstScreenFit.entryTop+4 &&
-        firstScreenFit.entryBottom<=firstScreenFit.audienceTop+3 &&
-        firstScreenFit.audienceBottom<firstScreenFit.questionTop &&
-        firstScreenFit.progressTop>=firstScreenFit.audienceBottom-3,
-        "Approved order must be room → frosted input/Next → For Me/Business → quiz: "+JSON.stringify(firstScreenFit));
-      assert.ok(firstScreenFit?.glassBlur?.includes("blur(") &&
-        firstScreenFit.glassBackground?.includes("linear-gradient"),
-        "Goal composer must have real semi-transparent backdrop blur, not opaque cream or a flattened mock: "+
-          JSON.stringify(firstScreenFit));
+        firstScreenFit.audienceBottom<=firstScreenFit.roomBottom &&
+        firstScreenFit.roomBottom<=firstScreenFit.progressTop+4 &&
+        firstScreenFit.progressTop<firstScreenFit.questionTop,
+        "Approved order is audience → inset photo hero → progress → quiz → goal: "+JSON.stringify(firstScreenFit));
     }
+    await expect.poll(
+      () => page.evaluate(() => history.pushState.toString().includes("__NA")),
+      { timeout:30000,message:"Support must hydrate before messenger disclosure" }
+    ).toBe(true);
+    await quiz.locator("[data-services-quiz-goal]").fill("Calm and clear decisions");
+    const reviewButton=quiz.locator("[data-support-free-analyses]");
+    const reviewPanel=quiz.locator("[data-support-free-channels]");
+    await expect(reviewButton).toHaveAttribute("aria-expanded","false");
+    await expect(reviewPanel).toBeHidden();
+    await reviewButton.click();
+    await expect(reviewPanel).toBeVisible();
+    await expect(reviewPanel.locator("[data-messenger-only-channel]")).toHaveCount(2);
+    const reviewWA=await reviewPanel.locator('[data-messenger-only-channel="whatsapp"]').getAttribute("href");
+    const reviewTG=await reviewPanel.locator('[data-messenger-only-channel="telegram"]').getAttribute("href");
+    assert.equal(new URL(reviewWA).hostname,"wa.me");
+    assert.equal(new URL(reviewTG).hostname,"t.me");
+    assert.ok(!new URL(reviewWA).searchParams.get("text").includes("Calm and clear decisions"),"Do not transfer private goal text");
+    await reviewButton.click();
+    await expect(reviewPanel).toBeHidden();
+    const learnMore=quiz.locator("[data-support-learn-more]");
+    await expect(learnMore).toHaveAttribute("href","#support-programs");
+    await learnMore.click();
+    assert.equal(new URL(page.url()).pathname,"/"+locale+"/services");
+    assert.equal(new URL(page.url()).hash,"#support-programs");
+    const programScreen=quiz.locator("[data-support-program-screen]");
+    await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(3);
+    await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toHaveAttribute("aria-pressed","true");
+    const consultationLabel = {en:"Personal support",ru:"Персональная поддержка",es:"Apoyo personal"}[locale];
+    await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toHaveText(consultationLabel);
+    await expect(programScreen.locator('[data-goal-profile-tab="goals"]')).toBeVisible();
+    await expect(programScreen.locator('[data-goal-profile-tab="business"]')).toBeVisible();
+    await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
+    await page.evaluate(()=>window.scrollTo(0,0));
     await expect(quiz.locator("[data-services-quiz-next]")).toBeEnabled();
     await expect(quiz.locator('[data-services-quiz-choice="stress_energy"]')).toHaveAttribute("aria-pressed","true");
     await quiz.locator("[data-services-quiz-goal]").fill("Calm and clear decisions");
@@ -402,7 +604,7 @@ try {
     await expect(quiz.locator('[data-services-quiz-category="business"]')).toHaveAttribute("href", "#service-group-business");
     // Business is a separate two-step format + offer selector; For Me keeps 4 questions.
     await quiz.locator("[data-services-audience] button").nth(1).click();
-    const businessBackground=await quiz.evaluate(el=>getComputedStyle(el).backgroundImage);
+    const businessBackground=await quiz.locator("[data-support-luxe-room]").evaluate(el=>getComputedStyle(el).backgroundImage);
     assert.equal(businessBackground,luxuryBackground,"For Business and For Me must share exactly one therapy room image");
 
     const business = quiz.locator("[data-services-business-menu]");
@@ -965,7 +1167,7 @@ try {
 
   // Spanish Alchemy has its own route. Check its untouched default state too;
   // do not navigate payment links or enable optional payment providers.
-  {
+  if (includesShard("1")) {
     const locale = "es";
     for (const width of [320, 360, 390, 1188]) {
       const page = await createPage(width);
@@ -1005,10 +1207,10 @@ try {
     }
   }
 
-  for (const locale of ["en", "ru"]) {
+  for (const locale of localesFor(["en", "ru"], 0)) {
     for (const width of [320, 360, 390, 430, 1188]) {
       const page = await createPage(width);
-      await page.goto(origin + "/" + locale + "/services", { waitUntil: "domcontentloaded" });
+      await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
       if (width <= 760) {
         await verifyMobileAssist(page, locale, width);
       } else {
@@ -1160,7 +1362,7 @@ try {
       if (width === 390) {
         // The homepage's existing #consultation link must reveal real paid/express
         // booking choices instead of landing on a hidden collapsed mobile panel.
-        await page.goto(origin + "/" + locale + "/services#consultation", { waitUntil: "domcontentloaded" });
+        await page.goto(origin + "/" + locale + "/services?assist=quiz#consultation", { waitUntil: "domcontentloaded" });
         const linkedPanel = page.locator('[data-services-unified-panel="consultation"]');
         await expect(linkedPanel).toHaveAttribute("data-expanded", "true");
         await visible(linkedPanel.locator("#consultation"));
@@ -1295,9 +1497,9 @@ try {
   }
 
   // Spanish uses its own page route but the same EN/RU/ES discovery component.
-  {
+  if (includesShard("1")) {
     const page = await createPage(390);
-    await page.goto(origin + "/es/services", { waitUntil: "domcontentloaded" });
+    await page.goto(origin + "/es/services?assist=quiz", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-services-studio-free]')).toBeHidden();
     assert.equal(await page.locator('[data-services-studio-free] [data-services-studio-card]').count(), 3);
     assert.equal(await page.locator('[data-services-studio-paid] [data-services-studio-card]').count(), 6);
@@ -1371,7 +1573,7 @@ try {
   // Real hydrated, non-submitting conversion journey for ALL personal service
   // landing variants, including Spanish. Verify navigation, pricing, live
   // thumbnails and message drafts; NEVER follow or send any messenger URL.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 1)) {
     for (const service of ["imagery-therapy", "systemic-constellations"]) {
       const width = 390;
       const page = await createPage(width);
@@ -1431,7 +1633,7 @@ try {
   // Business Strategy & Founder Coaching has its own separate source-backed
   // landing (PR #993); verify all three locales without assuming it uses
   // PersonalServiceLanding's generic consultation choice component.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 0)) {
     const page = await createPage(390);
     const label = locale + "/business-consulting/390";
     const response = await page.goto(origin + "/" + locale + "/services/business-consulting", {waitUntil:"domcontentloaded",timeout:60000});
@@ -1479,7 +1681,7 @@ try {
     ["alchemy-of-soul", "alchemy"],
     ["hypnotherapy-course", "hypnotherapy"],
   ];
-  for (const locale of ["en", "ru"]) {
+  for (const locale of localesFor(["en", "ru"], 1)) {
     for (const [slug, kind] of coreServices) {
       for (const width of [320, 360, 390, 1188]) {
         const page = await createPage(width);
@@ -1600,7 +1802,7 @@ try {
 
   // Read-only EN/RU/ES acceptance for the CURRENT three free entry routes.
   // Never submit a visitor form: a clicked CTA is neither a CRM lead nor a booking.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 1)) {
     for (const [kind, slug, captureId] of [
       ["tests", "tests", "start-free"],
       ["situation", "services/free-situation-review", "request-free-review"],
@@ -1670,12 +1872,45 @@ try {
       }
     }
   }
-  for(const locale of ["ru","en","es"]){
+  for(const locale of localesFor(["ru","en","es"], 0)){
     for(const width of [320,390,430]){
       const page=await createPage(width);
       try{await checkCompactBusiness(page,locale,width);}
       finally{await page.close();}
     }
+  }
+  for(const locale of localesFor(["ru","en","es"], 1)){
+    const page=await createPage(390);
+    try{
+      await page.goto(origin+"/"+locale+"/shamanica",{waitUntil:"domcontentloaded"});
+      await assertDarkScenicCanvas(page, locale + "/shamanic");
+      await assertScenicGutter(page, page.locator('main[data-shamanica-mobile] section[aria-labelledby="shamanica-hero-title"]'), 390, locale + "/shamanic");
+      await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
+      await checkPersonalShamanicPages(page, locale);
+    }finally{await page.close();}
+  }
+  // Reuse this existing browser run for the three My Reiki program variants.
+  // Each hero and continuation card must share the same two in-deck edges.
+  for (const [locale, width, program] of [["en", 390, "free"], ["ru", 320, "master"], ["es", 430, "pro"]]) {
+    const page = await createPage(width);
+    try {
+      await page.goto(origin + "/" + locale + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program), {waitUntil:"domcontentloaded"});
+      const main = page.locator("main[data-reiki-practitioner-landing]");
+      await expect(main.locator('[data-reiki-program-tab="' + program + '"]')).toHaveAttribute("aria-current","page");
+      const hero = main.locator(program === "free" ? '[data-energywork-screen="intro"]' : "[data-reiki-advanced-hero]");
+      await visible(hero);
+      await assertDarkScenicCanvas(page, locale + "/reiki/" + program);
+      await assertScenicGutter(page, hero.locator(".."), width, locale + "/reiki/" + program);
+      const heroBox = await hero.boundingBox();
+      const sections = main.locator(program === "free" ? "[data-reiki-details-screen], [data-reiki-overview-system], #energywork-how" : program === "master" ? "[data-reiki-master-level]" : "[data-reiki-pro-module]");
+      assert.equal(await sections.count(), program === "free" ? 5 : program === "master" ? 5 : 6);
+      for (const section of await sections.all()) {
+        const b = await section.boundingBox();
+        assert.ok(b && heroBox && Math.abs(b.x - heroBox.x) <= 1 && Math.abs(b.width - heroBox.width) <= 1,
+          locale + "/reiki/" + program + ": unequal screen width " + JSON.stringify({heroBox,b}));
+      }
+      await assertViewport(page, locale + "/reiki/" + program);
+    } finally { await page.close(); }
   }
   diagnostics.devIssueOverlay = false;
   assert.deepEqual(diagnostics.pageErrors, [], "Unexpected browser page errors");

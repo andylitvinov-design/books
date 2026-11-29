@@ -5,7 +5,7 @@ import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.
 import {coachSessionDirective,directedCoachOfflineReply} from '../lib/coaching/coach-session-director.mjs'
 import {methodQuestionVariants} from '../lib/coaching/coach-method-question-variants.mjs'
 import {personaSpeechCue} from '../lib/coaching/coach-persona-speech-variants.mjs'
-import {coachDialoguePolicy} from '../lib/coaching/unified-coach-policy.mjs'
+import {coachDialoguePolicy,nonRepeatingOfflineCoachText,unsolicitedCoachExitOffer} from '../lib/coaching/unified-coach-policy.mjs'
 
 const sample=(personaId='mira',locale='ru',message='Я хочу разобраться со сложным решением',turns=[],elapsedSeconds=0)=>{
  const {input,persona}=normalizeGenerativeCoachInput({
@@ -98,7 +98,7 @@ test('20-minute user-controlled wrap-up remains possible for every persona and d
   const d=s.directive
   if(d.interventionId!=='invite_reflective_close')continue
   const out=reply(s)
-  assert.match(out.question,/итог|продолжить/u)
+  assert.match(out.question,/вынести из нашего разговора/u)
   assert.equal(out.planSuggestion,'')
  }
 })
@@ -116,3 +116,23 @@ test('explicit RU/EN/ES request for no advice overrides all method questions',()
   assert.equal(got.planSuggestion,'',locale)
  }
 })
+
+test('ordinary fatigue and question streak never produce a session exit offer in shared offline policy',()=>{
+ for(const [locale,message,exit] of [
+ ['ru','Я устал','Понимаю. Мы можем продолжить или, если хотите, сделать паузу. Как вам будет лучше?'],
+ ['en','I am tired','Would you prefer to pause or explore one small part?'],
+ ['es','Estoy cansado','Podemos hacer una pausa.']]){
+  assert.equal(unsolicitedCoachExitOffer(exit),true,locale)
+  assert.equal(unsolicitedCoachExitOffer(message),false,locale)
+  const input={locale,message,turns:[]}
+  for(const allowQuestion of [true,false]){
+   const output=nonRepeatingOfflineCoachText(input,exit,{locale,allowQuestion})
+   assert.ok(output.length>0)
+   assert.equal(unsolicitedCoachExitOffer(output),false,locale)
+  }
+ }
+})
+
+import {coachSessionDirectivePrompt,finalizeCoachCharacterReply,enforceCoachSessionDirective} from '../lib/coaching/coach-session-director.mjs';
+import {COACH_PERSONAL_EXAMPLE_OFFERS} from '../lib/coaching/coach-personal-example.mjs';
+test('personal examples reach existing Director answer-first without course questions or client action',()=>{for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en','es']){const direct={ru:'Расскажи мне пример',en:'Tell me an example',es:'Cuéntame un ejemplo'}[locale];const yes={ru:'Да',en:'Yes',es:'Sí'}[locale];for(const [message,turns] of [[direct,[]],[yes,[{role:'assistant',content:COACH_PERSONAL_EXAMPLE_OFFERS[locale][0]}]]]){const s=sample(personaId,locale,message,turns,60);const d=s.directive;assert.equal(d.personalExample,true);assert.equal(d.interventionId,'answer_first');assert.equal(d.allowQuestion,false);assert.equal(d.canOfferAction,false);assert.match(coachSessionDirectivePrompt(d),/PERSONAL EXAMPLE REQUEST/);const response={mode:'ai',message:'In my fictional story, a small experiment helped clarify the obstacle.',planSuggestion:'',evidenceQuote:''};assert.equal(finalizeCoachCharacterReply(response,d),response);assert.throws(()=>enforceCoachSessionDirective({...response,message:'What is your goal?'},d));}}});

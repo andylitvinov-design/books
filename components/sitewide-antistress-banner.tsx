@@ -1,5 +1,7 @@
 "use client";
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
+import { isShamanicPracticePage } from "@/lib/shamanica-personal-catalog";
 import Link from "next/link";
 import Image from "next/image";
 import { cardArtworkUrl } from "@/lib/public-card-artwork";
@@ -19,7 +21,7 @@ const copy = {
 
 const courseCopy = {
   ru: {
-    eyebrow: "ОПОРА · 14 ДНЕЙ",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'ru'),
     title: "Пройдите курс «Антистресс»",
     intro: "14 дней коротких практик, чтобы замечать напряжение и постепенно находить внутреннюю опору.",
     cta: "Пройти курс бесплатно",
@@ -29,7 +31,7 @@ const courseCopy = {
     photoAlt: "Горный пейзаж — обложка курса «Антистресс»",
   },
   en: {
-    eyebrow: "OPORA · 14 DAYS",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'en'),
     title: "Take the free Anti-Stress course",
     intro: "14 days of short practices to notice tension and find more steadiness in daily life.",
     cta: "Start the free course",
@@ -39,7 +41,7 @@ const courseCopy = {
     photoAlt: "Quiet mountain scene from the Anti-Stress course",
   },
   es: {
-    eyebrow: "OPORA · 14 DÍAS",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'es'),
     title: "Haz el curso gratuito «Antiestrés»",
     intro: "14 días de prácticas breves para reconocer la tensión y encontrar más estabilidad.",
     cta: "Empezar el curso en inglés",
@@ -88,7 +90,7 @@ const isDistractionSensitivePage = (pathname: string) =>
   // My Space replaces the public homepage header and review ribbon on all locales.
   pathname === "/" || /^\/(?:ru|en|es)\/?$/.test(pathname) ||
   // Shamanic and its business page have their own compact hero and guided quiz.
-  /^\/(?:ru|en|es)\/shamanica(?:\/business)?\/?$/.test(pathname) ||
+  isShamanicPracticePage(pathname) ||
   // My Reiki is a course-first app destination, with the same chrome as Profile.
   /^\/(?:ru|en|es)\/academy\/principles-of-energywork(?:\/|$)/.test(pathname) ||
   /^\/(?:ru|en|es)\/academy\/reiki\/yggdrasil\/higher-magic\/?$/.test(pathname) ||
@@ -120,6 +122,8 @@ const isDistractionSensitivePage = (pathname: string) =>
   /^\/(?:ru|en|es)\/app\/coaching(?:\/|$)/.test(pathname) ||
   /^\/(?:ru|en|es)\/coaching\/?$/.test(pathname) ||
   /^\/(?:ru|en|es)\/my-coach\/?$/.test(pathname) ||
+  /^\/(?:ru|en|es)\/my-coach\/programs(?:\/|$)/.test(pathname) ||
+  /^\/(?:ru|en|es)\/coaching\/sessions\/?$/.test(pathname) ||
   // Human coaching dialogue is first-screen video + chat, not a marketing landing.
   /^\/(?:ru|en|es)\/my-coach\/real\/[a-z0-9-]+\/?$/.test(pathname) ||
   (/^\/(?:ru|en|es)\/client(?:\/|$)/.test(pathname) && !/^\/(?:en|ru)\/client(?:\/tests)?\/?$/.test(pathname)) ||

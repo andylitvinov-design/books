@@ -4,7 +4,7 @@ import styles from './free-course-banner.module.css'
 const COPY = {
   en: {
     optional: 'An optional next step',
-    title: 'OPORA Stress Relief · a free 14-day course',
+    title: 'Anti-Stress: Key Skills · a free 14-day course',
     intro: 'Seven gentle skills for everyday stress, with short daily exercises at your own pace.',
     start: 'Start course for free',
     more: 'More about the course',
@@ -14,7 +14,7 @@ const COPY = {
   },
   ru: {
     optional: 'Следующий шаг — по желанию',
-    title: 'ОПОРА — Антистресс · бесплатный курс на 14 дней',
+    title: 'Антистресс: ключевые навыки · бесплатный курс на 14 дней',
     intro: 'Семь навыков работы с повседневным стрессом и короткие ежедневные упражнения в своём темпе.',
     start: 'Начать курс бесплатно',
     more: 'Подробнее о курсе',

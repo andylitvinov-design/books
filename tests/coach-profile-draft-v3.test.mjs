@@ -66,23 +66,28 @@ test('route preserves owner authentication, origin, rate, CAS and hides private 
  const route=readFileSync(new URL('../app/api/app/my-coach/draft/route.js',import.meta.url),'utf8')
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  for(const marker of ['auth.verified()','requireSameOrigin(request,config)','x-hh-account-id','HH_MY_COACH_PROFILE_V3_ENABLED','my-coach-profile-step','stepCoachProfileDraft(config,actor,input)'])assert.ok(route.includes(marker),marker)
- for(const marker of ['pg_advisory_xact_lock','row.revision!==input.revision','state=\'active\' and revision=$5','coachProfileDraftActiveV3(old))throw conflict()','issueCoachProfileArchiveProof(config,actor,step.serverLedger)','const {profileDirectorV3,courseGate,...visible}=value','selected.map(item=>publicDraft(item))'])assert.ok(store.includes(marker),marker)
+ for(const marker of ['pg_advisory_xact_lock','row.revision!==input.revision','state=\'active\' and revision=$5','coachProfileDraftActiveV3(old))throw conflict()','issueCoachProfileArchiveProof(config,actor,step.serverLedger)','const {profileDirectorV3,courseGate,draftCourseReview,...visible}=value','selected.map(item=>publicDraft(item))'])assert.ok(store.includes(marker),marker)
 })
 
 
 test('public draft projection strips both private Director ledgers and exposes only explicit step projections',()=>{
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const projection=store.slice(store.indexOf('function publicDraft('),store.indexOf('export async function saveCoachDraft'))
- assert.match(projection,/const \{profileDirectorV3,courseGate,\.\.\.visible\}=value/)
+ assert.match(projection,/const \{profileDirectorV3,courseGate,draftCourseReview,\.\.\.visible\}=value/)
  assert.match(projection,/includeProfile&&profileDirectorV3\?\{profileStep:coachProfileDraftViewV3\(value\)\}/)
  assert.match(projection,/includeProfile&&courseGate\?\{courseGateStep:coachCourseGateView\(value\)\}/)
- assert.doesNotMatch(projection,/\.\.\.(?:profileDirectorV3|courseGate|value)\b/)
+ assert.match(projection,/const savedReview=courseGate\?null:draftCourseReview\|\|deriveCoachDraftReview\(value\.protocol,value\.courseSessionId\)/)
+ assert.match(projection,/courseGateArchive:\{review:courseGate\.review\|\|null,scenarioVersion:courseGate\.scenarioVersion\|\|null\}/)
+ assert.doesNotMatch(projection,/\.\.\.(?:profileDirectorV3|courseGate|draftCourseReview|value)\b/)
 })
 
 test('private resume UI keeps typed profile actions and normal checkpoints mutually exclusive',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const route=readFileSync(new URL('../app/api/app/my-coach/draft/route.js',import.meta.url),'utf8')
  for(const marker of ['data-coach-private-profile-v3','setProfileV3Enabled(result.profileV3Enabled===true)','profileV3Ref.current=structured','profileV3FaultRef.current=true','if(structured&&!structured.step.closed)draftRevision=structured.revision','if(restoredDraft)forceLocal=true','profileV3Ref.current&&!profileV3Ref.current.step.closed','questionTurnId:q.turnId','restoredProfileProof.current=coachProfileArchiveEnvelope(p)'])assert.ok(ui.includes(marker),marker)
+ const profile=ui.slice(ui.indexOf('  async function runProfileV3('),ui.indexOf('  async function runCourseGate('))
+ assert.match(profile,/p\.personaId!==\(protocolOriginPersonaRef\.current\|\|personaId\)/)
+ assert.match(profile,/\(item\.privateCoachId\|\|p\.personaId\)!==personaId/)
  assert.ok(route.includes("profileV3Enabled:process.env.HH_MY_COACH_PROFILE_V3_ENABLED==='true'"))
 })
 
@@ -111,7 +116,8 @@ test('new private profile entry is capability gated and never starts a voice pro
  assert.match(ui,/if\(freshPrivateProfile\)forceLocal=true/)
  assert.match(ui,/deferProfileToPrivateDirector:freshPrivateProfile/)
  assert.match(ui,/if\(freshProfileAwaiting\)return null/)
- assert.match(ui,/privateTextOnly\?<span data-coach-private-text-resume/)
+ assert.match(ui,/privateResumeVoice=restoredDraft&&restoredPrivateVoice&&!restoredRelay&&!freshPrivateProfile/)
+ assert.match(ui,/privateTextOnly&&!privateResumeVoice\?<span data-coach-private-text-resume/)
  assert.match(gate,/chooseSession\(MEANING_AXES_COACH_SESSION_ID,\{privateProfile:true\}\)/)
  assert.match(route,/params.get\('view'\)==='capabilities'/)
  assert.match(route,/profileV3Enabled:process.env.HH_MY_COACH_PROFILE_V3_ENABLED==='true'/)

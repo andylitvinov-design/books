@@ -1,3 +1,7 @@
+import {geolocation} from '@vercel/functions'
+import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
+import {clarityCourseEnabled,clarityReserve,clarityConfirm,clarityRelease} from '@/lib/app/clarity-course-access.js'
+import {reserveOrdinaryGeminiLiveWindow} from '@/lib/app/clarity-course-runs.js'
 import { NextResponse, after } from 'next/server'
 import { REIKI_CONSENT_COOKIE, reikiConsentCookieOptions, reikiConsentProof, validReikiConsent } from '@/lib/academy/reiki-oauth-consent.js'
 import { randomUUID } from 'node:crypto'
@@ -22,7 +26,10 @@ import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
 import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
+import {readMyCoachAcquaintance,startMyCoachAcquaintance,openMyCoachAcquaintanceVoice,turnMyCoachAcquaintance,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
+import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
@@ -272,6 +279,20 @@ async function disableVerifiedTelegramBusinessSync(config,actor){
  })
 }
 
+// Vercel overwrites this geolocation metadata at ingress. Outside that
+// environment the public-audio region is unknown and the local protocol still works.
+function acquaintanceCountry(request) {
+  return process.env.VERCEL==='1'?geolocation(request).country:null
+}
+
+async function acquaintanceModelLimits(config, actor) {
+  return consumeRateBatch(config, [
+    {bucket:{op:'my-coach-acquaintance-gemini-live-actor-minute',actor:actor.id},limit:4,seconds:60},
+    {bucket:{op:'my-coach-acquaintance-gemini-live-actor-day',actor:actor.id},limit:12,seconds:86400},
+    {bucket:{op:'my-coach-acquaintance-gemini-live-global-day'},limit:90,seconds:86400},
+  ])
+}
+
 async function handle(request, { params }) {
   let auth
   try {
@@ -303,7 +324,7 @@ async function handle(request, { params }) {
       const reikiFlow = body.reikiSharing === true ? randomUUID() : null
       const selectedProvider = oauthProvider(authChoice)
       if (!selectedProvider) throw new AppError('TELEGRAM_LOGIN_UNAVAILABLE', 503)
-      const locale = body.locale === 'ru' ? 'ru' : body.locale === 'es' && ['enquiry','coaching-intake','practice-preview','direct-messages','video-studio','cabinet','course','tests','my-tests','my-courses','business','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook'].includes(body.continueTo) ? 'es' : 'en'
+      const locale = body.locale === 'ru' ? 'ru' : body.locale === 'es' && ['enquiry','coaching-intake','practice-preview','direct-messages','video-studio','cabinet','course','tests','my-tests','my-courses','business','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(body.continueTo) ? 'es' : 'en'
       const intentId = body.intentId || null,
         serviceId = body.serviceId || null,
         continueTo = body.continueTo || null,
@@ -316,7 +337,7 @@ async function handle(request, { params }) {
         coachingLang = body.coachingLang ?? null,
         recipientSlug = body.recipientSlug ?? null
       if (body.native !== undefined && body.native !== true) throw new AppError('INVALID_CONTINUATION',400)
-      if (continueTo !== null && !['tests', 'course', 'consultations', 'business', 'coaching', 'coaching-intake', 'enquiry', 'my-coach-mira','my-coach-action', 'clarity-daybook','goal-daybook','business-daybook'].includes(continueTo) &&
+      if (continueTo !== null && !['tests', 'course', 'consultations', 'business', 'coaching', 'coaching-intake', 'enquiry', 'my-coach-mira','my-coach-action', 'clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(continueTo) &&
         !['commander-monitor','cabinet','progress','settings','my-practice','practice-preview','direct-messages','video-studio','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner'].includes(continueTo)) throw new AppError('INVALID_CONTINUATION', 400)
       if (coachingMode !== null && (continueTo !== 'coaching' || !['egyptian','greek'].includes(coachingMode))) throw new AppError('INVALID_CONTINUATION', 400)
       if (coachingLang !== null && (continueTo !== 'coaching' || coachingLang !== 'es' || coachingMode === null)) throw new AppError('INVALID_CONTINUATION', 400)
@@ -394,7 +415,7 @@ async function handle(request, { params }) {
     }
     if (joined === 'auth/callback' && method === 'GET') {
       const url = new URL(request.url),
-        locale = url.searchParams.get('locale') === 'ru' ? 'ru' : url.searchParams.get('locale') === 'es' && ['enquiry','coaching-intake','practice-preview','direct-messages','video-studio','cabinet','course','tests','my-tests','my-courses','business','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook'].includes(url.searchParams.get('continue')) ? 'es' : 'en',
+        locale = url.searchParams.get('locale') === 'ru' ? 'ru' : url.searchParams.get('locale') === 'es' && ['enquiry','coaching-intake','practice-preview','direct-messages','video-studio','cabinet','course','tests','my-tests','my-courses','business','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(url.searchParams.get('continue')) ? 'es' : 'en',
         code = url.searchParams.get('code'),
         intentId = url.searchParams.get('intent'),
         serviceId = url.searchParams.get('service'),
@@ -452,7 +473,7 @@ async function handle(request, { params }) {
       if (serviceId) requireUUID(serviceId)
       if (requestId !== null) requireUUID(requestId)
       if ((continueTo === 'consultations') !== Boolean(requestId)) throw new AppError('INVALID_CONTINUATION', 400)
-      if ((intentId && serviceId) || (continueTo && (!['commander-monitor','tests','course','consultations','business','coaching','cabinet','progress','settings','my-practice','practice-preview','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner','enquiry','coaching-intake','direct-messages','video-studio','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook'].includes(continueTo) || intentId || serviceId))) throw new AppError('INVALID_CONTINUATION', 400)
+      if ((intentId && serviceId) || (continueTo && (!['commander-monitor','tests','course','consultations','business','coaching','cabinet','progress','settings','my-practice','practice-preview','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner','enquiry','coaching-intake','direct-messages','video-studio','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(continueTo) || intentId || serviceId))) throw new AppError('INVALID_CONTINUATION', 400)
       // Native OAuth runs Google in the system browser. This HTTPS callback
       // merely returns the single-use PKCE authorization code to the app;
       // the WebView's existing HttpOnly PKCE cookie then exchanges it through
@@ -1131,7 +1152,7 @@ async function handle(request, { params }) {
     }
     if (joined === 'development-goals') {
       if (request.headers.get('x-hh-account-id') !== actor.id) throw new AppError('ACCOUNT_CHANGED', 409)
-      if (method === 'GET') return json(await readDevelopmentGoals(config, actor))
+      if (method === 'GET') return json(await readDevelopmentGoals(config, actor, {includeHistory:new URL(request.url).searchParams.get('history')==='1'}))
       if (method === 'POST') return json(await saveDevelopmentGoals(config, actor, await readBody(request, 8192)))
       throw new AppError('NOT_FOUND', 404)
     }
@@ -1186,7 +1207,9 @@ async function handle(request, { params }) {
     if (joined === 'my-coach/stream') {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
       await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
-      const prepared=prepareMethodTurn(await readBody(request,16384))
+      const streamBody=await readBody(request,16384)
+      if(clarityCourseDay(streamBody?.courseSessionId))throw new AppError('CLARITY_COURSE_AUDIO_ONLY',409)
+      const prepared=prepareMethodTurn(streamBody)
       const stream=await myCoachGenerativeStreamTurn(prepared.body,
         {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress})
       const response=auth.apply(new NextResponse(stream,{status:200,headers:{
@@ -1203,9 +1226,20 @@ async function handle(request, { params }) {
     // then goes straight to Google, avoiding a billable Vercel audio proxy.
     if (joined === 'my-coach/live-token') {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
+      const liveBody=await readBody(request,2048)
+      if(liveBody?.purpose==='acquaintance'){
+        if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+        onlyKeys(liveBody,['purpose','encounterId','revision','operationId'])
+        const {encounterId,revision,operationId}=liveBody
+        // A private timed protocol uses the course player's server-owned transport.
+        // The account-bound operation opens the authorized PCM stream without a free browser bearer.
+        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
+        return json(await openMyCoachAcquaintanceVoice(config,actor,{action:'voice_open',encounterId,revision,operationId},{
+          country:acquaintanceCountry(request),signal:request.signal,reserveModelCall:()=>acquaintanceModelLimits(config,actor),
+        }))
+      }
       const vendor=geminiFreeLiveConfig(process.env)
       if (!vendor) throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
-      const liveBody=await readBody(request,2048)
       requireMethodOwner(liveBody)
       let selected
       try{selected=prepareCoachMethodRequest(liveBody,coachMethodContext())}
@@ -1213,16 +1247,26 @@ async function handle(request, { params }) {
       let start
       try{start=normalizeGeminiFreeLiveStart(selected.body,{methodSession:selected.session})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
+      // A disabled course must not consume the shared free provider quota.
+      // Check the server release veto before any attempt reservation or mint.
+      if(clarityCourseDay(start.courseSessionId)&&!clarityCourseEnabled())throw new AppError('CLARITY_COURSE_UNAVAILABLE',503)
+      // Even after activation, Clarity never exposes a direct provider token.
+      // Only the server-owned relay can observe and persist its active time.
+      if(clarityCourseDay(start.courseSessionId))throw new AppError('CLARITY_RELAY_REQUIRED',409)
       // Abuse control remains before Google, but a failed token mint must not
       // consume the real 2/hour, 4/day and 20/day successful-session quota.
       const liveQuota=geminiLiveTokenQuota(actor.id,{
         ownerTrial:practitionerEmailAllowed(actor),
       })
       await consumeRateBatch(config,liveQuota.attempts)
+      start={...start,policy:await withPublishedCoachGraph(config,actor,start.policy)}
+      const directWindowNow=await reserveOrdinaryGeminiLiveWindow(config,actor)
+      const grant=clarityCourseDay(start.courseSessionId)?await clarityReserve(config,actor,start.courseSessionId):null
       let token
       try{token=await issueGeminiFreeLiveToken(vendor,start,{
-        signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])})}
+        now:directWindowNow,signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])})}
       catch(error){
+        if(grant)await clarityRelease(config,actor,grant).catch(()=>{})
         // Fixed allowlist only: NEVER log API key, token, URL, personal data,
         // request payload, upstream response body or a raw exception message.
         const reasons={
@@ -1241,7 +1285,10 @@ async function handle(request, { params }) {
       // Three original delivered-token limits are an atomic DB commit. A
       // rejected rate dimension rolls back all of them; invalid Google
       // setup/auth/outage (G-L1..G-L7) never reaches this point.
-      await consumeRateBatch(config,liveQuota.successful)
+      try{
+        await consumeRateBatch(config,liveQuota.successful)
+        await clarityConfirm(config,actor,grant)
+      }catch(error){if(grant)await clarityRelease(config,actor,grant).catch(()=>{});throw error}
       return json(token)
     }
     // Server-only evidence checkpoint for the transcript of a Free Live call.
@@ -1274,10 +1321,36 @@ async function handle(request, { params }) {
         gemini_live_reason:geminiFreeLiveUnavailableReason(process.env),
         live:false})
     }
+    if(joined==='my-coach/acquaintance'){
+      if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+      if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request)))
+      if(method!=='POST')throw new AppError('NOT_FOUND',404)
+      const body=await readBody(request,860000)
+      if(body?.action==='consent'){
+        const consentInput={operationId:body.operationId,expectedRevision:body.expectedRevision,values:body.values}
+        return json(await updateClientMemoryConsent(config,actor,consentInput))
+      }
+      if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
+      if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
+      if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
+      if(process.env.HH_COACH_ACQUAINTANCE_ENABLED==='false')throw new AppError('MY_COACH_ACQUAINTANCE_UNAVAILABLE',503)
+      if(body?.action==='start'){
+        await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
+        return json(await startMyCoachAcquaintance(config,actor,body,process.env,acquaintanceCountry(request)))
+      }
+      if(body?.action==='turn'||body?.action==='voice_open'){
+        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
+        const reserveAcquaintanceGeminiLiveCall=()=>acquaintanceModelLimits(config,actor)
+        const respond=body.action==='voice_open'?openMyCoachAcquaintanceVoice:turnMyCoachAcquaintance
+        return json(await respond(config,actor,body,{country:acquaintanceCountry(request),signal:request.signal,reserveModelCall:reserveAcquaintanceGeminiLiveCall}))
+      }
+      throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
+    }
     if (joined === 'my-coach/turn') {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
       await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
       const body=await readBody(request,16384)
+      if(clarityCourseDay(body?.courseSessionId))throw new AppError('CLARITY_COURSE_AUDIO_ONLY',409)
       const geminiMode=['gemini_free','gemini_paid'].includes(body?.engine)?body.engine:null
       // Per-user + global limits are consumed BEFORE a model request. No
       // chargeable second provider call or automatic upgrade on error.
@@ -1586,7 +1659,7 @@ async function handle(request, { params }) {
         }
         exported.savedSessions=exportedSessions
       }
-      exported.developmentGoals = await readDevelopmentGoals(config, actor)
+      exported.developmentGoals = await readDevelopmentGoals(config, actor, {includeHistory:true})
       exported.labReports = (await listLabReports(config, actor)).reports
       exported.businessCoaching = await readBusinessCoaching(config, actor)
       exported.personalCoaching = await readPersonalCoaching(config, actor)

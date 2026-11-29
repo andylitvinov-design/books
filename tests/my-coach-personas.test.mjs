@@ -1,3 +1,4 @@
+import './coach-personality-matrix.test.mjs';
 import test from 'node:test'
 import './coach-character-signature.test.mjs'
 import './page-auth-continuation.test.mjs'
@@ -238,7 +239,8 @@ test('PCM analysis remains bounded but cannot deform the photographic face',()=>
 test('Play starts the authored natural voice once, without recording or extra checkbox',()=>{
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const voice=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
-  assert.ok(ui.includes('coachSessionOpeningLine(personaId,conversationLang)'))
+  assert.ok(ui.includes("const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')"))
+  assert.ok(ui.includes("const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang,'',openingScope)].filter(Boolean).join(' ')"))
   assert.ok(ui.includes("const conversationLang=['en','ru','es'].includes(speechLocale)?speechLocale:lang"))
   assert.ok(ui.includes('const [cloudAgreed,setCloudAgreed]=useState(false)'))
   assert.ok(ui.includes('introduction={introduction} onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}'))
@@ -310,13 +312,14 @@ test('the twelve registered presentations flow directly into the same live dialo
   const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
   const intro=readFileSync(new URL('../components/my-coach-voice-introduction.jsx',import.meta.url),'utf8')
   const introCss=readFileSync(new URL('../components/my-coach-voice-introduction.module.css',import.meta.url),'utf8')
-  assert.ok(ui.includes('coachSessionOpeningLine(personaId,conversationLang)'))
+  assert.ok(ui.includes("const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')"))
+  assert.ok(ui.includes("const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang,'',openingScope)].filter(Boolean).join(' ')"))
   assert.ok(ui.includes('introduction={introduction}'))
   assert.ok(ui.includes('onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}'))
   assert.ok(ui.includes('replayingIntro'))
   assert.ok(ui.includes('onBlocked:fail'))
   assert.ok(voice.includes('introPlayerRef.current=startDirectCoachIntroAudio'))
-  assert.ok(voice.includes('coachSessionOpeningAudioPath(personaId,lang)'))
+  assert.ok(voice.includes('coachSessionOpeningAudioPath(personaId,lang,openingScope)'))
   assert.ok(!ui.includes('coachPresentationVoice'))
   assert.ok(!voice.includes('coachPresentationVoice'))
   assert.ok(ui.includes('data-session-visual-v4'))

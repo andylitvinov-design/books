@@ -42,6 +42,12 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
     }
   }
   return { window, replacements, assignments, ownsCurrentEntry, changeEntry, emit,
+    navigate(navigationType, destination, extra = {}) {
+      const event = { navigationType, destination, userInitiated: false, cancelable: true,
+        defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...extra };
+      for (const fn of navigationListeners.get('navigate') ?? []) fn(event);
+      return event;
+    },
     remountEffects() { for (const cleanup of cleanups) cleanup?.(); cleanups = effects.map(effect => effect()); },
     pop(nextKey, nextPath) { changeEntry(nextKey, nextPath, 'traverse'); return emit('popstate'); },
     click(nextPath) {
@@ -236,4 +242,26 @@ test('normal parser-time documents and hash-only navigation never reload spuriou
   assert.deepEqual(hash.calls, []);
   assert.equal(fresh.window.__hhOptionalReadsDeparting, false);
   assert.equal(typeof fresh.listeners.popstate, 'function');
+});
+
+test('outgoing hydration cannot rewrite a foreign entry while its real URL is being replaced', () => {
+  const diagnostics = 'https://example.test/en/services/free-situation-review';
+  const support = 'https://example.test/en/services';
+  const f = fixture({ key: 'diagnostics', path: '/en/services/free-situation-review' });
+  const stale = { sameDocument: true, url: diagnostics };
+  f.navigate('traverse', { sameDocument: true, url: support });
+  f.pop('support', '/en/services');
+  assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'No hard replacement has begun');
+  f.navigate('replace', { sameDocument: false, url: support });
+  assert.equal(f.navigate('replace', stale).defaultPrevented, true, 'The old router must not corrupt the Support history entry');
+  assert.equal(f.navigate('replace', { sameDocument: true, url: support }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { userInitiated: true }).defaultPrevented, true, 'WebKit retains the earlier traversal activation');
+  assert.equal(f.navigate('replace', { sameDocument: true, url: support + '?other' }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { sourceElement: {} }).defaultPrevented, false);
+  assert.equal(f.navigate('replace', stale, { cancelable: false }).defaultPrevented, false);
+  f.emit('pointerdown', { isTrusted: true });
+  assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'A fresh user action owns the next navigation');
+  f.emit('pagehide');
+  assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'A restored document has no stale pending replacement');
+  f.assertNextUnchanged();
 });

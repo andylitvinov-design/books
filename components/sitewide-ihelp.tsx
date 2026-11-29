@@ -1,12 +1,14 @@
 "use client";
 
+import { isShamanicPracticePage } from "@/lib/shamanica-personal-catalog";
+import { registerInlineHelp } from "@/lib/ihelp/inline-help-readiness.mjs";
 import {lazy,Suspense,useEffect,useRef,useState} from "react";
-import {usePathname} from "next/navigation";
+import {useDocumentPathname} from "./document-pathname";
 import Link from "next/link";
 import {MessageCircleQuestion, X} from "lucide-react";
 
 import type {HolisticAgentQuickPrompt} from "@/components/holistic-agent-chat";
-import {IHelpTopics, IHelpWelcome} from "@/components/ihelp-welcome";
+import {IHelpTopics} from "@/components/ihelp-welcome";
 import {pageHelpFromRoute} from "@/lib/ihelp/page-context.mjs";
 import type {IHelpPageContext} from "@/lib/ihelp/page-context.mjs";
 import {isPublicInstallPath, type PublicLocale} from "@/lib/public-locales";
@@ -48,7 +50,7 @@ function selectedEditorTab():string {
 }
 
 export function SitewideIHelp(){
- const pathname=usePathname()||"/";
+ const pathname = useDocumentPathname();
  if(isPublicInstallPath(pathname))return null;
  return <PageHelp pathname={pathname}/>;
 }
@@ -65,7 +67,7 @@ function PageHelp({pathname}:{pathname:string}){
  const dialog=useRef<HTMLElement>(null);
  const closeButton=useRef<HTMLButtonElement>(null);
  const priorPath=useRef(pathname);
- const businessShamanica=/^\/(?:ru|en|es)\/shamanica\/business\/?$/.test(pathname);
+ const inlineHelpRoute=isShamanicPracticePage(pathname) || /^\/(?:ru|en|es)\/(?:services|my-page)\/?$/.test(pathname);
  // The video studio reports whether its ONE real Director drawer is open.
  // We do not mount a second copy of the video chatbot here.
  useEffect(()=>{
@@ -154,12 +156,22 @@ function PageHelp({pathname}:{pathname:string}){
 
  // The business tab opens the one existing help dialog only on a user tap.
  useEffect(()=>{
-  const onBusinessHelp=()=>show();
+  const onBusinessHelp=(event:Event)=>{
+   if(event.cancelable){
+    if(event.defaultPrevented || window.location.pathname.replace(/\/$/,"")!==pathname.replace(/\/$/,""))return;
+    event.preventDefault();
+   }
+   show();
+  };
   window.addEventListener("hh:open-ihelp",onBusinessHelp);
-  return ()=>window.removeEventListener("hh:open-ihelp",onBusinessHelp);
+  const unregister=registerInlineHelp(pathname);
+  return ()=>{
+   window.removeEventListener("hh:open-ihelp",onBusinessHelp);
+   unregister();
+  };
  },[pathname,locale]);
  function restoreHelpFocus(){
-  const trigger=document.querySelector<HTMLButtonElement>("[data-daybook-inline-help], [data-shamanica-ihelp-trigger]");
+  const trigger=document.querySelector<HTMLButtonElement>("[data-daybook-inline-help], [data-shamanica-ihelp-trigger], [data-services-ihelp-trigger], [data-my-page-inline-help]");
   (trigger||launcher.current)?.focus({preventScroll:true});
  }
  function chooseTopic(prompt:string){
@@ -208,19 +220,17 @@ function PageHelp({pathname}:{pathname:string}){
    setMounted(true);
    setOpen(true);
  }
- // The Services landing now has its own four-step support finder and an explicit
- // Ali messenger entry. A second floating iHelp launcher obscures the approved
- // scenic header; suppress it only on the landing, not service detail pages.
- if(/^\/(?:ru|en|es)\/services\/?$/.test(pathname))return null;
+ // Scenic headers open this same dialog; hide only the redundant floating launcher,
+ // never the dialog itself.
  // This route has its own visible Ali secretary chat; avoid an overlapping iHelp bubble.
  if(/^\/(?:ru|en|es)\/my-coach\/real\/[a-z0-9-]+\/?$/.test(pathname))return null;
  return <>
-   <button type="button" ref={launcher} className={styles.launcher} hidden={businessShamanica}
+   {!inlineHelpRoute&&<button type="button" ref={launcher} className={styles.launcher}
      data-hh-ihelp-trigger aria-label={t.open} aria-haspopup="dialog"
      aria-controls={nativeVideoOpen?"hh-ihelp-video-director-dialog":"hh-ihelp-panel"}
      aria-expanded={open||nativeVideoOpen} onClick={show}>
      <MessageCircleQuestion size={18} aria-hidden="true"/><span>iHelp</span>
-   </button>
+   </button>}
    {mounted&&<div className={styles.overlay} data-hh-ihelp-overlay hidden={!open}>
      <button type="button" tabIndex={-1} aria-label={t.close}
        className={styles.backdrop} onClick={close}/>
@@ -233,7 +243,6 @@ function PageHelp({pathname}:{pathname:string}){
          <button type="button" ref={closeButton} className={styles.close} onClick={close}
            aria-label={t.close}><X size={21} aria-hidden="true"/></button>
        </header>
-       <IHelpWelcome locale={locale} section={context.section}/>
        <div className={styles.chat}>
          <Suspense fallback={null}><HolisticAgentChat locale={locale} compact messengerView pageHelp={context} quickPrompt={quickPrompt}/></Suspense>
        </div>

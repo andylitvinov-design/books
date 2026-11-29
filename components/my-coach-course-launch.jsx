@@ -5,7 +5,8 @@ import Link from 'next/link'
 import {ArrowLeft,ArrowRight,PlayCircle} from 'lucide-react'
 import {PUBLIC_COACH_RAIL_IDS,getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import {coachCourseLaunchHref,normalizeLaunchCoach} from '@/lib/coach-course-launch.mjs'
-import {ClarityStartLink} from './app/clarity-program'
+import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
+import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import catalogStyles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
@@ -14,6 +15,8 @@ import MyCoachCourseDirectory,{courseCoachPortrait} from './my-coach-course-dire
 import {appFetch} from '@/lib/app/client-fetch'
 import {projectCourseSession} from '@/lib/coach-course-session-progress.mjs'
 import {programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
+import {CourseCartButton} from './commerce/course-cart-button'
+import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 
 const progressWords={
  en:{unknown:'Session progress unavailable',known:(n,p)=>'Session '+n+': '+p+'% of 20 minutes',complete:'Course time completed',resume:'Continue Session {session} with {name}'},
@@ -58,12 +61,19 @@ function SessionProgressRing({progress,lang}){
 }
 export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
  const {lang,course,copy,intro}=launch
+ const paidOffer=coachCourseOffer(course.id,lang)
  const [selectedId,setSelectedId]=useState(()=>normalizeLaunchCoach(initialCoach))
  const [all,setAll]=useState(false)
  const stage=useRef(null),directoryTrigger=useRef(null)
  const progress=useCourseSessionProgress(course.id,course.count,course.available)
  const selected=getCoachPersona(selectedId)
  const name=localCoachText(selected.name,lang)
+ const courseEntry=coachCourseEntryHref(lang,course.id,selected.id)
+ const resumeClarity=course.id==='clarity'&&progress&&!progress.complete&&(progress.percent>0||progress.session>1)
+ const selfGuided=['anti-stress','anti-stress-skills','self-discovery'].includes(course.id)
+ const startHref=resumeClarity?clarityCoachHref(courseEntry,progress.session):courseEntry
+ const actionLabel=course.id==='clarity'?(resumeClarity?progressWords[lang].resume.replace('{session}',progress.session):copy.start).replace('{name}',name):
+  course.id==='acquaintance'?copy.meetAction:course.id==='goal'?copy.session:course.id==='anti-stress'?copy.practice:copy.open
  function choose(id){
   setSelectedId(id)
   if(all){setAll(false);stage.current?.scrollIntoView({block:'nearest',behavior:'auto'})}
@@ -85,14 +95,16 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
     <span className={styles.courseArt} data-course-art={course.id} aria-hidden="true"/>
     <div><h1>{course.title}</h1><p>{intro}</p></div>
    </div>
-   <section aria-labelledby="meet-course-coach">
+   {selfGuided?<Link href={startHref} className={styles.compare} data-course-self-guided={course.id} prefetch={false}>{actionLabel}<ArrowRight size={18}/></Link>:<section aria-labelledby="meet-course-coach">
     <div className={styles.meetHeading}><h2 id="meet-course-coach" className={styles.meet}>{copy.meet}</h2><button ref={directoryTrigger} type="button" className={styles.all} aria-haspopup="dialog" aria-expanded={all} data-course-all-coaches onClick={()=>setAll(true)}>{copy.all}<ArrowRight size={17} aria-hidden="true"/></button></div>
     <div ref={stage} className={[heroStyles.heroStage,styles.stage].join(' ')} data-my-coach-hero={selected.id}>
      <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero"/></div>
-     <SessionProgressRing progress={progress} lang={lang}/>
+     {course.id==='clarity'&&<SessionProgressRing progress={progress} lang={lang}/>}
      <div className={heroStyles.stageGreeting}><h2>{name}</h2><p>{selected.id==='mira'?copy.mira:localCoachText(selected.role,lang)}</p></div>
      <div className={[heroStyles.stageActions,styles.action].join(' ')}>
-      {course.available&&course.id==='clarity'?<ClarityStartLink locale={lang} coachId={selected.id} className={[heroStyles.talkButton,styles.start].join(' ')}><PlayCircle size={22} aria-hidden="true"/><span>{(progress&&!progress.complete&&(progress.percent>0||progress.session>1)?progressWords[lang].resume.replace('{session}',progress.session):copy.start).replace('{name}',name)}</span><ArrowRight size={19} aria-hidden="true"/></ClarityStartLink>:<p className={styles.unavailable} role="status">{copy.unavailable}</p>}
+      {startHref&&<Link href={startHref} data-course-greeting-start data-course-selected-coach={selected.id} prefetch={false} className={[heroStyles.talkButton,styles.start].join(' ')}><PlayCircle size={22} aria-hidden="true"/><span>{actionLabel}</span><ArrowRight size={19} aria-hidden="true"/></Link>}
+      {paidOffer&&<CourseCartButton sku={paidOffer.id} locale={lang} className={[heroStyles.talkButton,styles.start].join(' ')}/>}
+      {!startHref&&!paidOffer&&<p className={styles.unavailable} role="status">{copy.unavailable}</p>}
      </div>
     </div>
     <div className={heroStyles.coachRailHeading}>
@@ -108,16 +120,16 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
       </button>
      })}
     </div>
-   </section>
+   </section>}
    {all&&<MyCoachCourseDirectory lang={lang} selectedId={selectedId} trigger={directoryTrigger} onClose={()=>setAll(false)} onChoose={choose}/>}
    <section className={styles.details} aria-labelledby="course-about" data-course-session-details>
     <h2 id="course-about">{copy.details}</h2>
-    <p>{course.description}</p><p>{course.id==='clarity'?copy.terms:course.draft?copy.draft:copy.preview}</p>
+    {course.id==='clarity'&&<p>{copy.terms}</p>}{course.draft&&<p>{copy.draft}</p>}
     {course.id==='health'&&<p>{copy.healthNote}</p>}
-    <h3>{copy.plan}</h3>
-    <ol>{course.rows.map((row,index)=><li key={index}><span className={styles.sessionNo}>{index+1}</span><div><strong>{row.title}</strong>{row.description&&<p>{row.description}</p>}</div></li>)}</ol>
-    {course.id!=='clarity'&&<p>{copy.priceNote}</p>}
-    <Link className={styles.compare} href={'/'+lang+'/my-coach/programs'} prefetch={false}>{({en:'All programs & details',ru:'Все программы и подробности',es:'Todos los programas y detalles'})[lang]}<ArrowRight size={18} aria-hidden="true"/></Link>
+    {course.rows.length>0&&<><h3>{copy.plan}</h3>
+    <ol>{course.rows.map((row,index)=><li key={index}><span className={styles.sessionNo}>{index+1}</span><div><strong>{row.title}</strong>{row.description&&<p>{row.description}</p>}</div></li>)}</ol></>}
+    {course.price&&!course.available&&!paidOffer&&<p>{course.price} · {copy.priceNote}</p>}
+    <Link className={styles.compare} href={'/'+lang+'/my-coach/programs'+(selectedId==='mira'?'':'?coach='+selectedId)} prefetch={false}>{({en:'All programs & details',ru:'Все программы и подробности',es:'Todos los programas y detalles'})[lang]}<ArrowRight size={18} aria-hidden="true"/></Link>
    </section>
   </div>
  </main>

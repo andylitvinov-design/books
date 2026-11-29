@@ -1,3 +1,6 @@
+import './coach-biographies.test.mjs';
+import './coach-personality-core.test.mjs'
+import './coach-personality-core-wiring.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {COACH_CHARACTER_SIGNATURE,COACH_CHARACTER_SCENARIO,getCoachCharacterSignature,normalizeCoachCharacterSeenIds,coachCharacterObservedIds,coachCharacterTurn,coachCharacterReplyGuidance,coachCharacterSetupGuidance,insertCoachCharacterLine} from '../lib/coaching/coach-character-signature.mjs'
@@ -47,7 +50,7 @@ test('two early distinct opportunities and optional third, inclusive 420 boundar
   assert.equal(withCoachLivePersonality({guidance:'X'.repeat(620),openingProgress:{completed:true}},turn).guidance,'X'.repeat(620))
   const reflection='That sounds like a difficult choice. What matters now?'
   const final=insertCoachCharacterLine(reflection,turn)
-  assert.ok(final.startsWith('That sounds like a difficult choice.')&&final.endsWith('What matters now?')&&final.includes(a.text))
+  assert.equal(final,reflection) // Do not turn a complete reaction and question into three sentences.
   assert.equal(insertCoachCharacterLine(final,turn),final)
   assert.equal(insertCoachCharacterLine('What matters now?',turn),'What matters now?')
  }

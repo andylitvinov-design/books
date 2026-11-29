@@ -1,9 +1,12 @@
-import { notFound } from 'next/navigation'
+import {clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
+import {clarityDay} from '@/lib/coaching/clarity-course.mjs'
+import { notFound,redirect } from 'next/navigation'
 import { PublicSiteHeader } from '@/components/public-site-header'
 import PublicCoachingDiscovery from '@/components/public-coaching-discovery'
 import { getPublicCoachingCatalog } from '@/lib/coaching/public-coaching-catalog'
+import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import { resolveCoachSelection } from '@/lib/coaching/persona-registry.mjs'
-import { COACH_PROGRAM_GROUPS } from '@/lib/coaching/coach-program-topics.mjs'
+import { goalTopicById } from '@/lib/coaching/coach-program-topics.mjs'
 import styles from './page.module.css'
 import { metadataBaseFor } from '@/data/site-metadata'
 
@@ -31,8 +34,15 @@ export default async function PublicCoachingPage({params,searchParams}){
  const {locale}=await params
  if(!locales.includes(locale))notFound()
  const query=await searchParams
- const personaSelection=resolveCoachSelection(query)
- const goalCourseId=typeof query.goalCourse==='string'&&COACH_PROGRAM_GROUPS.find(group=>group.id==='goal')?.sessions.some(item=>item.id===query.goalCourse)?query.goalCourse:null
+ const selection=resolveCoachSelection(query)
+ const day=clarityDay(query?.clarityDay),courseRunId=clarityResumeRunId(query?.courseRunId)
+ if(query?.courseRunId!==undefined&&(!day||!courseRunId||!selection))notFound()
+ if(selection&&!day&&!query?.goalCourse&&!courseRunId){
+   const previous=query?.greetingProgram
+   if(['love','health'].includes(previous))redirect(coachCourseLaunchHref(locale,previous,selection.personaId))
+ }
+ const personaSelection=selection?{...selection,clarityDay:day,courseRunId}:null
+ const goalCourseId=day?null:goalTopicById(query?.goalCourse)?.id||null
  let catalog=null
  try{
    // Read exactly the same published, reviewed Supabase reference catalog used
