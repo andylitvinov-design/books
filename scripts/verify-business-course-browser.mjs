@@ -20,12 +20,12 @@ async function session(actor,locale,lesson){
  await installOAuthLoopbackBridge(context,{appOrigin:origin.origin,authOrigin,actor})
  const page=await context.newPage()
  const topic=`business_daybook_${lesson}`
- const path=`/${locale}/coaching/sessions?coach=samir&businessCourse=${topic}&businessRunId=${repeat}`
+ const path=`/${locale}/coaching/sessions?coach=mira&businessCourse=${topic}&businessRunId=${repeat}`
  const response=await page.goto(origin.origin+path,{waitUntil:'domcontentloaded'})
  assert.equal(response?.status(),200)
  await page.locator('[data-coach-greeting-next]').waitFor({state:'visible',timeout:30000})
  await page.locator('[data-coach-greeting-next]').click()
- await page.waitForURL(url=>url.searchParams.get('coach')!=='samir')
+ await page.waitForURL(url=>url.searchParams.get('coach')!=='mira')
  let current=new URL(page.url())
  assert.equal(current.searchParams.get('businessCourse'),topic)
  assert.equal(current.searchParams.get('businessRunId'),repeat)

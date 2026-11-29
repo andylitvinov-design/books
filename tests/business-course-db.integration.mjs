@@ -40,7 +40,7 @@ test('verified Business orders isolate encrypted archive and independent course 
   }
   await assert.rejects(readBusinessCourseLesson(config,b,orderIds[0],1,false))
   await assert.rejects(verifiedBusinessOrder({query:async()=>({rows:[]})},a,orderIds[0]))
-  const now=new Date().toISOString(),protocol={id:first.protocolId,personaId:'samir',locale:'en',startedAt:now,completedAt:now,durationSeconds:0,courseSessionId:first.courseSessionId,courseScenarioVersion:first.courseScenarioVersion,turns:[{role:'user',content:marker},{role:'assistant',content:'Synthetic response.'}]}
+  const now=new Date().toISOString(),protocol={id:first.protocolId,personaId:'mira',locale:'en',startedAt:now,completedAt:now,durationSeconds:0,courseSessionId:first.courseSessionId,courseScenarioVersion:first.courseScenarioVersion,turns:[{role:'user',content:marker},{role:'assistant',content:'Synthetic response.'}]}
   const saved=await saveMyCoachProtocol(config,a,{consent:true,protocol})
   assert.equal(saved.saved,true)
   const again=await saveMyCoachProtocol(config,a,{consent:true,protocol})
