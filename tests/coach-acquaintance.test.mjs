@@ -119,13 +119,14 @@ test('unselected verified answers remain session-only, not in the shared profile
  assert.equal(projectAcquaintanceProfile(null,{shareApproved:true,allowedFields:['priorities']}).length,0)
 })
 
-test('versioned stage boundaries preserve pre-v4 encounters while new encounters use the approved timing',()=>{
+test('new encounters follow the owner script while resumed v4 encounters keep their original clock',()=>{
  const current=createAcquaintanceSessionProtocol({protocolId:'new-session',startedAt:1000})
- assert.deepEqual(acquaintanceScenario('en').stages.map(s=>s.start),[0,25,55,85,115,145])
+ assert.deepEqual(acquaintanceScenario('en').stages.map(s=>s.start),[0,25,45,75,105,145])
  const {scenarioVersion,...legacy}=current
- assert.equal(scenarioVersion,'hh-coach-acquaintance-v4')
+ assert.equal(scenarioVersion,'hh-coach-acquaintance-v5')
  assert.equal(advanceAcquaintanceProtocolStage(legacy,51000).activeStageId,'priorities')
- assert.equal(advanceAcquaintanceProtocolStage(current,51000).activeStageId,'continuity')
+ assert.equal(advanceAcquaintanceProtocolStage(current,51000).activeStageId,'priorities')
+ assert.equal(advanceAcquaintanceProtocolStage({...current,scenarioVersion:'hh-coach-acquaintance-v4'},51000).activeStageId,'continuity')
 })
 
 test('compact encrypted-envelope payload round-trips retained histories and reads existing plain subrecords',async()=>{
