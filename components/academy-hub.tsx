@@ -1,3 +1,4 @@
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { REIKI_FREE_COURSE_PATH } from "@/lib/academy/reiki-free-course";
 import { PUBLIC_EVENTS } from "@/data/public-events";
 import Image from "next/image";
@@ -257,7 +258,7 @@ export function AcademyHub({ locale, view = "programs" }: { locale: PublicLocale
     {
       id: "academy-free-opora",
       detailsHint: hints.opora,
-      title: locale === "ru" ? "ОПОРА · Антистресс" : locale === "es" ? "OPORA · Antiestrés" : "OPORA · Stress Relief",
+      title: coachCourseTitle('anti-stress-skills', locale),
       subtitle: locale === "ru" ? "14 КОРОТКИХ ЗАНЯТИЙ" : locale === "es" ? "14 LECCIONES" : "14 GENTLE LESSONS",
       description: locale === "ru" ? "14 коротких занятий: мягко замечать напряжение и находить свои способы восстановления." : locale === "es" ? "14 lecciones cortas para afrontar el estrés cotidiano con pasos sencillos." : "14 gentle lessons to notice everyday stress and practise small steps towards calm.",
       href: "/" + locale + "/courses/antistress",

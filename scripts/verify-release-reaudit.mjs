@@ -1,3 +1,4 @@
+import {COACH_COURSE_IDS,coachCourseDetailsHref} from '../lib/coaching/course-catalog.mjs';
 import { verifyHistoryProvenance } from './csp-history-provenance-probe.mjs';
 import { catalogStatsDiagnosticSource, attachCatalogStatsResponseDiagnostic } from './catalog-stats-request-diagnostics.mjs';
 import { decodeReadyPoster, isTransientYouTubePosterTimeout } from './public-poster-readiness.mjs';
@@ -55,14 +56,14 @@ async function assertCspPublicHome(page) {
   await expect(home).toHaveCount(1);
   await expect(home).toBeVisible();
   await expect(home.locator('[data-home-dialogue-entry]')).toBeVisible();
-  await expect(home.locator('[data-home-intent-option]')).toHaveCount(4);
-  const programIds=['clarity','goal','business','reiki'];
+  const programIds=[...COACH_COURSE_IDS,'reiki'];
+  await expect(home.locator('[data-home-intent-option]')).toHaveCount(programIds.length);
   assert.deepEqual(await home.locator('[data-home-intent-option]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-home-intent-option'))),programIds);
   for (const intention of programIds) {
     const program=home.locator('[data-home-intent-option="'+intention+'"]');
     await expect(program).toHaveCount(1);
     await expect(program).toBeVisible();
-    await expect(program).toHaveAttribute('type','button');
+    await expect(program).toHaveAttribute('href',intention==='reiki'?'/en/programs/reiki':coachCourseDetailsHref('en',intention));
   }
   await expect(home.locator('[data-home-methods]')).toBeVisible();
 }
@@ -777,6 +778,9 @@ async function exercise(engine, browserType, width) {
           }
           await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible();
           await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
+          const courseCatalog = cspPage.locator('[data-my-page-course-catalog]');
+          await expect(courseCatalog).toBeVisible();
+          await expect(courseCatalog).toHaveAttribute('href', '/en/my-coach/programs');
           const discover = cspPage.locator('[data-my-page-discover]');
           await expect(discover).toHaveAttribute('href', '/en/app/portrait');
           await discover.click();
