@@ -3,7 +3,7 @@
 // an already running isolated development app, and candidate migrations in checkout.
 import {chromium,webkit,expect} from '@playwright/test'
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
+import {readFile,mkdir,writeFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {assertIsolated,adminClient,actor,A,B,SB} from '../tests/helpers/app-db-setup.mjs'
 import {installOAuthLoopbackBridge} from './helpers/business-oauth-loopback-proxy.mjs'
@@ -34,7 +34,7 @@ try{
  for(const name of ['client_ai_memory_protocol_refs','client_ai_memory_protocol_ref_versions','client_ai_memory_protocol_ref_ops'])assert.equal((await db.query("select to_regclass($1) as id",['app_private.'+name])).rows[0].id,null,'candidate schema must not already exist')
  const apply=async file=>db.query(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'))
  // The account-wide export also reads these existing private adapters.
- for(const file of ['20261020153500_hh_business_coaching_90_private.sql','20261020170611_hh_client_lab_reports_private_20261020.sql','20261023183700_hh_personal_coaching_sessions.sql'])await apply(file)
+ for(const file of ['20261020153500_hh_business_coaching_90_private.sql','20261020170611_hh_client_lab_reports_private_20261020.sql','20261023183700_hh_personal_coaching_sessions.sql','20261028161029_hh_account_personal_videos_private_20261028.sql','20261113173500_universal_my_page_v1.sql'])await apply(file)
  await apply('20261129135000_hh_coach_profile_owner_consent.sql')
  await apply('20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql')
  if(!(await db.query("select to_regclass('app_private.context_cloud_grants') as id")).rows[0].id)await apply('20261120190000_hh_context_cloud_grants.sql')
@@ -157,7 +157,18 @@ try{
   const revokedData=await revokedExport.json()
   assert.equal(revokedData.selectedMemory.exportStatus,'empty');assert.deepEqual(revokedData.selectedMemory.items,[])
   const verify=await adminClient();try{assert.equal((await verify.query('select protocol_id from app_private.my_coach_protocol_records where account_id=$1 and protocol_id=$2',[A,protocolId])).rowCount,1);assert.equal((await verify.query('select 1 from app_private.client_ai_memory_protocol_ref_versions where account_id=$1',[A])).rowCount,0)}finally{await verify.end()}
+  assert.deepEqual(browserErrors,[],'unexpected browser or app errors')
+ }catch(error){
+  // This lane contains only fixed synthetic accounts/data. Bound diagnostics and
+  // preserve the original assertion if screenshots or page inspection fail.
+  try{
+   const dir='artifacts/app-r1/memory-failure-'+(process.env.HH_TEST_BROWSER==='webkit'?'webkit':'chromium')
+   await mkdir(dir,{recursive:true})
+   await writeFile(dir+'/page.html',Buffer.from(await owner.page.content()).subarray(0,65536))
+   await writeFile(dir+'/browser-errors.json',Buffer.from(JSON.stringify(browserErrors.slice(0,50),null,2)).subarray(0,16384))
+   await owner.page.screenshot({path:dir+'/viewport.png',fullPage:false,timeout:5000})
+  }catch(diagnosticError){console.error('Synthetic failure diagnostics unavailable:',diagnosticError.message)}
+  throw error
  }finally{await owner.context.close()}
- assert.deepEqual(browserErrors,[],'unexpected browser or app errors')
  console.log('PASS synthetic OAuth My Memory EN lifecycle and RU/ES read/search/correction form')
 }finally{await browser.close()}
