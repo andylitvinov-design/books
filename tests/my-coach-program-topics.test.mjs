@@ -35,7 +35,7 @@ test('topic modal is free until explicit item selection; topic is committed befo
  assert.match(gate,/data-coach-greeting-start/)
  assert.match(gate,/data-coach-greeting-thematic/)
  assert.match(gate,/data-coach-greeting-replay/)
- assert.match(gate,/onTopics=\{courseRunId\?null:showTopics\}/)
+ assert.match(gate,/onTopics=\{courseRunId\|\|!\['clarity','goal'\]\.includes\(program\)\?null:showTopics\}/)
  assert.match(load('components/my-coach-course-sheet.jsx'),/onClick=\{onTopics\}/)
  assert.doesNotMatch(gate,/^<{7} /m,'merge conflicts must be resolved')
  assert.match(gate,/if\(goalTopic&&id!==goalTopic.id\)return/)

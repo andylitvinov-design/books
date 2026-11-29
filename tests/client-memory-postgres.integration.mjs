@@ -54,7 +54,8 @@ if(!isolated){
         create schema auth; create schema app; create schema app_private;
         create function auth.uid() returns uuid language sql stable as
           $$ select nullif((coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb->>'sub'),'')::uuid $$;
-        create table app.accounts (id uuid primary key,status text not null,onboarding_state text not null);
+        create table app.accounts (id uuid primary key,status text not null,onboarding_state text not null,
+          display_name text,updated_at timestamptz default now());
         create table app.practitioners(id uuid primary key,trusted_auth_user_id uuid not null,
            active boolean not null,status text not null,public_profile jsonb not null default '{}'::jsonb);
         create table app.consultation_requests(id uuid primary key, account_id uuid not null references app.accounts(id),
@@ -64,7 +65,7 @@ if(!isolated){
         create function app_private.session_active() returns boolean language sql stable as
           $$ select app_private.account_active() $$;
         grant execute on function app_private.session_active() to hh_app_backend;
-        insert into app.accounts values
+        insert into app.accounts(id,status,onboarding_state) values
           ('${A}','active','active'),('${B}','active','active'),
           ('${M1}','active','active'),('${M2}','active','active');
         insert into app.practitioners values
@@ -77,6 +78,9 @@ if(!isolated){
         grant select on app.accounts,app.practitioners,app.consultation_requests to hh_app_backend;
         alter table app.accounts enable row level security; alter table app.accounts force row level security;
         create policy accounts_sel on app.accounts for select to hh_app_backend using(id=auth.uid());
+        grant update(display_name,updated_at) on app.accounts to hh_app_backend;
+        create policy accounts_self_update on app.accounts for update to hh_app_backend
+          using(id=auth.uid()) with check(id=auth.uid());
         alter table app.practitioners enable row level security; alter table app.practitioners force row level security;
         create policy practitioner_sel on app.practitioners for select to hh_app_backend
           using(active AND status='approved' AND (public_profile<>'{}'::jsonb OR trusted_auth_user_id=auth.uid()));

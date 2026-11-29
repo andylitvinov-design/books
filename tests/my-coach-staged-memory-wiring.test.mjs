@@ -202,12 +202,15 @@ test('first text-model request receives reviewed server context only for the con
  let reads=0,memoryEnabled=true,revision=1,revokeOnRead=false,profileReads=0
  const make=runInNewContext(source+'\ncreateStagedCoachModelContextLoader',{
   process,Buffer,verifyCoachMemoryTicket,coachOpeningProgress,...stagedProjection,formatCoachPreconsultation,
-  clientMemoryEnabled:()=>true,readClientMemoryConsentForAccount:async()=>({memory_enabled:memoryEnabled,revision}),
+  clientMemoryEnabled:()=>true,readClientMemoryConsentForAccount:async()=>({memory_enabled:memoryEnabled,sensitive_enabled:memoryEnabled,third_party_inference_enabled:memoryEnabled,revision}),
   createCoachContextLoader:()=>assert.fail('entry consent cannot read the ordinary personal stage'),
   coachingGroqConfig:()=>({provider:'groq'}),
-  readAcquaintanceCoachProjection:async(_config,owner)=>{
-   assert.equal(owner.id,actor.id);profileReads++
-   return [{kind:'prior_session',sourceKind:'reviewed_coaching_protocol',text:'Confirmed acquaintance preference'}]
+  readMyCoachAcquaintanceCoachProjection:async(_config,owner,{provider})=>{
+   if(owner.id==='different-owner')return {items:[{kind:'preferences',sourceKind:'client_preference',text:'Other owner profile'}],consentRevision:revision}
+   assert.equal(owner.id,actor.id)
+   if(provider!=='groq'||!memoryEnabled)return {items:[],consentRevision:revision}
+   profileReads++
+   return {items:[{kind:'preferences',sourceKind:'client_preference',text:'Confirmed acquaintance preference'}],consentRevision:revision}
   },
   readCoachEntrySources:async(_cfg,_act,provider,_env,scope)=>{
    assert.equal(provider,'groq');assert.equal(scope.topicKey,'personal_growth');assert.equal(scope.contextSessionToken,'approved-session')
@@ -227,12 +230,14 @@ test('first text-model request receives reviewed server context only for the con
  const read=make({encryptionKey:secret},actor,body)
  assert.equal(await read('gemini_free',{}),null)
  assert.equal(await read('openrouter',{}),null)
- assert.equal(await make({encryptionKey:secret},{id:'different-owner'},body)('groq',{}),null)
+ const other=await make({encryptionKey:secret},{id:'different-owner'},body)('groq',{})
+ assert.equal(other.items.length,1)
+ assert.equal(other.items[0].text,'Other owner profile')
  assert.equal(reads,0);assert.equal(profileReads,0)
  const messages=withCoachContext([{role:'system',content:'Coach policy'},{role:'user',content:'Продолжим'}],await read('groq',{}))
  assert.equal(messages.at(-1).content,'Продолжим')
  assert.match(messages.at(-2).content,/Reviewed cedar practice/)
- assert.doesNotMatch(messages.at(-2).content,/Confirmed acquaintance preference/);assert.equal(profileReads,0)
+ assert.match(messages.at(-2).content,/Confirmed acquaintance preference/);assert.equal(profileReads,1)
  assert.doesNotMatch(messages.at(-2).content,/Unverified browser topic|Private draft text/)
  assert.equal(reads,1)
  const changed={...body,openingHistory:['да','да, верно','начнем новую тему']}
@@ -245,7 +250,9 @@ test('first text-model request receives reviewed server context only for the con
  assert.equal(await read('groq',{}),null)
  assert.equal(reads,2,'a concurrent revocation discards the loaded result')
  memoryEnabled=true;revokeOnRead=false
- assert.equal(await read('groq',{}),null)
+ const restoredDefault=await read('groq',{})
+ assert.equal(restoredDefault.items.length,1)
+ assert.equal(restoredDefault.items[0].text,'Confirmed acquaintance preference')
  assert.equal(reads,2,'re-enabling memory does not revive an old sharing ticket')
  const nextToken=issueCoachMemoryTicket({accountId:actor.id,provider:'groq',secret,
    priorSessions:true,entry:true,consentRevision:revision,topicKey:'personal_growth',contextSessionToken:'approved-session'})
@@ -254,6 +261,38 @@ test('first text-model request receives reviewed server context only for the con
  const payload=withCoachContext([{role:'user',content:'Продолжим'}],approved)
  assert.match(payload.at(-2).content,/Approved growth scale/)
  assert.match(payload.at(-2).content,/Approved cedar excerpt/)
- assert.equal(await make({encryptionKey:secret},actor,{...sourceBody,memoryEntryTopic:'relationships'})('groq',{}),null)
+ const wrongTopic=await make({encryptionKey:secret},actor,{...sourceBody,memoryEntryTopic:'relationships'})('groq',{})
+ assert.equal(wrongTopic.items.length,1)
+ assert.equal(wrongTopic.items[0].text,'Confirmed acquaintance preference')
 
+})
+
+test('default first-turn coach context includes the confirmed profile without a separate sharing token',async()=>{
+ const secret=Buffer.alloc(32,9),actor={id:'default-profile-owner'}
+ const source=service().slice(service().indexOf('export function createStagedCoachModelContextLoader')).replace('export function','function')
+ let reads=0
+ const loader=runInNewContext(source+'\ncreateStagedCoachModelContextLoader',{
+  process,Buffer,verifyCoachMemoryTicket,coachOpeningProgress:()=>({declined:false,
+   answers:{continuity:{kind:'previous'}},checkmarks:{invitation:false,name:false,continuity:false}}),
+  ...stagedProjection,formatCoachPreconsultation,clientMemoryEnabled:()=>false,
+  readClientMemoryConsentForAccount:async()=>({memory_enabled:false,sensitive_enabled:false,third_party_inference_enabled:false,revision:0}),
+  createCoachContextLoader:()=>null,coachingGroqConfig:()=>({provider:'groq'}),
+  readMyCoachAcquaintanceCoachProjection:async(_config,owner,{provider})=>{
+   assert.equal(owner.id,actor.id)
+   if(provider!=='groq')return {items:[],consentRevision:null}
+   reads++
+   return {items:[{kind:'preferences',sourceKind:'client_preference',text:'preferred name: Dana'}],consentRevision:0}
+  },
+  listMyCoachProtocols:async()=>({protocols:[]}),readCoachEntrySources:async()=>[]
+ })
+ const load=loader({encryptionKey:secret},actor,{locale:'en',personaId:'mira',openingHistory:[]})
+ const packet=await load('groq',{sessionId:'synthetic-session'})
+ assert.equal(reads,1)
+ assert.equal(JSON.stringify(packet.items),JSON.stringify([{kind:'preferences',sourceKind:'client_preference',text:'preferred name: Dana'}]))
+ assert.equal(await load('openrouter',{sessionId:'synthetic-session'}),null)
+ assert.equal(reads,1)
+ const staleTokenLoader=loader({encryptionKey:secret},actor,{locale:'en',personaId:'mira',openingHistory:[],memoryStageToken:'expired-other-stage-token'})
+ const staleTokenPacket=await staleTokenLoader('groq',{sessionId:'synthetic-session'})
+ assert.deepEqual(JSON.parse(JSON.stringify(staleTokenPacket.items)),[{kind:'preferences',sourceKind:'client_preference',text:'preferred name: Dana'}])
+ assert.equal(reads,2,'staged memory tokens never gate the default confirmed profile')
 })

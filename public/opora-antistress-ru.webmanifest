@@ -1,7 +1,7 @@
 {
   "id": "/opora-antistress",
-  "name": "ОПОРА — Антистресс",
-  "short_name": "ОПОРА",
+  "name": "Антистресс: ключевые навыки",
+  "short_name": "Ключевые навыки",
   "description": "Короткие уроки антистресс и личная практика",
   "start_url": "/ru/app/course?program=stress",
   "scope": "/",

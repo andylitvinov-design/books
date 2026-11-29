@@ -1,5 +1,6 @@
 "use client";
 
+import { coachCourseTitle } from "@/lib/coaching/course-catalog.mjs";
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpenCheck, CalendarDays, Check, ChevronDown, CircleHelp, Clock3, Heart, Leaf, LockKeyhole, PauseCircle, ShieldCheck, Sparkles, Target, Waves } from "lucide-react";
@@ -18,9 +19,7 @@ import styles from "./public-antistress-landing.module.css";
 
 const copy = {
   "ru": {
-    "eyebrow": "HOLISTIC HOUSE · ОПОРА",
-    "brand": "ОПОРА",
-    "heroTitle": "Антистресс",
+    "eyebrow": "HOLISTIC HOUSE · МЕТОД ОПОРА",
     "heroLine": "Меньше борьбы с собой. Больше внутренней опоры.",
     "heroText": "14 коротких занятий, чтобы замечать напряжение раньше, находить посильную паузу и пробовать способы поддержки, которые подходят именно вам.",
     "heroImageAlt": "Человек на фоне спокойного горного пейзажа — образ паузы и личной опоры",
@@ -219,14 +218,12 @@ const copy = {
     "finalEyebrow": "ВАШИ 14 ЗАНЯТИЙ",
     "finalTitle": "Опора начинается с небольшого шага.",
     "finalText": "Не нужно быть «готовым ко всему». Достаточно выбрать, что было бы посильно сегодня.",
-    "finalLink": "Начать «ОПОРА — Антистресс»",
+    "finalLink": "Начать «Антистресс: ключевые навыки»",
     "otherLink": "Узнать о методе ОПОРА",
     "legal": "Образовательная программа для повседневного стресса. Не предназначена для диагностики, лечения ПТСР, шоковых травм или экстренной помощи. При серьёзных симптомах обратитесь за профессиональной поддержкой."
   },
   "en": {
-    "eyebrow": "HOLISTIC HOUSE · OPORA",
-    "brand": "OPORA",
-    "heroTitle": "Stress Relief",
+    "eyebrow": "HOLISTIC HOUSE",
     "heroLine": "Less pressure on yourself. More room to find your footing.",
     "heroText": "Fourteen short lessons to notice tension earlier, make a manageable pause and explore forms of support that work for you.",
     "heroImageAlt": "A person in a calm mountain landscape, illustrating a moment of pause and steadiness",
@@ -425,14 +422,12 @@ const copy = {
     "finalEyebrow": "YOUR 14 LESSONS",
     "finalTitle": "Finding your footing begins with one small step.",
     "finalText": "You do not have to be ready for everything. Start with what feels manageable today.",
-    "finalLink": "Start OPORA Stress Relief",
+    "finalLink": "Start Anti-Stress: Key Skills",
     "otherLink": "Explore the OPORA Method",
     "legal": "Self-guided education for everyday stress. Not a diagnostic tool, treatment for PTSD or shock trauma, or emergency support. Seek professional care for significant symptoms."
   },
   "es": {
-    "eyebrow": "HOLISTIC HOUSE · OPORA",
-    "brand": "OPORA",
-    "heroTitle": "Antiestrés",
+    "eyebrow": "HOLISTIC HOUSE",
     "heroLine": "Menos exigencia contigo. Más espacio para encontrar apoyo.",
     "heroText": "Catorce lecciones breves para reconocer antes la tensión, hacer una pausa posible y explorar formas de apoyo que se adapten a ti.",
     "heroImageAlt": "Una persona ante un paisaje tranquilo de montaña, imagen de pausa y estabilidad",
@@ -631,7 +626,7 @@ const copy = {
     "finalEyebrow": "TUS 14 LECCIONES",
     "finalTitle": "Encontrar apoyo empieza con un pequeño paso.",
     "finalText": "No necesitas estar preparado para todo. Basta con elegir lo que te resulte posible hoy.",
-    "finalLink": "Empezar OPORA Antiestrés",
+    "finalLink": "Empezar Antiestrés: habilidades clave",
     "otherLink": "Conocer el método OPORA",
     "legal": "Educación autónoma para el estrés cotidiano. No sirve para diagnosticar ni tratar el TEPT o el trauma agudo, ni para emergencias. Ante síntomas importantes, busca atención profesional."
   }
@@ -663,9 +658,10 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
   const previewDay=(day:number)=>previewModuleId==='AS2' ? programme.days[day-1]?.title || '' : moduleDayMeta(previewModuleId,day,locale,ANTISTRESS_ROUTER_VERSION)?.title || programme.days[day-1]?.title || '';
   const previewTitle=antistressModuleTitle(previewModuleId,locale);
   const recoveryStages = oporaRecoveryStages(locale);
+  const courseTitle = coachCourseTitle("anti-stress-skills", locale);
   const enrollmentLocale = locale === "es" ? "en" : locale;
   const enrollmentPath = "/" + enrollmentLocale + "/app/course?program=stress";
-  const aboutPath = "/" + locale + "/courses";
+  const aboutPath = "/" + locale + "/my-coach/programs";
   const methodPath = "/" + locale + "/courses/methodology";
 
   return (
@@ -675,12 +671,12 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
         <nav className={styles.crumbs} aria-label={t.back}>
           <Link href={aboutPath}><ArrowLeft size={15} aria-hidden="true" />{t.back}</Link>
           <span aria-hidden="true">/</span>
-          <span aria-current="page">{t.brand} · {t.heroTitle}</span>
+          <span aria-current="page">{courseTitle}</span>
         </nav>
         <section className={styles.hero} aria-labelledby="antistress-hero-title">
           <div className={styles.heroText}>
             <p className={styles.eyebrow}><Sparkles size={16} aria-hidden="true" />{t.eyebrow}</p>
-            <h1 id="antistress-hero-title">{t.brand} <span>{t.heroTitle}</span></h1>
+            <h1 id="antistress-hero-title">{courseTitle}</h1>
             <p className={styles.heroLine}>{t.heroLine}</p>
             <p className={styles.heroLead}>{t.heroText}</p>
             <div className={styles.facts} aria-label={t.factDays}>
@@ -889,7 +885,7 @@ export function PublicAntistressLanding({ locale }: { locale: PublicLocale }) {
           <div className={styles.scenePhoto}><img src={scenePhotos[1]} alt="" loading="lazy" decoding="async" /></div>
           <CompactLeadCapture locale={locale} variant="inline"
             sourcePath={"/" + locale + "/courses/antistress"}
-            serviceTitle="OPORA Anti-Stress free programme"
+            serviceTitle={courseTitle}
             title={locale==="ru"?"Есть вопрос о программе?":locale==="es"?"¿Tienes una pregunta sobre el programa?":"Have a question about the programme?"}
             lead={locale==="ru"?"Оставьте контакт для ответа. Бесплатный курс доступен без отправки заявки.":locale==="es"?"Deja un contacto para recibir respuesta. Puedes empezar gratis sin enviar esta solicitud.":"Leave a contact for a reply. You can start the free course without this request."}
           />
