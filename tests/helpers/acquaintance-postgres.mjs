@@ -58,6 +58,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.deepEqual(recovery.modes,['continue','restart'])
     assert.equal(recovery.previousCoach,'mira')
     assert.equal(recovery.elapsedSeconds,60)
+    assert.equal(recovery.pendingQuestion,'What matters most to you?')
     assert.doesNotMatch(JSON.stringify(recovery),/Private past statement/)
     const choice={...input,action:'resume',confirmed:true,recoveryMode:'continue',recoveryProof:recovery.proof}
     await assert.rejects(resumeCoachDraft(config,second,choice),{status:409})
@@ -90,6 +91,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(restarted.draft,undefined)
     const {recovery:preserved}=await resumeCoachDraft(config,owner,{...input,revision:3,action:'prepare-resume'})
     assert.equal(preserved.elapsedSeconds,60)
+    assert.equal(preserved.pendingQuestion,'What matters most to you?')
   })
   await t.test('structured course and private profile gates require the exact S00 and remain revision bound',async()=>{
     const {coachOpeningProgress,coachOpeningProtocolSnapshot}=await import('../../lib/coaching/coach-opening-protocol.mjs')
