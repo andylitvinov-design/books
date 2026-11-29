@@ -245,7 +245,7 @@ test('a stalled method registration releases its shared promise for an explicit 
   let expire,requests=0
   const methodSession={accountId:'account',methodId:'grow',methodSessionId:'session'}
   const register=runInNewContext(body+'\nensureCoachMethodSession',{
-    AbortController,methodSession,methodHandshake:{current:null},personaId:'merlin',
+    AbortController,methodSession,methodHandshake:{current:null},directRecoveryOrigin:{current:null},personaId:'merlin',
     setTimeout(callback){expire=callback;return 1},clearTimeout(){},
     fetch(_url,{signal}){
       if(++requests>1)return Promise.resolve({ok:true,json:async()=>({...methodSession,started:true})})
@@ -577,4 +577,24 @@ test('disabled Clarity entry cannot consume quota and retired grants stay off wi
  assert.equal(clarityCourseEnabled(),true)
  await assert.rejects(()=>clarityReserve({}, {}, 'clarity_day_1'),/CLARITY_COURSE_UNAVAILABLE/)
  assert.equal(writes,0)
+})
+
+test('continued method registration waits for the same S00 authorization used by dialogue',async()=>{
+  const source=load('components/my-coach-live-dialogue.jsx')
+  const implementation=source.slice(source.indexOf('  async function ensureCoachMethodSession()'),source.indexOf('  async function rateCoachAnswer('))
+  const methodSession={accountId:'account',methodId:'tgrow',methodSessionId:'method'}
+  let suppliedScope,request
+  const register=runInNewContext(implementation+'\nensureCoachMethodSession',{
+    AbortController,methodSession,methodHandshake:{current:null},personaId:'max',setTimeout,clearTimeout,
+    selectedCourseId:'introductory',conversationalScenarioVersion:'scenario',
+    directRecoveryOrigin:{current:{draftId:'draft',mode:'continue'}},
+    directRecovery:{current:{async headers(scope){suppliedScope=scope;return {'X-HH-Coach-Recovery':'proof'}}}},
+    async fetch(_url,options){request=options;return {ok:true,json:async()=>({...methodSession,started:true})}},
+  })
+  assert.equal(await register(),true)
+  assert.equal(suppliedScope.draftId,'draft')
+  assert.equal(suppliedScope.mode,'continue')
+  assert.equal(suppliedScope.courseSessionId,'introductory')
+  assert.equal(JSON.parse(request.body).courseScenarioVersion,'scenario')
+  assert.equal(request.headers['X-HH-Coach-Recovery'],'proof')
 })

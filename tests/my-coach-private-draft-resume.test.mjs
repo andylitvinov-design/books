@@ -439,3 +439,11 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)
  assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
 })
+
+test('coach handoff selects an allowed active method while keeping the original protocol method',()=>{
+ const source=readFileSync('components/my-coach-live-dialogue.jsx','utf8')
+ assert.match(source,/restoredMethod\.current=p\.methodId/)
+ assert.match(source,/methodId:resumedMethod,methodSessionId:/)
+ assert.match(source,/methodId:restoredMethod\.current\|\|visibleMethodId/)
+ assert.match(source,/methodId:locked\?\.methodId\|\|restoredMethod\.current\|\|visibleMethodId/)
+})

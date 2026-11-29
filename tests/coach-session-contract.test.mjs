@@ -182,3 +182,9 @@ test('legacy acquaintance mapping covers every old question without inventing ne
   assert.ok(rows.every(row => row.topicId === null || topics.includes(row.topicId)))
   assert.ok(rows.every(row => !['T09','T11','T13','T14','T16','T17'].includes(row.topicId)))
 })
+
+test('authored coaching scenarios require the S00 continuity stage',async()=>{
+ const {defineCoachScenario}=await import('../lib/coaching/coach-scenario-contract.mjs')
+ assert.throws(()=>defineCoachScenario({id:'test',version:'v1'}),/COACH_SCENARIO_INVALID: continuity stage/)
+ assert.throws(()=>defineCoachScenario({id:'test',version:'v1',continuityStageId:'S01'}),/COACH_SCENARIO_INVALID: continuity stage/)
+})

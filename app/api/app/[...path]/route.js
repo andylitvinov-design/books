@@ -1182,11 +1182,20 @@ async function handle(request, { params }) {
     }
     const directRecoveryContext=async scope=>({key:config.encryptionKey,actor,
       decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null})
-    const requireDirectRecovery=async body=>{
+    const requireDirectRecovery=async (body,{methodHistory=false,methodSession=null}={})=>{
       const scope={...body,sessionId:request.headers.get('x-hh-coach-session-id'),
         draftId:request.headers.get('x-hh-coach-draft-id'),mode:request.headers.get('x-hh-coach-recovery-mode')||'start'}
       try{
-        return requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),await directRecoveryContext(scope))
+        if(methodHistory&&scope.mode==='continue'){
+          const recovered=await readDirectCoachDraftDecision(config,actor,scope,{includeMethodHistory:true})
+          requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),
+            {key:config.encryptionKey,actor,decision:recovered.decision})
+          return recovered
+        }
+        const binding=await directRecoveryContext(scope)
+        if(methodSession&&methodSession.recoveryDecision!==(scope.mode==='continue'?binding.decision:undefined))
+          throw Error('COACH_RECOVERY_REQUIRED')
+        return requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),binding)
       }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
     }
     if(joined==='my-coach/session'){
@@ -1233,8 +1242,13 @@ async function handle(request, { params }) {
         return json({...started,started:true,entryKind,targetSeconds:COACH_ACQUAINTANCE_TARGET_SECONDS,serverTime:Date.now()})
       }
       requireMethodOwner(body)
+      const {courseSessionId,courseScenarioVersion,...methodSelection}=body
+      const continuing=request.headers.get('x-hh-coach-recovery-mode')==='continue'
+      if(!continuing&&(courseSessionId!==undefined||courseScenarioVersion!==undefined))
+        throw new AppError('COACHING_BRAIN_INPUT_INVALID',400)
+      const recoveredDraft=continuing?await requireDirectRecovery(body,{methodHistory:true}):null
       let state
-      try{state=startCoachMethodSession(body,coachMethodContext())}
+      try{state=startCoachMethodSession(methodSelection,{...coachMethodContext(),recoveredDraft})}
       catch(error){throw methodError(error)}
       await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
       return withCoachMethodCookie(json({started:true,methodId:state.methodId,targetSeconds:1200,
@@ -1249,7 +1263,7 @@ async function handle(request, { params }) {
       const prepared=prepareMethodTurn(streamBody)
       const stream=await myCoachGenerativeStreamTurn(prepared.body,
         {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress,
-          requireRecovery:()=>requireDirectRecovery(streamBody)})
+          requireRecovery:()=>requireDirectRecovery(streamBody,{methodSession:prepared.progress?.session})})
       const response=auth.apply(new NextResponse(stream,{status:200,headers:{
         ...PRIVATE_HEADERS,
         'Content-Type':'text/event-stream; charset=utf-8',
@@ -1268,13 +1282,13 @@ async function handle(request, { params }) {
       if(liveBody?.purpose==='acquaintance'){
         throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       }
-      await requireDirectRecovery(liveBody)
       const vendor=geminiFreeLiveConfig(process.env)
       if (!vendor) throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
       requireMethodOwner(liveBody)
       let selected
       try{selected=prepareCoachMethodRequest(liveBody,coachMethodContext())}
       catch(error){throw methodError(error)}
+      await requireDirectRecovery(liveBody,{methodSession:selected.session})
       let start
       try{start=normalizeGeminiFreeLiveStart(selected.body,{methodSession:selected.session})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
@@ -1329,11 +1343,11 @@ async function handle(request, { params }) {
       if (!geminiFreeLiveConfig(process.env))throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
       await consumeRate(config,{op:'my-coach-live-evidence-hour',actor:actor.id},65,3600)
       const checkpointBody=await readBody(request,8192)
-      await requireDirectRecovery(checkpointBody)
       requireMethodOwner(checkpointBody)
       let selected
       try{selected=prepareCoachMethodRequest(checkpointBody,coachMethodContext())}
       catch(error){throw methodError(error)}
+      await requireDirectRecovery(checkpointBody,{methodSession:selected.session})
       let progress
       try{progress=geminiFreeLiveCheckpoint(selected.body,{methodSession:selected.session})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
@@ -1385,7 +1399,7 @@ async function handle(request, { params }) {
       const prepared=prepareMethodTurn(body)
       const result=await myCoachGenerativeTurn(prepared.body,
         {signal:request.signal,reserveModelCall:geminiMode?reserveGeminiCall:reserveCoachingFreeCall,
-          config,actor,methodAuthority:prepared.progress,requireRecovery:()=>requireDirectRecovery(body)})
+          config,actor,methodAuthority:prepared.progress,requireRecovery:()=>requireDirectRecovery(body,{methodSession:prepared.progress?.session})})
       const response=json(result)
       return prepared.progress?withCoachMethodCookie(response,prepared.progress.session):response
     }

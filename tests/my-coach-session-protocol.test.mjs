@@ -273,7 +273,7 @@ test('Summary preserves pending last utterance, lets user exit and sends method 
   assert.match(ui,/unanswered:true/)
   assert.match(ui,/if\(protocolOpen\|\|ratingOpen\)return/)
   assert.match(ui,/turn\.unanswered===true/)
-  assert.match(ui,/methodId:visibleMethodId/)
+  assert.match(ui,/methodId:locked\?\.methodId\|\|restoredMethod\.current\|\|visibleMethodId/)
 })
 
 test('live coach logo returns to localized Holistic House home; Back keeps coach selector',()=>{
