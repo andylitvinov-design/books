@@ -206,6 +206,7 @@ test('first text-model request receives reviewed server context only for the con
   createCoachContextLoader:()=>assert.fail('entry consent cannot read the ordinary personal stage'),
   coachingGroqConfig:()=>({provider:'groq'}),
   readMyCoachAcquaintanceCoachProjection:async(_config,owner,{provider})=>{
+   if(owner.id==='different-owner')return {items:[{kind:'preferences',sourceKind:'client_preference',text:'Other owner profile'}],consentRevision:revision}
    assert.equal(owner.id,actor.id)
    if(provider!=='groq'||!memoryEnabled)return {items:[],consentRevision:revision}
    profileReads++
@@ -229,7 +230,9 @@ test('first text-model request receives reviewed server context only for the con
  const read=make({encryptionKey:secret},actor,body)
  assert.equal(await read('gemini_free',{}),null)
  assert.equal(await read('openrouter',{}),null)
- assert.equal(await make({encryptionKey:secret},{id:'different-owner'},body)('groq',{}),null)
+ const other=await make({encryptionKey:secret},{id:'different-owner'},body)('groq',{})
+ assert.equal(other.items.length,1)
+ assert.equal(other.items[0].text,'Other owner profile')
  assert.equal(reads,0);assert.equal(profileReads,0)
  const messages=withCoachContext([{role:'system',content:'Coach policy'},{role:'user',content:'Продолжим'}],await read('groq',{}))
  assert.equal(messages.at(-1).content,'Продолжим')
@@ -247,7 +250,9 @@ test('first text-model request receives reviewed server context only for the con
  assert.equal(await read('groq',{}),null)
  assert.equal(reads,2,'a concurrent revocation discards the loaded result')
  memoryEnabled=true;revokeOnRead=false
- assert.equal(await read('groq',{}),null)
+ const restoredDefault=await read('groq',{})
+ assert.equal(restoredDefault.items.length,1)
+ assert.equal(restoredDefault.items[0].text,'Confirmed acquaintance preference')
  assert.equal(reads,2,'re-enabling memory does not revive an old sharing ticket')
  const nextToken=issueCoachMemoryTicket({accountId:actor.id,provider:'groq',secret,
    priorSessions:true,entry:true,consentRevision:revision,topicKey:'personal_growth',contextSessionToken:'approved-session'})
@@ -256,7 +261,9 @@ test('first text-model request receives reviewed server context only for the con
  const payload=withCoachContext([{role:'user',content:'Продолжим'}],approved)
  assert.match(payload.at(-2).content,/Approved growth scale/)
  assert.match(payload.at(-2).content,/Approved cedar excerpt/)
- assert.equal(await make({encryptionKey:secret},actor,{...sourceBody,memoryEntryTopic:'relationships'})('groq',{}),null)
+ const wrongTopic=await make({encryptionKey:secret},actor,{...sourceBody,memoryEntryTopic:'relationships'})('groq',{})
+ assert.equal(wrongTopic.items.length,1)
+ assert.equal(wrongTopic.items[0].text,'Confirmed acquaintance preference')
 
 })
 
@@ -264,7 +271,7 @@ test('default first-turn coach context includes the confirmed profile without a 
  const secret=Buffer.alloc(32,9),actor={id:'default-profile-owner'}
  const source=service().slice(service().indexOf('export function createStagedCoachModelContextLoader')).replace('export function','function')
  let reads=0
- const loader=runInNewContext(source+'\\ncreateStagedCoachModelContextLoader',{
+ const loader=runInNewContext(source+'\ncreateStagedCoachModelContextLoader',{
   process,Buffer,verifyCoachMemoryTicket,coachOpeningProgress:()=>({declined:false,
    answers:{continuity:{kind:'previous'}},checkmarks:{invitation:false,name:false,continuity:false}}),
   ...stagedProjection,formatCoachPreconsultation,clientMemoryEnabled:()=>false,
