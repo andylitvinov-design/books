@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {COACH_GRAPH_IDS,COACH_GRAPH_RELEASE,normalizeCoachGraph,composeCoachGraph,buildCoachGraphInstruction,coachGraphHints,buildCoachGraphLiveHint} from '../lib/coaching/coach-personality-graph.mjs';
+import {geminiFreeLiveCheckpoint} from '../lib/coaching/gemini-live-free.mjs';
+import {COACH_EARLY_CONTACT_CUE} from '../lib/coaching/coach-early-contact.mjs';
 const dims=['care','autonomy','evidence','action','creativity','meaning','discipline','reciprocity','prudence','resilience','authenticity','humility'];
 const contexts=['ordinary','facts','decision','relationship','creation','meaning','support'];
 const triggers=['failure','uncertainty','conflict','achievement','pressure','criticism'];
@@ -20,6 +22,17 @@ function fixture(id){
  for(const c of contexts){add('context:'+c,'context',{});for(const d of dims)context_weights.push({context_key:c,dimension_key:d,multiplier:1});}
  return {release_id:COACH_GRAPH_RELEASE,persona_id:id,nodes,edges,context_weights};
 }
+test('Clarity dialogue release retains its opening policy with the personality graph present',()=>{
+ const graph=normalizeCoachGraph(fixture('mira'),'mira');
+ const base={personaId:'mira',locale:'en',settings:{},consent:true,voiceConsent:true,trainingUseConsent:true,
+  courseSessionId:'clarity_day_1',message:'Hello',turns:[],openingHistory:[],contactElapsedSeconds:5};
+ for(const [dialogueRelease,expectedCue] of [['clarity-20261128-contact',false],['clarity-20261128-topic',true],['clarity-20261129-contact',true]]){
+  const checkpoint=geminiFreeLiveCheckpoint({...base,dialogueRelease},{personalityGraph:graph});
+  assert.equal(checkpoint.openingProgress.completed,false);
+  assert.equal(checkpoint.guidance.includes(COACH_EARLY_CONTACT_CUE),expectedCue,dialogueRelease);
+  assert.ok(checkpoint.guidance.length<=620);
+ }
+});
 test('eight published personas: graph activates values, principles, reaction and fictional episode',()=>{
  for(const id of COACH_GRAPH_IDS){
  const g=normalizeCoachGraph(fixture(id),id);assert.ok(g,id);

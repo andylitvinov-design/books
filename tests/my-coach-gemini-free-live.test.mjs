@@ -977,3 +977,29 @@ test('reconnect waits for pending human turn through an empty boundary and resum
  r.modelTurnComplete=true;r.hadAudio=true
  finishAudibleTurn(r);assert.equal(r.humanTurnPending,false);assert.equal(closed,1)
 })
+
+test('Clarity release controls the actual locked setup, spoken line, follow-up policy and fixed audio together', async()=>{
+ const {clarityDialogueScope}=await import('../lib/coaching/clarity-dialogue-scope.mjs')
+ const {coachSessionOpeningLine}=await import('../lib/coaching/coach-opening-protocol.mjs')
+ const {coachSessionOpeningAudioPath}=await import('../lib/personal-coaching/direct-coach-intro-audio.mjs')
+ const {coachGreetingObjectKey}=await import('../lib/coaching/coach-greeting-mp3-store.mjs')
+ for(const day of [1,2,3]){
+  const courseSessionId='clarity_day_'+day
+  for(const [dialogueRelease,topic,version] of [
+   ['clarity-20261128-contact',false,'v8'],['clarity-20261128-topic',true,'v9'],['clarity-20261129-contact',false,'v8'],[null,true,'v9']
+  ]){
+   const normalized=normalizeGeminiFreeLiveStart({...start,locale:'en',courseSessionId,dialogueRelease})
+   const prompt=geminiFreeLiveSetup(normalized).systemInstruction.parts[0].text
+   const scope=clarityDialogueScope(courseSessionId,dialogueRelease)
+   const line=coachSessionOpeningLine('mira','en','',scope)
+   assert.ok(prompt.includes(line))
+   assert.equal(prompt.includes('If ready, tell me your topic.'),topic)
+   assert.equal(line.includes('If ready, tell me your topic.'),topic)
+   assert.equal(coachSessionOpeningAudioPath('mira','en',scope),'/api/coaching/intro/en/mira?v='+version.slice(1))
+   assert.equal(coachGreetingObjectKey('mira','en',version),version+'/en/mira.mp3')
+  }
+ }
+ assert.throws(()=>normalizeGeminiFreeLiveStart({...start,courseSessionId:'clarity_day_2',dialogueRelease:'missing'}))
+ assert.throws(()=>normalizeGeminiFreeLiveStart({...start,courseSessionId:'life_direction',dialogueRelease:'clarity-20261129-contact'}))
+ assert.equal(coachSessionOpeningAudioPath('mira','en',{courseSessionId:'life_direction',openingPolicy:'contact-first'}),'/api/coaching/intro/en/mira?v=7')
+})

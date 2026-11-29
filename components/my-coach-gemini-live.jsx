@@ -129,7 +129,7 @@ function audioTranscription(value){return typeof value==='string'?value.trim():'
 // ONE unlocked AudioContext. No server audio proxy, retrying cloud TTS,
 // client-side transcript persistence or unconsented fallback.
 const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
-  locale='en',personaId='mira',settings={},courseSessionId='life_direction',courseScenarioVersion=null,voiceName='Puck',enabled=false,
+  locale='en',personaId='mira',settings={},courseSessionId='life_direction',courseScenarioVersion=null,dialogueRelease=null,voiceName='Puck',enabled=false,
   canStart=true,elapsedSeconds=0,contactElapsedSeconds=0,outputMuted=false,onSessionStart,onVoiceStateChange,
   onMicLevel,onInputInterim,onInputFinal,onOutputInterim,onOutputFinal,
   onInterrupted,onDirectorProgress,onOpeningProgress,onNotice,
@@ -147,7 +147,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   const relayClosing=useRef(null)
   const relayStopUnverified=useRef(false)
   const propsRef=useRef({})
-  propsRef.current={locale:lang,personaId,settings,courseSessionId,courseScenarioVersion,voiceName,enabled,canStart,
+  propsRef.current={locale:lang,personaId,settings,courseSessionId,courseScenarioVersion,dialogueRelease,voiceName,enabled,canStart,
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onOpeningProgress,onNotice,acquaintanceVoice,openingPrior,allowOpeningPrior,
@@ -479,7 +479,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const previous=Array.isArray(preceding)?preceding:r.history.slice(-10)
     // A typed or ASR turn is sent to the SAME bounded server Director.
     // This does NOT request another text/audio model or persist a transcript.
-    const body=JSON.stringify({personaId:p.personaId,locale:p.locale,settings:p.settings,courseSessionId:r.courseSessionId,...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),
+    const body=JSON.stringify({personaId:p.personaId,locale:p.locale,settings:p.settings,courseSessionId:r.courseSessionId,...(clarityCourseDay(r.courseSessionId)?{dialogueRelease:r.dialogueRelease}:{}),...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),
           ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{}),
           message:text,turns:previous.map(turn=>({...turn,content:turn.content.slice(0,300)})),
           characterSeenIds:[...new Set([...coachCharacterObservedIds(p.localRecoveryTurns),...coachCharacterObservedIds(previous),...r.characterSeenIds])],
@@ -1345,7 +1345,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       signal:r.abort.signal,headers:{'Content-Type':'application/json',...(r.methodSession?{'X-HH-Account-ID':r.methodSession.accountId}:{})},
       body:JSON.stringify({personaId:r.personaId,locale:r.locale,
         ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{}),
-        settings:r.settings,courseSessionId:r.courseSessionId,...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),voiceName:r.voiceName,consent:true,
+        settings:r.settings,courseSessionId:r.courseSessionId,...(clarityCourseDay(r.courseSessionId)?{dialogueRelease:r.dialogueRelease}:{}),...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),voiceName:r.voiceName,consent:true,
         voiceConsent:true,trainingUseConsent:true}),
     })}
     catch{throw Error('GEMINI_LIVE_TOKEN_NETWORK')}
@@ -1414,7 +1414,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function connectCourseRelay(r){
     const selected=r.claritySelection
     const body={personaId:r.personaId,locale:r.locale,settings:r.settings,courseSessionId:r.courseSessionId,
-      voiceName:r.voiceName,consent:true,voiceConsent:true,trainingUseConsent:true,
+      dialogueRelease:r.dialogueRelease,voiceName:r.voiceName,consent:true,voiceConsent:true,trainingUseConsent:true,
       ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{})}
     const openingMemoryStageToken=propsRef.current.clarityOpeningMemoryStageToken
     if(openingMemoryStageToken){
@@ -1629,7 +1629,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       pendingContext:'',pendingDirectorHint:'',latestDirectorHint:'',sidebandTimer:null,
       bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],
       reconnects:0,voiceName:p.voiceName,locale:p.locale,personaId:p.personaId,
-      settings:p.settings,courseSessionId:p.courseSessionId,courseScenarioVersion:p.courseScenarioVersion,allowOpeningPrior:p.allowOpeningPrior===true,
+      settings:p.settings,courseSessionId:p.courseSessionId,courseScenarioVersion:p.courseScenarioVersion,dialogueRelease:p.dialogueRelease,allowOpeningPrior:p.allowOpeningPrior===true,
       methodSession:p.methodSession,prepareMethodSession:p.prepareMethodSession,methodCheckpointQueue:Promise.resolve(),
       openingPrior:p.allowOpeningPrior===true?p.openingPrior:null,
       speechReviewBuffer:createSpeechReviewBuffer({long:process.env.NEXT_PUBLIC_HH_MY_COACH_STT_LONG_REVIEW_ENABLED==='true'&&p.speechReviewProvider!=='gemini'}),speechReviewQueue:null,
@@ -1755,7 +1755,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // Changing persona, language, voice or consent must never silently keep
     // streaming captured audio under the previous server-locked token.
     if(runtime.current)stop()
-  },[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,enabled])
+  },[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled])
   useEffect(()=>{
     const r=runtime.current
     if(r?.acquaintance&&(r.acquaintance!==acquaintanceVoice?.mode||
