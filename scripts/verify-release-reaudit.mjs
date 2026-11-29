@@ -659,7 +659,7 @@ async function exercise(engine, browserType, width) {
           const target = origin + pathname;
           const from = cspPage.url();
           const traceStart = navigationTrace.length;
-          await traverseCspHistory({ page: cspPage, direction, engine, readiness,
+          await traverseCspHistory({ page: cspPage, direction, engine, readiness, sourceUrl: from,
             verifyArrival: async () => {
               assert.notEqual(from, target, 'A native traversal must leave the previous entry');
               await expect(cspPage).toHaveURL(target, { timeout: 20000 });
@@ -741,48 +741,42 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await expect(cspPage.locator('main')).toHaveClass(/services-shell/);
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe), 'same-public-document', 'Same-policy links must retain soft navigation');
-          // The unified Profile dock now opens the PRIVATE Cabinet first.
-          // Verify the hard CSP boundary, guest isolation and the public
-          // actual six-tab My Space and separate public profile builder.
-          await cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="profile"]').click();
+          // The unified dock opens My Page. The Discover link then crosses into the private cabinet.
+          const profileLink = cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="profile"]');
+          await expect(profileLink).toHaveAttribute('href', '/en/my-page');
+          await profileLink.click();
           await expect(cspPage).toHaveURL(origin + '/en/my-page');
           await expect(cspPage.locator('[data-universal-my-page]')).toBeVisible();
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+          const myPageApi = origin + '/api/app/my-page';
+          const anonymous = await cspPage.request.get(myPageApi, { maxRedirects: 0 });
           let myPageGuestFixtureUsed = false;
-          // Isolated production build intentionally has no configured auth service.
-          // Prove the REAL anonymous API fails closed before a narrow 401 fixture
-          // exercises the real Retry -> Google guest UI. Never stub a LIVE API.
-          if (['localhost', '127.0.0.1'].includes(new URL(origin).hostname)) {
+          if (anonymous.status() === 503) {
+            // CI without account infrastructure must first prove the real API failed closed.
             assertSyntheticLoopback(origin);
-            const myPageApi = origin + '/api/app/my-page';
-            const actual = await cspPage.request.get(myPageApi);
-            if (actual.status() === 503) {
-              assert.deepEqual(await actual.json(), { error: 'APP_UNAVAILABLE' });
-              const unavailable = cspPage.locator('[data-my-page-public-fallback="error"]');
-              await expect(unavailable).toBeVisible({ timeout: 15000 });
-              await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
-              let fixtureHits = 0;
-              await cspPage.route(myPageApi, route => {
-                if (route.request().method() !== 'GET') return route.abort();
-                fixtureHits++;
-                return route.fulfill({ status: 401, contentType: 'application/json',
-                  headers: { 'cache-control': 'no-store' }, body: JSON.stringify({ error: 'SIGN_IN_REQUIRED' }) });
-              });
-              try {
-                await unavailable.getByRole('button', { name: 'Try again', exact: true }).click();
-                await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible({ timeout: 15000 });
-                assert.ok(fixtureHits > 0, 'Synthetic guest response must have been consumed');
-                myPageGuestFixtureUsed = true;
-              } finally { await cspPage.unroute(myPageApi); }
-            } else {
-              assert.equal(actual.status(), 401, 'Anonymous configured API must deny access');
-              assert.deepEqual(await actual.json(), { error: 'SIGN_IN_REQUIRED' });
-            }
+            assert.deepEqual(await anonymous.json(), { error: 'APP_UNAVAILABLE' });
+            const unavailable = cspPage.locator('[data-my-page-public-fallback="error"]');
+            await expect(unavailable).toBeVisible();
+            await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
+            const signedOut = route => route.request().method() === 'GET'
+              ? route.fulfill({ status: 401, contentType: 'application/json', headers: { 'cache-control': 'no-store' },
+                body: JSON.stringify({ error: 'SIGN_IN_REQUIRED' }) })
+              : route.abort();
+            await cspPage.route(myPageApi, signedOut);
+            try {
+              await unavailable.getByRole('button', { name: 'Try again', exact: true }).click();
+              await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible();
+              myPageGuestFixtureUsed = true;
+            } finally { await cspPage.unroute(myPageApi, signedOut); }
+          } else {
+            assert.equal(anonymous.status(), 401, 'Anonymous API must reject the request without redirecting');
+            assert.deepEqual(await anonymous.json(), { error: 'SIGN_IN_REQUIRED' });
           }
-          await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible({ timeout: 15000 });
+          await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible();
           await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
-          // The old private discovery remains independently protected.
-          await cspPage.locator('[data-my-page-discover]').click();
+          const discover = cspPage.locator('[data-my-page-discover]');
+          await expect(discover).toHaveAttribute('href', '/en/app/portrait');
+          await discover.click();
           await expect(cspPage).toHaveURL(origin + '/en/app/portrait');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'private');
           await waitForDocument();

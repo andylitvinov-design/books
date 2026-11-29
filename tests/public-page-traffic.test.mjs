@@ -123,6 +123,7 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
  // noninterruptive UX review, not a silent addition of another popup.
  const mounted=[...layout.matchAll(/<([A-Z][A-Za-z0-9]*)\b/g)].map(match=>match[1])
  assert.deepEqual(mounted,[
+  'DocumentPathProvider', // Context only: stable SSR state for existing navigation.
   'PwaRegistration',
   'NativeLinkHandler',
   'NativeExternalLinks',

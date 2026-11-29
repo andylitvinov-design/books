@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { classifyCspNavigationCancellation, traverseCspHistory } from '../scripts/csp-navigation-diagnostics.mjs';
@@ -415,4 +416,29 @@ test('rapid native history waiter cancellation requires independently proven arr
     await assert.rejects(traverseCspHistory({...opts,page:{...page,[method]:async()=>{throw new Error('Timeout 30000ms exceeded');}}}), /Timeout/);
     assert.equal(evidence.length,1);
   }
+});
+
+test('Chromium history lookup can detach before sending a traversal; issue only the original action and prove arrival', async () => {
+  const sourceUrl = 'http://127.0.0.1:3123/en/services';
+  const calls = [];
+  const error = new Error('page.goBack: Protocol error (Page.getNavigationHistory): Not attached to an active page');
+  const page = {
+    isClosed: () => false,
+    goBack: async () => { throw error; },
+    evaluate: async (operation, args) => {
+      assert.deepEqual(args, { direction: 'back', sourceUrl });
+      const navigate = (url) => {
+        const context = { location: { href: url }, window: { history: { back: () => calls.push('back') } } };
+        return runInNewContext('(' + operation.toString() + ')(args)', { ...context, args });
+      };
+      assert.throws(() => navigate(sourceUrl + '/unexpected'), /History source changed/);
+      navigate(sourceUrl);
+    },
+  };
+  const options = { page, direction: 'back', sourceUrl, engine: 'chromium', readiness: 'rapid-history',
+    verifyArrival: async () => { calls.push('arrival'); }, onCancellation: () => { calls.push('evidence'); } };
+  await traverseCspHistory(options);
+  assert.deepEqual(calls, ['back', 'arrival', 'evidence']);
+  await assert.rejects(traverseCspHistory({ ...options, readiness: 'loaded-history' }), failure => failure === error);
+  await assert.rejects(traverseCspHistory({ ...options, verifyArrival: async () => { throw new Error('wrong landmark'); } }), /wrong landmark/);
 });

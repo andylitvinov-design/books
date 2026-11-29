@@ -1,7 +1,7 @@
 "use client";
 
 import {lazy,Suspense,useEffect,useRef,useState} from "react";
-import {usePathname} from "next/navigation";
+import {useDocumentPathname} from "./document-pathname";
 import Link from "next/link";
 import {MessageCircleQuestion, X} from "lucide-react";
 
@@ -48,7 +48,7 @@ function selectedEditorTab():string {
 }
 
 export function SitewideIHelp(){
- const pathname=usePathname()||"/";
+ const pathname = useDocumentPathname();
  if(isPublicInstallPath(pathname))return null;
  return <PageHelp pathname={pathname}/>;
 }

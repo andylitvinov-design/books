@@ -55,7 +55,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // ffmpeg-static uses __dirname to locate its downloaded native executable.
   // Keep the package external to Next webpack so its binary path remains valid.
-  serverExternalPackages: ["ffmpeg-static"],
+  // The private Gemini Live socket uses Node resolution for its optional native masking addon.
+  serverExternalPackages: ["ffmpeg-static", "ws"],
   // The idle Next badge covers fixed mobile navigation in isolated browser CI.
   // This supported option preserves compile/runtime error badges and overlays.
   devIndicators: process.env.CI === "true" &&
