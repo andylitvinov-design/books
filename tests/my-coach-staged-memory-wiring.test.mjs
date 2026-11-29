@@ -284,4 +284,8 @@ test('default first-turn coach context includes the confirmed profile without a 
  assert.equal(JSON.stringify(packet.items),JSON.stringify([{kind:'preferences',sourceKind:'client_preference',text:'preferred name: Dana'}]))
  assert.equal(await load('openrouter',{sessionId:'synthetic-session'}),null)
  assert.equal(reads,1)
+ const staleTokenLoader=loader({encryptionKey:secret},actor,{locale:'en',personaId:'mira',openingHistory:[],memoryStageToken:'expired-other-stage-token'})
+ const staleTokenPacket=await staleTokenLoader('groq',{sessionId:'synthetic-session'})
+ assert.deepEqual(JSON.parse(JSON.stringify(staleTokenPacket.items)),[{kind:'preferences',sourceKind:'client_preference',text:'preferred name: Dana'}])
+ assert.equal(reads,2,'staged memory tokens never gate the default confirmed profile')
 })
