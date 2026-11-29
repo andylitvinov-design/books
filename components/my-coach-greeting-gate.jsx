@@ -117,7 +117,7 @@ function CourseProgress({progress,lang}){
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',name,methodId,onStart,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume}){
+export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',name,methodId,onStart,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,showRecovery=false,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume}){
  const lang=words[locale]?locale:'en',t=words[lang]
  const playerReady=useSyncExternalStore(subscribeToHydration,playerIsReadyInBrowser,playerIsPendingOnServer)
  const router=useRouter(),query=useSearchParams()
@@ -296,7 +296,11 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    audioRun.current++
    detachAudio.current();player.current?.cancel?.()
    player.current=null
-   onStart?.(id,options)
+   if(onStart?.(id,options)===false){
+     chosen.current=false
+     setAudioActive(false);setPhase('preview')
+     resumePanel.current?.scrollIntoView?.({block:'nearest'})
+   }
  }
  function choosePrimarySession(){
     if(entryPending||gate.busy||!greetingStarted||chosen.current||switching.current||(resumeBusy&&!freshIntroduction))return
@@ -323,7 +327,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(chosen.current||switching.current)return
    chosen.current=true
    audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
-   onStart?.(COACH_ACQUAINTANCE_ID,{userGesture})
+   if(onStart?.(COACH_ACQUAINTANCE_ID,{userGesture})===false){
+     chosen.current=false
+     setAudioActive(false);setPhase('preview')
+   }
  }
  function openAcquaintance(){
    if(gate.busy||chosen.current||switching.current)return
@@ -396,7 +403,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      </div>
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
      <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
-     {greetingStarted&&resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
+     {(greetingStarted||showRecovery)&&resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
    </div>
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null}
      onClose={()=>{setSheetOpen(false);sheetTrigger.current?.focus()}}

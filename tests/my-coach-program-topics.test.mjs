@@ -45,7 +45,7 @@ test('topic modal is free until explicit item selection; topic is committed befo
  assert.match(gate,/onClick=\{\(\)=>chooseSession\(item\.id\)\}/)
  assert.doesNotMatch(gate.slice(gate.indexOf('function showTopics'),gate.indexOf('const label=')),/onStart|chooseSession|live-token/)
  const enter=page.slice(page.indexOf('function enterCoachingFromGreeting'),page.indexOf('const motionPhase='))
- assert.ok(enter.indexOf('setSelectedCourseId(id)')<enter.indexOf('speechRef.current?.startSession?.()'))
+ assert.ok(enter.indexOf('setSelectedCourseId(id)')<enter.lastIndexOf('speechRef.current?.startSession?.()'))
  assert.match(enter,/flushSync/)
  assert.match(page,/courseSessionId=\{selectedCourseId\}/)
 })

@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import test from 'node:test'
+import {runInNewContext} from 'node:vm'
+import {issueCoachRecoveryProof, verifyCoachRecoveryProof} from '../lib/coaching/coach-session-recovery.mjs'
+import * as direct from '../lib/coaching/coach-session-recovery.mjs'
+import {createCoachDirectRecoveryClient} from '../lib/coaching/coach-direct-recovery-client.mjs'
+
+test('S00 proof is scoped to the authenticated owner and exact recovery revision',()=>{
+  const key=randomBytes(32), now=1000000
+  const binding=['acquaintance','owner-one','mira','ru','active',1,7,'encounter',4,1180000]
+  const proof=issueCoachRecoveryProof(key,binding,now)
+  assert.equal(verifyCoachRecoveryProof(key,binding,proof,now+1),true)
+  for(const [index,value] of [[1,'owner-two'],[2,'harry'],[5,2],[6,8],[7,'another'],[8,5],[9,1180001]]){
+    const changed=binding.slice()
+    changed[index]=value
+    assert.equal(verifyCoachRecoveryProof(key,changed,proof,now+1),false)
+  }
+  for(const invalid of [undefined,'',proof+'0',proof.replace(/.$/,proof.endsWith('0')?'1':'0')]){
+    assert.equal(verifyCoachRecoveryProof(key,binding,invalid,now),false)
+  }
+  assert.equal(verifyCoachRecoveryProof(key,binding,proof,now-1),false)
+  assert.equal(verifyCoachRecoveryProof(key,binding,proof,now+5*60000),false)
+})
+
+test('browser shares one S00 acknowledgment and clears it on a logical restart',async t=>{
+ const calls=[]
+ t.mock.method(globalThis,'fetch',async (url,{body})=>{
+  const input=JSON.parse(body)
+  calls.push({url,input})
+  return {ok:true,json:async()=>input.action==='prepare-recovery'?{challenge:'prepared',mode:'start'}:
+   {sessionId:input.sessionId,recoveryProof:'server-proof'}}
+ })
+ const client=createCoachDirectRecoveryClient()
+ const scope={personaId:'mira',courseSessionId:'introductory'}
+ const [first,duplicate]=await Promise.all([client.headers(scope),client.headers(scope)])
+ assert.deepEqual(first,duplicate)
+ assert.equal(calls.length,2)
+ assert.equal(calls[0].url,'/api/app/my-coach/session')
+ assert.deepEqual(Object.keys(calls[0].input).sort(),['action','courseSessionId','personaId','sessionId'])
+ assert.equal(calls[1].input.challenge,'prepared')
+ assert.equal(calls[1].input.confirmed,true)
+ client.reset()
+ const second=await client.headers(scope)
+ assert.notEqual(first['X-HH-Coach-Session-ID'],second['X-HH-Coach-Session-ID'])
+})
+
+test('interactive S00 displays the prepared context before minting transport authorization',async t=>{
+ const calls=[]
+ t.mock.method(globalThis,'fetch',async (_url,{body})=>{
+  const input=JSON.parse(body)
+  calls.push(input.action)
+  return {ok:true,json:async()=>input.action==='prepare-recovery'?{challenge:'prepared',mode:'start',
+   preview:{kind:'topic',value:'Returning to work'}}:{sessionId:input.sessionId,recoveryProof:'approved'}}
+ })
+ const client=createCoachDirectRecoveryClient()
+ const scope={personaId:'mira',courseSessionId:'introductory'}
+ const snapshot=await client.prepare(scope)
+ assert.deepEqual(snapshot,{kind:'topic',value:'Returning to work'})
+ assert.deepEqual(calls,['prepare-recovery'])
+ await assert.rejects(client.headers(scope),/COACH_RECOVERY_REQUIRED/)
+ const headers=await client.confirm(scope)
+ assert.equal(headers['X-HH-Coach-Recovery'],'approved')
+ assert.deepEqual(await client.headers(scope),headers)
+ assert.deepEqual(calls,['prepare-recovery','confirm-recovery'])
+})
+
+test('ordinary transport recovery is bound to login, logical session and scenario',()=>{
+ const key=randomBytes(32),now=1000000
+ const scope={personaId:'mira',courseSessionId:'introductory',sessionId:'11111111-1111-4111-8111-111111111111'}
+ const actor={id:'owner-one',claims:{session_id:'login-one'}}
+ const context={key,actor,now}
+ const {challenge}=direct.prepareDirectCoachRecovery(scope,context)
+ assert.throws(()=>direct.confirmDirectCoachRecovery(scope,challenge,{...context,confirmed:false}),/COACH_RECOVERY_REQUIRED/)
+ const proof=direct.confirmDirectCoachRecovery(scope,challenge,{...context,confirmed:true})
+ assert.equal(direct.requireDirectCoachRecovery(scope,proof,context),true)
+ for(const changed of [{personaId:'max'},{courseSessionId:'life_direction'},
+  {sessionId:'22222222-2222-4222-8222-222222222222'},{courseScenarioVersion:'another'}])
+  assert.throws(()=>direct.requireDirectCoachRecovery({...scope,...changed},proof,context),/COACH_RECOVERY_REQUIRED/)
+ assert.throws(()=>direct.requireDirectCoachRecovery(scope,proof,{...context,actor:{...actor,claims:{session_id:'another'}}}),/COACH_RECOVERY_REQUIRED/)
+ assert.throws(()=>direct.requireDirectCoachRecovery(scope,undefined,context),/COACH_RECOVERY_REQUIRED/)
+})
+
+test('a prepared S00 cannot confirm a different saved choice or be used as a provider credential',()=>{
+ const scope={personaId:'mira',courseSessionId:'introductory',sessionId:'11111111-1111-4111-8111-111111111111',
+  draftId:'22222222-2222-4222-8222-222222222222',mode:'continue'}
+ const context={key:randomBytes(32),actor:{id:'owner-one',claims:{session_id:'login-one'}},now:1000000,decision:'saved-choice',confirmed:true}
+ const {challenge}=direct.prepareDirectCoachRecovery(scope,context)
+ assert.throws(()=>direct.requireDirectCoachRecovery(scope,challenge,context),/COACH_RECOVERY_REQUIRED/)
+ assert.throws(()=>direct.confirmDirectCoachRecovery(scope,challenge,{...context,decision:'changed'}),/COACH_RECOVERY_REQUIRED/)
+ assert.throws(()=>direct.confirmDirectCoachRecovery({...scope,mode:'restart'},challenge,context),/COACH_RECOVERY_REQUIRED/)
+ const proof=direct.confirmDirectCoachRecovery(scope,challenge,context)
+ assert.equal(direct.requireDirectCoachRecovery(scope,proof,context),true)
+ assert.throws(()=>direct.requireDirectCoachRecovery({...scope,draftId:undefined,mode:'start'},proof,context),/COACH_RECOVERY_REQUIRED/)
+})
+
+test('a fresh recap change requires a new preparation before confirmation',()=>{
+ const scope={personaId:'mira',courseSessionId:'introductory',sessionId:'11111111-1111-4111-8111-111111111111'}
+ const preview={kind:'topic',value:'Earlier topic'}
+ const context={key:randomBytes(32),actor:{id:'owner-one',claims:{session_id:'login-one'}},now:1000000,preview,confirmed:true}
+ const {challenge}=direct.prepareDirectCoachRecovery(scope,context)
+ assert.throws(()=>direct.confirmDirectCoachRecovery(scope,challenge,{...context,preview:{kind:'unavailable'}}),/COACH_RECOVERY_REQUIRED/)
+ assert.equal(direct.requireDirectCoachRecovery(scope,direct.confirmDirectCoachRecovery(scope,challenge,context),context),true)
+})
+
+test('ordinary My Coach start waits for visible preparation and explicit acknowledgment',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
+ const owner='active-owner',calls=[]
+ const context={protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+  freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
+  resolveEntry:()=>({scenarioVersion:'course-v5'}),
+  setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
+  directRecovery:{current:{prepare:async()=>({kind:'topic',value:'Earlier topic'}),confirm:async()=>{calls.push('confirmed')}}},
+  enterCoachingFromGreeting:(_id,options)=>{assert.equal(options.confirmedFresh,true);calls.push('entered');return true},
+ }
+ runInNewContext(functions+'\nObject.assign(globalThis,{offerFreshSession,confirmFreshSession})',context)
+ assert.equal(context.offerFreshSession('introductory'),false)
+ assert.deepEqual(calls,['loading'])
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(calls,['loading','ready'])
+ assert.equal(context.freshRecovery.preview.value,'Earlier topic')
+ await context.confirmFreshSession()
+ assert.deepEqual(calls,['loading','ready','confirming','confirmed','entered','closed'])
+})

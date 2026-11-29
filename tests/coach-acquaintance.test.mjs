@@ -172,3 +172,50 @@ test('field correction history is bounded, traces owner and encounter revisions,
  assert.deepEqual(cleared.fields.support_preferences.history,[])
  assert.ok(!JSON.stringify(cleared).includes('Private revision'))
 })
+
+test('v5 sessions persist exact question variants and keep review at 145 seconds', async()=>{
+ const {ACQUAINTANCE_V5_SCENARIO_VERSION:scenarioVersion}=await import('../lib/coaching/acquaintance-v5-scenario.mjs')
+ const scenario=acquaintanceScenario('es',scenarioVersion)
+ assert.equal(scenario.questions.length,66)
+ const protocol=createAcquaintanceSessionProtocol({protocolId:'v5-protocol',startedAt:1000,locale:'es',scenarioVersion})
+ assert.deepEqual(protocol.stages.map(stage=>stage.id),['S01','S02','S03','S04','S05','S06'])
+ const issued=issueAcquaintanceProtocolQuestion(protocol,{questionId:'Q01.3',assistantTurnId:'question-1',issuedAt:1100})
+ assert.equal(issued.currentQuestion.questionId,'Q01.3')
+ assert.equal(issued.currentQuestion.field,'preferred_name')
+ assert.throws(()=>issueAcquaintanceProtocolQuestion(protocol,{questionId:'Q01',assistantTurnId:'question-1',issuedAt:1100}))
+ assert.throws(()=>issueAcquaintanceProtocolQuestion(protocol,{questionId:'Q22.2',assistantTurnId:'question-2',issuedAt:146000,continueAcrossStages:true}))
+ assert.equal(markAcquaintanceProtocolReview(issued).activeStageId,'S06')
+})
+
+test('v5 coverage keeps partial legacy topics eligible and skips confirmed or withheld topics',async()=>{
+ const {acquaintanceV5Coverage,acquaintanceV5Questions}=await import('../lib/coaching/acquaintance-v5-coverage.mjs')
+ const profile={fields:{preferred_name:{status:'confirmed'},address_style:{status:'confirmed'},occupation:{status:'cleared'}}}
+ const coverage=acquaintanceV5Coverage({profile,skipped:['life_stage']})
+ const status=Object.fromEntries(coverage.map(row=>[row.id,row.status]))
+ assert.equal(status.T01,'confirmed')
+ assert.equal(status.T03,'partial')
+ assert.equal(status.T04,'private')
+ assert.equal(status.T07,'skipped')
+ const questions=acquaintanceV5Questions({locale:'ru',coverage,issued:['Q02.1'],variant:2})
+ assert.equal(questions[0].id,'Q03.3')
+ assert.equal(new Set(questions.map(q=>q.topicId)).size,questions.length)
+ assert.ok(questions.every(q=>!['T01','T02','T04','T07'].includes(q.topicId)))
+ const restarted=acquaintanceV5Coverage({profile,reuseProfile:false})
+ assert.equal(restarted[0].status,'unknown')
+ assert.equal(restarted[3].status,'private')
+})
+
+test('standalone volunteered evidence belongs to one observed human turn and topic',async()=>{
+ const {recordVolunteeredAcquaintanceFact}=await import('../lib/coaching/coach-acquaintance.mjs')
+ const {ACQUAINTANCE_V5_SCENARIO_VERSION:scenarioVersion}=await import('../lib/coaching/acquaintance-v5-scenario.mjs')
+ const protocol=createAcquaintanceSessionProtocol({protocolId:'freeform-record',startedAt:1000,scenarioVersion})
+ const human={id:'human-turn',role:'user',content:'I teach music.'}
+ const check={questionId:'Q04.2',field:'occupation',status:'matched',confidence:'high',evidenceQuote:'I teach music',normalizedValue:'I teach music'}
+ assert.equal(recordVolunteeredAcquaintanceFact(protocol,{sourceTurn:{...human,role:'assistant'},check,at:3000}),null)
+ assert.equal(recordVolunteeredAcquaintanceFact(protocol,{sourceTurn:human,check:{...check,evidenceQuote:'I teach art'},at:3000}),null)
+ const result=recordVolunteeredAcquaintanceFact(protocol,{sourceTurn:human,check,at:3000})
+ assert.equal(result.protocol.currentQuestion,null)
+ assert.equal(result.protocol.answers[0].status,'needs_review')
+ assert.equal(result.protocol.answers[0].sourceTurnId,human.id)
+ assert.equal(recordVolunteeredAcquaintanceFact(result.protocol,{sourceTurn:human,check:{...check,questionId:'Q04.3'},at:3000}),null)
+})

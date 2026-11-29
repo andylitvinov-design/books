@@ -24,8 +24,8 @@ import { readDevelopmentGoals, saveDevelopmentGoals } from '@/lib/app/developmen
 import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
-import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
-import {readMyCoachAcquaintance,startMyCoachAcquaintanceSession,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
+import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
@@ -34,6 +34,8 @@ import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
+import {prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
+import {readDirectCoachDraftDecision} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason,normalizeGeminiFreeLiveStart,issueGeminiFreeLiveToken,geminiFreeLiveCheckpoint} from '@/lib/coaching/gemini-live-free.mjs'
 import { readCoachingReportDraft } from '@/lib/app/coaching-report-v2'
@@ -1178,18 +1180,52 @@ async function handle(request, { params }) {
       try{return prepareCoachMethodTurn(body,coachMethodContext())}
       catch(error){throw methodError(error)}
     }
+    const directRecoveryContext=async scope=>({key:config.encryptionKey,actor,
+      decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null})
+    const requireDirectRecovery=async body=>{
+      const scope={...body,sessionId:request.headers.get('x-hh-coach-session-id'),
+        draftId:request.headers.get('x-hh-coach-draft-id'),mode:request.headers.get('x-hh-coach-recovery-mode')||'start'}
+      try{
+        return requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),await directRecoveryContext(scope))
+      }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
+    }
     if(joined==='my-coach/session'){
       if(method==='DELETE')return withCoachMethodCookie(json({ended:true}),null)
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,512)
+      if(['prepare-recovery','confirm-recovery'].includes(body?.action)){
+        const preparing=body.action==='prepare-recovery'
+        onlyKeys(body,['action','sessionId','personaId','courseSessionId','courseScenarioVersion','draftId','mode',
+          ...(preparing?[]:['confirmed','challenge'])])
+        await consumeRate(config,{op:preparing?'my-coach-direct-recovery-prepare':'my-coach-direct-recovery',actor:actor.id},24,3600)
+        try{
+          const binding=await directRecoveryContext(body)
+          if(body.courseSessionId&&!body.draftId){
+            // First-party, permission-filtered recap. Never add this result to provider messages.
+            const identity=await readMyCoachGreetingIdentity(config,actor,{includeContext:true}).catch(()=>null)
+            binding.preview=identity?.entryMemoryEnabled&&identity.entryContext?
+              {...identity.entryContext,hasPreviousProtocol:identity.hasPreviousProtocol===true}:
+              {kind:'unavailable',hasPreviousProtocol:false}
+          }
+          if(preparing)return json(prepareDirectCoachRecovery(body,binding))
+          const recoveryProof=confirmDirectCoachRecovery(body,body.challenge,{...binding,confirmed:body.confirmed===true})
+          return json({sessionId:body.sessionId,recoveryProof})
+        }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
+      }
       if(body?.entryKind==='acquaintance'){
         if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+        if(body.action==='prepare'){
+          onlyKeys(body,['entryKind','action','personaId','locale','reuseProfile','policyVersion'])
+          await consumeRate(config,{op:'my-coach-session-recovery',actor:actor.id},24,3600)
+          const {entryKind,...selection}=body
+          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:true}))
+        }
         if(body.action==='finish'){
           onlyKeys(body,['entryKind','action','encounterId','personaId','locale'])
           const {encounterId,personaId,locale}=body
           return json(await finishMyCoachAcquaintanceSession(config,actor,{encounterId,personaId,locale}))
         }
-        onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName'])
+        onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName','recoveryProof','recoveryMode'])
         const {entryKind,methodSessionId,...selection}=body
         await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
         const started=await startMyCoachAcquaintanceSession(config,actor,{...selection,action:'start',operationId:methodSessionId},
@@ -1212,7 +1248,8 @@ async function handle(request, { params }) {
       if(clarityCourseDay(streamBody?.courseSessionId))throw new AppError('CLARITY_COURSE_AUDIO_ONLY',409)
       const prepared=prepareMethodTurn(streamBody)
       const stream=await myCoachGenerativeStreamTurn(prepared.body,
-        {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress})
+        {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress,
+          requireRecovery:()=>requireDirectRecovery(streamBody)})
       const response=auth.apply(new NextResponse(stream,{status:200,headers:{
         ...PRIVATE_HEADERS,
         'Content-Type':'text/event-stream; charset=utf-8',
@@ -1231,6 +1268,7 @@ async function handle(request, { params }) {
       if(liveBody?.purpose==='acquaintance'){
         throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       }
+      await requireDirectRecovery(liveBody)
       const vendor=geminiFreeLiveConfig(process.env)
       if (!vendor) throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
       requireMethodOwner(liveBody)
@@ -1291,6 +1329,7 @@ async function handle(request, { params }) {
       if (!geminiFreeLiveConfig(process.env))throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
       await consumeRate(config,{op:'my-coach-live-evidence-hour',actor:actor.id},65,3600)
       const checkpointBody=await readBody(request,8192)
+      await requireDirectRecovery(checkpointBody)
       requireMethodOwner(checkpointBody)
       let selected
       try{selected=prepareCoachMethodRequest(checkpointBody,coachMethodContext())}
@@ -1346,7 +1385,7 @@ async function handle(request, { params }) {
       const prepared=prepareMethodTurn(body)
       const result=await myCoachGenerativeTurn(prepared.body,
         {signal:request.signal,reserveModelCall:geminiMode?reserveGeminiCall:reserveCoachingFreeCall,
-          config,actor,methodAuthority:prepared.progress})
+          config,actor,methodAuthority:prepared.progress,requireRecovery:()=>requireDirectRecovery(body)})
       const response=json(result)
       return prepared.progress?withCoachMethodCookie(response,prepared.progress.session):response
     }

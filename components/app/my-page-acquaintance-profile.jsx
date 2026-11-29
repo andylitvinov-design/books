@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from 'react'
 import {ChevronRight, MessagesSquare} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {acquaintanceScenario} from '@/lib/coaching/coach-acquaintance.mjs'
+import {ACQUAINTANCE_V5_SCENARIO_VERSION} from '@/lib/coaching/acquaintance-v5-scenario.mjs'
 import {getCoachPersona,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import MyPageAcquaintanceReview from './my-page-acquaintance-review'
 import AcquaintanceProtocol from '../my-coach-acquaintance-protocol'
@@ -91,7 +92,12 @@ function Editor({accountId, lang}) {
   const support = scenario.stages.find(stage=>stage.id==='support').fields
   groupIds.push(support.filter(id=>!preferences.has(id)), support.filter(id=>preferences.has(id)))
   const questions = new Map(scenario.questions.map(q=>[q.field,q.question]))
-  const missing = scenario.questions.filter(question=>!fields.has(question.field))
+  const v5=acquaintanceScenario(lang,ACQUAINTANCE_V5_SCENARIO_VERSION)
+  const v5Questions=v5.questions.filter(q=>q.id.endsWith('.1'))
+  const legacyFields=new Set(groupIds.flat())
+  v5.stages.forEach((stage,index)=>groupIds[index].push(...stage.fields.filter(id=>!legacyFields.has(id))))
+  v5Questions.forEach(q=>questions.set(q.field,q.label))
+  const missing = v5Questions.filter(question=>!fields.has(question.field))
   const adding = Boolean(edit && !fields.has(edit.id))
   const consentChanged = data && Object.keys(consentLabels).some(key=>consent[key]!==data.memoryConsent[key])
   return <div id="acquaintance-profile-content" className={styles.editor} aria-busy={busy}>

@@ -14,6 +14,7 @@ import {useAliPersona} from "@/components/app/use-ali-persona";
 import AliAudioCall from "./ali-audio-call";
 import {resolveSpokenMenuChoice} from "@/lib/voice-companion/browser-voice.mjs";
 import {ALI_GEMINI_FREE_ENDPOINT,aliGeminiRequest,aliGeminiResult} from "@/lib/holistic-support/ali-gemini-consultant.mjs";
+import {createCoachDirectRecoveryClient} from "@/lib/coaching/coach-direct-recovery-client.mjs";
 import {MessengerSupportQuiz, type SupportQuizSelection} from "@/components/app/messenger-support-quiz";
 import {MessengerSixProjects,messengerProject} from "@/components/app/messenger-six-projects";
 import { peekHomeAliHandoff, acknowledgeHomeAliHandoff } from "@/lib/home-ali-handoff.mjs";
@@ -350,6 +351,8 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   const [proBusy,setProBusy]=useState(false);
   const proAbort=useRef<AbortController|null>(null);
   const proTurns=useRef<Array<{role:"user"|"assistant";content:string}>>([]);
+  const proRecovery=useRef<ReturnType<typeof createCoachDirectRecoveryClient>|null>(null);
+  if(!proRecovery.current)proRecovery.current=createCoachDirectRecoveryClient();
   const [friendTone,setFriendTone]=useState<"friendly"|"confiding"|"tender">("friendly");
   // Website Secretary Psychologist is a user-invoked, optional local interview,
   // not a backend role grant. Until a verified send route exists, no private
@@ -1876,12 +1879,17 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     setChoices([]);setJudgmentView(null);setDraft("");followTail.current=true;setNewBelow(false);
     setMessages(prev=>[...prev,{role:"user" as const,text}].slice(-30));
     try{
+      const recoveryHeaders=await proRecovery.current!.headers({personaId:persona.id});
+      if(abort.signal.aborted)return;
       const response=await fetch(ALI_GEMINI_FREE_ENDPOINT,{
         method:"POST",credentials:"same-origin",cache:"no-store",signal:abort.signal,
-        headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),
+        headers:{"Content-Type":"application/json",...recoveryHeaders},body:JSON.stringify(payload),
       });
       const result=await response.json().catch(()=>null);
-      if(!response.ok)throw Error("ALI_GEMINI_ROUTE_UNAVAILABLE");
+      if(!response.ok){
+        if(result?.error==="COACH_RECOVERY_REQUIRED"||response.status===401)proRecovery.current?.reset();
+        throw Error("ALI_GEMINI_ROUTE_UNAVAILABLE");
+      }
       const answer=aliGeminiResult(result);
       if(abort.signal.aborted)return;
       setMessages(prev=>[...prev,{role:"assistant" as const,text:answer.text,...(answer.kind==="gemini"?{provider:"gemini-free" as const}:{})}].slice(-30));
@@ -1992,7 +2000,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     sendSelectedTurn(draft);
   }
   function resetConversation(){setAudioCallOpen(false);closeLukasPanel();setNativeDictationRevision(value=>value+1);setDictationRevision(value=>value+1);setVoiceNoteRevision(value=>value+1);setJourneyPath(null);setJourneyAction(null);journeyPrefsRef.current={noAdvice:false,noQuestions:false};setPsychInterview("off");setPsychStage("situation");setPsychSlots({});setPsychSummaryVisible(false);setPsychFinalSummary(null);setPsychCopyStatus("idle");nativeSession.current=null;voice.stopDialogue();lastSpeechTurn.current=null;alternativeAbortRef.current?.abort();alternativeAbortRef.current=null;lastAnswerRef.current=null;setAlternativeBusy(false);controller.current?.abort();selectVoiceMessage(null);followTail.current=true;setNewBelow(false);setMessages([]);setPageHelpLink(null);setChoices([]);setJudgmentView(null);judgmentClickLock.current=false;setStatus("");setSource("");setEvidenceUsed(false);setHistoryUsed(false);setDismissedIds([]);setCompletedIds([]);setEntryOpen(true);setSupportQuizOpen(false);setSupportSelection(null);setFriendTone("friendly");setProjectFlow(null);setSessionStep(null);setSessionGoal(null);setSessionOffers([]);setTestFocus(null);setContentStep(null);setContentVoice(false);setContentBrief("");setFormat("");setGuideLink(null);setTestChatOpen(false);setTestChatTurn(null);setTestSuggestedKey("");setTestRevision(0);setGuidedTrack(null);setVideoGoal("all");setShowVideoSignIn(false);setNeedsPrivateSignIn(false);setVideoStep(null);videoUndo.current=null;setVideoPendingCategory(null);setVideoDraft(initialMessengerVideoDraft() as MessengerVideoDraft);setRecorderOpen(false);setVoicePermissionOpen(false);proAbort.current?.abort();proAbort.current=null;proTurns.current=[];
-    setProBusy(false);setProSelected(false);setProConsent(false);setProDataConsent(false);setGeminiAvailable(null);}
+    proRecovery.current?.reset();setProBusy(false);setProSelected(false);setProConsent(false);setProDataConsent(false);setGeminiAvailable(null);}
 
   useEffect(()=>{
     const startNewConversation=()=>resetConversation();

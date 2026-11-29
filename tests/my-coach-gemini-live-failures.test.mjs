@@ -515,7 +515,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/if\(mainEntry.kind==='new'\)\{chooseSession\(mainTopic,undefined,mainEntry\);return\}/)
  assert.match(gate,/onStart:\(\)=>\{if\(audioRun.current===generation\)\{setGreetingStarted\(true\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
- assert.match(gate,/player.current=null\s+onStart\?\.\(id,options\)/)
+ assert.match(gate,/player.current=null\s+if\(onStart\?\.\(id,options\)===false\)\{\s+chosen.current=false/)
  assert.match(slot,/href=\{'\/'\+lang\+'\/app\/daybook\?program=clarity&courseRunId='/)
  assert.match(gate,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*setPhase\('complete'\)/)
  assert.match(gate,/function fail\(\).*setPhase\('preview'\)/)
