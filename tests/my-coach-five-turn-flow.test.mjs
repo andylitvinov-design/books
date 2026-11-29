@@ -12,12 +12,12 @@ import {coachSessionOpeningAudioPath} from '../lib/personal-coaching/direct-coac
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {chooseDictationLanguage,detectedSpeechLocale,coachSpokenTurnLocale,ios27NeedsSpeechRecovery,
     coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,
-  readDictationResults,hasCoachSpokenAnswer} from '../lib/personal-coaching/my-coach-dictation.mjs'
+  readDictationResults,finishCoachDictation,hasCoachSpokenAnswer} from '../lib/personal-coaching/my-coach-dictation.mjs'
 import {appendSpokenAnswer} from '../lib/personal-coaching/speech-text.js'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute,setCoachIos27DuplexRoute} from '../lib/personal-coaching/coach-ios-audio-route.mjs'
 import {coachVoiceFragmentNeedsReview,coachDraftWithoutUncertainSpeech} from '../lib/personal-coaching/coach-voice-turn-quality.mjs'
 import {createCoachBasicEndpointPolicy,coachBasicListeningMode,coachBasicBackchannel} from '../lib/personal-coaching/coach-basic-dialogue-policy.mjs'
-import {isCoachBargeEcho} from '../lib/personal-coaching/coach-barge-in.mjs'
+import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
 import {coachRecordingMime,createCoachVoiceGate,coachFallbackLocale,coachRecordedSupported,startCoachRecordedTurn} from '../lib/personal-coaching/coach-recorded-turn.mjs'
 
 const source=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
@@ -88,10 +88,10 @@ function createSession({speechLocale='ru',personaId='mira',cloudProvider='gemini
     // Feed the real category-reset logic into the evaluated controller, while
     // using a synthetic browser microtask instead of touching real hardware.
     refreshCoachIos27PlaybackRoute:(nav)=>refreshCoachIos27PlaybackRoute(nav,fn=>queueMicrotask(fn)),
-    readDictationResults,appendSpokenAnswer,hasCoachSpokenAnswer,MY_COACH_PROTOCOL_MAX_TURN_CHARS,
+    readDictationResults,finishCoachDictation,appendSpokenAnswer,hasCoachSpokenAnswer,MY_COACH_PROTOCOL_MAX_TURN_CHARS,
     // The VM runs the real controller body; inject its real pure imports.
     coachVoiceFragmentNeedsReview,coachDraftWithoutUncertainSpeech,
-    createCoachBasicEndpointPolicy,coachBasicListeningMode,coachBasicBackchannel,isCoachBargeEcho,
+    createCoachBasicEndpointPolicy,coachBasicListeningMode,coachBasicBackchannel,isCoachBargeEcho,isCoachPlaybackPhrase,
     // In Web Speech-only fixtures the new iPhone recorder is intentionally absent.
     coachRecordedSupported:()=>false,startCoachRecordedTurn:()=>null,
     coachSpokenText:text=>({text}),
@@ -203,6 +203,25 @@ test('safety reply stops the speech loop rather than prompting for another user 
   assert.equal(session.voices.length,1,'no automatic listening after safety stop')
   assert.equal(session.phases.at(-1),'idle')
   assert.deepEqual(session.inputs,['Мне сейчас небезопасно'])
+})
+
+test('iOS interim-only end and error keep the candidate out of subsequent submitted turns',async()=>{
+ const session=createSession()
+ session.ref.current.startSession(coachSessionOpeningLine('mira','ru'),{naturalVoice:true})
+ const first=await nextMic(session,1)
+ const partial={isFinal:false,0:{transcript:'No rush.'}}
+ first.onresult?.({results:[partial]})
+ first.onend?.()
+ const second=await nextMic(session,2)
+ second.onresult?.({results:[{isFinal:true,0:{transcript:'I'}},partial]})
+ second.onerror?.({error:'network'})
+ const third=await nextMic(session,3)
+ assert.deepEqual(session.inputs,[])
+ assert.deepEqual(session.drafts.slice(-2),['No rush.','I No rush.'])
+ third.hear('Да')
+ await nextMic(session,4)
+ assert.deepEqual(session.inputs,['Да'])
+ session.ref.current.stop()
 })
 
 test('iOS 27 naturally ends short yes/no turns without poisoning the next mic',async()=>{
