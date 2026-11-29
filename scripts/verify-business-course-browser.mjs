@@ -14,22 +14,32 @@ const first='123e4567-e89b-42d3-a456-426614174100'
 const repeat='123e4567-e89b-42d3-a456-426614174101'
 const engine=process.env.HH_TEST_BROWSER==='webkit'?webkit:chromium
 const browser=await engine.launch()
+// A finite silent PCM greeting keeps this acceptance independent of media hosting;
+// the real browser still has to start playback before the UI permits continuing.
+const samples=8000*3, audio=Buffer.alloc(44+samples*2)
+audio.write('RIFF',0);audio.writeUInt32LE(audio.length-8,4);audio.write('WAVEfmt ',8)
+audio.writeUInt32LE(16,16);audio.writeUInt16LE(1,20);audio.writeUInt16LE(1,22)
+audio.writeUInt32LE(8000,24);audio.writeUInt32LE(16000,28);audio.writeUInt16LE(2,32)
+audio.writeUInt16LE(16,34);audio.write('data',36);audio.writeUInt32LE(samples*2,40)
 let switches=0,returns=0
 async function session(actor,locale,lesson){
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'})
  await installOAuthLoopbackBridge(context,{appOrigin:origin.origin,authOrigin,actor})
+ await context.route(origin.origin+'/api/coaching/intro/**',route=>route.fulfill({status:200,contentType:'audio/wav',body:audio}))
  const page=await context.newPage()
  const topic=`business_daybook_${lesson}`
  const path=`/${locale}/coaching/sessions?coach=mira&businessCourse=${topic}&businessRunId=${repeat}`
  const response=await page.goto(origin.origin+path,{waitUntil:'domcontentloaded'})
  assert.equal(response?.status(),200)
  await page.locator('[data-coach-greeting-next]').waitFor({state:'visible',timeout:30000})
+ await expect(page.locator('[data-coach-greeting-play]')).toBeEnabled({timeout:30000})
  await page.locator('[data-coach-greeting-next]').click()
  await page.waitForURL(url=>url.searchParams.get('coach')!=='mira')
  let current=new URL(page.url())
  assert.equal(current.searchParams.get('businessCourse'),topic)
  assert.equal(current.searchParams.get('businessRunId'),repeat)
  switches++
+ await expect(page.locator('[data-coach-greeting-play]')).toBeEnabled({timeout:30000})
  await page.locator('[data-coach-greeting-play]').click()
  const action=page.locator('[data-coach-greeting-cta-slot] button').nth(1)
  await expect(action).toBeVisible({timeout:30000})
