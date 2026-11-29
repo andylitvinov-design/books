@@ -101,3 +101,14 @@ test('profile-like opening evidence cannot start a profile branch on a structure
     assert.equal(coachOpeningTurn({...input,courseSessionId:id}),null)
   }
 })
+
+test('Director only recognizes an authored question within a compatible session contract', () => {
+  for (const locale of ['en','ru','es']) {
+    const id = 'goal_result'
+    const contract = course(id,{locale})
+    const {question} = contract.schema.checkpoints.find(row=>!row.requiresConsent&&!row.requiresSeparateReview&&row.kind!=='review')
+    assert.equal(protocols.coachCourseIndependentQuestion(id,locale,question,contract.scenarioVersion),true)
+    const foreignRelease = resolveClarityDialogueRelease('clarity_day_1').id
+    assert.equal(protocols.coachCourseIndependentQuestion(id,locale,question,contract.scenarioVersion,foreignRelease),false)
+  }
+})
