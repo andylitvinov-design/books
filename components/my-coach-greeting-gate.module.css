@@ -82,7 +82,7 @@
 .videoLabel{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:5px 12px;border:1px solid #d5e7d599;border-radius:99px;background:#06563dd4;font:600 13px/1.2 system-ui}
 .coachArrow,.courseArrow{display:grid;place-items:center;flex:none;box-sizing:border-box;width:44px;height:44px;border:1px solid #e7ecdb9e;border-radius:50%;background:#0b483a9c;color:#fff9e8;cursor:pointer;text-decoration:none}
 .portraitSpace{flex:1 1 auto;min-height:clamp(250px,42svh,520px);display:flex;align-items:center;justify-content:space-between;gap:8px}
-.overlay{display:grid;gap:12px;min-width:0;padding:0 2px}
+.overlay{display:grid;gap:12px;min-width:0;padding:0 2px;border:0;margin:0}
 .coachName{min-width:0;text-shadow:0 2px 10px #001b13cc}
 .coachName h2{font:700 clamp(29px,7.5vw,48px)/1.04 Georgia,'Times New Roman',serif;margin:0;color:#fff9e9}
 .coachName p{font:600 clamp(12px,3.4vw,18px)/1.25 system-ui;color:#fae8bf;margin:4px 0 0;overflow-wrap:anywhere}
@@ -123,6 +123,7 @@
 .cinema{flex:none;max-width:100%;min-height:calc(var(--hh-coach-visible-height,100dvh) - 76px)}
 .portraitSpace{position:relative;touch-action:pan-y pinch-zoom;min-height:clamp(240px,36svh,520px)}
 .centerPlay{position:absolute;top:58%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:74px;height:74px;border:1px solid #e8fff0;border-radius:50%;background:#eaffefdd;color:#075c45;box-shadow:0 0 0 6px #fff3;cursor:pointer}
+.centerPlay:disabled{cursor:wait;font-size:12px;line-height:1.2;font-weight:600;text-align:center;padding:4px}
 .ctaArea{min-height:68px}
 .courseArrow::before{z-index:0}.courseArrow svg{position:relative;z-index:1}
 .coursePlan{background:#eef3e7;border-radius:12px;padding:10px;color:#133e35;font:500 14px/1.5 system-ui}
