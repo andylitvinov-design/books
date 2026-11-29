@@ -40,7 +40,8 @@ export async function installOAuthLoopbackBridge(context,{appOrigin,authOrigin,a
   const callback=new URL(location)
   assert.equal(callback.origin,app.origin)
   assert.equal(callback.pathname,'/api/app/auth/callback')
-  await route.fulfill({response})
+  // WebKit rejects fulfilling redirects; navigate only to the validated local callback.
+  await route.fulfill({status:200,contentType:'text/html',body:`<!doctype html><script>location.replace(${JSON.stringify(callback.toString())})</script>`})
  })
  await context.route(app.origin+'/api/app/auth/start',async route=>{
   const response=await route.fetch()
