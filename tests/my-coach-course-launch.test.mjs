@@ -6,7 +6,7 @@ import {projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,pro
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
-test('one localized template for all four courses; only existing free course is launchable',()=>{
+test('legacy program links remain available and business resolves to the eight-session goal course',()=>{
  for(const lang of ['en','ru','es'])for(const [program,count] of [['clarity',3],['business',8],['love',8],['health',8]]){
   const data=getCoachCourseLaunch(lang,program)
   assert.equal(data.course.count,count);assert.equal(data.course.rows.length,count)
@@ -14,7 +14,7 @@ test('one localized template for all four courses; only existing free course is 
   assert.ok(data.copy.meet&&data.copy.details&&data.intro)
   assert.deepEqual(JSON.parse(JSON.stringify(data)),data)
   const path=coachCourseLaunchHref(lang,program)
-  assert.equal(path,'/'+lang+'/my-coach/programs/'+program)
+  assert.equal(path,'/'+lang+'/my-coach/programs/'+(program==='business'?'goal':program))
   assert.equal(isUnifiedMobileDockAppPath(path),true);assert.equal(unifiedMobileDockActive(path),'coach')
   assert.equal(coachCourseLaunchHref(lang,program,'genie'),path+'?coach=genie')
  }
@@ -45,12 +45,13 @@ test('course entry, selector, details below rail and private Daybook handoff are
  assert.ok(landing.includes("'/my-coach/programs'"))
  assert.match(landing,/data-my-coach-program-details/)
  assert.doesNotMatch(landing,/data-my-coach-free-course/)
- assert.match(comparison,/coachCourseLaunchHref\(lang,p\.id\)/)
+ assert.match(comparison,/coachCourseLaunchHref\(lang,p\.id,coach\)/)
  assert.match(page,/normalizeLaunchCoach\(query\?\.coach\)/)
  assert.match(view,/data-my-coach-hero=\{selected\.id\}/)
  assert.match(view,/data-course-coach-choice=\{id\}/)
  assert.match(view,/course\.available&&course\.id==='clarity'/)
- assert.match(view,/<Link href=\{coachSessionHref\(lang,selected\.id\)\+'&greetingProgram='\+encodeURIComponent\(course\.id\)\}/)
+ assert.match(view,/coachCourseEntryHref\(lang,course.id,selected.id\)/)
+ assert.match(view,/<Link href=\{startHref\} data-course-greeting-start/)
  assert.match(view,/data-course-greeting-start data-course-selected-coach=\{selected\.id\}/)
  assert.doesNotMatch(view,/<ClarityStartLink/)
  const greeting=read('components/my-coach-greeting-gate.jsx')
@@ -119,14 +120,14 @@ test('My Daybook is a plain localized peer navigation link to the protected free
 test('greeting course metadata is real and course selection wraps without changing coach',()=>{
  for(const lang of ['en','ru','es']){
   const p=courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'clarity').course)
-  assert.equal(p.bonus,'+ Bonus: 18 Practices in Daybook.')
+  assert.equal(p.bonus,({en:'18 Daybook practices',ru:'Практик в дневнике: 18',es:'18 prácticas en el diario'})[lang])
   assert.match(p.duration,/3.*20/)
   assert.equal(courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'business').course).bonus,null)
  }
- assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Ясность в своих желаниях')
- assert.equal(courseLaunchNeighbor('clarity',-1),'health')
- assert.equal(courseLaunchNeighbor('clarity',1),'business')
- assert.equal(courseLaunchNeighbor('health',1),'clarity')
+ assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Ясность цели')
+ assert.equal(courseLaunchNeighbor('clarity',-1),'acquaintance')
+ assert.equal(courseLaunchNeighbor('clarity',1),'goal')
+ assert.equal(courseLaunchNeighbor('self-discovery',1),'acquaintance')
 })
 
 test('old personal review ribbon is excluded from program launch and greeting routes in all locales',()=>{

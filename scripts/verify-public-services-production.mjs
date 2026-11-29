@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.HH_PLAYWRIGHT_PACKAGE || "playwright");
 const { expect } = require((process.env.HH_PLAYWRIGHT_PACKAGE || "playwright") + "/test");
 import assert from "node:assert/strict";
+import { COACH_COURSE_IDS, coachCourseDetailsHref, coachCourseTitle } from "../lib/coaching/course-catalog.mjs";
 import { inferAssistPreferences } from "../lib/assist/service-match.mjs";
 import { rankAssistProducts } from "../lib/assist/product-recommendations.mjs";
 import { rankDiscoveryVideos } from "../lib/video-discovery/ranker.mjs";
@@ -335,6 +336,12 @@ try {
       const main = page.locator("main[data-support-programs-only]");
       const programs = main.locator("[data-support-program-screen]");
       const dashboard = programs.locator("[data-profile-space-dashboard]");
+      const catalogLinks = programs.locator("[data-profile-course-catalog] a");
+      await expect(catalogLinks).toHaveCount(COACH_COURSE_IDS.length);
+      for (const [index, id] of COACH_COURSE_IDS.entries()) {
+        await expect(catalogLinks.nth(index)).toHaveText(coachCourseTitle(id, locale));
+        await expect(catalogLinks.nth(index)).toHaveAttribute("href", coachCourseDetailsHref(locale, id));
+      }
       await visible(programs.locator("[data-goal-profile-tabs]"));
       await expect(dashboard).toHaveAttribute("data-profile-space-section", "clarity");
       await assertScenicGutter(page, programs, width, locale + "/support-express");
@@ -498,7 +505,8 @@ try {
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(3);
     await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toHaveAttribute("aria-pressed","true");
-    if(locale==="en")await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toContainText("Express");
+    const consultationLabel = {en:"Personal support",ru:"Персональная поддержка",es:"Apoyo personal"}[locale];
+    await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toHaveText(consultationLabel);
     await expect(programScreen.locator('[data-goal-profile-tab="goals"]')).toBeVisible();
     await expect(programScreen.locator('[data-goal-profile-tab="business"]')).toBeVisible();
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);

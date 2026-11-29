@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {clarityCourseDay} from '../lib/coaching/clarity-course.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
 import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry.mjs'
 import {
@@ -191,6 +192,7 @@ test('user-visible token failure stays in the existing voice request and a 429 r
       'GEMINI_LIVE_PROVIDER_OUTAGE'],
   ]){
     const token=runInNewContext(fn+'\ngetToken',{
+      clarityCourseDay,
       fetch:async(url,options)=>{
         assert.equal(url,'/api/app/my-coach/live-token')
         assert.equal(options.method,'POST')
@@ -333,7 +335,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
-  assert.match(gate,/const sessionMenuTopic=clarityCourseId\(clarityDay\)\|\|readyTopic\|\|INTRODUCTORY_COACH_SESSION_ID/);assert.match(gate,/chooseSession\(sessionMenuTopic,undefined,sessionMenuEntry\)/)
+  assert.match(gate,/const sessionMenuTopic=clarityCourseId\(clarityDay\)\|\|readyTopic\|\|\(explicitClarity\?mainTopic:INTRODUCTORY_COACH_SESSION_ID\)/);assert.match(gate,/chooseSession\(sessionMenuTopic,undefined,sessionMenuEntry\)/)
   assert.match(gate,/disabled=\{Boolean\(courseRunId\)\|\|entryPending\|\|gate.busy\}/)
   assert.match(gate,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
   assert.match(gate,/if\(!accountSaving\)\{topicDialog.current\?\.close\(\);void gate.begin\(\{id\}\);return\}/)
