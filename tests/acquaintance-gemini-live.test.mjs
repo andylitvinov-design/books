@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFile} from 'node:fs/promises'
-import {privateAcquaintanceGeminiConfig, decodeAcquaintancePcm, acquaintanceGeminiLiveTurn} from '../lib/coaching/acquaintance-gemini-live.mjs'
+import {authoredAcquaintanceOpening, privateAcquaintanceGeminiConfig, decodeAcquaintancePcm, acquaintanceGeminiLiveTurn} from '../lib/coaching/acquaintance-gemini-live.mjs'
 
 const env = {
   HH_COACH_ACQUAINTANCE_ENABLED: 'true',
@@ -78,4 +78,80 @@ test('Next loads the native Node websocket transport for private Gemini sessions
   const nextConfig=await readFile(new URL('../next.config.ts',import.meta.url),'utf8')
   const packages=nextConfig.match(/serverExternalPackages:\s*\[([^\]]+)\]/)?.[1] || ''
   assert.match(packages,/["']ws["']/)
+})
+
+function syntheticVoiceData(){
+ const pcm=Buffer.alloc(9600)
+ for(let i=0;i<pcm.length/2;i++)pcm.writeInt16LE(Math.round(120*Math.sin(i*Math.PI/60)),2*i)
+ return pcm.toString('base64')
+}
+test('native opening sends one authorized application cue, no user evidence, and returns verified coach PCM', async () => {
+ const line='Как к вам обращаться?',opening={text:line,continuing:false}
+ const voice=(text,data=syntheticVoiceData())=>({modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data}}]},outputTranscription:{text},turnComplete:true})
+ for(const continuing of [false,true]){
+  const frames=[]
+  let authorized=0
+  const result=await acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{opening:{...opening,continuing},personaId:'merlin',locale:'ru',signal:AbortSignal.timeout(2000),
+   authorizeTransport:async()=>{authorized++},
+   connectGemini:()=>connection((frame,receive)=>{
+    frames.push(frame)
+    if(frame.clientContent){assert.equal(authorized,1);queueMicrotask(()=>receive({serverContent:voice('Как к вам обращаться?')}))}
+   })})
+  assert.deepEqual(Object.keys(result).sort(),['audio','provider'])
+  assert.equal(result.audio.mimeType,'audio/pcm;rate=24000')
+  assert.equal(Buffer.from(result.audio.data,'base64').length,9600)
+  assert.equal(frames.length,2)
+  assert.deepEqual(frames[0].setup.tools,[])
+  assert.equal(frames[0].setup.historyConfig,undefined)
+  assert.ok(!JSON.stringify(frames[0]).includes(line))
+  assert.equal(frames[1].clientContent.turnComplete,true)
+  assert.match(frames[1].clientContent.turns[0].parts[0].text,continuing?/APPLICATION CONTINUATION EVENT/:/APPLICATION START EVENT/)
+  assert.ok(frames[1].clientContent.turns[0].parts[1].text.includes(line))
+ }
+ for(const response of [voice('Другое высказывание.'),voice(line,'AQI='),voice(line,Buffer.alloc(9600).toString('base64')),{outputTranscription:{text:line},turnComplete:true}]){
+  await assert.rejects(acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{opening,personaId:'merlin',locale:'ru',signal:AbortSignal.timeout(2000),
+   authorizeTransport:async()=>{},connectGemini:()=>connection((frame,receive)=>{
+    if(frame.clientContent)queueMicrotask(()=>receive({serverContent:response}))
+   })}),/GEMINI_LIVE_UNAVAILABLE/)
+ }
+})
+
+test('spoken AI disclosure variants apply only to the fixed welcome, never to the client wording',async()=>{
+ const config=privateAcquaintanceGeminiConfig(env)
+ async function speak(expected,actual,locale,coachName){
+  return acquaintanceGeminiLiveTurn(config,{opening:{text:expected,continuing:false,coachName},personaId:'merlin',locale,signal:AbortSignal.timeout(2000),
+   authorizeTransport:async()=>{},connectGemini:()=>connection((frame,receive)=>{
+    if(frame.clientContent)queueMicrotask(()=>receive({serverContent:{outputTranscription:{text:actual},turnComplete:true,
+     modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:syntheticVoiceData()}}]}}}))
+   })})
+ }
+ const expected='Hello! I am Merlin, an AI coach. Is AI your preferred name?'
+ const accepted="Hello! I'm Merlin, an A.I. coach. Is AI your preferred name?"
+ assert.ok((await speak(expected,accepted,'en','Merlin')).audio)
+ await assert.rejects(speak(expected,accepted.replace('Is AI','Is A.I.'),'en','Merlin'))
+ await assert.rejects(speak(expected,accepted.replace('Merlin','Max'),'en','Merlin'))
+ const legacy='Здравствуйте! Я Мерлин, AI-коуч. Как к вам обращаться?'
+ assert.ok((await speak(legacy,legacy.replace('AI','эй-ай'),'ru','Мерлин')).audio)
+ await assert.rejects(speak(legacy,legacy.replace('вам','ним'),'ru','Мерлин'))
+})
+
+test('unpaid course voice uses only the authored question catalog and carries no client context, history or audio',async()=>{
+ const config={provider:'gemini_live_free',apiKey:'synthetic',model:'gemini-3.1-flash-live-preview'}
+ const frames=[]
+ const fixture={locale:'en',personaId:'mira',questionId:'Q01',country:'CA',greet:false,
+  messages:[{role:'user',content:'Private household detail'}],opening:{text:'Private household detail'},audio:Buffer.from('Private household detail'),
+  authorizeTransport:async()=>{},connectGemini:()=>connection((frame,receive)=>{
+   frames.push(frame)
+   if(frame.clientContent)receive({serverContent:{turnComplete:true,outputTranscription:{text:'What would you like me to call you?'},
+    modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:syntheticVoiceData()}}]}}})
+  })}
+ const rendered=await authoredAcquaintanceOpening(config,fixture)
+ assert.ok(rendered.audio?.data)
+ assert.equal(frames.length,2)
+ assert.match(JSON.stringify(frames),/What would you like me to call you/)
+ assert.doesNotMatch(JSON.stringify(frames),/Private household detail|realtimeInput|historyConfig|inputAudioTranscription|functionDeclarations/)
+ await assert.rejects(authoredAcquaintanceOpening(config,{...fixture,questionId:'Private household detail'}))
+ for(const country of ['GB','CH','FR','RU',null])await assert.rejects(authoredAcquaintanceOpening(config,{...fixture,country}))
+ assert.equal(frames.length,2)
+ await assert.rejects(acquaintanceGeminiLiveTurn(config,options))
 })

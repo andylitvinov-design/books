@@ -117,7 +117,7 @@ function CourseProgress({progress,lang}){
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({goalTopic=null,acquaintanceAvailable=false,personaId,locale='en',name,methodId,onStart,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume}){
+export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',name,methodId,onStart,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume}){
  const lang=words[locale]?locale:'en',t=words[lang]
  const playerReady=useSyncExternalStore(subscribeToHydration,playerIsReadyInBrowser,playerIsPendingOnServer)
  const router=useRouter(),query=useSearchParams()
@@ -174,11 +174,9 @@ export default function MyCoachGreetingGate({goalTopic=null,acquaintanceAvailabl
  const gateError=({en:'Could not continue. Please try again.',ru:'Не удалось продолжить. Попробуйте ещё раз.',es:'No pudimos continuar. Inténtalo de nuevo.'})[lang]
  const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:async action=>{
    if(action.id==='acquaintance'){
-     if(acquaintanceAvailable){
-       const {account}=await appFetch('bootstrap?view=portrait')
-       setAcquaintanceRequest({owner:account.id,personaId})
-       if(!accountId&&!entryPending)onRetryGreetingIdentity?.()
-     }
+     const {account}=await appFetch('bootstrap?view=portrait')
+     setAcquaintanceRequest({owner:account.id,personaId})
+     if(!accountId&&!entryPending)onRetryGreetingIdentity?.()
      return
    }
    // Restore only the selected topic; OAuth is never proof that audio ended.
@@ -188,9 +186,9 @@ export default function MyCoachGreetingGate({goalTopic=null,acquaintanceAvailabl
    if(action.id===INTRODUCTORY_COACH_SESSION_ID||clarityCourseDay(action.id)||COACH_PROGRAM_GROUPS.some(group=>group.sessions.some(item=>item.id===action.id)))setReadyTopic(action.id)
  }})
  useEffect(()=>{
-   if(!acquaintanceAvailable||!accountSaving||acquaintanceOwner!==accountId)setAcquaintanceOwner(null)
+   if(!accountSaving||acquaintanceOwner!==accountId)setAcquaintanceOwner(null)
    if(!acquaintanceRequest)return
-   if(!acquaintanceAvailable||acquaintanceRequest.personaId!==personaId){setAcquaintanceRequest(null);return}
+   if(acquaintanceRequest.personaId!==personaId){setAcquaintanceRequest(null);return}
    if(!accountSaving||!accountId)return
    if(acquaintanceRequest.owner===accountId){
      audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
@@ -198,7 +196,7 @@ export default function MyCoachGreetingGate({goalTopic=null,acquaintanceAvailabl
      setAcquaintanceOwner(accountId)
    }
    setAcquaintanceRequest(null)
- },[acquaintanceRequest,acquaintanceAvailable,accountSaving,accountId,personaId,acquaintanceOwner])
+ },[acquaintanceRequest,accountSaving,accountId,personaId,acquaintanceOwner])
  useEffect(()=>()=>{audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null},[])
  useEffect(()=>{audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null;
    topicDialog.current?.close();setSheetOpen(false);chosen.current=false;switching.current=false;touchOrigin.current=null;setExpandedGroup(null);
@@ -329,7 +327,7 @@ export default function MyCoachGreetingGate({goalTopic=null,acquaintanceAvailabl
  }
  const label=name||localCoachText(persona?.name,lang)||''
  function openAcquaintance(){
-   if(!acquaintanceAvailable||gate.busy||chosen.current||switching.current)return
+   if(gate.busy||chosen.current||switching.current)return
    if(accountSaving&&accountId)setAcquaintanceRequest({owner:accountId,personaId})
    else if(entryPending)return
    else void gate.begin({id:'acquaintance'})
@@ -338,7 +336,7 @@ export default function MyCoachGreetingGate({goalTopic=null,acquaintanceAvailabl
    setAcquaintanceOwner(null)
    requestAnimationFrame(()=>acquaintanceTrigger.current?.focus())
  }
- if(acquaintanceAvailable&&accountSaving&&acquaintanceOwner&&acquaintanceOwner===accountId)
+ if(accountSaving&&acquaintanceOwner&&acquaintanceOwner===accountId)
    return <MyCoachAcquaintancePanel key={accountId+':'+personaId} accountId={accountId} personaId={personaId} locale={lang} onClose={closeAcquaintance}/>
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
    data-greeting-phase={phase}>
@@ -365,10 +363,9 @@ export default function MyCoachGreetingGate({goalTopic=null,acquaintanceAvailabl
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
            <button type="button" ref={acquaintanceTrigger} className={styles.acquaintanceAction} data-coach-acquaintance-start
-             disabled={!acquaintanceAvailable||(!accountId&&entryPending)||gate.busy} onClick={openAcquaintance}>
+             disabled={(!accountId&&entryPending)||gate.busy} onClick={openAcquaintance}>
              <Play size={18} fill="currentColor" aria-hidden="true"/>
              <span>{coachCourseTitle('acquaintance',lang)}<small>{({ru:'Поговорим! (3 минуты)',en:'Let’s chat (3 min)',es:'Hablemos (3 min)'})[lang]}</small>
-               {!acquaintanceAvailable&&<small>{({ru:'Приватный разговор пока недоступен.',en:'Private chat is currently unavailable.',es:'La conversación privada aún no está disponible.'})[lang]}</small>}
              </span>
            </button>
            {acquaintanceRequest&&!entryPending&&!accountId&&<p className={styles.mediaError} role="alert">{({ru:'Не удалось подтвердить аккаунт. Нажмите «Поговорим!», чтобы повторить.',en:'Your account could not be verified. Select “Let’s chat” to retry.',es:'No pudimos verificar tu cuenta. Selecciona «Hablemos» para reintentar.'})[lang]}</p>}
@@ -409,7 +406,7 @@ export default function MyCoachGreetingGate({goalTopic=null,acquaintanceAvailabl
    </div>
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null}
      onClose={()=>{setSheetOpen(false);sheetTrigger.current?.focus()}}
-     canMeet={acquaintanceAvailable&&!entryPending&&!gate.busy}
+     canMeet={(Boolean(accountId)||!entryPending)&&!gate.busy}
      onMeet={()=>{setSheetOpen(false);openAcquaintance()}}
      onTopics={courseRunId||!['clarity','goal'].includes(program)?null:showTopics}/>}
    <dialog ref={topicDialog} className={styles.topicDialog} aria-labelledby="coach-topics-title"
