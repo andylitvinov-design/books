@@ -11,7 +11,7 @@ import {greetingSwipeDirection,greetingCoachNeighbor} from '@/lib/coaching/coach
 import {coachIntroAudioPath,startDirectCoachIntroAudio} from '@/lib/personal-coaching/direct-coach-intro-audio.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {MyCoachInlineProfile} from './my-coach-compact-profile'
-import {businessDaybookCoachSession,BUSINESS_DAYBOOK_COACH_GROUP} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
+import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import {COACH_PROGRAM_GROUPS,INTRODUCTORY_COACH_SESSION_ID,coachCourseLocal} from '@/lib/coaching/coach-course-journey.mjs'
 import {MEANING_AXES_COACH_SESSION_ID} from '@/lib/coaching/coach-profile-session-v3.mjs'
 import {COACH_COMPARISON_IDS,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
@@ -278,7 +278,7 @@ export default function MyCoachGreetingGate({acquaintanceAvailable=false,persona
  function toggleMute(){muteRef.current=!muteRef.current;player.current?.setMuted?.(muteRef.current);setMuted(muteRef.current)}
  function chooseSession(id,options,selectedEntry){
    if(entryPending||!greetingStarted||chosen.current||switching.current||gate.busy)return
-   if(businessRunId&&id!==initialBusinessCourseId)return
+   if((businessRunId||businessDaybookCoachSession(id))&&(!businessRunId||id!==initialBusinessCourseId))return
    if(courseRunId&&!accountSaving)return
    if(clarityDay&&id!==clarityCourseId(clarityDay))return
    if(!accountSaving){topicDialog.current?.close();void gate.begin({id});return}
@@ -415,7 +415,7 @@ export default function MyCoachGreetingGate({acquaintanceAvailable=false,persona
        {greetingStarted?<>
        <button type="button" className={styles.topicChoice} data-coach-greeting-start disabled={Boolean(courseRunId)||entryPending||gate.busy} onClick={()=>chooseSession(sessionMenuTopic,undefined,sessionMenuEntry)}><span>{sessionMenuTopic===INTRODUCTORY_COACH_SESSION_ID?introductoryLabel:entryLabel(sessionMenuEntry)}</span><ChevronRight size={18}/></button>
        {!courseRunId&&!businessRunId&&!clarityDay&&privateProfileEnabled&&<div data-coach-private-profile-entry><button type="button" className={styles.topicChoice} onClick={()=>chooseSession(INTRODUCTORY_COACH_SESSION_ID,{privateProfile:true})}>{({en:'Wheel of Life · private text',ru:'Колесо жизненного баланса · приватный текст',es:'Rueda de la vida · texto privado'})[lang]}</button><button type="button" className={styles.topicChoice} onClick={()=>chooseSession(MEANING_AXES_COACH_SESSION_ID,{privateProfile:true})}>{({en:'Meaning Axes · private text',ru:'Оси смысла · приватный текст',es:'Ejes de sentido · texto privado'})[lang]}</button></div>}
-       {[CLARITY_COURSE_GROUP,...COACH_PROGRAM_GROUPS.filter(group=>group.id!=='clarity'),BUSINESS_DAYBOOK_COACH_GROUP].filter(group=>!clarityDay||group.id===CLARITY_COURSE_GROUP.id).map(group=><section key={group.id} className={styles.topicGroup} data-coach-program={group.id}>
+       {[CLARITY_COURSE_GROUP,...COACH_PROGRAM_GROUPS.filter(group=>group.id!=='clarity')].filter(group=>!clarityDay||group.id===CLARITY_COURSE_GROUP.id).map(group=><section key={group.id} className={styles.topicGroup} data-coach-program={group.id}>
          <button type="button" className={styles.topicGroupButton} aria-expanded={expandedGroup===group.id}
            aria-controls={'coach-topic-'+group.id} onClick={()=>setExpandedGroup(previous=>previous===group.id?null:group.id)}>
            <span>{coachCourseLocal(group.title,lang)}</span><small>{group.sessions.length}</small><ChevronDown size={19} aria-hidden="true"/>

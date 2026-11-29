@@ -53,3 +53,21 @@ test('verified Business purchases bind eight private sessions independently acro
  assert.equal(businessRepeatFingerprint(order,owner.id),businessRepeatFingerprint({...order},owner.id))
  assert.notEqual(businessRepeatFingerprint(order,owner.id),businessRepeatFingerprint({...order,id:'ee123456-1234-4123-8123-123456789012'},owner.id))
 })
+
+test('Business writes verify the stored paid run for the selected protocol; historical topics use their original path', async () => {
+ const {assertBusinessProtocolBinding,businessLessonBinding}=await import('../lib/commerce/business-course-binding.mjs')
+ const actor={id:'aa123456-1234-4123-8123-123456789012'}
+ const order={id:'cc123456-1234-4123-8123-123456789012',cart_hash:'d'.repeat(64),items:[{id:'coach-business',amountMinor:1990}],currency:'EUR',total_minor:1990,status:'paid',verified_receipt_digest:'e'.repeat(64)}
+ const binding=businessLessonBinding(order,actor.id,1),protocol={id:binding.protocolId,courseSessionId:binding.courseSessionId,courseScenarioVersion:binding.courseScenarioVersion}
+ const db={query:async(sql,args)=>{assert.ok(sql.includes('account_id=$1'));assert.equal(args[0],actor.id);return {rows:[order]}}}
+ const saved=process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED
+ try{
+  delete process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED
+  await assertBusinessProtocolBinding(null,actor,{courseSessionId:'business_strategy'})
+  await assert.rejects(assertBusinessProtocolBinding(db,actor,protocol),{code:'BUSINESS_COURSE_PURCHASE_UNAVAILABLE'})
+  process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED='true'
+  await assertBusinessProtocolBinding(db,actor,protocol)
+  for(const change of [{id:'dd123456-1234-4123-8123-123456789012'},{courseSessionId:'business_daybook_2'},{courseScenarioVersion:'other'}])await assert.rejects(assertBusinessProtocolBinding(db,actor,{...protocol,...change}),{code:'BUSINESS_COURSE_PURCHASE_UNAVAILABLE'})
+  await assert.rejects(assertBusinessProtocolBinding({query:async()=>({rows:[]})},actor,protocol),{code:'BUSINESS_COURSE_PURCHASE_UNAVAILABLE'})
+ }finally{if(saved===undefined)delete process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED;else process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED=saved}
+})

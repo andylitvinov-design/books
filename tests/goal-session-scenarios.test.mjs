@@ -210,7 +210,9 @@ test('eight Business Daybook topics use distinct exact six-stage blueprints with
  assert.throws(()=>normalizeCoachCourseSessionId('business_daybook_9'));
 });
 test('Business topic is retained only in exact same-origin coach OAuth navigation',()=>{
- const path='/ru/coaching/sessions?coach=mira&businessCourse=business_daybook_8';
+ const topicOnly='/ru/coaching/sessions?coach=mira&businessCourse=business_daybook_8';
+ assert.equal(safePageAuthReturnPath(topicOnly,'my-coach-action','ru'),false);
+ const path=topicOnly+'&businessRunId=1bc542d2-c817-44c7-8894-3c6516002376';
  assert.ok(safePageAuthReturnPath(path,'my-coach-action','ru'));
  assert.equal(pageAuthReturnPath('https://holistichouse.vercel.app'+path,'my-coach-action','ru'),path);
  assert.equal(safePageAuthReturnPath(path+'&clarityDay=1','my-coach-action','ru'),false);

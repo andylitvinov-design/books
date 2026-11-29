@@ -43,7 +43,7 @@ export default async function PublicCoachingPage({params,searchParams}){
  const businessRunId=clarityResumeRunId(query?.businessRunId)
  const businessCourseId=typeof query.businessCourse==='string'&&businessDaybookCoachSession(query.businessCourse)?.id
  if(query.businessRunId!==undefined&&(!businessRunId||!businessCourseId))notFound()
- if(query.businessCourse!==undefined&&(!businessCourseId||!selection||day||courseRunId||goalCourseId))notFound()
+ if(query.businessCourse!==undefined&&(!businessRunId||!businessCourseId||!selection||day||courseRunId||goalCourseId))notFound()
  let catalog=null
  try{
    // Read exactly the same published, reviewed Supabase reference catalog used

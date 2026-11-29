@@ -69,7 +69,7 @@ export default function BusinessDaybook({locale='en',initialWeek=null,businessRu
  },[hasDrafts,pending,t.discard])
  const progress=businessProgress(entries),archive=legacyBusinessTasks(entries,lang)
  const businessCourseId=BUSINESS_DAYBOOK_COACH_IDS[week-1]
- const coachHref=PUBLIC_COACH_PERSONAS.some(p=>p.id===coachId)&&businessCourseId?coachSessionHref(lang,coachId)+'&businessCourse='+encodeURIComponent(businessCourseId)+(businessRunId?'&businessRunId='+encodeURIComponent(businessRunId):''):null
+ const coachHref=businessRunId&&PUBLIC_COACH_PERSONAS.some(p=>p.id===coachId)&&businessCourseId?coachSessionHref(lang,coachId)+'&businessCourse='+encodeURIComponent(businessCourseId)+(businessRunId?'&businessRunId='+encodeURIComponent(businessRunId):''):null
  function selectWeek(n){if(locked||phase!=='ready')return;setWeek(n);setStep(null);setSaved('')}
  function selectStep(n){if(locked||phase!=='ready')return;setStep(old=>old===n?null:n);setSaved('')}
  async function saveTask(n){
@@ -97,7 +97,7 @@ export default function BusinessDaybook({locale='en',initialWeek=null,businessRu
    <CoachingCourseDashboard locale={lang} accountId={account} program="business" title={t.title} sessions={syllabus.map(([title,description])=>[title,description])} selected={week} onSelect={selectWeek} practiceCounts={progress.weeks.map(done=>({done,total:3}))} locked={locked} selfGuided backHref={root+'/my-page'}>
    <section className={css.canvas}><h2>{syllabus[week-1][0]}</h2><p>{syllabus[week-1][1]}</p>
     <Link className={css.premium} href={root+'/services/business-consulting#request-session'}><BriefcaseBusiness size={22} aria-hidden="true"/><span><strong>{t.offer}</strong><small>{t.offerHint}</small></span><ArrowRight size={18} aria-hidden="true"/></Link>
-    <section data-business-coach-session={businessCourseId}><h3>{coachingCopy.title}</h3><p>{coachingCopy.note}</p><label>{coachingCopy.choose}<select value={coachId} disabled={locked} onChange={e=>setCoachId(e.target.value)}><option value="">{coachingCopy.choose}</option>{PUBLIC_COACH_PERSONAS.map(p=><option key={p.id} value={p.id}>{localCoachText(p.name,lang)}</option>)}</select></label>{coachHref&&!locked&&<Link className={css.action} href={coachHref} prefetch={false}>{coachingCopy.start}<ArrowRight size={19} aria-hidden="true"/></Link>}</section>
+    {businessRunId&&<section data-business-coach-session={businessCourseId}><h3>{coachingCopy.title}</h3><p>{coachingCopy.note}</p><label>{coachingCopy.choose}<select value={coachId} disabled={locked} onChange={e=>setCoachId(e.target.value)}><option value="">{coachingCopy.choose}</option>{PUBLIC_COACH_PERSONAS.map(p=><option key={p.id} value={p.id}>{localCoachText(p.name,lang)}</option>)}</select></label>{coachHref&&!locked&&<Link className={css.action} href={coachHref} prefetch={false}>{coachingCopy.start}<ArrowRight size={19} aria-hidden="true"/></Link>}</section>}
     <h3>{t.tasks} <span>{progress.weeks[week-1]} / 3</span></h3>
     {syllabus[week-1][2].map(([title,description],i)=>{
      const n=i+1,tag=businessTag(week,n),entry=savedBusinessTask(entries,week,n),answer=drafts[tag]??entry?.text??'',open=step===n

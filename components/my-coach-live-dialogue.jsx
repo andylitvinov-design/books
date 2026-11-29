@@ -2204,8 +2204,8 @@ export default function MyCoachLiveDialogue({acquaintanceAvailable=false,locale=
     if(!owner){setProtocolError(({ru:'Не удалось подтвердить аккаунт в начале разговора. Скачайте PDF, чтобы не потерять отчёт.',en:'The account was not verified at the start of this conversation. Download the PDF to keep your report.',es:'No se verificó la cuenta al inicio de la conversación. Descarga el PDF para conservar tu informe.'})[lang]);return}
     let protocol
     try{
-      if(businessRunId&&autoSaveStatus==='discarded'){setProtocolError(({en:'This private session was erased.',ru:'Эта личная сессия удалена.',es:'Esta sesión privada se ha eliminado.'})[lang]);return false}
       if(!protocolSaveSnapshotRef.current&&autoSaveStatus==='discarded'){
+        if(businessRunId){setProtocolError(({en:'This private session was erased.',ru:'Эта личная сессия удалена.',es:'Esta sesión privada se ha eliminado.'})[lang]);return false}
         // Explicitly erased record cannot authorize a new logical ID.
         restoredProfileProof.current=null
         protocolIdRef.current=crypto.randomUUID()
@@ -2562,6 +2562,7 @@ export default function MyCoachLiveDialogue({acquaintanceAvailable=false,locale=
   const browseTitle=keepCoachTab?({ru:'Открыть в новой вкладке, сохранив разговор',en:'Open in a new tab and keep your conversation',es:'Abrir en otra pestaña y conservar la conversación'})[lang]:undefined
   const browseProps=keepCoachTab?{target:'_blank',rel:'noopener noreferrer',title:browseTitle,onClick:pauseForNavigation}:{onClick:interceptSessionExit}
   function enterCoachingFromGreeting(id=INTRODUCTORY_COACH_SESSION_ID,{privateProfile=false}={}){
+    if(businessDaybookCoachSession(id)&&!businessRunId)return
     if(greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading')return
     if(businessRunId){
       const binding=resumeList?.businessBinding
