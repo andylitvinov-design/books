@@ -349,6 +349,53 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(calls, 1)
     return result
   }
+  await t.test('native coach handoff keeps the live encounter clock and separates speaker provenance',async()=>{
+    const owner=actor()
+    owner.claims.session_id=randomUUID()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    const input={action:'start',personaId:'mira',locale:'en',operationId:randomUUID(),reuseProfile:true,
+      accepted:true,privateSave:true,policyVersion}
+    const start=async(selection,mode)=>encounter.startMyCoachAcquaintanceSession(config,owner,
+      await confirmEntry(owner,selection,env,'CA',mode,true),{env,country:'CA'})
+    const first=await start(input,'start')
+    const original={encounterId:first.encounter.id,personaId:'mira',locale:'en',connectionId:randomUUID()}
+    await encounter.reserveMyCoachAcquaintanceConnection(config,owner,original)
+    const {nextQuestion}=await encounter.authorizeMyCoachAcquaintanceSession(config,owner,original,{env,country:'CA'})
+    const before=await encounter.recordMyCoachAcquaintanceLiveTurn(config,owner,{...original,revision:first.encounter.revision,
+      operationId:randomUUID(),input:'I care about predictable hours.',output:nextQuestion.question,
+      proposals:[{field:'priorities',evidenceQuote:'predictable hours',normalizedValue:'predictable hours'}]})
+    const target={...input,personaId:'max',operationId:randomUUID()}
+    const otherLocale=await encounter.prepareMyCoachAcquaintance(config,owner,{action:'prepare',personaId:'max',locale:'es',
+      reuseProfile:true,policyVersion},env,'CA',{native:true})
+    assert.deepEqual(otherLocale.recovery.modes,['restart'])
+    const handoff=await start(target,'continue')
+    assert.equal(handoff.acquaintanceProtocolId,first.acquaintanceProtocolId)
+    assert.equal(handoff.encounter.id,first.encounter.id)
+    assert.equal(handoff.encounter.deadlineAt,first.encounter.deadlineAt)
+    assert.equal(handoff.encounter.personaId,'max')
+    assert.equal(handoff.encounter.originPersonaId,'mira')
+    assert.deepEqual(handoff.encounter.protocol.currentQuestion,before.encounter.protocol.currentQuestion)
+    assert.equal(handoff.encounter.turns.find(row=>row.role==='assistant').coachId,'mira')
+    await assert.rejects(encounter.authorizeMyCoachAcquaintanceSession(config,owner,original,{env,country:'CA'}),{status:409})
+    const next={...original,personaId:'max',connectionId:randomUUID()}
+    const reserved=await encounter.reserveMyCoachAcquaintanceConnection(config,owner,next)
+    assert.ok(reserved>Date.now())
+    const newCoach=await encounter.authorizeMyCoachAcquaintanceSession(config,owner,next,{env,country:'CA'})
+    assert.equal(newCoach.continuing,true)
+    assert.equal(newCoach.nextQuestion.id,nextQuestion.id)
+    assert.deepEqual(newCoach.history,[])
+    const after=await encounter.recordMyCoachAcquaintanceLiveTurn(config,owner,{...next,revision:handoff.encounter.revision,
+      operationId:randomUUID(),input:'I teach music.',output:'Thank you for sharing.',
+      proposals:[{field:'occupation',evidenceQuote:'I teach music',normalizedValue:'I teach music'}]})
+    assert.deepEqual(after.encounter.turns.filter(row=>row.role==='assistant').map(row=>row.coachId),['mira','max'])
+    assert.deepEqual(after.encounter.candidates.map(row=>row.coachId),['mira','max'])
+    const ended=await encounter.finishMyCoachAcquaintanceSession(config,owner,next)
+    await encounter.reviewMyCoachAcquaintance(config,owner,{action:'review',encounterId:next.encounterId,
+      revision:ended.encounter.revision,profileRevision:ended.profileRevision,approvedFields:['priorities','occupation'],shareApproved:true})
+    const {withMyCoachAcquaintance}=await import('../../lib/app/personal-coaching.js')
+    const provenance=await withMyCoachAcquaintance(config,owner,state=>['priorities','occupation'].map(field=>state.profile.fields[field].source.coachId))
+    assert.deepEqual(provenance,['mira','max'])
+  })
   await t.test('a private card and one disclosed introduction work without granting global AI memory', async () => {
     const owner = actor()
     await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')", [owner.id])

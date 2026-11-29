@@ -24,10 +24,10 @@ test('entry is scoped to the authenticated owner, encounter, persona and locale'
   assert.throws(()=>readAcquaintanceRelayEntry(JSON.stringify({...entry,...extra}),owner))
 })
 
-function fixture(history=[]){
+function fixture(history=[],options={}){
  const client=new Socket(),provider=new Socket(),turns=[],ends=[]
  let revoked=false,at=2000
- const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}}}
+ const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}},...options}
  const relay=bindAcquaintanceLiveConnection({client,provider,binding,clock:()=>at,
   authorize:async()=>{if(revoked)throw Error('CONSENT_REVOKED');return binding},
   recordTurn:async turn=>{turns.push(turn);return {encounter:{revision:turn.revision+1}}},
@@ -121,4 +121,16 @@ test('browser reuses the same relay, only opens the mic after the bound ACK, and
  socket.receive({type:'hh_acquaintance_ended',encounterId,reason:'stopped',revision:1})
  assert.deepEqual(controls.map(frame=>frame.status),['active','stopped'])
  assert.equal(closed[0].terminalVerified,true)
+})
+
+
+test('the receiving coach keeps the conversation open without claiming the earlier exchange',async()=>{
+ const f=fixture([],{continuing:true,coachHandoff:true,nextQuestion:{id:'Q01.1',question:'What should I call you?',pending:true}})
+ try{
+  f.provider.receive({setupComplete:{}});await settle()
+  const opening=f.provider.sent[1].clientContent.turns.at(-1).parts[0].text
+  assert.match(opening,/earlier part was with another AI coach/)
+  assert.match(opening,/without repeating its opening/)
+  assert.match(opening,/A question is already pending/)
+ }finally{await f.relay.close()}
 })

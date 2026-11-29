@@ -38,11 +38,11 @@ const copy = {
   },
 }
 const progressCopy={
- en:{title:'Confirmed topics',continue:'Continue introduction',unavailable:'Voice continuation is currently unavailable.',
+ en:{title:'Confirmed topics',startedWith:'Started with',continue:'Continue introduction',unavailable:'Voice continuation is currently unavailable.',
   status:{confirmed:'Confirmed',pending:'Awaiting confirmation',partial:'Partially answered',awaiting_answer:'Awaiting answer',skipped:'Skipped',private:'Hidden or removed',unknown:'Open'}},
- ru:{title:'Подтверждённые темы',continue:'Продолжить знакомство',unavailable:'Голосовое продолжение сейчас недоступно.',
+ ru:{title:'Подтверждённые темы',startedWith:'Начали с коучем',continue:'Продолжить знакомство',unavailable:'Голосовое продолжение сейчас недоступно.',
   status:{confirmed:'Подтверждено',pending:'Ожидает подтверждения',partial:'Частично отвечено',awaiting_answer:'Ожидает ответа',skipped:'Пропущено',private:'Скрыто или удалено',unknown:'Открыто'}},
- es:{title:'Temas confirmados',continue:'Continuar la presentación',unavailable:'La continuación por voz no está disponible.',
+ es:{title:'Temas confirmados',startedWith:'Comenzó con',continue:'Continuar la presentación',unavailable:'La continuación por voz no está disponible.',
   status:{confirmed:'Confirmado',pending:'Pendiente de confirmación',partial:'Respuesta parcial',awaiting_answer:'Pendiente de respuesta',skipped:'Omitido',private:'Oculto o eliminado',unknown:'Abierto'}},
 }
 const consentLabels = {memory_enabled:'memory', sensitive_enabled:'sensitive', third_party_inference_enabled:'external'}
@@ -156,8 +156,10 @@ function Editor({accountId, lang}) {
         {data.encounters.map(row=>{
           const session=data.encounter?.id===row.id?data.encounter:data.sessions?.find(item=>item.id===row.id)
           const name=getCoachPersona(row.personaId)?.name?.[lang]||row.personaId
+          const origin=row.originPersonaId!==row.personaId?getCoachPersona(row.originPersonaId)?.name?.[lang]:null
           const active=data.encounter?.id===row.id&&session?.phase!=='ended'&&session?.transport==='gemini_live_duplex'
           return <li key={row.id}>{name} · {new Date(row.startedAt).toLocaleString(lang)} · {row.reviewed?t.reviewed:t.draft}
+            {origin&&<small> · {progress.startedWith} {origin}</small>}
             {session?.protocol&&!active&&<AcquaintanceProtocol protocol={session.protocol} locale={lang} reviewed={session.reviewed} turns={session.turns}/>}
           </li>
         })}
