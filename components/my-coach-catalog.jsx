@@ -1,5 +1,5 @@
 'use client'
-import {goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
+import {goalCoachHref} from '@/lib/coaching/goal-coach-href.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-resume-scope.mjs'
 
 import { useEffect, useMemo, useState } from 'react'
