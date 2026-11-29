@@ -2,6 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {coachCourseSessionBrief,coachCourseLiveInstruction} from '../lib/coaching/coach-course-journey.mjs'
+import {GOAL_FIRST_VERSION} from '../lib/coaching/goal-first-session.mjs'
+test('the G1 brief gives its planned time to the live coach before any evidence is collected',()=>{
+ for(const locale of ['en','ru','es']){
+  const brief=coachCourseSessionBrief('goal_result',locale,GOAL_FIRST_VERSION)
+  assert.equal(brief.scenarioVersion,GOAL_FIRST_VERSION)
+  assert.equal(brief.plannedSeconds,1200)
+  assert.ok(coachCourseLiveInstruction('goal_result',locale,GOAL_FIRST_VERSION).includes(JSON.stringify(brief)))
+ }
+})
 test('registered course brief is localized and carries no client data',()=>{
  for(const locale of ['en','ru','es']){
   const brief=coachCourseSessionBrief('goal_result',locale)
