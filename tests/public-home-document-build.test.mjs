@@ -17,7 +17,7 @@ const source = '<!DOCTYPE html><html lang="en"><head>' +
   '<link rel="preload" as="image" fetchpriority="high" href="/images/holistic-house/my-coach-motion/mira-still.webp">' +
   '<link rel="preload" as="style" href="/_next/static/css/home.css?dpl=fixture">' +
   '<link rel="stylesheet" href="/_next/static/css/home.css?dpl=fixture" data-precedence="next">' +
-  '<script src="/_next/static/chunks/app.js" nonce="' + nonce + '" async></script>' +
+  '<script src="/_next/static/chunks/app.js?dpl=fixture" nonce="' + nonce + '" async></script>' +
   '</head><body><main data-my-coach-catalog><h1 class="mast">My Coach</h1><section data-my-coach-hero="mira"><span data-coach-motion-context="hero"><img src="/images/holistic-house/my-coach-motion/mira-still.webp" loading="eager" fetchpriority="high"></span></section><details><summary class="visible-summary">Menu</summary><p class="closed-menu">Menu content</p><div hidden><p class="hidden-stream">Hidden content</p></div></details></main><section class="service-home-about"><p class="below-fold-copy">Below the fold</p></section>' +
   '<script nonce="' + nonce + '">self.initial="' + nonce + '"</script></body></html>';
 const hash = bytes => 'sha256-' + createHash('sha256').update(bytes).digest('base64');
@@ -48,6 +48,7 @@ test('the build pins only authorized scripts, preserves the public React documen
     assert.ok(media.html.includes('<noscript><link rel="stylesheet"'));
     assert.ok(!media.html.includes('<link disabled data-home-full-style'));
     assert.ok(result.html.includes('integrity="' + hash('self.started=true') + '"'));
+    assert.ok(result.html.includes('src="/_next/static/chunks/app.js?dpl=fixture"'), 'Keep the original deployment on requests for SRI-pinned JavaScript');
     assert.ok(result.policy.includes("'" + hash('self.initial=""') + "'"));
     assert.ok(result.policy.includes("object-src 'none'; base-uri 'none'; frame-ancestors 'none'"));
     assert.ok(!result.html.includes(nonce) && !result.policy.includes(nonce));
@@ -99,7 +100,11 @@ function deferredFixture() {
   const document = {
     readyState: 'loading',
     querySelectorAll: () => links,
-    querySelector: s => s.startsWith('style') ? {remove() { removed = true; }} : portrait,
+    querySelector(selector) {
+      if (selector === 'style[data-home-critical-css]') return {remove() { removed = true; }};
+      if (selector === '[data-my-coach-hero] [data-coach-motion-context="hero"] img') return portrait;
+      return null;
+    },
   };
   vm.runInNewContext(restoreStyles, {
     document, addEventListener: (k, f) => { events[k] = f; },

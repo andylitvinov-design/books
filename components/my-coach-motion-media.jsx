@@ -87,7 +87,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const neutralOnly=directorActive&&reactionIntent.kind==='empathy'
   const clip=personaId==='harry'?coachVisualClip(state,visualScene):coachNaturalTake(state,visualScene)
   const samirTake=isGenie?(neutralOnly?'idle':samirMotionTake(state,visualScene)):null
-  const fallbackPoster=supported?(personaId==='harry'?MEDIA_ROOT+'harry-soft-still.webp':isGenie?MEDIA_ROOT+'genie-calm-loop-poster.webp':personaId==='caesar'?MEDIA_ROOT+'caesar-emblem.svg':MEDIA_ROOT+personaId+'-still.webp'):null
+  const fallbackPoster=supported?(personaId==='harry'?MEDIA_ROOT+'harry-soft-still.webp':isGenie?MEDIA_ROOT+'genie-natural-opening-v2.webp':personaId==='caesar'?MEDIA_ROOT+'caesar-emblem.svg':MEDIA_ROOT+personaId+'-still.webp'):null
   const harryClip=state==='listening'?'attentive':'calm'
   const greetingSrc=state==='greeting'&&(personaId==='merlin'||personaId==='harry')
     ?MEDIA_ROOT+personaId+'-greeting-real-v2.mp4':null
@@ -177,7 +177,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     data-coach-motion-scene={visualScene} data-coach-motion-ready={videoReady?'true':'false'}
     aria-hidden="true">
     {context === "hero" && poster ? <link rel="preload" as="image" href={poster} fetchPriority="high" /> : null}
-    <img src={poster} className={styles.poster} alt="" draggable={false} loading={context==='greeting'||context==='hero'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':undefined}
+    <img src={poster} className={styles.poster} alt="" draggable={false} loading={context==='greeting'||context==='hero'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':context==='card'?'low':undefined}
       onError={poster===preferredPoster?()=>setMissingPoster(preferredPoster):undefined} />
     {presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
         openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie

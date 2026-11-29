@@ -1,5 +1,6 @@
 'use client'
-import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
+import {goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
+import {clarityCoachHref} from '@/lib/coaching/clarity-resume-scope.mjs'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -274,7 +275,7 @@ const visualTopics = [
 const FAVORITES_KEY = 'hh-my-coach-favorites-v1'
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null }) {
+export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
@@ -340,7 +341,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const updateSettings = (field, value) => setSettings(previous =>
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))
   const safeMethod=selectedMethod&&resolveCoachMethodId(selected.id,selectedMethod)||''
-  const startHref = clarityCoachHref(coachSessionHref(lang, selected.id, safeSettings, safeMethod),clarityDay,courseRunId)
+  const withCourse = href => goalCoachHref(clarityCoachHref(href,clarityDay,courseRunId),goalCourseId)
+  const startHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))
   const selectedName = localCoachText(selected.name, lang)
   const followupPreview = coachStagePrompt(selected.id, 'goal', lang, safeSettings)
   // Reuse the website's service-specific, privacy-filtered messenger handoff.
@@ -435,7 +437,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             if (!persona) return null
             const stillImage = id === 'harry'
               ? '/images/holistic-house/my-coach-motion/harry-soft-still.webp'
-              : id === 'genie' ? '/images/holistic-house/my-coach-motion/genie-calm-loop-poster.webp'
+              : id === 'genie' ? '/images/holistic-house/my-coach-motion/genie-natural-opening-v2.webp'
               : id === 'caesar' ? '/images/holistic-house/my-coach-motion/caesar-emblem.svg'
               : `/images/holistic-house/my-coach-motion/${id}-still.webp`
             return <button type="button" key={id} className={heroStyles.railCard}
@@ -452,22 +454,24 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                     width={288}
                     height={320}
                     loading="lazy"
+                    fetchPriority="low"
                     decoding="async"
                   />
                 </picture>
               </span>
-              <strong>{localCoachText(persona.name, lang)}</strong>
-              <small>{localCoachText(persona.role, lang)}</small>
+              <strong>{localCoachText(persona.shortName ?? persona.name, lang)}</strong>
             </button>
           })}
         </div>
+        </>}
+      </section>
+      {directoryMode !== 'human' && (
         <div className={heroStyles.benefitTiles} data-my-coach-deferred>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
           <a href="#all-coaches"><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
           <MyCoachExpressStart locale={lang} className="" href={startHref}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
-        </>}
-      </section>
+      )}
       <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" data-my-coach-deferred aria-label={hw.browse}>
         <a href="#my-coach-top" className={heroStyles.directoryBack} aria-label={hw.back}>‹</a>
         <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro}</p></div>
@@ -604,7 +608,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   <button type="button" className={styles.viewProfile} onClick={() => choose(persona.id)}
                     aria-expanded={isExpanded} aria-controls={'my-coach-profile-' + persona.id}>{d.showProfile}</button>
                   <MyCoachExpressStart locale={lang} className={styles.cardButton}
-                    href={clarityCoachHref(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)),clarityDay,courseRunId)}>
+                    href={withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)))}>
                     {d.startNow}<ArrowRight size={16} aria-hidden="true" /></MyCoachExpressStart>
                 </div>
               </div>

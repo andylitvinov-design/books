@@ -95,9 +95,9 @@ test("paid consultation destinations stay in the optional legacy catalog; My Coa
  assert.match(read("components/my-coach-catalog.jsx"),/data-my-coach-hero=\{selected.id\}/);
  assert.match(entry,/data-home-intent-form/);
  assert.match(entry,/data-home-send-to-ali/);
- assert.match(browser,/data-home-intent-composer/);
- assert.match(browser,/\["clarity","goal","business","reiki"\]\.entries\(\)/);
- assert.match(browser,/data-home-intent-option/);
+ assert.match(browser,/verifyMyCoachEntry\(page,expect/);
+ assert.match(browser,/data-my-coach-hero-start/);
+ assert.match(browser,/PUBLIC_COACH_RAIL_IDS/);
  assert.match(entry,/data-home-intent-option=\{art\.id\}/);
  // The approved seven-slot dock now uses My Reiki; MyVideo lives in Profile.
  assert.match(browser,/"mytube","reiki","coach","ai","services","practice","profile"/);

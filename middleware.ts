@@ -41,14 +41,11 @@ export async function middleware(request: NextRequest) {
     const requested = request.nextUrl.searchParams.get("lang")
     const locale = request.nextUrl.pathname === "/" &&
       (requested === "ru" || requested === "es") ? requested : rootLocale
-    const destination = new URL("/" + locale + "/my-coach", request.url)
-    for (const [key, value] of request.nextUrl.searchParams) {
-      if (key !== "lang") destination.searchParams.append(key, value)
-    }
-    const response = NextResponse.redirect(destination, 308)
-    response.headers.set("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=120")
-    response.headers.set("Vercel-CDN-Cache-Control", "public, max-age=3600")
-    return response
+    // Keep routing inside Next. An absolute rewrite can send TLS back to a
+    // plaintext origin when a CDN terminates HTTPS in front of the server.
+    const headers = new Headers(request.headers)
+    headers.set('x-hh-home-entry-locale', locale)
+    return NextResponse.next({ request: { headers } })
   }
   // Rewrites can traverse middleware again at their internal static document.
   // Exempt these two public files only; every private route keeps strict CSP.
@@ -95,7 +92,7 @@ export async function middleware(request: NextRequest) {
   }
   // Relative beforeFiles rewrites reach this route after middleware. An
   // external request cannot select a representation or bypass its canonical URL.
-  if (/^\/hh-public-document(?:\/|$)/.test(request.nextUrl.pathname)) {
+  if (/^\/hh-(?:public-document|home-entry)(?:\/|$)/.test(request.nextUrl.pathname)) {
     return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })
   }
   if (process.env.HH_HAVE_PUBLIC_HOME_DOCUMENTS === '1' && publicHomeDocumentLocale({
@@ -141,6 +138,7 @@ export async function middleware(request: NextRequest) {
   const authCookieChanges = await refreshAdminAuth(request)
   const requestHeaders = new Headers(request.headers)
   requestHeaders.delete('x-hh-public-home-encoding')
+  requestHeaders.delete('x-hh-home-entry-locale')
   // Derive the public document language only from the URL. Private locale gates
   // and all security headers below remain unchanged.
   const pathname = request.nextUrl.pathname

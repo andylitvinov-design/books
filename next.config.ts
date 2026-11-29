@@ -67,7 +67,8 @@ const nextConfig: NextConfig = {
   },
   // ffmpeg-static uses __dirname to locate its downloaded native executable.
   // Keep the package external to Next webpack so its binary path remains valid.
-  serverExternalPackages: ["ffmpeg-static"],
+  // The private Gemini Live socket uses Node resolution for its optional native masking addon.
+  serverExternalPackages: ["ffmpeg-static", "ws"],
   // The idle Next badge covers fixed mobile navigation in isolated browser CI.
   // This supported option preserves compile/runtime error badges and overlays.
   devIndicators: process.env.CI === "true" &&
@@ -101,7 +102,12 @@ const nextConfig: NextConfig = {
     ],
   },
   async rewrites() {
-    if (!publicHomeBuildId) return [];
+    const aliases = ["/", "/en", "/ru", "/es"].map(source => ({
+      source,
+      has: [{ type: "header" as const, key: "x-hh-home-entry-locale", value: "(?<entrylocale>en|ru|es)" }],
+      destination: "/hh-home-entry/:entrylocale",
+    }));
+    if (!publicHomeBuildId) return { beforeFiles: aliases, afterFiles: [], fallback: [] };
     // Next 15 hides Flight headers and `_rsc` from the public Middleware API.
     // Route conditions inspect the actual request after its anonymous check.
     const missing = [
@@ -122,7 +128,7 @@ const nextConfig: NextConfig = {
         { source, has: [{ type: "header" as const, key }], destination: `${document}-full` },
       ];
     });
-    return { beforeFiles, afterFiles: [], fallback: [] };
+    return { beforeFiles: [...aliases, ...beforeFiles], afterFiles: [], fallback: [] };
   },
   async headers() {
     return [
@@ -192,8 +198,6 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // English has one canonical root. Russian is served at its own /ru URL.
-      { source: "/en", destination: "/en/my-coach", permanent: true },
       // Old campaign/CTA links should always reach the public tool or cabinet.
       { source: "/:locale(en|ru|es)/cabinet", destination: "/:locale/client", permanent: true },
       { source: "/:locale(en|ru|es)/review", destination: "/:locale/services/free-situation-review", permanent: true },

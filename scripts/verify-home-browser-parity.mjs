@@ -50,14 +50,31 @@ async function sample(stage, locale, pass) {
   try {
     const response = await page.goto(origins[stage] + locales[locale], {waitUntil: 'domcontentloaded', timeout: 45000});
     assert.equal(response.status(), 200);
+    assert.equal(page.url(), origins[stage] + locales[locale]);
+    assert.equal(await page.locator('[data-my-coach-catalog]').getAttribute('lang'), locale);
     await page.locator('[data-my-coach-catalog]').waitFor({timeout: 45000});
-    await page.waitForFunction(() => [...document.querySelectorAll('link[data-home-full-style]')].every(l => !l.disabled && l.media !== 'print' && l.sheet), {timeout: 30000});
+    await page.waitForFunction(() => [...document.querySelectorAll('link[data-home-full-style]')].every(l => !l.disabled && l.media !== 'print' && l.sheet), undefined, {timeout: 30000});
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForFunction(() => [...document.images].filter(i => {const r=i.getBoundingClientRect(); return r.width && r.height && r.top < innerHeight && r.bottom > 0;}).every(i => i.complete && i.naturalWidth > 0), {timeout: 30000});
+    // A horizontally clipped rail image can remain lazy. Wait for the actual
+    // viewport, and retain broken-image evidence instead of losing screenshots.
+    await page.waitForFunction(() => [...document.images].every(img => {
+      const r = img.getBoundingClientRect();
+      return !r.width || !r.height || r.right <= 0 || r.left >= innerWidth ||
+        r.bottom <= 0 || r.top >= innerHeight || img.complete;
+    }), undefined, {timeout: 30000});
     await pause(1200);
     const metrics = await page.evaluate(() => {
       const nav=performance.getEntriesByType('navigation')[0];
-      return {...window.__hhPerf, loadMs: nav?.loadEventEnd || null, fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null, portrait:document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img')?.getAttribute('src')};
+      const brokenVisibleImages = [...document.images].filter(img => {
+        const r = img.getBoundingClientRect();
+        return r.width && r.height && r.left < innerWidth && r.right > 0 && r.top < innerHeight && r.bottom > 0 && !img.naturalWidth;
+      }).map(img => img.currentSrc || img.src);
+      const cta = document.querySelector('[data-my-coach-hero-start]');
+      const r = cta?.getBoundingClientRect();
+      const ctaVisible = Boolean(r?.width && r?.height && cta.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)));
+      return {...window.__hhPerf, path:location.pathname, brokenVisibleImages, ctaVisible,
+        loadMs: nav?.loadEventEnd || null, fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,
+        portrait:document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img')?.getAttribute('src')};
     });
     assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.nextHopProtocol), 'h2');
     // Keep the natural screenshot as evidence. Then apply exactly the same
@@ -73,11 +90,16 @@ async function sample(stage, locale, pass) {
     await page.evaluate(() => document.fonts.ready);
     await frame();
     const image = await page.screenshot({...options,path:join(out,prefix+'.png')});
-    // Exercise the already hydrated composer without submitting or contacting any service.
-    const input = page.locator('[data-my-coach-catalog] input[type="search"]').first();
-    await input.fill('Local CSS audit');
-    assert.equal(await input.inputValue(),'Local CSS audit');
+    // Typing alone also works without React. Require the actual catalog
+    // result list to change and restore on both builds after their captures.
+    const cards = page.locator('[data-my-coach-card]');
+    const cardCount = await cards.count();
+    assert.ok(cardCount > 1, 'Expected the public coach directory');
+    const input = page.locator('[data-my-coach-catalog] input[type="search"]');
+    await input.fill('zzzz-unmatched-visual-audit');
+    await page.waitForFunction(() => !document.querySelector('[data-my-coach-card]'), undefined, {timeout: 5000});
     await input.fill('');
+    await page.waitForFunction(count => document.querySelectorAll('[data-my-coach-card]').length === count, cardCount, {timeout: 5000});
     const report = {stage,locale,pass,...metrics,errors:[...errors],cssRequests:Object.fromEntries(cssRequests),duplicateCssRequests:[...cssRequests].filter(([,count])=>count>1).map(([url,count])=>({url,count}))};
     reports.push(report);
     return {image,natural,report};
@@ -88,14 +110,14 @@ async function sample(stage, locale, pass) {
   } finally { await ctx.close(); }
 }
 async function verifyRootRedirects() {
-  const targets=[['/','/en/my-coach'],['/ru','/ru/my-coach'],['/es','/es/my-coach'],['/?lang=es','/es/my-coach']];
+  const targets=[['/','/en/my-coach'],['/ru','/ru/my-coach'],['/es','/es/my-coach'],['/?lang=es&topic=career&topic=clarity','/es/my-coach?topic=career&topic=clarity']];
   for(const [source,target] of targets){
     const ctx=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,javaScriptEnabled:false,serviceWorkers:'block'});
     try {
       const page=await ctx.newPage();
       const response=await page.goto(origins.after+source,{waitUntil:'domcontentloaded',timeout:15000});
       assert.equal(response.status(),200);
-      assert.equal(new URL(page.url()).pathname,target);
+      assert.equal(page.url(),origins.after+target);
       assert.equal(await page.locator('[data-my-coach-catalog] h1').count(),1);
     } finally {await ctx.close();}
   }
@@ -164,17 +186,48 @@ async function verifyCoachColdEntry() {
   const ctx=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,
     serviceWorkers:'block',reducedMotion:'no-preference'});
   try {
-    const page=await ctx.newPage(),requests=[];
-      page.on('request',r=>{if(/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url()))requests.push(r.url());});
+    const page=await ctx.newPage(),requests=[],responses=new Map();
+    page.on('request',r=>{if(/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url()))requests.push(r.url());});
+    page.on('response', r => {
+      if (/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url())) responses.set(r.url(), r);
+    });
     const response=await page.goto(origins.after+locales.en,{waitUntil:'domcontentloaded',timeout:30000});
     assert.equal(response.status(),200);
     const hero=page.locator('[data-my-coach-hero] [data-coach-motion-context="hero"]');
     await hero.locator('img').waitFor({state:'visible',timeout:3000});
-    await page.locator('[data-my-coach-rail] button[aria-pressed="true"]').click();
-    await hero.locator('video').first().waitFor({state:'attached',timeout:8000});
-    await page.waitForFunction(()=>document.querySelector('[data-my-coach-hero] video')?.currentSrc||document.querySelector('[data-my-coach-hero] video')?.getAttribute('src'),{},{timeout:8000});
-    assert.ok(requests.length>0,'MP4 request should start only after persona selection');
-    console.log(JSON.stringify({check:'my-coach-tap-only',afterTapMp4Requests:requests.length}));
+    // A hydrated, foreground visit with JS and motion enabled must remain
+    // quiet. Changing directory mode is an interaction, not a persona tap.
+    const aiMode = page.locator('[data-my-coach-landing-mode="ai"]');
+    await aiMode.click();
+    await page.waitForFunction(() => document.querySelector('[data-my-coach-landing-mode="ai"]')?.getAttribute('aria-pressed') === 'true');
+    await pause(1500);
+    assert.equal(requests.length, 0, 'MP4 downloaded during cold interactive entry');
+    assert.equal(await page.locator('[data-my-coach-catalog] video').count(), 0);
+
+    const rail = page.locator('[data-my-coach-rail] button');
+    const personas = await rail.locator('[data-persona]').evaluateAll(items => items.map(item => item.dataset.persona));
+    assert.ok(personas.includes('mira') && new Set(personas).size === personas.length);
+    for (const [index, id] of personas.entries()) {
+      await rail.nth(index).click();
+      const selectedHero = page.locator('[data-my-coach-hero="' + id + '"]');
+      await selectedHero.scrollIntoViewIfNeeded();
+      if (id === 'caesar') {
+        // Caesar currently has an approved static portrait and no released video.
+        assert.equal(await selectedHero.locator('video').count(), 0);
+        continue;
+      }
+      const video = selectedHero.locator('video[src]').first();
+      await video.waitFor({state:'attached',timeout:10000});
+      const src = new URL(await video.getAttribute('src'),origins.after).href;
+      await page.waitForFunction(url => [...document.querySelectorAll('[data-my-coach-hero] video')].some(v =>
+        v.currentSrc === url && v.readyState >= 1 && v.videoWidth > 0 && v.videoHeight > 0),
+        src, {timeout:15000});
+      assert.ok(requests.includes(src), id + ': selected hero MP4 must be requested');
+      const mediaResponse = responses.get(src);
+      assert.ok(mediaResponse && [200,206].includes(mediaResponse.status()), id + ': playable MP4 response required');
+      assert.match(mediaResponse.headers()['content-type'] || '', /^video\//i);
+      console.log(JSON.stringify({check:'my-coach-tap-only',persona:id,src}));
+    }
   } finally {await ctx.close();}
 }
 
@@ -189,12 +242,13 @@ try {
     const identical=Boolean(before.image && after.image && before.image.equals(after.image));
     const naturalIdentical=Boolean(before.natural && after.natural && before.natural.equals(after.natural));
     const clean=[before.report,after.report].every(r=>!r.error && r.errors.length===0 && r.csp.length===0 && Number.isFinite(r.lcp?.ms));
+    const visualReady = [before.report,after.report].every(r => r.ctaVisible && r.brokenVisibleImages?.length === 0);
     const localTargets=clean && after.report.lcp.ms < 2500 && after.report.cls < 0.1;
-    pairs.push({locale,pass,identical,naturalIdentical,clean,localTargets});
+    pairs.push({locale,pass,identical,naturalIdentical,clean,visualReady,localTargets});
     console.log(JSON.stringify({locale,pass,identical,naturalIdentical,clean,localTargets,beforeLcp:before.report.lcp?.ms,afterLcp:after.report.lcp?.ms,duplicateCssRequests:after.report.duplicateCssRequests}));
   }
 } finally {
   await browser.close();
   await writeFile(join(out,'applied-slow4g-browser.json'),JSON.stringify({method:'CDP applied 150 ms / 1.6 Mbit/s / 4x CPU over HTTPS/HTTP2; 390x844 mobile; two fresh runs per locale and build; natural and exact standardized-redraw captures',reports,pairs},null,2));
 }
-assert.ok(pairs.length===6 && pairs.every(x=>x.identical && x.clean && x.localTargets),'Exact standardized visual/hydration and applied slow-4G targets have not passed');
+assert.ok(pairs.length===6 && pairs.every(x=>x.naturalIdentical && x.identical && x.clean && x.visualReady && x.localTargets),'Exact natural and standardized screenshots, hydration and applied slow-4G targets must pass');

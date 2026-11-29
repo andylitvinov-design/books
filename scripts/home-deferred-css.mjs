@@ -35,7 +35,7 @@ export function restoreHomeStyles() {
   function ready() {
     // The fallback also covers a slow/broken image and background tabs.
     fallback = setTimeout(start, 1200);
-    const portrait = document.querySelector('[data-home-ali-persona] > img');
+    const portrait = document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img');
     if (portrait && typeof portrait.decode === 'function') {
       portrait.decode().then(() => afterPaint(start), () => afterPaint(start));
     } else afterPaint(start);

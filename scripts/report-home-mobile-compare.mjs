@@ -87,11 +87,6 @@ async function main() {
     }
     pages[locale] = { beforeRuns: results.before, afterRuns: results.after,
       summary: summarizePair(results.before, results.after) };
-    const targets = pages[locale].summary.mobileTargets;
-    assert.ok(targets.performance90, locale + ": mobile Performance must be >= 90");
-    assert.ok(targets.fcpUnder1800, locale + ": mobile FCP must be < 1800 ms");
-    assert.ok(targets.lcpUnder2500, locale + ": mobile LCP must be < 2500 ms");
-    assert.ok(targets.clsUnder01, locale + ": mobile CLS must be < 0.1");
   }
   const output = {
     measuredAt: new Date().toISOString(), method: "Lighthouse 13.6 simulated slow-4G mobile, two runs on local Next production builds using identical " + transport + " transport, same runner and Chrome",
@@ -115,6 +110,10 @@ async function main() {
     "No paid Vercel previews, synthetic forms, payments or private routes were used.");
   console.log(table.join("\n"));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, table.join("\n") + "\n");
+  const missed = Object.entries(pages).flatMap(([locale, {summary}]) =>
+    Object.entries(summary.mobileTargets).filter(([, passed]) => !passed)
+      .map(([metric]) => locale + ": " + metric));
+  assert.equal(missed.length, 0, "Mobile targets missed: " + missed.join(", "));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -241,11 +241,14 @@ jobs:
               done
             done
           done
-          HH_HOME_AUDIT_TRANSPORT=h2 node scripts/report-home-mobile-compare.mjs artifacts/home-perf
+          # Save both independent gate results even if simulated targets are missed.
+          lighthouse_status=0
+          HH_HOME_AUDIT_TRANSPORT=h2 node scripts/report-home-mobile-compare.mjs artifacts/home-perf || lighthouse_status=$?
           # Separate applied network/CPU throttling, not a replacement for PSI.
           npm install --prefix "$RUNNER_TEMP/hh-home-browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.63.0
           HH_PLAYWRIGHT_MODULE="$RUNNER_TEMP/hh-home-browser/node_modules/playwright/index.mjs" \
             node scripts/verify-home-browser-parity.mjs artifacts/home-perf
+          exit "$lighthouse_status"
       - name: Save matched slow-4G evidence for first-screen release review
         if: always() && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')
         uses: actions/upload-artifact@v4

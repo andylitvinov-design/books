@@ -7,6 +7,7 @@ import { createServer } from 'node:https'
 import { mkdirSync, readFileSync, writeFileSync, createWriteStream } from 'node:fs'
 import { promisify } from 'node:util'
 import {classifyIsolatedVideoRedisCommand} from './helpers/isolate-video-redis-command.mjs'
+import {verifyMyCoachEntry} from './helpers/verify-my-coach-entry.mjs'
 import { chromium, expect } from '@playwright/test'
 import { verifyAboutTestimonials } from './verify-about-testimonials-browser.mjs'
 import {assertMessengerOnlyCapture} from './helpers/messenger-only-contract.mjs'
@@ -172,28 +173,12 @@ try {
     await expect(block.locator('iframe')).toHaveAttribute('src', new RegExp(`^https://www\\.youtube-nocookie\\.com/embed/${youtubeId}\\?`), { timeout: 10000 })
     await expect(block.locator('iframe')).toHaveAttribute('data-video-playback', 'youtube')
   }
-  for (const [entry, canonical] of [
-    ['/?full=1', '/en/my-coach?full=1'],
-    ['/ru?full=1', '/ru/my-coach?full=1'],
-  ]) {
-    await navigate(entry)
-    await expect(page).toHaveURL(origin + canonical)
-    // The public entry was deliberately consolidated to My Coach. The
-    // legacy home intro/presentation must not leak into this canonical page;
-    // their approved source records remain available in the video manager.
-    await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
-    await expect(page.locator('[data-video-slot="home-presentation"]')).toHaveCount(0)
-    const catalog = page.locator('[data-my-coach-catalog]')
-    await expect(catalog).toHaveCount(1)
-    await expect(catalog.locator('h1#my-coach-heading')).toHaveCount(1)
-    await expect(catalog.locator('[data-my-coach-hero]')).toBeVisible()
-    await expect(catalog.locator('[data-my-coach-hero-start]')).toBeVisible()
-    await expect(catalog.locator('[data-my-coach-rail]')).toBeVisible()
-    // The separate Services videos are exercised above, when a visitor opens
-    // the relevant information panels. Do not require the retired Home player
-    // to be mounted on the canonical My Coach route.
+  for (const locale of ['en', 'ru', 'es']) {
+    const entry = locale === 'en' ? '/' : '/' + locale
+    await navigate(entry + '?full=1')
+    await verifyMyCoachEntry(page, expect, origin + '/' + locale + '/my-coach?full=1', locale)
   }
-  pass(`${live ? 'Production' : 'Local'}: canonical My Coach entry and non-duplicated home video slots verified`)
+  pass(`${live ? 'Production' : 'Local'}: canonical My Coach entry, selected poster and deferred media in all locales`)
 
   // Regressions reported by the owner: the Services videos were buried inside
   // Approved 10x3 Services catalogue: the legacy intro and video gallery remain

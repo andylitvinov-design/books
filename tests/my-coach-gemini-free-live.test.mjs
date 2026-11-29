@@ -218,18 +218,18 @@ test('discarded speaker frames cannot repopulate captions or create a completed 
  const source=load('components/my-coach-gemini-live.jsx')
  const src=source.slice(source.indexOf('  function handleAudio('),source.indexOf('  function capture('))
  const interim=[],final=[],heardUser=[],pcm=[]
- const r={ready:true,ended:false,inputText:'',outputText:'',
+ const r={ready:true,ended:false,inputText:'',outputText:'',inputEvidence:{sentAt:Date.now()},
   audioGate:new GeminiLiveBargeGate(),bargeDetector:{userActive:false},
   player:{playing:false,append:value=>{pcm.push(value);return true}}}
  const wrapper=runInNewContext(src+'\nhandleAudio',{
   readGeminiLiveServerMessage:frame=>frame,phaseChange:()=>{},deliverReviewedMemory:()=>{},
-  appendGeminiLiveTranscript,
+  appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
   queueLivePart:(_r,value)=>{pcm.push(value);return 'queued'},
   finishAudibleTurn:state=>{
     if(!state.player.playing&&state.outputText){final.push(state.outputText);state.outputText=''}
   },
   propsRef:{current:{onOutputInterim:value=>interim.push(value)}},
-  commitInput:state=>{heardUser.push(state.inputText);state.inputText=''},
+  commitInput:state=>{heardUser.push(state.inputText);state.inputText='';state.inputEvidence=null},
   commitOutput:state=>{if(state.outputText)final.push(state.outputText);state.outputText=''},
  },{timeout:1000})
  r.audioGate.interrupt()
@@ -670,9 +670,9 @@ test('Director guidance and consented references never interrupt human speech; r
 
 test('catalog session entries load a new document with the session voice policy',()=>{
  const catalog=load('components/my-coach-catalog.jsx')
- const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*href=\{(?:startHref|clarityCoachHref\(coachSessionHref\(lang, persona\.id, normalizeCoachSettings\(persona\.id\)\),clarityDay,courseRunId\))\}[^<>]*>/g)]
+ const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*href=\{(?:startHref|withCourse\(coachSessionHref\(lang, persona\.id, normalizeCoachSettings\(persona\.id\)\)\))\}[^<>]*>/g)]
  assert.equal(entryTags.length,5,'Mira or alternate hero Talk, plan, persona card and legacy Start use the shared auth gate')
- assert.ok(catalog.includes('const startHref = clarityCoachHref(coachSessionHref(lang, selected.id, safeSettings, safeMethod),clarityDay,courseRunId)'))
+ assert.ok(catalog.includes('const startHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))'))
  for(const [tag] of entryTags)assert.doesNotMatch(tag,/prefetch/)
  const gate=load('components/my-coach-express-start.jsx')
  assert.match(gate,/<a \{\.\.\.buttonProps\}[^>]*href=\{target\} onClick=\{start\}/)
@@ -857,4 +857,83 @@ test('Clarity mint keeps the persisted expiry and never retries ambiguous issuan
  await assert.rejects(issueGeminiFreeLiveToken(config,input,{now,clarityLease:lease,fetcher:async()=>{attempts++;return {ok:false,status:503}},pause:async()=>{pauses++}}),/PROVIDER_UNAVAILABLE/)
  assert.equal(attempts,1)
  assert.equal(pauses,0)
+})
+
+
+import {inspectScenarioDrift,appendScenarioDriftGuidance} from '../lib/coaching/coach-scenario-drift.mjs'
+test('advisory drift checks repeated questions and overload in EN RU ES without storing words or overriding boundaries',()=>{
+ for(const [q,a,multi] of [['What matters most to you?','I want more time with family.','What matters today? What will you do tomorrow?'],['Что для вас сейчас важно?','Я хочу больше времени для семьи.','Что для вас важно? Что вы сделаете завтра?'],['¿Qué es importante para ti?','Quiero tener más tiempo para mi familia.','¿Qué importa hoy? ¿Qué harás mañana?']]){
+  const turns=[{role:'assistant',content:q},{role:'user',content:a},{role:'assistant',content:q}]
+  const input={turns,conversationAct:'substantive_reply',previousAct:'substantive_reply'}
+  const review=inspectScenarioDrift(input)
+  assert.deepEqual(review.codes,['possible_repeated_question'])
+  assert.equal(review.authority,'advisory_only')
+  assert.ok(!JSON.stringify(review).includes(a))
+  for(const act of ["greeting","topic_shift","correction","question_to_coach","clarification_request","gratitude","negation","uncertainty","hesitation","option_reference","affirmation"])assert.deepEqual(inspectScenarioDrift({...input,conversationAct:act}).codes,[])
+  assert.deepEqual(inspectScenarioDrift({...input,previousAct:'negation'}).codes,[])
+  assert.deepEqual(inspectScenarioDrift({...input,turns:[...turns.slice(0,-1),{...turns.at(-1),interrupted:true}]}).codes,[])
+  assert.deepEqual(inspectScenarioDrift({...input,turns:[...turns.slice(0,-1),{role:'assistant',content:multi}],exitOffer:true}).codes,['possible_unsolicited_exit','question_overload'])
+  assert.match(appendScenarioDriftGuidance('Mandatory course cue.',review),/avoid repeating/)
+  assert.equal(appendScenarioDriftGuidance('x'.repeat(620),review),'x'.repeat(620))
+  assert.match(appendScenarioDriftGuidance('Mandatory course cue.',review),/^Mandatory course cue\./)
+ }
+ assert.match(load('lib/coaching/gemini-live-free.mjs'),/appendScenarioDriftGuidance\(opening\.completed/)
+})
+
+test('traffic light reports unknown, green, yellow and red without inventing coverage or overriding safety',()=>{
+ for(const [q,a,other,multi] of [
+  ['What matters most to you?','I want more time with family.','How would that change your day?','What matters today? What will you do tomorrow?'],
+  ['Что для вас сейчас важно?','Я хочу больше времени для семьи.','Как изменится ваш обычный день?','Что важно сегодня? Что вы сделаете завтра?'],
+  ['¿Qué es importante para ti?','Quiero tener más tiempo para mi familia.','¿Cómo cambiaría tu día?','¿Qué importa hoy? ¿Qué harás mañana?']
+ ]){
+  const coach=content=>({role:'assistant',content}),user=content=>({role:'user',content})
+  const turns=[coach(q),user(a),coach(q)],input={turns,conversationAct:'substantive_reply',previousAct:'substantive_reply'}
+  const inspect=overrides=>inspectScenarioDrift({...input,...overrides})
+  assert.equal(inspect({}).signal,'yellow')
+  assert.equal(inspect({turns:[coach(q),user(a),coach(other)]}).signal,'green')
+  assert.equal(inspect({conversationAct:'question_to_coach'}).signal,'unknown')
+  assert.equal(inspect({turns:[]}).signal,'unknown')
+  assert.equal(inspect({turns:[coach(q),user(a),{...coach(q),interrupted:true}]}).signal,'unknown')
+  assert.equal(inspect({turns:[coach(q),user(a),coach(multi)],exitOffer:true}).signal,'red')
+  const repeated=[coach(q),user(a),coach(q),user(a),coach(q)]
+  assert.equal(inspect({turns:repeated}).signal,'yellow')
+  const urgent=inspect({turns:repeated,persistentRepeatEligible:true})
+  assert.equal(urgent.signal,'red')
+  assert.equal(urgent.persistentRepeat,true)
+  assert.match(appendScenarioDriftGuidance('Mandatory step.',urgent),/RED drift: gently return/)
+  assert.match(appendScenarioDriftGuidance('Mandatory step.',inspect({})),/YELLOW drift: gently return/)
+  assert.equal(appendScenarioDriftGuidance('x'.repeat(620),urgent),'x'.repeat(620))
+  assert.equal(appendScenarioDriftGuidance('Mandatory step.',inspect({conversationAct:'negation'})),'Mandatory step.')
+  assert.ok(!JSON.stringify(urgent).includes(a))
+ }
+ const {voiceName,...checkpoint}=start
+ const result=geminiFreeLiveCheckpoint({...checkpoint,message:'Здравствуйте.',turns:[]})
+ assert.equal(result.scenarioSignal.signal,'unknown')
+ assert.equal(result.scenarioSignal.authority,'advisory_only')
+ assert.match(load('lib/coaching/gemini-live-free.mjs'),/scenarioSignal:drift/)
+})
+
+test('off-stage question is a high-priority red signal and permitted course questions are not flagged',()=>{
+ for(const [locale,question] of [['en','What will you do tomorrow?'],['ru','Что вы сделаете завтра?'],['es','¿Qué harás mañana?']]){
+  const turns=[{role:'assistant',content:'What matters most to you?'},{role:'user',content:'I want more time for family.'},{role:'assistant',content:question}]
+  const result=inspectScenarioDrift({turns,conversationAct:'substantive_reply',previousAct:'substantive_reply',offStageQuestion:true})
+  assert.equal(result.signal,'red')
+  assert.ok(result.codes.includes('possible_off_stage_question'))
+  assert.match(appendScenarioDriftGuidance('Mandatory step.',result),/RED drift/)
+ }
+ const direct=inspectScenarioDrift({turns:[],conversationAct:'question_to_coach',previousAct:'substantive_reply',offStageQuestion:true})
+ assert.equal(direct.signal,'unknown')
+})
+
+test('Gemini Live has one compact Director-led coaching hierarchy and practical one-question method discipline',()=>{
+ const liveSource=load('lib/coaching/gemini-live-free.mjs')
+ assert.match(liveSource,/LIVE DIRECTOR CONTROL — one coach, one next move/)
+ assert.match(liveSource,/latest valid APPLICATION DIRECTOR CHECKPOINT is the single current steering instruction/)
+ assert.match(liveSource,/ask at most ONE relevant, non-repeated open question/)
+ assert.match(liveSource,/YELLOW, reconnect gently/)
+ assert.match(liveSource,/RED, make the repair the priority/)
+ assert.match(liveSource,/UNKNOWN means do not assume the previous turn was checked/)
+ assert.match(liveSource,/Never announce traffic-light colors/)
+ assert.match(liveSource,/client-led topic change may require a fresh agreement/)
+ assert.match(liveSource,/no model invocation, second fee, DB transcript/)
 })

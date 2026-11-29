@@ -1,3 +1,4 @@
+import {greetingRunPage} from '../lib/coaching/greeting-course-runs.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createClarityRun,beginFreeClarityRun,advanceClarityRun,clarityRunSummary,clarityRunNotes,clarityRunScopeTag,validateClarityRun,clarityRunTranscript,clarityRunResumeMetadata,clarityRunReviewPatch,expireClarityRunObservation,assertClarityCredentialEvent} from '../lib/coaching/clarity-course-runs.mjs'
@@ -341,4 +342,31 @@ test('bound day eligibility requires reviewed prior protocols and rejects a pree
 
  const draftsSource=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  assert.match(draftsSource,/courseRunId&&!cursor&&!hasMore&&drafts.length===0\?await readClarityBoundStart/)
+})
+
+const uuid=n=>'b1074911-5534-41eb-a3c1-'+String(n).padStart(12,'0')
+function run(ordinal,elapsed=[300000,0,0]){
+ const days=elapsed.map((elapsedMs,i)=>({day:i+1,protocolId:uuid(ordinal*4+i+1),elapsedMs,remainingMs:1200000-elapsedMs,status:elapsedMs===1200000?'time_limit':elapsedMs?'paused':'not_started'}))
+ const currentDay=days.find(d=>d.status!=='time_limit')?.day??null
+ return {id:uuid(ordinal*4),ordinal,access:ordinal===1?'free':'paid',status:currentDay?'in_progress':'completed',days,currentDay,totalElapsedMs:elapsed.reduce((a,b)=>a+b)}
+}
+const page=(...runs)=>({runs,hasMore:false,nextCursor:null})
+test('one enrollment with five elapsed minutes has 8% total and 25% on its own day',()=>{
+ const [card]=greetingRunPage(page(run(1))).cards
+ assert.equal(card.percent,8);assert.deepEqual(card.days.map(d=>d.percent),[25,0,0]);assert.equal(card.elapsedMs,300000);assert.equal(card.targetMs,3600000)
+ assert.equal(card.id,uuid(4));assert.deepEqual(card.days.map(d=>d.protocolId),[uuid(5),uuid(6),uuid(7)])
+})
+test('empty account is empty; enrollment history separates completed and active runs even for the same coach',()=>{
+ assert.deepEqual(greetingRunPage(page()),{cards:[],nextCursor:null})
+ const cards=greetingRunPage(page(run(3),run(2,[1200000,1200000,1200000]),run(1,[1200000,600000,0]))).cards
+ assert.deepEqual(cards.map(c=>[c.ordinal,c.complete,c.percent]),[[3,false,8],[2,true,100],[1,false,50]])
+})
+test('invalid clock, shared logical day or run ID, improperly ordered pages and forged cursors fail closed',()=>{
+ assert.equal(greetingRunPage(page(run(1,[0,100,0]))),null)
+ const cross=run(1);cross.days[0].protocolId=run(2).days[0].protocolId
+ assert.equal(greetingRunPage(page(run(2),cross)),null);assert.equal(greetingRunPage(page(run(2),run(2))),null)
+ assert.equal(greetingRunPage(page(run(1),run(2))),null);assert.equal(greetingRunPage(page(run(3)),3),null)
+ assert.equal(greetingRunPage({...page(run(2)),hasMore:true,nextCursor:4}),null)
+ const first=Array.from({length:20},(_,i)=>run(23-i));assert.equal(greetingRunPage({runs:first,hasMore:true,nextCursor:4}).nextCursor,4)
+ assert.equal(greetingRunPage(page({...run(1),totalElapsedMs:9})),null)
 })

@@ -11,8 +11,10 @@ test("the root and all locale entry routes lead to the canonical My Coach page",
   assert.match(es,/redirect\("\/es\/my-coach"\)/);
   const middleware=read("middleware.ts");
   assert.match(middleware,/rootLocale/);
-  assert.match(middleware,/my-coach/);
-  assert.match(read("next.config.ts"),/source: "\/en", destination: "\/en\/my-coach"/);
+  assert.ok(middleware.includes("headers.set('x-hh-home-entry-locale', locale)"));
+  assert.ok(read("next.config.ts").includes('destination: "/hh-home-entry/:entrylocale"'));
+  assert.match(middleware,/\["GET", "HEAD"\]\.includes\(request.method\)/);
+  assert.doesNotMatch(read("next.config.ts"),/source: "\/en", destination: "\/en\/my-coach"/);
 });
 
 test("the real selected-coach page is SSR visible with one H1 and the approved poster", () => {

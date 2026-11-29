@@ -9,10 +9,53 @@ const origin=process.env.HH_PUBLIC_QA_ORIGIN||'http://127.0.0.1:3100'
 if(!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin))throw Error('Use isolated local server')
 const out='artifacts/coaching-mobile/program-comparison'
 await mkdir(out,{recursive:true})
+const railNames = {
+ en: {mira:'Mira', max:'Max', sofia:'Sofia', alex:'Alex', merlin:'Merlin', harry:'Harry', genie:'Samir', caesar:'Caesar'},
+ ru: {mira:'Мира', max:'Макс', sofia:'София', alex:'Алекс', merlin:'Мерлин', harry:'Гарри', genie:'Самир', caesar:'Цезарь'},
+ es: {mira:'Mira', max:'Max', sofia:'Sofía', alex:'Alex', merlin:'Merlín', harry:'Harry', genie:'Samir', caesar:'César'},
+}
+
+async function verifyCoachPicker(page, lang) {
+ const rail = page.locator('[data-my-coach-rail]')
+ const choices = rail.getByRole('button')
+ assert.equal(await choices.count(), Object.keys(railNames[lang]).length)
+ const visible = await rail.evaluate(row => {
+  const frame = row.getBoundingClientRect()
+  return [...row.querySelectorAll('button')].filter(button => {
+   const card = button.getBoundingClientRect()
+   return card.left >= Math.max(0, frame.left) - 1 && card.right <= Math.min(innerWidth, frame.right) + 1
+  }).map(button => {
+   const box = button.getBoundingClientRect()
+   const photo = button.querySelector('img').getBoundingClientRect()
+   const label = document.createRange()
+   label.selectNodeContents(button.querySelector('strong'))
+   const text = label.getBoundingClientRect()
+   return {name:button.innerText.trim(), top:box.top, width:box.width, height:box.height,
+    photoVisible:photo.width > 0 && photo.height > 0 && photo.top >= box.top - 1,
+    captionFits:text.left >= box.left - 1 && text.right <= box.right + 1 &&
+     text.top >= photo.bottom - 1 && text.bottom <= box.bottom + 1}
+  })
+ })
+ const firstSix = (await choices.allInnerTexts()).slice(0, 6).map(name => name.trim())
+ assert.deepEqual(visible.map(card => card.name), firstSix, 'Six complete cards are visible before swiping')
+ for (const card of visible) {
+  assert.ok(Math.abs(card.top - visible[0].top) <= 1 && card.width >= 44 && card.height >= 44 &&
+   card.photoVisible && card.captionFits, 'Complete portrait, caption and 44px touch target: ' + JSON.stringify(card))
+ }
+ for (const [id, name] of Object.entries(railNames[lang])) {
+  const choice = rail.getByRole('button', {name, exact:true})
+  assert.equal((await choice.innerText()).trim(), name)
+  await choice.click()
+  await page.locator('[data-my-coach-hero="' + id + '"] [data-my-coach-hero-start="' + id + '"]').waitFor()
+  assert.equal(await choice.getAttribute('aria-pressed'), 'true')
+  assert.equal(await rail.locator('button[aria-pressed="true"]').count(), 1)
+ }
+}
+
 for(const engine of [chromium,webkit]){
  const browser=await engine.launch()
  try{
-  for(const [lang,width,height] of [['en',320,660],['en',390,660],['en',390,844],['ru',390,844],['es',430,700]]){
+  for(const [lang,width,height] of [['ru',320,568],['en',320,660],['en',390,660],['en',390,844],['ru',390,844],['es',430,700]]){
    const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'})
    try{
     const page=await ctx.newPage()
@@ -22,6 +65,7 @@ for(const engine of [chromium,webkit]){
     const landingFilters=page.locator('[data-my-coach-landing-kind-switch]')
     const landingMode=mode=>landingFilters.locator('[data-my-coach-landing-mode="'+mode+'"]')
     await landingFilters.waitFor()
+    await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
     assert.equal(await landingMode('all').getAttribute('aria-pressed'),'true')
     assert.ok(await page.locator('header select').isVisible())
     assert.ok(await page.getByRole('button',{name:'iHelp',exact:true}).isVisible())
@@ -65,7 +109,8 @@ for(const engine of [chromium,webkit]){
     })
     assert.ok(fold.railTop>=0&&fold.railBottom<=fold.bottom+2&&fold.scrollY<=1&&fold.overflow<=1,
       'coach rail fully visible before the raised bottom dock: '+JSON.stringify(fold))
-    await page.screenshot({path:out+'/landing-'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})
+    await page.screenshot({path:out+'/landing-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
+    await verifyCoachPicker(page,lang)
     await page.locator('[data-my-coach-program-details]').click()
     await page.waitForURL('**/'+lang+'/my-coach/programs')
     const cards=page.locator('[data-coach-comparison-program]')
@@ -141,9 +186,30 @@ for(const engine of [chromium,webkit]){
     const pcm=Buffer.alloc(44+4*8000*2)
     pcm.write('RIFF',0);pcm.writeUInt32LE(pcm.length-8,4);pcm.write('WAVEfmt ',8);pcm.writeUInt32LE(16,16);pcm.writeUInt16LE(1,20);pcm.writeUInt16LE(1,22);pcm.writeUInt32LE(8000,24);pcm.writeUInt32LE(16000,28);pcm.writeUInt16LE(2,32);pcm.writeUInt16LE(16,34);pcm.write('data',36);pcm.writeUInt32LE(pcm.length-44,40)
     await page.route('**/api/coaching/intro/**',route=>route.fulfill({status:200,contentType:'audio/wav',body:pcm}))
-    await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin',{waitUntil:'domcontentloaded'})
+    // Hold the application scripts so the real server-rendered first frame is observable.
+    let releaseScripts
+    const scriptsReady = new Promise(resolve => { releaseScripts = resolve })
+    const chunkPattern = '**/_next/static/chunks/**'
+    const holdScripts = async route => {
+      if (route.request().resourceType() === 'script') await scriptsReady
+      await route.continue()
+    }
+    await page.route(chunkPattern, holdScripts)
     const gate=page.locator('[data-my-coach-greeting-gate]')
+    const play=gate.locator('[data-coach-greeting-play]')
+    try {
+      await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin',{waitUntil:'commit'})
+      await play.waitFor({state:'attached'})
+      assert.ok(await play.isDisabled(), 'Server-rendered Play must not discard an early tap')
+      assert.ok((await play.textContent()).trim(), 'Show a loading label until Play is ready')
+      assert.ok(await gate.locator('[data-coach-greeting-replay]').isDisabled())
+      assert.ok(await gate.locator('[data-coach-greeting-player] button').first().isDisabled())
+    } finally {
+      releaseScripts()
+      await page.unroute(chunkPattern,holdScripts)
+    }
     await gate.waitFor()
+    await page.waitForFunction(() => document.querySelector('[data-coach-greeting-play]')?.disabled === false)
     assert.equal(await gate.getAttribute('data-greeting-phase'),'preview')
     assert.equal(await gate.locator('[data-coach-greeting-live-start]').count(),0)
     assert.ok(await gate.locator('[data-coach-greeting-tiles]').isVisible())

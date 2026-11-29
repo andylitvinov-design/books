@@ -20,7 +20,7 @@ const results = [];
 const media = new Set();
 const routes = [
   ['/en/my-coach', 'en'], ['/ru/my-coach', 'ru'], ['/es/my-coach', 'es'],
-  ...['about', 'services', 'homeopathy', 'books', 'client'].flatMap(section => ['en', 'ru', 'es'].map(locale => [`/${locale}/${section}`, locale])),
+  ...['about', 'services', 'services?assist=quiz', 'homeopathy', 'books', 'client'].flatMap(section => ['en', 'ru', 'es'].map(locale => [`/${locale}/${section}`, locale])),
   ['/books/maya-tradition', 'en'], ['/books/maya-tradition?lang=ru', 'ru'],
 ];
 const volumes = ['maya-egregor-gods', 'maya-calendar', 'maya-exorcism', 'maya-mysteries'];
@@ -322,7 +322,7 @@ async function exercise(engine, browserType, width) {
         // Use document readiness, then the existing full hydration, lifecycle,
         // CSP, image-decoding and pending-request assertions below. No silent pass.
         const response = await page.goto(origin + path, {
-          waitUntil: path.endsWith('/services') ? 'domcontentloaded' : 'networkidle',
+          waitUntil: (path.endsWith('/services') || path.endsWith('/services?assist=quiz')) ? 'domcontentloaded' : 'networkidle',
           timeout: 35000,
         });
         console.info('[release-reaudit] navigated ' + engine + '/' + width + ': ' + path);
@@ -330,8 +330,13 @@ async function exercise(engine, browserType, width) {
         await page.locator('main').first().waitFor();
         await settlePublicDocument('before-assertions');
         if (path.endsWith('/services')) {
-          // Synthetic outage must still be handled by the actual on-screen
-          // component. No mock success and no silently hidden API failure.
+          // The owner-approved default Support entry has only the program screen.
+          await expect(page.locator('main[data-support-programs-only] [data-support-program-screen] [data-profile-space-dashboard]')).toBeVisible();
+          await expect(page.locator('[data-assist-reiki-session]')).toHaveCount(0);
+        }
+        if (path.endsWith('/services?assist=quiz')) {
+          // Keep the actual compatibility route's scoped synthetic outage gate.
+          await expect(page.locator('main[data-support-programs-only]')).toHaveCount(0);
           await page.locator('[data-assist-reiki-session] [role="status"] button')
             .first().waitFor({ state: 'attached', timeout: 10000 });
         }
@@ -454,7 +459,7 @@ async function exercise(engine, browserType, width) {
       });
     }
     for (const locale of ['en', 'ru', 'es']) {
-      await check('my-coach-first-screen-session-link', { engine, width, locale }, async () => {
+      await check('my-coach-first-screen-sign-in', { engine, width, locale }, async () => {
         // Owner-selected canonical entry: test the real coach CTA, not the retired
         // dialogue-first homepage CTA. Merely opening it does not book or charge.
         const coachPage = await context.newPage();
@@ -465,17 +470,34 @@ async function exercise(engine, browserType, width) {
           const cta = catalog.locator('[data-my-coach-hero-start]');
           await expect(cta).toHaveCount(1);
           await expect(cta).toBeVisible();
-          const href = await cta.getAttribute('href');
-          assert.ok(href && href.startsWith('/' + locale + '/'), 'Coach session destination is same-origin and locale-scoped');
-          const destination = new URL(href, origin);
-          assert.equal(destination.origin, origin);
           const rect = await cta.boundingBox();
           const viewportHeight = coachPage.viewportSize().height;
           assert.ok(rect && rect.height >= 40 && rect.y >= 0 && rect.y + rect.height <= viewportHeight,
             'My Coach session start is visible in the first viewport without scrolling');
-          await cta.click();
-          await expect(coachPage).toHaveURL(destination.href, { timeout: 35000 });
-          return { coachSessionStart: true, destination: href, paymentsOrBookingsMade: false, firstScreen: true };
+          const statusUrl = origin + '/api/app/auth/status';
+          const [status] = await Promise.all([
+            coachPage.waitForResponse(response => response.url() === statusUrl && response.request().method() === 'GET'),
+            cta.click(),
+          ]);
+          const signIn = coachPage.locator('dialog[data-hh-google-join="coach"]');
+          let syntheticGuest = false;
+          if (status.status() === 503 && label === 'local') {
+            // A credential-free build must first show the real, fail-closed error.
+            assertSyntheticLoopback(origin);
+            assert.deepEqual(await status.json(), { error: 'APP_UNAVAILABLE' });
+            await expect(catalog.getByRole('alert')).toBeVisible();
+            await expect(signIn).toHaveCount(0);
+            await coachPage.route(statusUrl, route => route.request().method() === 'GET'
+              ? route.fulfill({status: 401, json: {error: 'SIGN_IN_REQUIRED'}}) : route.abort());
+            await cta.click();
+            syntheticGuest = true;
+          } else {
+            assert.equal(status.status(), 401, 'A fresh guest must be signed out');
+          }
+          await expect(signIn).toBeVisible();
+          await expect(signIn.locator('[data-hh-google-join-action]')).toBeEnabled();
+          await expect(coachPage).toHaveURL(origin + '/' + locale + '/my-coach');
+          return { guestSignInPrompt: true, syntheticGuest, firstScreen: true, sessionStarted: false };
         } finally { await coachPage.close(); }
       });
       await check('consultation-safe-handoff', { engine, width, locale }, async () => {
@@ -706,42 +728,39 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await expect(cspPage.locator('main')).toHaveClass(/services-shell/);
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe), 'same-public-document', 'Same-policy links must retain soft navigation');
-          // The unified Profile dock opens My Page. A guest must see the
-          // sign-in gate, not private account content. Exercise its real
-          // discovery link into the private CSP boundary, not an invented URL.
-          const myPageApi = origin + '/api/app/my-page';
-          const accountRead = cspPage.waitForResponse(response => response.url() === myPageApi && response.request().method() === 'GET');
-          await cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="profile"]').click();
+          // The unified dock opens My Page. The Discover link then crosses into the private cabinet.
+          const profileLink = cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="profile"]');
+          await expect(profileLink).toHaveAttribute('href', '/en/my-page');
+          await profileLink.click();
           await expect(cspPage).toHaveURL(origin + '/en/my-page');
-          await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
-          await waitForDocument();
           await expect(cspPage.locator('[data-universal-my-page]')).toBeVisible();
-          const accountResponse = await accountRead;
-          const accountError = await accountResponse.json();
-          if (label === 'local' && ['127.0.0.1', 'localhost'].includes(url.hostname) &&
-              accountResponse.status() === 503 && accountError.error === 'APP_UNAVAILABLE') {
-            // This isolated build has no private service credentials. First
-            // assert the REAL fail-closed response; only then exercise the
-            // guest UI contract with a read-only, exact-loopback 401 fixture.
-            await expect(cspPage.locator('[data-my-page-public-fallback="error"]')).toBeVisible();
-            await expect(cspPage.locator('[data-my-page-google], [data-my-page-private-feed], [data-my-page-media-library], [data-my-page-anti-stress-practices]')).toHaveCount(0);
-            const guestFixture = async route => {
-              assert.equal(route.request().url(), myPageApi);
-              assert.equal(route.request().method(), 'GET');
-              await route.fulfill({status:401, contentType:'application/json', headers:{'cache-control':'no-store'}, body:JSON.stringify({error:'SIGN_IN_REQUIRED'})});
-            };
-            await cspPage.route(myPageApi, guestFixture);
+          await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+          const myPageApi = origin + '/api/app/my-page';
+          const anonymous = await cspPage.request.get(myPageApi, { maxRedirects: 0 });
+          let myPageGuestFixtureUsed = false;
+          if (anonymous.status() === 503) {
+            // CI without account infrastructure must first prove the real API failed closed.
+            assertSyntheticLoopback(origin);
+            assert.deepEqual(await anonymous.json(), { error: 'APP_UNAVAILABLE' });
+            const unavailable = cspPage.locator('[data-my-page-public-fallback="error"]');
+            await expect(unavailable).toBeVisible();
+            await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
+            const signedOut = route => route.request().method() === 'GET'
+              ? route.fulfill({ status: 401, contentType: 'application/json', headers: { 'cache-control': 'no-store' },
+                body: JSON.stringify({ error: 'SIGN_IN_REQUIRED' }) })
+              : route.abort();
+            await cspPage.route(myPageApi, signedOut);
             try {
-              await cspPage.locator('[data-my-page-public-fallback="error"] button').click();
-              await expect(cspPage.locator('[data-my-page-public-fallback="guest"]')).toBeVisible();
-            } finally { await cspPage.unroute(myPageApi, guestFixture); }
+              await unavailable.getByRole('button', { name: 'Try again', exact: true }).click();
+              await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible();
+              myPageGuestFixtureUsed = true;
+            } finally { await cspPage.unroute(myPageApi, signedOut); }
           } else {
-            assert.equal(accountResponse.status(), 401, 'Real signed-out account request must be denied');
-            assert.equal(accountError.error, 'SIGN_IN_REQUIRED');
+            assert.equal(anonymous.status(), 401, 'Anonymous API must reject the request without redirecting');
+            assert.deepEqual(await anonymous.json(), { error: 'SIGN_IN_REQUIRED' });
           }
-          await expect(cspPage.locator('[data-my-page-public-fallback="guest"]')).toBeVisible();
-          await expect(cspPage.locator('[data-my-page-google]')).toBeVisible();
-          await expect(cspPage.locator('[data-my-page-anti-stress-practices], [data-my-page-media-library]')).toHaveCount(0);
+          await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible();
+          await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
           const discover = cspPage.locator('[data-my-page-discover]');
           await expect(discover).toHaveAttribute('href', '/en/app/portrait');
           await cspPage.evaluate(() => { window.__cspDocumentProbe = 'my-page-before-private-profile'; });
@@ -883,7 +902,7 @@ async function exercise(engine, browserType, width) {
           });
           if (readiness === 'loaded-history') assert.deepEqual(cspErrors, [], 'No page errors in the fully loaded navigation journey');
           assert.deepEqual(unexpectedErrors, [], 'No unexplained JavaScript diagnostics during CSP navigation');
-          return { interruptedDocumentProbe, pageShows, cspErrors, navigationCancellations, bfcachePersistedVerified: false, samePolicySoftNavigation: true, privatePublicReload: true, privateBottomNavigationAbsent: true, publicTestsNavigationVerified: true, visibleWordmarkExit: true, publicHomeHistoryVerified: true, tantraReload: true, backForwardVerified: true, privateIframeBlocked: true, aboutRendererAllowed: true, providerResponseStubbed: true, decodedPlaybackClaimed: false };
+          return { interruptedDocumentProbe, pageShows, cspErrors, navigationCancellations, myPageGuestFixtureUsed, bfcachePersistedVerified: false, samePolicySoftNavigation: true, privatePublicReload: true, privateBottomNavigationAbsent: true, publicTestsNavigationVerified: true, visibleWordmarkExit: true, publicHomeHistoryVerified: true, tantraReload: true, backForwardVerified: true, privateIframeBlocked: true, aboutRendererAllowed: true, providerResponseStubbed: true, decodedPlaybackClaimed: false };
         } catch (error) {
           const state = await cspPage.evaluate(() => ({ url: location.href, documentClass: document.body.dataset.cspClass, documentReady: document.readyState })).catch(() => null);
           throw new Error(`${error.message}; document=${JSON.stringify(state)}; navigation=${JSON.stringify(navigationTrace)}; pageShows=${JSON.stringify(pageShows)}; cspErrors=${JSON.stringify(cspErrors)}`);

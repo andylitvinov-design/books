@@ -112,6 +112,18 @@ test('built canonical CSS delivery is edge-cacheable only for anonymous requests
   const origin=new URL(process.env.HH_PUBLIC_HOME_TEST_ORIGIN)
   assert.ok(['localhost','127.0.0.1'].includes(origin.hostname), 'local build only')
   const request=(path,fields={},method='GET')=>requestHomeDocument(new URL(path,origin),{method,headers:fields})
+  for (const [path, target] of [
+    ['/', '/en/my-coach'], ['/en?lang=ru', '/en/my-coach'],
+    ['/ru?lang=en&topic=one&topic=two', '/ru/my-coach?topic=one&topic=two'],
+    ['/?lang=es&topic=one&topic=two', '/es/my-coach?topic=one&topic=two'],
+    ['/?lang=other', '/en/my-coach'], ['/es', '/es/my-coach'],
+  ]) {
+    for (const [method, headers] of [['GET', {}], ['HEAD', {}], ['GET', { rsc: '1' }]]) {
+      const response = await request(path, headers, method)
+      assert.equal(response.status, 308, path)
+      assert.equal(response.headers.get('location'), target, path)
+    }
+  }
   const isHashDocument=response=>{
     const csp=response.headers.get('content-security-policy')||''
     return /'sha256-/.test(csp)&&!/'nonce-/.test(csp)

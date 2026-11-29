@@ -12,12 +12,37 @@ import { rankDiscoveryVideos } from "../lib/video-discovery/ranker.mjs";
 import { telegramServiceRequestUrl } from "../lib/assist/telegram-business-request.mjs";
 import { resolveTelegramServiceHandoffUrl } from "../lib/app/telegram-entry-url.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const origin = process.env.HH_PUBLIC_QA_ORIGIN || "http://127.0.0.1:3100";
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) {
   throw new Error("Public acceptance may run only against an isolated loopback server");
 }
-const output = "artifacts/public-services-production";
+// PR-only parallel acceptance: both independent shards must pass.
+// Standalone/manual invocation retains the original full sequential suite.
+const shard = process.env.HH_PUBLIC_SERVICES_SHARD || "all";
+assert.ok(["all", "0", "1"].includes(shard), "Invalid Public Services shard");
+if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
+  const results = await Promise.all(["0", "1"].map(id => new Promise(resolve => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+      env: { ...process.env, HH_PUBLIC_SERVICES_SHARD: id },
+      stdio: "inherit",
+    });
+    child.once("error", error => { console.error("Public Services shard launch failed", id, error); resolve(false); });
+    child.once("close", (code, signal) => {
+      console.log("Public Services shard", id, "exit", code, "signal", signal);
+      resolve(code === 0 && signal === null);
+    });
+  })));
+  assert.ok(results.every(Boolean), "Both Public Services shards must pass");
+  console.log("PASS public production service acceptance (both shards)");
+  process.exit(0);
+}
+const localesFor = (locales, offset = 0) => shard === "all"
+  ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
+const includesShard = id => shard === "all" || shard === id;
+const output = "artifacts/public-services-production" + (shard === "all" ? "" : "/shard-" + shard);
 await mkdir(output, { recursive: true });
 
 const browser = await chromium.launch();
@@ -234,9 +259,25 @@ try {
   await expect(section.locator("[data-recommended-business-service]")).toHaveCount(2);
  }
 
+  // Screenshot regression: compare the outer mobile program panel with the
+  // approved Shamanic 9px/6px gutter, not with the inset hero image.
+  const assertScenicGutter = async (page, panel, width, label) => {
+    if (width > 430) return;
+    const box = await panel.boundingBox();
+    assert.ok(box, label + ": scenic panel missing");
+    const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+    const gutter = width <= 354 ? 6 : 9;
+    assert.ok(Math.abs(box.x - gutter) <= 2 && Math.abs(viewport - (box.x + box.width) - gutter) <= 2,
+      label + ": asymmetric or excessive mobile gutter " + JSON.stringify(box));
+  };
+  const assertDarkScenicCanvas = async (page, label) => {
+    const colors = await page.evaluate(() => [document.documentElement, document.body].map(el => getComputedStyle(el).backgroundColor));
+    assert.deepEqual(colors, ["rgb(33, 22, 13)", "rgb(33, 22, 13)"], label + ": light iOS document canvas");
+  };
+
   // Owner-approved Support entry: preserve the real program selector and
   // expanded details; the old quiz/catalog may only be tested via explicit URLs.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 0)) {
     for (const width of [320, 390, 430, 1188]) {
       const page = await createPage(width);
       const response = await page.goto(origin + "/" + locale + "/services", { waitUntil: "domcontentloaded" });
@@ -246,6 +287,7 @@ try {
       const dashboard = programs.locator("[data-profile-space-dashboard]");
       await visible(programs.locator("[data-goal-profile-tabs]"));
       await expect(dashboard).toHaveAttribute("data-profile-space-section", "clarity");
+      await assertScenicGutter(page, programs, width, locale + "/support-express");
       await expect(programs.locator("[data-express-part]")).toHaveCount(3);
       for (const selector of ["[data-services-quiz]", "[data-support-luxe-room]", "[data-services-quick-categories]", "[data-support-catalog-panel]", "[data-services-unified-panel]", "[data-services-studio-card]", "[data-assist-mobile]"]) {
         await expect(main.locator(selector)).toHaveCount(0);
@@ -259,8 +301,10 @@ try {
       await expect(stage).toHaveAttribute("aria-expanded", "true");
       await programs.locator('[data-goal-profile-tab="goals"]').click();
       await expect(dashboard).toHaveAttribute("data-profile-space-section", "goals");
+      await assertScenicGutter(page, programs, width, locale + "/support-goal");
       await programs.locator('[data-goal-profile-tab="business"]').click();
       await expect(dashboard).toHaveAttribute("data-profile-space-section", "business");
+      await assertScenicGutter(page, programs, width, locale + "/support-business");
       const businessStage = programs.locator('[data-business-session="0"] button').first();
       await businessStage.click();
       await expect(programs.locator('[data-business-session-screen="1"]')).toBeVisible();
@@ -1065,7 +1109,7 @@ try {
 
   // Spanish Alchemy has its own route. Check its untouched default state too;
   // do not navigate payment links or enable optional payment providers.
-  {
+  if (includesShard("1")) {
     const locale = "es";
     for (const width of [320, 360, 390, 1188]) {
       const page = await createPage(width);
@@ -1105,7 +1149,7 @@ try {
     }
   }
 
-  for (const locale of ["en", "ru"]) {
+  for (const locale of localesFor(["en", "ru"], 0)) {
     for (const width of [320, 360, 390, 430, 1188]) {
       const page = await createPage(width);
       await page.goto(origin + "/" + locale + "/services?assist=quiz", { waitUntil: "domcontentloaded" });
@@ -1395,7 +1439,7 @@ try {
   }
 
   // Spanish uses its own page route but the same EN/RU/ES discovery component.
-  {
+  if (includesShard("1")) {
     const page = await createPage(390);
     await page.goto(origin + "/es/services?assist=quiz", { waitUntil: "domcontentloaded" });
     await expect(page.locator('[data-services-studio-free]')).toBeHidden();
@@ -1471,7 +1515,7 @@ try {
   // Real hydrated, non-submitting conversion journey for ALL personal service
   // landing variants, including Spanish. Verify navigation, pricing, live
   // thumbnails and message drafts; NEVER follow or send any messenger URL.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 1)) {
     for (const service of ["imagery-therapy", "systemic-constellations"]) {
       const width = 390;
       const page = await createPage(width);
@@ -1531,7 +1575,7 @@ try {
   // Business Strategy & Founder Coaching has its own separate source-backed
   // landing (PR #993); verify all three locales without assuming it uses
   // PersonalServiceLanding's generic consultation choice component.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 0)) {
     const page = await createPage(390);
     const label = locale + "/business-consulting/390";
     const response = await page.goto(origin + "/" + locale + "/services/business-consulting", {waitUntil:"domcontentloaded",timeout:60000});
@@ -1579,7 +1623,7 @@ try {
     ["alchemy-of-soul", "alchemy"],
     ["hypnotherapy-course", "hypnotherapy"],
   ];
-  for (const locale of ["en", "ru"]) {
+  for (const locale of localesFor(["en", "ru"], 1)) {
     for (const [slug, kind] of coreServices) {
       for (const width of [320, 360, 390, 1188]) {
         const page = await createPage(width);
@@ -1700,7 +1744,7 @@ try {
 
   // Read-only EN/RU/ES acceptance for the CURRENT three free entry routes.
   // Never submit a visitor form: a clicked CTA is neither a CRM lead nor a booking.
-  for (const locale of ["en", "ru", "es"]) {
+  for (const locale of localesFor(["en", "ru", "es"], 1)) {
     for (const [kind, slug, captureId] of [
       ["tests", "tests", "start-free"],
       ["situation", "services/free-situation-review", "request-free-review"],
@@ -1770,19 +1814,44 @@ try {
       }
     }
   }
-  for(const locale of ["ru","en","es"]){
+  for(const locale of localesFor(["ru","en","es"], 0)){
     for(const width of [320,390,430]){
       const page=await createPage(width);
       try{await checkCompactBusiness(page,locale,width);}
       finally{await page.close();}
     }
   }
-  for(const locale of ["ru","en","es"]){
+  for(const locale of localesFor(["ru","en","es"], 1)){
     const page=await createPage(390);
     try{
       await page.goto(origin+"/"+locale+"/shamanica",{waitUntil:"domcontentloaded"});
+      await assertDarkScenicCanvas(page, locale + "/shamanic");
+      await assertScenicGutter(page, page.locator('main[data-shamanica-mobile] section[aria-labelledby="shamanica-hero-title"]'), 390, locale + "/shamanic");
       await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
     }finally{await page.close();}
+  }
+  // Reuse this existing browser run for the three My Reiki program variants.
+  // Each hero and continuation card must share the same two in-deck edges.
+  for (const [locale, width, program] of [["en", 390, "free"], ["ru", 320, "master"], ["es", 430, "pro"]]) {
+    const page = await createPage(width);
+    try {
+      await page.goto(origin + "/" + locale + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program), {waitUntil:"domcontentloaded"});
+      const main = page.locator("main[data-reiki-practitioner-landing]");
+      await expect(main.locator('[data-reiki-program-tab="' + program + '"]')).toHaveAttribute("aria-current","page");
+      const hero = main.locator(program === "free" ? '[data-energywork-screen="intro"]' : "[data-reiki-advanced-hero]");
+      await visible(hero);
+      await assertDarkScenicCanvas(page, locale + "/reiki/" + program);
+      await assertScenicGutter(page, hero.locator(".."), width, locale + "/reiki/" + program);
+      const heroBox = await hero.boundingBox();
+      const sections = main.locator(program === "free" ? "[data-reiki-details-screen], [data-reiki-overview-system], #energywork-how" : program === "master" ? "[data-reiki-master-level]" : "[data-reiki-pro-module]");
+      assert.equal(await sections.count(), program === "free" ? 5 : program === "master" ? 5 : 6);
+      for (const section of await sections.all()) {
+        const b = await section.boundingBox();
+        assert.ok(b && heroBox && Math.abs(b.x - heroBox.x) <= 1 && Math.abs(b.width - heroBox.width) <= 1,
+          locale + "/reiki/" + program + ": unequal screen width " + JSON.stringify({heroBox,b}));
+      }
+      await assertViewport(page, locale + "/reiki/" + program);
+    } finally { await page.close(); }
   }
   diagnostics.devIssueOverlay = false;
   assert.deepEqual(diagnostics.pageErrors, [], "Unexpected browser page errors");
