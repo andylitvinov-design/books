@@ -1,0 +1,65 @@
+.panel {
+  order: 2;
+  color: #173f32;
+  background: linear-gradient(145deg, #fff9eb, #fff0d5);
+  border: 1px solid #d9b77d;
+  border-radius: 22px;
+  padding: 12px clamp(14px, 4vw, 26px) 24px;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+.back, .all {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: #285541;
+  font: 650 .88rem/1.3 system-ui, sans-serif;
+  text-decoration: none;
+}
+.intro { display: flex; align-items: center; gap: 14px; margin-top: 5px; }
+.photo {
+  flex: none;
+  width: clamp(66px, 19vw, 98px);
+  aspect-ratio: 1;
+  border: 1px solid #d6b67b;
+  border-radius: 16px;
+  background: url("/images/holistic-house/shamanic-owner-category-crops-20261127.webp") 0 0 / 200% 200%;
+}
+.panel[data-shamanic-detail="rituals"] .photo { background-position: 100% 0; }
+.panel[data-shamanic-detail="remedies"] .photo { background-position: 0 100%; }
+.panel[data-shamanic-detail="mysteries"] .photo { background-position: 100% 100%; }
+.intro h1 { margin: 0; color: #153e31; font: 700 clamp(1.55rem, 6.1vw, 2.6rem)/1.05 Georgia, serif; text-wrap: balance; }
+.description, .answer p { font: 400 1rem/1.5 system-ui, sans-serif; }
+.description { margin: 15px 0 18px; }
+.form { border-block: 1px solid #dfc79a; padding: 18px 0; }
+.form label, .options h2 { display: block; color: #163f32; font: 700 clamp(1.2rem, 4.9vw, 1.55rem)/1.17 Georgia, serif; }
+.form textarea {
+  display: block; resize: vertical; box-sizing: border-box;
+  width: 100%; min-height: 92px; padding: 11px 13px; margin-top: 10px;
+  border: 1px solid #a59471; border-radius: 11px; background: #fffcf5;
+  font: 400 1rem/1.45 system-ui, sans-serif; color: #18382c;
+}
+.form textarea::placeholder { color: #68685a; }
+.form small { display: block; margin-top: 5px; color: #5e604f; font: 400 .79rem/1.45 system-ui, sans-serif; }
+.examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 11px 0; }
+.examples button {
+  min-height: 44px; padding: 7px 10px; border-radius: 12px; border: 1px solid #d5b884;
+  color: #2d503e; background: #fff6e4; cursor: pointer; text-align: left; font: 500 .86rem/1.3 system-ui, sans-serif;
+}
+.submit {
+  display: inline-flex; width: 100%; min-height: 46px; justify-content: center; align-items: center; gap: 8px;
+  border-radius: 24px; border: 1px solid #06543c; color: #fff9e9; background: #086044;
+  cursor: pointer; font: 650 1rem/1.3 system-ui, sans-serif;
+}
+.submit:disabled { color: #47594b; background: #d9dfcf; border-color: #bac6b5; cursor: default; }
+.answer { scroll-margin-block: 12px calc(var(--hh-unified-nav-height, 94px) + 15px); margin-top: 14px; padding: 13px 15px; border-left: 3px solid #a8792a; border-radius: 0 12px 12px 0; background: #f5e9ca; }
+.answer strong { font: 700 1.12rem/1.3 Georgia, serif; }
+.answer p { margin: 5px 0 0; }
+.options { margin-top: 20px; }
+.options h2 { margin: 0 0 7px; }
+.options ul { list-style: none; margin: 0; padding: 0; }
+.options li + li { border-top: 1px solid #e0cda6; }
+.options li a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 4px 2px; color: #244f3b; text-decoration: none; font: 600 .95rem/1.35 system-ui, sans-serif; }
+.options a svg { flex: none; }
+.panel :is(a, button, textarea):focus-visible { outline: 3px solid #1b694f; outline-offset: 2px; }

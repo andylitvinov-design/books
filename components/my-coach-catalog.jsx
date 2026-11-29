@@ -126,9 +126,9 @@ const designCopy = {
   },
 }
 const programLandingCopy = {
-  en: { details: 'All programs available', mira: 'Gentle clarity and support for your next step.', clarity: 'Clarity & Support', goal: 'Achieving My Goal', business: 'Business Support' },
-  ru: { details: 'Все доступные программы', mira: 'Мягкая поддержка и ясность для вашего следующего шага.', clarity: 'Ясность и опора', goal: 'Достижение моей цели', business: 'Поддержка бизнеса' },
-  es: { details: 'Todos los programas disponibles', mira: 'Claridad y apoyo para tu próximo paso.', clarity: 'Claridad y apoyo', goal: 'Alcanzar mi meta', business: 'Apoyo empresarial' },
+  en: { details: 'All programs available', mira: 'Gentle clarity and support for your next step.' },
+  ru: { details: 'Все доступные программы', mira: 'Мягкая поддержка и ясность для вашего следующего шага.' },
+  es: { details: 'Todos los programas disponibles', mira: 'Claridad y apoyo para tu próximo paso.' },
 }
 
 const miraCopy = {
@@ -418,7 +418,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         </div>
           <div className={heroStyles.programPanel} data-my-coach-program-panel>
             <div className={heroStyles.programActions}>
-              <Link href={'/' + lang + '/my-coach/programs'} prefetch={false} className={heroStyles.programDetails} data-my-coach-program-details>
+              <Link href={'/' + lang + '/my-coach/programs' + (selected.id==='mira'?'':'?coach='+selected.id)} prefetch={false} className={heroStyles.programDetails} data-my-coach-program-details>
                 <ClipboardCheck size={16} aria-hidden="true"/><span>{programs.details}</span><ArrowRight size={15} aria-hidden="true"/>
               </Link>
             </div>

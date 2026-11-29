@@ -1,3 +1,4 @@
+import * as coachCourseCatalog from '../lib/coaching/course-catalog.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -102,6 +103,7 @@ function batteryHarness({ failSave = false, failCourse = null, failRun = false, 
       }
     },
     require(name) {
+      if (name === '@/lib/coaching/course-catalog.mjs') return coachCourseCatalog
       if (name === 'react') return hooks
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx }
       if (name === 'next/navigation') return { useRouter: () => ({ replace: path => navigation.push(['replace', path]), push: path => navigation.push(['push', path]) }), useSearchParams: () => query }

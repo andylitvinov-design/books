@@ -2,6 +2,9 @@ import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
 // Real production-build first-screen acceptance for the owner-approved Samir homepage.
 // Only synthetic text; no external chat providers, bookings or payments.
 import assert from "node:assert/strict";
+import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDefinition,coachCourseDetailsHref,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
+const homeProgramIds=[...COACH_COURSE_IDS,"reiki"];
+const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseDetailsHref(locale,id);
 import { createRequire } from "node:module";
 import { mkdir,writeFile } from "node:fs/promises";
 const require=createRequire(import.meta.url);
@@ -125,11 +128,7 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
 for(const engine of [chromium,webkit]){
  const browser=await engine.launch();
  try{
-  for(const [locale,path] of [
-   ["en","/",["Clarity & Stress Relief","Achieving My Goal","Business Support","Reiki Practic"]],
-   ["ru","/ru",["Ясность и снятие стресса","Достижение моей цели","Поддержка бизнеса","Reiki Practic"]],
-   ["es","/es",["Claridad y alivio del estrés","Alcanzar mi meta","Apoyo empresarial","Reiki Practic"]]
-  ]){
+  for(const [locale,path] of [["en","/"],["ru","/ru"],["es","/es"]]){
    for(const width of [320,354,390,430]){
     const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:"reduce",serviceWorkers:"block"});
     const name=engine.name()+":"+locale+":"+width;const errors=[];
@@ -149,13 +148,23 @@ for(const engine of [chromium,webkit]){
      evidence.push({engine:engine.name(),locale,width,myCoachHome:true});
      if(engine===webkit&&width===390)await page.screenshot({path:output+"/my-coach-"+locale+"-webkit-390.png",fullPage:false});
      if(width===390){
-      for(const [id,count] of [["clarity",3],["goal",8],["business",8],["reiki",5]]){
-       await page.goto(origin+"/"+locale+"/programs/"+id,{waitUntil:"domcontentloaded",timeout:60000});
-       const overview=page.locator('[data-public-program="'+id+'"]');
-       await overview.waitFor({state:"visible"});
-       assert.equal(await overview.locator("[data-program-session]").count(),count,name+": "+id+" sessions");
-       const start=overview.locator(id==="reiki"?"[data-reiki-start-free]":"[data-program-start]");
-       assert.equal(await start.count(),1,name+": "+id+" primary start");
+      for(const id of homeProgramIds){
+       await page.goto(origin+detailHref(locale,id),{waitUntil:'domcontentloaded',timeout:60000});
+       await page.waitForURL(origin+detailHref(locale,id));
+       if(id==="reiki"){
+        const overview=page.locator('[data-public-program="reiki"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("[data-program-session]").count(),5,name+": Reiki weeks");
+        assert.equal(await overview.locator("[data-reiki-start-free]").count(),1,name+": Reiki start");
+       }else{
+        const overview=page.locator('[data-coach-course-launch="'+id+'"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("h1").innerText(),coachCourseTitle(id,locale),name+": "+id+" title");
+        assert.equal(await overview.locator("[data-course-session-details] li").count(),coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
+        const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
+        assert.equal(await start.count(),1,name+": "+id+" primary action");
+        assert.equal(await start.getAttribute("href"),coachCourseEntryHref(locale,id),name+": "+id+" activity");
+       }
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,name+": "+id+" no overflow");
       }
      }

@@ -1,143 +1,117 @@
 'use client'
 
-import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
-import {bytesToBase64,geminiLiveAudioRms,GeminiLivePcmResampler,GeminiLivePcmPlayer} from '@/lib/coaching/gemini-live-transport.mjs'
-import {createCoachVoiceGate} from '@/lib/personal-coaching/coach-recorded-turn.mjs'
+import {forwardRef,useCallback,useEffect,useImperativeHandle,useRef,useState} from 'react'
+import MyCoachGeminiLive from './my-coach-gemini-live'
+import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
+import {deviceSpeechLanguage} from '@/lib/mandala/device-audio-stt.mjs'
 
-const words={
- en:{start:'Speak to the coach',send:'Send recording',cancel:'Cancel',listening:'Listening…',waiting:'Waiting for Gemini Live…',playing:'Coach is speaking',error:'Voice is unavailable. You can type your reply.'},
- ru:{start:'Говорить с коучем',send:'Отправить запись',cancel:'Отмена',listening:'Слушаю…',waiting:'Ожидаем ответ Gemini Live…',playing:'Коуч говорит',error:'Голосовая связь недоступна. Можно написать ответ.'},
- es:{start:'Hablar con el coach',send:'Enviar grabación',cancel:'Cancelar',listening:'Escuchando…',waiting:'Esperando a Gemini Live…',playing:'El coach está hablando',error:'La voz no está disponible. Puedes escribir tu respuesta.'}
-}
-const maxBytes=20*16000*2
-
-function releaseMic(run){
- clearTimeout(run.timeout)
- run.stream?.getTracks().forEach(track=>track.stop())
- if(run.processor?.port)run.processor.port.onmessage=null
- if(run.processor)run.processor.onaudioprocess=null
- for(const node of [run.source,run.processor,run.sink])node?.disconnect()
- run.stream=null;run.source=null;run.processor=null;run.sink=null
+const copy={
+ en:{start:'Start voice introduction',resume:'Continue by voice',prompt:'Hear the coach',local:'Dictate a draft on this device',stop:'Stop dictation',failed:'On-device dictation is unavailable. You can type your answer.'},
+ ru:{start:'Начать голосовое знакомство',resume:'Продолжить голосом',prompt:'Послушать коуча',local:'Надиктовать черновик на устройстве',stop:'Остановить диктовку',failed:'Диктовка на устройстве недоступна. Ответ можно набрать.'},
+ es:{start:'Iniciar la presentación por voz',resume:'Continuar por voz',prompt:'Escuchar al coach',local:'Dictar un borrador en este dispositivo',stop:'Detener el dictado',failed:'El dictado en este dispositivo no está disponible. Puedes escribir tu respuesta.'},
 }
 
-const AcquaintanceVoice=forwardRef(function AcquaintanceVoice({locale,deadlineAt,busy,playbackApproved,onTurn},ref){
- const t=words[locale]||words.en
- const [phase,setPhase]=useState('idle')
- const current=useRef(null),latest=useRef({})
- latest.current={onTurn,playbackApproved,deadlineAt}
- const valid=run=>current.current===run&&document.visibilityState==='visible'&&Date.now()<latest.current.deadlineAt
- function cancel(next='idle'){
-  const run=current.current
-  current.current=null
-  if(run){
-   releaseMic(run);run.player?.stop();run.chunks=[]
-   if(run.context&&run.context.state!=='closed')void run.context.close().catch(()=>{})
-  }
-  setPhase(next)
- }
- useEffect(()=>{
-  const hide=()=>{if(document.visibilityState==='hidden')cancel()}
-  document.addEventListener('visibilitychange',hide)
-  window.addEventListener('pagehide',hide)
-  return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',hide);cancel()}
+// Browser speech recognition can use the cloud. Check the local language pack
+// on the dictation gesture, then explicitly select the on-device engine.
+export function DeviceDraft({locale,onDraft,deadlineAt,disabled}){
+ const t=copy[locale]||copy.en,language=deviceSpeechLanguage(locale)
+ const [supported,setSupported]=useState(false),[recording,setRecording]=useState(false),[error,setError]=useState(false),[checking,setChecking]=useState(false)
+ const current=useRef(null),pending=useRef(0),latest=useRef({})
+ latest.current={onDraft,disabled,deadlineAt,language}
+ const stop=useCallback(()=>{
+   pending.current++;setChecking(false)
+   const engine=current.current
+   current.current=null
+   if(engine){
+     engine.onresult=null;engine.onerror=null;engine.onend=null
+     try{engine.abort()}catch{}
+   }
+   setRecording(false)
  },[])
- useEffect(()=>{if(!playbackApproved&&current.current?.player)cancel()},[playbackApproved])
-
- async function finish(run){
-  if(!run||!valid(run)||run.submitted)return
-  run.submitted=true;releaseMic(run)
-  if(!run.gate.heard||!run.bytes){cancel();return}
-  const pcm=new Uint8Array(run.bytes)
-  let at=0
-  for(const chunk of run.chunks){pcm.set(chunk,at);at+=chunk.length}
-  run.chunks=[]
-  // A multiple of three keeps base64 padding confined to the last block.
-  const pieces=[]
-  for(let i=0;i<pcm.length;i+=240000)pieces.push(bytesToBase64(pcm.subarray(i,i+240000)))
-  await submit(run,{audio:{mimeType:'audio/pcm;rate=16000',data:pieces.join('')}})
- }
-
- async function submit(run,content){
-  setPhase('waiting')
-  try{
-   const result=await latest.current.onTurn(content)
-   if(!valid(run)){if(current.current===run)cancel();return}
-   const audio=result?.provider==='gemini_live'&&result?.audio
-   if(!latest.current.playbackApproved||!audio){cancel();return}
-   if(!run.context||audio.mimeType!=='audio/pcm;rate=24000'||typeof audio.data!=='string'||!audio.data.length||audio.data.length>1920000)throw Error()
-   run.player=new GeminiLivePcmPlayer(run.context,{
-    onStart:()=>{if(valid(run))setPhase('playing')},
-    onEnd:()=>{if(current.current===run)cancel()},
-    onError:()=>{if(current.current===run)cancel('error')}
-   })
-   for(let i=0;i<audio.data.length;i+=240000){
-    if(!run.player.append(audio.data.slice(i,i+240000)))throw Error()
-   }
-  }catch{if(current.current===run)cancel('error')}
- }
- useImperativeHandle(ref,()=>({
-  async sendText(message){
-   if(busy)return
-   cancel()
-   if(!latest.current.playbackApproved){await latest.current.onTurn({message});return}
-   const Context=window.AudioContext||window.webkitAudioContext
-   const run={context:null,chunks:[]}
-   current.current=run
-   try{if(Context){run.context=new Context();await run.context.resume()}}catch{/* Text input remains available without audio output. */}
-   if(valid(run))await submit(run,{message})
-  }
- }))
-
+ useEffect(()=>{
+   setError(false)
+   const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition
+   // Reading the advertised API is side-effect-free. Some devices cannot bind
+   // the native speech service until explicitly requested by the person.
+   setSupported(Boolean(Ctor?.prototype&&'processLocally' in Ctor.prototype&&typeof Ctor.available==='function'))
+   const hide=()=>{if(document.visibilityState==='hidden')stop()}
+   document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',stop)
+   return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);stop()}
+ },[language,stop])
+ useEffect(()=>{
+   if(disabled){stop();return}
+   if(Number.isFinite(deadlineAt)){const timer=setTimeout(stop,Math.max(0,deadlineAt-Date.now()));return()=>clearTimeout(timer)}
+ },[disabled,deadlineAt,stop])
+ if(!supported)return null
  async function start(){
-  if(current.current||busy||Date.now()>=deadlineAt||document.visibilityState!=='visible')return
-  const AudioContext=window.AudioContext||window.webkitAudioContext
-  if(!AudioContext||!navigator.mediaDevices?.getUserMedia){setPhase('error');return}
-  let run
-  try{
-   const context=new AudioContext()
-   run={context,chunks:[],bytes:0,submitted:false,gate:createCoachVoiceGate({silenceMs:1000,longSilenceMs:1400,longSpeechAfterMs:6000})}
-   current.current=run;setPhase('starting')
-   const ready=context.resume().then(()=>true,()=>false)
-   const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true},video:false})
-   if(!valid(run)){stream.getTracks().forEach(track=>track.stop());if(current.current===run)cancel();return}
-   run.stream=stream
-   if(!await ready)throw Error()
-   if(!valid(run)){if(current.current===run)cancel();return}
-   const resampler=new GeminiLivePcmResampler(context.sampleRate)
-   const frame=input=>{
-    if(!valid(run)){if(current.current===run)cancel();return}
-    if(run.submitted)return
-    const pcm=resampler.push(input).subarray(0,maxBytes-run.bytes)
-    run.chunks.push(pcm);run.bytes+=pcm.length
-    const status=run.gate.update(performance.now(),geminiLiveAudioRms(input))
-    if(status==='finish'||run.bytes===maxBytes)void finish(run)
-   }
-   if(context.audioWorklet&&window.AudioWorkletNode){
-    try{
-     await context.audioWorklet.addModule('/audio/my-coach-gemini-live-worklet.js')
-     if(!valid(run)){if(current.current===run)cancel();return}
-     run.processor=new AudioWorkletNode(context,'holistic-gemini-live-capture')
-     run.processor.port.onmessage=e=>frame(e.data)
-    }catch{/* Older WebKit uses the same PCM resampler with a ScriptProcessor. */}
-   }
-   if(!valid(run)){if(current.current===run)cancel();return}
-   if(!run.processor){
-    run.processor=context.createScriptProcessor(2048,1,1)
-    run.processor.onaudioprocess=e=>frame(e.inputBuffer.getChannelData(0))
-   }
-   run.source=context.createMediaStreamSource(stream);run.sink=context.createGain()
-   run.sink.gain.value=0
-   run.source.connect(run.processor);run.processor.connect(run.sink);run.sink.connect(context.destination)
-   run.timeout=setTimeout(()=>{if(valid(run))void finish(run);else if(current.current===run)cancel()},Math.min(20000,deadlineAt-Date.now()))
-   setPhase('listening')
-  }catch{if(!run||current.current===run)cancel('error')}
+   if(current.current){try{current.current.stop()}catch{stop()}return}
+   if(checking||disabled||Date.now()>=deadlineAt||document.visibilityState==='hidden')return
+   const ticket=++pending.current
+   const valid=()=>pending.current===ticket&&!latest.current.disabled&&latest.current.language===language&&
+     Date.now()<latest.current.deadlineAt&&document.visibilityState!=='hidden'
+   let engine
+   try{
+     const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition
+     setChecking(true);setError(false)
+     const pack=await Ctor.available({langs:[language],processLocally:true})
+     if(!valid())return
+     setChecking(false)
+     if(pack!=='available'){setError(true);return}
+     engine=new Ctor()
+     if(!('processLocally' in engine)){setError(true);return}
+     engine.processLocally=true
+     if(engine.processLocally!==true){setError(true);return}
+     engine.lang=language;engine.continuous=false;engine.interimResults=false;engine.maxAlternatives=1
+     current.current=engine;setError(false)
+     engine.onresult=event=>{
+       if(current.current!==engine||latest.current.disabled||latest.current.language!==language||
+         Date.now()>=latest.current.deadlineAt||document.visibilityState==='hidden')return
+       const words=Array.from(event.results||[]).slice(event.resultIndex||0).filter(result=>result.isFinal)
+         .map(result=>result[0]?.transcript?.trim()).filter(Boolean).join(' ')
+       if(words)latest.current.onDraft?.(words)
+     }
+     engine.onerror=()=>{if(current.current===engine){stop();setError(true)}}
+     engine.onend=()=>{if(current.current===engine){current.current=null;setRecording(false)}}
+     engine.start();setRecording(true)
+   }catch{if(valid()){stop();setError(true)}}
  }
+ return <><button type="button" disabled={disabled||checking} aria-pressed={recording} onClick={start}>{recording?t.stop:t.local}</button>
+   {error&&<span role="status">{t.failed}</span>}</>
+}
 
- return <div data-acquaintance-voice={phase}>
-  {(phase==='idle'||phase==='error')&&<button type="button" disabled={busy} onClick={start}>{t.start}</button>}
-  {phase==='listening'&&<button type="button" onClick={()=>void finish(current.current)}>{t.send}</button>}
-  {['starting','listening','playing'].includes(phase)&&<button type="button" onClick={()=>cancel()}>{t.cancel}</button>}
-  <span role="status">{t[phase]||''}</span>
+const AcquaintanceVoice=forwardRef(function AcquaintanceVoice({locale,personaId,voiceMode,encounterId,deadlineAt,
+ busy,allowed,playbackApproved,onOpen,onTurn,onActiveChange,onDraft},ref){
+ const shared=useRef(null),[phase,setPhase]=useState('idle'),latest=useRef({})
+ latest.current={busy,playbackApproved,onTurn,onActiveChange}
+ const t=copy[locale]||copy.en
+ const active=phase!=='idle'&&phase!=='paused'
+ const voiceName=lockedCoachSessionVoice(personaId,locale)
+ const enabled=Boolean(voiceName)&&['private_dialogue','public_prompts'].includes(voiceMode)
+ const change=useCallback(({phase:next})=>{setPhase(next);latest.current.onActiveChange?.(next!=='idle'&&next!=='paused')},[])
+ useEffect(()=>{
+   if(!allowed||!enabled)shared.current?.stop()
+   if(!Number.isFinite(deadlineAt))return
+   const timer=setTimeout(()=>shared.current?.stop(),Math.max(0,deadlineAt-Date.now()))
+   return()=>clearTimeout(timer)
+ },[allowed,deadlineAt,enabled])
+ useEffect(()=>()=>{latest.current.onActiveChange?.(false)},[])
+ useImperativeHandle(ref,()=>({
+   startSession:()=>shared.current?.startSession(),
+   cancel:()=>shared.current?.stop(),
+   sendText(message){
+     const p=latest.current
+     if(p.busy||!allowed||shared.current?.hasLiveSession())return
+     if(!p.playbackApproved||!enabled)return p.onTurn({message})
+     if(!shared.current?.sendAcquaintanceText(message))return p.onTurn({message})
+   },
+ }),[allowed,enabled])
+ return <div data-acquaintance-voice={phase} data-acquaintance-voice-mode={voiceMode}>
+   <MyCoachGeminiLive ref={shared} locale={locale} personaId={personaId} voiceName={voiceName}
+     courseSessionId="acquaintance" enabled={enabled} canStart={allowed&&!busy&&enabled} onVoiceStateChange={change}
+     acquaintanceVoice={{mode:voiceMode,encounterId,deadlineAt,onOpen,onTurn,
+       startLabel:voiceMode==='public_prompts'?t.prompt:encounterId?t.resume:t.start}}/>
+   {voiceMode==='public_prompts'&&encounterId&&onDraft&&<DeviceDraft key={encounterId} locale={locale} deadlineAt={deadlineAt}
+     disabled={active||busy||!allowed} onDraft={onDraft}/>}
  </div>
 })
 export default AcquaintanceVoice

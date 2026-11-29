@@ -1,5 +1,6 @@
 'use client'
 
+import {coachCourseTitle} from '../../lib/coaching/course-catalog.mjs'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, LockKeyhole } from 'lucide-react'
@@ -10,7 +11,7 @@ import styles from './opora-first-week-invite.module.css'
 // not from a second, manually maintained list of lessons.
 const COPY = {
   ru: {
-    kicker: 'ОПОРА · ПЕРЕД ЗАПИСЬЮ',
+    kicker: coachCourseTitle('anti-stress-skills', 'ru'),
     title: 'Что вас ждёт в первую неделю?',
     lead: 'За 14 дней вы познакомитесь с семью способами бережной самоподдержки. Сначала — по одному навыку в день, затем — повторение с большей самостоятельностью.',
     week: 'Первые 7 дней · темы уроков',
@@ -24,7 +25,7 @@ const COPY = {
     retry: 'Попробовать снова',
   },
   en: {
-    kicker: 'OPORA · BEFORE ENROLLING',
+    kicker: coachCourseTitle('anti-stress-skills', 'en'),
     title: 'What will you learn in week one?',
     lead: 'Over 14 days you will explore seven gentle self-support skills: one new skill each day, then another week to practise with more independence.',
     week: 'Days 1–7 · lesson topics',
@@ -38,7 +39,7 @@ const COPY = {
     retry: 'Try again',
   },
   es: {
-    kicker: 'OPORA · ANTES DE INSCRIBIRTE',
+    kicker: coachCourseTitle('anti-stress-skills', 'es'),
     title: '¿Qué aprenderás en la primera semana?',
     lead: 'Durante 14 días conocerás siete recursos de apoyo: uno por día y otra semana para practicarlos con más autonomía.',
     week: 'Días 1–7 · temas de las lecciones',
