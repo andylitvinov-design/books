@@ -417,7 +417,7 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  const live=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  const controls=ui.slice(ui.indexOf('  const reviewVoiceStart='),ui.indexOf('  const speechReviewAvailable='))
  const canStart=ui.match(/enabled=\{liveVoiceReady\} canStart=\{([^}]+)\}/)[1]
- const inputs={resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
+ const inputs={acquaintanceEntry:null,resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
   earlyExit:null,protocolOpen:false,protocolSaved:false,protocolSaveLocked:false,clarityTimeLimit:{current:false},
   paused:true,nameCorrectionRef:{current:null},courseUnavailable:false,gateConflict:false,courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
  const play=overrides=>{const data={...inputs,...overrides};return Function(...Object.keys(data),controls+';return '+canStart)(...Object.values(data))}
@@ -435,7 +435,7 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]/)
  assert.match(ui,/openingPrior=\{restoredDraft\?null:openingPrior\}/)
  assert.match(ui,/clarityOpeningMemoryStageToken=\{restoredDraft\?'':liveEntryToken\}/)
- assert.match(ui,/const liveContextAccess=liveVoiceSelected&&!restoredDraft&&/)
+ assert.match(ui,/const liveContextAccess=!acquaintanceEntry&&liveVoiceSelected&&!restoredDraft&&/)
  assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)
  assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
 })
