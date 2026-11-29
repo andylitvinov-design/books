@@ -154,6 +154,56 @@ try {
     assert.equal(page.url(),previousUrl,"Closing help must preserve the page");
   }
 
+  async function checkPersonalShamanicPages(page, locale) {
+    const landing = "/" + locale + "/shamanica";
+    const shelves = page.locator("[data-shamanica-cabinet-shelves]");
+    const serviceQuestions = [
+      ["guidance", {ru:"С чего начать, если я выбираю между двумя проектами?", en:"Where do I start when choosing between two projects?", es:"¿Por dónde empiezo si debo elegir entre dos proyectos?"}],
+      ["rituals", {ru:"Какой предмет поможет мне помнить о моём творческом проекте?", en:"How could an object remind me of my creative project?", es:"¿Cómo podría un objeto recordarme mi proyecto creativo?"}],
+      ["remedies", {ru:"Как подготовить вопрос о волнении перед выступлением?", en:"How can I prepare a question about feeling nervous before a talk?", es:"¿Cómo preparo una pregunta sobre mis nervios antes de una charla?"}],
+      ["mysteries", {ru:"С какого образа начать, чтобы исследовать тему перемен?", en:"Which image could help me explore a life change?", es:"¿Con qué imagen puedo explorar un cambio en mi vida?"}],
+    ];
+    for (const [service, questions] of serviceQuestions) {
+      const path = landing + "/" + service;
+      const card = shelves.locator('a[href="' + path + '"]');
+      await expect(card).toBeVisible();
+      await card.click();
+      await expect(page).toHaveURL(origin + path);
+      const question = page.locator("textarea[data-shamanic-question]");
+      const form = page.locator("form").filter({has:question});
+      const submit = form.locator('button[type="submit"]');
+      const hint = page.locator("[data-shamanic-hint]");
+      await expect(hint).toBeHidden();
+      await question.fill(questions[locale]);
+      await submit.click();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText(/\S/);
+      await page.locator("[data-shamanic-example]").first().click();
+      await expect(question).not.toHaveValue(questions[locale]);
+      await expect(question).toHaveValue(/\S/);
+      await expect(hint).toBeHidden();
+      await submit.click();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText(/\S/);
+      await assertViewport(page, path);
+      if (locale === "ru") {
+        await page.screenshot({path: output + "/shamanica-" + service + "-ru-390.png"});
+      }
+      await page.goBack({waitUntil:"domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing);
+      await expect(card).toBeVisible();
+    }
+
+    for (const id of ["energy", "academy"]) {
+      await shelves.locator('[data-shamanica-service="' + id + '"]').click();
+      const panel = shelves.locator('[data-shamanica-subcategories="' + id + '"]');
+      await expect(panel).toBeVisible();
+      await expect(panel.locator("a[data-shamanica-subcategory]").first()).toBeVisible();
+      await panel.getByRole("button").click();
+      await expect(panel).toBeHidden();
+    }
+  }
+
  // Shamanica Business currently has six expandable service shelves beneath
  // the hero and quiz. Reject stale first-screen-only card assertions: verify
  // the real six photo-backed categories, their working second level, and
@@ -1828,6 +1878,7 @@ try {
       await assertDarkScenicCanvas(page, locale + "/shamanic");
       await assertScenicGutter(page, page.locator('main[data-shamanica-mobile] section[aria-labelledby="shamanica-hero-title"]'), 390, locale + "/shamanic");
       await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
+      await checkPersonalShamanicPages(page, locale);
     }finally{await page.close();}
   }
   // Reuse this existing browser run for the three My Reiki program variants.
