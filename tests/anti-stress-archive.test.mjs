@@ -2,6 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+test('owner data export remains reachable when the therapy runtime is disabled',()=>{
+ const route=read('app/api/app/[...path]/route.js'),store=read('lib/app/anti-stress-runs.js')
+ const exportBody=store.slice(store.indexOf('export async function exportOwnedAntiStressRuns'),store.indexOf('async function mutateMeditation'))
+ assert.match(route,/exported\.antiStressCourses = await exportOwnedAntiStressRuns\(config, actor\)/)
+ assert.match(exportBody,/lockCourseOwner\(db,actor,\{requireReady:false\}\)/)
+ assert.match(exportBody,/readAntiStressExportRows/)
+ assert.doesNotMatch(exportBody,/enabled\(\)|antiStressStorageEnabled/)
+})
 test('private therapy archive is wired to owner-scoped no-store reads, with only a separate owner meditation edit',()=>{
  const route=read('app/api/app/anti-stress/session/route.js'),store=read('lib/app/anti-stress-runs.js'),ui=read('components/app/anti-stress-archive.jsx'),plan=read('components/app/my-coaching-plan.jsx')
  assert.match(route,/await auth\.verified\(\)/)
