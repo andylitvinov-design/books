@@ -1,5 +1,6 @@
 "use client";
 
+import { isShamanicPracticePage } from "@/lib/shamanica-personal-catalog";
 import Link from "next/link";
 import Image from "next/image";
 import { cardArtworkUrl } from "@/lib/public-card-artwork";
@@ -88,7 +89,7 @@ const isDistractionSensitivePage = (pathname: string) =>
   // My Space replaces the public homepage header and review ribbon on all locales.
   pathname === "/" || /^\/(?:ru|en|es)\/?$/.test(pathname) ||
   // Shamanic and its business page have their own compact hero and guided quiz.
-  /^\/(?:ru|en|es)\/shamanica(?:\/business)?\/?$/.test(pathname) ||
+  isShamanicPracticePage(pathname) ||
   // My Reiki is a course-first app destination, with the same chrome as Profile.
   /^\/(?:ru|en|es)\/academy\/principles-of-energywork(?:\/|$)/.test(pathname) ||
   /^\/(?:ru|en|es)\/academy\/reiki\/yggdrasil\/higher-magic\/?$/.test(pathname) ||
