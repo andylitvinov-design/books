@@ -26,7 +26,7 @@ test('verified Business orders isolate encrypted archive and independent course 
   const {getAppConfig}=await import('../lib/app/config.js')
   const {businessLessonBinding,verifiedBusinessOrder,businessRepeatFingerprint}=await import('../lib/commerce/business-course-binding.mjs')
   const {readBusinessCourseLesson}=await import('../lib/app/business-course-runs.js')
-  const {saveMyCoachProtocol}=await import('../lib/app/personal-coaching.js')
+  const {saveMyCoachProtocol,deleteMyCoachProtocol}=await import('../lib/app/personal-coaching.js')
   const config=getAppConfig(),a=actor(),b=actor(B,'20000000-0000-4000-8000-000000000002')
   const rows=(await db.query('select * from app_private.course_purchase_orders where id=any($1::uuid[]) order by id',[orderIds])).rows
   const first=businessLessonBinding(rows[0],A,1),second=businessLessonBinding(rows[1],A,1)
@@ -51,6 +51,16 @@ test('verified Business orders isolate encrypted archive and independent course 
   assert.equal(report.protocol.id,first.protocolId)
   assert.equal(report.protocol.turns[0].content,marker)
   assert.equal((await readBusinessCourseLesson(config,a,orderIds[1],1,true)).protocol,null)
+  // Erasure closes this paid lesson: retries or a forged new id cannot reopen it.
+  const erasedBinding=businessLessonBinding(rows[0],A,8)
+  const erased={...protocol,id:erasedBinding.protocolId,courseSessionId:erasedBinding.courseSessionId}
+  await saveMyCoachProtocol(config,a,{consent:true,protocol:erased})
+  await deleteMyCoachProtocol(config,a,{confirmed:true,id:erased.id})
+  const erasedState=await readBusinessCourseLesson(config,a,orderIds[0],8,false)
+  assert.equal(erasedState.completed,true)
+  await assert.rejects(saveMyCoachProtocol(config,a,{consent:true,protocol:erased}))
+  await assert.rejects(saveMyCoachProtocol(config,a,{consent:true,protocol:{...erased,id:'123e4567-e89b-42d3-a456-426614174999'}}))
+  assert.equal((await readBusinessCourseLesson(config,a,orderIds[1],8,false)).completed,false)
   await assert.rejects(saveMyCoachProtocol(config,a,{consent:true,protocol:{...protocol,courseScenarioVersion:'invalid'}}))
   await db.query("update app_private.course_purchase_orders set status='refunded' where id=$1",[orderIds[0]])
   await assert.rejects(readBusinessCourseLesson(config,a,orderIds[0],1,true))

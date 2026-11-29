@@ -92,6 +92,7 @@ test('missing or wrong verifier fails closed without a session', async t => {
 const meditationFixture = JSON.parse(await readFile(new URL('../data/academy/meditation-catalog-candidates-20261028.json', import.meta.url), 'utf8')).videos
 let routeSource = await readFile(new URL('../app/api/app/[...path]/route.js', import.meta.url), 'utf8')
 routeSource = routeSource
+  .replace("from '@vercel/functions'", `from '${import.meta.resolve('@vercel/functions')}'`)
   .replace("from 'next/server'", "from 'next/server.js'")
   .replace(/import \{ getAppConfig, requireSameOrigin, requestOrigin \} from '@\/lib\/app\/config'/,
     `import { requireSameOrigin, requestOrigin } from '${new URL('../lib/app/config.js', import.meta.url)}'; const getAppConfig = () => (${JSON.stringify({...config, origins:[origin]})})`)

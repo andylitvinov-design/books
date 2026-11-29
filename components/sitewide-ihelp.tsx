@@ -1,5 +1,7 @@
 "use client";
 
+import { isShamanicPracticePage } from "@/lib/shamanica-personal-catalog";
+import { registerInlineHelp } from "@/lib/ihelp/inline-help-readiness.mjs";
 import {lazy,Suspense,useEffect,useRef,useState} from "react";
 import {usePathname} from "next/navigation";
 import Link from "next/link";
@@ -65,7 +67,7 @@ function PageHelp({pathname}:{pathname:string}){
  const dialog=useRef<HTMLElement>(null);
  const closeButton=useRef<HTMLButtonElement>(null);
  const priorPath=useRef(pathname);
- const inlineHelpRoute=/^\/(?:ru|en|es)\/(?:services|shamanica(?:\/business)?|my-page)\/?$/.test(pathname);
+ const inlineHelpRoute=isShamanicPracticePage(pathname) || /^\/(?:ru|en|es)\/(?:services|my-page)\/?$/.test(pathname);
  // The video studio reports whether its ONE real Director drawer is open.
  // We do not mount a second copy of the video chatbot here.
  useEffect(()=>{
@@ -154,9 +156,19 @@ function PageHelp({pathname}:{pathname:string}){
 
  // The business tab opens the one existing help dialog only on a user tap.
  useEffect(()=>{
-  const onBusinessHelp=()=>show();
+  const onBusinessHelp=(event:Event)=>{
+   if(event.cancelable){
+    if(event.defaultPrevented || window.location.pathname.replace(/\/$/,"")!==pathname.replace(/\/$/,""))return;
+    event.preventDefault();
+   }
+   show();
+  };
   window.addEventListener("hh:open-ihelp",onBusinessHelp);
-  return ()=>window.removeEventListener("hh:open-ihelp",onBusinessHelp);
+  const unregister=registerInlineHelp(pathname);
+  return ()=>{
+   window.removeEventListener("hh:open-ihelp",onBusinessHelp);
+   unregister();
+  };
  },[pathname,locale]);
  function restoreHelpFocus(){
   const trigger=document.querySelector<HTMLButtonElement>("[data-daybook-inline-help], [data-shamanica-ihelp-trigger], [data-services-ihelp-trigger], [data-my-page-inline-help]");

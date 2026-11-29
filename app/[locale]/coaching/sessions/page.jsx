@@ -1,12 +1,11 @@
-import {privateAcquaintanceGeminiConfig} from '@/lib/coaching/acquaintance-gemini-live.mjs'
 import {clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {clarityDay} from '@/lib/coaching/clarity-course.mjs'
-import { notFound } from 'next/navigation'
+import { notFound,redirect } from 'next/navigation'
 import { PublicSiteHeader } from '@/components/public-site-header'
 import PublicCoachingDiscovery from '@/components/public-coaching-discovery'
 import { getPublicCoachingCatalog } from '@/lib/coaching/public-coaching-catalog'
+import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import { resolveCoachSelection } from '@/lib/coaching/persona-registry.mjs'
-import { COACH_PROGRAM_GROUPS } from '@/lib/coaching/coach-program-topics.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { goalTopicById } from '@/lib/coaching/coach-program-topics.mjs'
 import styles from './page.module.css'
@@ -39,6 +38,10 @@ export default async function PublicCoachingPage({params,searchParams}){
  const selection=resolveCoachSelection(query)
  const day=clarityDay(query?.clarityDay),courseRunId=clarityResumeRunId(query?.courseRunId)
  if(query?.courseRunId!==undefined&&(!day||!courseRunId||!selection))notFound()
+ if(selection&&!day&&!query?.goalCourse&&!courseRunId){
+   const previous=query?.greetingProgram
+   if(['love','health'].includes(previous))redirect(coachCourseLaunchHref(locale,previous,selection.personaId))
+ }
  const personaSelection=selection?{...selection,clarityDay:day,courseRunId}:null
  const goalCourseId=day?null:goalTopicById(query?.goalCourse)?.id||null
  const businessRunId=clarityResumeRunId(query?.businessRunId)
@@ -55,6 +58,6 @@ export default async function PublicCoachingPage({params,searchParams}){
  }
  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width>
    {!personaSelection&&<div className={styles.header}><PublicSiteHeader locale={locale}/></div>}
-   <PublicCoachingDiscovery acquaintanceAvailable={Boolean(privateAcquaintanceGeminiConfig(process.env))} locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId} businessCourseId={businessCourseId||null} businessRunId={businessRunId}/>
+   <PublicCoachingDiscovery locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId} businessCourseId={businessCourseId||null} businessRunId={businessRunId}/>
  </div>
 }
