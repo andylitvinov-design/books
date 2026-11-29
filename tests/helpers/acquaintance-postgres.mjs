@@ -23,11 +23,6 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   }
   const actor = () => { const id = randomUUID(); return {id, claims: {sub: id}} }
   const first = actor(), second = actor()
-  await admin.query(`
-    alter table app.accounts add column display_name text, add column updated_at timestamptz default now();
-    grant update(display_name, updated_at) on app.accounts to hh_app_backend;
-    create policy accounts_self_update on app.accounts for update to hh_app_backend
-      using (id=auth.uid()) with check (id=auth.uid());`)
   for (const migration of ['20261023183700_hh_personal_coaching_sessions.sql', '20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql']) {
     await admin.query(await readFile(new URL('../../supabase/migrations/' + migration, import.meta.url), 'utf8'))
   }
@@ -113,7 +108,76 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(calls, 1)
     return result
   }
-  await assert.rejects(launch(first, 'mira'), {status: 403})
+  await t.test('a private card and one disclosed introduction work without granting global AI memory', async () => {
+    const owner = actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')", [owner.id])
+    async function assertNoGlobalGrants() {
+      const {rows} = await admin.query(`
+        select exists(select 1 from app_private.client_ai_memory_settings where account_id=$1) as settings,
+               exists(select 1 from app_private.client_ai_memory_audit where account_id=$1) as audit`, [owner.id])
+      assert.deepEqual(rows, [{settings:false, audit:false}])
+    }
+    const initial = await read(owner)
+    assert.equal(initial.ownerProfileEditable, true)
+    assert.equal(initial.introductionMayStart, true)
+    assert.equal(initial.encounterAuthorized, false)
+    assert.equal(initial.memoryChoiceRecorded, false)
+    assert.equal(initial.memoryConsent.third_party_inference_enabled, false)
+    assert.deepEqual(initial.profile, [])
+    const edit = {action:'editProfile', field:'occupation', value:'I teach music', confirmed:true,
+      profileRevision:initial.profileRevision, operationId:randomUUID()}
+    await assert.rejects(encounter.editMyCoachAcquaintanceProfile(config, owner, {...edit, confirmed:false}), {status:400})
+    const saved = await encounter.editMyCoachAcquaintanceProfile(config, owner, edit)
+    const replay = await encounter.editMyCoachAcquaintanceProfile(config, owner, edit)
+    assert.equal(replay.profileRevision, saved.profileRevision)
+    await closeDatabase()
+    const reopened = await read(owner)
+    assert.deepEqual(reopened.profile.map(({id,value})=>[id,value]), [['occupation','I teach music']])
+    assert.equal(reopened.encounterAuthorized, false)
+    assert.deepEqual((await read(second)).profile, [])
+    await assertNoGlobalGrants()
+
+    const start = {action:'start', personaId:'mira', locale:'en', operationId:randomUUID(),
+      accepted:true, privateSave:true, reuseProfile:false, policyVersion}
+    for (const missing of ['accepted','privateSave','policyVersion']) {
+      const incomplete = {...start}
+      delete incomplete[missing]
+      await assert.rejects(encounter.startMyCoachAcquaintance(config, owner, incomplete, env), {status:403})
+    }
+    const freeEnv = {...env, HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'false', HH_MY_COACH_GEMINI_SPEND_APPROVED:'false'}
+    assert.equal((await encounter.readMyCoachAcquaintance(config, owner, freeEnv)).available, false)
+    await assert.rejects(encounter.startMyCoachAcquaintance(config, owner, start, freeEnv), {status:403})
+    assert.equal((await read(owner)).encounter, null)
+
+    const started = await encounter.startMyCoachAcquaintance(config, owner, start, env)
+    const repeatStart = await encounter.startMyCoachAcquaintance(config, owner, start, env)
+    assert.equal(repeatStart.encounter.id, started.encounter.id)
+    assert.equal((await read(owner)).encounterAuthorized, true)
+    assert.equal((await read(second)).encounter, null)
+    const draft = await answer(owner, started, 'My name is Avery', 'Avery', {omit:'I teach music'})
+    const confirmId = randomUUID()
+    const confirmed = await review(owner, draft, ['preferred_name'], 'confirm', confirmId)
+    assert.equal(confirmed.profile.find(row=>row.id==='preferred_name')?.value, 'Avery')
+    assert.equal((await review(owner, draft, ['preferred_name'], 'confirm', confirmId)).profileRevision, confirmed.profileRevision)
+    await assertNoGlobalGrants()
+
+    await grant(owner, 0, {memory_enabled:false})
+    const revoked = await read(owner)
+    assert.equal(revoked.memoryChoiceRecorded, true)
+    assert.equal(revoked.ownerProfileEditable, false)
+    assert.equal(revoked.introductionMayStart, false)
+    assert.equal(revoked.encounterAuthorized, false)
+    assert.deepEqual(revoked.profile, [])
+    await assert.rejects(launch(owner,'mira'), {status:403})
+    await assert.rejects(encounter.startMyCoachAcquaintance(config, owner, start, env), {status:403})
+    await assert.rejects(encounter.editMyCoachAcquaintanceProfile(config, owner, edit), {status:403})
+    await assert.rejects(review(owner, draft, ['preferred_name'], 'confirm', confirmId), {status:403})
+    let sends = 0
+    await assert.rejects(encounter.turnMyCoachAcquaintance(config, owner, {action:'turn', encounterId:started.encounter.id,
+      revision:confirmed.encounter.revision, operationId:randomUUID(), message:'Continue'}, {env,
+      reserveModelCall:async()=>{sends++}, connectGemini:()=>{sends++; throw Error('unexpected transport')}}), {status:403})
+    assert.equal(sends, 0)
+  })
   await grant(first, 0, allow)
   await grant(second, 0, allow)
   // The live production configuration has free Live enabled and private/spend approval disabled.

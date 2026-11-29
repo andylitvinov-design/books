@@ -55,11 +55,17 @@ test('private coaching routes suppress the global promotional ribbon, while publ
   const output=ts.transpileModule(read('components/sitewide-antistress-banner.tsx'),{
     compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},
   }).outputText
+  const catalog = {}
+  const catalogSource = ts.transpileModule(read('lib/shamanica-personal-catalog.ts'),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS},
+  }).outputText
+  runInNewContext(catalogSource,{exports:catalog})
   let pathname=''
   const empty=()=>null
   const modules={react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'next/link':({children})=>React.createElement('a',null,children),'next/image':empty,
     'next/navigation':{usePathname:()=>pathname},'lucide-react':{ArrowRight:empty,ChevronDown:empty,Sparkles:empty},
+    '@/lib/shamanica-personal-catalog':catalog,
     '@/lib/public-card-artwork':{cardArtworkUrl:()=>''},'@/components/static-portrait':{StaticPortrait:empty},
     './sitewide-antistress-banner.module.css':{}}
   const exports={}
@@ -77,6 +83,8 @@ test('private coaching routes suppress the global promotional ribbon, while publ
       pathname=path
       assert.equal(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})), '')
     }
+    pathname=`/${locale}/shamanica/guidance`
+    assert.equal(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})), '')
     // Ordinary public discovery pages still retain the existing ribbon.
     pathname=`/${locale}/academy`
     assert.match(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})),/data-sitewide-personal-review-banner/)
