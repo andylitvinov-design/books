@@ -122,7 +122,7 @@ test('voice loop truly cancels one outgoing stream but preserves the captured cl
  assert.match(codec,/destination\|\|audioContext.destination/)
  assert.doesNotMatch(ui,/new WebSocket|MediaRecorder\(|sendBeacon/)
 })
-test('voice reasoning adapts to complexity while Director guard remains authoritative',()=>{
+test('voice reasoning adapts to complexity while Director guard remains authoritative',async()=>{
  const form=source('lib/coaching/generative-persona.mjs')
  const server=source('lib/app/coaching-brain.js')
  const groq=source('lib/coaching/groq-coach-provider.mjs')
@@ -133,7 +133,17 @@ test('voice reasoning adapts to complexity while Director guard remains authorit
  assert.match(server,/enforceCoachSessionDirective\(parsed,directive\)/)
  assert.match(groq,/if\(voiceMode\)\{/)
  assert.match(groq,/return substantive\|\|\(asksToCompare&&\!declinesComparison\)\?'medium':'low'/)
- assert.match(groq,/response_format:COACH_RESPONSE_FORMAT/)
+ const {verifiedGroqCoachingReply,GROQ_COACH_MODEL}=await import('../lib/coaching/groq-coach-provider.mjs')
+ const provider={provider:'groq',preferredModel:GROQ_COACH_MODEL,apiKey:'gsk_'+'a'.repeat(24)}
+ let sent
+ await verifiedGroqCoachingReply(provider,{voiceMode:true,messages:[{role:'user',content:'One question, please.'}]},async(_url,options)=>{
+  sent=JSON.parse(options.body)
+  return Response.json({model:GROQ_COACH_MODEL,choices:[{finish_reason:'stop',message:{content:'Ready.'}}]})
+ })
+ assert.equal(sent.response_format.json_schema.name,'hh_coach_turn_v3')
+ assert.equal(sent.response_format.json_schema.strict,true)
+ assert.deepEqual(sent.response_format.json_schema.schema.required,['message','planSuggestion','evidenceQuote','clientEvidence'])
+ assert.equal(sent.stream,false)
  assert.doesNotMatch(groq,/stream:true/)
 })
 test('iPhone defaults to already-guarded WebCodecs while 0 disables it',async()=>{
@@ -157,7 +167,7 @@ test('iOS Safari reset cue failure preserves the live coach and offers microphon
  assert.match(ui,/recognition\.onstart=null;recognition\.onresult=null/)
  assert.match(ui,/changePhase\('ready'\);setNotice\(t\.iosCueFailed\)/)
  assert.doesNotMatch(ui,/silence\(\);changePhase\('idle'\);setNotice\(t\.iosCueFailed\)/)
- assert.match(ui,/final\?500:1900/)
+ assert.match(ui,/interim\?1900:500/)
 })
 test('live voice conversational policy favors direct brief responses without dropping the Director',()=>{
  const prompt=source('lib/coaching/conversational-persona.mjs')

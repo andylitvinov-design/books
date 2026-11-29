@@ -155,8 +155,12 @@ test('private draft archive preserves the locked server review and per-turn auth
  assert.ok(archive.includes('lockedGate?lockedGate.review:courseFieldReview'))
  assert.ok(archive.includes('lockedGate&&opening?{opening}'))
  assert.ok(archive.includes('disabled={busy||Boolean(lockedGate)}'))
- assert.ok(archive.includes('row.authorPersonaId||t.coach'))
- assert.ok(profile.includes('turn.authorPersonaId||protocolCopy[lang].coach'))
+ const transcript=readFileSync(new URL('../components/app/coach-archive-transcript.jsx',import.meta.url),'utf8')
+ assert.ok(archive.includes('<CoachArchiveTranscript protocol={p} locale={lang} you={t.you} coach={t.coach}/>'))
+ assert.ok(profile.includes('<CoachArchiveTranscript protocol={protocol}'))
+ assert.ok(profile.includes('coach={protocolCopy[lang].coach}'))
+ assert.ok(transcript.includes("row.turn.role==='user'?you:row.turn.authorPersonaId||coach"))
+ assert.ok(transcript.includes('speechTranscriptDisplayRows(protocol)'))
 })
 
 test('time-only progress is persisted, timestamps alone are deduplicated, revisions continue',async()=>{
@@ -173,7 +177,8 @@ test('duration never decreases and unknown old time is not fabricated',()=>{
  assert.equal(coachDraftDurationExtends({durationSeconds:null},{durationSeconds:0}),true)
  assert.equal(coachDraftDurationExtends({durationSeconds:420},{durationSeconds:420}),true)
  assert.equal(coachDraftDurationExtends({durationSeconds:420},{durationSeconds:451}),true)
- assert.equal(coachDraftMinuteLabel(451,'ru'),'7:31 / 20:00 пройдено')
+ assert.equal(coachDraftMinuteLabel(451,'ru'),'07:31 пройдено')
+ assert.equal(coachDraftMinuteLabel(451,'ru',true),'07:31 / 20:00 пройдено')
  assert.equal(coachDraftMinuteLabel(null,'ru'),'Время не записано')
 })
 test('explicit continuation after private restore freezes the active clock and keeps provider locks',()=>{
@@ -296,10 +301,11 @@ test('thematic non-Clarity gates hand off through the existing server continuati
 test('a verified ordinary draft can continue through the voice loop without restarting or cloud synthesis',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const voice=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
- assert.match(ui,/setRestoredPrivateVoice\(Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered\.privateProfileV3Requested\)\)/)
+ assert.match(ui,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered\.privateProfileV3Requested\)/)
+ assert.match(ui,/setRestoredPrivateVoice\(ordinaryVoice\)/)
  assert.match(ui,/privateTextOnly&&!privateResumeVoice\?<span data-coach-private-text-resume/)
  assert.match(ui,/<MyCoachSpeechLoop ref=\{speechRef\} privateResume=\{privateResumeVoice\}/)
- assert.match(ui,/canStart=\{!resumePending&&!courseGateRequired/)
+ assert.match(ui,/canStart=\{\(!resumePending\|\|reviewVoiceStart\)&&!courseGateRequired/)
  assert.match(ui,/if\(privateTextOnly&&voiceTurn&&!privateResumeVoice\)return null/)
  assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
  assert.match(ui,/onSessionStart=\{\(\)=>\{setCloudAgreed\(true\);captureBasicIntroduction\(\)\}\}/)
@@ -342,4 +348,63 @@ test('private microphone startup respects user action and never replays the arch
   assert.equal(state.introStartedRef.current,true)
   assert.equal(state.generationRef.current,8)
  }
+})
+
+
+test('archive promotion requires exact server receipt and ignores stale account generations',async()=>{
+ const source=readFileSync(new URL('../components/app/my-coach-draft-archive.jsx',import.meta.url),'utf8')
+ const start=source.indexOf(' async function action(item,reviewed){')
+ const end=source.indexOf(' const items=state.owner===accountId',start)
+ assert.ok(start>=0&&end>start)
+ async function run({response,changeGeneration=false,changeOwner=false,reviewed=true}){
+  const generation={current:0},ownerRef={current:'owner'},accountId='owner',state={owner:'owner',items:[{id:'protocol'}]},events=[]
+  const handler=new Function('busy','accountId','state','generation','ownerRef','setBusy','setError','setNotice','fetch','setState','onReviewed','t','lang',source.slice(start,end)+';return action')(
+   false,accountId,state,generation,ownerRef,x=>events.push(['busy',x]),x=>events.push(['error',x]),x=>events.push(['notice',x]),
+   async()=>({ok:response.status===200,status:response.status,json:async()=>{if(changeGeneration)generation.current++;if(changeOwner)ownerRef.current='another';return response.body}}),
+   fn=>events.push(['items',fn(state).items.length]),()=>events.push(['reviewed']),{saved:'confirmed'},'en')
+  await handler({id:'protocol',revision:3},reviewed?{id:'protocol'}:null)
+  return events
+ }
+ assert.deepEqual((await run({response:{status:200,body:{saved:true,id:'protocol'}}})).filter(e=>e[0]==='items'||e[0]==='reviewed'),[['items',0],['reviewed']])
+ for(const body of [{saved:true,id:'wrong'},{saved:true},{saved:false,id:'protocol'}]){
+  const events=await run({response:{status:200,body}})
+  assert.ok(events.some(e=>e[0]==='error'&&e[1]===true));assert.ok(!events.some(e=>e[0]==='items'||e[0]==='reviewed'))
+ }
+ for(const flags of [{changeGeneration:true},{changeOwner:true}]){
+  const events=await run({...flags,response:{status:200,body:{saved:true,id:'protocol'}}})
+  assert.ok(!events.some(e=>e[0]==='items'||e[0]==='reviewed'||(e[0]==='busy'&&e[1]===false)))
+ }
+ const open=await run({response:{status:409,body:{error:'CLARITY_SESSION_STILL_OPEN'}}})
+ assert.ok(open.some(e=>e[0]==='notice'&&e[1].includes('final report is not yet confirmed')))
+ assert.ok(!open.some(e=>e[0]==='items'||e[0]==='reviewed'))
+ const deleted=await run({reviewed:false,response:{status:200,body:{deleted:true,id:'protocol'}}})
+ assert.ok(deleted.some(e=>e[0]==='items'&&e[1]===0));assert.ok(!deleted.some(e=>e[0]==='reviewed'))
+})
+
+test('Play can confirm an owner-bound voice resume while the timer waits for a real connection',()=>{
+ const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const live=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const controls=ui.slice(ui.indexOf('  const reviewVoiceStart='),ui.indexOf('  const speechReviewAvailable='))
+ const canStart=ui.match(/enabled=\{liveVoiceReady\} canStart=\{([^}]+)\}/)[1]
+ const inputs={resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
+  earlyExit:null,protocolOpen:false,protocolSaved:false,protocolSaveLocked:false,clarityTimeLimit:{current:false},
+  paused:true,nameCorrectionRef:{current:null},courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
+ const play=overrides=>{const data={...inputs,...overrides};return Function(...Object.keys(data),controls+';return '+canStart)(...Object.values(data))}
+ assert.equal(play({}),true)
+ assert.equal(play({privateResumeVoice:false,restoredRelay:true}),true)
+ for(const guard of [{protocolOwnerReady:false},{resumePending:false},{privateResumeVoice:false},{protocolOpen:true},{protocolSaved:true},
+  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
+  assert.equal(play(guard),false,JSON.stringify(guard))
+ const restore=ui.slice(ui.indexOf('  async function restorePrivateDraft('),ui.indexOf('  function beginRestoredConversation('))
+ assert.doesNotMatch(restore,/startSession\?\.|getUserMedia|live-token/)
+ assert.match(restore,/setResumePending\(true\);setPaused\(true\)/)
+ assert.match(ui,/onSessionStart=\{\(\)=>\{\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}/)
+ assert.match(live,/if\(frame\.setupComplete\)[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
+ assert.match(live,/ack\.status==='active'[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
+ assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]/)
+ assert.match(ui,/openingPrior=\{restoredDraft\?null:openingPrior\}/)
+ assert.match(ui,/clarityOpeningMemoryStageToken=\{restoredDraft\?'':liveEntryToken\}/)
+ assert.match(ui,/const liveContextAccess=liveVoiceSelected&&!restoredDraft&&/)
+ assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)
+ assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
 })

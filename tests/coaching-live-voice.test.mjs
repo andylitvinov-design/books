@@ -197,7 +197,7 @@ test('My Coach persona dialogue speaks and listens on exactly the consented sess
   assert.match(ui,/Браузер может отправлять звук поставщику распознавания речи/)
   for(const phrase of ['window.SpeechRecognition||window.webkitSpeechRecognition',
     'recognition.interimResults=true','recognition.lang=chooseDictationLanguage',
-    'void deliver(appendSpokenAnswer(draftAtStartRef.current,finished,MY_COACH_PROTOCOL_MAX_TURN_CHARS))','turnRef.current?.(text,{locale:utteranceLocale,','window.SpeechSynthesisUtterance',
+    'void deliver(appendSpokenAnswer(draftAtStartRef.current,final,MY_COACH_PROTOCOL_MAX_TURN_CHARS))','turnRef.current?.(text,{locale:utteranceLocale,','window.SpeechSynthesisUtterance',
     'activeRef.current=false','document.visibilityState===\'hidden\'',
     'recognition.abort()','onCancelTurn','aria-pressed={active&&!ready}'])
     assert.ok(loop.includes(phrase),phrase)
@@ -252,9 +252,8 @@ test('My Coach displays live voice in the transcript without recording/uploading
     'className={styles.textComposer} open','voiceProviderDetails']){
     assert.ok(ui.includes(marker),marker)
   }
-  for(const marker of ['heardRef.current=visible','finished=visible',
-    'transcriptRef.current?.(visible)','const recovered=heardRef.current.trim()',
-    'void deliver(appendSpokenAnswer(draftAtStartRef.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS))']){
+  for(const marker of ['heardRef.current=visible','transcriptRef.current?.(visible)',
+    'const finishRecognition=()=>finishCoachDictation(dictation','if(!finishRecognition())']) {
     assert.ok(loop.includes(marker),marker)
   }
   assert.match(css,/\.liveTranscript/)
@@ -406,13 +405,12 @@ test('My Coach has private default TTS, no stale transcription, and tap-to-recov
   assert.doesNotMatch(loop,/api\.fish\.audio|texttospeech\.googleapis\.com/)
 })
 
-test('iOS Safari naturally ending with interim-only speech commits another user turn exactly once',()=>{
+test('iOS Safari settles final speech once and keeps interim-only speech editable',()=>{
   const loop=source('components/my-coach-speech-loop.jsx')
   const onend=loop.slice(loop.indexOf('    recognition.onend=()=>{'),loop.indexOf('    const startRecognition='))
-  assert.ok(onend.includes("if(hasCoachSpokenAnswer(finished))void deliver(appendSpokenAnswer(draftAtStartRef.current,finished,MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
-  assert.ok(onend.includes("if(hasCoachSpokenAnswer(recovered)){"))
-  assert.ok(onend.includes("void deliver(appendSpokenAnswer(draftAtStartRef.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
-  assert.ok(!onend.includes("draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
+  assert.ok(onend.includes('recognitionRef.current=null'))
+  assert.ok(onend.includes('if(!finishRecognition())'))
+  assert.doesNotMatch(onend,/void deliver\(/)
   const stopped=loop.slice(loop.indexOf('  function stopVoice({pause=false}={}){'),loop.indexOf('  function pauseSession(){'))
   assert.ok(stopped.length>0,'inspect actual stop controller')
   assert.ok(stopped.includes("draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,heardRef.current.trim(),MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
@@ -661,7 +659,7 @@ test('Gemini Live is the default and Basic/Pro returns to a two-way Free stream 
  assert.match(toggle,/setGeminiVoiceConsent\(freeTtsReady\)/)
  assert.match(ui,/data-coach-pro-same-tap-disclosure/)
  assert.match(ui,/data-consent-on-play/)
- assert.match(ui,/onSessionStart=\{\(\)=>\{setGeminiLiveConsent\(true\)/)
+ assert.match(ui,/onSessionStart=\{\(\)=>\{\s*if\(reviewVoiceStart\)\{setResumePending\(false\);setPaused\(false\)\}\s*setLastSpeechReviewModel\(''\);setGeminiLiveConsent\(true\)/)
  assert.match(ui,/onOutputFinal=\{\(text,details\)=>appendLiveTranscript\('assistant',text,\{interrupted:details\?\.interrupted===true,requestedSavedContext:details\?\.requestedSavedContext===true\}\)\}/)
  const finalTranscript=ui.slice(ui.indexOf('function appendLiveTranscript('),ui.indexOf('function markCoachSpeechInterrupted('))
  assert.match(finalTranscript,/\.\.\.\(interrupted\?\{interrupted:true\}:\{\}\)/)
