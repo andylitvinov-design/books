@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
 
 const url = process.env.HH_TEST_ADMIN_DATABASE_URL || ''
 let isolated = false
@@ -60,6 +61,9 @@ if(!isolated){
            recipient_practitioner_id uuid not null references app.practitioners(id),status text not null);
         create function app_private.account_active() returns boolean language sql stable security invoker as
           $$ select exists(select 1 from app.accounts where id=auth.uid() and status='active' and onboarding_state='active') $$;
+        create function app_private.session_active() returns boolean language sql stable as
+          $$ select app_private.account_active() $$;
+        grant execute on function app_private.session_active() to hh_app_backend;
         insert into app.accounts values
           ('${A}','active','active'),('${B}','active','active'),
           ('${M1}','active','active'),('${M2}','active','active');
@@ -82,9 +86,66 @@ if(!isolated){
           account_id=auth.uid() OR EXISTS(SELECT 1 FROM app.practitioners p
           WHERE p.id=recipient_practitioner_id AND p.trusted_auth_user_id=auth.uid() AND p.active AND p.status='approved'));
       `)
+      const as = async(actor,fn)=>{
+        await db.query('begin')
+        try {
+          await db.query('set local role hh_app_backend')
+          await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:actor})])
+          const val=await fn(db)
+          await db.query('commit')
+          return val
+        }catch(e){await db.query('rollback').catch(()=>{});throw e}
+      }
       // Real SQL executes BEGIN/COMMIT. This test owns its disposable DB.
       const source = await readFile(new URL('../supabase/migrations/20261106203000_hh_client_memory_care_journey_v1.sql',import.meta.url),'utf8')
-      await db.query(source)
+      const ownerOnly = await readFile(new URL('../supabase/migrations/20261129135000_hh_coach_profile_owner_consent.sql',import.meta.url),'utf8')
+      await db.query(ownerOnly)
+      const {updateClientMemoryConsent, readClientMemoryConsentForAccount} = await import('../lib/app/client-memory-store.js')
+      const {closeDatabase} = await import('../lib/app/database.js')
+      t.after(closeDatabase)
+      const ownerId = op(810)
+      const actor = {id:ownerId, claims:{sub:ownerId}}
+      const config = {databaseUrl:url, test:true, encryptionKey:randomBytes(32), encryptionKeyId:'synthetic'}
+      await db.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[ownerId])
+      const surfaces = await db.query(`select to_regclass(name) as relation from unnest($1::text[]) as name`, [[
+        'app_private.client_ai_memory_items', 'app_private.client_ai_memory_shares',
+        'app_private.client_care_tasks', 'app_private.client_care_task_events',
+      ]])
+      assert.ok(surfaces.rows.every(row=>row.relation===null))
+      const initial = await readClientMemoryConsentForAccount(config,actor)
+      assert.equal(initial.revision,0)
+      assert.equal(initial.memory_enabled,false)
+      const intent = {operationId:op(811), expectedRevision:0, values:{memory_enabled:true,sensitive_enabled:true}}
+      const saved = await updateClientMemoryConsent(config,actor,intent)
+      assert.equal(saved.settings.revision,1)
+      assert.equal(saved.settings.sensitive_enabled,true)
+      const replay = await updateClientMemoryConsent(config,actor,intent)
+      assert.equal(replay.duplicate,true)
+      assert.equal(replay.settings.revision,1)
+      await assert.rejects(()=>updateClientMemoryConsent(config,actor,{...intent,values:{memory_enabled:false}}),
+        {code:'IDEMPOTENCY_CONFLICT'})
+      const revoked = await updateClientMemoryConsent(config,actor,{
+        operationId:op(812), expectedRevision:1, values:{memory_enabled:false},
+      })
+      assert.equal(revoked.settings.revision,2)
+      assert.equal(revoked.settings.memory_enabled,false)
+      assert.equal(revoked.settings.sensitive_enabled,false)
+      const receipts = id => as(id,client=>client.query(`select action,operation_id from app_private.client_ai_memory_audit
+        where account_id=$1 order by operation_id`,[ownerId]))
+      const expectedReceipts = [{action:'consent_enabled',operation_id:op(811)}, {action:'consent_revoked',operation_id:op(812)}]
+      assert.deepEqual((await receipts(ownerId)).rows,expectedReceipts)
+      for(const outsider of [B,M1]){
+        assert.equal((await receipts(outsider)).rowCount,0)
+        assert.equal((await as(outsider,client=>client.query(
+          'select 1 from app_private.client_ai_memory_settings where account_id=$1',[ownerId]))).rowCount,0)
+      }
+      // Upgrading a narrow deployment and replaying the narrow migration on a full deployment
+      // must both retain consent revisions, audit receipts, and the broader grant/policy behavior below.
+      for(const migration of [source,ownerOnly]){
+        await db.query(migration)
+        assert.deepEqual(await readClientMemoryConsentForAccount(config,actor),revoked.settings)
+        assert.deepEqual((await receipts(ownerId)).rows,expectedReceipts)
+      }
       await db.query(await readFile(new URL('../supabase/migrations/20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../docs/coaching/PERSONAL_MEMORY_PROTOCOL_REFS_DRAFT.sql',import.meta.url),'utf8'))
       const force = await db.query(`select relname,relrowsecurity,relforcerowsecurity from pg_class
@@ -96,16 +157,6 @@ if(!isolated){
         'app_private.client_ai_memory_audit'::regclass)`)
       assert.equal(force.rowCount,6)
       assert.ok(force.rows.every(r=>r.relrowsecurity&&r.relforcerowsecurity))
-      const as = async(actor,fn)=>{
-        await db.query('begin')
-        try {
-          await db.query('set local role hh_app_backend')
-          await db.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify({sub:actor})])
-          const val=await fn(db)
-          await db.query('commit')
-          return val
-        }catch(e){await db.query('rollback').catch(()=>{});throw e}
-      }
       await as(A,db=>db.query(`insert into app_private.client_ai_memory_settings
         (account_id,memory_enabled,master_sharing_enabled) values($1,true,true)`,[A]))
       await as(A,db=>db.query(`insert into app_private.client_ai_memory_items
