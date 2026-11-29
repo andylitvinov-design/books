@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {adminClient,assertIsolated,A,B,actor} from './helpers/app-db-setup.mjs'
 
-const names=['20261018122353_hh_crm_owner_contacts_secure_activation_20261018.sql','20261018123830_hh_crm_contact_lifecycle.sql','20261018183403_hh_crm_followups_activity_sources_20261018.sql','20261018184529_hh_crm_phone_first_contacts_20261018.sql','20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql','20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql','20261126235950_hh_course_purchase_orders.sql']
+const names=['20261018122353_hh_crm_owner_contacts_secure_activation_20261018.sql','20261018123830_hh_crm_contact_lifecycle.sql','20261018183403_hh_crm_followups_activity_sources_20261018.sql','20261018184529_hh_crm_phone_first_contacts_20261018.sql','20261023183700_hh_personal_coaching_sessions.sql','20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql','20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql','20261126235950_hh_course_purchase_orders.sql']
 const orderIds=['123e4567-e89b-42d3-a456-426614174100','123e4567-e89b-42d3-a456-426614174101']
 const owner='246aa1a3-a371-5a83-9f4b-cd23ff027a76'
 const marker='SYNTHETIC_BUSINESS_PRIVATE_TRANSCRIPT_5961'
