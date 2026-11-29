@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useCallback,useEffect,useState} from 'react'
 import Link from 'next/link'
 import {Sparkles} from 'lucide-react'
@@ -193,7 +194,7 @@ export default function DevelopmentVectors({locale='en',selfDiscovery=false,init
  return <main className={styles.root} data-daybook-vectors data-cabinet-theme="daybook">
   <header className={styles.masthead}><Link className={styles.brand} href={lang==='es'?'/es':'/'}><Sparkles size={23} aria-hidden="true"/><span>Holistic House</span></Link><SiteNavigation locale={lang} compact/></header>
   <header className={styles.hero}><small>DAYBOOK · 8 + 8</small><h1>{t.title}</h1><p>{t.lead}</p></header>
-  {selfDiscovery?<Link className={styles.stageLink} href={'/'+lang+'/app/daybook/self-discovery'} prefetch={false}>← Self Discovery</Link>:
+  {selfDiscovery?<Link className={styles.stageLink} href={'/'+lang+'/app/daybook/self-discovery'} prefetch={false}>← {coachCourseTitle('self-discovery',lang)}</Link>:
   <Link className={styles.stageLink} href={'/'+lang+'/app/daybook?start=vector'} prefetch={false}>
    {({en:'Stage 0 · Choose a direction and create a goal (4 + 8)',ru:'Этап 0 · Выбрать направление и создать цель (4 + 8)',es:'Etapa 0 · Elegir una dirección y crear una meta (4 + 8)'})[lang]}
   </Link>}
