@@ -23,6 +23,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
  const lock=useRef(false),active=useRef(true),loadGeneration=useRef(0),writeGeneration=useRef(0)
  const [consentVerified,setConsentVerified]=useState(false)
  const operation=useRef(null),voice=useRef(null)
+ const heading=useRef(null)
  const u=extra[l]
  const endpoint='my-coach/acquaintance'
  const scenario=useMemo(()=>acquaintanceScenario(l),[l]),q=scenario.questions
@@ -39,10 +40,16 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
     if(atWrite!==writeGeneration.current){await load();return}
     setData(value);setConsentVerified(true)
    }
-  }catch{if(active.current&&generation===loadGeneration.current)setError(t.error)}
+  }catch(failure){if(active.current&&generation===loadGeneration.current&&!changedAccount(failure))setError(t.error)}
+ }
+ function changedAccount(failure){
+  if(failure.status!==401&&failure.code!=='ACCOUNT_CHANGED')return false
+  setData(null);setDraft('')
+  window.location.reload()
+  return true
  }
  useEffect(()=>{
-  active.current=true;void load()
+  active.current=true;heading.current?.focus();void load()
   const refresh=()=>{
    if(document.visibilityState==='visible')void load();else{loadGeneration.current++;setConsentVerified(false)}
   }
@@ -88,6 +95,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
    return value
   }catch(failure){
    if(active.current){
+    if(changedAccount(failure))return null
     if(failure.status===403||failure.status===409){
      clearChoices();setTtsConsent(false);setAccepted(false);setPrivateSave(false);setReuseProfile(false)
      if(failure.status===403){setData(null);setDraft('')}
@@ -107,7 +115,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
    const result=await appFetch(endpoint,{action:'consent',operationId:crypto.randomUUID(),expectedRevision:data.memoryConsent.revision,values:consentChoice},'POST',{accountId})
    if(result?.settings){apply({memoryConsent:result.settings,memoryEnabled:result.settings.memory_enabled===true,inferenceAllowed:result.settings.memory_enabled===true&&result.settings.sensitive_enabled===true&&result.settings.third_party_inference_enabled===true})}
    await load()
-  }catch{if(active.current)setError(t.error)}finally{lock.current=false;if(active.current)setBusy(false)}
+  }catch(failure){if(active.current&&!changedAccount(failure))setError(t.error)}finally{lock.current=false;if(active.current)setBusy(false)}
  }
  async function turn(content){
   if(!live||busy||encounter.pending||Date.now()>=encounter.deadlineAt-(scenario.maxSeconds-scenario.closeSeconds)*1000)return null
@@ -129,7 +137,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
  const voiceChoice=providerReady&&data.speechAvailable&&lockedVoice&&<label><input type="checkbox" checked={ttsConsent} onChange={e=>setTtsConsent(e.target.checked)}/> {t.tts}</label>
  const approvedFields=(encounter?.candidates||[]).filter(row=>selected.includes(row.turnId)).map(row=>row.field)
  return <section data-my-coach-acquaintance lang={l} className={styles.panel}>
-  <header className={styles.header}><img src={'/images/holistic-house/my-coach-motion/'+poster} width="48" height="48" alt=""/><div><strong>{coachName(shownPersona)}</strong><h2>{t.title}</h2></div><button type="button" onClick={onClose}>{t.back}</button></header>
+  <header className={styles.header}><img src={'/images/holistic-house/my-coach-motion/'+poster} width="48" height="48" alt=""/><div><strong>{coachName(shownPersona)}</strong><h2 ref={heading} tabIndex={-1}>{t.title}</h2></div><button type="button" onClick={onClose}>{t.back}</button></header>
   {!data&&!error&&<p role="status">{t.loading}</p>}
   {error&&<p role="alert">{error} <button type="button" disabled={busy} onClick={load}>{t.reload}</button></p>}
   {data&&!providerReady&&<p role="status">{t.unavailable}</p>}

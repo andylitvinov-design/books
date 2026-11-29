@@ -186,9 +186,30 @@ for(const engine of [chromium,webkit]){
     const pcm=Buffer.alloc(44+4*8000*2)
     pcm.write('RIFF',0);pcm.writeUInt32LE(pcm.length-8,4);pcm.write('WAVEfmt ',8);pcm.writeUInt32LE(16,16);pcm.writeUInt16LE(1,20);pcm.writeUInt16LE(1,22);pcm.writeUInt32LE(8000,24);pcm.writeUInt32LE(16000,28);pcm.writeUInt16LE(2,32);pcm.writeUInt16LE(16,34);pcm.write('data',36);pcm.writeUInt32LE(pcm.length-44,40)
     await page.route('**/api/coaching/intro/**',route=>route.fulfill({status:200,contentType:'audio/wav',body:pcm}))
-    await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin',{waitUntil:'domcontentloaded'})
+    // Hold the application scripts so the real server-rendered first frame is observable.
+    let releaseScripts
+    const scriptsReady = new Promise(resolve => { releaseScripts = resolve })
+    const chunkPattern = '**/_next/static/chunks/**'
+    const holdScripts = async route => {
+      if (route.request().resourceType() === 'script') await scriptsReady
+      await route.continue()
+    }
+    await page.route(chunkPattern, holdScripts)
     const gate=page.locator('[data-my-coach-greeting-gate]')
+    const play=gate.locator('[data-coach-greeting-play]')
+    try {
+      await page.goto(origin+'/'+lang+'/coaching/sessions?coach=merlin',{waitUntil:'commit'})
+      await play.waitFor({state:'attached'})
+      assert.ok(await play.isDisabled(), 'Server-rendered Play must not discard an early tap')
+      assert.ok((await play.textContent()).trim(), 'Show a loading label until Play is ready')
+      assert.ok(await gate.locator('[data-coach-greeting-replay]').isDisabled())
+      assert.ok(await gate.locator('[data-coach-greeting-player] button').first().isDisabled())
+    } finally {
+      releaseScripts()
+      await page.unroute(chunkPattern,holdScripts)
+    }
     await gate.waitFor()
+    await page.waitForFunction(() => document.querySelector('[data-coach-greeting-play]')?.disabled === false)
     assert.equal(await gate.getAttribute('data-greeting-phase'),'preview')
     assert.equal(await gate.locator('[data-coach-greeting-live-start]').count(),0)
     assert.ok(await gate.locator('[data-coach-greeting-tiles]').isVisible())

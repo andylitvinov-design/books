@@ -203,6 +203,62 @@ test('user-visible token failure stays in the existing voice request and a 429 r
   }
 })
 
+test('a stalled credential request releases Play and a later tap can connect',async()=>{
+  const source=load('components/my-coach-gemini-live.jsx')
+  const body=source.slice(source.indexOf('  async function begin(r,microphone)'),source.indexOf('  function startSession()'))
+  let deadline,attempts=0,connections=0
+  const notices=[],runtime={current:null},starting={current:false}
+  const begin=runInNewContext(body+'\nbegin',{
+    navigator:{},runtime,starting,MAX_SESSION_MS:1200000,
+    activateCoachIos27LiveDuplex(){},watchMicrophone(){},installCapture:async()=>{},
+    setTimeout(callback,ms){if(ms===30000)deadline=callback;return ms},clearTimeout(){},
+    getToken(r){
+      if(++attempts>1)return Promise.resolve({})
+      return new Promise((_,reject)=>r.abort.signal.addEventListener('abort',()=>reject(Error('GEMINI_LIVE_TOKEN_NETWORK')),{once:true}))
+    },
+    notify:value=>notices.push(value),errorNotice:error=>error.message,
+    stop(){runtime.current.ended=true;runtime.current=null;starting.current=false},
+    connect(){connections++},clarityCourseDay:()=>null,
+  })
+  function tap(){
+    starting.current=true
+    runtime.current={abort:new AbortController()}
+    return begin(runtime.current,Promise.resolve({}))
+  }
+  const pending=tap()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(typeof deadline,'function')
+  deadline()
+  await pending
+  assert.deepEqual(notices,['GEMINI_LIVE_TOKEN_NETWORK'])
+  assert.equal(starting.current,false)
+  assert.equal(connections,0)
+  await tap()
+  assert.equal(connections,1)
+  assert.equal(attempts,2)
+})
+
+test('a stalled method registration releases its shared promise for an explicit retry',async()=>{
+  const source=load('components/my-coach-live-dialogue.jsx')
+  const body=source.slice(source.indexOf('  async function ensureCoachMethodSession()'),source.indexOf('  async function rateCoachAnswer('))
+  let expire,requests=0
+  const methodSession={accountId:'account',methodId:'grow',methodSessionId:'session'}
+  const register=runInNewContext(body+'\nensureCoachMethodSession',{
+    AbortController,methodSession,methodHandshake:{current:null},personaId:'merlin',
+    setTimeout(callback){expire=callback;return 1},clearTimeout(){},
+    fetch(_url,{signal}){
+      if(++requests>1)return Promise.resolve({ok:true,json:async()=>({...methodSession,started:true})})
+      return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error('timeout')),{once:true}))
+    },
+  })
+  const first=register(),duplicate=register()
+  assert.equal(requests,1)
+  expire()
+  assert.deepEqual(await Promise.all([first,duplicate]),[false,false])
+  assert.equal(await register(),true)
+  assert.equal(requests,2)
+})
+
 test('Live Free token quota separates failed provider attempts from delivered sessions',async()=>{
   const {geminiLiveTokenQuota}=await import('../lib/coaching/gemini-live-quota.mjs')
   const actor='123e4567-e89b-42d3-a456-426614174000'
@@ -278,7 +334,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
-  assert.match(gate,/chooseSession\(clarityCourseId\(clarityDay\)\|\|readyTopic\|\|INTRODUCTORY_COACH_SESSION_ID\)/)
+  assert.match(gate,/const sessionMenuTopic=clarityCourseId\(clarityDay\)\|\|readyTopic\|\|INTRODUCTORY_COACH_SESSION_ID/);assert.match(gate,/chooseSession\(sessionMenuTopic,undefined,sessionMenuEntry\)/)
   assert.match(gate,/disabled=\{Boolean\(courseRunId\)\|\|entryPending\|\|gate.busy\}/)
   assert.match(gate,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
   assert.match(gate,/if\(!accountSaving\)\{topicDialog.current\?\.close\(\);void gate.begin\(\{id\}\);return\}/)
@@ -455,7 +511,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(slot,/progress\?\.complete\?<ClarityStartLink/)
  assert.match(slot,/data-coach-greeting-live-start disabled=\{gate.busy\|\|entryPending\} onClick=\{choosePrimarySession\}/)
  assert.match(gate,/if\(mainEntry.kind==='resume'&&onResumeSession\)/)
- assert.match(gate,/if\(mainEntry.kind==='new'\)\{chooseSession\(mainTopic\);return\}/)
+ assert.match(gate,/if\(mainEntry.kind==='new'\)\{chooseSession\(mainTopic,undefined,mainEntry\);return\}/)
  assert.match(gate,/onStart:\(\)=>\{if\(audioRun.current===generation\)\{setGreetingStarted\(true\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
  assert.match(gate,/player.current=null\s+onStart\?\.\(id,options\)/)
