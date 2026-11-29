@@ -20,7 +20,7 @@ const results = [];
 const media = new Set();
 const routes = [
   ['/?lang=en', 'en'], ['/?lang=ru', 'ru'], ['/es', 'es'],
-  ...['about', 'services', 'homeopathy', 'books', 'client'].flatMap(section => ['en', 'ru', 'es'].map(locale => [`/${locale}/${section}`, locale])),
+  ...['about', 'services', 'services?assist=quiz', 'homeopathy', 'books', 'client'].flatMap(section => ['en', 'ru', 'es'].map(locale => [`/${locale}/${section}`, locale])),
   ['/books/maya-tradition', 'en'], ['/books/maya-tradition?lang=ru', 'ru'],
 ];
 const volumes = ['maya-egregor-gods', 'maya-calendar', 'maya-exorcism', 'maya-mysteries'];
@@ -352,7 +352,7 @@ async function exercise(engine, browserType, width) {
         // Use document readiness, then the existing full hydration, lifecycle,
         // CSP, image-decoding and pending-request assertions below. No silent pass.
         const response = await page.goto(origin + path, {
-          waitUntil: path.endsWith('/services') ? 'domcontentloaded' : 'networkidle',
+          waitUntil: (path.endsWith('/services') || path.endsWith('/services?assist=quiz')) ? 'domcontentloaded' : 'networkidle',
           timeout: 35000,
         });
         console.info('[release-reaudit] navigated ' + engine + '/' + width + ': ' + path);
@@ -360,8 +360,13 @@ async function exercise(engine, browserType, width) {
         await page.locator('main').first().waitFor();
         await settlePublicDocument('before-assertions');
         if (path.endsWith('/services')) {
-          // Synthetic outage must still be handled by the actual on-screen
-          // component. No mock success and no silently hidden API failure.
+          // The owner-approved default Support entry has only the program screen.
+          await expect(page.locator('main[data-support-programs-only] [data-support-program-screen] [data-profile-space-dashboard]')).toBeVisible();
+          await expect(page.locator('[data-assist-reiki-session]')).toHaveCount(0);
+        }
+        if (path.endsWith('/services?assist=quiz')) {
+          // Keep the actual compatibility route's scoped synthetic outage gate.
+          await expect(page.locator('main[data-support-programs-only]')).toHaveCount(0);
           await page.locator('[data-assist-reiki-session] [role="status"] button')
             .first().waitFor({ state: 'attached', timeout: 10000 });
         }
@@ -739,10 +744,42 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await expect(cspPage.locator('main')).toHaveClass(/services-shell/);
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe), 'same-public-document', 'Same-policy links must retain soft navigation');
-          // The unified Profile dock now opens the PRIVATE Cabinet first.
-          // Verify the hard CSP boundary, guest isolation and the public
-          // actual six-tab My Space and separate public profile builder.
-          await cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="profile"]').click();
+          // The unified dock opens My Page. The Discover link then crosses into the private cabinet.
+          const profileLink = cspPage.locator('[data-hh-unified-dock] [data-unified-dock-item="profile"]');
+          await expect(profileLink).toHaveAttribute('href', '/en/my-page');
+          await profileLink.click();
+          await expect(cspPage).toHaveURL(origin + '/en/my-page');
+          await expect(cspPage.locator('[data-universal-my-page]')).toBeVisible();
+          await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
+          const myPageApi = origin + '/api/app/my-page';
+          const anonymous = await cspPage.request.get(myPageApi, { maxRedirects: 0 });
+          let myPageGuestFixtureUsed = false;
+          if (anonymous.status() === 503) {
+            // CI without account infrastructure must first prove the real API failed closed.
+            assertSyntheticLoopback(origin);
+            assert.deepEqual(await anonymous.json(), { error: 'APP_UNAVAILABLE' });
+            const unavailable = cspPage.locator('[data-my-page-public-fallback="error"]');
+            await expect(unavailable).toBeVisible();
+            await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
+            const signedOut = route => route.request().method() === 'GET'
+              ? route.fulfill({ status: 401, contentType: 'application/json', headers: { 'cache-control': 'no-store' },
+                body: JSON.stringify({ error: 'SIGN_IN_REQUIRED' }) })
+              : route.abort();
+            await cspPage.route(myPageApi, signedOut);
+            try {
+              await unavailable.getByRole('button', { name: 'Try again', exact: true }).click();
+              await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible();
+              myPageGuestFixtureUsed = true;
+            } finally { await cspPage.unroute(myPageApi, signedOut); }
+          } else {
+            assert.equal(anonymous.status(), 401, 'Anonymous API must reject the request without redirecting');
+            assert.deepEqual(await anonymous.json(), { error: 'SIGN_IN_REQUIRED' });
+          }
+          await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible();
+          await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
+          const discover = cspPage.locator('[data-my-page-discover]');
+          await expect(discover).toHaveAttribute('href', '/en/app/portrait');
+          await discover.click();
           await expect(cspPage).toHaveURL(origin + '/en/app/portrait');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'private');
           await waitForDocument();
@@ -784,7 +821,7 @@ async function exercise(engine, browserType, width) {
           const discoveryBottom = cspPage.locator('[data-hh-unified-dock]');
           await expect(discoveryBottom).toBeVisible();
           await expect(discoveryBottom.locator('[data-unified-dock-item]')).toHaveCount(7);
-          await expect(discoveryBottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute('href', '/en/app/portrait');
+          await expect(discoveryBottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute('href', '/en/my-page');
           await expect(cspPage.locator('.mobile-bottom-navigation')).toHaveCount(0);
           const privateContext = await cspBrowser.newContext({viewport:{width,height:900}, serviceWorkers: 'block'});
           await privateContext.route('**/api/**', route => ['GET', 'HEAD'].includes(route.request().method()) ? route.continue() : route.abort());
@@ -870,7 +907,7 @@ async function exercise(engine, browserType, width) {
           const restoredDiscoveryBottom = cspPage.locator('[data-hh-unified-dock]');
           await expect(restoredDiscoveryBottom).toBeVisible();
           await expect(restoredDiscoveryBottom.locator('[data-unified-dock-item]')).toHaveCount(7);
-          await expect(restoredDiscoveryBottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute('href', '/en/app/portrait');
+          await expect(restoredDiscoveryBottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute('href', '/en/my-page');
           await expect(cspPage.locator('.mobile-bottom-navigation')).toHaveCount(0);
           historyPhase = 'forward-to-public-home';
           await cspPage.goForward({ waitUntil: 'domcontentloaded' });
@@ -908,7 +945,7 @@ async function exercise(engine, browserType, width) {
           });
           if (readiness === 'loaded-history') assert.deepEqual(cspErrors, [], 'No page errors in the fully loaded navigation journey');
           assert.deepEqual(unexpectedErrors, [], 'No unexplained JavaScript diagnostics during CSP navigation');
-          return { interruptedDocumentProbe, pageShows, cspErrors, navigationCancellations, bfcachePersistedVerified: false, samePolicySoftNavigation: true, privatePublicReload: true, privateBottomNavigationAbsent: true, publicTestsNavigationVerified: true, visibleWordmarkExit: true, publicHomeHistoryVerified: true, tantraReload: true, backForwardVerified: true, privateIframeBlocked: true, aboutRendererAllowed: true, providerResponseStubbed: true, decodedPlaybackClaimed: false };
+          return { interruptedDocumentProbe, pageShows, cspErrors, navigationCancellations, myPageGuestFixtureUsed, bfcachePersistedVerified: false, samePolicySoftNavigation: true, privatePublicReload: true, privateBottomNavigationAbsent: true, publicTestsNavigationVerified: true, visibleWordmarkExit: true, publicHomeHistoryVerified: true, tantraReload: true, backForwardVerified: true, privateIframeBlocked: true, aboutRendererAllowed: true, providerResponseStubbed: true, decodedPlaybackClaimed: false };
         } catch (error) {
           const state = await cspPage.evaluate(() => ({ url: location.href, documentClass: document.body.dataset.cspClass, documentReady: document.readyState })).catch(() => null);
           throw new Error(`${error.message}; document=${JSON.stringify(state)}; navigation=${JSON.stringify(navigationTrace)}; pageShows=${JSON.stringify(pageShows)}; cspErrors=${JSON.stringify(cspErrors)}`);
