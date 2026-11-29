@@ -167,7 +167,7 @@ test('iOS Safari reset cue failure preserves the live coach and offers microphon
  assert.match(ui,/recognition\.onstart=null;recognition\.onresult=null/)
  assert.match(ui,/changePhase\('ready'\);setNotice\(t\.iosCueFailed\)/)
  assert.doesNotMatch(ui,/silence\(\);changePhase\('idle'\);setNotice\(t\.iosCueFailed\)/)
- assert.match(ui,/final\?500:1900/)
+ assert.match(ui,/interim\?1900:500/)
 })
 test('live voice conversational policy favors direct brief responses without dropping the Director',()=>{
  const prompt=source('lib/coaching/conversational-persona.mjs')

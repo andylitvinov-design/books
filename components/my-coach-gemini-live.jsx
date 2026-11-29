@@ -1,4 +1,5 @@
 'use client'
+import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {connectClarityBrowserRelay} from '@/lib/coaching/clarity-relay-client.mjs'
 
@@ -109,6 +110,8 @@ const ui={
 }
 const MAX_SESSION_MS=1200000
 const MAX_BUFFERED_SOCKET_BYTES=200000
+// Bound an otherwise unmatched provider caption to the same microphone utterance.
+const MAX_INPUT_CAPTION_DELAY_MS=8000
 const LIVE_START_TIMEOUT_MS=15000
 // A short suspension may receive a whole answer in a burst. Bound held PCM
 // by memory (at most 60 seconds at 24kHz PCM16), not by network chunk timing.
@@ -256,6 +259,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       // Stop sending captured audio synchronously, including buffered onsets.
       for(const track of r.stream?.getAudioTracks?.()||[])track.enabled=false
       r.pendingMic=[]
+      preserveUnconfirmedInput(r)
       r.bargeDetector=new GeminiLiveBargeDetector()
       // Automatic VAD: flush the already-sent input, not a fabricated turn.
       if(r.ready&&r.introSent)sendSocket(r,{realtimeInput:{audioStreamEnd:true}})
@@ -515,7 +519,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }else await deliver()
   }
   function preserveUnconfirmedInput(r){
-    const text=audioTranscription(r.inputText)
+    const text=audioTranscription(r.inputText||r.interimInput)
+    r.inputEvidence=null
+    r.interimInput=''
     r.inputText=''
     r.speechReviewBuffer?.clear()
     propsRef.current.onInputInterim?.('')
@@ -523,6 +529,15 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function commitInput(r,atBoundary=false){
     const value=audioTranscription(r.inputText)
+    const coachText=r.inputEvidence?.playbackText
+    if(coachText&&(isCoachPlaybackPhrase(value,coachText)||isCoachBargeEcho(value,coachText))){
+      // Sustained loudspeaker leakage can cross the local acoustic threshold.
+      // A matching overlapping caption is ambiguous; the person can edit it.
+      preserveUnconfirmedInput(r)
+      return false
+    }
+    r.inputEvidence=null
+    r.interimInput=''
     r.inputText=''
     propsRef.current.onInputInterim?.('')
     if(!value||r.ended)return
@@ -561,6 +576,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const requestedSavedContext=Boolean(r.contextSentKey||r.claritySelection?.memorySelection||r.claritySelection?.materialSelection||r.clarityOpeningMemoryStageToken)
     if(!r.interrupted&&!requestedSavedContext){r.history.push({role:'assistant',content:value});r.history=r.history.slice(-20);for(const id of coachCharacterObservedIds([{role:'assistant',content:value}]))r.characterSeenIds.add(id)}
     // An archive-bearing reply is not reusable provider history.
+    if(r.hadAudio&&!r.outputWithoutAudio)r.lastAudibleCaption=value
+    if(r.inputEvidence?.afterBoundary)r.inputEvidence.replyPublished=true
     propsRef.current.onOutputFinal?.(value,{interrupted:r.interrupted,requestedSavedContext})
     r.interrupted=false
   }
@@ -570,7 +587,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function canSendSideband(r){
     return !r.claritySelection&&!r.ended&&!r.paused&&r.ready&&r.socket?.readyState===1&&
       r.lastAssistantTurnFinished&&!r.speaking&&!r.player?.playing&&
-      !r.modelTurnComplete&&!r.pendingAudio?.length&&!r.inputText&&!r.postBarge&&
+      !r.modelTurnComplete&&!r.pendingAudio?.length&&!r.inputText&&!r.interimInput&&!r.postBarge&&
       !r.bargeDetector.userActive&&!r.reconnectSoon&&
       Date.now()-(r.lastHumanAudioAt||0)>350
   }
@@ -724,7 +741,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function maybeReconnectOnGoAway(r){
     if(!r.reconnectSoon||r.ended||r.paused||r.reconnects>=3||!r.resumeHandle||r.checkpointCurrent!==true||
       !r.lastAssistantTurnFinished||r.speaking||r.modelTurnComplete||
-      r.player?.playing||r.pendingAudio?.length||r.inputText||r.bargeDetector.userActive||
+      r.player?.playing||r.pendingAudio?.length||r.inputText||r.interimInput||r.bargeDetector.userActive||
       Date.now()-(r.lastHumanAudioAt||0)<=350)return
     r.reconnectSoon=false
     notify(t.reconnecting)
@@ -749,7 +766,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // draft, not client consent, evidence, or a silent model replay.
     if(r.awaitingBargeReply){
       r.awaitingBargeReply=false
-      if(r.inputText)preserveUnconfirmedInput(r)
+      preserveUnconfirmedInput(r)
     }
     r.playbackNoticeShown=true
     notify(missingNotice)
@@ -965,15 +982,27 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       return
     }
     if(!r.ready)return
-    if(frame.input||frame.interim){
-      const value=frame.input||frame.interim
-      r.inputText=appendGeminiLiveTranscript(r.inputText,value)
+    // Captions can arrive with, before or after the model reply. Only local
+    // mic speech that survived the playback echo gate and reached this socket
+    // can supply a client turn. Interim ASR is exclusively a preview.
+    if((frame.input||frame.interim)&&!r.paused&&r.inputEvidence&&
+       Date.now()-r.inputEvidence.sentAt<=MAX_INPUT_CAPTION_DELAY_MS){
+      if(frame.input){
+        r.inputText=appendGeminiLiveTranscript(r.inputText,frame.input)
+        r.interimInput=''
+      }else r.interimInput=frame.interim
       if(r.postBarge){
         if(!r.awaitingBargeReply)r.replyWatch?.touch(5000)
         r.awaitingBargeReply=true
         r.lastAssistantTurnFinished=false
       }else r.replyWatch?.touch()
-      propsRef.current.onInputInterim?.(r.inputText)
+      propsRef.current.onInputInterim?.(appendGeminiLiveTranscript(r.inputText,r.interimInput))
+      if(frame.input&&r.inputEvidence.afterBoundary){
+        // Once the response is in the protocol, appending a late answer would
+        // associate it with the next question. Offer the recognized draft.
+        if(r.inputEvidence.replyPublished)preserveUnconfirmedInput(r)
+        else if(commitInput(r))return
+      }
     }
     if(frame.goAway)r.reconnectSoon=true
     if(frame.interrupted){
@@ -1046,6 +1075,12 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(frame.turnComplete){
       if(r.awaitingBargeReply&&!r.hadAudio&&!r.outputText&&!r.outputWithoutAudio)return
       if(r.inputText&&commitInput(r,frame.turnComplete))return
+      // The committed input caption may follow the model turnComplete. Give
+      // it one boundary on this socket, until fresh mic speech supersedes it.
+      if(r.inputEvidence){
+        if(r.inputEvidence.afterBoundary)preserveUnconfirmedInput(r)
+        else r.inputEvidence.afterBoundary=true
+      }
       r.modelTurnComplete=true
       finishAudibleTurn(r)
     }
@@ -1055,6 +1090,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(r.ended||r.paused||!r.ready||!r.introSent||(r.claritySelection?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return
     const audio=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
     if(!audio.length)return
+    if(r.inputEvidence&&!r.inputText&&Date.now()-r.inputEvidence.sentAt>MAX_INPUT_CAPTION_DELAY_MS)
+      preserveUnconfirmedInput(r)
     const level=geminiLiveAudioRms(audio)
     const now=r.context.currentTime
     const protectedPlayback=r.speaking||r.player.playing||r.player.reference.recent(now)
@@ -1065,7 +1102,12 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const speechThreshold=residual===null?.013:Math.max(.0105,Math.min(.013,.21*level))
     propsRef.current.onMicLevel?.(Math.max(0,Math.min(1,micLevel*4)))
     const frameMs=1000*audio.length/r.context.sampleRate
+    const wasUserActive=r.bargeDetector.userActive
     const event=r.bargeDetector.sample(micLevel,protectedPlayback,frameMs,speechThreshold)
+    // interrupt() clears outputText. Bind the words actually playing (or
+    // their acoustic tail) to this onset, before stopping the player.
+    const playbackText=!wasUserActive&&protectedPlayback&&!r.player.userMuted
+      ?r.outputText||(!r.player.playing&&!r.speaking?r.lastAudibleCaption:''):''
     if((!protectedPlayback&&micLevel>=speechThreshold)||r.bargeDetector.userActive)r.lastHumanAudioAt=Date.now()
     if(event==='duck'&&r.player.playing)r.player.setVolume(.4)
     else if(event==='restore')r.player.setVolume(1)
@@ -1119,6 +1161,17 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         pending.length=0
         if(protectedPlayback&&!confirmed)pcm.fill(0)
         const sent=sendSocket(r,geminiLivePcmMessage(pcm))
+        if(sent&&(event==='active'||event==='interrupt')){
+          const sentAt=Date.now()
+          if(!wasUserActive){
+            const previous=r.inputEvidence
+            if(previous&&(previous.afterBoundary||sentAt-previous.sentAt>MAX_INPUT_CAPTION_DELAY_MS))
+              preserveUnconfirmedInput(r)
+            r.inputEvidence??={sentAt,afterBoundary:false}
+            if(playbackText)r.inputEvidence.playbackText=playbackText
+          }
+          if(r.inputEvidence)r.inputEvidence.sentAt=sentAt
+        }
         if(propsRef.current.speechReviewConsent===true){
           if(!sent)r.speechReviewBuffer?.invalidate()
           else if(!protectedPlayback||confirmed)r.speechReviewBuffer?.append(pcm,confirmed||micLevel>=speechThreshold)
@@ -1478,7 +1531,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const recovery=geminiLiveLocalRecovery(p.localRecoveryTurns)
     const r={context,stream:null,source:null,processor:null,sink:null,
       socket:null,ready:false,ended:false,history:recovery.history,openingHistory:recovery.openingHistory,characterSeenIds:new Set(coachCharacterObservedIds(p.localRecoveryTurns)),
-      continuing:p.restoredConversation||recovery.continuing,pilotHasRecovery:p.restoredConversation||recovery.continuing,inputText:'',outputText:'',
+      continuing:p.restoredConversation||recovery.continuing,pilotHasRecovery:p.restoredConversation||recovery.continuing,inputText:'',interimInput:'',inputEvidence:null,outputText:'',
       speaking:false,interrupted:false,postBarge:false,awaitingBargeReply:false,resumeHandle:null,checkpointCurrent:false,
       paused:false,pauseEpoch:0,resumePending:false,resumeUnavailable:false,resumeInFlight:false,
       modelTurnComplete:false,hadAudio:false,outputWithoutAudio:false,
@@ -1554,6 +1607,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(!sendSocket(r,geminiLiveTextMessage(body)))return false
     if(r.postBarge)r.awaitingBargeReply=true
     r.replyWatch?.touch(r.awaitingBargeReply?5000:undefined)
+    r.inputEvidence=null
+    r.interimInput=''
+    propsRef.current.onInputInterim?.('')
     r.inputText=''
     const previous=r.history.slice(-10)
     r.history.push({role:'user',content:body})

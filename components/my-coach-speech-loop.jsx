@@ -8,8 +8,8 @@ import {appendSpokenAnswer} from '@/lib/personal-coaching/speech-text.js'
 import {startCoachRecordedTurn,coachRecordedSupported} from '@/lib/personal-coaching/coach-recorded-turn.mjs'
 import {coachVoiceFragmentNeedsReview,coachDraftWithoutUncertainSpeech} from '@/lib/personal-coaching/coach-voice-turn-quality.mjs'
 import {coachBasicListeningMode,createCoachBasicEndpointPolicy,coachBasicBackchannel} from '@/lib/personal-coaching/coach-basic-dialogue-policy.mjs'
-import {isCoachBargeEcho} from '@/lib/personal-coaching/coach-barge-in.mjs'
-import {chooseDictationLanguage,coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,coachSpokenTurnLocale,readDictationResults,detectedSpeechLocale,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '@/lib/personal-coaching/my-coach-dictation.mjs'
+import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
+import {chooseDictationLanguage,coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,coachSpokenTurnLocale,readDictationResults,finishCoachDictation,detectedSpeechLocale,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '@/lib/personal-coaching/my-coach-dictation.mjs'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute,setCoachIos27DuplexRoute} from '@/lib/personal-coaching/coach-ios-audio-route.mjs'
 import {startCoachingMp3Playback,primeCoachingAudioGesture,unlockCoachingAudioContext,shouldUseCoachingWebAudio} from '@/lib/personal-coaching/streamed-mp3-playback.mjs'
 import {coachSpokenText} from '@/lib/coaching/coach-spoken-text.mjs'
@@ -376,8 +376,11 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
           recordedTurnRef.current=null
           sttRecoveryRef.current={generation:-1,retries:0}
           if(interrupted&&isCoachBargeEcho(value,lastSpokenCoachRef.current)){
-            // A false interruption must not create a duplicate model request.
             startListening();setNotice(t.listening);return
+          }
+          if(duringOutput&&isCoachPlaybackPhrase(value,lastSpokenCoachRef.current)){
+            // The client can explicitly submit an intentional repetition.
+            holdRecognizedDraft(value);return
           }
           if(!hasCoachSpokenAnswer(value)){startListening();return}
           if(details?.limited||deliveryRef.current.basicMode&&coachBasicBackchannel(value,{duringOutput,questionPending})){
@@ -793,7 +796,10 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     recognition.continuous=false
     recognition.interimResults=true
     recognition.maxAlternatives=1
-    let finished=''
+    let dictation=null
+    const finishRecognition=()=>finishCoachDictation(dictation,
+      final=>void deliver(appendSpokenAnswer(draftAtStartRef.current,final,MY_COACH_PROTOCOL_MAX_TURN_CHARS)),
+      holdRecognizedDraft)
     // On WebKit 321436 even onstart/onerror/onend may never fire.
     // Reset this timer on onstart and onresult; never show an endless fake mic.
     const armSilentWatchdog=delay=>{
@@ -822,17 +828,10 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
       if(recognitionRef.current!==recognition||!activeRef.current)return
         if(phaseRef.current==='starting')changePhase('listening')
       if(iosResultTimerRef.current){clearTimeout(iosResultTimerRef.current);iosResultTimerRef.current=null}
-      const {final,interim,visible}=readDictationResults(event.results,MY_COACH_PROTOCOL_MAX_TURN_CHARS)
+      dictation=readDictationResults(event.results,MY_COACH_PROTOCOL_MAX_TURN_CHARS)
+      const {interim,visible}=dictation
       heardRef.current=visible
       transcriptRef.current?.(visible)
-      // Safari interim words are editable even without a later final event.
-      // Interim words stay in the transcript, never duplicated in the composer.
-      if(final){
-        // Preserve interim words following a final segment in the same Safari event.
-        finished=visible
-        // iOS 27 Safari can become deaf after an explicit stop(). Let this
-        // continuous=false recognizer finish naturally after its final result.
-      }
       // iOS 27 WebKit #321436: a recognized session must end naturally.
       // After a long silence, keep the text editable; NEVER abort a recognizer
       // that has heard words or subsequent sessions can become permanently deaf.
@@ -866,8 +865,8 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
             recognitionRef.current=null
             recognition.onresult=null;recognition.onend=null;recognition.onerror=null
             try{recognition.abort()}catch{}
-            void deliver(appendSpokenAnswer(draftAtStartRef.current,heard,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
-          },final?500:1900)
+            finishRecognition()
+          },interim?1900:500)
         }
       }
     }
@@ -878,7 +877,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
         recognitionRef.current=null
         recognition.onresult=null;recognition.onend=null;recognition.onerror=null
         if(settleTimerRef.current)clearTimeout(settleTimerRef.current)
-        void deliver(appendSpokenAnswer(draftAtStartRef.current,heard,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
+        finishRecognition()
         return
       }
       if(event.error==='audio-capture'){
@@ -917,18 +916,10 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
       if(recognitionRef.current!==recognition)return
       recognitionRef.current=null
       if(!activeRef.current)return
-        if(hasCoachSpokenAnswer(finished))void deliver(appendSpokenAnswer(draftAtStartRef.current,finished,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
-      else{
-        const recovered=heardRef.current.trim()
-        if(hasCoachSpokenAnswer(recovered)){
-          // Safari sometimes ends after interim words without a final event.
-          // A natural recognizer end commits that one turn; Stop/error never do.
-          void deliver(appendSpokenAnswer(draftAtStartRef.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
-        }else{
-          transcriptRef.current?.('')
-          heardRef.current=''
-          restartSilentRecognitionAfterEnd()
-        }
+      if(!finishRecognition()){
+        transcriptRef.current?.('')
+        heardRef.current=''
+        restartSilentRecognitionAfterEnd()
       }
     }
     const startRecognition=()=>{
