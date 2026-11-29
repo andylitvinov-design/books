@@ -1,3 +1,6 @@
+import './coach-acquaintance.test.mjs'
+import './coach-acquaintance-reaction.test.mjs'
+import './coach-acquaintance-live-wiring.test.mjs'
 import './coach-early-contact.test.mjs'
 import './my-coach-speech-amendments.test.mjs'
 import './my-coach-speech-evidence.test.mjs'
