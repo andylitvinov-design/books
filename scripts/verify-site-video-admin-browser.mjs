@@ -321,12 +321,50 @@ try{
     await navigate('/?lang=ru')
     await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
     pass('Draft changes preserve published snapshot; EN/RU are isolated')
+    // Prove both tabs started from the same real isolated Redis revision and
+    // correlate B's real action with its expectedRevision before asserting UI.
+    const revision = async () => {
+      const {stdout} = await exec('redis-cli',['-h','127.0.0.1','-p','6379','--raw','HGET',namespace,'home-intro:en'])
+      const record=JSON.parse(stdout)
+      assert.equal(record.key,'home-intro:en')
+      assert.ok(Number.isSafeInteger(record.revision))
+      return record.revision
+    }
     const second = await adminContext.newPage()
     await openEditor(second)
+    const beforeA=await revision()
     await fill('QA editor A accepted')
     await save('publish')
+    const afterA=await revision()
+    assert.equal(afterA,beforeA+1,'A must advance the exact same record once')
     await fill('QA editor B retained edits', second)
+    const responsePromise=second.waitForResponse(response =>
+      response.url()===origin+'/admin/videos' && response.request().method()==='POST', {timeout:30000})
     await second.getByRole('button', { name: 'Save draft', exact: true }).click()
+    const response=await responsePromise
+    let finishDeadline
+    try {
+      const completed=await Promise.race([
+        response.finished(),
+        new Promise((_,reject)=>{finishDeadline=setTimeout(()=>reject(Error('Admin action response did not finish within 30s')),30000)})
+      ])
+      assert.equal(completed,null,'real admin action response must finish')
+    } finally { clearTimeout(finishDeadline) }
+    // This action takes one plain serializable object, not FormData. Parse the
+    // actual captured JSON body; never infer the revision from UI labels.
+    let requestArgs
+    try { requestArgs=JSON.parse(response.request().postData()||'') }
+    catch { throw Error('Synthetic admin action request was not JSON; inspect transport before proceeding') }
+    assert.ok(Array.isArray(requestArgs)&&requestArgs.length===1&&requestArgs[0]&&typeof requestArgs[0]==='object',
+      'Expected one serializable admin action argument')
+    const submittedRevision=requestArgs[0].expectedRevision
+    const afterB=await revision()
+    console.log('Synthetic stale-writer diagnostic',JSON.stringify({beforeA,afterA,
+      submittedRevision:Number.isSafeInteger(submittedRevision)?submittedRevision:null,afterB,httpStatus:response.status()}))
+    assert.equal(response.status(),200,'real admin action must respond')
+    assert.ok(Number.isSafeInteger(submittedRevision),'B must submit a numeric revision')
+    assert.equal(submittedRevision,beforeA,'B must submit its pre-A revision')
+    assert.equal(afterB,afterA,'B must not alter the newer record')
     await expect(second.locator('[aria-live="polite"]')).toContainText('changed in another window')
     await second.getByRole('button', { name: 'Refresh list and keep edits', exact: true }).click()
     await expect(second.locator('[aria-live="polite"]')).toContainText('List refreshed.')
