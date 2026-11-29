@@ -6,6 +6,7 @@ import {clarityReleaseScenario} from '../lib/coaching/clarity-scenario-releases-
 import {COACH_PROGRAM_SESSIONS} from '../lib/coaching/coach-program-topics.mjs'
 import {COACH_COURSE_SESSIONS} from '../lib/coaching/coach-course-journey.mjs'
 import {sessionBlueprint,thematicScenarioVersion} from '../lib/coaching/session-blueprint.mjs'
+import {acquaintanceScenario} from '../lib/coaching/coach-acquaintance.mjs'
 
 const course = (courseSessionId, options) =>
   protocols.resolveSessionContract({entryKind:'course',courseSessionId,...options})
@@ -68,6 +69,21 @@ test('invalid structured entries stay unavailable and explicit non-course entrie
   for (const entryKind of ['free-method','profile','acquaintance']) {
     assert.equal(protocols.resolveSessionContract({entryKind}).kind,entryKind)
   }
+})
+
+test('acquaintance resolves its localized scenario and timebox without a course accounting ID', () => {
+  for (const locale of ['en','ru','es']) {
+    const scenario=acquaintanceScenario(locale)
+    const contract=protocols.resolveSessionContract({entryKind:'acquaintance',courseSessionId:scenario.id,locale})
+    assert.deepEqual(contract,{
+      kind:'acquaintance',courseSessionId:null,scenarioId:scenario.id,
+      scenarioVersion:scenario.version,targetSeconds:180,closeSeconds:145,
+      title:scenario.title,stages:scenario.stages,
+    })
+  }
+  const foreign=protocols.resolveSessionContract({entryKind:'acquaintance',courseSessionId:'clarity_day_1'})
+  assert.equal(foreign.kind,'acquaintance-unavailable')
+  assert.equal(course('acquaintance').kind,'course-unavailable')
 })
 
 test('Clarity Results and Daybook keep the pinned schema with empty or foreign review', async () => {

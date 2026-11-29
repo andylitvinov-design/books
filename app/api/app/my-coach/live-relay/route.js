@@ -23,7 +23,7 @@ export async function GET(request){
   // Verify origin, deployment veto and the signed-in owner before upgrading.
   const prepared=await prepareClarityLiveUpgrade(request,getAppConfig(),{
    segmentDeadlineMs,
-   createProviderSocket:url=>new WebSocket(url,{handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
+   createProviderSocket:(url,headers)=>new WebSocket(url,{headers,handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
   })
   return experimental_upgradeWebSocket(client=>{
    // Install the first-frame listener synchronously inside the upgrade callback.
