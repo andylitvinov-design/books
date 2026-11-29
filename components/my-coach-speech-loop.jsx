@@ -1402,7 +1402,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
   return <div className={styles.root} data-my-coach-voice={phase}>
     <button type="button" className={styles.button}
       onClick={toggle} disabled={!active&&!canStart}
-      aria-describedby={privateResume?'hh-coach-private-voice-notice':undefined}
+      aria-describedby="hh-coach-voice-play-notice"
       aria-pressed={active&&!ready} aria-label={isPaused?continueLabel:ready?(blockedResumeRef.current?t.tapToHear:t.retryMic):interrupting?interruptLabel:active?pauseLabel:!introStartedRef.current?({en:'Start coaching session',ru:'Начать голосовую сессию',es:'Iniciar sesión de voz'}[lang]):t.start}>
       {isPaused||(!active&&!introStartedRef.current)?
         <Play size={19} fill="currentColor" aria-hidden="true"/>:
