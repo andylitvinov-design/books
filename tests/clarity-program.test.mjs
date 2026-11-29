@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {goalTopicById} from '../lib/coaching/coach-program-topics.mjs'
 import {clarityDaybookPath,clarityOnboardingPath,savedClarityReflection,CLARITY_SYLLABUS,CLARITY_FREE_REFLECTION_TAG,CLARITY_TASKS,CLARITY_DAY_COUNT,clarityDayTag,clarityDayNotes,clarityRecordedDays,clarityLegacyNotes} from '../lib/app/clarity-program.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('fixed route keeps locale and never accepts an arbitrary OAuth return',()=>{
@@ -98,7 +99,11 @@ test('shared coaching dashboard uses real practice progress, portrait and distin
  assert.match(goal,/program="goal"/)
  assert.match(goal,/sessionCounts/)
  assert.match(goal,/guideRecords\(entries,goalId,'review',1,'summary'\)/)
- assert.match(read('app/[locale]/coaching/sessions/page.jsx'),/group.id==='goal'/)
+ const route=read('app/[locale]/coaching/sessions/page.jsx')
+ assert.match(route,/goalTopicById\(query\?\.goalCourse\)/)
+ assert.match(route,/goalCourseId=\{goalCourseId\}/)
+ assert.equal(goalTopicById('goal_result')?.programId,'goal')
+ assert.equal(goalTopicById('clarity'),null)
 })
 
 test('session one workbook opens a dedicated golden flow without changing the other sessions',()=>{

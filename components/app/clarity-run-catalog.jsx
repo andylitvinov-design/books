@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useEffect,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {validClarityRunSummary} from '@/lib/coaching/clarity-resume-scope.mjs'
@@ -66,7 +67,7 @@ function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,on
  if(gameDay)return <DaybookGames key={run.id+':'+gameDay} courseRunId={run.id} day={gameDay} accountId={accountId} locale={locale} entries={entries} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSaved={onSaved} onSessionLost={onSessionLost} onClose={()=>setGameDay(null)} onNextDay={()=>setGameDay(n=>Math.min(n+1,3))}/>
  return <section data-clarity-run={run.id} className={css.practiceBody}>
   <button type="button" onClick={onBack}>{t.back}</button>
-  <h2>Clarity &amp; Support · #{run.ordinal}</h2>
+  <h2>{coachCourseTitle('clarity',locale)} · #{run.ordinal}</h2>
   <p>{t[run.access]} · {t[run.status]} · {minutes(run.totalElapsedMs)}/60 {t.minutes}</p>
   <h3>{t.protocol}</h3>
   {run.days.map(day=>{
@@ -120,7 +121,7 @@ export default function ClarityRunCatalog({initialCatalog,accountId,locale,onLeg
  return <div data-clarity-run-catalog style={{height:'100dvh',overflowY:'auto',padding:'16px'}}>
   {selected?(run?<RunDetail key={run.id} initialDay={run.id===initialRunId?initialDay:null} run={run} accountId={accountId} locale={locale} t={t} onSessionLost={onSessionLost} onBack={()=>setSelected(null)} {...props}/>:<section role="status"><button type="button" onClick={()=>setSelected(null)}>{t.back}</button><p>{detail.id===selected&&detail.phase==='error'?t.error:t.loading}</p>{detail.id===selected&&detail.phase==='error'&&<button type="button" onClick={()=>setDetailRetry(n=>n+1)}>{t.retry}</button>}</section>):<>
    <h1>{t.title}</h1>
-   {page.runs.map(r=><article key={r.id} className={css.card}><h2>Clarity &amp; Support · #{r.ordinal}</h2><p>{new Date(r.createdAt).toLocaleDateString(locale)} · {t[r.access]} · {t[r.status]}</p><progress value={r.totalElapsedMs} max={3600000} aria-label={t.title}/><p>{minutes(r.totalElapsedMs)}/60 {t.minutes}</p><button type="button" className={css.primary} onClick={()=>setSelected(r.id)}>{t.open}</button></article>)}
+   {page.runs.map(r=><article key={r.id} className={css.card}><h2>{coachCourseTitle('clarity',locale)} · #{r.ordinal}</h2><p>{new Date(r.createdAt).toLocaleDateString(locale)} · {t[r.access]} · {t[r.status]}</p><progress value={r.totalElapsedMs} max={3600000} aria-label={t.title}/><p>{minutes(r.totalElapsedMs)}/60 {t.minutes}</p><button type="button" className={css.primary} onClick={()=>setSelected(r.id)}>{t.open}</button></article>)}
    {page.hasMore&&<button type="button" disabled={busy} onClick={()=>void more()}>{busy?t.loading:failed?t.retry:t.load}</button>}
    {failed&&<p role="alert">{t.error}</p>}
    <p>{t.unavailable}</p><button type="button" onClick={onLegacy}>{t.legacy}</button>

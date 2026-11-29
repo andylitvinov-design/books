@@ -1,3 +1,4 @@
+import * as courseCatalog from '../lib/coaching/course-catalog.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -66,6 +67,7 @@ test('private coaching routes suppress the global promotional ribbon, while publ
     'next/link':({children})=>React.createElement('a',null,children),'next/image':empty,
     'next/navigation':{usePathname:()=>pathname},'lucide-react':{ArrowRight:empty,ChevronDown:empty,Sparkles:empty},
     '@/lib/shamanica-personal-catalog':catalog,
+    '../lib/coaching/course-catalog.mjs':courseCatalog,
     '@/lib/public-card-artwork':{cardArtworkUrl:()=>''},'@/components/static-portrait':{StaticPortrait:empty},
     './sitewide-antistress-banner.module.css':{}}
   const exports={}
@@ -83,8 +85,10 @@ test('private coaching routes suppress the global promotional ribbon, while publ
       pathname=path
       assert.equal(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})), '')
     }
-    pathname=`/${locale}/shamanica/guidance`
-    assert.equal(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})), '')
+    for (const service of ['guidance','rituals','remedies','mysteries']) {
+      pathname = '/' + locale + '/shamanica/' + service
+      assert.equal(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})), '')
+    }
     // Ordinary public discovery pages still retain the existing ribbon.
     pathname=`/${locale}/academy`
     assert.match(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})),/data-sitewide-personal-review-banner/)

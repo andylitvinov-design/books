@@ -23,7 +23,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(greeting,/onStart:\(\)=>\{if\(audioRun.current===generation\)\{setGreetingStarted\(true\)/)
  assert.match(authorization,/if\(courseRunId\)return/)
  assert.match(authorization,/if\(clarityDay&&action.id!==clarityCourseId\(clarityDay\)\)return/)
- assert.match(greeting,/const sessionMenuTopic=clarityCourseId\(clarityDay\)\|\|readyTopic\|\|INTRODUCTORY_COACH_SESSION_ID/)
+ assert.match(greeting,/const sessionMenuTopic=clarityCourseId\(clarityDay\)\|\|readyTopic\|\|\(explicitClarity\?mainTopic:INTRODUCTORY_COACH_SESSION_ID\)/)
  assert.match(greeting,/chooseSession\(sessionMenuTopic,undefined,sessionMenuEntry\)/)
  assert.match(greeting,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*audio\?\.ended.*setPhase\('complete'\)/)
  assert.equal((greeting.match(/setPhase\('complete'\)/g)||[]).length,1)

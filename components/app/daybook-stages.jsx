@@ -1,5 +1,6 @@
 'use client'
 
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {ArrowLeft,ArrowRight,BookOpen,Check,CheckCircle2,ClipboardList,ChevronDown,ChevronRight,Flag,LockKeyhole,MessageCircle,NotebookPen,Save,Zap,UserRound} from 'lucide-react'
@@ -173,7 +174,7 @@ export default function DaybookStages({accountId,locale='en',stageNumber=1,onSta
  const sessionRows=[...GUIDE_WEEKS.map(w=>[w.title[lang],w.subtitle[lang]]),[c.review,c.reviewIntro]]
  const sessionCounts=[...GUIDE_WEEKS.map(w=>{const n=guideProgress(entries,goalId,w.id);return {done:n.completed,total:n.total}}),{done:parseGuideEntry(guideRecords(entries,goalId,'review',1,'summary')[0])?.completed===true?1:0,total:1}]
  return <div ref={workbookRef}>
- <CoachingCourseDashboard accountId={accountId} locale={lang} program="goal" title={({ru:'Достижение моей цели',en:'Achieving My Goal',es:'Alcanzar mi meta'})[lang]} sessions={sessionRows} selected={review?8:week.number} onSelect={navigate} practiceCounts={sessionCounts} loaded={loaded} ready={ready} locked={locked} initialPanel={entryRequest||expanded?'practice':null} onLeave={leave}
+ <CoachingCourseDashboard accountId={accountId} locale={lang} program="goal" title={coachCourseTitle('goal',lang)} sessions={sessionRows} selected={review?8:week.number} onSelect={navigate} practiceCounts={sessionCounts} loaded={loaded} ready={ready} locked={locked} initialPanel={entryRequest||expanded?'practice':null} onLeave={leave}
   results={ready&&goalId?<DaybookWeekReports key={accountId+':'+goalId} locale={lang} accountId={accountId} program="goal" week={review?8:week.number} goalId={goalId} showEmpty/>:null}
   resources={<>{children}<button type="button" disabled={locked||!ready} onClick={()=>onTab('goals')}>{c.goals}</button><Link href={root+'/app/portrait'} prefetch={false} onClick={leave}>{c.title}</Link></>}>
  <div className={css.workbook} data-daybook-guide data-guide-active-week={review?8:week.number} data-guide-layout="weekly-practices">

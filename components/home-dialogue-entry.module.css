@@ -661,7 +661,7 @@ background:linear-gradient(180deg,#f5e8d2,#123d36 420px,#103c36);border-radius:0
 /* Owner-approved three horizontal programs, 24 Nov 2026.
    Existing hero, greeting, dictation and global navigation remain intact. */
 .programGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:7px 0 0}
-.programCard{position:relative;display:grid;grid-template-columns:minmax(80px,30%) minmax(0,1fr) 36px;align-items:stretch;gap:0;padding:0;min-height:112px;width:100%;min-width:0;overflow:hidden;isolation:isolate;border:1px solid #d5bd86;border-radius:18px;background:linear-gradient(120deg,#146758,#073c39);box-shadow:0 2px 9px #142d2555,inset 0 0 0 1px #ffffff22;color:#fff8e9;text-align:left;cursor:pointer}
+.programCard{position:relative;display:grid;text-decoration:none;grid-template-columns:minmax(80px,30%) minmax(0,1fr) 36px;align-items:stretch;gap:0;padding:0;min-height:112px;width:100%;min-width:0;overflow:hidden;isolation:isolate;border:1px solid #d5bd86;border-radius:18px;background:linear-gradient(120deg,#146758,#073c39);box-shadow:0 2px 9px #142d2555,inset 0 0 0 1px #ffffff22;color:#fff8e9;text-align:left;cursor:pointer}
 .programCard[data-home-intent-option="goal"]{background:linear-gradient(120deg,#aa7228,#6a3b15);border-color:#edca86}
 .programCard[data-home-intent-option="business"]{background:linear-gradient(120deg,#694984,#35204d);border-color:#ceaae7}
 .programCard:focus-visible{outline:3px solid #fff2bd;outline-offset:2px}
