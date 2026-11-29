@@ -317,10 +317,24 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const explicitlyReopened=await editName('Ada',proposed.profileRevision)
     const reopened=await authorizeMyCoachAcquaintanceSession(config,owner,restartBinding,{env,country:'CA'})
     assert.match(reopened.nextQuestion.id,/^Q01\./)
+    const liveConnection={...restartBinding,connectionId:randomUUID()}
+    await encounter.reserveMyCoachAcquaintanceConnection(config,owner,liveConnection)
+    const issued=await recordMyCoachAcquaintanceLiveTurn(config,owner,{...liveConnection,revision:explicitlyReopened.encounter.revision,
+      operationId:randomUUID(),output:reopened.nextQuestion.question})
+    assert.equal(issued.encounter.protocol.currentQuestion.questionId,reopened.nextQuestion.id)
     const removed=await editName(null,explicitlyReopened.profileRevision)
     assert.equal(removed.topicCoverage.find(row=>row.field==='preferred_name').status,'private')
+    assert.equal(removed.pendingQuestion,null)
+    assert.deepEqual(removed.encounter.turns,issued.encounter.turns)
+    await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,liveConnection,{env,country:'CA'}),{status:409})
     const protectedSession=await authorizeMyCoachAcquaintanceSession(config,owner,restartBinding,{env,country:'CA'})
     assert.doesNotMatch(protectedSession.nextQuestion.id,/^Q01\./)
+    assert.deepEqual(protectedSession.history,[])
+    const resume=await confirmEntry(owner,{...fresh,operationId:randomUUID()},env,'CA','continue',true)
+    const resumedWithoutName=await startMyCoachAcquaintanceSession(config,owner,resume,{env,country:'CA'})
+    assert.equal(resumedWithoutName.encounter.id,restarted.encounter.id)
+    assert.equal(resumedWithoutName.encounter.deadlineAt,restarted.encounter.deadlineAt)
+    assert.equal(resumedWithoutName.pendingQuestion,null)
     await grant(owner,0,{memory_enabled:false})
     await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,restartBinding,{env,country:'CA'}),{status:403})
   })
@@ -640,6 +654,28 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(result.encounter.candidates[0].value,'Tara')
     assert.equal(result.encounter.candidates[0].checkStatus,'self_reported')
     assert.equal((await review(owner,result,['preferred_name'],'confirm')).profile[0].value,'Tara')
+  })
+  await t.test('an owner edit retires the pending guided question and issues a replacement',async()=>{
+    const owner=actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    await grant(owner,0,{memory_enabled:true,sensitive_enabled:true,third_party_inference_enabled:false})
+    const edit=async (value,profileRevision)=>encounter.editMyCoachAcquaintanceProfile(config,owner,{
+      action:'editProfile',field:'preferred_name',value,profileRevision,confirmed:true,operationId:randomUUID(),
+    })
+    const saved=await edit('Tara',0)
+    const local=await encounter.readMyCoachAcquaintance(config,owner,env,'CA')
+    const body={action:'start',personaId:'mira',locale:'en',operationId:randomUUID(),reuseProfile:false,
+      accepted:true,privateSave:true,policyVersion:local.policy.version}
+    const opened=await encounter.startMyCoachAcquaintance(config,owner,await confirmEntry(owner,body,env,'CA'),env,'CA')
+    assert.equal(opened.encounter.protocol.currentQuestion.field,'preferred_name')
+    const removed=await edit(null,saved.profileRevision)
+    assert.equal(removed.topicCoverage.find(row=>row.field==='preferred_name').status,'private')
+    assert.equal(removed.encounter.protocol.currentQuestion.field,'self_description')
+    assert.equal(removed.encounter.deadlineAt,opened.encounter.deadlineAt)
+    const input={action:'turn',encounterId:removed.encounter.id,revision:removed.encounter.revision,operationId:randomUUID(),message:'I enjoy painting'}
+    await assert.rejects(encounter.turnMyCoachAcquaintance(config,owner,{...input,answerTo:opened.encounter.protocol.currentQuestion.questionId},{env,country:'CA'}),{status:409})
+    const next=await encounter.turnMyCoachAcquaintance(config,owner,{...input,answerTo:removed.encounter.protocol.currentQuestion.questionId},{env,country:'CA'})
+    assert.equal(next.encounter.candidates.at(-1).field,'self_description')
   })
   await t.test('a locale with no approved coach voice can complete and save its first-party answer',async()=>{
     const owner=actor()
