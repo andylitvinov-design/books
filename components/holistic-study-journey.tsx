@@ -1,5 +1,6 @@
 "use client";
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import Image from "next/image";
 import Link from "next/link";
 import {useEffect,useMemo,useState} from "react";
@@ -68,7 +69,7 @@ const COPY:Record<PublicLocale,StudyText>={
 const icons=[Flower2,Heart,Zap,GraduationCap];
 const tabs:readonly Tab[]=["courses","programs","sessions","masters"];
 function opora(locale:PublicLocale):LearningCatalogItem{
- const title={ru:"ОПОРА: 14 дней антистресса",en:"OPORA · 14-day anti-stress course",es:"OPORA · 14 días antiestrés"};
+ const title={ru:coachCourseTitle('anti-stress-skills', 'ru'),en:coachCourseTitle('anti-stress-skills', 'en'),es:coachCourseTitle('anti-stress-skills', 'es')};
  const description={ru:"Короткие ежедневные практики для спокойствия и внутренней опоры.",en:"Short daily practices for calm and inner stability.",es:"Prácticas breves para la calma y el equilibrio."};
  return {id:"study-opora",title:title[locale],description:description[locale],href:"/"+locale+"/courses/antistress",image:"/images/holistic-house/course-start-heron.webp",direction:"temple",topic:"other",kind:"course",cost:"free",lessons:14};
 }

@@ -218,18 +218,18 @@ test('discarded speaker frames cannot repopulate captions or create a completed 
  const source=load('components/my-coach-gemini-live.jsx')
  const src=source.slice(source.indexOf('  function handleAudio('),source.indexOf('  function capture('))
  const interim=[],final=[],heardUser=[],pcm=[]
- const r={ready:true,ended:false,inputText:'',outputText:'',
+ const r={ready:true,ended:false,inputText:'',outputText:'',inputEvidence:{sentAt:Date.now()},
   audioGate:new GeminiLiveBargeGate(),bargeDetector:{userActive:false},
   player:{playing:false,append:value=>{pcm.push(value);return true}}}
  const wrapper=runInNewContext(src+'\nhandleAudio',{
   readGeminiLiveServerMessage:frame=>frame,phaseChange:()=>{},deliverReviewedMemory:()=>{},
-  appendGeminiLiveTranscript,
+  appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
   queueLivePart:(_r,value)=>{pcm.push(value);return 'queued'},
   finishAudibleTurn:state=>{
     if(!state.player.playing&&state.outputText){final.push(state.outputText);state.outputText=''}
   },
   propsRef:{current:{onOutputInterim:value=>interim.push(value)}},
-  commitInput:state=>{heardUser.push(state.inputText);state.inputText=''},
+  commitInput:state=>{heardUser.push(state.inputText);state.inputText='';state.inputEvidence=null},
   commitOutput:state=>{if(state.outputText)final.push(state.outputText);state.outputText=''},
  },{timeout:1000})
  r.audioGate.interrupt()
@@ -670,9 +670,9 @@ test('Director guidance and consented references never interrupt human speech; r
 
 test('catalog session entries load a new document with the session voice policy',()=>{
  const catalog=load('components/my-coach-catalog.jsx')
- const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*href=\{(?:startHref|clarityCoachHref\(coachSessionHref\(lang, persona\.id, normalizeCoachSettings\(persona\.id\)\),clarityDay,courseRunId\))\}[^<>]*>/g)]
+ const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*href=\{(?:startHref|withCourse\(coachSessionHref\(lang, persona\.id, normalizeCoachSettings\(persona\.id\)\)\))\}[^<>]*>/g)]
  assert.equal(entryTags.length,5,'Mira or alternate hero Talk, plan, persona card and legacy Start use the shared auth gate')
- assert.ok(catalog.includes('const startHref = clarityCoachHref(coachSessionHref(lang, selected.id, safeSettings, safeMethod),clarityDay,courseRunId)'))
+ assert.ok(catalog.includes('const startHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))'))
  for(const [tag] of entryTags)assert.doesNotMatch(tag,/prefetch/)
  const gate=load('components/my-coach-express-start.jsx')
  assert.match(gate,/<a \{\.\.\.buttonProps\}[^>]*href=\{target\} onClick=\{start\}/)

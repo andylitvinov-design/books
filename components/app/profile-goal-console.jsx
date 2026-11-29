@@ -1,5 +1,6 @@
 'use client'
 
+import {coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, PlayCircle, CalendarDays, ChevronDown, ChevronRight, ClipboardList, Compass, Flame, Info, Leaf, Plus, Rocket, ShieldCheck, Target } from 'lucide-react'
@@ -65,9 +66,9 @@ const COPY = {
   },
 }
 const LANDING = {
-  en: { label: 'GOAL PROGRAM', title: 'My Goal', intro: 'A guided 8-week journey from intention to real results.', start: 'Start Program', details: 'Program Details', benefits: 'What you’ll gain', items: [['Clarity & Direction','Understand your goal'],['Energy & Motivation','Find your inner drive'],['Action Plan','Build your next steps'],['Real Results','Track meaningful progress']], subtitle: 'A practical path from intention to results.', current: 'My current goal', create: 'Choose what you want to work on', overview: 'Program overview' },
-  ru: { label: 'ПРОГРАММА ЦЕЛИ', title: 'Моя цель', intro: '8 недель от намерения до реальных результатов — с ясностью и поддержкой.', start: 'Начать программу', details: 'О программе', benefits: 'Что даст программа', items: [['Ясность и направление','Понять свою цель'],['Энергия и мотивация','Найти внутреннюю силу'],['План действий','Определить шаги'],['Результаты','Отследить изменения']], subtitle: 'Практический путь от намерения к результату.', current: 'Моя текущая цель', create: 'Выберите, над чем хотите поработать', overview: 'Обзор программы' },
-  es: { label: 'PROGRAMA DE METAS', title: 'Mi meta', intro: '8 semanas desde la intención hasta los resultados, con claridad y apoyo.', start: 'Iniciar programa', details: 'Ver programa', benefits: 'Qué conseguirás', items: [['Claridad y dirección','Comprender tu meta'],['Energía y motivación','Encontrar tu impulso'],['Plan de acción','Definir tus pasos'],['Resultados','Medir tu progreso']], subtitle: 'Un camino práctico hacia los resultados.', current: 'Mi meta actual', create: 'Elige en qué quieres trabajar', overview: 'Resumen del programa' },
+  en: { label: 'GOAL PROGRAM', intro: 'Eight sessions with weekly practice help you turn an intention into a result.', start: 'Start Program', details: 'Program Details', benefits: 'What you’ll gain', items: [['Clarity & Direction','Understand your goal'],['Energy & Motivation','Find your inner drive'],['Action Plan','Build your next steps'],['Real Results','Track meaningful progress']], subtitle: 'A practical path from intention to results.', current: 'My current goal', create: 'Choose what you want to work on', overview: 'Program overview' },
+  ru: { label: 'ПРОГРАММА ЦЕЛИ', intro: 'Восемь сессий с еженедельной практикой помогут пройти от намерения до результата.', start: 'Начать программу', details: 'О программе', benefits: 'Что даст программа', items: [['Ясность и направление','Понять свою цель'],['Энергия и мотивация','Найти внутреннюю силу'],['План действий','Определить шаги'],['Результаты','Отследить изменения']], subtitle: 'Практический путь от намерения к результату.', current: 'Моя текущая цель', create: 'Выберите, над чем хотите поработать', overview: 'Обзор программы' },
+  es: { label: 'PROGRAMA DE METAS', intro: 'Ocho sesiones con práctica semanal para convertir tu intención en un resultado.', start: 'Iniciar programa', details: 'Ver programa', benefits: 'Qué conseguirás', items: [['Claridad y dirección','Comprender tu meta'],['Energía y motivación','Encontrar tu impulso'],['Plan de acción','Definir tus pasos'],['Resultados','Medir tu progreso']], subtitle: 'Un camino práctico hacia los resultados.', current: 'Mi meta actual', create: 'Elige en qué quieres trabajar', overview: 'Resumen del programa' },
 }
 const percent = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value) : null
 const validGoal = goal => goal && typeof goal.title === 'string' && goal.title.trim() && VALID_GOALS.has(goal.status)
@@ -136,7 +137,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)}>
     {showLanding && <header className={css.programHero} data-goal-program-landing data-profile-space-scenic>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{landing.label}</p>
-      <h1>{landing.title}</h1><p className={css.programIntro}>{landing.intro}</p>
+      <h1>{coachCourseTitle('goal',lang)}</h1><p className={css.programIntro}>{landing.intro}</p>
       <ProfileProgramRequest locale={lang} program="goal"/>
     </header>}
     {!selectedGoalId && goals.length > 1 && <div className={css.goalStrip} aria-label={t.goals}>
@@ -170,7 +171,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
         </div>
         <div className={css.activeUtilities}>
           <Link href={startHref} prefetch={false} data-goal-vector-entry><Plus size={20} aria-hidden="true"/>{t.add}</Link>
-          <Link href={'/'+lang+'/programs/goal'} prefetch={false} data-goal-public-details><Info size={20} aria-hidden="true"/>{landing.details}</Link>
+          <Link href={coachCourseDetailsHref(lang,'goal')} prefetch={false} data-goal-public-details><Info size={20} aria-hidden="true"/>{landing.details}</Link>
         </div>
       </>}
     {showLanding && <section className={css.benefits} aria-label={landing.benefits}>

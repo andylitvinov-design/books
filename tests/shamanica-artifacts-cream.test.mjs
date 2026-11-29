@@ -14,7 +14,7 @@ test("cream Shamanic landing keeps six functional categories, places four before
  assert.match(s,/whatsappEnquiryUrl\(/);
  assert.match(s,/telegramEnquiryUrlFromWhatsApp\(whatsapp\)/);
  assert.match(s,/featuredArtifacts\.map/);
- for(const key of ["guidance","rituals","remedies","mysteries","energy","academy"]) assert.ok(s.includes('id:"'+key+'"'));
+ for(const key of ["guidance","rituals","remedies","mysteries","energy","academy"]) assert.ok(read("lib/shamanica-personal-catalog.ts").includes('id:"'+key+'"'));
  for(const key of ["personal","fu","mandala"])assert.ok(s.includes('id:"'+key+'"'));
  assert.match(css,/SHAMANIC_ARTIFACT_CREAM_20261127/);
  assert.match(css,/grid-template-columns:33% minmax\(0,1fr\)/);

@@ -3,6 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
 
 const url = process.env.HH_TEST_ADMIN_DATABASE_URL || ''
 let isolated = false
@@ -54,19 +55,19 @@ if(!isolated){
         create function auth.uid() returns uuid language sql stable as
           $$ select nullif((coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb->>'sub'),'')::uuid $$;
         create table app.accounts (id uuid primary key,status text not null,onboarding_state text not null,
-          display_name text not null default '' check(char_length(display_name)<=120),updated_at timestamptz default now());
+          display_name text,updated_at timestamptz default now());
         create table app.practitioners(id uuid primary key,trusted_auth_user_id uuid not null,
            active boolean not null,status text not null,public_profile jsonb not null default '{}'::jsonb);
         create table app.consultation_requests(id uuid primary key, account_id uuid not null references app.accounts(id),
            recipient_practitioner_id uuid not null references app.practitioners(id),status text not null);
         create function app_private.account_active() returns boolean language sql stable security invoker as
           $$ select exists(select 1 from app.accounts where id=auth.uid() and status='active' and onboarding_state='active') $$;
-        -- The synthetic suite binds claims directly, without the app's HTTP session fixture.
-        create function app_private.session_active() returns boolean language sql stable security invoker as
+        create function app_private.session_active() returns boolean language sql stable as
           $$ select app_private.account_active() $$;
-        insert into app.accounts(id,status,onboarding_state,display_name) values
-          ('${A}','active','active','Synthetic owner'),('${B}','active','active','Synthetic owner'),
-          ('${M1}','active','active','Synthetic owner'),('${M2}','active','active','Synthetic owner');
+        grant execute on function app_private.session_active() to hh_app_backend;
+        insert into app.accounts(id,status,onboarding_state) values
+          ('${A}','active','active'),('${B}','active','active'),
+          ('${M1}','active','active'),('${M2}','active','active');
         insert into app.practitioners values
           ('70000000-0000-4000-8000-000000000001','${M1}',true,'approved','{"name":"Synthetic M1"}'),
           ('70000000-0000-4000-8000-000000000002','${M2}',true,'approved','{"name":"Synthetic M2"}');
@@ -77,6 +78,9 @@ if(!isolated){
         grant select on app.accounts,app.practitioners,app.consultation_requests to hh_app_backend;
         alter table app.accounts enable row level security; alter table app.accounts force row level security;
         create policy accounts_sel on app.accounts for select to hh_app_backend using(id=auth.uid());
+        grant update(display_name,updated_at) on app.accounts to hh_app_backend;
+        create policy accounts_self_update on app.accounts for update to hh_app_backend
+          using(id=auth.uid()) with check(id=auth.uid());
         alter table app.practitioners enable row level security; alter table app.practitioners force row level security;
         create policy practitioner_sel on app.practitioners for select to hh_app_backend
           using(active AND status='approved' AND (public_profile<>'{}'::jsonb OR trusted_auth_user_id=auth.uid()));
@@ -86,25 +90,6 @@ if(!isolated){
           account_id=auth.uid() OR EXISTS(SELECT 1 FROM app.practitioners p
           WHERE p.id=recipient_practitioner_id AND p.trusted_auth_user_id=auth.uid() AND p.active AND p.status='approved'));
       `)
-      // Real SQL executes BEGIN/COMMIT. This test owns its disposable DB.
-      const source = await readFile(new URL('../supabase/migrations/20261106203000_hh_client_memory_care_journey_v1.sql',import.meta.url),'utf8')
-      await db.query(source)
-      await db.query(await readFile(new URL('../supabase/migrations/20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql',import.meta.url),'utf8'))
-      await db.query(await readFile(new URL('../supabase/migrations/20261023183700_hh_personal_coaching_sessions.sql',import.meta.url),'utf8'))
-      await db.query(await readFile(new URL('../supabase/migrations/20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql',import.meta.url),'utf8'))
-      await db.query(await readFile(new URL('../docs/coaching/PERSONAL_MEMORY_PROTOCOL_REFS_DRAFT.sql',import.meta.url),'utf8'))
-      await db.query(await readFile(new URL('../supabase/migrations/20261120190000_hh_context_cloud_grants.sql',import.meta.url),'utf8'))
-      await db.query(await readFile(new URL('../supabase/migrations/20261123023514_hh_daybook_coach_excerpt_consent_20261123.sql',import.meta.url),'utf8'))
-      await db.query(await readFile(new URL('../docs/coaching/PME_REVIEWED_FIELD_GRANT_DRAFT.sql',import.meta.url),'utf8'))
-      const force = await db.query(`select relname,relrowsecurity,relforcerowsecurity from pg_class
-        where oid in ('app_private.client_ai_memory_settings'::regclass,
-        'app_private.client_ai_memory_items'::regclass,
-        'app_private.client_ai_memory_shares'::regclass,
-        'app_private.client_care_tasks'::regclass,
-        'app_private.client_care_task_events'::regclass,
-        'app_private.client_ai_memory_audit'::regclass)`)
-      assert.equal(force.rowCount,6)
-      assert.ok(force.rows.every(r=>r.relrowsecurity&&r.relforcerowsecurity))
       const as = async(actor,fn)=>{
         await db.query('begin')
         try {
@@ -115,6 +100,73 @@ if(!isolated){
           return val
         }catch(e){await db.query('rollback').catch(()=>{});throw e}
       }
+      // Exercise narrow production consent before the full care schema.
+      {
+      const source = await readFile(new URL('../supabase/migrations/20261106203000_hh_client_memory_care_journey_v1.sql',import.meta.url),'utf8')
+      const ownerOnly = await readFile(new URL('../supabase/migrations/20261129135000_hh_coach_profile_owner_consent.sql',import.meta.url),'utf8')
+      await db.query(ownerOnly)
+      const {updateClientMemoryConsent, readClientMemoryConsentForAccount} = await import('../lib/app/client-memory-store.js')
+      const {closeDatabase} = await import('../lib/app/database.js')
+      t.after(closeDatabase)
+      const ownerId = op(810)
+      const actor = {id:ownerId, claims:{sub:ownerId}}
+      const config = {databaseUrl:url, test:true, encryptionKey:randomBytes(32), encryptionKeyId:'synthetic'}
+      await db.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[ownerId])
+      const surfaces = await db.query(`select to_regclass(name) as relation from unnest($1::text[]) as name`, [[
+        'app_private.client_ai_memory_items', 'app_private.client_ai_memory_shares',
+        'app_private.client_care_tasks', 'app_private.client_care_task_events',
+      ]])
+      assert.ok(surfaces.rows.every(row=>row.relation===null))
+      const initial = await readClientMemoryConsentForAccount(config,actor)
+      assert.equal(initial.revision,0)
+      assert.equal(initial.memory_enabled,false)
+      const intent = {operationId:op(811), expectedRevision:0, values:{memory_enabled:true,sensitive_enabled:true}}
+      const saved = await updateClientMemoryConsent(config,actor,intent)
+      assert.equal(saved.settings.revision,1)
+      assert.equal(saved.settings.sensitive_enabled,true)
+      const replay = await updateClientMemoryConsent(config,actor,intent)
+      assert.equal(replay.duplicate,true)
+      assert.equal(replay.settings.revision,1)
+      await assert.rejects(()=>updateClientMemoryConsent(config,actor,{...intent,values:{memory_enabled:false}}),
+        {code:'IDEMPOTENCY_CONFLICT'})
+      const revoked = await updateClientMemoryConsent(config,actor,{
+        operationId:op(812), expectedRevision:1, values:{memory_enabled:false},
+      })
+      assert.equal(revoked.settings.revision,2)
+      assert.equal(revoked.settings.memory_enabled,false)
+      assert.equal(revoked.settings.sensitive_enabled,false)
+      const receipts = id => as(id,client=>client.query(`select action,operation_id from app_private.client_ai_memory_audit
+        where account_id=$1 order by operation_id`,[ownerId]))
+      const expectedReceipts = [{action:'consent_enabled',operation_id:op(811)}, {action:'consent_revoked',operation_id:op(812)}]
+      assert.deepEqual((await receipts(ownerId)).rows,expectedReceipts)
+      for(const outsider of [B,M1]){
+        assert.equal((await receipts(outsider)).rowCount,0)
+        assert.equal((await as(outsider,client=>client.query(
+          'select 1 from app_private.client_ai_memory_settings where account_id=$1',[ownerId]))).rowCount,0)
+      }
+      // Upgrading a narrow deployment and replaying the narrow migration on a full deployment
+      // must both retain consent revisions, audit receipts, and the broader grant/policy behavior below.
+      for(const migration of [source,ownerOnly]){
+        await db.query(migration)
+        assert.deepEqual(await readClientMemoryConsentForAccount(config,actor),revoked.settings)
+        assert.deepEqual((await receipts(ownerId)).rows,expectedReceipts)
+      }
+      }
+      await db.query(await readFile(new URL('../supabase/migrations/20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261023183700_hh_personal_coaching_sessions.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261120190000_hh_context_cloud_grants.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261123023514_hh_daybook_coach_excerpt_consent_20261123.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261129141636_pme_protocol_memory_corrections.sql',import.meta.url),'utf8'))
+      const force = await db.query(`select relname,relrowsecurity,relforcerowsecurity from pg_class
+        where oid in ('app_private.client_ai_memory_settings'::regclass,
+        'app_private.client_ai_memory_items'::regclass,
+        'app_private.client_ai_memory_shares'::regclass,
+        'app_private.client_care_tasks'::regclass,
+        'app_private.client_care_task_events'::regclass,
+        'app_private.client_ai_memory_audit'::regclass)`)
+      assert.equal(force.rowCount,6)
+      assert.ok(force.rows.every(r=>r.relrowsecurity&&r.relforcerowsecurity))
       await as(A,db=>db.query(`insert into app_private.client_ai_memory_settings
         (account_id,memory_enabled,master_sharing_enabled) values($1,true,true)`,[A]))
       await as(A,db=>db.query(`insert into app_private.client_ai_memory_items
