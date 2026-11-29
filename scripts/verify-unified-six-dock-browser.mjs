@@ -984,7 +984,12 @@ try{
  };
  for(const path of ["therapy","consultation","goal"]){
    await resetViaMore();
-   await chat.locator('[data-hh-genie-path-choice="'+path+'"]').click();
+   const pathChoice=chat.locator('[data-hh-genie-path-choice="'+path+'"]');
+   const legacyMenu=pathChoice.locator('xpath=ancestor::details[1]');
+   await expect(legacyMenu).toHaveCount(1);
+   if(await legacyMenu.evaluate(node=>!node.open)) await legacyMenu.locator(':scope > summary').click();
+   await expect(pathChoice).toBeVisible();
+   await pathChoice.click();
    if(path==="goal")await expect(chat.locator('[data-hh-wave-goal-menu]')).toBeVisible();
    else{
      await expect(assistantReplies.last()).toContainText(path==="therapy"?"выслушать":"разберёмся");
