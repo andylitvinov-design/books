@@ -39,7 +39,7 @@ export async function POST(request){
   if(Object.hasOwn(input,'retryUnpaid'))return auth.apply(json(await resumeUnpaidCoursePurchase(config,actor,input)))
   if(Object.hasOwn(input,'orderId'))return auth.apply(json(await submitCourseReceipt(config,actor,input)))
   if(!courseCheckoutEnabled())throw new AppError('COURSE_CHECKOUT_UNAVAILABLE',503)
-  onlyKeys(input,['items','locale','confirmed','timezone'])
+  onlyKeys(input,['items','locale','confirmed','timezone','repeatBusinessOrderId'])
   if(input.confirmed!==true||typeof input.timezone!=='string'||input.timezone.length>80)throw new AppError('CONSENT_REQUIRED',400)
   try{quoteCourseCart(input.items,input.locale);new Intl.DateTimeFormat('en',{timeZone:input.timezone})}catch{throw new AppError('INVALID_COURSE_CART',400)}
   const {data,error}=await auth.client.auth.getUserIdentities()

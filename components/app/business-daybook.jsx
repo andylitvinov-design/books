@@ -11,6 +11,7 @@ import {BUSINESS_SYLLABUS,BUSINESS_SESSION_COUNT,businessTag,savedBusinessTask,b
 import {ProgramStartLink} from './clarity-program'
 import {programOnboardingPath} from '@/lib/app/program-daybook-entry.mjs'
 import css from './business-daybook.module.css'
+import BusinessCourseResult from './business-course-result'
 import DaybookWeekReports from './daybook-week-reports'
 import CoachingCourseDashboard from './coaching-course-dashboard'
 import {PUBLIC_COACH_PERSONAS,coachSessionHref,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -21,7 +22,7 @@ const COPY={
  es:{title:'Diario de crecimiento empresarial',intro:'8 sesiones: diseño estratégico y transformación práctica.',back:'Volver al perfil',week:'Sesión',tasks:'3 prácticas de la sesión',completed:'Completado',open:'Abrir',save:'Guardar y completar',retry:'Reintentar guardado',saving:'Guardando…',saved:'Guardado y verificado',loading:'Cargando tu diario privado…',failed:'Guardado sin confirmar. Reintenta; se conserva el borrador.',loadError:'No se pudieron cargar las entradas. Reintenta.',login:'Iniciar sesión en tu espacio',load:'Reintentar',answer:'Mi respuesta y resultado',progress:'Progreso autónomo',next:'Continuar',done:'Las 24 prácticas están completas',private:'Las entradas son privadas y no se comparten automáticamente. Las prácticas no significan una consulta pagada ni realizada.',offer:'Hablar con un consultor empresarial',offerHint:'El formato, precio y horario se acuerdan por separado.',discard:'Hay respuestas sin guardar. ¿Salir y descartar los borradores?'}
 }
 const ARCHIVE_COPY={ru:'Архив предыдущей программы (4 сессии)',en:'Previous programme archive (4 sessions)',es:'Archivo del programa anterior (4 sesiones)'}
-export default function BusinessDaybook({locale='en',initialWeek=null}){
+export default function BusinessDaybook({locale='en',initialWeek=null,businessRunId=null}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],syllabus=BUSINESS_SYLLABUS[lang],root='/'+lang
  const [coachId,setCoachId]=useState('')
  const coachingCopy=({en:{title:'Discuss this session with an AI coach',choose:'Choose a coach',start:'Open selected coaching session',note:'The coaching dialogue is separate from the three private practices below. Existing session access and consent rules apply.'},ru:{title:'Обсудить эту сессию с ИИ-коучем',choose:'Выберите коуча',start:'Открыть выбранную коучинг-сессию',note:'Диалог с коучем — отдельно от трёх приватных практик ниже. Действуют существующие правила доступа и согласия.'},es:{title:'Comenta esta sesión con un coach de IA',choose:'Elige un coach',start:'Abrir la sesión de coaching elegida',note:'El diálogo es independiente de las tres prácticas privadas. Se mantienen las reglas de acceso y consentimiento.'}})[lang]
@@ -68,7 +69,7 @@ export default function BusinessDaybook({locale='en',initialWeek=null}){
  },[hasDrafts,pending,t.discard])
  const progress=businessProgress(entries),archive=legacyBusinessTasks(entries,lang)
  const businessCourseId=BUSINESS_DAYBOOK_COACH_IDS[week-1]
- const coachHref=PUBLIC_COACH_PERSONAS.some(p=>p.id===coachId)&&businessCourseId?coachSessionHref(lang,coachId)+'&businessCourse='+encodeURIComponent(businessCourseId):null
+ const coachHref=PUBLIC_COACH_PERSONAS.some(p=>p.id===coachId)&&businessCourseId?coachSessionHref(lang,coachId)+'&businessCourse='+encodeURIComponent(businessCourseId)+(businessRunId?'&businessRunId='+encodeURIComponent(businessRunId):''):null
  function selectWeek(n){if(locked||phase!=='ready')return;setWeek(n);setStep(null);setSaved('')}
  function selectStep(n){if(locked||phase!=='ready')return;setStep(old=>old===n?null:n);setSaved('')}
  async function saveTask(n){
@@ -108,7 +109,8 @@ export default function BusinessDaybook({locale='en',initialWeek=null}){
      </article>
     })}
     {progress.next?<button className={css.action} type="button" disabled={locked} onClick={()=>{setWeek(progress.next.week);setStep(progress.next.step);setSaved('')}}>{t.next} — {t.week} {progress.next.week}<ArrowRight size={19} aria-hidden="true"/></button>:<p className={css.finished}><CheckCircle2 size={21}/>{t.done}</p>}
-    <DaybookWeekReports key={account+':business'} locale={lang} accountId={account} program="business" week={week}/>
+    {businessRunId&&account&&!locked&&<BusinessCourseResult key={[account,businessRunId,week].join(':')} accountId={account} runId={businessRunId} lesson={week} locale={lang}/>}
+    {!businessRunId&&<DaybookWeekReports key={account+':business'} locale={lang} accountId={account} program="business" week={week}/>}
     <p className={css.privacy}><LockKeyhole size={16} aria-hidden="true"/>{t.private}</p>
    </section>
    {archive.length>0&&<details className={css.archive} data-business-legacy-archive><summary>{ARCHIVE_COPY[lang]} · {archive.length}</summary>

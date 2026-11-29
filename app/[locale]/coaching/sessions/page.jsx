@@ -40,7 +40,9 @@ export default async function PublicCoachingPage({params,searchParams}){
  if(query?.courseRunId!==undefined&&(!day||!courseRunId||!selection))notFound()
  const personaSelection=selection?{...selection,clarityDay:day,courseRunId}:null
  const goalCourseId=typeof query.goalCourse==='string'&&COACH_PROGRAM_GROUPS.find(group=>group.id==='goal')?.sessions.some(item=>item.id===query.goalCourse)?query.goalCourse:null
+ const businessRunId=clarityResumeRunId(query?.businessRunId)
  const businessCourseId=typeof query.businessCourse==='string'&&businessDaybookCoachSession(query.businessCourse)?.id
+ if(query.businessRunId!==undefined&&(!businessRunId||!businessCourseId))notFound()
  if(query.businessCourse!==undefined&&(!businessCourseId||!selection||day||courseRunId||goalCourseId))notFound()
  let catalog=null
  try{
@@ -52,6 +54,6 @@ export default async function PublicCoachingPage({params,searchParams}){
  }
  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width>
    {!personaSelection&&<div className={styles.header}><PublicSiteHeader locale={locale}/></div>}
-   <PublicCoachingDiscovery acquaintanceAvailable={Boolean(privateAcquaintanceGeminiConfig(process.env))} locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId} businessCourseId={businessCourseId||null}/>
+   <PublicCoachingDiscovery acquaintanceAvailable={Boolean(privateAcquaintanceGeminiConfig(process.env))} locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId} businessCourseId={businessCourseId||null} businessRunId={businessRunId}/>
  </div>
 }
