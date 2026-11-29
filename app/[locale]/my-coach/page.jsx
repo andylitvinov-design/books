@@ -1,4 +1,5 @@
 import {clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
+import {goalTopicById} from '@/lib/coaching/coach-program-topics.mjs'
 import {clarityDay} from '@/lib/coaching/clarity-course.mjs'
 import { notFound } from 'next/navigation'
 import MyCoachCatalog from '@/components/my-coach-catalog'
@@ -33,6 +34,6 @@ export default async function MyCoachPage({ params, searchParams }) {
   const day=clarityDay(query?.clarityDay)
   if(query?.courseRunId!==undefined&&(!day||!clarityResumeRunId(query.courseRunId)))notFound()
   return <div className={styles.page} lang={locale} data-my-coach-page>
-    <MyCoachCatalog locale={locale} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)} />
+    <MyCoachCatalog locale={locale} goalCourseId={day?null:goalTopicById(query?.goalCourse)?.id} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)} />
   </div>
 }
