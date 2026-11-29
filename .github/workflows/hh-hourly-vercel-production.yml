@@ -335,7 +335,27 @@ jobs:
           fi
           jq -e '.id | strings | startswith("dpl_")' "$response_file" >/dev/null ||
             { echo 'Vercel did not return a deployment ID'; exit 1; }
-          echo 'One exact-SHA production build requested; READY/LIVE must be checked separately.'
+          deployment_id="$(jq -er '.id' "$response_file")"
+          echo "Production requested: $deployment_id $EXPECTED_SHA"
+          # Observe this exact request; never issue a second POST from this run.
+          for attempt in $(seq 1 60); do
+            sleep 20
+            detail="$(curl -fsS --max-time 15 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$deployment_id?teamId=team_OSf690d0nxRHWVMXCElA8i95")"
+            state="$(jq -er '.readyState // .state' <<< "$detail")"
+            case "$state" in
+              CANCELED|ERROR)
+                echo "::error::Production $deployment_id ended in $state; next eligible publisher tick must re-evaluate HEAD and cadence."
+                exit 1 ;;
+              READY)
+                live="$(curl -fsS --max-time 15 -H "Authorization: Bearer $VERCEL_TOKEN" 'https://api.vercel.com/v13/deployments/holistichouse.vercel.app?teamId=team_OSf690d0nxRHWVMXCElA8i95')"
+                if jq -e --arg id "$deployment_id" --arg sha "$EXPECTED_SHA" '.id == $id and .readyState == "READY" and .target == "production" and .meta.githubCommitSha == $sha' <<< "$live" >/dev/null; then
+                  echo "Verified production LIVE: $deployment_id $EXPECTED_SHA"
+                  exit 0
+                fi ;;
+            esac
+          done
+          echo "::error::Production LIVE not verified within observation window; no duplicate deployment requested."
+          exit 1
   cleanup:
     # Daily bounded cleanup uses the already validated owner cleanup code.
     # Dedicated daily cron NEVER activates the publish job or a paid Vercel build.
