@@ -10,7 +10,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(gate,/continuation:'my-coach-action',kind:'coach-link'/)
  assert.match(gate,/<ReikiJoinDialog mode="coach"/)
  assert.match(greeting,/if\(!accountSaving\)\{topicDialog.current\?\.close\(\);void gate.begin\(\{id\}\);return\}/)
- const authorization=greeting.slice(greeting.indexOf('onAuthorized:action=>{'),greeting.indexOf('useEffect(()=>()=>{audioRun.current++'))
+ const authorization=greeting.slice(greeting.indexOf('onAuthorized:async action=>{'),greeting.indexOf('\n }})',greeting.indexOf('onAuthorized:async action=>{')))
  assert.match(authorization,/setReadyTopic\(action.id\)/)
  assert.doesNotMatch(authorization,/setPhase\(|onStart\?\.|chooseSession\(/)
  // OAuth restores the intended topic, not fabricated playback.
