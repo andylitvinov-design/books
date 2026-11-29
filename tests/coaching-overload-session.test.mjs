@@ -7,6 +7,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import * as courseCatalog from '../lib/coaching/course-catalog.mjs'
+import { isShamanicPracticePage } from '../lib/shamanica-personal-catalog.ts'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 
@@ -63,6 +64,7 @@ test('private coaching routes suppress the global promotional ribbon, while publ
     'next/navigation':{usePathname:()=>pathname},'lucide-react':{ArrowRight:empty,ChevronDown:empty,Sparkles:empty},
     '@/lib/public-card-artwork':{cardArtworkUrl:()=>''},'@/components/static-portrait':{StaticPortrait:empty},
     '../lib/coaching/course-catalog.mjs':courseCatalog,
+    '@/lib/shamanica-personal-catalog':{isShamanicPracticePage},
     './sitewide-antistress-banner.module.css':{}}
   const exports={}
   runInNewContext(output,{exports,require:name=>{if(Object.hasOwn(modules,name))return modules[name];throw Error(name)}})
@@ -77,6 +79,10 @@ test('private coaching routes suppress the global promotional ribbon, while publ
     // The cinematic course catalog and program routes now have their own compact header (#5815).
     for (const path of [`/${locale}/coaching/sessions`, `/${locale}/my-coach`, `/${locale}/my-coach/programs`, `/${locale}/my-coach/programs/clarity`, `/${locale}/my-coach/real/mira`]) {
       pathname=path
+      assert.equal(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})), '')
+    }
+    for (const service of ['guidance','rituals','remedies','mysteries']) {
+      pathname = '/' + locale + '/shamanica/' + service
       assert.equal(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})), '')
     }
     // Ordinary public discovery pages still retain the existing ribbon.
