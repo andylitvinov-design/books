@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFile} from 'node:fs/promises'
-import {privateAcquaintanceGeminiConfig, decodeAcquaintancePcm, acquaintanceGeminiLiveTurn} from '../lib/coaching/acquaintance-gemini-live.mjs'
+import {authoredAcquaintanceOpening, privateAcquaintanceGeminiConfig, decodeAcquaintancePcm, acquaintanceGeminiLiveTurn} from '../lib/coaching/acquaintance-gemini-live.mjs'
 
 const env = {
   HH_COACH_ACQUAINTANCE_ENABLED: 'true',
@@ -133,4 +133,25 @@ test('spoken AI disclosure variants apply only to the fixed welcome, never to th
  const legacy='Здравствуйте! Я Мерлин, AI-коуч. Как к вам обращаться?'
  assert.ok((await speak(legacy,legacy.replace('AI','эй-ай'),'ru','Мерлин')).audio)
  await assert.rejects(speak(legacy,legacy.replace('вам','ним'),'ru','Мерлин'))
+})
+
+test('unpaid course voice uses only the authored question catalog and carries no client context, history or audio',async()=>{
+ const config={provider:'gemini_live_free',apiKey:'synthetic',model:'gemini-3.1-flash-live-preview'}
+ const frames=[]
+ const fixture={locale:'en',personaId:'mira',questionId:'Q01',country:'CA',greet:false,
+  messages:[{role:'user',content:'Private household detail'}],opening:{text:'Private household detail'},audio:Buffer.from('Private household detail'),
+  authorizeTransport:async()=>{},connectGemini:()=>connection((frame,receive)=>{
+   frames.push(frame)
+   if(frame.clientContent)receive({serverContent:{turnComplete:true,outputTranscription:{text:'What would you like me to call you?'},
+    modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:syntheticVoiceData()}}]}}})
+  })}
+ const rendered=await authoredAcquaintanceOpening(config,fixture)
+ assert.ok(rendered.audio?.data)
+ assert.equal(frames.length,2)
+ assert.match(JSON.stringify(frames),/What would you like me to call you/)
+ assert.doesNotMatch(JSON.stringify(frames),/Private household detail|realtimeInput|historyConfig|inputAudioTranscription|functionDeclarations/)
+ await assert.rejects(authoredAcquaintanceOpening(config,{...fixture,questionId:'Private household detail'}))
+ for(const country of ['GB','CH','FR','RU',null])await assert.rejects(authoredAcquaintanceOpening(config,{...fixture,country}))
+ assert.equal(frames.length,2)
+ await assert.rejects(acquaintanceGeminiLiveTurn(config,options))
 })

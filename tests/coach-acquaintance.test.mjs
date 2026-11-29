@@ -71,6 +71,17 @@ test('each encounter owns its six-stage session protocol and question checkpoint
  assert.equal(issued.currentQuestion.status,'awaiting_answer')
  assert.throws(()=>issueAcquaintanceProtocolQuestion(issued,{questionId:'Q02',assistantTurnId:'assistant-2',issuedAt:5000}),/ANSWER_PENDING/)
 })
+test('a directly submitted answer keeps the complete original words and awaits client review without a model score',()=>{
+ const session=createAcquaintanceSessionProtocol({protocolId:'direct-introduction',startedAt:1000,locale:'en'})
+ const issued=issueAcquaintanceProtocolQuestion(session,{questionId:'Q01',assistantTurnId:'first',issuedAt:1000})
+ const answer='Call me Taylor',check={questionId:'Q01',field:'preferred_name',status:'self_reported',confidence:'unknown',evidenceQuote:answer,normalizedValue:'Taylor'}
+ const turn={turnId:'reply-1',questionId:'Q01',field:'preferred_name',answer,check,at:3000}
+ const row=checkAcquaintanceProtocolAnswer(issued,turn).answers[0]
+ assert.deepEqual([row.status,row.checkStatus,row.confidence,row.evidenceQuote,row.normalizedValue],['needs_review','self_reported','unknown',answer,'Taylor'])
+ for(const altered of [{evidenceQuote:'Taylor'},{normalizedValue:'Other'},{confidence:'high'}]){
+  assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{...turn,check:{...check,...altered}}),/EVIDENCE_INVALID/)
+ }
+})
 test('a clear answer requires exact evidence, stays provisional until client review, then becomes confirmed',()=>{
  const p=createAcquaintanceSessionProtocol({protocolId:'encounter-2',startedAt:1000,locale:'en'})
  const issued=issueAcquaintanceProtocolQuestion(p,{questionId:'Q01',assistantTurnId:'assistant-1',issuedAt:1000})
