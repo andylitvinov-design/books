@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import {ArrowRight,BookOpen,Briefcase,ChevronDown,Flower2,MessageCircle,Target} from 'lucide-react'
+import {ArrowRight,BookOpen,Briefcase,ChevronRight,Flower2,MessageCircle,Target} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {combineMyPageCourses} from '@/lib/app/my-page-courses.mjs'
 import {CoursePurchaseHistory} from '../commerce/course-purchase-history'
@@ -29,10 +29,10 @@ function courseView(c,locale,t){
  const root='/'+locale,appRoot='/'+(locale==='es'?'en':locale)+'/app'
  const fallback=c.done===null||c.total===null?'':c.done+'/'+c.total
  switch(c.kind){
-  case 'self-discovery':return {title:'Self Discovery',detail:[fallback?fallback+' '+({en:'tests explored',ru:'тестов исследовано',es:'pruebas exploradas'}[locale]):'',c.axes+'/16 '+({en:'axes measured',ru:'осей измерено',es:'ejes medidos'}[locale])].filter(Boolean).join(' · '),href:root+'/app/daybook/self-discovery?theme=all&view=results',Icon:BookOpen}
+  case 'self-discovery':return {title:'Self Discovery',detail:[fallback?fallback+' '+({en:'tests',ru:'тестов',es:'pruebas'}[locale]):'',c.axes+'/16 '+({en:'axes',ru:'осей',es:'ejes'}[locale])].filter(Boolean).join(' · '),href:root+'/app/daybook/self-discovery?theme=all&view=results',Icon:BookOpen}
   case 'goal':return {art:/health|здоров|salud|well.?being/i.test(c.title)?'health':/money|деньг|финанс|dinero|finanz/i.test(c.title)?'money':'goal',title:c.title,detail:c.progress?c.progress.completedWeeks+'/8 '+({en:'weeks',ru:'недель',es:'semanas'})[locale]:'',href:c.progress?.next?profileDaybookHref(appRoot,c.id,c.progress.next.week,c.progress.next.step):profileDaybookHref(appRoot,c.id),Icon:Target}
   case 'growth':return {art:c.presetId==='calm_balance'?'antistress':'growth',title:t[c.presetId]||t.growth,detail:fallback?fallback+' '+t.lessons:'',href:appRoot+'/course?view=courses&courseId='+encodeURIComponent(c.id),Icon:BookOpen}
-  case 'reiki':return {title:t.reiki,detail:fallback?t.slides+' · '+fallback:'',href:root+'/academy/principles-of-energywork/learn'+(c.slideId?'?slide='+encodeURIComponent(c.slideId):''),Icon:Flower2}
+  case 'reiki':return {title:t.reiki,detail:fallback?(c.state==='completed'?fallback+' · '+t.completed:t.slides+' · '+fallback):'',href:root+'/academy/principles-of-energywork/learn'+(c.slideId?'?slide='+encodeURIComponent(c.slideId):''),Icon:Flower2}
   case 'business':return {title:t.business,detail:fallback+' '+t.days,href:root+'/app/daybook/business',Icon:Briefcase}
   case 'clarity':{
    const href=clarityMyPageRunHref(locale,c)
@@ -132,13 +132,13 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
     <span className={styles.icon} data-course-art={art} aria-hidden="true"><Icon size={22}/></span>
     <span className={styles.description}><strong>{view.title}</strong>{view.detail&&<small>{view.detail}</small>}<span className={styles.srOnly}>{status}</span>{kind!=='available'&&Number.isInteger(percent)&&percent>=0&&percent<=100?<span className={styles.linear} aria-hidden="true"><span style={{width:percent+'%'}}/></span>:null}</span>
     {kind==='available'?<span/>:<ProgressRing percent={percent} label={ringLabel} unknown={t.unknown}/>}
-    <ChevronDown size={16} aria-hidden="true" className={expanded?styles.rotated:undefined}/>
+    <ChevronRight size={16} aria-hidden="true" className={expanded?styles.rotated:undefined}/>
    </button>
    <div id={region} className={styles.panel} hidden={!expanded}>{expanded&&content}</div>
   </article>
  }
- return <section className={profileStyles.card} aria-label={t.title} id="my-courses" data-my-page-courses>
-  <header className={profileStyles.heading}><BookOpen size={23} aria-hidden="true"/><h2>{t.title}</h2>{canExplore&&rows.length>0&&<button className={styles.seeAll} type="button" aria-expanded={showAvailable} aria-controls="my-course-discovery" onClick={()=>setShowAvailable(v=>!v)}>{labels.explore}<ArrowRight size={15}/></button>}</header>
+ return <section className={styles.courseCard} aria-label={t.title} id="my-courses" data-my-page-courses>
+  <header className={styles.courseHeading}><BookOpen size={23} aria-hidden="true"/><h2>{t.title}</h2>{canExplore&&rows.length>0&&<button className={styles.seeAll} type="button" aria-expanded={showAvailable} aria-controls="my-course-discovery" onClick={()=>setShowAvailable(v=>!v)}>{labels.explore}<ArrowRight size={15}/></button>}</header>
   {!current||!goalSnapshot?<p className={profileStyles.empty} role="status">{t.loading}</p>:null}
   {rows.length>0?<div className={styles.list}>{rows.map(c=>{
     const view=courseView(c,lang,t);if(!view)return null

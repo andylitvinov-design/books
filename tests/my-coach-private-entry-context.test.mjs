@@ -57,12 +57,12 @@ test('account-bound entry projection is awaited before Play and kept out of prov
 function simulateGreetingReads(){
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const start=ui.indexOf('  useEffect(()=>{\n    let active=true\n    const controller=new AbortController()')
-  const end=ui.indexOf('\n  },[])',start)+8
+  const nextEffect=ui.indexOf('\n  useEffect(',start+12)
   const pending=[],timers=new Set(),states=[],ready=[]
   const owner={current:null}
   let cleanup
-  runInNewContext(ui.slice(start,end),{
-    AbortController,
+  runInNewContext(ui.slice(start,nextEffect),{
+    AbortController,greetingIdentityAttempt:0,
     useEffect:startEffect=>{cleanup=startEffect()},
     setTimeout:callback=>{timers.add(callback);return callback},
     clearTimeout:callback=>timers.delete(callback),
