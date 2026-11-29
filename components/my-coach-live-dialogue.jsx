@@ -447,6 +447,11 @@ export default function MyCoachLiveDialogue({acquaintanceAvailable=false,locale=
   const [playbackNotice,setPlaybackNotice]=useState('')
   const pending=useRef(null),composerRef=useRef(null),transcriptRef=useRef(null)
   const [greetingIdentity,setGreetingIdentity]=useState({status:'loading',name:''})
+  const [greetingIdentityAttempt,setGreetingIdentityAttempt]=useState(0)
+  function retryGreetingIdentity(){
+    setGreetingIdentity({status:'loading',name:''})
+    setGreetingIdentityAttempt(attempt=>attempt+1)
+  }
   const [privateRecall,setPrivateRecall]=useState(null)
   const [entryMemoryGrant,setEntryMemoryGrant]=useState(null)
   const [entryContextTopic,setEntryContextTopic]=useState('')
@@ -594,7 +599,7 @@ export default function MyCoachLiveDialogue({acquaintanceAvailable=false,locale=
     }
     void loadEntry()
     return()=>{active=false;controller.abort()}
-  },[])
+  },[greetingIdentityAttempt])
   useEffect(()=>{
     if(!protocolOwnerReady||greetingAccepted)return
     const owner=protocolOwnerRef.current,controller=new AbortController()
@@ -2679,6 +2684,7 @@ export default function MyCoachLiveDialogue({acquaintanceAvailable=false,locale=
     </header>
     {!greetingAccepted&&<MyCoachGreetingGate acquaintanceAvailable={acquaintanceAvailable}
       personaId={personaId} locale={conversationLang} name={name}
+      onRetryGreetingIdentity={retryGreetingIdentity}
       methodId={visibleMethodId} onStart={enterCoachingFromGreeting} entryPending={greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading'} accountSaving={protocolOwnerReady} accountId={protocolOwnerReady?protocolOwnerRef.current:null} clarityDay={clarityDay} courseRunId={courseRunId}
       selectedMethod={selectedMethod} onMethodSelect={setSelectedMethod}
       speechReviewControl={protocolOwnerReady&&liveVoiceSelected&&geminiCapabilities.speech_review_free===true&&<label data-coach-preplay-speech-review style={{display:'flex',alignItems:'flex-start',gap:8,fontSize:12,lineHeight:1.35,padding:'6px 0',overflowWrap:'anywhere'}}>
