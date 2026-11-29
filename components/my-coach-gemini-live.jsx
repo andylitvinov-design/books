@@ -130,7 +130,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   onMicLevel,onInputInterim,onInputFinal,onOutputInterim,onOutputFinal,
   onInterrupted,onDirectorProgress,onOpeningProgress,onNotice,
   openingPrior=null,allowOpeningPrior=false,
-  liveContextAccess='',contextRevision=0,localRecoveryTurns=[],onUnconfirmedInput,
+  liveContextAccess='',contextRevision=0,restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,clarityOpeningMemoryStageToken='',clarityOpeningMemoryScope=null,
   methodSession=null,prepareMethodSession,clarityRelaySelection=null,onClarityRelayClock,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
 },ref){
@@ -147,7 +147,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onOpeningProgress,onNotice,openingPrior,allowOpeningPrior,
-    liveContextAccess,contextRevision,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,clarityOpeningMemoryStageToken,clarityOpeningMemoryScope,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate}
+    liveContextAccess,contextRevision,restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,clarityOpeningMemoryStageToken,clarityOpeningMemoryScope,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate}
 
   const notify=text=>{
     setNotice(text)
@@ -1382,6 +1382,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
 
   async function begin(r,microphone){
     let stage='microphone'
+    let tokenDeadline
     try{
       r.stream=await microphone
       if(r.ended){for(const track of r.stream.getTracks())track.stop();return}
@@ -1405,7 +1406,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(r.ended||r.paused)return
         connectCourseRelay(r);return
       }
+      // The socket setup timer only starts after the token response arrives.
+      // Bound this request too, including time spent reading its response body.
+      tokenDeadline=setTimeout(()=>r.abort.abort(),30000)
       const token=await getToken(r)
+      clearTimeout(tokenDeadline)
       if(r.ended)return
       connect(r,token)
       r.timer=setTimeout(()=>{
@@ -1433,7 +1438,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         notify(errorNotice(typed))
         stop()
       }
-    }finally{starting.current=false}
+    }finally{
+      clearTimeout(tokenDeadline)
+      if(!runtime.current||runtime.current===r)starting.current=false
+    }
   }
   function startSession(){
     const p=propsRef.current
@@ -1470,7 +1478,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const recovery=geminiLiveLocalRecovery(p.localRecoveryTurns)
     const r={context,stream:null,source:null,processor:null,sink:null,
       socket:null,ready:false,ended:false,history:recovery.history,openingHistory:recovery.openingHistory,characterSeenIds:new Set(coachCharacterObservedIds(p.localRecoveryTurns)),
-      continuing:recovery.continuing,pilotHasRecovery:recovery.continuing,inputText:'',outputText:'',
+      continuing:p.restoredConversation||recovery.continuing,pilotHasRecovery:p.restoredConversation||recovery.continuing,inputText:'',outputText:'',
       speaking:false,interrupted:false,postBarge:false,awaitingBargeReply:false,resumeHandle:null,checkpointCurrent:false,
       paused:false,pauseEpoch:0,resumePending:false,resumeUnavailable:false,resumeInFlight:false,
       modelTurnComplete:false,hadAudio:false,outputWithoutAudio:false,
@@ -1617,7 +1625,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     data-coach-audio-recovering={audioNeedsGesture?'true':undefined}>
     <button type="button" className={styles.button}
       disabled={(phase==='idle'||phase==='paused')&&!canStart}
-      aria-pressed={phase!=='idle'&&phase!=='paused'} aria-label={label}
+      aria-pressed={phase!=='idle'&&phase!=='paused'} aria-label={label} aria-describedby="hh-coach-voice-play-notice"
       title={label}
       onClick={()=>{
         if(phase==='idle'||phase==='paused'){startSession();return}
