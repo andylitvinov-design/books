@@ -91,7 +91,7 @@ test('native Gemini Live voice is bound to the signed-in encounter and current p
  assert.match(shared,/acquaintanceVoice.onOpen\(current,r.abort.signal,response.encounter\)/)
  assert.doesNotMatch(voice,/new (WebSocket|AudioContext|GeminiLivePcmPlayer)|getUserMedia\(/)
 })
-test('shared profile writes only after explicit client selection; read path is account scoped',async()=>{
+test('shared profile is available by default after the owner saves confirmed fields; reads remain account scoped',async()=>{
  const service=await read('lib/app/my-coach-acquaintance.js')
  const store=await read('lib/app/personal-coaching.js')
  const memory=await read('lib/app/my-coach-model-memory.js')
@@ -100,7 +100,7 @@ test('shared profile writes only after explicit client selection; read path is a
  assert.match(service,/applyReviewedAcquaintance\(/)
  assert.match(store,/seal\(packAcquaintanceRecord\(result\.record\),acquaintanceContext\(actor\),config\)/)
  assert.match(store,/acquaintanceContext=actor=>\(\{accountId:actor\.id,recordId:actor\.id,field:'my_coach\.acquaintance'/)
- assert.doesNotMatch(memory,/readAcquaintanceCoachProjection/)
+ assert.match(memory,/readMyCoachAcquaintanceCoachProjection/)
  assert.match(memory,/provider==='groq'/)
 })
 
@@ -141,7 +141,7 @@ test('the live panel, result and archives use an expandable evidence-based proto
  assert.match(ribbon,/confirmed_by_client/)
  assert.match(ribbon,/needs_clarification/)
  assert.match(panel,/action:close\?'review':'confirm'/)
- assert.match(panel,/selected.includes\(row.turnId\)/)
+ assert.doesNotMatch(panel,/selected.includes\(row.turnId\)/)
  assert.match(panel,/data\?\.sessions\?\.length/)
 })
 
@@ -150,4 +150,19 @@ test('the eight introduction personas retain their selected Russian and English 
   for(const locale of ['en','ru'])assert.ok(lockedCoachSessionVoice(persona,locale),persona+' '+locale)
   assert.equal(lockedCoachSessionVoice(persona,'es'),null)
  }
+})
+
+test('acquaintance profile permission is default-on for all My Coach personas',async()=>{
+ const service=await read('lib/app/my-coach-acquaintance.js')
+ const memory=await read('lib/app/my-coach-model-memory.js')
+ const panel=await read('components/my-coach-acquaintance-panel.jsx')
+ const domain=await read('lib/coaching/coach-acquaintance.mjs')
+ assert.match(service,/export async function readMyCoachAcquaintanceCoachProjection/)
+ assert.match(service,/visibleProfile\(stateOf\(raw\)\.profile,consent\)/)
+ assert.match(service,/projectAcquaintanceProfile\(profile,\{shareApproved:true/)
+ assert.match(memory,/readMyCoachAcquaintanceCoachProjection\(config,actor,\{provider\}\)/)
+ assert.match(panel,/\[reuseProfile,setReuseProfile\]=useState\(true\)/)
+ assert.doesNotMatch(panel,/checked=\{reuseProfile\}/)
+ assert.doesNotMatch(panel,/selected.includes\(row.turnId\)/)
+ assert.match(domain,/owner confirmed acquaintance profile is available to their other AI coaches by default/)
 })
