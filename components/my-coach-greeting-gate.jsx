@@ -16,7 +16,7 @@ import {MEANING_AXES_COACH_SESSION_ID} from '@/lib/coaching/coach-profile-sessio
 import {COACH_COMPARISON_IDS,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
 import {courseLaunchNeighbor,courseLaunchPresentation} from '@/lib/coach-course-launch.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
-import {projectClarityCard,projectPrimarySessionProgress,resolvePrimaryCoachEntry,resolveSavedCoachSession} from '@/lib/coach-course-session-progress.mjs'
+import {projectClarityCard,projectPrimarySessionProgress,resolvePrimaryCoachEntry} from '@/lib/coach-course-session-progress.mjs'
 import {ClarityStartLink} from './app/clarity-program'
 import styles from './my-coach-greeting-gate.module.css'
 import {ReikiJoinDialog} from './reiki-join-dialog'
@@ -47,23 +47,30 @@ const progressWords={
  ru:{unknown:'Прогресс сессии недоступен',known:(n,p)=>'Сессия '+n+': '+p+'% от 20 минут',complete:'Время курса пройдено',resume:'Продолжить сессию {session} · {name}'},
  es:{unknown:'Progreso de sesión no disponible',known:(n,p)=>'Sesión '+n+': '+p+'% de 20 minutos',complete:'Tiempo del curso completado',resume:'Continuar sesión {session} con {name}'}
 }
-function useCourseSessionProgress(courseId,count,available,accountSaving,courseRunId){
+function useCourseSessionProgress(courseId,count,available,accountSaving,courseRunId,accountId){
  const [value,setValue]=useState(null)
+ const [attempt,setAttempt]=useState(0)
  useEffect(()=>{
   setValue(null)
-  if(courseId!=='clarity'||!available||!accountSaving)return
+  if(courseId!=='clarity'||!available||!accountSaving||!accountId)return
   let stopped=false,controller
   async function load(){
    controller?.abort()
    const request=new AbortController();controller=request
    setValue(null)
-   try{
-    const boot=await appFetch('bootstrap?view=portrait',undefined,'GET',{signal:request.signal})
+   const deadline=window.setTimeout(()=>{
     if(stopped||request.signal.aborted)return
+    request.abort()
+    setValue({accountId,courseRunId,card:null,status:'error'})
+   },10000)
+   try{
     const endpoint='clarity-course/runs'+(courseRunId?'?id='+encodeURIComponent(courseRunId):'')
-    const data=await appFetch(endpoint,undefined,'GET',{accountId:boot.account.id,signal:request.signal})
-    if(!stopped&&!request.signal.aborted)setValue(projectClarityCard(data,courseRunId,count))
-   }catch{/* Guest, gated clock or unreadable status: unknown, not fabricated progress. */}
+    const data=await appFetch(endpoint,undefined,'GET',{accountId,signal:request.signal})
+    const card=projectClarityCard(data,courseRunId,count)
+    if(!stopped&&!request.signal.aborted)setValue({accountId,courseRunId,card,status:card?'ready':'error'})
+   }catch(error){
+    if(!stopped&&!request.signal.aborted)setValue({accountId,courseRunId,card:null,status:error.code==='CLARITY_RUN_UNAVAILABLE'?'unavailable':'error'})
+   }finally{window.clearTimeout(deadline)}
   }
   function visibility(){if(document.visibilityState==='hidden'){controller?.abort();setValue(null)}else void load()}
   function restore(e){if(e.persisted)void load()}
@@ -71,8 +78,10 @@ function useCourseSessionProgress(courseId,count,available,accountSaving,courseR
   document.addEventListener('visibilitychange',visibility)
   window.addEventListener('pageshow',restore)
   return()=>{stopped=true;controller?.abort();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pageshow',restore)}
- },[courseId,count,available,accountSaving,courseRunId])
- return courseId==='clarity'&&available&&accountSaving?value:null
+ },[courseId,count,available,accountSaving,courseRunId,accountId,attempt])
+ const applicable=courseId==='clarity'&&available&&accountSaving&&accountId
+ const current=applicable&&value?.accountId===accountId&&value?.courseRunId===courseRunId?value:null
+ return {card:current?.card||null,status:applicable?(current?.status||'loading'):'unavailable',retry:()=>setAttempt(n=>n+1)}
 }
 const screenWords={
  en:{video:'Coaching course',previousCoach:'Previous coach',nextCoach:'Next coach',previousCourse:'Previous course',nextCourse:'Next course',course:'Course',start:'Start course',resume:'Continue session',done:'Open My Daybook',progress:p=>p+'% completed',sessions:'Sessions',courses:'Courses',replay:'Replay greeting',play:'Play greeting',pause:'Pause greeting',mute:'Mute greeting',unmute:'Unmute greeting',seek:'Greeting position',expand:'Expand video',collapse:'Exit expanded view',error:'Recorded greeting unavailable. Please try again.',planned:'Planned price'},
@@ -85,9 +94,16 @@ function clockText(seconds){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
 function CourseProgress({progress,lang}){
- const t=screenWords[lang],recorded=progress?.recorded===true,recordedLabel=({en:'% recorded',ru:'% записано',es:'% registrado'})[lang],label=progress?(recorded?progress.percent+recordedLabel:progressWords[lang].known(progress.session,progress.percent)):progressWords[lang].unknown
+ if(progress&&'elapsedSeconds' in progress){
+  const phrases={en:['Saved messages','Timed coaching'],ru:['Сохранено реплик','Время коучинга'],es:['Mensajes guardados','Tiempo de coaching']}[lang]
+  const labels=[]
+  if(progress.turnCount!==null)labels.push(phrases[0]+': '+progress.turnCount)
+  if(progress.elapsedSeconds!==null)labels.push(phrases[1]+': '+clockText(progress.elapsedSeconds))
+  return <span className={styles.ctaProgress} data-course-saved-turns={progress.turnCount}>{labels.join(' · ')}</span>
+ }
+ const t=screenWords[lang],label=progress?progressWords[lang].known(progress.session,progress.percent):progressWords[lang].unknown
  return <span className={styles.ctaProgress} data-course-session-progress={progress?.percent??'unknown'} aria-label={label}>
-  <span>{progress?(recorded?progress.percent+recordedLabel:t.progress(progress.percent)):progressWords[lang].unknown}</span>
+  <span>{progress?t.progress(progress.percent):progressWords[lang].unknown}</span>
   {progress&&<span className={styles.progressTrack} aria-hidden="true"><span style={{width:progress.percent+'%'}}/></span>}
  </span>
 }
@@ -101,14 +117,15 @@ export default function MyCoachGreetingGate({acquaintanceAvailable=false,persona
  const [program,setProgram]=useState(()=>clarityDay||courseRunId?'clarity':COACH_COMPARISON_IDS.includes(query?.get('greetingProgram'))?query.get('greetingProgram'):'clarity')
  const course=getCoachProgramComparison(lang).programs.find(item=>item.id===program)
  const ui=screenWords[lang],presentation=courseLaunchPresentation(lang,course)
- const card=useCourseSessionProgress(program,course.count,course.available,accountSaving,courseRunId)
+ const courseLookup=useCourseSessionProgress(program,course.count,course.available,accountSaving,courseRunId,accountId)
+ const card=courseLookup.card
  const progress=card?.progress||null
  const [primaryNotice,setPrimaryNotice]=useState('')
  const resumePanel=useRef(null)
  const entryInput=id=>({accountSaving,ready:resumeLookupReady,busy:resumeBusy,error:resumeError,cursor:resumeCursor,items:savedSessions,topic:id,personaId,courseRunId,boundStart,canResume})
- const resolveEntry=id=>resolveSavedCoachSession(entryInput(id))
+ const resolveEntry=id=>resolvePrimaryCoachEntry(entryInput(id),card&&id===clarityCourseId(card.progress.session)?card:null)
  const entryWords=({ru:{lookup:'Проверить историю сессий',choose:'Открыть историю сессий',saved:'Сохранено в черновике',time:'Пройдено'},en:{lookup:'Check session history',choose:'Open session history',saved:'Saved in draft',time:'Completed'},es:{lookup:'Consultar historial',choose:'Abrir historial de sesiones',saved:'Guardado en borrador',time:'Completado'}})[lang]
- const entryLabel=entry=>entry.kind==='new'?ui.start:ui.resume
+ const entryLabel=entry=>entry.kind==='new'?ui.start:entry.kind==='choose'?entryWords.choose:entry.kind==='lookup'?entryWords.lookup:ui.resume
  const [expanded,setExpanded]=useState(false)
  const [acquaintanceOwner,setAcquaintanceOwner]=useState(null)
  const [acquaintanceRequest,setAcquaintanceRequest]=useState(null)
@@ -130,9 +147,16 @@ export default function MyCoachGreetingGate({acquaintanceAvailable=false,persona
  const switching=useRef(false)
  const canSwitch=PUBLIC_COACH_RAIL_IDS.includes(personaId)&&PUBLIC_COACH_RAIL_IDS.length>1
  const [readyTopic,setReadyTopic]=useState(null)
- const mainTopic=clarityCourseId(clarityDay)||readyTopic||(card&&!card.runId?clarityCourseId(1):INTRODUCTORY_COACH_SESSION_ID)
- const mainEntry=resolvePrimaryCoachEntry(entryInput(mainTopic),!readyTopic||clarityCourseDay(readyTopic)?card:null)
- const displayProgress=projectPrimarySessionProgress(card&&(!clarityDay||card.progress.session===clarityDay)&&(!readyTopic||clarityCourseDay(readyTopic))?card:null,mainEntry,mainTopic)
+ const mainTopic=clarityCourseId(clarityDay)||readyTopic||(card?clarityCourseId(card.progress.session):INTRODUCTORY_COACH_SESSION_ID)
+ const checkingCourse=!courseRunId&&!clarityDay&&!readyTopic&&['loading','error'].includes(courseLookup.status)
+ const freshIntroduction=!checkingCourse&&!courseRunId&&!clarityDay&&mainTopic===INTRODUCTORY_COACH_SESSION_ID
+ const selectedCard=card&&mainTopic===clarityCourseId(card.progress.session)?card:null
+ const mainEntry=checkingCourse?{kind:'lookup'}:resolvePrimaryCoachEntry({...entryInput(mainTopic),freshIntroduction},selectedCard)
+ const displayProgress=projectPrimarySessionProgress(selectedCard,mainEntry,mainTopic)
+ const introductoryLabel=({en:'Start introductory session',ru:'Начать вводную сессию',es:'Iniciar sesión introductoria'})[lang]
+ const primaryLabel=checkingCourse&&courseLookup.status==='error'?({en:'Retry session lookup',ru:'Повторить поиск сессии',es:'Reintentar búsqueda de sesión'})[lang]:freshIntroduction?introductoryLabel:entryLabel(mainEntry)
+ const sessionMenuTopic=clarityCourseId(clarityDay)||readyTopic||INTRODUCTORY_COACH_SESSION_ID
+ const sessionMenuEntry=resolvePrimaryCoachEntry({...entryInput(sessionMenuTopic),freshIntroduction:sessionMenuTopic===INTRODUCTORY_COACH_SESSION_ID},selectedCard)
  const gateError=({en:'Could not continue. Please try again.',ru:'Не удалось продолжить. Попробуйте ещё раз.',es:'No pudimos continuar. Inténtalo de nuevo.'})[lang]
  const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:async action=>{
    if(action.id==='acquaintance'){
@@ -243,15 +267,16 @@ export default function MyCoachGreetingGate({acquaintanceAvailable=false,persona
    if(audio&&Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.max(0,Math.min(audio.duration,Number(value)));setTime(audio.currentTime)}
  }
  function toggleMute(){muteRef.current=!muteRef.current;player.current?.setMuted?.(muteRef.current);setMuted(muteRef.current)}
- function chooseSession(id,options){
+ function chooseSession(id,options,selectedEntry){
    if(entryPending||!greetingStarted||chosen.current||switching.current||gate.busy)return
    if(courseRunId&&!accountSaving)return
    if(clarityDay&&id!==clarityCourseId(clarityDay))return
    if(!accountSaving){topicDialog.current?.close();void gate.begin({id});return}
-   const entry=resolveEntry(id)
+   const entry=selectedEntry||(options?.privateProfile?{kind:'new'}:resolveEntry(id))
    if(entry.kind!=='new'){
      topicDialog.current?.close()
      if(entry.kind==='resume'&&onResumeSession){void onResumeSession(entry.item);return}
+     if(entry.kind==='route'){router.push(clarityCoachHref(coachSessionHref(lang,personaId),entry.day,entry.runId));return}
      if(entry.kind==='lookup'&&!resumeBusy)void onReloadSessions?.()
      resumePanel.current?.scrollIntoView?.({block:'nearest'})
      return
@@ -265,19 +290,20 @@ export default function MyCoachGreetingGate({acquaintanceAvailable=false,persona
    onStart?.(id,options)
  }
  function choosePrimarySession(){
-    if(entryPending||gate.busy||!greetingStarted||chosen.current||switching.current||resumeBusy)return
+    if(entryPending||gate.busy||!greetingStarted||chosen.current||switching.current||(resumeBusy&&!freshIntroduction))return
     setPrimaryNotice('')
+    if(checkingCourse){if(courseLookup.status==='error')courseLookup.retry();return}
     if(mainEntry.kind==='resume'&&onResumeSession){void onResumeSession(mainEntry.item);return}
     if(mainEntry.kind==='route'){
       router.push(clarityCoachHref(coachSessionHref(lang,personaId),mainEntry.day,mainEntry.runId));return
     }
-    if(mainEntry.kind==='previousCoach'){
-      const href=coachSessionHref(lang,mainEntry.item.personaId)
-      if(href){router.push(clarityCoachHref(href,clarityCourseDay(mainEntry.item.courseSessionId),mainEntry.item.courseRunId));return}
+    if(mainEntry.kind==='choose'){
+      resumePanel.current?.scrollIntoView?.({block:'start'})
+      return
     }
-    if(mainEntry.kind==='new'){chooseSession(mainTopic);return}
+    if(mainEntry.kind==='new'){chooseSession(mainTopic,undefined,mainEntry);return}
     setPrimaryNotice(({en:'Could not verify the current session. Please try again.',ru:'Не удалось проверить текущую сессию. Повторите попытку.',es:'No se pudo verificar la sesión actual. Inténtalo de nuevo.'})[lang])
-    if(!resumeBusy)void onReloadSessions?.(mainEntry.kind==='choose'?resumeCursor:null)
+    if(!resumeBusy)void onReloadSessions?.()
   }
   function showTopics(mode='sessions'){
    setDialogMode(mode);setExpandedGroup(null)
@@ -325,10 +351,10 @@ export default function MyCoachGreetingGate({acquaintanceAvailable=false,persona
              </span>
            </button>
            {acquaintanceRequest&&!entryPending&&!accountId&&<p className={styles.mediaError} role="alert">{({ru:'Не удалось подтвердить аккаунт. Нажмите «Поговорим!», чтобы повторить.',en:'Your account could not be verified. Select “Let’s chat” to retry.',es:'No pudimos verificar tu cuenta. Selecciona «Hablemos» para reintentar.'})[lang]}</p>}
-           {greetingStarted&&((clarityDay||courseRunId||readyTopic)?<button type="button" className={styles.mainAction} disabled={entryPending||gate.busy||Boolean(courseRunId&&!accountSaving)} onClick={choosePrimarySession}><Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong>{entryLabel(mainEntry)}</strong>{clarityDay&&<small>{CLARITY_COURSE_GROUP.sessions[clarityDay-1]?.title[lang]}</small>}{clarityDay&&<CourseProgress progress={displayProgress} lang={lang}/>}</span><ChevronRight size={23}/></button>:course.available&&program==='clarity'?(progress?.complete&&card?.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(card.runId)} className={styles.mainAction} prefetch={false}><BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/></Link>:progress?.complete?<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>
+           {greetingStarted&&((clarityDay||courseRunId||readyTopic)?<button type="button" className={styles.mainAction} disabled={entryPending||gate.busy||Boolean(courseRunId&&!accountSaving)} onClick={choosePrimarySession}><Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong>{primaryLabel}</strong>{clarityDay&&<small>{CLARITY_COURSE_GROUP.sessions[clarityDay-1]?.title[lang]}</small>}{!freshIntroduction&&<CourseProgress progress={displayProgress} lang={lang}/>}</span><ChevronRight size={23}/></button>:course.available&&program==='clarity'?(progress?.complete&&card?.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(card.runId)} className={styles.mainAction} prefetch={false}><BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/></Link>:progress?.complete?<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>
              <BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
            </ClarityStartLink>:<button type="button" className={styles.mainAction} data-coach-greeting-live-start disabled={gate.busy||entryPending} onClick={choosePrimarySession}>
-             <Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong data-coach-greeting-course-start>{mainEntry.kind==='new'?({en:'Start Course',ru:'Начать курс',es:'Iniciar curso'})[lang]:entryLabel(mainEntry)}</strong><CourseProgress progress={displayProgress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
+             <Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong data-coach-greeting-course-start>{primaryLabel}</strong>{!freshIntroduction&&<CourseProgress progress={displayProgress} lang={lang}/>}</span><ChevronRight size={23} aria-hidden="true"/>
            </button>):<p className={styles.unavailable} role="status">{getCoachProgramComparison(lang).copy.preview}</p>)}
            {primaryNotice&&<p role="status" className={styles.mediaError}>{primaryNotice}</p>}
            {greetingStarted&&speechReviewControl}
@@ -374,7 +400,7 @@ export default function MyCoachGreetingGate({acquaintanceAvailable=false,persona
        {dialogMode==='courses'?getCoachProgramComparison(lang).programs.map(item=><button type="button" key={item.id} className={styles.topicChoice} aria-pressed={program===item.id} onClick={()=>{selectProgram(item.id);topicDialog.current?.close()}}><span>{courseLaunchPresentation(lang,item).title}</span><small>{item.available?'FREE':item.price}</small><ChevronRight size={18}/></button>):<>
        {dialogMode==='sessions'&&<div className={styles.coursePlan}><strong>{presentation.title}</strong><ol>{course.rows.map((row,i)=><li key={i}>{row.title}</li>)}</ol>{program==='clarity'&&!courseRunId&&savedSessions.filter(item=>item.courseSessionId===INTRODUCTORY_COACH_SESSION_ID).map(item=><p key={item.id}>{entryWords.saved}: {clockText(item.durationSeconds)} · {localCoachText(getCoachPersona(item.personaId)?.name,lang)}</p>)}</div>}
        {greetingStarted?<>
-       <button type="button" className={styles.topicChoice} data-coach-greeting-start disabled={Boolean(courseRunId)||entryPending||gate.busy} onClick={()=>chooseSession(clarityCourseId(clarityDay)||readyTopic||INTRODUCTORY_COACH_SESSION_ID)}><span>{readyTopic?({ru:'Продолжить выбранную сессию',en:'Continue selected session',es:'Continuar sesión elegida'})[lang]:t.start+' '+label}</span><ChevronRight size={18}/></button>
+       <button type="button" className={styles.topicChoice} data-coach-greeting-start disabled={Boolean(courseRunId)||entryPending||gate.busy} onClick={()=>chooseSession(sessionMenuTopic,undefined,sessionMenuEntry)}><span>{sessionMenuTopic===INTRODUCTORY_COACH_SESSION_ID?introductoryLabel:entryLabel(sessionMenuEntry)}</span><ChevronRight size={18}/></button>
        {!courseRunId&&!clarityDay&&privateProfileEnabled&&<div data-coach-private-profile-entry><button type="button" className={styles.topicChoice} onClick={()=>chooseSession(INTRODUCTORY_COACH_SESSION_ID,{privateProfile:true})}>{({en:'Wheel of Life · private text',ru:'Колесо жизненного баланса · приватный текст',es:'Rueda de la vida · texto privado'})[lang]}</button><button type="button" className={styles.topicChoice} onClick={()=>chooseSession(MEANING_AXES_COACH_SESSION_ID,{privateProfile:true})}>{({en:'Meaning Axes · private text',ru:'Оси смысла · приватный текст',es:'Ejes de sentido · texto privado'})[lang]}</button></div>}
        {[CLARITY_COURSE_GROUP,...COACH_PROGRAM_GROUPS.filter(group=>group.id!=='clarity')].filter(group=>!clarityDay||group.id===CLARITY_COURSE_GROUP.id).map(group=><section key={group.id} className={styles.topicGroup} data-coach-program={group.id}>
          <button type="button" className={styles.topicGroupButton} aria-expanded={expandedGroup===group.id}

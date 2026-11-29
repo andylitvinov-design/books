@@ -31,7 +31,7 @@ test('every selected greeting shows the conversation CTA before Play and keeps c
  assert.ok(source.includes('Hablemos (3 min)'))
  assert.match(source,/<Play size=\{18\} fill="currentColor"/)
  assert.ok(source.indexOf('data-coach-acquaintance-start') < source.indexOf('data-coach-greeting-course-start'),'acquaintance CTA must precede Start Course')
- assert.match(source,/Start Course/)
+ assert.match(source,/start:'Start course'/)
  assert.match(source,/data-coach-greeting-tiles/)
  assert.match(source,/data-coach-greeting-player/)
  assert.match(source,/MyCoachAcquaintancePanel/)
