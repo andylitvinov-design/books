@@ -124,3 +124,28 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  await context.confirmFreshSession()
  assert.deepEqual(calls,['loading','ready','confirming','confirmed','entered','closed'])
 })
+
+test('Personal Coaching S00 binds a choice to the saved protocol and current browser login',()=>{
+ const key=randomBytes(32),now=1000000
+ const actor={id:'owner',claims:{session_id:'browser-a'}}
+ const current={id:'course-a',schemeKey:'grow_overload_20_v1',status:'active',
+  answers:{a:'private answer',b:null},pendingFollowup:{questionId:'a',key:'review'}}
+ const record={current,revision:12}
+ const choices=direct.preparePersonalCoachRecovery(record,{key,actor,now})
+ assert.deepEqual(choices.modes,['continue','restart'])
+ assert.deepEqual(choices.preview,{schemeKey:current.schemeKey,status:'active',answeredIds:['a'],pendingQuestionId:'a'})
+ assert.equal(JSON.stringify(choices).includes('private answer'),false)
+ assert.equal(direct.confirmPersonalCoachRecovery(record,'continue',choices.challenge,{key,actor,now}),true)
+ assert.equal(direct.confirmPersonalCoachRecovery(record,'restart',choices.challenge,{key,actor,now}),true)
+ for(const [snapshot,mode,requestActor] of [[record,'start',actor],[{...record,revision:13},'restart',actor],
+  [record,'continue',{...actor,claims:{session_id:'browser-b'}}],
+  [{...record,current:{...current,status:'safety_hold'}},'restart',actor]]){
+  assert.throws(()=>direct.confirmPersonalCoachRecovery(snapshot,mode,choices.challenge,{key,actor:requestActor,now}),/COACH_RECOVERY_REQUIRED/)
+ }
+ const fresh={current:null,revision:0}
+ assert.deepEqual(direct.preparePersonalCoachRecovery(fresh,{key,actor,now}).modes,['start'])
+ const proof=direct.issuePersonalCoachRecovery(current,{key,actor,now})
+ assert.equal(direct.requirePersonalCoachRecovery(current,proof,{key,actor,now:now+60_000}),true)
+ assert.throws(()=>direct.requirePersonalCoachRecovery({...current,id:'course-b'},proof,{key,actor,now}),/COACH_RECOVERY_REQUIRED/)
+ assert.throws(()=>direct.requirePersonalCoachRecovery(current,proof,{key,actor,now:now+2*60*60_000}),/COACH_RECOVERY_REQUIRED/)
+})

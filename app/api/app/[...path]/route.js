@@ -24,7 +24,7 @@ import { readDevelopmentGoals, saveDevelopmentGoals } from '@/lib/app/developmen
 import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
-import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
+import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPreview, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
 import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
@@ -1411,13 +1411,20 @@ async function handle(request, { params }) {
       if (method !== 'POST') throw new AppError('NOT_FOUND', 404)
       await consumeRate(config, {op:'coaching-brain-turn', actor:actor.id}, 40, 3600)
       return json(await personalCoachingBrainTurn(config,actor,
-        await readBody(request,16384),{signal:request.signal,reserveModelCall:reserveCoachingFreeCall}))
+        await readBody(request,16384),{signal:request.signal,reserveModelCall:reserveCoachingFreeCall,
+          recoveryProof:request.headers.get('x-hh-coach-recovery')}))
     }
     if (joined === 'personal-coaching') {
       if (request.headers.get('x-hh-account-id') !== actor.id) throw new AppError('ACCOUNT_CHANGED', 409)
-      if (method === 'GET') return json(await readPersonalCoaching(config, actor))
-      if (method === 'POST') return json(await savePersonalCoaching(config, actor, await readBody(request, 8192)))
-      throw new AppError('NOT_FOUND', 404)
+      let result
+      if (method === 'GET') result=await readPersonalCoaching(config,actor)
+      else if (method === 'POST'){
+        result=await savePersonalCoaching(config,actor,await readBody(request,8192),{requestRecovery:{
+          proof:request.headers.get('x-hh-coach-recovery'),
+          challenge:request.headers.get('x-hh-coach-recovery-challenge'),
+        }})
+      }else throw new AppError('NOT_FOUND',404)
+      return json({...result,recovery:personalCoachingRecoveryPreview(config,actor,result)})
     }
     if (joined === 'personal-coaching-report') {
       if (request.headers.get('x-hh-account-id') !== actor.id) throw new AppError('ACCOUNT_CHANGED', 409)
