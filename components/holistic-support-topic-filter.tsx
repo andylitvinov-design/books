@@ -155,7 +155,8 @@ export function HolisticSupportTopicFilter({ locale }: { locale: PublicLocale })
     if (!panel) return;
     panel.scrollIntoView({
       block: "start",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      // "auto" inherits the document’s smooth scrolling, including on iOS.
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
     panel.querySelector<HTMLElement>("#holistic-inline-order-title")?.focus({ preventScroll: true });
   }, [orderKind, activeTopic]);

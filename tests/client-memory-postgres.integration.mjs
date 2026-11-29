@@ -26,7 +26,7 @@ const op=n=>`60000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 if(!isolated){
   test('client memory PostgreSQL owner/master isolation requires isolated loopback DB', {skip:true},()=>{})
 } else {
-  test('actual PostgreSQL RLS: 2 owners, 2 masters, share revocation, tasks',async()=>{
+  test('actual PostgreSQL RLS: 2 owners, 2 masters, share revocation, tasks',async t=>{
     const {default:pg}=await import('pg')
     const db = new pg.Client({connectionString:url})
     await db.connect()
@@ -54,7 +54,7 @@ if(!isolated){
         create function auth.uid() returns uuid language sql stable as
           $$ select nullif((coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb->>'sub'),'')::uuid $$;
         create table app.accounts (id uuid primary key,status text not null,onboarding_state text not null,
-          display_name text not null default 'Synthetic owner');
+          display_name text not null default '' check(char_length(display_name)<=120),updated_at timestamptz default now());
         create table app.practitioners(id uuid primary key,trusted_auth_user_id uuid not null,
            active boolean not null,status text not null,public_profile jsonb not null default '{}'::jsonb);
         create table app.consultation_requests(id uuid primary key, account_id uuid not null references app.accounts(id),
@@ -64,9 +64,9 @@ if(!isolated){
         -- The synthetic suite binds claims directly, without the app's HTTP session fixture.
         create function app_private.session_active() returns boolean language sql stable security invoker as
           $$ select app_private.account_active() $$;
-        insert into app.accounts(id,status,onboarding_state) values
-          ('${A}','active','active'),('${B}','active','active'),
-          ('${M1}','active','active'),('${M2}','active','active');
+        insert into app.accounts(id,status,onboarding_state,display_name) values
+          ('${A}','active','active','Synthetic owner'),('${B}','active','active','Synthetic owner'),
+          ('${M1}','active','active','Synthetic owner'),('${M2}','active','active','Synthetic owner');
         insert into app.practitioners values
           ('70000000-0000-4000-8000-000000000001','${M1}',true,'approved','{"name":"Synthetic M1"}'),
           ('70000000-0000-4000-8000-000000000002','${M2}',true,'approved','{"name":"Synthetic M2"}');
@@ -258,17 +258,28 @@ if(!isolated){
         const current='81000000-0000-4000-8000-000000000003'
         const openingTurns=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
         const opening=coachOpeningProgress({turns:openingTurns,locale:'en',personaId:'mira'})
-        let draft={revision:1,courseSessionId:protocol.courseSessionId,protocol:{id:current,
-          courseSessionId:protocol.courseSessionId,locale:'en',personaId:'mira',startedAt:'2026-11-27T09:00:00.000Z',provenance:'client_autosaved_unreviewed_draft',
-          opening:coachOpeningProtocolSnapshot(opening),turns:openingTurns.map(content=>({role:'user',content}))}}
-        for(const action of ['course-gate-start','course-gate-answer','course-gate-answer']){
-          const input={action,id:current,revision:draft.revision,requestId:op(120+draft.revision),consent:true,
-            ...(action==='course-gate-answer'?{promptId:draft.courseGate.prompt.id,content:'skip this question'}:{})}
-          draft={...draft,...coachCourseGateTransition(draft,input,'2026-11-27T10:00:00.000Z'),revision:draft.revision+1}
+        const buildCheckpointDraft=priorReview=>{
+          let draft={revision:1,...(priorReview?{draftCourseReview:priorReview}:{}),courseSessionId:protocol.courseSessionId,protocol:{id:current,
+            courseSessionId:protocol.courseSessionId,locale:'en',personaId:'mira',startedAt:'2026-11-27T09:00:00.000Z',provenance:'client_autosaved_unreviewed_draft',
+            opening:coachOpeningProtocolSnapshot(opening),turns:openingTurns.map(content=>({role:'user',content}))}}
+          for(const action of ['course-gate-start','course-gate-answer','course-gate-answer']){
+            const input={action,id:current,revision:draft.revision,requestId:op(120+draft.revision),consent:true,
+              ...(action==='course-gate-answer'?{promptId:draft.courseGate.prompt.id,content:'skip this question'}:{})}
+            draft={...draft,...coachCourseGateTransition(draft,input,'2026-11-27T10:00:00.000Z'),revision:draft.revision+1}
+          }
+          assert.equal(draft.courseGate.prompt.fieldId,'resources')
+          return draft
         }
-        assert.equal(draft.courseGate.prompt.fieldId,'resources')
+        const modernDraft=buildCheckpointDraft(null)
+        const draft=buildCheckpointDraft(protocol.courseFieldReview)
         const draftCipher=seal(draft,{accountId:B,recordId:current,field:'my_coach.draft'},config)
         await as(B,d=>d.query('insert into app_private.my_coach_protocol_drafts(account_id,protocol_id,revision,payload_ciphertext) values($1,$2,$3,$4)',
+          [B,current,modernDraft.revision,seal(modernDraft,{accountId:B,recordId:current,field:'my_coach.draft'},config)]))
+        // The old archive and the new thematic script reuse a field ID.
+        // Only a resumed matching review may reveal its private prior answer.
+        assert.deepEqual(await recallCoachCourseCheckpoint(config,actor(B),{action:'course-gate-recall',id:current,
+          revision:modernDraft.revision,promptId:modernDraft.courseGate.prompt.id,consent:true}),{status:'no_match',item:null})
+        await as(B,d=>d.query('update app_private.my_coach_protocol_drafts set revision=$3,payload_ciphertext=$4 where account_id=$1 and protocol_id=$2',
           [B,current,draft.revision,draftCipher]))
         const request={action:'course-gate-recall',id:current,revision:draft.revision,promptId:draft.courseGate.prompt.id,consent:true}
         const recallFor=(id,changes={})=>recallCoachCourseCheckpoint(config,actor(id),{...request,...changes})
@@ -496,6 +507,10 @@ if(!isolated){
           await assert.rejects(()=>db.query('select * from app_private.client_ai_memory_items'))
         }finally{await db.query('rollback')}
       }
+      await t.test('three coaches share one confirmed protocol across reconnect, consent withdrawal and deletion', async child => {
+        const {verifyAcquaintance}=await import('./helpers/acquaintance-postgres.mjs')
+        await verifyAcquaintance(child,db,url)
+      })
     }finally { await db.end() }
   })
 }

@@ -65,7 +65,7 @@ function fixture(){
   return {rows}
  }
  const deps={randomUUID:()=>R,AppError,transaction:async(config,actor,fn)=>fn({query}),
-  operationHash:digest,ownerMemoryFingerprint:fp,projectOwnerMemoryArchiveRow:()=>({supported:true,items:[item]}),
+  operationHash:digest,ownerMemoryFingerprint:fp,projectOwnerMemoryArchiveRow:()=>({supported:true,items:[item],reviewVersion:'test-review-v1'}),
   seal:JSON.stringify,openSealed:JSON.parse,OWNER_MEMORY_MAX_CIPHERTEXT_BYTES:4194304,searchOwnerReviewedEvidence,
   chooseRememberedPractice,lessonFor:(focus,day,locale,length,version)=>focus==='calm_regulation'&&version==='v1'
    ?{id:'found-practice',title:locale==='ru'?'Практика курса':'Course practice'}:null,...practice,...core}
@@ -254,13 +254,13 @@ test('owner export returns the latest correction without older values',async()=>
 
 test('checkpoint recall returns only current private evidence for the matching historical field',async()=>{
  const f=fixture()
- const target={protocolId:B,courseSessionId:'clarity_support',fieldId:'resources',startedAt:'2026-11-27T10:00:00.000Z'}
+ const target={reviewVersion:'test-review-v1',protocolId:B,courseSessionId:'clarity_support',fieldId:'resources',startedAt:'2026-11-27T10:00:00.000Z'}
  assert.equal((await f.recall(target)).status,'no_match')
  await f.run(f.save())
  const recalled=await f.recall(target)
  assert.deepEqual(recalled,{status:'ok',item:{value:'A quiet walk helps.',
   sessionEndedAt:'2026-11-22T10:00:00.000Z',valueSource:'reviewed_coaching_protocol'}})
- for(const patch of [{protocolId:P},{courseSessionId:'goal_result'},{fieldId:'practices'},{startedAt:'2026-11-22T10:00:00.000Z'}])
+ for(const patch of [{reviewVersion:'other-review'},{reviewVersion:undefined},{protocolId:P},{courseSessionId:'goal_result'},{fieldId:'practices'},{startedAt:'2026-11-22T10:00:00.000Z'}])
   assert.deepEqual(await f.recall({...target,...patch}),{status:'no_match',item:null})
  f.reviseDuringRead()
  assert.deepEqual(await f.recall(target),{status:'partial',item:null})

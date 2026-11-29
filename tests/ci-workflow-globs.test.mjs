@@ -291,7 +291,7 @@ test('IA v2 uses an exact mobile-dock batch for Messenger isolation and restores
   assert.ok(!s.includes('/^\\.github\\/workflows\\/ia-v2\\.yml$/'),
     'editing the IA workflow itself must retain the full specialist path');
   assert.match(s, /uses: actions\/cache\/restore@v4/);
-  assert.ok(s.includes("key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'package-lock.json') }}"));
+  assert.ok(s.includes("key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}"));
   assert.ok(s.includes("key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}"));
   assert.match(s, /path: \|\n\s+\.next\/cache\n\s+tsconfig\.tsbuildinfo/);
   assert.ok(s.includes('npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs'));
@@ -406,7 +406,7 @@ test('Mandala workflow-only speed route fails closed for all product or deleted 
 test('Mandala restores the same immutable production Core MP3 cache before safe generation', () => {
   const core=workflow('hh-pr-core-release.yml');
   const mandala=workflow('holistic-support-mandala.yml');
-  const cacheKey="key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'package-lock.json') }}";
+  const cacheKey="key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}";
   const section=mandala.split('      - name: Restore production-owned scenario MP3 cache (read-only)\n')[1]
     ?.split('      - name: Generate original first-party melody masters\n')[0];
   assert.ok(section,'Mandala must reuse existing Core media, not build a parallel cache');
@@ -866,4 +866,64 @@ test('IA diagnostic source contracts run in mandatory preflight, not twice in ex
   assert.ok(verify.includes('tests/manual-billing-security.test.mjs'));
   assert.ok(verify.includes('npm run test:app'));
   assert.ok(verify.includes('npm run verify:ia-v2'));
+});
+
+
+test('dedicated Clarity APIs keep focused Core/App/IA/Coach owners, not unrelated Axis or Practice', () => {
+  const endpoints = [
+  "app/api/app/clarity-course/route.js",
+  "app/api/app/clarity-course/clock/route.js",
+  "app/api/app/clarity-course/protocol/route.js",
+  "app/api/app/clarity-course/runs/route.js"
+];
+  const target = 'codex/public-book-library';
+  for (const endpoint of endpoints) {
+    for (const name of ['hh-profile-axis-matching.yml','practice-google-browser.yml']) {
+      const route = parsePrTrigger(workflow(name),name);
+      assert.equal(matchesTrigger(route,[endpoint],target),false,name+': isolated Clarity API');
+      assert.equal(matchesTrigger(route,[endpoint,'app/api/app/[...path]/route.js'],target),true,name+': shared dispatcher remains strict');
+    }
+    for (const name of ['hh-pr-core-release.yml','hh-personal-coaching-session.yml','hh-app-r1.yml','ia-v2.yml']) {
+      assert.equal(matchesTrigger(parsePrTrigger(workflow(name),name),[endpoint],target),true,name+': missing Clarity owner');
+    }
+  }
+  for (const [name, owned] of [['hh-profile-axis-matching.yml','lib/holistic-support/axis-offer-matcher.mjs'],['practice-google-browser.yml','components/app/practice-inner-navigation.jsx']]) {
+    assert.equal(matchesTrigger(parsePrTrigger(workflow(name),name),[endpoints[0],owned],target),true,name+': mixed owned change');
+  }
+});
+
+test('native PR receipts use slim runners; OPORA retains all real unit and browser acceptance', () => {
+  const native = workflow('holistic-house-native.yml');
+  assert.ok(native.includes("github.event_name == 'pull_request' && 'ubuntu-slim' || 'ubuntu-latest'"));
+  assert.ok(native.includes("github.event_name == 'pull_request' && 'ubuntu-slim' || 'macos-15'"));
+  assert.match(native,/native-current-contracts:[\s\S]*?npm run native:check/);
+  const opora = workflow('opora-module-ci.yml');
+  const [unit,browser] = opora.split('  as56-mobile-browser:');
+  for (const file of ['tests/opora-as56-brief-practice.test.mjs','tests/opora-as56-browser-fixture.test.mjs','tests/opora-as57-calm-morning.test.mjs']) assert.ok(unit.includes(file));
+  assert.match(browser,/Validate the isolated AS5\.6 fixture and safety regressions[\s\S]*?if: github\.event_name != 'pull_request'\s+run: node --test/);
+  for (const marker of ['actions/cache/restore@v4','ci-playwright-launch-proof.cjs','node scripts/verify-opora-as56-browser.mjs','node scripts/verify-opora-course-ready-viewport.mjs']) assert.ok(browser.includes(marker));
+  assert.doesNotMatch(browser,/continue-on-error:\s*true/);
+});
+
+
+test('scenario cache identity follows generator closure and pinned encoder, not unrelated npm changes',()=>{
+  const files=['hh-pr-core-release.yml','hh-static-image-cost-guard.yml','holistic-support-mandala.yml','ia-v2.yml','release-reaudit.yml','site-video-browser.yml','hh-public-services-production.yml'];
+  const producer=workflow(files[1]);
+  const key=producer.split('\n').find(line=>line.includes('key: hh-core-media-v1-'))?.trim();
+  assert.ok(key);
+  assert.doesNotMatch(key,/package-lock\.json/);
+  for(const source of ['scripts/generate-scenario-melodies.mjs','scripts/generate-mandala-melodies.mjs','lib/mandala/scenario-audio-catalog.mjs','scripts/vercel-static-media-cache.mjs','.github/actions/ci-ffmpeg-static/action.yml'])assert.ok(key.includes(source),source);
+  for(const file of files){
+    const source=workflow(file);
+    const restore=source.split('\n').findIndex(line=>line.includes('key: hh-core-media-v1-'));
+    assert.ok(restore>0,file);
+    assert.equal(source.split('\n')[restore].trim(),key,file);
+    const before=source.split('\n').slice(0,restore).join('\n');
+    assert.match(before,/uses: \.\/\.github\/actions\/ci-ffmpeg-static/);
+    assert.match(before,/stage: materialize/);
+  }
+  const push=producer.split('  push:')[1]?.split('  workflow_dispatch:')[0]||'';
+  for(const path of ['tsconfig.json','.github/actions/ci-ffmpeg-static/action.yml','scripts/vercel-static-media-cache.mjs'])assert.ok(push.includes(path),path+' must reseed on protected push');
+  assert.match(producer,/node scripts\/generate-scenario-melodies\.mjs --check/);
+  assert.match(producer,/github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/codex\/public-book-library'/);
 });
