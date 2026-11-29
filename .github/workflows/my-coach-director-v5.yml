@@ -1,0 +1,31 @@
+name: My Coach Director v5 traffic-light checks
+on:
+  pull_request:
+    branches: [codex/public-book-library]
+    paths:
+      - 'lib/coaching/coach-scenario-drift.mjs'
+      - 'lib/coaching/gemini-live-free.mjs'
+      - 'tests/my-coach-gemini-free-live.test.mjs'
+      - 'tests/coach-session-director.test.mjs'
+      - '.github/workflows/my-coach-director-v5.yml'
+permissions:
+  contents: read
+concurrency:
+  group: my-coach-director-v5-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  traffic-light:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run Director and Gemini Live regressions
+        run: node --test tests/my-coach-gemini-free-live.test.mjs tests/coach-session-director.test.mjs
+      - name: Lint changed Director modules
+        run: npx eslint lib/coaching/coach-scenario-drift.mjs lib/coaching/gemini-live-free.mjs tests/my-coach-gemini-free-live.test.mjs

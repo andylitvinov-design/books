@@ -1,3 +1,4 @@
+import {privateAcquaintanceGeminiConfig} from '@/lib/coaching/acquaintance-gemini-live.mjs'
 import {clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {clarityDay} from '@/lib/coaching/clarity-course.mjs'
 import { notFound } from 'next/navigation'
@@ -48,6 +49,6 @@ export default async function PublicCoachingPage({params,searchParams}){
  }
  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width>
    {!personaSelection&&<div className={styles.header}><PublicSiteHeader locale={locale}/></div>}
-   <PublicCoachingDiscovery locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId}/>
+   <PublicCoachingDiscovery acquaintanceAvailable={Boolean(privateAcquaintanceGeminiConfig(process.env))} locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId}/>
  </div>
 }
