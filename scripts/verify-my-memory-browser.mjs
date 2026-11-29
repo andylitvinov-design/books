@@ -27,7 +27,10 @@ const secondOriginal='Calm music helps me settle.'
 const revised='A brief walk helps me prepare.'
 const protocol={id:protocolId,locale:'en',provenance:'client_reviewed_dialogue',completedAt:'2026-11-22T10:00:00.000Z',courseSessionId:'clarity_support',courseFieldReview:{version:'hh-coach-course-review-v1',courseSessionId:'clarity_support',events:[{fieldId:'resources',status:'confirmed',turnIndex:0,quote:original,revision:1}]},turns:[{role:'user',content:original}]}
 const repo=createAppRepository(getAppConfig())
-await repo.ensureAccount(actor());await repo.ensureAccount(actor(B,SB))
+for(const syntheticActor of [actor(),actor(B,SB)]){
+ await repo.ensureAccount(syntheticActor)
+ await repo.onboarding(syntheticActor,{adult:true,necessary:true,marketing:false,uiLocale:'en',timezone:'America/Toronto',displayName:'Synthetic Test'})
+}
 const db=await adminClient()
 try{
  // Only known synthetic actors in the fixed disposable database are touched.
@@ -41,7 +44,7 @@ try{
  if(!(await db.query("select 1 from pg_constraint where conrelid='app_private.context_cloud_grants'::regclass and conname='context_cloud_grants_journal_session_check'")).rowCount)await apply('20261123023514_hh_daybook_coach_excerpt_consent_20261123.sql')
  await apply('20261129141636_pme_protocol_memory_corrections.sql')
  for(const id of [A,B])assert.equal((await db.query('select id from app.accounts where id=$1',[id])).rowCount,1)
- await db.query('insert into app_private.client_ai_memory_settings(account_id,memory_enabled,sensitive_enabled) values($1,true,true) on conflict(account_id) do update set memory_enabled=true,sensitive_enabled=true',[A])
+ for(const id of [A,B])await db.query('insert into app_private.client_ai_memory_settings(account_id,memory_enabled,sensitive_enabled) values($1,true,true) on conflict(account_id) do update set memory_enabled=true,sensitive_enabled=true',[id])
  const cipher=seal(protocol,{accountId:A,recordId:protocolId,field:'my_coach.protocol'},config)
  await db.query('insert into app_private.my_coach_protocol_records(account_id,protocol_id,protocol_ciphertext) values($1,$2,$3)',[A,protocolId,cipher])
  const second={...protocol,id:secondProtocolId,courseFieldReview:{...protocol.courseFieldReview,events:[{...protocol.courseFieldReview.events[0],quote:secondOriginal}]},turns:[{role:'user',content:secondOriginal}]}
@@ -51,16 +54,36 @@ try{
 const engine=process.env.HH_TEST_BROWSER==='webkit'?webkit:chromium
 const browser=await engine.launch(process.env.HH_TEST_BROWSER_EXECUTABLE?{executablePath:process.env.HH_TEST_BROWSER_EXECUTABLE}:{})
 const browserErrors=[]
+const responseChecks=[]
+const expectedHttpErrors=new Set()
+const resourceConsoleErrors=[]
 async function login(actor){
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'})
  await installOAuthLoopbackBridge(context,{appOrigin:app.origin,authOrigin:auth.origin,actor,clientNumber:actor==='a'?1:2})
  const page=await context.newPage()
- page.on('response',response=>{if(response.url().startsWith(app.origin+'/')&&response.status()>=500)browserErrors.push('HTTP '+response.status()+' '+new URL(response.url()).pathname)})
- page.on('console',message=>{if(message.type()==='error')browserErrors.push('console error: '+message.text())})
+ let authenticated=false
+ page.on('response',response=>{
+  if(!response.url().startsWith(app.origin+'/'))return
+  const status=response.status(),path=new URL(response.url()).pathname,preAuth=!authenticated
+  if(status<500&&status!==401)return
+  responseChecks.push((async()=>{
+   const body=await response.json().catch(()=>null)
+   const expected=(preAuth&&status===401&&['/api/app/my-page','/api/app/auth/status'].includes(path)&&body?.error==='SIGN_IN_REQUIRED')||
+    (status===503&&path==='/api/app/clarity-course/runs'&&body?.error==='CLARITY_RUN_UNAVAILABLE')
+   if(expected)expectedHttpErrors.add(path+' '+status)
+   else browserErrors.push('HTTP '+status+' '+path+' '+String(body?.error||'unknown'))
+  })())
+ })
+ page.on('console',message=>{if(message.type()==='error'){
+  const location=message.location().url
+  if(message.text().includes('Failed to load resource')&&location)resourceConsoleErrors.push({location,text:message.text()})
+  else browserErrors.push('console error: '+message.text())
+ }})
  page.on('pageerror',error=>browserErrors.push('page error: '+error.message))
  await page.goto(app.origin+'/en/my-page',{waitUntil:'domcontentloaded'})
  await page.getByRole('button',{name:/Google/i}).click()
  await expect.poll(async()=>{try{return (await context.request.get(app.origin+'/api/app/auth/status')).status()}catch{return 0}},{timeout:30000}).toBe(200)
+ authenticated=true
  await page.goto(app.origin+'/en/my-page#my-profile',{waitUntil:'domcontentloaded'})
  return {context,page}
 }
@@ -132,7 +155,7 @@ try{
    })
    await other.getByRole('button',{name:'Show selected memories'}).click()
    const otherResponse=await otherList;assert.equal(otherResponse.status(),200)
-   assert.deepEqual((await otherResponse.json()).items,[])
+   const otherData=await otherResponse.json();assert.equal(otherData.consentRequired,false);assert.deepEqual(otherData.items,[])
    await expect(other.getByText(revised,{exact:true})).toHaveCount(0)
   }finally{await outsider.context.close()}
   owner.page.once('dialog',d=>d.accept())
@@ -157,6 +180,12 @@ try{
   const revokedData=await revokedExport.json()
   assert.equal(revokedData.selectedMemory.exportStatus,'empty');assert.deepEqual(revokedData.selectedMemory.items,[])
   const verify=await adminClient();try{assert.equal((await verify.query('select protocol_id from app_private.my_coach_protocol_records where account_id=$1 and protocol_id=$2',[A,protocolId])).rowCount,1);assert.equal((await verify.query('select 1 from app_private.client_ai_memory_protocol_ref_versions where account_id=$1',[A])).rowCount,0)}finally{await verify.end()}
+  await Promise.all(responseChecks)
+  for(const entry of resourceConsoleErrors){
+   let path='';try{path=new URL(entry.location).pathname}catch{}
+   const known=[401,503].some(status=>expectedHttpErrors.has(path+' '+status)&&entry.text.includes(String(status)))
+   if(!known)browserErrors.push('console error: '+entry.text+' '+path)
+  }
   assert.deepEqual(browserErrors,[],'unexpected browser or app errors')
  }catch(error){
   // This lane contains only fixed synthetic accounts/data. Bound diagnostics and
