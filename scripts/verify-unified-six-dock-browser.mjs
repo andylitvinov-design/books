@@ -1161,22 +1161,20 @@ try{
  assert.ok(mirrorScreen.overflowX<=2,"Shamanic must not scroll horizontally: "+JSON.stringify(mirrorScreen));
  await page.screenshot({path:folder+"/shamanica-first-screen-ru-390-webkit.png",fullPage:false,animations:"disabled"});
  results.push({journey:"Shamanic six-shelf alchemist first screen",mirrorScreen,passed:true});
- const geanieAsk=shamanicaHome.locator('[data-shamanica-genie-ask]');
- await geanieAsk.waitFor({state:"visible",timeout:15000});
- assert.ok((await geanieAsk.innerText()).trim().length>0);
- assert.equal(await shamanicaHome.locator('[data-shamanica-ai-geanie] img').count(),1);
- await geanieAsk.click();
- const geanieHelp=page.locator('[data-hh-ihelp-dialog]:visible');
- await geanieHelp.waitFor({state:"visible",timeout:15000});
- await geanieHelp.locator('header button[aria-label]').first().click();
- await geanieHelp.waitFor({state:"hidden",timeout:15000});
- results.push({journey:"Shamanic Geanie opens existing real iHelp dialog",passed:true});
-
-
- // Browser-rendered iPhone first-fold acceptance for BOTH audiences.
- // No CSS-only or screenshot-of-the-other-view substitute is accepted:
- // all six photo tiles must clear the same fixed seven-item dock.
- const verifyLoungeFold=async(cardSelector,atlas)=>{
+ // #5813 and #5859 approved artifact heroes for personal and business.
+ // #5833 routes both header help buttons to the existing shared consultant.
+ const verifyShamanicHelp=async(root)=>{
+   const trigger=root.locator('[data-shamanica-ihelp-trigger]');
+   await expect(trigger).toBeVisible();
+   await expect(trigger).toHaveAttribute("aria-haspopup","dialog");
+   await expect(trigger).toHaveAttribute("aria-controls","hh-ihelp-panel");
+   await trigger.click();
+   const dialog=page.locator('[data-hh-ihelp-dialog]:visible');
+   await dialog.waitFor({state:"visible",timeout:15000});
+   await dialog.locator('header button[aria-label]').first().click();
+   await dialog.waitFor({state:"hidden",timeout:15000});
+ };
+ const verifyArtifactHero=async(root,audience)=>{
    const previous=page.viewportSize();
    const folds=[];
    for(const width of [320,353,390,430]){
@@ -1185,51 +1183,77 @@ try{
        window.scrollTo({top:0,behavior:"instant"});
        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
      });
-     const fold=await page.evaluate(selector=>{
-       const tiles=[...document.querySelectorAll(selector)];
-       const nav=document.querySelector("[data-hh-unified-dock]");
-       const heading=document.getElementById("shamanica-hero-title");
-       const room=heading?.closest("section");
-       const image=tiles[0]?.firstElementChild;
-       return {
-         tiles:tiles.length,
-         firstTop:tiles[0]?.getBoundingClientRect().top??-1,
-         lastBottom:tiles.at(-1)?.getBoundingClientRect().bottom??Infinity,
-         dockTop:nav?.getBoundingClientRect().top??-1,
-         room:room?getComputedStyle(room,"::before").backgroundImage:"",
-         atlas:image?getComputedStyle(image).backgroundImage:"",
-         overflowX:document.documentElement.scrollWidth-innerWidth
-       };
-     },cardSelector);
-     assert.equal(fold.tiles,6,"Both Shamanic audiences retain six real buttons: "+width);
-     assert.ok(fold.firstTop>=0&&fold.lastBottom<=fold.dockTop-4,
-       "All six cards must clear the dock on "+width+"x768: "+JSON.stringify(fold));
+     const hero=root.locator('[data-shamanic-artifact-hero]');
+     await expect(hero).toBeVisible();
+     await expect(hero.locator('#shamanica-hero-title')).not.toBeEmpty();
+     const explore=hero.locator('[data-shamanic-explore-artifacts]');
+     const request=hero.locator('[data-shamanic-request-session]');
+     await expect(explore).toBeVisible();
+     await expect(request).toBeVisible();
+     assert.equal(await explore.getAttribute('href'),audience==='self'?'#shamanic-artifact-list':'#business-artifact-list');
+     const fold=await page.evaluate(()=>{
+       const hero=document.querySelector('[data-shamanic-artifact-hero]');
+       const image=hero?.firstElementChild;
+       const rect=hero?.getBoundingClientRect();
+       const dock=document.querySelector('[data-hh-unified-dock]')?.getBoundingClientRect();
+       const actions=[...hero.querySelectorAll('[data-shamanic-explore-artifacts], [data-shamanic-request-session]')].map(el=>el.getBoundingClientRect());
+       return {left:rect?.left,right:rect?.right,top:rect?.top,dockTop:dock?.top,actionsBottom:Math.max(...actions.map(rect=>rect.bottom)),
+         image:image?getComputedStyle(image).backgroundImage:'',
+         overflowX:document.documentElement.scrollWidth-innerWidth};
+     });
+     assert.ok(fold.left>=-2&&fold.right<=width+2&&fold.top>=0&&fold.top<768,
+       "Approved artifact hero must fit the viewport at "+width+": "+JSON.stringify(fold));
+     assert.ok(fold.actionsBottom<=fold.dockTop-4,"Artifact actions must clear the dock at "+width+": "+JSON.stringify(fold));
      assert.ok(fold.overflowX<=2,"No sideways overflow at "+width+": "+JSON.stringify(fold));
-     assert.match(fold.room,/shamanic-genie-lounge\.webp/,
-       "Both tabs must show the same HD lounge background");
-     assert.ok(fold.atlas.includes(atlas),"Photo atlas must stay HD: "+JSON.stringify(fold));
-     folds.push({width,firstTop:fold.firstTop,lastBottom:fold.lastBottom,dockTop:fold.dockTop});
+     assert.ok(fold.image.includes(audience==='self'?'shamanic-owner-artifact-hero-20261127.webp':'report-lighthouse-coast.webp'),
+       "Approved hero photo for "+audience+": "+JSON.stringify(fold));
+     folds.push({width,left:fold.left,right:fold.right,top:fold.top});
    }
    if(previous)await page.setViewportSize(previous);
+   const request=root.locator('[data-shamanic-request-session]');
+   assert.equal(await request.getAttribute('aria-expanded'),'false');
+   await request.click();
+   assert.equal(await request.getAttribute('aria-expanded'),'true');
+   const contact=root.locator('[data-shamanic-session-contact]');
+   await expect(contact).toBeVisible();
+   for(const channel of ['whatsapp','telegram']){
+     const link=contact.locator('[data-messenger-only-channel="'+channel+'"]');
+     await expect(link).toBeVisible();
+     assert.match(await link.getAttribute('href'),/^https:\/\//);
+   }
+   await request.click();
+   await expect(contact).toBeHidden();
    return folds;
  };
- const personalFolds=await verifyLoungeFold("[data-shamanica-service]",
-   "shamanic-genie-cards-personal.webp");
- results.push({journey:"Shamanic personal one-screen HD photos at 320/353/390/430",folds:personalFolds,passed:true});
+ await verifyShamanicHelp(shamanicaHome);
+ const personalFolds=await verifyArtifactHero(shamanicaHome,'self');
+ const personalCards=shamanicaHome.locator('[data-shamanica-service]');
+ assert.equal(await personalCards.count(),6,"Personal keeps six working service entrances");
+ const personalPhotos=await personalCards.evaluateAll(cards=>cards.map(card=>
+   getComputedStyle(card.firstElementChild).backgroundImage));
+ assert.equal(personalPhotos.filter(src=>src.includes('shamanic-owner-category-crops-20261127.webp')).length,4,
+   "Four owner-approved personal photo crops remain");
+ assert.equal(personalPhotos.filter(src=>src.includes('shamanic-genie-cards-personal.webp')).length,2,
+   "Energy and Academy retain their existing photos");
+ results.push({journey:"Shamanic personal artifact hero, help and six photo entrances",folds:personalFolds,passed:true});
  await shamanicaHome.locator('nav[aria-label="Audience"] a[href="/ru/shamanica/business"]').click();
  await page.waitForURL(/\/ru\/shamanica\/business\/?$/,{timeout:45000});
  const businessCabinet=page.locator("[data-shamanica-business] [data-business-cabinet-shelves]");
  await businessCabinet.waitFor({state:"visible",timeout:30000});
- assert.equal(await page.locator('[data-shamanica-ai-geanie] [data-shamanica-genie-ask]:visible').count(),1,
- "Business shares the interactive Geanie help action");
+ await verifyShamanicHelp(shamanicaHome);
+ const businessFolds=await verifyArtifactHero(shamanicaHome,'business');
+ const artifactCards=businessCabinet.locator('[data-business-artifact-category]');
+ assert.equal(await artifactCards.count(),4,"Business keeps the four approved artifact categories");
+ assert.equal(await artifactCards.locator('img').count(),4,"Each approved category has a real photo");
  const businessCards=businessCabinet.locator("[data-business-shelf]");
+ assert.equal(await businessCards.count(),6,"Six existing business services remain available");
+ const moreServices=businessCards.first().locator('xpath=ancestor::details[1]');
+ assert.equal(await moreServices.count(),1);
+ if(await moreServices.evaluate(node=>!node.open))await moreServices.locator(':scope > summary').click();
  assert.deepEqual(await businessCards.evaluateAll(nodes=>nodes.map(node=>node.dataset.businessShelf)),
    ["express","remedies","strategy","artifacts","energy","energywork"],
-   "Business uses the same six-tile lounge with approved distinct categories");
- const businessFolds=await verifyLoungeFold("[data-business-shelf]",
-   "shamanic-cards-business-hd.avif");
- await page.screenshot({path:folder+"/shamanica-business-first-screen-ru-390-webkit.png",
-   fullPage:false,animations:"disabled"});
+   "Business keeps all six distinct existing services");
+ await page.screenshot({path:folder+"/shamanica-business-artifacts-ru-390-webkit.png",fullPage:false,animations:"disabled"});
  await businessCards.first().click();
  const businessExpress=businessCabinet.locator('[data-business-second-level="express"]');
  await businessExpress.waitFor({state:"visible",timeout:15000});
@@ -1243,10 +1267,21 @@ try{
  await businessCabinet.locator("[data-business-back-to-shelves]").click();
  assert.equal(await businessCabinet.locator("[data-business-shelf]").count(),6,
    "Business Back returns to the six categories");
+ // Both audiences retain the same shared iHelp interaction in all locales.
+ for(const locale of ['en','es']){
+   for(const suffix of ['', '/business']){
+     await page.goto(origin+'/'+locale+'/shamanica'+suffix,{waitUntil:'domcontentloaded',timeout:75000});
+     await shamanicaHome.waitFor({state:'visible',timeout:30000});
+     assert.equal(await shamanicaHome.getAttribute('lang'),locale);
+     await verifyShamanicHelp(shamanicaHome);
+     await expect(shamanicaHome.locator('#shamanica-hero-title')).not.toBeEmpty();
+   }
+ }
+ await page.goto(origin+'/ru/shamanica/business',{waitUntil:'domcontentloaded',timeout:75000});
  await page.locator('[data-shamanica-mobile] nav[aria-label="Audience"] a[href="/ru/shamanica"]').click();
  await page.waitForURL(/\/ru\/shamanica\/?$/,{timeout:45000});
  await shamanicaHome.waitFor({state:"visible",timeout:30000});
- results.push({journey:"Shamanic Business same HD lounge → 5 priced suboptions → Back → Personal",
+ results.push({journey:"Shamanic Business artifact hero → existing services → five prices → Back → Personal",
    folds:businessFolds,passed:true});
 
  const originalShamanicaViewport=page.viewportSize();
