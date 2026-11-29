@@ -452,18 +452,19 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   />
                 </picture>
               </span>
-              <strong>{localCoachText(persona.name, lang)}</strong>
-              <small>{localCoachText(persona.role, lang)}</small>
+              <strong>{localCoachText(persona.shortName ?? persona.name, lang)}</strong>
             </button>
           })}
         </div>
+        </>}
+      </section>
+      {directoryMode !== 'human' && (
         <div className={heroStyles.benefitTiles}>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
           <a href="#all-coaches"><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
           <MyCoachExpressStart locale={lang} className="" href={startHref}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
-        </>}
-      </section>
+      )}
       <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" aria-label={hw.browse}>
         <a href="#my-coach-top" className={heroStyles.directoryBack} aria-label={hw.back}>‹</a>
         <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro}</p></div>
