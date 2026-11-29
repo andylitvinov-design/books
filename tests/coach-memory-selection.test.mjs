@@ -104,3 +104,7 @@ test('history backfill has separate explicit consent and accepts only the opaque
  const page={action:'backfill-page',cursor:'opaque'}
  assert.deepEqual(normalizeMemorySelection(page),page)
 })
+
+test('account export bypass is internal and cannot be requested through memory API',()=>{
+ assert.throws(()=>normalizeMemorySelection({action:'export',accountExport:true}))
+})

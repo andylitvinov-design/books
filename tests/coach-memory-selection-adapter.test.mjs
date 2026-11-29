@@ -283,3 +283,22 @@ test('reviewed archive writer uses current separate permission and never recreat
  assert.deepEqual(await f.write(3),{status:'no_change',selected:0})
  assert.deepEqual((await f.run({action:'list'})).items,[])
 })
+
+test('account export reports absent memory schema rather than claiming empty data',async()=>{
+ const {exportOwnerSelectedMemory}=await import('../lib/app/my-coach-memory-selection.js')
+ const db={query:async(sql,params)=>{assert.match(sql,/to_regclass/);assert.equal(params[0].length,5);return {rows:[{present:true},{present:true},{present:false},{present:false},{present:false}]}}}
+ const result=await exportOwnerSelectedMemory(db,{}, {id:A})
+ assert.equal(result.scope,'selected_memory');assert.equal(result.exportStatus,'schema_unavailable');assert.deepEqual(result.items,[])
+})
+
+test('account export reports partial rather than resurrecting inconsistent revoked references',async()=>{
+ const {exportOwnerSelectedMemory}=await import('../lib/app/my-coach-memory-selection.js')
+ const db={query:async sql=>{
+  if(sql.includes('to_regclass'))return {rows:Array.from({length:5},()=>({present:true}))}
+  if(sql.includes('client_ai_memory_settings'))return {rows:[{memory_enabled:false,sensitive_enabled:false,revision:3}]}
+  if(sql.includes("status='active'"))return {rows:[{present:1}]}
+  throw Error('unexpected query')
+ }}
+ const result=await exportOwnerSelectedMemory(db,{}, {id:A})
+ assert.equal(result.exportStatus,'partial');assert.deepEqual(result.items,[])
+})

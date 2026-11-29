@@ -1,8 +1,9 @@
 -- Draft candidate: privacy, retention and erasure approval is required before release.
--- Prerequisites: the complete 20261106203000 client-memory care schema,
--- 20261122133522 durable protocol archive, and 20261120190000 /
--- 20261123023514 Context Cloud grant ledger and journal-category migration.
--- The full care schema is not established in production; verify deployment first.
+-- Prerequisites: owner consent settings and audit, the account-scoped durable
+-- protocol archive, and the Context Cloud ledger with journal category.
+-- This creates the three protocol-reference tables and reviewed-field category.
+-- The wider client-memory items, shares and care-task schema is not required
+-- by this migration; other UI/API paths may independently require it.
 -- This migration does not enable consent or authorize any provider.
 BEGIN;
 -- Corrected values are encrypted separately; no transcript or duplicate archive values.

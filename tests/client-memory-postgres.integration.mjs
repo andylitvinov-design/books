@@ -237,7 +237,7 @@ if(!isolated){
       await as(B,d=>d.query('insert into app_private.client_ai_memory_settings(account_id,memory_enabled,sensitive_enabled) values($1,true,true)',[B]))
       const {seal}=await import('../lib/app/crypto.js')
       const {ownerMemoryFingerprint,projectOwnerMemoryArchiveRow}=await import('../lib/app/my-coach-memory-source.js')
-      const {manageMyCoachMemorySelection}=await import('../lib/app/my-coach-memory-selection.js')
+      const {manageMyCoachMemorySelection,exportOwnerSelectedMemory}=await import('../lib/app/my-coach-memory-selection.js')
       const {closeDatabase}=await import('../lib/app/database.js')
       const config={test:true,databaseUrl:url,encryptionKey:Buffer.alloc(32,42),encryptionKeyId:'synthetic'}
       const quote='A quiet walk before the meeting helps me.'
@@ -406,6 +406,14 @@ if(!isolated){
         await manageMyCoachMemorySelection(config,actor(B),{action:'correct',confirmed:true,operationId:op(101),
           id:refB,expectedRevision:0,value:'Walking after lunch works for me.'})
         assert.deepEqual(await fieldsFor(),[])
+        const accountMemory=await as(B,d=>exportOwnerSelectedMemory(d,config,actor(B)))
+        assert.equal(accountMemory.exportStatus,'ok')
+        assert.deepEqual(accountMemory.items.map(item=>[item.value,item.valueSource,item.revision,item.source.protocolId,item.source.fieldRevision]),
+          [['Walking after lunch works for me.','owner_correction',1,protocolB,1]])
+        assert.doesNotMatch(JSON.stringify(accountMemory),/value_ciphertext|source_hash|request_hash|operation_id|encryptionKey|before the meeting/)
+        const otherAccountMemory=await as(A,d=>exportOwnerSelectedMemory(d,config,actor(A)))
+        assert.equal(otherAccountMemory.exportStatus,'empty')
+        assert.doesNotMatch(JSON.stringify(otherAccountMemory),/Walking after lunch/)
         const corrected=await exportFor(B)
         assert.equal(corrected.exportStatus,'ok')
         assert.equal((await recallFor(B)).item.value,'Walking after lunch works for me.')
@@ -413,6 +421,8 @@ if(!isolated){
           [['Walking after lunch works for me.','owner_correction']])
         assert.doesNotMatch(JSON.stringify(corrected),/ciphertext|81000000|82000000|before the meeting/)
         await as(B,d=>d.query('update app_private.client_ai_memory_settings set sensitive_enabled=false where account_id=$1',[B]))
+        const deniedAccountExport=await as(B,d=>exportOwnerSelectedMemory(d,config,actor(B)))
+        assert.equal(deniedAccountExport.exportStatus,'empty');assert.deepEqual(deniedAccountExport.items,[])
         const denied=await exportFor(B)
         assert.equal(denied.exportStatus,'not_authorized')
         assert.deepEqual(await recallFor(B),{status:'not_authorized',item:null})

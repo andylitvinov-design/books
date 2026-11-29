@@ -206,7 +206,8 @@ test('first text-model request receives reviewed server context only for the con
   createCoachContextLoader:()=>assert.fail('entry consent cannot read the ordinary personal stage'),
   coachingGroqConfig:()=>({provider:'groq'}),
   readMyCoachAcquaintanceCoachProjection:async(_config,owner,{provider})=>{
-   if(owner.id!==actor.id)return {items:[],consentRevision:null}
+   if(owner.id==='different-owner')return {items:[{kind:'preferences',sourceKind:'client_preference',text:'Other owner profile'}],consentRevision:revision}
+   assert.equal(owner.id,actor.id)
    if(provider!=='groq'||!memoryEnabled)return {items:[],consentRevision:revision}
    profileReads++
    return {items:[{kind:'preferences',sourceKind:'client_preference',text:'Confirmed acquaintance preference'}],consentRevision:revision}
@@ -229,7 +230,9 @@ test('first text-model request receives reviewed server context only for the con
  const read=make({encryptionKey:secret},actor,body)
  assert.equal(await read('gemini_free',{}),null)
  assert.equal(await read('openrouter',{}),null)
- assert.equal(await make({encryptionKey:secret},{id:'different-owner'},body)('groq',{}),null)
+ const other=await make({encryptionKey:secret},{id:'different-owner'},body)('groq',{})
+ assert.equal(other.items.length,1)
+ assert.equal(other.items[0].text,'Other owner profile')
  assert.equal(reads,0);assert.equal(profileReads,0)
  const messages=withCoachContext([{role:'system',content:'Coach policy'},{role:'user',content:'Продолжим'}],await read('groq',{}))
  assert.equal(messages.at(-1).content,'Продолжим')
