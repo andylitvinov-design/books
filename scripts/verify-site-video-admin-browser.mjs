@@ -254,6 +254,29 @@ try{
         await save('publish')
         const destination = await editor.locator('.site-video-editor-heading > a').getAttribute('href')
         await navigate(destination)
+        // Owner editor links must open the actual compatibility catalogue, not
+        // the new Support programs entry. Verify the real public disclosure.
+        const methodSlots = ['method-hypnotherapy', 'method-constellations']
+        const archivedSlots = ['service-business', 'service-alchemy', 'service-archetypal', 'consultation']
+        if (slot.id === 'services-intro') {
+          assert.equal(destination, '/' + locale + '/services?assist=quiz#meet-andrey')
+          const about = page.locator('[data-services-unified-panel="about"]')
+          await expect(about).toHaveAttribute('data-expanded', 'true')
+          await expect(about.locator('[data-video-slot="services-intro"] .site-video-player').filter({ hasText: title })).toBeVisible()
+        } else if (methodSlots.includes(slot.id) || archivedSlots.includes(slot.id)) {
+          assert.equal(destination, '/' + locale + '/services?assist=quiz#method-videos')
+          const gallery = page.locator('[data-services-unified-panel="mytube"]')
+          await expect(gallery).toHaveAttribute('data-expanded', 'true')
+          await expect(gallery.locator('#method-videos')).toBeVisible()
+          if (archivedSlots.includes(slot.id)) {
+            const archive = gallery.locator('#method-videos details').filter({ has: page.locator('[data-video-slot="' + slot.id + '"]') })
+            await expect(archive).toHaveCount(1)
+            await expect(archive).not.toHaveAttribute('open', '')
+            await archive.locator(':scope > summary').click()
+            await expect(archive).toHaveAttribute('open', '')
+          }
+          await expect(gallery.locator('[data-video-slot="' + slot.id + '"] .site-video-player').filter({ hasText: title })).toBeVisible()
+        }
         if (slot.id === 'home-intro') {
           // The public Home design intentionally suppresses the archived
           // intro even when its admin record is validly published. Keep the
@@ -261,9 +284,9 @@ try{
           await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
           assert.ok(!(await page.content()).includes(title),
             'Retired Home intro must not leak a published admin title: '+locale)
-          // The approved dialogue-first Home has no legacy testimonial gallery.
+          // The approved My Coach Home has no legacy testimonial gallery.
           // Keep testing the real published home and the withdrawn video gate.
-          await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1);
+          await expect(page.locator('[data-my-coach-catalog]')).toHaveCount(1);
           await expect(page.locator('[data-personal-testimonials="home"]')).toHaveCount(0);
           continue
         }
@@ -298,13 +321,53 @@ try{
     await navigate('/?lang=ru')
     await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
     pass('Draft changes preserve published snapshot; EN/RU are isolated')
+    // Prove both tabs started from the same real isolated Redis revision and
+    // correlate B's real action with its expectedRevision before asserting UI.
+    const revision = async () => {
+      const {stdout} = await exec('redis-cli',['-h','127.0.0.1','-p','6379','--raw','HGET',namespace,'home-intro:en'])
+      const record=JSON.parse(stdout)
+      assert.equal(record.key,'home-intro:en')
+      assert.ok(Number.isSafeInteger(record.revision))
+      return record.revision
+    }
     const second = await adminContext.newPage()
     await openEditor(second)
+    const beforeA=await revision()
     await fill('QA editor A accepted')
     await save('publish')
+    const afterA=await revision()
+    assert.equal(afterA,beforeA+1,'A must advance the exact same record once')
     await fill('QA editor B retained edits', second)
+    const responsePromise=second.waitForResponse(response => {
+      const request=response.request()
+      if(response.url()!==origin+'/admin/videos'||request.method()!=='POST')return false
+      try {
+        const args=JSON.parse(request.postData()||'')
+        const input=Array.isArray(args)&&args.length===1?args[0]:null
+        return input?.slot==='home-intro'&&input.locale==='en'&&input.intent==='draft'&&
+          input.title==='QA editor B retained edits'&&Number.isSafeInteger(input.expectedRevision)
+      } catch { return false }
+    }, {timeout:30000})
     await second.getByRole('button', { name: 'Save draft', exact: true }).click()
-    await expect(second.locator('[aria-live="polite"]')).toContainText('changed in another window')
+    const response=await responsePromise
+    // The visible conflict proves the action result was received and handled.
+    // Do not require the underlying response stream to close first.
+    await expect(second.locator('[aria-live="polite"]')).toContainText('changed in another window', {timeout: 30000})
+    // This action takes one plain serializable object, not FormData. Parse the
+    // actual captured JSON body; never infer the revision from UI labels.
+    let requestArgs
+    try { requestArgs=JSON.parse(response.request().postData()||'') }
+    catch { throw Error('Synthetic admin action request was not JSON; inspect transport before proceeding') }
+    assert.ok(Array.isArray(requestArgs)&&requestArgs.length===1&&requestArgs[0]&&typeof requestArgs[0]==='object',
+      'Expected one serializable admin action argument')
+    const submittedRevision=requestArgs[0].expectedRevision
+    const afterB=await revision()
+    console.log('Synthetic stale-writer diagnostic',JSON.stringify({beforeA,afterA,
+      submittedRevision:Number.isSafeInteger(submittedRevision)?submittedRevision:null,afterB,httpStatus:response.status()}))
+    assert.equal(response.status(),200,'real admin action must respond')
+    assert.ok(Number.isSafeInteger(submittedRevision),'B must submit a numeric revision')
+    assert.equal(submittedRevision,beforeA,'B must submit its pre-A revision')
+    assert.equal(afterB,afterA,'B must not alter the newer record')
     await second.getByRole('button', { name: 'Refresh list and keep edits', exact: true }).click()
     await expect(second.locator('[aria-live="polite"]')).toContainText('List refreshed.')
     await expect(second.locator('input[name="title"]')).toHaveValue('QA editor B retained edits')
@@ -315,8 +378,8 @@ try{
     pass('Concurrent edit rejected; refresh keeps edits and resets review; republish works')
     assert.equal(await page.locator('iframe').count(), 0)
     // Even after an owner republish, the withdrawn intro stays absent from the
-    // new Ali-first Home; do not require the retired testimonial gallery.
-    await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1)
+    // My Coach Home; do not require the retired testimonial gallery.
+    await expect(page.locator('[data-my-coach-catalog]')).toHaveCount(1)
     await expect(page.locator('[data-personal-testimonials="home"]')).toHaveCount(0)
     pass('Archived unpublished-quality home introduction cannot reappear in public')
     await save('hide', second)
