@@ -1637,8 +1637,9 @@ try{
  await expect(esPrograms).toBeVisible({timeout:30000});
  await expect(esPrograms.locator('[data-profile-clarity-support] h1')).toHaveText("Apoyo exprés");
  assert.deepEqual(await esPrograms.locator('[data-express-part]').evaluateAll(nodes=>nodes.map(n=>n.dataset.expressPart)),["diagnostics","homeopathy","constellations"]);
- for(const group of ["consultation","homeopathy","business"]){
-   await expect(esPrograms.locator('a[href="/es/services#service-group-'+group+'"]')).toHaveCount(1);
+ // #5858 replaced removed service-group anchors with these real offer routes.
+ for(const slug of ["free-situation-review","alchemy-of-soul","business-consulting"]){
+   await expect(esPrograms.locator('a[href="/es/services/'+slug+'"]')).toHaveCount(1);
  }
  await esPrograms.locator('[data-goal-profile-tab="business"]').click();
  const pdf=esPrograms.locator('[data-business-report-pdf]');
