@@ -11,12 +11,13 @@ import {coachSessionOpeningLine} from '../lib/coaching/coach-opening-protocol.mj
 import {coachSessionOpeningAudioPath} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {chooseDictationLanguage,detectedSpeechLocale,coachSpokenTurnLocale,ios27NeedsSpeechRecovery,
-  readDictationResults,hasCoachSpokenAnswer} from '../lib/personal-coaching/my-coach-dictation.mjs'
+    coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,
+  readDictationResults,finishCoachDictation,hasCoachSpokenAnswer} from '../lib/personal-coaching/my-coach-dictation.mjs'
 import {appendSpokenAnswer} from '../lib/personal-coaching/speech-text.js'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute,setCoachIos27DuplexRoute} from '../lib/personal-coaching/coach-ios-audio-route.mjs'
 import {coachVoiceFragmentNeedsReview,coachDraftWithoutUncertainSpeech} from '../lib/personal-coaching/coach-voice-turn-quality.mjs'
 import {createCoachBasicEndpointPolicy,coachBasicListeningMode,coachBasicBackchannel} from '../lib/personal-coaching/coach-basic-dialogue-policy.mjs'
-import {isCoachBargeEcho} from '../lib/personal-coaching/coach-barge-in.mjs'
+import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
 import {coachRecordingMime,createCoachVoiceGate,coachFallbackLocale,coachRecordedSupported,startCoachRecordedTurn} from '../lib/personal-coaching/coach-recorded-turn.mjs'
 
 const source=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
@@ -25,8 +26,8 @@ const end=source.indexOf("  const isPaused=phase==='paused',active=phase!=='idle
 assert.ok(start>=0&&end>start,'the tested slice is the real voice controller, not a replica')
 const executable=source.slice(start,end)+'\n  return null\n})\nMyCoachSpeechLoop'
 
-function createSession({personaId='mira',cloudProvider='gemini_tts_free',ttsFailures=[],respond,stuckCue=false,skipSpeechStart=false,deviceVoices=[{name:'RU synthetic voice',lang:'ru-RU',localService:true}]}={}){
-  const voices=[],inputs=[],phases=[],drafts=[],cueVolumes=[],timers=new Map()
+function createSession({speechLocale='ru',personaId='mira',cloudProvider='gemini_tts_free',ttsFailures=[],respond,stuckCue=false,skipSpeechStart=false,deviceVoices=[{name:'RU synthetic voice',lang:'ru-RU',localService:true}]}={}){
+  const voices=[],inputs=[],phases=[],drafts=[],cueVolumes=[],deviceUtterances=[],timers=new Map()
   let id=0,starts=0,intros=0,ttsCalls=0,cues=0,spoken=0,deviceSpoken=0
   class Recognition{
     constructor(){this.started=false;this.aborted=false;voices.push(this)}
@@ -59,7 +60,7 @@ function createSession({personaId='mira',cloudProvider='gemini_tts_free',ttsFail
         // device-narration fallback. The latter has real start/end events.
         const recoveryCue=typeof utterance.volume==='number'
         if(recoveryCue){cues++;cueVolumes.push(utterance.volume)}
-        else deviceSpoken++
+        else {deviceSpoken++;deviceUtterances.push(utterance.text)}
         if(!recoveryCue||!stuckCue)
           queueMicrotask(()=>{utterance.onstart?.();utterance.onend?.()})
       },
@@ -82,18 +83,19 @@ function createSession({personaId='mira',cloudProvider='gemini_tts_free',ttsFail
     ...hooks,window:fakeWindow,document:fakeDocument,
     setTimeout:schedule,clearTimeout:cancel,queueMicrotask,AbortController,
     chooseDictationLanguage,detectedSpeechLocale,coachSpokenTurnLocale,ios27NeedsSpeechRecovery,
+    coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,
     setCoachIos27AudioSession,setCoachIos27DuplexRoute,
     // Feed the real category-reset logic into the evaluated controller, while
     // using a synthetic browser microtask instead of touching real hardware.
     refreshCoachIos27PlaybackRoute:(nav)=>refreshCoachIos27PlaybackRoute(nav,fn=>queueMicrotask(fn)),
-    readDictationResults,appendSpokenAnswer,hasCoachSpokenAnswer,MY_COACH_PROTOCOL_MAX_TURN_CHARS,
+    readDictationResults,finishCoachDictation,appendSpokenAnswer,hasCoachSpokenAnswer,MY_COACH_PROTOCOL_MAX_TURN_CHARS,
     // The VM runs the real controller body; inject its real pure imports.
     coachVoiceFragmentNeedsReview,coachDraftWithoutUncertainSpeech,
-    createCoachBasicEndpointPolicy,coachBasicListeningMode,coachBasicBackchannel,isCoachBargeEcho,
+    createCoachBasicEndpointPolicy,coachBasicListeningMode,coachBasicBackchannel,isCoachBargeEcho,isCoachPlaybackPhrase,
     // In Web Speech-only fixtures the new iPhone recorder is intentionally absent.
     coachRecordedSupported:()=>false,startCoachRecordedTurn:()=>null,
     coachSpokenText:text=>({text}),
-    coachSessionOpeningAudioPath,lockedCoachSessionVoice,coachSessionOpeningLine,
+    coachSessionOpeningAudioPath,coachSessionOpeningLine,lockedCoachSessionVoice,
     startDirectCoachIntroAudio:(_path,{onStart,onEnd})=>{
       assert.equal(_path,'/api/coaching/intro/ru/'+personaId+'?v=7','only the short session opening, never the full presentation')
       intros++
@@ -116,7 +118,7 @@ function createSession({personaId='mira',cloudProvider='gemini_tts_free',ttsFail
   const ref={current:null}
   const reply=respond||((text,index)=>({reply:'Мира отвечает на ход '+index,mode:'ai'}))
   Component({
-    locale:'ru',speechLocale:'ru',initialDraft:'',enabled:true,canStart:true,
+    locale:'ru',speechLocale,initialDraft:'',enabled:true,canStart:true,
     cloudAvailable:true,cloudAgreed:true,cloudProvider,
     personaId,introduction:coachSessionOpeningLine(personaId,'ru'),
     onSessionStart:()=>{starts++},
@@ -125,7 +127,7 @@ function createSession({personaId='mira',cloudProvider='gemini_tts_free',ttsFail
     onVoiceLevel(){},onTranscript(){},onDraft(value){drafts.push(value)},
   },ref)
   return {
-    ref,voices,inputs,phases,drafts,
+    ref,voices,inputs,phases,drafts,deviceUtterances,
     hide(){fakeDocument.visibilityState='hidden';documentEvents.get('visibilitychange')?.()},
     show(){fakeDocument.visibilityState='visible';documentEvents.get('visibilitychange')?.()},
     pagehide(){windowEvents.get('pagehide')?.()},
@@ -201,6 +203,25 @@ test('safety reply stops the speech loop rather than prompting for another user 
   assert.equal(session.voices.length,1,'no automatic listening after safety stop')
   assert.equal(session.phases.at(-1),'idle')
   assert.deepEqual(session.inputs,['Мне сейчас небезопасно'])
+})
+
+test('iOS interim-only end and error keep the candidate out of subsequent submitted turns',async()=>{
+ const session=createSession()
+ session.ref.current.startSession(coachSessionOpeningLine('mira','ru'),{naturalVoice:true})
+ const first=await nextMic(session,1)
+ const partial={isFinal:false,0:{transcript:'No rush.'}}
+ first.onresult?.({results:[partial]})
+ first.onend?.()
+ const second=await nextMic(session,2)
+ second.onresult?.({results:[{isFinal:true,0:{transcript:'I'}},partial]})
+ second.onerror?.({error:'network'})
+ const third=await nextMic(session,3)
+ assert.deepEqual(session.inputs,[])
+ assert.deepEqual(session.drafts.slice(-2),['No rush.','I No rush.'])
+ third.hear('Да')
+ await nextMic(session,4)
+ assert.deepEqual(session.inputs,['Да'])
+ session.ref.current.stop()
 })
 
 test('iOS 27 naturally ends short yes/no turns without poisoning the next mic',async()=>{
@@ -411,8 +432,22 @@ test('The existing mobile timebox pauses with the deliberate Pause control',()=>
   const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   assert.match(source,/sessionClockStarted&&openingProgress\.completed&&!openingProgress\.declined&&!resumePending&&document\.visibilityState==='visible'&&!paused/)
   assert.match(source,/const voicePaused=voiceState\.phase==='paused'/)
-  assert.match(source,/document\.visibilityState==='visible'&&!paused&&!voicePaused&&!voicePauseRef\.current&&!coachProfileOpenRef\.current/)
-  assert.match(source,/\},\[sessionClockStarted,paused,voicePaused,coachProfileOpen,openingProgress\.completed,openingProgress\.declined,resumePending\]\)/)
+  assert.match(source,/document\.visibilityState==='visible'&&!paused&&!voicePaused&&!voicePauseRef\.current&&!coachProfileOpenRef\.current&&!courseClockHeld/)
+  assert.match(source,/\},\[sessionClockStarted,paused,voicePaused,coachProfileOpen,openingProgress\.completed,openingProgress\.declined,clarityCourseActive,clarityOpeningReady,clarityVoiceActive,courseClockHeld,resumePending,restoredDraft\]\)/)
+  assert.match(source,/!clarityCourseActive\|\|\(clarityOpeningReady&&clarityVoiceActive&&speechRef\.current\?\.isConnected\?\.\(\)===true\)/)
+  assert.match(source,/const limit=clarityCourseActive\?CLARITY_COURSE_SECONDS:7200/)
+  // The presentation clock cannot complete a logical session. The sole
+  // exception is readback of the exact owner-bound server clock on resume.
+  const resume=source.slice(source.indexOf('async function restorePrivateDraft('),source.indexOf('function beginRestoredConversation('))
+  assert.ok(resume.includes("restoredTime.status==='time_limit'&&restoredTime.elapsedSeconds===CLARITY_COURSE_SECONDS&&restoredTime.remainingSeconds===0"))
+  assert.match(resume,/if\(timedEnd\)\{\s*clarityTimeLimit\.current=true/)
+  const relay=source.slice(source.indexOf('  function acceptClarityRelayClock('),source.indexOf('  function queuePrivateDraft('))
+  assert.match(relay,/projectClarityPanelClock\(\{previous:relayClockRef\.current,selection,owner,ack\}\)/)
+  assert.match(relay,/if\(next\.status==='time_limit'\)\{\s*clarityTimeLimit\.current=true/)
+  assert.match(source,/if\(clarityCourseActive\)\{clock\.setRunning\(window\.performance\.now\(\),false\);return\}/)
+  assert.doesNotMatch(source.replace(resume,'').replace(relay,''),/clarityTimeLimit\.current\s*=\s*true/)
+  assert.equal((resume.match(/clarityTimeLimit\.current\s*=\s*true/g)||[]).length,1)
+  assert.match(source,/sole authority for course grants, completion and homework/)
   assert.match(source,/data-coach-pause-control/)
   assert.match(source,/freezeActiveClock\(\)\s+cancelPendingCoachTurn\(\)\s+retainPendingClient\(\)/)
 })
@@ -514,12 +549,52 @@ test('full captured utterances remain separate from the bounded model window',()
   assert.match(ui,/onSessionStart=\{\(\)=>\{setCloudAgreed\(true\);captureBasicIntroduction\(\)\}\}/)
 })
 
-test('private name greeting uses a local voice without public MP3 or cloud synthesis',async()=>{
- const session=createSession()
- assert.equal(session.ref.current.startSession(coachSessionOpeningLine('mira','ru','Анна'),{naturalVoice:true}),true)
- await nextMic(session,1)
- assert.equal(session.intros,0)
+
+test('personalized greeting is local-only, never the generic public MP3 or cloud TTS',async()=>{
+ const greeting=coachSessionOpeningLine('mira','ru','Анна')
+ assert.match(greeting,/Анна/)
+ for(const deviceVoices of [[{name:'RU local',lang:'ru-RU',localService:true}],[{name:'RU remote',lang:'ru-RU',localService:false}]]){
+  const session=createSession({deviceVoices})
+  assert.equal(session.ref.current.startSession(greeting,{naturalVoice:true}),true)
+  const mic=await nextMic(session,1)
+  assert.equal(session.intros,0,'public static greeting must not replace the client name')
+  assert.equal(session.ttsCalls,0,'private greeting must not leave the device')
+  assert.deepEqual(session.deviceUtterances,deviceVoices[0].localService?[greeting]:[])
+  assert.equal(session.inputs.length,0,'a greeting is not a client turn')
+  session.ref.current.stop()
+  assert.equal(mic.aborted,true)
+ }
+})
+
+
+test('manual replay reads committed opening evidence before any cloud request',()=>{
+ const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const start=ui.indexOf('function replayCoachReply(overrideText)')
+ const end=ui.indexOf("void fetch('/api/app/my-coach/voice/synthesize'",start)
+ assert.ok(start>=0&&end>start)
+ const guard=ui.slice(start,end)
+ assert.match(guard,/const replayTurn=\[\.\.\.turnsRef\.current\]\.reverse\(\)\.find/)
+ assert.match(guard,/const publicOpening=spokenText===coachSessionOpeningLine\(personaId,conversationLang\)/)
+ assert.match(guard,/replayTurn\.content===spokenText&&\(replayTurn\.stage==='opening'\|\|Boolean\(replayTurn\.openingProgress\)\)/)
+ assert.match(guard,/if\(privateOpening\)\{[\s\S]*?setPlaybackNotice\([\s\S]*?\n\s*return\n\s*\}/)
+ assert.ok(guard.indexOf('if(privateOpening)')<guard.indexOf('startDirectCoachIntroAudio(introUrl'))
+})
+
+test('uncertain Russian wrong-script ASR keeps the next microphone in RU without creating a coach turn',async()=>{
+ const session=createSession({speechLocale:'auto'})
+ session.ref.current.startSession(coachSessionOpeningLine('mira','ru'),{naturalVoice:true})
+ let mic=await nextMic(session,1)
+ assert.equal(mic.lang,'ru-RU')
+ mic.hear('postawszym')
+ mic=await nextMic(session,2)
+ assert.equal(mic.lang,'ru-RU')
+ assert.deepEqual(session.inputs,[])
+ assert.ok(session.drafts.includes('postawszym'))
  assert.equal(session.ttsCalls,0)
- assert.equal(session.deviceSpoken,1)
+ mic.hear('Мне нужна поддержка')
+ mic=await nextMic(session,3)
+ assert.equal(mic.lang,'ru-RU')
+ assert.deepEqual(session.inputs,['Мне нужна поддержка'])
+ assert.equal(session.ttsCalls,1)
  session.ref.current.stop()
 })

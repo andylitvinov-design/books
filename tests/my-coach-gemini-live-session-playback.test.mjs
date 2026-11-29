@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {setImmediate as settleResume,setTimeout as nextTimer} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
+import {coachCapturedClientTurns,coachEvidenceMarks,openingCapturedAnswers} from '../lib/coaching/coach-session-stage-view.mjs'
+import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
+import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 import * as duplex from '../lib/personal-coaching/coach-ios-live-duplex.mjs'
 import * as privateRecall from '../lib/coaching/coach-private-recall.mjs'
 import {coachCharacterObservedIds,getCoachCharacterSignature} from '../lib/coaching/coach-character-signature.mjs'
@@ -11,6 +14,7 @@ import {
   GeminiLiveReplyWatchdog,geminiLiveCanResumeStalledReply,
   GeminiLivePcmResampler,geminiLiveAudioRms,geminiLivePcmMessage,base64ToPcmFloats,
   geminiLiveSetupMessage,geminiLiveSetupForToken,geminiLiveSocketUrl,
+  geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
   readGeminiLiveServerMessage,appendGeminiLiveTranscript,
 } from '../lib/coaching/gemini-live-transport.mjs'
 
@@ -24,8 +28,9 @@ const helpers=[
   section('function audioTranscription(','\n\n'),
   section('  function silence(r){','  function teardown(r){'),
   section('  function interrupt(){','  async function checkpoint('),
-  section('  function commitInput(','  // Deliver server-rechecked references'),
+  section('  function preserveUnconfirmedInput(','  // Deliver server-rechecked references'),
   section('  function finishAudibleTurn(','  async function installCapture('),
+  section('  function sendText(','  useImperativeHandle('),
 ].join('\n')
 const limits=component.match(/^const MAX_.*$/gm).join('\n')
 // Execute the real component callback wiring, including asynchronous player
@@ -90,7 +95,7 @@ function audioClock(sampleRate=48000){
 }
 
 function session(sampleRate=48000,environment={}){
-  const clock=audioClock(sampleRate),events={final:[],interim:[],notices:[],phases:[],gestures:[],input:[],interruptions:[]}
+  const clock=audioClock(sampleRate),events={final:[],interim:[],notices:[],phases:[],gestures:[],input:[],drafts:[],inputPreviews:[],interruptions:[]}
   let stops=0,socketCloses=0,micStops=0
   const track={readyState:'live',stop(){micStops++;this.readyState='ended'}}
   const sent=[],credential={token:'auth_tokens/synthetic-existing-session'}
@@ -108,12 +113,14 @@ function session(sampleRate=48000,environment={}){
     onOutputInterim:text=>events.interim.push(text),
     onOutputFinal:(text,options)=>events.final.push({text,interrupted:options.interrupted}),
     onInputFinal:text=>events.input.push(text),
+    onUnconfirmedInput:text=>events.drafts.push(text),
+    onInputInterim:text=>events.inputPreviews.push(text),
     onInterrupted:text=>events.interruptions.push(text),
   }}
   const methods=runInNewContext(limits+'\n'+helpers+'\n'+playerFactory+
-    '\n({handleAudio,capture,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
-    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,...privateRecall,
-    geminiLiveAudioRms,geminiLivePcmMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
+    '\n({handleAudio,capture,sendText,preserveUnconfirmedInput,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
+    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,...privateRecall,
+    geminiLiveAudioRms,geminiLivePcmMessage,geminiLiveTextMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
     propsRef,runtime,
     phaseChange:phase=>events.phases.push(phase),
@@ -131,11 +138,12 @@ function session(sampleRate=48000,environment={}){
     ...duplex,...environment,
   },{timeout:1000})
   methods.makePlayer(r,clock.context)
-  function receive({audio=[],output,input,turnComplete=false,interrupted=false}={}){
+  function receive({audio=[],output,input,inputFinished,interim,turnComplete=false,interrupted=false}={}){
     methods.handleAudio(r,JSON.stringify({serverContent:{
       modelTurn:{parts:audio.map(data=>({inlineData:{mimeType:'audio/pcm;rate=24000',data}}))},
       ...(output?{outputTranscription:{text:output}}:{}),
-      ...(input?{inputTranscription:{text:input}}:{}),turnComplete,interrupted,
+      ...(input?{inputTranscription:{text:input,finished:inputFinished}}:{}),
+      ...(interim?{interimInputTranscription:{text:interim}}:{}),turnComplete,interrupted,
     }}))
   }
   function assertLive(){
@@ -196,6 +204,10 @@ function captureBlock(h,{echo=false,paths=echo?directEcho:[],person=()=>0}={}){
   h.clock.advanceTo(from+audio.length/rate)
   h.capture(h.r,audio)
 }
+function humanTurn(h){
+  for(let i=0;i<9;i++)captureBlock(h,{person:t=>.1*Math.sin(2*Math.PI*320*t)})
+  for(let i=0;i<8;i++)captureBlock(h)
+}
 function transmittedFrames(h){
   return h.sent.map(packet=>base64ToPcmFloats(packet.realtimeInput.audio.data))
 }
@@ -227,6 +239,95 @@ test('speaker loopback and an isolated sound leave the full greeting audible and
   assert.deepEqual(h.events.final,[{text:'Full greeting',interrupted:false}])
   assert.equal(h.events.phases.at(-1),'listening')
   h.assertLive()
+})
+
+
+test('coach-only greeting and echo cannot fill Client statements or Session invitation',()=>{
+  for(const caption of [{},{interim:'No rush.'},{input:'No rush.'}]){
+    const checkpoints=[]
+    const h=session(48000,{checkpoint:(_r,text)=>checkpoints.push(text)})
+    h.receive({audio:[coachVoicePcm(1)],output:'No rush.'})
+    for(let i=0;i<24;i++)captureBlock(h,{paths:roomEcho})
+    h.receive({...caption,turnComplete:true})
+    h.clock.advanceTo(2)
+    h.receive({input:'No rush.',turnComplete:true})
+    assert.deepEqual(h.events.final,[{text:'No rush.',interrupted:false}])
+    assert.deepEqual(h.events.input,[])
+    assert.deepEqual(h.events.drafts,[])
+    assert.deepEqual(checkpoints,[])
+    assert.deepEqual(h.r.openingHistory,[])
+    assert.deepEqual(coachCapturedClientTurns(h.r.history),[])
+    const captured=openingCapturedAnswers(h.r.history,turns=>coachOpeningProgress({turns,locale:'en'}))
+    assert.deepEqual(coachEvidenceMarks({quote:captured.invitation,status:'pending'}),{recorded:false,verified:false})
+  }
+})
+
+test('actual mic speech authorizes only one committed caption, even if the client repeats the coach verbatim',()=>{
+  const checkpoints=[]
+  const h=session(48000,{checkpoint:(_r,text)=>checkpoints.push(text)})
+  h.receive({audio:[coachVoicePcm(.5)],output:'No rush.',turnComplete:true})
+  h.clock.advanceTo(1.5)
+  humanTurn(h)
+  h.receive({interim:'I am rushing'})
+  h.receive({input:'Still an unfinished guess.',inputFinished:false})
+  h.receive({output:'I understand.',audio:[pcm(.5)],turnComplete:true})
+  assert.deepEqual(h.events.input,[],'an interim caption is never client evidence')
+  h.receive({input:'No rush.'}) // finalized after the provider boundary, before playback drains
+  h.receive({input:'No rush.',turnComplete:true})
+  h.clock.advanceTo(3)
+  assert.deepEqual(h.events.input,['No rush.'])
+  assert.deepEqual(h.r.openingHistory,['No rush.'])
+  assert.deepEqual(checkpoints,['No rush.'])
+  assert.deepEqual(h.r.history.map(turn=>turn.role),['assistant','user','assistant'])
+  const captured=openingCapturedAnswers(h.r.history,turns=>coachOpeningProgress({turns,locale:'en'}))
+  assert.equal(captured.invitation,'No rush.')
+  assert.deepEqual(coachEvidenceMarks({quote:captured.invitation,status:'pending'}),{recorded:true,verified:false})
+})
+
+test('speech classified as a barge-in during playback needs review only if it matches the coach',()=>{
+  for(const text of ['No rush.',"Yes, I'm ready"]){
+    const h=session()
+    h.receive({output:"How are you today? No rush.",audio:[pcm(2)]})
+    humanTurn(h)
+    assert.deepEqual(h.events.interruptions,['How are you today? No rush.'])
+    h.receive({interrupted:true,input:text})
+    h.receive({output:'The next reply',audio:[pcm(.4)],turnComplete:true})
+    assert.deepEqual(h.events.drafts,text==='No rush.'?[text]:[])
+    assert.deepEqual(h.events.input,text==='No rush.'?[]:[text])
+    assert.deepEqual(h.r.openingHistory,h.events.input)
+  }
+})
+
+test('a final arriving after a published coach reply remains an editable draft in its original session',()=>{
+  const h=session()
+  humanTurn(h)
+  h.receive({output:'A new question?',audio:[pcm(.5)],turnComplete:true})
+  h.clock.advanceTo(2)
+  h.receive({input:'Answer to the previous question'})
+  h.receive({input:'Answer to the previous question'})
+  assert.deepEqual(h.events.input,[])
+  assert.deepEqual(h.events.drafts,['Answer to the previous question'])
+  assert.deepEqual(h.r.openingHistory,[])
+})
+
+test('superseded, expired, paused and previous-connection input cannot use old microphone evidence',()=>{
+  for(const reason of ['typed','expired','pause','reconnect','backpressure']){
+    const h=session()
+    if(reason==='backpressure')h.r.socket.bufferedAmount=300000
+    humanTurn(h)
+    if(reason==='typed')assert.equal(h.sendText("Yes, I'm ready"),true)
+    if(reason==='expired'){
+      h.receive({interim:'A partial answer'})
+      h.clock.advanceTo(15)
+      captureBlock(h)
+      assert.equal(h.r.interimInput,'','an expired preview cannot block a planned socket rollover')
+      assert.deepEqual(h.events.drafts,['A partial answer'])
+    }
+    if(reason==='pause')h.r.paused=true
+    if(reason==='reconnect')h.preserveUnconfirmedInput(h.r)
+    h.receive({input:'No rush.',turnComplete:true})
+    assert.deepEqual(h.events.input,reason==='typed'?["Yes, I'm ready"]:[],reason)
+  }
 })
 
 test('a 192 ms sneeze-like noise does not cancel the greeting or reach the provider',()=>{
@@ -523,6 +624,52 @@ test('after an abrupt drop outside a checkpoint, a resumed connection surfaces t
   h.assertLive()
 })
 
+test('approved context precedes the first provider cue and early microphone audio',async()=>{
+  let resolve
+  const context=new Promise(r=>{resolve=r})
+  const h=session(48000,{loadApprovedContext:()=>context,
+    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
+    scheduleContextFreshnessCheck:()=>{}})
+  h.r.introSent=false
+  h.propsRef.current.liveContextAccess='signed-synthetic-grant'
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  h.capture(h.r,new Float32Array(1536).fill(.2))
+  assert.equal(h.sent.length,0)
+  const note='CLIENT-APPROVED REFERENCE DATA (synthetic)'
+  resolve({note,fingerprint:'a'.repeat(64)})
+  await settleResume()
+  assert.deepEqual(h.sent,[geminiLiveStartMessage(note)])
+  assert.equal(h.sent[0].clientContent.turns[0].parts[0].text,note)
+  assert.equal(h.sent[0].clientContent.turnComplete,true)
+  assert.equal(h.r.contextSentFingerprint,'a'.repeat(64))
+})
+
+test('changing the approved key while it loads discards the old context and opens neutrally',async()=>{
+  let resolve
+  const h=session(48000,{loadApprovedContext:()=>new Promise(r=>{resolve=r}),
+    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
+    scheduleContextFreshnessCheck:()=>assert.fail('discarded context has no freshness timer')})
+  h.r.introSent=false
+  h.propsRef.current.liveContextAccess='previous-grant'
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  h.propsRef.current.liveContextAccess=''
+  resolve({note:'CLIENT-APPROVED REFERENCE DATA (revoked)',fingerprint:'a'.repeat(64)})
+  await settleResume()
+  assert.deepEqual(h.sent,[geminiLiveStartMessage()])
+})
+
+test('an unavailable approved snapshot produces only a neutral first cue',async()=>{
+  const h=session(48000,{loadApprovedContext:async()=>undefined,
+    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
+    scheduleContextFreshnessCheck:()=>assert.fail('no snapshot was sent')})
+  h.r.introSent=false
+  h.propsRef.current.liveContextAccess='signed-synthetic-grant'
+  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
+  await settleResume()
+  assert.deepEqual(h.sent,[geminiLiveStartMessage()])
+})
+
 test('socket rollover drains a completed reply and resumes the original credential and handle',()=>{
   const timers=new Map(),sockets=[],sent=[],final=[],drafts=[]
   let timerId=0,stops=0
@@ -698,6 +845,7 @@ test('a stalled reply can attempt only one recovery of a valid existing Gemini s
 test('watchdog follows real reply boundaries without minting another credential',()=>{
   const h=session(),events=[]
   h.r.replyWatch={touch:()=>events.push('touch'),clear:()=>events.push('clear')}
+  humanTurn(h)
   h.receive({input:'Test user input'})
   assert.equal(events.at(-1),'touch')
   h.receive({audio:[pcm(.5)],output:'Reply',turnComplete:true})
@@ -815,7 +963,7 @@ function pausedMicrophoneHarness({muted=false,frames=true,pending=false}={}){
       return true
     },setTimeout(fn,ms){const id={};timers.set(id,{fn,ms});return id},
     clearTimeout:id=>timers.delete(id),setAudioNeedsGesture(){},
-    flushPendingAudio(){},flushSideband(){},
+    flushPendingAudio(){},flushSideband(){},preserveUnconfirmedInput(){},
     scheduleReconnect(){assert.fail('healthy socket must not reconnect')},
     getToken(){assert.fail('resume must never mint a token')},
     handleAudio(){assert.fail('greeting must not replay')},
@@ -1162,7 +1310,7 @@ test('old post-barge PCM and empty turn boundaries cannot commit the human turn 
   const h=session(),watch=[]
   h.r.replyWatch={touch:ms=>watch.push(ms??18000),clear:()=>watch.push('clear')}
   h.receive({audio:[pcm(2)],output:'Old reply'})
-  h.interrupt()
+  humanTurn(h)
   h.receive({input:'I meant next week.'})
   assert.equal(watch.at(-1),5000)
   const before=watch.length
@@ -1191,7 +1339,7 @@ test('provider acknowledgement without PCM retains the short deadline; delayed A
   const h=session(),watch=[]
   h.r.replyWatch={touch:ms=>watch.push(ms??18000),clear:()=>watch.push('clear')}
   h.receive({audio:[pcm(2)],output:'Old reply'})
-  h.interrupt()
+  humanTurn(h)
   h.receive({interrupted:true,input:'No,'})
   assert.equal(watch.at(-1),5000)
   const before=watch.length
@@ -1230,13 +1378,14 @@ test('private archive read never blocks microphone, playback or next voice turn'
     if(text==='Remember our previous session')void lookup.catch(()=>{})
     return false
   }
+  humanTurn(h)
   h.receive({input:'Remember our previous session'})
   h.receive({output:'We can continue talking.',audio:[pcm(.4)],turnComplete:true})
   assert.equal(h.r.history.at(-1).content,'Remember our previous session')
   h.clock.advanceTo(1)
   assert.equal(h.events.final.at(-1).text,'We can continue talking.')
   assert.ok(h.clock.heardSamples>0,'coach audio plays while archive is pending')
-  h.capture(h.r,new Float32Array(1536).fill(.1))
+  humanTurn(h)
   assert.ok(h.sent.length>0,'microphone PCM is delivered while archive is pending')
   // End the synthetic human audio onset before the next provider reply.
   for(let i=0;i<40;i++)h.capture(h.r,new Float32Array(1536))

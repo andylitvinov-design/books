@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {detectedSpeechLocale,chooseDictationLanguage,coachSpokenTurnLocale,readDictationResults,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '../lib/personal-coaching/my-coach-dictation.mjs'
+import {detectedSpeechLocale,chooseDictationLanguage,coachSpokenTurnLocale,readDictationResults,finishCoachDictation,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '../lib/personal-coaching/my-coach-dictation.mjs'
 import {appendSpokenAnswer} from '../lib/personal-coaching/speech-text.js'
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('Fresh speech prioritizes page RU over an English iPhone; manual choice and prior transcript still win',()=>{
@@ -48,6 +48,20 @@ test('Safari partial and final speech is visible and appendable in editable draf
  assert.equal(readDictationResults([{isFinal:true,0:{transcript:'  Hi  '}}]).final,'Hi')
 })
 
+test('only a fully final Web Speech result can reach the coach or protocol',()=>{
+ const sent=[],drafts=[]
+ const result=(text,isFinal)=>({0:{transcript:text},isFinal})
+ const finish=rows=>finishCoachDictation(readDictationResults(rows),v=>sent.push(v),v=>drafts.push(v))
+ assert.equal(finish([]),false)
+ assert.equal(finish([result('No rush.',false)]),true)
+ finish([result('Yes,',true),result('I am ready',false)])
+ assert.deepEqual(sent,[])
+ assert.deepEqual(drafts,['No rush.','Yes, I am ready'])
+ finish([result('Yes, I am ready',true)])
+ finish([result('No rush.',true)])
+ assert.deepEqual(sent,['Yes, I am ready','No rush.'])
+})
+
 test('the live microphone displays interim words in transcript only',()=>{
   const loop=source('components/my-coach-speech-loop.jsx')
   const ui=source('components/my-coach-live-dialogue.jsx')
@@ -57,7 +71,8 @@ test('the live microphone displays interim words in transcript only',()=>{
     "recognition.onresult=event=>{",
     "recognition.interimResults=true",
     'transcriptRef.current?.(visible)',
-    'lastHeardRef.current=finished',
+    'dictation=readDictationResults(',
+    'lastHeardRef.current=coachSpeechLanguageMemory(lastHeardRef.current,spoken)',
     "event.error==='network'",
   ])assert.ok(loop.includes(marker),marker)
   assert.ok(ui.includes('onTranscript={setSpeechPreview}'))
@@ -81,7 +96,7 @@ test('iOS 27 recognizer recovery retains locale detection and re-primes after re
     'hasRecognizedRef.current','cue.onend=finishCue',
     'cue.onerror=failCue','recognition.continuous=false',
     'restartSilentRecognition(recognition)','settleTimerRef.current=setTimeout',
-    'void deliver(appendSpokenAnswer(draftAtStartRef.current,heard,MY_COACH_PROTOCOL_MAX_TURN_CHARS))',
+    'void deliver(appendSpokenAnswer(draftAtStartRef.current,final,MY_COACH_PROTOCOL_MAX_TURN_CHARS))',
     'iosResultTimerRef.current=setTimeout',
     'armSilentWatchdog(14000)','armSilentWatchdog(9000)',
     'cue.volume=0.2','cue.onend=finishCue','cue.onerror=failCue'])
@@ -133,8 +148,11 @@ test('Safari fragment watchdog and silence settle commit once automatically',()=
   assert.ok(handler.includes('iosResultTimerRef.current=setTimeout'))
   assert.ok(handler.includes('settleTimerRef.current=setTimeout'))
   assert.ok(handler.includes('recognition.onend=null'))
-  assert.ok(handler.includes('lastHeardRef.current=heard'))
-  assert.ok(handler.includes('void deliver(appendSpokenAnswer'))
+  assert.ok(!handler.includes('lastHeardRef.current='),'uncertain ASR must not change the language hint before delivery')
+  const delivery=loop.slice(loop.indexOf('async function deliver(text)'),loop.indexOf('async function speakCoachReply'))
+  assert.ok(delivery.includes('lastHeardRef.current=coachSpeechLanguageMemory(lastHeardRef.current,spoken)'))
+  assert.ok(delivery.indexOf('coachSpeechNeedsLanguageReview(spoken,languageContext)')<delivery.indexOf('lastHeardRef.current=coachSpeechLanguageMemory'))
+  assert.ok(handler.includes('finishRecognition()'))
   assert.ok(!handler.includes('changePhase(\'stalled\')'))
 })
 
@@ -151,7 +169,7 @@ test('iOS 27 keeps recognized Safari voice sessions alive until natural onend',(
  assert.match(settle,/if\(!ios27\)\{[\s\S]*?settleTimerRef\.current=setTimeout\(/)
  assert.match(loop,/recognition\.continuous=false/)
  const naturalEnd=loop.slice(loop.indexOf('recognition.onend=()=>{'),loop.indexOf('const startRecognition=()=>{'))
- assert.match(naturalEnd,/void deliver\(appendSpokenAnswer\(draftAtStartRef\.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS\)\)/)
+ assert.ok(naturalEnd.includes('if(!finishRecognition())'))
  assert.ok(loop.includes('cue.onend=finishCue'),'every subsequent Safari session still waits for the short recovery cue')
  for(const marker of ['iosAwaitEnd:',"setNotice(t.iosAwaitEnd)"])assert.ok(loop.includes(marker))
 });
@@ -248,8 +266,7 @@ test('short yes/no/number answers are complete coaching turns, not missing speec
  const sourceText=source('components/my-coach-speech-loop.jsx')
  const onend=sourceText.slice(sourceText.indexOf('recognition.onend=()=>{'),
   sourceText.indexOf('const startRecognition=()=>{'))
- assert.ok(onend.includes('if(hasCoachSpokenAnswer(finished))'))
- assert.ok(onend.includes('if(hasCoachSpokenAnswer(recovered))'))
+ assert.ok(onend.includes('if(!finishRecognition())'))
  const iosWatchdog=sourceText.slice(sourceText.indexOf('if(ios27&&visible){'),
   sourceText.indexOf('// Dictation is shown'))
  assert.ok(iosWatchdog.includes('hasCoachSpokenAnswer(heard)'))
@@ -291,7 +308,8 @@ test('toolbar language setting controls transcription, response, persona intro a
  assert.ok(!ui.includes('setDeviceSpeechLocale('))
  assert.ok(!ui.includes('<option value="auto">'))
  assert.ok(ui.includes('locale={conversationLang} speechLocale={speechLocale}'))
- assert.ok(ui.includes('coachSessionOpeningLine(personaId,conversationLang)'))
+ assert.ok(ui.includes("const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')"))
+  assert.ok(ui.includes("const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang)].filter(Boolean).join(' ')"))
  assert.ok(ui.includes('coachSessionOpeningAudioPath(personaId,conversationLang)'))
  assert.ok(ui.includes("?utteranceLocale:['en','ru','es'].includes(speechLocale)"))
  assert.ok(ui.includes("role:'assistant',content:answer,locale:responseLocale"))
