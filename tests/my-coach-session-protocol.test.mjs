@@ -1017,6 +1017,7 @@ test('consented legacy draft reconstructs only exact confirmed fields after the 
   assert.equal(deriveCoachDraftReview({...protocol,turns:turns.map((t,i)=>i===turns.length-2?{...t,interrupted:true}:t)},course),null)
   assert.equal(deriveCoachDraftReview({...protocol,opening:{...protocol.opening,name:'Different name'}},course),null)
   assert.equal(deriveCoachDraftReview(protocol,'goal_plan'),null)
+  assert.equal(deriveCoachDraftReview({...protocol,dialogueRelease:'clarity-20261129-contact'},course),null)
  }
 })
 
