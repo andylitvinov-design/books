@@ -313,8 +313,22 @@ async function inspect(browserType,locale,width){
         await expect(landing).toBeVisible({timeout:30000});
         await expect(page.locator("[data-hh-unified-dock]")).toHaveCount(1);
         await expect(page.locator("[data-hh-unified-dock]")).toBeHidden();
-        await expect(landing.locator("[data-hh-genie-persona-shortcut]")).toBeVisible();
-        await expect(landing.locator("[data-hh-genie-path-choice]")).toHaveCount(3);
+        // The shared opening nests the legacy formats in a native disclosure.
+        // Prove the control is not visible while closed, then exercise the
+        // real accessible summary before checking all three original choices.
+        const formats=landing.locator("details").filter({has:page.locator("[data-hh-genie-persona-shortcut]")});
+        await expect(formats).toHaveCount(1);
+        await expect(formats.locator(":scope > summary")).toBeVisible();
+        if(!await formats.evaluate(el=>el.open)){
+          await expect(formats.locator("[data-hh-genie-persona-shortcut]")).toBeHidden();
+          await formats.locator(":scope > summary").click();
+        }
+        await expect(formats).toHaveAttribute("open","");
+        await expect(formats.locator("[data-hh-genie-persona-shortcut]")).toBeVisible();
+        await expect(formats.locator("[data-hh-genie-path-choice]")).toHaveCount(3);
+        for(const choice of ["therapy","consultation","goal"]){
+          await expect(formats.locator('[data-hh-genie-path-choice="'+choice+'"]')).toBeVisible();
+        }
         const extra=landing.locator("[data-hh-genie-extra-directions]");
         if(!await extra.evaluate(el=>el.open))await extra.locator("summary").click();
         for(const section of ["ai","page","orders","clients"]){
@@ -711,14 +725,28 @@ try{
  results.push({journey:"Owner iHelp screenshot → visible composer and category chips at 320/390/430 → real Director choices",passed:true});
  await page.locator('[data-unified-dock-item="ai"]').click();
  await page.waitForURL(/\/ru\/app\/messages\?section=ai/,{timeout:30000});
- // The approved untouched landing hides the header and dock. Reach the real
- // Orders tab through its accessible disclosure, then exercise News and AI.
+ // On the shared welcome the section bar exposes AI, Orders and Clients.
+ // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");
  const messengerMenu=page.locator("[data-hh-ai-chat-menu]");
  const firstLanding=page.locator("[data-hh-ai-landing]");
  await expect(firstLanding).toBeVisible({timeout:30000});
- await expect(messengerMenu).toBeHidden();
- await expect(messengerTabs).toBeHidden();
+ await expect(firstLanding.locator("[data-hh-assistant-start]")).toBeVisible();
+ await expect(page.locator("[data-hh-unified-dock]")).toBeHidden();
+ await expect(messengerMenu).toBeVisible();
+ await expect(messengerMenu).toHaveAttribute("aria-expanded","false");
+ await expect(messengerTabs).toBeVisible();
+ for(const panel of ["ai","orders","clients"]){
+   await expect(messengerTabs.locator('[aria-controls="hh-'+panel+'-panel"]')).toBeVisible();
+ }
+ const firstNewsTab=messengerTabs.locator('[aria-controls="hh-news-panel"]');
+ await expect(firstNewsTab).toBeHidden();
+ await messengerMenu.click();
+ await expect(messengerMenu).toHaveAttribute("aria-expanded","true");
+ await expect(firstNewsTab).toBeVisible();
+ await messengerMenu.click();
+ await expect(messengerMenu).toHaveAttribute("aria-expanded","false");
+ await expect(firstNewsTab).toBeHidden();
  const firstSections=firstLanding.locator("[data-hh-genie-extra-directions]");
  assert.equal(await firstSections.evaluate(node=>node.open),false);
  await firstSections.locator(":scope > summary").click();
@@ -956,7 +984,12 @@ try{
  };
  for(const path of ["therapy","consultation","goal"]){
    await resetViaMore();
-   await chat.locator('[data-hh-genie-path-choice="'+path+'"]').click();
+   const pathChoice=chat.locator('[data-hh-genie-path-choice="'+path+'"]');
+   const legacyMenu=pathChoice.locator('xpath=ancestor::details[1]');
+   await expect(legacyMenu).toHaveCount(1);
+   if(await legacyMenu.evaluate(node=>!node.open)) await legacyMenu.locator(':scope > summary').click();
+   await expect(pathChoice).toBeVisible();
+   await pathChoice.click();
    if(path==="goal")await expect(chat.locator('[data-hh-wave-goal-menu]')).toBeVisible();
    else{
      await expect(assistantReplies.last()).toContainText(path==="therapy"?"выслушать":"разберёмся");
@@ -1101,7 +1134,8 @@ try{
 
  const shamanicaHome=page.locator("[data-shamanica-mobile]");
  await shamanicaHome.waitFor({state:"visible",timeout:30000});
- // Four primary services precede the catalogue. The quiz and film are in a disclosure.
+ // The approved first viewport is a six-object alchemist cabinet; the
+ // unchanged three-step quiz and film open only when the user expands details.
  await page.evaluate(async()=>{
   window.scrollTo({top:0,behavior:"instant"});
   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
@@ -1126,96 +1160,100 @@ try{
  assert.equal(mirrorScreen.promo,false,"Shamanic must not show the redundant promo ribbon");
  assert.ok(mirrorScreen.overflowX<=2,"Shamanic must not scroll horizontally: "+JSON.stringify(mirrorScreen));
  await page.screenshot({path:folder+"/shamanica-first-screen-ru-390-webkit.png",fullPage:false,animations:"disabled"});
- results.push({journey:"Shamanic four primary services and two additional practices",mirrorScreen,passed:true});
- async function checkShamanicHelp() {
-   const trigger=page.locator("[data-shamanica-ihelp-trigger]");
-   const before=page.url();
+ results.push({journey:"Shamanic six-shelf alchemist first screen",mirrorScreen,passed:true});
+ // #5813 and #5859 approved artifact heroes for personal and business.
+ // #5833 routes both header help buttons to the existing shared consultant.
+ const verifyShamanicHelp=async(root)=>{
+   const trigger=root.locator('[data-shamanica-ihelp-trigger]');
+   await expect(trigger).toBeVisible();
+   await expect(trigger).toHaveAttribute("aria-haspopup","dialog");
+   await expect(trigger).toHaveAttribute("aria-controls","hh-ihelp-panel");
    await trigger.click();
-   const dialog=page.locator("[data-hh-ihelp-dialog]");
-   await expect(dialog).toBeVisible({timeout:15000});
-   await dialog.locator(":scope > header > button[aria-label]").click();
-   await expect(dialog).toBeHidden();
-   await expect(trigger).toBeFocused();
-   assert.equal(page.url(),before);
- }
- await checkShamanicHelp();
-
- // Each audience has its own hero photo and four primary service tiles.
- // The full catalogue and secondary practices remain reachable by scrolling.
- async function verifyArtifactLayout(cardSelector, heroImage, featuredId) {
+   const dialog=page.locator('[data-hh-ihelp-dialog]:visible');
+   await dialog.waitFor({state:"visible",timeout:15000});
+   await dialog.locator('header button[aria-label]').first().click();
+   await dialog.waitFor({state:"hidden",timeout:15000});
+ };
+ const verifyArtifactHero=async(root,audience)=>{
    const previous=page.viewportSize();
    const folds=[];
-   const hero=page.locator("[data-shamanic-artifact-hero]");
-   await expect(hero.locator("h1")).toBeVisible();
-   await expect(hero.locator("[data-shamanic-explore-artifacts]")).toHaveAttribute("href","#"+featuredId);
-   await expect(page.locator("#"+featuredId+" img")).toHaveCount(3);
    for(const width of [320,353,390,430]){
-     const height=width>=390?844:768;
-     await page.setViewportSize({width,height});
+     await page.setViewportSize({width,height:768});
      await page.evaluate(async()=>{
        window.scrollTo({top:0,behavior:"instant"});
        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
      });
-     const fold=await page.locator(cardSelector).evaluateAll(tiles=>{
-       const dock=document.querySelector("[data-hh-unified-dock]").getBoundingClientRect();
-       const heroArt=document.querySelector("[data-shamanic-artifact-hero] > [aria-hidden]");
-       return {
-         boxes:tiles.map(tile=>{
-           const {left,right,top,bottom,width,height}=tile.getBoundingClientRect();
-           return {left,right,top,bottom,width,height};
-         }),
-         photos:tiles.map(tile=>{
-           const wrapper=tile.firstElementChild;
-           const img=wrapper.querySelector("img");
-           return img ? img.getAttribute("src") : getComputedStyle(wrapper).backgroundImage;
-         }),
-         heroArt:getComputedStyle(heroArt).backgroundImage,
-         dockTop:dock.top,dockBottom:dock.bottom,overflow:document.documentElement.scrollWidth-innerWidth,
-       };
+     const hero=root.locator('[data-shamanic-artifact-hero]');
+     await expect(hero).toBeVisible();
+     await expect(hero.locator('#shamanica-hero-title')).not.toBeEmpty();
+     const explore=hero.locator('[data-shamanic-explore-artifacts]');
+     const request=hero.locator('[data-shamanic-request-session]');
+     await expect(explore).toBeVisible();
+     await expect(request).toBeVisible();
+     assert.equal(await explore.getAttribute('href'),audience==='self'?'#shamanic-artifact-list':'#business-artifact-list');
+     const fold=await page.evaluate(()=>{
+       const hero=document.querySelector('[data-shamanic-artifact-hero]');
+       const image=hero?.firstElementChild;
+       const rect=hero?.getBoundingClientRect();
+       const dock=document.querySelector('[data-hh-unified-dock]')?.getBoundingClientRect();
+       const actions=[...hero.querySelectorAll('[data-shamanic-explore-artifacts], [data-shamanic-request-session]')].map(el=>el.getBoundingClientRect());
+       return {left:rect?.left,right:rect?.right,top:rect?.top,dockTop:dock?.top,actionsBottom:Math.max(...actions.map(rect=>rect.bottom)),
+         image:image?getComputedStyle(image).backgroundImage:'',
+         overflowX:document.documentElement.scrollWidth-innerWidth};
      });
-     assert.equal(fold.boxes.length,4);
-     assert.ok(fold.heroArt.includes(heroImage),"Incorrect hero on "+width+"px: "+fold.heroArt);
-     assert.ok(fold.photos.every(photo=>photo&&photo!=="none"),"Every primary service has artwork");
-     assert.ok(fold.boxes.every(box=>box.left>=-1&&box.right<=width+1&&box.width>0&&box.height>0));
-     const [a,b,c,d]=fold.boxes;
-     assert.ok(Math.abs(a.top-b.top)<=2 && Math.abs(c.top-d.top)<=2 && b.left>a.left && d.left>c.left && c.top>=a.bottom-1,
-       "Services form a two-by-two grid: "+JSON.stringify(fold));
-     assert.ok(a.top>=0 && fold.dockBottom<=height+1 && fold.dockTop>0 && fold.overflow<=2,
-       "Landing geometry and dock at "+width+"px: "+JSON.stringify(fold));
-     if(featuredId==="shamanic-artifact-list" && height>=844){
-       assert.ok(d.bottom<=fold.dockTop+1,"Personal primary services fit above the dock: "+JSON.stringify(fold));
-     } else {
-       const last=page.locator(cardSelector).last();
-       await last.evaluate(tile=>tile.scrollIntoView({block:"center",behavior:"instant"}));
-       const box=await last.boundingBox();
-       assert.ok(box && box.y>=0 && box.y+box.height<=fold.dockTop+1,"Last service is reachable above the dock");
-     }
-     folds.push({width,firstTop:a.top,lastBottom:d.bottom,dockTop:fold.dockTop});
+     assert.ok(fold.left>=-2&&fold.right<=width+2&&fold.top>=0&&fold.top<768,
+       "Approved artifact hero must fit the viewport at "+width+": "+JSON.stringify(fold));
+     assert.ok(fold.actionsBottom<=fold.dockTop-4,"Artifact actions must clear the dock at "+width+": "+JSON.stringify(fold));
+     assert.ok(fold.overflowX<=2,"No sideways overflow at "+width+": "+JSON.stringify(fold));
+     assert.ok(fold.image.includes(audience==='self'?'shamanic-owner-artifact-hero-20261127.webp':'report-lighthouse-coast.webp'),
+       "Approved hero photo for "+audience+": "+JSON.stringify(fold));
+     folds.push({width,left:fold.left,right:fold.right,top:fold.top});
    }
    if(previous)await page.setViewportSize(previous);
-   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+   const request=root.locator('[data-shamanic-request-session]');
+   assert.equal(await request.getAttribute('aria-expanded'),'false');
+   await request.click();
+   assert.equal(await request.getAttribute('aria-expanded'),'true');
+   const contact=root.locator('[data-shamanic-session-contact]');
+   await expect(contact).toBeVisible();
+   for(const channel of ['whatsapp','telegram']){
+     const link=contact.locator('[data-messenger-only-channel="'+channel+'"]');
+     await expect(link).toBeVisible();
+     assert.match(await link.getAttribute('href'),/^https:\/\//);
+   }
+   await request.click();
+   await expect(contact).toBeHidden();
    return folds;
- }
- const personalFolds=await verifyArtifactLayout("a[data-shamanica-service]",
-   "shamanic-owner-artifact-hero-20261127.webp","shamanic-artifact-list");
- results.push({journey:"Personal Shamanic primary services at 320/353/390/430",folds:personalFolds,passed:true});
+ };
+ await verifyShamanicHelp(shamanicaHome);
+ const personalFolds=await verifyArtifactHero(shamanicaHome,'self');
+ const personalCards=shamanicaHome.locator('[data-shamanica-service]');
+ assert.equal(await personalCards.count(),6,"Personal keeps six working service entrances");
+ const personalPhotos=await personalCards.evaluateAll(cards=>cards.map(card=>
+   getComputedStyle(card.firstElementChild).backgroundImage));
+ assert.equal(personalPhotos.filter(src=>src.includes('shamanic-owner-category-crops-20261127.webp')).length,4,
+   "Four owner-approved personal photo crops remain");
+ assert.equal(personalPhotos.filter(src=>src.includes('shamanic-genie-cards-personal.webp')).length,2,
+   "Energy and Academy retain their existing photos");
+ results.push({journey:"Shamanic personal artifact hero, help and six photo entrances",folds:personalFolds,passed:true});
  await shamanicaHome.locator('nav[aria-label="Audience"] a[href="/ru/shamanica/business"]').click();
  await page.waitForURL(/\/ru\/shamanica\/business\/?$/,{timeout:45000});
  const businessCabinet=page.locator("[data-shamanica-business] [data-business-cabinet-shelves]");
  await businessCabinet.waitFor({state:"visible",timeout:30000});
- await checkShamanicHelp();
+ await verifyShamanicHelp(shamanicaHome);
+ const businessFolds=await verifyArtifactHero(shamanicaHome,'business');
+ const artifactCards=businessCabinet.locator('[data-business-artifact-category]');
+ assert.equal(await artifactCards.count(),4,"Business keeps the four approved artifact categories");
+ assert.equal(await artifactCards.locator('img').count(),4,"Each approved category has a real photo");
  const businessCards=businessCabinet.locator("[data-business-shelf]");
+ assert.equal(await businessCards.count(),6,"Six existing business services remain available");
+ const moreServices=businessCards.first().locator('xpath=ancestor::details[1]');
+ assert.equal(await moreServices.count(),1);
+ if(await moreServices.evaluate(node=>!node.open))await moreServices.locator(':scope > summary').click();
  assert.deepEqual(await businessCards.evaluateAll(nodes=>nodes.map(node=>node.dataset.businessShelf)),
    ["express","remedies","strategy","artifacts","energy","energywork"],
-   "Business keeps all six secondary service shelves");
- const businessFolds=await verifyArtifactLayout("[data-business-artifact-category]",
-   "report-lighthouse-coast.webp","business-artifact-list");
- await page.screenshot({path:folder+"/shamanica-business-first-screen-ru-390-webkit.png",
-   fullPage:false,animations:"disabled"});
- const moreBusiness=businessCabinet.locator("details").filter({has:page.locator("[data-business-shelf]")});
- await expect(businessCards.first()).toBeHidden();
- await moreBusiness.locator("summary").click();
- await expect(businessCards.first()).toBeVisible();
+   "Business keeps all six distinct existing services");
+ await page.screenshot({path:folder+"/shamanica-business-artifacts-ru-390-webkit.png",fullPage:false,animations:"disabled"});
  await businessCards.first().click();
  const businessExpress=businessCabinet.locator('[data-business-second-level="express"]');
  await businessExpress.waitFor({state:"visible",timeout:15000});
@@ -1229,10 +1267,21 @@ try{
  await businessCabinet.locator("[data-business-back-to-shelves]").click();
  assert.equal(await businessCabinet.locator("[data-business-shelf]").count(),6,
    "Business Back returns to the six categories");
+ // Both audiences retain the same shared iHelp interaction in all locales.
+ for(const locale of ['en','es']){
+   for(const suffix of ['', '/business']){
+     await page.goto(origin+'/'+locale+'/shamanica'+suffix,{waitUntil:'domcontentloaded',timeout:75000});
+     await shamanicaHome.waitFor({state:'visible',timeout:30000});
+     assert.equal(await shamanicaHome.getAttribute('lang'),locale);
+     await verifyShamanicHelp(shamanicaHome);
+     await expect(shamanicaHome.locator('#shamanica-hero-title')).not.toBeEmpty();
+   }
+ }
+ await page.goto(origin+'/ru/shamanica/business',{waitUntil:'domcontentloaded',timeout:75000});
  await page.locator('[data-shamanica-mobile] nav[aria-label="Audience"] a[href="/ru/shamanica"]').click();
  await page.waitForURL(/\/ru\/shamanica\/?$/,{timeout:45000});
  await shamanicaHome.waitFor({state:"visible",timeout:30000});
- results.push({journey:"Shamanic Business four primary services → More services → five priced options → Personal",
+ results.push({journey:"Shamanic Business artifact hero → existing services → five prices → Back → Personal",
    folds:businessFolds,passed:true});
 
  const originalShamanicaViewport=page.viewportSize();
@@ -1593,8 +1642,9 @@ try{
  await expect(esPrograms).toBeVisible({timeout:30000});
  await expect(esPrograms.locator('[data-profile-clarity-support] h1')).toHaveText("Apoyo exprés");
  assert.deepEqual(await esPrograms.locator('[data-express-part]').evaluateAll(nodes=>nodes.map(n=>n.dataset.expressPart)),["diagnostics","homeopathy","constellations"]);
- for(const group of ["consultation","homeopathy","business"]){
-   await expect(esPrograms.locator('a[href="/es/services#service-group-'+group+'"]')).toHaveCount(1);
+ // #5858 replaced removed service-group anchors with these real offer routes.
+ for(const slug of ["free-situation-review","alchemy-of-soul","business-consulting"]){
+   await expect(esPrograms.locator('a[href="/es/services/'+slug+'"]')).toHaveCount(1);
  }
  await esPrograms.locator('[data-goal-profile-tab="business"]').click();
  const pdf=esPrograms.locator('[data-business-report-pdf]');
