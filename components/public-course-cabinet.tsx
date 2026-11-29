@@ -1,5 +1,6 @@
 'use client'
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpenCheck, LockKeyhole, Plus, Sparkles } from 'lucide-react'
@@ -17,28 +18,28 @@ const copy = {
     eyebrow: 'ЛИЧНЫЙ КАБИНЕТ', title: 'Мои курсы',
     description: 'Продолжайте с того места, где остановились.',
     current: 'ТЕКУЩИЙ КУРС', personal: 'Мой персональный курс',
-    stress: 'Антистресс', confidence: 'Внутренняя уверенность',
+    stress: coachCourseTitle('anti-stress-skills', 'ru'), confidence: 'Внутренняя уверенность',
     focus: 'Фокус и энергия', continue: 'Продолжить курс',
     setup: 'Продолжить настройку', review: 'Посмотреть курс',
     add: 'Добавить новый курс', addHint: 'Другой маршрут — через условия подписки',
     first: 'Начать первый курс', firstHint: 'Один курс доступен бесплатно',
     day: 'Урок', of: 'из', complete: 'Завершено', progress: 'Прогресс',
     loading: 'Загружаем ваши курсы…',
-    go: 'Начать Антистресс', signIn: 'Войдите, чтобы начать курс «ОПОРА — Антистресс»',
+    go: 'Начать Антистресс', signIn: 'Войдите, чтобы начать курс «Антистресс: ключевые навыки»',
     free: 'Первый курс бесплатно', badge: '14 дней · ваш темп',
   },
   en: {
     eyebrow: 'PRIVATE CABINET', title: 'My courses',
     description: 'Pick up right where you left off.',
     current: 'CURRENT COURSE', personal: 'My personal course',
-    stress: 'Stress Relief', confidence: 'Inner Confidence',
+    stress: coachCourseTitle('anti-stress-skills', 'en'), confidence: 'Inner Confidence',
     focus: 'Focus & Energy', continue: 'Continue course',
     setup: 'Continue setup', review: 'Review course',
     add: 'Add another course', addHint: 'Additional journeys are subject to your plan',
     first: 'Start my first course', firstHint: 'Your first course is free',
     day: 'Lesson', of: 'of', complete: 'Completed', progress: 'Progress',
     loading: 'Loading your courses…',
-    go: 'Start Stress Relief', signIn: 'Sign in to start OPORA Stress Relief',
+    go: 'Start Stress Relief', signIn: 'Sign in to start Anti-Stress: Key Skills',
     free: 'First course free', badge: '14 days · your pace',
   },
 } as const

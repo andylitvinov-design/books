@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
 import { BUSINESS_SYLLABUS, businessReportPdf, businessSessionScreenshot } from '@/lib/app/business-daybook.mjs'
 import {
@@ -109,8 +110,7 @@ const CLARITY = {
 }
 
 
-/* Express Support is the public-facing name. Keep persisted clarity IDs, routes,
-   the three-day independent workbook and all existing coaching grants unchanged. */
+/* These professional consultations are separate from the three-session coaching course. */
 const EXPRESS_PARTS = {
   en: {
     step:'SESSION', includes:'What we explore', result:'Your takeaway', details:'Explore this session',
@@ -253,10 +253,11 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     ru: { label: 'Моё пространство', clarity: 'Экспресс', goal: 'Моя цель', business: 'Мой бизнес', businessIntro: 'Найдите направление и поддержку для своего бизнеса.', businessSupport: 'Бизнес-консалтинг и поддержка', businessTools: 'Анализ и энергетическая поддержка бизнеса', businessHint: 'Выберите «Для бизнеса» на странице поддержки.' },
     es: { label: 'Mi espacio', clarity: 'Exprés', goal: 'Mi meta', business: 'Mi negocio', businessIntro: 'Encuentra dirección y apoyo para tu negocio.', businessSupport: 'Consultoría y apoyo empresarial', businessTools: 'Análisis y apoyo energético empresarial', businessHint: 'Elige «Para mi negocio» en la página de apoyo.' },
   }[selected]
+  const catalogLabel={en:'Courses',ru:'Курсы',es:'Cursos'}[selected]
   const tabs = [
-    { id: 'clarity', title: navigation.clarity, icon: Compass },
+    { id: 'clarity', title: {en:'Personal support',ru:'Персональная поддержка',es:'Apoyo personal'}[selected], icon: Compass },
     { id: 'goals', title: navigation.goal, icon: Target },
-    { id: 'business', title: navigation.business, icon: BriefcaseBusiness },
+    { id: 'business', title: {en:'Business consulting',ru:'Бизнес-консалтинг',es:'Consultoría empresarial'}[selected], icon: BriefcaseBusiness },
   ]
   const diagnostics = [
     { id: 'life', title: t.lifeWheel, detail: t.lifeWheelDetail, icon: BarChart3, href: '/' + selected + '/development-vectors' },
@@ -290,6 +291,12 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   // Signed-in course management lives only in My Page. Guest discovery remains available.
   if (accountId && !embeddedSection) return <Link href={profile+'#my-courses'} className={styles.profileInsight} prefetch={false} data-profile-my-page-courses-entry><BookOpen size={23} aria-hidden="true"/>{t.courses}<ArrowRight size={19} aria-hidden="true"/></Link>
   return <div className={styles.dashboard} data-profile-space-dashboard data-profile-space-section={section} data-my-page-embedded-program={embeddedSection || undefined}>
+    {!embeddedSection && <nav className={styles.courseCatalog} aria-label={catalogLabel} data-profile-course-catalog>
+      <h2>{catalogLabel}</h2>
+      {COACH_COURSE_IDS.map(id=><Link href={coachCourseDetailsHref(selected,id)} key={id} prefetch={false}>
+        <span>{coachCourseTitle(id,selected)}</span><ArrowRight size={16} aria-hidden="true"/>
+      </Link>)}
+    </nav>}
     {!embeddedSection && <nav className={styles.profileTabs} aria-label={navigation.label} data-goal-profile-tabs data-profile-mode-switch>
       {tabs.map(({ id, title, icon: Icon }) => <button key={id} type="button"
         className={section === id ? styles.profileTabActive : styles.profileTab}
@@ -374,7 +381,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         </article>
       })}</div>
       <ClarityStartLink locale={selected} className={styles.clarityPersonal}>
-        <span className={styles.clarityGuidancePhoto} aria-hidden="true"/><span><strong>{c.personal}</strong><small>{c.personalHint}</small></span><span className={styles.clarityPlanButton}>{c.planButton}<ArrowRight size={18} aria-hidden="true"/></span>
+        <span className={styles.clarityGuidancePhoto} aria-hidden="true"/><span><strong>{coachCourseTitle('clarity',selected)}</strong><small>{c.personalHint}</small></span><span className={styles.clarityPlanButton}>{c.planButton}<ArrowRight size={18} aria-hidden="true"/></span>
       </ClarityStartLink>
       <ExpressProgramOverview locale={selected} copy={c}/>
       {!embeddedSection && <ReikiProfileCourseCard locale={selected} />}

@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
@@ -9,6 +10,7 @@ import {TEST_KINDS,testKindCardLabel,testKindShortLabel} from '@/lib/assessments
 import {verifiedHistoryView} from '@/lib/assessments/verified-history'
 import {DISCOVERY_THEMES,freeDiscoveryEntries,themeMatches,themeProgress,themeResults,discoveryTheme,discoveryView,discoverySourceQuery} from '@/lib/app/self-discovery-themes.mjs'
 import {Activity,ArrowLeft,ArrowRight,BarChart3,BookOpen,CheckCircle2,ChevronRight,Coins,Compass,Heart,Layers,ListChecks,MessageCircle,Play,Sparkles,Users,Zap} from 'lucide-react'
+import dynamic from 'next/dynamic'
 import SelfDiscoveryPractice from './self-discovery-practice'
 import {TestDynamics} from './test-dynamics'
 import DevelopmentVectorWheel from './development-vector-wheel'
@@ -20,6 +22,8 @@ import {buildPsychPortrait} from '@/lib/assessments/psych-portrait'
 import {coverageForFocus} from '@/lib/assessments/test-explorer'
 import styles from './self-discovery.module.css'
 
+const ProgramStartLink=dynamic(()=>import('./clarity-program').then(module=>module.ProgramStartLink))
+
 const COPY={
  en:{intro:'Your independent, lifelong self-discovery programme. Explore your measurements, revisit tests and observe change.',back:'My courses',balance:'My Life Balance',axes:'My 8 Development Axes',profile:'Psychological profile & analyses',tests:'All tests',history:'Saved test attempts',dynamics:'Test dynamics',edit:'Update my ratings',date:'Measured',missing:'Not yet measured',empty:'No saved test attempts yet.',login:'Sign in to your private account',loading:'Opening your private measurements…',error:'Could not load private data. Try again.',retry:'Refresh',more:'Show more attempts',privacy:'Your data stays in your private account. This programme does not require a coach.',snapshot:'Current saved ratings only. Earlier wheel measurements are not available here yet.',analysis:'Open existing profile, interpretations and recommendations',catalog:'Explore the full existing test catalogue',all:'Open saved test history',retakeError:'Could not start this test. Try again.',unknown:'Date unavailable'},
  ru:{intro:'Самостоятельная программа самопознания без ограничения срока. Изучайте свои показатели, повторяйте тесты и наблюдайте изменения.',back:'Мои курсы',balance:'Колесо жизненного баланса',axes:'Мои восемь осей развития',profile:'Психологический портрет и аналитика',tests:'Все тесты',history:'Сохранённые прохождения',dynamics:'Динамика тестов',edit:'Обновить мои оценки',date:'Дата измерения',missing:'Ещё не измерено',empty:'Пока нет сохранённых прохождений.',login:'Войти в личный кабинет',loading:'Открываем ваши личные измерения…',error:'Не удалось загрузить личные данные. Повторите попытку.',retry:'Обновить',more:'Показать ещё прохождения',privacy:'Данные остаются в вашем личном кабинете. Коуч для этой программы не нужен.',snapshot:'Здесь показаны текущие сохранённые оценки. Предыдущие измерения колёс пока недоступны.',analysis:'Открыть существующий портрет, интерпретации и рекомендации',catalog:'Открыть весь существующий каталог тестов',all:'Открыть историю тестов',retakeError:'Не удалось начать тест. Повторите попытку.',unknown:'Дата неизвестна'},
@@ -27,7 +31,6 @@ const COPY={
 }
 const DASH={
   "en": {
-    "title": "Self Discovery",
     "course": "Free programme · Themes, tests and practice",
     "motto": "Discover yourself, step by step",
     "choose": "Choose a theme",
@@ -64,7 +67,6 @@ const DASH={
     "min": "min"
   },
   "ru": {
-    "title": "Курс самопознания",
     "course": "Бесплатная программа · Темы, тесты и практика",
     "motto": "Познай себя шаг за шагом",
     "choose": "Выбрать тему",
@@ -101,7 +103,6 @@ const DASH={
     "min": "мин"
   },
   "es": {
-    "title": "Curso de autoconocimiento",
     "course": "Programa gratuito · Temas, pruebas y práctica",
     "motto": "Conócete paso a paso",
     "choose": "Elegir un tema",
@@ -200,15 +201,15 @@ export default function SelfDiscovery({locale='en',initialTheme='love',initialVi
  function retakeKey(id){return free.find(e=>e.definition?.id===id)?.key}
  const task=(name,Icon,label,hint,status)=> <button type="button" className={styles.task+(name==='tests'?' '+styles.nextAction:'')} aria-expanded={view===name} onClick={()=>openView(name)}><span className={styles.taskIcon}><Icon size={26} aria-hidden="true"/></span><span className={styles.taskText}><strong>{label}</strong><small>{hint}</small></span>{status&&<span className={styles.status}>{status}</span>}<ChevronRight size={21} aria-hidden="true"/></button>
  return <main className={styles.page} data-cabinet-theme="daybook" data-self-discovery>
-  <div className={styles.mast}><Link href={root+'/course?view=courses'} prefetch={false}><ArrowLeft size={23} aria-hidden="true"/>{t.back}</Link><button className={styles.help} type="button" aria-label={d.help} aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={19} aria-hidden="true"/>iHelp</button></div>
-  <header className={styles.hero}><span className={styles.kicker}>SELF DISCOVERY</span><h1>{d.title}</h1><p>{d.course}</p><span className={styles.motto}><Sparkles size={16} aria-hidden="true"/>{d.motto}</span></header>
+  <div className={styles.mast}><Link href={'/'+locale+'/my-page#my-courses'} prefetch={false}><ArrowLeft size={23} aria-hidden="true"/>{t.back}</Link><button className={styles.help} type="button" aria-label={d.help} aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={19} aria-hidden="true"/>iHelp</button></div>
+  <header className={styles.hero}><h1>{coachCourseTitle('self-discovery',locale)}</h1><p>{d.course}</p><span className={styles.motto}><Sparkles size={16} aria-hidden="true"/>{d.motto}</span></header>
   <button type="button" className={styles.choose} aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}><span className={styles.choosePhoto} aria-hidden="true"/><span className={styles.chooseText}><strong>{d.choose}</strong><small>{d.hint}</small></span><ChevronRight size={26} aria-hidden="true"/></button>
   <nav className={styles.nav} aria-label={d.choose}>{DISCOVERY_THEMES.slice(0,5).map(item=>{const Icon=ICONS[item.id];const n=themeProgress(free,verified,item.id);return <button type="button" key={item.id} aria-pressed={theme.id===item.id} onClick={()=>choose(item.id)}><Icon size={21} aria-hidden="true"/>{item.label[locale]}{state.phase==='ready'&&<small>{n.done}/{n.total}</small>}</button>})}</nav>
   {expanded&&<div className={styles.allThemes}>{DISCOVERY_THEMES.map(item=><button type="button" key={item.id} aria-pressed={theme.id===item.id} onClick={()=>{choose(item.id);setExpanded(false)}}>{item.title[locale]}</button>)}</div>}
 
   {state.phase!=='ready'?<section className={styles.panel} aria-live="polite">
    <p>{state.phase==='guest'?t.login:state.phase==='error'?t.error:t.loading}</p>
-   {state.phase==='guest'?<Link className={styles.action} href={root+'/portrait'}>{t.login}</Link>:state.phase==='error'?<button className={styles.action} onClick={()=>void load()}>{t.retry}</button>:null}
+   {state.phase==='guest'?<ProgramStartLink className={styles.action} locale={locale} program="self-discovery">{t.login}</ProgramStartLink>:state.phase==='error'?<button className={styles.action} onClick={()=>void load()}>{t.retry}</button>:null}
   </section>:<>
    <section className={styles.panel+' '+styles.overviewCard} data-course-standard="golden-v4"><section className={styles.banner}><small>{d.theme} · {theme.label[locale]}</small><h2>{theme.title[locale]}</h2>{state.phase==='ready'&&<div className={styles.progressRow}><progress aria-label={d.complete} max={Math.max(1,counts.total)} value={counts.done}/><strong>{counts.done}/{counts.total}</strong></div>}</section>
     <div className={styles.tasks}>{task('tests',ListChecks,d.test,d.testHint,counts.done+'/'+counts.total)}

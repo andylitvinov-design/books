@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpenCheck, Check, ChevronDown, Crown, HeartHandshake, Leaf, LockKeyhole, Play, Plus, Sparkles, Star, X } from 'lucide-react'
 import { GROWTH_GOALS, COURSE_TOPICS } from '@/lib/inner-growth/course-model'
+import {courseProgramFromTopics} from '@/lib/inner-growth/course-programs'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import { COURSE_PLANS } from '@/lib/inner-growth/course-plans'
 import { canStartCheckout, PURCHASABLE_PLAN_KEYS } from '@/lib/billing/public-plan'
 import { useSubscription } from './subscription-access'
@@ -54,6 +56,7 @@ const copy={
 function topicName(course,language){
   const preset=getCoursePreset(course.presetId)
   if(preset) return preset.title[language]
+  if(courseProgramFromTopics(course.focusTags)?.id==='stress')return coachCourseTitle('anti-stress-skills',language)
   if(typeof course.title==='string'&&course.title.trim())return course.title
   const byTag=COURSE_TOPICS.find(topic=>course.focusTags?.includes(topic.id))
   const byGoal=GROWTH_GOALS[course.goals?.[0]]
