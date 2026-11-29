@@ -199,3 +199,85 @@ test('profile v3 outer and inner use real question order, persistent priority an
   assert.equal(skipped.rows.some(r=>r.id.endsWith(':desired')),false);
  }
 });
+
+test('G1 progress counts its fifteen course fields independently of the session opening',async()=>{
+ const {thematicScenarioVersion,sessionBlueprint}=await import('../lib/coaching/session-blueprint.mjs')
+ const {coachCourseProtocolSchema}=await import('../lib/coaching/coach-course-protocol-schema.mjs')
+ const courseId='goal_result'
+ const scenarioVersion=thematicScenarioVersion(courseId)
+ assert.ok(scenarioVersion)
+ const expected=[
+  ['G1.focus','G1.session_intent'],
+  ['G1.baseline','G1.baseline_evidence'],
+  ['G1.life_area','G1.inner_vector','G1.need'],
+  ['G1.goal_statement','G1.success_criterion','G1.horizon'],
+  ['G1.controllable_scope','G1.action','G1.action_due'],
+  ['G1.reviewed_summary','G1.goal_status']
+ ]
+ const completedOpening=openingStagePosition({
+  completed:true,
+  checkmarks:Object.fromEntries(keys.map(key=>[key,true])),
+  answers:Object.fromEntries(keys.map(key=>[key,{quote:'opening answer'}]))
+ })
+ for(const locale of ['ru','en','es']){
+  const {checkpoints}=coachCourseProtocolSchema(courseId,locale,{scenarioVersion})
+  const blueprint=sessionBlueprint(courseId,locale,{expanded:true})
+  const empty=checkpoints.map(field=>({...field,status:'not_explored',quote:''}))
+  const context={mode:'course',courseId,locale}
+  const duringOpening=groupedSessionPosition(completedOpening,courseStagePosition(empty,{allowProvisional:false}),{...context,openingActive:true})
+  assert.deepEqual(duringOpening.rows.map(group=>group.coreChildren.map(row=>row.id)),expected)
+  assert.deepEqual(duringOpening.rows.map(group=>group.label),blueprint.stages.map(stage=>stage.label))
+  assert.deepEqual(duringOpening.rows.map(group=>group.total),[2,2,3,3,3,2])
+  assert.ok(duringOpening.rows.every(group=>group.recorded===0&&group.confirmed===0))
+  assert.equal(duringOpening.step,1)
+  const rows=empty.map(field=>{
+   if(field.id==='G1.focus')return {...field,status:'confirmed',quote:'My topic'}
+   if(field.id==='G1.baseline')return {...field,status:'needs_confirmation',quote:'My example'}
+   return field
+  })
+  const live=groupedSessionPosition(completedOpening,courseStagePosition(rows,{promptId:'G1.goal_statement'}),context)
+  assert.equal(live.rows[0].recorded,1);assert.equal(live.rows[0].confirmed,1)
+  assert.equal(live.rows[1].recorded,1);assert.equal(live.rows[1].confirmed,0)
+  assert.equal(live.rows.find(group=>group.active)?.id,'insight')
+ }
+})
+
+test('G1 reconstructs a skip only at the exact post-opening question and keeps subsequent revisions ordered',async()=>{
+ const {thematicScenarioVersion,THEMATIC_TRANSCRIPT_REVIEW_VERSION:version}=await import('../lib/coaching/session-blueprint.mjs')
+ const {coachCourseProtocolRows,coachCourseProtocolSchema,normalizeCoachCourseFieldReview}=await import('../lib/coaching/coach-course-protocol-schema.mjs')
+ const {checkpointConfirmation,checkpointQuestionMatches,checkpointConfirmationMatches}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ const {protocolAnswerClass}=await import('../lib/coaching/coach-protocol-validation-gate.mjs')
+ const courseSessionId='goal_result',scenarioVersion=thematicScenarioVersion(courseSessionId)
+ for(const [locale,skip,yes] of [['en','Skip this question','Yes'],['ru','Не хочу отвечать','Да'],['es','Prefiero no responder','Sí']]){
+  const fields=coachCourseProtocolSchema(courseSessionId,locale,{scenarioVersion}).checkpoints,field=fields[0]
+  const assistant=content=>({role:'assistant',content}),client=content=>({role:'user',content})
+  const reply=assistant('OK'),finalAnswer='A useful step',prompt=assistant(field.question)
+  const existing={version,courseSessionId,events:[]}
+  const build=(turns,afterIndex=-1,prior=existing)=>boundTranscriptReview({courseId:courseSessionId,reviewVersion:version,
+   existing:prior,turns,fields,afterIndex,matchQuestion:(f,q)=>checkpointQuestionMatches(f,locale,q),
+   matchEcho:(f,q,a,e)=>checkpointConfirmationMatches(f,q,a,locale,e),answerClass:protocolAnswerClass,normalize:normalizeCoachCourseFieldReview})
+  const first=[prompt,client(skip),reply]
+  const review=build(first)
+  assert.deepEqual(review.events.map(e=>e.status),['skipped_by_client'])
+  const pending=coachCourseProtocolRows(courseSessionId,first.slice(0,2),null,locale,{scenarioVersion})[0]
+  assert.equal(pending.status,'not_explored')
+  assert.equal(courseCapturedRows([pending],first.slice(0,2),()=>true)[0].status,'not_explored')
+  const row=coachCourseProtocolRows(courseSessionId,first,review,locale,{scenarioVersion})[0]
+  assert.equal(row.status,'skipped_by_client');assert.equal(row.quote,'');assert.deepEqual(coachEvidenceMarks(row),{recorded:false,verified:false})
+  for(const [turns,after] of [[first,1],[first.slice(0,2),-1],[[assistant('Different question?'),client(skip),reply],-1],
+   [[{...prompt,interrupted:true},client(skip),reply],-1],[[prompt,{...client(skip),interim:true},reply],-1],[[prompt,{...client(skip),unanswered:true},reply],-1]]){
+   assert.deepEqual(build(turns,after).events,[])
+  }
+  assert.throws(()=>normalizeCoachCourseFieldReview({...review,events:[{...review.events[0],fieldId:fields[1].id}]},courseSessionId,first))
+  const correction=[...first,prompt,client(finalAnswer),assistant(checkpointConfirmation(prompt.content,finalAnswer,locale)),client(yes),reply]
+  const corrected=build(correction,-1,review)
+  assert.deepEqual(corrected.events.map(e=>e.status),['skipped_by_client','confirmed'])
+  assert.equal(coachCourseProtocolRows(courseSessionId,correction,corrected,locale,{scenarioVersion})[0].quote,finalAnswer)
+  assert.deepEqual(build(correction,-1,corrected),corrected)
+  const skippedAgain=[...correction,...first]
+  const latest=build(skippedAgain,-1,corrected)
+  assert.equal(latest.events.at(-1).status,'skipped_by_client')
+  assert.equal(coachCourseProtocolRows(courseSessionId,skippedAgain,latest,locale,{scenarioVersion})[0].quote,'')
+  assert.throws(()=>normalizeCoachCourseFieldReview({...latest,events:latest.events.toReversed().map((e,i)=>({...e,revision:i+1}))},courseSessionId,skippedAgain))
+ }
+})
