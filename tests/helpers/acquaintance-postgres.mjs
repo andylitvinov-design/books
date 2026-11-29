@@ -29,6 +29,18 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active'),($2,'active','active')", [first.id, second.id])
   t.after(closeDatabase)
   const grant = (owner, expectedRevision, values) => updateClientMemoryConsent(config, owner, { expectedRevision, values, operationId: randomUUID() })
+
+  async function revokeDuringVoiceReservation(owner, entry, providerEnv) {
+    let connections = 0
+    const request = { action:'voice_open', encounterId:entry.id, revision:entry.revision, operationId:randomUUID() }
+    const transport = {
+      env:providerEnv, country:'CA',
+      reserveModelCall:()=>grant(owner, 0, {memory_enabled:false}),
+      connectGemini:()=>{ connections++; throw new Error('unexpected provider connection') },
+    }
+    await assert.rejects(encounter.openMyCoachAcquaintanceVoice(config, owner, request, transport), {status:403})
+    assert.equal(connections, 0)
+  }
   const allow = { memory_enabled: true, sensitive_enabled: true, third_party_inference_enabled: true }
   const read = owner => encounter.readMyCoachAcquaintance(config, owner, env)
   const policyVersion = encounter.myCoachAcquaintanceAvailability(env).policy.version
@@ -161,7 +173,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal((await review(owner, draft, ['preferred_name'], 'confirm', confirmId)).profileRevision, confirmed.profileRevision)
     await assertNoGlobalGrants()
 
-    await grant(owner, 0, {memory_enabled:false})
+    await revokeDuringVoiceReservation(owner, confirmed.encounter, env)
     const revoked = await read(owner)
     assert.equal(revoked.memoryChoiceRecorded, true)
     assert.equal(revoked.ownerProfileEditable, false)
@@ -280,6 +292,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.doesNotMatch(voicedLines.at(-1).text,/Violet|Private film archive/)
     const saved=await review(owner,next,['preferred_name'],'confirm')
     assert.equal(saved.profile.find(x=>x.id==='preferred_name').value,'Violet')
+    await revokeDuringVoiceReservation(owner, saved.encounter, unpaid)
   })
   await t.test('declining private third-party inference preserves a first-party answer when private storage is authorized',async()=>{
     const owner=actor()
