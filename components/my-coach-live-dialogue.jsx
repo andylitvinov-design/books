@@ -2556,6 +2556,13 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
        typeof step.paused!=='boolean'||typeof step.completed!=='boolean'||
        (q!==null&&(!q||typeof q.id!=='string'||typeof q.fieldId!=='string'||typeof q.text!=='string'||
        !['answer','confirm'].includes(q.kind))))throw Error('COURSE_GATE_READBACK')
+    if(step.volunteeredAnswer!==undefined){
+      const {quote,sourceTurnIndex}=step.volunteeredAnswer||{}
+      const source=protocol.turns[sourceTurnIndex]
+      if(q?.kind!=='answer'||typeof quote!=='string'||quote.length<3||quote.length>300||
+         !Number.isInteger(sourceTurnIndex)||sourceTurnIndex<0||sourceTurnIndex>=q.turnIndex||
+         source?.role!=='user'||source.unanswered===true||!source.content.includes(quote))throw Error('COURSE_GATE_READBACK')
+    }
     const review=normalizeCoachCourseFieldReview(step.review,protocol.courseSessionId,protocol.turns)
     if(!coachExpandedGateReadbackMatches(protocol.courseSessionId,protocol.locale,protocol.turns,{...step,review}))throw Error('COURSE_GATE_READBACK')
     if((step.scenarioVersion||step.crossCoach||step.activeCoachId)&&(!getCoachPersona(step.activeCoachId)||(step.crossCoach===true&&(!step.resumeText||step.paused))))throw Error('COURSE_GATE_READBACK')
@@ -3508,6 +3515,15 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
             {courseResumeRequired?<section data-coach-resume-consent><p style={{whiteSpace:'pre-wrap'}}>{courseGate.step.resumeText}</p><button type="button" disabled={courseGateBusy||!courseGateEnabled||paused} onClick={()=>void runCourseGate('course-gate-continue')}>{({ru:'Да, продолжить эту сессию',en:'Yes, continue this session',es:'Sí, continuar esta sesión'})[lang]}</button></section>:courseGate.step.prompt&&!courseGate.step.paused?<form onSubmit={event=>{event.preventDefault();const q=courseGateRef.current?.step.prompt
               if(q&&courseGateAnswer.trim())void runCourseGate('course-gate-answer',{promptId:q.id,content:courseGateAnswer.trim()})}}>
               <label><span>{courseGate.step.prompt.text}</span><textarea rows={2} maxLength={900} value={courseGateAnswer} disabled={courseGateBusy||!courseGateEnabled||paused} onChange={event=>setCourseGateAnswer(event.target.value)}/></label>
+              {courseGate.step.volunteeredAnswer&&<div data-coach-volunteered-answer>
+                <p>{({ru:'Вы уже сказали',en:'You already said',es:'Ya dijiste'})[lang]} · <q>{courseGate.step.volunteeredAnswer.quote}</q></p>
+                <button type="button" disabled={courseGateBusy||!courseGateEnabled||paused||Boolean(courseGateAnswer.trim())}
+                  onClick={()=>{const step=courseGateRef.current?.step
+                    if(step?.prompt?.kind==='answer'&&step.volunteeredAnswer)
+                      void runCourseGate('course-gate-answer',{promptId:step.prompt.id,content:step.volunteeredAnswer.quote})}}>
+                  {({ru:'Использовать этот ответ',en:'Use this answer',es:'Usar esta respuesta'})[lang]}
+                </button>
+              </div>}
               <button type="submit" disabled={!courseGateAnswer.trim()||courseGateBusy||!courseGateEnabled||paused}>{t.send}</button>
               <MyCoachCourseGateVoice prompt={courseGate.step.prompt} locale={conversationLang}
                 waiting={courseGateBusy}

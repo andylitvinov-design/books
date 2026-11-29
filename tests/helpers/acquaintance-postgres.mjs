@@ -128,7 +128,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
       assert.equal(result.draft.recoveryDecision,undefined)
       if(!profile){
         const q=result.draft.courseGateStep.prompt
-        const reply={action:'course-gate-answer',id,revision:2,consent:true,requestId:randomUUID(),promptId:q.id,content:'work'}
+        const reply={action:'course-gate-answer',id,revision:2,consent:true,requestId:randomUUID(),promptId:q.id,content:'Work keeps me busy; Desired result / goal: I want more free time'}
         await assert.rejects(step(config,owner,reply),{code:'COACH_RECOVERY_REQUIRED'})
         const advanced=await step(config,owner,reply,{headers})
         assert.equal(advanced.draft.revision,3)
@@ -142,7 +142,16 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         const continuedHeaders=headersFor(scope,await readDirectCoachDraftDecision(config,owner,scope))
         const next={...reply,revision:resumed.draft.revision,requestId:randomUUID(),promptId:pending.id,content:'yes'}
         await assert.rejects(step(config,owner,next,{headers}),{code:'COACH_RECOVERY_REQUIRED'})
-        assert.equal((await step(config,owner,next,{headers:continuedHeaders})).draft.revision,5)
+        const accepted=await step(config,owner,next,{headers:continuedHeaders})
+        assert.equal(accepted.draft.revision,5)
+        const proposed=accepted.draft.courseGateStep.volunteeredAnswer
+        assert.equal(proposed.quote,'I want more free time')
+        assert.equal(accepted.draft.protocol.turns[proposed.sourceTurnIndex].content,reply.content)
+        assert.equal(accepted.draft.courseGateStep.acceptedCount,1)
+        const repeated=await step(config,owner,{...next,revision:5,requestId:randomUUID(),
+          promptId:accepted.draft.courseGateStep.prompt.id,content:proposed.quote},{headers:continuedHeaders})
+        assert.equal(repeated.draft.courseGateStep.prompt.kind,'confirm')
+        assert.equal(repeated.draft.courseGateStep.acceptedCount,1)
       }else{
         const legacyId=randomUUID()
         await saveCoachDraft(config,owner,{...draft,value:{...draft.value,protocol:{...protocol,id:legacyId}}})

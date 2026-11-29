@@ -1206,3 +1206,53 @@ for(const {id:personaId} of recoveryPersonas)for(const locale of recoveryLocales
   assert.equal(qaRecoveryDuration(before,mutate(x=>{delete x.durationSeconds})),false)
  })
 }
+
+test('one thematic answer queues distinct volunteered topics and each still needs its own confirmation',()=>{
+ const locale='en',personaId='mira',course='life_direction',version=thematicScenarioVersion(course)
+ const openingTurns=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
+ const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({turns:openingTurns,locale,personaId}))
+ const schema=coachCourseProtocolSchema(course,locale,{scenarioVersion:version})
+ const byId=id=>schema.checkpoints.find(row=>row.id===id)
+ const wishes='I hope to find a calmer job',direction='I want to explore a move into teaching'
+ const compound='I work long days; '+byId('wishes').label+': '+wishes+'; '+byId('direction').label+': '+direction
+ let value={courseSessionId:course,revision:1,protocol:{...sample(),personaId,locale,courseSessionId:course,
+  courseScenarioVersion:version,turnLayout:'chronological',opening,
+  turns:openingTurns.map(content=>({role:'user',content}))}}
+ const step=(action,extra={})=>{
+  const input={action,id:value.protocol.id,revision:value.revision,consent:true,
+    requestId:'00000000-0000-4000-8000-'+String(value.revision).padStart(12,'0'),...extra}
+  const result=coachCourseGateTransition(value,input,'2026-11-26T18:12:00.000Z')
+  value={...value,...result,revision:value.revision+1}
+  return coachCourseGateView(value)
+ }
+ let view=step('course-gate-start')
+ const answer=content=>step('course-gate-answer',{promptId:view.prompt.id,content})
+ view=answer(compound)
+ assert.equal(view.acceptedCount,0)
+ view=answer('yes')
+ assert.equal(view.prompt.fieldId,'wishes')
+ assert.equal(view.volunteeredAnswer.quote,wishes)
+ assert.equal(value.protocol.turns[view.volunteeredAnswer.sourceTurnIndex].content,compound)
+ assert.equal(view.acceptedCount,1)
+ view=answer(wishes)
+ assert.equal(view.prompt.kind,'confirm')
+ assert.equal(view.acceptedCount,1)
+ view=answer('yes')
+ assert.equal(view.acceptedCount,2)
+ assert.equal(view.prompt.fieldId,'direction')
+ assert.equal(view.volunteeredAnswer.quote,direction)
+})
+
+test('volunteered topic parsing keeps literal multilingual clauses and discards conflicts',async()=>{
+ const {checkpointVolunteeredAnswers}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ for(const [locale,id,quote] of [['ru','direction','Хочу перейти в преподавание'],['es','direction','Quiero explorar un empleo en docencia']]){
+  const fields=coachCourseProtocolSchema('life_direction',locale).checkpoints
+  const label=fields.find(row=>row.id===id).label
+  assert.deepEqual(checkpointVolunteeredAnswers(fields,label+': '+quote),[{fieldId:id,quote}])
+  assert.deepEqual(checkpointVolunteeredAnswers(fields,label+': '+quote+'; '+label+': Different direction'),[])
+ }
+ const business=coachCourseProtocolSchema('business_strategy','en').checkpoints
+ assert.deepEqual(checkpointVolunteeredAnswers(business,'We have two clients. Strategic options: Add a service. Goal and success criteria: Reach four clients.'),[
+  {fieldId:'strategic_options',quote:'Add a service.'},{fieldId:'goal_success',quote:'Reach four clients.'},
+ ])
+})
