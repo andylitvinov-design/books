@@ -51,6 +51,7 @@ const COPY={
   "loadError": "Could not read all saved progress. Retry.",
   "privacy": "Your reflections are private and do not mark an AI session complete. These practices are not medical diagnosis or treatment.",
   "back": "Back to Profile",
+  "backToCourses": "Back to courses",
   "goals": "My Goal",
   "coach": "Choose an AI coach",
   "coachHint": "Planned session: 20 min. This opens the existing coach selection; it does not reserve a free session.",
@@ -84,6 +85,7 @@ const COPY={
   "loadError": "Не удалось прочитать весь прогресс. Повторите попытку.",
   "privacy": "Записи приватны и не означают завершения ИИ-сессии. Практики не заменяют медицинскую диагностику и лечение.",
   "back": "В профиль",
+  "backToCourses": "К списку курсов",
   "goals": "Моя цель",
   "coach": "Выбрать ИИ-коуча",
   "coachHint": "Плановая сессия: 20 мин. Открывается существующий выбор коуча; бесплатная сессия не резервируется.",
@@ -117,6 +119,7 @@ const COPY={
   "loadError": "No se pudo leer todo el progreso. Reintenta.",
   "privacy": "Las notas son privadas y no completan una sesión de IA. Las prácticas no sustituyen el diagnóstico ni el tratamiento médico.",
   "back": "Volver al perfil",
+  "backToCourses": "Volver a los cursos",
   "goals": "Mi meta",
   "coach": "Elegir un coach de IA",
   "coachHint": "Sesión prevista: 20 min. Abre la selección de coach; no reserva una sesión gratuita.",
@@ -173,7 +176,7 @@ export function ProgramStartLink({locale='en',program,className,children}){
 export function ClarityDetails({locale='en'}){
  const lang=clarityLocale(locale),t=COPY[lang]
  return <main className={css.shell} data-clarity-program-details>
-  <Link href={'/'+lang+'/my-coach/programs'} className={css.back}>{t.back}</Link>
+  <Link href={'/'+lang+'/my-coach/programs'} className={css.back}>{t.backToCourses}</Link>
   <header className={css.hero}><span>{t.details}</span><h1>{t.title}</h1><p>{t.intro}</p><ClarityStartButton locale={lang}/></header>
   <p className={css.terms}>{t.terms}</p>
   {CLARITY_SYLLABUS[lang].map(([title,description],index)=><article className={css.card} key={title}><span className={css.eyebrow}>{t.day} {index+1} · {t.free}</span><h2>{title}</h2><p>{description}</p></article>)}

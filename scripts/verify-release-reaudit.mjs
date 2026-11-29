@@ -778,6 +778,9 @@ async function exercise(engine, browserType, width) {
           }
           await expect(cspPage.locator('[data-my-page-public-fallback="guest"] [data-my-page-google]')).toBeVisible();
           await expect(cspPage.locator('[data-my-page-private-feed]')).toHaveCount(0);
+          const courseCatalog = cspPage.locator('[data-my-page-course-catalog]');
+          await expect(courseCatalog).toBeVisible();
+          await expect(courseCatalog).toHaveAttribute('href', '/en/my-coach/programs');
           const discover = cspPage.locator('[data-my-page-discover]');
           await expect(discover).toHaveAttribute('href', '/en/app/portrait');
           await discover.click();
