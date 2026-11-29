@@ -153,3 +153,17 @@ test('acquaintance profile permission is default-on for all My Coach personas',a
 
  assert.match(domain,/owner confirmed acquaintance profile is available to their other AI coaches by default/)
 })
+
+test('My Page renders the shared topic coverage and continues through the introduction S00 route',async()=>{
+ const profile=await read('components/app/my-page-acquaintance-profile.jsx')
+ const page=await read('app/[locale]/coaching/sessions/page.jsx')
+ const discovery=await read('components/public-coaching-discovery.jsx')
+ const runtime=await read('components/my-coach-live-dialogue.jsx')
+ assert.match(profile,/data-acquaintance-topic-coverage/)
+ assert.match(profile,/data\?\.topicCoverage/)
+ assert.match(profile,/href=\{data\.continuation\.href\}/)
+ assert.match(page,/query\?\.acquaintance==='continue'/)
+ assert.match(discovery,/continueAcquaintance=\{personaSelection\?\.continueAcquaintance\}/)
+ assert.match(runtime,/offerFreshSession\(COACH_ACQUAINTANCE_ID,\{requireContinue:true\}\)/)
+ assert.match(runtime,/requireContinue&&\(!result\.recovery\.modes\.includes\('continue'\)/)
+})

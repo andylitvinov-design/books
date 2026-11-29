@@ -163,3 +163,20 @@ test('a fresh structured S00 grant is usable only for the exact allocated protoc
   assert.throws(()=>direct.requireDirectCoachRecovery({...scope,protocolId},proof,context),/COACH_RECOVERY_REQUIRED/)
  }
 })
+
+test('My Page introduction intent refuses a preview for a finished or replaced meeting',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
+ const owner='active-owner',states=[]
+ const context={protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+  freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},
+  personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
+  setFreshRecovery:value=>{context.freshRecovery=value;states.push(value.status)},
+  appFetch:async()=>({recovery:{proof:'expired-encounter-proof',modes:['continue','restart'],remainingSeconds:0}}),
+  enterCoachingFromGreeting:()=>assert.fail('Navigation may prepare S00 but cannot start any encounter'),
+ }
+ runInNewContext(functions+'\nObject.assign(globalThis,{offerFreshSession})',context)
+ context.offerFreshSession('acquaintance',{requireContinue:true})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(states,['loading','error'])
+})

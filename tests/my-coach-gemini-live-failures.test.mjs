@@ -500,7 +500,7 @@ test('greeting navigation cancels old audio before switching and never starts Li
  assert.ok(gate.includes('onTouchCancel')&&gate.includes('onTouchEnd')&&gate.includes('onClickCapture'))
  assert.ok(load('components/my-coach-greeting-gate.module.css').includes('touch-action:pan-y pinch-zoom'))
  const discovery=load('components/public-coaching-discovery.jsx')
- assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||'general')+':'+(personaSelection?.courseRunId||'unbound')}"))
+ assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||'unbound')}"))
  assert.ok(discovery.includes('clarityDay={personaSelection?.clarityDay}'))
 })
 

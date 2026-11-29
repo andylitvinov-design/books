@@ -5,7 +5,7 @@ import {ChevronRight, MessagesSquare} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {acquaintanceScenario} from '@/lib/coaching/coach-acquaintance.mjs'
 import {ACQUAINTANCE_V5_SCENARIO_VERSION} from '@/lib/coaching/acquaintance-v5-scenario.mjs'
-import {getCoachPersona,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
+import {getCoachPersona} from '@/lib/coaching/persona-registry.mjs'
 import MyPageAcquaintanceReview from './my-page-acquaintance-review'
 import AcquaintanceProtocol from '../my-coach-acquaintance-protocol'
 import styles from './my-page-client-profile.module.css'
@@ -37,6 +37,14 @@ const copy = {
     disable: 'Desactivar el guardado de respuestas', permissions: 'Ajustes del perfil y de la memoria de IA', aiPermissions: 'Permisos permanentes para la memoria de IA', memory: 'Guardar los datos aprobados en la memoria cifrada de mi cuenta', sensitive: 'Incluir los detalles personales y emocionales que apruebe', external: 'Permitir el procesamiento externo por IA de los datos aprobados. Los encuentros usan Google Gemini Live.', saveConsent: 'Guardar permisos', clear: 'Eliminar el perfil de presentación', confirmClear: 'Eliminar definitivamente mi perfil de presentación y el historial de encuentros', confirmRemove: 'Confirmar eliminación',
   },
 }
+const progressCopy={
+ en:{title:'Confirmed topics',continue:'Continue introduction',unavailable:'Voice continuation is currently unavailable.',
+  status:{confirmed:'Confirmed',pending:'Awaiting confirmation',partial:'Partially answered',awaiting_answer:'Awaiting answer',skipped:'Skipped',private:'Hidden or removed',unknown:'Open'}},
+ ru:{title:'Подтверждённые темы',continue:'Продолжить знакомство',unavailable:'Голосовое продолжение сейчас недоступно.',
+  status:{confirmed:'Подтверждено',pending:'Ожидает подтверждения',partial:'Частично отвечено',awaiting_answer:'Ожидает ответа',skipped:'Пропущено',private:'Скрыто или удалено',unknown:'Открыто'}},
+ es:{title:'Temas confirmados',continue:'Continuar la presentación',unavailable:'La continuación por voz no está disponible.',
+  status:{confirmed:'Confirmado',pending:'Pendiente de confirmación',partial:'Respuesta parcial',awaiting_answer:'Pendiente de respuesta',skipped:'Omitido',private:'Oculto o eliminado',unknown:'Abierto'}},
+}
 const consentLabels = {memory_enabled:'memory', sensitive_enabled:'sensitive', third_party_inference_enabled:'external'}
 const preferences = new Set(['conversation_style', 'boundaries', 'expectations'])
 
@@ -53,7 +61,7 @@ export default function MyPageAcquaintanceProfile({accountId, locale}) {
 }
 
 function Editor({accountId, lang}) {
-  const t = copy[lang], scenario = acquaintanceScenario(lang)
+  const t = copy[lang], progress=progressCopy[lang], scenario = acquaintanceScenario(lang)
   const [data, setData] = useState(null), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [attempt, setAttempt] = useState(0), [busy, setBusy] = useState(false), [consent, setConsent] = useState({})
   const [edit, setEdit] = useState(null), [removing, setRemoving] = useState(false), [deleting, setDeleting] = useState(false)
@@ -97,6 +105,7 @@ function Editor({accountId, lang}) {
   const legacyFields=new Set(groupIds.flat())
   v5.stages.forEach((stage,index)=>groupIds[index].push(...stage.fields.filter(id=>!legacyFields.has(id))))
   v5Questions.forEach(q=>questions.set(q.field,q.label))
+  const coverage=(data?.topicCoverage||[]).filter(row=>Object.hasOwn(progress.status,row.status)&&questions.has(row.field))
   const missing = v5Questions.filter(question=>!fields.has(question.field))
   const adding = Boolean(edit && !fields.has(edit.id))
   const consentChanged = data && Object.keys(consentLabels).some(key=>consent[key]!==data.memoryConsent[key])
@@ -105,6 +114,13 @@ function Editor({accountId, lang}) {
     {notice && <p role="status">{t[notice]}</p>}
     {!data && !error && <p role="status">{t.loading}</p>}
     {data && <>
+      {coverage.length>0&&<details data-acquaintance-topic-coverage>
+        <summary>{progress.title} · {coverage.filter(row=>row.status==='confirmed').length}/{coverage.length}</summary>
+        <ul>{coverage.map(row=><li key={row.id}>{questions.get(row.field)} · {progress.status[row.status]}</li>)}</ul>
+      </details>}
+      {data.pendingQuestion&&<p data-acquaintance-pending-question>{data.pendingQuestion}</p>}
+      {data.continuation?<a className={styles.secondary} href={data.continuation.href}>{progress.continue}</a>:
+        data.continuationUnavailable&&<p role="status">{progress.unavailable}</p>}
       {data.encounter?.transport==='gemini_live_duplex'&&data.encounter.phase==='ended'&&!data.encounter.reviewed&&
         <MyPageAcquaintanceReview accountId={accountId} encounterId={data.encounter.id} locale={lang} onReviewed={()=>setAttempt(n=>n+1)}/>}
       {data.updatedAt && <p>{t.updated} · <time dateTime={new Date(data.updatedAt).toISOString()}>{new Date(data.updatedAt).toLocaleString(lang)}</time></p>}
@@ -141,7 +157,7 @@ function Editor({accountId, lang}) {
           const session=data.encounter?.id===row.id?data.encounter:data.sessions?.find(item=>item.id===row.id)
           const name=getCoachPersona(row.personaId)?.name?.[lang]||row.personaId
           const active=data.encounter?.id===row.id&&session?.phase!=='ended'&&session?.transport==='gemini_live_duplex'
-          return <li key={row.id}>{active?<a href={coachSessionHref(row.locale,row.personaId)}>{name}</a>:name} · {new Date(row.startedAt).toLocaleString(lang)} · {row.reviewed?t.reviewed:t.draft}
+          return <li key={row.id}>{name} · {new Date(row.startedAt).toLocaleString(lang)} · {row.reviewed?t.reviewed:t.draft}
             {session?.protocol&&!active&&<AcquaintanceProtocol protocol={session.protocol} locale={lang} reviewed={session.reviewed} turns={session.turns}/>}
           </li>
         })}
