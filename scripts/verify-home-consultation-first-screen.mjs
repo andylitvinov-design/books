@@ -1,6 +1,9 @@
 // Real production-build first-screen acceptance for the owner-approved Samir homepage.
 // Only synthetic text; no external chat providers, bookings or payments.
 import assert from "node:assert/strict";
+import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDefinition,coachCourseDetailsHref,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
+const homeProgramIds=[...COACH_COURSE_IDS,"reiki"];
+const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseDetailsHref(locale,id);
 import { createRequire } from "node:module";
 import { mkdir,writeFile } from "node:fs/promises";
 const require=createRequire(import.meta.url);
@@ -124,11 +127,7 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
 for(const engine of [chromium,webkit]){
  const browser=await engine.launch();
  try{
-  for(const [locale,path,labels] of [
-   ["en","/",["Clarity & Stress Relief","Achieving My Goal","Business Support","Reiki Practic"]],
-   ["ru","/ru",["Ясность и снятие стресса","Достижение моей цели","Поддержка бизнеса","Reiki Practic"]],
-   ["es","/es",["Claridad y alivio del estrés","Alcanzar mi meta","Apoyo empresarial","Reiki Practic"]]
-  ]){
+  for(const [locale,path] of [["en","/"],["ru","/ru"],["es","/es"]]){
    for(const width of [320,354,390,430]){
     const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:"reduce",serviceWorkers:"block"});
     const name=engine.name()+":"+locale+":"+width;const errors=[];
@@ -146,11 +145,12 @@ for(const engine of [chromium,webkit]){
      assert.equal(await root.locator('[data-home-mode-button]').count(),0,name+": no audience tabs");
      assert.equal(await root.locator("[data-home-intent-form]").count(),1,name+": one composer");
      assert.equal(await root.locator("[data-home-stage-option]").count(),0,name+": no homepage seven-step panel");
-     assert.equal(await root.locator("[data-home-intent-option]").count(),4,name+": four program entries");
-     for(const [i,id] of ["clarity","goal","business","reiki"].entries()){
+     assert.deepEqual(await root.locator("[data-home-intent-option]").evaluateAll(cards=>cards.map(card=>card.dataset.homeIntentOption)),homeProgramIds,name+": courses and Reiki in order");
+     for(const id of homeProgramIds){
        const card=root.locator('[data-home-intent-option="'+id+'"]');
        assert.equal(await card.count(),1,name+": "+id);
-       assert.ok((await card.innerText()).includes(labels[i]),name+": localized "+id);
+       assert.equal(await card.locator("strong").innerText(),id==="reiki"?"Reiki Practic":coachCourseTitle(id,locale),name+": localized "+id);
+       assert.equal(await card.getAttribute("href"),detailHref(locale,id),name+": "+id+" destination");
      }
      assert.equal(await root.locator("[data-home-ali-greeting-play]").count(),1,name+": real greeting control");
      const hitTargets=await root.locator('[data-home-intent-form] button').evaluateAll(buttons=>buttons.map(button=>{const r=button.getBoundingClientRect();return {width:r.width,height:r.height}}));
@@ -168,7 +168,7 @@ for(const engine of [chromium,webkit]){
 
      assert.ok(layout.every(box=>box.x>=-2&&box.x+box.width<=width+2),name+": sections fit");
      const cards=await root.locator('[data-home-intent-option]').evaluateAll(items=>items.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,right:r.right,top:r.top,bottom:r.bottom,width:r.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}}));
-     assert.equal(cards.length,4,name+": four rows");
+     assert.equal(cards.length,homeProgramIds.length,name+": all rows present");
      assert.ok(cards.every((s,i)=>s.x>=0&&s.right<=width+2&&s.width>=width*.85&&s.scrollWidth<=s.clientWidth+2&&(i===0||s.top>=cards[i-1].bottom)),name+": full width horizontal cards, no overflow");
      const copyFits=await root.locator('[data-home-intent-option] strong, [data-home-intent-option] small').evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth+2));
      assert.ok(copyFits,name+": no clipped copy");
@@ -218,14 +218,23 @@ for(const engine of [chromium,webkit]){
      evidence.push({engine:engine.name(),locale,width,heroY:Math.round(layout[0].top),programWidth:Math.round(layout[2].width)});
      if(engine===webkit&&width===390){await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:output+"/samir-"+locale+"-webkit-390.png",fullPage:false});}
      if(width===390){
-      for(const [id,count] of [["clarity",3],["goal",8],["business",8],["reiki",5]]){
+      for(const id of homeProgramIds){
        await root.locator('[data-home-intent-option="'+id+'"]').click();
-       await page.waitForURL(origin+"/"+locale+"/programs/"+id);
-       const overview=page.locator('[data-public-program="'+id+'"]');
-       await overview.waitFor({state:"visible"});
-       assert.equal(await overview.locator("[data-program-session]").count(),count,name+": "+id+" sessions");
-       const start=overview.locator(id==="reiki"?"[data-reiki-start-free]":"[data-program-start]");
-       assert.equal(await start.count(),1,name+": "+id+" primary start");
+       await page.waitForURL(origin+detailHref(locale,id));
+       if(id==="reiki"){
+        const overview=page.locator('[data-public-program="reiki"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("[data-program-session]").count(),5,name+": Reiki weeks");
+        assert.equal(await overview.locator("[data-reiki-start-free]").count(),1,name+": Reiki start");
+       }else{
+        const overview=page.locator('[data-coach-course-launch="'+id+'"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("h1").innerText(),coachCourseTitle(id,locale),name+": "+id+" title");
+        assert.equal(await overview.locator("[data-course-session-details] li").count(),coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
+        const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
+        assert.equal(await start.count(),1,name+": "+id+" primary action");
+        assert.equal(await start.getAttribute("href"),coachCourseEntryHref(locale,id),name+": "+id+" activity");
+       }
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,name+": "+id+" no overflow");
        if(engine===webkit)await page.screenshot({path:output+"/program-"+id+"-"+locale+"-webkit-390.png",fullPage:true});
        await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});

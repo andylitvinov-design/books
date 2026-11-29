@@ -1,3 +1,4 @@
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { observeHistoryNavigation, collectHistoryNavigationEvidence } from './helpers/history-navigation-diagnostics.mjs'
 import { boundedBestEffort, preserveBrowserFailure } from './helpers/browser-failure-evidence.mjs'
 import { assertAlchemyPaymentsExpanded } from './helpers/alchemy-payment-disclosure-verifier.mjs'
@@ -828,15 +829,14 @@ try {
 
  // The new public course presentation is a real mobile-first landing,
  // with seven expandable skills and all 14 days accessible before consent.
- for (const [language, title] of [
-   ['en',/Stress Relief/],
-   ['ru',/Антистресс/],
- ]) {
-   await page.goto(origin+'/'+language+'/app/course?program=stress')
-   const landing=page.locator('[data-opora-guest-landing]')
+ for (const language of ['en','ru']) {
+   const title=coachCourseTitle('anti-stress-skills',language)
+   await page.goto(origin+'/'+language+'/courses/antistress')
+   const landing=page.locator('[data-opora-antistress-landing]')
    await expect(landing).toBeVisible({timeout:20000})
-   await expect(landing.getByRole('heading',{name:title,level:1})).toBeVisible()
-   await expect(landing.locator('[data-antistress-start-tests]')).toBeVisible()
+   await expect(landing.getByRole('heading',{name:title,level:1,exact:true})).toBeVisible()
+   const openCourse=landing.locator('[data-antistress-start]').first()
+   await expect(openCourse).toHaveAttribute('href','/'+language+'/app/course?program=stress')
    const overview=landing.locator('[data-course-before-signup="guest"]')
    await expect(overview).toBeVisible()
    await expect(overview.locator('[data-course-phase]')).toHaveCount(7)
@@ -853,6 +853,11 @@ try {
        language+' redesigned OPORA landing must fit the mobile viewport')
    }
    await screenshotEvidence(page,{path:output+'/course-public-'+language+'.png',fullPage:false})
+   await openCourse.click()
+   const invite=page.locator('[data-opora-guest-landing] [data-opora-first-week-intro]')
+   await expect(invite.getByText(title,{exact:true})).toBeVisible()
+   await expect(invite.locator('[data-opora-preview-day]')).toHaveCount(7)
+   await expect(invite.locator('[data-course-google-signin]')).toBeVisible()
  }
  await page.setViewportSize({width:390,height:844})
  passed('anonymous EN/RU OPORA landing exposes seven skills and all 14 days without account access')

@@ -1,10 +1,12 @@
 'use client'
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, ArrowUpRight, BookOpenCheck, LockKeyhole } from 'lucide-react'
 import { appFetch } from '@/lib/app/client-fetch'
+import { courseProgramFromTopics } from '@/lib/inner-growth/course-programs'
 import { getCoursePreset } from '@/lib/inner-growth/course-presets'
 import { energyworkLessonRanges, energyworkSequence } from '@/data/academy/energywork-ai-schema'
 import styles from './academy-my-courses.module.css'
@@ -57,12 +59,13 @@ const COPY = {
   },
 } as const
 
-function growthTitle(course: GrowthCourse, language: 'en' | 'ru', fallback: string) {
+function growthTitle(course: GrowthCourse, locale: Locale, fallback: string) {
+  const language = locale === 'ru' ? 'ru' : 'en'
   const preset = getCoursePreset(course.presetId)
   if (preset?.title?.[language]) return preset.title[language]
   if (typeof course.title === 'string' && course.title.trim()) return course.title.trim()
   const tags = course.focusTags || []
-  if (tags.includes('stress')) return language === 'ru' ? 'ОПОРА · Антистресс' : 'OPORA · Stress Relief'
+  if (courseProgramFromTopics(tags)?.id === 'stress') return coachCourseTitle('anti-stress-skills', locale)
   if (tags.includes('attention')) return language === 'ru' ? 'Фокус и энергия' : 'Focus & Energy'
   return fallback
 }
@@ -87,7 +90,7 @@ function GrowthCard({ course, locale, featured }: { course: GrowthCourse; locale
     </div>
     <div className={styles.body}>
       <span className={styles.eyebrow}>{featured ? t.main : t.other}{course.status === 'paused' ? ' · ' + t.paused : ''}</span>
-      <h3>{growthTitle(course, language, locale === 'ru' ? 'Мой персональный курс' : locale === 'es' ? 'Mi curso personal' : 'My personal course')}</h3>
+      <h3>{growthTitle(course, locale, locale === 'ru' ? 'Мой персональный курс' : locale === 'es' ? 'Mi curso personal' : 'My personal course')}</h3>
       <p>{subtitle}</p>
       {isPracticing && completed !== null ? <div className={styles.track} role="progressbar" aria-label={t.progress}
         aria-valuemin={0} aria-valuemax={duration} aria-valuenow={completed}>

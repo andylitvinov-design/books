@@ -1,5 +1,6 @@
 'use client'
 
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -621,7 +622,7 @@ export function AccountTestBattery({ data, locale, requestedPlanId, recommendedK
   )
 
   return <>
-    {discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>{locale==='ru'?'Вернуться в самопознание':locale==='es'?'Volver a Autoconocimiento':'Back to Self Discovery'}</Link></div>}
+    {discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>← {coachCourseTitle('self-discovery',locale)}</Link></div>}
     {profileCompletion && <section className={styles.profileCompletion}
       aria-labelledby="hh-profile-missing-tests-title" data-testid="profile-missing-tests">
       <header className={styles.profileCompletionHeading}>
