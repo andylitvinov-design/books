@@ -10,8 +10,8 @@ import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHor
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
-} from '@/lib/coaching/persona-registry.mjs'
-import {getCoachStylePassport} from '@/lib/coaching/coach-style-passports.mjs'
+} from '@/lib/coaching/persona-catalog.mjs'
+import {getCoachCatalogStyle} from '@/lib/coaching/coach-catalog-styles.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
@@ -275,7 +275,7 @@ const visualTopics = [
 const FAVORITES_KEY = 'hh-my-coach-favorites-v1'
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null }) {
+export default function MyCoachCatalog({ locale = 'en', publicCreditState, clarityDay = null, courseRunId = null, goalCourseId = null }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
@@ -323,7 +323,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     const haystack = [
       persona.id, persona.name[lang], persona.role[lang], persona.description[lang],
       persona.suitable[lang], categories[persona.topic],
-      ...['archetype','style','workStyle'].map(key=>localCoachText(getCoachStylePassport(persona.id)?.[key],lang)),
+      ...['archetype','style','workStyle'].map(key=>localCoachText(getCoachCatalogStyle(persona.id)?.[key],lang)),
       ...persona.related.map(id => categories[id]), ...persona.methods,
     ].join(' ')
     return normalizeSearch(haystack).includes(normalizeSearch(search))
@@ -336,7 +336,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const displayedCoaches = visibleList
   const coachModes = directoryMode === 'all' || directoryMode === 'ai' || directoryMode === 'human'
   const selected = getCoachPersona(selectedId) || PUBLIC_COACH_PERSONAS[0]
-  const selectedPassport = getCoachStylePassport(selected.id)
+  const selectedPassport = getCoachCatalogStyle(selected.id)
   const safeSettings = normalizeCoachSettings(selected.id, settings)
   const updateSettings = (field, value) => setSettings(previous =>
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))
@@ -383,7 +383,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               if (nativeHelp instanceof HTMLElement) nativeHelp.click()
               else window.location.assign('/' + lang + '/contact')
             }}><span aria-hidden="true">ⓘ</span> iHelp</button>
-          <HeaderCreditProfile locale={lang} />
+          <HeaderCreditProfile locale={lang} publicCreditState={publicCreditState} />
         </nav>
       </header>
 

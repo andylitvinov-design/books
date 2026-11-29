@@ -1,6 +1,7 @@
 import {clarityDay,clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {goalTopicById} from '@/lib/coaching/coach-program-topics.mjs'
 import { notFound } from 'next/navigation'
+import { videoCreditCatalog } from '@/lib/video-credits/model.mjs'
 import MyCoachCatalog from '@/components/my-coach-catalog'
 import { metadataBaseFor } from '@/data/site-metadata'
 import styles from './page.module.css'
@@ -32,7 +33,11 @@ export default async function MyCoachPage({ params, searchParams }) {
   const query=await searchParams
   const day=clarityDay(query?.clarityDay)
   if(query?.courseRunId!==undefined&&(!day||!clarityResumeRunId(query.courseRunId)))notFound()
+  // Only the isolated postbuild renderer handles the credential-free snapshot.
+  // Ordinary SSR and client navigations verify the account through its private API.
+  const publicCreditState = process.env.HH_RENDERING_PUBLIC_HOME_SNAPSHOT === '1'
+    ? (videoCreditCatalog().ready ? 'guest' : 'disabled') : undefined
   return <div className={styles.page} lang={locale} data-my-coach-page>
-    <MyCoachCatalog locale={locale} goalCourseId={day?null:goalTopicById(query?.goalCourse)?.id} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)} />
+    <MyCoachCatalog locale={locale} publicCreditState={publicCreditState} goalCourseId={day?null:goalTopicById(query?.goalCourse)?.id} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)} />
   </div>
 }

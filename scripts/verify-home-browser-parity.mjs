@@ -187,7 +187,12 @@ async function verifyCoachColdEntry() {
     serviceWorkers:'block',reducedMotion:'no-preference'});
   try {
     const page=await ctx.newPage(),requests=[],responses=new Map();
-    page.on('request',r=>{if(/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url()))requests.push(r.url());});
+    const creditReads = [];
+    page.on('request', r => {
+      if (/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url())) requests.push(r.url());
+      const path = new URL(r.url()).pathname;
+      if (path === '/api/app/video-credits/catalog' || path === '/api/app/video-credits/status') creditReads.push(path);
+    });
     page.on('response', r => {
       if (/my-coach-motion\/[^?]*\.mp4(?:\?|$)/i.test(r.url())) responses.set(r.url(), r);
     });
@@ -203,7 +208,7 @@ async function verifyCoachColdEntry() {
     await pause(1500);
     assert.equal(requests.length, 0, 'MP4 downloaded during cold interactive entry');
     assert.equal(await page.locator('[data-my-coach-catalog] video').count(), 0);
-
+    assert.deepEqual(creditReads, [], 'The anonymous snapshot must not request private credit data on entry');
     const rail = page.locator('[data-my-coach-rail] button');
     const personas = await rail.locator('[data-persona]').evaluateAll(items => items.map(item => item.dataset.persona));
     assert.ok(personas.includes('mira') && new Set(personas).size === personas.length);
@@ -231,10 +236,34 @@ async function verifyCoachColdEntry() {
   } finally {await ctx.close();}
 }
 
+async function verifyPublicCreditDisclosure() {
+  // The existing catalog header shows the credit disclosure on desktop.
+  const ctx = await browser.newContext({viewport: {width: 960, height: 844},
+    ignoreHTTPSErrors: true, serviceWorkers: 'block'});
+  try {
+    const page = await ctx.newPage();
+    const response = await page.goto(origins.after + locales.en, {waitUntil: 'domcontentloaded'});
+    assert.equal(response.status(), 200);
+    const mode = page.locator('[data-my-coach-landing-mode="ai"]');
+    await mode.click();
+    await page.waitForFunction(() => document.querySelector('[data-my-coach-landing-mode="ai"]')?.getAttribute('aria-pressed') === 'true');
+    const balance = page.locator('[data-my-coach-catalog] [data-hh-credit-profile] summary');
+    await balance.waitFor({state: 'visible'});
+    const [request] = await Promise.all([
+      page.waitForRequest(r => new URL(r.url()).pathname === '/api/app/video-credits/catalog'),
+      balance.click(),
+    ]);
+    assert.equal(request.method(), 'GET');
+    assert.equal(await balance.evaluate(el => el.parentElement.open), true);
+    console.log(JSON.stringify({check:'public-credit-disclosure', request: 'GET /api/app/video-credits/catalog'}));
+  } finally { await ctx.close(); }
+}
+
 try {
   await verifyRootRedirects();
   await verifyIndependentFirstPaint();
   await verifyCoachColdEntry();
+  await verifyPublicCreditDisclosure();
   for (let pass=1;pass<=2;pass++) for (const locale of Object.keys(locales)) {
     const before=await sample('before',locale,pass), after=await sample('after',locale,pass);
     // Exact equality of lossless PNG output establishes pixel parity. Any

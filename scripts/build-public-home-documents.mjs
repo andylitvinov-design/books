@@ -203,6 +203,8 @@ async function build() {
   const buildId = (await readFile(resolve(directory, 'build-id'), 'utf8')).trim();
   if ((await readFile('.next/BUILD_ID', 'utf8')).trim() !== buildId) throw new Error('Public homepage build ID mismatch');
   process.env.NODE_ENV ??= 'production';
+  // The loopback renderer makes only credential-free requests for the three snapshots.
+  process.env.HH_RENDERING_PUBLIC_HOME_SNAPSHOT = '1';
   const {default: next} = await import('next');
   const serverApp = next({dev: false, hostname: '127.0.0.1'});
   await serverApp.prepare();

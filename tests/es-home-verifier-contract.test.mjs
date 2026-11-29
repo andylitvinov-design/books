@@ -9,7 +9,7 @@ const source = read('scripts/verify-es-public-site.mjs')
 const helper = source.slice(source.indexOf('async function assertSpanishHomeAlternates('), source.indexOf('// Exact approved public hero'))
 assert.ok(helper.includes('toHaveCount(1)'))
 const home = 'https://holistichouse.vercel.app'
-const correct = { en: [home], ru: [home + '/ru'] }
+const correct = Object.fromEntries(['en','ru','es','x-default'].map(lang=>[lang,[home+'/'+(lang==='x-default'?'en':lang)+'/my-coach']]))
 function checkAlternates(values) {
   const page = { locator(selector) { const lang = selector.match(/hreflang="(.*?)"/)[1]; return values[lang] || [] } }
   const expect = actual => ({ async toHaveCount(count) { assert.equal(actual.length, count) }, async toHaveAttribute(name, expected) { assert.equal(name, 'href'); assert.equal(actual[0], expected) } })
@@ -31,7 +31,7 @@ const start = source.indexOf("        await navigate('/');")
 const end = source.indexOf('        if(!live)', start)
 const fragment = source.slice(start, end)
 assert.ok(start > 0 && end > start)
-async function checkNavigation({ rootLocale = 'en', englishPath = '/' } = {}) {
+async function checkNavigation({ rootLocale = 'en', englishPath = '/en/my-coach' } = {}) {
   let url, locale
   const actions = []
   const page = { locator: selector => { assert.equal(selector, 'html'); return { kind: 'html' } } }
@@ -39,8 +39,8 @@ async function checkNavigation({ rootLocale = 'en', englishPath = '/' } = {}) {
     async toHaveURL(expected) { assert.equal(actual, page); assert.equal(url, expected) },
     async toHaveAttribute(name, expected) { assert.equal(actual.kind, 'html'); assert.equal(name, 'lang'); assert.equal(locale, expected) },
   })
-  const navigate = async path => { actions.push(['navigate', path]); url = home + path; locale = rootLocale }
-  const chooseLanguage = async lang => { actions.push(['choose', lang]); url = home + (lang === 'en' ? englishPath : '/' + lang); locale = lang }
+  const navigate = async path => { actions.push(['navigate', path]); url = home + '/en/my-coach'; locale = rootLocale }
+  const chooseLanguage = async lang => { actions.push(['choose', lang]); url = home + (lang === 'en' ? englishPath : '/' + lang + '/my-coach'); locale = lang }
   await new Function('page','expect','navigate','chooseLanguage','origin', `return (async()=>{${fragment}})()`)(page,expect,navigate,chooseLanguage,home)
   assert.deepEqual(actions, [['navigate','/'],['choose','es'],['choose','en'],['choose','es']])
 }

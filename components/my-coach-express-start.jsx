@@ -1,6 +1,6 @@
 'use client'
 import {ArrowRight,Mic} from 'lucide-react'
-import {coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
+import {coachSessionHref} from '@/lib/coaching/persona-catalog.mjs'
 import {ReikiJoinDialog} from './reiki-join-dialog'
 import {useGooglePageAction} from './use-google-page-action'
 import styles from './my-coach-express-start.module.css'

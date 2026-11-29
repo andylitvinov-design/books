@@ -1,3 +1,4 @@
+import { getHomepageSitemapEntries } from './site-metadata.js'
 import { books } from './library.js'
 import { getRemedyRouteParams } from './remedies.js'
 
@@ -52,10 +53,8 @@ export function getSitemapEntries(baseUrl) {
   const remedyEntries = getRemedyRouteParams()
     .map(({ locale, slug }) => localizedEntry(base, `/${locale}/homeopathy/remedies/${slug}`))
 
-  const homepageLanguages = { en: at(base, '/'), ru: at(base, '/ru'), es: at(base, '/es'), 'x-default': at(base, '/') }
   return [
-    { url: at(base, '/'), changeFrequency: 'weekly', priority: 1, alternates: { languages: homepageLanguages } },
-    { url: at(base, '/ru'), changeFrequency: 'weekly', priority: 1, alternates: { languages: homepageLanguages } },
+    ...getHomepageSitemapEntries(base),
     { url: at(base, '/books'), changeFrequency: 'monthly', priority: 0.8 }, ...booksEntries, ...publicTestEntries, ...homeopathyIndexes, ...servicesIndexes, ...remedyEntries]
 }
 

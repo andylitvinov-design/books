@@ -1,6 +1,6 @@
 'use client'
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
-import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/persona-registry.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/persona-catalog.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachNaturalTake,coachNaturalVideoPath,coachVideoPosterPath} from '@/lib/coaching/coach-natural-motion.mjs'
 import styles from './my-coach-motion-media.module.css'
@@ -112,7 +112,11 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const poster=preferredPoster&&preferredPoster!==missingPoster?preferredPoster:largeHarryFallback
   const mediaIdentity=presentationActive?personaId+'-presentation':released?.anchorHash||src
 
+  // Static catalog portraits don't observe playback preferences or the viewport.
+  // A selected portrait subscribes afresh before video becomes eligible to play.
+  const observePlayback=allowMotion&&supported&&hasVideo
   useEffect(()=>{
+    if(!observePlayback){setMotionAllowed(false);return}
     const preference=window.matchMedia?.('(prefers-reduced-motion: reduce)')
     const sync=()=>setMotionAllowed(!preference?.matches)
     sync()
@@ -122,14 +126,16 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
       if(preference?.removeEventListener)preference.removeEventListener('change',sync)
       else preference?.removeListener?.(sync)
     }
-  },[])
+  },[observePlayback])
   useEffect(()=>{
+    if(!observePlayback)return
     const onVisibility=()=>setPageVisible(document.visibilityState!=='hidden')
     onVisibility()
     document.addEventListener('visibilitychange',onVisibility)
     return()=>document.removeEventListener('visibilitychange',onVisibility)
-  },[])
+  },[observePlayback])
   useEffect(()=>{
+    if(!observePlayback){setInViewport(false);return}
     const node=containerRef.current
     if(!node)return
     if(typeof IntersectionObserver==='undefined'){
@@ -141,7 +147,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     },{rootMargin:'60px',threshold:0.05})
     observer.observe(node)
     return()=>observer.disconnect()
-  },[personaId,supported])
+  },[personaId,observePlayback])
   useEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
   const shouldPlay=allowMotion&&supported&&hasVideo&&motionAllowed&&inViewport&&pageVisible&&

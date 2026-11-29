@@ -28,11 +28,14 @@ const labels = {
 } as const;
 
 /** Shared read-only visual balance. This never creates or spends credits. */
-export function HeaderCreditProfile({ locale = "en" }: { locale?: PublicLocale }) {
+export function HeaderCreditProfile({ locale = "en", publicCreditState }: {
+  locale?: PublicLocale;
+  publicCreditState?: "disabled" | "guest";
+}) {
   const t = labels[locale];
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const requestRef = useRef(0);
-  const [state, setState] = useState<CreditState>({ kind: "loading", balance: null, capacity: 0 });
+  const [state, setState] = useState<CreditState>({ kind: publicCreditState ?? "loading", balance: null, capacity: 0 });
 
   const refresh = useCallback(async () => {
     const request = ++requestRef.current;
@@ -58,7 +61,7 @@ export function HeaderCreditProfile({ locale = "en" }: { locale?: PublicLocale }
   }, []);
 
   useEffect(() => {
-    void refresh();
+    if (!publicCreditState) void refresh();
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     const onChanged = () => { void refresh(); };
     window.addEventListener("focus", onVisible);
@@ -68,7 +71,7 @@ export function HeaderCreditProfile({ locale = "en" }: { locale?: PublicLocale }
       window.removeEventListener("focus", onVisible);
       window.removeEventListener("hh:video-credits-changed", onChanged);
     };
-  }, [refresh]);
+  }, [publicCreditState, refresh]);
 
   useEffect(() => {
     const onOutside = (event: PointerEvent) => {
@@ -96,7 +99,8 @@ export function HeaderCreditProfile({ locale = "en" }: { locale?: PublicLocale }
   const cabinet = "/" + (locale === "es" ? "en" : locale) + "/app/portrait";
 
   return <div className={styles.widget} data-hh-credit-profile data-credit-state={state.kind}>
-    <details className={styles.credits} ref={detailsRef}>
+    <details className={styles.credits} ref={detailsRef}
+      onToggle={event => { if (publicCreditState && event.currentTarget.open) void refresh(); }}>
       <summary className={styles.summary}
         aria-label={t.open + ": " + (known ? displayed : detail)} title={t.title}>
         <Sparkles className={styles.sparkle} size={13} aria-hidden="true" />

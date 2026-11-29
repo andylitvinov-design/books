@@ -101,10 +101,17 @@ async function exercise(engine, browserType) {
           const section = slot === 'services-intro' ? 'about' : 'mytube';
           const panel = page.locator(`[data-services-unified-panel="${section}"]`);
           await expect(panel).toHaveCount(1);
-          const toggle=panel.locator(`:scope > button[aria-controls="services-unified-${section}"]`);
-          await expect.poll(()=>toggle.evaluate(button=>Object.keys(button).some(key=>key.startsWith('__reactProps$')))).toBe(true);
-          await toggle.click();
-          await expect(panel).toHaveAttribute('data-expanded','true');
+          const toggle = panel.locator(`:scope > button[data-support-uniform-preview][aria-controls="services-unified-${section}"]`);
+          await expect(toggle).toHaveCount(1);
+          await expect.poll(() => toggle.evaluate(button => Object.keys(button).some(key => key.startsWith('__reactProps$')))).toBe(true);
+          if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+          await expect(panel).toHaveAttribute('data-expanded', 'true');
+          if (section === 'mytube') {
+            const disclosure = panel.locator('details[data-services-methods]');
+            await expect(disclosure).toHaveCount(1);
+            if (await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').click();
+            await expect.poll(() => disclosure.evaluate(details => details.open)).toBe(true);
+          }
         }
         const block = page.locator(`[data-video-slot="${slot}"][data-video-locale="${locale}"]`);
         await expect(block).toHaveCount(1);
