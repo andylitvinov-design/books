@@ -115,7 +115,6 @@ jobs:
           ci_touched=false
           preflight_touched=false
           repair_touched=false
-          coach_design=false
           if [[ "$EVENT_NAME" == pull_request && -n "$BASE_SHA" ]]; then
             # pull_request checkout uses a synthetic merge commit. Production
             # may advance after the PR event base SHA was recorded. Compare
@@ -144,10 +143,6 @@ jobs:
             while IFS= read -r -d '' f; do
               [[ -z "$f" ]] && continue
               count=$((count + 1))
-              case "$f" in
-                app/*/my-coach/*|app/globals.css|app/holistic-light-tokens.css|components/my-coach-*|components/public-site-header*|public/images/holistic-house/my-coach*|docs/design/my-coach/*|scripts/verify-my-coach-design.mjs|scripts/verify-my-coach-home-entry.mjs)
-                  coach_design=true ;;
-              esac
               # CI contract suites are required when their code, manifests or
               # dependencies change, even in a mixed application + CI PR.
               # Ordinary product changes still execute their real lint, type,
@@ -233,16 +228,28 @@ jobs:
             echo "ci_touched=$ci_touched"
             echo "preflight_touched=$preflight_touched"
             echo "repair_touched=$repair_touched"
-            echo "coach_design=$coach_design"
           } >> "$GITHUB_OUTPUT"
           echo "Docs-only: $docs_only; CI-policy-only: $ci_only; CI-touched: $ci_touched; preflight-contracts: $preflight_touched; repair-contracts: $repair_touched" >> "$GITHUB_STEP_SUMMARY"
+      - name: Scope My Coach Design Guard from the verified changed paths
+        id: coach_design
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              app/*/my-coach/*|app/globals.css|app/holistic-light-tokens.css|components/my-coach-*|components/public-site-header*|public/images/holistic-house/my-coach*|docs/design/my-coach/*|scripts/verify-my-coach-design.mjs|scripts/verify-my-coach-home-entry.mjs)
+                echo 'applies=true' >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+            esac
+          done < /tmp/hh-pr-changed-files.z
+          echo 'applies=false' >> "$GITHUB_OUTPUT"
       - name: Route exact image and proven public JSX changes without Next build
         id: fast
         if: github.event_name == 'pull_request'
         shell: bash
         env:
           HH_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HH_COACH_DESIGN: ${{ steps.diff.outputs.coach_design }}
+          HH_COACH_DESIGN: ${{ steps.coach_design.outputs.applies }}
           HH_EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
@@ -574,7 +581,7 @@ jobs:
         if: ${{ github.event_name == 'pull_request' && steps.fast.outputs.route == 'DOCK' }}
         run: node --test tests/mobile-visual-dock.test.mjs tests/messages-iphone-keyboard-layout.test.mjs
       - name: Verify versioned My Coach baselines and owner approval
-        if: steps.diff.outputs.coach_design == 'true'
+        if: steps.coach_design.outputs.applies == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -606,7 +613,7 @@ jobs:
             ' > /dev/null
       - name: Verify equivalent prior HEAD production build
         id: reuse_build
-        if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && steps.diff.outputs.coach_design != 'true' && steps.diff.outputs.docs_only != 'true' && steps.diff.outputs.ci_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT' && steps.fast.outputs.route != 'DOCK' }}
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' && steps.coach_design.outputs.applies != 'true' && steps.diff.outputs.docs_only != 'true' && steps.diff.outputs.ci_only != 'true' && steps.fast.outputs.route != 'ASSETS' && steps.fast.outputs.route != 'TEXT' && steps.fast.outputs.route != 'DOCK' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -650,7 +657,7 @@ jobs:
         # regressions, full Next production build and TypeScript still run.
         run: npm run build -- --no-lint
       - name: My Coach Design Guard
-        if: steps.diff.outputs.coach_design == 'true'
+        if: steps.coach_design.outputs.applies == 'true'
         env:
           HH_PLAYWRIGHT_PACKAGE: ${{ runner.temp }}/hh-design-browser/node_modules/playwright
           HH_PUBLIC_QA_ORIGIN: http://127.0.0.1:3100
@@ -671,7 +678,7 @@ jobs:
           tail -n 80 "$RUNNER_TEMP/hh-design-next.log"
           exit 1
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && steps.diff.outputs.coach_design == 'true' }}
+        if: ${{ always() && steps.coach_design.outputs.applies == 'true' }}
         with:
           name: my-coach-design-guard
           path: artifacts/my-coach-design/
