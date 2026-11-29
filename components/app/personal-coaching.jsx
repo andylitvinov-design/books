@@ -14,6 +14,7 @@ import CoachingContextReview from '@/components/coaching-context-review'
 import { buildClientCoachingContext, developmentGoalsContextItems } from '@/lib/personal-coaching/client-context.mjs'
 import { reconcileCoachingDraft, reconcileCoachingPlan, coachingPlansEqual, reconcileFollowupDraft } from '@/lib/personal-coaching/reconnect.mjs'
 import CoachingQuestionVoice from './coaching-question-voice'
+import CoachRecoveryActions from '@/components/coach-recovery-actions'
 import {useCoachingVisualViewport} from './use-coaching-visual-viewport'
 import CoachingAvatar from './coaching-avatar'
 import {coachingVisualAvatarId,normalizeAvatarSpeechEvent} from '@/lib/personal-coaching/coaching-avatar-state.mjs'
@@ -258,9 +259,12 @@ export default function PersonalCoaching({locale='en',accountId}){
   const recoveryProof=recoveryGrant?.accountId===accountId&&recoveryGrant?.sessionId===session?.id&&session?.status==='active'
     ?recoveryGrant.proof:null
   const needsRecovery=['active','paused'].includes(session?.status)&&!recoveryProof
-  const recoveryQuestion=activeQuestions.find(item=>item.id===recovery?.preview?.pendingQuestionId)||question
-  const recoveryFollowup=recovery?.preview?.pendingQuestionId
-    ?authoredFollowupFor(recoveryQuestion,session?.answers?.[recoveryQuestion?.id],session?.reflections):null
+  const recoveryPendingId=recovery?.preview?.pendingQuestionId
+  const recoveryQuestion=recoveryPendingId?activeQuestions.find(item=>item.id===recoveryPendingId)
+    :activeQuestions[firstUnanswered(activeQuestions,session?.answers)]
+  const recoveryFollowup=recoveryQuestion&&recoveryPendingId
+    ?authoredFollowupFor(recoveryQuestion,session?.answers?.[recoveryQuestion.id],session?.reflections):null
+  const recoveryPrompt=translated(recoveryFollowup?.prompt||recoveryQuestion?.prompt||recoveryQuestion?.question,lang)
   const recoveryText=recoveryCopy[lang]
   const isOverload=session?.schemeKey==='grow_overload_20_v1'
   const growPhase=isOverload?growPhaseForStep(question?.stepKey):null
@@ -639,10 +643,13 @@ export default function PersonalCoaching({locale='en',accountId}){
           <h1>{recoveryText.title}</h1>
           {scheme&&<p>{coachingSessionTitle(scheme.schemeKey,lang,translated(scheme.name,lang))}</p>}
           <p>{recoveryText.saved} · {recovery?.preview?.answeredIds.length??0}/{activeQuestions.length}</p>
-          {recoveryQuestion&&<p>{recoveryText.pending} · {translated(recoveryFollowup?.prompt||recoveryQuestion.prompt||recoveryQuestion.question,lang)}</p>}
+          {recoveryPrompt&&<p>{recoveryText.pending} · {recoveryPrompt}</p>}
           <p>{recoveryText.archive}</p>
-          <button type="button" className={styles.primary} disabled={busy||!recovery?.challenge} onClick={()=>recover('continue')}>{t.resume}</button>
-          <button type="button" className={styles.secondary} disabled={busy||!recovery?.challenge} onClick={()=>recover('restart')}>{recoveryText.restart}</button>
+          <CoachRecoveryActions key={recovery?.challenge} locale={lang} disabled={busy||!recovery?.challenge}
+            pendingQuestion={recoveryPrompt} choices={[
+              {id:'continue',label:t.resume,className:styles.primary},
+              {id:'restart',label:recoveryText.restart,className:styles.secondary},
+            ]} onChoose={id=>void recover(id)}/>
           <Link href={root+'/course?view=courses'} className={styles.secondary}>{t.close}</Link>
           {(error||!recovery?.challenge)&&<p className={styles.error} role="alert">{error||t.loadError} <button type="button" disabled={busy} onClick={reload}>{t.retry}</button></p>}
         </div>

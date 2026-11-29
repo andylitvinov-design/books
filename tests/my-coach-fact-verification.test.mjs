@@ -121,3 +121,24 @@ test('owner incident: interface commands never become life facts or an opening r
  }
  assert.equal(coachOpeningProgress({turns:['Yes','Call me Happy']}).answers.name.value,'Happy')
 })
+
+test('S00 speaks the approved recovery facts, stopping point and decision in schedule order',async()=>{
+ const speech=await import('../lib/coaching/coach-private-greeting.mjs')
+ assert.equal(typeof speech.privateCoachRecoveryText,'function')
+ const decisions={
+  en:'Would you like to start over or continue where we left off?',
+  ru:'Начнём заново или продолжим с того места, где остановились?',
+  es:'¿Empezamos de nuevo o continuamos donde lo dejamos?',
+ }
+ for(const [locale,decision] of Object.entries(decisions)){
+  const result=speech.privateCoachRecoveryText({locale,facts:['Last confirmed fact'],pendingQuestion:'Exact pending question?'})
+  assert.equal(result.decision,decision)
+  assert.ok(result.speech.indexOf('Last confirmed fact')>=0)
+  assert.ok(result.speech.indexOf('Last confirmed fact')<result.speech.indexOf('Exact pending question?'))
+  assert.ok(result.speech.endsWith(decision))
+  assert.ok(!speech.privateCoachRecoveryText({locale}).speech.includes('undefined'))
+  const continueOnly=speech.privateCoachRecoveryText({locale,canRestart:false,pendingQuestion:'Exact pending question?'})
+  assert.notEqual(continueOnly.decision,decision)
+  assert.ok(continueOnly.speech.includes('Exact pending question?'))
+ }
+})

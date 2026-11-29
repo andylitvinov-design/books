@@ -74,6 +74,7 @@ import {downloadCoachingSessionPdf,openCoachingSessionPdf} from '@/lib/personal-
 import {myCoachProtocolPdfOptions,normalizeMyCoachProtocol,MY_COACH_PROTOCOL_MAX_TURNS,MY_COACH_PROTOCOL_MAX_CHARS,MY_COACH_PROTOCOL_MAX_TURN_CHARS} from '@/lib/personal-coaching/session-protocol.mjs'
 import MyCoachCourseFieldReview from './my-coach-course-field-review'
 import MyCoachCourseGateVoice from './my-coach-course-gate-voice'
+import CoachRecoveryActions from './coach-recovery-actions'
 import MyCoachResultPreview from './my-coach-result-preview'
 import {coachCourseProtocolRows,coachCourseProtocolSchema,resolveSessionContract,normalizeCoachCourseFieldReview,coachCourseGateHandoffRequired,coachStoredScenarioVersion,coachStoredCourseContract,coachCourseReviewMatchesContract,coachSessionAllowsProfile,coachExpandedGateReadbackMatches,deriveClarityRelayReview} from '@/lib/coaching/coach-course-protocol-schema.mjs'
 import {normalizeMyCoachDraft,coachDraftMinuteLabel} from '@/lib/personal-coaching/protocol-draft.mjs'
@@ -3010,10 +3011,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
             {freshRecovery.preview.previousCoach&&<p>{localCoachText(getCoachPersona(freshRecovery.preview.previousCoach)?.name,conversationLang)}</p>}
             {freshRecovery.preview.facts?.map(fact=><p key={fact.id}>{fact.value}</p>)}
             {freshRecovery.preview.pendingQuestion&&<p>{freshRecovery.preview.pendingQuestion}</p>}
-            {freshRecovery.preview.modes.map(mode=><button key={mode} type="button" onClick={()=>void confirmFreshSession(mode)}>
-              {({start:{ru:'Начать знакомство',en:'Start introduction',es:'Comenzar presentación'},
-               continue:{ru:'Продолжить',en:'Continue',es:'Continuar'},restart:{ru:'Начать заново',en:'Restart',es:'Empezar de nuevo'}})[mode][lang]}
-            </button>)}
+            <CoachRecoveryActions key={freshRecovery.preview.proof} locale={conversationLang} muted={outputMuted}
+              facts={freshRecovery.preview.facts?.map(fact=>fact.value)} pendingQuestion={freshRecovery.preview.pendingQuestion}
+              choices={freshRecovery.preview.modes.map(id=>({id,label:({
+                start:{ru:'Начать знакомство',en:'Start introduction',es:'Comenzar presentación'},
+                continue:{ru:'Продолжить',en:'Continue',es:'Continuar'},restart:{ru:'Начать заново',en:'Restart',es:'Empezar de nuevo'},
+              })[id][lang]}))} onChoose={id=>void confirmFreshSession(id)}/>
           </>}
           {freshRecovery.status==='ready'&&!freshRecovery.native&&<>
             <p>{privateCoachEntryText(freshRecovery.preview,conversationLang)||({ru:'Можно начать новую сессию.',en:'You can start a new session.',es:'Puedes comenzar una nueva sesión.'})[lang]}</p>
@@ -3029,8 +3032,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           {Number.isInteger(draftRecovery.recovery.confirmedCount)&&<p>{({ru:'Подтверждено',en:'Confirmed',es:'Confirmado'})[lang]} {draftRecovery.recovery.confirmedCount}/{draftRecovery.recovery.total}</p>}
           {draftRecovery.recovery.confirmed?.map(fact=><p key={fact.id}>{fact.label} · {fact.quote}</p>)}
           {draftRecovery.recovery.pendingQuestion&&<p>{draftRecovery.recovery.pendingQuestion}</p>}
-          <button type="button" disabled={resumeBusy} onClick={()=>void restorePrivateDraft(draftRecovery.item,'continue')}>{({ru:'Продолжить',en:'Continue',es:'Continuar'})[lang]}</button>
-          {draftRecovery.recovery.modes.includes('restart')&&<button type="button" disabled={resumeBusy} onClick={()=>void restorePrivateDraft(draftRecovery.item,'restart')}>{({ru:'Начать заново',en:'Restart',es:'Empezar de nuevo'})[lang]}</button>}
+          <CoachRecoveryActions key={draftRecovery.recovery.proof} locale={conversationLang} disabled={resumeBusy} muted={outputMuted}
+            facts={draftRecovery.recovery.confirmed?.map(fact=>fact.label+': '+fact.quote)}
+            pendingQuestion={draftRecovery.recovery.pendingQuestion}
+            choices={draftRecovery.recovery.modes.map(id=>({id,label:({
+              continue:{ru:'Продолжить',en:'Continue',es:'Continuar'},restart:{ru:'Начать заново',en:'Restart',es:'Empezar de nuevo'},
+            })[id][lang]}))} onChoose={id=>void restorePrivateDraft(draftRecovery.item,id)}/>
           <button type="button" disabled={resumeBusy} onClick={()=>setDraftRecovery(null)}>{({ru:'Закрыть',en:'Close',es:'Cerrar'})[lang]}</button>
         </section>}
         {greetingIdentity.entryMemoryEnabled&&<>
