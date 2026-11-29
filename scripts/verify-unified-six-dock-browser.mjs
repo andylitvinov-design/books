@@ -725,14 +725,28 @@ try{
  results.push({journey:"Owner iHelp screenshot → visible composer and category chips at 320/390/430 → real Director choices",passed:true});
  await page.locator('[data-unified-dock-item="ai"]').click();
  await page.waitForURL(/\/ru\/app\/messages\?section=ai/,{timeout:30000});
- // The approved untouched landing hides the header and dock. Reach the real
- // Orders tab through its accessible disclosure, then exercise News and AI.
+ // On the shared welcome the section bar exposes AI, Orders and Clients.
+ // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");
  const messengerMenu=page.locator("[data-hh-ai-chat-menu]");
  const firstLanding=page.locator("[data-hh-ai-landing]");
  await expect(firstLanding).toBeVisible({timeout:30000});
- await expect(messengerMenu).toBeHidden();
- await expect(messengerTabs).toBeHidden();
+ await expect(firstLanding.locator("[data-hh-assistant-start]")).toBeVisible();
+ await expect(page.locator("[data-hh-unified-dock]")).toBeHidden();
+ await expect(messengerMenu).toBeVisible();
+ await expect(messengerMenu).toHaveAttribute("aria-expanded","false");
+ await expect(messengerTabs).toBeVisible();
+ for(const panel of ["ai","orders","clients"]){
+   await expect(messengerTabs.locator('[aria-controls="hh-'+panel+'-panel"]')).toBeVisible();
+ }
+ const firstNewsTab=messengerTabs.locator('[aria-controls="hh-news-panel"]');
+ await expect(firstNewsTab).toBeHidden();
+ await messengerMenu.click();
+ await expect(messengerMenu).toHaveAttribute("aria-expanded","true");
+ await expect(firstNewsTab).toBeVisible();
+ await messengerMenu.click();
+ await expect(messengerMenu).toHaveAttribute("aria-expanded","false");
+ await expect(firstNewsTab).toBeHidden();
  const firstSections=firstLanding.locator("[data-hh-genie-extra-directions]");
  assert.equal(await firstSections.evaluate(node=>node.open),false);
  await firstSections.locator(":scope > summary").click();

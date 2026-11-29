@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verify, requiresCurrentProductionBase, classifyPrState, diagnoseAggregateError, awaitPositiveMergeability, verifiedPriorSpecialistEvidence, reusePriorSpecialistState, revalidateAfterTrustedPolicyAdvance } from '../scripts/ci-specialist-aggregate.mjs';
+import { verify, requiresCurrentProductionBase, classifyPrState, diagnoseAggregateError, awaitPositiveMergeability, verifiedPriorSpecialistEvidence, verifiedEquivalentHeadTrees, reusePriorSpecialistState, revalidateAfterTrustedPolicyAdvance } from '../scripts/ci-specialist-aggregate.mjs';
 import { createRequire } from 'node:module';
-import { verifyStableProtectedBase, observeProtectedBaseDrift, independentPackageOnlyAdvisories, verifiedCoachDispatcherIsolation, independentDispatcherAdvisories, provenNonApplicableWorkflows, withCompletedSpecialistEvidence } from '../scripts/ci-specialist-aggregate.mjs';
+import { verifyStableProtectedBase, observeProtectedBaseDrift, independentPackageOnlyAdvisories, verifiedCoachDispatcherIsolation, independentDispatcherAdvisories, provenNonApplicableWorkflows, withCompletedSpecialistEvidence, mergeReadyReceipt } from '../scripts/ci-specialist-aggregate.mjs';
 import { inspectJobs, trustedRequiredJobs, inspectWorkflowRuns } from '../lib/ci/specialist-aggregate.mjs';
-import { safeComposedIndependentAdvance, safeIsolatedFeatureAdvance, safeUnrelatedPublicLeafAdvance, safeIndependentRouterPolicyAdvance, safeMixedProtectedAdvance, safeDetachedCiSourceAdvance, safeStandaloneVideoAfterSpecialistScopeAdvance, safeNonOverlappingProductAdvance, safeIndependentMixedCandidateAdvance, normalizeIdenticalProtectedOverlap, safeDetachedBenchmarkAdvance, safeTrustedPolicyAdvance, safeAdditiveProtectedProductAdvance } from '../lib/ci/production-base-impact.mjs';
+import { safeComposedIndependentAdvance, safeIsolatedFeatureAdvance, safeUnrelatedPublicLeafAdvance, safeIndependentRouterPolicyAdvance, safeMixedProtectedAdvance, safeDetachedCiSourceAdvance, safeStandaloneVideoAfterSpecialistScopeAdvance, safeNonOverlappingProductAdvance, safeIndependentMixedCandidateAdvance, normalizeIdenticalProtectedOverlap, safeDetachedBenchmarkAdvance, safeTrustedPolicyAdvance, safeAdditiveProtectedProductAdvance, safeIndependentOwnerHarnessAdvance } from '../lib/ci/production-base-impact.mjs';
 
 const repo = 'andylitvinov-design/books', head = 'a'.repeat(40), base = 'b'.repeat(40);
 const path = '.github/workflows/mobile.yml';
@@ -1356,6 +1356,21 @@ test('prior unified gate reuses every proved same-tree Specialist, not stale or 
  const proof=await check();assert.equal(proof.size,2);
  assert.equal(proof.get(path).run_id,11);
  assert.equal(proof.get(path).prior_run_attempt,1);
+ const incorporated={...commits[head],tree:{sha:mergeTree},parents:[{sha:old},{sha:base}]};
+ const technical=await check({...api,commit:async sha=>sha===head?incorporated:commits[sha]});
+ assert.equal(technical.size,2);
+ assert.equal(technical.get(path).proof_mode,'equivalent_merge_tree');
+ assert.equal(technical.get(path).prior_merge,oldMerge);
+ assert.equal(technical.get(path).tested_merge,merge);
+ assert.equal(technical.get(path).tested_base,base);
+ for(const bad of [
+  {...incorporated,parents:[{sha:base},{sha:old}]},
+  {...incorporated,parents:[{sha:old},{sha:'3'.repeat(40)}]},
+  {...incorporated,parents:[{sha:old},{sha:base},{sha:'3'.repeat(40)}]},
+  {...incorporated,tree:{sha:'3'.repeat(40)}},
+ ])assert.equal((await check({...api,commit:async sha=>sha===head?bad:commits[sha]})).size,0);
+ assert.equal((await check({...api,commit:async sha=>sha===head?incorporated:
+  sha===oldMerge?{...commits[sha],tree:{sha:'3'.repeat(40)}}:commits[sha]})).size,0);
  for(const state of ['failure','cancelled','in_progress']){
   const changed={...specialists[0],id:13,status:state==='in_progress'?'in_progress':'completed',
    conclusion:state==='in_progress'?null:state};
@@ -1691,4 +1706,78 @@ test('moving protected base permits complete additive same-feature changes and c
   {...rows[1],patch:'@@ -1 +1 @@\n-old\n+new'}, {...rows[1],previous_filename:'old.js'}])
   assert.equal(yes([rows[0],invalid,rows[2]]),false);
  assert.equal(safeAdditiveProtectedProductAdvance({...d,commits:[]},base,target,paths),false);
+});
+
+test('positive mergeability accepts a stale PR base snapshot only with exact GitHub merge parents',async()=>{
+ const target='c'.repeat(40),merge='d'.repeat(40);
+ const stale={...pr,mergeable:true,merge_commit_sha:merge};
+ const proof={sha:merge,parents:[{sha:target},{sha:ctx.head}]};
+ let reads=0,waits=[];
+ const api={pr:async()=>stale,target:async()=>target,commit:async sha=>{reads++;assert.equal(sha,merge);return proof;}};
+ assert.equal(await awaitPositiveMergeability(api,ctx,target,async ms=>{waits.push(ms);}),stale);
+ assert.equal(reads,1);assert.deepEqual(waits,[1000]);
+ for(const bad of [{...proof,sha:base},{...proof,parents:[{sha:base},{sha:ctx.head}]},
+  {...proof,parents:[{sha:target},{sha:base}]},{...proof,parents:[...proof.parents,{sha:base}]},null]){
+  assert.equal(await awaitPositiveMergeability({...api,commit:async()=>bad},ctx,target,async()=>{}),null);
+ }
+ assert.equal(await awaitPositiveMergeability({...api,commit:async()=>{throw Error('not yet indexed');}},ctx,target,async()=>{}),null);
+ let targetReads=0;
+ assert.equal(await awaitPositiveMergeability({...api,target:async()=>++targetReads===1?target:base},ctx,target,async()=>{}),null);
+ await assert.rejects(()=>awaitPositiveMergeability({...api,pr:async()=>({...stale,mergeable:false})},ctx,target,async()=>{}),/MERGE_CONFLICT/);
+ await assert.rejects(()=>awaitPositiveMergeability({...api,pr:async()=>({...stale,head:{...stale.head,sha:base}})},ctx,target,async()=>{}),/PR_HEAD_CHANGED/);
+});
+
+test('Merge Ready V3 emits only complete exact-head and accepted-base evidence',()=>{
+ const merge='d'.repeat(40),target='c'.repeat(40),files={testedMergeSha:merge};
+ const env={GITHUB_RUN_ID:'41',GITHUB_RUN_ATTEMPT:'2'};
+ const result={head,base,acceptedBase:target,expected:[path],
+  executed:[{name:path,run_id:51,jobs:2}],reused:[]};
+ const x=mergeReadyReceipt(ctx,files,result,env);
+ assert.equal(x.schema,'HH_MERGE_READY_V3');assert.equal(x.head,head);
+ assert.equal(x.tested_base,base);assert.equal(x.accepted_base,target);
+ assert.equal(x.tested_merge,merge);assert.equal(x.run_attempt,2);
+ assert.deepEqual(x.required,[path]);assert.deepEqual(x.evidence,[{path,run_id:51,jobs:2}]);
+ for(const bad of [{...result,acceptedBase:null},{...result,head:target},{...result,base:target},
+   {...result,executed:[]},{...result,executed:[{...result.executed[0],jobs:0}]},
+   {...result,expected:[path,path]},{...result,policyRevalidatedAgainst:merge}])
+  assert.equal(mergeReadyReceipt(ctx,files,bad,env),null);
+ assert.equal(mergeReadyReceipt(ctx,{},result,env),null);
+ assert.equal(mergeReadyReceipt(ctx,files,result,{...env,GITHUB_RUN_ATTEMPT:'0'}),null);
+ const reused=mergeReadyReceipt(ctx,files,{...result,executed:[],reused:[{name:path,run_id:51,jobs:2,prior_head:target}]},env);
+ assert.equal(reused.evidence[0].prior_head,target);
+});
+
+
+test('mixed protected policy plus independent leaf QA owner does not restart all CI (observed #5929)',()=>{
+ const live='d'.repeat(40),middle='e'.repeat(40);
+ const candidates=['.github/workflows/hh-public-services-production.yml',
+  'scripts/ci-public-services-plan.mjs','scripts/verify-public-services-production.mjs',
+  'tests/ci-public-services-plan.test.mjs'];
+ const product=['components/my-coach-live-dialogue.jsx','lib/coaching/coach-course-continuity.mjs',
+  'lib/coaching/coach-course-gate-draft.mjs','lib/coaching/coach-course-protocol-schema.mjs',
+  'lib/coaching/coach-session-stage-view.mjs','lib/coaching/session-blueprint.mjs',
+  'tests/goal-session-scenarios.test.mjs','tests/my-coach-session-protocol.test.mjs'];
+ const delta={status:'ahead',ahead_by:2,behind_by:0,total_commits:2,
+   base_commit:{sha:base},merge_base_commit:{sha:base},commits:[{sha:middle},{sha:live}],
+   files:product.map(filename=>({filename,status:'modified'}))};
+ const mixed={...delta,files:[...delta.files,
+  {filename:'scripts/ci-specialist-aggregate.mjs',status:'modified'},
+  {filename:'tests/ci-specialist-wait.test.mjs',status:'modified'}]};
+ assert.equal(safeIndependentOwnerHarnessAdvance(delta,base,live,candidates),true);
+ assert.equal(safeTrustedPolicyAdvance(mixed,base,live,candidates),true);
+ assert.equal(safeNonOverlappingProductAdvance(mixed,base,live,candidates),true);
+ assert.equal(safeTrustedPolicyAdvance(delta,base,live,candidates),false);
+ for(const path of ['app/api/holistic-support/audio-storyboard/route.js',
+  'lib/app/client-memory-store.js','lib/coaching/coach-private-recall.mjs',
+  'lib/coaching/unknown-session-store.mjs','package-lock.json','app/[locale]/layout.tsx',
+  '.github/workflows/hh-pr-core-release.yml','components/services-directory-page.tsx',
+  'scripts/verify-public-services-production.mjs']){
+  const changed={...mixed,files:[...mixed.files,{filename:path,status:'modified'}]};
+  assert.equal(safeTrustedPolicyAdvance(changed,base,live,candidates),false,path);
+ }
+ for(const p of ['.github/workflows/hh-pr-core-release.yml','package.json','lib/coaching/session-blueprint.mjs'])
+  assert.equal(safeTrustedPolicyAdvance(mixed,base,live,[...candidates,p]),false,p);
+ assert.equal(safeTrustedPolicyAdvance({...mixed,commits:[]},base,live,candidates),false);
+ assert.equal(safeTrustedPolicyAdvance({...mixed,files:[...mixed.files,mixed.files[0]]},base,live,candidates),false);
+ assert.equal(safeTrustedPolicyAdvance({...mixed,files:[...mixed.files,{filename:'docs/a.md',status:'renamed',previous_filename:'docs/b.md'}]},base,live,candidates),false);
 });

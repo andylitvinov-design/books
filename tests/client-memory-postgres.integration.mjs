@@ -26,7 +26,7 @@ const op=n=>`60000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 if(!isolated){
   test('client memory PostgreSQL owner/master isolation requires isolated loopback DB', {skip:true},()=>{})
 } else {
-  test('actual PostgreSQL RLS: 2 owners, 2 masters, share revocation, tasks',async()=>{
+  test('actual PostgreSQL RLS: 2 owners, 2 masters, share revocation, tasks',async t=>{
     const {default:pg}=await import('pg')
     const db = new pg.Client({connectionString:url})
     await db.connect()
@@ -221,6 +221,10 @@ if(!isolated){
           await assert.rejects(()=>db.query('select * from app_private.client_ai_memory_items'))
         }finally{await db.query('rollback')}
       }
+      await t.test('three coaches share one confirmed protocol across reconnect, consent withdrawal and deletion', async child => {
+        const {verifyAcquaintance}=await import('./helpers/acquaintance-postgres.mjs')
+        await verifyAcquaintance(child,db,url)
+      })
     }finally { await db.end() }
   })
 }
