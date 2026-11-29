@@ -299,8 +299,30 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(completedPage.topicCoverage.find(row=>row.field==='priorities').status,'confirmed')
     assert.equal(completedPage.continuation,undefined)
     assert.equal(completedPage.pendingQuestion,null)
+    assert.equal(turn.encounter.protocol.currentQuestion.field,'preferred_name')
+    assert.equal(completedPage.topicCoverage.find(row=>row.field==='preferred_name').status,'skipped')
+    const fresh=await confirmEntry(owner,{...start,personaId:'max',reuseProfile:false,operationId:randomUUID()},env,'CA','restart',true)
+    const restarted=await startMyCoachAcquaintanceSession(config,owner,fresh,{env,country:'CA'})
+    const restartBinding={encounterId:restarted.encounter.id,personaId:'max',locale:'es'}
+    const restartedSession=await authorizeMyCoachAcquaintanceSession(config,owner,restartBinding,{env,country:'CA'})
+    assert.ok(restartedSession.nextQuestion)
+    assert.ok(!restartedSession.nextQuestion.id.startsWith('Q01.'))
+    const proposed=await recordMyCoachAcquaintanceLiveTurn(config,owner,{...restartBinding,revision:restarted.encounter.revision,
+      operationId:randomUUID(),input:'Mi nombre es Ada.',output:'Gracias.',
+      proposals:[{field:'preferred_name',evidenceQuote:'Ada',normalizedValue:'Ada'}]})
+    assert.equal(proposed.encounter.candidates.some(row=>row.field==='preferred_name'),false)
+    const editName=async (value,profileRevision)=>encounter.editMyCoachAcquaintanceProfile(config,owner,{
+      action:'editProfile',field:'preferred_name',value,profileRevision,confirmed:true,operationId:randomUUID(),
+    })
+    const explicitlyReopened=await editName('Ada',proposed.profileRevision)
+    const reopened=await authorizeMyCoachAcquaintanceSession(config,owner,restartBinding,{env,country:'CA'})
+    assert.match(reopened.nextQuestion.id,/^Q01\./)
+    const removed=await editName(null,explicitlyReopened.profileRevision)
+    assert.equal(removed.topicCoverage.find(row=>row.field==='preferred_name').status,'private')
+    const protectedSession=await authorizeMyCoachAcquaintanceSession(config,owner,restartBinding,{env,country:'CA'})
+    assert.doesNotMatch(protectedSession.nextQuestion.id,/^Q01\./)
     await grant(owner,0,{memory_enabled:false})
-    await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,binding,{env,country:'CA'}),{status:403})
+    await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,restartBinding,{env,country:'CA'}),{status:403})
   })
   function review(owner, state, fields = [], action = 'review', operationId = randomUUID()) {
     return encounter.reviewMyCoachAcquaintance(config, owner, { action, operationId, encounterId: state.encounter.id, revision: state.encounter.revision,
