@@ -1,4 +1,7 @@
 import './acquaintance-gemini-live.test.mjs'
+import './coach-session-recovery.test.mjs'
+import './coach-session-contract.test.mjs'
+import './coach-acquaintance-live-wiring.test.mjs'
 import './coach-gemini-live-stt-benchmark.test.mjs'
 // The immutable CI manifest gate allows one additive coaching release test.
 // Keep all Gemini Free voice, transport and Safari regressions in the build chain.
