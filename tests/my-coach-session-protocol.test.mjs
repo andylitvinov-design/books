@@ -1,3 +1,7 @@
+import './coach-acquaintance.test.mjs'
+import './coach-acquaintance-reaction.test.mjs'
+import './coach-acquaintance-live-wiring.test.mjs'
+import './coach-early-contact.test.mjs'
 import './my-coach-speech-amendments.test.mjs'
 import './my-coach-speech-evidence.test.mjs'
 import './my-coach-speech-review.test.mjs'
@@ -1114,3 +1118,67 @@ test('expanded session gate pins its exact version through review, coach handoff
   assert.equal(coachExpandedGateReadbackMatches(course,locale,value.protocol.turns,{...view,prompt:{...view.prompt,fieldId:'forged'}}),false)
  }
 })
+
+import {THEMATIC_TRANSCRIPT_REVIEW_VERSION} from '../lib/coaching/session-blueprint.mjs'
+import {deriveCoachDraftReview,coachConversationReviewMatches} from '../lib/personal-coaching/protocol-draft.mjs'
+import {checkpointConfirmation as thematicTranscriptEcho} from '../lib/coaching/coach-course-question-binding.mjs'
+test('expanded conversational review is reproducible from the exact transcript, never a server-issued gate',()=>{
+ for(const locale of ['en','ru','es']){
+  const history=({en:['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes'],ru:['Да','Меня зовут Анна','Новая тема','Хочу поработать над целью','Спокойно','Да'],es:['Sí','Me llamo Ana','Un tema nuevo','Quiero trabajar en una meta','Tranquila','Sí']})[locale];
+  const courseSessionId='business_strategy',courseScenarioVersion=THEMATIC_EXPANDED_VERSION,personaId='mira';
+  const opening=coachOpeningProgress({turns:history,locale,personaId});assert.ok(opening.completed);
+  const field=coachCourseProtocolSchema(courseSessionId,locale,{scenarioVersion:courseScenarioVersion}).checkpoints.find(x=>x.id==='strategy_tradeoffs');
+  const quote=({en:'We need to limit the cost of testing.',ru:'Нужно ограничить стоимость проверки.',es:'Necesitamos limitar el coste de la prueba.'})[locale];
+  const turns=[...history.map(content=>({role:'user',content})),{role:'assistant',content:field.question},{role:'user',content:quote},{role:'assistant',content:thematicTranscriptEcho(field.question,quote,locale)},{role:'user',content:({en:'yes',ru:'да',es:'sí'})[locale]},{role:'assistant',content:({en:'Thank you.',ru:'Спасибо.',es:'Gracias.'})[locale]}];
+  const protocol={...sample(),locale,personaId,courseSessionId,courseScenarioVersion,turnLayout:'chronological',opening:coachOpeningProtocolSnapshot(opening),turns};
+  const review=deriveCoachDraftReview(protocol,courseSessionId);assert.equal(review.version,THEMATIC_TRANSCRIPT_REVIEW_VERSION);assert.equal(review.events.length,1);assert.equal(review.events[0].fieldId,field.id);assert.ok(coachConversationReviewMatches({...protocol,courseFieldReview:review}));
+  assert.equal(coachConversationReviewMatches({...protocol,courseFieldReview:{...review,events:[]}}),false);
+  assert.equal(coachConversationReviewMatches({...protocol,courseFieldReview:{...review,version:'hh-coach-thematic-review-v2'}}),false);
+  assert.equal(deriveCoachDraftReview({...protocol,turns:turns.slice(0,-1)},courseSessionId)?.events.length,0);
+  assert.equal(deriveCoachDraftReview({...protocol,turns:turns.slice(0,-2)},courseSessionId)?.events.length,0);
+  assert.equal(deriveCoachDraftReview(normalizeMyCoachProtocol({...protocol,turns:turns.slice(0,-1)}),courseSessionId)?.events.length,0);
+  assert.equal(deriveCoachDraftReview({...protocol,courseScenarioVersion:undefined},courseSessionId),null);
+  assert.equal(normalizeMyCoachProtocol({...protocol,courseFieldReview:review}).courseScenarioVersion,courseScenarioVersion);
+  assert.throws(()=>normalizeMyCoachProtocol({...protocol,courseScenarioVersion:undefined,courseFieldReview:review}));
+ }
+})
+
+
+// Each registered persona/locale has its own recovery case in the existing
+// coaching release suite. This is a pure checkpoint contract, not a provider
+// or authenticated browser E2E, and does not grant an entitlement.
+import {COACH_PERSONAS as recoveryPersonas,COACH_LOCALES as recoveryLocales} from '../lib/coaching/persona-registry.mjs'
+import {coachDraftDurationExtends as qaRecoveryDuration} from '../lib/personal-coaching/protocol-draft.mjs'
+const recoveryCopy={
+ en:['I want to finish my project.','What would help?','I have a plan.','What is your first step?','I have a different plan.'],
+ ru:['Я хочу закончить проект.','Что поможет?','У меня есть план.','Какой первый шаг?','У меня другой план.'],
+ es:['Quiero terminar mi proyecto.','¿Qué ayudaría?','Tengo un plan.','¿Cuál es tu primer paso?','Tengo otro plan.'],
+}
+for(const {id:personaId} of recoveryPersonas)for(const locale of recoveryLocales){
+ test('recovery contract / '+personaId+' / '+locale,()=>{
+  const [goal,question,pending,reply,changed]=recoveryCopy[locale]
+  const at='2026-11-19T20:00:00.000Z'
+  const before={id,personaId,locale,startedAt:at,durationSeconds:61,turns:[
+   {role:'user',content:goal,locale,capturedAt:at},
+   {role:'assistant',content:question,locale,coachId:personaId,interrupted:true,inference:{provider:'gemini_live_free',model:'synthetic-fixture'}},
+   {role:'user',content:pending,locale,unanswered:true},
+  ]}
+  const after=structuredClone(before)
+  delete after.turns[2].unanswered
+  after.turns.push({role:'assistant',content:reply,locale,coachId:personaId})
+  after.durationSeconds=75
+  assert.equal(draftTranscriptPrefix(before,after),true,'acknowledged prefix and pending turn retained')
+  assert.equal(qaRecoveryDuration(before,after),true,'elapsed time continues')
+  assert.equal(draftTranscriptPrefix(before,structuredClone(before)),true,'same checkpoint retry is compatible')
+  const mutate=fn=>{const copy=structuredClone(after);fn(copy);return copy}
+  assert.equal(draftTranscriptPrefix(before,mutate(x=>{x.id='7afbf841-49a0-46e1-b5c1-124a116efa28'})),false)
+  assert.equal(draftTranscriptPrefix(before,mutate(x=>{x.personaId=personaId==='mira'?'max':'mira'})),false)
+  assert.equal(draftTranscriptPrefix(before,mutate(x=>{x.turns[0].content=changed})),false)
+  assert.equal(draftTranscriptPrefix(before,mutate(x=>{delete x.turns[1].interrupted})),false)
+  assert.equal(draftTranscriptPrefix(before,mutate(x=>{delete x.turns[1].inference})),false)
+  assert.equal(draftTranscriptPrefix(before,mutate(x=>{x.turns[1].coachId='unknown'})),false)
+  assert.equal(draftTranscriptPrefix(before,mutate(x=>{x.turns.pop()})),false,'no imaginary reply')
+  assert.equal(qaRecoveryDuration(before,mutate(x=>{x.durationSeconds=0})),false)
+  assert.equal(qaRecoveryDuration(before,mutate(x=>{delete x.durationSeconds})),false)
+ })
+}
