@@ -1,5 +1,69 @@
+// Size and paint the published directory normally. On short mobile screens
+// only native lazy images inside its offscreen portraits need tighter bounds.
+function prepareCatalogPosters() {
+  if (!globalThis.CSSStyleSheet?.prototype.replaceSync || !globalThis.IntersectionObserver ||
+      !document.adoptedStyleSheets || !globalThis.CSS?.escape) return;
+  const media = '(max-width: 540px) and (max-height: 950px)';
+  if (!globalThis.matchMedia?.(media).matches || location.hash || scrollY) return;
+  const selector = '[data-my-coach-card] [data-coach-motion-context="card"]';
+  const sheet = new CSSStyleSheet();
+  const shown = new Set();
+  const events = ['beforeprint', 'focusin', 'pointerdown', 'keydown', 'pagehide'];
+  let active = true, total = 0;
+  const hide = text => sheet.replaceSync('@media screen and ' + media + '{' + text +
+    ' > img[loading="lazy"]{display:none!important}}');
+  const stopWhilePending = () => { if (!total && scrollY > 0) stop(); };
+  const observer = new IntersectionObserver(entries => {
+    if (!active) return;
+    try {
+      let changed = false;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        shown.add(entry.target.getAttribute('data-coach-motion-media'));
+        observer.unobserve(entry.target);
+        changed = true;
+      }
+      if (!changed) return;
+      if (shown.size === total) { stop(); return; }
+      hide(selector + [...shown].map(id => ':not([data-coach-motion-media="' + CSS.escape(id) + '"])').join(''));
+    } catch { stop(); }
+  }, {rootMargin: '450px 0px'});
+
+  function stop() {
+    if (!active) return;
+    active = false;
+    // Clear the rule even on a browser that refuses to replace its adopted list.
+    try { sheet.replaceSync(''); } catch {}
+    try { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(item => item !== sheet); } catch {}
+    observer.disconnect();
+    removeEventListener('scroll', stopWhilePending, true);
+    for (const type of events) removeEventListener(type, stop, true);
+  }
+
+  try {
+    for (const type of events) addEventListener(type, stop, {capture: true});
+    addEventListener('scroll', stopWhilePending, {capture: true, passive: true});
+    hide(selector);
+    // Install only after the observer and every native fallback are ready.
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  } catch { stop(); return; }
+  return ready => {
+    if (!active) return;
+    try {
+      if (!ready) { stop(); return; }
+      const nodes = document.querySelectorAll(selector);
+      total = nodes.length;
+      if (!total) { stop(); return; }
+      for (const node of nodes) observer.observe(node);
+    } catch { stop(); }
+  };
+}
+
 // Serialized into the generated public document and authorized by its CSP hash.
-export function restoreHomeStyles() {
+export function restoreHomeStyles(preparePosters) {
+  let resumePosters;
+  try { resumePosters = preparePosters?.(); } catch {}
+
   let started = false;
   let fallback;
   const afterPaint = callback => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(callback, 0)));
@@ -27,9 +91,11 @@ export function restoreHomeStyles() {
       activate();
       // The complete original rules now own the cascade. Retain the inline
       // fallback if any stylesheet failed, rather than blanking the hero.
-      if (links.length && results.every(Boolean)) {
+      const complete = links.length > 0 && results.every(Boolean);
+      if (complete) {
         document.querySelector('style[data-home-critical-css]')?.remove();
       }
+      try { resumePosters?.(complete); } catch {}
     });
   }
   function ready() {
@@ -46,4 +112,4 @@ export function restoreHomeStyles() {
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', ready, {once: true});
   else ready();
 }
-export const restoreStyles = '(' + restoreHomeStyles.toString() + ')();';
+export const restoreStyles = '(' + restoreHomeStyles.toString() + ')(' + prepareCatalogPosters.toString() + ');';

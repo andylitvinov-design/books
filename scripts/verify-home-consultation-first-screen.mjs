@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import {verifyMyCoachEntry} from "./helpers/verify-my-coach-entry.mjs";
 import {PUBLIC_COACH_RAIL_IDS} from "../lib/coaching/persona-registry.mjs";
+import { observeLocalDictationAvailability } from "./helpers/verify-dictation-availability.mjs";
 import { createRequire } from "node:module";
 import { mkdir,writeFile } from "node:fs/promises";
 const require=createRequire(import.meta.url);
@@ -133,8 +134,8 @@ for(const engine of [chromium,webkit]){
    for(const width of [320,354,390,430]){
     const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:"reduce",serviceWorkers:"block"});
     const name=engine.name()+":"+locale+":"+width;const errors=[];
-    page.on("pageerror",e=>errors.push(e.message.slice(0,200)));
-    page.on("console",m=>{if(m.type()==="error")errors.push(m.text().slice(0,200))});
+    page.on("pageerror",e=>errors.push({text:e.message.slice(0,200)}));
+    page.on("console",m=>{if(m.type()==="error")errors.push({text:m.text().slice(0,200),url:m.location().url})});
     try{
      const dictationCalls=locale==="ru"&&width===390?await installDictationMock(page):null;
      const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
@@ -169,6 +170,11 @@ for(const engine of [chromium,webkit]){
       await page.waitForFunction(()=>Object.keys(document.querySelector("[data-my-coach-rail] button")||{}).some(key=>key.startsWith("__reactProps$")));
       for(const persona of PUBLIC_COACH_RAIL_IDS){
        const button=rail.getByRole("button").filter({has:page.locator('[data-persona="'+persona+'"]')});
+       const photo=button.locator('img');
+       await photo.scrollIntoViewIfNeeded();
+       await expect.poll(()=>photo.evaluate(img=>img.complete&&img.naturalWidth>0&&img.naturalHeight>0),
+         {timeout:15000,message:name+": actual roster photo for "+persona}).toBe(true);
+       await photo.evaluate(img=>img.decode());
        await button.click();
        await expect(button).toHaveAttribute("aria-pressed","true");
        await expect(hero).toHaveAttribute("data-my-coach-hero",persona);
@@ -185,15 +191,17 @@ for(const engine of [chromium,webkit]){
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,name+": "+id+" no overflow");
       }
      }
+     assert.deepEqual(errors,[],name+": no browser errors on the public entry or programs");
      if(dictationCalls){
+      const checkChatErrors=await observeLocalDictationAvailability(page,origin);
       await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:60000});
       const form=page.locator("[data-hh-ai-chat-composer]");
       await verifyDictation(page,form,"[data-hh-conversation-mic]",dictationCalls,"Моя цель",true);
       assert.equal(new URL(page.url()).pathname,"/ru/app/messages","dictation alone stays in chat");
       assert.equal(await form.locator("[data-hh-ai-voice-consent]").count(),0,"no old continuous-mode consent gate");
+      checkChatErrors(errors,name);
       evidence.push({engine:engine.name(),locale,width,manualDictation:true,cancel:true,confirmed:true,requests:dictationCalls.count});
      }
-     assert.deepEqual(errors,[],name+": no browser errors");
     }finally{await page.close()}
    }
   }

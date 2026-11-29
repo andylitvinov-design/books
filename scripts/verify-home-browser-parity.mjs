@@ -14,7 +14,7 @@ const browser = await chromium.launch({executablePath: process.env.CHROME_PATH, 
 const reports = [], pairs = [];
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function sample(stage, locale, pass) {
-  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 1, ignoreHTTPSErrors: true, isMobile: true, hasTouch: true, reducedMotion: 'reduce', locale: locale === 'en' ? 'en-US' : locale});
+  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 1, ignoreHTTPSErrors: true, isMobile: true, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce', locale: locale === 'en' ? 'en-US' : locale});
   const page = await ctx.newPage();
   const errors = [];
   const cssRequests = new Map();
@@ -33,7 +33,8 @@ async function sample(stage, locale, pass) {
   });
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Network.enable');
-  await cdp.send('Network.setCacheDisabled', {cacheDisabled: true});
+  // A fresh context has an empty cache. Forcing Chromium's cache off sends
+  // no-cache and deliberately selects the private SSR fallback on this route.
   await cdp.send('Network.emulateNetworkConditions', {offline: false, latency: 150, downloadThroughput: 200 * 1024, uploadThroughput: 90 * 1024, connectionType: 'cellular4g'});
   await cdp.send('Emulation.setCPUThrottlingRate', {rate: 4});
   await page.addInitScript(() => {
@@ -47,10 +48,35 @@ async function sample(stage, locale, pass) {
     addEventListener('securitypolicyviolation', e => window.__hhPerf.csp.push({directive:e.violatedDirective, blocked:e.blockedURI}));
   });
   const prefix = 'browser-' + stage + '-' + locale + '-' + pass;
+  let documentResponse;
   try {
     const response = await page.goto(origins[stage] + locales[locale], {waitUntil: 'domcontentloaded', timeout: 45000});
     assert.equal(response.status(), 200);
     assert.equal(page.url(), origins[stage] + locales[locale]);
+    const [sent, headers, body] = await Promise.all([
+      response.request().allHeaders(), response.allHeaders(), response.text(),
+    ]);
+    const criticalStyle = /<style\b[^>]*\sdata-home-critical-css(?:[=\s>])/i.test(body);
+    documentResponse = {
+      mode: criticalStyle ? 'compiled-guest' : 'html-without-critical-style',
+      decodedBytes: Buffer.byteLength(body),
+      requestCacheControl: sent['cache-control'] ?? null,
+      requestPragma: sent.pragma ?? null,
+      cacheControl: headers['cache-control'] ?? null,
+      vercelCdnCacheControl: headers['vercel-cdn-cache-control'] ?? null,
+      setsCookie: Object.hasOwn(headers, 'set-cookie'),
+    };
+    assert.match(headers['content-type'] || '', /^text\/html\b/i);
+    assert.doesNotMatch(documentResponse.requestCacheControl || '', /no-cache|no-store/i);
+    assert.doesNotMatch(documentResponse.requestPragma || '', /no-cache/i);
+    if (stage === 'after') {
+      assert.ok(criticalStyle, 'The candidate must serve the compiled critical style in its raw HTML');
+      assert.match(documentResponse.cacheControl || '', /\bpublic\b/i);
+      assert.doesNotMatch(documentResponse.cacheControl, /private|no-cache|no-store/i);
+      assert.match(documentResponse.vercelCdnCacheControl || '', /\bpublic\b/i);
+      assert.match(documentResponse.vercelCdnCacheControl, /\bmax-age=3600\b/i);
+      assert.equal(documentResponse.setsCookie, false, 'A shared guest document must not set cookies');
+    }
     assert.equal(await page.locator('[data-my-coach-catalog]').getAttribute('lang'), locale);
     await page.locator('[data-my-coach-catalog]').waitFor({timeout: 45000});
     await page.waitForFunction(() => [...document.querySelectorAll('link[data-home-full-style]')].every(l => !l.disabled && l.media !== 'print' && l.sheet), undefined, {timeout: 30000});
@@ -100,11 +126,11 @@ async function sample(stage, locale, pass) {
     await page.waitForFunction(() => !document.querySelector('[data-my-coach-card]'), undefined, {timeout: 5000});
     await input.fill('');
     await page.waitForFunction(count => document.querySelectorAll('[data-my-coach-card]').length === count, cardCount, {timeout: 5000});
-    const report = {stage,locale,pass,...metrics,errors:[...errors],cssRequests:Object.fromEntries(cssRequests),duplicateCssRequests:[...cssRequests].filter(([,count])=>count>1).map(([url,count])=>({url,count}))};
+    const report = {stage,locale,pass,documentResponse,...metrics,errors:[...errors],cssRequests:Object.fromEntries(cssRequests),duplicateCssRequests:[...cssRequests].filter(([,count])=>count>1).map(([url,count])=>({url,count}))};
     reports.push(report);
     return {image,natural,report};
   } catch (e) {
-    reports.push({stage,locale,pass,error:String(e),errors:[...errors]});
+    reports.push({stage,locale,pass,documentResponse,error:String(e),errors:[...errors]});
     await page.screenshot({path:join(out,prefix+'-failure.png'),timeout:5000}).catch(()=>{});
     return {image:null,report:reports.at(-1)};
   } finally { await ctx.close(); }

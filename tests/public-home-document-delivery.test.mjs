@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { gunzipSync, gzipSync } from 'node:zlib'
+import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createServer } from 'node:http'
@@ -36,9 +36,13 @@ test('only canonical anonymous document navigations qualify for shared home HTML
   ]) assert.equal(select('/', headers), null, Object.keys(headers)[0])
 })
 
-test('gzip representation has a separate cache key and honors explicit zero quality', () => {
-  for (const header of [null, '', 'br', 'identity', 'br,gzip;q=0', 'gzip;q=0, *;q=1', '*;q=1, gzip;q=0', 'gzip;q=bad']) assert.equal(publicHomeEncoding(header), 'identity', header)
-  for (const header of ['gzip', 'BR, GZIP', 'gzip;q=0.5', '*;q=0.7']) assert.equal(publicHomeEncoding(header), 'gzip', header)
+test('anonymous HTML negotiates explicit, wildcard and forbidden encodings', () => {
+  for (const [expected, headers] of [
+    ['identity', [null, '', 'identity', 'gzip;q=bad', 'gzip;q=0.2,identity;q=1', 'zstd']],
+    ['gzip', ['gzip', 'br;q=0.3, gzip;q=0.5', 'br;q=0, *;q=1', 'BR; q=0, GZIP']],
+    ['br', ['br', 'BR, GZIP', 'br,gzip;q=0', 'gzip;q=0, *;q=1', '*;q=1, gzip;q=0', '*;q=0.7']],
+    [null, ['identity;q=0', '*;q=0', 'br;q=0,gzip;q=0,identity;q=0', 'br;q=1, br;q=0, *;q=0']],
+  ]) for (const header of headers) assert.equal(publicHomeEncoding(header), expected, header)
 })
 
 test('the delivered document, policy and optional preload come from the same completed build', async () => {
@@ -47,7 +51,7 @@ test('the delivered document, policy and optional preload come from the same com
   const cwd = process.cwd(), previous = process.env.HH_COMPILED_PUBLIC_HOME_BUILD_ID
   const dir = await mkdtemp(join(tmpdir(), 'hh-public-document-'))
   const response = (key, fields = {}) => GET(new Request('https://fixture.invalid/hh-public-document/'+key, {
-    headers: {'x-hh-public-home-encoding': key.endsWith('-gzip')?'gzip':'identity', ...fields}
+    headers: {'x-hh-public-home-encoding': key.endsWith('-br')?'br':key.endsWith('-gzip')?'gzip':'identity', ...fields}
   }), { params: Promise.resolve({ locale: key }) })
   const policy = "default-src 'self'; script-src 'sha256-fixture' 'strict-dynamic'"
   const snapshot = { buildId: 'build-a', html: '<!DOCTYPE html><html lang="ru"><body>fixture</body></html>', policy, portrait: '/images/holistic-house/my-coach-motion/mira-still.webp' }
@@ -56,12 +60,13 @@ test('the delivered document, policy and optional preload come from the same com
     await mkdir('.home-documents')
     process.env.HH_COMPILED_PUBLIC_HOME_BUILD_ID = 'build-a'
     snapshot.gzip = gzipSync(snapshot.html).toString('base64')
+    snapshot.br = brotliCompressSync(snapshot.html).toString('base64')
     await writeFile('.home-documents/my-coach-ru.json', JSON.stringify(snapshot))
     let reply = await response('my-coach-ru')
     assert.equal(await reply.text(), snapshot.html)
     assert.equal(reply.headers.get('content-security-policy'), policy)
     assert.match(reply.headers.get('link'), /mira-still\.webp>; rel=preload/)
-    assert.equal(reply.headers.get('cache-control'), 'public, max-age=0, must-revalidate')
+    assert.equal(reply.headers.get('cache-control'), 'public, max-age=0, must-revalidate, no-transform')
     assert.equal(reply.headers.get('vercel-cdn-cache-control'), 'public, max-age=3600')
     assert.equal(reply.headers.get('cdn-cache-control'), 'private, no-store')
     assert.doesNotMatch(reply.headers.get('cache-control'), /\bs-maxage=[1-9]/i)
@@ -79,6 +84,9 @@ test('the delivered document, policy and optional preload come from the same com
       assert.match(excluded.headers.get('cache-control'),/private, no-store/)
       assert.equal(excluded.headers.get('vercel-cdn-cache-control'),null)
     }
+    const brotli = await response('my-coach-ru-br')
+    assert.equal(brotli.headers.get('content-encoding'), 'br')
+    assert.equal(brotliDecompressSync(Buffer.from(await brotli.arrayBuffer())).toString(), snapshot.html)
     const encoded = await response('my-coach-ru-gzip')
     assert.equal(encoded.headers.get('content-encoding'), 'gzip')
     assert.equal(gunzipSync(Buffer.from(await encoded.arrayBuffer())).toString(), snapshot.html)
@@ -148,6 +156,12 @@ test('built canonical CSS delivery is edge-cacheable only for anonymous requests
     assert.match(body,/data-my-coach-catalog/)
     assert.match(body,/<img\b[^>]*src="\/images\/holistic-house\/(?:ali-inner-alchemist-hero\.webp|my-coach-motion\/[a-z0-9_-]+\.webp)"[^>]*>/i,path+' original URL portrait')
     assert.doesNotMatch(body,/<img\b[^>]*src="data:image\/webp;base64,[^"]+"[^>]*>/i,path+' no inline hero data URL')
+    const brotli=await request(path,{'accept-encoding':'gzip, br'})
+    assert.equal(brotli.headers.get('content-encoding'),'br')
+    assert.equal(await brotli.text(),body)
+    const forbidden=await request(path,{'accept-encoding':'*;q=0'})
+    assert.equal(forbidden.status,406)
+    privateResponse(forbidden)
     const compressed=await request(path,{'accept-encoding':'gzip'})
     assert.equal(compressed.status,200,path+' gzip')
     assert.equal(compressed.headers.get('content-encoding'),'gzip',path+' gzip wire representation')
@@ -175,7 +189,7 @@ test('built canonical CSS delivery is edge-cacheable only for anonymous requests
     assert.ok(isHashDocument(again))
     assert.equal(await again.text(),body)
   }
-  for(const path of ['/hh-public-document/my-coach-en','/hh-public-document/my-coach-ru-gzip','/hh-public-document/my-coach-es']){
+  for(const path of ['/hh-public-document/my-coach-en','/hh-public-document/my-coach-ru-gzip','/hh-public-document/my-coach-es-br','/hh-public-document/my-coach-es']){
     const response=await request(path,{'x-hh-public-home-encoding':'identity'})
     assert.equal(response.status,404)
     privateResponse(response)

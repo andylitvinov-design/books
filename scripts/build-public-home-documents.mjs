@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import Beasties from 'beasties';
 import { parse, serialize } from 'parse5';
@@ -179,7 +179,8 @@ export async function compilePublicDocument({ source, csp, origin, buildDir, bui
   if (policy.includes(nonce) || policy.length > 12_000) throw new Error('Invalid static script policy');
   const html = applyEdits(source, edits).replaceAll(nonce, '');
   const gzip = gzipSync(html, {level: 9}).toString('base64');
-  return { buildId, portrait, html, gzip, policy };
+  const br = brotliCompressSync(html).toString('base64');
+  return { buildId, portrait, html, gzip, br, policy };
 }
 
 function applyEdits(source, edits) {

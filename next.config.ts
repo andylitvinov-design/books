@@ -121,6 +121,7 @@ const nextConfig: NextConfig = {
       const source = `/${locale}/my-coach`;
       const document = `/hh-public-document/my-coach-${locale}`;
       return [
+        { source, has: [{ type: "header" as const, key, value: "br" }], missing, destination: `${document}-br` },
         { source, has: [{ type: "header" as const, key, value: "gzip" }], missing, destination: `${document}-gzip` },
         { source, has: [{ type: "header" as const, key, value: "identity" }], missing, destination: document },
         // A raw protocol request can look like ordinary HTML to middleware.

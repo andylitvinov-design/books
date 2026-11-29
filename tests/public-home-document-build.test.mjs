@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { gunzipSync } from 'node:zlib';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -34,6 +34,7 @@ test('the build pins only authorized scripts, preserves the public React documen
     const result = await compilePublicDocument(options);
     assert.equal(result.buildId, 'exact-build');
     assert.equal(gunzipSync(Buffer.from(result.gzip, 'base64')).toString(), result.html);
+    assert.equal(brotliDecompressSync(Buffer.from(result.br, 'base64')).toString(), result.html);
     assert.equal(result.portrait, '/images/holistic-house/my-coach-motion/mira-still.webp');
     const heroPreload = '<link rel="preload" as="image" fetchpriority="high" href="/images/holistic-house/my-coach-motion/mira-still.webp">';
     const lateSource = source.replace(heroPreload, '').replace('</head>', heroPreload + '</head>');
@@ -81,7 +82,7 @@ test('the build pins only authorized scripts, preserves the public React documen
   }
 });
 
-function deferredFixture() {
+function deferredFixture(globals = {}, posters = []) {
   const events = {}, frames = [], timers = new Map(), requests = [];
   let decoded, removed = false, count = 0;
   const links = [null, 'screen'].map(media => ({
@@ -99,7 +100,8 @@ function deferredFixture() {
   const portrait = {decode: () => new Promise(resolve => { decoded = resolve; })};
   const document = {
     readyState: 'loading',
-    querySelectorAll: () => links,
+    adoptedStyleSheets: [],
+    querySelectorAll: selector => selector.startsWith('link[') ? links : posters,
     querySelector(selector) {
       if (selector === 'style[data-home-critical-css]') return {remove() { removed = true; }};
       if (selector === '[data-my-coach-hero] [data-coach-motion-context="hero"] img') return portrait;
@@ -107,7 +109,12 @@ function deferredFixture() {
     },
   };
   vm.runInNewContext(restoreStyles, {
-    document, addEventListener: (k, f) => { events[k] = f; },
+    ...globals, document,
+    addEventListener(k, listener) {
+      const previous = events[k];
+      events[k] = () => { previous?.(); listener(); };
+    },
+    removeEventListener() {},
     requestAnimationFrame: f => frames.push(f),
     setTimeout: (f, ms) => { timers.set(++count, {f, ms}); return count; },
     clearTimeout: id => timers.delete(id),
@@ -150,4 +157,39 @@ test('bounded fallback restores complete CSS even without portrait decode', () =
   assert.deepEqual(f.requests, []); f.tick(2500);
   assert.equal(f.links[0].media, null); assert.equal(f.links[1].media, 'screen');
   assert.equal(f.removed(), false);
+});
+
+test('catalog images return to native loading on proximity, focus and stylesheet failure', async () => {
+  for (const exit of ['near', 'focus', 'css-error', 'unsupported']) {
+    let deliver;
+    const observed = new Set();
+    const posters = ['max', 'alex'].map(id => ({getAttribute: () => id}));
+    const f = deferredFixture({
+      CSS: {escape: value => value}, CSSStyleSheet: class { replaceSync(rule) { this.rule = rule; } },
+      matchMedia: () => ({matches: true}), location: {hash: ''}, scrollY: 0,
+      IntersectionObserver: class {
+        constructor(callback) { if (exit === 'unsupported') throw Error('unavailable'); deliver = callback; }
+        observe(node) { observed.add(node); }
+        unobserve(node) { observed.delete(node); }
+        disconnect() { observed.clear(); }
+      },
+    }, posters);
+    const sheet = f.document.adoptedStyleSheets[0];
+    if (exit === 'unsupported') assert.equal(sheet, undefined);
+    else assert.match(sheet.rule, /img\[loading="lazy"\]\{display:none/);
+    f.document.readyState = 'interactive';
+    f.events.DOMContentLoaded(); f.tick(1200);
+    f.links[0].fire(exit === 'css-error' ? 'error' : 'load'); f.links[1].fire('load');
+    await flush();
+    assert.equal(f.links[0].media, null, 'the original stylesheet was activated');
+    if (exit === 'near') {
+      assert.equal(observed.size, 2);
+      deliver([{target: posters[0], isIntersecting: true}]);
+      assert.match(sheet.rule, /:not\(\[data-coach-motion-media="max"\]\)/);
+      assert.equal(observed.size, 1);
+      deliver([{target: posters[1], isIntersecting: true}]);
+    } else if (exit === 'focus') f.events.focusin();
+    assert.equal(f.document.adoptedStyleSheets.length, 0, exit);
+    assert.equal(observed.size, 0, exit);
+  }
 });

@@ -99,8 +99,12 @@ export async function middleware(request: NextRequest) {
     pathname: request.nextUrl.pathname, method: request.method,
     search: request.nextUrl.search, headers: request.headers,
   })) {
+    const encoding = publicHomeEncoding(request.headers.get('accept-encoding'))
+    if (!encoding) return new NextResponse(null, { status: 406, headers: {
+      'Cache-Control': 'private, no-store', Vary: 'Accept-Encoding',
+    } })
     const candidateHeaders = new Headers(request.headers)
-    candidateHeaders.set('x-hh-public-home-encoding', publicHomeEncoding(request.headers.get('accept-encoding')))
+    candidateHeaders.set('x-hh-public-home-encoding', encoding)
     return NextResponse.next({ request: { headers: candidateHeaders } })
   }
   // Plain My Practice entry is the new, public practitioner dashboard. Do this

@@ -280,7 +280,8 @@ async function verifyPublicHeaderMatrix(page, engine, locales = ['en', 'ru', 'es
           await expect(catalog.locator('[data-my-coach-hero-start]')).toBeEnabled()
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1), label+': no horizontal overflow')
           await header.screenshot({path:evidence+'/header-'+engine+'-'+locale+'-home-'+width+'.png'})
-          const bottom = await assertUnifiedBottomNavigation(page,{locale,label,active:'coach',visible:width<760})
+          // The My Coach app dock remains available on desktop and mobile.
+          const bottom = await assertUnifiedBottomNavigation(page,{locale,label,active:'coach'})
           if (width<760) await bottom.screenshot({path:evidence+'/bottom-'+engine+'-'+locale+'-home-'+width+'.png'})
           if (width===390) {
             const nextLocale = {en:'ru',ru:'es',es:'en'}[locale]
