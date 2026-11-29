@@ -186,6 +186,35 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const body=await confirmEntry(owner,{ action: 'start', personaId, locale, operationId, reuseProfile, accepted: true, privateSave: true, policyVersion })
     return encounter.startMyCoachAcquaintance(config,owner,body,env)
   }
+  await t.test('aged facts remain owner-visible but S00 and coaches ask for current state again', async test => {
+    const owner=actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    const edit=async (field,value,profileRevision)=>encounter.editMyCoachAcquaintanceProfile(config,owner,{
+      action:'editProfile',field,value,profileRevision,confirmed:true,operationId:randomUUID(),
+    })
+    const saved=await edit('priorities','I need time to rest',0)
+    await edit('occupation','I teach music',saved.profileRevision)
+    const entry={action:'prepare',personaId:'mira',locale:'en',reuseProfile:true,policyVersion}
+    const prepare=async ()=>(await encounter.prepareMyCoachAcquaintance(config,owner,entry,env)).recovery
+    const coachFacts=()=>encounter.readMyCoachAcquaintanceCoachProjection(config,owner)
+    assert.ok((await prepare()).facts.some(row=>row.id==='priorities'))
+    assert.ok((await coachFacts()).items.some(row=>row.text.includes('I need time to rest')))
+    test.mock.method(Date,'now',()=>Date.parse(saved.profile.find(row=>row.id==='priorities').recordedAt)+86400000)
+    try{
+      const ownerView=await read(owner)
+      assert.ok(ownerView.profile.some(row=>row.id==='priorities'&&row.value==='I need time to rest'))
+      assert.equal(ownerView.topicCoverage.find(row=>row.field==='priorities').status,'stale')
+      assert.equal(ownerView.topicCoverage.find(row=>row.field==='occupation').status,'confirmed')
+      const recovery=await prepare()
+      assert.equal(recovery.protocolId,ownerView.acquaintanceProtocolId)
+      assert.deepEqual(recovery.modes,['continue','restart'])
+      assert.deepEqual(recovery.topicCoverage,ownerView.topicCoverage)
+      assert.deepEqual(recovery.facts.map(row=>row.id),['occupation'])
+      assert.deepEqual((await coachFacts()).items.map(row=>row.text),['occupation: I teach music'])
+    }finally{
+      test.mock.restoreAll()
+    }
+  })
   await t.test('native encounter resumes the same private protocol and rejects old audio routes', async () => {
     const owner=actor()
     owner.claims.session_id=randomUUID()

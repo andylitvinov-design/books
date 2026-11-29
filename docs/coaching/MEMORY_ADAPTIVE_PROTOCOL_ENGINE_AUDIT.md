@@ -110,3 +110,9 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 - Continue now permits the same active introduction to move to another authorized coach in the original locale. The same encrypted encounter ID, cumulative protocol ID, pending question and hard deadline remain authoritative. Changing the locale requires a fresh Restart decision.
 - Switching coaches revokes the old relay binding immediately. Its lease marker gives the new connection the existing consent grace period. The prior transcript stays in the archive with its speaker attribution, and the receiving provider gets the pending question and reviewed context through the established consent gate. Approved facts retain their source coach.
 - A regression reproduced the old same-locale handoff rejection on the published draft. The corrected candidate passed 1,215 release tests and 11 disposable PostgreSQL/RLS checks. The latter verifies the hard deadline, previous relay invalidation, and distinct attribution after final review.
+
+### Reconfirming time-sensitive topics
+
+- Acquaintance v5 marks previously confirmed feelings, concerns, challenges, needs and priorities as due for reconfirmation after 24 hours. The product brief does not set an interval. This implementation uses one day for those five current-state fields and preserves stable facts, explicit skips, private tombstones and the active question checkpoint.
+- My Page keeps the saved historical value and shows its reconfirmation status. S00 and consented coach context omit the aged value. The authored question selector can ask about the topic again without an extra model call. The original protocol and review requirements still apply.
+- The candidate passed 1,235 coaching release tests, 12 disposable PostgreSQL/RLS checks and changed-source ESLint. The integration test advances the server clock across the boundary and compares the owner view, S00 and the provider projection.

@@ -39,11 +39,11 @@ const copy = {
 }
 const progressCopy={
  en:{title:'Confirmed topics',startedWith:'Started with',continue:'Continue introduction',unavailable:'Voice continuation is currently unavailable.',
-  status:{confirmed:'Confirmed',pending:'Awaiting confirmation',partial:'Partially answered',awaiting_answer:'Awaiting answer',skipped:'Skipped',private:'Hidden or removed',unknown:'Open'}},
+  status:{confirmed:'Confirmed',pending:'Awaiting confirmation',partial:'Partially answered',stale:'Needs an update',awaiting_answer:'Awaiting answer',skipped:'Skipped',private:'Hidden or removed',unknown:'Open'}},
  ru:{title:'Подтверждённые темы',startedWith:'Начали с коучем',continue:'Продолжить знакомство',unavailable:'Голосовое продолжение сейчас недоступно.',
-  status:{confirmed:'Подтверждено',pending:'Ожидает подтверждения',partial:'Частично отвечено',awaiting_answer:'Ожидает ответа',skipped:'Пропущено',private:'Скрыто или удалено',unknown:'Открыто'}},
+  status:{confirmed:'Подтверждено',pending:'Ожидает подтверждения',partial:'Частично отвечено',stale:'Требует сверки',awaiting_answer:'Ожидает ответа',skipped:'Пропущено',private:'Скрыто или удалено',unknown:'Открыто'}},
  es:{title:'Temas confirmados',startedWith:'Comenzó con',continue:'Continuar la presentación',unavailable:'La continuación por voz no está disponible.',
-  status:{confirmed:'Confirmado',pending:'Pendiente de confirmación',partial:'Respuesta parcial',awaiting_answer:'Pendiente de respuesta',skipped:'Omitido',private:'Oculto o eliminado',unknown:'Abierto'}},
+  status:{confirmed:'Confirmado',pending:'Pendiente de confirmación',partial:'Respuesta parcial',stale:'Requiere revisión',awaiting_answer:'Pendiente de respuesta',skipped:'Omitido',private:'Oculto o eliminado',unknown:'Abierto'}},
 }
 const consentLabels = {memory_enabled:'memory', sensitive_enabled:'sensitive', third_party_inference_enabled:'external'}
 const preferences = new Set(['conversation_style', 'boundaries', 'expectations'])

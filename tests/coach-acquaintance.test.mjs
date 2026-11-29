@@ -219,3 +219,25 @@ test('standalone volunteered evidence belongs to one observed human turn and top
  assert.equal(result.protocol.answers[0].sourceTurnId,human.id)
  assert.equal(recordVolunteeredAcquaintanceFact(result.protocol,{sourceTurn:human,check:{...check,questionId:'Q04.3'},at:3000}),null)
 })
+
+test('aged current-state answers reopen for review while stable and private topics retain their status',async()=>{
+ const {acquaintanceV5Coverage,acquaintanceV5Questions}=await import('../lib/coaching/acquaintance-v5-coverage.mjs')
+ const now=Date.parse('2026-11-29T18:00:00Z')
+ const older='2026-11-28T18:00:00Z',recent='2026-11-28T18:00:01Z'
+ const profile={fields:{
+  current_feelings:{status:'confirmed',recordedAt:older},current_concerns:{status:'confirmed',recordedAt:recent},
+  current_needs:{status:'cleared',recordedAt:older},priorities:{status:'confirmed',recordedAt:older},
+  values:{status:'confirmed',recordedAt:older},current_challenges:{status:'confirmed',recordedAt:older},
+ }}
+ const coverage=acquaintanceV5Coverage({profile,now,skipped:['current_challenges']})
+ const status=Object.fromEntries(coverage.map(row=>[row.field,row.status]))
+ assert.deepEqual(Object.fromEntries(Object.keys(profile.fields).map(field=>[field,status[field]])),{
+  current_feelings:'stale',current_concerns:'confirmed',current_needs:'private',priorities:'stale',
+  values:'confirmed',current_challenges:'skipped',
+ })
+ const allowed=acquaintanceV5Questions({coverage,locale:'ru',issued:['Q12.3']}).map(row=>row.field)
+ assert.ok(allowed.includes('current_feelings'))
+ assert.ok(['priorities','current_concerns','current_needs','current_challenges','values'].every(field=>!allowed.includes(field)))
+ const pending=acquaintanceV5Coverage({profile,now,protocol:{answers:[{field:'current_feelings',status:'needs_review'}]}})
+ assert.equal(pending.find(row=>row.field==='current_feelings').status,'pending')
+})
