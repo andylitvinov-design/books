@@ -67,3 +67,28 @@ test('archive and live binding reject same-revision changes to the finalized can
  assert.ok(candidateFingerprint)
  assert.equal(archiveReviewStoredVerdict(c,{...reviewed,binding:legacyBinding}),null)
 })
+
+test('an unavailable local audit carries a reason and offers no semantic review',()=>{
+ for(const [patch,reason] of [[{courseSessionId:'introductory'},'course_schema_unavailable'],[{turns:null},'transcript_unavailable'],[{courseFieldReview:{version:'invalid'}},'invalid_review_evidence']]){
+  const report=archiveQualityProjection({...fixture(),...patch},[],true)
+  assert.equal(report.auditStatus,'unavailable')
+  assert.equal(report.unavailableReason,reason)
+  assert.equal(report.evidenceCounts,null)
+  assert.deepEqual(report.fields,[])
+  assert.equal(report.reviewEnabled,false)
+ }
+})
+
+test('the local audit uses the archived scenario version before the first field review',()=>{
+ const scenarioVersion='hh-coach-thematic-v2-20261128'
+ for(const locale of ['en','ru','es']){
+  const source={...fixture(locale),courseSessionId:'business_strategy',courseScenarioVersion:scenarioVersion,courseFieldReview:null,turns:[]}
+  const expected=coachCourseProtocolSchema(source.courseSessionId,locale,{scenarioVersion}).checkpoints
+  const report=archiveQualityProjection(source)
+  assert.equal(report.auditStatus,'audited')
+  assert.equal(report.unavailableReason,null)
+  assert.deepEqual(report.fields.map(f=>[f.fieldId,f.label]),expected.map(f=>[f.id,f.label]))
+  assert.equal(report.evidenceCounts.total,5)
+  assert.equal(archiveQualityProjection({...source,courseScenarioVersion:undefined}).evidenceCounts.total,3)
+ }
+})
