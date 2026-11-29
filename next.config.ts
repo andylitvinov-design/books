@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { existsSync, readFileSync } from "node:fs";
+import { directoryPosterWidth, originalDirectoryPosterWidths } from "./lib/coaching/coach-directory-posters.mjs";
 
 // Server-side client PDFs must be able to load the published remedy catalogue
 // and the approved source JPEGs even in Vercel's traced function filesystem.
@@ -58,10 +59,17 @@ const buildIdFile = ".home-documents/build-id";
 const publicHomeBuildId = process.env.npm_lifecycle_event === "build" && existsSync(buildIdFile)
   ? readFileSync(buildIdFile, "utf8").trim() : null;
 
+// Direct Next builds may skip npm's preparation step. Keep full originals in
+// the server-rendered HTML unless every compact image is actually available.
+const directoryPostersReady = Object.keys(originalDirectoryPosterWidths).every(filename =>
+  existsSync(`public/images/holistic-house/my-coach-motion/directory-${directoryPosterWidth}/${filename}`)
+);
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   generateBuildId: async () => publicHomeBuildId,
   env: {
+    HH_HAVE_COACH_DIRECTORY_POSTERS: directoryPostersReady ? "1" : "0",
     HH_HAVE_PUBLIC_HOME_DOCUMENTS: publicHomeBuildId ? "1" : "0",
     HH_COMPILED_PUBLIC_HOME_BUILD_ID: publicHomeBuildId || "",
   },

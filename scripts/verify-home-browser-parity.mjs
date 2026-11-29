@@ -135,6 +135,38 @@ async function sample(stage, locale, pass) {
     return {image:null,report:reports.at(-1)};
   } finally { await ctx.close(); }
 }
+async function verifyBenefitTileCriticalCss() {
+  const context = await browser.newContext({viewport: {width: 393, height: 659}, isMobile: true, hasTouch: true, reducedMotion: 'reduce', ignoreHTTPSErrors: true, serviceWorkers: 'block'});
+  try {
+    const page = await context.newPage();
+    const session = await context.newCDPSession(page);
+    const pending = [];
+    session.on('Fetch.requestPaused', event => pending.push(event.requestId));
+    // Intercept only stylesheets. Intercepting the document itself can make
+    // it a no-cache request and silently bypass the compiled guest page.
+    await session.send('Fetch.enable', {patterns: [{urlPattern: '*/_next/static/css/*', resourceType: 'Stylesheet'}]});
+    const response = await page.goto(origins.after + locales.en, {waitUntil: 'commit', timeout: 15000});
+    assert.equal(response.status(), 200);
+    const tile = page.locator('[data-my-coach-catalog] a[href="/en/holistic-support/mobile"]');
+    await tile.waitFor({state: 'attached'});
+    const readLayout = () => tile.evaluate(link => {
+      const card = link.getBoundingClientRect();
+      return [link, link.querySelector('svg'), link.querySelector('strong')].map(el => {
+        const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return [rect.x - card.x, rect.y - card.y, rect.width, rect.height, style.display, style.fontSize, style.color];
+      });
+    });
+    assert.equal(await page.locator('style[data-home-critical-css]').count(), 1, 'Expected the compiled guest fallback');
+    const criticalLayout = await readLayout();
+    assert.ok(pending.length, 'Expected a held stylesheet');
+    await session.send('Fetch.disable');
+    await page.waitForFunction(() => !document.querySelector('style[data-home-critical-css]'), undefined, {timeout: 15000});
+    await page.evaluate(() => document.fonts.ready);
+    assert.deepEqual(criticalLayout, await readLayout(), 'The service card, icon and label must keep their geometry and style when full CSS arrives');
+  } finally { await context.close(); }
+}
+
 async function verifyRootRedirects() {
   const targets=[['/','/en/my-coach'],['/ru','/ru/my-coach'],['/es','/es/my-coach'],['/?lang=es&topic=career&topic=clarity','/es/my-coach?topic=career&topic=clarity']];
   for(const [source,target] of targets){
@@ -286,6 +318,7 @@ async function verifyPublicCreditDisclosure() {
 }
 
 try {
+  await verifyBenefitTileCriticalCss();
   await verifyRootRedirects();
   await verifyIndependentFirstPaint();
   await verifyCoachColdEntry();

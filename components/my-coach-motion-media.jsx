@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/persona-catalog.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachNaturalTake,coachNaturalVideoPath,coachVideoPosterPath} from '@/lib/coaching/coach-natural-motion.mjs'
+import {directoryPosterSrcSet} from '@/lib/coaching/coach-directory-posters.mjs'
 import styles from './my-coach-motion-media.module.css'
 import SamirMotionVideos from './samir-motion-videos'
 import {samirMotionTake} from '@/lib/coaching/samir-motion.mjs'
@@ -30,6 +31,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const [pageVisible,setPageVisible]=useState(true)
   const [videoReady,setVideoReady]=useState(false)
   const [missingPoster,setMissingPoster]=useState(null)
+  const [failedDirectoryPoster, setFailedDirectoryPoster] = useState(null)
   const [unavailableCamera,setUnavailableCamera]=useState(null)
   const [failedLegacy,setFailedLegacy]=useState([])
   const [openingDone,setOpeningDone]=useState(null)
@@ -110,6 +112,19 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const largeHarryFallback=personaId==='harry'&&(presentationActive||sessionContext)
     ? (preferredPoster===harryOriginalPoster?(pinnedPresentation?.poster||sessionPoster||harryOriginalPoster):harryOriginalPoster):fallbackPoster
   const poster=preferredPoster&&preferredPoster!==missingPoster?preferredPoster:largeHarryFallback
+  // The production asset build creates exact-frame thumbnails for directory cards.
+  const hasDirectoryPoster = process.env.NODE_ENV === 'production' &&
+    process.env.HH_HAVE_COACH_DIRECTORY_POSTERS === '1' &&
+    context === 'card' && !allowMotion && failedDirectoryPoster !== poster
+  const posterSrcSet = hasDirectoryPoster ? directoryPosterSrcSet(poster) : undefined
+  function onPosterError(event) {
+    const image = event.currentTarget
+    if (posterSrcSet && image.currentSrc !== image.src) {
+      setFailedDirectoryPoster(poster)
+      return
+    }
+    if (poster === preferredPoster) setMissingPoster(preferredPoster)
+  }
   const mediaIdentity=presentationActive?personaId+'-presentation':released?.anchorHash||src
 
   // Static catalog portraits don't observe playback preferences or the viewport.
@@ -183,8 +198,10 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     data-coach-motion-scene={visualScene} data-coach-motion-ready={videoReady?'true':'false'}
     aria-hidden="true">
     {context === "hero" && poster ? <link rel="preload" as="image" href={poster} fetchPriority="high" /> : null}
-    <img src={poster} className={styles.poster} alt="" draggable={false} loading={context==='greeting'||context==='hero'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':context==='card'?'low':undefined}
-      onError={poster===preferredPoster?()=>setMissingPoster(preferredPoster):undefined} />
+    <img src={poster} srcSet={posterSrcSet}
+      sizes={posterSrcSet ? '(max-width: 355px) 88px, (max-width: 540px) 100px, 136px' : undefined}
+      className={styles.poster} alt="" draggable={false} loading={context==='greeting'||context==='hero'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':context==='card'?'low':undefined}
+      onError={onPosterError} />
     {presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
         openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
       ? <SamirMotionVideos take={samirTake} cycle={!neutralOnly&&(state==='idle'||state==='greeting')} onReady={setVideoReady} />

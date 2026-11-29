@@ -78,14 +78,25 @@ export function restoreHomeStyles(preparePosters) {
     const pending = links.map(link => new Promise(resolve => {
       link.addEventListener('load', () => resolve(true), {once: true});
       link.addEventListener('error', () => resolve(false), {once: true});
-      // The same non-blocking request is already in flight or completed.
-      if (link.sheet) resolve(true);
+      // Chromium can expose a sheet with no rules after a failed request.
+      // Parsed rules also recognize a successful load before these listeners.
+      try {
+        if (link.sheet?.cssRules.length) resolve(true);
+      } catch {
+        // A pending sheet may be unreadable. Its events or the timeout take over.
+      }
     }));
     const activate = () => links.forEach((link, i) => {
       if (originalMedia[i] === null) link.removeAttribute('media');
       else link.setAttribute('media', originalMedia[i]);
     });
-    const timeout = setTimeout(activate, 2500);
+    const activateFallback = () => {
+      activate();
+      // A stylesheet error can predate our listeners. Release native images
+      // even when its promise never settles and critical CSS stays in place.
+      try { resumePosters?.(false); } catch {}
+    };
+    const timeout = setTimeout(activateFallback, 2500);
     Promise.all(pending).then(results => {
       clearTimeout(timeout);
       activate();

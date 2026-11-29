@@ -65,7 +65,7 @@ test('the build pins only authorized scripts, preserves the public React documen
     assert.match(result.html, /data-home-full-style/);
     assert.equal(result.html.split('.original-inline-fixture{color:teal}').length - 1, 1, 'original inline styles must not be copied into critical CSS');
     assert.match(result.html, /Promise\.all\(pending\)/);
-    assert.match(result.html, /setTimeout\(activate, 2500\)/);
+    assert.match(result.html, /setTimeout\(activateFallback, 2500\)/);
     assert.match(result.html, /<link media="print" data-home-full-style/);
     assert.ok(result.policy.includes("'" + hash(restoreStyles) + "'"));
     assert.match(result.html, /<style data-home-critical-css="">[^<]*\.visible-summary\{/);
@@ -151,6 +151,16 @@ test('early interaction enables CSS and stylesheet errors keep the critical fall
   f.links[0].fire('error'); f.links[1].fire('load'); await flush();
   assert.equal(f.links[1].media, 'screen'); assert.equal(f.removed(), false);
 });
+test('a sheet whose error event has already fired keeps the critical fallback', async () => {
+  const f = deferredFixture();
+  f.links[0].sheet = {cssRules: []};
+  f.links[1].sheet = {cssRules: [{}]};
+  f.document.readyState = 'interactive'; f.events.DOMContentLoaded(); f.events.pointerdown();
+  await flush(); f.tick(2500);
+  assert.equal(f.links[0].media, null);
+  assert.equal(f.links[1].media, 'screen');
+  assert.equal(f.removed(), false);
+});
 test('bounded fallback restores complete CSS even without portrait decode', () => {
   const f = deferredFixture();
   f.document.readyState = 'interactive'; f.events.DOMContentLoaded(); f.tick(1200);
@@ -160,7 +170,7 @@ test('bounded fallback restores complete CSS even without portrait decode', () =
 });
 
 test('catalog images return to native loading on proximity, focus and stylesheet failure', async () => {
-  for (const exit of ['near', 'focus', 'css-error', 'unsupported']) {
+  for (const exit of ['near', 'focus', 'css-error', 'prior-error', 'unsupported']) {
     let deliver;
     const observed = new Set();
     const posters = ['max', 'alex'].map(id => ({getAttribute: () => id}));
@@ -178,8 +188,11 @@ test('catalog images return to native loading on proximity, focus and stylesheet
     if (exit === 'unsupported') assert.equal(sheet, undefined);
     else assert.match(sheet.rule, /img\[loading="lazy"\]\{display:none/);
     f.document.readyState = 'interactive';
+    if (exit === 'prior-error') f.links[0].sheet = {cssRules: []};
     f.events.DOMContentLoaded(); f.tick(1200);
-    f.links[0].fire(exit === 'css-error' ? 'error' : 'load'); f.links[1].fire('load');
+    if (exit === 'prior-error') f.tick(2500);
+    else f.links[0].fire(exit === 'css-error' ? 'error' : 'load');
+    f.links[1].fire('load');
     await flush();
     assert.equal(f.links[0].media, null, 'the original stylesheet was activated');
     if (exit === 'near') {

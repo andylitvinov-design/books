@@ -466,7 +466,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
         </>}
       </section>
       {directoryMode !== 'human' && (
-        <div className={heroStyles.benefitTiles} data-my-coach-deferred>
+        <div className={heroStyles.benefitTiles}>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
           <a href="#all-coaches"><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
           <MyCoachExpressStart locale={lang} className="" href={startHref}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
