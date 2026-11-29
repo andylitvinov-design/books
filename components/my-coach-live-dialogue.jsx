@@ -45,7 +45,7 @@ import {shouldReviewSpeech,observeSpeechCandidate,canObserveOrdinarySpeech,visib
 import {addSpeechAmendment} from '@/lib/personal-coaching/speech-amendments.mjs'
 import {archivedSpeechSuggestion} from '@/lib/personal-coaching/speech-dictionary.mjs'
 import MyCoachStagedMemoryControls,{coachContextTopicOptions} from './my-coach-staged-memory-controls'
-import {coachExplicitRecall,privateCoachEntryText,privateCoachRecallText,coachReturningSalutation} from '@/lib/coaching/coach-private-recall.mjs'
+import {coachExplicitRecall,privateCoachEntryText,privateCoachRecallText,coachReturningSalutation,coachReturningEntryRecall} from '@/lib/coaching/coach-private-recall.mjs'
 import MyCoachSessionStateCard from './my-coach-session-state-card'
 import {startCoachingMp3Playback,unlockCoachingAudioContext,shouldUseCoachingWebAudio} from '@/lib/personal-coaching/streamed-mp3-playback.mjs'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute} from '@/lib/personal-coaching/coach-ios-audio-route.mjs'
@@ -269,7 +269,7 @@ const sessionRatingCopy={
   es:{title:'Valora a tu coach',subtitle:'Tu opinión ayuda a mejorar las sesiones.',character:'Carácter',intelligence:'Inteligencia',impression:'Impresión general',send:'Enviar valoración',sending:'Guardando…',saved:'Gracias. Se guardó tu valoración de forma privada.',error:'No se pudo guardar. Puedes reintentar u omitir.',skip:'Omitir',done:'Listo',stars:'Valoración del coach',privacy:'Solo se guardan números en tu cuenta privada; no se envían conversaciones ni audio.'},
 }
 
-export default function MyCoachLiveDialogue({locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,clarityDay=null,courseRunId=null}){
+export default function MyCoachLiveDialogue({acquaintanceAvailable=false,locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,clarityDay=null,courseRunId=null}){
   const lang=copy[locale]?locale:'en',t=copy[lang]
   const persona=getCoachPersona(personaId)
   const [draft,setDraft]=useState('')
@@ -470,8 +470,10 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       if(entryMemoryRequest.current!==controller||protocolOwnerRef.current!==owner)return
       if(result?.schema!=='hh-my-coach-staged-memory-v1'||result.stage!=='identity'||
          typeof result.stageToken!=='string'||!result.stageToken||result.stageToken.length>140)throw Error('INVALID_STAGE')
-      const topic=result.prior?.previous?.[0]?.topic||result.prior?.foundation?.topic
-      setEntryMemoryGrant({owner,provider,status:'ready',token:result.stageToken,scope,topic:typeof topic==='string'?topic.slice(0,140):''})
+      const reviewed=result.prior?.previous?.[0]
+      const topic=reviewed?.topic||result.prior?.foundation?.topic
+      const reviewedEntry=reviewed?.provenance==='client_reviewed_dialogue'?{provenance:reviewed.provenance,date:reviewed.date,topic:String(reviewed.topic||'').slice(0,120),clientNextStep:String(reviewed.clientNextStep||'').slice(0,160)}:null
+      setEntryMemoryGrant({owner,provider,status:'ready',token:result.stageToken,scope,topic:typeof topic==='string'?topic.slice(0,140):'',reviewedEntry})
       setContextPaused(false)
     }catch{
       if(entryMemoryRequest.current===controller&&protocolOwnerRef.current===owner)
@@ -684,7 +686,10 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   }
   const opening=persona?localCoachText(persona.opening,conversationLang):t.goal
   const coachStyle=getCoachPresentation(personaId,conversationLang)?.style
-  const privateSalutation=coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang)
+  const memoryProvider=coachEngine==='gemini_live_free'||coachEngine==='gemini_free'
+    ?'gemini_free':coachEngine==='gemini_paid'?'gemini_paid':'groq'
+  const entryRecall=coachReturningEntryRecall({identity:greetingIdentity,grant:entryMemoryGrant,owner:protocolOwnerRef.current,provider:memoryProvider,paused:contextPaused},conversationLang)
+  const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')
   const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang)].filter(Boolean).join(' ')
   const privateEntry=greetingIdentity.owner===protocolOwnerRef.current
     ?privateCoachEntryText(greetingIdentity.status==='unavailable'?{kind:'unavailable'}:greetingIdentity.entryContext,conversationLang)
@@ -794,8 +799,6 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       'Solution-focused':'solution_focused',
       'Appreciative inquiry':'appreciative_inquiry'})[persona?.methods?.[0]]||'grow'
   const visibleMethodName=coachMethodNames[visibleMethodId]||'GROW'
-  const memoryProvider=coachEngine==='gemini_live_free'||coachEngine==='gemini_free'
-    ?'gemini_free':coachEngine==='gemini_paid'?'gemini_paid':'groq'
   const memoryProviderLabel=memoryProvider==='groq'?'Groq':'Gemini Paid'
   const lastMemoryProviderRef=useRef(memoryProvider)
   useEffect(()=>{
@@ -2660,9 +2663,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         </Link>
       </div>
     </header>
-    {!greetingAccepted&&<MyCoachGreetingGate
+    {!greetingAccepted&&<MyCoachGreetingGate acquaintanceAvailable={acquaintanceAvailable}
       personaId={personaId} locale={conversationLang} name={name}
-      methodId={visibleMethodId} onStart={enterCoachingFromGreeting} entryPending={greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading'} accountSaving={protocolOwnerReady} clarityDay={clarityDay} courseRunId={courseRunId}
+      methodId={visibleMethodId} onStart={enterCoachingFromGreeting} entryPending={greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading'} accountSaving={protocolOwnerReady} accountId={protocolOwnerReady?protocolOwnerRef.current:null} clarityDay={clarityDay} courseRunId={courseRunId}
       selectedMethod={selectedMethod} onMethodSelect={setSelectedMethod}
       speechReviewControl={protocolOwnerReady&&liveVoiceSelected&&geminiCapabilities.speech_review_free===true&&<label data-coach-preplay-speech-review style={{display:'flex',alignItems:'flex-start',gap:8,fontSize:12,lineHeight:1.35,padding:'6px 0',overflowWrap:'anywhere'}}>
         <input type="checkbox" checked={activeSpeechReviewConsent&&speechReviewProvider==='groq'} onChange={event=>{setSpeechReviewProvider('groq');setSpeechReviewConsent(event.target.checked);if(!event.target.checked)setSpeechReviewAll(false)}} style={{flex:'none',width:18,height:18}}/>
@@ -3051,7 +3054,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         </div>
         <div className={`${styles.transcriptFeed} ${callStyles.feed}`} ref={transcriptRef} role="log" aria-live="polite" aria-relevant="additions">
           {!turns.length&&<div className={styles.transcriptCoach}><strong>{name}</strong><p>{introduction}</p></div>}
-          {greetingAccepted&&privateEntry&&turns.length<=1&&<p data-coach-private-entry-context>{privateEntry}</p>}
+          {greetingAccepted&&privateEntry&&!entryRecall&&turns.length<=1&&<p data-coach-private-entry-context>{privateEntry}</p>}
           {turns.map((turn,index)=><div key={index}
             className={turn.role==='user'?styles.transcriptUser:styles.transcriptCoach}>
             <strong>{turn.role==='user'?t.user:turnCoachName(turn)}

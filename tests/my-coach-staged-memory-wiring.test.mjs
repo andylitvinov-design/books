@@ -199,11 +199,16 @@ test('first text-model request receives reviewed server context only for the con
  const secret=Buffer.alloc(32,3),actor={id:'synthetic-owner'}
  const token=issueCoachMemoryTicket({accountId:actor.id,provider:'groq',secret,priorSessions:true,entry:true,consentRevision:1})
  const source=service().slice(service().indexOf('export function createStagedCoachModelContextLoader')).replace('export function','function')
- let reads=0,memoryEnabled=true,revision=1,revokeOnRead=false
+ let reads=0,memoryEnabled=true,revision=1,revokeOnRead=false,profileReads=0
  const make=runInNewContext(source+'\ncreateStagedCoachModelContextLoader',{
   process,Buffer,verifyCoachMemoryTicket,coachOpeningProgress,...stagedProjection,formatCoachPreconsultation,
   clientMemoryEnabled:()=>true,readClientMemoryConsentForAccount:async()=>({memory_enabled:memoryEnabled,revision}),
   createCoachContextLoader:()=>assert.fail('entry consent cannot read the ordinary personal stage'),
+  coachingGroqConfig:()=>({provider:'groq'}),
+  readAcquaintanceCoachProjection:async(_config,owner)=>{
+   assert.equal(owner.id,actor.id);profileReads++
+   return [{kind:'prior_session',sourceKind:'reviewed_coaching_protocol',text:'Confirmed acquaintance preference'}]
+  },
   readCoachEntrySources:async(_cfg,_act,provider,_env,scope)=>{
    assert.equal(provider,'groq');assert.equal(scope.topicKey,'personal_growth');assert.equal(scope.contextSessionToken,'approved-session')
    return [{kind:'test_results',sourceKind:'selected_assessment',text:'Approved growth scale'},
@@ -223,10 +228,11 @@ test('first text-model request receives reviewed server context only for the con
  assert.equal(await read('gemini_free',{}),null)
  assert.equal(await read('openrouter',{}),null)
  assert.equal(await make({encryptionKey:secret},{id:'different-owner'},body)('groq',{}),null)
- assert.equal(reads,0)
+ assert.equal(reads,0);assert.equal(profileReads,0)
  const messages=withCoachContext([{role:'system',content:'Coach policy'},{role:'user',content:'Продолжим'}],await read('groq',{}))
  assert.equal(messages.at(-1).content,'Продолжим')
  assert.match(messages.at(-2).content,/Reviewed cedar practice/)
+ assert.doesNotMatch(messages.at(-2).content,/Confirmed acquaintance preference/);assert.equal(profileReads,0)
  assert.doesNotMatch(messages.at(-2).content,/Unverified browser topic|Private draft text/)
  assert.equal(reads,1)
  const changed={...body,openingHistory:['да','да, верно','начнем новую тему']}
