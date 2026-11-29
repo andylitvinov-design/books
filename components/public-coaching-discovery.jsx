@@ -1,4 +1,5 @@
 'use client'
+import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -317,7 +318,7 @@ function CoachingCatalogGroup({group,items,locale,renderCard}){
   </section>
 }
 
-export default function PublicCoachingDiscovery({locale='en',catalog=null,personaSelection=null,goalCourseId=null}){
+export default function PublicCoachingDiscovery({acquaintanceAvailable=false,expressAvailable=false,locale='en',catalog=null,personaSelection=null,goalCourseId=null}){
   const lang=copy[locale]?locale:'en',t=copy[lang]
   const selectedPersona=getCoachPersona(personaSelection?.personaId)
   const selectedPersonaName=selectedPersona?localCoachText(selectedPersona.name,lang):''
@@ -606,11 +607,11 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null,person
   return <main ref={rootRef} className={styles.root} data-public-coaching data-public-coaching-active={session||liveChat?'true':undefined} lang={lang}>
     <div className={styles.wrap}>
       {!session?selectedPersona?<section className={styles.personaWelcome} data-my-coach-handoff={selectedPersona.id} data-coach-session-layout={liveChat?'true':undefined}>
-        {liveChat?<MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')} locale={lang}
-          personaId={selectedPersona.id} methodPreference={personaSelection?.methodId} settings={personaSelection?.settings} initialGoalCourseId={goalCourseId}
+        {liveChat?<MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||'general')+':'+(personaSelection?.courseRunId||'unbound')} expressAvailable={expressAvailable} acquaintanceAvailable={acquaintanceAvailable} locale={lang}
+          personaId={selectedPersona.id} methodPreference={personaSelection?.methodId} settings={personaSelection?.settings} initialGoalCourseId={goalCourseId} clarityDay={personaSelection?.clarityDay} courseRunId={personaSelection?.courseRunId}
           onClose={()=>setLiveChat(false)}
           onGuided={starterScheme?()=>{setLiveChat(false);start(starterScheme,true)}:null}/> : <>
-        <Link className={styles.personaWelcomeChange} href={'/'+lang+'/my-coach'} prefetch={false}>
+        <Link className={styles.personaWelcomeChange} href={clarityCoachHref('/'+lang+'/my-coach',personaSelection?.clarityDay,personaSelection?.courseRunId)} prefetch={false}>
           <ArrowLeft size={17} aria-hidden="true"/>{personaBridgeText.edit}
         </Link>
         <div className={styles.personaWelcomeArt}>

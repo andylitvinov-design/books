@@ -1,3 +1,7 @@
+import {expressLiveApproved} from '@/lib/coaching/gemini-live-free.mjs'
+import {privateAcquaintanceGeminiConfig} from '@/lib/coaching/acquaintance-gemini-live.mjs'
+import {clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
+import {clarityDay} from '@/lib/coaching/clarity-course.mjs'
 import { notFound } from 'next/navigation'
 import { PublicSiteHeader } from '@/components/public-site-header'
 import PublicCoachingDiscovery from '@/components/public-coaching-discovery'
@@ -31,7 +35,10 @@ export default async function PublicCoachingPage({params,searchParams}){
  const {locale}=await params
  if(!locales.includes(locale))notFound()
  const query=await searchParams
- const personaSelection=resolveCoachSelection(query)
+ const selection=resolveCoachSelection(query)
+ const day=clarityDay(query?.clarityDay),courseRunId=clarityResumeRunId(query?.courseRunId)
+ if(query?.courseRunId!==undefined&&(!day||!courseRunId||!selection))notFound()
+ const personaSelection=selection?{...selection,clarityDay:day,courseRunId}:null
  const goalCourseId=typeof query.goalCourse==='string'&&COACH_PROGRAM_GROUPS.find(group=>group.id==='goal')?.sessions.some(item=>item.id===query.goalCourse)?query.goalCourse:null
  let catalog=null
  try{
@@ -43,6 +50,6 @@ export default async function PublicCoachingPage({params,searchParams}){
  }
  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width>
    {!personaSelection&&<div className={styles.header}><PublicSiteHeader locale={locale}/></div>}
-   <PublicCoachingDiscovery locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId}/>
+   <PublicCoachingDiscovery expressAvailable={expressLiveApproved(process.env)} acquaintanceAvailable={Boolean(privateAcquaintanceGeminiConfig(process.env))} locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId}/>
  </div>
 }

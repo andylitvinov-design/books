@@ -1,0 +1,239 @@
+import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { EventEmitter } from 'node:events'
+import { closeDatabase } from '../../lib/app/database.js'
+import { updateClientMemoryConsent } from '../../lib/app/client-memory-store.js'
+import * as encounter from '../../lib/app/my-coach-acquaintance.js'
+import { PUBLIC_COACH_PERSONA_IDS } from '../../lib/coaching/persona-registry.mjs'
+
+// Called only by the existing empty, disposable client-memory PostgreSQL fixture.
+// The Gemini Live socket below is synthetic. Roles, consent, encryption,
+// storage, provider request generation and review run through the production code.
+export async function verifyAcquaintance(t, admin, databaseUrl) {
+  const config = { databaseUrl, test: true, encryptionKey: randomBytes(32), encryptionKeyId: 'synthetic' }
+  const env = {
+    HH_COACH_ACQUAINTANCE_ENABLED: 'true',
+    HH_MY_COACH_GEMINI_LIVE_ENABLED: 'true',
+    HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED: 'true',
+    HH_MY_COACH_GEMINI_SPEND_APPROVED: 'true',
+    HH_MY_COACH_GEMINI_DIRECTOR_BRIDGE_VERIFIED: 'true',
+    HH_MY_COACH_GEMINI_MODEL: 'gemini-3.1-flash-live-preview',
+    HH_GEMINI_API_KEY: 'AIza' + 'synthetic'.repeat(4),
+  }
+  const actor = () => { const id = randomUUID(); return {id, claims: {sub: id}} }
+  const first = actor(), second = actor()
+  await admin.query(`
+    alter table app.accounts add column display_name text, add column updated_at timestamptz default now();
+    grant update(display_name, updated_at) on app.accounts to hh_app_backend;
+    create policy accounts_self_update on app.accounts for update to hh_app_backend
+      using (id=auth.uid()) with check (id=auth.uid());
+    create function app_private.session_active() returns boolean language sql stable as
+      $$ select app_private.account_active() $$;
+    grant execute on function app_private.session_active() to hh_app_backend;`)
+  for (const migration of ['20261023183700_hh_personal_coaching_sessions.sql', '20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql']) {
+    await admin.query(await readFile(new URL('../../supabase/migrations/' + migration, import.meta.url), 'utf8'))
+  }
+  await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active'),($2,'active','active')", [first.id, second.id])
+  t.after(closeDatabase)
+  const grant = (owner, expectedRevision, values) => updateClientMemoryConsent(config, owner, { expectedRevision, values, operationId: randomUUID() })
+  const allow = { memory_enabled: true, sensitive_enabled: true, third_party_inference_enabled: true }
+  const read = owner => encounter.readMyCoachAcquaintance(config, owner, env)
+  const policyVersion = encounter.myCoachAcquaintanceAvailability(env).policy.version
+  function launch(owner, personaId, locale = 'en', operationId = randomUUID(), reuseProfile = true) {
+    return encounter.startMyCoachAcquaintance(config, owner, { action: 'start', personaId, locale, operationId, reuseProfile, accepted: true, privateSave: true, policyVersion }, env)
+  }
+  function review(owner, state, fields = [], action = 'review', operationId = randomUUID()) {
+    return encounter.reviewMyCoachAcquaintance(config, owner, { action, operationId, encounterId: state.encounter.id, revision: state.encounter.revision,
+      profileRevision: state.profileRevision, approvedFields: fields, shareApproved: fields.length > 0 })
+  }
+  async function answer(owner, state, message, normalizedValue, {remember, omit, spoken = false} = {}) {
+    const { questionId, field } = state.encounter.protocol.currentQuestion
+    const audio = {mimeType:'audio/pcm;rate=16000', data:Buffer.alloc(16000,0x4c).toString('base64')}
+    const request = { action: 'turn', encounterId: state.encounter.id, revision: state.encounter.revision, ...(spoken?{audio}:{message}), operationId: randomUUID() }
+    let calls = 0
+    const frames = []
+    function connectGemini(url) {
+      calls++
+      const endpoint = new URL(url)
+      assert.equal(endpoint.protocol, 'wss:')
+      assert.equal(endpoint.hostname, 'generativelanguage.googleapis.com')
+      assert.match(endpoint.pathname, /BidiGenerateContent$/)
+      const socket = new EventEmitter()
+      socket.readyState = 1
+      socket.close = socket.terminate = () => { socket.readyState = 3 }
+      const receive = frame => queueMicrotask(() => socket.emit('message', JSON.stringify(frame)))
+      socket.send = raw => {
+        const frame = JSON.parse(raw)
+        frames.push(frame)
+        if (frame.setup) receive({ setupComplete: {} })
+        if (frame.realtimeInput?.text || frame.realtimeInput?.activityEnd) {
+          if(spoken)receive({serverContent:{interimInputTranscription:{text:'this interim guess is not evidence'}}})
+          receive({ toolCall: { functionCalls: [{ id: 'check-1', name: 'check_acquaintance_answer',
+            args: { questionId, field, status: 'matched', confidence: 'high', evidenceQuote: message, normalizedValue, clarificationQuestion: '' } }] } })
+          receive({ serverContent: { outputTranscription: { text: 'Thank you for sharing that with me.' }, turnComplete: true, interactionStatus:'IDLE' } })
+          if(spoken)receive({serverContent:{inputTranscription:{text:message}}})
+        }
+      }
+      queueMicrotask(() => socket.emit('open'))
+      return socket
+    }
+    const transport = {env, reserveModelCall: async () => {}, connectGemini}
+    const result = await encounter.turnMyCoachAcquaintance(config, owner, request, transport)
+    assert.equal(frames[0]?.setup?.model, 'models/' + env.HH_MY_COACH_GEMINI_MODEL)
+    assert.deepEqual(frames[0].setup.generationConfig.responseModalities, ['AUDIO'])
+    assert.ok(frames[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)
+    assert.equal(frames[0].setup.sessionResumption, undefined)
+    assert.equal(frames[0].setup.tools[0].functionDeclarations[0].name,'check_acquaintance_answer')
+    assert.deepEqual(frames.find(x=>x.toolResponse)?.toolResponse?.functionResponses[0]?.response,{received:true,clientConfirmed:false})
+    const turns = frames.map(x => x.clientContent).filter(Boolean)
+    assert.equal(frames[0].setup.historyConfig.initialHistoryInClientContent,true)
+    assert.ok(turns.some(x => x.turnComplete && JSON.stringify(x).includes('DIRECTOR CHECKPOINT')))
+    const realtime = frames.flatMap(x=>x.realtimeInput?[x.realtimeInput]:[])
+    if (spoken) {
+      assert.deepEqual(realtime.at(0),{activityStart:{}})
+      assert.deepEqual(realtime.at(-1),{activityEnd:{}})
+      assert.equal(Buffer.concat(realtime.slice(1,-1).map(x=>Buffer.from(x.audio.data,'base64'))).toString('base64'),audio.data)
+      assert.ok(!JSON.stringify(result.encounter.turns).includes(audio.data))
+      assert.ok(!JSON.stringify(result.encounter).includes('interim guess'))
+    } else assert.deepEqual(realtime,[{text:message}])
+    if (remember) {
+      assert.ok(turns.some(x => x.turnComplete && JSON.stringify(x).includes(remember)), 'approved preference reaches next coach as reference data')
+      assert.ok(!JSON.stringify(frames[0].setup.systemInstruction).includes(remember), 'reference data stays outside system instructions')
+    }
+    if (omit) assert.ok(frames.every(x => !JSON.stringify(x).includes(omit)), 'declined or removed profile field stays off the wire')
+    assert.equal(result.providerAnswered, true)
+    assert.equal(result.encounter.candidates.find(x => x.field === field)?.value, normalizedValue)
+    const replay = await encounter.turnMyCoachAcquaintance(config, owner, request, transport)
+    assert.equal(replay.encounter.revision, result.encounter.revision)
+    assert.equal(calls, 1)
+    return result
+  }
+  await assert.rejects(launch(first, 'mira'), {status: 403})
+  await grant(first, 0, allow)
+  await grant(second, 0, allow)
+  // The live production configuration has free Live enabled and private/spend approval disabled.
+  const unpaid = {...env, HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'false', HH_MY_COACH_GEMINI_SPEND_APPROVED:'false',
+    HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true', HH_GEMINI_FREE_API_KEY:'AIza'+'unpaid'.repeat(7)}
+  const gated = await encounter.readMyCoachAcquaintance(config, first, unpaid)
+  assert.equal(gated.available,false)
+  await assert.rejects(encounter.startMyCoachAcquaintance(config, first, { action:'start', personaId:'mira', locale:'en',
+    operationId:randomUUID(), reuseProfile:true, accepted:true, privateSave:true, policyVersion }, unpaid))
+  assert.equal((await read(first)).encounter,null)
+  const mira = await launch(first, 'mira')
+  let unauthorizedSockets = 0
+  await assert.rejects(encounter.turnMyCoachAcquaintance(config, first, {action:'turn', encounterId:mira.encounter.id,
+    revision:mira.encounter.revision, operationId:randomUUID(), message:'This must remain private'},
+    {env:unpaid, connectGemini:()=>{unauthorizedSockets++;throw Error('unexpected socket')}}))
+  assert.equal(unauthorizedSockets,0)
+  assert.equal((await read(first)).encounter.revision,mira.encounter.revision)
+  const protocolId = mira.acquaintanceProtocolId
+  assert.ok(protocolId)
+  assert.equal(mira.encounter.protocol.currentQuestion.field, 'preferred_name')
+  const draft = await answer(first, mira, 'My name is Rowan', 'Rowan')
+  assert.deepEqual((await read(first)).profile, [])
+  await assert.rejects(review(first, draft, ['life_context'], 'confirm'), {status:400})
+  await assert.rejects(review(second, draft, ['preferred_name'], 'confirm'), {status:409})
+  const confirmId = randomUUID()
+  const confirmed = await review(first, draft, ['preferred_name'], 'confirm', confirmId)
+  const duplicate = await review(first, draft, ['preferred_name'], 'confirm', confirmId)
+  assert.equal(duplicate.profileRevision, confirmed.profileRevision)
+  assert.equal(confirmed.encounter.reviewed, false)
+  assert.equal(confirmed.profile.find(x => x.id === 'preferred_name')?.value, 'Rowan')
+  const stored = await admin.query('select payload_ciphertext from app_private.personal_coaching_sessions where account_id=$1',[first.id])
+  assert.equal(stored.rowCount,1)
+  assert.doesNotMatch(stored.rows[0].payload_ciphertext, /Rowan|preferred_name/)
+  await closeDatabase()
+  const resumed = await read(first)
+  assert.equal(resumed.encounter.id, mira.encounter.id)
+  assert.equal(resumed.encounter.deadlineAt, mira.encounter.deadlineAt)
+  assert.deepEqual(resumed.profile, confirmed.profile)
+  assert.deepEqual((await read(second)).profile, [])
+  assert.equal((await read(second)).encounter, null)
+  await review(first, resumed)
+  const max = await launch(first, 'max')
+  assert.equal(max.acquaintanceProtocolId, protocolId)
+  assert.match(max.encounter.turns[0].content, /Rowan/)
+  assert.notEqual(max.encounter.protocol.currentQuestion.field, 'preferred_name')
+  const field = max.encounter.protocol.currentQuestion.field
+  const words = 'I prefer a relaxed and informal tone'
+  const next = await answer(first, max, words, words)
+  await review(first, next, [field])
+  let caesar = await launch(first, 'caesar')
+  assert.equal(caesar.acquaintanceProtocolId, protocolId)
+  assert.deepEqual(new Map(caesar.profile.map(x => [x.id,x.value])), new Map([['preferred_name','Rowan'],[field,words]]))
+  assert.deepEqual(caesar.encounters.map(x => x.personaId), ['caesar','max','mira'])
+  assert.notEqual(caesar.encounter.protocol.currentQuestion.field,field)
+  const nextWords = 'English is my preferred language'
+  caesar = await answer(first, caesar, nextWords, nextWords, {remember:words,spoken:true})
+  const correction = await encounter.turnMyCoachAcquaintance(config, first, {action:'turn', encounterId:caesar.encounter.id,
+    revision:caesar.encounter.revision, operationId:randomUUID(), message:'Call me River'}, {env})
+  assert.match(correction.reply,/River/)
+  assert.equal((await read(first)).profile.find(x=>x.id==='preferred_name').value,'Rowan')
+  caesar = await review(first,correction,['preferred_name'],'confirm')
+  assert.equal(caesar.profile.find(x=>x.id==='preferred_name').value,'River')
+  const oldDeadline = caesar.encounter.deadlineAt
+  const clock = t.mock.method(Date, 'now', () => oldDeadline - 35000)
+  assert.equal((await read(first)).encounter.phase,'review')
+  clock.mock.mockImplementation(() => oldDeadline)
+  let reserved = 0
+  const timeout = await encounter.turnMyCoachAcquaintance(config, first, {action:'turn', encounterId:caesar.encounter.id, revision:caesar.encounter.revision,
+    operationId:randomUUID(), message:'Time check'}, {env,reserveModelCall: async () => { reserved++ }, connectGemini: () => {throw Error('unexpected transport')}})
+  assert.equal(timeout.encounter.phase,'ended')
+  assert.equal(reserved,0)
+  clock.mock.restore()
+  await review(first,timeout)
+  const edited = value => encounter.editMyCoachAcquaintanceProfile(config,first, {action:'editProfile', confirmed:true,
+    value, field:'preferred_name',profileRevision:caesar.profileRevision,operationId:randomUUID()})
+  const concurrent = await Promise.allSettled([edited('Morgan'),edited('Marin')])
+  assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1)
+  assert.equal(concurrent.find(x=>x.status==='rejected').reason.status,409)
+  const storedName = concurrent.find(x=>x.status==='fulfilled').value.profile.find(x=>x.id==='preferred_name').value
+  const afterEdit = await launch(first,'mira')
+  assert.ok(afterEdit.encounter.turns[0].content.includes(storedName))
+  await review(first,afterEdit)
+  const privateRun = await launch(first,'max','en',randomUUID(),false)
+  assert.ok(!privateRun.encounter.turns[0].content.includes(storedName))
+  const privateDraft = await answer(first,privateRun,'Call me Sage','Sage',{omit:words})
+  await review(first,privateDraft)
+  await grant(first, 1, {memory_enabled:false})
+  assert.deepEqual((await read(first)).profile, [])
+  await assert.rejects(launch(first,'mira'), {status:403})
+  await encounter.deleteMyCoachAcquaintance(config,first,{action:'delete',confirmed:true})
+  await grant(first, 2, allow)
+  assert.deepEqual((await read(first)).profile, [])
+  assert.equal((await read(first)).encounter, null)
+  const restarted = await launch(first,'mira')
+  assert.ok(!restarted.encounter.turns[0].content.includes(storedName))
+  assert.notEqual(restarted.acquaintanceProtocolId,protocolId)
+  await review(first,restarted)
+  const editedProfile=await encounter.editMyCoachAcquaintanceProfile(config,first,{action:'editProfile',operationId:randomUUID(),
+    field:'preferred_name',value:'Cedar',confirmed:true,profileRevision:restarted.profileRevision})
+  const withMemory=await launch(first,'sofia')
+  assert.match(withMemory.encounter.turns[0].content,/Cedar/)
+  const withoutName=await encounter.editMyCoachAcquaintanceProfile(config,first,{action:'editProfile',operationId:randomUUID(),
+    field:'preferred_name',value:null,confirmed:true,profileRevision:editedProfile.profileRevision})
+  const correctedHistory=await answer(first,withoutName,'I prefer direct language','I prefer direct language',{omit:'Cedar'})
+  await review(first,correctedHistory)
+  const quotaEncounter=await launch(first,'max')
+  let budgetAttempts=0,providerAttempts=0
+  const limitedTransport={env,reserveModelCall:async()=>{budgetAttempts++;throw Object.assign(new Error('RATE_LIMITED'),{status:429})},
+    connectGemini:()=>{providerAttempts++;throw Error('unreachable')}}
+  const limitedRequest={action:'turn',encounterId:quotaEncounter.encounter.id,revision:quotaEncounter.encounter.revision,
+    operationId:randomUUID(),message:'I prefer calmer discussions'}
+  const limited=await encounter.turnMyCoachAcquaintance(config,first,limitedRequest,limitedTransport)
+  assert.match(limited.statusMessage,/limit/)
+  assert.equal(limited.replyUnavailable,true)
+  assert.equal(limited.encounter.pending,false)
+  const retried=await encounter.turnMyCoachAcquaintance(config,first,limitedRequest,limitedTransport)
+  assert.equal(retried.statusMessage,limited.statusMessage)
+  assert.equal(budgetAttempts,1);assert.equal(providerAttempts,0)
+  await review(first,limited)
+  for (const locale of ['en','ru','es']) for (const id of PUBLIC_COACH_PERSONA_IDS) {
+    const run = await launch(second, id, locale)
+    assert.equal(run.encounter.personaId,id)
+    assert.equal(run.encounter.locale,locale)
+    assert.equal(run.encounter.protocol.stages.length,6)
+    await review(second,run)
+  }
+}
