@@ -54,7 +54,38 @@ test('missing or mismatched opening is not promoted to a recovered fact',()=>{
  assert.equal(recovered.matched,false);assert.equal(recovered.allowPrior,false)
 })
 
-import {normalizeMyCoachDraft} from '../lib/personal-coaching/protocol-draft.mjs'
+import {normalizeMyCoachDraft,inheritStoredDialogueRelease} from '../lib/personal-coaching/protocol-draft.mjs'
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
+import {normalizeMyCoachProtocol} from '../lib/personal-coaching/session-protocol.mjs'
+import {sameMyCoachProtocol} from '../lib/personal-coaching/protocol-archive.mjs'
+test('Clarity drafts, retries and reviewed archives retain the pinned dialogue release',()=>{
+ const courseSessionId='clarity_day_1'
+ const protocol={id:'11111111-1111-4111-8111-111111111111',courseSessionId,personaId:'mira',locale:'ru',
+  startedAt:'2026-11-25T12:00:00.000Z',completedAt:'2026-11-25T12:00:01.000Z',turnLayout:'chronological',
+  turns:[{role:'assistant',content:'Здравствуйте'}]}
+ const read=raw=>normalizeMyCoachDraft({courseSessionId:raw.courseSessionId,protocol:raw}).protocol
+ const legacy=read(protocol),historical=read({...protocol,dialogueRelease:'clarity-20261128-topic'})
+ assert.equal(Object.hasOwn(legacy,'dialogueRelease'),false)
+ assert.equal(historical.dialogueRelease,'clarity-20261128-topic')
+ assert.deepEqual(read(historical),historical)
+ assert.ok(draftTranscriptPrefix(historical,read({...historical,turns:[...historical.turns,{role:'user',content:'Да'}]})))
+ assert.equal(draftTranscriptPrefix(legacy,historical),false)
+ assert.equal(draftTranscriptPrefix(historical,legacy),false)
+ const revised=read({...protocol,dialogueRelease:'clarity-20261129-contact'})
+ assert.equal(draftTranscriptPrefix(historical,revised),false)
+ assert.equal(inheritStoredDialogueRelease(legacy,legacy),legacy)
+ assert.equal(inheritStoredDialogueRelease(legacy,{...historical,id:'different'}),legacy)
+ assert.equal(inheritStoredDialogueRelease(legacy,{...historical,courseSessionId:'clarity_day_2'}),legacy)
+ assert.equal(inheritStoredDialogueRelease(revised,historical),revised)
+ assert.equal(inheritStoredDialogueRelease(legacy,historical).dialogueRelease,historical.dialogueRelease)
+ const final=normalizeMyCoachProtocol(historical)
+ assert.equal(final.dialogueRelease,historical.dialogueRelease)
+ assert.ok(sameMyCoachProtocol(final,normalizeMyCoachProtocol(final)))
+ assert.equal(sameMyCoachProtocol(final,normalizeMyCoachProtocol(revised)),false)
+ assert.throws(()=>read({...protocol,dialogueRelease:'typo'}),/INVALID/)
+ assert.throws(()=>read({...protocol,dialogueRelease:null}),/INVALID/)
+ assert.throws(()=>read({...protocol,courseSessionId:'goal_result',dialogueRelease:ACTIVE_CLARITY_DIALOGUE_RELEASE}),/INVALID/)
+})
 test('explicit course marker cannot conflict with the enclosing draft',()=>{
  const proto={id:'11111111-1111-4111-8111-111111111111',personaId:'mira',locale:'ru',startedAt:'2026-11-25T12:00:00.000Z',completedAt:'2026-11-25T12:00:01.000Z',turnLayout:'chronological',turns:[{role:'user',content:'Да'}]}
  const legacy=normalizeMyCoachDraft({courseSessionId:'introductory',protocol:proto})

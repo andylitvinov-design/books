@@ -1,3 +1,4 @@
+import './clarity-scenario-releases.test.mjs'
 import './coach-acquaintance.test.mjs'
 import './coach-acquaintance-reaction.test.mjs'
 import './coach-acquaintance-live-wiring.test.mjs'
