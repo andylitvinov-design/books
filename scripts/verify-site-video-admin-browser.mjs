@@ -338,18 +338,21 @@ try{
     const afterA=await revision()
     assert.equal(afterA,beforeA+1,'A must advance the exact same record once')
     await fill('QA editor B retained edits', second)
-    const responsePromise=second.waitForResponse(response =>
-      response.url()===origin+'/admin/videos' && response.request().method()==='POST', {timeout:30000})
+    const responsePromise=second.waitForResponse(response => {
+      const request=response.request()
+      if(response.url()!==origin+'/admin/videos'||request.method()!=='POST')return false
+      try {
+        const args=JSON.parse(request.postData()||'')
+        const input=Array.isArray(args)&&args.length===1?args[0]:null
+        return input?.slot==='home-intro'&&input.locale==='en'&&input.intent==='draft'&&
+          input.title==='QA editor B retained edits'&&Number.isSafeInteger(input.expectedRevision)
+      } catch { return false }
+    }, {timeout:30000})
     await second.getByRole('button', { name: 'Save draft', exact: true }).click()
     const response=await responsePromise
-    let finishDeadline
-    try {
-      const completed=await Promise.race([
-        response.finished(),
-        new Promise((_,reject)=>{finishDeadline=setTimeout(()=>reject(Error('Admin action response did not finish within 30s')),30000)})
-      ])
-      assert.equal(completed,null,'real admin action response must finish')
-    } finally { clearTimeout(finishDeadline) }
+    // The visible conflict proves the action result was received and handled.
+    // Do not require the underlying response stream to close first.
+    await expect(second.locator('[aria-live="polite"]')).toContainText('changed in another window', {timeout: 30000})
     // This action takes one plain serializable object, not FormData. Parse the
     // actual captured JSON body; never infer the revision from UI labels.
     let requestArgs
@@ -365,7 +368,6 @@ try{
     assert.ok(Number.isSafeInteger(submittedRevision),'B must submit a numeric revision')
     assert.equal(submittedRevision,beforeA,'B must submit its pre-A revision')
     assert.equal(afterB,afterA,'B must not alter the newer record')
-    await expect(second.locator('[aria-live="polite"]')).toContainText('changed in another window')
     await second.getByRole('button', { name: 'Refresh list and keep edits', exact: true }).click()
     await expect(second.locator('[aria-live="polite"]')).toContainText('List refreshed.')
     await expect(second.locator('input[name="title"]')).toHaveValue('QA editor B retained edits')
