@@ -16,6 +16,7 @@ import {geminiLiveThematicCheckpointGuidance} from '../lib/coaching/gemini-live-
 import {normalizeMyCoachDraft} from '../lib/personal-coaching/protocol-draft.mjs'
 import {COACH_COURSE_SESSIONS,COACH_PROGRAM_SESSIONS,coachCourseLiveInstruction} from '../lib/coaching/coach-course-journey.mjs'
 import test from 'node:test'
+import './coach-session-contract.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {coachProtocolControlUtterance,COACH_PROTOCOL_VERIFICATION_INSTRUCTION} from '../lib/coaching/coach-protocol-relevance.mjs'
