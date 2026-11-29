@@ -282,7 +282,7 @@ test('unfinished thematic draft recovers verified answers without erasing them o
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const archive=readFileSync(new URL('../components/app/my-coach-draft-archive.jsx',import.meta.url),'utf8')
- assert.ok(store.includes('seal(checkpoint,context(actor,id),config)'))
+ assert.ok(store.includes('seal(initialCheckpoint,context(actor,id),config)'))
  assert.ok(ui.includes('result.draft.draftCourseReview'))
  assert.ok(archive.includes('useState(item.draftCourseReview||null)'))
 })

@@ -1554,10 +1554,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       if(profile&&!restoredProfileProof.current){try{value=normalizeMyCoachDraft({...value,protocol:{...value.protocol,profileCheckin:profile}})}catch{/* retain the transcript */}}
     }catch{setAutoSaveStatus('error');return false}
     if(!autoSaveQueueRef.current)autoSaveQueueRef.current=createCoachDraftQueue(async(revision,snapshot)=>{
+      const recoveryHeaders=revision===1&&directRecoveryOrigin.current?.protocolId===snapshot.protocol.id
+        ?await structuredRecoveryHeaders():{}
       const body=JSON.stringify({action:'checkpoint',consent:true,revision,value:snapshot})
       const response=await fetch('/api/app/my-coach/draft',{
         method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
+        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner,...recoveryHeaders},
         body,keepalive:new TextEncoder().encode(body).length<60000,
       })
       const result=await response.json().catch(()=>null)
@@ -2492,6 +2494,13 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   }
   // This is the existing private resumed dialogue, not a second coach or
   // provider. The draft CAS row owns the outstanding question and all ratings.
+  function structuredRecoveryHeaders(){
+    if(clarityCourseDay(selectedCourseId))return {}
+    const stored=courseGateRef.current?.protocol||profileV3Ref.current?.protocol
+    const version=stored?stored.courseScenarioVersion:conversationalScenarioVersion
+    return directRecovery.current.headers({personaId,courseSessionId:selectedCourseId,
+      ...(version?{courseScenarioVersion:version}:{}),...directRecoveryOrigin.current})
+  }
   async function runProfileV3(action,extra={}){
     const owner=protocolOwnerRef.current,id=protocolIdRef.current
     const start=action==='profile-start'
@@ -2512,9 +2521,10 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         autoSaveQueueRef.current?.stop();autoSaveQueueRef.current=null
       }
       if(!Number.isInteger(revision)||revision<1||revision>=9999)throw Error('PROFILE_REVISION_INVALID')
+      const recoveryHeaders=await structuredRecoveryHeaders()
       attempted=true
       const response=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
+        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner,...recoveryHeaders},
         body:JSON.stringify({action,id,revision,consent:true,...extra})})
       const result=await response.json().catch(()=>null),item=result?.draft
       if(!response.ok||item?.id!==id||item.revision!==revision+1)throw Error('PROFILE_STEP_NOT_ACKNOWLEDGED')
@@ -2573,8 +2583,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         payload={action,id,revision,consent:true,requestId:crypto.randomUUID(),...(courseGateRef.current?.step.crossCoach?{coachId:personaId}:{}),...(continuing?{resumeConfirmed:true}:{}),...extra}
         courseGateAttemptRef.current=payload
       }
+      const recoveryHeaders=await structuredRecoveryHeaders()
       const response=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},body:JSON.stringify(payload)})
+        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner,...recoveryHeaders},body:JSON.stringify(payload)})
       const result=await response.json().catch(()=>null),item=result?.draft
       if(!response.ok||item?.id!==id||item.revision!==payload.revision+1)throw Error('COURSE_GATE_NOT_ACKNOWLEDGED')
       const recovered=normalizeMyCoachDraft(item),p=recovered.protocol
@@ -2740,7 +2751,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     if(saved){void restorePrivateDraft(saved);return false}
     const native=id===COACH_ACQUAINTANCE_ID
     const version=native?null:resolveEntry(id,options.privateProfile,{}).scenarioVersion
-    const scope={personaId,courseSessionId:id,...(version?{courseScenarioVersion:version}:{})}
+    const protocolId=!native&&!clarityCourseDay(id)?crypto.randomUUID():null
+    const scope={personaId,courseSessionId:id,...(version?{courseScenarioVersion:version}:{}),
+      ...(protocolId?{protocolId}:{})}
     const attempt={owner,id,options,scope,native}
     freshRecoveryAttempt.current=attempt
     setFreshRecovery({...attempt,status:'loading'})
@@ -2777,14 +2790,14 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         setGreetingIdentity({status:'unavailable',owner:prepared.owner,name:''})
         setAllowOpeningPrior(false);setEntryMemoryGrant(null);setStagedMemory(null);setContextPaused(true)
       }
-      if(enterCoachingFromGreeting(prepared.id,{...prepared.options,confirmedFresh:true})!==true)throw Error('RECOVERY_ENTRY_CHANGED')
+      if(enterCoachingFromGreeting(prepared.id,{...prepared.options,confirmedFresh:true,recoveryProtocolId:prepared.scope.protocolId})!==true)throw Error('RECOVERY_ENTRY_CHANGED')
       setFreshRecovery(null)
     }catch{
       if(freshRecoveryAttempt.current===prepared&&protocolOwnerRef.current===prepared.owner&&draftMountedRef.current)
         setFreshRecovery({...prepared,status:'error'})
     }finally{if(freshRecoveryAttempt.current===prepared)freshRecoveryAttempt.current=null}
   }
-  function enterCoachingFromGreeting(id=INTRODUCTORY_COACH_SESSION_ID,{privateProfile=false,recoveryRestart=false,recoveryOriginDraftId=null,confirmedFresh=false,userGesture=false,nativeRecovery=null}={}){
+  function enterCoachingFromGreeting(id=INTRODUCTORY_COACH_SESSION_ID,{privateProfile=false,recoveryRestart=false,recoveryOriginDraftId=null,recoveryProtocolId=null,confirmedFresh=false,userGesture=false,nativeRecovery=null}={}){
 
     if(id===COACH_ACQUAINTANCE_ID){
       const accountId=protocolOwnerRef.current
@@ -2830,7 +2843,10 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     const saveToAccount=Boolean(protocolOwnerRef.current)
     if(!confirmedFresh)directRecovery.current.reset()
     restoredMethod.current=null
-    directRecoveryOrigin.current=recoveryOriginDraftId?{draftId:recoveryOriginDraftId,mode:'restart'}:null
+    const allocatedProtocol=recoveryProtocolId||(recoveryOriginDraftId?crypto.randomUUID():null)
+    if(allocatedProtocol)protocolIdRef.current=allocatedProtocol
+    directRecoveryOrigin.current=allocatedProtocol?{protocolId:allocatedProtocol,
+      ...(recoveryOriginDraftId?{draftId:recoveryOriginDraftId,mode:'restart'}:{})}:null
     autoSaveRef.current=saveToAccount
     flushSync(()=>{
       setAutoSaveEnabled(saveToAccount)

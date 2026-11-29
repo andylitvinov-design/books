@@ -7,7 +7,7 @@ import { updateClientMemoryConsent } from '../../lib/app/client-memory-store.js'
 import * as encounter from '../../lib/app/my-coach-acquaintance.js'
 import { PUBLIC_COACH_PERSONA_IDS } from '../../lib/coaching/persona-registry.mjs'
 import { acquaintanceQuestion } from '../../lib/coaching/coach-acquaintance.mjs'
-import { readDirectCoachDraftDecision,resumeCoachDraft,saveCoachDraft } from '../../lib/app/my-coach-protocol-drafts.js'
+import { readDirectCoachDraftDecision,resumeCoachDraft,saveCoachDraft,stepCoachProfileDraft,stepCoachCourseGate } from '../../lib/app/my-coach-protocol-drafts.js'
 import {myCoachGenerativeTurn,myCoachGenerativeStreamTurn} from '../../lib/app/coaching-brain.js'
 
 // Called only by the existing empty, disposable client-memory PostgreSQL fixture.
@@ -90,6 +90,66 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(restarted.draft,undefined)
     const {recovery:preserved}=await resumeCoachDraft(config,owner,{...input,revision:3,action:'prepare-resume'})
     assert.equal(preserved.elapsedSeconds,60)
+  })
+  await t.test('structured course and private profile gates require the exact S00 and remain revision bound',async()=>{
+    const {coachOpeningProgress,coachOpeningProtocolSnapshot}=await import('../../lib/coaching/coach-opening-protocol.mjs')
+    const {prepareDirectCoachRecovery,confirmDirectCoachRecovery}=await import('../../lib/coaching/coach-session-recovery.mjs')
+    const owner={...first,claims:{...first.claims,session_id:randomUUID()}}
+    const personaId='mira',locale='en',time='2026-11-25T12:00:00.000Z'
+    for(const profile of [false,true]){
+      const courseSessionId=profile?'introductory':'goal_result',id=randomUUID()
+      const history=profile?['Yes','Alice','Personal profile','I feel calm','Yes']:
+        ['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
+      const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({turns:history,locale,personaId}))
+      const turns=history.flatMap(content=>[{role:'user',content},{role:'assistant',content:'I am listening.'}])
+      const protocol={id,personaId,locale,courseSessionId,turns,opening,startedAt:time,completedAt:time}
+      const draft={consent:true,revision:1,value:{courseSessionId,protocol}}
+      const headersFor=(overrides={},decision=null)=>{
+        const scope={personaId,courseSessionId,sessionId:randomUUID(),protocolId:id,...overrides}
+        const context={key:config.encryptionKey,actor:owner,confirmed:true,decision}
+        const {challenge}=prepareDirectCoachRecovery(scope,context)
+        const proof=confirmDirectCoachRecovery(scope,challenge,context)
+        return new Headers({'X-HH-Coach-Session-ID':scope.sessionId,'X-HH-Coach-Recovery':proof,
+          ...(scope.protocolId?{'X-HH-Coach-Protocol-ID':scope.protocolId}:{}),
+          ...(scope.draftId?{'X-HH-Coach-Draft-ID':scope.draftId,'X-HH-Coach-Recovery-Mode':scope.mode}:{})})
+      }
+      const headers=headersFor(),step=profile?stepCoachProfileDraft:stepCoachCourseGate
+      const start={action:profile?'profile-start':'course-gate-start',id,revision:1,consent:true,
+        ...(profile?{}:{requestId:randomUUID()})}
+      await assert.rejects(saveCoachDraft(config,owner,draft,{headers:headersFor({protocolId:randomUUID()})}),{code:'COACH_RECOVERY_REQUIRED'})
+      await saveCoachDraft(config,owner,draft,{headers})
+      await assert.rejects(step(config,owner,start),{code:'COACH_RECOVERY_REQUIRED'})
+      await assert.rejects(step(config,owner,start,{headers:headersFor()}),{code:'COACH_RECOVERY_REQUIRED'})
+      await assert.rejects(step(config,{...owner,claims:{...owner.claims,session_id:randomUUID()}},start,{headers}),{code:'COACH_RECOVERY_REQUIRED'})
+      const result=await step(config,owner,start,{headers})
+      assert.equal(result.draft.revision,2)
+      assert.ok(profile?result.draft.profileStep.pending:result.draft.courseGateStep.prompt)
+      assert.equal(result.draft.entryRecoverySessionId,undefined)
+      assert.equal(result.draft.recoveryDecision,undefined)
+      if(!profile){
+        const q=result.draft.courseGateStep.prompt
+        const reply={action:'course-gate-answer',id,revision:2,consent:true,requestId:randomUUID(),promptId:q.id,content:'work'}
+        await assert.rejects(step(config,owner,reply),{code:'COACH_RECOVERY_REQUIRED'})
+        const advanced=await step(config,owner,reply,{headers})
+        assert.equal(advanced.draft.revision,3)
+        const pending=advanced.draft.courseGateStep.prompt
+        const selection={id,revision:3,coachId:personaId}
+        const {recovery}=await resumeCoachDraft(config,owner,{...selection,action:'prepare-resume'})
+        const resumed=await resumeCoachDraft(config,owner,{...selection,action:'resume',confirmed:true,
+          recoveryMode:'continue',recoveryProof:recovery.proof})
+        assert.deepEqual(resumed.draft.courseGateStep.prompt,pending)
+        const scope={personaId,courseSessionId,draftId:id,mode:'continue',protocolId:null}
+        const continuedHeaders=headersFor(scope,await readDirectCoachDraftDecision(config,owner,scope))
+        const next={...reply,revision:resumed.draft.revision,requestId:randomUUID(),promptId:pending.id,content:'yes'}
+        await assert.rejects(step(config,owner,next,{headers}),{code:'COACH_RECOVERY_REQUIRED'})
+        assert.equal((await step(config,owner,next,{headers:continuedHeaders})).draft.revision,5)
+      }else{
+        const legacyId=randomUUID()
+        await saveCoachDraft(config,owner,{...draft,value:{...draft.value,protocol:{...protocol,id:legacyId}}})
+        await assert.rejects(step(config,owner,{...start,id:legacyId},
+          {headers:headersFor({protocolId:legacyId})}),{code:'COACH_RECOVERY_REQUIRED'})
+      }
+    }
   })
   const grant = (owner, expectedRevision, values) => updateClientMemoryConsent(config, owner, { expectedRevision, values, operationId: randomUUID() })
 

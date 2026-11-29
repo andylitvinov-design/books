@@ -23,7 +23,7 @@ async function handle(request,write){
    if(!input||typeof input!=='object'||Array.isArray(input))throw new AppError('MY_COACH_DRAFT_INVALID',400)
    if(input.action==='checkpoint'&&Object.keys(input).every(k=>['action','consent','revision','value'].includes(k))){
     await consumeRate(config,{op:'my-coach-draft-checkpoint',actor:actor.id},240,3600)
-    result=await saveCoachDraft(config,actor,input)
+    result=await saveCoachDraft(config,actor,input,{headers:request.headers})
    }else if(input.action==='clarity-recovery'&&Object.keys(input).every(k=>['action','confirmed','runId','day','personaId','dialogueRelease'].includes(k))){
     await consumeRate(config,{op:'my-coach-clarity-recovery',actor:actor.id},24,3600)
     result=await clarityRelayRecovery(config,actor,input)
@@ -39,13 +39,13 @@ async function handle(request,write){
    }else if(['course-gate-start','course-gate-answer','course-gate-correct','course-gate-continue'].includes(input.action)){
     if(process.env.HH_MY_COACH_COURSE_GATE_ENABLED!=='true')throw new AppError('NOT_FOUND',404)
     await consumeRate(config,{op:'my-coach-course-gate',actor:actor.id},120,3600)
-    result=await stepCoachCourseGate(config,actor,input)
+    result=await stepCoachCourseGate(config,actor,input,{headers:request.headers})
    }else if(['profile-start','profile-answer','profile-priority','profile-correct','profile-close'].includes(input.action)){
     // Do not expose a partially connected profile workflow to production.
     // Transport activation is a separate reviewed decision, not a new provider grant.
     if(process.env.HH_MY_COACH_PROFILE_V3_ENABLED!=='true')throw new AppError('NOT_FOUND',404)
     await consumeRate(config,{op:'my-coach-profile-step',actor:actor.id},120,3600)
-    result=await stepCoachProfileDraft(config,actor,input)
+    result=await stepCoachProfileDraft(config,actor,input,{headers:request.headers})
    }else throw new AppError('MY_COACH_DRAFT_INVALID',400)
   }else{
    const params=new URL(request.url).searchParams

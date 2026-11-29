@@ -108,12 +108,12 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[]
- const context={protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   resolveEntry:()=>({scenarioVersion:'course-v5'}),
   setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
   directRecovery:{current:{prepare:async()=>({kind:'topic',value:'Earlier topic'}),confirm:async()=>{calls.push('confirmed')}}},
-  enterCoachingFromGreeting:(_id,options)=>{assert.equal(options.confirmedFresh,true);calls.push('entered');return true},
+  enterCoachingFromGreeting:(_id,options)=>{assert.equal(options.confirmedFresh,true);assert.equal(options.recoveryProtocolId,'allocated-protocol');calls.push('entered');return true},
  }
  runInNewContext(functions+'\nObject.assign(globalThis,{offerFreshSession,confirmFreshSession})',context)
  assert.equal(context.offerFreshSession('introductory'),false)
@@ -148,4 +148,18 @@ test('Personal Coaching S00 binds a choice to the saved protocol and current bro
  assert.equal(direct.requirePersonalCoachRecovery(current,proof,{key,actor,now:now+60_000}),true)
  assert.throws(()=>direct.requirePersonalCoachRecovery({...current,id:'course-b'},proof,{key,actor,now}),/COACH_RECOVERY_REQUIRED/)
  assert.throws(()=>direct.requirePersonalCoachRecovery(current,proof,{key,actor,now:now+2*60*60_000}),/COACH_RECOVERY_REQUIRED/)
+})
+
+test('a fresh structured S00 grant is usable only for the exact allocated protocol',()=>{
+ const key=randomBytes(32),now=1000000
+ const actor={id:'owner',claims:{session_id:'browser'}}
+ const scope={personaId:'mira',courseSessionId:'goal_result',sessionId:'f0000000-0000-4000-8000-000000000001',
+  protocolId:'f0000000-0000-4000-8000-000000000002'}
+ const context={key,actor,now,confirmed:true}
+ const {challenge}=direct.prepareDirectCoachRecovery(scope,context)
+ const proof=direct.confirmDirectCoachRecovery(scope,challenge,context)
+ assert.equal(direct.requireDirectCoachRecovery(scope,proof,context),true)
+ for(const protocolId of [undefined,'f0000000-0000-4000-8000-000000000003']){
+  assert.throws(()=>direct.requireDirectCoachRecovery({...scope,protocolId},proof,context),/COACH_RECOVERY_REQUIRED/)
+ }
 })

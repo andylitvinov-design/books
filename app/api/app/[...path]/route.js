@@ -34,7 +34,7 @@ import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
-import {prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
+import {directCoachRecoveryScope,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
 import {readDirectCoachDraftDecision} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason,normalizeGeminiFreeLiveStart,issueGeminiFreeLiveToken,geminiFreeLiveCheckpoint} from '@/lib/coaching/gemini-live-free.mjs'
@@ -1183,8 +1183,7 @@ async function handle(request, { params }) {
     const directRecoveryContext=async scope=>({key:config.encryptionKey,actor,
       decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null})
     const requireDirectRecovery=async (body,{methodHistory=false,methodSession=null}={})=>{
-      const scope={...body,sessionId:request.headers.get('x-hh-coach-session-id'),
-        draftId:request.headers.get('x-hh-coach-draft-id'),mode:request.headers.get('x-hh-coach-recovery-mode')||'start'}
+      const scope=directCoachRecoveryScope(request.headers,body)
       try{
         if(methodHistory&&scope.mode==='continue'){
           const recovered=await readDirectCoachDraftDecision(config,actor,scope,{includeMethodHistory:true})
@@ -1204,7 +1203,7 @@ async function handle(request, { params }) {
       const body=await readBody(request,512)
       if(['prepare-recovery','confirm-recovery'].includes(body?.action)){
         const preparing=body.action==='prepare-recovery'
-        onlyKeys(body,['action','sessionId','personaId','courseSessionId','courseScenarioVersion','draftId','mode',
+        onlyKeys(body,['action','sessionId','personaId','courseSessionId','courseScenarioVersion','draftId','protocolId','mode',
           ...(preparing?[]:['confirmed','challenge'])])
         await consumeRate(config,{op:preparing?'my-coach-direct-recovery-prepare':'my-coach-direct-recovery',actor:actor.id},24,3600)
         try{
