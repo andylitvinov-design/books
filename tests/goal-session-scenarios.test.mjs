@@ -221,3 +221,11 @@ test('Business topic is retained only in exact same-origin coach OAuth navigatio
  assert.equal(safePageAuthReturnPath(path.replace('coach=mira&',''),'my-coach-action','ru'),false);
  assert.equal(safePageAuthReturnPath(path,'business-daybook','ru'),false);
 });
+
+test('Business blueprints reject Clarity release identifiers while retaining their own stages',()=>{
+ for(const id of BUSINESS_DAYBOOK_COACH_IDS){
+  assert.equal(sessionBlueprint(id,'en').id,id)
+  assert.equal(sessionBlueprint(id,'en',{dialogueRelease:'clarity-20261128-contact'}),null)
+  assert.equal(sessionBlueprint(id,'en',{dialogueRelease:'invalid'}),null)
+ }
+})

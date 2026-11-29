@@ -1,3 +1,4 @@
+import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
 // Write-capable acceptance harness: loopback + isolated CI Redis DB 15 ONLY.
 // There is deliberately no --live flag, production URL, seed route or real credential.
 import assert from 'node:assert/strict'
@@ -17,8 +18,6 @@ import { createClient } from '../lib/clients/service.js'
 import { getOwnerCabinetLink, rotateCabinetAccess, revokeCabinetAccess } from '../lib/clients/access.js'
 import { createAssessment, updateAssessment, transitionAssessment } from '../lib/clients/assessments.js'
 import { getSiteNavigation, getCompactNavigation } from '../lib/site-navigation-model.js'
-import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '../lib/coaching/course-catalog.mjs'
-import {getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
 import { UNIFIED_DOCK_IDS, unifiedMobileDockHref } from '../lib/unified-mobile-dock.mjs'
 import { loopbackHeaders, loopbackLocation } from './ia-v2-loopback-proxy.mjs'
 assert.equal(process.env.CI, 'true', 'Only isolated CI execution is supported')
@@ -67,15 +66,35 @@ async function redis(command) {
   return JSON.parse(stdout)
 }
 async function startApp() {
-  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3203', '-H', '127.0.0.1'], { env: { ...process.env, ...environment }, stdio: ['ignore', 'pipe', 'pipe'] })
+  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3203', '-H', '127.0.0.1'], { env: { ...process.env, ...environment }, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   app.stdout.on('data', chunk => { logs += chunk }); app.stderr.on('data', chunk => { logs += chunk })
   for (let i = 0; ; i++) {
-    try { if ((await fetch('http://127.0.0.1:3203/en/library')).ok) return } catch { /* starting */ }
+    try { if ((await fetch('http://127.0.0.1:3203/en/library', { signal: AbortSignal.timeout(3000) })).ok) return } catch { /* starting */ }
     assert.ok(i < 90 && app.exitCode === null, 'Local app failed to start')
     await pause(1000)
   }
 }
-async function stopApp() { if (app && app.exitCode === null) { const stopped = once(app, 'exit'); app.kill('SIGTERM'); await stopped } }
+async function stopApp() {
+  const child = app
+  if (!child || child.exitCode !== null || child.signalCode !== null) return
+  const signalGroup = signal => {
+    try { process.kill(-child.pid, signal) }
+    catch (error) { if (error.code !== 'ESRCH') throw error }
+  }
+  const waitForExit = async (signal, ms) => {
+    if (child.exitCode !== null || child.signalCode !== null) return
+    const stopped = once(child, 'exit', { signal: AbortSignal.timeout(ms) })
+    signalGroup(signal)
+    await stopped
+  }
+  try { await waitForExit('SIGTERM', 10000) }
+  catch (error) {
+    if (error.name !== 'AbortError') throw error
+    console.log('IA isolated Next restart: escalating overdue shutdown')
+    await waitForExit('SIGKILL', 5000)
+  }
+  assert.ok(child.exitCode !== null || child.signalCode !== null, 'Isolated Next process did not exit')
+}
 async function authenticateOwner(context) {
   const jar = new Map()
   const client = createServerClient(authOrigin, authKey, {
@@ -100,7 +119,7 @@ async function authenticateOwner(context) {
 
 async function go(page, path) {
   const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 60000 })
-  await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => document.fonts.status === 'loaded', undefined, { timeout: 15000 })
   return response
 }
 
@@ -267,132 +286,14 @@ async function verifyPublicHeaderMatrix(page, engine, locales = ['en', 'ru', 'es
         // The home now owns the compact My Space chrome. Keep all eleven
         // responsive widths, real interactions, accessibility and lower dock.
         if(surface==='home'){
-          const entry=page.locator('[data-home-dialogue-entry]')
-          const header=entry.locator('[data-home-dialogue-header]')
-          await expect(entry).toHaveCount(1)
-          await expect(header).toBeVisible()
-          await expect(header.locator('h1')).toHaveText('Holistic House')
-          // The former top marketing ribbon, duplicate brand header and large
-          // Profile dashboard must NEVER displace the first conversation.
-          await expect(page.locator('header.house-header--services')).toHaveCount(0)
-          await expect(page.locator('[data-sitewide-antistress-banner]')).toHaveCount(0)
-          await expect(page.locator('[data-profile-hub-tabs]')).toHaveCount(0)
-          const language=header.locator('[data-home-language-switch]')
-          const languageTrigger=language.locator('summary')
-          const langOptions=language.locator('a[lang]')
-          await expect(languageTrigger).toContainText(locale.toUpperCase())
-          await expect(langOptions).toHaveCount(3)
-          await expect(langOptions.locator('[aria-current="page"]')).toHaveCount(0)
-          await expect(language.locator('a[aria-current="page"]')).toHaveAttribute('lang',locale)
-          const search=header.locator('[data-site-search-trigger]')
-          const menu=header.locator('details.site-main-menu')
-          for(const [name,control] of [['language',languageTrigger],['search',search],['menu',menu.locator('summary')]]){
-            if(width>=360)await inViewport(control,label+'/'+name)
-            else{
-              const box=await control.boundingBox()
-              assert.ok(box&&box.width>=39&&box.height>=44&&box.x>=-1&&
-                box.x+box.width<=width+1,label+': compact 320px '+name+' is tappable')
-            }
-          }
-          const geom=await header.evaluate(node=>{
-            const title=node.querySelector('h1').getBoundingClientRect()
-            const actions=node.lastElementChild.getBoundingClientRect()
-            const rect=node.getBoundingClientRect()
-            return {right:rect.right,overlap:title.right-actions.left,
-              centerGap:Math.abs(title.top+title.height/2-actions.top-actions.height/2)}
-          })
-          assert.ok(geom.right<=width+1&&geom.overlap<=1&&geom.centerGap<=12,
-            label+': Holistic House title and tools must share ONE line')
-          // Course links follow the published catalogue. Reiki has a separate five-week overview.
-          await expect(entry).toHaveAttribute('data-home-mode','self')
-          const form=entry.locator('[data-home-intent-form]')
-          const input=form.locator('[data-home-intent-composer]')
-          const send=form.locator('[data-home-send-to-ali]')
-          const choices=entry.locator('[data-home-intent-option]')
-          const ids=[...COACH_COURSE_IDS,'reiki']
-          const courses=getVisibleCoachPrograms(locale).programs
-          const reikiSteps={en:['5 weeks','Practices','Initiation'],ru:['5 недель','Практики','Инициация'],es:['5 semanas','Prácticas','Iniciación']}
-          await expect(choices).toHaveCount(ids.length)
-          assert.deepEqual(await choices.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-home-intent-option'))),ids,label+': approved program order')
-          for(const id of ids){
-            const reiki=id==='reiki'
-            const title=reiki?'Reiki Practic':coachCourseTitle(id,locale)
-            const href=reiki?'/'+locale+'/programs/reiki':coachCourseDetailsHref(locale,id)
-            const steps=reiki?reikiSteps[locale]:courses.find(course=>course.id===id).rows.slice(0,3).map(row=>row.title)
-            const link=entry.getByRole('link',{name:title,exact:true})
-            await expect(link).toHaveCount(1)
-            await expect(link).toHaveAttribute('data-home-intent-option',id)
-            await expect(link).toHaveAttribute('href',href)
-            await expect(link).toHaveAccessibleName(title)
-            await expect(link.locator('strong')).toHaveText(title)
-            await expect(link).toBeVisible()
-            await expect(link.locator('img')).toHaveCount(1)
-            const labels=link.locator('span[class*="programSteps"] > span')
-            if(steps.length)await expect(labels).toHaveText(steps)
-            else await expect(labels).toHaveCount(0)
-            const box=await link.boundingBox()
-            assert.ok(box&&box.width>=44&&box.height>=44&&box.x>=-1&&box.x+box.width<=width+1,label+': '+id+' program is tappable and in bounds')
-          }
-          await expect(entry.locator('[data-home-stage-option]')).toHaveCount(0)
-          await expect(entry.locator('[data-home-mode-button]')).toHaveCount(0)
-          await expect(entry.locator('[data-home-methods]')).toBeVisible()
-          await expect(entry.locator('[data-home-methods] [class*="methodGrid"] > div')).toHaveCount(5)
-          const journeyLink=entry.locator('[data-home-continue-path]')
-          await expect(journeyLink).toHaveCount(1)
-          await expect(journeyLink).toHaveAttribute('href','/'+(locale==='es'?'en':locale)+'/app/portrait?space=path')
-          await expect(journeyLink).toBeHidden()
-          // Same-frame geometry: keep hero, composer, published programs and
-          // methods in order; cards never overlap or overflow at any viewport.
-          const homeLayout=await entry.evaluate((root,count)=>{
-            const nodes=['[data-home-dialogue-hero]','[data-home-intent-form]',
-              '[data-home-focus-grid]','[data-home-methods]'].map(selector=>root.querySelector(selector))
-            if(nodes.some(node=>!node))return null
-            const boxes=nodes.map(node=>node.getBoundingClientRect())
-            const cards=[...root.querySelectorAll('[data-home-intent-option]')].map(node=>node.getBoundingClientRect())
-            return {
-              ordered:nodes.every((node,i)=>i===0||Boolean(
-                nodes[i-1].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)),
-              noOverlap:boxes.every((box,i)=>i===0||boxes[i-1].bottom<=box.top+1),
-              inWidth:[...boxes,...cards].every(box=>box.left>=-1&&box.right<=innerWidth+1),
-              cardsSeparate:cards.length===count&&cards.every((a,i)=>cards.slice(i+1).every(b=>
-                a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1)),
-            }
-          },ids.length)
-          assert.ok(homeLayout?.ordered&&homeLayout.noOverlap&&homeLayout.inWidth&&homeLayout.cardsSeparate,
-            label+': hero → composer → programs → methods '+JSON.stringify(homeLayout))
-          await expect(input).toBeVisible()
-          // Approved free-chat entry opens Ali even without a prefilled wish.
-          // Users may also describe their goal first; neither action is blocked.
-          await expect(send).toBeEnabled()
-          await input.fill(locale==='ru'?'Хочу создать курс':locale==='es'?'Quiero crear un curso':'I want to create a course')
-          await expect(send).toBeVisible()
-          await expect(send).toBeEnabled()
-          await input.fill('')
-          await expect(send).toBeEnabled()
-          await expect(entry.locator('[data-home-intent-mic]')).toBeVisible()
-          const hero=entry.locator('[data-home-dialogue-hero]')
-          const rect=await hero.boundingBox()
-          assert.ok(rect&&rect.y<700,label+': hero visible in first mobile viewport')
-          await languageTrigger.click()
-          await expect(language).toHaveJSProperty('open',true)
-          await expect(langOptions.first()).toBeVisible()
-          await languageTrigger.click()
-          await expect(language).toHaveJSProperty('open',false)
-          await search.click()
-          await expect(header.locator('[data-site-search-panel]')).toBeVisible()
-          await page.keyboard.press('Escape')
-          await expect(header.locator('[data-site-search-panel]')).toHaveCount(0)
-          await menu.locator('summary').click()
-          await expect(menu).toHaveJSProperty('open',true)
-          await expect(menu.locator('.site-main-menu-panel [data-nav-item="services"]')).toBeVisible()
-          await page.keyboard.press('Escape')
-          await expect(menu).toHaveJSProperty('open',false)
-          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),
-            label+': no overflow')
+          const catalog=await verifyMyCoachHome(page,locale)
+          const header=catalog.locator('header')
+          await expect(header.locator('select')).toBeVisible()
+          await expect(header.getByRole('button',{name:'iHelp',exact:true})).toBeVisible()
           await header.screenshot({path:evidence+'/header-'+engine+'-'+locale+'-home-'+width+'.png'})
-          const bottom=await assertUnifiedBottomNavigation(page,{locale,label,visible:width<760})
+          const bottom=await assertUnifiedBottomNavigation(page,{locale,label,active:'coach',visible:true})
           if(width<760)await bottom.screenshot({path:evidence+'/bottom-'+engine+'-'+locale+'-home-'+width+'.png'})
-          pass('Dialogue-first Home: '+label)
+          pass('My Coach home alias: '+label)
           continue
         }
         const header = page.locator('header.house-header--services')
@@ -841,7 +742,9 @@ try {
   await expect(pa.locator(`a[href="/ru/client/${links.a.selector}"]`)).toBeVisible()
   await pa.locator(`a[href="/ru/client/${links.a.selector}"]`).click(); await expect(pa).toHaveURL(origin + `/ru/client/${links.a.selector}`)
   await go(pa, '/es/client'); await expect(pa).toHaveURL(origin + `/en/client/${links.a.selector}`)
+  console.log('IA isolated Next restart: stopping previous server')
   await stopApp(); await startApp()
+  console.log('IA isolated Next restart: server ready; checking private-link persistence')
   await go(pa, '/en/client'); await expect(pa).toHaveURL(origin + '/en/client')
   await expect(pa.locator(`a[href="/en/client/${links.a.selector}"]`)).toBeHidden()
   await pa.getByText('Already have a private link from Andy?', { exact: true }).click()

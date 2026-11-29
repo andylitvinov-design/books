@@ -574,7 +574,7 @@ test('manual replay reads committed opening evidence before any cloud request',(
  assert.ok(start>=0&&end>start)
  const guard=ui.slice(start,end)
  assert.match(guard,/const replayTurn=\[\.\.\.turnsRef\.current\]\.reverse\(\)\.find/)
- assert.match(guard,/const publicOpening=spokenText===coachSessionOpeningLine\(personaId,conversationLang\)/)
+ assert.match(guard,/const publicOpening=spokenText===coachSessionOpeningLine\(personaId,conversationLang,'',openingScope\)/)
  assert.match(guard,/replayTurn\.content===spokenText&&\(replayTurn\.stage==='opening'\|\|Boolean\(replayTurn\.openingProgress\)\)/)
  assert.match(guard,/if\(privateOpening\)\{[\s\S]*?setPlaybackNotice\([\s\S]*?\n\s*return\n\s*\}/)
  assert.ok(guard.indexOf('if(privateOpening)')<guard.indexOf('startDirectCoachIntroAudio(introUrl'))

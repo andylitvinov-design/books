@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {clarityCourseDay} from '../lib/coaching/clarity-course.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
 import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry.mjs'
 import {
@@ -191,6 +192,7 @@ test('user-visible token failure stays in the existing voice request and a 429 r
       'GEMINI_LIVE_PROVIDER_OUTAGE'],
   ]){
     const token=runInNewContext(fn+'\ngetToken',{
+      clarityCourseDay,
       fetch:async(url,options)=>{
         assert.equal(url,'/api/app/my-coach/live-token')
         assert.equal(options.method,'POST')
@@ -348,7 +350,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.doesNotMatch(marker,/setItem\([^)]*(?:transcript|providerToken|sessionText)/)
   assert.doesNotMatch(gate,/my-coach\/live-token|issueGeminiFreeLiveToken|speechRef|getUserMedia|XP.*deduct/)
   assert.match(dialogue,/data-coach-greeting-stage=\{greetingAccepted\?'session':'introduction'\}/)
-  assert.match(dialogue,/!greetingAccepted&&<MyCoachGreetingGate/)
+  assert.match(dialogue,/!greetingAccepted&&\!\(businessRunId&&resumeList\?\.owner===protocolOwnerRef\.current&&resumeList\?\.businessCompleted\)&&<MyCoachGreetingGate/)
   assert.match(dialogue,/speechRef\.current\?\.startSession\?\.\(\)/)
   assert.match(dialogue,/greetingAccepted\?styles\.sessionScroll:styles\.sessionScrollAwaitingGreeting/)
   assert.match(gateCss,/min-height:calc\(100dvh - 65px\)/)
@@ -498,7 +500,7 @@ test('greeting navigation cancels old audio before switching and never starts Li
  assert.ok(gate.includes('onTouchCancel')&&gate.includes('onTouchEnd')&&gate.includes('onClickCapture'))
  assert.ok(load('components/my-coach-greeting-gate.module.css').includes('touch-action:pan-y pinch-zoom'))
  const discovery=load('components/public-coaching-discovery.jsx')
- assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||'general')+':'+(personaSelection?.courseRunId||'unbound')}"))
+ assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||businessCourseId||'general')+':'+(personaSelection?.courseRunId||businessRunId||'unbound')}"))
  assert.ok(discovery.includes('clarityDay={personaSelection?.clarityDay}'))
 })
 
