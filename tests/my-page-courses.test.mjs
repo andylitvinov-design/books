@@ -51,7 +51,7 @@ test('My Page keeps public navigation available during private API errors withou
  assert.ok(source.includes("err?.code==='SIGN_IN_REQUIRED'?'guest':'error'"))
  assert.ok(source.includes("status==='ready'&&data"))
  const profile=readFileSync(new URL('../components/app/profile-personal-summary.jsx',import.meta.url),'utf8')
- assert.ok(profile.includes("data-my-page-my-video={href==='/'+language+'/holistic-support/mandala'?true:undefined}"))
+ assert.match(profile, /<Link href=\{'\/'\+language\+'\/holistic-support\/mandala'\}[^>]*data-my-page-my-video>/)
 })
 
 import {summarizeDiscoveryCoverage} from '../lib/app/my-page-courses.mjs'
@@ -137,4 +137,20 @@ test('private archive shows real start date and recorded duration for drafts and
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
  assert.ok(read('components/app/my-coach-draft-archive.jsx').includes('<CoachSessionArchiveHeader protocol={p}'))
  assert.ok(read('components/app/my-coaching-plan.jsx').includes('<CoachSessionArchiveHeader protocol={protocol} locale={lang} reviewed/>'))
+})
+
+test('private dashboard opens with identity, Today, owned courses and four working section links',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+ const view=read('components/app/profile-personal-summary.jsx')
+ const client=read('components/app/my-page-client.jsx')
+ const landmarks=['className={styles.hero}', 'data-my-page-today', '<MyPageCourses', 'data-my-page-dashboard-grid']
+ const positions=landmarks.map(landmark=>view.indexOf(landmark))
+ assert.ok(positions.every((offset,i)=>offset>=0&&(i===0||offset>positions[i-1])))
+ for(const panel of ['my-profile','my-sessions','my-reports','my-settings']){
+  assert.ok(view.includes("'"+panel+"']"))
+  assert.ok(view.includes('id="'+panel+'"'))
+ }
+ assert.ok(view.includes("href={'#'+id}"))
+ assert.ok(client.includes("window.addEventListener('hashchange',readSection)"))
+ assert.ok(client.includes("section==='my-page-name'"))
 })
