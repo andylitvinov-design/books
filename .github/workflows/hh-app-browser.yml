@@ -1,6 +1,12 @@
 name: Holistic House App R1 browser and database journey
 on:
   workflow_dispatch:
+    inputs:
+      business_acceptance:
+        description: Run isolated Business purchase and coaching acceptance
+        type: boolean
+        required: false
+        default: false
   push:
     branches: ['codex/holistic-house-app-r1']
   pull_request:
@@ -58,7 +64,7 @@ jobs:
       fail-fast: false
       # Minimal blocking PR acceptance: one Chromium core with a synthetic database.
       # Four legacy browser/suite combinations remain available only on explicit manual QA.
-      matrix: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"},{"browser":"chromium","suite":"extended"},{"browser":"webkit","suite":"extended"}]}' || '{"include":[{"browser":"chromium","suite":"core"}]}') }}
+      matrix: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.business_acceptance && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"}]}' || github.event_name == 'workflow_dispatch' && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"},{"browser":"chromium","suite":"extended"},{"browser":"webkit","suite":"extended"}]}' || '{"include":[{"browser":"chromium","suite":"core"}]}') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -80,6 +86,8 @@ jobs:
       NODE_ENV: development
       NEXT_TELEMETRY_DISABLED: '1'
       HH_APP_TEST_RUNTIME: isolated
+      HH_COURSE_CHECKOUT_SCHEMA_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.business_acceptance && 'true' || 'false' }}
+      HH_BILLING_TEST_APPLY_PROPOSALS: ${{ github.event_name == 'workflow_dispatch' && inputs.business_acceptance && 'synthetic-only' || 'off' }}
       HH_APP_ENABLED: 'true'
       HH_APP_SIGNUPS_ENABLED: 'true'
       HH_APP_GUEST_ENABLED: 'true'
@@ -142,6 +150,10 @@ jobs:
       - name: Browser journey with protocol double, never Google or production
         if: github.event_name != 'pull_request'
         run: |
+          if [[ "${{ inputs.business_acceptance }}" == 'true' && "$HH_TEST_SUITE" == 'core' ]]; then
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            node --conditions=react-server --test tests/business-course-db.integration.mjs
+          fi
           mkdir -p artifacts/app-r1
           node tests/helpers/app-auth-double.mjs > /tmp/hh-app-provider.log 2>&1 & PROVIDER_PID=$!
           npm run dev -- --hostname 127.0.0.1 --port 3100 > /tmp/hh-app-next.log 2>&1 & APP_PID=$!
@@ -151,6 +163,10 @@ jobs:
             if curl --silent --fail http://127.0.0.1:54329/health >/dev/null && curl --silent --fail http://127.0.0.1:3100/en/app >/dev/null; then break; fi
             sleep 2
           done
+          if [[ "${{ inputs.business_acceptance }}" == 'true' && "$HH_TEST_SUITE" == 'core' ]]; then
+            node scripts/verify-business-course-browser.mjs
+          fi
+          if [[ "${{ inputs.business_acceptance }}" == 'true' ]]; then exit 0; fi
           # Each suite has its own database, app, provider and unchanged quota windows.
           # Hydration also warms shared API routes; repeat it for each fresh app.
           case "$HH_TEST_SUITE" in
