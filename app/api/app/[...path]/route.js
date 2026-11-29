@@ -25,7 +25,7 @@ import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
 import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
-import {readMyCoachAcquaintance,startMyCoachAcquaintance,turnMyCoachAcquaintance,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {readMyCoachAcquaintance,startMyCoachAcquaintance,openMyCoachAcquaintanceVoice,turnMyCoachAcquaintance,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
 import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
@@ -1312,14 +1312,15 @@ async function handle(request, { params }) {
         await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
         return json(await startMyCoachAcquaintance(config,actor,body))
       }
-      if(body?.action==='turn'){
+      if(body?.action==='turn'||body?.action==='voice_open'){
         await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
         const reserveAcquaintanceGeminiLiveCall=()=>consumeRateBatch(config,[
           {bucket:{op:'my-coach-acquaintance-gemini-live-actor-minute',actor:actor.id},limit:4,seconds:60},
           {bucket:{op:'my-coach-acquaintance-gemini-live-actor-day',actor:actor.id},limit:12,seconds:86400},
           {bucket:{op:'my-coach-acquaintance-gemini-live-global-day'},limit:90,seconds:86400},
         ])
-        return json(await turnMyCoachAcquaintance(config,actor,body,{signal:request.signal,reserveModelCall:reserveAcquaintanceGeminiLiveCall}))
+        const respond=body.action==='voice_open'?openMyCoachAcquaintanceVoice:turnMyCoachAcquaintance
+        return json(await respond(config,actor,body,{signal:request.signal,reserveModelCall:reserveAcquaintanceGeminiLiveCall}))
       }
       throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
     }

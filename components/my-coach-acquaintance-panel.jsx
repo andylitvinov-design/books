@@ -24,6 +24,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
  const [consentVerified,setConsentVerified]=useState(false)
  const operation=useRef(null),voice=useRef(null)
  const [corrections,setCorrections]=useState({})
+ const [voiceActive,setVoiceActive]=useState(false)
  const correctionLabel={en:'Correct your wording',ru:'Уточните формулировку',es:'Corrige tus palabras'}[l]
  const heading=useRef(null)
  const u=extra[l]
@@ -86,12 +87,19 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
   return operation.current.id
  }
  function clearChoices(){setSelected([]);setShare(false);setCorrections({})}
- async function action(body){
+ async function action(body,signal){
   if(lock.current)return
   lock.current=true;setBusy(true);setError('')
   try{
-   const payload=body.action==='delete'?body:{...body,operationId:operationId(body)}
-   const value=await appFetch(endpoint,payload,'POST',{accountId})
+   // Each deliberate audio retry reserves a new provider call without starting another encounter.
+   const voicePrompt=body.action==='voice_open'
+   const payload=body.action==='delete'?body:{...body,operationId:voicePrompt?crypto.randomUUID():operationId(body)}
+   const value=await appFetch(endpoint,payload,'POST',{accountId,signal})
+   if(voicePrompt){
+    if(!active.current||signal?.aborted)return null
+    if(value?.provider!=='gemini_live'||value.encounterId!==body.encounterId||value.revision!==body.revision)throw Error('VOICE_SCOPE_CHANGED')
+    return value
+   }
    if(active.current){
     writeGeneration.current++;apply(value);operation.current=null
     if(value.replyUnavailable)setError(value.statusMessage||t.replyError)
@@ -102,6 +110,11 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
    }
    return value
   }catch(failure){
+   if(signal?.aborted){
+    // A submitted turn can still commit after its browser request was cancelled.
+    if(active.current&&body.action==='turn'&&document.visibilityState==='visible')await load()
+    return null
+   }
    if(active.current){
     if(changedAccount(failure))return null
     if(failure.status===403||failure.status===409){
@@ -116,7 +129,18 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
    return null
   }finally{lock.current=false;if(active.current)setBusy(false)}
  }
- function start(){setReview(false);setDone(false);clearChoices();void action({action:'start',personaId,locale:l,accepted,privateSave,reuseProfile,policyVersion:data?.policy?.version})}
+ function start(){setReview(false);setDone(false);clearChoices();return action({action:'start',personaId,locale:l,accepted,privateSave,reuseProfile,policyVersion:data?.policy?.version})}
+ const fresh=!encounter||complete
+ const canStart=providerReady&&memoryReady&&consentVerified&&accepted&&privateSave
+ const voiceSupported=providerReady&&data.speechAvailable&&Boolean(lockedVoice)
+ async function openVoice(stillWanted,signal){
+  const ready=fresh?canStart:live&&!encounter.pending
+  if(!ready||!stillWanted()||!voiceSupported||busy)return null
+  const target=fresh?(await start())?.encounter:encounter
+  if(!target||!stillWanted()||signal.aborted||Date.now()>=target.deadlineAt-35000)return null
+  const result=await action({action:'voice_open',encounterId:target.id,revision:target.revision},signal)
+  return result?{...result,voiceDeadlineAt:target.deadlineAt-35000}:null
+ }
  async function saveConsent(){
   if(!data?.memoryConsent||!Object.values(consentChoice).every(Boolean))return
   if(lock.current)return
@@ -127,9 +151,9 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
    await load()
   }catch(failure){if(active.current&&!changedAccount(failure))setError(t.error)}finally{lock.current=false;if(active.current)setBusy(false)}
  }
- async function turn(content){
+ async function turn(content,signal){
   if(!live||busy||encounter.pending||Date.now()>=encounter.deadlineAt-(scenario.maxSeconds-scenario.closeSeconds)*1000)return null
-  const result=await action({action:'turn',encounterId:encounter.id,revision:encounter.revision,...content})
+  const result=await action({action:'turn',encounterId:encounter.id,revision:encounter.revision,...content},signal)
   if(result&&content.message)setDraft(previous=>previous.trim()===content.message?'':previous)
   return result
  }
@@ -146,7 +170,7 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
  }
  const currentAnswers=new Map((encounter?.protocol?.answers||[]).map(row=>[row.field,row]))
  const highlights=[...currentAnswers.values()].filter(row=>['needs_review','confirmed_by_client'].includes(row.status)&&row.evidenceQuote).slice(-2)
- const voiceChoice=providerReady&&data.speechAvailable&&lockedVoice&&<label><input type="checkbox" checked={ttsConsent} onChange={e=>setTtsConsent(e.target.checked)}/> {t.tts}</label>
+ const voiceChoice=voiceSupported&&<label><input type="checkbox" disabled={busy||voiceActive} checked={ttsConsent} onChange={e=>setTtsConsent(e.target.checked)}/> {t.tts}</label>
  const approvedFields=(encounter?.candidates||[]).filter(row=>selected.includes(row.turnId)).map(row=>row.field)
  const emptyCorrection=reviewing&&(encounter?.candidates||[]).some(row=>selected.includes(row.turnId)&&
   Object.hasOwn(corrections,row.turnId)&&!corrections[row.turnId].trim())
@@ -171,9 +195,14 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
    <label><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> {t.agree}</label>
    <label><input type="checkbox" checked={privateSave} onChange={e=>setPrivateSave(e.target.checked)}/> {t.save}</label>
    <label><input type="checkbox" checked={reuseProfile} onChange={e=>setReuseProfile(e.target.checked)}/> {t.reuse}</label>
-   {voiceChoice}
-   <button type="button" disabled={busy||!accepted||!privateSave||!consentVerified} onClick={start}>{t.start}</button></>}
+   </>}
   </div>}
+  {voiceSupported&&memoryReady&&((fresh&&consentVerified)||live)&&
+   <AcquaintanceVoice ref={voice} locale={l} encounterId={fresh?null:encounter.id} allowed={fresh?canStart:live}
+    busy={busy||(!fresh&&encounter.pending)} playbackApproved={ttsConsent} deadlineAt={fresh?Infinity:encounter.deadlineAt-35000}
+    onActiveChange={setVoiceActive} onOpen={openVoice} onTurn={turn}/>}
+  {fresh&&providerReady&&memoryReady&&<button type="button" disabled={busy||voiceActive||!canStart} onClick={start}>
+   {voiceSupported?({en:'Start by text',ru:'Начать в тексте',es:'Comenzar por escrito'})[l]:t.start}</button>}
   {complete&&encounter?.protocol&&<>
    <AcquaintanceProtocol protocol={encounter.protocol} locale={l} reviewed={encounter.reviewed} turns={encounter.turns} title={t.protocol}/>
    <details><summary>{u.dialogue}</summary>{encounter.turns?.map(turn=><p key={turn.id}><strong>{turn.role==='assistant'?u.coach:u.you}</strong> {turn.content}</p>)}</details>
@@ -190,13 +219,10 @@ export default function MyCoachAcquaintancePanel({accountId,personaId,locale='en
    <AcquaintanceProtocol protocol={encounter.protocol} locale={l} activeStage={activeStage} turns={encounter.turns} title={t.protocol}/>
    <div aria-live="polite" lang={encounter.locale} style={{display:'grid',gap:8,maxHeight:'44vh',overflowY:'auto'}}>{encounter.turns?.map(turn=><p key={turn.id} style={{whiteSpace:'pre-wrap',padding:8,border:'1px solid #8ca696',borderRadius:8,textAlign:turn.role==='user'?'right':'left'}}>{turn.content}</p>)}</div>
    {live&&data.speechAvailable&&voiceChoice}
-   {data.speechAvailable&&live&&lockedVoice&&
-    <AcquaintanceVoice ref={voice} key={encounter.id} locale={l} busy={busy||encounter.pending} playbackApproved={ttsConsent}
-     deadlineAt={encounter.deadlineAt-(scenario.maxSeconds-scenario.closeSeconds)*1000} onTurn={turn}/>}
    {live&&!lockedVoice&&<p>{u.textVoice}</p>}
    {live&&<form onSubmit={e=>{e.preventDefault();void send()}} style={{display:'grid',gap:8}}>
-    <textarea aria-label={t.input} value={draft} maxLength={600} onChange={e=>setDraft(e.target.value)} disabled={busy||encounter.pending||remaining<=35}/>
-    <button type="submit" disabled={busy||encounter.pending||remaining<=35||!draft.trim()}>{t.send}</button>
+    <textarea aria-label={t.input} value={draft} maxLength={600} onChange={e=>setDraft(e.target.value)} disabled={voiceActive||busy||encounter.pending||remaining<=35}/>
+    <button type="submit" disabled={voiceActive||busy||encounter.pending||remaining<=35||!draft.trim()}>{t.send}</button>
    </form>}
    {!reviewing&&<button type="button" disabled={busy} onClick={()=>setReview(true)}>{t.end}</button>}
    {(reviewing||encounter.candidates?.length>0)&&<div style={{display:'grid',gap:8}}><h3>{t.review}</h3>

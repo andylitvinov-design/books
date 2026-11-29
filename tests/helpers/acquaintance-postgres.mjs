@@ -128,6 +128,44 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     operationId:randomUUID(), reuseProfile:true, accepted:true, privateSave:true, policyVersion }, unpaid))
   assert.equal((await read(first)).encounter,null)
   const mira = await launch(first, 'mira')
+  const voiceRequest={action:'voice_open',encounterId:mira.encounter.id,revision:mira.encounter.revision,operationId:randomUUID()}
+  const voicePcm=Buffer.alloc(9600)
+  for(let i=0;i<voicePcm.length/2;i++)voicePcm.writeInt16LE(Math.round(120*Math.sin(i*Math.PI/60)),2*i)
+  let speechCalls=0
+  const voicedLines=[]
+  const voiceTransport={env,reserveModelCall:async()=>{speechCalls++},connectGemini:()=>{
+    const socket=new EventEmitter()
+    socket.terminate=()=>{}
+    const receive=frame=>queueMicrotask(()=>socket.emit('message',JSON.stringify(frame)))
+    socket.send=raw=>{
+      const frame=JSON.parse(raw)
+      if(frame.setup)receive({setupComplete:{}})
+      if(frame.clientContent){
+        const [event,line]=frame.clientContent.turns[0].parts
+        const text=JSON.parse(line.text.slice('Exact server-issued line to speak: '.length))
+        voicedLines.push({event:event.text,text})
+        receive({serverContent:{outputTranscription:{text},modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:voicePcm.toString('base64')}}]},turnComplete:true}})
+      }
+    }
+    queueMicrotask(()=>socket.emit('open'))
+    return socket
+  }}
+  await assert.rejects(encounter.openMyCoachAcquaintanceVoice(config,second,voiceRequest,voiceTransport),{status:409})
+  await assert.rejects(encounter.openMyCoachAcquaintanceVoice(config,first,voiceRequest,{...voiceTransport,env:unpaid}),{status:503})
+  await assert.rejects(encounter.openMyCoachAcquaintanceVoice(config,first,{...voiceRequest,message:'untrusted'},voiceTransport),{status:400})
+  assert.equal(speechCalls,0)
+  const opened=await encounter.openMyCoachAcquaintanceVoice(config,first,voiceRequest,voiceTransport)
+  assert.equal(opened.audio.data,voicePcm.toString('base64'))
+  assert.equal(opened.encounterId,mira.encounter.id)
+  assert.equal(opened.revision,mira.encounter.revision)
+  assert.equal(voicedLines[0].text,mira.encounter.turns[0].content)
+  await assert.rejects(encounter.openMyCoachAcquaintanceVoice(config,first,voiceRequest,voiceTransport),{status:409})
+  assert.equal(speechCalls,1)
+  assert.deepEqual((await read(first)).encounter,mira.encounter)
+  await encounter.openMyCoachAcquaintanceVoice(config,first,{...voiceRequest,operationId:randomUUID()},voiceTransport)
+  assert.match(voicedLines[1].event,/CONTINUATION/)
+  assert.ok(voicedLines[1].text.length<voicedLines[0].text.length&&voicedLines[0].text.endsWith(voicedLines[1].text))
+  assert.deepEqual((await read(first)).encounter,mira.encounter)
   let unauthorizedSockets = 0
   await assert.rejects(encounter.turnMyCoachAcquaintance(config, first, {action:'turn', encounterId:mira.encounter.id,
     revision:mira.encounter.revision, operationId:randomUUID(), message:'This must remain private'},
@@ -167,6 +205,8 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   assert.deepEqual((await read(second)).profile, [])
   assert.equal((await read(second)).encounter, null)
   await review(first, resumed)
+  await assert.rejects(encounter.openMyCoachAcquaintanceVoice(config,first,{...voiceRequest,operationId:randomUUID()},voiceTransport),{status:409})
+  assert.equal(speechCalls,2)
   const max = await launch(first, 'max')
   assert.equal(max.acquaintanceProtocolId, protocolId)
   assert.match(max.encounter.turns[0].content, /Rowan/)
