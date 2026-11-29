@@ -24,10 +24,10 @@ test('entry is scoped to the authenticated owner, encounter, persona and locale'
   assert.throws(()=>readAcquaintanceRelayEntry(JSON.stringify({...entry,...extra}),owner))
 })
 
-function fixture(){
+function fixture(history=[]){
  const client=new Socket(),provider=new Socket(),turns=[],ends=[]
  let revoked=false,at=2000
- const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:false,setup:{setup:{type:'synthetic'}}}
+ const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}}}
  const relay=bindAcquaintanceLiveConnection({client,provider,binding,clock:()=>at,
   authorize:async()=>{if(revoked)throw Error('CONSENT_REVOKED');return binding},
   recordTurn:async turn=>{turns.push(turn);return {encounter:{revision:turn.revision+1}}},
@@ -87,16 +87,29 @@ test('a committed spoken stop closes the upstream and skips further coaching',as
  assert.equal(f.client.sent.at(-1).reason,'stopped')
 })
 
+test('reconnect supplies authorized recent encounter text only after setup and preserves the deadline',async t=>{
+ const history=[{role:'user',parts:[{text:'I have just moved.'}]},{role:'model',parts:[{text:'What changed for you?'}]}]
+ const f=fixture(history)
+ t.after(()=>f.relay.close())
+ assert.equal(f.provider.sent.length,1)
+ assert.doesNotMatch(JSON.stringify(f.provider.sent[0]),/just moved/)
+ f.provider.receive({setupComplete:{}});await settle()
+ assert.deepEqual(f.provider.sent[1].clientContent.turns.slice(0,2),history)
+ assert.match(f.provider.sent[1].clientContent.turns.at(-1).parts[0].text,/Continue the same acquaintance/)
+ assert.equal(f.client.sent[0].deadlineAt,182000)
+})
+
 test('browser reuses the same relay, only opens the mic after the bound ACK, and stops explicitly',()=>{
- let socket
+ const sockets=[]
  class BrowserSocket extends Socket{
-  constructor(url){super();socket=this;this.url=url}
+  constructor(url){super();this.url=url;sockets.push(this)}
   receive(value){this.onmessage({data:JSON.stringify(value)})}
  }
  const deadlineAt=Date.now()+180000,controls=[],output=[],closed=[]
  const call=connectClarityBrowserRelay({selection:{mode:'acquaintance',accountId:owner,encounterId,personaId:'mira',locale:'en',deadlineAt},
   explicitPlay:true,isForeground:()=>true,onClock:frame=>{controls.push(frame);return true},onProvider:frame=>output.push(JSON.parse(frame)),
   onClosed:receipt=>closed.push(receipt),origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket})
+ const [socket]=sockets
  assert.equal(socket.url,'wss://holistichouse.vercel.app/api/app/my-coach/live-relay')
  socket.onopen();assert.deepEqual(socket.sent,[entry]);assert.equal(call.sendAudio(pcm),false)
  socket.receive({type:'hh_acquaintance_active',encounterId,deadlineAt,revision:0})
