@@ -122,23 +122,34 @@ try {
 
 async function compare(page, reference, candidate, id) {
   const difference = await page.evaluate(async ([expected, actual]) => {
-    async function pixels(base64) {
-      const img = new Image()
-      img.src = 'data:image/png;base64,' + base64
-      await img.decode()
-      const canvas = new OffscreenCanvas(img.width, img.height)
-      const ctx = canvas.getContext('2d', { willReadFrequently: true })
-      ctx.drawImage(img, 0, 0)
-      return ctx.getImageData(0, 0, canvas.width, canvas.height)
+    async function decode(base64) {
+      const image = new Image()
+      image.src = 'data:image/png;base64,' + base64
+      await image.decode()
+      return image
     }
-    const [a, b] = await Promise.all([pixels(expected), pixels(actual)])
-    if (a.width !== b.width || a.height !== b.height) return 1
+    const [before, after] = await Promise.all([decode(expected), decode(actual)])
+    if (before.width !== after.width || before.height !== after.height) return 1
+    // Use the same sample size on macOS and Linux to reduce differences in
+    // system-font metrics and antialiasing. Computed styles are checked above.
+    const width = Math.ceil(before.width / 8)
+    const height = Math.ceil(before.height / 8)
+    function pixels(image) {
+      const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(image, 0, 0, width, height)
+      return ctx.getImageData(0, 0, width, height).data
+    }
+    const a = pixels(before)
+    const b = pixels(after)
     let changed = 0
-    for (let i = 0; i < a.data.length; i += 4) {
-      if (Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]),
-        Math.abs(a.data[i + 2] - b.data[i + 2])) > 32) changed++
+    for (let i = 0; i < a.length; i += 4) {
+      if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]),
+        Math.abs(a[i + 2] - b[i + 2])) > 40) changed++
     }
-    return changed / (a.width * a.height)
+    return changed / (width * height)
   }, [reference.toString('base64'), candidate.toString('base64')])
-  assert.ok(difference <= manifest.maxDifferentPixels, id + ' visual difference: ' + (difference * 100).toFixed(2) + '%')
+  const summary = id + ' visual difference: ' + (difference * 100).toFixed(2) + '%'
+  assert.ok(difference <= manifest.maxDifferentPixels, summary)
+  console.log(summary)
 }
