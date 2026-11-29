@@ -91,9 +91,11 @@ test("paid consultations remain reachable in optional carousel, Ali input owns f
  assert.match(entry,/data-home-intent-form/);
  assert.match(entry,/data-home-send-to-ali/);
  assert.match(browser,/data-home-intent-composer/);
- assert.match(browser,/\["clarity","goal","business","reiki"\]\.entries\(\)/);
+ assert.match(browser,/homeProgramIds=\[\.\.\.COACH_COURSE_IDS,"reiki"\]/);
  assert.match(browser,/data-home-intent-option/);
- assert.match(entry,/data-home-intent-option=\{art\.id\}/);
+ assert.match(entry,/data-home-intent-option=\{program\.id\}/);
+ assert.match(entry,/<Link href=\{program\.href\}/);
+ assert.match(browser,/await page\.waitForURL\(origin\+detailHref\(locale,id\)\)/);
  // The approved seven-slot dock now uses My Reiki; MyVideo lives in Profile.
  assert.match(browser,/"mytube","reiki","coach","ai","services","practice","profile"/);
  assert.doesNotMatch(browser,/data-home-quick-booking|data-home-quick-cta/);
