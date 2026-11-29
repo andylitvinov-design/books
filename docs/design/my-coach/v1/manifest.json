@@ -8,25 +8,29 @@
         "rgb(255, 255, 255)",
         "rgb(32, 57, 46)",
         "28px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ],
       "[data-my-coach-hero-start]": [
         "rgb(255, 253, 244)",
         "rgba(0, 0, 0, 0)",
         "999px",
-        "19px"
+        "19px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-program-details]": [
         "rgb(16, 62, 49)",
         "rgb(255, 250, 242)",
         "999px",
-        "15px"
+        "15px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-rail]": [
         "rgb(18, 63, 52)",
         "rgba(0, 0, 0, 0)",
         "0px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ]
     },
     "en-390": {
@@ -34,25 +38,29 @@
         "rgb(255, 255, 255)",
         "rgb(32, 57, 46)",
         "24px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ],
       "[data-my-coach-hero-start]": [
         "rgb(255, 253, 244)",
         "rgba(0, 0, 0, 0)",
         "999px",
-        "14px"
+        "14px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-program-details]": [
         "rgb(16, 62, 49)",
         "rgb(255, 250, 242)",
         "999px",
-        "12.48px"
+        "12.48px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-rail]": [
         "rgb(18, 63, 52)",
         "rgba(0, 0, 0, 0)",
         "0px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ]
     },
     "es-1440": {
@@ -60,25 +68,29 @@
         "rgb(255, 255, 255)",
         "rgb(32, 57, 46)",
         "28px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ],
       "[data-my-coach-hero-start]": [
         "rgb(255, 253, 244)",
         "rgba(0, 0, 0, 0)",
         "999px",
-        "19px"
+        "19px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-program-details]": [
         "rgb(16, 62, 49)",
         "rgb(255, 250, 242)",
         "999px",
-        "15px"
+        "15px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-rail]": [
         "rgb(18, 63, 52)",
         "rgba(0, 0, 0, 0)",
         "0px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ]
     },
     "es-390": {
@@ -86,25 +98,29 @@
         "rgb(255, 255, 255)",
         "rgb(32, 57, 46)",
         "24px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ],
       "[data-my-coach-hero-start]": [
         "rgb(255, 253, 244)",
         "rgba(0, 0, 0, 0)",
         "999px",
-        "14px"
+        "14px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-program-details]": [
         "rgb(16, 62, 49)",
         "rgb(255, 250, 242)",
         "999px",
-        "12.48px"
+        "12.48px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-rail]": [
         "rgb(18, 63, 52)",
         "rgba(0, 0, 0, 0)",
         "0px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ]
     },
     "ru-1440": {
@@ -112,25 +128,29 @@
         "rgb(255, 255, 255)",
         "rgb(32, 57, 46)",
         "28px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ],
       "[data-my-coach-hero-start]": [
         "rgb(255, 253, 244)",
         "rgba(0, 0, 0, 0)",
         "999px",
-        "19px"
+        "19px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-program-details]": [
         "rgb(16, 62, 49)",
         "rgb(255, 250, 242)",
         "999px",
-        "15px"
+        "15px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-rail]": [
         "rgb(18, 63, 52)",
         "rgba(0, 0, 0, 0)",
         "0px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ]
     },
     "ru-390": {
@@ -138,25 +158,29 @@
         "rgb(255, 255, 255)",
         "rgb(32, 57, 46)",
         "24px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ],
       "[data-my-coach-hero-start]": [
         "rgb(255, 253, 244)",
         "rgba(0, 0, 0, 0)",
         "999px",
-        "14px"
+        "14px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-program-details]": [
         "rgb(16, 62, 49)",
         "rgb(255, 250, 242)",
         "999px",
-        "12.48px"
+        "12.48px",
+        "Georgia, \"Times New Roman\", serif"
       ],
       "[data-my-coach-rail]": [
         "rgb(18, 63, 52)",
         "rgba(0, 0, 0, 0)",
         "0px",
-        "16px"
+        "16px",
+        "Verdana, Tahoma, Arial, sans-serif"
       ]
     }
   },

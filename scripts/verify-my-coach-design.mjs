@@ -12,6 +12,7 @@ assert.ok(Number.isSafeInteger(version) && version > 0, 'Invalid baseline versio
 const baseline = new URL('v' + version + '/', baselines)
 const manifest = JSON.parse(await readFile(new URL('manifest.json', baseline), 'utf8'))
 assert.equal(manifest.version, version)
+const font = (await readFile(new URL('../assets/fonts/NotoSans-Regular.ttf', import.meta.url))).toString('base64')
 const live = 'https://holistichouse.vercel.app'
 const origin = process.env.HH_PUBLIC_QA_ORIGIN || 'http://127.0.0.1:3100'
 const output = resolve(process.env.HH_DESIGN_ARTIFACTS || 'artifacts/my-coach-design')
@@ -88,20 +89,37 @@ try {
         const screenshot = (path, extraStyle = '') => page.screenshot({
           animations: 'disabled', caret: 'hide', path, style: mask + extraStyle,
         })
-        const image = await screenshot(actual)
+        await screenshot(actual)
         const style = await root.evaluate(node => {
           const selectors = ['[data-my-coach-hero]', '[data-my-coach-hero-start]',
             '[data-my-coach-program-details]', '[data-my-coach-rail]']
           return Object.fromEntries(selectors.map(selector => {
             const css = getComputedStyle(node.querySelector(selector))
-            return [selector, [css.color, css.backgroundColor, css.borderRadius, css.fontSize]]
+            return [selector, [css.color, css.backgroundColor, css.borderRadius, css.fontSize, css.fontFamily]]
           }))
         })
 
+        // Keep the raw screenshot above for human review. Use the repository
+        // font for the CI comparison so system-font wrapping cannot move the
+        // hero, rail or dock. App styles and the served fonts are only read.
+        await page.evaluate(async base64 => {
+          const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0))
+          const face = new FontFace('HH Design Fixture', bytes)
+          await face.load()
+          document.fonts.add(face)
+          for (const element of document.querySelectorAll('body, body *')) {
+            element.style.setProperty('font-family', '"HH Design Fixture"', 'important')
+          }
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        }, font)
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          'The design fixture must fit the viewport')
+        const normalized = id + '-fixture.png'
+        const image = await screenshot(resolve(output, normalized))
         if (capture) {
           await writeFile(resolve(output, id + '.json'), JSON.stringify(style, null, 2) + '\n')
         } else {
-          const reference = await readFile(new URL(id + '.png', baseline))
+          const reference = await readFile(new URL(normalized, baseline))
           assert.deepEqual(style, manifest.styles[id], id + ' design tokens')
           await compare(page, reference, image, id)
           if (mutation) {
