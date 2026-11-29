@@ -8,6 +8,7 @@ import { getPublicCoachingCatalog } from '@/lib/coaching/public-coaching-catalog
 import { resolveCoachSelection } from '@/lib/coaching/persona-registry.mjs'
 import { COACH_PROGRAM_GROUPS } from '@/lib/coaching/coach-program-topics.mjs'
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
+import { goalTopicById } from '@/lib/coaching/coach-program-topics.mjs'
 import styles from './page.module.css'
 import { metadataBaseFor } from '@/data/site-metadata'
 
@@ -39,7 +40,7 @@ export default async function PublicCoachingPage({params,searchParams}){
  const day=clarityDay(query?.clarityDay),courseRunId=clarityResumeRunId(query?.courseRunId)
  if(query?.courseRunId!==undefined&&(!day||!courseRunId||!selection))notFound()
  const personaSelection=selection?{...selection,clarityDay:day,courseRunId}:null
- const goalCourseId=typeof query.goalCourse==='string'&&COACH_PROGRAM_GROUPS.find(group=>group.id==='goal')?.sessions.some(item=>item.id===query.goalCourse)?query.goalCourse:null
+ const goalCourseId=day?null:goalTopicById(query?.goalCourse)?.id||null
  const businessRunId=clarityResumeRunId(query?.businessRunId)
  const businessCourseId=typeof query.businessCourse==='string'&&businessDaybookCoachSession(query.businessCourse)?.id
  if(query.businessRunId!==undefined&&(!businessRunId||!businessCourseId))notFound()
