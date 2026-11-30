@@ -48,20 +48,27 @@ test('TTS public request rejects mode overrides; internal trusted course changes
  }
 })
 
-import {geminiFreeLiveConfig,issueGeminiFreeLiveToken} from '../lib/coaching/gemini-live-free.mjs'
+import {geminiFreeLiveConfig,issueGeminiFreeLiveToken,issueGeminiAntiStressLiveToken} from '../lib/coaching/gemini-live-free.mjs'
 import {createAntiStressRun} from '../lib/coaching/anti-stress-runs.mjs'
 import {geminiLiveSetupForToken} from '../lib/coaching/gemini-live-transport.mjs'
 import {COACH_AUDIO_PROFILE_VERSION} from '../lib/coaching/coach-audio-wire.mjs'
 import {readFileSync} from 'node:fs'
 test('exact outgoing provider JSON and browser socket agree for each approved RU/EN coach in both modes',async()=>{
  const config=geminiFreeLiveConfig({HH_GEMINI_FREE_API_KEY:'AIza'+'A'.repeat(36),HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_COACHING_BRAIN_ENABLED:'true',HH_COACHING_LIVE_VOICE_ENABLED:'true',HH_COACHING_LIVE_VOICE_APPROVED:'true'})
+ const privateEnv={
+  HH_GEMINI_API_KEY:'AIza'+'B'.repeat(36),HH_MY_COACH_GEMINI_MODEL:'gemini-3.1-flash-live-preview',
+  HH_MY_COACH_GEMINI_LIVE_ENABLED:'true',HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'true',
+  HH_MY_COACH_GEMINI_SPEND_APPROVED:'true',HH_MY_COACH_GEMINI_DIRECTOR_BRIDGE_VERIFIED:'true',
+ }
  const now=1795100000000,uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),protocolId=uuid(2)
  const run=createAntiStressRun({id:uuid(1),protocolIds:[protocolId,uuid(3),uuid(4)],access:'free',createdAt:now})
  for(const id of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en'])for(const mode of ['coaching','therapy']){
   const voice=approvedGeminiVoice(id,locale),ordinary=normalizeGeminiFreeLiveStart({...body,personaId:id,locale,voiceName:voice})
   const start=mode==='therapy'?{...ordinary,courseSessionId:ANTI_STRESS_SESSION_IDS[0]}:ordinary
   const opts=mode==='therapy'?{antiStressLease:{leaseId:uuid(90),run,sessionId:start.courseSessionId,protocolId,now,previousCredentialExpiresAt:null,reservedExpiresAt:new Date(now+900000).toISOString(),expiresAt:new Date(now+900000).toISOString(),newSessionExpireTime:new Date(now+45000).toISOString()}}:{}
-  let sent;const token=await issueGeminiFreeLiveToken(config,start,{now,...opts,fetcher:async(_url,o)=>{sent=JSON.parse(o.body);return {ok:true,status:200,json:async()=>({name:'auth_tokens/synthetic-audio-profile'})}}})
+  let sent
+  const request={now,...opts,fetcher:async(_url,o)=>{sent=JSON.parse(o.body);return {ok:true,status:200,json:async()=>({name:'auth_tokens/synthetic-audio-profile'})}}}
+  const token=mode==='therapy'?await issueGeminiAntiStressLiveToken(privateEnv,start,request):await issueGeminiFreeLiveToken(config,start,request)
   const setup=sent.bidiGenerateContentSetup;assert.ok(sent.fieldMask.split(',').includes('systemInstruction'))
   assert.ok(setup.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice,mode)))
   assert.equal(token.audioProfile.version,COACH_AUDIO_PROFILE_VERSION);assert.equal(token.audioProfile.mode,mode);assert.equal(token.audioProfile.voiceName,voice)

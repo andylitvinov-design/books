@@ -18,7 +18,8 @@ export default function AntiStressProgress({selection,locale='en',data=null,elap
   </summary>
   {!view.available?<p role="status">{t.loading}</p>:stale?<p role="status">{t.stale}</p>:null}
   {view.groups.map(g=><section key={g.id} data-anti-stress-stage={g.id} data-stage-tone={g.tone}><h4>{g.label} · {t.verified} {g.confirmed}/{g.total}</h4>
-   {g.id==='contact'?<p>{g.contactConfirmed?t.contactConfirmed:t.contact}</p>:g.children.map(row=><div key={row.fieldId} data-field-id={row.fieldId} data-field-status={row.status}><strong>{row.label}</strong><small>{t.question}: {row.question}</small><small>{t[row.status]}</small>{row.status==='confirmed'&&<p>{String(row.value)}</p>}</div>)}
+   {g.id==='contact'&&<p>{g.contactConfirmed?t.contactConfirmed:t.contact}</p>}
+   {g.children.map(row=><div key={row.fieldId} data-field-id={row.fieldId} data-field-status={row.status}><strong>{row.label}</strong><small>{t.question}: {row.question}</small><small>{t[row.status]}</small>{row.status==='confirmed'&&<p>{String(row.value)}</p>}</div>)}
   </section>)}
  </details>
 }

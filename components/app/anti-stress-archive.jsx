@@ -63,6 +63,59 @@ function MeditationRequest({accountId,locale,run,day,availability,onSaved,t}){
  }
  return <div data-anti-stress-meditation-request><h4>{words[0]}</h4><label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{words[1]}</label><button type="button" disabled={!confirmed||busy} onClick={create}>{words[2]}</button>{error&&<p role="alert">{t.error}</p>}</div>
 }
+function PendingBatchReview({accountId,locale,run,day,data,onSaved,t}){
+ const batch=data.protocol?.pendingReview
+ const [choices,setChoices]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(false)
+ const pending=useRef(null),attempt=useRef(null)
+ useEffect(()=>()=>pending.current?.abort(),[])
+ if(!batch||typeof batch.batchId!=='string'||!Array.isArray(batch.fields)||batch.fields.length<2||batch.fields.length>3)return null
+ const copy={
+  en:{title:'Review proposed answers',choose:'Choose a decision',confirm:'Confirm',correct:'Correct',skip:'Skip',save:'Save decisions privately',refresh:'Refresh protocol'},
+  ru:{title:'Проверьте предложенные ответы',choose:'Выберите действие',confirm:'Подтвердить',correct:'Исправить',skip:'Пропустить',save:'Сохранить решения в кабинете',refresh:'Обновить протокол'},
+  es:{title:'Revisa las respuestas propuestas',choose:'Elige una acción',confirm:'Confirmar',correct:'Corregir',skip:'Omitir',save:'Guardar decisiones en privado',refresh:'Actualizar protocolo'}
+ }[locale]
+ const fields=batch.fields.map(field=>({...field,label:data.protocol.rows.find(row=>row.fieldId===field.fieldId)?.label}))
+ if(fields.some(field=>!field.label||typeof field.value!=='string'))return null
+ const complete=fields.every(({fieldId})=>choices[fieldId]?.decision&&
+  (choices[fieldId].decision!=='correct'||choices[fieldId].value?.trim()))
+ function setChoice(field,patch){setChoices(old=>({...old,[field.fieldId]:{value:field.value,...old[field.fieldId],...patch}}))}
+ async function save(event){
+  event.preventDefault()
+  if(!complete||pending.current)return
+  const decisions=fields.map(({fieldId})=>{
+   const {decision,value}=choices[fieldId]
+   return {fieldId,decision,...(decision==='correct'?{value:value.trim()}: {})}
+  })
+  const key=JSON.stringify(decisions)
+  if(attempt.current?.key!==key)attempt.current={key,eventId:crypto.randomUUID()}
+  const {eventId}=attempt.current
+  const c=new AbortController();pending.current=c;setBusy(true);setError(false)
+  try{
+   const result=await appFetch('anti-stress/session',{type:'review_batch',runId:run.id,sessionId:day.sessionId,protocolId:day.protocolId,
+    expectedRevision:data.reviewRevision,batchId:batch.batchId,eventId,decisions},'PATCH',{accountId,signal:c.signal})
+   if(c.signal.aborted)return
+   const receipt=result?.review
+   if(receipt?.runId!==run.id||receipt.protocolId!==day.protocolId||receipt.sessionId!==day.sessionId||
+     receipt.eventId!==eventId||receipt.batchId!==batch.batchId||receipt.reviewRevision!==data.reviewRevision+1)throw Error('binding')
+   onSaved()
+  }catch{if(!c.signal.aborted)setError(true)}
+  finally{if(!c.signal.aborted){pending.current=null;setBusy(false)}}
+ }
+ return <form data-anti-stress-batch-review onSubmit={save}>
+  <h4>{copy.title}</h4>
+  {fields.map(field=><fieldset key={field.fieldId} disabled={busy}>
+   <legend>{field.label}</legend><p>{field.value}</p>
+   <select aria-label={field.label} value={choices[field.fieldId]?.decision||''} onChange={e=>setChoice(field,{decision:e.target.value})}>
+    <option value="">{copy.choose}</option>
+    {['confirm','correct','skip'].map(decision=><option key={decision} value={decision}>{copy[decision]}</option>)}
+   </select>
+   {choices[field.fieldId]?.decision==='correct'&&<textarea aria-label={copy.correct+' '+field.label} rows={2} maxLength={2000}
+    value={choices[field.fieldId].value} onChange={e=>setChoice(field,{value:e.target.value})}/>}
+  </fieldset>)}
+  <button type="submit" disabled={busy||!complete}>{copy.save}</button>
+  {error&&<p role="alert">{t.error} <button type="button" onClick={onSaved}>{copy.refresh}</button></p>}
+ </form>
+}
 function SessionView({accountId,locale,run,day,t,onRunUpdate}){
  const recovery=useRef(null)
  const [recovering,setRecovering]=useState(false),[recoveryError,setRecoveryError]=useState(false)
@@ -101,7 +154,7 @@ function SessionView({accountId,locale,run,day,t,onRunUpdate}){
    {recoveryError&&<p role="alert">{t.error}</p>}
   </div>}
   <div className={styles.tabs}>{['result','protocol','log'].map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>{setState(null);setView(v);if(view===v)setRetry(n=>n+1)}}>{t[v]}</button>)}</div>
-  {state?.view===view&&state.error?<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></p>:!data?<p>{t.loading}</p>:view==='result'?<><AntiStressResult result={data.result} locale={locale} hideMeditation/>{!data.result?.meditation&&data.result?.meditationAvailability?.eligible===true&&<MeditationRequest key={data.result.meditationAvailability.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} availability={data.result.meditationAvailability} onSaved={()=>setRetry(n=>n+1)} t={t}/>} {data.result?.meditation&&<MeditationEditor key={data.result.meditation.revision} accountId={accountId} locale={locale} run={run} day={day} meditation={data.result.meditation} onSaved={()=>setRetry(n=>n+1)} t={t}/>}</>:view==='protocol'?<AntiStressProgress selection={{runId:run.id,protocolId:day.protocolId,sessionId:day.sessionId}} locale={locale} elapsedMs={data.run.days[day.day-1].elapsedMs} data={data} expanded/>:data.log?.turns?.length?<div>{data.log.turns.map(turn=><p key={turn.turnId}><strong>{turn.role==='client'?t.client:(turn.coachId||t.coach)}</strong> — {turn.text}</p>)}</div>:<p>{t.missing}</p>}
+  {state?.view===view&&state.error?<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></p>:!data?<p>{t.loading}</p>:view==='result'?<><AntiStressResult result={data.result} locale={locale} hideMeditation/>{!data.result?.meditation&&data.result?.meditationAvailability?.eligible===true&&<MeditationRequest key={data.result.meditationAvailability.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} availability={data.result.meditationAvailability} onSaved={()=>setRetry(n=>n+1)} t={t}/>} {data.result?.meditation&&<MeditationEditor key={data.result.meditation.revision} accountId={accountId} locale={locale} run={run} day={day} meditation={data.result.meditation} onSaved={()=>setRetry(n=>n+1)} t={t}/>}</>:view==='protocol'?<>{/* The server only supplies a batch while the owned session is paused or ended. */}<AntiStressProgress selection={{runId:run.id,protocolId:day.protocolId,sessionId:day.sessionId}} locale={locale} elapsedMs={data.run.days[day.day-1].elapsedMs} data={data} expanded/><PendingBatchReview key={data.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} data={data} onSaved={()=>setRetry(n=>n+1)} t={t}/></>:data.log?.turns?.length?<div>{data.log.turns.map(turn=><p key={turn.turnId}><strong>{turn.role==='client'?t.client:(turn.coachId||t.coach)}</strong> — {turn.text}</p>)}</div>:<p>{t.missing}</p>}
  </div>
 }
 export default function AntiStressArchive({accountId,locale='en',runId=null}){
@@ -137,9 +190,12 @@ export default function AntiStressArchive({accountId,locale='en',runId=null}){
    setState(old=>({...old,loading:false,runs:[...old.runs,...data.runs.filter(r=>!old.runs.some(x=>x.id===r.id))],nextCursor:data.nextCursor}))
   }catch{if(g===generation.current&&activeOwner.current===accountId)setState(old=>({...old,loading:false,error:true}))}
  }
- if(!state||state.accountId!==accountId||(!state.error&&!state.runs?.length))return runId!==null?<p role="status">{t.loading}</p>:null
+ const canEnroll=process.env.NEXT_PUBLIC_HH_ANTI_STRESS_LIVE_ENABLED==='true'&&runId===null&&
+  state?.accountId===accountId&&!state.error&&Array.isArray(state.runs)&&(!state.runs.length||state.runs[0].status==='completed')
+ if(!state||state.accountId!==accountId||(!canEnroll&&!state.error&&!state.runs?.length))return runId!==null?<p role="status">{t.loading}</p>:null
  return <section className={styles.archive} data-anti-stress-archive>
   <h2>{t.title}</h2>
+  {canEnroll&&<AntiStressLivePanel key={accountId+':start:'+retry} accountId={accountId} locale={lang} run={null} onRefresh={()=>setRetry(n=>n+1)}/>}
   {state.error&&<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></p>}
   {state.runs?.map(run=><article key={run.id} className={styles.run}><h3>{ANTI_STRESS_COURSE.title[lang]}</h3><p>Therapy · {Math.floor(run.totalElapsedMs/60000)}/45 {t.minutes}</p><progress max={2700000} value={run.totalElapsedMs} aria-label={t.title}/>{run.days.map((day,i)=>{
    const k=run.id+':'+day.sessionId

@@ -131,7 +131,7 @@ function audioTranscription(value){return typeof value==='string'?value.trim():'
 // ONE unlocked AudioContext. No server audio proxy, retrying cloud TTS,
 // client-side transcript persistence or unconsented fallback.
 const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
-  locale='en',personaId='mira',settings={},courseSessionId='life_direction',courseScenarioVersion=null,voiceName='Puck',enabled=false,
+  locale='en',personaId='mira',settings={},courseSessionId='life_direction',courseScenarioVersion=null,voiceName='Puck',enabled=false,playNoticeId='hh-coach-voice-play-notice',
   canStart=true,elapsedSeconds=0,contactElapsedSeconds=0,outputMuted=false,onSessionStart,onVoiceStateChange,
   onMicLevel,onInputInterim,onInputFinal,onOutputInterim,onOutputFinal,
   onInterrupted,onDirectorProgress,onOpeningProgress,onNotice,
@@ -1413,7 +1413,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function connectCourseRelay(r){
     const selected=r.claritySelection
     const body={personaId:r.personaId,locale:r.locale,settings:r.settings,courseSessionId:r.courseSessionId,
-      voiceName:r.voiceName,consent:true,voiceConsent:true,trainingUseConsent:true,
+      voiceName:r.voiceName,consent:true,voiceConsent:true,trainingUseConsent:!r.therapyMode,
       ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{})}
     const openingMemoryStageToken=r.therapyMode?'':propsRef.current.clarityOpeningMemoryStageToken
     if(openingMemoryStageToken){
@@ -1769,15 +1769,17 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   },[acquaintanceVoice?.mode,acquaintanceVoice?.encounterId])
   const label=phase==='paused'?t.continue:phase==='speaking'?t.interrupt:phase==='idle'?(acquaintanceVoice?.startLabel||t.start):
     phase==='loading'?t.connecting:phase==='thinking'?t.thinking:({ru:'Пауза',en:'Pause',es:'Pausa'})[lang]
+  const privateVoice=Boolean(therapyRelaySelection)
   return <div className={styles.root} data-my-coach-voice={phase}
-    data-gemini-free-live-audio={acquaintanceVoice?undefined:"true"}
+    data-gemini-free-live-audio={privateVoice||acquaintanceVoice?undefined:"true"}
+    data-gemini-private-live-audio={privateVoice?"true":undefined}
     data-coach-audio-profile-version={runtime.current?.ready?runtime.current.liveToken?.audioProfile?.version:undefined}
     data-coach-audio-profile-mode={runtime.current?.ready?(runtime.current.therapyMode?'therapy':runtime.current.liveToken?.audioProfile?.mode):undefined}
     data-coach-audio-profile-voice={runtime.current?.ready?runtime.current.liveToken?.audioProfile?.voiceName:undefined}
     data-coach-audio-recovering={audioNeedsGesture?'true':undefined}>
     <button type="button" className={styles.button} data-acquaintance-voice-start={acquaintanceVoice?'true':undefined}
       disabled={(phase==='idle'||phase==='paused')&&!canStart}
-      aria-pressed={phase!=='idle'&&phase!=='paused'} aria-label={label} aria-describedby="hh-coach-voice-play-notice"
+      aria-pressed={phase!=='idle'&&phase!=='paused'} aria-label={label} aria-describedby={playNoticeId}
       title={label}
       onClick={()=>{
         if(phase==='idle'||phase==='paused'){startSession();return}

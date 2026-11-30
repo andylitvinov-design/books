@@ -192,8 +192,31 @@ test('failed start receipt or backpressure stops therapy without granting unobse
  }
 })
 
+test('confirmed field IDs reach the private Director only at a safe speech boundary',async()=>{
+ const reviewedFieldIds=['name','context','initial_state']
+ const f=fixture({persistTurn:async event=>({reviewRevision:4,protocolChanged:true,
+  reviewedFieldIds:event.role==='client'?reviewedFieldIds:[]})})
+ f.ready();f.consent();await f.relay.settled()
+ f.provider.input({serverContent:{inputTranscription:{text:'Sensitive client answer'}}})
+ f.provider.input({serverContent:{outputTranscription:{text:'Acknowledged'},turnComplete:true}})
+ f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()
+ assert.equal(f.client.messages.at(-1).reviewRevision,4)
+ assert.ok(f.provider.messages.every(message=>!JSON.stringify(message).includes('initial_state')))
+ const audio={realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}}
+ f.client.input(audio)
+ const director=f.provider.messages.at(-2).clientContent
+ assert.equal(director.turnComplete,false)
+ const text=director.turns[0].parts[0].text
+ for(const id of reviewedFieldIds)assert.ok(text.includes(id))
+ assert.ok(!text.includes('Sensitive client answer'))
+ assert.deepEqual(f.provider.messages.at(-1),audio)
+})
+
 test('storage consent adapter saves complete upstream turns only inside durable clock observations',async()=>{
- const rows=[],f=fixture({persistTurn:async e=>rows.push(e)})
+ const rows=[],f=fixture({persistTurn:async e=>{
+  rows.push(e)
+  return {reviewRevision:rows.length+Number(e.role==='client'),protocolChanged:e.role==='client'}
+ }})
  f.ready();f.consent();await f.relay.settled()
  f.provider.input({serverContent:{interimInputTranscription:{text:'interim'}}})
  f.provider.input({serverContent:{inputTranscription:{text:'I feel tired'}}})
@@ -203,6 +226,7 @@ test('storage consent adapter saves complete upstream turns only inside durable 
  f.advance(5000);f.client.pong();await f.relay.settled();assert.equal(rows.length,0)
  f.provider.pong();await f.relay.settled()
  assert.equal(rows.length,2)
+ assert.equal(f.client.messages.at(-1).reviewRevision,2)
  assert.deepEqual(rows.map(r=>r.role),['client','coach'])
  assert.equal(rows[0].text,'I feel tired');assert.equal(rows[1].text,'I hear you')
  assert.equal(rows[0].protocolId,id(2));assert.equal(rows[1].coachId,'mira')

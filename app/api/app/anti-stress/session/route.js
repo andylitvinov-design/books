@@ -4,7 +4,7 @@ import {createRequestAuth} from '@/lib/app/session'
 import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,safeError,readBody} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
-import {readAntiStressSession,antiStressStorageEnabled,listAntiStressRuns,readAntiStressRunSummary,editOwnedAntiStressMeditation,recoverExpiredAntiStressRun} from '@/lib/app/anti-stress-runs'
+import {readAntiStressSession,antiStressStorageEnabled,listAntiStressRuns,readAntiStressRunSummary,editOwnedAntiStressMeditation,recoverExpiredAntiStressRun,reviewOwnedAntiStressBatch} from '@/lib/app/anti-stress-runs'
 import {readOwnedCrossModeMemory,ownerCrossModeShareOptions} from '@/lib/app/anti-stress-private-memory'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -56,6 +56,14 @@ export async function PATCH(request){
   await consumeRate(config,{op:'anti-stress-session-owner-action',actor:actor.id},20,3600)
   const body=await readBody(request,65536)
   const ids=typeof body.runId==='string'&&typeof body.protocolId==='string'
+  if(body.type==='review_batch'){
+   if(!ids||Object.keys(body).some(k=>!['type','runId','sessionId','protocolId','eventId','batchId','expectedRevision','decisions'].includes(k))||
+      typeof body.sessionId!=='string'||typeof body.eventId!=='string'||typeof body.batchId!=='string'||
+      !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1||!Array.isArray(body.decisions)||body.decisions.length>3)
+    throw new AppError('ANTI_STRESS_INVALID',400)
+   const review=await reviewOwnedAntiStressBatch(config,actor,body)
+   return auth.apply(NextResponse.json({review},{headers:PRIVATE_HEADERS}))
+  }
   if(body.type==='recover_connection'){
    if(!ids||typeof body.sessionId!=='string'||Object.keys(body).some(k=>!['runId','protocolId','sessionId','type'].includes(k)))throw new AppError('ANTI_STRESS_INVALID',400)
    const run=await recoverExpiredAntiStressRun(config,actor,body.runId,{sessionId:body.sessionId,protocolId:body.protocolId})
