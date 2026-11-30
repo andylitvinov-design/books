@@ -41,9 +41,9 @@ test('the owner endpoint streams one complete synthetic session without exposing
  assert.equal(stage.type,'stage');assert.equal(stage.stageId,'state');assert.equal(finish.type,'complete')
 })
 
-test('Google read token uses only the configured project WIF audience and does not follow redirects',async()=>{
+test('Google read token uses a separate WIF project and does not follow redirects',async()=>{
  const calls=[]
- const get=createMiniGoogleReadToken({oidc:'trusted-vercel-token',projectNumber:'123456789',pool:'mini-read',provider:'vercel-prod',
+ const get=createMiniGoogleReadToken({oidc:'trusted-vercel-token',wifProjectNumber:'123456789',geminiProjectNumber:'987654321',pool:'mini-read',provider:'vercel-prod',
   fetcher:async(url,options)=>{calls.push({url,options});return Response.json({access_token:'one-short-token',expires_in:900})}})
  assert.equal(await get({}),'one-short-token')
  assert.equal(await get({}),'one-short-token')
@@ -51,7 +51,11 @@ test('Google read token uses only the configured project WIF audience and does n
  assert.equal(calls[0].url,'https://sts.googleapis.com/v1/token')
  assert.equal(calls[0].options.redirect,'error')
  assert.equal(calls[0].options.body.get('audience'),'//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/mini-read/providers/vercel-prod')
- assert.equal(createMiniGoogleReadToken({oidc:'x',projectNumber:'../wrong',pool:'mini-read',provider:'vercel-prod'}),null)
+ const config={oidc:'x',wifProjectNumber:'123456789',geminiProjectNumber:'987654321',pool:'mini-read',provider:'vercel-prod'}
+ assert.equal(createMiniGoogleReadToken({...config,wifProjectNumber:'../wrong'}),null)
+ assert.equal(createMiniGoogleReadToken({...config,wifProjectNumber:undefined}),null)
+ assert.equal(createMiniGoogleReadToken({...config,geminiProjectNumber:undefined}),null)
+ assert.equal(createMiniGoogleReadToken({...config,wifProjectNumber:config.geminiProjectNumber}),null)
 })
 
 test('the synthetic stage arrives before completion and a browser disconnect aborts the runner',{timeout:1000},async()=>{
