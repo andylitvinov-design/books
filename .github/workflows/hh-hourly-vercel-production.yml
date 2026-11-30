@@ -333,22 +333,27 @@ jobs:
             # authoritative Vercel production history before any new build.
             exit 1
           fi
-          jq -e '.id | strings | startswith("dpl_")' "$response_file" >/dev/null ||
+          deployment_id="$(jq -er '.id | strings | select(test("^dpl_[A-Za-z0-9]+$"))' "$response_file")" ||
             { echo 'Vercel did not return a deployment ID'; exit 1; }
-          deployment_id="$(jq -er '.id' "$response_file")"
           echo "Production requested: $deployment_id $EXPECTED_SHA"
           # Observe this exact request; never issue a second POST from this run.
-          for attempt in $(seq 1 60); do
+          observe_until=$((SECONDS + 1200))
+          while ((SECONDS < observe_until)); do
             sleep 20
-            detail="$(curl -fsS --max-time 15 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$deployment_id?teamId=team_OSf690d0nxRHWVMXCElA8i95")"
-            state="$(jq -er '.readyState // .state' <<< "$detail")"
+            if ! detail="$(curl -fsS --max-time 15 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$deployment_id?teamId=team_OSf690d0nxRHWVMXCElA8i95")" ||
+               ! state="$(jq -er --arg id "$deployment_id" 'select(.id == $id) | (.readyState // .state) | strings' <<< "$detail")"; then
+              continue
+            fi
             case "$state" in
               CANCELED|ERROR)
                 echo "::error::Production $deployment_id ended in $state; next eligible publisher tick must re-evaluate HEAD and cadence."
                 exit 1 ;;
               READY)
-                live="$(curl -fsS --max-time 15 -H "Authorization: Bearer $VERCEL_TOKEN" 'https://api.vercel.com/v13/deployments/holistichouse.vercel.app?teamId=team_OSf690d0nxRHWVMXCElA8i95')"
-                if jq -e --arg id "$deployment_id" --arg sha "$EXPECTED_SHA" '.id == $id and .readyState == "READY" and .target == "production" and .meta.githubCommitSha == $sha' <<< "$live" >/dev/null; then
+                if live="$(curl -fsS --max-time 15 -H "Authorization: Bearer $VERCEL_TOKEN" 'https://api.vercel.com/v13/deployments/holistichouse.vercel.app?teamId=team_OSf690d0nxRHWVMXCElA8i95')" &&
+                   jq -e --arg id "$deployment_id" --arg sha "$EXPECTED_SHA" '
+                     .id == $id and .readyState == "READY" and .target == "production" and .meta.githubCommitSha == $sha and
+                     (.alias | type == "array" and index("holistichouse.vercel.app") != null)
+                   ' <<< "$live" >/dev/null; then
                   echo "Verified production LIVE: $deployment_id $EXPECTED_SHA"
                   exit 0
                 fi ;;
