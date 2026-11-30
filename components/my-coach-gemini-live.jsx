@@ -1,7 +1,11 @@
 'use client'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
+import {scheduleCoachingAllowanceNotices} from '@/lib/coaching/coaching-allowance-live.mjs'
+import {coachingAllowanceNoticeText} from '@/lib/coaching/coaching-allowance-presentation.mjs'
 import {connectClarityBrowserRelay} from '@/lib/coaching/clarity-relay-client.mjs'
+import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
+import {connectAntiStressBrowserRelay} from '@/lib/coaching/anti-stress-relay-client.mjs'
 
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {beginPrivateCoachSalutation} from '@/lib/coaching/coach-private-greeting.mjs'
@@ -22,7 +26,7 @@ import {
   geminiLiveAudioRms,geminiLiveSocketUrl,geminiLiveSetupForToken,
   geminiLivePcmMessage,geminiLiveTextMessage,geminiLiveStartMessage,
   geminiLiveContextMessage,geminiLiveDirectorMessage,readGeminiLiveServerMessage,
-  appendGeminiLiveTranscript,geminiLiveContinueMessage,geminiLiveLocalRecovery,
+  appendGeminiLiveTranscript,geminiLiveContinueMessage,geminiLiveLocalRecovery,GEMINI_DIRECT_SESSION_MAX_MS,
 } from '@/lib/coaching/gemini-live-transport.mjs'
 
 const ui={
@@ -37,6 +41,8 @@ const ui={
     playbackInterrupted:'Ответ прервался (G-L11). Можно продолжать говорить.',
     noReplyAudio:'Ответ получен без звука (G-L12). Повторите последние слова или продолжите текстом.',
     rateLimit:'Лимит бесплатных голосовых подключений достигнут. Можно продолжить текстом.',
+    dailyAllowance:'Бесплатное время коучинга на сегодня закончилось. Диалог можно сохранить или просмотреть.',
+    allowanceEnded:'Выделенное время голосового разговора закончилось. Диалог можно сохранить или просмотреть.',
     login:'Для голосовой сессии снова войдите в Holistic House.',
     greetingLate:'Соединение готово, но первая фраза задерживается. Вы можете начать говорить.',
     replyStalled:'Ответ задерживается. Повторите последние слова или продолжите текстом.',
@@ -64,6 +70,8 @@ const ui={
     playbackInterrupted:'Reply interrupted (G-L11). You can keep talking.',
     noReplyAudio:'The reply arrived without audio (G-L12). Repeat your last words or continue by text.',
     rateLimit:'Free live voice limit reached. You can continue by text.',
+    dailyAllowance:'Your free coaching time for today is used up. You can save or review the conversation.',
+    allowanceEnded:'The time available for this voice conversation has ended. You can save or review the conversation.',
     login:'Sign in to Holistic House again to use live voice.',
     greetingLate:'Connected, but the first spoken reply is delayed. You can start speaking.',
     replyStalled:'The reply is delayed. Repeat the last few words or continue by text.',
@@ -91,6 +99,8 @@ const ui={
     playbackInterrupted:'Respuesta interrumpida (G-L11). Puedes seguir hablando.',
     noReplyAudio:'La respuesta llegó sin audio (G-L12). Repite tus últimas palabras o continúa por texto.',
     rateLimit:'Se alcanzó el límite de voz gratuita. Puedes seguir escribiendo.',
+    dailyAllowance:'Se acabó tu tiempo gratuito de coaching por hoy. Puedes guardar o consultar la conversación.',
+    allowanceEnded:'Terminó el tiempo disponible para esta conversación por voz. Puedes guardarla o consultarla.',
     login:'Inicia sesión de nuevo en Holistic House para usar la voz.',
     greetingLate:'Conectado, pero la primera frase tarda. Puedes empezar a hablar.',
     replyStalled:'La respuesta tarda. Repite las últimas palabras o continúa por texto.',
@@ -108,7 +118,6 @@ const ui={
      tokenNetwork:'No se pudo conectar con el servidor de voz (G-L10). Revisa la conexión.',
      ended:'20 minutos: puedes terminar la sesión o comenzar otra.'},
 }
-const MAX_SESSION_MS=1200000
 const MAX_BUFFERED_SOCKET_BYTES=200000
 // Bound an otherwise unmatched provider caption to the same microphone utterance.
 const MAX_INPUT_CAPTION_DELAY_MS=8000
@@ -135,7 +144,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   nativeAcquaintance=null,openingPrior=null,allowOpeningPrior=false,
   liveContextAccess='',contextRevision=0,restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,clarityOpeningMemoryStageToken='',clarityOpeningMemoryScope=null,
-  methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
+  methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,therapyRelaySelection=null,onTherapyRelayClock,onTherapyRelayClosed,onClarityRelayClosed,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
 },ref){
   const lang=safeLocale(locale),t=ui[lang]
   const [phase,setPhase]=useState('idle')
@@ -150,7 +159,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onOpeningProgress,onNotice,nativeAcquaintance,openingPrior,allowOpeningPrior,
-    liveContextAccess,contextRevision,restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,clarityOpeningMemoryStageToken,clarityOpeningMemoryScope,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate}
+    liveContextAccess,contextRevision,restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,onClarityRelayClosed,clarityOpeningMemoryStageToken,clarityOpeningMemoryScope,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate}
 
   const notify=text=>{
     setNotice(text)
@@ -160,6 +169,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   // provider response, bearer URL, WebSocket event reason or sensitive keys.
   const errorNotice=error=>({
     GEMINI_LIVE_LIMIT:t.rateLimit,
+    GEMINI_LIVE_DAILY_ALLOWANCE:t.dailyAllowance,
     GEMINI_LIVE_LOGIN:t.login,
     GEMINI_LIVE_PROVIDER_ACCESS:t.providerAccess,
     GEMINI_LIVE_PROVIDER_SETUP:t.providerSetup,
@@ -205,6 +215,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     silence(r)
     try{if(r.context)r.context.onstatechange=null;void r.context?.close?.().catch?.(()=>{})}catch{}
     if(r.timer)clearTimeout(r.timer)
+    r.cancelAllowanceNotices?.()
     if(r.reconnectTimer)clearTimeout(r.reconnectTimer)
     if(r.greetingTimer)clearTimeout(r.greetingTimer)
     if(r.sidebandTimer)clearTimeout(r.sidebandTimer)
@@ -1336,11 +1347,13 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         voiceConsent:true,trainingUseConsent:true}),
     })}
     catch{throw Error('GEMINI_LIVE_TOKEN_NETWORK')}
-    if(response.status===429||response.status===409)throw Error('GEMINI_LIVE_LIMIT')
+    if(response.status===429)throw Error('GEMINI_LIVE_LIMIT')
     if(response.status===401)throw Error('GEMINI_LIVE_LOGIN')
     if(!response.ok){
       const fault=await response.json().catch(()=>null)
       const reason=typeof fault?.error==='string'?fault.error:''
+      if(reason==='COACHING_FREE_DAILY_LIMIT')throw Error('GEMINI_LIVE_DAILY_ALLOWANCE')
+      if(response.status===409)throw Error('GEMINI_LIVE_LIMIT')
       if(reason==='MY_COACH_GEMINI_LIVE_AUTH_FAILURE')
         throw Error('GEMINI_LIVE_PROVIDER_ACCESS')
       if(reason==='MY_COACH_GEMINI_LIVE_SETUP_REJECTED')
@@ -1412,7 +1425,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       dialogueRelease:r.dialogueRelease,voiceName:r.voiceName,consent:true,voiceConsent:true,trainingUseConsent:true,
       recoveryProof:recovery.recoveryProof,
       ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{})}
-    const openingMemoryStageToken=propsRef.current.clarityOpeningMemoryStageToken
+    const openingMemoryStageToken=r.therapyMode?'':propsRef.current.clarityOpeningMemoryStageToken
     if(openingMemoryStageToken){
       r.clarityOpeningMemoryStageToken=openingMemoryStageToken
       body.openingMemoryStageToken=openingMemoryStageToken
@@ -1420,11 +1433,14 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       if(scope?.topicKey)body.openingMemoryTopicKey=scope.topicKey
       if(scope?.contextSessionToken)body.openingMemoryContextSessionToken=scope.contextSessionToken
     }
-    r.clarityRelay=connectClarityBrowserRelay({selection:{...selected,body},explicitPlay:true,
+    // Both course transports reuse the same PCM player, barge-in and pause logic.
+    const connect=r.therapyMode?connectAntiStressBrowserRelay:connectClarityBrowserRelay
+    r.clarityRelay=connect({selection:{...selected,body},explicitPlay:true,
       isForeground:()=>!r.ended&&!r.paused&&runtime.current===r&&document.visibilityState==='visible',
       onClock:ack=>{
         // Even a late pause ACK belongs to the same owner/run/protocol.
-        if(propsRef.current.onClarityRelayClock?.(ack,selected)!==true)return false
+        const callback=r.therapyMode?propsRef.current.onTherapyRelayClock:propsRef.current.onClarityRelayClock
+        if(callback?.(ack,selected)!==true)return false
         if(ack.status==='active'&&!r.ended&&!r.paused&&runtime.current===r){
           r.ready=true
           if(!r.sessionStarted){
@@ -1435,6 +1451,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         }else r.ready=false
         return true
       },
+      onAllowance:level=>{if(runtime.current===r&&!r.ended)notify(coachingAllowanceNoticeText(level,lang))},
       onProvider:packet=>{if(!r.ended&&!r.paused&&runtime.current===r&&r.ready)handleAudio(r,packet)},
       onClosed:receipt=>{
         const current=runtime.current===r
@@ -1442,6 +1459,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         const verified=receipt.terminalVerified===true||receipt.status==='not_started'
         if(!verified)relayStopUnverified.current=true
         r.resolveCourseStop?.(verified)
+        if(r.therapyMode)propsRef.current.onTherapyRelayClosed?.(receipt)
+        else propsRef.current.onClarityRelayClosed?.(receipt)
         if(current){
           finishCourseMedia(r,receipt.status==='time_limit'?'idle':'paused')
           if(!receipt.terminalVerified)notify(receipt.status==='not_started'?t.failure:t.resumeUnavailable)
@@ -1472,6 +1491,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         return true
       },
       onAcquaintanceCommit:ack=>propsRef.current.nativeAcquaintance?.onCommit?.(ack),
+      onAllowance:level=>{if(runtime.current===r&&!r.ended)notify(coachingAllowanceNoticeText(level,lang))},
       onProvider:packet=>{if(!r.ended&&!r.paused&&runtime.current===r&&r.ready)handleAudio(r,packet)},
       onClosed:receipt=>{
         if(runtime.current===r){
@@ -1519,7 +1539,14 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       const token=await getToken(r)
       clearTimeout(tokenDeadline)
       if(r.ended)return
+      const remainingMs=Date.parse(token.expiresAt)-Date.now()
+      if(!Number.isFinite(remainingMs)||remainingMs<=0)throw Error('GEMINI_LIVE_LIMIT')
       connect(r,token)
+      if(token.dailyAllowanceEnds===true){
+        r.cancelAllowanceNotices=scheduleCoachingAllowanceNotices(Date.parse(token.expiresAt),{
+          emit:({level})=>{if(runtime.current===r&&!r.ended&&!r.paused)notify(coachingAllowanceNoticeText(level,lang))}
+        })
+      }
       r.timer=setTimeout(()=>{
         if(r.ended)return
         if(r.paused||clarityCourseDay(r.courseSessionId)){
@@ -1531,8 +1558,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
           if(r.outputText){r.interrupted=true;commitOutput(r)}
           teardown(r);r.resumeUnavailable=true
           phaseChange('paused');notify(t.resumeUnavailable)
-        }else{notify(t.ended);stop()}
-      },clarityCourseDay(r.courseSessionId)?Math.max(0,Math.min(MAX_SESSION_MS,Date.parse(token.expiresAt)-Date.now())):MAX_SESSION_MS)
+        }else{notify((token.dailyAllowanceEnds??token.allowanceLimited)===true?t.allowanceEnded:t.ended);stop()}
+      },Math.min(GEMINI_DIRECT_SESSION_MAX_MS,remainingMs))
     }catch(error){
       if(!r.ended){
         if(r.nativeAcquaintance&&stage==='token'){
@@ -1558,7 +1585,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const p=propsRef.current
     if(!p.enabled||!p.canStart){notify(t.requires);return false}
     const clarityDay=clarityCourseDay(p.courseSessionId)
-    if(clarityDay&&(!p.clarityRelaySelection||p.clarityRelaySelection.day!==clarityDay||relayClosing.current||relayStopUnverified.current)){notify(t.requires);return false}
+    const therapyMode=ANTI_STRESS_SESSION_IDS.includes(p.courseSessionId)
+    const selected=therapyMode?p.therapyRelaySelection:clarityDay?p.clarityRelaySelection:null
+    if((therapyMode||clarityDay)&&(!selected||(therapyMode?selected.sessionId!==p.courseSessionId:selected.day!==clarityDay)||relayClosing.current||relayStopUnverified.current)){notify(t.requires);return false}
     if(runtime.current?.paused){
       if(runtime.current.ended||runtime.current.resumeUnavailable){notify(t.resumeUnavailable);return false}
       void resumePausedSession(runtime.current);return true
@@ -1609,7 +1638,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       speechReviewBuffer:createSpeechReviewBuffer({long:process.env.NEXT_PUBLIC_HH_MY_COACH_STT_LONG_REVIEW_ENABLED==='true'&&p.speechReviewProvider!=='gemini'}),speechReviewQueue:null,
       abort:new AbortController(),timer:null,reconnectTimer:null,
       resampler:new GeminiLivePcmResampler(context.sampleRate),
-      audioGate:new GeminiLiveBargeGate(),claritySelection:clarityDay?p.clarityRelaySelection:null,nativeAcquaintance:p.nativeAcquaintance}
+      audioGate:new GeminiLiveBargeGate(),claritySelection:selected,therapyMode,nativeAcquaintance:p.nativeAcquaintance}
     if(r.claritySelection)r.courseStopPromise=new Promise(resolve=>{r.resolveCourseStop=resolve})
     r.replyWatch=new GeminiLiveReplyWatchdog({
       canFire:()=>!r.ended&&!r.paused&&r.ready&&((r.claritySelection||r.nativeAcquaintance)?r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState===1)&&
@@ -1618,7 +1647,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         !r.reconnectTimer,
       onStall:()=>recoverStalledReply(r),
     })
-    const canMirrorAudio=()=>runtime.current===r&&!r.ended&&!r.paused&&!blocksSyntheticCoachAvatar(propsRef.current,r)
+    const canMirrorAudio=()=>runtime.current===r&&!r.ended&&!r.paused&&
+      !ANTI_STRESS_SESSION_IDS.includes(propsRef.current.courseSessionId)&&!blocksSyntheticCoachAvatar(propsRef.current,r)
     r.player=new GeminiLivePcmPlayer(context,{
       onScheduledPcm:(samples,start,ctx)=>simliPilotRef.current?.schedule(samples,start,ctx,canMirrorAudio),
       onPlaybackClear:()=>simliPilotRef.current?.clear(),
@@ -1739,7 +1769,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     data-gemini-free-live-audio={nativeAcquaintance?undefined:"true"}
     data-gemini-private-live-audio={nativeAcquaintance?"true":undefined}
     data-coach-audio-profile-version={runtime.current?.ready?runtime.current.liveToken?.audioProfile?.version:undefined}
-    data-coach-audio-profile-mode={runtime.current?.ready?runtime.current.liveToken?.audioProfile?.mode:undefined}
+    data-coach-audio-profile-mode={runtime.current?.ready?(runtime.current.therapyMode?'therapy':runtime.current.liveToken?.audioProfile?.mode):undefined}
     data-coach-audio-profile-voice={runtime.current?.ready?runtime.current.liveToken?.audioProfile?.voiceName:undefined}
     data-coach-audio-recovering={audioNeedsGesture?'true':undefined}>
     <button type="button" className={styles.button}
@@ -1762,7 +1792,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
           phase==='listening'?t.listening:phase==='speaking'?t.speaking:t.thinking}
       </span>}
     {notice&&<p className={styles.note} role="status">{notice}</p>}
-    {!nativeAcquaintance&&personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<SimliDialoguePilot ref={simliPilotRef} target="coach" locale={lang}
+    {!ANTI_STRESS_SESSION_IDS.includes(courseSessionId)&&!nativeAcquaintance&&personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<SimliDialoguePilot ref={simliPilotRef} target="coach" locale={lang}
       phase={phase} blocked={blocksSyntheticCoachAvatar(propsRef.current,runtime.current)||phase==='paused'}
       revision={personaId+'|'+lang+'|'+voiceName+'|'+contextRevision}/>}
   </div>

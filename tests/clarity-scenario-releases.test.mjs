@@ -47,6 +47,26 @@ test('three dated releases preserve one exact A/B/C body and two separate openin
   assert.equal(clarityReleaseForScenarioVersion(days[0], resolveClarityDialogueRelease(days[1]).scenarioVersion), null)
 })
 
+test('new Clarity runs use the approved Day 1 timing and existing runs keep their pinned timing', () => {
+  const day = days[0]
+  const current = resolveClarityDialogueRelease(day)
+  assert.match(clarityReleaseTimeGuidance(day, current.id, 179), /0–3 min situation/)
+  assert.match(clarityReleaseTimeGuidance(day, current.id, 180), /3–9 min balance/)
+  assert.match(clarityReleaseTimeGuidance(day, current.id, 1019), /14–17 min support/)
+  assert.match(clarityReleaseTimeGuidance(day, current.id, 1020), /17–19 min integration/)
+  assert.match(clarityReleaseTimeGuidance(day, current.id, 1200), /Time limit reached/)
+  assert.match(clarityReleaseTimeGuidance(day, revised, 180), /0–4 min situation/)
+  assert.match(clarityReleaseTimeGuidance(day, revised, 960), /16–19 min integration/)
+  assert.match(clarityReleaseGuidance(day, current.id, 'ru'), /0–3 min situation/)
+  for (const session of days) {
+    for (const locale of ['en', 'ru', 'es']) {
+      const { fields, stages } = clarityReleaseScenario(session, current.id, locale)
+      const old = clarityReleaseScenario(session, revised, locale)
+      assert.deepEqual({ fields, stages }, { fields: old.fields, stages: old.stages })
+    }
+  }
+})
+
 test('archived Clarity contains the localized questions, gates, methods and timing for all three sessions', () => {
   const counts = [25, 32, 21]
   for (const [index, day] of days.entries()) {
@@ -123,7 +143,7 @@ test('local rollback changes only the default and rejects an unknown or modified
   result = publish('clarity-reuse', git('rev-parse', 'HEAD'))
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /new scenario and review versions/)
-  assert.deepEqual(await readdir(join(dir, archive, 'bodies')), [bodyId])
+  assert.deepEqual(await readdir(join(dir, archive, 'bodies')), await readdir(join(root, archive, 'bodies')))
   assert.equal(command('verify').status, 0)
   await copy('lib/coaching/clarity-scenario-releases.mjs')
   await copy('lib/coaching/clarity-scenario-releases-content.mjs')

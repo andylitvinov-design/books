@@ -4,6 +4,7 @@ import {useCallback,useEffect,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
 import css from './my-page.module.css'
+import CoachingDailyAllowance,{useCoachingDailyAllowance} from '../coaching-daily-allowance'
 import ProfilePersonalSummary from './profile-personal-summary'
 import CoachPersonalMemoryPanel from './coach-personal-memory-panel'
 
@@ -18,6 +19,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const cabinetLocale=locale==='es'?'en':locale
  const [status,setStatus]=useState('loading')
  const [data,setData]=useState(null)
+ const allowance=useCoachingDailyAllowance(status==='ready'?data?.accountId:null,locale)
  const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
  const [entry,setEntry]=useState('')
  const [postNotice,setPostNotice]=useState('')
@@ -122,6 +124,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     <Link className={css.secondary} href={'/'+locale+'/holistic-support/mandala'} prefetch={false} data-my-page-my-video>MyVideo</Link></div></section>:null}
   {notice?<p role="status" className={notice===t.saved?css.notice:css.error}>{notice}</p>:null}
   {status==='ready'&&data?<>
+   <CoachingDailyAllowance value={allowance}/>
    <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section}
        onEdit={()=>{window.location.hash='my-page-name'}}
        onAddVideo={video=>void perform({action:'addVideo',videoId:video.id,title:video.theme+' · '+video.duration_seconds+'s'})}/>

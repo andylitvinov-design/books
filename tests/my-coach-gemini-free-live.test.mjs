@@ -67,6 +67,26 @@ test('all twelve personas, locked voice candidates, RU/EN/ES and separate audio-
  assert.throws(()=>normalizeGeminiFreeLiveStart({...start,voiceName:'injected'}))
  assert.throws(()=>normalizeGeminiFreeLiveStart({...start,model:'gemini-3.8-live'}))
 })
+test('direct voice mint uses the shorter server allowance for both provider deadlines',async()=>{
+ const now=1795100000000
+ const directLease={reservedAtMs:now,expiresAtMs:now+23000,dailyAllowanceEnds:true}
+ const input=normalizeGeminiFreeLiveStart(start),config=geminiFreeLiveConfig(free)
+ let calls=0,body
+ const fetcher=async(_url,request)=>{
+  calls++;body=JSON.parse(request.body)
+  return {ok:true,status:200,json:async()=>({name:'auth_tokens/synthetic-short-direct'})}
+ }
+ const token=await issueGeminiFreeLiveToken(config,input,{now:now+1000,directLease,fetcher})
+ assert.equal(token.expiresAt,new Date(now+23000).toISOString())
+ assert.equal(token.allowanceLimited,true)
+ assert.equal(token.dailyAllowanceEnds,true)
+ assert.equal(body.expireTime,token.expiresAt)
+ assert.equal(body.newSessionExpireTime,body.expireTime)
+ for(const lease of [directLease,{...directLease,expiresAtMs:now+1200001}])
+  await assert.rejects(issueGeminiFreeLiveToken(config,input,{now:now+23000,directLease:lease,fetcher}),/DIRECT_LEASE_REJECTED/)
+ assert.equal(calls,1)
+ assert.throws(()=>normalizeGeminiFreeLiveStart({...start,directLease}),/REQUEST_INVALID/)
+})
 test('one-use ephemeral token locks model, voice and Director; secret never returned',async()=>{
  let calls=0
  const input=normalizeGeminiFreeLiveStart(start)
@@ -853,6 +873,14 @@ test('Clarity mint keeps the persisted expiry and never retries ambiguous issuan
  assert.equal(request.newSessionExpireTime,window.newSessionExpireTime)
  assert.deepEqual(request.bidiGenerateContentSetup.contextWindowCompression,{slidingWindow:{}})
  assert.equal(calls,1)
+ const allowanceExpiresAtMs=now+32000
+ const metered={...lease,allowanceExpiresAtMs,...clarityRunCredentialWindow(run,{day:1,protocolId,now,
+  previousCredentialExpiresAt:null,allowanceExpiresAtMs})}
+ await mint(now+1000,metered)
+ assert.equal(request.expireTime,new Date(allowanceExpiresAtMs).toISOString())
+ assert.equal(request.newSessionExpireTime,request.expireTime)
+ await assert.rejects(mint(now,{...metered,expiresAt:lease.expiresAt}),/LEASE_REJECTED/)
+ assert.equal(calls,2)
  let attempts=0,pauses=0
  await assert.rejects(issueGeminiFreeLiveToken(config,input,{now,clarityLease:lease,fetcher:async()=>{attempts++;return {ok:false,status:503}},pause:async()=>{pauses++}}),/PROVIDER_UNAVAILABLE/)
  assert.equal(attempts,1)

@@ -293,7 +293,7 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  const runId=id(10),protocolId=id(11),wire=JSON.stringify
  let socket,visible=true,timerId=0
  const captureSocket=value=>{socket=value}
- const timers=new Map(),clocks=[],selectionFrames=[],played=[],drained=[],closed=[]
+ const timers=new Map(),clocks=[],selectionFrames=[],played=[],drained=[],closed=[],notices=[]
  class BrowserSocket {
   constructor(url){this.url=url;this.readyState=0;this.bufferedAmount=0;this.sent=[];captureSocket(this)}
   send(raw){this.sent.push(JSON.parse(raw))}
@@ -305,7 +305,7 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  const opts={selection:{accountId:owner,day:1,body,runId,protocolId,minimumElapsedMs:5000},explicitPlay:true,
   isForeground:()=>visible,origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket,
   onSelection:x=>selectionFrames.push(x),onClock:x=>{clocks.push(x);return true},onProvider:x=>played.push(x),
-  onDrainingProvider:x=>drained.push(x),onClosed:x=>closed.push(x),
+  onDrainingProvider:x=>drained.push(x),onClosed:x=>closed.push(x),onAllowance:level=>notices.push(level),
   schedule:fn=>{timers.set(++timerId,fn);return timerId},cancel:id=>timers.delete(id),documentTarget:target,windowTarget:target}
  assert.throws(()=>connectClarityBrowserRelay({...opts,explicitPlay:false}),/INVALID/)
  assert.throws(()=>connectClarityBrowserRelay({...opts,origin:'https://holistichouse.vercel.app/elsewhere'}),/INVALID/)
@@ -324,6 +324,8 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  assert.equal(h.sendAudio(audio),false)
  socket.receive(clock(5000,'active'))
  assert.equal(clocks[0].binding.protocolId,protocolId);assert.equal(h.sendAudio(audio),true)
+ socket.receive({type:'hh_coaching_allowance',level:'critical'});assert.deepEqual(notices,['critical'])
+ assert.equal(h.sendAudio(audio),true)
  assert.equal(h.sendAudio({type:'observe'}),false)
  assert.equal(h.sendAudio({clientContent:{turns:[]}}),false)
  assert.equal(h.sendAudio({realtimeInput:{audio:{data:'AAAA',mimeType:'audio/pcm;rate=16000'}}}),false)
@@ -381,7 +383,7 @@ test('existing voice panel routes Clarity through the trusted relay and binds th
  const voice=read('components/my-coach-gemini-live.jsx'),page=read('components/my-coach-live-dialogue.jsx')
  const begin=voice.slice(voice.indexOf('  async function begin('),voice.indexOf('  function startSession('))
  assert.ok(begin.indexOf('connectCourseRelay(r);return')<begin.indexOf('const token=await getToken(r)'))
- assert.match(voice,/onClarityRelayClock\?\.\(ack,selected\)!==true/)
+ assert.match(voice,/const callback=r\.therapyMode\?propsRef\.current\.onTherapyRelayClock:propsRef\.current\.onClarityRelayClock\s+if\(callback\?\.\(ack,selected\)!==true\)return false/)
  assert.match(voice,/r\.ready=true[\s\S]*?server sends the opening/)
  assert.match(voice,/if\(r\.claritySelection\)return !r\.ended&&!r\.paused&&r\.clarityRelay\?\.sendAudio/)
  assert.match(page,/projectClarityPanelClock\(\{previous:relayClockRef\.current,selection,owner,ack\}\)/)
@@ -455,6 +457,14 @@ test('committed relay visits preserve authorship across the same protocol and re
  assert.match(ui,/item\.relayHandoff===true&&result\?\.relayHandoff===true/)
  assert.match(store,/clarityRelayArchiveMatches\(relayBinding,value\.protocol,\{from:old\.protocol\.turns\.length\}\)/)
 })
+
+test('Clarity permits only a single consented memory fingerprint on an exact existing run',()=>{
+ const memorySelection={provider:'gemini_live_free',consent:true,fingerprint:'a'.repeat(64)}
+ assert.deepEqual(normalizeClarityRelayEntry(frame({runId:id(10),memorySelection}),owner).memorySelection,memorySelection)
+ for(const bad of [null,{...memorySelection,consent:false},{...memorySelection,provider:'groq'},{...memorySelection,value:'raw'},{...memorySelection,fingerprint:'bad'}])assert.throws(()=>normalizeClarityRelayEntry(frame({runId:id(10),memorySelection:bad}),owner),invalid)
+ assert.throws(()=>normalizeClarityRelayEntry(frame({memorySelection}),owner),invalid)
+})
+
 
 test('relay initialization times out before provider allocation and disposes a late controller',async()=>{
  let release;const pending=new Promise(resolve=>{release=resolve})

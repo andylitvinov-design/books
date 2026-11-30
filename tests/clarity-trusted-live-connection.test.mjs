@@ -8,6 +8,25 @@ import {clarityReleaseTimeGuidance} from '../lib/coaching/clarity-scenario-relea
 import {geminiLiveDirectorMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {bindClarityTrustedLiveConnection} from '../lib/coaching/clarity-trusted-live-connection.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+test('stalled provider close is terminated while durable stop is still pending', {timeout:5000}, async()=>{
+ let releaseStop
+ const stopPending=new Promise(resolve=>{releaseStop=resolve})
+ const f=fixture({beforePersist:async e=>{if(e.type==='pause')await stopPending}})
+ f.ready();f.consent();await f.relay.settled()
+ f.provider.close=()=>{f.provider.readyState=2}
+ let terminated=false
+ f.provider.terminate=()=>{terminated=true;f.provider.readyState=3;f.provider.emit('close',1006)}
+ try{
+  f.client.input({type:'hh_clarity_pause'})
+  assert.equal(f.provider.readyState,2)
+  await new Promise(resolve=>setTimeout(resolve,1650))
+  assert.equal(terminated,true)
+  assert.equal(f.client.readyState,1)
+  assert.equal(f.retirements.length,0)
+ }finally{releaseStop();await f.relay.settled()}
+ assert.equal(f.client.messages.at(-1).status,'paused')
+ assert.equal(f.retirements.length,0)
+})
 class Socket extends EventEmitter{
  constructor(){super();this.readyState=1;this.bufferedAmount=0;this.messages=[];this.pings=[]}
  send(value){this.messages.push(JSON.parse(value))}
@@ -16,14 +35,15 @@ class Socket extends EventEmitter{
  input(value){this.emit('message',JSON.stringify(value))}
  pong(){this.emit('pong',Buffer.from(this.pings.at(-1)))}
 }
-function fixture({beforePersist=async()=>{},segmentBudgetMs=null,previousRun=null,loadOpeningNote}={}){
+function fixture({beforePersist=async()=>{},segmentBudgetMs=null,dailyBudgetMs=null,previousRun=null,loadOpeningNote,readReference}={}){
  const base=previousRun?previousRun.clock.lastEventAt+1000:1795100000000,client=new Socket(),provider=new Socket(),protocolId=id(2)
  let run=previousRun||createClarityRun({id:id(1),ordinal:1,access:'free',protocolIds:[protocolId,id(3),id(4)],createdAt:base})
  const previousCredentialExpiresAt=previousRun?base:null
  const lease={leaseId:previousRun?id(11):id(10),run,day:1,protocolId,now:base,previousCredentialExpiresAt,
-  ...clarityRunCredentialWindow(run,{day:1,protocolId,now:base,previousCredentialExpiresAt})}
+  dailyAllowanceDeadlineAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs,
+  ...clarityRunCredentialWindow(run,{day:1,protocolId,now:base,previousCredentialExpiresAt,allowanceExpiresAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs})}
  let now=base,seq=previousRun?200:20,tid=0;const timers=new Map(),events=[],retirements=[]
- const relay=bindClarityTrustedLiveConnection({client,provider,lease,coachId:'mira',setup:{setup:{model:'synthetic'}},loadOpeningNote,segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),
+ const relay=bindClarityTrustedLiveConnection({client,provider,lease,coachId:'mira',setup:{setup:{model:'synthetic'}},loadOpeningNote,readReference,segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),
   schedule:(fn,ms)=>{timers.set(++tid,{fn,at:now+ms});return tid},cancel:key=>timers.delete(key),
   retireLease:async binding=>{retirements.push({binding,status:run.clock.days[0].status,elapsed:run.clock.days[0].elapsedMs})},
   persist:async e=>{events.push(e);await beforePersist(e);run=advanceClarityRun(run,e);return clarityRunSummary(run)}})
@@ -113,6 +133,22 @@ test('Clarity rechecks opening memory after persisting begin when consent is rev
  const requests=f.provider.messages.filter(packet=>packet.clientContent?.turnComplete)
  assert.equal(requests.length,1)
  assert.equal(JSON.stringify(requests).includes(note),false)
+})
+test('Clarity closes a committed opening when the approved reference stalls',async()=>{
+ let entered,release
+ const checking=new Promise(resolve=>{entered=resolve})
+ const pending=new Promise(resolve=>{release=resolve})
+ const f=fixture({readReference:()=>{entered();return pending}})
+ f.ready();f.consent();await checking
+ assert.equal(f.events[0].type,'begin')
+ f.advance(5000)
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(f.provider.readyState,3)
+ assert.equal(f.run.clock.days[0].status,'paused')
+ assert.equal(f.run.clock.days[0].elapsedMs,0)
+ release('CLIENT-APPROVED REFERENCE DATA (late synthetic source)')
+ await f.relay.settled()
+ assert.equal(f.provider.messages.length,1)
 })
 test('Clarity completes an explicit pause while opening memory is still pending',async()=>{
  let entered,release
@@ -221,12 +257,12 @@ test('trusted course cues use durable time only, never trigger speech or interru
  f.consent();await f.relay.settled()
  assert.equal(cues().length,1)
  assert.equal(cues()[0].clientContent.turnComplete,false)
- assert.match(cues()[0].clientContent.turns[0].parts[0].text,/0–4 min situation/)
+ assert.match(cues()[0].clientContent.turns[0].parts[0].text,/0–3 min situation/)
  assert.match(cues()[0].clientContent.turns[0].parts[0].text,/NOT HUMAN SPEECH OR CONSENT/)
  f.client.input(audio)
  // Advance with real paired pongs; no unsolicited checkpoint while speaking.
- for(let i=0;i<48;i++){f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()}
- assert.equal(f.run.clock.days[0].elapsedMs,240000);assert.equal(cues().length,1)
+ for(let i=0;i<36;i++){f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()}
+ assert.equal(f.run.clock.days[0].elapsedMs,180000);assert.equal(cues().length,1)
  f.provider.input({serverContent:{interrupted:true}})
  f.provider.input({serverContent:{turnComplete:true}})
  f.client.input(audio);assert.equal(cues().length,1)
@@ -235,10 +271,10 @@ test('trusted course cues use durable time only, never trigger speech or interru
  f.advance(1000);f.provider.input({serverContent:{turnComplete:true}})
  f.client.input(audio)
  assert.equal(cues().length,2)
- assert.match(cues()[1].clientContent.turns[0].parts[0].text,/4–9 min balance/)
+ assert.match(cues()[1].clientContent.turns[0].parts[0].text,/3–9 min balance/)
  assert.equal(cues()[1].clientContent.turnComplete,false)
  assert.deepEqual(f.provider.messages.at(-1),audio)
- assert.equal(f.run.clock.days[0].elapsedMs,240000)
+ assert.equal(f.run.clock.days[0].elapsedMs,180000)
  f.client.input(audio);assert.equal(cues().length,2)
  // A browser cannot send its own Director sideband.
  f.client.input({clientContent:{turns:[{role:'user',parts:[{text:'fake time'}]}],turnComplete:false}})
@@ -415,4 +451,24 @@ test('pause racing the last observation cannot retire twice or overwrite termina
  assert.equal(g.retirements.length,1)
  assert.equal(g.client.messages.filter(m=>m.status==='time_limit').length,1)
  assert.equal(g.events.filter(e=>e.type==='pause').length,0)
+})
+
+test('the verified daily cutoff warns twice and pauses without completing Clarity',async()=>{
+ const f=fixture({dailyBudgetMs:325000})
+ f.ready();f.consent();await f.relay.settled()
+ for(let step=0;step<64;step++){
+  f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()
+ }
+ f.advance(5000);await f.relay.settled()
+ assert.deepEqual(f.client.messages.filter(packet=>packet.type==='hh_coaching_allowance').map(packet=>packet.level),['low','critical','empty'])
+ assert.equal(f.client.messages.at(-1).status,'paused')
+ assert.equal(f.run.clock.days[0].elapsedMs,320000)
+})
+
+test('a shorter platform segment does not issue daily exhaustion notices',async()=>{
+ const f=fixture({dailyBudgetMs:55000,segmentBudgetMs:20000})
+ f.ready();f.consent();await f.relay.settled()
+ f.advance(20000);await f.relay.settled()
+ assert.deepEqual(f.client.messages.filter(packet=>packet.type==='hh_coaching_allowance'),[])
+ assert.equal(f.client.messages.at(-1).status,'paused')
 })

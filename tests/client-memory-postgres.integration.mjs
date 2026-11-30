@@ -55,7 +55,7 @@ if(!isolated){
         create function auth.uid() returns uuid language sql stable as
           $$ select nullif((coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb->>'sub'),'')::uuid $$;
         create table app.accounts (id uuid primary key,status text not null,onboarding_state text not null,
-          display_name text,updated_at timestamptz default now());
+          display_name text,timezone text default 'UTC',updated_at timestamptz default now());
         create table app.practitioners(id uuid primary key,trusted_auth_user_id uuid not null,
            active boolean not null,status text not null,public_profile jsonb not null default '{}'::jsonb);
         create table app.consultation_requests(id uuid primary key, account_id uuid not null references app.accounts(id),
@@ -158,6 +158,8 @@ if(!isolated){
       await db.query(await readFile(new URL('../supabase/migrations/20261120190000_hh_context_cloud_grants.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261123023514_hh_daybook_coach_excerpt_consent_20261123.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261129141636_pme_protocol_memory_corrections.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql',import.meta.url),'utf8'))
       const force = await db.query(`select relname,relrowsecurity,relforcerowsecurity from pg_class
         where oid in ('app_private.client_ai_memory_settings'::regclass,
         'app_private.client_ai_memory_items'::regclass,

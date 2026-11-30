@@ -7,6 +7,7 @@ import * as encounter from '../../lib/app/my-coach-acquaintance.js'
 import { PUBLIC_COACH_PERSONA_IDS } from '../../lib/coaching/persona-registry.mjs'
 import { acquaintanceQuestion } from '../../lib/coaching/coach-acquaintance.mjs'
 import { readDirectCoachDraftDecision,resumeCoachDraft,saveCoachDraft,stepCoachProfileDraft,stepCoachCourseGate } from '../../lib/app/my-coach-protocol-drafts.js'
+import {readTrustedFreeCoachingAllowance} from '../../lib/app/coaching-free-day-quota.js'
 import {myCoachGenerativeTurn,myCoachGenerativeStreamTurn} from '../../lib/app/coaching-brain.js'
 
 // Called only by the existing empty, disposable client-memory PostgreSQL fixture.
@@ -185,6 +186,47 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const body=await confirmEntry(owner,{ action: 'start', personaId, locale, operationId, reuseProfile, accepted: true, privateSave: true, policyVersion })
     return encounter.startMyCoachAcquaintance(config,owner,body,env)
   }
+  await t.test('the native acquaintance holds only the remaining daily allowance and releases confirmed use',async()=>{
+    const owner=actor()
+    owner.claims.session_id=randomUUID()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    const prior=randomUUID()
+    await admin.query(`insert into app_private.coaching_free_allowance_leases
+      (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
+      values ($1,$2,$2,(now() at time zone 'UTC')::date,now()-interval '2700 seconds',now()-interval '20 seconds',2680,2680)`,[owner.id,prior])
+    const input={action:'start',personaId:'mira',locale:'en',operationId:randomUUID(),reuseProfile:false,
+      accepted:true,privateSave:true,policyVersion}
+    const start=await encounter.startMyCoachAcquaintanceSession(config,owner,
+      await confirmEntry(owner,input,env,'CA','start',true),{env,country:'CA'})
+    const first={encounterId:start.encounter.id,personaId:'mira',locale:'en',connectionId:randomUUID()}
+    const nextConnection={...first,connectionId:randomUUID()}
+    const shared={sharedAllowance:true}
+    const before=await readTrustedFreeCoachingAllowance(config,owner)
+    assert.equal(before.accountId,owner.id)
+    assert.equal(before.remainingSeconds,20)
+    assert.equal(before.timezone,'UTC')
+    assert.match(before.resetAt,/T00:00:00\.000Z$/)
+    assert.equal(before.busy,false)
+    assert.equal((await readTrustedFreeCoachingAllowance(config,second)).remainingSeconds,2700)
+    const lease=await encounter.reserveMyCoachAcquaintanceConnection(config,owner,first,shared)
+    assert.ok(lease.providerDeadlineAt<start.encounter.deadlineAt)
+    assert.equal(lease.dailyAllowanceDeadlineAtMs,lease.providerDeadlineAt)
+    const active=await readTrustedFreeCoachingAllowance(config,owner)
+    assert.equal(active.remainingSeconds,0)
+    assert.equal(active.busy,true)
+    await assert.rejects(encounter.reserveMyCoachAcquaintanceConnection(config,owner,nextConnection,shared),{code:'COACHING_FREE_DAILY_BUSY'})
+    await encounter.authorizeMyCoachAcquaintanceSession(config,owner,first,{env,country:'CA'})
+    await encounter.releaseMyCoachAcquaintanceConnection(config,owner,first,{...shared,receipt:{elapsedMs:1}})
+    await encounter.reserveMyCoachAcquaintanceConnection(config,owner,nextConnection,shared)
+    await encounter.releaseMyCoachAcquaintanceConnection(config,owner,nextConnection,shared)
+    await assert.rejects(encounter.reserveMyCoachAcquaintanceConnection(config,owner,{...first,connectionId:randomUUID()},shared),{code:'COACHING_FREE_DAILY_BUSY'})
+    const {rows}=await admin.query(`select operation_id,protocol_id,reserved_seconds,verified_seconds
+      from app_private.coaching_free_allowance_leases where account_id=$1 and operation_id<>$2 order by started_at`,[owner.id,prior])
+    assert.deepEqual(rows,[
+      {operation_id:first.connectionId,protocol_id:first.encounterId,reserved_seconds:20,verified_seconds:1},
+      {operation_id:nextConnection.connectionId,protocol_id:first.encounterId,reserved_seconds:19,verified_seconds:null}
+    ])
+  })
   await t.test('aged facts remain owner-visible but S00 and coaches ask for current state again', async test => {
     const owner=actor()
     await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
@@ -558,7 +600,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     await assert.rejects(encounter.authorizeMyCoachAcquaintanceSession(config,owner,original,{env,country:'CA'}),{status:409})
     const next={...original,personaId:'max',connectionId:randomUUID()}
     const reserved=await encounter.reserveMyCoachAcquaintanceConnection(config,owner,next)
-    assert.ok(reserved>Date.now())
+    assert.ok(reserved.notBefore>Date.now())
     const newCoach=await encounter.authorizeMyCoachAcquaintanceSession(config,owner,next,{env,country:'CA'})
     assert.equal(newCoach.continuing,true)
     assert.equal(newCoach.nextQuestion.id,nextQuestion.id)

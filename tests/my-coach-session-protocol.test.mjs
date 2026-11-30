@@ -1,3 +1,4 @@
+import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
 import './clarity-scenario-releases.test.mjs'
 import {COACH_COURSE_FIELD_REVIEW_VERSION} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import './coach-acquaintance.test.mjs'
@@ -39,6 +40,23 @@ const sample=()=>({
     {role:'assistant',content:'Как вы могли бы об этом попросить?',mode:'offline'},
   ],
 })
+test('archived Clarity protocol and transcript review preserve the selected release after a timing update',()=>{
+ const prior='clarity-20261129-contact'
+ for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']){
+  const old=resolveClarityDialogueRelease(courseSessionId,prior)
+  const current=resolveClarityDialogueRelease(courseSessionId)
+  for(const release of [old,current]){
+   const courseFieldReview={courseSessionId,version:release.reviewVersion+'-transcript',events:[]}
+   const protocol={...sample(),courseSessionId,dialogueRelease:release.id,courseScenarioVersion:release.scenarioVersion,courseFieldReview}
+   const archive=normalizeMyCoachProtocol(protocol)
+   assert.equal(archive.dialogueRelease,release.id)
+   assert.equal(archive.courseScenarioVersion,release.scenarioVersion)
+   assert.deepEqual(archive.courseFieldReview,courseFieldReview)
+   assert.throws(()=>normalizeMyCoachProtocol({...protocol,dialogueRelease:release.id===prior?current.id:prior}),/CLARITY_PROTOCOL_VERSION_INVALID/)
+  }
+ }
+})
+
 test('protocol captures every completed visible user/coach exchange in order',()=>{
   const result=normalizeMyCoachProtocol(sample())
   assert.equal(result.turns.length,4)
@@ -1125,8 +1143,10 @@ test('final protocol unlocks only before a request is prepared; ambiguous POST r
  const snapshot={id:'protocol-1',turns:['original']}
  let locked=false,saving=false,saved=false,flushCount=0,postCount=0,ready=false,failPost=true,body,revision=7
  const refs={protocolSaveInFlightRef:ref(false),profileV3BusyRef:ref(false),profileV3FaultRef:ref(false),courseGateBusyRef:ref(false),courseGateAttemptRef:ref(false),protocolOwnerRef:ref('owner'),protocolSaveSnapshotRef:ref(null),restoredProfileProof:ref(null),protocolIdRef:ref('protocol-1'),protocolSaveRequestRef:ref(null),autoSaveRef:ref(true),profileV3Ref:ref(null),courseGateRef:ref(null),turnsRef:ref([]),autoSaveQueueRef:ref({flush:async()=>{flushCount++;return ready?revision:null},stop(){}})}
- const env={...refs,protocolMemoryRevisionRef:ref(undefined),protocolMemorySelected:true,memorySettingsRevision:3,setProtocolMemoryResult(){},protocolSaving:false,protocolSaved:false,autoSaveStatus:'active',lang:'en',currentProtocol:()=>({...snapshot}),setProtocolSaveLocked:v=>{locked=v},setProtocolSaving:v=>{saving=v},setProtocolError(){},protocolCopy:{en:{error:'error'}},queuePrivateDraft:()=>true,fetch:async(_url,options)=>{postCount++;if(body)assert.equal(options.body,body);else body=options.body;if(failPost)throw Error('lost response');return {ok:true,status:200,json:async()=>({saved:true,id:snapshot.id})}},setAutoSaveEnabled(){},setProfileV3(){},setProfileV3CanStart(){},setCourseGate(){},setProtocolSaved:v=>{saved=v},setProtocolEditing(){}}
+ const env={...refs,businessRunId:null,protocolMemoryRevisionRef:ref(undefined),protocolMemorySelected:true,memorySettingsRevision:3,setProtocolMemoryResult(){},protocolSaving:false,protocolSaved:false,autoSaveStatus:'active',lang:'en',currentProtocol:()=>({...snapshot}),setProtocolSaveLocked:v=>{locked=v},setProtocolSaving:v=>{saving=v},setProtocolError(){},protocolCopy:{en:{error:'error'}},queuePrivateDraft:()=>true,fetch:async(_url,options)=>{postCount++;if(body)assert.equal(options.body,body);else body=options.body;if(failPost)throw Error('lost response');return {ok:true,status:200,json:async()=>({saved:true,id:snapshot.id})}},setAutoSaveEnabled(){},setProfileV3(){},setProfileV3CanStart(){},setCourseGate(){},setProtocolSaved:v=>{saved=v},setProtocolEditing(){}}
  const execute=new Function(...Object.keys(env),save+'\nreturn saveProtocol()')
+ assert.equal(await execute(...Object.values({...env,businessRunId:'purchase',autoSaveStatus:'discarded'})),false)
+ assert.equal(refs.protocolIdRef.current,'protocol-1');assert.equal(postCount,0)
  assert.equal(await execute(...Object.values(env)),false)
  assert.equal(locked,false);assert.equal(saving,false);assert.equal(refs.protocolSaveSnapshotRef.current,null);assert.equal(postCount,0)
  ready=true

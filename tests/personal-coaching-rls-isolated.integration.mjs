@@ -43,7 +43,7 @@ if(!isolated){
         create schema auth; create schema app; create schema app_private;
         create function auth.uid() returns uuid language sql stable as
           $$ select nullif(current_setting('request.jwt.claims',true)::jsonb->>'sub','')::uuid $$;
-        create table app.accounts(id uuid primary key,status text not null,onboarding_state text not null,display_name text);
+        create table app.accounts(id uuid primary key,status text not null,onboarding_state text not null,display_name text,timezone text not null default 'UTC');
         create function app_private.account_active() returns boolean language sql stable as
           $$ select exists(select 1 from app.accounts where id=auth.uid() and status='active' and onboarding_state='active') $$;
         grant usage on schema auth,app,app_private to hh_app_backend;
@@ -245,7 +245,7 @@ if(!isolated){
         await claim(actorA,nextDate,p3)
         // Real owner-lock + durable reservation race; no token mint, time
         // credit or enrollment. Synthetic candidates deliberately precede consent.
-        const {reserveClarityCredentialInTransaction,retireClarityCredentialInTransaction}=await import('../lib/app/clarity-course-runs.js')
+        const {reserveClarityCredentialInTransaction,retireClarityCredentialInTransaction,reserveOrdinaryGeminiWindowInTransaction}=await import('../lib/app/clarity-course-runs.js')
         const {createClarityRun}=await import('../lib/coaching/clarity-course-runs.mjs')
         const candidate=(n)=>createClarityRun({id:'60000000-0000-4000-8000-00000000000'+n,ordinal:1,access:'free',createdAt:0,protocolIds:[p1,p2,p3]})
         const reserve=(actor,run)=>transaction(config,actor,c=>reserveClarityCredentialInTransaction(c,actor,run,{day:1,protocolId:p1}))
@@ -279,6 +279,40 @@ if(!isolated){
         assert.equal(await retire(actorA,{...binding,protocolId:p2}),false)
         assert.equal(await retire(actorA,binding),true)
         assert.equal(await retire(actorA,binding),true)
+        await db.query(await readFile(new URL('../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql',import.meta.url),'utf8'))
+        const E='10000000-0000-4000-8000-000000000005'
+        const actorE={id:E,claims:{sub:E}}
+        await db.query('insert into app.accounts(id,status,onboarding_state,timezone) values ($1,$2,$2,$3)',[E,'active','UTC'])
+        const metered=await transaction(config,actorE,c=>reserveClarityCredentialInTransaction(c,actorE,candidate(7),{day:1,protocolId:p1,sharedAllowance:true}))
+        assert.ok(Date.parse(metered.expiresAt)<=metered.allowanceExpiresAtMs)
+        assert.equal((await as(E,c=>c.query('select operation_id from app_private.coaching_free_allowance_leases'))).rows[0].operation_id,metered.leaseId)
+        assert.equal(await retire(actorE,{leaseId:metered.leaseId,courseRunId:metered.run.id,day:1,protocolId:p1,sharedAllowance:true}),true)
+        assert.equal((await as(E,c=>c.query('select verified_seconds from app_private.coaching_free_allowance_leases'))).rows[0].verified_seconds,0)
+        assert.equal((await as(A,c=>c.query('select operation_id from app_private.coaching_free_allowance_leases'))).rowCount,0)
+        const reserveMeteredDirect=()=>transaction(config,actorE,c=>reserveOrdinaryGeminiWindowInTransaction(c,actorE,{allowanceProtocolId:p2}))
+        const [directFirst,directSecond]=(await Promise.allSettled([reserveMeteredDirect(),reserveMeteredDirect()]))
+          .sort((a,b)=>a.status.localeCompare(b.status))
+        assert.equal(directFirst.status,'fulfilled')
+        assert.equal(directSecond.reason.code,'COACHING_FREE_DAILY_BUSY')
+        const directLease=directFirst.value
+        assert.ok(directLease.expiresAtMs>directLease.reservedAtMs&&directLease.expiresAtMs-directLease.reservedAtMs<=1200000)
+        const storedDirect=(await as(E,c=>c.query('select possible_expires_at_ms from app_private.coaching_direct_live_windows'))).rows[0]
+        assert.equal(Number(storedDirect.possible_expires_at_ms),directLease.expiresAtMs)
+        const directRemaining=(await as(E,c=>c.query('select protocol_id,reserved_seconds,verified_seconds from app_private.coaching_free_allowance_leases where verified_seconds is null'))).rows
+        assert.equal(directRemaining.length,1)
+        assert.equal(directRemaining[0].protocol_id,p2)
+        assert.ok(directRemaining[0].reserved_seconds<=1200)
+        await assert.rejects(()=>transaction(config,actorE,c=>reserveClarityCredentialInTransaction(c,actorE,candidate(8),{day:1,protocolId:p1,sharedAllowance:true})),{code:'CLARITY_CREDENTIAL_BUSY'})
+        assert.equal(directLease.dailyAllowanceEnds,false)
+        const F='10000000-0000-4000-8000-000000000006'
+        const actorF={id:F,claims:{sub:F}}
+        await db.query('insert into app.accounts(id,status,onboarding_state,timezone) values ($1,$2,$2,$3)',[F,'active','UTC'])
+        await db.query(`insert into app_private.coaching_free_allowance_leases
+          (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
+          values ($1,$2,$2,(now() at time zone 'UTC')::date,now()-interval '2700 seconds',now()-interval '65 seconds',2635,2635)`,[F,p3])
+        const terminal=await transaction(config,actorF,c=>reserveOrdinaryGeminiWindowInTransaction(c,actorF,{allowanceProtocolId:p2}))
+        assert.equal(terminal.dailyAllowanceEnds,true)
+        assert.ok(terminal.expiresAtMs-terminal.reservedAtMs<=66000)
         const earlyReplacement=await reserve(actorA,candidate(3))
         assert.notEqual(earlyReplacement.leaseId,lease.leaseId)
         assert.equal(await retire(actorA,binding),false)
@@ -302,7 +336,6 @@ if(!isolated){
           assert.deepEqual(privileges,{anon_read:false,authenticated_read:false,authenticated_write:false})
         }
         // Cross-transport exclusion uses the same account lock in both directions.
-        const {reserveOrdinaryGeminiWindowInTransaction}=await import('../lib/app/clarity-course-runs.js')
         const directTable='app_private.coaching_direct_live_windows'
         const D='10000000-0000-4000-8000-000000000004'
         const actorD={id:D,claims:{sub:D}}

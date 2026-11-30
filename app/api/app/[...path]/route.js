@@ -1,6 +1,6 @@
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {clarityCourseEnabled,clarityReserve,clarityConfirm,clarityRelease} from '@/lib/app/clarity-course-access.js'
-import {reserveOrdinaryGeminiLiveWindow} from '@/lib/app/clarity-course-runs.js'
+import {reserveOrdinaryGeminiLiveWindow,reserveOrdinaryGeminiWindowInTransaction} from '@/lib/app/clarity-course-runs.js'
 import { NextResponse, after } from 'next/server'
 import { REIKI_CONSENT_COOKIE, reikiConsentCookieOptions, reikiConsentProof, validReikiConsent } from '@/lib/academy/reiki-oauth-consent.js'
 import { randomUUID } from 'node:crypto'
@@ -24,10 +24,13 @@ import { readDevelopmentGoals, saveDevelopmentGoals } from '@/lib/app/developmen
 import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
+import {assertBusinessProtocolBinding} from '@/lib/commerce/business-course-binding.mjs'
+import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPreview, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
 import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
+import { exportOwnedAntiStressRuns } from '@/lib/app/anti-stress-runs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
 import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
@@ -78,6 +81,7 @@ import {
   setGuestCookie,
 } from '@/lib/app/guest-session'
 import { consumeRate,consumeRateBatch,transaction } from '@/lib/app/database'
+import {readTrustedFreeCoachingAllowance,runTrustedFreeCoachingRequest,sharedFreeCoachingAllowanceEnabled} from '@/lib/app/coaching-free-day-quota'
 import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import { operationHash } from '@/lib/app/crypto'
 import { verifiedTelegramSubject } from '@/lib/app/telegram-business-identity.mjs'
@@ -1180,22 +1184,44 @@ async function handle(request, { params }) {
       try{return prepareCoachMethodTurn(body,coachMethodContext())}
       catch(error){throw methodError(error)}
     }
-    const directRecoveryContext=async scope=>({key:config.encryptionKey,actor,
-      decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null})
+    const directRecoveryContext=async(scope,{includeMethodHistory=false}={})=>{
+      if(businessDaybookCoachSession(scope.courseSessionId)){
+        const id=scope.mode==='continue'?scope.draftId:scope.protocolId
+        requireUUID(id)
+        await transaction(config,actor,db=>assertBusinessProtocolBinding(db,actor,{
+          id,courseScenarioVersion:scope.courseScenarioVersion,
+        },scope.courseSessionId))
+      }
+      const recovered=scope.draftId?await readDirectCoachDraftDecision(config,actor,scope,{includeMethodHistory}):null
+      return {key:config.encryptionKey,actor,decision:includeMethodHistory?recovered?.decision:recovered,recovered}
+    }
     const requireDirectRecovery=async (body,{methodHistory=false,methodSession=null}={})=>{
       const scope=directCoachRecoveryScope(request.headers,body)
       try{
         if(methodHistory&&scope.mode==='continue'){
-          const recovered=await readDirectCoachDraftDecision(config,actor,scope,{includeMethodHistory:true})
-          requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),
-            {key:config.encryptionKey,actor,decision:recovered.decision})
-          return recovered
+          const binding=await directRecoveryContext(scope,{includeMethodHistory:true})
+          requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),binding)
+          return binding.recovered
         }
         const binding=await directRecoveryContext(scope)
         if(methodSession&&methodSession.recoveryDecision!==(scope.mode==='continue'?binding.decision:undefined))
           throw Error('COACH_RECOVERY_REQUIRED')
         return requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),binding)
       }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
+    }
+    const directTextProviderRequest=body=>{
+      if(!sharedFreeCoachingAllowanceEnabled(config))return undefined
+      const scope=directCoachRecoveryScope(request.headers,body)
+      const protocolId=scope.mode==='continue'?scope.draftId:scope.protocolId||scope.sessionId
+      return async ({signal},work)=>{
+        if(businessDaybookCoachSession(scope.courseSessionId)){
+          await transaction(config,actor,db=>assertBusinessProtocolBinding(db,actor,{
+            id:protocolId,courseScenarioVersion:scope.courseScenarioVersion,
+          },scope.courseSessionId))
+          return work(signal)
+        }
+        return runTrustedFreeCoachingRequest(config,actor,protocolId,work,{signal})
+      }
     }
     if(joined==='my-coach/session'){
       if(method==='DELETE')return withCoachMethodCookie(json({ended:true}),null)
@@ -1271,6 +1297,7 @@ async function handle(request, { params }) {
       const prepared=prepareMethodTurn(streamBody)
       const stream=await myCoachGenerativeStreamTurn(prepared.body,
         {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress,
+          runProviderRequest:directTextProviderRequest(streamBody),
           requireRecovery:()=>requireDirectRecovery(streamBody,{methodSession:prepared.progress?.session})})
       const response=auth.apply(new NextResponse(stream,{status:200,headers:{
         ...PRIVATE_HEADERS,
@@ -1313,11 +1340,26 @@ async function handle(request, { params }) {
       })
       await consumeRateBatch(config,liveQuota.attempts)
       start={...start,policy:await withPublishedCoachGraph(config,actor,start.policy)}
-      const directWindowNow=await reserveOrdinaryGeminiLiveWindow(config,actor)
+      let directLease=null,directWindowNow
+      if(sharedFreeCoachingAllowanceEnabled(config)){
+        const scope=directCoachRecoveryScope(request.headers,liveBody)
+        const protocolId=scope.mode==='continue'?scope.draftId:scope.protocolId||scope.sessionId
+        requireUUID(protocolId)
+        if(businessDaybookCoachSession(scope.courseSessionId)){
+          directWindowNow=await transaction(config,actor,async db=>{
+            await assertBusinessProtocolBinding(db,actor,{id:protocolId,courseScenarioVersion:scope.courseScenarioVersion},scope.courseSessionId)
+            return reserveOrdinaryGeminiWindowInTransaction(db,actor)
+          })
+        }else{
+          directLease=await transaction(config,actor,db=>reserveOrdinaryGeminiWindowInTransaction(db,actor,{allowanceProtocolId:protocolId}))
+        }
+      }else{
+        directWindowNow=await reserveOrdinaryGeminiLiveWindow(config,actor)
+      }
       const grant=clarityCourseDay(start.courseSessionId)?await clarityReserve(config,actor,start.courseSessionId):null
       let token
       try{token=await issueGeminiFreeLiveToken(vendor,start,{
-        now:directWindowNow,signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])})}
+        now:directWindowNow,directLease,signal:AbortSignal.any([request.signal,AbortSignal.timeout(12000)])})}
       catch(error){
         if(grant)await clarityRelease(config,actor,grant).catch(()=>{})
         // Fixed allowlist only: NEVER log API key, token, URL, personal data,
@@ -1329,6 +1371,7 @@ async function handle(request, { params }) {
           GEMINI_LIVE_PROVIDER_MODEL_UNAVAILABLE:['MY_COACH_GEMINI_LIVE_MODEL_UNAVAILABLE',503],
           GEMINI_LIVE_PROVIDER_UNAVAILABLE:['MY_COACH_GEMINI_LIVE_PROVIDER_UNAVAILABLE',503],
           GEMINI_LIVE_TOKEN_INVALID:['MY_COACH_GEMINI_LIVE_BAD_TOKEN_REPLY',503],
+          GEMINI_LIVE_DIRECT_LEASE_REJECTED:['COACHING_FREE_DAILY_LIMIT',409],
         }
         const [safeCode,status]=reasons[error?.message]||
           ['MY_COACH_GEMINI_LIVE_UNAVAILABLE',503]
@@ -1375,6 +1418,11 @@ async function handle(request, { params }) {
         gemini_live_reason:geminiFreeLiveUnavailableReason(process.env),
         live:false})
     }
+    if(joined==='my-coach/free-allowance'&&method==='GET'){
+      if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+      if(!sharedFreeCoachingAllowanceEnabled(config))return json({available:false})
+      return json(await readTrustedFreeCoachingAllowance(config,actor))
+    }
     if(joined==='my-coach/acquaintance'){
       if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
       if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request)))
@@ -1413,6 +1461,7 @@ async function handle(request, { params }) {
       const prepared=prepareMethodTurn(body)
       const result=await myCoachGenerativeTurn(prepared.body,
         {signal:request.signal,reserveModelCall:geminiMode?reserveGeminiCall:reserveCoachingFreeCall,
+          runProviderRequest:directTextProviderRequest(body),
           config,actor,methodAuthority:prepared.progress,requireRecovery:()=>requireDirectRecovery(body,{methodSession:prepared.progress?.session})})
       const response=json(result)
       return prepared.progress?withCoachMethodCookie(response,prepared.progress.session):response
@@ -1720,6 +1769,7 @@ async function handle(request, { params }) {
       exported.labReports = (await listLabReports(config, actor)).reports
       exported.businessCoaching = await readBusinessCoaching(config, actor)
       exported.personalCoaching = await readPersonalCoaching(config, actor)
+      exported.antiStressCourses = await exportOwnedAntiStressRuns(config, actor)
       exported.coachingReports = (await exportCoachingReports(config, actor)).reports
       exported.coachingLifePlan = await exportCoachingLifePlan(config, actor)
       exported.egyptianCoaching = await readTraditionCoaching(config, actor, 'hh-egyptian-goal-planning-v1')

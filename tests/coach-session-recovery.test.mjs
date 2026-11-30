@@ -108,7 +108,7 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[]
- const context={crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,businessRunId:null,clarityDay:null,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   resolveEntry:()=>({scenarioVersion:'course-v5'}),
   setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
@@ -123,6 +123,30 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  assert.equal(context.freshRecovery.preview.value,'Earlier topic')
  await context.confirmFreshSession()
  assert.deepEqual(calls,['loading','ready','confirming','confirmed','entered','closed'])
+})
+
+test('Business S00 binds the exact purchased lesson during preparation and for each transport',async()=>{
+ const source=readFileSync(new URL('../app/api/app/[...path]/route.js',import.meta.url),'utf8')
+ const start=source.indexOf('    const directRecoveryContext=')
+ const end=source.indexOf("    if(joined==='my-coach/session')",start)
+ const lessonId='business_daybook_2',protocolId='00000000-0000-4000-8000-000000000497'
+ const calls=[]
+ const context={config:{encryptionKey:'synthetic'},actor:{id:'owner'},businessDaybookCoachSession:id=>id===lessonId,
+  requireUUID:id=>assert.ok(typeof id==='string'&&id.length===36),transaction:(_config,_actor,fn)=>fn('db'),
+  assertBusinessProtocolBinding:async(db,actor,p,lesson)=>{
+   assert.equal(db,'db');assert.equal(actor.id,'owner');assert.equal(lesson,lessonId)
+   if(p.id!==protocolId||p.courseScenarioVersion!=='course-v2')throw Error('BUSINESS_COURSE_PURCHASE_UNAVAILABLE')
+   calls.push(p.id)
+  },
+  readDirectCoachDraftDecision:async()=>({decision:'bound-draft'}),
+ }
+ const gate=runInNewContext(source.slice(start,end)+'\ndirectRecoveryContext',context)
+ const scope={courseSessionId:lessonId,courseScenarioVersion:'course-v2',protocolId}
+ assert.equal((await gate(scope)).decision,null)
+ assert.equal((await gate({...scope,mode:'continue',draftId:protocolId,protocolId:undefined},{includeMethodHistory:true})).decision,'bound-draft')
+ await assert.rejects(gate({...scope,protocolId:'00000000-0000-4000-8000-000000000499'}),/BUSINESS_COURSE_PURCHASE_UNAVAILABLE/)
+ await assert.rejects(gate({...scope,courseScenarioVersion:'stale-version'}),/BUSINESS_COURSE_PURCHASE_UNAVAILABLE/)
+ assert.deepEqual(calls,[protocolId,protocolId])
 })
 
 test('the method start endpoint requires S00 before allocating a fresh or resumed method session',async()=>{
@@ -230,9 +254,9 @@ test('My Page introduction intent refuses a preview for a finished or replaced m
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',states=[]
- const context={protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,businessRunId:null,clarityDay:null,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},
-  personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
+  personaId:'mira',conversationLang:'es',prepareAcquaintanceRecovery:async()=>({proof:'expired-encounter-proof',modes:['continue','restart'],remainingSeconds:0}),COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
   setFreshRecovery:value=>{context.freshRecovery=value;states.push(value.status)},
   appFetch:async()=>({recovery:{proof:'expired-encounter-proof',modes:['continue','restart'],remainingSeconds:0}}),
   enterCoachingFromGreeting:()=>assert.fail('Navigation may prepare S00 but cannot start any encounter'),
