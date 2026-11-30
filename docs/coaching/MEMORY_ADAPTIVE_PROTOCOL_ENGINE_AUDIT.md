@@ -198,3 +198,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - Signed-in Friend, support, consultation and goal conversations keep the explicit advice and question preferences in the same signed session state and encrypted Wave checkpoint. The currently verified human message may change these preferences. A browser flag or old turn within the transport's text window cannot erase a saved restriction.
 - Continue restores the preferences independently of the recovered text window. Restart begins without previous restrictions. Earlier archives can recover explicit preferences that still appear in their authorized reply pairs. Urgent safety handling remains ahead of this check.
+
+### Preserving which goal questions were asked
+
+- The signed checkpoint remembers authored follow-up slots across all seven stages of the current Ali goal topic. Only the exact question sent by the server marks a slot. Switching locale or revisiting a stage during the same pass retains the previous slots after the transcript window rolls forward.
+- Continue restores the slots from the encrypted checkpoint. Restart and opening a fresh goal menu clear them. An exhausted stage offers a pause or another stage without adding a question. Asked slots are distinct from answers and do not certify topic completion.

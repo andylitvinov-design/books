@@ -20,10 +20,10 @@ import {isChatModelStatusQuestion,chatModelStatusReply} from "@/lib/holistic-sup
 import { friendConversationReply } from "@/lib/holistic-support/friend-mind.mjs";
 import {waveDialogueEntryTurn} from "@/lib/holistic-support/wave-dialogue-entry.mjs";
 import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp,issueWaveArchiveReceipt,advanceWaveRecovery} from "@/lib/holistic-support/wave-session-recovery.mjs";
-import {waveGoalCheckpointForReply,waveDialoguePreferences} from "@/lib/holistic-support/wave-goal-dialogue.mjs";
+import {rememberWaveGoalQuestion,waveGoalCheckpointForReply,waveDialoguePreferences} from "@/lib/holistic-support/wave-goal-dialogue.mjs";
 import {readOwnChatHistory,readOwnChatHistoryConsentRevision} from "@/lib/holistic-support/agent-chat-history-store.js";
 import {validateChatPair,validChatTurnId} from "@/lib/holistic-support/agent-chat-history-policy.mjs";
-import { threeJourneyTurn } from "@/lib/holistic-support/three-journeys.mjs";
+import { threeJourneyTurn,waveGoalFollowupSlot } from "@/lib/holistic-support/three-journeys.mjs";
 import { progressConversationTurn,progressDialogueReply } from "@/lib/holistic-support/dialogue-progression.mjs";
 import { nativeSecretaryTurn } from "@/lib/holistic-support/native-secretary.mjs";
 import { waveNativeTurn,WAVE_NATIVE_ROUTER_VERSION } from "@/lib/holistic-support/wave-native-router.mjs";
@@ -359,7 +359,8 @@ export async function POST(request) {
       if(archiveWave?.lane==="goal"){
         const goalCheckpoint=waveGoalCheckpointForReply({reply:data.reply,stage:data.journey?.stage,topic:archiveTopic},
           archiveWave.goalCheckpoint,body.history);
-        archiveWave={...archiveWave,goalCheckpoint};
+        const questionSlot=waveGoalFollowupSlot(goalCheckpoint,data.reply,body.locale);
+        archiveWave={...archiveWave,goalCheckpoint:rememberWaveGoalQuestion(goalCheckpoint,questionSlot)};
       }
       if(archiveWave){
         archiveWave={...archiveWave,preferences:wavePreferences};

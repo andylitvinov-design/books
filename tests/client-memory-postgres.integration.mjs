@@ -315,7 +315,7 @@ if(!isolated){
         const continued=wave.confirmWaveRecovery(reloadScope,latest,'continue',reloaded.challenge,context)
         assert.equal(wave.requireWaveRecovery(lane,continued.proof,context).protocolId,scope.sessionId)
         assert.equal(continued.history.at(-1).text,pair.assistant)
-        const goalCheckpoint={stage:4,topic:'money'}
+        const goalCheckpoint={stage:4,topic:'money',asked:'0001000'}
         const preferences={noAdvice:true,noQuestions:true}
         const goalGrant={lane:'goal',protocolId:op(806),mode:'start',choiceAt:context.now,goalCheckpoint,preferences}
         const goalTurn=op(807),goalPair={user:'This approach is manageable.',assistant:'What is the first action?'}

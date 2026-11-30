@@ -4,8 +4,8 @@ import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import ts from 'typescript'
-import {threeJourneyOpening,threeJourneyTurn} from '../lib/holistic-support/three-journeys.mjs'
-import {buildWaveGoalMenu,waveGoalCheckpointForReply,waveDialoguePreferences} from '../lib/holistic-support/wave-goal-dialogue.mjs'
+import {threeJourneyOpening,threeJourneyTurn,waveGoalFollowupSlot} from '../lib/holistic-support/three-journeys.mjs'
+import {buildWaveGoalMenu,waveGoalCheckpointForReply,waveDialoguePreferences,rememberWaveGoalQuestion} from '../lib/holistic-support/wave-goal-dialogue.mjs'
 import {friendConversationReply} from '../lib/holistic-support/friend-mind.mjs'
 import * as recovery from '../lib/holistic-support/wave-session-recovery.mjs'
 
@@ -15,6 +15,25 @@ const unrelated={user:'Another task',assistant:'An unrelated response.'}
 const pair={user:'I chose support',assistant:threeJourneyOpening('therapy','en')}
 const items=[unrelated,pair]
 const consentRevision='archive-granted'
+
+test('goal follow-ups stay spent after the text window, language change and stage revisit',()=>{
+ const checkpoint={stage:4,topic:'money'}
+ const next=(goalCheckpoint,locale='en')=>threeJourneyTurn({path:'goal',message:'My situation is manageable.',
+  locale,history:[],goalCheckpoint})
+ const first=next(checkpoint)
+ assert.notEqual(next({...checkpoint,asked:'0001000'}).reply,first.reply)
+ const seen=rememberWaveGoalQuestion(checkpoint,waveGoalFollowupSlot(checkpoint,first.reply,'en'))
+ assert.equal(seen.asked,'0001000')
+ assert.notEqual(next(seen).reply,first.reply)
+ assert.notEqual(next(seen,'es').reply,next(checkpoint,'es').reply)
+ const lapse=waveGoalCheckpointForReply({reply:'Changing stage.',stage:6},seen,[])
+ const returnToStage=waveGoalCheckpointForReply({reply:'Resuming the plan.',stage:4},lapse,[])
+ assert.notEqual(next(returnToStage).reply,first.reply)
+ const exhausted={...checkpoint,asked:'000f000'}
+ assert.equal(next(exhausted).reaction,'stage_review')
+ assert.doesNotMatch(next(exhausted).reply,/[?？]/u)
+ assert.equal(rememberWaveGoalQuestion(seen,waveGoalFollowupSlot(seen,'I hear you.','en')),seen)
+})
 
 test('explicit conversational boundaries survive the archive window and can be reversed',()=>{
  const lane='friend',protocolId=randomUUID(),turnId=randomUUID()
@@ -65,7 +84,7 @@ test('the selected goal stage survives a reply window with no authored stage mar
 })
 
 test('encrypted goal checkpoint is signed through archive and S00 without refreshing the grant expiry',()=>{
- const lane='goal',protocolId=randomUUID(),turnId=randomUUID(),goalCheckpoint={stage:4,topic:'money'}
+ const lane='goal',protocolId=randomUUID(),turnId=randomUUID(),goalCheckpoint={stage:4,topic:'money',asked:'0001000'}
  const pair={user:'This would help',assistant:'How could you make that simpler?'}
  const auth={...context,consentRevision}
  const grant={lane,protocolId,mode:'start',choiceAt:context.now,goalCheckpoint}
@@ -81,6 +100,7 @@ test('encrypted goal checkpoint is signed through archive and S00 without refres
  assert.equal(resumed.history[0].text,'Response 2')
  const picked=recovery.requireWaveRecovery(lane,resumed.proof,context)
  assert.deepEqual(picked.goalCheckpoint,goalCheckpoint)
+ assert.throws(()=>recovery.requireWaveRecovery(lane,resumed.proof.replace('0001000','0000000'),context),/WAVE_RECOVERY_REQUIRED/)
  const advanced=recovery.advanceWaveRecovery(picked,{goalCheckpoint:{stage:6,topic:'money'}},{...context,now:context.now+2500})
  assert.equal(recovery.requireWaveRecovery(lane,advanced,{...context,now:context.now+2500}).choiceAt,context.now)
  assert.equal(recovery.requireWaveRecovery(lane,advanced,{...context,now:context.now+2500}).goalCheckpoint.stage,6)
@@ -97,15 +117,17 @@ test('actual route signs its goal response and persists the same checkpoint in t
  assert.ok(end>start&&start>0)
  const turnId=randomUUID(),protocolId=randomUUID(),prior={stage:4,topic:'money'}
  const verifiedWave={lane:'goal',protocolId,mode:'start',choiceAt:context.now,goalCheckpoint:prior}
- const body={message:'Step 6',history:[],waveTurnId:turnId}
+ const body={message:'Step 6',history:[],waveTurnId:turnId,locale:'en'}
  const run=runInNewContext('(async(data,archiveLane,archiveTopic)=>{'+route.slice(start,end)+'return data})',{
-  verifiedWave,body,waveGoalCheckpointForReply,advanceWaveRecovery:recovery.advanceWaveRecovery,recoveryContext:context,wavePreferences:{noAdvice:true,noQuestions:false},
+  verifiedWave,body,waveGoalCheckpointForReply,waveGoalFollowupSlot,rememberWaveGoalQuestion,
+  advanceWaveRecovery:recovery.advanceWaveRecovery,recoveryContext:context,wavePreferences:{noAdvice:true,noQuestions:false},
   issueWaveArchiveReceipt:recovery.issueWaveArchiveReceipt,readOwnChatHistoryConsentRevision:async()=>consentRevision,
   validateChatPair:(user,assistant)=>({user,assistant}),process:{env:{HH_AGENT_CHAT_HISTORY_ENABLED:'true'}},
   config:{},actor:context.actor,Date:{now:()=>context.now},
  })
- const output=await run({reply:'What other options do you see?',journey:{stage:6}},'goal',null)
- const expected={stage:6,topic:'money'}
+ const reply=threeJourneyTurn({path:'goal',message:body.message,locale:'en',history:[],goalCheckpoint:prior}).reply
+ const output=await run({reply,journey:{stage:6}},'goal',null)
+ const expected={stage:6,topic:'money',asked:'0000010'}
  assert.deepEqual(recovery.requireWaveRecovery('goal',output.waveRecoveryProof,context).goalCheckpoint,expected)
  const pair={user:body.message,assistant:output.reply}
  assert.deepEqual(recovery.readWaveArchiveReceipt(output.waveReceipt,turnId,pair,{...context,consentRevision}).goalCheckpoint,expected)
