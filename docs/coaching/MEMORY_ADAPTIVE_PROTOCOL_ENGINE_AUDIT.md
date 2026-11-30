@@ -208,3 +208,9 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - The existing native web fallback may recognize a supported journey from earlier dialogue when a request does not identify one. It now verifies the exact lane before producing any scoped reply and rebuilds the answer with the signed stage and conversation preferences. Public informational answers retain their existing flow.
 - If S00 is needed, the server includes the permitted journey identifier. The browser opens the existing recovery controls and retains the unsent draft. Its generic local fallback cannot start a journey independently. The dormant legacy Ali Pro selector was confirmed to have no activation in the current interface.
+
+### Scoped S00 in Telegram
+
+- After the bot's existing chat consent, an inferred goal, support or consultation journey requires an explicit choice in the same encrypted Telegram session. The displayed one-use command binds the chosen mode to the current offer for five minutes. Existing sender, update, consent, safety and post-commit delivery checks still run.
+- Continue preserves the current protocol and restores the recent question, goal stage and preferences when available. Start and Restart open a different protocol. Older tagged replies remain inside the existing bounded transcript and are filtered out of the new scenario. Legacy untagged history is eligible only when its last reply matches an authored entry for that lane.
+- The worker uses the same S00 path after consented voice transcription. The choice itself uses a typed Telegram command. Public information and urgent help retain their independent routes. No live Telegram message was sent during verification.
