@@ -4,7 +4,8 @@ import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import ts from 'typescript'
-import {threeJourneyOpening} from '../lib/holistic-support/three-journeys.mjs'
+import {threeJourneyOpening,threeJourneyTurn} from '../lib/holistic-support/three-journeys.mjs'
+import {buildWaveGoalMenu,waveGoalCheckpointForReply} from '../lib/holistic-support/wave-goal-dialogue.mjs'
 import * as recovery from '../lib/holistic-support/wave-session-recovery.mjs'
 
 const context={key:randomBytes(32),actor:{id:'owner',claims:{session_id:'browser'}},now:10000}
@@ -13,6 +14,67 @@ const unrelated={user:'Another task',assistant:'An unrelated response.'}
 const pair={user:'I chose support',assistant:threeJourneyOpening('therapy','en')}
 const items=[unrelated,pair]
 const consentRevision='archive-granted'
+
+test('the selected goal stage survives a reply window with no authored stage marker',()=>{
+ const checkpoint={stage:4,topic:'money'}
+ const history=[{role:'user',text:'Saving monthly is possible.'},{role:'assistant',text:'I hear you.'}]
+ const answer=threeJourneyTurn({path:'goal',message:'I have several resources to consider.',locale:'en',history,goalCheckpoint:checkpoint})
+ assert.equal(answer.stage,4)
+ const switched=threeJourneyTurn({path:'goal',message:'Step 6',locale:'en',history,goalCheckpoint:checkpoint})
+ assert.equal(switched.stage,6)
+ assert.deepEqual(waveGoalCheckpointForReply({reply:switched.reply,stage:switched.stage},checkpoint,history),
+  {stage:6,topic:'money'})
+ assert.deepEqual(waveGoalCheckpointForReply({reply:'I hear you.',stage:null},checkpoint,history),checkpoint)
+ assert.equal(waveGoalCheckpointForReply({reply:buildWaveGoalMenu('business','en').reply,stage:null},checkpoint,history),null)
+})
+
+test('encrypted goal checkpoint is signed through archive and S00 without refreshing the grant expiry',()=>{
+ const lane='goal',protocolId=randomUUID(),turnId=randomUUID(),goalCheckpoint={stage:4,topic:'money'}
+ const pair={user:'This would help',assistant:'How could you make that simpler?'}
+ const auth={...context,consentRevision}
+ const grant={lane,protocolId,mode:'start',choiceAt:context.now,goalCheckpoint}
+ const receipt=recovery.issueWaveArchiveReceipt(grant,turnId,pair,auth)
+ const wave=recovery.readWaveArchiveReceipt(receipt,turnId,pair,auth)
+ assert.deepEqual(wave.goalCheckpoint,goalCheckpoint)
+ const archive={consent:true,consentRevision,items:Array.from({length:8},(_,index)=>({...pair,user:'Response '+index,wave}))}
+ const scope={lane,sessionId:randomUUID()}
+ const prepared=recovery.prepareWaveRecovery(scope,archive,context)
+ assert.deepEqual(prepared.goalCheckpoint,goalCheckpoint)
+ const resumed=recovery.confirmWaveRecovery(scope,archive,'continue',prepared.challenge,context)
+ assert.equal(resumed.history.length,12)
+ assert.equal(resumed.history[0].text,'Response 2')
+ const picked=recovery.requireWaveRecovery(lane,resumed.proof,context)
+ assert.deepEqual(picked.goalCheckpoint,goalCheckpoint)
+ const advanced=recovery.advanceWaveGoalRecovery(picked,{stage:6,topic:'money'},{...context,now:context.now+2500})
+ assert.equal(recovery.requireWaveRecovery(lane,advanced,{...context,now:context.now+2500}).choiceAt,context.now)
+ assert.equal(recovery.requireWaveRecovery(lane,advanced,{...context,now:context.now+2500}).goalCheckpoint.stage,6)
+ assert.throws(()=>recovery.requireWaveRecovery(lane,advanced.replace('6~money','7~money'),{...context,now:context.now+2500}),/WAVE_RECOVERY_REQUIRED/)
+ assert.throws(()=>recovery.requireWaveRecovery(lane,advanced,{...context,now:context.now+2*60*60_000}),/WAVE_RECOVERY_REQUIRED/)
+ const restarted=recovery.confirmWaveRecovery(scope,archive,'restart',prepared.challenge,context)
+ assert.equal(recovery.requireWaveRecovery(lane,restarted.proof,context).goalCheckpoint,null)
+})
+
+test('actual route signs its goal response and persists the same checkpoint in the archive receipt',async()=>{
+ const route=readFileSync(new URL('../app/api/holistic-agent/turn/route.js',import.meta.url),'utf8')
+ const start=route.indexOf('      let archiveWave=')
+ const end=route.indexOf('      return auth.apply',start)
+ assert.ok(end>start&&start>0)
+ const turnId=randomUUID(),protocolId=randomUUID(),prior={stage:4,topic:'money'}
+ const verifiedWave={lane:'goal',protocolId,mode:'start',choiceAt:context.now,goalCheckpoint:prior}
+ const body={message:'Step 6',history:[],waveTurnId:turnId}
+ const run=runInNewContext('(async(data,archiveLane,archiveTopic)=>{'+route.slice(start,end)+'return data})',{
+  verifiedWave,body,waveGoalCheckpointForReply,advanceWaveGoalRecovery:recovery.advanceWaveGoalRecovery,recoveryContext:context,
+  issueWaveArchiveReceipt:recovery.issueWaveArchiveReceipt,readOwnChatHistoryConsentRevision:async()=>consentRevision,
+  validateChatPair:(user,assistant)=>({user,assistant}),process:{env:{HH_AGENT_CHAT_HISTORY_ENABLED:'true'}},
+  config:{},actor:context.actor,Date:{now:()=>context.now},
+ })
+ const output=await run({reply:'What other options do you see?',journey:{stage:6}},'goal',null)
+ const expected={stage:6,topic:'money'}
+ assert.deepEqual(recovery.requireWaveRecovery('goal',output.waveRecoveryProof,context).goalCheckpoint,expected)
+ const pair={user:body.message,assistant:output.reply}
+ assert.deepEqual(recovery.readWaveArchiveReceipt(output.waveReceipt,turnId,pair,{...context,consentRevision}).goalCheckpoint,expected)
+ assert.equal((await run({reply:'Some other reply.'},'therapy',null)).waveReceipt,undefined)
+})
 
 test('verified Friend turns restore the same protocol across reloads and exclude other sessions',()=>{
  const lane='friend',protocolId=randomUUID(),olderProtocolId=randomUUID(),turnId=randomUUID()
@@ -143,4 +205,10 @@ test('a continued Friend session keeps the same scoped transport and saves only 
  assert.match(source,/const goalNavigation=judgmentChoice===null&&waveActive\.current\?\.lane!=="friend"/)
  assert.match(source,/companionMode:waveLane==="friend"&&mode==="rules"\?"friend":null/)
  assert.match(source,/privateTranscript\.savePair\(text,reply,\{turnId:waveTurnId,receipt:data\.waveReceipt\}\)/)
+})
+
+test('returning to the entry menu clears the browser goal grant',()=>{
+ const source=readFileSync(new URL('../components/holistic-agent-chat.tsx',import.meta.url),'utf8')
+ assert.ok(source.includes('if(!goalNavigation.path)clearWaveRecovery()'))
+ assert.ok(source.includes('if(!data.journey.path)clearWaveRecovery()'))
 })

@@ -19,7 +19,8 @@ import { ruleConversationReply } from "@/lib/holistic-support/rule-conversation.
 import {isChatModelStatusQuestion,chatModelStatusReply} from "@/lib/holistic-support/chat-model-status.mjs";
 import { friendConversationReply } from "@/lib/holistic-support/friend-mind.mjs";
 import {waveDialogueEntryTurn} from "@/lib/holistic-support/wave-dialogue-entry.mjs";
-import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp,issueWaveArchiveReceipt} from "@/lib/holistic-support/wave-session-recovery.mjs";
+import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp,issueWaveArchiveReceipt,advanceWaveGoalRecovery} from "@/lib/holistic-support/wave-session-recovery.mjs";
+import {waveGoalCheckpointForReply} from "@/lib/holistic-support/wave-goal-dialogue.mjs";
 import {readOwnChatHistory,readOwnChatHistoryConsentRevision} from "@/lib/holistic-support/agent-chat-history-store.js";
 import {validateChatPair,validChatTurnId} from "@/lib/holistic-support/agent-chat-history-policy.mjs";
 import { threeJourneyTurn } from "@/lib/holistic-support/three-journeys.mjs";
@@ -308,7 +309,7 @@ export async function POST(request) {
     // Wave Magic Director shares modes and empathy after host authentication/safety.
     const wavePlan=planWaveMagicTurn({message:body.message,locale:body.locale,
       history:body.history,selectedGoal:body.selectedGoal,safety,channel:"web"});
-    const finish=async (data,{pendingAdviceConfirmation=false,archiveLane=null}={})=>{
+    const finish=async (data,{pendingAdviceConfirmation=false,archiveLane=null,archiveTopic=null}={})=>{
       // Exposes only phase and explicit-evidence flags, never a client transcript.
       if(dialogueDirector&&data?.status!=="safety_handoff")
         data={...data,dialogueDirector:publicDialogueDirectorState(dialogueDirector)};
@@ -351,13 +352,20 @@ export async function POST(request) {
         }
         data={...data,nativeSession:{id:nativeFrame.id,revision:outcome.state.revision}};
       }
-      if(archiveLane&&verifiedWave?.lane===archiveLane&&body.waveTurnId&&
+      let archiveWave=archiveLane&&verifiedWave?.lane===archiveLane?verifiedWave:null;
+      if(archiveWave?.lane==="goal"){
+        const goalCheckpoint=waveGoalCheckpointForReply({reply:data.reply,stage:data.journey?.stage,topic:archiveTopic},
+          archiveWave.goalCheckpoint,body.history);
+        archiveWave={...archiveWave,goalCheckpoint};
+        data={...data,waveRecoveryProof:advanceWaveGoalRecovery(archiveWave,goalCheckpoint,recoveryContext)};
+      }
+      if(archiveWave&&body.waveTurnId&&
          process.env.HH_AGENT_CHAT_HISTORY_ENABLED==="true"){
         const pair=validateChatPair(body.message,data.reply);
         if(pair)try{
           const consentRevision=await readOwnChatHistoryConsentRevision(config,actor);
-          if(consentRevision&&(!verifiedWave.stamp||waveHistoryConsentStamp(consentRevision)===verifiedWave.stamp))
-            data={...data,waveReceipt:issueWaveArchiveReceipt(verifiedWave,body.waveTurnId,pair,
+          if(consentRevision&&(!archiveWave.stamp||waveHistoryConsentStamp(consentRevision)===archiveWave.stamp))
+            data={...data,waveReceipt:issueWaveArchiveReceipt(archiveWave,body.waveTurnId,pair,
               {...recoveryContext,consentRevision,now:Date.now()})};
         }catch{/* The account history can be unavailable while rules dialogue remains usable. */}
       }
@@ -503,6 +511,7 @@ export async function POST(request) {
       (!body.chosenAxes || body.chosenAxes.length===0) &&
       body.companionMode==null && (!nativeFrame || stateEvent?.type==="ordinary")
       ?waveDialogueEntryTurn({message:body.message,locale:body.locale,history:body.history,path:body.journeyPath,
+        goalCheckpoint:verifiedWave?.goalCheckpoint,
         preferenceNoAdvice:body.journeyNoAdvice===true,preferenceNoQuestions:body.journeyNoQuestions===true}):null;
     if(entryNavigation?.path&&entryNavigation.path!==recoveryLane)await assertWaveRecovery(entryNavigation.path);
     if(entryNavigation)return await finish({
@@ -511,7 +520,7 @@ export async function POST(request) {
       journey:{path:entryNavigation.path,stage:entryNavigation.stage??null,action:entryNavigation.action??null},
       suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,browserModelAllowed:false,
       decision:{status:"clarify",message:entryNavigation.reply,question:null,suggestions:[]},
-    },{archiveLane:entryNavigation.path});
+    },{archiveLane:entryNavigation.path,archiveTopic:entryNavigation.topic});
     const scopedJourney=body.mode==="rules" && body.journeyPath &&
       safety.status==="clear" && !recentUnsafe && !judgmentPriority &&
       body.judgmentContext==null && body.judgmentChoice==null &&
@@ -521,7 +530,7 @@ export async function POST(request) {
       body.companionMode==null &&
       (!nativeFrame || stateEvent?.type==="ordinary")
       ?threeJourneyTurn({path:body.journeyPath,message:body.message,
-          history:body.history,locale:body.locale,
+          history:body.history,locale:body.locale,goalCheckpoint:verifiedWave?.goalCheckpoint,
           preferenceNoAdvice:body.journeyNoAdvice===true,
           preferenceNoQuestions:body.journeyNoQuestions===true}):null;
     if(scopedJourney)return await finish({

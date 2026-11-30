@@ -188,3 +188,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 - Continue restores up to six recent pairs from the same saved protocol and uses the original protocol ID. Restart starts a fresh protocol and preserves the older archive. The first verified exchange records the mode and time of the choice. The standard archive view continues to show only conversation text. Existing expiry, consent, erasure, idempotency and size limits apply.
 - The source supports legacy exact checkpoints where available. Older Friend transcripts without server-issued metadata still use a memoryless Start. The same-project production history switches, broader Wave topic extraction and authenticated production and device acceptance remain open.
 - Disposable PostgreSQL verified encryption, rejection across accounts or after changing a signed reply, idempotent append, same-protocol recovery, and invalidation after withdrawal and re-enabling consent.
+
+### Recovering the selected Ali goal stage
+
+- The signed goal choice carries the current authored stage and its topic independently of the six-pair display window. Recognized replies from the goal route update that checkpoint and preserve the original authorization expiry. The opted-in archive encrypts the checkpoint with its verified pair.
+- Continue shows the recovered stage and outstanding question before restoring the same protocol. Later turns use that stage when recent text omits its original marker. An explicit stage selection still takes precedence. Restart clears the checkpoint, and a new goal menu clears a finished stage selection without dropping the private archive.

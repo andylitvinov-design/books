@@ -78,7 +78,7 @@ type WaveRecoveryAttempt={
 };
 type WaveRecoveryPanel={
   attempt:WaveRecoveryAttempt;status:"loading"|"ready"|"confirming"|"error";
-  challenge?:string;modes?:WaveRecoveryMode[];pendingQuestion?:string|null;
+  challenge?:string;modes?:WaveRecoveryMode[];pendingQuestion?:string|null;stageLabel?:string|null;
 };
 const WAVE_RECOVERY_COPY={
  ru:{heading:"Перед началом разговора",loading:"Проверяем, где вы остановились…",missing:"Доступная история для этого разговора не найдена. Можно начать без неё.",start:"Начать без истории",continue:"Продолжить",restart:"Начать заново",cancel:"Отмена",retry:"Проверить снова",error:"Не удалось подтвердить вход в разговор."},
@@ -117,6 +117,7 @@ type AgentReply = { judgment?:JudgmentView|null;status:string;reply:string;model
   browserModelAllowed:boolean; usedSavedTestEvidence?:boolean; usedSavedVideoHistory?:boolean;
   nativeSession?:{id:string;revision:number};
   waveReceipt?:string;
+  waveRecoveryProof?:string;
   journey?:{path:JourneyPath|null;stage:number|null;action:string|null} };
 
 function recommendationPortrait(item:AgentReply["suggestions"][number]):string {
@@ -664,8 +665,10 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       if(waveRecoveryAttempt.current!==attempt)return;
       if(typeof data?.challenge!=="string"||!Array.isArray(data.modes)||
          !(data.modes.join(",")==="start"||data.modes.join(",")==="continue,restart"))throw Error("WAVE_RECOVERY_REQUIRED");
+      const stageLabel=attempt.lane==="goal"&&Number.isInteger(data.goalCheckpoint?.stage)?
+        buildWaveGoalMenu(data.goalCheckpoint.topic,locale).stages[data.goalCheckpoint.stage-1]??null:null;
       setWaveRecovery({attempt,status:"ready",challenge:data.challenge,modes:data.modes,
-        pendingQuestion:typeof data.pendingQuestion==="string"?data.pendingQuestion:null});
+        pendingQuestion:typeof data.pendingQuestion==="string"?data.pendingQuestion:null,stageLabel});
     }).catch(()=>{
       if(waveRecoveryAttempt.current===attempt)setWaveRecovery({attempt,status:"error"});
     });
@@ -1698,6 +1701,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       return;
     }
     if(goalNavigation&&(!authenticated||!goalNavigation.path)){
+      if(!goalNavigation.path)clearWaveRecovery();
       setJourneyPath(goalNavigation.path as JourneyPath|null);setJourneyAction(goalNavigation.action||null);setSupportSelection(null);
       setGuidedTrack(null);setGuideLink(null);
       nativeSession.current=null;setDraft("");setChoices([]);setJudgmentView(null);judgmentClickLock.current=false;
@@ -1817,6 +1821,9 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       const data=remote.result;
       if(abort.signal.aborted)return;
       if(typeof data?.reply!=="string"||!data.reply.trim())throw Error("EMPTY_AGENT_REPLY");
+      if(waveLane==="goal"&&waveProof&&waveActive.current?.proof===waveProof&&typeof data.waveRecoveryProof==="string"){
+        waveActive.current={lane:waveLane,proof:data.waveRecoveryProof};
+      }
       if(stateTurn){
         // A safety/Judgment turn may intentionally omit the session. Do not
         // reuse state that did not observe that turn on a subsequent request.
@@ -1852,7 +1859,10 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       if(abort.signal.aborted)return;
       setChoices(Array.isArray(data.suggestions)?data.suggestions:[]);
       setJourneyAction(data.journey?.action||null);
-      if(data.journey)setJourneyPath(data.journey.path);
+      if(data.journey){
+        if(!data.journey.path)clearWaveRecovery();
+        setJourneyPath(data.journey.path);
+      }
       setJudgmentView(data.judgment&&Array.isArray(data.judgment.choices)?
         data.judgment:null);
       setEvidenceUsed(data.usedSavedTestEvidence===true);
@@ -2581,6 +2591,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       </>}
       {waveRecovery.modes&&<>
         {waveRecovery.modes.includes("start")&&<p>{WAVE_RECOVERY_COPY[locale].missing}</p>}
+        {waveRecovery.stageLabel&&<p>{waveRecovery.stageLabel}</p>}
         {waveRecovery.pendingQuestion&&<p>{waveRecovery.pendingQuestion}</p>}
         <CoachRecoveryActions locale={locale} facts={[]} pendingQuestion={waveRecovery.pendingQuestion}
           muted={!voiceEnabled} disabled={waveRecovery.status!=="ready"}
