@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {runAntiStressMiniSyntheticLive, runAntiStressMiniSyntheticSession} from '../lib/coaching/anti-stress-mini-free-live.mjs'
+import {normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
 
 const key = 'AIza' + 'fixture'.repeat(5)
 const env = {
@@ -20,6 +21,12 @@ const env = {
 const project = 'projects/12345678901'
 const billingName = 'projects/synthetic-qa-0123/billingInfo'
 const selection = {country: 'CA', locale: 'es', personaId: 'mira', stageId: 'ground'}
+
+test('Mini cannot mint a standard browser Free Live session even with all client consent flags', () => {
+  assert.throws(() => normalizeGeminiFreeLiveStart({personaId: 'mira', locale: 'en', voiceName: 'Erinome',
+    courseSessionId: 'anti_stress_mini', consent: true, voiceConsent: true, trainingUseConsent: true}),
+  /COACH_COURSE_SESSION_INVALID/)
+})
 
 function harness({parent = project + '/locations/global', billingEnabled = false, billingAccountName = '', onConnect, handles = true} = {}) {
   const calls = []

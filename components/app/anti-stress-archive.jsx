@@ -104,6 +104,33 @@ function SessionView({accountId,locale,run,day,t,onRunUpdate}){
   {state?.view===view&&state.error?<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></p>:!data?<p>{t.loading}</p>:view==='result'?<><AntiStressResult result={data.result} locale={locale} hideMeditation/>{!data.result?.meditation&&data.result?.meditationAvailability?.eligible===true&&<MeditationRequest key={data.result.meditationAvailability.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} availability={data.result.meditationAvailability} onSaved={()=>setRetry(n=>n+1)} t={t}/>} {data.result?.meditation&&<MeditationEditor key={data.result.meditation.revision} accountId={accountId} locale={locale} run={run} day={day} meditation={data.result.meditation} onSaved={()=>setRetry(n=>n+1)} t={t}/>}</>:view==='protocol'?<AntiStressProgress selection={{runId:run.id,protocolId:day.protocolId,sessionId:day.sessionId}} locale={locale} elapsedMs={data.run.days[day.day-1].elapsedMs} data={data} expanded/>:data.log?.turns?.length?<div>{data.log.turns.map(turn=><p key={turn.turnId}><strong>{turn.role==='client'?t.client:(turn.coachId||t.coach)}</strong> — {turn.text}</p>)}</div>:<p>{t.missing}</p>}
  </div>
 }
+export function AntiStressMiniArchive({accountId,locale,runId,protocolId}){
+ const [state,setState]=useState(null),[retry,setRetry]=useState(0)
+ const t=copy[locale]||copy.en
+ useEffect(()=>{
+  if(!accountId||!uuid(runId)||!uuid(protocolId))return
+  const request=new AbortController()
+  setState(null)
+  const query=new URLSearchParams({runId,protocolId})
+  appFetch('my-coach/anti-stress-mini?'+query,undefined,'GET',{accountId,signal:request.signal}).then(view=>{
+   if(request.signal.aborted)return
+   if(view?.selection?.runId!==runId||view?.selection?.protocolId!==protocolId||view?.selection?.sessionId!=='anti_stress_mini'||
+      !copy[view.locale]||!Array.isArray(view?.progress?.groups))throw Error('binding')
+   if(view.daybook&&(view.daybook.binding?.courseRunId!==runId||view.daybook.binding?.protocolId!==protocolId))throw Error('binding')
+   setState({view})
+  }).catch(()=>{if(!request.signal.aborted)setState({error:true})})
+  return()=>request.abort()
+ },[accountId,runId,protocolId,retry])
+ if(!accountId||!uuid(runId)||!uuid(protocolId))return null
+ if(state?.error)return <p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></p>
+ if(!state)return <p role="status">{t.loading}</p>
+ const {view}=state
+ return <section className={styles.archive} data-anti-stress-mini-archive>
+  <h2>{({en:'Anti-Stress Mini',ru:'Антистресс Мини',es:'Antiestrés Mini'})[view.locale]}</h2>
+  <AntiStressProgress savedView={view.progress} locale={view.locale} expanded/>
+  {view.daybook&&<AntiStressResult miniReceipt={view.daybook} locale={view.locale} accountId={accountId} hideMeditation onSessionLost={()=>setState({error:true})}/>}
+ </section>
+}
 export default function AntiStressArchive({accountId,locale='en',runId=null}){
  const lang=copy[locale]?locale:'en',t=copy[lang]
  const [state,setState]=useState(null),[open,setOpen]=useState(null),[retry,setRetry]=useState(0)

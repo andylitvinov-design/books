@@ -5,6 +5,9 @@ import { EventEmitter } from 'node:events'
 import { closeDatabase } from '../../lib/app/database.js'
 import { updateClientMemoryConsent } from '../../lib/app/client-memory-store.js'
 import * as encounter from '../../lib/app/my-coach-acquaintance.js'
+import {readSavedMyCoachMini,writeTrustedMyCoachMini} from '../../lib/app/personal-coaching.js'
+import {antiStressMiniScenario} from '../../lib/coaching/anti-stress-course.mjs'
+import {antiStressReviewEcho} from '../../lib/coaching/anti-stress-observed-review.mjs'
 import { PUBLIC_COACH_PERSONA_IDS } from '../../lib/coaching/persona-registry.mjs'
 
 // Called only by the existing empty, disposable client-memory PostgreSQL fixture.
@@ -42,6 +45,51 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(connections, 0)
   }
   const allow = { memory_enabled: true, sensitive_enabled: true, third_party_inference_enabled: true }
+  await t.test('Mini uses encrypted owner storage across reconnect and consent revocation', async child => {
+    const owner=actor(),other=actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active'),($2,'active','active')",[owner.id,other.id])
+    const identity={runId:randomUUID(),protocolId:randomUUID()}
+    const storageConsent={memory_enabled:true,sensitive_enabled:true}
+    const start={...identity,action:'start',locale:'en',personaId:'mira',consent:'explicit_client_session_consent'}
+    await assert.rejects(()=>writeTrustedMyCoachMini(config,owner,start),{status:403})
+    await grant(owner,0,storageConsent);await grant(other,0,storageConsent)
+    await assert.rejects(()=>writeTrustedMyCoachMini(config,owner,{...start,consent:'synthetic_trial_only'}),{status:409})
+    let at=Date.now()
+    child.mock.method(Date,'now',()=>at)
+    let view=await writeTrustedMyCoachMini(config,owner,start)
+    const deadline=view.deadlineAt
+    const write=async (action,fields={})=>{
+      view=await writeTrustedMyCoachMini(config,owner,{...identity,action,expectedRevision:view.revision,...fields})
+      return view
+    }
+    await write('connect',{connectionId:'postgres-first'})
+    at+=22000
+    const question=antiStressMiniScenario('en').fields.find(field=>field.id==='stress_before').question
+    for(const [index,text] of [question,'6',antiStressReviewEcho('6'),'Yes'].entries()){
+      await write('turn',{connectionId:'postgres-first',turnId:'synthetic-turn-'+index,role:index%2?'client':'coach',
+        proof:'server_observed_final_turn',text})
+      at+=100
+    }
+    await write('disconnect',{connectionId:'postgres-first'})
+    await closeDatabase()
+    at+=30000
+    assert.equal((await readSavedMyCoachMini(config,owner,identity)).deadlineAt,deadline)
+    assert.equal(await readSavedMyCoachMini(config,other,identity),null)
+    await write('connect',{connectionId:'postgres-second'})
+    assert.equal(view.progress.remainingMs,deadline-at)
+    await assert.rejects(()=>write('disconnect',{connectionId:'postgres-first'}),{status:409})
+    await write('close')
+    const saved=await readSavedMyCoachMini(config,owner,identity)
+    assert.equal(saved.daybook.result.stress.before,6)
+    assert.equal(saved.progress.activeStage,null)
+    const {rows}=await admin.query('select payload_ciphertext from app_private.personal_coaching_sessions where account_id=$1',[owner.id])
+    assert.equal(rows.length,1)
+    assert.doesNotMatch(rows[0].payload_ciphertext,/synthetic-turn|myCoachMiniCiphertexts/)
+    await grant(owner,1,{memory_enabled:false})
+    assert.equal(await readSavedMyCoachMini(config,owner,identity),null)
+    await grant(owner,2,storageConsent)
+    assert.equal(await readSavedMyCoachMini(config,owner,identity),null,'a new consent revision cannot reopen the old session')
+  })
   const read = owner => encounter.readMyCoachAcquaintance(config, owner, env)
   const policyVersion = encounter.myCoachAcquaintanceAvailability(env).policy.version
   function launch(owner, personaId, locale = 'en', operationId = randomUUID(), reuseProfile = true) {
