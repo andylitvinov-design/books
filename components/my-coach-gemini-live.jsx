@@ -533,9 +533,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function commitInput(r,atBoundary=false){
     const value=audioTranscription(r.inputText)
     const coachText=r.inputEvidence?.playbackText
-    if(coachText&&(isCoachPlaybackPhrase(value,coachText)||isCoachBargeEcho(value,coachText))){
-      // Sustained loudspeaker leakage can cross the local acoustic threshold.
-      // A matching overlapping caption is ambiguous; the person can edit it.
+    if(r.inputEvidence?.playbackOverlap&&(!coachText||isCoachPlaybackPhrase(value,coachText)||isCoachBargeEcho(value,coachText))){
+      // Playback may reach the microphone before the provider sends its caption.
+      // Ambiguous overlapping speech can be edited, but cannot fill the protocol.
       preserveUnconfirmedInput(r)
       return false
     }
@@ -1109,8 +1109,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const event=r.bargeDetector.sample(micLevel,protectedPlayback,frameMs,speechThreshold)
     // interrupt() clears outputText. Bind the words actually playing (or
     // their acoustic tail) to this onset, before stopping the player.
-    const playbackText=!wasUserActive&&protectedPlayback&&!r.player.userMuted
-      ?r.outputText||(!r.player.playing&&!r.speaking?r.lastAudibleCaption:''):''
+    const playbackOverlap=!wasUserActive&&protectedPlayback&&!r.player.userMuted
+    const playbackText=playbackOverlap?r.outputText||(!r.player.playing&&!r.speaking?r.lastAudibleCaption:''):''
     if((!protectedPlayback&&micLevel>=speechThreshold)||r.bargeDetector.userActive)r.lastHumanAudioAt=Date.now()
     if(event==='duck'&&r.player.playing)r.player.setVolume(.4)
     else if(event==='restore')r.player.setVolume(1)
@@ -1171,7 +1171,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
             if(previous&&(previous.afterBoundary||sentAt-previous.sentAt>MAX_INPUT_CAPTION_DELAY_MS))
               preserveUnconfirmedInput(r)
             r.inputEvidence??={sentAt,afterBoundary:false}
-            if(playbackText)r.inputEvidence.playbackText=playbackText
+            if(playbackOverlap){
+              r.inputEvidence.playbackOverlap=true
+              r.inputEvidence.playbackText=playbackText
+            }
           }
           if(r.inputEvidence)r.inputEvidence.sentAt=sentAt
         }

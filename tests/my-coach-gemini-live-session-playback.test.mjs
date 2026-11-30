@@ -298,6 +298,19 @@ test('speech classified as a barge-in during playback needs review only if it ma
   }
 })
 
+test('barge-in while a coach caption is missing stays outside the client protocol',()=>{
+ const checkpoints=[]
+ const h=session(48000,{checkpoint:(_r,text)=>checkpoints.push(text)})
+ h.receive({audio:[coachVoicePcm(2)]})
+ humanTurn(h)
+ h.receive({interrupted:true,input:'No rush.'})
+ h.receive({output:'Can I help?',audio:[pcm(.4)],turnComplete:true})
+ assert.deepEqual(h.events.input,[])
+ assert.deepEqual(h.events.drafts,['No rush.'])
+ assert.deepEqual(checkpoints,[])
+ assert.deepEqual(coachCapturedClientTurns(h.r.history),[])
+})
+
 test('a final arriving after a published coach reply remains an editable draft in its original session',()=>{
   const h=session()
   humanTurn(h)
