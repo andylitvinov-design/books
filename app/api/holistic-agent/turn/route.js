@@ -19,8 +19,8 @@ import { ruleConversationReply } from "@/lib/holistic-support/rule-conversation.
 import {isChatModelStatusQuestion,chatModelStatusReply} from "@/lib/holistic-support/chat-model-status.mjs";
 import { friendConversationReply } from "@/lib/holistic-support/friend-mind.mjs";
 import {waveDialogueEntryTurn} from "@/lib/holistic-support/wave-dialogue-entry.mjs";
-import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp,issueWaveArchiveReceipt,advanceWaveGoalRecovery} from "@/lib/holistic-support/wave-session-recovery.mjs";
-import {waveGoalCheckpointForReply} from "@/lib/holistic-support/wave-goal-dialogue.mjs";
+import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp,issueWaveArchiveReceipt,advanceWaveRecovery} from "@/lib/holistic-support/wave-session-recovery.mjs";
+import {waveGoalCheckpointForReply,waveDialoguePreferences} from "@/lib/holistic-support/wave-goal-dialogue.mjs";
 import {readOwnChatHistory,readOwnChatHistoryConsentRevision} from "@/lib/holistic-support/agent-chat-history-store.js";
 import {validateChatPair,validChatTurnId} from "@/lib/holistic-support/agent-chat-history-policy.mjs";
 import { threeJourneyTurn } from "@/lib/holistic-support/three-journeys.mjs";
@@ -249,6 +249,7 @@ export async function POST(request) {
     if (recentUnsafe && safety.status==="clear") safety.status="human_review";
     const recoveryLane=body.companionMode??body.journeyPath;
     let verifiedWave=null;
+    let wavePreferences=null;
     async function assertWaveRecovery(lane){
       try{
         const grant=requireWaveRecovery(lane,request.headers.get("x-hh-wave-recovery"),recoveryContext);
@@ -256,6 +257,8 @@ export async function POST(request) {
            waveHistoryConsentStamp(await readOwnChatHistoryConsentRevision(config,actor))!==grant.stamp))
           throw Error("WAVE_RECOVERY_REQUIRED");
         verifiedWave=grant;
+        const turns=grant.preferences?[]:body.history;
+        wavePreferences=waveDialoguePreferences([...turns,{role:"user",text:body.message}],grant.preferences);
       }catch{throw new AppError("WAVE_RECOVERY_REQUIRED",409);}
     }
     if(safety.status==="clear"&&recoveryLane){
@@ -357,7 +360,10 @@ export async function POST(request) {
         const goalCheckpoint=waveGoalCheckpointForReply({reply:data.reply,stage:data.journey?.stage,topic:archiveTopic},
           archiveWave.goalCheckpoint,body.history);
         archiveWave={...archiveWave,goalCheckpoint};
-        data={...data,waveRecoveryProof:advanceWaveGoalRecovery(archiveWave,goalCheckpoint,recoveryContext)};
+      }
+      if(archiveWave){
+        archiveWave={...archiveWave,preferences:wavePreferences};
+        data={...data,waveRecoveryProof:advanceWaveRecovery(archiveWave,{},recoveryContext)};
       }
       if(archiveWave&&body.waveTurnId&&
          process.env.HH_AGENT_CHAT_HISTORY_ENABLED==="true"){
@@ -503,17 +509,23 @@ export async function POST(request) {
     // They are not clinical diagnosis, booking authority, consent, or a second
     // state machine. Safety, signed choices, factual tasks and provider gates
     // stay above; ordinary non-selected chat keeps its previous behavior.
-    const entryNavigation=body.mode==="rules" &&
+    const entryInput={message:body.message,locale:body.locale,history:body.history,path:body.journeyPath,
+      goalCheckpoint:verifiedWave?.goalCheckpoint,verifiedPreferences:wavePreferences,
+      preferenceNoAdvice:body.journeyNoAdvice===true,preferenceNoQuestions:body.journeyNoQuestions===true};
+    let entryNavigation=body.mode==="rules" &&
       safety.status==="clear" && !recentUnsafe && !judgmentPriority &&
       body.judgmentContext==null && body.judgmentChoice==null &&
       body.usePrivateProfile!==true && body.usePrivateHistory!==true &&
       body.useAgentMemory!==true && body.preferredFormat==null &&
       (!body.chosenAxes || body.chosenAxes.length===0) &&
       body.companionMode==null && (!nativeFrame || stateEvent?.type==="ordinary")
-      ?waveDialogueEntryTurn({message:body.message,locale:body.locale,history:body.history,path:body.journeyPath,
-        goalCheckpoint:verifiedWave?.goalCheckpoint,
-        preferenceNoAdvice:body.journeyNoAdvice===true,preferenceNoQuestions:body.journeyNoQuestions===true}):null;
-    if(entryNavigation?.path&&entryNavigation.path!==recoveryLane)await assertWaveRecovery(entryNavigation.path);
+      ?waveDialogueEntryTurn(entryInput):null;
+    if(entryNavigation?.path&&entryNavigation.path!==recoveryLane){
+      await assertWaveRecovery(entryNavigation.path);
+      entryNavigation=waveDialogueEntryTurn({...entryInput,goalCheckpoint:verifiedWave?.goalCheckpoint,
+        verifiedPreferences:wavePreferences});
+      if(entryNavigation?.path&&entryNavigation.path!==verifiedWave?.lane)throw new AppError("WAVE_RECOVERY_REQUIRED",409);
+    }
     if(entryNavigation)return await finish({
       status:"clarify",reply:entryNavigation.reply,modelUsed:false,source:entryNavigation.source,
       memorySaved:false,userAuthorized:true,
@@ -530,7 +542,7 @@ export async function POST(request) {
       body.companionMode==null &&
       (!nativeFrame || stateEvent?.type==="ordinary")
       ?threeJourneyTurn({path:body.journeyPath,message:body.message,
-          history:body.history,locale:body.locale,goalCheckpoint:verifiedWave?.goalCheckpoint,
+          history:body.history,locale:body.locale,goalCheckpoint:verifiedWave?.goalCheckpoint,verifiedPreferences:wavePreferences,
           preferenceNoAdvice:body.journeyNoAdvice===true,
           preferenceNoQuestions:body.journeyNoQuestions===true}):null;
     if(scopedJourney)return await finish({
@@ -551,7 +563,7 @@ export async function POST(request) {
       body.useAgentMemory!==true && body.preferredFormat==null &&
       (!body.chosenAxes || body.chosenAxes.length===0)
       ? friendConversationReply({message:body.message,locale:body.locale,
-          history:body.history,tone:body.companionTone||"friendly"}) : null;
+          history:body.history,tone:body.companionTone||"friendly",preferenceNoQuestions:wavePreferences?.noQuestions}) : null;
     if(friendTurn)return await finish({
       status:"clarify",reply:friendTurn.reply,modelUsed:false,
       mindRole:"friend",source:friendTurn.source,memorySaved:false,userAuthorized:true,

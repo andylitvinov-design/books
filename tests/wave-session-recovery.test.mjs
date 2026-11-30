@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import ts from 'typescript'
 import {threeJourneyOpening,threeJourneyTurn} from '../lib/holistic-support/three-journeys.mjs'
-import {buildWaveGoalMenu,waveGoalCheckpointForReply} from '../lib/holistic-support/wave-goal-dialogue.mjs'
+import {buildWaveGoalMenu,waveGoalCheckpointForReply,waveDialoguePreferences} from '../lib/holistic-support/wave-goal-dialogue.mjs'
+import {friendConversationReply} from '../lib/holistic-support/friend-mind.mjs'
 import * as recovery from '../lib/holistic-support/wave-session-recovery.mjs'
 
 const context={key:randomBytes(32),actor:{id:'owner',claims:{session_id:'browser'}},now:10000}
@@ -14,6 +15,41 @@ const unrelated={user:'Another task',assistant:'An unrelated response.'}
 const pair={user:'I chose support',assistant:threeJourneyOpening('therapy','en')}
 const items=[unrelated,pair]
 const consentRevision='archive-granted'
+
+test('explicit conversational boundaries survive the archive window and can be reversed',()=>{
+ const lane='friend',protocolId=randomUUID(),turnId=randomUUID()
+ const history=[{role:'user',text:'I have been thinking about work.'}]
+ const prefs=waveDialoguePreferences([{role:'user',text:'Sin consejos y sin preguntas'}])
+ assert.deepEqual(prefs,{noAdvice:true,noQuestions:true})
+ assert.deepEqual(waveDialoguePreferences(history,prefs),prefs)
+ assert.doesNotMatch(friendConversationReply({message:'I feel lonely',locale:'en',history,preferenceNoQuestions:true}).reply,/[?？]/u)
+ const resumedPrefs=waveDialoguePreferences([{role:'user',text:'Можешь задать вопрос'}],prefs)
+ assert.deepEqual(resumedPrefs,{noAdvice:true,noQuestions:false})
+ assert.equal(waveDialoguePreferences([{role:'user',text:"Don't ask me a question"}],resumedPrefs).noQuestions,true)
+ const older=[{role:'user',text:'No questions please.'}]
+ assert.match(friendConversationReply({message:'I feel lonely',locale:'en',history:older,preferenceNoQuestions:false}).reply,/[?？]/u)
+ for(const selected of ['therapy','consultation','goal']){
+  const result=threeJourneyTurn({path:selected,message:'What next',locale:'en',history,verifiedPreferences:prefs})
+  assert.doesNotMatch(result.reply,/[?？]/u)
+ }
+ const contextWithConsent={...context,consentRevision}
+ const pair={user:'I still want to talk.',assistant:'I am listening.'}
+ const receipt=recovery.issueWaveArchiveReceipt({lane,protocolId,mode:'start',preferences:prefs},turnId,pair,contextWithConsent)
+ const wave=recovery.readWaveArchiveReceipt(receipt,turnId,pair,contextWithConsent)
+ assert.deepEqual(wave.preferences,prefs)
+ const archive={consent:true,consentRevision,items:[{...pair,wave}]}
+ const request={lane,sessionId:randomUUID()}
+ const prepared=recovery.prepareWaveRecovery(request,archive,context)
+ assert.deepEqual(prepared.preferences,prefs)
+ const resumed=recovery.confirmWaveRecovery(request,archive,'continue',prepared.challenge,context)
+ const grant=recovery.requireWaveRecovery(lane,resumed.proof,context)
+ assert.deepEqual(grant.preferences,prefs)
+ assert.deepEqual(resumed.preferences,prefs)
+ const changed=recovery.advanceWaveRecovery(grant,{preferences:resumedPrefs},context)
+ assert.deepEqual(recovery.requireWaveRecovery(lane,changed,context).preferences,resumedPrefs)
+ assert.throws(()=>recovery.requireWaveRecovery(lane,changed.replace(':p1',':p0'),context),/WAVE_RECOVERY_REQUIRED/)
+ assert.equal(recovery.requireWaveRecovery(lane,recovery.confirmWaveRecovery(request,archive,'restart',prepared.challenge,context).proof,context).preferences,null)
+})
 
 test('the selected goal stage survives a reply window with no authored stage marker',()=>{
  const checkpoint={stage:4,topic:'money'}
@@ -45,7 +81,7 @@ test('encrypted goal checkpoint is signed through archive and S00 without refres
  assert.equal(resumed.history[0].text,'Response 2')
  const picked=recovery.requireWaveRecovery(lane,resumed.proof,context)
  assert.deepEqual(picked.goalCheckpoint,goalCheckpoint)
- const advanced=recovery.advanceWaveGoalRecovery(picked,{stage:6,topic:'money'},{...context,now:context.now+2500})
+ const advanced=recovery.advanceWaveRecovery(picked,{goalCheckpoint:{stage:6,topic:'money'}},{...context,now:context.now+2500})
  assert.equal(recovery.requireWaveRecovery(lane,advanced,{...context,now:context.now+2500}).choiceAt,context.now)
  assert.equal(recovery.requireWaveRecovery(lane,advanced,{...context,now:context.now+2500}).goalCheckpoint.stage,6)
  assert.throws(()=>recovery.requireWaveRecovery(lane,advanced.replace('6~money','7~money'),{...context,now:context.now+2500}),/WAVE_RECOVERY_REQUIRED/)
@@ -63,7 +99,7 @@ test('actual route signs its goal response and persists the same checkpoint in t
  const verifiedWave={lane:'goal',protocolId,mode:'start',choiceAt:context.now,goalCheckpoint:prior}
  const body={message:'Step 6',history:[],waveTurnId:turnId}
  const run=runInNewContext('(async(data,archiveLane,archiveTopic)=>{'+route.slice(start,end)+'return data})',{
-  verifiedWave,body,waveGoalCheckpointForReply,advanceWaveGoalRecovery:recovery.advanceWaveGoalRecovery,recoveryContext:context,
+  verifiedWave,body,waveGoalCheckpointForReply,advanceWaveRecovery:recovery.advanceWaveRecovery,recoveryContext:context,wavePreferences:{noAdvice:true,noQuestions:false},
   issueWaveArchiveReceipt:recovery.issueWaveArchiveReceipt,readOwnChatHistoryConsentRevision:async()=>consentRevision,
   validateChatPair:(user,assistant)=>({user,assistant}),process:{env:{HH_AGENT_CHAT_HISTORY_ENABLED:'true'}},
   config:{},actor:context.actor,Date:{now:()=>context.now},
@@ -142,16 +178,16 @@ test('the Wave route enforces the grant after safety and checks revoked history 
  const verified=route.indexOf('if(safety.status==="clear"&&recoveryLane')
  assert.ok(verified>safety&&verified<route.indexOf('const scopedJourney='))
  assert.ok(verified<route.indexOf('const friendTurn='))
- assert.match(route,/if\(entryNavigation\?\.path&&entryNavigation\.path!==recoveryLane\)await assertWaveRecovery/)
+ assert.match(route,/if\(entryNavigation\?\.path&&entryNavigation\.path!==recoveryLane\)\{\s*await assertWaveRecovery/)
  const block=route.slice(route.indexOf('const recoveryLane='),route.indexOf('// Read-only plan after authentication'))
  let token=null,revision=null
- const run=runInNewContext('(async(body,safety)=>{'+block+'})',{
+ const run=runInNewContext('(async(body,safety)=>{'+block+'return wavePreferences})',{
   requireWaveRecovery:recovery.requireWaveRecovery,recoveryContext:context,AppError:Error,
   waveHistoryConsentStamp:recovery.waveHistoryConsentStamp,readOwnChatHistoryConsentRevision:async()=>revision,
-  config:{},actor:context.actor,process:{env:{HH_AGENT_CHAT_HISTORY_ENABLED:'true'}},
+  config:{},actor:context.actor,process:{env:{HH_AGENT_CHAT_HISTORY_ENABLED:'true'}},waveDialoguePreferences,
   request:{headers:{get:()=>token}},
  })
- const turn={journeyPath:'therapy',mode:'rules'}
+ const turn={journeyPath:'therapy',mode:'rules',message:'Keep going.',history:[]}
  await assert.rejects(run(turn,{status:'clear'}),/WAVE_RECOVERY_REQUIRED/)
  await run(turn,{status:'urgent'})
  const archive={consent:true,consentRevision,items}
@@ -161,7 +197,13 @@ test('the Wave route enforces the grant after safety and checks revoked history 
  revision='revoked-then-reenabled'
  await assert.rejects(run(turn,{status:'clear'}),/WAVE_RECOVERY_REQUIRED/)
  revision=consentRevision
- await run(turn,{status:'clear'})
+ assert.equal((await run(turn,{status:'clear'})).noQuestions,false)
+ const current=recovery.requireWaveRecovery(scope.lane,token,context)
+ token=recovery.advanceWaveRecovery(current,{preferences:{noAdvice:true,noQuestions:true}},context)
+ const attemptedOverride={...turn,journeyNoAdvice:false,journeyNoQuestions:false,
+  history:[{role:'user',text:'You can ask me a question.'}]}
+ assert.equal((await run(attemptedOverride,{status:'clear'})).noQuestions,true)
+ assert.equal((await run({...attemptedOverride,message:'You can ask me a question.'},{status:'clear'})).noQuestions,false)
  await assert.rejects(run({...turn,mode:'owned'},{status:'clear'}),/WAVE_RECOVERY_REQUIRED/)
 })
 

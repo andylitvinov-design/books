@@ -316,7 +316,8 @@ if(!isolated){
         assert.equal(wave.requireWaveRecovery(lane,continued.proof,context).protocolId,scope.sessionId)
         assert.equal(continued.history.at(-1).text,pair.assistant)
         const goalCheckpoint={stage:4,topic:'money'}
-        const goalGrant={lane:'goal',protocolId:op(806),mode:'start',choiceAt:context.now,goalCheckpoint}
+        const preferences={noAdvice:true,noQuestions:true}
+        const goalGrant={lane:'goal',protocolId:op(806),mode:'start',choiceAt:context.now,goalCheckpoint,preferences}
         const goalTurn=op(807),goalPair={user:'This approach is manageable.',assistant:'What is the first action?'}
         const goalReceipt=wave.issueWaveArchiveReceipt(goalGrant,goalTurn,goalPair,context)
         await store.appendOwnChatHistory(config,actor,goalTurn,goalPair.user,goalPair.assistant,{waveReceipt:goalReceipt})
@@ -326,6 +327,7 @@ if(!isolated){
         assert.deepEqual(goalPreview.goalCheckpoint,goalCheckpoint)
         const goalResume=wave.confirmWaveRecovery(requestedGoal,goalArchive,'continue',goalPreview.challenge,context)
         assert.deepEqual(wave.requireWaveRecovery('goal',goalResume.proof,context).goalCheckpoint,goalCheckpoint)
+        assert.deepEqual(wave.requireWaveRecovery('goal',goalResume.proof,context).preferences,preferences)
         await store.setOwnChatHistoryConsent(config,actor,false)
         await store.setOwnChatHistoryConsent(config,actor,true)
         await assert.rejects(append(),{status:409})

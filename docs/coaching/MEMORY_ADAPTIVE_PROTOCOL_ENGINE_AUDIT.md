@@ -193,3 +193,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - The signed goal choice carries the current authored stage and its topic independently of the six-pair display window. Recognized replies from the goal route update that checkpoint and preserve the original authorization expiry. The opted-in archive encrypts the checkpoint with its verified pair.
 - Continue shows the recovered stage and outstanding question before restoring the same protocol. Later turns use that stage when recent text omits its original marker. An explicit stage selection still takes precedence. Restart clears the checkpoint, and a new goal menu clears a finished stage selection without dropping the private archive.
+
+### Retaining the client's advice and question boundaries
+
+- Signed-in Friend, support, consultation and goal conversations keep the explicit advice and question preferences in the same signed session state and encrypted Wave checkpoint. The currently verified human message may change these preferences. A browser flag or old turn within the transport's text window cannot erase a saved restriction.
+- Continue restores the preferences independently of the recovered text window. Restart begins without previous restrictions. Earlier archives can recover explicit preferences that still appear in their authorized reply pairs. Urgent safety handling remains ahead of this check.

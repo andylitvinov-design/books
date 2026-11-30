@@ -79,11 +79,17 @@ type WaveRecoveryAttempt={
 type WaveRecoveryPanel={
   attempt:WaveRecoveryAttempt;status:"loading"|"ready"|"confirming"|"error";
   challenge?:string;modes?:WaveRecoveryMode[];pendingQuestion?:string|null;stageLabel?:string|null;
+  preferences?:{noAdvice:boolean;noQuestions:boolean}|null;
 };
 const WAVE_RECOVERY_COPY={
  ru:{heading:"Перед началом разговора",loading:"Проверяем, где вы остановились…",missing:"Доступная история для этого разговора не найдена. Можно начать без неё.",start:"Начать без истории",continue:"Продолжить",restart:"Начать заново",cancel:"Отмена",retry:"Проверить снова",error:"Не удалось подтвердить вход в разговор."},
  en:{heading:"Before the conversation",loading:"Checking where you left off…",missing:"No saved history is available for this conversation. You can start without it.",start:"Start without history",continue:"Continue",restart:"Start over",cancel:"Cancel",retry:"Check again",error:"Could not confirm the start of the conversation."},
  es:{heading:"Antes de la conversación",loading:"Comprobando dónde lo dejaste…",missing:"No hay historial disponible para esta conversación. Puedes empezar sin él.",start:"Empezar sin historial",continue:"Continuar",restart:"Empezar de nuevo",cancel:"Cancelar",retry:"Comprobar de nuevo",error:"No se pudo confirmar el inicio de la conversación."},
+} as const;
+const WAVE_RECOVERY_BOUNDARIES={
+  ru:{noAdvice:"Без советов",noQuestions:"Без вопросов"},
+  en:{noAdvice:"No advice",noQuestions:"No questions"},
+  es:{noAdvice:"Sin consejos",noQuestions:"Sin preguntas"},
 } as const;
 
 async function waveRecoveryRequest(input:Record<string,string>){
@@ -668,7 +674,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       const stageLabel=attempt.lane==="goal"&&Number.isInteger(data.goalCheckpoint?.stage)?
         buildWaveGoalMenu(data.goalCheckpoint.topic,locale).stages[data.goalCheckpoint.stage-1]??null:null;
       setWaveRecovery({attempt,status:"ready",challenge:data.challenge,modes:data.modes,
-        pendingQuestion:typeof data.pendingQuestion==="string"?data.pendingQuestion:null,stageLabel});
+        pendingQuestion:typeof data.pendingQuestion==="string"?data.pendingQuestion:null,stageLabel,preferences:data.preferences});
     }).catch(()=>{
       if(waveRecoveryAttempt.current===attempt)setWaveRecovery({attempt,status:"error"});
     });
@@ -682,7 +688,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     setWaveRecovery({...current,status:"confirming"});
     try{
       const result=authenticated?await waveRecoveryRequest({action:"confirm-recovery",lane:attempt.lane,
-        sessionId:attempt.sessionId,mode:choice,challenge:challenge||""}):{proof:null,history:[]};
+        sessionId:attempt.sessionId,mode:choice,challenge:challenge||""}):{proof:null,history:[],preferences:null};
       if(waveRecoveryAttempt.current!==attempt)return;
       if((authenticated&&typeof result.proof!=="string")||!Array.isArray(result.history))throw Error("WAVE_RECOVERY_REQUIRED");
       waveActive.current={lane:attempt.lane,proof:result.proof};
@@ -692,7 +698,9 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       if(choice==="continue"){
         setMessages(result.history);setSupportSelection(null);
         setJourneyPath(attempt.lane==="friend"?null:attempt.lane);
-        setJourneyAction(null);journeyPrefsRef.current=waveDialoguePreferences(result.history);
+        setJourneyAction(null);
+        journeyPrefsRef.current=typeof result.preferences?.noAdvice==="boolean"&&typeof result.preferences?.noQuestions==="boolean"?
+          {noAdvice:result.preferences.noAdvice,noQuestions:result.preferences.noQuestions}:waveDialoguePreferences(result.history);
         setChoices([]);setJudgmentView(null);setStatus("");setSource("");setEntryOpen(false);
         followTail.current=true;setNewBelow(false);
       }else{
@@ -1821,7 +1829,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       const data=remote.result;
       if(abort.signal.aborted)return;
       if(typeof data?.reply!=="string"||!data.reply.trim())throw Error("EMPTY_AGENT_REPLY");
-      if(waveLane==="goal"&&waveProof&&waveActive.current?.proof===waveProof&&typeof data.waveRecoveryProof==="string"){
+      if(waveLane&&waveProof&&waveActive.current?.proof===waveProof&&typeof data.waveRecoveryProof==="string"){
         waveActive.current={lane:waveLane,proof:data.waveRecoveryProof};
       }
       if(stateTurn){
@@ -2564,6 +2572,9 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       </div>}
     </form>
   );
+  const boundaryLabels=WAVE_RECOVERY_BOUNDARIES[locale];
+  const recoveredBoundaries=(["noAdvice","noQuestions"] as const)
+    .filter(key=>waveRecovery?.preferences?.[key]===true).map(key=>boundaryLabels[key]);
   return <section className={styles.root} data-hh-agent-preview lang={locale} data-compact={compact||undefined}
     data-video-auth-status={compact?(authenticated?"authenticated":authStatus):undefined}
     data-page-help={pageHelp?"true":undefined} data-has-messages={Boolean(messages.length>0||homeHandoffPreview)||undefined}
@@ -2593,7 +2604,8 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
         {waveRecovery.modes.includes("start")&&<p>{WAVE_RECOVERY_COPY[locale].missing}</p>}
         {waveRecovery.stageLabel&&<p>{waveRecovery.stageLabel}</p>}
         {waveRecovery.pendingQuestion&&<p>{waveRecovery.pendingQuestion}</p>}
-        <CoachRecoveryActions locale={locale} facts={[]} pendingQuestion={waveRecovery.pendingQuestion}
+        {recoveredBoundaries.length>0&&<p>{recoveredBoundaries.join(" · ")}</p>}
+        <CoachRecoveryActions locale={locale} facts={recoveredBoundaries} pendingQuestion={waveRecovery.pendingQuestion}
           muted={!voiceEnabled} disabled={waveRecovery.status!=="ready"}
           choices={waveRecovery.modes.map(id=>({id,label:WAVE_RECOVERY_COPY[locale][id],className:undefined}))}
           onChoose={chooseWaveRecovery}/>
