@@ -241,3 +241,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - Chat with Ali and the conversational paths from the support quiz use the existing S00 choice after chat consent. The first exact opening question follows Start. Reopening the same entry preserves the current encrypted protocol until explicit Continue or Restart. A different quiz selection opens its own consent flow.
 - Ordinary replies, including catalogue and fallback replies, carry the current protocol ID in the existing encrypted history. Continue filters to that history, while Restart starts fresh. An expired or suspended protocol provides no transcript to the worker until the next choice. Voice withdrawal, end-chat and urgent help retain their paths while the offer is pending.
+
+### Telegram free diagnostic
+
+- Purpose-specific consent opens S00 before the first free diagnostic question. Continue restores the current draft, the authored question and any retry state. If a legacy draft reached review with missing required answers, Continue returns to the first missing required field. Restart replaces the interview draft and keeps the existing owner-notice deduplication.
+- Reopening a case in the drawing, questionnaire, review or submitted phase returns to the existing package flow. The recorded media and form receipts and consent to send stay attached to the same case. A stale chat choice cannot replace committed progress.

@@ -4,9 +4,10 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {threeJourneyOpening} from '../lib/holistic-support/three-journeys.mjs'
 import {readWaveGoalMenu} from '../lib/holistic-support/wave-goal-dialogue.mjs'
-import {v3Context} from '../lib/crm/telegram-ai-diagnostic-v3.mjs'
+import {v3Context,v3FreeDiagnosticStart} from '../lib/crm/telegram-ai-diagnostic-v3.mjs'
 import {SECRETARY_MODES} from '../lib/assist/secretary-modes.mjs'
 import {telegramSupportFirstQuestion} from '../lib/crm/telegram-support-quiz.mjs'
+import {aliFreeDiagnosticFirst,FREE_DIAGNOSTIC_MODE} from '../lib/assist/ali-free-diagnostic.mjs'
 import * as recovery from '../lib/crm/telegram-wave-recovery.mjs'
 
 const first='01000000-0000-4000-8000-000000000001'
@@ -16,6 +17,105 @@ const now=100000
 const tail=[{role:'assistant',text:threeJourneyOpening('therapy','en')}]
 const session={conversationKind:'general',turns:tail,pending:null,summary:null}
 const psychologist={mode:SECRETARY_MODES.PSYCHOLOGIST,intakeStage:'situation',intakeSlots:{},turns:[],pending:null,summary:null}
+const free={mode:FREE_DIAGNOSTIC_MODE,intakeStage:'goal',intakeSlots:{},turns:[],pending:null,summary:null,
+ verifiedTelegramUserId:'10001234'};
+
+test('free diagnostic S00 opens the questionnaire only after Start and can resume its exact draft progress',()=>{
+ const opening=recovery.telegramFreeWaveOffer(free,'en',now,'deadbeef')
+ assert.match(opening.text,/\/wave_start_deadbeef/)
+ assert.doesNotMatch(opening.text,new RegExp(aliFreeDiagnosticFirst('en').slice(0,18),'u'))
+ const waiting=v3Context({...free,waveOffer:opening.offer})
+ assert.equal(recovery.telegramFreeWaveNeeded(waiting,now),true)
+ const started=recovery.confirmTelegramWave(waiting,'/wave_start_deadbeef','en',now,first)
+ assert.equal(started.text,aliFreeDiagnosticFirst('en'))
+ assert.equal(started.context.waveJourney.protocolId,first)
+ assert.equal(recovery.telegramFreeWaveNeeded(v3Context(started.context),now),false)
+ const draft={...started.context,intakeStage:'ready',intakeSlots:{goal:'Private goal',challenge:'Private challenge'},
+  ownerNotices:{goal:36,challenge:37},freeRetryStage:'situation',
+  turns:[{role:'user',text:'Private goal and challenge'}]}
+ const offered=recovery.telegramFreeWaveOffer(draft,'en',now,'abcd0123')
+ assert.match(offered.text,/\/wave_continue_abcd0123/)
+ assert.match(offered.text,/\/wave_restart_abcd0123/)
+ assert.doesNotMatch(offered.text,/Private goal|Private challenge/)
+ const sealed=v3Context({...draft,waveOffer:offered.offer})
+ assert.equal(recovery.confirmTelegramWave(sealed,'/wave_continue_abcd0123','en',now+300000,next),null)
+ const kept=recovery.confirmTelegramWave(sealed,'/wave_continue_abcd0123','en',now,next)
+ assert.equal(kept.context.intakeStage,'situation')
+ assert.equal(kept.context.waveJourney.protocolId,first)
+ assert.deepEqual(kept.context.intakeSlots,draft.intakeSlots)
+ assert.equal(kept.context.freeRetryStage,'situation')
+ assert.equal(kept.context.verifiedTelegramUserId,free.verifiedTelegramUserId)
+ const reset=recovery.confirmTelegramWave(sealed,'/wave_restart_abcd0123','en',now,next)
+ assert.equal(reset.context.waveJourney.protocolId,next)
+ assert.equal(reset.context.intakeStage,'goal')
+ assert.deepEqual(reset.context.intakeSlots,{})
+ assert.deepEqual(reset.context.ownerNotices,draft.ownerNotices)
+ assert.doesNotMatch(JSON.stringify(reset.context.turns),/Private goal and challenge/)
+})
+
+test('free diagnostic restart cannot replace a linked case or any verified package phase',()=>{
+ const draft={...free,intakeSlots:{goal:'Current draft'},turns:[{role:'user',text:'Current draft'}]}
+ const offer=recovery.telegramFreeWaveOffer(draft,'en',now,'deadbeef').offer
+ for(const fields of [
+  {mediaStep:'drawing'},{mediaStep:'review',mediaReceipts:{drawing:{status:'skipped'}}},
+  {formReceipt:{status:'received',referenceCode:'HH-0123456789AB'}},
+  {linkedBusinessReference:'HH-0123456789AB'},{serviceRequest:'personal_review'},
+ ]){
+  const context={...draft,...fields,waveOffer:offer}
+  assert.equal(recovery.telegramFreeWaveNeeded(context,now),false)
+  assert.equal(v3Context(context).waveOffer,undefined)
+  assert.equal(recovery.confirmTelegramWave(context,'/wave_restart_deadbeef','en',now,next),null)
+ }
+})
+
+test('the free diagnostic transaction offers S00 only for the consented conversation before media',async()=>{
+ const source=readFileSync(new URL('../lib/crm/telegram-ai-diagnostic-v3-service.js',import.meta.url),'utf8')
+ const from=source.indexOf('    // S00 for the consented Telegram conversations.')
+ const to=source.indexOf('    // Booking remains',from)
+ const updates=[]
+ const context={
+  ctx:free,row:{stage:'interview',ai_consent_at:'consented'},current:{},serviceAllowed:true,chatAllowed:true,
+  event:{},action:null,raw:'Private first reply',lang:'en',canReply:true,updateId:42,nextCount:3,
+  db:{},keys:{business:'business',user:'user'},config:{},copy:{busy:'Busy'},chat:{},
+  generalReentry:false,psychologistReentry:false,freeReentry:false,Date:{now:()=>now},randomUUID:()=>first,today:()=>1,
+  SECRETARY_MODES,FREE_DIAGNOSTIC_MODE,telegramSupportFirstQuestion,voiceConsentValid:()=>false,
+  freePackageStatusIntent:()=>false,freeCoreAnswersReady:()=>false,...recovery,
+  updateRow:async(_db,_business,_user,_sql,args)=>updates.push(args),encryptContext:(_row,state)=>state,
+  v3ChatPreConsentSafetyReply:raw=>raw==='URGENT'?'Urgent reply':null,
+  v3ButtonsFor:(_locale,phase)=>[phase],response:(_event,_lang,text,buttons)=>({text,buttons}),
+ }
+ const run=runInNewContext('(async()=>{'+source.slice(from,to)+'\nreturn "existing route"})',context)
+ const offer=await run()
+ assert.match(offer.text,/\/wave_start_/)
+ const stored=updates.pop()[1]
+ assert.doesNotMatch(JSON.stringify(stored),/Private first reply/)
+ context.ctx=stored;
+ context.raw='URGENT';
+ assert.equal((await run()).text,'Urgent reply')
+ context.raw='/wave_start_'+stored.waveOffer.nonce;
+ const firstResponse=await run()
+ assert.equal(firstResponse.text,aliFreeDiagnosticFirst('en'))
+ assert.equal(firstResponse.buttons[0],'free_interview')
+ context.ctx={...updates.pop()[1],mediaStep:'drawing'}
+ context.freeReentry=true;
+ context.raw='/start hhreview_en';
+ assert.equal(v3FreeDiagnosticStart(context.raw).mode,FREE_DIAGNOSTIC_MODE)
+ assert.equal(await run(),'existing route')
+ const mediaFrom=source.indexOf('      const pack=freePackageCopy(lang);\n      const media=ctx.mediaStep;')
+ const mediaTo=source.indexOf("      if(media==='portrait'||media==='drawing')",mediaFrom)
+ const prompt=runInNewContext('(async()=>{'+source.slice(mediaFrom,mediaTo)+'})',{
+  ...context,freePackageCopy:()=>({drawing:'Existing drawing prompt'}),
+ })
+ const drawing=await prompt()
+ assert.equal(drawing.text,'Existing drawing prompt')
+ assert.equal(drawing.buttons[0],'free_drawing')
+ assert.equal(updates.pop().includes(context.ctx),false)
+ assert.equal(context.ctx.mediaStep,'drawing')
+ assert.match(source,/if\(entryStart&&!psychologistReentry&&!generalReentry&&!freeReentry\)/)
+ const consent=source.slice(source.indexOf('if(!agrees||!purposeReady)'),source.indexOf('// "Start booking" already expresses interest.'))
+ assert.match(consent,/telegramFreeWaveOffer\(ctx,/)
+ assert.doesNotMatch(consent,/aliFreeDiagnosticFirst/)
+})
 
 test('ordinary Telegram and quiz chat need S00 before starting and preserve only the selected protocol on resume',()=>{
  for(const supportSelection of [undefined,'10002']){
@@ -110,7 +210,7 @@ test('the Telegram chat transaction blocks a first reply and input collection un
  const consent=source.slice(source.indexOf('if(!agrees||!purposeReady)'),source.indexOf('// "Start booking" already expresses interest.'))
  assert.match(consent,/telegramGeneralWaveOffer\(ctx,/)
  assert.doesNotMatch(consent,/telegramSupportFirstQuestion/)
- const reentrySource=source.slice(source.indexOf('    const generalReentry='),source.indexOf('    if(entryStart&&!psychologistReentry&&!generalReentry)'))
+ const reentrySource=source.slice(source.indexOf('    const generalReentry='),source.indexOf('    const freeReentry='))
  const reentry=runInNewContext('(function(previousChat,supportChatStart,supportStart){'+reentrySource+'\nreturn generalReentry})',{})
  assert.equal(reentry({conversationKind:'general',supportSelection:'10002'},true,{selection:{digits:'10002'}}),true)
  assert.equal(reentry({conversationKind:'general',supportSelection:'10002'},true,{selection:{digits:'10012'}}),false)
@@ -211,7 +311,7 @@ test('the Telegram preliminary interview transaction gates questions, resume and
  context.ctx=updates.pop()[1]
  context.raw='/voice_off'
  assert.equal(await run(),'lawful normal flow')
- assert.match(source,/if\(entryStart&&!psychologistReentry&&!generalReentry\)/)
+ assert.match(source,/if\(entryStart&&!psychologistReentry&&!generalReentry&&!freeReentry\)/)
  assert.match(source,/psychStart&&active&&\['interview','review_confirm'\]\.includes\(row\.stage\)/)
  context.row={...context.row,stage:'review_confirm'}
  context.raw='/psychologist_en'
