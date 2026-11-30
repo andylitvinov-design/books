@@ -112,10 +112,6 @@ jobs:
               echo 'Production build still in progress; do not overlap builds.'
               exit 0
             fi
-            if printf '%s' "$response" | jq -e --arg sha "$head_sha" '[.deployments[] | (.readyState // .state) as $status | select(.meta.githubCommitSha == $sha and ($status == "READY" or $status == "BUILDING" or $status == "QUEUED" or $status == "INITIALIZING"))] | length > 0' >/dev/null; then
-              echo "Already deployed or in progress: $head_sha"
-              exit 0
-            fi
             # One NORMAL production request per UTC hour, across changing SHAs.
             # Fail closed on missing Vercel timestamps; emergency bypass is separate.
             hour_start_ms="$(( ($(date -u +%s) / 3600) * 3600000 ))"
@@ -123,12 +119,23 @@ jobs:
               echo 'Production already requested this UTC hour; defer pending changes to next eligible run.'
               exit 0
             fi
-          # Prove that the whole LIVE-to-HEAD delta is CI-only before skipping.
-          # Never use the last READY build alone: a rollback may serve an older SHA.
+          # A READY deployment may be unassigned or superseded by a rollback.
+          live_sha=''
           if alias_json="$(curl -fsS --max-time 8 -H "Authorization: Bearer $VERCEL_TOKEN" 'https://api.vercel.com/v13/deployments/holistichouse.vercel.app?teamId=team_OSf690d0nxRHWVMXCElA8i95')" &&
              live_record="$(jq -ce 'select(.readyState == "READY" and .target == "production" and (.alias | type == "array" and index("holistichouse.vercel.app") != null)) | {id, sha: .meta.githubCommitSha} | select((.id | test("^dpl_[A-Za-z0-9]+$")) and (.sha | test("^[a-f0-9]{40}$")))' <<< "$alias_json" 2>/dev/null)" &&
-             jq -e --argjson live "$live_record" '.deployments | any((.uid // .id) == $live.id and .target == "production" and (.readyState // .state) == "READY" and .meta.githubCommitSha == $live.sha)' <<< "$response" >/dev/null &&
-             live_sha="$(jq -er '.sha' <<< "$live_record")" &&
+             jq -e --argjson live "$live_record" '.deployments | any((.uid // .id) == $live.id and .target == "production" and (.readyState // .state) == "READY" and .meta.githubCommitSha == $live.sha)' <<< "$response" >/dev/null; then
+            live_sha="$(jq -er '.sha' <<< "$live_record")"
+          fi
+          if [[ "$live_sha" == "$head_sha" ]]; then
+            echo "Canonical production already serves $(jq -er '.id' <<< "$live_record") $head_sha"
+            exit 0
+          fi
+          if jq -e --arg sha "$head_sha" '.deployments | any(.target == "production" and (.readyState // .state) == "READY" and .meta.githubCommitSha == $sha)' <<< "$response" >/dev/null; then
+            echo "::error::Deployment history has a READY build for $head_sha, but canonical production could not be verified. No redeployment requested."
+            exit 1
+          fi
+          # Prove that the whole LIVE-to-HEAD delta is CI-only before skipping.
+          if [[ -n "$live_sha" ]] &&
              compare_json="$(curl -fsS --max-time 8 -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/andylitvinov-design/books/compare/$live_sha...$head_sha?per_page=100&page=1")" &&
              jq -e --arg live "$live_sha" --arg head "$head_sha" '
                .status == "ahead" and .behind_by == 0 and
