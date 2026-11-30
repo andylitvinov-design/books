@@ -76,8 +76,19 @@ test('a selected Telegram goal restores its authored stage and stays in the chos
  const ask=recovery.planTelegramWaveTurn(started.context,'Step 4','en',now+500,'10203040')
  assert.equal(ask.protocolId,first)
  assert.deepEqual(ask.journey.goalCheckpoint,{stage:4,topic:'money'})
- const saved=v3Context({...started.context,waveJourney:ask.journey})
+ const saved=v3Context({...started.context,waveJourney:ask.journey,turns:[...started.context.turns,
+  {role:'user',text:'Step 4',waveProtocolId:first},{role:'assistant',text:ask.text,waveProtocolId:first}]})
  assert.deepEqual(saved.waveJourney.goalCheckpoint,{stage:4,topic:'money'})
+ const message='My first step is to review my budget and my main obstacle is limited time.'
+ const answer=recovery.planTelegramWaveTurn(saved,message,'en',now+600,'10203040')
+ assert.doesNotMatch(answer.text,/\?/u)
+ assert.ok(answer.journey.goalCheckpoint.evidence)
+ const resumed=v3Context({...saved,waveJourney:answer.journey,turns:[...saved.turns,
+  {role:'user',text:message,waveProtocolId:first},{role:'assistant',text:answer.text,waveProtocolId:first}]})
+ assert.deepEqual(resumed.waveJourney.goalCheckpoint,answer.journey.goalCheckpoint)
+ const afterWindow=v3Context({...resumed,turns:[{role:'assistant',text:answer.text,waveProtocolId:first}]})
+ const obstacle=recovery.planTelegramWaveTurn(afterWindow,'Step 5','en',now+700,'10203040')
+ assert.match(obstacle.text,/when does this obstacle/i)
 })
 
 test('the existing Telegram worker handles urgent content before recovery inference and persists choices only in context',()=>{

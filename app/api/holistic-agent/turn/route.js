@@ -361,7 +361,7 @@ export async function POST(request) {
       }
       let archiveWave=archiveLane&&verifiedWave?.lane===archiveLane?verifiedWave:null;
       if(archiveWave?.lane==="goal"){
-        const goalCheckpoint=waveGoalCheckpointForReply({reply:data.reply,stage:data.journey?.stage,topic:archiveTopic},
+        const goalCheckpoint=waveGoalCheckpointForReply({reply:data.reply,stage:data.journey?.stage,topic:archiveTopic,message:body.message},
           archiveWave.goalCheckpoint,body.history);
         const questionSlot=waveGoalFollowupSlot(goalCheckpoint,data.reply,body.locale);
         archiveWave={...archiveWave,goalCheckpoint:rememberWaveGoalQuestion(goalCheckpoint,questionSlot)};

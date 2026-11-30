@@ -216,3 +216,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 - The worker uses the same S00 path after consented voice transcription. The choice itself uses a typed Telegram command. Public information and urgent help retain their independent routes. No live Telegram message was sent during verification.
 - The encrypted offer can hold the text that triggered S00. The bot replies to that text and records the pair in the chosen protocol after confirmation. Menu selections still open their authored menu. Expired offers cannot replay the text.
 - For voice, the held text is the existing transcription. Confirmation checks current voice consent, and turning voice off clears the held offer. This path makes no second transcription request.
+
+### Coverage from a Wave goal reply
+
+- One reply can supply a first action, obstacle, resource, progress signal or observed progress. Clearly identified self-reports mark the matching authored questions as covered. Questions about other aspects remain eligible. Conflicting or undecided statements leave their field open. Quoted speech and requests to repeat are excluded.
+- The web receipt and Telegram context carry the same coverage in the existing goal checkpoint. Continue restores it independently of the transcript window. Restart or changing the goal topic clears it. The checkpoint adds coverage indicators only. The original words stay in the existing private transcript.

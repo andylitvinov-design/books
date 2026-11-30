@@ -140,6 +140,9 @@ test('encrypted goal checkpoint is signed through archive and S00 without refres
  const receipt=recovery.issueWaveArchiveReceipt(grant,turnId,pair,auth)
  const wave=recovery.readWaveArchiveReceipt(receipt,turnId,pair,auth)
  assert.deepEqual(wave.goalCheckpoint,goalCheckpoint)
+ const legacyHex={...goalCheckpoint,asked:'e000000'}
+ const legacyReceipt=recovery.issueWaveArchiveReceipt({...grant,goalCheckpoint:legacyHex},turnId,pair,auth)
+ assert.deepEqual(recovery.readWaveArchiveReceipt(legacyReceipt,turnId,pair,auth).goalCheckpoint,legacyHex)
  const archive={consent:true,consentRevision,items:Array.from({length:8},(_,index)=>({...pair,user:'Response '+index,wave}))}
  const scope={lane,sessionId:randomUUID()}
  const prepared=recovery.prepareWaveRecovery(scope,archive,context)
@@ -157,6 +160,50 @@ test('encrypted goal checkpoint is signed through archive and S00 without refres
  assert.throws(()=>recovery.requireWaveRecovery(lane,advanced,{...context,now:context.now+2*60*60_000}),/WAVE_RECOVERY_REQUIRED/)
  const restarted=recovery.confirmWaveRecovery(scope,archive,'restart',prepared.challenge,context)
  assert.equal(recovery.requireWaveRecovery(lane,restarted.proof,context).goalCheckpoint,null)
+})
+
+test('one Wave reply covers several goal fields and resumes at an unanswered question',()=>{
+ const previous={stage:4,topic:'work'}
+ const message='My first step is to update my portfolio. My main obstacle is limited time. My support is my mentor.'
+ const reply=threeJourneyTurn({path:'goal',message,goalCheckpoint:previous}).reply
+ assert.match(reply,/smallest version/i)
+ const goalCheckpoint=waveGoalCheckpointForReply({reply,stage:4,message},previous,[])
+ assert.ok(goalCheckpoint.evidence)
+ assert.equal(goalCheckpoint.asked,undefined)
+ const turnId=randomUUID(),protocolId=randomUUID(),lane='goal'
+ const pair={user:message,assistant:reply},auth={...context,consentRevision}
+ const receipt=recovery.issueWaveArchiveReceipt({lane,protocolId,mode:'start',goalCheckpoint},turnId,pair,auth)
+ const wave=recovery.readWaveArchiveReceipt(receipt,turnId,pair,auth)
+ assert.deepEqual(wave.goalCheckpoint,goalCheckpoint)
+ const archive={consent:true,consentRevision,items:[{...pair,wave}]}
+ const scope={lane,sessionId:randomUUID()}
+ const prepared=recovery.prepareWaveRecovery(scope,archive,context)
+ const continued=recovery.confirmWaveRecovery(scope,archive,'continue',prepared.challenge,context)
+ const recovered=recovery.requireWaveRecovery(lane,continued.proof,context).goalCheckpoint
+ assert.deepEqual(recovered,goalCheckpoint)
+ const atStage=stage=>threeJourneyTurn({path:'goal',message:'I can tell you more.',goalCheckpoint:{...recovered,stage}}).reply
+ assert.match(atStage(3),/past experience/i)
+ assert.match(atStage(5),/when does this obstacle/i)
+ assert.equal(recovery.requireWaveRecovery(lane,recovery.confirmWaveRecovery(scope,archive,'restart',prepared.challenge,context).proof,context).goalCheckpoint,null)
+ assert.equal(waveGoalCheckpointForReply({reply,stage:4,topic:'money',message:'Step 4'},goalCheckpoint,[]).evidence,undefined)
+})
+
+test('Wave goal coverage accepts explicit self-report in RU and ES and withholds ambiguous fields',()=>{
+ const previous={stage:4,topic:'goals'}
+ const update=message=>waveGoalCheckpointForReply({reply:'I hear you.',stage:4,message},previous,[])
+ const russian=update('Мой первый шаг — обновить портфолио. Главное препятствие — нехватка времени.')
+ const spanish=update('Mi primer paso es actualizar mi portafolio. Mi principal obstáculo es la falta de tiempo.')
+ assert.ok(russian.evidence)
+ assert.equal(russian.evidence,spanish.evidence)
+ for(const message of [
+  'My first step is to update my portfolio. My first step is to call my mentor.',
+  'Is my first step to update my portfolio?',
+  'She said my first step is to update my portfolio.',
+  'My first step is not clear yet.',
+  '«Мой первый шаг — обновить портфолио».',
+ ])assert.equal(update(message).evidence,undefined,message)
+ assert.equal(waveGoalCheckpointForReply({reply:'I hear you.',stage:4,message:'My first step is undecided.'},
+  russian,[]).evidence,update('My main obstacle is limited time.').evidence)
 })
 
 test('actual route signs its goal response and persists the same checkpoint in the archive receipt',async()=>{
@@ -180,6 +227,15 @@ test('actual route signs its goal response and persists the same checkpoint in t
  assert.deepEqual(recovery.requireWaveRecovery('goal',output.waveRecoveryProof,context).goalCheckpoint,expected)
  const pair={user:body.message,assistant:output.reply}
  assert.deepEqual(recovery.readWaveArchiveReceipt(output.waveReceipt,turnId,pair,{...context,consentRevision}).goalCheckpoint,expected)
+ body.message='My first step is to compare my actual expenses. My main obstacle is irregular income.'
+ const typed=await run({reply:'What would the smallest version of that step be?',journey:{stage:4}},'goal',null)
+ const checkpoint=recovery.requireWaveRecovery('goal',typed.waveRecoveryProof,context).goalCheckpoint
+ assert.ok(checkpoint.evidence)
+ assert.equal(checkpoint.asked,'0004000')
+ assert.deepEqual(recovery.readWaveArchiveReceipt(typed.waveReceipt,turnId,
+  {user:body.message,assistant:typed.reply},{...context,consentRevision}).goalCheckpoint,checkpoint)
+ assert.throws(()=>recovery.requireWaveRecovery('goal',typed.waveRecoveryProof.replace('~v'+checkpoint.evidence,'~v31'),context),
+  /WAVE_RECOVERY_REQUIRED/)
  assert.equal((await run({reply:'Some other reply.'},'therapy',null)).waveReceipt,undefined)
 })
 
