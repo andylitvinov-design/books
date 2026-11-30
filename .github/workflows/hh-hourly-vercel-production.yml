@@ -134,6 +134,15 @@ jobs:
             echo "::error::Deployment history has a READY build for $head_sha, but canonical production could not be verified. No redeployment requested."
             exit 1
           fi
+          # Cadence alone must not turn a failed deployment into another metered
+          # request for identical source. Investigate the existing deployment.
+          if jq -e --arg sha "$head_sha" '.deployments | any(
+            .target == "production" and .meta.githubCommitSha == $sha and
+            ((.readyState // .state) as $state | $state == "ERROR" or $state == "CANCELED" or $state == "BLOCKED")
+          )' <<< "$response" >/dev/null; then
+            echo "::error::A previous production request for $head_sha failed and cannot be retried automatically."
+            exit 1
+          fi
           # Prove that the whole LIVE-to-HEAD delta is CI-only before skipping.
           if [[ -n "$live_sha" ]] &&
              compare_json="$(curl -fsS --max-time 8 -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/andylitvinov-design/books/compare/$live_sha...$head_sha?per_page=100&page=1")" &&
@@ -352,8 +361,8 @@ jobs:
               continue
             fi
             case "$state" in
-              CANCELED|ERROR)
-                echo "::error::Production $deployment_id ended in $state; next eligible publisher tick must re-evaluate HEAD and cadence."
+              CANCELED|ERROR|BLOCKED)
+                echo "::error::Production $deployment_id ended in $state; investigate this request before attempting the same SHA again."
                 exit 1 ;;
               READY)
                 if live="$(curl -fsS --max-time 15 -H "Authorization: Bearer $VERCEL_TOKEN" 'https://api.vercel.com/v13/deployments/holistichouse.vercel.app?teamId=team_OSf690d0nxRHWVMXCElA8i95')" &&

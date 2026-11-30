@@ -19,7 +19,7 @@ test('routine production releases skip any build already started in rolling 90 m
   assert.match(workflow,/concurrency:[\s\S]*cancel-in-progress: false/)
 })
 
-test('a previously READY production SHA is only reported live when the canonical alias serves it', async () => {
+async function publisherGateFixture(){
   const {spawnSync} = await import('node:child_process')
   const sha = '0123456789012345678901234567890123456789'
   const otherSha = '1'.repeat(40)
@@ -45,7 +45,7 @@ test('a previously READY production SHA is only reported live when the canonical
       esac
     }
   `
-  const run = aliasRecord => spawnSync('bash', ['-c', mock + gate], {
+  const run = (aliasRecord,deployments=[{...ready,created:1799990000000}],inputs={}) => spawnSync('bash', ['-c', mock + gate], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -55,11 +55,17 @@ test('a previously READY production SHA is only reported live when the canonical
       VERCEL_TOKEN: 'test-only',
       EMERGENCY: 'false',
       PREBUILT_TEST: 'false',
-      HISTORY: JSON.stringify({deployments: [{...ready, created: 1799990000000}]}),
+      HISTORY: JSON.stringify({deployments}),
+      ...inputs,
       ALIAS_RECORD: aliasRecord ? JSON.stringify(aliasRecord) : '',
     },
   })
 
+  return {sha,otherSha,domain,ready,run}
+}
+
+test('a previously READY production SHA is only reported live when the canonical alias serves it', async () => {
+  const {otherSha,domain,ready,run}=await publisherGateFixture()
   for (const aliasRecord of [
     {...ready, id: 'dpl_Older', meta: {githubCommitSha: otherSha}, alias: [domain]},
     {...ready, id: 'dpl_Unlisted', alias: [domain]},
@@ -74,6 +80,26 @@ test('a previously READY production SHA is only reported live when the canonical
   const live = run({...ready, alias: [domain]})
   assert.equal(live.status, 0, live.stderr)
   assert.match(live.stdout, /Canonical production already serves dpl_Expected/)
+})
+
+test('a recorded failed production request cannot automatically bill the same source again',async()=>{
+  const {sha,otherSha,ready,run}=await publisherGateFixture()
+  const canceled={...ready,readyState:undefined,state:'CANCELED',created:1799990000000}
+  const failed={...canceled,state:undefined,readyState:'ERROR'}
+  for(const prior of [canceled,failed,{...canceled,state:'BLOCKED'}]){
+    const result=run(null,[prior])
+    assert.equal(result.status,1,result.stdout+result.stderr)
+    assert.match(result.stdout,/previous production request for .* cannot be retried automatically/)
+    assert.ok(result.stdout.includes(sha))
+  }
+  for(const prior of [{...canceled,target:'preview'},{...failed,meta:{githubCommitSha:otherSha}}]){
+    const result=run(null,[prior])
+    assert.equal(result.status,0,result.stdout+result.stderr)
+  }
+  for(const inputs of [{EMERGENCY:'true'},{PREBUILT_TEST:'true'}]){
+    const result=run(null,[canceled],inputs)
+    assert.equal(result.status,0,result.stdout+result.stderr)
+  }
 })
 
 test('daytime emergency Deploy Now and guarded cleanup remain available',()=>{
