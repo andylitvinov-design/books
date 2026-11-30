@@ -2,18 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {runAntiStressMiniSyntheticDuplex, runAntiStressMiniSyntheticLive, runAntiStressMiniSyntheticSession} from '../lib/coaching/anti-stress-mini-free-live.mjs'
-import {normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
+import {geminiFreeLiveConfig, normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
 
 const key = 'AIza' + 'fixture'.repeat(5)
 const env = {
   HH_MY_COACH_ANTI_STRESS_MINI_SYNTHETIC_ENABLED: 'true',
-  HH_MY_COACH_GEMINI_FREE_ENABLED: 'true',
-  HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED: 'true',
-  HH_MY_COACH_GEMINI_FREE_DATA_APPROVED: 'true',
-  HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED: 'true',
-  HH_COACHING_BRAIN_ENABLED: 'true',
-  HH_COACHING_LIVE_VOICE_ENABLED: 'true',
-  HH_COACHING_LIVE_VOICE_APPROVED: 'true',
   HH_GEMINI_FREE_API_KEY: key,
   HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_ID: 'synthetic-qa-0123',
   HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_NUMBER: '12345678901',
@@ -116,6 +109,7 @@ function harness({parent = project + '/locations/global', billingEnabled = false
 }
 
 test('only the verified unbilled key and locked Free Live model can render an authored Spanish Mini line', async () => {
+  assert.equal(geminiFreeLiveConfig(env), null)
   const frames = []
   const {trial, calls} = harness({onConnect: frame => frames.push(frame)})
   const result = await trial()
@@ -137,9 +131,11 @@ test('billing enabled, a linked account or a different key project prevent any G
   }
 })
 
-test('extra inputs, missing approvals, paid-key reuse and restricted region are rejected before external requests', async () => {
+test('extra inputs, disabled synthetic trials, paid-key reuse and restricted regions make no external requests', async () => {
   const {trial, calls} = harness()
   await assert.rejects(trial({env: {...env, HH_GEMINI_API_KEY: key}}), /MINI_FREE_TRIAL_UNAVAILABLE/)
+  await assert.rejects(trial({env: {...env, HH_GEMINI_PAID_API_KEY: key}}), /MINI_FREE_TRIAL_UNAVAILABLE/)
+  await assert.rejects(trial({env: {...env, HH_MY_COACH_ANTI_STRESS_MINI_SYNTHETIC_ENABLED: 'false'}}), /MINI_FREE_TRIAL_UNAVAILABLE/)
   await assert.rejects(trial({env: {}}), /MINI_FREE_TRIAL_UNAVAILABLE/)
   for (const input of [{...selection, country: 'GB'}, {...selection, text: 'Any caller-supplied text'}]) {
     await assert.rejects(runAntiStressMiniSyntheticLive(input, {env}), /MINI_FREE_TRIAL_UNAVAILABLE/)
@@ -164,7 +160,8 @@ test('all six synthetic stages retain the first deadline and resume the precedin
   const frames = []
   const {options, calls} = harness({onConnect: frame => { if (frame.setup) frames.push(frame.setup) }})
   let now = 4000
-  const {stageId, ...session} = selection
+  const {country, locale, personaId} = selection
+  const session = {country, locale, personaId}
   const result = await runAntiStressMiniSyntheticSession(session, {...options, now: () => now, wait: async ms => { now += ms }})
   assert.deepEqual(result.stages.map(stage => stage.stageId), ['contact', 'state', 'need', 'resource', 'ground', 'integration'])
   assert.deepEqual(result.stages.map(stage => stage.remainingMs), [180000, 160000, 135000, 110000, 75000, 30000])
@@ -178,7 +175,8 @@ test('all six synthetic stages retain the first deadline and resume the precedin
 test('a delayed reconnect after the first deadline cannot open another socket', async () => {
   const {options, calls} = harness()
   let now = 4000
-  const {stageId, ...session} = selection
+  const {country, locale, personaId} = selection
+  const session = {country, locale, personaId}
   await assert.rejects(runAntiStressMiniSyntheticSession(session, {...options, now: () => now,
     wait: async () => { now += 180001 }}), /MINI_FREE_TRIAL_EXPIRED/)
   assert.equal(calls.filter(call => call === 'websocket').length, 1)
