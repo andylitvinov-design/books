@@ -116,6 +116,7 @@ type AgentReply = { judgment?:JudgmentView|null;status:string;reply:string;model
   suggestions:{id:string;kind:string;title:string;href:string}[];decision:AgentDecision;
   browserModelAllowed:boolean; usedSavedTestEvidence?:boolean; usedSavedVideoHistory?:boolean;
   nativeSession?:{id:string;revision:number};
+  waveReceipt?:string;
   journey?:{path:JourneyPath|null;stage:number|null;action:string|null} };
 
 function recommendationPortrait(item:AgentReply["suggestions"][number]):string {
@@ -1686,7 +1687,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     })),abort=new AbortController();
     // First-party goal/support navigation is deterministic for guests and signed-in users.
     // Explicit private interview, media, booking, protected replies and signed choices retain precedence.
-    const goalNavigation=judgmentChoice===null&&!requiresProtectedReply(text,turnLocale)
+    const goalNavigation=judgmentChoice===null&&waveActive.current?.lane!=="friend"&&!requiresProtectedReply(text,turnLocale)
       ?waveDialogueEntryTurn({message:text,locale:turnLocale,history:prior,
         path:!leaveSupport?(journeyPath||(supportSelection?.mode==="talk"?"therapy":null)):null,
         preferenceNoAdvice:journeyPrefsRef.current.noAdvice,
@@ -1706,7 +1707,8 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       if(authenticated)void privateTranscript.savePair(text,goalNavigation.reply);
       return;
     }
-    const waveLane=!leaveSupport?(supportSelection?.mode==="talk"?"friend":journeyPath):null;
+    const inFriend=supportSelection?.mode==="talk"||waveActive.current?.lane==="friend";
+    const waveLane=!leaveSupport?(inFriend?"friend":journeyPath):null;
     if(waveLane&&waveActive.current?.lane!==waveLane&&!requiresProtectedReply(text,turnLocale)){
       openWaveRecovery(waveLane,()=>{
         if(waveLane!=="friend")applyJourneyOpening(waveLane,threeJourneyLabel(waveLane,turnLocale),turnLocale);
@@ -1748,9 +1750,10 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     controller.current=abort;setBusy(true);setStatus("");setChoices([]);setDraft("");
     setMessages(prev=>[...prev,{role:"user" as const,text}]);
     try {
-      const stateTurn=authenticated&&mode==="rules"&&supportSelection?.mode!=="talk"&&turnLocale!=="es"&&typeof crypto.randomUUID==="function"
+      const stateTurn=authenticated&&mode==="rules"&&!inFriend&&turnLocale!=="es"&&typeof crypto.randomUUID==="function"
         ?newNativeSessionTurn(nativeSession.current,crypto.randomUUID()):null;
       if(!stateTurn)nativeSession.current=null;
+      const waveTurnId=waveProof&&privateTranscript.enabled&&privateTranscript.consent?crypto.randomUUID():null;
       const payload={locale:turnLocale,message:text,mode,history:prior,
           journeyPath:!leaveSupport?journeyPath:null,
           journeyNoAdvice:journeyPath?journeyPrefsRef.current.noAdvice:false,
@@ -1760,8 +1763,8 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
           selectedGoal:!leaveSupport&&supportSelection?.mode==="coach"
             ?({stress:"energy",relationships:"relationships",money:"money",business:"goals"} as const)[supportSelection.category]
             :null,
-          companionMode:!leaveSupport&&supportSelection?.mode==="talk"&&mode==="rules"?"friend":null,
-          companionTone:!leaveSupport&&supportSelection?.mode==="talk"&&mode==="rules"?friendTone:null,
+          companionMode:waveLane==="friend"&&mode==="rules"?"friend":null,
+          companionTone:waveLane==="friend"&&mode==="rules"?friendTone:null,
           ownedInferenceConsent:mode==="owned"&&agree,
           chosenAxes:axisRef?[axisRef]:[],
           preferredFormat:format||null,
@@ -1771,6 +1774,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
           judgmentContext:judgmentView?.token||null,
           judgmentChoice,
           ...(stateTurn?{nativeSession:stateTurn}:{}),
+          ...(waveTurnId?{waveTurnId}:{}),
           feedback:{dismissedIds,completedIds}};
       const sendAgentTurn=async (body:typeof payload)=>{
         // Cover BOTH response headers and a stalled JSON body. Manual Stop
@@ -1858,7 +1862,11 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       }
       const verifiedGemini=data.modelUsed===true&&used==="gemini-free-public";
       setMessages(prev=>[...prev,{role:"assistant" as const,text:reply,...(verifiedGemini?{provider:"gemini-free" as const}:{})}].slice(-30));
-      if(authenticated)void privateTranscript.savePair(text,reply);
+      if(authenticated){
+        if(waveTurnId&&typeof data.waveReceipt==="string"){
+          void privateTranscript.savePair(text,reply,{turnId:waveTurnId,receipt:data.waveReceipt});
+        }else if(!waveLane)void privateTranscript.savePair(text,reply);
+      }
       // Social replies are already AI-labelled: omit the mechanical
       // "source: algorithm" footer only for this small-talk subset.
       const socialRule=used==="rules"?ruleConversationReply({message:text,locale:turnLocale,history:prior}):null;

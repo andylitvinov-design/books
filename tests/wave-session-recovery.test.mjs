@@ -14,6 +14,37 @@ const pair={user:'I chose support',assistant:threeJourneyOpening('therapy','en')
 const items=[unrelated,pair]
 const consentRevision='archive-granted'
 
+test('verified Friend turns restore the same protocol across reloads and exclude other sessions',()=>{
+ const lane='friend',protocolId=randomUUID(),olderProtocolId=randomUUID(),turnId=randomUUID()
+ const recoveryContext={...context,consentRevision}
+ const friend={user:'I moved yesterday.',assistant:'What feels different today?'}
+ const attr={lane,protocolId,mode:'start'}
+ const issue=options=>recovery.issueWaveArchiveReceipt(attr,turnId,friend,options)
+ const receipt=issue(recoveryContext)
+ const metadata=recovery.readWaveArchiveReceipt(receipt,turnId,friend,recoveryContext)
+ assert.deepEqual(metadata,{...attr,choiceAt:context.now})
+ for(const attempt of [
+  [randomUUID(),friend,recoveryContext],
+  [turnId,{...friend,user:'Changed the message.'},recoveryContext],
+  [turnId,friend,{...recoveryContext,consentRevision:'renewed'}],
+  [turnId,friend,{...recoveryContext,actor:{...context.actor,id:'other'}}],
+ ])assert.throws(()=>recovery.readWaveArchiveReceipt(receipt,...attempt),/WAVE_RECOVERY_REQUIRED/)
+ const previous={user:'First reply',assistant:'I hear you.',wave:metadata}
+ const archive={consent:true,consentRevision,items:[
+  {...unrelated,wave:{...metadata,protocolId:olderProtocolId}},previous,{...friend,wave:metadata},pair,
+ ]}
+ const request={lane,sessionId:randomUUID()}
+ const prepared=recovery.prepareWaveRecovery(request,archive,context)
+ assert.deepEqual(prepared.modes,['continue','restart'])
+ assert.equal(prepared.pendingQuestion,friend.assistant)
+ const continued=recovery.confirmWaveRecovery(request,archive,'continue',prepared.challenge,context)
+ assert.equal(recovery.requireWaveRecovery(lane,continued.proof,context).protocolId,protocolId)
+ assert.deepEqual(continued.history.map(row=>row.text),[previous.user,previous.assistant,friend.user,friend.assistant])
+ const restarted=recovery.confirmWaveRecovery(request,archive,'restart',prepared.challenge,context)
+ assert.equal(recovery.requireWaveRecovery(lane,restarted.proof,context).protocolId,request.sessionId)
+ assert.deepEqual(restarted.history,[])
+})
+
 test('Wave S00 can continue only the matching consented journey and does not expose other history',()=>{
  const archive={consent:true,consentRevision,items}
  const prepared=recovery.prepareWaveRecovery(scope,archive,context)
@@ -104,4 +135,12 @@ test('the actual Wave client keeps first substantive output behind an explicit r
  assert.equal(events.length,4)
  await client.chooseWaveRecovery('start')
  assert.deepEqual(events.slice(4),[['history',0],['guest reply']])
+})
+
+test('a continued Friend session keeps the same scoped transport and saves only verified pairs',()=>{
+ const source=readFileSync(new URL('../components/holistic-agent-chat.tsx',import.meta.url),'utf8')
+ assert.match(source,/const inFriend=supportSelection\?\.mode==="talk"\|\|waveActive\.current\?\.lane==="friend"/)
+ assert.match(source,/const goalNavigation=judgmentChoice===null&&waveActive\.current\?\.lane!=="friend"/)
+ assert.match(source,/companionMode:waveLane==="friend"&&mode==="rules"\?"friend":null/)
+ assert.match(source,/privateTranscript\.savePair\(text,reply,\{turnId:waveTurnId,receipt:data\.waveReceipt\}\)/)
 })

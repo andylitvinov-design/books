@@ -280,6 +280,46 @@ if(!isolated){
         const {verifyAcquaintance}=await import('./helpers/acquaintance-postgres.mjs')
         await verifyAcquaintance(child,db,url)
       })
+      await t.test('a verified Wave checkpoint is encrypted, exact, and resumable only by its owner', async () => {
+        await db.query("do $$ begin if not exists(select 1 from pg_roles where rolname='hh_crm_backend') then create role hh_crm_backend nologin; end if; end $$")
+        await db.query(await readFile(new URL('../supabase/migrations/20261107075500_hh_agent_chat_history_opt_in_v1.sql',import.meta.url),'utf8'))
+        const store=await import('../lib/holistic-support/agent-chat-history-store.js')
+        const wave=await import('../lib/holistic-support/wave-session-recovery.mjs')
+        const config={databaseUrl:url,test:true,encryptionKey:randomBytes(32),encryptionKeyId:'synthetic'}
+        const actor={id:A,claims:{sub:A,session_id:op(801)}}
+        const other={id:B,claims:{sub:B,session_id:op(802)}}
+        await store.setOwnChatHistoryConsent(config,actor,true)
+        await store.setOwnChatHistoryConsent(config,other,true)
+        const pair={user:'Synthetic private statement.',assistant:'What feels different today?'}
+        const lane='friend',scope={lane,sessionId:op(803)},turnId=op(804)
+        const consentRevision=await store.readOwnChatHistoryConsentRevision(config,actor)
+        const context={key:config.encryptionKey,actor,now:Date.now(),consentRevision}
+        const permission=wave.prepareWaveRecovery(scope,{consent:true,consentRevision,items:[]},context)
+        const start=wave.confirmWaveRecovery(scope,{consent:true,consentRevision,items:[]},'start',permission.challenge,context)
+        const grant=wave.requireWaveRecovery(lane,start.proof,context)
+        const options={waveReceipt:wave.issueWaveArchiveReceipt(grant,turnId,pair,context)}
+        const append=(owner=actor,answer=pair.assistant)=>store.appendOwnChatHistory(config,owner,turnId,pair.user,answer,options)
+        await assert.rejects(append(other),{status:409})
+        await assert.rejects(append(actor,'Changed answer'),{status:409})
+        await append()
+        await append()
+        const latest=await store.readOwnChatHistory(config,actor,{includeConsentRevision:true})
+        assert.equal(latest.items.length,1)
+        assert.deepEqual(latest.items[0].wave,{lane,protocolId:scope.sessionId,mode:'start',choiceAt:context.now})
+        assert.equal((await store.readOwnChatHistory(config,actor)).items[0].wave,undefined)
+        assert.deepEqual((await store.readOwnChatHistory(config,other)).items,[])
+        const ciphertext=(await db.query('select payload_ciphertext from app_private.agent_chat_history_pairs where account_id=$1',[A])).rows[0].payload_ciphertext
+        assert.ok(!ciphertext.includes(pair.user)&&!ciphertext.includes(scope.sessionId))
+        const reloadScope={lane,sessionId:op(805)}
+        const reloaded=wave.prepareWaveRecovery(reloadScope,latest,context)
+        const continued=wave.confirmWaveRecovery(reloadScope,latest,'continue',reloaded.challenge,context)
+        assert.equal(wave.requireWaveRecovery(lane,continued.proof,context).protocolId,scope.sessionId)
+        assert.equal(continued.history.at(-1).text,pair.assistant)
+        await store.setOwnChatHistoryConsent(config,actor,false)
+        await store.setOwnChatHistoryConsent(config,actor,true)
+        await assert.rejects(append(),{status:409})
+        assert.deepEqual((await store.readOwnChatHistory(config,actor)).items,[])
+      })
     }finally { await db.end() }
   })
 }

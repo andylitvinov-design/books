@@ -19,8 +19,9 @@ import { ruleConversationReply } from "@/lib/holistic-support/rule-conversation.
 import {isChatModelStatusQuestion,chatModelStatusReply} from "@/lib/holistic-support/chat-model-status.mjs";
 import { friendConversationReply } from "@/lib/holistic-support/friend-mind.mjs";
 import {waveDialogueEntryTurn} from "@/lib/holistic-support/wave-dialogue-entry.mjs";
-import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp} from "@/lib/holistic-support/wave-session-recovery.mjs";
+import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp,issueWaveArchiveReceipt} from "@/lib/holistic-support/wave-session-recovery.mjs";
 import {readOwnChatHistory,readOwnChatHistoryConsentRevision} from "@/lib/holistic-support/agent-chat-history-store.js";
+import {validateChatPair,validChatTurnId} from "@/lib/holistic-support/agent-chat-history-policy.mjs";
 import { threeJourneyTurn } from "@/lib/holistic-support/three-journeys.mjs";
 import { progressConversationTurn,progressDialogueReply } from "@/lib/holistic-support/dialogue-progression.mjs";
 import { nativeSecretaryTurn } from "@/lib/holistic-support/native-secretary.mjs";
@@ -129,7 +130,7 @@ function validNativeSession(value) {
 function inputOf(body) {
   onlyKeys(body,["locale","message","history","mode","ownedInferenceConsent","selectedGoal",
     "chosenAxes","usePrivateProfile","usePrivateHistory","preferredFormat","feedback","useAgentMemory",
-    "judgmentContext","judgmentChoice","nativeSession","companionMode","companionTone","journeyPath","journeyNoAdvice","journeyNoQuestions"]);
+    "judgmentContext","judgmentChoice","nativeSession","companionMode","companionTone","journeyPath","journeyNoAdvice","journeyNoQuestions","waveTurnId"]);
   if (!LOCALES.has(body.locale) || typeof body.message !== "string" ||
     !body.message.trim() || body.message.length > 3000 ||
     !MODES.has(body.mode) || typeof body.ownedInferenceConsent !== "boolean" ||
@@ -150,6 +151,7 @@ function inputOf(body) {
     (body.companionTone !== undefined && body.companionTone !== null &&
       (!["friendly","confiding","tender"].includes(body.companionTone) || body.companionMode !== "friend")) ||
     (body.nativeSession !== undefined && body.nativeSession !== null && !validNativeSession(body.nativeSession)) ||
+    (body.waveTurnId !== undefined && !validChatTurnId(body.waveTurnId)) ||
     (body.judgmentContext !== undefined && body.judgmentContext !== null &&
       (typeof body.judgmentContext !== "string" || body.judgmentContext.length > 1600 ||
         !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(body.judgmentContext))) ||
@@ -245,12 +247,14 @@ export async function POST(request) {
       preflight(turn.text,body.locale).status!=="clear");
     if (recentUnsafe && safety.status==="clear") safety.status="human_review";
     const recoveryLane=body.companionMode??body.journeyPath;
+    let verifiedWave=null;
     async function assertWaveRecovery(lane){
       try{
         const grant=requireWaveRecovery(lane,request.headers.get("x-hh-wave-recovery"),recoveryContext);
         if(grant.mode==="continue"&&(process.env.HH_AGENT_CHAT_HISTORY_ENABLED!=="true"||
            waveHistoryConsentStamp(await readOwnChatHistoryConsentRevision(config,actor))!==grant.stamp))
           throw Error("WAVE_RECOVERY_REQUIRED");
+        verifiedWave=grant;
       }catch{throw new AppError("WAVE_RECOVERY_REQUIRED",409);}
     }
     if(safety.status==="clear"&&recoveryLane){
@@ -304,7 +308,7 @@ export async function POST(request) {
     // Wave Magic Director shares modes and empathy after host authentication/safety.
     const wavePlan=planWaveMagicTurn({message:body.message,locale:body.locale,
       history:body.history,selectedGoal:body.selectedGoal,safety,channel:"web"});
-    const finish=async (data,{pendingAdviceConfirmation=false}={})=>{
+    const finish=async (data,{pendingAdviceConfirmation=false,archiveLane=null}={})=>{
       // Exposes only phase and explicit-evidence flags, never a client transcript.
       if(dialogueDirector&&data?.status!=="safety_handoff")
         data={...data,dialogueDirector:publicDialogueDirectorState(dialogueDirector)};
@@ -346,6 +350,16 @@ export async function POST(request) {
             decision:{status:'clarify',message:reply,question:null,suggestions:[]}};
         }
         data={...data,nativeSession:{id:nativeFrame.id,revision:outcome.state.revision}};
+      }
+      if(archiveLane&&verifiedWave?.lane===archiveLane&&body.waveTurnId&&
+         process.env.HH_AGENT_CHAT_HISTORY_ENABLED==="true"){
+        const pair=validateChatPair(body.message,data.reply);
+        if(pair)try{
+          const consentRevision=await readOwnChatHistoryConsentRevision(config,actor);
+          if(consentRevision&&(!verifiedWave.stamp||waveHistoryConsentStamp(consentRevision)===verifiedWave.stamp))
+            data={...data,waveReceipt:issueWaveArchiveReceipt(verifiedWave,body.waveTurnId,pair,
+              {...recoveryContext,consentRevision,now:Date.now()})};
+        }catch{/* The account history can be unavailable while rules dialogue remains usable. */}
       }
       return auth.apply(NextResponse.json(data,{headers:PRIVATE_HEADERS}));
     };
@@ -497,7 +511,7 @@ export async function POST(request) {
       journey:{path:entryNavigation.path,stage:entryNavigation.stage??null,action:entryNavigation.action??null},
       suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,browserModelAllowed:false,
       decision:{status:"clarify",message:entryNavigation.reply,question:null,suggestions:[]},
-    });
+    },{archiveLane:entryNavigation.path});
     const scopedJourney=body.mode==="rules" && body.journeyPath &&
       safety.status==="clear" && !recentUnsafe && !judgmentPriority &&
       body.judgmentContext==null && body.judgmentChoice==null &&
@@ -517,7 +531,7 @@ export async function POST(request) {
       suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,
       browserModelAllowed:false,
       decision:{status:"clarify",message:scopedJourney.reply,question:null,suggestions:[]},
-    });
+    },{archiveLane:body.journeyPath});
     // Friend Mind is a selected conversational tone, not an authorization.
     // All origin, account, rate, safety and signed-choice checks precede it.
     // Do not read private memory, enter a service funnel, or bypass a real task.
@@ -535,7 +549,7 @@ export async function POST(request) {
       suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,
       browserModelAllowed:false,
       decision:{status:"clarify",message:friendTurn.reply,question:null,suggestions:[]},
-    });
+    },{archiveLane:"friend"});
     // Preserve the production complaint path after the same safety and consent
     // gates, while committing any verified state through the common finish path.
     const complaint=safety.status==="clear"&&!recentUnsafe &&
