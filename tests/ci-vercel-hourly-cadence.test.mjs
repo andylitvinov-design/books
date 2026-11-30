@@ -15,8 +15,91 @@ test('routine production releases skip any build already started in rolling 90 m
   assert.match(workflow,/\.created \/\/ \.createdAt \/\/ 0/)
   assert.match(workflow,/\.target == "production"/)
   assert.match(workflow,/Production deployment created within the last 90 minutes/)
-  assert.match(workflow,/Already deployed or in progress:/)
+  assert.match(workflow,/Production build still in progress/)
   assert.match(workflow,/concurrency:[\s\S]*cancel-in-progress: false/)
+})
+
+async function publisherGateFixture(){
+  const {spawnSync} = await import('node:child_process')
+  const sha = '0123456789012345678901234567890123456789'
+  const otherSha = '1'.repeat(40)
+  const domain = 'holistichouse.vercel.app'
+  const ready = {id: 'dpl_Expected', target: 'production', readyState: 'READY', meta: {githubCommitSha: sha}}
+  const gate = workflow.match(/id: gate\n[\s\S]*?        run: \|\n([\s\S]*?)\n      # The pilot/)[1]
+  const mock = `
+    date() {
+      case "$*" in
+        '+%H%M') printf '1200\\n';;
+        '-u +%s') printf '1800000000\\n';;
+        *) return 99;;
+      esac
+    }
+    git() { printf '%s\\trefs/heads/codex/public-book-library\\n' "$EXPECTED"; }
+    curl() {
+      case "$*" in
+        *'/v6/deployments?'*) printf '%s\\n' "$HISTORY";;
+        *'/v13/deployments/holistichouse.vercel.app?'*)
+          [[ -n "$ALIAS_RECORD" ]] || return 22
+          printf '%s\\n' "$ALIAS_RECORD";;
+        *) return 99;;
+      esac
+    }
+  `
+  const run = (aliasRecord,deployments=[{...ready,created:1799990000000}],inputs={}) => spawnSync('bash', ['-c', mock + gate], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      EXPECTED: sha,
+      GITHUB_OUTPUT: '/dev/null',
+      GITHUB_TOKEN: 'test-only',
+      VERCEL_TOKEN: 'test-only',
+      EMERGENCY: 'false',
+      PREBUILT_TEST: 'false',
+      HISTORY: JSON.stringify({deployments}),
+      ...inputs,
+      ALIAS_RECORD: aliasRecord ? JSON.stringify(aliasRecord) : '',
+    },
+  })
+
+  return {sha,otherSha,domain,ready,run}
+}
+
+test('a previously READY production SHA is only reported live when the canonical alias serves it', async () => {
+  const {otherSha,domain,ready,run}=await publisherGateFixture()
+  for (const aliasRecord of [
+    {...ready, id: 'dpl_Older', meta: {githubCommitSha: otherSha}, alias: [domain]},
+    {...ready, id: 'dpl_Unlisted', alias: [domain]},
+    {...ready, alias: ['preview.example']},
+    null,
+  ]) {
+    const mismatch = run(aliasRecord)
+    assert.equal(mismatch.status, 1, mismatch.stdout + mismatch.stderr)
+    assert.match(mismatch.stdout, /canonical production could not be verified/)
+  }
+
+  const live = run({...ready, alias: [domain]})
+  assert.equal(live.status, 0, live.stderr)
+  assert.match(live.stdout, /Canonical production already serves dpl_Expected/)
+})
+
+test('a recorded failed production request cannot automatically bill the same source again',async()=>{
+  const {sha,otherSha,ready,run}=await publisherGateFixture()
+  const canceled={...ready,readyState:undefined,state:'CANCELED',created:1799990000000}
+  const failed={...canceled,state:undefined,readyState:'ERROR'}
+  for(const prior of [canceled,failed,{...canceled,state:'BLOCKED'}]){
+    const result=run(null,[prior])
+    assert.equal(result.status,1,result.stdout+result.stderr)
+    assert.match(result.stdout,/previous production request for .* cannot be retried automatically/)
+    assert.ok(result.stdout.includes(sha))
+  }
+  for(const prior of [{...canceled,target:'preview'},{...failed,meta:{githubCommitSha:otherSha}}]){
+    const result=run(null,[prior])
+    assert.equal(result.status,0,result.stdout+result.stderr)
+  }
+  for(const inputs of [{EMERGENCY:'true'},{PREBUILT_TEST:'true'}]){
+    const result=run(null,[canceled],inputs)
+    assert.equal(result.status,0,result.stdout+result.stderr)
+  }
 })
 
 test('daytime emergency Deploy Now and guarded cleanup remain available',()=>{
@@ -50,7 +133,7 @@ test('hourly 400 diagnostics preserve fields without leaking error text or retry
   assert.doesNotMatch(workflow,/\bcurl[^\n]*--retry[^\n]*-X POST|\bcurl[^\n]*-X POST[^\n]*--retry/);
   assert.match(workflow,/No automatic retry/);
   assert.match(workflow,/Production deployment created within the last 90 minutes/);
-  assert.match(workflow,/Already deployed or in progress:/);
+  assert.match(workflow,/Canonical production already serves/);
   assert.doesNotMatch(workflow,/skipAutoDetectionConfirmation|forceNew=1.*cron/);
 });
 
@@ -65,7 +148,7 @@ test('trusted closed-PR cleanup wakes the SAME guarded publisher',()=>{
   assert.match(pub,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/)
   assert.match(pub,/vars\.HH_VERCEL_HOURLY_ENABLED == 'true'/)
   assert.match(pub,/cutoff_ms=.*5400000/)
-  assert.match(pub,/Already deployed or in progress:/)
+  assert.match(pub,/Canonical production already serves/)
   assert.match(pub,/ref: \$\{\{ steps\.gate\.outputs\.sha \}\}/)
   assert.doesNotMatch(pub,/github\.event\.pull_request\.head\.sha|github\.event\.workflow_run\.head_sha/)
 })
@@ -89,7 +172,10 @@ test('Toronto timezone window handles EST and EDT and midnight buffer',async()=>
   const guard=pub.slice(pub.indexOf('          local_hhmm='),pub.indexOf('          if [[ -z "$VERCEL_TOKEN"'))
   assert.ok(guard.includes('Toronto night publication freeze'))
   const check=(stamp,allowed)=>{
-    const r=spawnSync('bash',['-c','date() { command date -d "$TEST_UTC" "$@"; }\n'+guard+'\necho ALLOWED'],{encoding:'utf8',env:{...process.env,TEST_UTC:stamp}})
+    const mockDate = process.platform === 'darwin'
+      ? 'date() { command date -r "$TEST_EPOCH" "$@"; }'
+      : 'date() { command date -d "@$TEST_EPOCH" "$@"; }'
+    const r=spawnSync('bash',['-c',mockDate+'\n'+guard+'\necho ALLOWED'],{encoding:'utf8',env:{...process.env,TEST_EPOCH:String(Date.parse(stamp)/1000)}})
     assert.equal(r.status,0,r.stderr)
     assert.equal(r.stdout.includes('ALLOWED'),allowed,stamp)
   }
