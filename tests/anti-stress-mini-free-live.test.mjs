@@ -170,6 +170,7 @@ test('all six synthetic stages retain the first deadline and resume the precedin
   assert.deepEqual(result.stages.map(stage => stage.remainingMs), [180000, 160000, 135000, 110000, 75000, 30000])
   assert.equal(result.startedAt, 4000)
   assert.equal(result.deadlineAt, 184000)
+  assert.equal(result.endedAt, result.deadlineAt)
   assert.deepEqual(frames.map(frame => frame.sessionResumption), [{}, ...[1,2,3,4,5].map(i => ({handle: 'synthetic-handle-' + i}))])
   assert.equal(calls.filter(call => call === 'cloudbilling.googleapis.com').length, 6)
 })

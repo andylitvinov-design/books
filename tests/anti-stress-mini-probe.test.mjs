@@ -1,0 +1,75 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createAntiStressMiniProbeHandler,createMiniGoogleReadToken} from '../lib/app/anti-stress-mini-probe.mjs'
+
+const id='3ce09279-e040-4cdc-9a9f-8c268737406b'
+const request=(body={locale:'es',personaId:'mira'},account=id)=>new Request('https://site.test/api/app/my-coach/anti-stress-mini/probe',{
+ method:'POST',headers:{'Content-Type':'application/json','x-hh-account-id':account},body:JSON.stringify(body)
+})
+
+test('the probe is owner-only, requires readiness and rejects arbitrary input',async()=>{
+ let calls=0
+ const services={getConfig:()=>({}),sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),owner:()=>true,
+  country:()=>'CA',token:()=>async()=> 'synthetic-access-token',reserve(){},run:async()=>{calls++;return {mode:'synthetic_duplex'}}}
+ assert.equal((await createAntiStressMiniProbeHandler(services)(request())).status,503)
+ const active=createAntiStressMiniProbeHandler({...services,enabled:()=>true})
+ assert.equal((await active(request(undefined,'other-account'))).status,409)
+ assert.equal((await active(request({locale:'es',personaId:'mira',audio:'caller-data'}))).status,400)
+ assert.equal((await active(request({locale:'es',personaId:'mira',country:'US'}))).status,400)
+ assert.equal((await createAntiStressMiniProbeHandler({...services,enabled:()=>true,owner:()=>false})(request())).status,403)
+ assert.equal((await createAntiStressMiniProbeHandler({...services,enabled:()=>true,country:()=>null})(request())).status,503)
+ assert.equal(calls,0)
+})
+
+test('the owner endpoint streams one complete synthetic session without exposing raw internal state',async()=>{
+ const services={getConfig:()=>({}),sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),owner:()=>true,
+  enabled:()=>true,country:()=>'CA',token:()=>async()=> 'synthetic-access-token',
+  reserve(_config,actor){assert.equal(actor.id,id)},
+  async run(selection,options){
+   assert.deepEqual(selection,{country:'CA',locale:'es',personaId:'mira'})
+   assert.equal(await options.getAccessToken(), 'synthetic-access-token')
+   options.onStage({stageId:'state',remainingMs:160000,audio:{mimeType:'audio/pcm;rate=24000',data:'AQI='}})
+   return {sessionId:'anti_stress_mini',stages:[{stageId:'state',audioBytes:2}],resumeHandle:'never publish'}
+  }}
+ const response=await createAntiStressMiniProbeHandler(services)(request())
+ assert.equal(response.status,200)
+ assert.match(response.headers.get('cache-control'),/no-store/)
+ assert.match(response.headers.get('content-type'),/application\/x-ndjson/)
+ const wire=await response.text()
+ assert.doesNotMatch(wire,/never publish|synthetic-access-token/)
+ const [stage,finish]=wire.trim().split('\n').map(JSON.parse)
+ assert.equal(stage.type,'stage');assert.equal(stage.stageId,'state');assert.equal(finish.type,'complete')
+})
+
+test('Google read token uses only the configured project WIF audience and does not follow redirects',async()=>{
+ const calls=[]
+ const get=createMiniGoogleReadToken({oidc:'trusted-vercel-token',projectNumber:'123456789',pool:'mini-read',provider:'vercel-prod',
+  fetcher:async(url,options)=>{calls.push({url,options});return Response.json({access_token:'one-short-token',expires_in:900})}})
+ assert.equal(await get({}),'one-short-token')
+ assert.equal(await get({}),'one-short-token')
+ assert.equal(calls.length,1)
+ assert.equal(calls[0].url,'https://sts.googleapis.com/v1/token')
+ assert.equal(calls[0].options.redirect,'error')
+ assert.equal(calls[0].options.body.get('audience'),'//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/mini-read/providers/vercel-prod')
+ assert.equal(createMiniGoogleReadToken({oidc:'x',projectNumber:'../wrong',pool:'mini-read',provider:'vercel-prod'}),null)
+})
+
+test('the synthetic stage arrives before completion and a browser disconnect aborts the runner',{timeout:1000},async()=>{
+ let signal
+ const finished=Promise.withResolvers()
+ const response=await createAntiStressMiniProbeHandler({getConfig:()=>({}),sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),
+  owner:()=>true,enabled:()=>true,country:()=>'CA',token:()=>async()=> 'synthetic-access-token',reserve(){},
+  async run(_selection,options){
+   signal=options.signal
+   options.onStage({stageId:'contact',remainingMs:180000,audio:{mimeType:'audio/pcm;rate=24000',data:'AQI='}})
+   await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}))
+   finished.resolve()
+   return {sessionId:'anti_stress_mini',stages:[]}
+  }})(request())
+ const reader=response.body.getReader()
+ const first=await reader.read()
+ assert.equal(JSON.parse(new TextDecoder().decode(first.value)).stageId,'contact')
+ await reader.cancel()
+ await finished.promise
+ assert.equal(signal.aborted,true)
+})
