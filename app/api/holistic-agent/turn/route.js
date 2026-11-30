@@ -19,6 +19,8 @@ import { ruleConversationReply } from "@/lib/holistic-support/rule-conversation.
 import {isChatModelStatusQuestion,chatModelStatusReply} from "@/lib/holistic-support/chat-model-status.mjs";
 import { friendConversationReply } from "@/lib/holistic-support/friend-mind.mjs";
 import {waveDialogueEntryTurn} from "@/lib/holistic-support/wave-dialogue-entry.mjs";
+import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp} from "@/lib/holistic-support/wave-session-recovery.mjs";
+import {readOwnChatHistory,readOwnChatHistoryConsentRevision} from "@/lib/holistic-support/agent-chat-history-store.js";
 import { threeJourneyTurn } from "@/lib/holistic-support/three-journeys.mjs";
 import { progressConversationTurn,progressDialogueReply } from "@/lib/holistic-support/dialogue-progression.mjs";
 import { nativeSecretaryTurn } from "@/lib/holistic-support/native-secretary.mjs";
@@ -211,7 +213,22 @@ export async function POST(request) {
     const actor = await auth.verified();
     const repository = createAppRepository(config);
     await repository.ensureAccount(actor);
-    const body = inputOf(await readBody(request,32000));
+    const input=await readBody(request,32000);
+    const recoveryContext={key:config.encryptionKey,actor,now:Date.now()};
+    const readRecoveryArchive=async()=>process.env.HH_AGENT_CHAT_HISTORY_ENABLED==="true"?
+      readOwnChatHistory(config,actor,{includeConsentRevision:true}).catch(()=>null):null;
+    if(input?.action==="prepare-recovery"||input?.action==="confirm-recovery"){
+      const confirming=input.action==="confirm-recovery";
+      onlyKeys(input,["action","lane","sessionId",...(confirming?["mode","challenge"]:[])]);
+      await consumeRate(config,{op:"wave-session-recovery",actorId:actor.id},36,3600);
+      try{
+        const archive=await readRecoveryArchive();
+        const result=confirming?confirmWaveRecovery(input,archive,input.mode,input.challenge,recoveryContext):
+          prepareWaveRecovery(input,archive,recoveryContext);
+        return auth.apply(NextResponse.json(result,{headers:PRIVATE_HEADERS}));
+      }catch{throw new AppError("WAVE_RECOVERY_REQUIRED",409);}
+    }
+    const body = inputOf(input);
     if(body.judgmentChoice==null)body.locale=detectConversationLocale(body.message,body.locale);
     const experimentalEnabled=process.env.HH_AGENT_CHAT_ENABLED==="true" &&
       (process.env.VERCEL_ENV!=="production" ||
@@ -227,6 +244,19 @@ export async function POST(request) {
     const recentUnsafe = body.history.some(turn => turn.role==="user" &&
       preflight(turn.text,body.locale).status!=="clear");
     if (recentUnsafe && safety.status==="clear") safety.status="human_review";
+    const recoveryLane=body.companionMode??body.journeyPath;
+    async function assertWaveRecovery(lane){
+      try{
+        const grant=requireWaveRecovery(lane,request.headers.get("x-hh-wave-recovery"),recoveryContext);
+        if(grant.mode==="continue"&&(process.env.HH_AGENT_CHAT_HISTORY_ENABLED!=="true"||
+           waveHistoryConsentStamp(await readOwnChatHistoryConsentRevision(config,actor))!==grant.stamp))
+          throw Error("WAVE_RECOVERY_REQUIRED");
+      }catch{throw new AppError("WAVE_RECOVERY_REQUIRED",409);}
+    }
+    if(safety.status==="clear"&&recoveryLane){
+      if(body.mode!=="rules")throw new AppError("WAVE_RECOVERY_REQUIRED",409);
+      await assertWaveRecovery(recoveryLane);
+    }
     // Read-only plan after authentication, safety and throttling; never a permission.
     const dialogueDirector=body.mode==="rules"&&safety.status==="clear"&&!recentUnsafe&&
       body.judgmentContext==null&&body.judgmentChoice==null&&
@@ -460,6 +490,7 @@ export async function POST(request) {
       body.companionMode==null && (!nativeFrame || stateEvent?.type==="ordinary")
       ?waveDialogueEntryTurn({message:body.message,locale:body.locale,history:body.history,path:body.journeyPath,
         preferenceNoAdvice:body.journeyNoAdvice===true,preferenceNoQuestions:body.journeyNoQuestions===true}):null;
+    if(entryNavigation?.path&&entryNavigation.path!==recoveryLane)await assertWaveRecovery(entryNavigation.path);
     if(entryNavigation)return await finish({
       status:"clarify",reply:entryNavigation.reply,modelUsed:false,source:entryNavigation.source,
       memorySaved:false,userAuthorized:true,
