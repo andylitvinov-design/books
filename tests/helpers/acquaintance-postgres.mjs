@@ -416,6 +416,43 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(calls, 1)
     return result
   }
+  await t.test('one v5 native turn retains all distinct grounded topics for manual review',async()=>{
+    const owner=actor()
+    owner.claims.session_id=randomUUID()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    const start={action:'start',personaId:'mira',locale:'en',operationId:randomUUID(),reuseProfile:true,accepted:true,privateSave:true,policyVersion}
+    const opened=await encounter.startMyCoachAcquaintanceSession(config,owner,await confirmEntry(owner,start,env,'CA','start',true),{env,country:'CA'})
+    const binding={encounterId:opened.encounter.id,personaId:'mira',locale:'en'}
+    const statements={occupation:'I teach music',current_needs:'I need time to rest',current_feelings:'I feel hopeful',
+      priorities:'My priority is sleep',values:'I value kindness'}
+    const proposals=Object.entries({...statements,current_challenges:'I get lost in the city'}).map(([field,evidenceQuote])=>({field,evidenceQuote,normalizedValue:evidenceQuote}))
+    const entry={...binding,operationId:randomUUID(),revision:opened.encounter.revision,
+      input:Object.values(statements).join('. ')+'.',output:'Thank you for sharing.',proposals}
+    const saved=await encounter.recordMyCoachAcquaintanceLiveTurn(config,owner,entry)
+    assert.deepEqual(saved.encounter.candidates.map(({field})=>field),Object.keys(statements))
+    assert.deepEqual(saved.profile,[])
+    assert.deepEqual(new Set(saved.encounter.candidates.map(row=>row.sourceTurnId)),new Set([entry.operationId]))
+    const ended=await encounter.finishMyCoachAcquaintanceSession(config,owner,binding)
+    const reviewed=await review(owner,ended,['current_needs'])
+    assert.deepEqual(reviewed.profile.map(({id,value})=>[id,value]),[['current_needs',statements.current_needs]])
+  })
+  await t.test('an ambiguous current answer keeps its question and preserves separate grounded evidence',async()=>{
+    const owner=actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    const opened=await launch(owner,'mira')
+    const {questionId}=opened.encounter.protocol.currentQuestion
+    const variant=questionId.split('.')[1]
+    const literal='I teach music'
+    const clarify='What name would you like me to use?'
+    const response=await answer(owner,opened,'I am still thinking about that. '+literal+'.',undefined,{
+      checkStatus:'ambiguous',clarification:clarify,coachReply:clarify,
+      additionalFacts:[{questionId:'Q04.'+variant,confidence:'high',evidenceQuote:literal,normalizedValue:literal}],
+    })
+    assert.equal(response.encounter.protocol.currentQuestion.questionId,questionId)
+    assert.equal(response.encounter.protocol.currentQuestion.status,'needs_clarification')
+    assert.deepEqual(response.encounter.candidates.map(({field,value})=>[field,value]),[['occupation',literal]])
+    assert.deepEqual(response.profile,[])
+  })
   await t.test('native coach handoff keeps the live encounter clock and separates speaker provenance',async()=>{
     const owner=actor()
     owner.claims.session_id=randomUUID()
@@ -824,16 +861,17 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   const reflection=await answer(second,quiet,'My name is Wren','Wren',{followUpQuestionId:''})
   assert.equal(reflection.encounter.protocol.currentQuestion,null)
   const freeVariant=quiet.encounter.protocol.currentQuestion.questionId.split('.')[1]
-  const freeText=await answer(second,reflection,'I teach music. I need time to rest.',null,{additionalFacts:[
-    {questionId:'Q04.'+freeVariant,confidence:'high',evidenceQuote:'I teach music',normalizedValue:'I teach music'},
-    {questionId:'Q11.'+freeVariant,confidence:'high',evidenceQuote:'I need time to rest',normalizedValue:'I need time to rest'},
-    {questionId:'Q17.'+freeVariant,confidence:'high',evidenceQuote:'Music always makes me happy',normalizedValue:'Music always makes me happy'},
-  ]})
+  const literalFacts={Q04:'I teach music',Q08:'I feel hopeful',Q11:'I need time to rest',Q12:'My priority is sleep',Q15:'I value kindness'}
+  const freeText=await answer(second,reflection,Object.values(literalFacts).join('. ')+'.',null,{additionalFacts:
+    Object.entries({...literalFacts,Q17:'Music always makes me happy'}).map(([id,evidenceQuote])=>({
+      questionId:id+'.'+freeVariant,confidence:'high',evidenceQuote,normalizedValue:evidenceQuote,
+    }))})
+  const expectedFields=['occupation','current_feelings','current_needs','priorities','values']
   assert.match(freeText.encounter.protocol.currentQuestion.questionId,/^Q02\.[123]$/)
   assert.equal(freeText.encounter.turns.at(-1).questionId,freeText.encounter.protocol.currentQuestion.questionId)
-  assert.deepEqual(freeText.encounter.protocol.answers.slice(reflection.encounter.protocol.answers.length).map(row=>row.field),['occupation','current_needs'])
-  assert.deepEqual(freeText.encounter.candidates.slice(reflection.encounter.candidates.length).map(row=>row.field),['occupation','current_needs'])
-  assert.equal(new Set(freeText.encounter.candidates.slice(-2).map(row=>row.sourceTurnId)).size,1)
+  assert.deepEqual(freeText.encounter.protocol.answers.slice(reflection.encounter.protocol.answers.length).map(row=>row.field),expectedFields)
+  assert.deepEqual(freeText.encounter.candidates.slice(reflection.encounter.candidates.length).map(row=>row.field),expectedFields)
+  assert.equal(new Set(freeText.encounter.candidates.slice(-expectedFields.length).map(row=>row.sourceTurnId)).size,1)
   // A clarification started before review arrives just after it: no further question or empty assistant turn.
   const reviewEdge=freeText.encounter.deadlineAt-35000
   const crossing=t.mock.method(Date,'now',()=>reviewEdge-500)

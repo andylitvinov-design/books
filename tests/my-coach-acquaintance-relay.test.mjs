@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {geminiLivePcmMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {connectClarityBrowserRelay} from '../lib/coaching/clarity-relay-client.mjs'
+import {ACQUAINTANCE_LIVE_FACT_TOOL,acquaintanceScenario} from '../lib/coaching/coach-acquaintance.mjs'
+import {ACQUAINTANCE_V5_SCENARIO_VERSION} from '../lib/coaching/acquaintance-v5-scenario.mjs'
 
 const {bindAcquaintanceLiveConnection,readAcquaintanceRelayEntry}=await import('../lib/coaching/acquaintance-live-connection.mjs')
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
@@ -133,4 +135,26 @@ test('the receiving coach keeps the conversation open without claiming the earli
   assert.match(opening,/without repeating its opening/)
   assert.match(opening,/A question is already pending/)
  }finally{await f.relay.close()}
+})
+
+test('v5 relay accepts a sparse fact batch beyond four while the legacy limit stays in force',async()=>{
+ const fields=[...new Set(acquaintanceScenario('en',ACQUAINTANCE_V5_SCENARIO_VERSION).questions.map(row=>row.field))]
+ assert.equal(fields.length,22)
+ const facts=fields.map(field=>({field,evidenceQuote:'synthetic',normalizedValue:'synthetic'}))
+ for(const [scenarioVersion,offered,allowed] of [
+  [ACQUAINTANCE_V5_SCENARIO_VERSION,facts,true],
+  [ACQUAINTANCE_V5_SCENARIO_VERSION,[...facts,facts[0]],false],
+  [undefined,facts.slice(0,5),false],
+ ]){
+  const f=fixture([],{scenarioVersion})
+  try{
+   f.provider.receive({setupComplete:{}});await settle()
+   f.provider.receive({serverContent:{inputTranscription:{text:'Synthetic spoken response.'}}})
+   f.provider.receive({toolCall:{functionCalls:[{id:'facts',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:offered}}]}})
+   f.provider.receive({serverContent:{outputTranscription:{text:'Thank you.'},turnComplete:true}})
+   await settle()
+   if(allowed)assert.deepEqual(f.turns[0]?.proposals,offered)
+   else assert.equal(f.turns.length,0)
+  }finally{await f.relay.close()}
+ }
 })
