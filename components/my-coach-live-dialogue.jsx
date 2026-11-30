@@ -13,7 +13,7 @@ import {ArrowLeft,ChevronDown,ArrowRight,Heart,Home,Keyboard,Leaf,Languages,Lock
 import {getCoachPersona,localCoachText,coachStagePrompt,resolveCoachMethodId,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import {getCoachPresentation} from '@/lib/coaching/persona-presentations.mjs'
 import {coachTimeboxState,coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
-import {acquaintanceDialogueProgress,ACQUAINTANCE_TEXT_POLICY_VERSION,ACQUAINTANCE_LIVE_NOTICE,ACQUAINTANCE_PRIVATE_POLICY_VERSION,COACH_ACQUAINTANCE_ID,COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
+import {acquaintanceDialogueProgress,ACQUAINTANCE_COPY,ACQUAINTANCE_TEXT_POLICY_VERSION,ACQUAINTANCE_LIVE_NOTICE,ACQUAINTANCE_PRIVATE_POLICY_VERSION,COACH_ACQUAINTANCE_ID,COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {createCoachActiveClock} from '@/lib/coaching/coach-active-clock.mjs'
 import {coachingBrainSafety,coachingBrainBoundary,coachingBrainStageDecision,offlineCoachingBrainReply,selectCoachingBrainMethod} from '@/lib/personal-coaching/coaching-brain.mjs'
 import {classifyWisdomRequest} from '@/lib/coaching/wisdom-retrieval.mjs'
@@ -23,6 +23,7 @@ import {coachAudibleTurns,coachProviderHistory,markLatestCoachReplyInterrupted} 
 import {coachEphemeralContext} from '@/lib/coaching/coach-ephemeral-context.mjs'
 import {coachModelProbeRetryAllowed} from '@/lib/coaching/coach-model-recovery.mjs'
 import {coachSessionVisibleStageIds} from '@/lib/coaching/coach-session-progress.mjs'
+import {createCoachDirectRecoveryClient} from '@/lib/coaching/coach-direct-recovery-client.mjs'
 import {openingStagePosition,profileStagePosition,methodStagePosition,courseStagePosition,savedProfileStagePosition,openingCapturedAnswers,courseCapturedRows,groupedSessionPosition,boundTranscriptReview,clarityVersionedStageView} from '@/lib/coaching/coach-session-stage-view.mjs'
 import {checkpointQuestionMatches,checkpointConfirmationMatches} from '@/lib/coaching/coach-course-question-binding.mjs'
 import {clarityReleaseGateFields} from '@/lib/coaching/clarity-scenario-releases-content.mjs'
@@ -73,6 +74,7 @@ import {downloadCoachingSessionPdf,openCoachingSessionPdf} from '@/lib/personal-
 import {myCoachProtocolPdfOptions,normalizeMyCoachProtocol,MY_COACH_PROTOCOL_MAX_TURNS,MY_COACH_PROTOCOL_MAX_CHARS,MY_COACH_PROTOCOL_MAX_TURN_CHARS} from '@/lib/personal-coaching/session-protocol.mjs'
 import MyCoachCourseFieldReview from './my-coach-course-field-review'
 import MyCoachCourseGateVoice from './my-coach-course-gate-voice'
+import CoachRecoveryActions from './coach-recovery-actions'
 import MyCoachResultPreview from './my-coach-result-preview'
 import {coachCourseProtocolRows,coachCourseProtocolSchema,resolveSessionContract,normalizeCoachCourseFieldReview,coachCourseGateHandoffRequired,coachStoredScenarioVersion,coachStoredCourseContract,coachCourseReviewMatchesContract,coachSessionAllowsProfile,coachExpandedGateReadbackMatches,deriveClarityRelayReview} from '@/lib/coaching/coach-course-protocol-schema.mjs'
 import {normalizeMyCoachDraft,coachDraftMinuteLabel} from '@/lib/personal-coaching/protocol-draft.mjs'
@@ -273,7 +275,64 @@ const sessionRatingCopy={
   es:{title:'Valora a tu coach',subtitle:'Tu opinión ayuda a mejorar las sesiones.',character:'Carácter',intelligence:'Inteligencia',impression:'Impresión general',send:'Enviar valoración',sending:'Guardando…',saved:'Gracias. Se guardó tu valoración de forma privada.',error:'No se pudo guardar. Puedes reintentar u omitir.',skip:'Omitir',done:'Listo',stars:'Valoración del coach',privacy:'Solo se guardan números en tu cuenta privada; no se envían conversaciones ni audio.'},
 }
 
-export default function MyCoachLiveDialogue({locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,clarityDay=null,courseRunId=null}){
+const checkpointMemoryCopy={
+  en:{show:'View saved answer',label:'Saved answer from an earlier session',no_match:'No saved answer for this checkpoint.',not_authorized:'Allow sensitive memory in Memory permissions to view saved answers.',partial:'Only part of your selected memory could be checked.',unavailable:'The saved answer is unavailable.'},
+  ru:{show:'Посмотреть сохранённый ответ',label:'Сохранённый ответ из прошлой сессии',no_match:'Для этого пункта нет сохранённого ответа.',not_authorized:'Разрешите чувствительную память в настройках, чтобы просматривать сохранённые ответы.',partial:'Удалось проверить только часть выбранной памяти.',unavailable:'Сохранённый ответ недоступен.'},
+  es:{show:'Ver respuesta guardada',label:'Respuesta guardada de una sesión anterior',no_match:'No hay una respuesta guardada para este punto.',not_authorized:'Activa el permiso de memoria sensible para ver las respuestas guardadas.',partial:'Solo se pudo revisar una parte de tu memoria seleccionada.',unavailable:'La respuesta guardada no está disponible.'},
+}
+const protocolMemoryCopy={
+  en:{select:'Keep confirmed answers from this session in My Memory',saved:n=>'Added to My Memory: '+n+'.',
+    partial:n=>'Added to My Memory: '+n+'. My Memory reached its limit.',no_change:'No new confirmed answers were added.',
+    already_saved:'This protocol was already saved. Check My Memory for its answers.',
+    not_authorized:'Memory permissions no longer allow this selection.',stale_consent:'Memory permissions changed. You can select answers later in My Memory.',unavailable:'The protocol was saved. Adding its answers to My Memory was unavailable.'},
+  ru:{select:'Сохранить подтверждённые ответы этой сессии в Моей памяти',saved:n=>'Добавлено в Мою память: '+n+'.',
+    partial:n=>'Добавлено: '+n+'. Достигнут лимит Моей памяти.',no_change:'Новых подтверждённых ответов для памяти нет.',
+    already_saved:'Протокол уже сохранён. Проверьте его ответы в Моей памяти.',
+    not_authorized:'Текущие разрешения не позволяют добавить ответы в память.',stale_consent:'Разрешения памяти изменились. Ответы можно выбрать позже в Моей памяти.',unavailable:'Протокол сохранён. Добавить ответы в Мою память не удалось.'},
+  es:{select:'Guardar las respuestas confirmadas de esta sesión en Mi memoria',saved:n=>'Respuestas añadidas a Mi memoria: '+n+'.',
+    partial:n=>'Respuestas añadidas: '+n+'. Se alcanzó el límite de Mi memoria.',no_change:'No se añadieron nuevas respuestas confirmadas.',
+    already_saved:'Este protocolo ya estaba guardado. Comprueba sus respuestas en Mi memoria.',
+    not_authorized:'Los permisos actuales no permiten añadir estas respuestas.',stale_consent:'Los permisos de memoria cambiaron. Puedes seleccionar las respuestas después en Mi memoria.',unavailable:'El protocolo se guardó. No se pudieron añadir sus respuestas a Mi memoria.'},
+}
+function CoachCheckpointMemory({accountId,id,revision,promptId,locale}){
+  const text=checkpointMemoryCopy[locale]||checkpointMemoryCopy.en
+  const pending=useRef(null),[busy,setBusy]=useState(false),[result,setResult]=useState(null)
+  useEffect(()=>{
+    function hide(){
+      if(!document.hidden)return
+      pending.current?.abort()
+      pending.current=null
+      setResult(null);setBusy(false)
+    }
+    document.addEventListener('visibilitychange',hide)
+    return()=>{
+      document.removeEventListener('visibilitychange',hide)
+      pending.current?.abort()
+    }
+  },[])
+  async function read(){
+    if(!accountId||pending.current)return
+    const controller=new AbortController()
+    pending.current=controller;setBusy(true);setResult(null)
+    try{
+      const value=await appFetch('my-coach/draft',{action:'course-gate-recall',consent:true,id,revision,promptId},'POST',
+        {accountId,signal:controller.signal})
+      if(!controller.signal.aborted)setResult(value)
+    }catch{
+      if(!controller.signal.aborted)setResult({status:'unavailable'})
+    }finally{
+      if(pending.current===controller){pending.current=null;setBusy(false)}
+    }
+  }
+  return <aside>
+    <button type="button" disabled={busy} onClick={()=>void read()}>{text.show}</button>
+    {result&&<div aria-live="polite">{result.status==='ok'&&result.item?
+      <><small>{text.label} · {result.item.sessionEndedAt.slice(0,10)}</small><p>{result.item.value}</p></>:
+      <p>{text[result.status]||text.unavailable}</p>}</div>}
+  </aside>
+}
+
+export default function MyCoachLiveDialogue({locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,continueAcquaintance=false,clarityDay=null,courseRunId=null}){
   const lang=copy[locale]?locale:'en',t=copy[lang]
   const persona=getCoachPersona(personaId)
   const [draft,setDraft]=useState('')
@@ -300,6 +359,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const [selectedMethod,setSelectedMethod]=useState(()=>methodPreference&&resolveCoachMethodId(personaId,methodPreference)||'')
   const [methodSession,setMethodSession]=useState(null)
   const methodHandshake=useRef(null)
+  const directRecovery=useRef(null)
+  const directRecoveryOrigin=useRef(null)
+  if(!directRecovery.current)directRecovery.current=createCoachDirectRecoveryClient()
   const [coachProfileOpen,setCoachProfileOpen]=useState(false)
   const coachProfileOpenRef=useRef(false)
   const [speechPreview,setSpeechPreview]=useState('')
@@ -341,6 +403,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const turnRequestRef=useRef(0)
   const inFlightClientRef=useRef(null) // client message awaiting a genuine coach reply
   const [protocolOpen,setProtocolOpen]=useState(false)
+  const [memorySettingsRevision,setMemorySettingsRevision]=useState(null)
+  const [protocolMemorySelected,setProtocolMemorySelected]=useState(false)
+  const [protocolMemoryResult,setProtocolMemoryResult]=useState(null)
+  const protocolMemoryRevisionRef=useRef(undefined)
+  const memoryCopy=protocolMemoryCopy[lang]
+  const memoryMessage=protocolMemoryResult&&(memoryCopy[protocolMemoryResult.status]||memoryCopy.unavailable)
   const [earlyExit,setEarlyExit]=useState(null),[earlyExitBusy,setEarlyExitBusy]=useState(false),[earlyExitError,setEarlyExitError]=useState(false)
   const earlyExitBusyRef=useRef(false)
   const [protocolEditing,setProtocolEditing]=useState(false)
@@ -354,6 +422,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const [sessionPin,setSessionPin]=useState(null)
   const [freshPrivateProfile,setFreshPrivateProfile]=useState(false)
   const [courseGate,setCourseGate]=useState(null),courseGateRef=useRef(null)
+  const [courseGateRecallEnabled,setCourseGateRecallEnabled]=useState(false)
   const [courseGateEnabled,setCourseGateEnabled]=useState(false),[courseGateBusy,setCourseGateBusy]=useState(false),courseGateBusyRef=useRef(false)
   const [courseGateError,setCourseGateError]=useState(false),courseGateAttemptRef=useRef(null)
   const [courseGateAnswer,setCourseGateAnswer]=useState('')
@@ -378,6 +447,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     !profileV3&&!profileV3Busy&&!profileV3Fault&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current
   const resumeInFlight=useRef(false)
   const [resumeList,setResumeList]=useState(null)
+  const [draftRecovery,setDraftRecovery]=useState(null)
+  const draftRecoveryRef=useRef(null)
+  const [freshRecovery,setFreshRecovery]=useState(null)
+  const freshRecoveryRef=useRef(null)
+  const freshRecoveryAttempt=useRef(null)
+  const continuationOpened=useRef(false)
   const [resumePending,setResumePending]=useState(false)
   const resumeLoadedFor=useRef(null)
   const checkpointNowRef=useRef(null)
@@ -599,6 +674,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           return
         }
         owner=id
+        if(protocolOwnerRef.current!==id)directRecovery.current.reset()
         protocolOwnerRef.current=id
         setProtocolOwnerReady(true)
         const value=await readEntry(signal=>appFetch('my-coach/protocol?view=greeting-identity&includeContext=true',undefined,'GET',{accountId:id,signal}))
@@ -609,6 +685,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       }catch(error){
         if(!active||protocolStartedRef.current||turnsRef.current.length||protocolOwnerRef.current!==owner)return
         if(error.status===401||error.status===409){
+          directRecovery.current.reset()
           protocolOwnerRef.current=null
           setProtocolOwnerReady(false)
           setGreetingIdentity({status:'ready',name:''})
@@ -628,6 +705,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         if(!controller.signal.aborted&&protocolOwnerRef.current===owner&&!protocolStartedRef.current){
           setProfileV3Enabled(result.profileV3Enabled===true)
           setCourseGateEnabled(result.courseGateEnabled===true)
+          setCourseGateRecallEnabled(result.courseGateRecallEnabled===true)
         }
       }).catch(()=>{})
     return()=>controller.abort()
@@ -752,7 +830,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   useEffect(()=>{if(!activeSpeechReviewConsent||speechReviewProvider!=='groq')setLastSpeechReviewModel('')},[activeSpeechReviewConsent,speechReviewProvider])
   // Pressing Play affirmatively consents to live voice use, disclosed beside
   // the control. Availability alone never starts streaming or contacts Google.
-  const liveVoiceReady=acquaintanceEntry?protocolOwnerReady&&protocolOwnerRef.current===acquaintanceEntry.accountId&&!acquaintanceResult&&!acquaintanceLoading&&!acquaintanceText&&!acquaintanceTextBusy:
+  const liveVoiceReady=acquaintanceEntry?protocolOwnerReady&&protocolOwnerRef.current===acquaintanceEntry.accountId&&!acquaintanceResult&&!acquaintanceLoading&&!acquaintanceEntry.text&&!acquaintanceText&&!acquaintanceTextBusy:
     liveVoiceSelected&&geminiCapabilities.gemini_live_free===true
   const selectedGeminiEngine=coachEngine==='gemini_free'||coachEngine==='gemini_paid'
   const geminiEngineReady=selectedGeminiEngine&&geminiCapabilities[coachEngine]===true&&geminiConsent
@@ -832,23 +910,23 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       applyAcquaintanceSnapshot(data,entry,{restore,expectedId})
   }
   useEffect(()=>{
-    if(!acquaintanceEntry)return
+    if(!acquaintanceEntry?.restoreId||acquaintanceEntry.text)return
     const controller=new AbortController()
     setAcquaintanceLoading(true)
     const timeout=setTimeout(()=>{controller.abort();setAcquaintanceLoading(false)},8000)
-    refreshAcquaintance(acquaintanceEntry,{signal:controller.signal,restore:true})
+    refreshAcquaintance(acquaintanceEntry,{signal:controller.signal,restore:true,expectedId:acquaintanceEntry.restoreId})
       .catch(()=>{}).finally(()=>{clearTimeout(timeout);if(!controller.signal.aborted)setAcquaintanceLoading(false)})
     return ()=>{clearTimeout(timeout);controller.abort()}
     // Entering the scenario reads an existing encounter without starting either transport.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[acquaintanceEntry,personaId,conversationLang])
   async function prepareAcquaintanceSession(signal){
-    const {accountId,operationId}=acquaintanceEntry
+    const {accountId,operationId,recoveryProof,recoveryMode}=acquaintanceEntry
     setAcquaintanceError('')
     try{
       const started=await appFetch('my-coach/session',{
-        entryKind:'acquaintance',personaId,locale:conversationLang,methodSessionId:acquaintanceEncounterRef.current?.encounterId||operationId,accepted:true,privateSave:true,
-        reuseProfile:true,policyVersion:ACQUAINTANCE_PRIVATE_POLICY_VERSION,settings,voiceName:selectedGeminiVoice,
+        entryKind:'acquaintance',personaId,locale:conversationLang,methodSessionId:operationId,accepted:true,privateSave:true,
+        reuseProfile:true,policyVersion:ACQUAINTANCE_PRIVATE_POLICY_VERSION,settings,voiceName:selectedGeminiVoice,recoveryProof,recoveryMode,
       },'POST',{accountId,signal})
       const encounter=started.encounter
       if(signal.aborted||started.entryKind!=='acquaintance'||encounter?.transport!=='gemini_live_duplex'||
@@ -865,17 +943,40 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       throw error
     }
   }
+  async function prepareAcquaintanceRecovery(accountId,text){
+    const {recovery}=await appFetch('my-coach/session',{entryKind:'acquaintance',action:text?'prepare-text':'prepare',personaId,
+      locale:conversationLang,reuseProfile:true,policyVersion:text?ACQUAINTANCE_TEXT_POLICY_VERSION:ACQUAINTANCE_PRIVATE_POLICY_VERSION,
+    },'POST',{accountId})
+    if(!recovery?.proof||!recovery.modes?.length)throw Error('RECOVERY_UNAVAILABLE')
+    return {...recovery,text}
+  }
   async function startAcquaintanceText(){
     if(acquaintanceBusyRef.current||speechRef.current?.isConnected?.())return
     speechRef.current?.stop?.()
-    const {accountId,operationId}=acquaintanceEntry
+    const entry=acquaintanceEntry
+    const {accountId}=entry
+    const expectedId=acquaintanceEncounterRef.current?.encounterId
     acquaintanceBusyRef.current=true;setAcquaintanceTextBusy(true);setAcquaintanceError('')
     try{
+      let {operationId,recoveryProof,recoveryMode}=entry
+      if(!entry.text){
+        const preview=await prepareAcquaintanceRecovery(accountId,true)
+        if(expectedId&&preview.encounterId===expectedId&&preview.modes.includes('continue')){
+          recoveryMode='continue'
+        }else if(!expectedId&&preview.modes.length===1&&preview.modes[0]==='start'){
+          recoveryMode='start'
+        }else{
+          throw Error('RECOVERY_UNAVAILABLE')
+        }
+        operationId=crypto.randomUUID()
+        recoveryProof=preview.proof
+      }
+      if(protocolOwnerRef.current!==accountId||!draftMountedRef.current)return
       const started=await appFetch('my-coach/session',{
-        entryKind:'acquaintance',action:'start-text',personaId,locale:conversationLang,methodSessionId:acquaintanceEncounterRef.current?.encounterId||operationId,
-        accepted:true,privateSave:true,reuseProfile:true,policyVersion:ACQUAINTANCE_TEXT_POLICY_VERSION,
+        entryKind:'acquaintance',action:'start-text',personaId,locale:conversationLang,methodSessionId:operationId,
+        accepted:true,privateSave:true,reuseProfile:true,policyVersion:ACQUAINTANCE_TEXT_POLICY_VERSION,recoveryProof,recoveryMode,
       },'POST',{accountId})
-      if(applyAcquaintanceSnapshot(started,acquaintanceEntry,{restore:true}))requestAnimationFrame(toggleComposer)
+      if(applyAcquaintanceSnapshot(started,entry,{restore:true,expectedId:expectedId||entry.restoreId}))requestAnimationFrame(toggleComposer)
     }catch(error){
       if(protocolOwnerRef.current===accountId)setAcquaintanceError(error.code==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?({
         en:'Allow private storage in My Page to start in text.',ru:'Разрешите приватное сохранение в личном кабинете, чтобы начать текстом.',
@@ -925,14 +1026,20 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     if(old?.id===methodSession.methodSessionId&&old.promise)return old.promise
     const controller=new AbortController()
     const deadline=setTimeout(()=>controller.abort(),15000)
-    const promise=fetch('/api/app/my-coach/session',{
-      method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
-      headers:{'Content-Type':'application/json','X-HH-Account-ID':methodSession.accountId},
-      body:JSON.stringify({personaId,methodId:methodSession.methodId,methodSessionId:methodSession.methodSessionId}),
-    }).then(async response=>{
+    const promise=(async()=>{
+      const origin=directRecoveryOrigin.current
+      const course={courseSessionId:selectedCourseId,
+        ...(conversationalScenarioVersion?{courseScenarioVersion:conversationalScenarioVersion}:{})}
+      const recoveryHeaders=await directRecovery.current.headers({personaId,...course,...origin})
+      if(controller.signal.aborted)return false
+      const response=await fetch('/api/app/my-coach/session',{
+        method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
+        headers:{'Content-Type':'application/json','X-HH-Account-ID':methodSession.accountId,...recoveryHeaders},
+        body:JSON.stringify({personaId,methodId:methodSession.methodId,methodSessionId:methodSession.methodSessionId,...course}),
+      })
       const data=await response.json().catch(()=>null)
       return response.ok&&data?.started===true&&data.methodId===methodSession.methodId&&data.methodSessionId===methodSession.methodSessionId
-    }).catch(()=>false).finally(()=>clearTimeout(deadline))
+    })().catch(()=>false).finally(()=>clearTimeout(deadline))
     methodHandshake.current={id:methodSession.methodSessionId,promise}
     const ok=await promise
     if(!ok&&methodHandshake.current?.promise===promise)methodHandshake.current=null
@@ -977,7 +1084,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const provisionalIndex=fallbackStageIndex[latestCoachTurn?.stage]??0
   const visibleStageIndex=meaningProgressValid?meaningProgress.index:
     progressValid?lastRecordedProgress.index:provisionalIndex
-  const visibleMethodId=(progressValid?lastRecordedProgress.methodId:null)||restoredMethod.current||methodSession?.methodId||(protocolOwnerReady&&!greetingAccepted?selectedMethod:'')||
+  const visibleMethodId=(progressValid?lastRecordedProgress.methodId:null)||methodSession?.methodId||restoredMethod.current||(protocolOwnerReady&&!greetingAccepted?selectedMethod:'')||
     ({GROW:'grow',TGROW:'tgrow',WOOP:'woop',OSKAR:'oskar',
       'Solution-focused':'solution_focused',
       'Appreciative inquiry':'appreciative_inquiry'})[persona?.methods?.[0]]||'grow'
@@ -1594,7 +1701,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     let value
     try{
       value=normalizeMyCoachDraft({courseSessionId:selectedCourseId,...(freshPrivateProfile?{privateProfileV3Requested:true}:{}),protocol:{
-        id:protocolIdRef.current,personaId:protocolOriginPersonaRef.current||personaId,methodId:visibleMethodId,locale:restoredProfileProof.current?.value.block.locale||conversationLang,
+        id:protocolIdRef.current,personaId:protocolOriginPersonaRef.current||personaId,methodId:restoredMethod.current||visibleMethodId,locale:restoredProfileProof.current?.value.block.locale||conversationLang,
         courseSessionId:selectedCourseId,...(persistedScenarioVersion?{courseScenarioVersion:persistedScenarioVersion}:{}),
         ...(dialogueRelease?{dialogueRelease}:{}),
         startedAt:protocolStartedRef.current,completedAt:new Date().toISOString(),
@@ -1616,10 +1723,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       if(profile&&!restoredProfileProof.current){try{value=normalizeMyCoachDraft({...value,protocol:{...value.protocol,profileCheckin:profile}})}catch{/* retain the transcript */}}
     }catch{setAutoSaveStatus('error');return false}
     if(!autoSaveQueueRef.current)autoSaveQueueRef.current=createCoachDraftQueue(async(revision,snapshot)=>{
+      const recoveryHeaders=revision===1&&directRecoveryOrigin.current?.protocolId===snapshot.protocol.id
+        ?await structuredRecoveryHeaders():{}
       const body=JSON.stringify({action:'checkpoint',consent:true,revision,value:snapshot})
       const response=await fetch('/api/app/my-coach/draft',{
         method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
+        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner,...recoveryHeaders},
         body,keepalive:new TextEncoder().encode(body).length<60000,
       })
       const result=await response.json().catch(()=>null)
@@ -2100,10 +2209,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     const useStreaming=coachEngine==='groq_stream'&&streamingReady&&!wisdomRequested
     try{
       if(methodSession&&!await ensureCoachMethodSession())throw Error('COACH_METHOD_SESSION_UNAVAILABLE')
+      const recoveryHeaders=await directRecovery.current.headers({personaId,courseSessionId:selectedCourseId,...directRecoveryOrigin.current,
+        ...(conversationalScenarioVersion?{courseScenarioVersion:conversationalScenarioVersion}:{})})
       if(controller.signal.aborted||turnRequestRef.current!==requestId)return null
       const requestOptions={
         method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
-        headers:{'Content-Type':'application/json',...(methodSession?{'X-HH-Account-ID':methodSession.accountId}:{})},
+        headers:{'Content-Type':'application/json',...recoveryHeaders,...(methodSession?{'X-HH-Account-ID':methodSession.accountId}:{})},
         body:JSON.stringify({
           personaId,settings,locale:responseLocale,consent:true,message,voiceTurn:voiceTurn===true,
           ...(clarityCourseDay(selectedCourseId)?{dialogueRelease}:{}),
@@ -2119,7 +2230,8 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           ...(requestedSavedContext?{
             memoryStageToken:stagedMemory.stageToken,memorySharePrior,
             memoryShareGoals,memoryShareTests,
-            ...(memorySharePrior&&memoryProvider==='groq'&&stagedMemory?.shareReviewedFields===true?{memoryShareReviewedFields:true}:{}),
+            ...(memorySharePrior&&memoryProvider==='groq'&&voiceTurn!==true&&sessionToken&&
+              stagedMemory?.shareReviewedFields===true?{memoryShareReviewedFields:true}:{}),
             ...(sessionToken?{contextSessionToken:sessionToken}:{}),
           }:{}),
           ...(selectedGeminiEngine?{
@@ -2349,7 +2461,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     if(!protocolFinishedAt||!protocolIdRef.current)throw Error('MY_COACH_PROTOCOL_NOT_FINAL')
     const locked=courseGateRef.current?.protocol
     return normalizeMyCoachProtocol({
-      id:protocolIdRef.current,personaId:locked?.personaId||protocolOriginPersonaRef.current||personaId,methodId:locked?.methodId||visibleMethodId,locale:locked?.locale||restoredProfileProof.current?.value.block.locale||conversationLang,
+      id:protocolIdRef.current,personaId:locked?.personaId||protocolOriginPersonaRef.current||personaId,methodId:locked?.methodId||restoredMethod.current||visibleMethodId,locale:locked?.locale||restoredProfileProof.current?.value.block.locale||conversationLang,
       courseSessionId:selectedCourseId,...(persistedScenarioVersion?{courseScenarioVersion:persistedScenarioVersion}:{}),
       ...(dialogueRelease?{dialogueRelease}:{}),
       startedAt:protocolStartedRef.current||protocolFinishedAt,
@@ -2387,6 +2499,17 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       setProtocolError('')
     }catch{setProtocolError(protocolCopy[lang].pdfError)}
   }
+  useEffect(()=>{
+    if(!protocolOpen||!protocolOwnerReady||!courseGateRecallEnabled||protocolSaveLocked||protocolSaved)return
+    const owner=protocolOwnerRef.current,controller=new AbortController()
+    setMemorySettingsRevision(null);setProtocolMemorySelected(false);setProtocolMemoryResult(null)
+    appFetch('my-coach/memory-selection',{action:'permissions'},'POST',{accountId:owner,signal:controller.signal})
+      .then(result=>{
+        if(!controller.signal.aborted&&protocolOwnerRef.current===owner&&result.allowed===true&&Number.isInteger(result.settingsRevision))
+          setMemorySettingsRevision(result.settingsRevision)
+      }).catch(()=>{})
+    return()=>controller.abort()
+  },[protocolOpen,protocolOwnerReady,courseGateRecallEnabled,protocolSaveLocked,protocolSaved])
   async function saveProtocol(){
     if(protocolSaveInFlightRef.current||protocolSaving||protocolSaved||profileV3BusyRef.current||profileV3FaultRef.current||courseGateBusyRef.current||courseGateAttemptRef.current)return false
     const owner=protocolOwnerRef.current
@@ -2398,6 +2521,8 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         restoredProfileProof.current=null
         protocolIdRef.current=crypto.randomUUID()
       }
+      if(!protocolSaveSnapshotRef.current)
+        protocolMemoryRevisionRef.current=protocolMemorySelected&&Number.isInteger(memorySettingsRevision)?memorySettingsRevision:undefined
       protocol=protocolSaveSnapshotRef.current||currentProtocol()
       protocolSaveSnapshotRef.current=protocol // idempotent retry even after timeout
       setProtocolSaveLocked(true)
@@ -2422,7 +2547,8 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         }
         if(draftRevision===null||draftRevision===undefined)throw Error('DRAFT_NOT_SYNCED')
       }
-      request={owner,body:JSON.stringify({action:'save',consent:true,protocol,...(draftRevision!==undefined?{draftRevision}:{})})}
+      request={owner,body:JSON.stringify({action:'save',consent:true,protocol,...(draftRevision!==undefined?{draftRevision}:{}),
+        ...(protocolMemoryRevisionRef.current!==undefined?{expectedMemorySettingsRevision:protocolMemoryRevisionRef.current}:{})})}
       protocolSaveRequestRef.current=request
       }
       const response=await fetch('/api/app/my-coach/protocol',{
@@ -2442,6 +2568,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       autoSaveQueueRef.current?.stop();autoSaveRef.current=false;setAutoSaveEnabled(false)
       profileV3Ref.current=null;setProfileV3(null);setProfileV3CanStart(false)
       courseGateRef.current=null;setCourseGate(null)
+      setProtocolMemoryResult(result.memorySelection||null)
       setProtocolSaved(true)
       setProtocolEditing(false)
       return true
@@ -2521,7 +2648,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   async function loadPrivateResume(cursor=null){
     const owner=protocolOwnerRef.current
     if(!owner||resumeBusy||protocolStartedRef.current)return
-    setResumeBusy(true);setResumeError(false)
+    setResumeBusy(true);setResumeError(false);setDraftRecovery(null)
     const controller=new AbortController()
     const deadline=window.setTimeout(()=>controller.abort(),10000)
     try{
@@ -2552,6 +2679,13 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   }
   // This is the existing private resumed dialogue, not a second coach or
   // provider. The draft CAS row owns the outstanding question and all ratings.
+  function structuredRecoveryHeaders(){
+    if(clarityCourseDay(selectedCourseId))return {}
+    const stored=courseGateRef.current?.protocol||profileV3Ref.current?.protocol
+    const version=stored?stored.courseScenarioVersion:conversationalScenarioVersion
+    return directRecovery.current.headers({personaId,courseSessionId:selectedCourseId,
+      ...(version?{courseScenarioVersion:version}:{}),...directRecoveryOrigin.current})
+  }
   async function runProfileV3(action,extra={}){
     const owner=protocolOwnerRef.current,id=protocolIdRef.current
     const start=action==='profile-start'
@@ -2572,9 +2706,10 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         autoSaveQueueRef.current?.stop();autoSaveQueueRef.current=null
       }
       if(!Number.isInteger(revision)||revision<1||revision>=9999)throw Error('PROFILE_REVISION_INVALID')
+      const recoveryHeaders=await structuredRecoveryHeaders()
       attempted=true
       const response=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
+        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner,...recoveryHeaders},
         body:JSON.stringify({action,id,revision,consent:true,...extra})})
       const result=await response.json().catch(()=>null),item=result?.draft
       if(!response.ok||item?.id!==id||item.revision!==revision+1)throw Error('PROFILE_STEP_NOT_ACKNOWLEDGED')
@@ -2606,6 +2741,13 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
        typeof step.paused!=='boolean'||typeof step.completed!=='boolean'||
        (q!==null&&(!q||typeof q.id!=='string'||typeof q.fieldId!=='string'||typeof q.text!=='string'||
        !['answer','confirm'].includes(q.kind))))throw Error('COURSE_GATE_READBACK')
+    if(step.volunteeredAnswer!==undefined){
+      const {quote,sourceTurnIndex}=step.volunteeredAnswer||{}
+      const source=protocol.turns[sourceTurnIndex]
+      if(q?.kind!=='answer'||typeof quote!=='string'||quote.length<3||quote.length>300||
+         !Number.isInteger(sourceTurnIndex)||sourceTurnIndex<0||sourceTurnIndex>=q.turnIndex||
+         source?.role!=='user'||source.unanswered===true||!source.content.includes(quote))throw Error('COURSE_GATE_READBACK')
+    }
     const review=normalizeCoachCourseFieldReview(step.review,protocol.courseSessionId,protocol.turns)
     if(!coachExpandedGateReadbackMatches(protocol.courseSessionId,protocol.locale,protocol.turns,{...step,review}))throw Error('COURSE_GATE_READBACK')
     if((step.scenarioVersion||step.crossCoach||step.activeCoachId)&&(!getCoachPersona(step.activeCoachId)||(step.crossCoach===true&&(!step.resumeText||step.paused))))throw Error('COURSE_GATE_READBACK')
@@ -2633,8 +2775,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         payload={action,id,revision,consent:true,requestId:crypto.randomUUID(),...(courseGateRef.current?.step.crossCoach?{coachId:personaId}:{}),...(continuing?{resumeConfirmed:true}:{}),...extra}
         courseGateAttemptRef.current=payload
       }
+      const recoveryHeaders=await structuredRecoveryHeaders()
       const response=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},body:JSON.stringify(payload)})
+        headers:{'Content-Type':'application/json','X-HH-Account-ID':owner,...recoveryHeaders},body:JSON.stringify(payload)})
       const result=await response.json().catch(()=>null),item=result?.draft
       if(!response.ok||item?.id!==id||item.revision!==payload.revision+1)throw Error('COURSE_GATE_NOT_ACKNOWLEDGED')
       const recovered=normalizeMyCoachDraft(item),p=recovered.protocol
@@ -2658,25 +2801,62 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     return item.personaId===personaId||(!clarityCourseDay(item.courseSessionId)&&
       (item.privateHandoff===true||item.crossCoach===true))
   }
-  async function restorePrivateDraft(item){
+  useEffect(()=>{
+    if(!draftRecovery||draftRecovery.owner!==protocolOwnerRef.current)return
+    draftRecoveryRef.current?.focus()
+  },[draftRecovery])
+  useEffect(()=>{
+    if(freshRecovery?.owner===protocolOwnerRef.current&&freshRecovery.status!=='confirming')freshRecoveryRef.current?.focus()
+  },[freshRecovery])
+  function closeFreshRecovery(){
+    freshRecoveryAttempt.current=null
+    directRecovery.current.reset()
+    setFreshRecovery(null)
+  }
+  async function restorePrivateDraft(item,selection=null){
     const owner=protocolOwnerRef.current
     if(!owner||resumeList?.owner!==owner||(courseRunId&&item.courseRunId!==courseRunId)||!canResumeWithSelectedCoach(item)||resumeBusy||resumeInFlight.current||protocolStartedRef.current||turnsRef.current.length)return
     resumeInFlight.current=true;setResumeBusy(true);setResumeError(false)
+    if(freshRecovery)closeFreshRecovery()
     try{
       const identity=await getCabinetBootstrap('portrait',{refresh:true})
       if(identity?.account?.id!==owner)throw Error('ACCOUNT_CHANGED')
+      const scope={
+        ...(item.privateHandoff===true||item.crossCoach===true||item.relayHandoff===true?{coachId:personaId}:{}),
+        ...(item.courseRunId?{courseRunId:item.courseRunId}:{}),
+      }
+      if(!selection){
+        const prepared=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
+          headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
+          body:JSON.stringify({action:'prepare-resume',id:item.id,revision:item.revision,...scope})})
+        const {recovery}=await prepared.json().catch(()=>({}))
+        if(!prepared.ok||recovery?.id!==item.id||recovery.revision!==item.revision||recovery.courseSessionId!==item.courseSessionId||
+           recovery.courseRunId!==(item.courseRunId||null)||typeof recovery.proof!=='string'||!Array.isArray(recovery.modes))throw Error('RESUME_CONFLICT')
+        if(draftMountedRef.current&&protocolOwnerRef.current===owner&&!protocolStartedRef.current)setDraftRecovery({owner,item,recovery})
+        return
+      }
+      if(draftRecovery?.owner!==owner||draftRecovery.item.id!==item.id||!draftRecovery.recovery.modes.includes(selection))throw Error('RESUME_CONFLICT')
       const response=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json','X-HH-Account-ID':owner},
         body:JSON.stringify({action:'resume',id:item.id,revision:item.revision,confirmed:true,
-          ...(item.privateHandoff===true||item.crossCoach===true||item.relayHandoff===true?{coachId:personaId}:{}),
-          ...(item.courseRunId?{courseRunId:item.courseRunId}:{})})})
+          ...scope,recoveryMode:selection,recoveryProof:draftRecovery.recovery.proof})})
       const result=await response.json().catch(()=>null)
+      if(!draftMountedRef.current||protocolOwnerRef.current!==owner||protocolStartedRef.current)return
+      if(selection==='restart'){
+        if(!response.ok||result?.continuity?.mode!=='restart'||result.restart?.courseSessionId!==item.courseSessionId||courseRunId)
+          throw Error('RESUME_CONFLICT')
+        setDraftRecovery(null)
+        resumeInFlight.current=false
+        enterCoachingFromGreeting(item.courseSessionId,{privateProfile:result.restart.privateProfile===true,recoveryRestart:true,
+          recoveryOriginDraftId:item.id})
+        return
+      }
       const restored=result?.draft
       const approvedHandoff=item.privateHandoff===true&&!clarityCourseDay(item.courseSessionId)
         ?(restored?.privateCoachId||restored?.protocol?.personaId)===personaId
         :(item.crossCoach===true&&restored?.courseGateStep?.crossCoach===true&&!restored.courseGateStep.paused)||
           (item.relayHandoff===true&&result?.relayHandoff===true)
-      if(!response.ok||restored?.id!==item.id||restored.protocol?.personaId!==item.personaId||restored.courseSessionId!==item.courseSessionId||
+      if(!response.ok||restored?.id!==item.id||result.continuity?.mode!=='continue'||restored.protocol?.personaId!==item.personaId||restored.courseSessionId!==item.courseSessionId||
          (result.courseRunId||null)!==(item.courseRunId||null)||(result.courseOrdinal||null)!==(item.courseOrdinal||null)||
          ((item.personaId!==personaId||item.privateHandoff===true)&&!approvedHandoff))throw Error('RESUME_CONFLICT')
       if(!draftMountedRef.current||protocolOwnerRef.current!==owner||protocolStartedRef.current)return
@@ -2699,7 +2879,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       restoreSpeechAmendments(p.speechAmendments);setSpeechReviews([]);setLastSpeechReviewModel('')
       initialDraftRevision.current=result.draft.revision
       restoredOpeningScope.current=recoverPrivateOpeningScope(p)
+      const resumedMethod=resolveCoachMethodId(personaId,p.methodId)||resolveCoachMethodId(personaId)
       restoredMethod.current=p.methodId
+      methodHandshake.current=null
       // Sparse historical-review ratings cannot be replayed against a new
       // baseline. Keep the saved updates and require a fresh review later.
       restoredProfileProof.current=coachProfileArchiveEnvelope(p)
@@ -2707,6 +2889,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       courseGateRef.current=thematic;courseGateAttemptRef.current=null;setCourseGate(thematic);setCourseGateError(false)
       setCourseFieldReview(thematic?.step.review||result.draft.draftCourseReview||null);setCourseGateEnabled(result.courseGateEnabled===true)
       setCourseResumeRequired(Boolean(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused))
+      setCourseGateRecallEnabled(result.courseGateRecallEnabled===true)
       const structured=readProfileV3Step(result.draft,p)
       const ordinaryVoice=Boolean(approvedHandoff&&item.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested)
       setRestoredPrivateVoice(ordinaryVoice)
@@ -2719,9 +2902,14 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       profileV3FaultRef.current=false;setProfileV3Fault(false)
       restoredProfileCheckin.current=p.profileCheckin?.version===COACH_PROFILE_REVIEW_VERSION?p.profileCheckin:null
       autoSaveRef.current=true;engineManuallySelectedRef.current=true;turnsRef.current=p.turns
+      directRecovery.current.reset()
+      directRecoveryOrigin.current={draftId:p.id,mode:'continue'}
+      setDraftRecovery(null)
       flushSync(()=>{
         setSessionPin(restoredPin)
         setRestoredDraft(true);setFreshPrivateProfile(recovered.privateProfileV3Requested===true);setAutoSaveEnabled(true);setAutoSaveStatus('saved')
+        setMethodSession(!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested&&resumedMethod
+          ?{methodId:resumedMethod,methodSessionId:crypto.randomUUID(),accountId:owner}:null)
         setTurns(p.turns);setSelectedCourseId(recovered.courseSessionId);setSpeechLocale(p.locale)
         setSelectedGoal('')
         if(restoredProfileCheckin.current)setProfileReviewStart({from:p.turns.filter(row=>row.role==='user'&&row.unanswered!==true).length,token:null,provider:null})
@@ -2737,7 +2925,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         setGeminiLiveConsent(false);setGeminiConsent(false);setCoachEngine(relay||(ordinaryVoice&&geminiCapabilities.gemini_live_free===true)?'gemini_live_free':'groq_stream');setDraft('')
       })
       if(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused)toggleComposer()
-    }catch{if(draftMountedRef.current)setResumeError(true)}
+    }catch{if(draftMountedRef.current){setDraftRecovery(null);setResumeError(true)}}
     finally{resumeInFlight.current=false;if(draftMountedRef.current)setResumeBusy(false)}
   }
   function beginRestoredConversation(){
@@ -2748,25 +2936,100 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const keepCoachTab=(liveVoiceSelected||voiceState.phase!=='idle')&&sessionHasStarted&&!earlyExit&&!protocolOpen&&!ratingOpen&&!protocolSaved
   const browseTitle=keepCoachTab?({ru:'Открыть в новой вкладке, сохранив разговор',en:'Open in a new tab and keep your conversation',es:'Abrir en otra pestaña y conservar la conversación'})[lang]:undefined
   const browseProps=keepCoachTab?{target:'_blank',rel:'noopener noreferrer',title:browseTitle,onClick:pauseForNavigation}:{onClick:interceptSessionExit}
-  function enterCoachingFromGreeting(id=INTRODUCTORY_COACH_SESSION_ID,{privateProfile=false}={}){
+  useEffect(()=>{
+    if(!continueAcquaintance||!protocolOwnerReady||greetingAccepted||continuationOpened.current||
+       greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading')return
+    continuationOpened.current=true
+    offerFreshSession(COACH_ACQUAINTANCE_ID,{requireContinue:true})
+  },[continueAcquaintance,protocolOwnerReady,greetingAccepted,greetingIdentity.status,entryMemoryGrant?.status])
+  function offerFreshSession(id=INTRODUCTORY_COACH_SESSION_ID,options={}){
+    const owner=protocolOwnerRef.current
+    if(!owner||clarityCourseDay(id))return enterCoachingFromGreeting(id,options)
+    if(freshRecoveryAttempt.current||resumeInFlight.current||draftRecovery?.owner===owner)return false
+    const saved=resumeList?.owner===owner?resumeList.items.find(item=>item.courseSessionId===id&&canResumeWithSelectedCoach(item)):null
+    if(saved){void restorePrivateDraft(saved);return false}
+    const native=id===COACH_ACQUAINTANCE_ID
+    const version=native?null:resolveEntry(id,options.privateProfile,{}).scenarioVersion
+    const protocolId=!native&&!clarityCourseDay(id)?crypto.randomUUID():null
+    const scope={personaId,courseSessionId:id,...(version?{courseScenarioVersion:version}:{}),
+      ...(protocolId?{protocolId}:{})}
+    const attempt={owner,id,options,scope,native}
+    freshRecoveryAttempt.current=attempt
+    setFreshRecovery({...attempt,status:'loading'})
+    const canResume=preview=>preview.modes.includes('continue')&&
+      Number.isInteger(preview.remainingSeconds)&&preview.remainingSeconds>0
+    const request=native?(async()=>{
+      let preview
+      if(!options.textOnly){
+        try{
+          preview=await prepareAcquaintanceRecovery(owner,false)
+        }catch(error){
+          if(!['MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE','MY_COACH_ACQUAINTANCE_VOICE_REGION_UNAVAILABLE',
+            'MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'].includes(error.code))throw error
+        }
+      }
+      if(!preview||(options.requireContinue&&!canResume(preview)))preview=await prepareAcquaintanceRecovery(owner,true)
+      if(options.requireContinue&&!canResume(preview))throw Error('RECOVERY_UNAVAILABLE')
+      return preview
+    })():directRecovery.current.prepare(scope)
+    request.then(preview=>{
+      if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
+      setFreshRecovery({...attempt,status:'ready',preview:preview??{kind:'unavailable'}})
+    }).catch(()=>{
+      if(freshRecoveryAttempt.current===attempt&&protocolOwnerRef.current===owner&&draftMountedRef.current)
+        setFreshRecovery({...attempt,status:'error'})
+    }).finally(()=>{if(freshRecoveryAttempt.current===attempt)freshRecoveryAttempt.current=null})
+    return false
+  }
+  async function confirmFreshSession(recoveryMode){
+    const prepared=freshRecovery
+    if(prepared?.status!=='ready'||prepared.owner!==protocolOwnerRef.current||freshRecoveryAttempt.current)return
+    if(prepared.native){
+      if(!prepared.preview.modes.includes(recoveryMode))return
+      if(enterCoachingFromGreeting(prepared.id,{nativeRecovery:{...prepared.preview,mode:recoveryMode}}))
+        setFreshRecovery(null)
+      return
+    }
+    const saved=resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
+    if(saved){await restorePrivateDraft(saved);return}
+    freshRecoveryAttempt.current=prepared
+    setFreshRecovery({...prepared,status:'confirming'})
+    try{
+      await directRecovery.current.confirm(prepared.scope)
+      if(freshRecoveryAttempt.current!==prepared||protocolOwnerRef.current!==prepared.owner||!draftMountedRef.current)return
+      if(prepared.preview.kind==='unavailable'){
+        setGreetingIdentity({status:'unavailable',owner:prepared.owner,name:''})
+        setAllowOpeningPrior(false);setEntryMemoryGrant(null);setStagedMemory(null);setContextPaused(true)
+      }
+      if(enterCoachingFromGreeting(prepared.id,{...prepared.options,confirmedFresh:true,recoveryProtocolId:prepared.scope.protocolId})!==true)throw Error('RECOVERY_ENTRY_CHANGED')
+      setFreshRecovery(null)
+    }catch{
+      if(freshRecoveryAttempt.current===prepared&&protocolOwnerRef.current===prepared.owner&&draftMountedRef.current)
+        setFreshRecovery({...prepared,status:'error'})
+    }finally{if(freshRecoveryAttempt.current===prepared)freshRecoveryAttempt.current=null}
+  }
+  function enterCoachingFromGreeting(id=INTRODUCTORY_COACH_SESSION_ID,{privateProfile=false,recoveryRestart=false,recoveryOriginDraftId=null,recoveryProtocolId=null,confirmedFresh=false,nativeRecovery=null}={}){
+
     if(id===COACH_ACQUAINTANCE_ID){
       const accountId=protocolOwnerRef.current
-      if(!accountId||!protocolOwnerReady)return
+      if(!accountId||!protocolOwnerReady||!nativeRecovery?.proof)return
       autoSaveRef.current=false
       acquaintanceEncounterRef.current=null;acquaintanceSnapshotRef.current=null;acquaintanceTextOperation.current=null
+      const restoreId=nativeRecovery.mode==='continue'&&nativeRecovery.remainingSeconds>0?nativeRecovery.encounterId:null
       const select=()=>{
-        setAcquaintanceSnapshot(null);setAcquaintanceLoading(true);setDraft('')
+        setAcquaintanceSnapshot(null);setAcquaintanceLoading(Boolean(restoreId&&!nativeRecovery.text));setDraft('')
         turnsRef.current=[];setTurns([])
         setAutoSaveEnabled(false);setAcquaintanceError('');setAcquaintanceResult(null)
         setAcquaintanceDeadline(null);setAcquaintanceRemaining(COACH_ACQUAINTANCE_TARGET_SECONDS)
-        setAcquaintanceEntry({accountId,operationId:crypto.randomUUID()})
+        setAcquaintanceEntry({accountId,operationId:crypto.randomUUID(),recoveryProof:nativeRecovery.proof,recoveryMode:nativeRecovery.mode,text:nativeRecovery.text,restoreId})
         setSelectedCourseId(INTRODUCTORY_COACH_SESSION_ID);setSelectedGoal('');setSessionPin(null)
         setMethodSession(null);setGreetingAccepted(true)
       }
       select()
-      return
+      return true
     }
     if(greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading')return
+    if(!recoveryRestart&&draftRecovery?.owner===protocolOwnerRef.current)return
     if((clarityDay||initialGoalCourseId)&&id!==(clarityCourseId(clarityDay)||initialGoalCourseId))return
     if(courseRunId&&(privateProfile||resumeBusy||resumeError||resumeList?.owner!==protocolOwnerRef.current||resumeList?.cursor||resumeList?.items.length!==0||!validBoundClarityStart(resumeList.boundStart,courseRunId,id)))return
     if(resumeInFlight.current||(clarityCourseDay(id)&&!protocolOwnerRef.current))return
@@ -2791,6 +3054,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     const locked=method&&protocolOwnerRef.current?{methodId:method,methodSessionId:crypto.randomUUID(),accountId:protocolOwnerRef.current}:null
     // Starting a session after the private-storage notice enables first-party archival only.
     const saveToAccount=Boolean(protocolOwnerRef.current)
+    if(!confirmedFresh)directRecovery.current.reset()
+    restoredMethod.current=null
+    const allocatedProtocol=recoveryProtocolId||(recoveryOriginDraftId?crypto.randomUUID():null)
+    if(allocatedProtocol)protocolIdRef.current=allocatedProtocol
+    directRecoveryOrigin.current=allocatedProtocol?{protocolId:allocatedProtocol,
+      ...(recoveryOriginDraftId?{draftId:recoveryOriginDraftId,mode:'restart'}:{})}:null
     autoSaveRef.current=saveToAccount
     flushSync(()=>{
       setAutoSaveEnabled(saveToAccount)
@@ -2806,16 +3075,17 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       setSelectedGoal(focus)
       setGreetingAccepted(true)
     })
-    if(privateProfile){toggleComposer();return}
+    if(privateProfile){toggleComposer();return true}
     // The private entry read has settled. Keep Play in the original gesture
     // and leave the owner-only archive preview closed until explicitly requested.
     // Clarity's first protocol is allocated by the authenticated relay. A
     // local UUID (even for a returning client) would reject its first ACK.
     if(!clarityCourseDay(id)&&saveToAccount&&greetingIdentity.hasPreviousProtocol&&!protocolIdRef.current)
       protocolIdRef.current=crypto.randomUUID()
-    if(liveVoiceSelected&&liveVoiceReady&&!busy&&!paused&&!replaying){
+    if(!confirmedFresh&&!recoveryRestart&&liveVoiceSelected&&liveVoiceReady&&!busy&&!paused&&!replaying){
       speechRef.current?.startSession?.()
     }
+    return true
   }
   const motionPhase=paused||voiceState.phase==='paused'?'idle':voiceState.phase==='speaking'?'speaking':
     voiceState.phase==='listening'?'listening':
@@ -2910,7 +3180,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     {!greetingAccepted&&<MyCoachGreetingGate goalTopic={goalTopic}
       personaId={personaId} locale={conversationLang} name={name}
       onRetryGreetingIdentity={retryGreetingIdentity}
-      methodId={visibleMethodId} onStart={enterCoachingFromGreeting} entryPending={greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading'} accountSaving={protocolOwnerReady} accountId={protocolOwnerReady?protocolOwnerRef.current:null} clarityDay={clarityDay} courseRunId={courseRunId}
+      methodId={visibleMethodId} onStart={offerFreshSession} entryPending={greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading'} accountSaving={protocolOwnerReady} accountId={protocolOwnerReady?protocolOwnerRef.current:null} clarityDay={clarityDay} courseRunId={courseRunId}
       selectedMethod={selectedMethod} onMethodSelect={setSelectedMethod}
       speechReviewControl={protocolOwnerReady&&liveVoiceSelected&&geminiCapabilities.speech_review_free===true&&<label data-coach-preplay-speech-review style={{display:'flex',alignItems:'flex-start',gap:8,fontSize:12,lineHeight:1.35,padding:'6px 0',overflowWrap:'anywhere'}}>
         <input type="checkbox" checked={activeSpeechReviewConsent&&speechReviewProvider==='groq'} onChange={event=>{setSpeechReviewProvider('groq');setSpeechReviewConsent(event.target.checked);if(!event.target.checked)setSpeechReviewAll(false)}} style={{flex:'none',width:18,height:18}}/>
@@ -2924,6 +3194,49 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       boundStart={resumeList?.owner===protocolOwnerRef.current?resumeList.boundStart:null}
       resumeCursor={resumeList?.owner===protocolOwnerRef.current?resumeList.cursor:null} onResumeSession={restorePrivateDraft} onReloadSessions={cursor=>loadPrivateResume(cursor||null)} canResume={canResumeWithSelectedCoach}
       resumeControl={protocolOwnerReady&&<div data-coach-resume-choices style={{padding:12}}>
+        {freshRecovery?.owner===protocolOwnerRef.current&&<section ref={freshRecoveryRef} tabIndex={-1} data-coach-fresh-s00
+          aria-label={({ru:'Контекст перед началом',en:'Context before starting',es:'Contexto antes de comenzar'})[lang]}>
+          <p>{freshRecovery.native?ACQUAINTANCE_COPY.title[conversationLang]:coachCourseFocusLabel(freshRecovery.id,conversationLang)}</p>
+          {['loading','confirming'].includes(freshRecovery.status)&&<p role="status">{({ru:'Проверяем контекст сессии…',en:'Checking your session context…',es:'Comprobando el contexto de tu sesión…'})[lang]}</p>}
+          {freshRecovery.status==='ready'&&freshRecovery.native&&<>
+            {!!freshRecovery.preview.topicCoverage?.length&&<p>{({ru:'Подтверждено',en:'Confirmed',es:'Confirmado'})[lang]} {freshRecovery.preview.topicCoverage.filter(row=>row.status==='confirmed').length}/{freshRecovery.preview.topicCoverage.length}</p>}
+            {freshRecovery.preview.remainingSeconds>0&&<p>{({ru:'Оставалось при проверке',en:'Remaining at last check',es:'Tiempo restante al comprobar'})[lang]} · {freshRecovery.preview.remainingSeconds} {({ru:'сек.',en:'sec.',es:'s'})[lang]}</p>}
+            {freshRecovery.preview.previousCoach&&<p>{localCoachText(getCoachPersona(freshRecovery.preview.previousCoach)?.name,conversationLang)}</p>}
+            {freshRecovery.preview.facts?.map(fact=><p key={fact.id}>{fact.value}</p>)}
+            {freshRecovery.preview.pendingQuestion&&<p>{freshRecovery.preview.pendingQuestion}</p>}
+            <CoachRecoveryActions key={freshRecovery.preview.proof} locale={conversationLang} muted={outputMuted}
+              facts={freshRecovery.preview.facts?.map(fact=>fact.value)} pendingQuestion={freshRecovery.preview.pendingQuestion}
+              choices={freshRecovery.preview.modes.map(id=>({id,label:({
+                start:{ru:'Начать знакомство',en:'Start introduction',es:'Comenzar presentación'},
+                continue:{ru:'Продолжить',en:'Continue',es:'Continuar'},restart:{ru:'Начать заново',en:'Restart',es:'Empezar de nuevo'},
+              })[id][lang]}))} onChoose={id=>void confirmFreshSession(id)}/>
+            {freshRecovery.preview.text?<p>{acquaintanceTextNotice}</p>:
+              <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
+                {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
+              </button>}
+          </>}
+          {freshRecovery.status==='ready'&&!freshRecovery.native&&<>
+            <p>{privateCoachEntryText(freshRecovery.preview,conversationLang)||({ru:'Можно начать новую сессию.',en:'You can start a new session.',es:'Puedes comenzar una nueva sesión.'})[lang]}</p>
+            <button type="button" onClick={()=>void confirmFreshSession()}>{(freshRecovery.preview.kind==='unavailable'?
+              {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>
+          </>}
+          {freshRecovery.status==='error'&&<p role="alert">{({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]} <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,freshRecovery.options)}>{({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button></p>}
+          <button type="button" disabled={freshRecovery.status==='confirming'} onClick={closeFreshRecovery}>{({ru:'Закрыть',en:'Close',es:'Cerrar'})[lang]}</button>
+        </section>}
+        {draftRecovery?.owner===protocolOwnerRef.current&&<section ref={draftRecoveryRef} tabIndex={-1} data-coach-draft-s00>
+          <p>{coachCourseFocusLabel(draftRecovery.recovery.courseSessionId,conversationLang)} · {localCoachText(getCoachPersona(draftRecovery.recovery.previousCoach)?.name,conversationLang)}</p>
+          <p>{coachDraftMinuteLabel(draftRecovery.recovery.elapsedSeconds,lang,Boolean(draftRecovery.recovery.courseRunId))}</p>
+          {Number.isInteger(draftRecovery.recovery.confirmedCount)&&<p>{({ru:'Подтверждено',en:'Confirmed',es:'Confirmado'})[lang]} {draftRecovery.recovery.confirmedCount}/{draftRecovery.recovery.total}</p>}
+          {draftRecovery.recovery.confirmed?.map(fact=><p key={fact.id}>{fact.label} · {fact.quote}</p>)}
+          {draftRecovery.recovery.pendingQuestion&&<p>{draftRecovery.recovery.pendingQuestion}</p>}
+          <CoachRecoveryActions key={draftRecovery.recovery.proof} locale={conversationLang} disabled={resumeBusy} muted={outputMuted}
+            facts={draftRecovery.recovery.confirmed?.map(fact=>fact.label+': '+fact.quote)}
+            pendingQuestion={draftRecovery.recovery.pendingQuestion}
+            choices={draftRecovery.recovery.modes.map(id=>({id,label:({
+              continue:{ru:'Продолжить',en:'Continue',es:'Continuar'},restart:{ru:'Начать заново',en:'Restart',es:'Empezar de nuevo'},
+            })[id][lang]}))} onChoose={id=>void restorePrivateDraft(draftRecovery.item,id)}/>
+          <button type="button" disabled={resumeBusy} onClick={()=>setDraftRecovery(null)}>{({ru:'Закрыть',en:'Close',es:'Cerrar'})[lang]}</button>
+        </section>}
         {greetingIdentity.entryMemoryEnabled&&<>
           <label>
             {({ru:'Тема для разрешённых записей',en:'Topic for approved items',es:'Tema para elementos autorizados'})[lang]}
@@ -3008,7 +3321,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           showPicker={false} size="large"
           phase={voiceState.phase==='speaking'?'speaking':paused?'paused':busy?'thinking':voiceState.phase} beat={voiceState.beat} scene={visualScene}/>
       </div>
-      {!acquaintanceResult&&!acquaintanceText&&((!introComplete&&['idle','loading'].includes(voiceState.phase))||voiceState.phase==='paused')&&
+      {!acquaintanceResult&&!acquaintanceText&&!acquaintanceEntry?.text&&((!introComplete&&['idle','loading'].includes(voiceState.phase))||voiceState.phase==='paused')&&
         <button type="button" className={styles.heroPlayControl}
           data-coach-hero-play aria-describedby="hh-coach-voice-play-notice" aria-label={voiceState.phase==='paused'?({ru:'Продолжить разговор',en:'Continue conversation',es:'Continuar conversación'})[lang]:lang==='ru'?'Начать голосовую сессию':lang==='es'?'Iniciar sesión de voz':'Start coaching session'}
           title={voiceState.phase==='paused'?({ru:'Продолжить разговор',en:'Continue conversation',es:'Continuar conversación'})[lang]:lang==='ru'?'Начать сессию':lang==='es'?'Iniciar sesión':'Start session'}
@@ -3063,6 +3376,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
             clarityRelaySelection={clarityCourseActive&&protocolOwnerReady&&(!restoredDraft||restoredRelay)?{accountId:protocolOwnerRef.current,personaId,day:clarityCourseDay(selectedCourseId),runId:activeCourseRunId||null,protocolId:protocolIdRef.current,minimumElapsedMs:relayClockRef.current?.elapsedMs||0}:null}
             onClarityRelayClock={acceptClarityRelayClock}
             methodSession={methodSession} prepareMethodSession={ensureCoachMethodSession}
+            getRecoveryHeaders={scope=>directRecovery.current.headers({...scope,...directRecoveryOrigin.current})}
             voiceName={selectedGeminiVoice} elapsedSeconds={activeSessionSeconds} contactElapsedSeconds={contactElapsedSeconds}
             openingPrior={restoredDraft?null:openingPrior} allowOpeningPrior={!restoredDraft&&Boolean(openingPrior)&&openingProgress.checkmarks.invitation}
             enabled={liveVoiceReady} canStart={acquaintanceEntry?liveVoiceReady:!courseUnavailable&&!gateConflict&&!nameCorrectionRef.current&&!courseGateRequired&&!busy&&!voiceStartHeld&&!coachProfileOpen&&!replaying&&liveVoiceReady}
@@ -3217,7 +3531,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       </div>
 
       <p className={styles.voicePlayNotice} data-coach-voice-consent-one-play id="hh-coach-voice-play-notice"
-        style={restoredDraft&&(privateResumeVoice||restoredRelay)&&voiceState.phase==='idle'?{order:-4}:undefined}>{acquaintanceEntry?(acquaintanceText?acquaintanceTextNotice:ACQUAINTANCE_LIVE_NOTICE[lang]):restoredDraft&&liveVoiceSelected&&(privateResumeVoice||restoredRelay)?({
+        style={restoredDraft&&(privateResumeVoice||restoredRelay)&&voiceState.phase==='idle'?{order:-4}:undefined}>{acquaintanceEntry?(acquaintanceText||acquaintanceEntry.text?acquaintanceTextNotice:ACQUAINTANCE_LIVE_NOTICE[lang]):restoredDraft&&liveVoiceSelected&&(privateResumeVoice||restoredRelay)?({
         en:'Play continues with Google Gemini Free. New speech and text may be used to train its models. Your saved transcript stays private.',
         ru:'Play продолжает разговор через Google Gemini Free. Google может использовать новые реплики и текст для обучения моделей. Сохранённая переписка остаётся приватной.',
         es:'Play continúa con Google Gemini Free. Google puede usar la voz y el texto nuevos para entrenar sus modelos. El historial guardado permanece privado.',
@@ -3236,7 +3550,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       })[lang]}{!privateTextOnly&&!liveVoiceSelected&&lockedSessionVoice&&' '+({ru:'Для сохранения тембра при Play озвучка ответов передаётся Gemini Free (данные могут использоваться для улучшения моделей). При недоступности выбранного голоса ответы остаются текстом.',en:'To preserve the coach voice, Play sends coach replies to Gemini Free TTS (data may improve models). If the approved voice is unavailable, replies stay in text.',es:'Para conservar la voz, Play envía las respuestas a Gemini Free (los datos pueden mejorar modelos). Si la voz aprobada no está disponible, las respuestas quedan en texto.'})[lang]}</p>
       {acquaintanceEntry&&!acquaintanceText&&!acquaintanceLoading&&!acquaintanceResult&&['idle','paused'].includes(voiceState.phase)&&
         <button type="button" className={styles.keyboardControl} disabled={acquaintanceTextBusy}
-          onClick={()=>void startAcquaintanceText()}><Keyboard size={17} aria-hidden="true"/>{(acquaintanceSnapshot?{en:'Continue in text',ru:'Продолжить текстом',es:'Continuar por texto'}:
+          onClick={()=>void startAcquaintanceText()}><Keyboard size={17} aria-hidden="true"/>{(acquaintanceSnapshot||acquaintanceEntry.restoreId?{en:'Continue in text',ru:'Продолжить текстом',es:'Continuar por texto'}:
             {en:'Start in text',ru:'Начать текстом',es:'Empezar por texto'})[lang]}</button>}
       {acquaintanceError&&<p className={styles.error} role="alert">{acquaintanceError} <Link href={'/'+lang+'/app/profile'}>{ui.profile}</Link></p>}
       {acquaintanceResult&&acquaintanceEntry?.accountId===protocolOwnerRef.current&&
@@ -3326,13 +3640,16 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           setContextTopic(value);setContextAssessments(false)
         }}
         assessmentsAllowed={contextAssessments} onAssessmentsAllowed={setContextAssessments}
-        contextSessionToken={contextSession?.token} contextRevision={contextRevision}
+        contextSessionToken={contextSession?.token}
+        reviewedSessionActive={Boolean(contextSession&&!contextSession.expired)}
+        contextAccountId={contextSession?.accountId} contextRevision={contextRevision}
+        onReviewedFieldsWithdraw={cancelPendingCoachTurn}
         onMemoryChange={setStagedMemory}>
           {greetingAccepted&&coachContextReview}
       </MyCoachStagedMemoryControls>
       <details className={styles.voicePrivacyDetails}>
         <summary>{lang==='ru'?'Приватность голоса':lang==='es'?'Privacidad de voz':'Voice privacy'}</summary>
-        <p>{acquaintanceEntry?(acquaintanceText?acquaintanceTextNotice:ACQUAINTANCE_LIVE_NOTICE[lang]):liveVoiceSelected?({
+        <p>{acquaintanceEntry?(acquaintanceText||acquaintanceEntry.text?acquaintanceTextNotice:ACQUAINTANCE_LIVE_NOTICE[lang]):liveVoiceSelected?({
           ru:'Gemini Free Live передаёт живой микрофон и расшифровки Google; данные Free могут использоваться для улучшения моделей. Аудио не записывается на сайте.',
           en:'Gemini Free Live streams microphone audio and transcripts to Google; Free inputs may improve models. Holistic House does not record the audio.',
           es:'Gemini Free Live transmite el micrófono y transcripciones a Google. Los datos Free pueden mejorar modelos. No almacenamos audio.',
@@ -3432,6 +3749,15 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
             {courseResumeRequired?<section data-coach-resume-consent><p style={{whiteSpace:'pre-wrap'}}>{courseGate.step.resumeText}</p><button type="button" disabled={courseGateBusy||!courseGateEnabled||paused} onClick={()=>void runCourseGate('course-gate-continue')}>{({ru:'Да, продолжить эту сессию',en:'Yes, continue this session',es:'Sí, continuar esta sesión'})[lang]}</button></section>:courseGate.step.prompt&&!courseGate.step.paused?<form onSubmit={event=>{event.preventDefault();const q=courseGateRef.current?.step.prompt
               if(q&&courseGateAnswer.trim())void runCourseGate('course-gate-answer',{promptId:q.id,content:courseGateAnswer.trim()})}}>
               <label><span>{courseGate.step.prompt.text}</span><textarea rows={2} maxLength={900} value={courseGateAnswer} disabled={courseGateBusy||!courseGateEnabled||paused} onChange={event=>setCourseGateAnswer(event.target.value)}/></label>
+              {courseGate.step.volunteeredAnswer&&<div data-coach-volunteered-answer>
+                <p>{({ru:'Вы уже сказали',en:'You already said',es:'Ya dijiste'})[lang]} · <q>{courseGate.step.volunteeredAnswer.quote}</q></p>
+                <button type="button" disabled={courseGateBusy||!courseGateEnabled||paused||Boolean(courseGateAnswer.trim())}
+                  onClick={()=>{const step=courseGateRef.current?.step
+                    if(step?.prompt?.kind==='answer'&&step.volunteeredAnswer)
+                      void runCourseGate('course-gate-answer',{promptId:step.prompt.id,content:step.volunteeredAnswer.quote})}}>
+                  {({ru:'Использовать этот ответ',en:'Use this answer',es:'Usar esta respuesta'})[lang]}
+                </button>
+              </div>}
               <button type="submit" disabled={!courseGateAnswer.trim()||courseGateBusy||!courseGateEnabled||paused}>{t.send}</button>
               <MyCoachCourseGateVoice prompt={courseGate.step.prompt} locale={conversationLang}
                 waiting={courseGateBusy}
@@ -3445,6 +3771,11 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
                 if(q)void runCourseGate('course-gate-answer',{promptId:q.id,content:({ru:'да',en:'yes',es:'sí'})[lang]})}}>{({ru:'Подтверждаю',en:'Confirm',es:'Confirmar'})[lang]}</button>}
               {clarityGateFields.some(f=>f.id===courseGate.step.prompt.fieldId&&f.kind==='consent')&&<button type="button" disabled={courseGateBusy||!courseGateEnabled||paused} onClick={()=>{const q=courseGateRef.current?.step.prompt;if(q)void runCourseGate('course-gate-answer',{promptId:q.id,content:({ru:'нет',en:'no',es:'no'})[lang]})}}>{({ru:'Нет',en:'No',es:'No'})[lang]}</button>}
             </form>:<p>{courseGate.step.paused?({ru:'Проверка приостановлена. Можно завершить сессию.',en:'Review paused. You can finish the session.',es:'Revisión pausada. Puedes terminar la sesión.'})[lang]:({ru:'Проверка пунктов завершена. Можно уточнить ответ или завершить.',en:'Checkpoint review complete. Correct an answer or finish.',es:'Revisión completa. Corrige una respuesta o termina.'})[lang]}</p>}
+            {!courseResumeRequired&&courseGateRecallEnabled&&courseGateEnabled&&!courseGateBusy&&!courseGateError&&!paused&&!courseGate.step.paused&&
+              courseGate.step.canRecall===true&&courseGate.step.prompt?.kind==='answer'&&<CoachCheckpointMemory
+                key={protocolIdRef.current+':'+courseGate.revision+':'+courseGate.step.prompt.id}
+                accountId={protocolOwnerRef.current} id={protocolIdRef.current} revision={courseGate.revision}
+                promptId={courseGate.step.prompt.id} locale={lang}/>}
             {!courseResumeRequired&&!courseGate.step.paused&&coachCourseProtocolRows(selectedCourseId,turns,effectiveCourseReview,conversationLang,{scenarioVersion:courseScenarioVersion,dialogueRelease}).filter(row=>['confirmed','skipped_by_client'].includes(row.status)&&(!courseScenarioVersion||!row.requiresConsent||courseGate.step.review?.events?.findLast(e=>e.fieldId===row.requiresConsent)?.binding?.decision==='accepted')).map(row=>
               <button key={row.id} type="button" disabled={courseGateBusy||!courseGateEnabled||paused} onClick={()=>void runCourseGate('course-gate-correct',{fieldId:row.id})}>{({ru:'Уточнить',en:'Correct',es:'Corregir'})[lang]}: {row.label}</button>)}
           </div>:<button type="button" disabled={!courseGateCanStart||courseGateBusy} onClick={()=>void runCourseGate('course-gate-start')}>{({ru:'Проверить ответы по протоколу',en:'Start verified checkpoints',es:'Iniciar puntos verificados'})[lang]}</button>}
@@ -3790,6 +4121,15 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           <button type="button" disabled={!turns.length||protocolSaving} onClick={()=>exportProtocol(false)}><Download size={16}/>{({en:'Download protocol PDF',ru:'Скачать протокол PDF',es:'Descargar protocolo PDF'})[lang]}</button>
           <button type="button" disabled={!turns.length||protocolSaving} onClick={()=>exportProtocol(true)}><Printer size={16}/>{protocolUi.print}</button>
         </div></details>
+        {memorySettingsRevision!==null&&insightRows.some(row=>row.status==='confirmed')&&!protocolSaved&&
+          <label className={styles.protocolTextLabel}>
+            <input type="checkbox" checked={protocolMemorySelected} disabled={protocolSaving||protocolSaveLocked}
+              onChange={event=>setProtocolMemorySelected(event.target.checked)}/>
+            {memoryCopy.select}
+          </label>}
+        {protocolSaved&&memoryMessage&&<p role="status">
+          {typeof memoryMessage==='function'?memoryMessage(protocolMemoryResult.selected):memoryMessage}
+        </p>}
         <div className={styles.protocolActions} data-coach-result-actions style={{position:'sticky',bottom:0,display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:6,padding:'8px 0',background:'inherit'}}>
           <button type="button" className={styles.protocolSave} disabled={!turns.length||!protocolOwnerReady||protocolSaved||protocolSaving} onClick={saveProtocol}>{protocolSaving?protocolUi.saving:protocolSaved?protocolUi.saved:protocolUi.save}</button>
           <button type="button" data-coach-edit-result disabled={protocolSaved||protocolSaving||protocolSaveLocked} onClick={()=>setProtocolEditing(value=>!value)}>{protocolEditing?({en:'Done',ru:'Готово',es:'Listo'})[lang]:({en:'Edit',ru:'Редактировать',es:'Editar'})[lang]}</button>

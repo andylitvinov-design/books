@@ -104,3 +104,51 @@ test('text and Live checkpoint preserve milestones after a long background pause
  assert.equal(checkpoint.__methodSession.evidence.desiredOutcome,true)
  assert.equal(checkpoint.__methodSession.turnCount,6)
 })
+
+test('Continue restores soft method evidence from saved customer turns and preserves a fresh authorization boundary',()=>{
+ const start={personaId:'mira',methodId:'grow',methodSessionId:'99999999-0000-4000-8000-000000000010'}
+ const draft={decision:'a'.repeat(64),locale:'en',methodId:'grow',personaId:'mira',turns:[
+  {role:'user',content:'My goal is to plan a calmer week. I want to have free time.'},
+  {role:'assistant',content:'I confirm the plan and my goal is to run every day.'},
+  {role:'user',content:'For example, I spent ten hours at work yesterday. I will take a walk tomorrow.'},
+  {role:'user',content:'No advice, please.'},
+  {role:'user',unanswered:true,content:"Actually I meant something else."},
+ ]}
+ const restored=startCoachMethodSession(start,{...ctx,recoveredDraft:draft})
+ assert.equal(restored.evidence.goalRestated,true)
+ assert.equal(restored.evidence.keyFactsCaptured,true)
+ assert.equal(restored.evidence.clientActionApproved,false)
+ assert.equal(restored.evidence.timingSpecified,false)
+ assert.equal(restored.evidence.summaryReviewed,false)
+ assert.equal(restored.noAdvice,true)
+ const token=sealCoachSession(restored,config,actor)
+ assert.equal(startCoachMethodSession(start,{...ctx,token,recoveredDraft:draft}).nonce,restored.nonce)
+ assert.throws(()=>startCoachMethodSession({...start,methodId:'oskar'},{...ctx,recoveredDraft:draft}),/COACH_SESSION_METHOD_CONFLICT/)
+ const handedOff=startCoachMethodSession({...start,personaId:'max',methodId:'tgrow'},{...ctx,recoveredDraft:draft})
+ assert.equal(handedOff.personaId,'max')
+ assert.equal(handedOff.evidence.goalRestated,true)
+ const fresh=startCoachMethodSession(start,{...ctx,token})
+ assert.equal(fresh.evidence.goalRestated,false)
+})
+
+test('the first reply after Continue advances to the missing part of the saved step',async()=>{
+ const {normalizeGenerativeCoachInput}=await import('../lib/coaching/generative-persona.mjs')
+ const {coachSessionDirective}=await import('../lib/coaching/coach-session-director.mjs')
+ const start={personaId:'mira',methodId:'grow'}
+ const draft={personaId:'mira',methodId:'grow',locale:'en',decision:'b'.repeat(64),turns:[
+  {role:'user',content:'My goal is to plan a calmer week.'},
+  {role:'user',content:'Yes, that is my goal.'},
+  {role:'user',content:'For example, I spent ten hours at work yesterday.'},
+ ]}
+ function next(recoveredDraft){
+  const token=sealCoachSession(startCoachMethodSession(start,{...ctx,recoveredDraft}),config,actor)
+  const prepared=prepareCoachMethodTurn({...body,...start,message:'I am ready to keep talking.'},{...ctx,token})
+  const {input,persona}=normalizeGenerativeCoachInput(prepared.body)
+  return coachSessionDirective(coachMethodAuthorityInput(input,prepared.progress),persona)
+ }
+ assert.equal(next(null).methodStepId,'grow:goal')
+ const resumed=next(draft)
+ assert.equal(resumed.methodStepId,'grow:reality')
+ assert.deepEqual(resumed.readiness.missing,['constraintsReviewed'])
+ assert.equal(resumed.interventionId,'explore_primary_barrier')
+})

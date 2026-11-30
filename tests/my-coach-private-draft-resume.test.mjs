@@ -282,7 +282,7 @@ test('unfinished thematic draft recovers verified answers without erasing them o
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const archive=readFileSync(new URL('../components/app/my-coach-draft-archive.jsx',import.meta.url),'utf8')
- assert.ok(store.includes('seal(checkpoint,context(actor,id),config)'))
+ assert.ok(store.includes('seal(initialCheckpoint,context(actor,id),config)'))
  assert.ok(ui.includes('result.draft.draftCourseReview'))
  assert.ok(archive.includes('useState(item.draftCourseReview||null)'))
 })
@@ -438,4 +438,33 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(ui,/const liveContextAccess=!acquaintanceEntry&&liveVoiceSelected&&!restoredDraft&&/)
  assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)
  assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
+})
+
+test('coach handoff selects an allowed active method while keeping the original protocol method',()=>{
+ const source=readFileSync('components/my-coach-live-dialogue.jsx','utf8')
+ assert.match(source,/restoredMethod\.current=p\.methodId/)
+ assert.match(source,/methodId:resumedMethod,methodSessionId:/)
+ assert.match(source,/methodId:restoredMethod\.current\|\|visibleMethodId/)
+ assert.match(source,/methodId:locked\?\.methodId\|\|restoredMethod\.current\|\|visibleMethodId/)
+})
+
+test('ordinary S00 restores one exact unanswered question from the saved coach turn',async()=>{
+ const {coachDraftPendingQuestion:pending}=await import('../lib/personal-coaching/protocol-draft.mjs')
+ assert.equal(typeof pending,'function')
+ for(const [locale,line,question] of [
+  ['en','You want more time. What would help you make room for it?','What would help you make room for it?'],
+  ['ru','Вам важно время для себя. Что поможет его освободить?','Что поможет его освободить?'],
+  ['es','Quieres más tiempo. ¿Qué te ayudaría a encontrarlo?','¿Qué te ayudaría a encontrarlo?'],
+ ]){
+  const last={role:'assistant',content:line}
+  const protocol={locale,turns:[{role:'user',content:'Private client transcript'},last]}
+  assert.equal(pending(protocol),question)
+  assert.equal(pending({...protocol,turns:[...protocol.turns,{role:'user',content:'I have already answered.',unanswered:true}]}),null)
+  for(const change of [{interrupted:true},{mode:'safety'},{mode:'boundary'},{privateGreetingPrefix:true},{requestedSavedContext:true}]){
+   assert.equal(pending({...protocol,turns:[{...last,...change}]}),null)
+  }
+ }
+ for(const content of ['Why? What now?','Are you ready? Take your time.','Could you answer this: “What do you want?”','What '+('x'.repeat(800))+'?']){
+  assert.equal(pending({locale:'en',turns:[{role:'assistant',content}]}),null)
+ }
 })

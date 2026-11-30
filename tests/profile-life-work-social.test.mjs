@@ -29,7 +29,7 @@ test('My Page is a personal social page, not a counter-first settings form',()=>
 
 test('Personal results and goals only use authenticated owner endpoints, with no invented percentages',()=>{
  assert.match(personal,/getCabinetBootstrap\('portrait'\)/)
- assert.match(personal,/appFetch\('development-goals'\)/)
+ assert.match(personal,/appFetch\('development-goals',undefined,'GET',\{accountId,signal:controller\.signal\}\)/)
  assert.match(personal,/buildProfileAssessmentView/)
  assert.match(personal,/sourceResultId/)
  assert.match(personal,/goalCheckin/)

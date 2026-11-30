@@ -73,13 +73,13 @@ test('invalid structured entries stay unavailable and explicit non-course entrie
 
 test('acquaintance resolves its localized scenario and timebox without a course accounting ID', () => {
   for (const locale of ['en','ru','es']) {
-    const scenario=acquaintanceScenario(locale)
-    const contract=protocols.resolveSessionContract({entryKind:'acquaintance',courseSessionId:scenario.id,locale})
-    assert.deepEqual(contract,{
-      kind:'acquaintance',courseSessionId:null,scenarioId:scenario.id,
-      scenarioVersion:scenario.version,targetSeconds:180,closeSeconds:145,
-      title:scenario.title,stages:scenario.stages,
-    })
+    const contract=protocols.resolveSessionContract({entryKind:'acquaintance',courseSessionId:'acquaintance',locale})
+    const scenario=acquaintanceScenario(locale,contract.scenarioVersion)
+    assert.equal(contract.courseSessionId,null)
+    assert.equal(contract.scenarioId,scenario.id)
+    assert.equal(contract.targetSeconds,180)
+    assert.equal(contract.closeSeconds,145)
+    assert.deepEqual(contract.stages,scenario.stages)
   }
   const foreign=protocols.resolveSessionContract({entryKind:'acquaintance',courseSessionId:'clarity_day_1'})
   assert.equal(foreign.kind,'acquaintance-unavailable')
@@ -127,4 +127,64 @@ test('Director only recognizes an authored question within a compatible session 
     const foreignRelease = resolveClarityDialogueRelease('clarity_day_1').id
     assert.equal(protocols.coachCourseIndependentQuestion(id,locale,question,contract.scenarioVersion,foreignRelease),false)
   }
+})
+
+test('the acquaintance session resolver exposes the localized v5 scenario with S00 and exact stable IDs', () => {
+  for (const locale of ['ru', 'en', 'es']) {
+    const contract = protocols.resolveSessionContract({entryKind:'acquaintance', locale})
+    assert.equal(contract.kind, 'acquaintance')
+    const {scenarioVersion, scenario} = contract
+    assert.equal(scenarioVersion, 'hh-coach-acquaintance-v5-topics-v1')
+    assert.equal(scenario.continuityStageId, 'S00')
+    assert.equal(scenario.maxSeconds, 180)
+    assert.equal(scenario.reviewFromSeconds, 145)
+    assert.deepEqual(scenario.stages.map(stage => stage.id), ['S01','S02','S03','S04','S05','S06'])
+    const topics = scenario.stages.flatMap(stage => stage.topics)
+    assert.equal(topics.length, 22)
+    for (const [index, topic] of topics.entries()) {
+      const number = String(index + 1).padStart(2, '0')
+      assert.equal(topic.id, 'T' + number)
+      assert.ok(topic.label && topic.extractionTarget)
+      assert.deepEqual(topic.questions.map(question => question.id), [1,2,3].map(variant => 'Q' + number + '.' + variant))
+      assert.ok(topic.questions.every(question => question.text.trim().length > 0))
+      assert.equal(new Set(topic.questions.map(question => question.text)).size, 3)
+    }
+    assert.deepEqual(scenario.stages.at(-1).topics.map(topic => topic.id), ['T20','T21','T22'])
+  }
+})
+
+test('historical acquaintance v5 pins retain their original question namespace', () => {
+  const historical = protocols.resolveSessionContract({
+    entryKind:'acquaintance', scenarioVersion:'hh-coach-acquaintance-v5', resume:true,
+  })
+  assert.equal(historical.kind, 'acquaintance')
+  assert.equal(historical.scenario, undefined)
+  const current = protocols.resolveSessionContract({entryKind:'acquaintance'})
+  const pinned = protocols.resolveSessionContract({
+    entryKind:'acquaintance', scenarioVersion:current.scenarioVersion, resume:true,
+  })
+  assert.deepEqual(pinned, current)
+})
+
+test('legacy acquaintance mapping covers every old question without inventing new topic coverage', async () => {
+  const {ACQUAINTANCE_QUESTIONS} = await import('../lib/coaching/coach-acquaintance.mjs')
+  const {legacyTopicBindings:rows,scenario} = protocols.resolveSessionContract({entryKind:'acquaintance'})
+  assert.deepEqual(rows.map(row => [row.questionId, row.field]),
+    ACQUAINTANCE_QUESTIONS.map(row => [row.id, row.field]))
+  assert.deepEqual(rows.find(row => row.field === 'preferred_name'),
+    {questionId:'Q01',field:'preferred_name',topicId:'T01',coverage:'equivalent'})
+  assert.deepEqual(rows.filter(row => row.topicId === 'T03').map(row => [row.field,row.coverage]),
+    [['address_style','partial'],['preferred_language','partial']])
+  for (const field of ['aspirations','hopes','resources']) {
+    assert.equal(rows.find(row => row.field === field).coverage, 'historical')
+  }
+  const topics = scenario.stages.flatMap(stage => stage.topics.map(topic => topic.id))
+  assert.ok(rows.every(row => row.topicId === null || topics.includes(row.topicId)))
+  assert.ok(rows.every(row => !['T09','T11','T13','T14','T16','T17'].includes(row.topicId)))
+})
+
+test('authored coaching scenarios require the S00 continuity stage',async()=>{
+ const {defineCoachScenario}=await import('../lib/coaching/coach-scenario-contract.mjs')
+ assert.throws(()=>defineCoachScenario({id:'test',version:'v1'}),/COACH_SCENARIO_INVALID: continuity stage/)
+ assert.throws(()=>defineCoachScenario({id:'test',version:'v1',continuityStageId:'S01'}),/COACH_SCENARIO_INVALID: continuity stage/)
 })

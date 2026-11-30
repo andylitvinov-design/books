@@ -963,3 +963,21 @@ test('Clarity release controls the actual locked setup, spoken line, follow-up p
  assert.throws(()=>normalizeGeminiFreeLiveStart({...start,courseSessionId:'life_direction',dialogueRelease:'clarity-20261129-contact'}))
  assert.equal(coachSessionOpeningAudioPath('mira','en',{courseSessionId:'life_direction',openingPolicy:'contact-first'}),'/api/coaching/intro/en/mira?v=7')
 })
+
+test('continued Live setup receives the restored method position without the private draft',async()=>{
+ const {startCoachMethodSession}=await import('../lib/coaching/method-session-transport.mjs')
+ const hidden='The work example must stay in my private draft.'
+ const saved=startCoachMethodSession({personaId:'mira',methodId:'grow'},{
+  actor:{id:'owner',claims:{session_id:'login'}},
+  recoveredDraft:{personaId:'mira',methodId:'grow',locale:'en',decision:'c'.repeat(64),turns:[
+    {role:'user',content:'My goal is to plan a calmer week.'},
+    {role:'user',content:'For example, yesterday I worked for ten hours. '+hidden},
+  ]},
+ })
+ const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,locale:'en'},{methodSession:saved}))
+ const instruction=setup.systemInstruction.parts[0].text
+ assert.match(instruction,/Continue the restored session at grow:reality/)
+ assert.match(instruction,/Still open: constraintsReviewed/)
+ assert.equal(instruction.includes(hidden),false)
+ assert.equal(instruction.includes(saved.recoveryDecision),false)
+})

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFileSync} from 'node:fs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
-import {normalizeClarityRelayEntry,resolveClarityRelaySelection,attachClarityRelayEntry} from '../lib/coaching/clarity-relay-entry.mjs'
+import {normalizeClarityRelayEntry,resolveClarityRelaySelection,attachClarityRelayEntry,clarityRelayRecoveryProof} from '../lib/coaching/clarity-relay-entry.mjs'
 import {createClarityRun,advanceClarityRun} from '../lib/coaching/clarity-course-runs.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const owner=id(100),body={courseSessionId:'clarity_day_1',personaId:'mira',locale:'ru',consent:true,voiceConsent:true,trainingUseConsent:true}
@@ -48,12 +48,65 @@ class Socket extends EventEmitter{
  send(text){this.sent.push(JSON.parse(text))}
  close(){if(this.readyState===3)return;this.readyState=3;this.emit('close')}
 }
-function fixture({prepareBody=async b=>({body:b,session:null}),open=async()=>({close:async()=>{}})}={}){
+function fixture({prepareBody=async b=>({body:b,session:null}),authorizeRecovery=async()=>{},open=async()=>({close:async()=>{}})}={}){
  const client=new Socket();let seq=1,opens=0,timer=null
  const relay=attachClarityRelayEntry(client,{owner,uuid:()=>id(seq++),readRun:()=>{throw Error('unexpected')},
-  prepareBody,open:async v=>{opens++;return open(v)},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
+  authorizeRecovery,prepareBody,open:async v=>{opens++;return open(v)},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
  return {client,relay,expire:()=>timer?.(),get opens(){return opens}}
 }
+test('relay never opens or exposes selection when S00 confirmation is rejected',async()=>{
+ let requested
+ const x=fixture({authorizeRecovery:async entry=>{requested=entry;throw Error('S00 required')}})
+ x.client.emit('message',frame())
+ await x.relay.settled()
+ assert.equal(requested?.runId,null)
+ assert.equal(x.opens,0)
+ assert.deepEqual(x.client.sent,[{type:'hh_clarity_unavailable'}])
+})
+test('relay consumes the S00 proof before forwarding the existing provider body',async()=>{
+ const observed=[]
+ const x=fixture({authorizeRecovery:async entry=>{observed.push('recovery');assert.equal(entry.body.recoveryProof,'proof')},
+  open:async ({body:opening})=>{observed.push('open');assert.deepEqual(opening,body);return {close:async()=>{}}}})
+ x.client.emit('message',frame({body:{...body,recoveryProof:'proof'}}))
+ await x.relay.settled()
+ assert.deepEqual(observed,['recovery','open'])
+})
+test('fresh Clarity S00 requires an explicit choice and signs the account, login, coach and release',async()=>{
+ const input={runId:null,day:1,personaId:'mira',dialogueRelease:ACTIVE_CLARITY_DIALOGUE_RELEASE}
+ const context={actor:{id:owner,claims:{session_id:'login-1'}},key:Buffer.alloc(32,4),now:1000000,
+  readRun:()=>assert.fail(),readHandoff:()=>assert.fail()}
+ await assert.rejects(clarityRelayRecoveryProof(input,context),invalid)
+ const recovery=await clarityRelayRecoveryProof({...input,confirmed:true},context)
+ assert.equal(recovery.mode,'start')
+ assert.equal(recovery.protocolId,null)
+ const proof={...input,recoveryProof:recovery.recoveryProof}
+ await clarityRelayRecoveryProof(proof,{...context,verify:true})
+ await assert.rejects(clarityRelayRecoveryProof({...proof,personaId:'max'},{...context,verify:true}),invalid)
+ await assert.rejects(clarityRelayRecoveryProof({...proof,dialogueRelease:null},{...context,verify:true}),invalid)
+ for(const actor of [{id:id(101),claims:{session_id:'login-1'}},{id:owner,claims:{session_id:'login-2'}}])
+  await assert.rejects(clarityRelayRecoveryProof(proof,{...context,actor,verify:true}),invalid)
+})
+test('existing Clarity S00 keeps the pinned protocol and requires a current handoff receipt for a different coach',async()=>{
+ const runId=id(20),protocolId=id(21),connectionId=id(26)
+ const run=createClarityRun({id:runId,ordinal:1,access:'free',protocolIds:[protocolId,id(22),id(23)],createdAt:0})
+ const active=advanceClarityRun(run,{type:'begin',courseRunId:runId,expectedRevision:0,day:1,protocolId,
+  segmentId:id(25),connectionId,coachId:'mira',atMs:0,
+  consent:{kind:'explicit_client_session_consent',decision:'start',protocolId,connectionId,coachId:'mira',atMs:0,turnId:'t:1'}})
+ const input={runId,day:1,personaId:'mira',dialogueRelease:active.dialogueRelease,confirmed:true}
+ const context={actor:{id:owner,claims:{session_id:'login-1'}},key:Buffer.alloc(32,9),now:1000000,
+  readRun:async requested=>{assert.equal(requested,runId);return active},readHandoff:async()=>null}
+ const resumed=await clarityRelayRecoveryProof(input,context)
+ assert.equal(resumed.protocolId,protocolId)
+ assert.equal(resumed.mode,'continue')
+ const handoff={...input,personaId:'max'}
+ await assert.rejects(clarityRelayRecoveryProof(handoff,context),invalid)
+ let receipt='approved-original'
+ const approved={...context,readHandoff:async (id,coach)=>{assert.equal(id,protocolId);assert.equal(coach,'max');return receipt}}
+ const recovery=await clarityRelayRecoveryProof(handoff,approved)
+ await clarityRelayRecoveryProof({...handoff,recoveryProof:recovery.recoveryProof},{...approved,verify:true})
+ receipt='subsequent-decision'
+ await assert.rejects(clarityRelayRecoveryProof({...handoff,recoveryProof:recovery.recoveryProof},{...approved,verify:true}),invalid)
+})
 test('initial listener attaches synchronously; one accepted frame opens relay once without exposing token',async()=>{
  const x=fixture({open:async ({selection})=>{assert.equal(selection.protocolId,id(2));return {close:async()=>{}}}})
  x.client.emit('message',Buffer.from(frame()));await x.relay.settled()

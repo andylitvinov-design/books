@@ -135,7 +135,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   nativeAcquaintance=null,openingPrior=null,allowOpeningPrior=false,
   liveContextAccess='',contextRevision=0,restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,clarityOpeningMemoryStageToken='',clarityOpeningMemoryScope=null,
-  methodSession=null,prepareMethodSession,clarityRelaySelection=null,onClarityRelayClock,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
+  methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
 },ref){
   const lang=safeLocale(locale),t=ui[lang]
   const [phase,setPhase]=useState('idle')
@@ -150,7 +150,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onOpeningProgress,onNotice,nativeAcquaintance,openingPrior,allowOpeningPrior,
-    liveContextAccess,contextRevision,restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,clarityOpeningMemoryStageToken,clarityOpeningMemoryScope,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate}
+    liveContextAccess,contextRevision,restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,clarityOpeningMemoryStageToken,clarityOpeningMemoryScope,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate}
 
   const notify=text=>{
     setNotice(text)
@@ -489,7 +489,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       try{
       const response=await fetch('/api/app/my-coach/live-checkpoint',{
         method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,
-        headers:{'Content-Type':'application/json',...(r.methodSession?{'X-HH-Account-ID':r.methodSession.accountId}:{})},
+        headers:{'Content-Type':'application/json',...r.recoveryHeaders,...(r.methodSession?{'X-HH-Account-ID':r.methodSession.accountId}:{})},
         body,
       })
       const data=response.ok?await response.json().catch(()=>null):null
@@ -1320,11 +1320,13 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   async function getToken(r){
     if(r.methodSession&&(!r.prepareMethodSession||!await r.prepareMethodSession()))
       throw Error('GEMINI_LIVE_UNAVAILABLE')
+    r.recoveryHeaders=await r.getRecoveryHeaders?.({personaId:r.personaId,courseSessionId:r.courseSessionId,
+      ...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{})})
     if(r.ended)throw Error('GEMINI_LIVE_UNAVAILABLE')
     let response
     try{response=await fetch('/api/app/my-coach/live-token',{
       method:'POST',credentials:'same-origin',cache:'no-store',
-      signal:r.abort.signal,headers:{'Content-Type':'application/json',...(r.methodSession?{'X-HH-Account-ID':r.methodSession.accountId}:{})},
+      signal:r.abort.signal,headers:{'Content-Type':'application/json',...r.recoveryHeaders,...(r.methodSession?{'X-HH-Account-ID':r.methodSession.accountId}:{})},
       body:JSON.stringify({personaId:r.personaId,locale:r.locale,
         ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{}),
         settings:r.settings,courseSessionId:r.courseSessionId,...(clarityCourseDay(r.courseSessionId)?{dialogueRelease:r.dialogueRelease}:{}),...(r.courseScenarioVersion?{courseScenarioVersion:r.courseScenarioVersion}:{}),voiceName:r.voiceName,consent:true,
@@ -1393,10 +1395,19 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(runtime.current===r)stopCourseRelay(r,'paused',changeCoach)
     return wait||Promise.resolve(false)
   }
-  function connectCourseRelay(r){
+  async function connectCourseRelay(r){
     const selected=r.claritySelection
+    const recoveryResponse=await fetch('/api/app/my-coach/draft',{method:'POST',credentials:'same-origin',cache:'no-store',
+      signal:r.abort.signal,headers:{'Content-Type':'application/json','X-HH-Account-ID':selected.accountId},
+      body:JSON.stringify({action:'clarity-recovery',confirmed:true,runId:selected.runId,day:selected.day,
+        personaId:r.personaId,dialogueRelease:r.dialogueRelease})})
+    const recovery=await recoveryResponse.json().catch(()=>null)
+    if(r.ended||r.paused||runtime.current!==r)return
+    if(!recoveryResponse.ok||typeof recovery?.recoveryProof!=='string'||
+       (selected.protocolId&&recovery.protocolId!==selected.protocolId))throw Error('GEMINI_LIVE_UNAVAILABLE')
     const body={personaId:r.personaId,locale:r.locale,settings:r.settings,courseSessionId:r.courseSessionId,
       dialogueRelease:r.dialogueRelease,voiceName:r.voiceName,consent:true,voiceConsent:true,trainingUseConsent:true,
+      recoveryProof:recovery.recoveryProof,
       ...(r.methodSession?{methodId:r.methodSession.methodId,methodSessionId:r.methodSession.methodSessionId}:{})}
     const openingMemoryStageToken=propsRef.current.clarityOpeningMemoryStageToken
     if(openingMemoryStageToken){
@@ -1497,7 +1508,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       if(r.claritySelection){
         if(r.methodSession&&(!r.prepareMethodSession||!await r.prepareMethodSession()))throw Error('GEMINI_LIVE_UNAVAILABLE')
         if(r.ended||r.paused)return
-        connectCourseRelay(r);return
+        await connectCourseRelay(r);return
       }
       // The socket setup timer only starts after the token response arrives.
       // Bound this request too, including time spent reading its response body.
@@ -1590,7 +1601,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],
       reconnects:0,voiceName:p.voiceName,locale:p.locale,personaId:p.personaId,
       settings:p.settings,courseSessionId:p.courseSessionId,courseScenarioVersion:p.courseScenarioVersion,dialogueRelease:p.dialogueRelease,allowOpeningPrior:p.allowOpeningPrior===true,
-      methodSession:p.methodSession,prepareMethodSession:p.prepareMethodSession,methodCheckpointQueue:Promise.resolve(),
+      methodSession:p.methodSession,prepareMethodSession:p.prepareMethodSession,getRecoveryHeaders:p.getRecoveryHeaders,methodCheckpointQueue:Promise.resolve(),
       openingPrior:p.allowOpeningPrior===true?p.openingPrior:null,
       speechReviewBuffer:createSpeechReviewBuffer({long:process.env.NEXT_PUBLIC_HH_MY_COACH_STT_LONG_REVIEW_ENABLED==='true'&&p.speechReviewProvider!=='gemini'}),speechReviewQueue:null,
       abort:new AbortController(),timer:null,reconnectTimer:null,
