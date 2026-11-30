@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
-import {runAntiStressMiniSyntheticLive} from '../lib/coaching/anti-stress-mini-free-live.mjs'
+import {runAntiStressMiniSyntheticLive, runAntiStressMiniSyntheticSession} from '../lib/coaching/anti-stress-mini-free-live.mjs'
 
 const key = 'AIza' + 'fixture'.repeat(5)
 const env = {
@@ -21,9 +21,11 @@ const project = 'projects/12345678901'
 const billingName = 'projects/synthetic-qa-0123/billingInfo'
 const selection = {country: 'CA', locale: 'es', personaId: 'mira', stageId: 'ground'}
 
-function harness({parent = project + '/locations/global', billingEnabled = false, billingAccountName = '', onConnect} = {}) {
+function harness({parent = project + '/locations/global', billingEnabled = false, billingAccountName = '', onConnect, handles = true} = {}) {
   const calls = []
+  let connection = 0
   const connectGemini = (url, options) => {
+    const sequence = ++connection
     calls.push('websocket')
     assert.match(url, /^wss:\/\/generativelanguage\.googleapis\.com\//)
     assert.equal(options.headers['x-goog-api-key'], key)
@@ -39,6 +41,9 @@ function harness({parent = project + '/locations/global', billingEnabled = false
         queueMicrotask(() => socket.emit('message', JSON.stringify({serverContent: {
           outputTranscription: {text: words}, turnComplete: true,
           modelTurn: {parts: [{inlineData: {mimeType: 'audio/pcm;rate=24000', data: pcm}}]},
+        }})))
+        if (handles) queueMicrotask(() => socket.emit('message', JSON.stringify({sessionResumptionUpdate: {
+          resumable: true, newHandle: 'synthetic-handle-' + sequence,
         }})))
       }
     }
@@ -61,10 +66,9 @@ function harness({parent = project + '/locations/global', billingEnabled = false
     assert.equal(request.pathname, '/v1/' + billingName)
     return Response.json({name: billingName, projectId: 'synthetic-qa-0123', billingEnabled, billingAccountName})
   }
-  const trial = (override = {}) => runAntiStressMiniSyntheticLive(selection, {
-    env, fetcher, connectGemini, getAccessToken: async () => 'synthetic-credentials', ...override,
-  })
-  return {trial, calls}
+  const options = {env, fetcher, connectGemini, getAccessToken: async () => 'synthetic-credentials'}
+  const trial = (override = {}) => runAntiStressMiniSyntheticLive(selection, {...options, ...override})
+  return {trial, calls, options}
 }
 
 test('only the verified unbilled key and locked Free Live model can render an authored Spanish Mini line', async () => {
@@ -109,5 +113,28 @@ test('a failed provider handshake makes one connection and never retries or choo
     queueMicrotask(() => socket.emit('error', Error('provider rejected fixture')))
     return socket
   }}), /GEMINI_LIVE_UNAVAILABLE/)
+  assert.equal(calls.filter(call => call === 'websocket').length, 1)
+})
+
+test('all six synthetic stages retain the first deadline and resume the preceding provider session', async () => {
+  const frames = []
+  const {options, calls} = harness({onConnect: frame => { if (frame.setup) frames.push(frame.setup) }})
+  let now = 4000
+  const {stageId, ...session} = selection
+  const result = await runAntiStressMiniSyntheticSession(session, {...options, now: () => now, wait: async ms => { now += ms }})
+  assert.deepEqual(result.stages.map(stage => stage.stageId), ['contact', 'state', 'need', 'resource', 'ground', 'integration'])
+  assert.deepEqual(result.stages.map(stage => stage.remainingMs), [180000, 160000, 135000, 110000, 75000, 30000])
+  assert.equal(result.startedAt, 4000)
+  assert.equal(result.deadlineAt, 184000)
+  assert.deepEqual(frames.map(frame => frame.sessionResumption), [{}, ...[1,2,3,4,5].map(i => ({handle: 'synthetic-handle-' + i}))])
+  assert.equal(calls.filter(call => call === 'cloudbilling.googleapis.com').length, 6)
+})
+
+test('a delayed reconnect after the first deadline cannot open another socket', async () => {
+  const {options, calls} = harness()
+  let now = 4000
+  const {stageId, ...session} = selection
+  await assert.rejects(runAntiStressMiniSyntheticSession(session, {...options, now: () => now,
+    wait: async () => { now += 180001 }}), /MINI_FREE_TRIAL_EXPIRED/)
   assert.equal(calls.filter(call => call === 'websocket').length, 1)
 })
