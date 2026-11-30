@@ -2,6 +2,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
+import {antiStressFinalProtocolEntries} from '@/lib/coaching/anti-stress-runs.mjs'
+import {downloadCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 import AntiStressResult from '../anti-stress-result'
 import AntiStressMemoryPanel from './anti-stress-memory-panel'
 import AntiStressLivePanel from './anti-stress-live-panel'
@@ -116,6 +118,48 @@ function PendingBatchReview({accountId,locale,run,day,data,onSaved,t}){
   {error&&<p role="alert">{t.error} <button type="button" onClick={onSaved}>{copy.refresh}</button></p>}
  </form>
 }
+function ProtocolFinalization({accountId,locale,run,day,data,onSaved,t}){
+ const [busy,setBusy]=useState(false),[error,setError]=useState(false)
+ const pending=useRef(null),attempt=useRef(null)
+ useEffect(()=>()=>pending.current?.abort(),[])
+ const report=data.protocol,finalization=report?.finalization
+ if(!report||data.binding?.time?.status!=='time_limit'||report.pendingReview)return null
+ const words={
+  en:['Finalize protocol','Protocol finalized','Download protocol PDF','Saved revision'],
+  ru:['Зафиксировать протокол','Протокол зафиксирован','Скачать протокол PDF','Сохранённая ревизия'],
+  es:['Finalizar protocolo','Protocolo finalizado','Descargar protocolo PDF','Revisión guardada']
+ }[locale]
+ async function finalize(){
+  if(pending.current)return
+  const c=new AbortController();pending.current=c;setBusy(true);setError(false)
+  try{
+   if(!attempt.current)attempt.current=crypto.randomUUID()
+   const response=await appFetch('anti-stress/session',{type:'finalize_protocol',runId:run.id,sessionId:day.sessionId,
+    protocolId:day.protocolId,expectedRevision:data.reviewRevision,eventId:attempt.current},'PATCH',{accountId,signal:c.signal})
+   if(c.signal.aborted)return
+   const receipt=response?.finalization
+   if(receipt?.runId!==run.id||receipt.sessionId!==day.sessionId||receipt.protocolId!==day.protocolId||
+      receipt.scenarioVersion!==data.binding.scenarioVersion||!Number.isSafeInteger(receipt.revision)||receipt.revision<=data.reviewRevision)
+    throw Error('binding')
+   onSaved()
+  }catch{if(!c.signal.aborted)setError(true)}
+  finally{if(!c.signal.aborted){pending.current=null;setBusy(false)}}
+ }
+ function download(){
+  setError(false)
+  try{
+   if(finalization.revision!==data.reviewRevision)throw Error('revision')
+   downloadCoachingSessionPdf({locale,title:ANTI_STRESS_COURSE.sessions[day.day-1].title[locale],slug:'anti-stress-'+day.day,
+    sessionDate:new Date(finalization.atMs).toISOString(),programType:'therapy',entryKind:'protocol',
+    protocolOverview:words[3]+' '+finalization.revision,entries:antiStressFinalProtocolEntries(report,t.states.skipped)})
+  }catch{setError(true)}
+ }
+ return <div data-anti-stress-finalization>
+  {finalization?<><p role="status">{words[1]}</p><button type="button" onClick={download}>{words[2]}</button></>:
+   <button type="button" disabled={busy} onClick={finalize}>{words[0]}</button>}
+  {error&&<p role="alert">{t.error} <button type="button" onClick={onSaved}>{t.retry}</button></p>}
+ </div>
+}
 function SessionView({accountId,locale,run,day,t,onRunUpdate}){
  const recovery=useRef(null)
  const [recovering,setRecovering]=useState(false),[recoveryError,setRecoveryError]=useState(false)
@@ -154,7 +198,7 @@ function SessionView({accountId,locale,run,day,t,onRunUpdate}){
    {recoveryError&&<p role="alert">{t.error}</p>}
   </div>}
   <div className={styles.tabs}>{['result','protocol','log'].map(v=><button type="button" key={v} aria-pressed={view===v} onClick={()=>{setState(null);setView(v);if(view===v)setRetry(n=>n+1)}}>{t[v]}</button>)}</div>
-  {state?.view===view&&state.error?<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></p>:!data?<p>{t.loading}</p>:view==='result'?<><AntiStressResult result={data.result} locale={locale} hideMeditation/>{!data.result?.meditation&&data.result?.meditationAvailability?.eligible===true&&<MeditationRequest key={data.result.meditationAvailability.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} availability={data.result.meditationAvailability} onSaved={()=>setRetry(n=>n+1)} t={t}/>} {data.result?.meditation&&<MeditationEditor key={data.result.meditation.revision} accountId={accountId} locale={locale} run={run} day={day} meditation={data.result.meditation} onSaved={()=>setRetry(n=>n+1)} t={t}/>}</>:view==='protocol'?<>{/* The server only supplies a batch while the owned session is paused or ended. */}<AntiStressProgress selection={{runId:run.id,protocolId:day.protocolId,sessionId:day.sessionId}} locale={locale} elapsedMs={data.run.days[day.day-1].elapsedMs} data={data} expanded/><PendingBatchReview key={data.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} data={data} onSaved={()=>setRetry(n=>n+1)} t={t}/></>:data.log?.turns?.length?<div>{data.log.turns.map(turn=><p key={turn.turnId}><strong>{turn.role==='client'?t.client:(turn.coachId||t.coach)}</strong> — {turn.text}</p>)}</div>:<p>{t.missing}</p>}
+  {state?.view===view&&state.error?<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></p>:!data?<p>{t.loading}</p>:view==='result'?<><AntiStressResult result={data.result} locale={locale} hideMeditation/>{!data.result?.meditation&&data.result?.meditationAvailability?.eligible===true&&<MeditationRequest key={data.result.meditationAvailability.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} availability={data.result.meditationAvailability} onSaved={()=>setRetry(n=>n+1)} t={t}/>} {data.result?.meditation&&<MeditationEditor key={data.result.meditation.revision} accountId={accountId} locale={locale} run={run} day={day} meditation={data.result.meditation} onSaved={()=>setRetry(n=>n+1)} t={t}/>}</>:view==='protocol'?<>{/* The server only supplies a batch while the owned session is paused or ended. */}<AntiStressProgress selection={{runId:run.id,protocolId:day.protocolId,sessionId:day.sessionId}} locale={locale} elapsedMs={data.run.days[day.day-1].elapsedMs} data={data} expanded/><PendingBatchReview key={data.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} data={data} onSaved={()=>setRetry(n=>n+1)} t={t}/><ProtocolFinalization key={'final:'+data.reviewRevision} accountId={accountId} locale={locale} run={run} day={day} data={data} onSaved={()=>setRetry(n=>n+1)} t={t}/></>:data.log?.turns?.length?<div>{data.log.turns.map(turn=><p key={turn.turnId}><strong>{turn.role==='client'?t.client:(turn.coachId||t.coach)}</strong> — {turn.text}</p>)}</div>:<p>{t.missing}</p>}
  </div>
 }
 export default function AntiStressArchive({accountId,locale='en',runId=null}){

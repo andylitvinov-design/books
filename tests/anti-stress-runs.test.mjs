@@ -343,3 +343,30 @@ test('owner review restores a paused batch and applies confirm, correction and s
  assert.deepEqual(memory.fields,[])
  assert.equal(applyAntiStressOwnerBatch(run,sessionId,protocolId,saved,action),saved)
 })
+
+test('finalization keeps the same protocol and one immutable revision across retries and reads',async()=>{
+ const {finalizeAntiStressProtocol,antiStressFinalProtocolEntries}=await import('../lib/coaching/anti-stress-runs.mjs')
+ const sid=ANTI_STRESS_SESSION_IDS[0],version='hh-anti-stress-v2-s1-ground-2.0'
+ let run=createAntiStressRun({...input(10,'paid'),groundTemplateVersion:version})
+ run=advanceAntiStressRun(run,event(run,1,'begin',0))
+ const pid=run.protocolIds[0]
+ const binding={courseRunId:run.id,protocolId:pid,sessionId:sid,scenarioVersion:version}
+ const action={eventId:'final-1',expectedRevision:1,atMs:900001}
+ const prior={...binding,revision:1,pendingFieldIds:[],turns:[],reviews:[{eventId:'review-1',kind:'owner_batch',atMs:1}],
+  rows:[{fieldId:'name',value:'Robin',scenarioVersion:version,status:'confirmed',reviewed:true,evidenceId:'review-1:name'},
+   {fieldId:'context',value:null,scenarioVersion:version,status:'skipped',reviewed:true,evidenceId:'review-1:context'}]}
+ assert.throws(()=>finalizeAntiStressProtocol(run,sid,pid,prior,action),/CONFLICT/)
+ run=tick(run,1,0,900000)
+ assert.throws(()=>finalizeAntiStressProtocol(run,sid,pid,{...prior,pendingFieldIds:['name']},action),/CONFLICT/)
+ assert.throws(()=>finalizeAntiStressProtocol(run,sid,pid,prior,{...action,expectedRevision:0}),/CONFLICT/)
+ const done=finalizeAntiStressProtocol(run,sid,pid,prior,action)
+ assert.equal(done.revision,2)
+ assert.equal(done.protocolId,pid)
+ assert.equal(done.rows,prior.rows)
+ assert.equal(finalizeAntiStressProtocol(run,sid,pid,done,{...action,eventId:'retry',atMs:901000}),done)
+ const report=antiStressBoundProtocol(run,sid,pid,JSON.parse(JSON.stringify(done)))
+ assert.deepEqual(report.finalization,{eventId:'final-1',revision:2,atMs:900001})
+ const entries=antiStressFinalProtocolEntries(report,'Skipped')
+ assert.deepEqual(entries.map(entry=>entry.answer),['Robin','Skipped'])
+ assert.throws(()=>appendAntiStressObservation(run,sid,pid,done,{...binding,kind:'turn',atMs:900000,eventId:'late-turn'}),/CONFLICT/)
+})

@@ -4,7 +4,7 @@ import {createRequestAuth} from '@/lib/app/session'
 import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,safeError,readBody} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
-import {readAntiStressSession,antiStressStorageEnabled,listAntiStressRuns,readAntiStressRunSummary,editOwnedAntiStressMeditation,recoverExpiredAntiStressRun,reviewOwnedAntiStressBatch} from '@/lib/app/anti-stress-runs'
+import {readAntiStressSession,antiStressStorageEnabled,listAntiStressRuns,readAntiStressRunSummary,editOwnedAntiStressMeditation,recoverExpiredAntiStressRun,reviewOwnedAntiStressBatch,finalizeOwnedAntiStressProtocol} from '@/lib/app/anti-stress-runs'
 import {readOwnedCrossModeMemory,ownerCrossModeShareOptions} from '@/lib/app/anti-stress-private-memory'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -56,6 +56,14 @@ export async function PATCH(request){
   await consumeRate(config,{op:'anti-stress-session-owner-action',actor:actor.id},20,3600)
   const body=await readBody(request,65536)
   const ids=typeof body.runId==='string'&&typeof body.protocolId==='string'
+  if(body.type==='finalize_protocol'){
+   if(!ids||Object.keys(body).some(k=>!['type','runId','sessionId','protocolId','eventId','expectedRevision'].includes(k))||
+      typeof body.sessionId!=='string'||typeof body.eventId!=='string'||
+      !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0)
+    throw new AppError('ANTI_STRESS_INVALID',400)
+   const finalization=await finalizeOwnedAntiStressProtocol(config,actor,body)
+   return auth.apply(NextResponse.json({finalization},{headers:PRIVATE_HEADERS}))
+  }
   if(body.type==='review_batch'){
    if(!ids||Object.keys(body).some(k=>!['type','runId','sessionId','protocolId','eventId','batchId','expectedRevision','decisions'].includes(k))||
       typeof body.sessionId!=='string'||typeof body.eventId!=='string'||typeof body.batchId!=='string'||

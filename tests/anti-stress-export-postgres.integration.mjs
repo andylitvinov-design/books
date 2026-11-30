@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import pg from 'pg'
-import {createAntiStressRun,advanceAntiStressRun,appendAntiStressObservation,applyAntiStressOwnerBatch} from '../lib/coaching/anti-stress-runs.mjs'
+import {createAntiStressRun,advanceAntiStressRun,appendAntiStressObservation,applyAntiStressOwnerBatch,finalizeAntiStressProtocol} from '../lib/coaching/anti-stress-runs.mjs'
 import {antiStressScenario,MY_GROUND_TEMPLATE_VERSION} from '../lib/coaching/anti-stress-course.mjs'
 import {antiStressBatchReviewEcho,antiStressObservedBatch} from '../lib/coaching/anti-stress-observed-review.mjs'
 import {readAntiStressExportRows} from '../lib/coaching/anti-stress-export.mjs'
@@ -61,7 +61,7 @@ test('real PostgreSQL export isolates owners and rejects inconsistent storage',{
     await db.query('update app_private.anti_stress_runs set revision=$3,payload_ciphertext=$4 where account_id=$1 and id=$2',
      [owner.id,run.id,paused.clock.revision,seal(paused,ctx(owner,run.id,'anti_stress.run'),config)])
     const storeProjection=async(log,expected)=>{
-     const ledger={...binding,revision:log.revision,rows:log.rows,pendingFieldIds:log.pendingFieldIds}
+     const ledger={...binding,revision:log.revision,rows:log.rows,pendingFieldIds:log.pendingFieldIds,...(log.finalization?{finalization:log.finalization}:{})}
      return db.query('update app_private.anti_stress_sessions set review_revision=$4,ledger_ciphertext=$5,log_ciphertext=$6,last_reviewed_at_ms=$7 where account_id=$1 and course_run_id=$2 and protocol_id=$3 and review_revision=$8',
       [owner.id,run.id,protocolId,ledger.revision,seal(ledger,ctx(owner,protocolId,'anti_stress.ledger'),config),
        seal(log,ctx(owner,protocolId,'anti_stress.log'),config),Math.max(...ledger.rows.map(row=>row.confirmedAt)),expected])
@@ -71,6 +71,19 @@ test('real PostgreSQL export isolates owners and rejects inconsistent storage',{
      decisions:[{fieldId:'name',decision:'confirm'},{fieldId:'context',decision:'correct',value:'My week was busy'},{fieldId:'initial_state',decision:'skip'}]})
     assert.equal((await storeProjection(edited,7)).rowCount,1)
     assert.equal((await storeProjection(edited,7)).rowCount,0)
+    const segment={...binding,coachId,day:1,segmentId:id(n+51),connectionId:id(n+101)}
+    let completed=advanceAntiStressRun(paused,{...segment,type:'begin',expectedRevision:paused.clock.revision,atMs:1,
+     consent:{kind:'explicit_client_session_consent',decision:'continue',protocolId,connectionId:segment.connectionId,coachId,atMs:1,turnId:'continue:test'}})
+    for(let ms=10001;ms<=900001;ms+=10000){
+     completed=advanceAntiStressRun(completed,{...segment,type:'observe',expectedRevision:completed.clock.revision,
+      atMs:ms,evidence:'server_observed_connected'})
+    }
+    await db.query('update app_private.anti_stress_runs set revision=$3,payload_ciphertext=$4 where account_id=$1 and id=$2',
+     [owner.id,run.id,completed.clock.revision,seal(completed,ctx(owner,run.id,'anti_stress.run'),config)])
+    const finished=finalizeAntiStressProtocol(completed,sessionId,protocolId,edited,{eventId:'final:1',expectedRevision:8,atMs:900002})
+    assert.equal(finalizeAntiStressProtocol(completed,sessionId,protocolId,finished,{eventId:'final:2',expectedRevision:8,atMs:900003}),finished)
+    assert.equal((await storeProjection(finished,8)).rowCount,1)
+    assert.equal((await storeProjection(finished,8)).rowCount,0)
    }
   }
   await db.query('create role hh_export_test nologin')
@@ -85,9 +98,10 @@ test('real PostgreSQL export isolates owners and rejects inconsistent storage',{
   await db.query("select set_config('test.actor',$1,false)",[A.id])
   const a=await readAntiStressExportRows(db,A,open)
   assert.equal(a.length,1);assert.equal(a[0].run.id,id(10))
-  assert.equal(a[0].sessions[0].ledger.revision,8)
+  assert.equal(a[0].sessions[0].ledger.revision,9)
+  assert.equal(a[0].sessions[0].ledger.finalization.eventId,'final:1')
   assert.deepEqual(a[0].sessions[0].ledger.rows.map(row=>row.value),[facts[0],'My week was busy',null])
-  assert.equal(a[0].sessions[0].log.reviews.length,2)
+  assert.equal(a[0].sessions[0].log.reviews.length,3)
   assert.equal(a[0].sessions[0].log.reviews[1].proof,'authenticated_owner_batch_review')
   assert.deepEqual(a[0].sessions[0].log.turns.filter(turn=>turn.role==='client').map(turn=>turn.text),[facts.join('. '),'Yes',facts.join('. ')])
   assert.deepEqual(await readAntiStressExportRows(db,B,open),[])
