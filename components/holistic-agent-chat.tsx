@@ -73,7 +73,7 @@ type JourneyPath = "therapy" | "consultation" | "goal";
 type WaveLane=JourneyPath|"friend";
 type WaveRecoveryMode="start"|"continue"|"restart";
 type WaveRecoveryAttempt={
-  lane:WaveLane;sessionId:string;authenticated:boolean;
+  lane:WaveLane|null;sessionId:string;authenticated:boolean;
   start:()=>void;confirming:boolean;
 };
 type WaveRecoveryPanel={
@@ -654,7 +654,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     setStatus("");setSource("");followTail.current=true;setNewBelow(false);
   }});
   function clearWaveRecovery(){
-    waveRecoveryAttempt.current=null;waveActive.current=null;setWaveRecovery(null);
+    waveActive.current=null;cancelWaveRecovery();
   }
   useEffect(()=>{
     if(!authenticated&&waveActive.current?.proof){
@@ -663,10 +663,11 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     }
     clearWaveRecovery();
   },[authenticated]);
-  function openWaveRecovery(lane:WaveLane,start:()=>void){
-    const attempt={lane,sessionId:authenticated?crypto.randomUUID():"",authenticated,start,confirming:false};
-    waveRecoveryAttempt.current=attempt;waveActive.current=null;
-    if(!authenticated){setWaveRecovery({attempt,status:"ready",modes:["start"]});return;}
+  function openWaveRecovery(lane:WaveLane|null,start:()=>void){
+    const attempt={lane,sessionId:lane&&authenticated?crypto.randomUUID():"",authenticated,start,confirming:false};
+    waveRecoveryAttempt.current=attempt;
+    if(lane)waveActive.current=null;
+    if(!lane||!authenticated){setWaveRecovery({attempt,status:"ready",modes:["start"]});return;}
     setWaveRecovery({attempt,status:"loading"});
     void waveRecoveryRequest({action:"prepare-recovery",lane,sessionId:attempt.sessionId}).then(data=>{
       if(waveRecoveryAttempt.current!==attempt)return;
@@ -688,6 +689,11 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     attempt.confirming=true;
     setWaveRecovery({...current,status:"confirming"});
     try{
+      if(attempt.lane===null){
+        clearWaveRecovery();
+        attempt.start();
+        return;
+      }
       const result=authenticated?await waveRecoveryRequest({action:"confirm-recovery",lane:attempt.lane,
         sessionId:attempt.sessionId,mode:choice,challenge:challenge||""}):{proof:null,history:[],preferences:null};
       if(waveRecoveryAttempt.current!==attempt)return;
@@ -711,6 +717,9 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     }catch{
       if(waveRecoveryAttempt.current===attempt)setWaveRecovery({attempt,status:"error"});
     }
+  }
+  function cancelWaveRecovery(){
+    waveRecoveryAttempt.current=null;setWaveRecovery(null);
   }
   // Restore consented account context before a new Home message is dispatched.
   // A pending restore is not yet reflected in the render's messages closure.
@@ -1088,7 +1097,9 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   // option. No emotion keyword, service order or free text grants consent.
   function offerPsychologistInterview(){
     if(busy)return;
-    clearWaveRecovery();
+    openWaveRecovery(null,startPsychologistInterview);
+  }
+  function startPsychologistInterview(){
     lastAnswerRef.current=null;alternativeAbortRef.current?.abort();
     voice.stopDialogue();setMode("rules");setSupportSelection(null);
     setSupportQuizOpen(false);setEntryOpen(false);setProjectFlow(null);
@@ -1102,7 +1113,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       :locale==="es"
         ?"Soy Ali. Podemos aclarar tu situación con preguntas opcionales. No es terapia ni diagnóstico. Tus respuestas quedan en esta conversación y no se enviarán automáticamente al profesional. ¿Empezamos?"
         :"I'm Ali. We can gently explore your situation with a few optional questions. This is not therapy or a diagnosis. Your answers stay in this window and won't be sent to a practitioner automatically. Shall we begin?";
-    setMessages(prev=>[...prev,{role:"assistant" as const,text:introduction,localOnly:true}].slice(-30));
+    setMessages(prev=>[...prev.filter(row=>!row.localOnly),{role:"assistant" as const,text:introduction,localOnly:true}].slice(-30));
   }
   function consentPsychologistInterview(){
     if(psychInterview!=="pending"||busy)return;
@@ -1440,7 +1451,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     // After a tap and separate explicit Yes, this entire interview runs only
     // in the browser's temporary memory. It never calls /api/holistic-agent/turn,
     // external AI, profile memory, or privateTranscript.savePair().
-    if(psychInterview==="pending"&&judgmentChoice===null){
+    if((psychInterview==="pending"||waveRecoveryAttempt.current?.lane===null)&&judgmentChoice===null){
       if(requiresProtectedReply(text,turnLocale)){
         setDraft("");
         setMessages(prev=>[...prev,{role:"user" as const,text,localOnly:true},
@@ -2618,7 +2629,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
           choices={waveRecovery.modes.map(id=>({id,label:WAVE_RECOVERY_COPY[locale][id],className:undefined}))}
           onChoose={chooseWaveRecovery}/>
       </>}
-      <button type="button" onClick={clearWaveRecovery}>{WAVE_RECOVERY_COPY[locale].cancel}</button>
+      <button type="button" onClick={cancelWaveRecovery}>{WAVE_RECOVERY_COPY[locale].cancel}</button>
     </div>}
     {!messengerView&&<EmotionalAvatar messages={messages} busy={busy} status={status} locale={locale} compact={compact} companionVoice={voiceEnabled?voice:undefined}/>}
     {messengerView&&!pageHelp&&lukasPanelOpen&&

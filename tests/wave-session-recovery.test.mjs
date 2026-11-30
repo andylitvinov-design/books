@@ -376,6 +376,54 @@ test('a continued Friend session keeps the same scoped transport and saves only 
  assert.match(source,/privateTranscript\.savePair\(text,reply,\{turnId:waveTurnId,receipt:data\.waveReceipt\}\)/)
 })
 
+test('the optional browser interview requires S00 and separate interview consent without reading account history',async()=>{
+ const source=readFileSync(new URL('../components/holistic-agent-chat.tsx',import.meta.url),'utf8')
+ const recovery=source.slice(source.indexOf('  function openWaveRecovery('),source.indexOf('  // Restore consented account context'))
+ const interview=source.slice(source.indexOf('  function offerPsychologistInterview('),source.indexOf('  function leavePsychologistInterview('))
+ const code=ts.transpileModule(recovery+'\n'+interview,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
+ const former={role:'assistant',text:'Earlier private interview',localOnly:true}
+ const regular={role:'assistant',text:'Ordinary chat'}
+ const mocks={authenticated:true,busy:false,locale:'en',waveRecovery:null,psychInterview:'off',messages:[former,regular],
+  waveRecoveryAttempt:{current:null},waveActive:{current:null},lastAnswerRef:{current:null},alternativeAbortRef:{current:null},
+  followTail:{current:false},voice:{stopDialogue(){}},
+  waveRecoveryRequest(){assert.fail('Local interview requested account history')},
+  crypto:{randomUUID(){assert.fail('Local interview issued an account session ID')}},
+  clearWaveRecovery(){mocks.waveActive.current=null;mocks.waveRecoveryAttempt.current=null;mocks.waveRecovery=null},
+  setWaveRecovery(value){mocks.waveRecovery=value},
+  setPsychInterview(value){mocks.psychInterview=value},
+  setMessages(update){mocks.messages=typeof update==='function'?update(mocks.messages):update},
+  wavePsychologistQuestion(){return 'Opening authored topic question'},
+ }
+ for(const match of interview.matchAll(/\b(set[A-Z]\w*)\(/g))mocks[match[1]]??=()=>{}
+ const client=runInNewContext(code+'\n;({offerPsychologistInterview,consentPsychologistInterview,chooseWaveRecovery,cancelWaveRecovery})',mocks)
+ const existing={lane:'friend',proof:'previous choice'}
+ mocks.waveActive.current=existing
+ client.offerPsychologistInterview()
+ assert.equal(mocks.psychInterview,'off')
+ assert.equal(mocks.waveActive.current,existing)
+ assert.equal(mocks.waveRecovery.modes.join(','),'start')
+ client.cancelWaveRecovery()
+ assert.equal(mocks.waveRecovery,null)
+ assert.equal(mocks.waveActive.current,existing)
+ client.offerPsychologistInterview()
+ client.consentPsychologistInterview()
+ assert.equal(mocks.psychInterview,'off')
+ await client.chooseWaveRecovery('continue')
+ assert.equal(mocks.psychInterview,'off')
+ await client.chooseWaveRecovery('start')
+ assert.equal(mocks.psychInterview,'pending')
+ assert.equal(mocks.waveRecovery,null)
+ assert.equal(mocks.waveActive.current,null)
+ assert.equal(mocks.messages.some(row=>row===former),false)
+ assert.equal(mocks.messages.some(row=>row===regular),true)
+ assert.equal(mocks.messages.some(row=>row.text==='Opening authored topic question'),false)
+ client.consentPsychologistInterview()
+ assert.equal(mocks.psychInterview,'active')
+ assert.equal(mocks.messages.at(-1).text,'Opening authored topic question')
+ assert.equal(mocks.messages.at(-1).localOnly,true)
+ assert.match(source,/if\(\(psychInterview==="pending"\|\|waveRecoveryAttempt\.current\?\.lane===null\)&&judgmentChoice===null\)/)
+})
+
 test('returning to the entry menu clears the browser goal grant',()=>{
  const source=readFileSync(new URL('../components/holistic-agent-chat.tsx',import.meta.url),'utf8')
  assert.ok(source.includes('if(!goalNavigation.path)clearWaveRecovery()'))

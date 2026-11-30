@@ -221,3 +221,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - One reply can supply a first action, obstacle, resource, progress signal or observed progress. Clearly identified self-reports mark the matching authored questions as covered. Questions about other aspects remain eligible. Conflicting or undecided statements leave their field open. Quoted speech and requests to repeat are excluded.
 - The web receipt and Telegram context carry the same coverage in the existing goal checkpoint. Continue restores it independently of the transcript window. Restart or changing the goal topic clears it. The checkpoint adds coverage indicators only. The original words stay in the existing private transcript.
+
+### Browser preliminary interview
+
+- The optional browser interview opens the existing S00 controls for signed-in users and guests. This browser-only interview offers Start without history. After that choice the separate interview consent appears. The first authored topic question follows only after consent.
+- A new interview clears prior local-only turns before collecting answers and uses only temporary browser memory. The existing local safety response can still be shown while either choice is pending. No account history or provider request is needed.
