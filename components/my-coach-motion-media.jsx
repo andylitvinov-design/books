@@ -23,7 +23,7 @@ const MEDIA_ROOT='/images/holistic-house/my-coach-motion/'
 // Samir's third, no-speech MP4 is owner-approved, not the rejected talking clip.
 
 // Decorative silent video. Never synthesizes facial movement or reads audio.
-export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,presentationLoop=false}){
+export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,presentationLoop=false,allowMotion=true}){
   const containerRef=useRef(null)
   const videoRef=useRef(null)
   const [motionAllowed,setMotionAllowed]=useState(false)
@@ -145,7 +145,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   },[personaId,supported])
   useEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
-  const shouldPlay=supported&&hasVideo&&motionAllowed&&inViewport&&pageVisible&&
+  const shouldPlay=allowMotion&&supported&&hasVideo&&motionAllowed&&inViewport&&pageVisible&&
     (presentationActive?Boolean(opening||presentation):sessionContext?Boolean(released):(!protectedHold&&(isGenie||Boolean(src))))
   useEffect(()=>{
     if(presentationActive||sessionContext)return
@@ -186,7 +186,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
           src={src} poster={poster} muted loop playsInline autoPlay preload="metadata"
           controls={false} disablePictureInPicture
           onPlaying={()=>setVideoReady(true)} onError={()=>{setVideoReady(false);if(src)setFailedLegacy(previous=>previous.includes(src)?previous:[...previous,src])}} />)}
-    {motionAllowed&&hasVideo&&!presentationActive&&!sessionContext&&!released&&!protectedHold&&(isGenie||!['greeting','session','hero'].includes(context))&&<span className={styles.sceneGraphics}>
+    {allowMotion&&motionAllowed&&hasVideo&&!presentationActive&&!sessionContext&&!released&&!protectedHold&&(isGenie||!['greeting','session','hero'].includes(context))&&<span className={styles.sceneGraphics}>
       <span className={styles.sceneHalo}/><span className={styles.sceneArc}/>
       <span className={styles.scenePoint}/>
     </span>}
