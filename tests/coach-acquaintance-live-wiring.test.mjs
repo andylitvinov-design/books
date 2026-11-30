@@ -35,7 +35,7 @@ test('every selected greeting shows the conversation CTA before Play and keeps c
  assert.match(source,/acquaintanceRequest.owner===accountId\)launchAcquaintance\(false\)/)
  assert.match(source,/onMeet=\{\(\)=>\{setSheetOpen\(false\);openAcquaintance\(\)\}\}/)
  assert.match(slot,/ACQUAINTANCE_LIVE_NOTICE/)
- assert.match(source,/if\(!url\)\{setError\(ui.error\)/)
+ assert.match(source,/if\(!clip&&!url\)\{setError\(ui.error\)/)
  assert.match(source,/onBlocked:fail,onError:fail/)
  assert.match(source,/\{greetingStarted&&program!=='acquaintance'&&\(\(clarityDay\|\|courseRunId\|\|readyTopic\)/)
  assert.match(source,/data-coach-acquaintance-start/)

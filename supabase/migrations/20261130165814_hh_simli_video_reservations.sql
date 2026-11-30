@@ -1,10 +1,7 @@
--- REVIEW/STAGING ONLY. Not a registered migration; do not apply to production.
--- Verify existing hh_app_backend and private schema grants, then generate a
--- project-native migration with Supabase CLI and validate isolated DB + RLS.
-begin;
+-- Preserve the billing hold if an account erases its data.
 create table app_private.lukas_video_reservations (
  session_id uuid primary key,
- actor_id uuid not null,
+ actor_id uuid references app.accounts(id) on delete set null,
  month_key text not null check (month_key ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
  provider_cycle text not null check (length(provider_cycle) between 1 and 100),
  kind text not null check (kind in ('customer','owner','coach')),
@@ -28,9 +25,28 @@ create index lukas_video_actor_month on app_private.lukas_video_reservations(act
 create index lukas_video_provider_cycle on app_private.lukas_video_reservations(provider_cycle);
 alter table app_private.lukas_video_reservations enable row level security;
 alter table app_private.lukas_video_reservations force row level security;
-revoke all on app_private.lukas_video_reservations from public, anon, authenticated;
-grant select, insert, update on app_private.lukas_video_reservations to hh_app_backend;
+revoke all on app_private.lukas_video_reservations from public, anon, authenticated, hh_app_backend;
+grant select, insert on app_private.lukas_video_reservations to hh_app_backend;
+grant update (state, mint_attempted_at, video_charged, provider_charged, overrun, settled_at)
+  on app_private.lukas_video_reservations to hh_app_backend;
 -- Private server role only: global aggregates require all reservations. No direct
 -- grants to API/browser users. Existing transaction checks active auth session.
 create policy lukas_video_backend_only on app_private.lukas_video_reservations for all to hh_app_backend using (true) with check (true);
-commit;
+
+-- Empty on deployment. Provider approval is bound to the current credential
+-- and written only by the trusted database release operator after verification.
+create table app_private.simli_video_free_approval (
+ key_fingerprint text primary key check (key_fingerprint ~ '^[a-f0-9]{64}$'),
+ provider_cycle text not null check (length(btrim(provider_cycle)) between 1 and 100),
+ cycle_start_seconds bigint not null check (cycle_start_seconds >= 0),
+ cycle_end_seconds bigint not null check (cycle_end_seconds > cycle_start_seconds and cycle_end_seconds - cycle_start_seconds <= 2764800),
+ free_seconds integer not null check (free_seconds between 1 and 3000),
+ overhead_seconds integer not null check (overhead_seconds >= 0 and overhead_seconds < free_seconds),
+ contract jsonb not null check (jsonb_typeof(contract) = 'object')
+);
+alter table app_private.simli_video_free_approval enable row level security;
+alter table app_private.simli_video_free_approval force row level security;
+revoke all on app_private.simli_video_free_approval from public, anon, authenticated, hh_app_backend;
+grant select on app_private.simli_video_free_approval to hh_app_backend;
+create policy simli_video_free_approval_backend_read on app_private.simli_video_free_approval
+  for select to hh_app_backend using (true);

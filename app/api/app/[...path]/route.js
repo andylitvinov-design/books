@@ -81,6 +81,8 @@ import {
   setGuestCookie,
 } from '@/lib/app/guest-session'
 import { consumeRate,consumeRateBatch,transaction } from '@/lib/app/database'
+import {claimCaesarVoiceWindow} from '@/lib/app/caesar-coaching-window'
+import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {readTrustedFreeCoachingAllowance,runTrustedFreeCoachingRequest,sharedFreeCoachingAllowanceEnabled} from '@/lib/app/coaching-free-day-quota'
 import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import { operationHash } from '@/lib/app/crypto'
@@ -331,7 +333,7 @@ async function handle(request, { params }) {
         recipientSlug = body.recipientSlug ?? null
       if (body.native !== undefined && body.native !== true) throw new AppError('INVALID_CONTINUATION',400)
       if (continueTo !== null && !['tests', 'course', 'consultations', 'business', 'coaching', 'coaching-intake', 'enquiry', 'my-coach-mira','my-coach-action', 'clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(continueTo) &&
-        !['commander-monitor','cabinet','progress','settings','my-practice','practice-preview','direct-messages','video-studio','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner'].includes(continueTo)) throw new AppError('INVALID_CONTINUATION', 400)
+        !['commander-monitor','cabinet','progress','settings','my-practice','practice-preview','direct-messages','video-studio','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-caesarCapture','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner'].includes(continueTo)) throw new AppError('INVALID_CONTINUATION', 400)
       if (coachingMode !== null && (continueTo !== 'coaching' || !['egyptian','greek'].includes(coachingMode))) throw new AppError('INVALID_CONTINUATION', 400)
       if (coachingLang !== null && (continueTo !== 'coaching' || coachingLang !== 'es' || coachingMode === null)) throw new AppError('INVALID_CONTINUATION', 400)
       if (recipientSlug !== null) {
@@ -466,7 +468,7 @@ async function handle(request, { params }) {
       if (serviceId) requireUUID(serviceId)
       if (requestId !== null) requireUUID(requestId)
       if ((continueTo === 'consultations') !== Boolean(requestId)) throw new AppError('INVALID_CONTINUATION', 400)
-      if ((intentId && serviceId) || (continueTo && (!['commander-monitor','tests','course','consultations','business','coaching','cabinet','progress','settings','my-practice','practice-preview','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner','enquiry','coaching-intake','direct-messages','video-studio','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(continueTo) || intentId || serviceId))) throw new AppError('INVALID_CONTINUATION', 400)
+      if ((intentId && serviceId) || (continueTo && (!['commander-monitor','tests','course','consultations','business','coaching','cabinet','progress','settings','my-practice','practice-preview','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-caesarCapture','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner','enquiry','coaching-intake','direct-messages','video-studio','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(continueTo) || intentId || serviceId))) throw new AppError('INVALID_CONTINUATION', 400)
       // Native OAuth runs Google in the system browser. This HTTPS callback
       // merely returns the single-use PKCE authorization code to the app;
       // the WebView's existing HttpOnly PKCE cookie then exchanges it through
@@ -546,6 +548,8 @@ async function handle(request, { params }) {
                         ? `${origin}/admin/login?destination=acquisition`
                       : continueTo === 'practitioner-tools'
                         ? `${origin}/admin/login?destination=tools`
+                      : continueTo === 'practitioner-caesarCapture'
+                        ? `${origin}/admin/login?destination=caesarCapture`
                       : continueTo === 'practitioner-youtube'
                         ? `${origin}/admin/login?destination=youtube`
                       : continueTo === 'practitioner-youtubeConnect'
@@ -1341,7 +1345,17 @@ async function handle(request, { params }) {
       await consumeRateBatch(config,liveQuota.attempts)
       start={...start,policy:await withPublishedCoachGraph(config,actor,start.policy)}
       let directLease=null,directWindowNow
-      if(sharedFreeCoachingAllowanceEnabled(config)){
+      const pairedCaesarSession=request.headers.get('x-hh-caesar-video-session')
+      if(pairedCaesarSession!==null){
+        const scope=directCoachRecoveryScope(request.headers,liveBody)
+        if(!sharedFreeCoachingAllowanceEnabled(config)||request.headers.get('x-hh-account-id')!==actor.id||
+          start.personaId!=='caesar'||scope.mode!=='start'||scope.draftId||liveBody.openingPrior||
+          ANTI_STRESS_SESSION_IDS.includes(start.courseSessionId)||businessDaybookCoachSession(scope.courseSessionId))
+          throw new AppError('CAESAR_VOICE_WINDOW_UNAVAILABLE',409)
+        directLease=await transaction(config,actor,db=>claimCaesarVoiceWindow(db,actor,{
+          sessionId:pairedCaesarSession,protocolId:scope.protocolId||scope.sessionId,
+        }))
+      }else if(sharedFreeCoachingAllowanceEnabled(config)){
         const scope=directCoachRecoveryScope(request.headers,liveBody)
         const protocolId=scope.mode==='continue'?scope.draftId:scope.protocolId||scope.sessionId
         requireUUID(protocolId)

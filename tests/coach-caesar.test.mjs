@@ -77,3 +77,8 @@ test('visual identity is honest and existing owner video pilot is Caesar-only',(
 import './coach-caesar-static-video.test.mjs'
 import './caesar-webrtc-capture.test.mjs'
 import './caesar-capture-ui.test.mjs'
+import './coach-caesar-greeting-video.test.mjs'
+import './caesar-capture-archive.test.mjs'
+import './caesar-capture-start.test.mjs'
+import './caesar-video-http.test.mjs'
+import './caesar-video-service.test.mjs'

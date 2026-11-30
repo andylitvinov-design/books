@@ -49,7 +49,7 @@ test('mock provider receives only fixed Caesar configuration and duration, never
 })
 test('settlement requires actual Caesar history, not Lukas or duplicate cross-role evidence',async()=>{
   const proof={reservation,contract,nowSeconds:1800,rows:[row],activeCount:0,target:'coach'}
-  assert.deepEqual(providerSettlementEvidence(proof),{sessionId:id,verified:true,ended:true,videoSeconds:40,providerSeconds:43})
+  assert.deepEqual(providerSettlementEvidence(proof),{sessionId:id,verified:true,ended:true,videoSeconds:40,providerSeconds:43,providerEndedAtSeconds:row.endTime})
   const wrong={...row,face_id:SIMLI_LUKAS_FACE,sessionAggregator:'hh-lukas-'+id}
   for(const rows of [[wrong],[row,wrong],[row,{...row}],[{...row,face_id:SIMLI_LUKAS_FACE}]])assert.equal(providerSettlementEvidence({...proof,rows}),null)
   assert.equal(providerSettlementEvidence({...proof,nowSeconds:1634}),null)

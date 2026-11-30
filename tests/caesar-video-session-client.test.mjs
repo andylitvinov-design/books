@@ -4,12 +4,12 @@ import {createCaesarVideoSession} from '../lib/coaching/caesar-video-session-cli
 const id='22222222-2222-4222-8222-222222222222'
 const grant={allowed:true,provider:'simli',target:'coach',sessionId:id,sessionToken:'synthetic',maxVideoSeconds:300}
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
-function fixture({getGrant=async()=>grant,end=async()=>({allowed:true,state:'settled'}),ready=Promise.resolve(),live=()=>true,onState=()=>{}}={}){
+function fixture({getGrant=async()=>grant,end=async()=>({allowed:true,state:'settled'}),ready=Promise.resolve(),live=()=>true,onState=()=>{},onAllowance=()=>{}}={}){
   const events=[],timers=new Map(),states=[];let clock=0,serial=0,disconnect,frameFailure
   const media=()=>({muted:false,srcObject:{},pause(){events.push('pause')}})
   const video=media(),audio=media()
   const session=createCaesarVideoSession({video,audio,now:()=>clock,setTimer:(fn,delay)=>{timers.set(++serial,{fn,deadline:clock+delay});return serial},clearTimer:key=>timers.delete(key),
-    onState:s=>{states.push(s);onState(s)},requestStart:async body=>{events.push(['start',body]);return getGrant()},requestEnd:async body=>{events.push(['end',body]);return end()},
+    onAllowance,onState:s=>{states.push(s);onState(s)},requestStart:async body=>{events.push(['start',body]);return getGrant()},requestEnd:async body=>{events.push(['end',body]);return end()},
     connect:async options=>{events.push(['connect',options.sessionToken]);disconnect=options.onDisconnect;return {stop:async()=>events.push('renderer-stop')}},
     watch:(_video,{onFailure})=>{frameFailure=onFailure;return {ready,isLive:live,stop:()=>events.push('watch-stop')}},
     createRelay:()=>({schedule:()=>events.push('pcm'),clear:()=>events.push('clear'),close:()=>events.push('relay-close')})})
@@ -60,4 +60,16 @@ test('close and disposal are idempotent, and disposed adapter cannot start',asyn
 test('reentrant cancellation before request or during stopping cannot allocate a late grant',async()=>{
   let f;f=fixture({onState:state=>{if(state==='connecting'||state==='stopping')void f.session.stop()}})
   assert.equal(await f.session.start({consent:true}),false);await flush();assert.equal(f.session.getState(),'ended');assert.ok(!f.events.some(x=>x[0]==='start'))
+})
+
+test('only a video grant consuming the daily balance warns and reports exhaustion',async()=>{
+ for(const dailyAllowanceEnds of [true,false]){
+  const notices=[]
+  const f=fixture({getGrant:async()=>({...grant,maxVideoSeconds:65,dailyAllowanceEnds}),onAllowance:level=>notices.push(level)})
+  assert.equal(await f.session.start({consent:true}),true)
+  f.advance(5000)
+  f.advance(60000);await flush()
+  assert.equal(f.session.getState(),'ended')
+  assert.deepEqual(notices,dailyAllowanceEnds?['low','critical','empty']:[])
+ }
 })
