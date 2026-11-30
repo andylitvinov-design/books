@@ -226,3 +226,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - The optional browser interview opens the existing S00 controls for signed-in users and guests. This browser-only interview offers Start without history. After that choice the separate interview consent appears. The first authored topic question follows only after consent.
 - A new interview clears prior local-only turns before collecting answers and uses only temporary browser memory. The existing local safety response can still be shown while either choice is pending. No account history or provider request is needed.
+
+### Telegram preliminary interview
+
+- After purpose-specific consent, the bot offers S00 before the first authored question. Reopening an active interview keeps the current encrypted progress until the client chooses Continue or Restart. Continue restores the current topic and pending authored question. Restart opens a fresh protocol and resets the unsubmitted draft.
+- The offer uses the existing one-use Telegram choice in the same verified session. It contains the authored question and choice only. Incoming answers wait for confirmation. Urgent help, STOP and voice withdrawal retain their existing checks. Reopening a prepared summary returns to its existing review. Sending it still requires a separate decision.
