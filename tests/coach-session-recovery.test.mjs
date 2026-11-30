@@ -125,6 +125,68 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  assert.deepEqual(calls,['loading','ready','confirming','confirmed','entered','closed'])
 })
 
+test('the method start endpoint requires S00 before allocating a fresh or resumed method session',async()=>{
+ const source=readFileSync(new URL('../app/api/app/[...path]/route.js',import.meta.url),'utf8')
+ const bodyStart=source.indexOf('      requireMethodOwner(body)\n      const {courseSessionId')
+ const bodyEnd=source.indexOf('    // Signed-in dialogue;',bodyStart)
+ assert.ok(bodyStart>=0&&bodyEnd>bodyStart)
+ const run=runInNewContext('(async body=>{'+source.slice(bodyStart,bodyEnd).trimEnd().slice(0,-1)+'})',{
+  requireMethodOwner:()=>{},request:{headers:{get:()=>mode}},AppError:Error,
+  requireDirectRecovery:async (body,{methodHistory}={})=>{
+   assert.equal(body.courseSessionId,'introductory')
+   assert.equal(Boolean(methodHistory),mode==='continue')
+   if(!authorized)throw Error('COACH_RECOVERY_REQUIRED')
+   return methodHistory?restored:true
+  },
+  startCoachMethodSession:(selection,{recoveredDraft})=>{
+   assert.equal(selection.courseSessionId,undefined)
+   assert.equal(recoveredDraft,mode==='continue'?restored:null)
+   starts++
+   return {methodId:'grow'}
+  },
+  coachMethodContext:()=>({}),methodError:error=>error,consumeRate:async()=>{},config:{},actor:{id:'owner'},
+  json:data=>data,withCoachMethodCookie:response=>response,
+ })
+ let mode=null,authorized=false,starts=0
+ const restored={decision:'saved-choice'}
+ const method={personaId:'mira',methodId:'grow'}
+ const scoped={...method,courseSessionId:'introductory',courseScenarioVersion:'course-v5'}
+ await assert.rejects(run(method),/COACH_RECOVERY_REQUIRED/)
+ await assert.rejects(run(scoped),/COACH_RECOVERY_REQUIRED/)
+ assert.equal(starts,0)
+ authorized=true
+ assert.equal((await run(scoped)).started,true)
+ mode='restart'
+ assert.equal((await run(scoped)).started,true)
+ mode='continue'
+ assert.equal((await run(scoped)).started,true)
+ assert.equal(starts,3)
+})
+
+test('the browser method handshake reuses the selected S00 scope on a fresh start',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const fn=source.slice(source.indexOf('  async function ensureCoachMethodSession('),source.indexOf('  async function rateCoachAnswer('))
+ const scope={personaId:'mira',courseSessionId:'introductory',courseScenarioVersion:'course-v5',protocolId:'selected-protocol'}
+ const seen=[]
+ const run=runInNewContext(fn+'\nensureCoachMethodSession',{
+  methodSession:{methodSessionId:'method-session',methodId:'grow',accountId:'owner'},
+  methodHandshake:{current:null},directRecoveryOrigin:{current:{protocolId:'selected-protocol'}},
+  personaId:scope.personaId,selectedCourseId:scope.courseSessionId,conversationalScenarioVersion:scope.courseScenarioVersion,
+  directRecovery:{current:{headers:async value=>{
+   assert.deepEqual({...value},scope);seen.push('recovery')
+   return {'X-HH-Coach-Recovery':'verified'}
+  }}},
+  AbortController,setTimeout,clearTimeout,fetch:async (_url,{body,headers})=>{
+   seen.push('start')
+   assert.equal(headers['X-HH-Coach-Recovery'],'verified')
+   assert.equal(JSON.parse(body).courseSessionId,scope.courseSessionId)
+   return {ok:true,json:async()=>({started:true,methodId:'grow',methodSessionId:'method-session'})}
+  },
+ })
+ assert.equal(await run(),true)
+ assert.deepEqual(seen,['recovery','start'])
+})
+
 test('Personal Coaching S00 binds a choice to the saved protocol and current browser login',()=>{
  const key=randomBytes(32),now=1000000
  const actor={id:'owner',claims:{session_id:'browser-a'}}

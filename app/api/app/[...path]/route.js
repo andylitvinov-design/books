@@ -1242,10 +1242,11 @@ async function handle(request, { params }) {
       }
       requireMethodOwner(body)
       const {courseSessionId,courseScenarioVersion,...methodSelection}=body
+      if(typeof courseSessionId!=='string'||!courseSessionId)throw new AppError('COACH_RECOVERY_REQUIRED',409)
       const continuing=request.headers.get('x-hh-coach-recovery-mode')==='continue'
-      if(!continuing&&(courseSessionId!==undefined||courseScenarioVersion!==undefined))
-        throw new AppError('COACHING_BRAIN_INPUT_INVALID',400)
-      const recoveredDraft=continuing?await requireDirectRecovery(body,{methodHistory:true}):null
+      const recovery=await requireDirectRecovery({personaId:methodSelection.personaId,courseSessionId,courseScenarioVersion},
+        {methodHistory:continuing})
+      const recoveredDraft=continuing?recovery:null
       let state
       try{state=startCoachMethodSession(methodSelection,{...coachMethodContext(),recoveredDraft})}
       catch(error){throw methodError(error)}

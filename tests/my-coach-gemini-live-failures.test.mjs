@@ -246,6 +246,8 @@ test('a stalled method registration releases its shared promise for an explicit 
   const methodSession={accountId:'account',methodId:'grow',methodSessionId:'session'}
   const register=runInNewContext(body+'\nensureCoachMethodSession',{
     AbortController,methodSession,methodHandshake:{current:null},directRecoveryOrigin:{current:null},personaId:'merlin',
+    selectedCourseId:'introductory',conversationalScenarioVersion:null,
+    directRecovery:{current:{headers:async()=>({'X-HH-Coach-Recovery':'confirmed'})}},
     setTimeout(callback){expire=callback;return 1},clearTimeout(){},
     fetch(_url,{signal}){
       if(++requests>1)return Promise.resolve({ok:true,json:async()=>({...methodSession,started:true})})
@@ -253,6 +255,7 @@ test('a stalled method registration releases its shared promise for an explicit 
     },
   })
   const first=register(),duplicate=register()
+  await new Promise(resolve=>setImmediate(resolve))
   assert.equal(requests,1)
   expire()
   assert.deepEqual(await Promise.all([first,duplicate]),[false,false])

@@ -862,9 +862,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     const deadline=setTimeout(()=>controller.abort(),15000)
     const promise=(async()=>{
       const origin=directRecoveryOrigin.current
-      const course=origin?.mode==='continue'?{courseSessionId:selectedCourseId,
-        ...(conversationalScenarioVersion?{courseScenarioVersion:conversationalScenarioVersion}:{})}:null
-      const recoveryHeaders=course?await directRecovery.current.headers({personaId,...course,...origin}):{}
+      const course={courseSessionId:selectedCourseId,
+        ...(conversationalScenarioVersion?{courseScenarioVersion:conversationalScenarioVersion}:{})}
+      const recoveryHeaders=await directRecovery.current.headers({personaId,...course,...origin})
       if(controller.signal.aborted)return false
       const response=await fetch('/api/app/my-coach/session',{
         method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
