@@ -28,6 +28,8 @@ test('an inferred Telegram continuation requires the exact, fresh choice for its
  assert.equal(continued.context.waveJourney.mode,'continue')
  assert.equal(continued.context.waveOffer,null)
  assert.equal(continued.context.turns[0].waveProtocolId,first)
+ assert.ok(continued.context.turns.some(turn=>turn.role==='user'&&turn.text==='It was a hard morning.'&&turn.waveProtocolId===first))
+ assert.doesNotMatch(continued.text,/send your last message again/)
  assert.equal(recovery.confirmTelegramWave(continued.context,'/wave_continue_deadbeef','en',now,next),null)
 })
 
@@ -43,7 +45,19 @@ test('Continue preserves the Telegram protocol and Restart keeps old text outsid
  assert.equal(restarted.context.waveJourney.protocolId,next)
  assert.ok(restarted.context.turns.some(turn=>turn.waveProtocolId===first))
  assert.doesNotMatch(JSON.stringify(recovery.telegramWaveHistory(restarted.context)),/Old private entry/)
+ assert.ok(recovery.telegramWaveHistory(restarted.context).some(turn=>turn.text==='It was a difficult morning.'))
  assert.equal(recovery.telegramWaveHistory(initial,later).length,0)
+})
+
+test('a transcribed offer cannot replay after voice consent is withdrawn',()=>{
+ const planned=recovery.planTelegramWaveTurn(session,'It was a hard morning.','en',now,'deadbeef',{voice:true})
+ assert.equal(planned.offer.voice,true)
+ const preparing=v3Context({...session,waveOffer:planned.offer})
+ const command='/wave_continue_deadbeef'
+ assert.equal(recovery.confirmTelegramWave(preparing,command,'en',now,first),null)
+ const consented=recovery.confirmTelegramWave(preparing,command,'en',now,first,{voiceAllowed:true})
+ assert.equal(consented.context.waveJourney.protocolId,first)
+ assert.equal(consented.context.turns.filter(turn=>turn.role==='user').length,1)
 })
 
 test('an older untagged opening never authorizes a newer ordinary archive',()=>{
