@@ -692,6 +692,48 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(result.encounter.candidates[0].checkStatus,'self_reported')
     assert.equal((await review(owner,result,['preferred_name'],'confirm')).profile[0].value,'Tara')
   })
+  await t.test('first-party v5 stores separate literal candidates in all locales without inference',async()=>{
+    const scripts=[
+      ['en','Name: Tara; I work as a music teacher, and I feel calm; Needs: more rest; My goal is to study; My priority is sleep; Values: kindness; Values: freedom',
+       'I work as a music teacher','I feel calm','My goal is to study','My priority is sleep','Values: kindness; Values: freedom'],
+      ['ru','Имя: Тара; Я работаю преподавателем музыки, и мне спокойно; Потребности: больше отдыха; Моя цель — учиться; Мой приоритет — сон; Ценности: доброта; Ценности: свобода',
+       'Я работаю преподавателем музыки','мне спокойно','Моя цель — учиться','Мой приоритет — сон','Ценности: доброта; Ценности: свобода'],
+      ['es','Nombre: Tara; Trabajo como profesora de música, y me siento tranquila; Necesidades: más descanso; Mi meta es estudiar; Mi prioridad es dormir; Valores: bondad; Valores: libertad',
+       'Trabajo como profesora de música','me siento tranquila','Mi meta es estudiar','Mi prioridad es dormir','Valores: bondad; Valores: libertad'],
+    ]
+    for(const [locale,message,occupation,feelings,goal,priority,conflicted] of scripts){
+      const owner=actor()
+      await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+      await grant(owner,0,{memory_enabled:true,sensitive_enabled:true,third_party_inference_enabled:false})
+      let editRevision=0
+      for(const value of ['Owner-only old need',null]){
+        const saved=await encounter.editMyCoachAcquaintanceProfile(config,owner,{action:'editProfile',field:'current_needs',value,
+          profileRevision:editRevision,confirmed:true,operationId:randomUUID()})
+        editRevision=saved.profileRevision
+      }
+      const local=await encounter.readMyCoachAcquaintance(config,owner,env,'CA')
+      const body={action:'start',personaId:'mira',locale,operationId:randomUUID(),reuseProfile:false,accepted:true,privateSave:true,policyVersion:local.policy.version}
+      const opened=await encounter.startMyCoachAcquaintance(config,owner,await confirmEntry(owner,body,env,'CA'),env,'CA')
+      const options={env,country:'CA',reserveModelCall:()=>assert.fail('first-party answer used quota'),connectGemini:()=>assert.fail('first-party answer connected to a provider')}
+      const input={action:'turn',encounterId:opened.encounter.id,revision:opened.encounter.revision,operationId:randomUUID(),
+        answerTo:opened.encounter.protocol.currentQuestion.questionId,message}
+      const reply=await encounter.turnMyCoachAcquaintance(config,owner,input,options)
+      assert.equal(reply.mode,'guided')
+      assert.deepEqual(reply.profile,[])
+      assert.deepEqual(reply.encounter.candidates.map(({field,value})=>[field,value]),[
+        ['preferred_name',locale==='ru'?'Тара':'Tara'],['occupation',occupation],['current_feelings',feelings],['personal_goals',goal],['priorities',priority],
+      ])
+      assert.deepEqual(new Set(reply.encounter.candidates.map(row=>row.sourceTurnId||row.turnId)),new Set([input.operationId]))
+      assert.equal(reply.encounter.protocol.currentQuestion.field,'self_description')
+      assert.equal(reply.encounter.turns.find(row=>row.role==='user').content,message)
+      const ambiguous=await encounter.turnMyCoachAcquaintance(config,owner,{...input,revision:reply.encounter.revision,
+        operationId:randomUUID(),answerTo:reply.encounter.protocol.currentQuestion.questionId,message:conflicted},options)
+      assert.equal(ambiguous.encounter.protocol.currentQuestion.status,'needs_clarification')
+      assert.equal(ambiguous.encounter.candidates.length,5)
+      const reviewed=await review(owner,ambiguous,['occupation'])
+      assert.deepEqual(reviewed.profile.map(({id,value})=>[id,value]),[['occupation',occupation]])
+    }
+  })
   await t.test('an owner edit retires the pending guided question and issues a replacement',async()=>{
     const owner=actor()
     await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])

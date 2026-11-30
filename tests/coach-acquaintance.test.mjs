@@ -78,6 +78,11 @@ test('a directly submitted answer keeps the complete original words and awaits c
  const turn={turnId:'reply-1',questionId:'Q01',field:'preferred_name',answer,check,at:3000}
  const row=checkAcquaintanceProtocolAnswer(issued,turn).answers[0]
  assert.deepEqual([row.status,row.checkStatus,row.confidence,row.evidenceQuote,row.normalizedValue],['needs_review','self_reported','unknown',answer,'Taylor'])
+ const isolated=checkAcquaintanceProtocolAnswer(issued,{...turn,reportedQuote:'Taylor',check:{...check,evidenceQuote:'Taylor'}}).answers[0]
+ assert.equal(isolated.answer,answer)
+ assert.equal(isolated.evidenceQuote,'Taylor')
+ assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{...turn,reportedQuote:'Other',
+  check:{...check,evidenceQuote:'Other',normalizedValue:'Other'}}),/EVIDENCE_INVALID/)
  for(const altered of [{evidenceQuote:'Taylor'},{normalizedValue:'Other'},{confidence:'high'}]){
   assert.throws(()=>checkAcquaintanceProtocolAnswer(issued,{...turn,check:{...check,...altered}}),/EVIDENCE_INVALID/)
  }
@@ -240,4 +245,19 @@ test('aged current-state answers reopen for review while stable and private topi
  assert.ok(['priorities','current_concerns','current_needs','current_challenges','values'].every(field=>!allowed.includes(field)))
  const pending=acquaintanceV5Coverage({profile,now,protocol:{answers:[{field:'current_feelings',status:'needs_review'}]}})
  assert.equal(pending.find(row=>row.field==='current_feelings').status,'pending')
+})
+
+test('first-party review recognizes every authored v5 label and leaves a conflicting field unresolved',async()=>{
+ const {acquaintanceScenario}=await import('../lib/coaching/coach-acquaintance.mjs')
+ const {ACQUAINTANCE_V5_SCENARIO_VERSION}=await import('../lib/coaching/acquaintance-v5-scenario.mjs')
+ const {checkpointVolunteeredEvidence}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ for(const locale of ['en','ru','es']){
+  const topics=acquaintanceScenario(locale,ACQUAINTANCE_V5_SCENARIO_VERSION).questions
+   .filter(row=>row.id.endsWith('.1')).map(({field,label})=>({id:field,label}))
+  const lines=topics.map(({label},index)=>label+': literal '+index)
+  const result=checkpointVolunteeredEvidence(topics,[...lines,topics[0].label+': a different value'].join('; '))
+  assert.equal(topics.length,22)
+  assert.deepEqual(result.observed,topics.map(({id})=>id))
+  assert.deepEqual(result.answers,topics.slice(1).map(({id},index)=>({fieldId:id,quote:'literal '+(index+1)})))
+ }
 })
