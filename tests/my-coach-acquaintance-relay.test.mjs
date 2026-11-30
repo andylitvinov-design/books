@@ -29,8 +29,9 @@ test('entry is scoped to the authenticated owner, encounter, persona and locale'
 function fixture(history=[],options={}){
  const client=new Socket(),provider=new Socket(),turns=[],ends=[]
  let revoked=false,at=2000
- const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}},...options}
- const relay=bindAcquaintanceLiveConnection({client,provider,binding,clock:()=>at,
+ const {selectQuestion,...overrides}=options
+ const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}},...overrides}
+ const relay=bindAcquaintanceLiveConnection({client,provider,binding,clock:()=>at,selectQuestion,
   authorize:async()=>{if(revoked)throw Error('CONSENT_REVOKED');return binding},
   recordTurn:async turn=>{turns.push(turn);return {encounter:{revision:turn.revision+1}}},
   finishEncounter:async()=>{ends.push(at)},
@@ -157,4 +158,63 @@ test('v5 relay accepts a sparse fact batch beyond four while the legacy limit st
    else assert.equal(f.turns.length,0)
   }finally{await f.relay.close()}
  }
+})
+
+test('v5 chooses the next question in the tool response after grounded input arrives',async()=>{
+ const observed=[]
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION,
+  selectQuestion:async turn=>{
+   observed.push(turn)
+   return {id:'Q03.1',question:'How do you prefer us to talk?',pending:false}
+  }})
+ const facts=[{field:'occupation',evidenceQuote:'I teach music',normalizedValue:'I teach music'}]
+ const answer=()=>f.provider.sent.find(frame=>frame.toolResponse)?.toolResponse.functionResponses[0].response
+ try{
+  f.provider.receive({setupComplete:{}});await settle()
+  f.provider.receive({toolCall:{functionCalls:[{id:'next',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts}}]}})
+  f.provider.receive({serverContent:{interimInputTranscription:{text:'partial speech'}}})
+  await settle()
+  assert.equal(answer(),undefined)
+  f.provider.receive({serverContent:{inputTranscription:{text:'I teach music.'}}})
+  await settle()
+  assert.deepEqual(observed.map(({input,proposals,revision})=>({input,proposals,revision})),[{input:'I teach music.',proposals:facts,revision:0}])
+  assert.deepEqual(answer(),{received:true,clientConfirmed:false,nextQuestion:'How do you prefer us to talk?'})
+  assert.equal(f.turns.length,0)
+  f.provider.receive({serverContent:{outputTranscription:{text:'How do you prefer us to talk?'},turnComplete:true}})
+  await settle()
+  assert.equal(f.turns.length,1)
+  assert.equal(f.provider.sent.filter(frame=>frame.clientContent).length,1)
+ }finally{await f.relay.close()}
+})
+
+test('an interrupted v5 tool cannot authorize a question from an obsolete turn',async()=>{
+ let finish,started=0
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION,
+  selectQuestion:()=>{started++;return new Promise(resolve=>{finish=resolve})}})
+ try{
+  f.provider.receive({setupComplete:{}});await settle()
+  f.provider.receive({serverContent:{inputTranscription:{text:'Some information.'}}})
+  f.provider.receive({toolCall:{functionCalls:[{id:'old',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:[]}}]}})
+  await settle()
+  assert.equal(started,1)
+  f.provider.receive({toolCallCancellation:{ids:['old']}})
+  f.provider.receive({serverContent:{interrupted:true,turnComplete:true}})
+  finish({id:'Q02.1',question:'Obsolete question?',pending:false})
+  await settle()
+  assert.equal(f.provider.sent.some(frame=>frame.toolResponse),false)
+ }finally{await f.relay.close()}
+})
+
+test('a v5 tool with no captured transcript yields no new question and keeps the relay open',async()=>{
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION,
+  selectQuestion:()=>assert.fail('missing transcript reached the selector')})
+ try{
+  f.provider.receive({setupComplete:{}});await settle()
+  f.provider.receive({toolCall:{functionCalls:[{id:'missing',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:[]}}]}})
+  await new Promise(resolve=>setTimeout(resolve,280))
+  assert.deepEqual(f.provider.sent.at(-1).toolResponse.functionResponses[0].response,{
+   received:true,clientConfirmed:false,nextQuestion:null,
+  })
+  assert.equal(f.client.readyState,1)
+ }finally{await f.relay.close()}
 })

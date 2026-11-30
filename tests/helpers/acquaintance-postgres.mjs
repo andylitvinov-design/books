@@ -423,6 +423,24 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const start={action:'start',personaId:'mira',locale:'en',operationId:randomUUID(),reuseProfile:true,accepted:true,privateSave:true,policyVersion}
     const opened=await encounter.startMyCoachAcquaintanceSession(config,owner,await confirmEntry(owner,start,env,'CA','start',true),{env,country:'CA'})
     const binding={encounterId:opened.encounter.id,personaId:'mira',locale:'en'}
+    const firstQuestion=await encounter.authorizeMyCoachAcquaintanceSession(config,owner,binding,{env,country:'CA'})
+    assert.match(firstQuestion.nextQuestion.id,/^Q01\./)
+    const previewInput={...binding,revision:opened.encounter.revision,input:'My name is Ada. I am curious.',
+      proposals:[
+        {field:'preferred_name',evidenceQuote:'My name is Ada',normalizedValue:'Ada'},
+        {field:'self_description',evidenceQuote:'I am curious',normalizedValue:'I am curious'},
+      ]}
+    const cue=await encounter.selectMyCoachAcquaintanceQuestion(config,owner,previewInput)
+    assert.match(cue.id,/^Q03\./)
+    const forged=await encounter.selectMyCoachAcquaintanceQuestion(config,owner,{...previewInput,input:'My name is Ada.'})
+    assert.match(forged.id,/^Q02\./)
+    assert.equal(await encounter.selectMyCoachAcquaintanceQuestion(config,owner,previewInput,
+      {now:()=>opened.encounter.deadlineAt-35000}),null)
+    await assert.rejects(encounter.selectMyCoachAcquaintanceQuestion(config,owner,
+      {...previewInput,revision:opened.encounter.revision+1}),{status:409})
+    const afterPreview=await encounter.readMyCoachAcquaintance(config,owner,env,'CA')
+    assert.deepEqual(afterPreview.encounter.candidates,[])
+    assert.equal(afterPreview.encounter.revision,opened.encounter.revision)
     const statements={occupation:'I teach music',current_needs:'I need time to rest',current_feelings:'I feel hopeful',
       priorities:'My priority is sleep',values:'I value kindness'}
     const proposals=Object.entries({...statements,current_challenges:'I get lost in the city'}).map(([field,evidenceQuote])=>({field,evidenceQuote,normalizedValue:evidenceQuote}))
