@@ -231,3 +231,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - After purpose-specific consent, the bot offers S00 before the first authored question. Reopening an active interview keeps the current encrypted progress until the client chooses Continue or Restart. Continue restores the current topic and pending authored question. Restart opens a fresh protocol and resets the unsubmitted draft.
 - The offer uses the existing one-use Telegram choice in the same verified session. It contains the authored question and choice only. Incoming answers wait for confirmation. Urgent help, STOP and voice withdrawal retain their existing checks. Reopening a prepared summary returns to its existing review. Sending it still requires a separate decision.
+
+### Multi-topic preliminary answers
+
+- The browser and Telegram use the same existing literal evidence matcher as guided programs. The preliminary interview separates situation, aim, barrier, impact, attempts and requested support when they are explicitly stated in one turn. It records only the client's words in the existing draft fields and asks one question about the first unresolved topic.
+- Conflicting or uncertain statements leave the affected topic open. Commands, quoted speech and client questions do not become draft facts. Telegram continues with the same encrypted coverage after S00. The browser keeps its existing session-only scope, and review and send consent remain separate.
