@@ -74,6 +74,8 @@ test('the Wave route enforces the grant after safety and checks revoked history 
 
 test('the actual Wave client keeps first substantive output behind an explicit recovery choice',async()=>{
  const source=readFileSync(new URL('../components/holistic-agent-chat.tsx',import.meta.url),'utf8')
+ const guestBranch=source.indexOf('if((compact||waveLane)&&!authenticated&&mode==="rules")')
+ assert.ok(guestBranch>0&&guestBranch<source.indexOf('const sendAgentTurn='))
  const implementation=source.slice(source.indexOf('  function openWaveRecovery('),source.indexOf('  // Restore consented account context'))
  const code=ts.transpileModule(implementation,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText
  const events=[]
@@ -97,4 +99,9 @@ test('the actual Wave client keeps first substantive output behind an explicit r
  await client.chooseWaveRecovery('start')
  assert.deepEqual(events,[['prepare-recovery'],['confirm-recovery'],['history',0],['first reply']])
  assert.equal(mocks.waveActive.current.proof,'verified')
+ mocks.authenticated=false
+ client.openWaveRecovery('therapy',()=>events.push(['guest reply']))
+ assert.equal(events.length,4)
+ await client.chooseWaveRecovery('start')
+ assert.deepEqual(events.slice(4),[['history',0],['guest reply']])
 })

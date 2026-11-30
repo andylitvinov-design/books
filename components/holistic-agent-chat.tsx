@@ -1716,7 +1716,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     }
     const waveProof=waveLane&&waveActive.current?.lane===waveLane?waveActive.current.proof:null;
     // Guest discovery uses public editorial rules, not private account APIs.
-    if(compact&&!authenticated&&mode==="rules"){
+    if((compact||waveLane)&&!authenticated&&mode==="rules"){
       followTail.current=true;setNewBelow(false);setStatus("");setSource("");setChoices([]);
       setNeedsPrivateSignIn(false);setShowVideoSignIn(false);setEntryOpen(false);setDraft("");
       // Guest Friend uses the same offline engine as the authenticated route.
