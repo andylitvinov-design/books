@@ -40,7 +40,6 @@ function courseView(c,locale,t){
   case 'legacy':{
    return {art:c.group==='antistress'?'antistress':'clarity',title:savedCoachCourseTitle(c.group,locale)||t.coach,detail:t.saved+' · '+c.done,href:appRoot+'/my-coaching-plan?tab=reports',Icon:c.group==='goal'?Target:MessageCircle}
   }
-  case 'therapy':return {art:'antistress',title:coachCourseTitle('anti-stress',locale),detail:[c.day?t.session+' '+c.day+'/3':'',Math.floor(c.done/60000)+'/45 '+t.minutes].filter(Boolean).join(' · '),href:appRoot+'/my-coaching-plan?tab=reports&antiStressRun='+encodeURIComponent(c.id),Icon:Flower2}
   default:return null
  }
 }

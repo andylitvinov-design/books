@@ -54,7 +54,38 @@ test('missing or mismatched opening is not promoted to a recovered fact',()=>{
  assert.equal(recovered.matched,false);assert.equal(recovered.allowPrior,false)
 })
 
-import {normalizeMyCoachDraft} from '../lib/personal-coaching/protocol-draft.mjs'
+import {normalizeMyCoachDraft,inheritStoredDialogueRelease} from '../lib/personal-coaching/protocol-draft.mjs'
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
+import {normalizeMyCoachProtocol} from '../lib/personal-coaching/session-protocol.mjs'
+import {sameMyCoachProtocol} from '../lib/personal-coaching/protocol-archive.mjs'
+test('Clarity drafts, retries and reviewed archives retain the pinned dialogue release',()=>{
+ const courseSessionId='clarity_day_1'
+ const protocol={id:'11111111-1111-4111-8111-111111111111',courseSessionId,personaId:'mira',locale:'ru',
+  startedAt:'2026-11-25T12:00:00.000Z',completedAt:'2026-11-25T12:00:01.000Z',turnLayout:'chronological',
+  turns:[{role:'assistant',content:'Здравствуйте'}]}
+ const read=raw=>normalizeMyCoachDraft({courseSessionId:raw.courseSessionId,protocol:raw}).protocol
+ const legacy=read(protocol),historical=read({...protocol,dialogueRelease:'clarity-20261128-topic'})
+ assert.equal(Object.hasOwn(legacy,'dialogueRelease'),false)
+ assert.equal(historical.dialogueRelease,'clarity-20261128-topic')
+ assert.deepEqual(read(historical),historical)
+ assert.ok(draftTranscriptPrefix(historical,read({...historical,turns:[...historical.turns,{role:'user',content:'Да'}]})))
+ assert.equal(draftTranscriptPrefix(legacy,historical),false)
+ assert.equal(draftTranscriptPrefix(historical,legacy),false)
+ const revised=read({...protocol,dialogueRelease:'clarity-20261129-contact'})
+ assert.equal(draftTranscriptPrefix(historical,revised),false)
+ assert.equal(inheritStoredDialogueRelease(legacy,legacy),legacy)
+ assert.equal(inheritStoredDialogueRelease(legacy,{...historical,id:'different'}),legacy)
+ assert.equal(inheritStoredDialogueRelease(legacy,{...historical,courseSessionId:'clarity_day_2'}),legacy)
+ assert.equal(inheritStoredDialogueRelease(revised,historical),revised)
+ assert.equal(inheritStoredDialogueRelease(legacy,historical).dialogueRelease,historical.dialogueRelease)
+ const final=normalizeMyCoachProtocol(historical)
+ assert.equal(final.dialogueRelease,historical.dialogueRelease)
+ assert.ok(sameMyCoachProtocol(final,normalizeMyCoachProtocol(final)))
+ assert.equal(sameMyCoachProtocol(final,normalizeMyCoachProtocol(revised)),false)
+ assert.throws(()=>read({...protocol,dialogueRelease:'typo'}),/INVALID/)
+ assert.throws(()=>read({...protocol,dialogueRelease:null}),/INVALID/)
+ assert.throws(()=>read({...protocol,courseSessionId:'goal_result',dialogueRelease:ACTIVE_CLARITY_DIALOGUE_RELEASE}),/INVALID/)
+})
 test('explicit course marker cannot conflict with the enclosing draft',()=>{
  const proto={id:'11111111-1111-4111-8111-111111111111',personaId:'mira',locale:'ru',startedAt:'2026-11-25T12:00:00.000Z',completedAt:'2026-11-25T12:00:01.000Z',turnLayout:'chronological',turns:[{role:'user',content:'Да'}]}
  const legacy=normalizeMyCoachDraft({courseSessionId:'introductory',protocol:proto})
@@ -386,14 +417,14 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  const live=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  const controls=ui.slice(ui.indexOf('  const reviewVoiceStart='),ui.indexOf('  const speechReviewAvailable='))
  const canStart=ui.match(/enabled=\{liveVoiceReady\} canStart=\{([^}]+)\}/)[1]
- const inputs={resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
+ const inputs={acquaintanceEntry:null,resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
   earlyExit:null,protocolOpen:false,protocolSaved:false,protocolSaveLocked:false,clarityTimeLimit:{current:false},
-  paused:true,nameCorrectionRef:{current:null},courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
+  paused:true,nameCorrectionRef:{current:null},courseUnavailable:false,gateConflict:false,courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
  const play=overrides=>{const data={...inputs,...overrides};return Function(...Object.keys(data),controls+';return '+canStart)(...Object.values(data))}
  assert.equal(play({}),true)
  assert.equal(play({privateResumeVoice:false,restoredRelay:true}),true)
  for(const guard of [{protocolOwnerReady:false},{resumePending:false},{privateResumeVoice:false},{protocolOpen:true},{protocolSaved:true},
-  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
+  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseUnavailable:true},{gateConflict:true},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
   assert.equal(play(guard),false,JSON.stringify(guard))
  const restore=ui.slice(ui.indexOf('  async function restorePrivateDraft('),ui.indexOf('  function beginRestoredConversation('))
  assert.doesNotMatch(restore,/startSession\?\.|getUserMedia|live-token/)
@@ -404,7 +435,7 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]/)
  assert.match(ui,/openingPrior=\{restoredDraft\?null:openingPrior\}/)
  assert.match(ui,/clarityOpeningMemoryStageToken=\{restoredDraft\?'':liveEntryToken\}/)
- assert.match(ui,/const liveContextAccess=liveVoiceSelected&&!restoredDraft&&/)
+ assert.match(ui,/const liveContextAccess=!acquaintanceEntry&&liveVoiceSelected&&!restoredDraft&&/)
  assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)
  assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
 })

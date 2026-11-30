@@ -28,6 +28,8 @@ The **only ordinary Production release writer** for Vercel project `codex-public
 
 **Holistic Light — Warm & Alive is the shared design contract for future mockups and edited pages.** Before designing or accepting a Holistic House page, read [Design Bible v1.1](docs/design/HOLISTIC_LIGHT_DESIGN_BIBLE.md) and use opt-in semantic tokens from app/holistic-light-tokens.css. Preserve approved My Course teal and Business wood exceptions. For new/changed public UI, run tests/holistic-light-design-qa.test.mjs and route-matched browser/visual QA. Capture read-only guest public design snapshots with scripts/holistic-light-design-qa.mjs. A generic score is never a substitute for same-view screenshot overlays or real interaction E2E.  Keep existing pages/components instead of adding duplicates. Preserve EN/RU/ES routes, signed-in navigation, private data, CSP nonce, CRM, protected media, real service IDs, consent and existing E2E contracts. Never claim real delivery, booking, payment, OAuth, or photo upload from a mock, a screenshot, HTTP 200 or CI alone. Use synthetic screenshots in public artifacts and respect privacy.
 
+For design work, use the [Holistic House Design skill](.agents/skills/holistic-house-design/SKILL.md) and the versioned [DESIGN.md](DESIGN.md).
+
 ## Automatic visual QA tool order
 
 For each owner screenshot, URL or Figma-based page design request, **do not ask the owner to name tools**. Inspect the correct canonical route and auth/view state first; then invoke the tools that are actually connected:

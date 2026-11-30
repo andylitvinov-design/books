@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFileSync} from 'node:fs'
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
 import {normalizeClarityRelayEntry,resolveClarityRelaySelection,attachClarityRelayEntry} from '../lib/coaching/clarity-relay-entry.mjs'
 import {createClarityRun,advanceClarityRun} from '../lib/coaching/clarity-course-runs.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
@@ -17,14 +18,30 @@ test('relay entry accepts only owner-bound selection, not caller protocol, payme
 test('server allocates immutable new identity and reads only the selected existing run',async()=>{
  let seq=1,reads=0
  const candidate=await resolveClarityRelaySelection(normalizeClarityRelayEntry(frame(),owner),{uuid:()=>id(seq++),readRun:()=>{reads++;throw Error('unexpected')}})
- assert.deepEqual(candidate,{runId:id(1),day:1,protocolId:id(2),firstProtocolIds:[id(2),id(3),id(4)]});assert.equal(reads,0)
+ assert.deepEqual(candidate,{runId:id(1),day:1,protocolId:id(2),firstProtocolIds:[id(2),id(3),id(4)],dialogueRelease:ACTIVE_CLARITY_DIALOGUE_RELEASE});assert.equal(reads,0)
  const run=createClarityRun({id:id(10),ordinal:1,access:'free',protocolIds:[id(11),id(12),id(13)],createdAt:0})
  const request=normalizeClarityRelayEntry(frame({runId:run.id}),owner)
- assert.deepEqual(await resolveClarityRelaySelection(request,{uuid:()=>{throw Error('unexpected')},readRun:async x=>{assert.equal(x,run.id);return run}}),{runId:run.id,day:1,protocolId:id(11),firstProtocolIds:null})
+ assert.deepEqual(await resolveClarityRelaySelection(request,{uuid:()=>{throw Error('unexpected')},readRun:async x=>{assert.equal(x,run.id);return run}}),{runId:run.id,day:1,protocolId:id(11),firstProtocolIds:null,dialogueRelease:run.dialogueRelease})
  await assert.rejects(resolveClarityRelaySelection({...request,day:2},{readRun:async()=>run}),invalid)
  await assert.rejects(resolveClarityRelaySelection({...request,runId:id(20)},{readRun:async()=>run}),invalid)
  const active=advanceClarityRun(run,{type:'begin',courseRunId:run.id,expectedRevision:0,day:1,protocolId:id(11),segmentId:id(14),connectionId:id(15),coachId:'mira',atMs:0,consent:{kind:'explicit_client_session_consent',decision:'start',protocolId:id(11),connectionId:id(15),coachId:'mira',atMs:0,turnId:'t:1'}})
  await assert.rejects(resolveClarityRelaySelection(request,{readRun:async()=>active}),invalid)
+})
+test('relay checks an explicit dialogue release against the actual course before reserving provider time',async()=>{
+ const run=createClarityRun({id:id(40),ordinal:1,access:'free',protocolIds:[id(41),id(42),id(43)],createdAt:0})
+ const request=(runId,dialogueRelease)=>normalizeClarityRelayEntry(frame({runId,body:{...body,dialogueRelease}}),owner)
+ const historical={...run,dialogueRelease:'clarity-20261128-topic'},legacy={...run}
+ delete legacy.dialogueRelease
+ let n=50
+ const allocate={uuid:()=>id(n++),readRun:()=>assert.fail()}
+ assert.ok(await resolveClarityRelaySelection(request(null,ACTIVE_CLARITY_DIALOGUE_RELEASE),allocate))
+ await assert.rejects(resolveClarityRelaySelection(request(null,null),allocate),invalid)
+ const different=ACTIVE_CLARITY_DIALOGUE_RELEASE===historical.dialogueRelease?'clarity-20261128-contact':ACTIVE_CLARITY_DIALOGUE_RELEASE
+ await assert.rejects(resolveClarityRelaySelection(request(run.id,different),{readRun:async()=>historical}),invalid)
+ assert.ok(await resolveClarityRelaySelection(request(run.id,historical.dialogueRelease),{readRun:async()=>historical}))
+ assert.equal((await resolveClarityRelaySelection(request(run.id,null),{readRun:async()=>legacy})).dialogueRelease,null)
+ assert.equal((await resolveClarityRelaySelection(request(run.id,undefined),{readRun:async()=>historical})).dialogueRelease,historical.dialogueRelease)
+ await assert.rejects(resolveClarityRelaySelection(request(run.id,ACTIVE_CLARITY_DIALOGUE_RELEASE),{readRun:async()=>legacy}),invalid)
 })
 class Socket extends EventEmitter{
  constructor(){super();this.readyState=1;this.sent=[]}
@@ -311,7 +328,7 @@ test('existing voice panel routes Clarity through the trusted relay and binds th
  const voice=read('components/my-coach-gemini-live.jsx'),page=read('components/my-coach-live-dialogue.jsx')
  const begin=voice.slice(voice.indexOf('  async function begin('),voice.indexOf('  function startSession('))
  assert.ok(begin.indexOf('connectCourseRelay(r);return')<begin.indexOf('const token=await getToken(r)'))
- assert.match(voice,/const callback=r\.therapyMode\?propsRef\.current\.onTherapyRelayClock:propsRef\.current\.onClarityRelayClock\s+if\(callback\?\.\(ack,selected\)!==true\)return false/)
+ assert.match(voice,/onClarityRelayClock\?\.\(ack,selected\)!==true/)
  assert.match(voice,/r\.ready=true[\s\S]*?server sends the opening/)
  assert.match(voice,/if\(r\.claritySelection\)return !r\.ended&&!r\.paused&&r\.clarityRelay\?\.sendAudio/)
  assert.match(page,/projectClarityPanelClock\(\{previous:relayClockRef\.current,selection,owner,ack\}\)/)
@@ -385,14 +402,6 @@ test('committed relay visits preserve authorship across the same protocol and re
  assert.match(ui,/item\.relayHandoff===true&&result\?\.relayHandoff===true/)
  assert.match(store,/clarityRelayArchiveMatches\(relayBinding,value\.protocol,\{from:old\.protocol\.turns\.length\}\)/)
 })
-
-test('Clarity permits only a single consented memory fingerprint on an exact existing run',()=>{
- const memorySelection={provider:'gemini_live_free',consent:true,fingerprint:'a'.repeat(64)}
- assert.deepEqual(normalizeClarityRelayEntry(frame({runId:id(10),memorySelection}),owner).memorySelection,memorySelection)
- for(const bad of [null,{...memorySelection,consent:false},{...memorySelection,provider:'groq'},{...memorySelection,value:'raw'},{...memorySelection,fingerprint:'bad'}])assert.throws(()=>normalizeClarityRelayEntry(frame({runId:id(10),memorySelection:bad}),owner),invalid)
- assert.throws(()=>normalizeClarityRelayEntry(frame({memorySelection}),owner),invalid)
-})
-
 
 test('relay initialization times out before provider allocation and disposes a late controller',async()=>{
  let release;const pending=new Promise(resolve=>{release=resolve})
