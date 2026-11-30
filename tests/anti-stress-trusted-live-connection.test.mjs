@@ -12,14 +12,14 @@ class Socket extends EventEmitter{
  input(value){this.emit('message',JSON.stringify(value))}
  pong(){this.emit('pong',Buffer.from(this.pings.at(-1)))}
 }
-function fixture({beforePersist=async()=>{},segmentBudgetMs=null,previousRun=null,persistTurn=null,readReference=null}={}){
+function fixture({beforePersist=async()=>{},segmentBudgetMs=null,previousRun=null,persistTurn=null,readReference=null,readProgress=null,coachId='mira'}={}){
  const base=previousRun?previousRun.clock.lastEventAt+1000:1795100000000,client=new Socket(),provider=new Socket(),protocolId=id(2)
  let run=previousRun||createAntiStressRun({id:id(1),access:'free',protocolIds:[protocolId,id(3),id(4)],createdAt:base})
  const previousCredentialExpiresAt=previousRun?base:null
  const lease={leaseId:previousRun?id(11):id(10),run,sessionId:'anti_stress_ground',protocolId,now:base,previousCredentialExpiresAt,
   ...antiStressRunCredentialWindow(run,{sessionId:'anti_stress_ground',protocolId,now:base,previousCredentialExpiresAt})}
  let now=base,seq=previousRun?200:20,tid=0;const timers=new Map(),events=[],retired=[]
- const relay=bindAntiStressTrustedLiveConnection({client,provider,lease,coachId:'mira',setup:{setup:{model:'synthetic'}},segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),persistTurn,readReference,
+ const relay=bindAntiStressTrustedLiveConnection({client,provider,lease,coachId,setup:{setup:{model:'synthetic'}},segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),persistTurn,readReference,readProgress,
   schedule:(fn,ms)=>{timers.set(++tid,{fn,at:now+ms});return tid},cancel:key=>timers.delete(key),
   retireLease:async b=>{retired.push(b);return true},persist:async e=>{events.push(e);await beforePersist(e);run=advanceAntiStressRun(run,e);return antiStressRunSummary(run)}})
  function advance(ms,fireTimers=true){now+=ms;if(!fireTimers)return;for(const [key,t] of [...timers])if(t.at<=now){timers.delete(key);t.fn()}}
@@ -168,10 +168,22 @@ test('therapy opening follows committed consent and the delivered clock ACK; res
  assert.match(cues(f.provider)[0].clientContent.turns[0].parts[0].text,/separate explicit practice permission/)
  f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()
  f.client.input({type:'hh_anti_stress_change_coach'});await f.relay.settled()
- const g=fixture({previousRun:f.run});g.ready();assert.equal(g.client.messages.at(-1).decision,'continue')
+ let progressReads=0
+ const g=fixture({previousRun:f.run,coachId:'alex',readProgress:async()=>{
+  progressReads++
+  assert.equal(g.run.clock.days[0].status,'active')
+  return {resolvedFieldIds:['stress_before'],pendingFieldIds:['ground_anchor']}
+ }})
+ g.ready();assert.equal(progressReads,0);assert.equal(g.client.messages.at(-1).decision,'continue')
  g.consent();await g.relay.settled()
  assert.equal(g.run.clock.days[0].protocolId,id(2))
  assert.equal(g.run.clock.days[0].elapsedMs,5000)
+ assert.equal(progressReads,1)
+ const progress=g.provider.messages.find(m=>m.clientContent?.turnComplete===false)
+ assert.match(progress.clientContent.turns[0].parts[0].text,/stress_before/)
+ assert.match(progress.clientContent.turns[0].parts[0].text,/ground_anchor/)
+ assert.ok(g.provider.messages.indexOf(progress)<g.provider.messages.indexOf(cues(g.provider)[0]))
+ assert.equal(g.client.messages.find(m=>m.type==='hh_anti_stress_clock').coachId,'alex')
  assert.equal(cues(g.provider).length,1)
  assert.match(cues(g.provider)[0].clientContent.turns[0].parts[0].text,/THERAPY CONTINUATION EVENT/)
  assert.match(cues(g.provider)[0].clientContent.turns[0].parts[0].text,/Do not repeat the intake or claim to remember unavailable details/)

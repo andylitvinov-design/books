@@ -90,3 +90,13 @@ test('lost therapy connection recovery is an explicit owner action with exact sc
  assert.match(ui,/receipt\.run\.days\[day\.day-1\]\?\.protocolId!==day\.protocolId/)
  assert.match(ui,/updated\.revision>=r\.revision/)
 })
+
+test('Daybook opens the existing authenticated protocol reader in finalized-only mode',()=>{
+ const daybook=read('components/app/anti-stress-daybook.jsx'),archive=read('components/app/anti-stress-archive.jsx')
+ assert.match(daybook,/<AntiStressArchive[^>]+accountId=\{props.accountId\}[^>]+finalizedOnly/)
+ assert.match(archive,/useState\(finalizedOnly\?'protocol':'result'\)/)
+ assert.match(archive,/finalization\.revision!==data\.reviewRevision/)
+ const branch=archive.slice(archive.indexOf('if(finalizedOnly){'),archive.indexOf('<AntiStressMemoryPanel'))
+ assert.match(branch,/<AntiStressProgress/)
+ assert.doesNotMatch(branch,/PendingBatchReview|AntiStressLivePanel|onSaved|appFetch/)
+})
