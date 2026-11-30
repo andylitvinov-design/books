@@ -1457,6 +1457,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         propsRef.current.onSessionStart?.();phaseChange('thinking');r.replyWatch?.touch()
         return true
       },
+      onAcquaintanceCommit:ack=>propsRef.current.nativeAcquaintance?.onCommit?.(ack),
       onProvider:packet=>{if(!r.ended&&!r.paused&&runtime.current===r&&r.ready)handleAudio(r,packet)},
       onClosed:receipt=>{
         if(runtime.current===r){
