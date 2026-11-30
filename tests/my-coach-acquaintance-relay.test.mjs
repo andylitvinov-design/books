@@ -218,3 +218,70 @@ test('a v5 tool with no captured transcript yields no new question and keeps the
   assert.equal(f.client.readyState,1)
  }finally{await f.relay.close()}
 })
+
+test('v5 pairs late committed speech and facts with the completed reply',async t=>{
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
+ t.after(()=>f.relay.close())
+ f.provider.receive({setupComplete:{}});await settle()
+ const facts=[{field:'occupation',evidenceQuote:'I teach music',normalizedValue:'I teach music'}]
+ f.provider.receive({toolCall:{functionCalls:[{id:'late',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts}}]}})
+ const reply={outputTranscription:{text:'Thank you for telling me.'},turnComplete:true}
+ f.provider.receive({serverContent:reply})
+ await settle()
+ assert.deepEqual(f.client.sent.at(-1),{serverContent:reply})
+ assert.equal(f.turns.length,0)
+ f.provider.receive({serverContent:{interimInputTranscription:{text:'I teach'}}})
+ await settle()
+ assert.equal(f.turns.length,0)
+ f.provider.receive({serverContent:{inputTranscription:{text:'I teach music.',finished:true}}})
+ await settle()
+ assert.deepEqual(f.turns.map(({input,output,proposals,revision})=>({input,output,proposals,revision})),[
+  {input:'I teach music.',output:'Thank you for telling me.',proposals:facts,revision:0},
+ ])
+})
+
+test('v5 keeps an untranscribed reply separate when the next voice activity starts',async t=>{
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
+ t.after(()=>f.relay.close())
+ f.provider.receive({setupComplete:{}});await settle()
+ f.provider.receive({voiceActivity:{type:'ACTIVITY_START'}})
+ f.provider.receive({serverContent:{outputTranscription:{text:'First reply.'},turnComplete:true}})
+ await settle()
+ assert.equal(f.turns.length,0)
+ f.provider.receive({voiceActivity:{type:'ACTIVITY_START'}})
+ f.provider.receive({serverContent:{inputTranscription:{text:'Second answer.',finished:true}}})
+ f.provider.receive({serverContent:{outputTranscription:{text:'Second reply.'},turnComplete:true}})
+ await settle()
+ assert.deepEqual(f.turns.map(({input,output})=>[input,output]),[
+  ['','First reply.'],['Second answer.','Second reply.'],
+ ])
+})
+
+test('a delayed v5 stop is committed without the coach reply and ends the session',async t=>{
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
+ t.after(()=>f.relay.close())
+ f.provider.receive({setupComplete:{}});await settle()
+ f.provider.receive({serverContent:{interimInputTranscription:{text:'Please'}}})
+ f.provider.receive({serverContent:{outputTranscription:{text:'Another question?'},turnComplete:true}})
+ f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:true}}})
+ await settle()
+ assert.deepEqual(f.turns.map(({input,output})=>[input,output]),[['Please stop','']])
+ assert.equal(f.client.sent.at(-1).reason,'stopped')
+})
+
+test('v5 saves only the coach reply when speech stays missing through the grace period or explicit Stop',async t=>{
+ for(const stop of [false,true]){
+  const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
+  t.after(()=>f.relay.close())
+  f.provider.receive({setupComplete:{}});await settle()
+  f.provider.receive({toolCall:{functionCalls:[{id:'no-transcript',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{
+   facts:[{field:'occupation',evidenceQuote:'I teach music',normalizedValue:'I teach music'}],
+  }}]}})
+  f.provider.receive({serverContent:{outputTranscription:{text:'Thank you.'},turnComplete:true}})
+  if(stop)f.client.receive({type:'hh_acquaintance_stop'})
+  else await new Promise(resolve=>setTimeout(resolve,280))
+  await settle()
+  assert.deepEqual(f.turns.map(({input,output,proposals})=>[input,output,proposals]),[['','Thank you.',[]]])
+  if(stop)assert.equal(f.client.sent.at(-1).reason,'stopped')
+ }
+})
