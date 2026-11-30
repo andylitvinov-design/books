@@ -207,6 +207,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   let auth;
+  let waveRecoveryLane=null;
   try {
     // The verified, non-clinical rules guide has no model, billing or external sends.
     // Experimental browser/owned inference still needs the explicit production gate.
@@ -259,7 +260,10 @@ export async function POST(request) {
         verifiedWave=grant;
         const turns=grant.preferences?[]:body.history;
         wavePreferences=waveDialoguePreferences([...turns,{role:"user",text:body.message}],grant.preferences);
-      }catch{throw new AppError("WAVE_RECOVERY_REQUIRED",409);}
+      }catch{
+        waveRecoveryLane=lane;
+        throw new AppError("WAVE_RECOVERY_REQUIRED",409);
+      }
     }
     if(safety.status==="clear"&&recoveryLane){
       if(body.mode!=="rules")throw new AppError("WAVE_RECOVERY_REQUIRED",409);
@@ -527,13 +531,14 @@ export async function POST(request) {
         verifiedPreferences:wavePreferences});
       if(entryNavigation?.path&&entryNavigation.path!==verifiedWave?.lane)throw new AppError("WAVE_RECOVERY_REQUIRED",409);
     }
-    if(entryNavigation)return await finish({
-      status:"clarify",reply:entryNavigation.reply,modelUsed:false,source:entryNavigation.source,
+    const finishWaveJourney=entry=>finish({
+      status:"clarify",reply:entry.reply,modelUsed:false,source:entry.source,
       memorySaved:false,userAuthorized:true,
-      journey:{path:entryNavigation.path,stage:entryNavigation.stage??null,action:entryNavigation.action??null},
+      journey:{path:entry.path,stage:entry.stage??null,action:entry.action??null},
       suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,browserModelAllowed:false,
-      decision:{status:"clarify",message:entryNavigation.reply,question:null,suggestions:[]},
-    },{archiveLane:entryNavigation.path,archiveTopic:entryNavigation.topic});
+      decision:{status:"clarify",message:entry.reply,question:null,suggestions:[]},
+    },{archiveLane:entry.path,archiveTopic:entry.topic});
+    if(entryNavigation)return await finishWaveJourney(entryNavigation);
     const scopedJourney=body.mode==="rules" && body.journeyPath &&
       safety.status==="clear" && !recentUnsafe && !judgmentPriority &&
       body.judgmentContext==null && body.judgmentChoice==null &&
@@ -595,7 +600,14 @@ export async function POST(request) {
       (!body.chosenAxes||body.chosenAxes.length===0)
       ?waveNativeTurn({message:body.message,locale:body.locale,history:body.history,
         selectedChoiceId:nativeFrame?.state?.selectedChoiceId??null}):null;
-    if(waveReply)return await finish({
+    const nativeLane=waveReply?.journey?.path;
+    if(nativeLane){
+      if(verifiedWave?.lane!==nativeLane)await assertWaveRecovery(nativeLane);
+      const resumed=waveDialogueEntryTurn({...entryInput,path:nativeLane,continueJourney:true,
+        goalCheckpoint:verifiedWave?.goalCheckpoint,verifiedPreferences:wavePreferences});
+      if(resumed?.path===nativeLane)return await finishWaveJourney(resumed);
+    }
+    if(waveReply&&!nativeLane)return await finish({
       status:"clarify",reply:waveReply.reply,modelUsed:false,
       source:WAVE_NATIVE_ROUTER_VERSION,
       memorySaved:false,userAuthorized:true,suggestions:[],
@@ -921,7 +933,8 @@ export async function POST(request) {
     });
   } catch (error) {
     const e=safeError(error);
-    const response=NextResponse.json({error:e.code},{status:e.status,headers:PRIVATE_HEADERS});
+    const response=NextResponse.json({error:e.code,
+      ...(e.code==="WAVE_RECOVERY_REQUIRED"&&waveRecoveryLane?{waveRecoveryLane}:{})},{status:e.status,headers:PRIVATE_HEADERS});
     return auth?auth.apply(response):response;
   }
 }

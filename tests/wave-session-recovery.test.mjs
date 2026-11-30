@@ -7,6 +7,8 @@ import ts from 'typescript'
 import {threeJourneyOpening,threeJourneyTurn,waveGoalFollowupSlot} from '../lib/holistic-support/three-journeys.mjs'
 import {buildWaveGoalMenu,waveGoalCheckpointForReply,waveDialoguePreferences,rememberWaveGoalQuestion} from '../lib/holistic-support/wave-goal-dialogue.mjs'
 import {friendConversationReply} from '../lib/holistic-support/friend-mind.mjs'
+import {waveNativeTurn} from '../lib/holistic-support/wave-native-router.mjs'
+import {ruleConversationReply} from '../lib/holistic-support/rule-conversation.mjs'
 import * as recovery from '../lib/holistic-support/wave-session-recovery.mjs'
 
 const context={key:randomBytes(32),actor:{id:'owner',claims:{session_id:'browser'}},now:10000}
@@ -15,6 +17,53 @@ const unrelated={user:'Another task',assistant:'An unrelated response.'}
 const pair={user:'I chose support',assistant:threeJourneyOpening('therapy','en')}
 const items=[unrelated,pair]
 const consentRevision='archive-granted'
+
+test('the native fallback cannot deliver an inferred scoped reply without S00',async()=>{
+ const route=readFileSync(new URL('../app/api/holistic-agent/turn/route.js',import.meta.url),'utf8')
+ const start=route.indexOf('    const waveReply=')
+ const end=route.indexOf('    // Explicit opt-in',start)
+ assert.ok(start>0&&end>start)
+ const history=[{role:'assistant',text:'Prior state'}]
+ const rules={message:'I have worked on this.',mode:'rules',locale:'en',history}
+ const native={reply:'Unverified candidate.',journey:{path:'goal',stage:4}}
+ const calls=[]
+ const inferred=waveNativeTurn({message:'It was a hard morning.',locale:'en',history:[
+  {role:'assistant',text:threeJourneyOpening('therapy','en')},
+ ]})
+ assert.equal(inferred.journey.path,'therapy')
+ const sandbox={safety:{status:'clear'},recentUnsafe:false,judgmentPriority:false,nativeFrame:null,
+  verifiedWave:null,wavePreferences:null,AppError:Error,entryInput:{message:rules.message,locale:'en',history},
+  WAVE_NATIVE_ROUTER_VERSION:'native',waveNativeTurn:()=>native,
+  assertWaveRecovery:async lane=>{calls.push(lane);throw Error('WAVE_RECOVERY_REQUIRED')},
+  waveDialogueEntryTurn:input=>{
+   assert.equal(input.path,'goal')
+   assert.equal(input.continueJourney,true)
+   assert.equal(input.verifiedPreferences.noQuestions,true)
+   return {path:'goal',stage:4,reply:'Verified continuation.'}
+  },
+  finish:async reply=>reply,
+  finishWaveJourney:async reply=>reply,
+ }
+ const run=runInNewContext('(async body=>{'+route.slice(start,end)+'})',sandbox)
+ await assert.rejects(run(rules),/WAVE_RECOVERY_REQUIRED/)
+ assert.deepEqual(calls,['goal'])
+ sandbox.assertWaveRecovery=async lane=>{
+  sandbox.verifiedWave={lane,goalCheckpoint:{stage:4,topic:'goals'}}
+  sandbox.wavePreferences={noAdvice:false,noQuestions:true}
+ }
+ assert.equal((await run(rules)).reply,'Verified continuation.')
+ sandbox.waveNativeTurn=()=>({reply:'Public help.'})
+ assert.equal((await run(rules)).reply,'Public help.')
+})
+
+test('generic browser recovery cannot use a Wave journey as its fallback answer',()=>{
+ const start={message:'Talk and ease tension',locale:'en'}
+ assert.match(ruleConversationReply(start).id,/^journey_/)
+ assert.doesNotMatch(ruleConversationReply({...start,allowJourney:false}).id,/^journey_/)
+ const source=readFileSync(new URL('../components/holistic-agent-chat.tsx',import.meta.url),'utf8')
+ assert.match(source,/const reviewed=ruleConversationReply\(\{message:text,locale:language,history:prior,allowJourney:false\}\)/)
+ assert.match(source,/const lane=waveRecoveryHint;\s*if\(lane\)openWaveRecovery\(\s*/)
+})
 
 test('goal follow-ups stay spent after the text window, language change and stage revisit',()=>{
  const checkpoint={stage:4,topic:'money'}
@@ -206,7 +255,7 @@ test('the Wave route enforces the grant after safety and checks revoked history 
  const run=runInNewContext('(async(body,safety)=>{'+block+'return wavePreferences})',{
   requireWaveRecovery:recovery.requireWaveRecovery,recoveryContext:context,AppError:Error,
   waveHistoryConsentStamp:recovery.waveHistoryConsentStamp,readOwnChatHistoryConsentRevision:async()=>revision,
-  config:{},actor:context.actor,process:{env:{HH_AGENT_CHAT_HISTORY_ENABLED:'true'}},waveDialoguePreferences,
+  config:{},actor:context.actor,process:{env:{HH_AGENT_CHAT_HISTORY_ENABLED:'true'}},waveDialoguePreferences,waveRecoveryLane:null,
   request:{headers:{get:()=>token}},
  })
  const turn={journeyPath:'therapy',mode:'rules',message:'Keep going.',history:[]}

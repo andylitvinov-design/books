@@ -203,3 +203,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - The signed checkpoint remembers authored follow-up slots across all seven stages of the current Ali goal topic. Only the exact question sent by the server marks a slot. Switching locale or revisiting a stage during the same pass retains the previous slots after the transcript window rolls forward.
 - Continue restores the slots from the encrypted checkpoint. Restart and opening a fresh goal menu clear them. An exhausted stage offers a pause or another stage without adding a question. Asked slots are distinct from answers and do not certify topic completion.
+
+### Applying S00 to inferred web continuations
+
+- The existing native web fallback may recognize a supported journey from earlier dialogue when a request does not identify one. It now verifies the exact lane before producing any scoped reply and rebuilds the answer with the signed stage and conversation preferences. Public informational answers retain their existing flow.
+- If S00 is needed, the server includes the permitted journey identifier. The browser opens the existing recovery controls and retains the unsent draft. Its generic local fallback cannot start a journey independently. The dormant legacy Ali Pro selector was confirmed to have no activation in the current interface.

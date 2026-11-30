@@ -124,6 +124,7 @@ type AgentReply = { judgment?:JudgmentView|null;status:string;reply:string;model
   nativeSession?:{id:string;revision:number};
   waveReceipt?:string;
   waveRecoveryProof?:string;
+  waveRecoveryLane?:WaveLane;
   journey?:{path:JourneyPath|null;stage:number|null;action:string|null} };
 
 function recommendationPortrait(item:AgentReply["suggestions"][number]):string {
@@ -995,7 +996,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       setSessionOffers([verified]);setPageHelpLink(null);setGuidedTrack(null);
       return intent.reply;
     }
-    const reviewed=ruleConversationReply({message:text,locale:language,history:prior});
+    const reviewed=ruleConversationReply({message:text,locale:language,history:prior,allowJourney:false});
     const goal=publicVideoGoalForMessage(text);
     if(goal)setVideoGoal(goal as PublicVideoGoal);
     if(!reviewed||!reviewed.id){
@@ -1729,6 +1730,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       return;
     }
     const waveProof=waveLane&&waveActive.current?.lane===waveLane?waveActive.current.proof:null;
+    let waveRecoveryHint: WaveLane|null=waveLane;
     // Guest discovery uses public editorial rules, not private account APIs.
     if((compact||waveLane)&&!authenticated&&mode==="rules"){
       followTail.current=true;setNewBelow(false);setStatus("");setSource("");setChoices([]);
@@ -1823,7 +1825,11 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       }
       if(!remote.ok){
         if(stateTurn&&(remote.status===404||remote.status===409))nativeSession.current=null;
-        if(remote.result?.error==="WAVE_RECOVERY_REQUIRED")throw Error("WAVE_RECOVERY_REQUIRED");
+        if(remote.result?.error==="WAVE_RECOVERY_REQUIRED"){
+          const lane=remote.result.waveRecoveryLane;
+          if(lane&&["friend","therapy","consultation","goal"].includes(lane))waveRecoveryHint=lane;
+          throw Error("WAVE_RECOVERY_REQUIRED");
+        }
         throw Error(remote.status===401?"SIGN_IN_REQUIRED":remote.status===503?"SERVER_UNAVAILABLE":"CHAT_UNAVAILABLE");
       }
       const data=remote.result;
@@ -1905,8 +1911,10 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
         if(reason==="WAVE_RECOVERY_REQUIRED"){
           setMessages(prev=>prev.at(-1)?.role==="user"&&prev.at(-1)?.text===text?prev.slice(0,-1):prev);
           setDraft(text);
-          if(waveLane)openWaveRecovery(waveLane,()=>{
-            if(waveLane!=="friend")applyJourneyOpening(waveLane,threeJourneyLabel(waveLane,turnLocale),turnLocale);
+          const lane=waveRecoveryHint;
+          if(lane)openWaveRecovery(lane,()=>{
+            if(lane!=="friend")applyJourneyOpening(lane,threeJourneyLabel(lane,turnLocale),turnLocale);
+            setDraft(text);
           });
           else setStatus(WAVE_RECOVERY_COPY[turnLocale].error);
           return;
@@ -1932,7 +1940,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
             safety:{status:"clear"},history:prior,pending:null}):null;
         const known=!selectedJourney&&!unsafe&&!protectedQuestion&&!companion&&
           (!judgment||judgment.status==="abstain")
-          ?ruleConversationReply({message:text,locale:turnLocale,history:prior}):null;
+          ?ruleConversationReply({message:text,locale:turnLocale,history:prior,allowJourney:false}):null;
         const answer=unsafe?boundaryReply:
           judgmentChoice!==null?aliGentleContinuity({message:text,locale:turnLocale,
             history:prior,actionPending:true}):
