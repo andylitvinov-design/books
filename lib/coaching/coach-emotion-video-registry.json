@@ -20,12 +20,20 @@
       "cameraGroup": "primary",
       "startAnchorId": null,
       "endAnchorId": null,
-      "anchorEvidence": "unverified",
+      "anchorEvidence": "nonclosed_endpoint_measurement; actual contact frames pending",
       "motionType": "unverified",
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": 29.26,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "mira:MIR-01:v4",
@@ -49,7 +57,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "owner_catalog_interest_level"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "mira:MIR-02:v8",
@@ -73,7 +89,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "owner_catalog_interest_level"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "samir:SAM-01:v4",
@@ -97,7 +121,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "samir:SAM-02:v4",
@@ -122,7 +154,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "samir:SAM-03B:v5",
@@ -146,7 +186,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "harry:HAR-01:v4",
@@ -170,7 +218,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "harry:HAR-02:v4",
@@ -194,7 +250,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "harry:HAR-03B:v5",
@@ -218,7 +282,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "harry:Attentive-Calm:original",
@@ -238,12 +310,20 @@
       "cameraGroup": "primary",
       "startAnchorId": null,
       "endAnchorId": null,
-      "anchorEvidence": "unverified",
+      "anchorEvidence": "nonclosed_endpoint_measurement; actual contact frames pending",
       "motionType": "directed_transition_candidate",
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": 8.052,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "requires_permanent_upload"
     },
     {
       "videoId": "merlin:MER-01:v8",
@@ -267,7 +347,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "merlin:MER-N02:v8",
@@ -291,7 +379,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "merlin:MER-A01:v4",
@@ -316,7 +412,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "alex:ALX-01:v4",
@@ -340,7 +444,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "alex:ALX-02:v9",
@@ -364,7 +476,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "owner_catalog_interest_level"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "alex:ALX-02:v4",
@@ -389,7 +509,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "alex:ALX-A01:v4",
@@ -413,7 +541,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "alex:ALX-A02:v4",
@@ -437,7 +573,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "max:MAX-01:v4",
@@ -461,7 +605,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "max:MAX-02:v4",
@@ -485,7 +637,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "max:Same-Max:original",
@@ -504,12 +664,20 @@
       "cameraGroup": "unknown",
       "startAnchorId": null,
       "endAnchorId": null,
-      "anchorEvidence": "unverified",
+      "anchorEvidence": "nonclosed_endpoint_measurement; actual contact frames pending",
       "motionType": "unverified",
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": 1.345,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "requires_permanent_upload"
     },
     {
       "videoId": "max:MAX-A02:v9",
@@ -528,12 +696,20 @@
       "cameraGroup": "unknown",
       "startAnchorId": null,
       "endAnchorId": null,
-      "anchorEvidence": "unverified",
+      "anchorEvidence": "nonclosed_endpoint_measurement; actual contact frames pending",
       "motionType": "unverified",
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": 1.436,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "requires_permanent_upload"
     },
     {
       "videoId": "max:MAX-A02:v4",
@@ -557,7 +733,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "sofia:SOF-02:v4",
@@ -581,7 +765,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "sofia:SOF-A01:v4",
@@ -606,7 +798,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "sofia:Anchor-Listening-ALT:original",
@@ -625,12 +825,20 @@
       "cameraGroup": "alternate",
       "startAnchorId": null,
       "endAnchorId": null,
-      "anchorEvidence": "unverified",
+      "anchorEvidence": "nonclosed_endpoint_measurement; actual contact frames pending",
       "motionType": "unverified",
       "allowedTransitionIds": [],
       "qualityStatus": "pending_release_qa",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": 1.245,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "requires_permanent_upload"
     },
     {
       "videoId": "sofia:SOF-A02:v4",
@@ -654,7 +862,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "sofia:SOF-01:v4",
@@ -678,7 +894,15 @@
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": null,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "catalog_path_unverified_current_http"
     },
     {
       "videoId": "sofia:Return-B01:original",
@@ -697,12 +921,27 @@
       "cameraGroup": "unknown",
       "startAnchorId": null,
       "endAnchorId": null,
-      "anchorEvidence": "unverified",
+      "anchorEvidence": "nonclosed_endpoint_measurement; actual contact frames pending",
       "motionType": "directed_transition_candidate",
       "allowedTransitionIds": [],
       "qualityStatus": "restoration_pending_acceptance",
       "availabilityStatus": "not_live_verified",
-      "runtimeApproved": false
+      "runtimeApproved": false,
+      "technicalEvidence": {
+        "source": "Drive inventory technical audit 2026-11-29",
+        "endpointMae96x128": 11.636,
+        "fullDecode": "historical_catalog_pass",
+        "visualAcceptance": "pending",
+        "intensityEvidence": "not_assessed"
+      },
+      "storageStatus": "requires_permanent_upload"
     }
-  ]
+  ],
+  "loadingPolicy": {
+    "scope": "selected_character_only",
+    "preload": "none_until_session",
+    "maxConcurrentPreloads": 1,
+    "requireRuntimeApproval": true,
+    "requireVerifiedAnchor": true
+  }
 }
