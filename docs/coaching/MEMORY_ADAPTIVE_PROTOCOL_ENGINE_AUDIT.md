@@ -236,3 +236,8 @@ F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010
 
 - The browser and Telegram use the same existing literal evidence matcher as guided programs. The preliminary interview separates situation, aim, barrier, impact, attempts and requested support when they are explicitly stated in one turn. It records only the client's words in the existing draft fields and asks one question about the first unresolved topic.
 - Conflicting or uncertain statements leave the affected topic open. Commands, quoted speech and client questions do not become draft facts. Telegram continues with the same encrypted coverage after S00. The browser keeps its existing session-only scope, and review and send consent remain separate.
+
+### Telegram chat and support quiz entry
+
+- Chat with Ali and the conversational paths from the support quiz use the existing S00 choice after chat consent. The first exact opening question follows Start. Reopening the same entry preserves the current encrypted protocol until explicit Continue or Restart. A different quiz selection opens its own consent flow.
+- Ordinary replies, including catalogue and fallback replies, carry the current protocol ID in the existing encrypted history. Continue filters to that history, while Restart starts fresh. An expired or suspended protocol provides no transcript to the worker until the next choice. Voice withdrawal, end-chat and urgent help retain their paths while the offer is pending.

@@ -6,14 +6,116 @@ import {threeJourneyOpening} from '../lib/holistic-support/three-journeys.mjs'
 import {readWaveGoalMenu} from '../lib/holistic-support/wave-goal-dialogue.mjs'
 import {v3Context} from '../lib/crm/telegram-ai-diagnostic-v3.mjs'
 import {SECRETARY_MODES} from '../lib/assist/secretary-modes.mjs'
+import {telegramSupportFirstQuestion} from '../lib/crm/telegram-support-quiz.mjs'
 import * as recovery from '../lib/crm/telegram-wave-recovery.mjs'
 
 const first='01000000-0000-4000-8000-000000000001'
 const next='01000000-0000-4000-8000-000000000002'
+const older='01000000-0000-4000-8000-000000000003'
 const now=100000
 const tail=[{role:'assistant',text:threeJourneyOpening('therapy','en')}]
 const session={conversationKind:'general',turns:tail,pending:null,summary:null}
 const psychologist={mode:SECRETARY_MODES.PSYCHOLOGIST,intakeStage:'situation',intakeSlots:{},turns:[],pending:null,summary:null}
+
+test('ordinary Telegram and quiz chat need S00 before starting and preserve only the selected protocol on resume',()=>{
+ for(const supportSelection of [undefined,'10002']){
+  const chat={...session,turns:[],supportSelection}
+  const opened=recovery.telegramGeneralWaveOffer(chat,'en',now,'deadbeef')
+  const firstQuestion=supportSelection?'What would you like to change or understand first?':'What is on your mind?'
+  assert.match(opened.text,/\/wave_start_deadbeef/)
+  assert.equal(opened.text.includes(firstQuestion),false)
+  const waiting=v3Context({...chat,waveOffer:opened.offer})
+  assert.equal(recovery.telegramGeneralWaveNeeded(waiting,now),true)
+  assert.equal(recovery.confirmTelegramWave(waiting,'/wave_continue_deadbeef','en',now,first,{firstQuestion}),null)
+  const confirmed=recovery.confirmTelegramWave(waiting,'/wave_start_deadbeef','en',now,first,{firstQuestion})
+  assert.equal(confirmed.text,firstQuestion)
+  assert.equal(confirmed.context.waveOffer,null)
+  assert.equal(confirmed.context.waveJourney.protocolId,first)
+  assert.equal(recovery.telegramGeneralWaveNeeded(v3Context(confirmed.context),now),false)
+  const inSession={...confirmed.context,turns:[
+   {role:'user',text:'Other protocol',waveProtocolId:older},
+   ...confirmed.context.turns,
+   {role:'user',text:'Earlier private answer',waveProtocolId:first},
+   {role:'assistant',text:'Which part was hardest?',waveProtocolId:first},
+  ]}
+  const returning=recovery.telegramGeneralWaveOffer(inSession,'en',now+1,'abcd0123')
+  assert.match(returning.text,/\/wave_continue_abcd0123/)
+  assert.doesNotMatch(returning.text,/Earlier private answer|Other protocol/)
+  const saved=v3Context({...inSession,waveOffer:returning.offer})
+  const continued=recovery.confirmTelegramWave(saved,'/wave_continue_abcd0123','en',now+1,next,{firstQuestion})
+  assert.equal(continued.text,'Which part was hardest?')
+  assert.equal(continued.context.waveJourney.protocolId,first)
+  assert.ok(recovery.telegramWaveHistory(continued.context).some(turn=>turn.text==='Earlier private answer'))
+  assert.doesNotMatch(JSON.stringify(recovery.telegramWaveHistory(continued.context)),/Other protocol/)
+  const restarted=recovery.confirmTelegramWave(saved,'/wave_restart_abcd0123','en',now+1,next,{firstQuestion})
+  assert.doesNotMatch(JSON.stringify(recovery.telegramWaveHistory(restarted.context)),/Earlier private answer|Other protocol/)
+  const pastExpiry={...restarted.context,turns:[...restarted.context.turns,{role:'user',text:'Unscoped legacy text'}]}
+  assert.deepEqual(recovery.telegramWaveHistory(pastExpiry,now+3*60*60000),[])
+ }
+})
+
+test('a pre-upgrade ordinary Telegram chat can be accepted without reviving another scenario',()=>{
+ const legacy={...session,turns:[{role:'user',text:'My working day'},{role:'assistant',text:'What would you change?'}]}
+ const offer=recovery.telegramGeneralWaveOffer(legacy,'en',now,'deadbeef').offer
+ const continued=recovery.confirmTelegramWave({...legacy,waveOffer:offer},'/wave_continue_deadbeef','en',now,first)
+ assert.equal(continued.context.waveJourney.protocolId,first)
+ assert.ok(recovery.telegramWaveHistory(continued.context).every(turn=>turn.waveProtocolId===first))
+ const other={...psychologist,waveOffer:offer}
+ assert.equal(recovery.confirmTelegramWave(other,'/wave_continue_deadbeef','en',now,first),null)
+})
+
+test('the Telegram chat transaction blocks a first reply and input collection until S00',async()=>{
+ const source=readFileSync(new URL('../lib/crm/telegram-ai-diagnostic-v3-service.js',import.meta.url),'utf8')
+ const from=source.indexOf('    // S00 for the consented Telegram conversations.')
+ const to=source.indexOf('    // Booking remains',from)
+ assert.ok(from>0&&to>from)
+ const updates=[],chat={first:'What is on your mind?'};
+ const context={
+  ctx:{...session,supportSelection:'10002'},row:{stage:'interview',ai_consent_at:'consented'},current:{},
+  serviceAllowed:true,chatAllowed:true,event:{},action:null,raw:'A private first answer',lang:'en',
+  canReply:true,updateId:42,nextCount:3,db:{},keys:{business:'business',user:'user'},config:{},chat,
+  copy:{busy:'Busy'},generalReentry:false,psychologistReentry:false,Date:{now:()=>now},
+  randomUUID:()=>first,today:()=>1,SECRETARY_MODES,telegramSupportFirstQuestion,voiceConsentValid:()=>false,
+  ...recovery,updateRow:async(_db,_business,_user,_sql,args)=>updates.push(args),
+  encryptContext:(_row,state)=>state,v3ChatPreConsentSafetyReply:raw=>raw==='URGENT'?'Urgent reply':null,
+  v3ButtonsFor:(_locale,phase)=>[phase],response:(_event,_lang,text,buttons)=>({text,buttons}),
+ }
+ const run=runInNewContext('(async()=>{'+source.slice(from,to)+'\nreturn "normal flow"})',context)
+ const offered=await run()
+ assert.match(offered.text,/\/wave_start_/)
+ const stored=updates.pop()[1]
+ assert.doesNotMatch(JSON.stringify(stored),/A private first answer/)
+ context.ctx=stored
+ context.raw='URGENT'
+ assert.equal((await run()).text,'Urgent reply')
+ context.raw='/wave_start_'+stored.waveOffer.nonce
+ const confirmed=await run()
+ assert.equal(confirmed.text,telegramSupportFirstQuestion('en','10002'))
+ context.ctx=updates.pop()[1]
+ context.raw='An authorized answer'
+ assert.equal(await run(),'normal flow')
+ context.generalReentry=true
+ assert.match((await run()).text,/\/wave_start_/)
+ context.raw='/voice_off'
+ assert.equal(await run(),'normal flow')
+ context.raw='Finish';
+ context.action='finish';
+ assert.equal(await run(),'normal flow')
+
+ const worker=source.slice(source.indexOf('    const nextTurns=[...ctx.turns];'),source.indexOf('    // A selected consultation moves straight'))
+ const replay=runInNewContext('(function(ctx,result,kind,error){'+worker+'\nreturn nextTurns})',{})
+ const tagged=replay({...context.ctx,pending:{text:'Authorized fallback answer'}},{text:'A fallback reply'},'question',false)
+ assert.equal(tagged.at(-2).waveProtocolId,first)
+ assert.equal(tagged.at(-1).waveProtocolId,first)
+ const consent=source.slice(source.indexOf('if(!agrees||!purposeReady)'),source.indexOf('// "Start booking" already expresses interest.'))
+ assert.match(consent,/telegramGeneralWaveOffer\(ctx,/)
+ assert.doesNotMatch(consent,/telegramSupportFirstQuestion/)
+ const reentrySource=source.slice(source.indexOf('    const generalReentry='),source.indexOf('    if(entryStart&&!psychologistReentry&&!generalReentry)'))
+ const reentry=runInNewContext('(function(previousChat,supportChatStart,supportStart){'+reentrySource+'\nreturn generalReentry})',{})
+ assert.equal(reentry({conversationKind:'general',supportSelection:'10002'},true,{selection:{digits:'10002'}}),true)
+ assert.equal(reentry({conversationKind:'general',supportSelection:'10002'},true,{selection:{digits:'10012'}}),false)
+ assert.equal(reentry({conversationKind:'general',supportSelection:'10002'},false,null),false)
+})
 
 test('Telegram preliminary interview asks for S00 Start before showing the first question',()=>{
  const opened=recovery.telegramPsychologistWaveOffer(psychologist,'en',now,'deadbeef')
@@ -67,12 +169,13 @@ test('a re-entering Telegram preliminary interview keeps its exact pending quest
 
 test('the Telegram preliminary interview transaction gates questions, resume and safety before collecting input',async()=>{
  const source=readFileSync(new URL('../lib/crm/telegram-ai-diagnostic-v3-service.js',import.meta.url),'utf8')
- const from=source.indexOf('    // S00 for the separately consented preliminary interview.')
+ const from=source.indexOf('    // S00 for the consented Telegram conversations.')
  const to=source.indexOf('    // Booking remains',from)
  assert.ok(from>0&&to>from)
  const updates=[]
  const context={
-  ctx:psychologist,row:{stage:'interview',ai_consent_at:'consented'},current:{},serviceAllowed:true,
+  ctx:psychologist,row:{stage:'interview',ai_consent_at:'consented'},current:{},serviceAllowed:true,chatAllowed:true,
+  generalReentry:false,chat:{first:'Generic question'},telegramSupportFirstQuestion,voiceConsentValid:()=>false,
   event:{},action:null,raw:'A private answer',lang:'en',canReply:true,updateId:42,nextCount:3,
   db:{},keys:{business:'business',user:'user'},config:{},copy:{busy:'Busy'},
   psychologistReentry:false,Date:{now:()=>now},randomUUID:()=>first,today:()=>1,SECRETARY_MODES,
@@ -108,7 +211,7 @@ test('the Telegram preliminary interview transaction gates questions, resume and
  context.ctx=updates.pop()[1]
  context.raw='/voice_off'
  assert.equal(await run(),'lawful normal flow')
- assert.match(source,/if\(entryStart&&!psychologistReentry\)/)
+ assert.match(source,/if\(entryStart&&!psychologistReentry&&!generalReentry\)/)
  assert.match(source,/psychStart&&active&&\['interview','review_confirm'\]\.includes\(row\.stage\)/)
  context.row={...context.row,stage:'review_confirm'}
  context.raw='/psychologist_en'
@@ -125,6 +228,8 @@ test('an inferred Telegram continuation requires the exact, fresh choice for its
  assert.doesNotMatch(result.text,/It was a hard morning/)
  const preparing=v3Context({...session,waveOffer:result.offer})
  assert.ok(preparing.waveOffer)
+ assert.equal(recovery.telegramGeneralWaveNeeded(preparing,now),true)
+ assert.deepEqual(recovery.telegramGeneralWaveOffer(preparing,'en',now,'abcd0123').offer,preparing.waveOffer)
  const apply=(value,at=now)=>recovery.confirmTelegramWave(preparing,value,'en',at,first)
  assert.equal(apply('/wave_continue_deadbea0'),null)
  assert.equal(apply('Yes'),null)
@@ -204,5 +309,6 @@ test('the existing Telegram worker handles urgent content before recovery infere
  assert.ok(urgent>0&&offered>urgent)
  assert.match(source,/waveOffer:result\?\.wave\?\.offer\?result\.wave\.offer:null/)
  assert.match(source,/if\(ctx\.pending\?\.id!==job\.updateId\)return null/)
- assert.match(source,/encryptContext\(current,waveChoice\.context,config\)/)
+ assert.match(source,/const next=selection\?selection\.context:/)
+ assert.match(source,/encryptContext\(current,next,config\)/)
 })
