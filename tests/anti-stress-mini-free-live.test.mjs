@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
-import {runAntiStressMiniSyntheticLive, runAntiStressMiniSyntheticSession} from '../lib/coaching/anti-stress-mini-free-live.mjs'
+import {runAntiStressMiniSyntheticDuplex, runAntiStressMiniSyntheticLive, runAntiStressMiniSyntheticSession} from '../lib/coaching/anti-stress-mini-free-live.mjs'
+import {normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
 
 const key = 'AIza' + 'fixture'.repeat(5)
 const env = {
@@ -20,6 +21,49 @@ const env = {
 const project = 'projects/12345678901'
 const billingName = 'projects/synthetic-qa-0123/billingInfo'
 const selection = {country: 'CA', locale: 'es', personaId: 'mira', stageId: 'ground'}
+
+test('native duplex sends only the bundled synthetic PCM and verifies final input and coach audio', async () => {
+  const {options} = harness()
+  const frames = []
+  options.connectGemini = () => {
+    const socket = new EventEmitter()
+    const receive = frame => queueMicrotask(() => socket.emit('message', JSON.stringify(frame)))
+    socket.terminate = () => {}
+    socket.send = raw => {
+      const frame = JSON.parse(raw)
+      frames.push(frame)
+      if (frame.setup) receive({setupComplete:{}})
+      if (frame.realtimeInput?.activityEnd) {
+        const question = frames.find(row=>row.clientContent).clientContent.turns[0].parts.at(-1).text
+          .split('Exact test coach line: ')[1].split('. Only the actual human')[0]
+        receive({serverContent:{inputTranscription:{text:'Wrong interim',finished:false}}})
+        receive({serverContent:{turnComplete:true,outputTranscription:{text:JSON.parse(question)},modelTurn:{parts:[{
+          inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(6000,51).toString('base64')},
+        }]}}})
+        receive({serverContent:{inputTranscription:{text:'Solo prueba.'}}})
+      }
+    }
+    queueMicrotask(()=>socket.emit('open'))
+    return socket
+  }
+  const controls = {country:'CA',locale:'es',personaId:'mira'}
+  const result = await runAntiStressMiniSyntheticDuplex(controls,options)
+  assert.equal(result.mode,'synthetic_duplex')
+  assert.equal(result.transcriptionVerified,true)
+  assert.ok(result.audioBytes>0)
+  const wire=frames.filter(frame=>frame.realtimeInput).map(frame=>frame.realtimeInput)
+  assert.deepEqual(wire[0],{activityStart:{}})
+  assert.deepEqual(wire.at(-1),{activityEnd:{}})
+  assert.ok(wire.slice(1,-1).every(frame=>frame.audio?.mimeType==='audio/pcm;rate=16000'))
+  assert.equal(Object.hasOwn(result,'inputText'),false)
+  await assert.rejects(()=>runAntiStressMiniSyntheticDuplex({...controls,audio:'arbitrary-audio'},options),/MINI_FREE_TRIAL_UNAVAILABLE/)
+})
+
+test('Mini cannot mint a standard browser Free Live session even with all client consent flags', () => {
+  assert.throws(() => normalizeGeminiFreeLiveStart({personaId: 'mira', locale: 'en', voiceName: 'Erinome',
+    courseSessionId: 'anti_stress_mini', consent: true, voiceConsent: true, trainingUseConsent: true}),
+  /GEMINI_LIVE_REQUEST_INVALID/)
+})
 
 function harness({parent = project + '/locations/global', billingEnabled = false, billingAccountName = '', onConnect, handles = true} = {}) {
   const calls = []
@@ -126,6 +170,7 @@ test('all six synthetic stages retain the first deadline and resume the precedin
   assert.deepEqual(result.stages.map(stage => stage.remainingMs), [180000, 160000, 135000, 110000, 75000, 30000])
   assert.equal(result.startedAt, 4000)
   assert.equal(result.deadlineAt, 184000)
+  assert.equal(result.endedAt, result.deadlineAt)
   assert.deepEqual(frames.map(frame => frame.sessionResumption), [{}, ...[1,2,3,4,5].map(i => ({handle: 'synthetic-handle-' + i}))])
   assert.equal(calls.filter(call => call === 'cloudbilling.googleapis.com').length, 6)
 })

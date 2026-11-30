@@ -55,6 +55,10 @@ on:
       - 'supabase/migrations/20261110153118_hh_coaching_report_storage_v1.sql'
       - 'tests/coaching-report-*.test.mjs'
       - 'tests/my-coach-session-protocol.test.mjs'
+      - 'tests/anti-stress-mini-*.test.mjs'
+      - 'tests/anti-stress-mini.test.mjs'
+      - 'components/app/anti-stress-mini-*'
+      - 'app/admin/coaching-quality/page.jsx'
       - 'components/my-coach-live-dialogue*'
       # Every dedicated My Coach endpoint has a focused private Coaching owner.
       - 'app/api/app/my-coach/**'
@@ -181,6 +185,7 @@ jobs:
       - name: Verify course relay, trusted clock and independent results
         run: |
           node --conditions=react-server --test tests/clarity-trusted-live-connection.test.mjs tests/clarity-relay-entry.test.mjs tests/clarity-course-clock.test.mjs tests/clarity-course-runs.test.mjs tests/clarity-repeat-payment.test.mjs tests/clarity-resume-scope.test.mjs tests/clarity-journal-scope.test.mjs tests/goal-course-runs.test.mjs tests/goal-course-result-document.test.mjs
+          node --conditions=react-server --test tests/anti-stress-mini*.test.mjs tests/acquaintance-gemini-live.test.mjs
       # Drafts normally defer the costly full App database matrix. Rehearse
       # only the new Clarity proposal on the already allocated focused runner.
       # Ready PRs still use the original App R1 database gate, not this shortcut.

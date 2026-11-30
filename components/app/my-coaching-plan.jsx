@@ -6,7 +6,7 @@ import {useSearchParams} from 'next/navigation'
 import {appFetch} from '@/lib/app/client-fetch'
 import MyCoachContext from './my-coach-context'
 import MyCoachDraftArchive from './my-coach-draft-archive'
-import AntiStressArchive from './anti-stress-archive'
+import AntiStressArchive,{AntiStressMiniArchive} from './anti-stress-archive'
 import CoachSessionArchiveHeader from './coach-session-archive-header'
 import CoachArchiveTranscript from './coach-archive-transcript'
 import CourseArchiveReview from './course-archive-review'
@@ -487,6 +487,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
    </details>}
   </>}
   {tab==='reports'&&<section className={styles.reports}>
+   {searchParams?.get('miniRun')&&searchParams?.get('miniProtocol')&&<AntiStressMiniArchive key={accountId+':'+searchParams.get('miniRun')+':'+searchParams.get('miniProtocol')} accountId={accountId} locale={lang} runId={searchParams.get('miniRun')} protocolId={searchParams.get('miniProtocol')}/>}
    <AntiStressArchive key={'anti-stress:'+accountId+':'+(searchParams?.get('antiStressRun')||'')} accountId={accountId} locale={lang} runId={searchParams?.get('antiStressRun')||null}/>
    {protocolPage.accountId===accountId&&!loading&&(!protocolError||visibleProtocols.length>0)&&<CourseArchiveReview key={'course-review:'+accountId} accountId={accountId} locale={lang} protocols={visibleProtocols} hasMore={protocolPage.hasMore} plan={plan}/>}
    <MyCoachDraftArchive key={accountId} accountId={accountId} locale={lang} onReviewed={()=>void load()}/>

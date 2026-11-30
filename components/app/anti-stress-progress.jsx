@@ -6,9 +6,9 @@ const copy={
  ru:{title:'Контрольные точки сеанса',time:'Подтверждённые активные минуты',confirmed:'Подтверждено',skipped:'Пропущено',needs_confirmation:'Требует подтверждения',not_explored:'Не исследовано',unavailable:'Не загружено',loading:'Подтверждённый протокол ещё не загружен.',stale:'Показан последний сохранённый протокол; обновить его не удалось.',contact:'Согласие на начало пока не подтверждено.',contactConfirmed:'Согласие на начало сеанса зафиксировано сервером.',verified:'Проверено',question:'Вопрос'},
  es:{title:'Puntos de la sesión',time:'Minutos activos verificados',confirmed:'Confirmado',skipped:'Omitido',needs_confirmation:'Requiere confirmación',not_explored:'Sin explorar',unavailable:'Sin cargar',loading:'Todavía no se ha cargado el protocolo verificado.',stale:'Se muestra el último protocolo guardado; no se pudo actualizar.',contact:'Aún no se ha verificado el consentimiento de inicio.',contactConfirmed:'El servidor registró el consentimiento de inicio.',verified:'Verificado',question:'Pregunta'}
 }
-export default function AntiStressProgress({selection,locale='en',data=null,now,elapsedMs=0,stale=false,expanded=false}){
+export default function AntiStressProgress({selection,locale='en',data=null,now,elapsedMs=0,stale=false,expanded=false,savedView=null}){
  const t=copy[locale]||copy.en
- const view=coachProgressFeed({selection,locale,data,now,elapsedMs})
+ const view=savedView??coachProgressFeed({selection,locale,data,now,elapsedMs})
  if(!view)return <p role="status">{t.loading}</p>
  return <details className={styles.root} data-anti-stress-progress open={expanded||undefined}>
   <summary>
