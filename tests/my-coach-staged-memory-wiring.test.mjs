@@ -71,8 +71,8 @@ test('switching provider invalidates old consent and suppresses old-topic contex
  assert.match(current,/key=\{memoryProvider\}/)
  assert.match(current,/setContextPaused\(true\)/)
  const policy=readFileSync(new URL('../lib/coaching/gemini-live-free.mjs',import.meta.url),'utf8')
- assert.match(policy,/Only explicitly approved reference packets/)
- assert.match(policy,/If no packet was received, never claim you remember the client/)
+ assert.match(policy,/Use only the current conversation/)
+ assert.match(policy,/Never claim you remember the client from a past visit/)
  assert.doesNotMatch(policy,/A new topic overrides previous memory/)
 })
 
@@ -85,7 +85,7 @@ test('personal preview requires focus and a separate final AI-share checkbox',()
   assert.match(dialogue,/openingProgress\.checkmarks\.focus/)
   assert.match(dialogue,/stagedMemory\?\.sharePersonal===true/)
   const model=service()
-  assert.match(model,/requirePrior:body\.memorySharePrior===true/)
+  assert.match(model,/requirePrior:wantsPrior/)
 })
 
 

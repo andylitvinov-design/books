@@ -18,7 +18,7 @@ import {checkpointConfirmation} from '../../lib/coaching/coach-course-question-b
 // transport observations are synthetic; persistence, decryption, transaction
 // roles, RLS, binding validation and the recovery projection are production code.
 export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
- await db.query(await readFile(new URL('../../docs/coaching/clarity-course-runs.proposal.sql',import.meta.url),'utf8'))
+ await db.query(await readFile(new URL('../../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql',import.meta.url),'utf8'))
  const config={databaseUrl:url,test:true,encryptionKey:randomBytes(32),encryptionKeyId:'synthetic'}
  const session=id=>({id,claims:{sub:id,session_id:randomUUID()}})
  const first=session(ownerId),second=session(ownerId),other=session(otherOwnerId)

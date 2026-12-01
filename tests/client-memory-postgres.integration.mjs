@@ -241,7 +241,7 @@ if(!isolated){
       const {closeDatabase}=await import('../lib/app/database.js')
       const config={test:true,databaseUrl:url,encryptionKey:Buffer.alloc(32,42),encryptionKeyId:'synthetic'}
       const quote='A quiet walk before the meeting helps me.'
-      const protocol={id:protocolB,locale:'en',provenance:'client_reviewed_dialogue',
+      const protocol={id:protocolB,locale:'en',provenance:'client_reviewed_dialogue',clientSummary:'I plan to spend time outside.',
         completedAt:'2026-11-22T10:00:00.000Z',courseSessionId:'clarity_support',
         courseFieldReview:{version:'hh-coach-course-review-v1',courseSessionId:'clarity_support',
           events:[{fieldId:'resources',status:'confirmed',turnIndex:0,quote,revision:1}]},
@@ -360,8 +360,9 @@ if(!isolated){
           HH_COACH_CONTEXT_GROQ_POLICY:'synthetic-v1',HH_COACH_CONTEXT_GROQ_NOTICE_EN:'Fixture',
           HH_COACH_CONTEXT_GROQ_NOTICE_RU:'Fixture',HH_COACH_CONTEXT_GROQ_NOTICE_ES:'Fixture'}
         const contextSessionToken=issueCoachContextSession(config,actor(B)).token
-        const identity=await readMyCoachStagedMemory(config,actor(B),{stage:'identity',provider:'groq',
+        const preview=()=>readMyCoachStagedMemory(config,actor(B),{stage:'identity',provider:'groq',
           consent:{sessionAccepted:true,priorSessions:true,providerSharing:true}},env)
+        const identity=await preview()
         const {stageToken}=identity
         const projection=projectCoachReviewedFields(protocol)
         const packetScope={contextSessionToken,stageToken,projection}
@@ -370,15 +371,27 @@ if(!isolated){
         assert.match(allow.reviewProof,/^[a-f0-9]{64}$/)
         const grantFor=(body=allow)=>readMyCoachStagedMemory(config,actor(B),body,env)
         const fieldsFor=(id=B,body=packetScope,policy=env)=>readApprovedCoachReviewedFields(config,actor(id),body,policy)
-        const loadModel=createStagedCoachModelContextLoader(config,actor(B),{
+        const modelFor=token=>createStagedCoachModelContextLoader(config,actor(B),{
           locale:'ru',personaId:'mira',openingPrior:{name:'Андрей',topic:'Работа'},allowOpeningPrior:true,
           openingHistory:['да','да, верно','Продолжим прошлую','challenge','волнуюсь','да'],
-          memoryStageToken:stageToken,contextSessionToken,memorySharePrior:true,memoryShareReviewedFields:true,
+          memoryStageToken:token,contextSessionToken,memorySharePrior:true,memoryShareReviewedFields:true,
         },env)
+        let loadModel=modelFor(stageToken)
+        const refresh=async()=>{
+          const next=await preview()
+          assert.match(next.stageToken.split('.')[2],/^r[0-9]+$/)
+          packetScope.stageToken=allow.stageToken=next.stageToken
+          allow.reviewProof=next.reviewedFieldProof
+          loadModel=modelFor(next.stageToken)
+        }
+        assert.equal(identity.prior.previous[0].clientConclusions,'I plan to spend time outside.')
+        assert.doesNotMatch(JSON.stringify(await loadModel('groq',{})),/time outside/)
         assert.deepEqual(await fieldsFor(),[])
         assert.doesNotMatch(JSON.stringify(await loadModel('groq',{voiceTurn:false})),/quiet walk/)
         await assert.rejects(()=>grantFor(),{code:'MY_COACH_MEMORY_GRANT_REQUIRED'})
-        await as(B,d=>d.query('update app_private.client_ai_memory_settings set third_party_inference_enabled=true where account_id=$1',[B]))
+        await as(B,d=>d.query('update app_private.client_ai_memory_settings set third_party_inference_enabled=true,revision=revision+1 where account_id=$1',[B]))
+        await assert.rejects(()=>grantFor(),{code:'MY_COACH_MEMORY_GRANT_REQUIRED'})
+        await refresh()
         await assert.rejects(()=>grantFor({...allow,reviewProof:'f'.repeat(64)}),{code:'MY_COACH_MEMORY_REVIEW_STALE'})
         assert.equal((await grantFor()).granted,true)
         assert.ok((await fieldsFor())[0].text.includes(quote))
@@ -396,8 +409,18 @@ if(!isolated){
         const ledger=(await as(B,d=>d.query("select * from app_private.context_cloud_grants where category='reviewed_protocol_fields'"))).rows
         assert.equal(ledger.length,1)
         assert.doesNotMatch(JSON.stringify(ledger),/quiet walk/)
-        await as(B,d=>d.query('update app_private.client_ai_memory_settings set revision=revision+1 where account_id=$1',[B]))
+        // A provider opt-out immediately withdraws the ordinary archive,
+        // while the owner can still inspect it. Re-enabling requires a fresh ticket.
+        const formerReader=loadModel
+        assert.match(JSON.stringify(await formerReader('groq',{})),/time outside/)
+        await as(B,d=>d.query('update app_private.client_ai_memory_settings set third_party_inference_enabled=false,revision=revision+1 where account_id=$1',[B]))
         assert.deepEqual(await fieldsFor(),[])
+        assert.doesNotMatch(JSON.stringify(await formerReader('groq',{})),/time outside|quiet walk/)
+        assert.equal((await preview()).prior.previous[0].clientConclusions,'I plan to spend time outside.')
+        await as(B,d=>d.query('update app_private.client_ai_memory_settings set third_party_inference_enabled=true,revision=revision+1 where account_id=$1',[B]))
+        assert.doesNotMatch(JSON.stringify(await formerReader('groq',{})),/time outside|quiet walk/)
+        await assert.rejects(()=>grantFor(),{code:'MY_COACH_MEMORY_GRANT_REQUIRED'})
+        await refresh()
         await grantFor()
         assert.ok((await fieldsFor()).length)
         await grantFor({stage:'reviewed_fields',provider:'groq',decision:'revoke',contextSessionToken})

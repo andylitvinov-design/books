@@ -177,3 +177,16 @@ test('explicitly confirmed preferred name wins over older reviewed names, withou
  assert.ok(source.indexOf('if (consent.providerSharing !== true) return empty(stage)')<source.indexOf('readMyCoachGreetingIdentity(config, actor)'))
  assert.ok(source.indexOf('if (consent.priorSessions !== true) return { ...empty(stage), stageToken }')<source.indexOf('readMyCoachGreetingIdentity(config, actor)'))
 })
+
+test('ordinary archive permission is bound to its owner, recipient and settings revision',()=>{
+ const args={accountId:'owner',provider:'groq',secret:'fixture',priorSessions:true,now:1000000000000}
+ const current=issueCoachMemoryTicket({...args,consentRevision:3}),legacy=issueCoachMemoryTicket(args)
+ const at={...args,requirePrior:true,consentRevision:3,now:args.now+1}
+ assert.equal(verifyCoachMemoryTicket(current,at),true)
+ assert.equal(verifyCoachMemoryTicket(current,{...at,consentRevision:4}),false)
+ assert.equal(verifyCoachMemoryTicket(current,{...at,provider:'gemini_paid'}),false)
+ assert.equal(verifyCoachMemoryTicket(current,{...at,accountId:'other'}),false)
+ assert.equal(verifyCoachMemoryTicket(current.replace('.r3.','.r4.'),{...at,consentRevision:4}),false)
+ assert.equal(verifyCoachMemoryTicket(legacy,at),false)
+ assert.equal(verifyCoachMemoryTicket(legacy,{...args,now:args.now+1}),true)
+})
