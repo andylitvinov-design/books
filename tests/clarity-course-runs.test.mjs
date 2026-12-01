@@ -193,7 +193,7 @@ test('shared quota is transactional and independent of coach, course, device, or
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const store=read('lib/app/clarity-course-runs.js'),quota=read('lib/app/coaching-free-day-quota.js'),sql=read('docs/coaching/clarity-course-runs.proposal.sql')
  assert.ok(store.indexOf('await claimTrustedFreeCoachingDays(db,actor,clarityClockNewDailyClaims(null,run.clock))')<store.indexOf('await insert(db,actor,config,run)'))
- assert.match(store,/await claimTrustedFreeCoachingDays\(db,actor,clarityClockNewDailyClaims\(current.clock,after.clock\)\)\s+await writeClock/)
+ assert.match(store,/await claimTrustedFreeCoachingDays\(db,actor,clarityClockNewDailyClaims\(before.clock,after.clock\)\)\s+await writeClock/)
  assert.match(quota,/on conflict\(account_id,calendar_day\) do nothing returning protocol_id/)
  assert.match(quota,/where account_id=\$1 and calendar_day=\$2::date/)
  assert.match(sql,/primary key\(account_id,calendar_day\)/)
@@ -309,8 +309,9 @@ test('stale connection recovery uses owner lock, database time and CAS, never a 
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const store=read('lib/app/clarity-course-runs.js')
  const wrapper=store.slice(store.indexOf('export async function recoverExpiredClarityRun('),store.indexOf('// Called by existing draft/report adapters'))
- assert.match(wrapper,/return clarityRunSummary\(await readClarityRunForRelay\(config,actor,runId\)\)/)
- const recovery=store.slice(store.indexOf('export async function readClarityRunForRelay('),store.indexOf('export async function listClarityRuns('))
+ assert.match(wrapper,/prepareClarityRunRecoveryInTransaction\(db,actor,config,runId\)/)
+ assert.match(wrapper,/return clarityRunSummary\(await recovery\.commit\(\)\)/)
+ const recovery=store.slice(store.indexOf('export async function prepareClarityRunRecoveryInTransaction('),store.indexOf('export async function listClarityRuns('))
  assert.match(recovery,/requireEnabled\(\)/)
  assert.match(recovery,/await lockCourseOwner\(db,actor\)/)
  assert.match(recovery,/await read\(db,actor,config,id,true\)/)
@@ -318,6 +319,10 @@ test('stale connection recovery uses owner lock, database time and CAS, never a 
  assert.match(recovery,/row\.course_run_id!==id/)
  assert.match(recovery,/Math\.min\(closed,expires\)>now/)
  assert.match(recovery,/const now=await serverStamp\(db\)/)
+ assert.match(recovery,/row\.program_kind!=='clarity'/)
+ assert.match(recovery,/directCoachingWindowActive\(db,actor,now\)/)
+ assert.match(recovery,/leaseProof=operationHash/)
+ assert.match(store.slice(store.indexOf('export async function readClarityRunForRelay(')),/requireLiveEnabled\(\)/)
  assert.match(recovery,/expireClarityRunObservation\(before,now\)/)
  assert.match(recovery,/if\(after!==before\)await writeClock\(db,actor,config,before,after\)/)
  assert.doesNotMatch(recovery,/claimTrustedFreeCoachingDays|issueGeminiFreeLiveToken|fetch\(/)
@@ -339,6 +344,9 @@ test('private credential reservation is account-locked, bounded and cannot expos
  assert.match(sql,/account_id uuid primary key references app.accounts\(id\) on delete cascade/)
  assert.doesNotMatch(sql,/grant delete[^\n]*clarity_live_credential_windows/i)
  assert.match(store,/const TRUSTED_RUN_ADAPTER_READY=false/)
+ assert.match(store,/clarityRunLiveEnabled=.*TRUSTED_RUN_ADAPTER_READY&&clarityRunStorageEnabled/)
+ const reservation=store.slice(store.indexOf('export async function reserveClarityRunCredential('),store.indexOf('// Internal relay only:'))
+ assert.match(reservation,/requireLiveEnabled\(\)/)
 })
 
 
@@ -374,7 +382,7 @@ test('credential interlock is in both owner-locked mutation paths before time or
  for(const [start,end] of [['export async function startFirstClarityRun','// Never accept an order object'],
   ['export async function applyTrustedClarityRunEvent','// Internal recovery only.']]){
   const body=store.slice(store.indexOf(start),store.indexOf(end))
-  const lock=body.indexOf('await lockCourseOwner(db,actor)'),check=body.indexOf('await requireClarityCredentialEvent(db,actor,event,{sharedAllowance})')
+  const lock=body.indexOf('await lockCourseOwner(db,actor)'),check=body.indexOf('await requireClarityCredentialEvent(db,actor,event)')
   assert.ok(lock>=0&&check>lock&&check<body.indexOf('await claimTrustedFreeCoachingDays'))
  }
  const route=readFileSync(new URL('../app/api/app/clarity-course/runs/route.js',import.meta.url),'utf8')
@@ -390,9 +398,9 @@ test('daily quota preflight reads the shared slot before credential reservation 
  assert.match(preflight,/protocolId.toLowerCase\(\)/)
  assert.doesNotMatch(preflight,/insert into|update |delete from/i)
  const body=store.slice(store.indexOf('export async function reserveClarityCredentialInTransaction'),store.indexOf('export async function reserveClarityRunCredential'))
- const lock=body.indexOf('await lockCourseOwner'),check=body.indexOf('await reserveTrustedFreeCoachingTime')
+ const lock=body.indexOf('await lockCourseOwner'),check=body.indexOf('await assertFreeCoachingDayAvailable')
  assert.ok(lock>=0&&check>lock&&check<body.indexOf('insert into '))
- assert.ok(body.indexOf('await assertFreeCoachingDayAvailable')>check)
+ assert.doesNotMatch(store,/reserveTrustedFreeCoachingTime|settleTrustedFreeCoachingTime|hasTrustedFreeCoachingWindow/)
  assert.match(body,/new Date\(now\).toISOString\(\).slice\(0,10\)/)
  assert.doesNotMatch(body,/await claimTrustedFreeCoachingDays/)
 })
@@ -407,7 +415,7 @@ test('credential retirement is private, exact-lease, owner-locked, and cannot le
  assert.match(body,/run.clock.days.some\(d=>d.status==='active'\)/)
  assert.match(body,/where account_id=\$1 and lease_id=\$2 and provider_closed_at_ms is null/)
  assert.match(store,/if\(!row\|\|row.provider_closed_at_ms!==null\)throw conflict\(\)/)
- assert.match(relay,/retireLease:binding=>retireClarityCredential\(config,actor,\{\.\.\.binding,sharedAllowance\}\)/)
+ assert.match(relay,/retireLease:binding=>retireClarityCredential\(config,actor,binding\)/)
  assert.doesNotMatch(read('app/api/app/clarity-course/runs/route.js'),/retireClarityCredential/)
 })
 
@@ -467,3 +475,8 @@ test('invalid clock, shared logical day or run ID, improperly ordered pages and 
  const first=Array.from({length:20},(_,i)=>run(23-i));assert.equal(greetingRunPage({runs:first,hasMore:true,nextCursor:4}).nextCursor,4)
  assert.equal(greetingRunPage(page({...run(1),totalElapsedMs:9})),null)
 })
+
+// Owner storage recovery shares the required coaching release suite.
+import './clarity-owner-recovery.test.mjs'
+
+import './clarity-provider-scope.test.mjs'

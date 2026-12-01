@@ -1,4 +1,5 @@
-// Execute the REAL MyCoachSpeechLoop callbacks in an isolated synthetic browser
+// Execute the REAL legacy MyCoachSpeechLoop callbacks in an isolated synthetic browser.
+// This standalone component is no longer mounted by the My Coach session screen.
 // environment. No external AI, speech vendor, audio recording or browser permission.
 // This checks five consecutive speech -> AI -> natural-TTS -> speech transitions;
 // it is NOT physical iOS Safari microphone/audio evidence.
@@ -598,7 +599,14 @@ test('full captured utterances remain separate from the bounded model window',()
   assert.ok(speech.includes('readDictationResults(event.results,MY_COACH_PROTOCOL_MAX_TURN_CHARS)'))
   assert.match(ui,/providerWindow=coachTurnWindow\(providerHistory\.filter\(row=>row\.content\.length<=1200\),10\)/)
   assert.match(ui,/if\(message\.length>1200\)\{\s*retainPendingClient\(\)/)
-  assert.match(ui,/onSessionStart=\{\(\)=>\{setCloudAgreed\(true\);captureBasicIntroduction\(\)\}\}/)
+  const capture=ui.slice(ui.indexOf('  function appendLiveTranscript('),ui.indexOf('  function markCoachSpeechInterrupted('))
+  assert.ok(capture.includes("const value=String(text||'').trim()"))
+  assert.ok(capture.includes('content:value,locale:conversationLang'))
+  assert.ok(capture.includes('coachProtocolCanAppend(turnsRef.current,[entry])'))
+  assert.doesNotMatch(capture,/slice\(0,1200\)|content\.length<=1200/,
+    'the admitted native final transcript is not truncated to the text-provider window')
+  assert.ok(ui.includes('onInputInterim={setSpeechPreview}'))
+  assert.ok(ui.includes('onInputFinal={(text,details)=>{'))
 })
 
 
@@ -619,10 +627,10 @@ test('personalized greeting is local-only, never the generic public MP3 or cloud
 })
 
 
-test('manual replay reads committed opening evidence before any cloud request',()=>{
+test('manual replay preserves the authored archive but keeps dynamic and private replies as text',async()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- const start=ui.indexOf('function replayCoachReply(')
- const end=ui.indexOf("void fetch('/api/app/my-coach/voice/synthesize'",start)
+ const start=ui.indexOf('  async function replayCoachReply(')
+ const end=ui.indexOf('  // flushSync below commits',start)
  assert.ok(start>=0&&end>start)
  const guard=ui.slice(start,end)
  assert.match(guard,/const replayTurn=\[\.\.\.turnsRef\.current\]\.reverse\(\)\.find/)
@@ -630,6 +638,35 @@ test('manual replay reads committed opening evidence before any cloud request',(
  assert.match(guard,/replayTurn\.content===spokenText&&\(replayTurn\.stage==='opening'\|\|Boolean\(replayTurn\.openingProgress\)\)/)
  assert.match(guard,/if\(privateOpening\)\{[\s\S]*?setPlaybackNotice\([\s\S]*?\n\s*return\n\s*\}/)
  assert.ok(guard.indexOf('if(privateOpening)')<guard.indexOf('startDirectCoachIntroAudio(introUrl'))
+ assert.doesNotMatch(guard,/fetch\s*\(|sessionSpeechAuthorization|chosenCloudProvider/)
+ for(const locale of ['en','ru','es'])for(const kind of ['authored','dynamic','private']){
+  const text=kind==='authored'?'Approved public greeting':kind==='private'?'Private name greeting':'A dynamic coach reply'
+  const calls=[],notices=[],archive=[]
+  const sandbox={
+   privateTextOnly:false,outputMutedRef:{current:false},voicePauseRef:{current:false},paused:false,
+   latestCoachText:text,speechRef:{current:{resumeVoice:()=>false}},replayBlocked:false,
+   replayPlayerRef:{current:null},replayControllerRef:{current:null},replaying:false,
+   ensureReplayAudioOutput:()=>calls.push('local-audio'),setPlaybackNotice:value=>notices.push(value),
+   setReplayBlocked:()=>{},setReplaying:()=>{},setVoiceState:()=>{},setIntroComplete:()=>{},
+   turnsRef:{current:[{role:'assistant',content:text,stage:kind==='dynamic'?'reality':'opening'}]},
+   coachSessionOpeningLine:()=> 'Approved public greeting',personaId:'mira',conversationLang:locale,
+   openingScope:'synthetic-approved',courseVoiceOffline:'voice unavailable; type a reply',
+   voiceGate:{naturalUnavailable:'unavailable'},AbortController,
+   coachSessionOpeningAudioPath:()=>'/api/coaching/intro/'+locale+'/mira?v=4',
+   startDirectCoachIntroAudio:(url,options)=>{archive.push({url,options});return {cancel(){}}},
+   setCoachIos27AudioSession:()=>{},window:{navigator:{}},lang:locale,
+   fetch:()=>{calls.push('provider');throw Error('provider calls forbidden in replay fixture')},
+  }
+  const replay=new Function(...Object.keys(sandbox),guard+'\nreturn replayCoachReply')(...Object.values(sandbox))
+  await replay(text,{freshOpening:kind==='authored'})
+  assert.equal(calls.includes('provider'),false,locale+'/'+kind)
+  assert.equal(archive.length,kind==='authored'?1:0,locale+'/'+kind)
+  if(kind==='authored'){
+   assert.equal(archive[0].options.archiveOnly,true,'no missing-recording generation from the session')
+   assert.equal(archive[0].options.locale,locale)
+   assert.equal(archive[0].options.fallbackText,text)
+  }else assert.ok(notices.at(-1),locale+'/'+kind+' stays available as text with an explicit status')
+ }
 })
 
 test('foreign speech in a Russian browser session neither fills the composer nor starts a coach turn',async()=>{
@@ -680,7 +717,9 @@ test('unavailable course voice shows the authored replay only before a fresh rep
    assert.deepEqual(ready,{courseVoiceUnavailable:false,canReplayCourseOpening:false})
  }
  assert.match(ui,/:canReplayCourseOpening\?<div [^>]*data-coach-course-opening-replay/)
- assert.match(ui,/:courseVoiceUnavailable\?<span data-coach-course-text-only>[\s\S]*?<\/span>:liveVoiceSelected\?<MyCoachGeminiLive/)
+ assert.match(ui,/:courseVoiceUnavailable\?<span data-coach-course-text-only>[\s\S]*?<\/span>:liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
+ assert.match(ui,/:<span data-coach-free-live-unavailable role="status">\{courseVoiceOffline\}<\/span>/)
+ assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b/)
  assert.match(ui,/:courseVoiceUnavailable\?courseVoiceOffline:restoredDraft&&liveVoiceSelected/)
- assert.match(ui,/!replaying&&\(!liveVoiceSelected\|\|liveVoiceReady\)&&\(\(!introComplete/)
+ assert.match(ui,/!replaying&&\(liveVoiceSelected&&liveVoiceReady\)&&\(\(!introComplete/)
 })

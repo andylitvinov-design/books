@@ -1,4 +1,8 @@
--- Shared account allowance. Deploying the schema does not switch existing transports.
+-- Shared account allowance for verified eligible Gemini Live Free audio only.
+-- Text, static material and private/paid providers are outside this ledger.
+-- Deploying this pending schema does not switch existing transports; the server
+-- adapter must verify project ownership, unbilled status, region and data scope
+-- before it can reserve a lease. No legacy rows have that provider proof.
 -- An adapter must enforce expires_at server-side and settle only after trusted termination.
 create table app_private.coaching_free_allowance_accounts (
  account_id uuid primary key references app.accounts(id) on delete cascade,
@@ -61,25 +65,12 @@ create function app_private.coaching_free_allowance_snapshot(p_now timestamptz,p
  returns table(calendar_day date,remaining_seconds integer,reset_at timestamptz,busy boolean)
  language sql stable set search_path=pg_catalog as $$
  select w.calendar_day,
-  case when legacy.used or older_window.busy then 0
-       else greatest(0,2700-coalesce(usage.seconds,0))::integer end,
-  w.reset_at,older_window.busy or usage.busy
+  greatest(0,2700-coalesce(usage.seconds,0))::integer,
+  w.reset_at,usage.busy
  from app_private.coaching_free_allowance_window(p_now,p_timezone) w
- cross join lateral (
-  -- Legacy slots lack measured duration. Keep their whole overlapping UTC day
-  -- unavailable, without rewriting history or granting unverifiable refunds.
-  select exists(select 1 from app_private.coaching_free_session_days d
-   where d.account_id=auth.uid()
-     and d.calendar_day between (w.opened_at at time zone 'UTC')::date
-      and ((w.reset_at-interval '1 microsecond') at time zone 'UTC')::date) as used
- ) legacy
- cross join lateral (
-  select exists(select 1 from app_private.clarity_live_credential_windows c
-   where c.account_id=auth.uid() and c.provider_closed_at_ms is null
-     and c.possible_expires_at_ms>extract(epoch from p_now)*1000)
-   or exists(select 1 from app_private.coaching_direct_live_windows c
-   where c.account_id=auth.uid() and c.possible_expires_at_ms>extract(epoch from p_now)*1000) as busy
- ) older_window
+ -- Legacy day claims and private/direct credential windows have no verified
+ -- Gemini Live Free provenance. They retain their independent safety fences,
+ -- but cannot consume or block this provider-specific daily allowance.
  cross join lateral (
   select sum(coalesce(l.verified_seconds,l.reserved_seconds)) as seconds,
    coalesce(bool_or(l.verified_seconds is null and l.expires_at>p_now),false) as busy

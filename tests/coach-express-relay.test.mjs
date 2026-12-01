@@ -17,19 +17,20 @@ class Socket extends EventEmitter{
 }
 const sessionId='00000000-0000-4000-8000-000000000001'
 const selection={sessionId,personaId:'mira',locale:'en',recoveryProof:'server-signed-fixture',consent:true}
-function setup({at=1000,deadlineAt=13000,activated=false,activate}={}){
+function setup({at=1000,deadlineAt=13000,activated=false,activate,allowance}={}){
   let time=at,releases=0
+  const receipts=[]
   const tasks=new Set(),client=new Socket(),provider=new Socket()
   const app=createExpressRelayClient(selection)
   const entry=readExpressEntry(app.entry)
-  const lane=bindExpressRelay({client,provider,entry,binding:{sessionId,deadlineAt,activated},model:'fixture-audio',
-    activate:activate??(async()=>activated?deadlineAt:time+120000),release:()=>{releases++},now:()=>time,
+  const lane=bindExpressRelay({client,provider,entry,binding:{sessionId,deadlineAt,activated,allowance},model:'fixture-audio',
+    activate:activate??(async()=>activated?deadlineAt:time+120000),release:receipt=>{releases++;receipts.push(receipt)},now:()=>time,
     schedule:(fn,delay)=>{const task={fn,at:time+delay};tasks.add(task);return task},cancel:task=>tasks.delete(task)})
   const move=(next,run=true)=>{
     time=next
     if(run)for(const task of [...tasks])if(task.at<=next&&tasks.delete(task))task.fn()
   }
-  return {client,provider,app,lane,move,releases:()=>releases}
+  return {client,provider,app,lane,move,releases:()=>releases,receipts}
 }
 test('the first-party express relay forwards approved PCM, cues at 100s and forcibly stops at the 120s deadline',async()=>{
   const {client,provider,app,lane,move,releases}=setup()
@@ -131,3 +132,58 @@ test('Express preserves streaming speech provenance, rejects expired and duplica
   assert.equal(f.client.sent.at(-1).serverContent.inputTranscription.text,'Languages.')
   f.lane.close()
 })
+
+test('Express settlement measures only active time after setup and requires an actual normal upstream close',async()=>{
+  const f=setup()
+  f.move(9000)
+  f.provider.emit('message',JSON.stringify({setupComplete:{}}));await f.lane.settled()
+  f.move(14000)
+  f.provider.readyState=3;f.provider.emit('close',1000)
+  await f.lane.released()
+  assert.deepEqual(f.receipts,[{elapsedMs:5000,observedEndMs:14000}])
+  assert.equal(f.provider.terminations,0)
+  f.provider.emit('close',1000)
+  await f.lane.released()
+  assert.equal(f.receipts.length,1)
+})
+test('a verified normal setup close has zero interactive time and never sends an active acknowledgement',async()=>{
+  const f=setup()
+  f.move(3000)
+  f.provider.readyState=3;f.provider.emit('close',1000)
+  await f.lane.released()
+  assert.deepEqual(f.receipts,[{elapsedMs:0,observedEndMs:3000}])
+  assert.equal(f.client.sent.some(packet=>packet.type==='hh_express_active'),false)
+})
+test('Express never refunds an unknown, forced or late upstream termination',async()=>{
+  for(const kind of ['unknown','abnormal','forced','late']){
+    const f=setup()
+    f.provider.emit('message',JSON.stringify({setupComplete:{}}));await f.lane.settled()
+    f.move(kind==='late'?122000:5000,false)
+    if(kind==='forced'){
+      f.lane.close()
+      assert.equal(f.receipts.length,0,'slot is held until the socket actually closes')
+    }
+    f.provider.readyState=3
+    f.provider.emit('close',kind==='unknown'?undefined:kind==='abnormal'?1006:1000)
+    await f.lane.released()
+    assert.deepEqual(f.receipts,[null],kind)
+  }
+})
+test('Express retains its own120 deadline and ignores stale Free allowance metadata',async()=>{
+  const allowance={reservedSeconds:10,expiresAtMs:23000,startDelaySeconds:12}
+  const f=setup({allowance})
+  f.provider.emit('message',JSON.stringify({setupComplete:{}}));await f.lane.settled()
+  assert.equal(f.client.sent[0].deadlineAt,121000)
+  f.move(121000)
+  assert.equal(f.provider.terminations,1)
+  const over=setup({allowance,activate:async()=>122000})
+  over.provider.emit('message',JSON.stringify({setupComplete:{}}));await over.lane.settled()
+  assert.equal(over.client.sent.some(packet=>packet.type==='hh_express_active'),false)
+  assert.equal(over.provider.terminations,1)
+  const reconnect=setup({at:5000,deadlineAt:11000,activated:true,allowance,activate:async()=>12000})
+  reconnect.provider.emit('message',JSON.stringify({setupComplete:{}}));await reconnect.lane.settled()
+  assert.equal(reconnect.client.sent.some(packet=>packet.type==='hh_express_active'),false)
+  assert.equal(reconnect.provider.terminations,1)
+})
+
+import './coach-express-provider-scope.test.mjs'

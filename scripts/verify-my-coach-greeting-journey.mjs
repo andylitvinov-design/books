@@ -1,6 +1,8 @@
 // Exercise the shipped route, React event handlers and pre-answer rail with an
 // isolated account fixture. No customer record, microphone or provider is used.
 import assert from 'node:assert/strict'
+import {mkdir,writeFile} from 'node:fs/promises'
+import {resolve} from 'node:path'
 import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
 import {clarityReleaseScenario} from '../lib/coaching/clarity-scenario-releases-content.mjs'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
@@ -73,6 +75,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
   const sessionAudioRequests=[]
   const acquaintancePreviews=[]
   const voice = []
+  const errors = []
+  let page
   let savedView = null
   let releaseRecording
   const recordingReady = new Promise(resolve=>{releaseRecording=resolve})
@@ -111,7 +115,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       requests.push(url.pathname + url.search)
       if (request.method()==='POST' && url.pathname==='/api/app/my-coach/session') {
         const body=request.postDataJSON()
-        if (body.entryKind==='acquaintance' && body.action==='prepare') {
+        if (body.entryKind==='acquaintance' && body.action==='prepare-text') {
           assert.equal(request.headers()['x-hh-account-id'],account)
           assert.equal(body.personaId,'merlin')
           assert.equal(body.locale,locale)
@@ -161,8 +165,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       if (/\/(?:live-token|acquaintance|live-context|live-checkpoint|session)$/.test(url.pathname)) voice.push(url.pathname)
       return route.fulfill({status:503,json:{error:'SYNTHETIC_OFFLINE'}})
     })
-    const page = await context.newPage()
-    const errors = []
+    page = await context.newPage()
     page.on('pageerror',error=>errors.push(error.message))
     const personaId = 'merlin'
     await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+(explicit?'&greetingProgram=clarity':''),{waitUntil:'domcontentloaded',timeout:90000})
@@ -227,7 +230,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     const entryDocumentTime=await page.evaluate(()=>performance.timeOrigin)
     const expectSessionAudio=!explicit && (locale!=='en' || routeLocale!==locale)
-    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v=8'+(routeLocale!==locale?'':'&archive=1')
+    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v=8&archive=1'
     const shortRequest=expectSessionAudio?page.waitForRequest(request=>{
       const url=new URL(request.url())
       return url.pathname+url.search===shortAudio && request.method()==='GET'
@@ -279,7 +282,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     const rendered = await rail.locator('[data-coach-course-progress] [data-course-field-status]').evaluateAll(nodes=>nodes.map(node=>node.dataset.stageId))
     assert.deepEqual(rendered,checkpoints)
     const course = resolveCoachDialogueCourseContract(tuple.courseSessionId,locale,undefined,tuple.dialogueRelease)
-    const titles = await rail.locator('[data-course-field-status] > b').allTextContents()
+    const titles = await rail.locator('[data-course-field-status] > summary > b').allTextContents()
     assert.deepEqual(titles.map(title=>title.split(' · ')[0]),course.schema.checkpoints.map(row=>row.label))
     assert.ok(titles.every(title=>!/[?¿]/.test(title)),'Checklist rows must show field titles')
     const autosave = await page.locator('[data-coach-autosave-status]').count()
@@ -321,16 +324,24 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await document.locator('[data-clarity-protocol-status="not_explored"]').count(),checkpoints.length)
     if (routeLocale===locale && !explicit) {
       savedView=null
-      // Even an explicit Clarity link can enter the native acquaintance flow
-      // with the same coach and just one tap after portrait Play.
+      // An unavailable private voice offer keeps the same coach and exposes
+      // the explicit working text path; it cannot silently change providers.
       await page.goto(origin+'/'+locale+'/coaching/sessions?coach='+personaId+'&clarityDay=1',{waitUntil:'domcontentloaded',timeout:90000})
       await gate.locator('[data-coach-greeting-play]').click()
       await meet.click()
+      const setup=page.locator('[data-coach-fresh-s00]')
+      const chooseText=setup.getByRole('button',{name:{en:'Choose text mode',ru:'Выбрать текстовый режим',es:'Elegir modo de texto'}[locale],exact:true})
+      await chooseText.waitFor({timeout:15000})
+      assert.equal(await setup.locator('[role="alert"]').count(),1,'Unavailable voice must be explicit')
+      assert.deepEqual(acquaintancePreviews,[],'A voice request must not initialize a private text encounter')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.deepEqual(starts,[])
+      await chooseText.click()
       const startAcquaintance=page.locator('[data-coach-fresh-s00]').getByRole('button',{
         name:{en:'Start introduction',ru:'Начать знакомство',es:'Comenzar presentación'}[locale],exact:true,
       })
       await startAcquaintance.waitFor({timeout:15000})
-      assert.deepEqual(acquaintancePreviews,['prepare'])
+      assert.deepEqual(acquaintancePreviews,['prepare-text'])
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       assert.deepEqual(starts,[])
       await startAcquaintance.click()
@@ -358,6 +369,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     }
     assert.deepEqual(errors,[])
     assert.deepEqual(voice,[])
+    assert.ok(!requests.some(path=>path.startsWith('/api/app/my-coach/voice/synthesize')),'No stale TTS capability may generate dynamic My Coach speech')
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     if(locale==='en'&&routeLocale===locale&&!explicit){
       // The isolated server offers only the course relay. Its ordinary token
@@ -379,6 +391,54 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await rail.locator('[data-coach-minute-ruler]').getAttribute('aria-valuenow'),'0')
       assert.deepEqual(starts,[])
       assert.deepEqual(voice,[])
+      assert.deepEqual(errors,[])
+
+      // Mini uses the existing private audio control after owner S00. This
+      // fixture admits metadata only; the real denied mic prevents any start,
+      // socket, provider credential or durable server clock.
+      const miniRequests=[]
+      const miniTemplate=authoredProtocolTemplates().find(row=>row.current&&row.template.sessionId==='anti_stress_mini').template
+      await page.route('**/api/app/my-coach/anti-stress-mini',async route=>{
+        assert.equal(route.request().method(),'POST')
+        assert.equal(route.request().headers()['x-hh-account-id'],account)
+        const body=route.request().postDataJSON();miniRequests.push(body.action)
+        assert.equal(body.action,'prepare','Denied mic must precede durable Mini start')
+        assert.deepEqual(body,{action:'prepare',personaId,locale:'en'})
+        return route.fulfill({json:{recovery:{
+          runId:'12345678-1234-4234-8234-123456789091',
+          protocolId:'12345678-1234-4234-8234-123456789092',
+          personaId,locale:'en',templateVersion:miniTemplate.templateVersion,mode:'start',
+          expectedRevision:null,remainingSeconds:180,proof:Date.now()+'.'+'a'.repeat(64),
+        }}})
+      })
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      await gate.locator('[data-coach-greeting-play]').click()
+      const miniDocument=await page.evaluate(()=>performance.timeOrigin)
+      await relax.click()
+      const mini=page.locator('[data-coach-mini-live]')
+      await mini.locator('[data-coach-mini-s00-confirm]').waitFor({timeout:15000})
+      assert.deepEqual(miniRequests,['prepare'])
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.equal(await mini.locator('[data-gemini-private-live-audio]').count(),0)
+      assert.equal(await page.evaluate(()=>performance.timeOrigin),miniDocument)
+      const miniConfirm=mini.locator('[data-coach-mini-s00-confirm]')
+      await miniConfirm.evaluate(button=>button.click())
+      assert.equal(await miniConfirm.count(),1,'Untrusted confirmation must not arm voice')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.deepEqual(miniRequests,['prepare'])
+      await miniConfirm.click()
+      const miniAudio=mini.locator('[data-gemini-private-live-audio="true"]')
+      await miniAudio.waitFor()
+      assert.match(await mini.locator('#coach-mini-private-notice').innerText(),/private-memory, sensitive-data and provider permissions/)
+      await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
+      assert.notEqual(await page.evaluate(()=>window.__hhMicGesture),false,'Mini capture must use the actual trusted S00 consent without a second Play')
+      assert.deepEqual(miniRequests,['prepare'],'Denied capture cannot allocate Mini or consume allowance')
+      assert.deepEqual(starts,[],'Relax cannot fall through to Clarity or Acquaintance')
+      assert.deepEqual(voice,[],'Denied capture cannot open a provider or same-origin relay')
+      assert.equal(await mini.locator('[data-anti-stress-progress]').count(),0,'No ACK means no fabricated server progress')
+      await mini.getByRole('button',{name:'Close',exact:true}).click()
+      await mini.waitFor({state:'detached'})
+      await primary.waitFor()
       assert.deepEqual(errors,[])
 
       // A failed catalog lookup and a confirmed saved draft each have their
@@ -407,6 +467,22 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.deepEqual(starts,[])
     }
     return tuple
+  } catch(error) {
+    // Preserve the actual failed synthetic document before context cleanup.
+    // The existing Design Guard artifact step already uploads this directory.
+    if(page&&!page.isClosed()){
+      const output=resolve(process.env.HH_DESIGN_ARTIFACTS||'artifacts/my-coach-design')
+      const id=['greeting-failure',routeLocale,locale,explicit?'explicit':'default'].join('-')
+      await mkdir(output,{recursive:true}).then(()=>Promise.allSettled([
+        page.screenshot({path:resolve(output,id+'.png'),animations:'disabled',caret:'hide',timeout:5000}),
+        page.content().then(html=>writeFile(resolve(output,id+'.html'),html)),
+        writeFile(resolve(output,id+'.json'),JSON.stringify({
+          locale,routeLocale,explicit,url:page.url(),error:{name:error?.name,message:error?.message,stack:error?.stack},
+          requests,starts,voice,errors,
+        },null,2)+'\n'),
+      ])).catch(()=>{})
+    }
+    throw error
   } finally {
     releaseRecording()
     await context.close()

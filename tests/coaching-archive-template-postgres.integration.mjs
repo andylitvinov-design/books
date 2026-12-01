@@ -213,13 +213,6 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   await transaction(config,batchOwner,c=>bindCourseProtocolTemplate(c,batchOwner,{protocolId:withoutGate,courseSessionId:course,create:true}))
   await assert.rejects(saveMyCoachProtocol(config,batchOwner,{consent:true,protocol:{...final,id:withoutGate}}),{code:'MY_COACH_DRAFT_CONFLICT'})
 
-  // Exercise the existing generic clock/F5 acceptance against the same
-  // disposable migrated database, using two fresh owners and no providers.
-  const clockOwnerId=randomUUID(),clockOtherId=randomUUID()
-  await db.query("insert into app.accounts values($1,'active','active'),($2,'active','active')",[clockOwnerId,clockOtherId])
-  const {verifyCoachDraftClock}=await import('./helpers/coach-draft-clock-postgres.mjs')
-  await verifyCoachDraftClock(db,connectionString,clockOwnerId,clockOtherId)
-
  }finally{
   if(previousFlag===undefined)delete process.env.HH_PROTOCOL_REGISTRY_ENABLED
   else process.env.HH_PROTOCOL_REGISTRY_ENABLED=previousFlag

@@ -636,6 +636,18 @@ if(!isolated){
       await db.query(await readFile(new URL('../supabase/migrations/20261201000001_protocol_template_run_bindings.sql',import.meta.url),'utf8'))
       const {seedProtocolTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
       await seedProtocolTemplates(db)
+      await t.test('Mini independent private session safety with the Free Live provider boundary',async()=>{
+        const {verifyAntiStressMiniLive}=await import('./helpers/anti-stress-mini-live-postgres.mjs')
+        await verifyAntiStressMiniLive(db,url)
+      })
+      await t.test('exhausted Gemini Live Free minutes never block text or meter private Express',async()=>{
+        const {verifyCoachFreeLiveExclusions}=await import('./helpers/coach-free-live-exclusions-postgres.mjs')
+        await verifyCoachFreeLiveExclusions(db,url)
+      })
+      await t.test('verified unbilled Free pilot shares one daily audio allowance and preserves ambiguous holds',async()=>{
+        const {verifyAcquaintanceFreeAllowance}=await import('./helpers/acquaintance-free-allowance-postgres.mjs')
+        await verifyAcquaintanceFreeAllowance(db,url)
+      })
       await t.test('Clarity 420/780 restores the pinned encrypted transcript and pending question in a fresh owner session',async()=>{
         const {verifyClarityRecovery}=await import('./helpers/clarity-recovery-postgres.mjs')
         await verifyClarityRecovery(db,url,A,B)

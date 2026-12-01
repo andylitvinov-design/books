@@ -29,10 +29,10 @@ const labels={
  * @param {{locale: string, choices: {id: Mode, label: string, className?: string}[],
  *   onChoose: (mode: Mode) => void, facts?: string[], pendingQuestion?: string|null,
  *   salutation?: string, previousCoachName?: string, previousMeetingAt?: string|null,
- *   secondsSincePreviousMeeting?: number|null, nextEncounter?: boolean, elapsedSeconds?: number|null, remainingSeconds?: number|null, disabled?: boolean, muted?: boolean}} props
+ *   secondsSincePreviousMeeting?: number|null, nextEncounter?: boolean, elapsedSeconds?: number|null, remainingSeconds?: number|null, disabled?: boolean, muted?: boolean, compact?: boolean}} props
  */
 export default function CoachRecoveryActions({locale,choices,onChoose,facts,pendingQuestion,salutation,previousCoachName,previousMeetingAt,
-  secondsSincePreviousMeeting,nextEncounter=false,elapsedSeconds,remainingSeconds,disabled=false,muted=false}){
+  secondsSincePreviousMeeting,nextEncounter=false,elapsedSeconds,remainingSeconds,disabled=false,muted=false,compact=false}){
   const copy=labels[locale]||labels.en
   const modes=choices.map(({id})=>id)
   const canRead=modes.includes('continue')
@@ -139,7 +139,7 @@ export default function CoachRecoveryActions({locale,choices,onChoose,facts,pend
     try{recognizer.start()}catch{finish('micError')}
   }
 
-  return <>
+  const recap=<>
     {context&&<p>{context}</p>}
     {confirmed.map((fact,index)=><p key={index}>{fact}</p>)}
     {pendingQuestion&&<p>{pendingQuestion}</p>}
@@ -152,8 +152,14 @@ export default function CoachRecoveryActions({locale,choices,onChoose,facts,pend
       </button>
       {status==='unavailable'&&<p role="status">{copy.unavailable}</p>}
     </>}
+  </>
+  return <>
+    {compact?<p>{decision||({ru:'Продолжим прежний разговор или начнём заново?',en:'Continue the conversation or start again?',es:'¿Continuamos la conversación o empezamos de nuevo?'})[locale]||''}</p>:recap}
     {choices.map(({id,label,className})=><button key={id} type="button" className={className} disabled={disabled}
       onClick={()=>choose(id)}>{label}</button>)}
+    {compact&&<details onToggle={event=>{if(!event.currentTarget.open&&status==='playing')stop()}}>
+      <summary>{({ru:'Контекст прошлой сессии',en:'Previous session context',es:'Contexto de la sesión anterior'})[locale]||'Previous session context'}</summary>{recap}
+    </details>}
     {canCommand&&<details onToggle={event=>{
       if(!event.currentTarget.open&&status==='listening')stop()
     }}>

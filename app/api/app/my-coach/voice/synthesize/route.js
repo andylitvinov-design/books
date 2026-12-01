@@ -19,6 +19,9 @@ export const maxDuration=25
 
 // Google Chirp 3 HD takes priority; Fish remains a *separately disclosed*
 // free-only alternative when Google is not configured. No silent provider switch.
+// Kept as a source-only adapter; reactivation requires an explicit approved
+// transport change, never stale provider flags or a client preference.
+const myCoachDynamicSpeechEnabled=()=>false
 const currentProvider=()=>{
   if(googleChirpConfig())return GOOGLE_PROVIDER
   if(myCoachFishConfig())return 'fish_free'
@@ -44,12 +47,13 @@ export async function GET(request){
     const config=getAppConfig()
     auth=createRequestAuth(request,config)
     await auth.verified()
-    const provider=currentProvider()
+    // Owner5708: no dynamic secondary speech provider in My Coach.
+    const provider=null
     return auth.apply(NextResponse.json({available:Boolean(provider),
       provider,model:provider===GOOGLE_PROVIDER?'Chirp3-HD':provider==='fish_free'?'s2.1-pro-free':null,
       requiresSeparateConsent:true,
-      geminiTtsFreeAvailable:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_free')),
-      geminiTtsPaidAvailable:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_paid'))
+      geminiTtsFreeAvailable:false,
+      geminiTtsPaidAvailable:false
     }, {headers:PRIVATE_HEADERS}))
   }catch(error){
     const safe=safeError(error)
@@ -65,6 +69,7 @@ export async function POST(request){
     requireSameOrigin(request,config)
     auth=createRequestAuth(request,config)
     const actor=await auth.verified()
+    if(!myCoachDynamicSpeechEnabled())throw new AppError('MY_COACH_TTS_DISABLED',503)
     const {courseSessionId,courseScenarioVersion,...raw}=await readBody(request,4096)
     const selection={personaId:raw.personaId,courseSessionId,courseScenarioVersion}
     if(['gemini_tts_free','gemini_tts_paid'].includes(raw.provider)){

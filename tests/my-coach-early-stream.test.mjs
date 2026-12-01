@@ -53,7 +53,7 @@ test('malformed or duplicate early events cannot start speech',async()=>{
       {type:'result',result:{mode:'ai',approvedSpokenPrefix:'другая'}}]
   ])await assert.rejects(readCoachTurnStream(sse(frames)),{message:'COACH_STREAM_INVALID'})
 })
-test('early voice remains Director-gated, interruptible, and preserves existing voices',()=>{
+test('early text remains Director-gated and cannot attach the legacy speech fallback to My Coach',()=>{
   const brain=src('lib/app/coaching-brain.js')
   const voice=src('components/my-coach-speech-loop.jsx')
   const ui=src('components/my-coach-live-dialogue.jsx')
@@ -64,6 +64,14 @@ test('early voice remains Director-gated, interruptible, and preserves existing 
   assert.match(voice,/onApprovedPhrase:\(phrase,locale\)=>offerEarlyPhrase/)
   assert.match(voice,/cancelRef\.current\?\.\(\)/)
   assert.match(voice,/gemini_tts_free/)
-  assert.match(ui,/onApprovedPhrase:spoken\?\.onApprovedPhrase/)
+  assert.doesNotMatch(ui,/onApprovedPhrase:spoken\?\.onApprovedPhrase|<MyCoachSpeechLoop\b/)
+  assert.match(ui,/onPreview:preview=>\{\s*if\(!controller.signal.aborted&&turnRequestRef.current===requestId\)setStreamingPreview\(preview\)/)
+  const approval=ui.match(/onApprovedPhrase:phrase=>\{([\s\S]*?)\n\s*\},\n\s*onPreview:/)
+  assert.ok(approval)
+  const waiting={requestId:7},calls=[]
+  new Function('voiceTurn','onApprovedPhrase','controller','turnRequestRef','requestId','inFlightClientRef','responseLocale','personaId','phrase',approval[1])(
+    false,(...args)=>calls.push(args),{signal:{aborted:false}},{current:7},7,{current:waiting},'ru','mira','Я слышу, насколько это важно для вас.')
+  assert.deepEqual(calls,[],'a text preview never starts legacy speech')
+  assert.equal(waiting.approvedReply,undefined,'an unspoken preview is not recorded as a spoken answer')
   assert.match(ui,/result\.approvedSpokenPrefix/)
 })

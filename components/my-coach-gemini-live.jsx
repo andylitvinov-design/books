@@ -138,7 +138,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   canStart=true,elapsedSeconds=0,contactElapsedSeconds=0,outputMuted=false,onSessionStart,onVoiceStateChange,
   onMicLevel,onInputInterim,onInputFinal,onOutputInterim,onOutputFinal,
   onInterrupted,onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,
-  nativeAcquaintance=null,contextRevision=0,
+  nativeAcquaintance=null,nativeMini=null,contextRevision=0,
   restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,
   methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,therapyRelaySelection=null,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
@@ -156,7 +156,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   propsRef.current={locale:lang,personaId,settings,courseSessionId,courseScenarioVersion,dialogueRelease,voiceName,enabled,canStart,
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
-    onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance,
+    onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance:nativeMini||nativeAcquaintance,
     restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate,expressIntro,onExpressDeadline}
 
   const notify=text=>{
@@ -1407,18 +1407,19 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   async function connectAcquaintanceRelay(r){
     const entry=await r.nativeAcquaintance.prepare(r.abort.signal)
     if(r.ended||runtime.current!==r)return
-    r.clarityRelay=connectClarityBrowserRelay({selection:{mode:'acquaintance',...entry},explicitPlay:true,
+    r.clarityRelay=connectClarityBrowserRelay({selection:{...entry,mode:r.nativeAcquaintance.mode==='mini'?'mini':'acquaintance'},explicitPlay:true,
       isForeground:()=>!r.ended&&runtime.current===r&&document.visibilityState==='visible',
       onClock:ack=>{
-        r.nativeAcquaintance.onClock(ack)
+        if(r.nativeAcquaintance.onClock(ack)===false)return false
         if(ack.status!=='active')return true
         if(r.ended||runtime.current!==r)return false
-        r.speechEncounterId=entry.encounterId
+        r.speechEncounterId=entry.encounterId||entry.protocolId
         r.ready=true;r.introSent=true;r.sessionStarted=true
         propsRef.current.onSessionStart?.();phaseChange('thinking');r.replyWatch?.touch()
         return true
       },
       onAcquaintanceCommit:ack=>propsRef.current.nativeAcquaintance?.onCommit?.(ack),
+      onMiniCommit:ack=>propsRef.current.nativeAcquaintance?.onCommit?.(ack),
       onAllowance:level=>{if(runtime.current===r&&!r.ended)notify(coachingAllowanceNoticeText(level,lang))},
       onProvider:packet=>{if(!r.ended&&!r.paused&&runtime.current===r&&r.ready)handleAudio(r,packet)},
       onClosed:receipt=>{
@@ -1574,7 +1575,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       onStall:()=>recoverStalledReply(r),
     })
     const canMirrorAudio=()=>runtime.current===r&&!r.ended&&!r.paused&&
-      !ANTI_STRESS_SESSION_IDS.includes(propsRef.current.courseSessionId)&&!blocksSyntheticCoachAvatar(propsRef.current,r)
+      !ANTI_STRESS_SESSION_IDS.includes(propsRef.current.courseSessionId)&&r.nativeAcquaintance?.mode!=='mini'&&!blocksSyntheticCoachAvatar(propsRef.current,r)
     r.player=new GeminiLivePcmPlayer(context,{
       onScheduledPcm:(samples,start,ctx)=>simliPilotRef.current?.schedule(samples,start,ctx,canMirrorAudio),
       onPlaybackClear:()=>simliPilotRef.current?.clear(),
@@ -1663,7 +1664,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       stop()
     }
   },[])
-  const nativeSelected=Boolean(nativeAcquaintance)
+  const nativeSelected=Boolean(nativeMini||nativeAcquaintance)
   useEffect(()=>{
     // Changing persona, language, voice or consent must never silently keep
     // streaming captured audio under the previous server-locked token.
@@ -1674,7 +1675,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   },[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,nativeSelected])
   const label=phase==='paused'?t.continue:phase==='speaking'?t.interrupt:phase==='idle'?t.start:
     phase==='loading'?t.connecting:phase==='thinking'?t.thinking:({ru:'Пауза',en:'Pause',es:'Pausa'})[lang]
-  const privateVoice=Boolean(therapyRelaySelection||nativeAcquaintance)
+  const privateVoice=Boolean(therapyRelaySelection||nativeMini||nativeAcquaintance)
   return <div className={styles.root} data-my-coach-voice={phase}
     data-gemini-free-live-audio={privateVoice?undefined:"true"}
     data-gemini-private-live-audio={privateVoice?"true":undefined}
@@ -1702,7 +1703,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
           phase==='listening'?t.listening:phase==='speaking'?t.speaking:t.thinking}
       </span>}
     {notice&&<p className={styles.note} role="status">{notice}</p>}
-    {!expressIntro&&!ANTI_STRESS_SESSION_IDS.includes(courseSessionId)&&!nativeAcquaintance&&personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<SimliDialoguePilot ref={simliPilotRef} target="coach" locale={lang}
+    {!expressIntro&&!ANTI_STRESS_SESSION_IDS.includes(courseSessionId)&&!nativeMini&&!nativeAcquaintance&&personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<SimliDialoguePilot ref={simliPilotRef} target="coach" locale={lang}
       phase={phase} blocked={blocksSyntheticCoachAvatar(propsRef.current,runtime.current)||phase==='paused'}
       revision={personaId+'|'+lang+'|'+voiceName+'|'+contextRevision}/>}
   </div>

@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
 import {NextRequest,NextResponse} from 'next/server.js'
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
+import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const server=read('lib/app/personal-videos.js')
@@ -60,6 +61,7 @@ function mediaMiddleware(env){
     './lib/canonical-redirect':{canonicalRedirectTarget:()=>null,privateMigrationBridge:()=>null},
     './lib/app/admin-auth-refresh':{refreshAdminAuth:async()=>[]},
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
+    './lib/coaching/coach-video-sources.mjs':{coachVideoPilotPath,configuredCoachVideoOrigin:()=>configuredCoachVideoOrigin(env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED||'',env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN||'')},
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
   }
   const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env},
@@ -249,4 +251,19 @@ test('Supabase private save is host-independent but capped and consented',async(
   assert.match(server,/input\.consent!==true/)
   assert.match(list,/const actor=await auth\.verified\(\)/)
   assert.match(item,/const actor=await auth\.verified\(\)/)
+})
+
+
+test('enabled public coach CDN is media-only and cannot widen private document policy',async()=>{
+ const origin='https://media.example.com'
+ const middleware=mediaMiddleware({NODE_ENV:'production',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED:'true',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN:origin})
+ for(const path of ['/en/my-coach','/ru/my-coach/programs/anti-stress','/es/coaching/sessions']){
+  const csp=await browserPolicy(middleware,path)
+  assert.ok(csp['media-src'].includes(origin),path)
+  for(const directive of ['connect-src','img-src','frame-src','script-src'])assert.ok(!csp[directive].includes(origin),path+' '+directive)
+ }
+ for(const path of ['/en/app/videos','/ru/client','/admin/videos','/es/my-coach/real/someone','/en/about']){
+  const csp=await browserPolicy(middleware,path)
+  assert.ok(!Object.values(csp).flat().includes(origin),path)
+ }
 })

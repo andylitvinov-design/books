@@ -36,11 +36,11 @@ const request=(input,headers=headersFor())=>({input,headers,signal:new AbortCont
 
 function harness(provider='fish_free',{currentActor=actor,decision='synthetic-current-decision',revoked=false}={}){
  const source=readFileSync(new URL('../app/api/app/my-coach/voice/synthesize/route.js',import.meta.url),'utf8')
- const route=source.slice(source.indexOf('const currentProvider='))
+ const route=source.slice(source.indexOf('const myCoachDynamicSpeechEnabled='))
  const calls=[]
  class AppError extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
  class NextResponse{constructor(body,options){this.body=body;this.status=options.status}static json(body,options){return {body,status:options?.status??200}}}
- const context={AppError,NextResponse,process:{env:{}},AbortSignal,getAppConfig:()=>({encryptionKey:key}),requireSameOrigin:()=>{},createRequestAuth:()=>({verified:async()=>currentActor,apply:x=>x}),consumeRate:async(_config,value)=>calls.push({rate:value.op}),readBody:async request=>request.input,safeError:e=>({code:e.code,status:e.status}),PRIVATE_HEADERS:{},GOOGLE_PROVIDER:'google_chirp3_hd',GOOGLE_TTS_GLOBAL_DAILY_LIMIT:1,googleChirpConfig:()=>provider==='google_chirp3_hd'?{}:null,myCoachFishConfig:()=>({key:'test',model:'synthetic'}),myCoachFishVoice,myCoachFishProsody,normalizeMyCoachFishRequest,normalizeGoogleChirpInput,normalizeGeminiCoachTtsInput,
+ const context={AppError,NextResponse,process:{env:{}},AbortSignal,getAppConfig:()=>({encryptionKey:key}),requireSameOrigin:()=>{},createRequestAuth:()=>({verified:async()=>currentActor,apply:x=>x}),consumeRate:async(_config,value)=>calls.push({rate:value.op}),readBody:async request=>{calls.push({bodyRead:true});return request.input},safeError:e=>({code:e.code,status:e.status}),PRIVATE_HEADERS:{},GOOGLE_PROVIDER:'google_chirp3_hd',GOOGLE_TTS_GLOBAL_DAILY_LIMIT:1,googleChirpConfig:()=>provider==='google_chirp3_hd'?{}:null,myCoachFishConfig:()=>({key:'test',model:'synthetic'}),myCoachFishVoice,myCoachFishProsody,normalizeMyCoachFishRequest,normalizeGoogleChirpInput,normalizeGeminiCoachTtsInput,
   geminiCoachTtsConfig:(_env,wanted)=>wanted===provider?{provider}:null,
   synthesizeGeminiCoachTts:async({input})=>{calls.push({synthesis:provider,text:input.text});return Buffer.from('synthetic-wav')},
   synthesizeGoogleChirp:async({input})=>{calls.push({synthesis:provider,text:input.text});return Buffer.from('synthetic-mp3')},
@@ -48,29 +48,32 @@ function harness(provider='fish_free',{currentActor=actor,decision='synthetic-cu
   readDirectCoachDraftDecision:async()=>{calls.push({decisionRead:true});if(revoked)throw Error('CONSENT_WITHDRAWN');return decision},
   fetch:async(_url,options)=>{calls.push({payload:JSON.parse(options.body)});return {ok:true,body:'synthetic',headers:{get:()=> 'audio/mpeg'}}}}
  const code=route.replaceAll('export async function ','async function ')
- return {post:vm.runInNewContext(`${code}; POST`,context),calls}
+ return {post:vm.runInNewContext(`${code}; POST`,context),get:vm.runInNewContext(`${code}; GET`,context),calls}
 }
-test('synthetic synthesis enforces consent and passes Sofia prosody and server-selected voice',async()=>{
- const {post,calls}=harness()
+test('retired My Coach synthesis cannot reopen Fish from consent or a stale configured voice',async()=>{
+ const {post,get,calls}=harness()
  const base=speechInput()
- const noConsent=await post(request({...base,trainingUseConsent:false}))
- assert.equal(noConsent.status,400)
- assert.equal(calls.length,0)
- const response=await post(request(base))
- assert.equal(response.status,200)
- const payload=calls.find(x=>x.payload).payload
- assert.equal(payload.reference_id,myCoachFishVoice('sofia','en'))
- assert.equal(payload.prosody.speed,0.9)
- assert.deepEqual(calls.filter(x=>x.rate).map(x=>x.rate),['my-coach-fish-minute','my-coach-fish-day'])
+ for(const input of [base,{...base,trainingUseConsent:false},{...base,preview:true}]){
+  const response=await post(request(input))
+  assert.equal(response.status,503)
+  assert.equal(response.body.error,'MY_COACH_TTS_DISABLED')
+ }
+ const metadata=await get(request(base))
+ assert.equal(metadata.body.available,false)
+ assert.equal(metadata.body.provider,null)
+ assert.equal(metadata.body.geminiTtsFreeAvailable,false)
+ assert.equal(metadata.body.geminiTtsPaidAvailable,false)
+ assert.equal(calls.length,0,'no body, quota or provider work')
 })
-test('Google priority does not silently switch a Fish request',async()=>{
+
+test('a stale Google configuration cannot reopen Fish or switch a My Coach request',async()=>{
  const {post,calls}=harness('google_chirp3_hd')
  const response=await post(request({provider:'fish_free'}))
  assert.equal(response.status,503)
  assert.equal(calls.length,0)
 })
 for(const provider of ['fish_free','google_chirp3_hd','gemini_tts_free','gemini_tts_paid']){
- test(provider+' dynamic speech requires the exact current S00 before quota or provider work',async()=>{
+ test(provider+' cannot reopen My Coach dynamic speech with a valid S00 or changed scope',async()=>{
   const denied=[
    new Headers({'x-hh-account-id':actor.id}),
    headersFor(scope,'not-a-proof'),
@@ -81,45 +84,45 @@ for(const provider of ['fish_free','google_chirp3_hd','gemini_tts_free','gemini_
   ]
   for(const headers of denied){
    const {post,calls}=harness(provider)
-   assert.equal((await post(request(speechInput(provider),headers))).status,409)
+   assert.equal((await post(request(speechInput(provider),headers))).status,503)
    assert.equal(calls.length,0)
   }
   for(const change of [{personaId:'mira'},{courseSessionId:'goal_plan'},{courseScenarioVersion:'other-version'}]){
    const {post,calls}=harness(provider)
-   assert.equal((await post(request({...speechInput(provider),...change}))).status,409)
+   assert.equal((await post(request({...speechInput(provider),...change}))).status,503)
    assert.equal(calls.length,0)
   }
   const login=harness(provider,{currentActor:{...actor,claims:{session_id:'replacement-login'}}})
-  assert.equal((await login.post(request(speechInput(provider)))).status,409)
+  assert.equal((await login.post(request(speechInput(provider)))).status,503)
   assert.equal(login.calls.length,0)
   const valid=harness(provider)
-  assert.equal((await valid.post(request(speechInput(provider)))).status,200)
-  assert.equal(valid.calls.filter(x=>x.payload||x.synthesis).length,1)
+  assert.equal((await valid.post(request(speechInput(provider)))).status,503)
+  assert.equal(valid.calls.length,0)
  })
 }
-test('a changed or withdrawn saved decision rejects speech, and a valid private draft stays off ordinary TTS',async()=>{
+test('private saved decisions stay unread when the retired My Coach speech route is unavailable',async()=>{
  const resumed={...scope,draftId:scope.protocolId,mode:'continue'}
  const headers=headersFor(resumed,proofFor(resumed,{decision:'synthetic-current-decision'}))
  for(const options of [{decision:'replaced-decision'},{revoked:true},{}]){
   const {post,calls}=harness('fish_free',options)
   const response=await post(request(speechInput(),headers))
-  assert.equal(response.status,options.decision||options.revoked?409:503)
-  assert.equal(calls.filter(x=>x.decisionRead).length,1)
+  assert.equal(response.status,503)
+  assert.equal(calls.filter(x=>x.decisionRead).length,0)
   assert.equal(calls.filter(x=>x.rate||x.payload||x.synthesis).length,0)
  }
 })
-test('editorial Gemini preview remains fixed and needs no session proof',async()=>{
+test('My Coach cannot generate a dynamic Gemini preview from stale voice preferences',async()=>{
  for(const provider of ['gemini_tts_free','gemini_tts_paid']){
   const {post,calls}=harness(provider)
   const input=speechInput(provider)
   delete input.text
   delete input.courseSessionId
   delete input.courseScenarioVersion
-  assert.equal((await post(request({...input,preview:true},new Headers()))).status,200)
-  assert.equal(calls.filter(x=>x.synthesis).length,1)
+  assert.equal((await post(request({...input,preview:true},new Headers()))).status,503)
+  assert.equal(calls.filter(x=>x.synthesis).length,0)
   assert.equal(calls.some(x=>x.decisionRead),false)
   const count=calls.length
-  assert.equal((await post(request({...input,preview:true,text:'Unapproved input'},new Headers()))).status,400)
+  assert.equal((await post(request({...input,preview:true,text:'Unapproved input'},new Headers()))).status,503)
   assert.equal(calls.length,count)
  }
 })

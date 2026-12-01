@@ -145,12 +145,40 @@ insert into app_private.coaching_free_session_days(account_id,calendar_day,proto
  values('10000000-0000-4000-8000-000000000003',(clock_timestamp() at time zone 'UTC')::date,gen_random_uuid());
 set role hh_app_backend;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003"}',false);
+-- Unverified historical/private use cannot become Gemini Live Free usage.
+reset role;
+insert into app_private.clarity_live_credential_windows
+ (account_id,lease_id,course_run_id,course_day,protocol_id,reserved_at_ms,possible_expires_at_ms)
+ select '10000000-0000-4000-8000-000000000003',gen_random_uuid(),gen_random_uuid(),1,gen_random_uuid(),n,n+1200000
+ from (select floor(extract(epoch from clock_timestamp())*1000)::bigint n) t;
+insert into app_private.coaching_direct_live_windows values
+ ('10000000-0000-4000-8000-000000000003',floor(extract(epoch from clock_timestamp())*1000)::bigint+1200000);
+set role hh_app_backend;
 do $$
-declare blocked record;
+declare allowed record; balance record;
+ operation constant uuid := '20000000-0000-4000-8000-000000000030';
+ protocol constant uuid := '30000000-0000-4000-8000-000000000030';
 begin
- select * into blocked from app_private.reserve_coaching_free_allowance(gen_random_uuid(),gen_random_uuid(),300);
- if blocked.result <> 'exhausted' or blocked.remaining_seconds <> 0 then
-  raise exception 'Unresolved legacy use gave the owner fresh additional minutes: %', blocked;
+ select * into balance from app_private.read_coaching_free_allowance();
+ if balance.remaining_seconds <> 2700 or balance.busy then
+  raise exception 'Unverified private/legacy history affected the Free allowance: %', balance;
+ end if;
+ select * into allowed from app_private.reserve_coaching_free_allowance(operation,protocol,180);
+ if allowed.result <> 'reserved' or allowed.remaining_seconds <> 2520 then
+  raise exception 'Legacy private windows blocked verified Free reservation: %', allowed;
+ end if;
+ -- Complete the mutating settlement before reading its balance.
+ if app_private.settle_coaching_free_allowance(operation,protocol,0) <> 'settled' then
+  raise exception 'Independent verified failed Free start did not settle';
+ end if;
+ select * into balance from app_private.read_coaching_free_allowance();
+ if balance.remaining_seconds <> 2700 or balance.busy then
+  raise exception 'Independent verified failed Free start did not restore its allowance: %', balance;
+ end if;
+ if (select count(*) from app_private.coaching_free_session_days) <> 1 or
+    (select count(*) from app_private.clarity_live_credential_windows where provider_closed_at_ms is null) <> 1 or
+    (select count(*) from app_private.coaching_direct_live_windows) <> 1 then
+  raise exception 'Free accounting changed or removed independent legacy/private fences';
  end if;
 end $$;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000004"}',false);
@@ -161,8 +189,10 @@ declare
  status record;
 begin
  perform app_private.reserve_coaching_free_allowance(operation,protocol,300);
- if app_private.settle_coaching_free_allowance(operation,protocol,0) <> 'settled' or
-    app_private.settle_coaching_free_allowance(operation,protocol,0) <> 'replayed' then
+ if app_private.settle_coaching_free_allowance(operation,protocol,0) <> 'settled' then
+  raise exception 'Verified failed issuance settlement did not complete';
+ end if;
+ if app_private.settle_coaching_free_allowance(operation,protocol,0) <> 'replayed' then
   raise exception 'Verified failed issuance settlement did not replay safely';
  end if;
  select * into status from app_private.read_coaching_free_allowance();
@@ -208,8 +238,10 @@ begin
  if app_private.settle_coaching_free_allowance(held.operation_id,held.protocol_id,50,held.expires_at+interval '1 second') <> 'unverified' then
   raise exception 'A provider observation outside the reservation was accepted';
  end if;
- if app_private.settle_coaching_free_allowance(held.operation_id,held.protocol_id,50,held.started_at+interval '370 seconds') <> 'settled' or
-  (select remaining_seconds from app_private.read_coaching_free_allowance()) <> 2650 then
+ if app_private.settle_coaching_free_allowance(held.operation_id,held.protocol_id,50,held.started_at+interval '370 seconds') <> 'settled' then
+  raise exception 'A verified provider history receipt did not settle';
+ end if;
+ if (select remaining_seconds from app_private.read_coaching_free_allowance()) <> 2650 then
   raise exception 'A verified provider history receipt did not release unused time';
  end if;
 end $$;

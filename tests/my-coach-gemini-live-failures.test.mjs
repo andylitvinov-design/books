@@ -137,7 +137,14 @@ test('public authenticated token endpoint preserves fixed error codes and keeps 
   assert.match(route,/MY_COACH_GEMINI_LIVE_AUTH_FAILURE/)
   assert.match(route,/MY_COACH_GEMINI_LIVE_MODEL_UNAVAILABLE/)
   assert.match(route,/MY_COACH_GEMINI_LIVE_RATE_LIMIT/)
-  assert.match(route,/gemini_live_reason:geminiFreeLiveUnavailableReason\(process\.env\)/)
+  for(const capabilities of [route,load('app/api/app/my-coach/engines/route.js')]){
+    assert.match(capabilities,/gemini_live_free:false/)
+    assert.match(capabilities,/gemini_live_reason:'eligible_training_entry_required'/)
+  }
+  const entry=route.slice(route.indexOf("if (joined === 'my-coach/live-token')"),route.indexOf('const liveBody=',route.indexOf("if (joined === 'my-coach/live-token')")))
+  assert.match(entry,/const eligibleTrainingEntry=false/)
+  assert.match(entry,/if\(!eligibleTrainingEntry\)throw new AppError\('MY_COACH_GEMINI_LIVE_ELIGIBLE_ENTRY_REQUIRED',503\)/)
+  assert.doesNotMatch(entry,/consumeRate|readBody|issueGeminiFreeLiveToken\(/)
   assert.doesNotMatch(route,/console\.(?:log|warn)\([^)]*(?:apiKey|providerResponse|response\.text)/)
   assert.doesNotMatch(service,/console\.(?:log|warn)/)
 })
@@ -614,4 +621,125 @@ test('continued method registration waits for the same S00 authorization used by
   assert.equal(suppliedScope.courseSessionId,'introductory')
   assert.equal(JSON.parse(request.body).courseScenarioVersion,'scenario')
   assert.equal(request.headers['X-HH-Coach-Recovery'],'proof')
+})
+
+test('daily allowance explicitly refers to Gemini Live Free in every supported locale',async()=>{
+ const {coachingAllowancePresentation,COACHING_FREE_DAILY_SECONDS}=await import('../lib/coaching/coaching-allowance-presentation.mjs')
+ assert.equal(COACHING_FREE_DAILY_SECONDS,2700)
+ const snapshot={available:true,accountId:'owner',remainingSeconds:0,busy:false,resetAt:'2026-12-02T05:00:00Z',timezone:'America/Toronto'}
+ for(const locale of ['en','ru','es']){
+  const empty=coachingAllowancePresentation(snapshot,'owner',locale)
+  assert.match(empty.label,/Gemini Live Free/)
+  assert.match(empty.notice,/Gemini Live Free/)
+  assert.equal(empty.level,'empty')
+  assert.equal(coachingAllowancePresentation({...snapshot,remainingSeconds:2700},'owner',locale).remaining,'45:00')
+  assert.match(coachingAllowancePresentation({...snapshot,busy:true},'owner',locale).notice,/Gemini Live Free/)
+  assert.equal(coachingAllowancePresentation(snapshot,'other',locale),null)
+ }
+})
+test('a dedicated Free key cannot be reused as the private Live credential even with all approvals',async()=>{
+ const {geminiCoachLiveConfig}=await import('../lib/coaching/gemini-live-provider.mjs')
+ const privateKey='AIza'+'B'.repeat(36),freeKey='AIza'+'A'.repeat(36)
+ const approved={HH_MY_COACH_GEMINI_LIVE_ENABLED:'true',HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'true',
+  HH_MY_COACH_GEMINI_SPEND_APPROVED:'true',HH_MY_COACH_GEMINI_DIRECTOR_BRIDGE_VERIFIED:'true',
+  HH_GEMINI_API_KEY:privateKey,HH_GEMINI_FREE_API_KEY:freeKey}
+ assert.equal(geminiCoachLiveConfig({...approved,HH_GEMINI_API_KEY:freeKey}),null)
+ assert.equal(geminiCoachLiveConfig({...approved,HH_MY_COACH_GEMINI_SPEND_APPROVED:'false'}),null)
+ assert.equal(geminiCoachLiveConfig(approved)?.apiKey,privateKey)
+})
+
+
+test('My Coach never mounts the legacy mixed-provider voice fallback',()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(source,/<MyCoachSpeechLoop\b/)
+ assert.match(source,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
+ assert.match(source,/data-coach-free-live-unavailable role="status"/)
+ assert.match(source,/const activeSpeechReviewConsent=false/)
+ assert.match(source,/available=\{false\} archive=\{archivedGreeting\}/)
+ assert.match(source,/onSubmit=\{send\}/,'working text interaction remains independent')
+})
+
+test('native Chat offers verified Free training or explicit text before any private voice preparation',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const begin=source.indexOf('  function offerFreshSession('),end=source.indexOf('  async function confirmFreshSession(',begin)
+ assert.ok(begin>=0&&end>begin)
+ async function run({training=false,text=false,continuing=false}={}){
+  const owner='owner',calls=[],updates=[]
+  const context={clarityCourseId:()=>null,clarityDay:null,initialBusinessCourseId:null,goalTopic:null,
+   protocolOwnerRef:{current:owner},personaId:'mira',courseRunId:null,businessRunId:null,
+   COACH_ACQUAINTANCE_ID:'acquaintance',clarityCourseDay:()=>false,entryKindFor:()=> 'acquaintance',
+   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,
+   resumeList:{owner,items:[]},canResumeWithSelectedCoach:()=>false,draftMountedRef:{current:true},
+   setTrainingPreview:()=>{},setFreshRecovery:value=>updates.push(value),
+   prepareTrainingPilot:async()=>{calls.push('verified-pilot');return training},
+   prepareAcquaintanceRecovery:async(actualOwner,textOnly)=>{
+    assert.equal(actualOwner,owner);assert.equal(textOnly,true)
+    calls.push('text-prepare');return {text:true,modes:['start','continue'],remainingSeconds:90}
+   }}
+  const open=Function(...Object.keys(context),source.slice(begin,end)+'\nreturn offerFreshSession')(...Object.values(context))
+  assert.equal(open('acquaintance',{textOnly:text,requireContinue:continuing}),false)
+  await new Promise(resolve=>setImmediate(resolve))
+  return {calls,updates}
+ }
+ const denied=await run()
+ assert.deepEqual(denied.calls,['verified-pilot'])
+ assert.equal(denied.updates.at(-1).status,'error')
+ assert.equal(denied.updates.at(-1).voiceError,'MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE')
+ const permitted=await run({training:true})
+ assert.deepEqual(permitted.calls,['verified-pilot'])
+ assert.equal(permitted.updates.at(-1).status,'training')
+ for(const continuing of [false,true]){
+  const text=await run({text:true,continuing})
+  assert.deepEqual(text.calls,['text-prepare'])
+  assert.equal(text.updates.at(-1).status,'ready')
+ }
+ const prior=await run({training:true,continuing:true})
+ assert.deepEqual(prior.calls,[])
+ assert.equal(prior.updates.at(-1).voiceError,'MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE')
+})
+
+test('the private native relay fails before storage or provider work under the Free-only voice policy',async()=>{
+ const source=readFileSync(new URL('../lib/app/my-coach-acquaintance-live.js',import.meta.url),'utf8')
+ const code=source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')
+ class ErrorType extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
+ const api=Function('AppError',code+'\nreturn {nativeAcquaintanceAvailable,openMyCoachAcquaintanceRelay};')(ErrorType)
+ for(const country of ['US','CA','DE',null])assert.equal(api.nativeAcquaintanceAvailable(country),false)
+ let sockets=0
+ await assert.rejects(()=>api.openMyCoachAcquaintanceRelay({}, {id:'owner'},{
+  country:'US',client:{},frame:{},canOpen:()=>true,segmentDeadlineMs:Date.now()+180000,
+  createProviderSocket:()=>{sockets++;throw Error('private provider must remain unavailable')}
+ }),{code:'MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE',status:503})
+ assert.equal(sockets,0)
+})
+
+test('My Coach dynamic speech is unavailable before body, quota or any provider even with stale vendor settings',async()=>{
+ const source=load('app/api/app/my-coach/voice/synthesize/route.js')
+ const code=source.replace(/^import [\s\S]*? from ['"][^'"]+['"]\n/gm,'').replace(/^export /gm,'')
+ let authenticated=true,sameOrigin=true,reads=0,rates=0,providers=0
+ class AppError extends Error{constructor(code,status){super(code);this.code=code;this.status=status}}
+ const unavailable=()=>{providers++;throw Error('NO_SECONDARY_SPEECH_PROVIDER')}
+ const deps={NextResponse:{json:(body,options={})=>({body,status:options.status??200,headers:options.headers})},
+  getAppConfig:()=>({}),requireSameOrigin:()=>{if(!sameOrigin)throw new AppError('ORIGIN_NOT_ALLOWED',403)},
+  createRequestAuth:()=>({verified:async()=>{if(!authenticated)throw new AppError('SIGN_IN_REQUIRED',401);return{id:'synthetic-owner'}},apply:value=>value}),
+  consumeRate:()=>{rates++;throw Error('NO_TTS_QUOTA')},readBody:()=>{reads++;throw Error('NO_TTS_BODY')},
+  safeError:error=>({code:error.code??'INTERNAL',status:error.status??500}),PRIVATE_HEADERS:{'cache-control':'private, no-store'},AppError,
+  GOOGLE_PROVIDER:'google_chirp3_hd',googleChirpConfig:unavailable,myCoachFishConfig:unavailable,
+  geminiCoachTtsConfig:unavailable,synthesizeGeminiCoachTts:unavailable,synthesizeGoogleChirp:unavailable,fetch:unavailable}
+ const api=Function(...Object.keys(deps),code+'\nreturn {GET,POST};')(...Object.values(deps))
+ const request={headers:{get:()=>null},signal:null}
+ const metadata=await api.GET(request)
+ assert.equal(metadata.status,200)
+ assert.deepEqual(metadata.body,{available:false,provider:null,model:null,requiresSeparateConsent:true,
+  geminiTtsFreeAvailable:false,geminiTtsPaidAvailable:false})
+ for(const provider of ['google_chirp3_hd','fish_free','gemini_tts_free','gemini_tts_paid']){
+  const response=await api.POST({...request,body:{provider,preview:true,voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true}})
+  assert.equal(response.status,503,provider)
+  assert.equal(response.body.error,'MY_COACH_TTS_DISABLED',provider)
+ }
+ authenticated=false
+ assert.equal((await api.GET(request)).status,401)
+ assert.equal((await api.POST(request)).status,401)
+ authenticated=true;sameOrigin=false
+ assert.equal((await api.POST(request)).status,403)
+ assert.deepEqual({reads,rates,providers},{reads:0,rates:0,providers:0})
 })

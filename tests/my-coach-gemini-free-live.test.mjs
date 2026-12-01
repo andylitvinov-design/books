@@ -45,7 +45,7 @@ test('Free Live cannot use Paid key or be enabled without all the privacy gates'
 test('Clarity readiness matches the bound relay even when ordinary Live is available',()=>{
  const source=load('lib/app/clarity-live-availability.js').replace(/^import .*$/gm,'').replace('export function','function')
  const ready=(course,runs,env)=>runInNewContext(source+'\nclarityLiveRelayConfig()',{
-  clarityCourseEnabled:()=>course,clarityRunStorageEnabled:()=>runs,geminiFreeLiveConfig,process:{env},
+  clarityCourseEnabled:()=>course,clarityRunLiveEnabled:()=>runs,geminiFreeLiveConfig,process:{env},
  })
  assert.ok(geminiFreeLiveConfig(free))
  for(const [course,runs] of [[false,false],[true,false],[false,true]])assert.equal(ready(course,runs,free),null)

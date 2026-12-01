@@ -24,3 +24,16 @@ import './acquaintance-free-pilot.test.mjs';
 import './gemini-unbilled-project.test.mjs';
 import './my-coach-acquaintance-free-pilot-route.test.mjs';
 import './gemini-live-upstream.test.mjs';
+
+// Programs share this mandatory build chain; each suite is registered once.
+import './course-batch-review.test.mjs'
+import './clarity-relay-batch-panel.test.mjs'
+import './clarity-published-protocol.test.mjs'
+import './my-coach-course-launch.test.mjs'
+import './clarity-course-runs.test.mjs'
+import './anti-stress-mini-live.test.mjs'
+import './anti-stress-mini-native-relay.test.mjs'
+import './anti-stress-mini-route.test.mjs'
+import './my-coach-entry-recovery-shell.test.mjs'
+import './my-coach-acquaintance-availability.test.mjs'
+import './acquaintance-free-pilot-allowance-ui.test.mjs'

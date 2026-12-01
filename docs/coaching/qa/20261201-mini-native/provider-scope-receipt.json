@@ -1,0 +1,625 @@
+{
+  "schema": "hh-mini-provider-scope-receipt-v1",
+  "createdAt": "2026-12-01T14:43:00Z",
+  "parent": "6571a54067bcac1df04e8bb15d09dce2e096465d",
+  "scope": "Mini180 owner provider-only correction, immutable source only",
+  "ownerInstructions": [
+    "https://github.com/andylitvinov-design/books/issues/5708",
+    "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7314053083",
+    "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7314116721",
+    "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7314231298"
+  ],
+  "preservedOwnerRepairs": [
+    "6e3f4337c6703d421048673e5b4da73054d330be",
+    "6571a54067bcac1df04e8bb15d09dce2e096465d"
+  ],
+  "behavior": [
+    "The reusable private Mini service does not read, reserve, debit or settle Gemini Live Free 2700-second allowance, even with stale internal cutover flags.",
+    "The existing encrypted Mini live record retains its independent pending provider closure until a verified native close or original 180-second deadline; no new ledger, engine, API or schema.",
+    "A minimal owner-only privateWindows metadata reader preserves ambiguous private closure across consent epochs without returning old private answers.",
+    "The actual MyCoach POST/WS rejects the current private Gemini provider under the owner Free-only live rule. It does not route arbitrary private microphone content to Free or activate a paid provider.",
+    "The reusable private service also rejects provider=gemini_live_free, so renaming a provider cannot bypass the required Free admission/accounting adapter.",
+    "One trusted S00 tap, preparation retry isolation and ACK clock refresh are preserved from the exact owner repairs.",
+    "Text/Academy/Growth accounting overlays are intentionally omitted following the updated owner scope."
+  ],
+  "actualAvailability": "Unavailable: no approved eligible Free Mini admission exists for its current private-session context. Source and synthetic dependency tests are not LIVE acceptance.",
+  "changes": [
+    {
+      "path": "lib/coaching/anti-stress-mini-live-service.mjs",
+      "base": "00eef1a214f3e8012c6b7c50ee418b3de8b40923",
+      "sha": "c116eff793d9fe888c0829581ef6122397469d81",
+      "chars": 14545
+    },
+    {
+      "path": "lib/app/anti-stress-mini-live.js",
+      "base": "5345ca9c55e69c0d2355845588c4bdcf1cb9726e",
+      "sha": "bb48063d1049ecc6f840423f4b2c3b0cf264a8ad",
+      "chars": 3475
+    },
+    {
+      "path": "tests/helpers/anti-stress-mini-live.mjs",
+      "base": "9bdfb7b746a1c63e64d066960889e06e1e3e1986",
+      "sha": "19acec1608596ce104be2f4ae21e2fd2b2d190bb",
+      "chars": 4656
+    },
+    {
+      "path": "tests/anti-stress-mini-live.test.mjs",
+      "base": "341fcfcc29f11cf6c0c4e6567e49296a5b1baae0",
+      "sha": "562b72f2cff6178cc0e2fa6017d5bd23bb9dc73b",
+      "chars": 35160
+    },
+    {
+      "path": "tests/anti-stress-mini-native-relay.test.mjs",
+      "base": "745b0bba4178ae8c18fd38e9af711bc274a607c1",
+      "sha": "054bd654c1e07264a96c18d6e32665f114bb6725",
+      "chars": 11823
+    },
+    {
+      "path": "tests/helpers/anti-stress-mini-live-postgres.mjs",
+      "base": "fd95241b121b5ef44dcc47db30cda740a3d2e619",
+      "sha": "ef69ff3951605ce2a2ccabd376659a474326e51b",
+      "chars": 17169
+    },
+    {
+      "path": "lib/app/personal-coaching.js",
+      "base": "150a43c47b11f1e1aa35f964e6a298b180659e6f",
+      "sha": "b61fdd48cb0c321ec00a3638555577fc00551ce1",
+      "chars": 75131
+    }
+  ],
+  "portable": {
+    "runtime": "pure V8, actual module and test bodies with explicit mocked Node/DOM adapters; not native Node/browser/DB",
+    "tests": 49,
+    "passed": 49,
+    "testBodyAssertions": 489,
+    "adapterAssertions": 4,
+    "totalAssertions": 493,
+    "parsedModules": 111,
+    "unclosedMockTimers": 0,
+    "results": [
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "Mini private admission requires the real privacy, spend, bridge, region and registry gates",
+        "status": "PASS",
+        "assertions": 12
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "metadata S00 does not start a record, reserve time or disclose a provider key",
+        "status": "PASS",
+        "assertions": 7
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "negative private admission leaves the existing records and shared quota untouched",
+        "status": "PASS",
+        "assertions": 5
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "every memory/sensitive/provider opt-out vetoes S00 and the durable begin",
+        "status": "PASS",
+        "assertions": 12
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "S00 proof binds login, owner, persona, locale, template, revision and consent epoch",
+        "status": "PASS",
+        "assertions": 20
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "no absent, expired, forged or non-explicit S00 can begin a Mini",
+        "status": "PASS",
+        "assertions": 7
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "the durable begin uses the actual Mini180 registry pin and original server time",
+        "status": "PASS",
+        "assertions": 17
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "the independent private owner exclusion runs before the atomic Mini connection write",
+        "status": "PASS",
+        "assertions": 9
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "the exact native lease, account session and consent are rechecked before private context",
+        "status": "PASS",
+        "assertions": 8
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "observed turns keep the same pinned protocol and cannot be supplied through public start",
+        "status": "PASS",
+        "assertions": 12
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "ambiguous private close holds the original window without the Free ledger until verified closure",
+        "status": "PASS",
+        "assertions": 11
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "ending the UI never frees an ambiguous private provider hold before its original deadline",
+        "status": "PASS",
+        "assertions": 4
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "F5/reconnect uses fresh owner S00 and the remaining original window, never a new 180s",
+        "status": "PASS",
+        "assertions": 12
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "published copy cannot change an active Mini or its practice Director",
+        "status": "PASS",
+        "assertions": 4
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "Mini wire rejects owner/session confusion, browser clocks, tools and a different 900s protocol",
+        "status": "PASS",
+        "assertions": 7
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "Mini browser ACKs require an exact saved owner protocol view before audio is enabled",
+        "status": "PASS",
+        "assertions": 10
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "Mini private source composes the existing engine and store without the Gemini Free ledger",
+        "status": "PASS",
+        "assertions": 16
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "Mini final trusted S00 consent opens the existing voice engine synchronously once",
+        "status": "PASS",
+        "assertions": 42
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "Mini preparation ignores a superseded response and its timeout within the same owner scope",
+        "status": "PASS",
+        "assertions": 7
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "Mini obsolete start errors cannot overwrite a new preparation; clock ACK refreshes the displayed time",
+        "status": "PASS",
+        "assertions": 3
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "only observed authored question, human answer, exact echo and confirmation produce a saved Mini fact",
+        "status": "PASS",
+        "assertions": 6
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "an interrupted provider echo stays unconfirmed even if a later human says yes",
+        "status": "PASS",
+        "assertions": 2
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "private Mini ignores exhausted or busy Free allowance even with a stale internal cutover flag",
+        "status": "PASS",
+        "assertions": 36
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "loss of the client during atomic private WS begin leaves no Mini clock or hold",
+        "status": "PASS",
+        "assertions": 3
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "the first actual ACK binds a new deadline; a reconnect cannot replace its existing deadline",
+        "status": "PASS",
+        "assertions": 3
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "known no-provider cleanup removes only a pristine Mini without touching Free even after opt-out",
+        "status": "PASS",
+        "assertions": 3
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "the actual Relax host prepares one owner S00 without starting audio or accepting a stale response",
+        "status": "PASS",
+        "assertions": 23
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "the actual Relax host retains the approved unavailable outline on denied or invalid admission",
+        "status": "PASS",
+        "assertions": 16
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "the private service never relabels an eligible Free provider to bypass its required daily accounting",
+        "status": "PASS",
+        "assertions": 4
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "actual MyCoach Mini admission rejects private native even with every private gate and stale Free flags enabled",
+        "status": "PASS",
+        "assertions": 22
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "name": "regranting consent cannot erase a pending private window or reveal old private answers",
+        "status": "PASS",
+        "assertions": 7
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "Mini uses the native setup/PCM path and its exact saved-view ACK before audio",
+        "status": "PASS",
+        "assertions": 16
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "private revocation closes the actual native controller before any queued PCM can leave",
+        "status": "PASS",
+        "assertions": 6
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "setup failure does not emit a begin ACK or release an uncertain private connection",
+        "status": "PASS",
+        "assertions": 5
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "an owner stop closes the private provider and finishes the same Mini without touching Free",
+        "status": "PASS",
+        "assertions": 9
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "an abnormal provider close never clears the private connection hold",
+        "status": "PASS",
+        "assertions": 3
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "the hard 180-second server window closes Mini with no late speech or fabricated result",
+        "status": "PASS",
+        "assertions": 6
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "the existing speech safety boundary wins before audio from the same provider packet",
+        "status": "PASS",
+        "assertions": 3
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "Mini rejects acquaintance tools and browser-selected clocks rather than accepting evidence",
+        "status": "PASS",
+        "assertions": 5
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "an interrupted Mini native turn is retained only as interrupted provenance",
+        "status": "PASS",
+        "assertions": 3
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "the existing relay entry dispatches Mini only to its admitted handler without Clarity enrollment",
+        "status": "PASS",
+        "assertions": 6
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "name": "the native browser transport requires foreground explicit Play and uses only the existing same-origin socket",
+        "status": "PASS",
+        "assertions": 7
+      },
+      {
+        "path": "tests/anti-stress-mini-route.test.mjs",
+        "name": "Mini read API passes the verified owner and exact binding, with a private no-store response",
+        "status": "PASS",
+        "assertions": 10
+      },
+      {
+        "path": "tests/anti-stress-mini-route.test.mjs",
+        "name": "the gated route can serve a closed reviewed result for the existing Daybook saver",
+        "status": "PASS",
+        "assertions": 5
+      },
+      {
+        "path": "tests/anti-stress-mini-route.test.mjs",
+        "name": "private Mini review accepts only owner decisions about a saved batch on the same origin",
+        "status": "PASS",
+        "assertions": 10
+      },
+      {
+        "path": "tests/anti-stress-mini-route.test.mjs",
+        "name": "Mini POST keeps origin, account, bounded JSON and exact path guards before launch",
+        "status": "PASS",
+        "assertions": 7
+      },
+      {
+        "path": "tests/anti-stress-mini-route.test.mjs",
+        "name": "Mini POST prepare and explicit start only return the bound S00 metadata",
+        "status": "PASS",
+        "assertions": 14
+      },
+      {
+        "path": "tests/anti-stress-mini-route.test.mjs",
+        "name": "Mini POST cannot supply turns, an unconsented session, a browser clock or a different owner",
+        "status": "PASS",
+        "assertions": 17
+      },
+      {
+        "path": "tests/anti-stress-mini-route.test.mjs",
+        "name": "Mini POST private admission veto performs no durable start or quota write",
+        "status": "PASS",
+        "assertions": 7
+      }
+    ]
+  },
+  "mutations": [
+    {
+      "name": "drop private ambiguous hold",
+      "detected": true,
+      "failures": [
+        "ambiguous private close holds the original window without the Free ledger until verified closure",
+        "ending the UI never frees an ambiguous private provider hold before its original deadline",
+        "regranting consent cannot erase a pending private window or reveal old private answers"
+      ]
+    },
+    {
+      "name": "permit current private provider in MyCoach",
+      "detected": true,
+      "failures": [
+        "actual MyCoach Mini admission rejects private native even with every private gate and stale Free flags enabled"
+      ]
+    },
+    {
+      "name": "reintroduce private Free reservation",
+      "detected": true,
+      "failures": [
+        "the durable begin uses the actual Mini180 registry pin and original server time",
+        "the independent private owner exclusion runs before the atomic Mini connection write",
+        "ambiguous private close holds the original window without the Free ledger until verified closure",
+        "ending the UI never frees an ambiguous private provider hold before its original deadline",
+        "F5/reconnect uses fresh owner S00 and the remaining original window, never a new 180s",
+        "published copy cannot change an active Mini or its practice Director",
+        "Mini private source composes the existing engine and store without the Gemini Free ledger",
+        "private Mini ignores exhausted or busy Free allowance even with a stale internal cutover flag",
+        "known no-provider cleanup removes only a pristine Mini without touching Free even after opt-out",
+        "regranting consent cannot erase a pending private window or reveal old private answers",
+        "private revocation closes the actual native controller before any queued PCM can leave",
+        "setup failure does not emit a begin ACK or release an uncertain private connection",
+        "an owner stop closes the private provider and finishes the same Mini without touching Free",
+        "an abnormal provider close never clears the private connection hold"
+      ]
+    }
+  ],
+  "syntax": {
+    "kind": "V8 Function parser with imports/import.meta adapted; not native Node or TypeScript",
+    "files": [
+      {
+        "path": "lib/coaching/anti-stress-mini-live-service.mjs",
+        "sha": "c116eff793d9fe888c0829581ef6122397469d81",
+        "length": 14545,
+        "syntax": "PASS"
+      },
+      {
+        "path": "lib/app/anti-stress-mini-live.js",
+        "sha": "bb48063d1049ecc6f840423f4b2c3b0cf264a8ad",
+        "length": 3475,
+        "syntax": "PASS"
+      },
+      {
+        "path": "tests/helpers/anti-stress-mini-live.mjs",
+        "sha": "19acec1608596ce104be2f4ae21e2fd2b2d190bb",
+        "length": 4656,
+        "syntax": "PASS"
+      },
+      {
+        "path": "tests/anti-stress-mini-live.test.mjs",
+        "sha": "562b72f2cff6178cc0e2fa6017d5bd23bb9dc73b",
+        "length": 35160,
+        "syntax": "PASS"
+      },
+      {
+        "path": "tests/anti-stress-mini-native-relay.test.mjs",
+        "sha": "054bd654c1e07264a96c18d6e32665f114bb6725",
+        "length": 11823,
+        "syntax": "PASS"
+      },
+      {
+        "path": "tests/helpers/anti-stress-mini-live-postgres.mjs",
+        "sha": "ef69ff3951605ce2a2ccabd376659a474326e51b",
+        "length": 17169,
+        "syntax": "PASS"
+      },
+      {
+        "path": "lib/app/personal-coaching.js",
+        "sha": "b61fdd48cb0c321ec00a3638555577fc00551ce1",
+        "length": 75131,
+        "syntax": "PASS"
+      }
+    ]
+  },
+  "nativePostgres": {
+    "path": "tests/helpers/anti-stress-mini-live-postgres.mjs",
+    "status": "PREPARED_NOT_EXECUTED",
+    "uses": "Existing isolated real Postgres/RLS/encrypted writer/registry harness; synthetic private admission only; active and exhausted Free ledger snapshots must stay byte-identical, owner replay, ambiguous closure and consent-epoch holds verified by actual source when native CI runs."
+  },
+  "excluded": [
+    "No ref or PR update",
+    "No hosted CI dispatch",
+    "No provider invocation",
+    "No environment or flag change",
+    "No DDL",
+    "No deploy",
+    "No LIVE claim"
+  ],
+  "parentTree": "10413e8f0cdef83313fa13963239201f4f1cf388",
+  "nativeNode": {
+    "runtime": "Node v24.22.3",
+    "command": "node --test tests/anti-stress-mini-live.test.mjs tests/anti-stress-mini-native-relay.test.mjs tests/anti-stress-mini-route.test.mjs",
+    "tests": 49,
+    "pass": 49,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "durationMs": 430.619142,
+    "exitCode": 0,
+    "environment": "/workspace/scratch/483b60875046/mini-provider-only",
+    "note": "Native Node module/callback tests with mocked provider sockets and explicit fixture storage. Not browser/device, real DB, paid vendor or LIVE acceptance.",
+    "exactGitBlobsVerified": 125,
+    "exactSourceHashes": {
+      "lib/coaching/clarity-dialogue-scope.mjs": "267e28fc29e895a5ef8136992b862eb495cfd59c",
+      "lib/coaching/clarity-scenario-releases.mjs": "0655b699c0d48f025eeca237917aa5cbf2e4196e",
+      "lib/coaching/clarity-scenario-releases/active.mjs": "c8e6bacc15dfe97caaebc08cf1d9986062b5288d",
+      "lib/coaching/clarity-scenario-releases/catalog.mjs": "3dd912a73895ad510c46a0853e018af4af0be792",
+      "lib/coaching/protocol-template-contract.mjs": "54b4f8ffcf9c86b3f4cdf0e8486aea895c868a32",
+      "lib/assessments/contracts.js": "a40fe093e4a226af2f88286427d1cbf722166055",
+      "lib/coaching/clarity-protocol-template.mjs": "e58235cc13b1da0054514e4c235660a7eadf7d68",
+      "components/my-coach-live-dialogue.jsx": "899cd2e1f8af97ff75190e2e564583eb15e6ea78",
+      "components/my-coach-greeting-gate.jsx": "ce224c32d633296b4a566269a7a63ff5b6eb5e3a",
+      "scripts/verify-my-coach-greeting-journey.mjs": "00d77508b70d47addc7df892d2b7c08c8176c2de",
+      "tests/clarity-greeting-preflight.test.mjs": "ddac5f89053c6590caf2c5ebb232c2f83eedd98e",
+      "tests/my-coach-course-launch.test.mjs": "3206fed7ef7ee4fe4dd60c6815fdffe256f6c8dd",
+      "lib/app/personal-coaching.js": "b61fdd48cb0c321ec00a3638555577fc00551ce1",
+      "lib/coaching/anti-stress-mini-live.mjs": "9c7d50b3aa0883833e608bc596d23cd60afd63ed",
+      "lib/coaching/anti-stress-mini.mjs": "d8cc324724a4e1118575a45ccfdfaa2d36d515c0",
+      "lib/coaching/anti-stress-mini-live-service.mjs": "c116eff793d9fe888c0829581ef6122397469d81",
+      "lib/coaching/acquaintance-live-connection.mjs": "f0c9a34acfd59331dc0fb912554d7b2c07fb66d5",
+      "lib/app/anti-stress-mini-live.js": "bb48063d1049ecc6f840423f4b2c3b0cf264a8ad",
+      "lib/coaching/anti-stress-mini-live-view.mjs": "76d85256e55a2cb14213a7a3c85bceb894ec11ee",
+      "lib/coaching/clarity-relay-client.mjs": "99a7d03374c813d6b5f42bc3b4d1da25798709fa",
+      "lib/coaching/clarity-relay-entry.mjs": "8ccd32e14ed8ec232d48c40c527abf22976cf10f",
+      "lib/app/clarity-live-upgrade.js": "3b76ff433efc52b00eea8ffb02913b9306048837",
+      "lib/app/anti-stress-mini-read.mjs": "023f7c90d09ae77e092cc0fc8a8f5f11a5ce897a",
+      "app/api/app/my-coach/anti-stress-mini/route.js": "5a458089fe150157139ff86ed2ed1563d54ef4bb",
+      "components/my-coach-gemini-live.jsx": "a980b4cb1a990a4f9fbcceecfb6de834e4697991",
+      "components/anti-stress-mini-live.jsx": "ffdbd418306b3fc94fcf3d199c9c9609ef6b455a",
+      "lib/coaching/protocol-template-seed.mjs": "d45466bc18d35a2fd3dea45f10857928e7f798b3",
+      "tests/anti-stress-mini-session.test.mjs": "83e0b5a8bdb693111fcbbf35de013d5155965bb0",
+      "tests/my-coach-acquaintance-relay.test.mjs": "f75c83923ada8472cf2d8debdd9cf4305f4caab4",
+      "lib/coaching/coach-course-protocol-schema.mjs": "981cd9dfd6704310cb88c64105041a4240733716",
+      "lib/coaching/anti-stress-course.mjs": "753dfe5d4dbf778c371686dcaddad7c71102e659",
+      "lib/coaching/coach-acquaintance.mjs": "dedd737f2a4e9a6196935751e8d2b18fcbaa52b7",
+      "lib/coaching/clarity-course.mjs": "db222eec0ee46fda4adbc018570b00b50f06ea67",
+      "lib/coaching/clarity-scenario-releases-content.mjs": "f71c38cde0e7d822cdf2bbf3e330a3c736d0eb44",
+      "lib/coaching/acquaintance-v5-scenario.mjs": "b6d893d1a2d7eae96f7bc38d2e18abc43e049ca5",
+      "lib/coaching/coach-course-journey.mjs": "0bc87266c5486bac85f60ad80374df33a6e4c201",
+      "lib/coaching/coach-speech-evidence.mjs": "84e22c7b8a4b1744ffa9b3ddfe10dbd21d5ecdb8",
+      "lib/coaching/business-daybook-coach-scenarios.mjs": "31e730e30d27f44c1cd51e13c5a000042845f06d",
+      "lib/coaching/persona-registry.mjs": "8bde4e26029b583f6067a142ad87ceb9b70e11f8",
+      "lib/coaching/session-blueprint.mjs": "33045fe029c212ad488d59436afbf69a9f578a2f",
+      "lib/coaching/coach-relay-provider-close.mjs": "cde7e979ecc2144c5bde873a8be704179787f592",
+      "lib/coaching/anti-stress-mini-session.mjs": "84aa8f24eb872aae37859f89b22eca69d562a467",
+      "lib/coaching/coach-program-mode.mjs": "c532924894630796acf7103704d0bfae9c7bdea6",
+      "lib/personal-coaching/coach-barge-in.mjs": "164cd20b8c19f077016b4eda4cc69541ca91a23b",
+      "lib/coaching/anti-stress-observed-review.mjs": "fa84c914aa36b8427717affb9f7864f0a90bb808",
+      "lib/personal-coaching/coaching-brain.mjs": "57669453696c1a251638d0f7b71dc8969f84cc96",
+      "lib/coaching/gemini-live-transport.mjs": "d333f43e19c63c957171d1943d6938228bf9cf68",
+      "lib/coaching/coaching-allowance-live.mjs": "5decb5ed794a8280a1a59bea8e922d784b680c17",
+      "lib/coaching/coach-program-topics.mjs": "c440e53546d7a214440b702258c2eda781dd2fcd",
+      "lib/coaching/coach-protocol-relevance.mjs": "fa672412ae49dec7217e00d50e5979cb2f7b8317",
+      "lib/coaching/coach-information-checklist.mjs": "369cbad692937efd9afa34b5dc748c822e4fd51a",
+      "lib/coaching/course-template-view.mjs": "c20d0b8f492a98a93ca44fd7261d3398e6d3f53d",
+      "lib/coaching/clarity-session-fields.mjs": "3113d1745cec2c178d6141d640519935be511148",
+      "lib/coaching/coach-protocol-validation-gate.mjs": "89f3b3ab56b18501849fe5ff8c0fdd9202c56cc0",
+      "lib/coaching/course-batch-review.mjs": "28bdb36c46dc359c668afb1fd19f810ac06565a5",
+      "lib/coaching/goal-first-session.mjs": "95db54ca8fe7b3aabba38e12b40897a2275f0a24",
+      "lib/coaching/clarity-day-one-scenario.mjs": "5c52f2abc468224dcf5ed75ce8cff734a62dbb8a",
+      "lib/coaching/goal-session-scenarios.mjs": "c52828fbe2761308c048ea38877121b8176cb670",
+      "lib/coaching/coach-course-question-binding.mjs": "7ccc59402daedcf655ac70c25696b0dd86b562c6",
+      "lib/app/business-daybook.mjs": "87ffd54a669ccd3953fab8005cfc221b5b82d967",
+      "lib/coaching/coach-profile-session-v3.mjs": "25c6fcd55812a2c5c9ab52182ba1f7b4e2d08541",
+      "lib/coaching/clarity-course-clock.mjs": "d688ec0537bfb7bf8cbe591c556d13061bd6381e",
+      "lib/coaching/clarity-scenario-releases/bodies.mjs": "e9161a1503aaa6f9b4371fdbcae69288bcb77f04",
+      "lib/coaching/clarity-resume-scope.mjs": "d598e78d8a46602577bf7aec7a6ec98f86e4b4b3",
+      "lib/coaching/public-persona-ids.mjs": "82a73012d924afdd7439e00f18540f64e52cdf19",
+      "lib/coaching/coach-scenario-contract.mjs": "e7e4b029c7bbba09e38e1c1e2a4cd76c42759603",
+      "lib/coaching/course-catalog.mjs": "68969fccb050bb354a849a19c23035816def7e21",
+      "lib/app/clarity-program.mjs": "8fe4640a432ef20fe7e9ef638b626c88fdc34cc0",
+      "lib/coaching/acquaintance-v5-migration.mjs": "e555743f13781fe701e280b2275bb412a41c55df",
+      "lib/coaching/clarity-course-scenarios.mjs": "acfa50e3b0f4713031ce8b2e4b579aeac6e41c4f",
+      "tests/helpers/anti-stress-mini-live.mjs": "19acec1608596ce104be2f4ae21e2fd2b2d190bb",
+      "tests/anti-stress-mini-live.test.mjs": "562b72f2cff6178cc0e2fa6017d5bd23bb9dc73b",
+      "lib/coaching/persona-presentations.mjs": "f03e69a7c1c304b3a290df3009772d4dc70fbe25",
+      "lib/coaching/unified-coach-policy.mjs": "58e69c733c85918e190ca223b4d2a26290c3054a",
+      "lib/coaching/coach-progress-feed.mjs": "089ddd6ab2cd113efdce1d8a7b7f7978d0648df5",
+      "lib/coaching/coach-biographies.mjs": "82f75837ee27be60676ec5c00a3b93b8ad8229cf",
+      "lib/coaching/coach-style-passports.mjs": "5f82a9ebcc787e21f107501af94d8fe1347a6d61",
+      "lib/coaching/gemini-live-echo.mjs": "84b15723d9f9c24efad86a48c9971ba95ea60261",
+      "lib/personal-coaching/coaching-turn-understanding.mjs": "3038552094acfeabe3eaa3e6238b1762937f1d97",
+      "lib/coaching/coach-personality-dialogue.mjs": "038afb6e5a5a3f2bf79fd25d2c87e67768e5af4c",
+      "lib/coaching/genie-coach-identity.mjs": "3ff3ca305ee71be36eb978c220c13738ccf76146",
+      "lib/personal-coaching/coaching-session-protocol.mjs": "709de5d3f780acbf65c3f2053e075a8abe3ab11b",
+      "lib/coaching/coach-personality-memory.mjs": "17adbb2dcd469be34dd5235cf708304c20928515",
+      "lib/coaching/coach-audio-wire.mjs": "eca78fcd1d3677f83c5364ab3996401e6cec667d",
+      "lib/coaching/coach-private-recall.mjs": "716eea4d580bfd79a24c73886a5a242a742c693d",
+      "lib/coaching/coach-profile-intake.mjs": "573c4782d35c33dcea03d4d7fae55b37f328c106",
+      "lib/profile/development-vectors.mjs": "87d658b0dfd8ec02ec4d615f68d6ee2ad9ec7921",
+      "lib/coaching/coach-profile-review.mjs": "82baf39b0ef50b62cf63361a2f1d17b7739d2014",
+      "lib/coaching/logical-course-clock-engine.mjs": "c3447f3ededfe1d1af0abecbd08d6285dbbc88b1",
+      "lib/coaching/coach-signature-speech.mjs": "3c5d8bc3e890693a9c3fbe9139ad375a23b15e68",
+      "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/coaching/clarity-course-scenarios.mjs": "36acb179c68e3b1ad4683a9d0421a1c06a4472ee",
+      "lib/coaching/coach-personality-matrix.mjs": "9b15ea196994c5eb3ebd45a49e8b823a2d026510",
+      "lib/coaching/coach-opening-questions-20261128/genie.mjs": "c33f52e78812999579c964ef607eb0d7c524daa4",
+      "lib/coaching/coach-character-signature.mjs": "f2b690d1de63894b053384441e5d92872c053e56",
+      "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-day-one-scenario.mjs": "5c52f2abc468224dcf5ed75ce8cff734a62dbb8a",
+      "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/coaching/clarity-day-one-scenario.mjs": "c8747804e7a216513940f0f4f7c89ffaa18a2159",
+      "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-course-scenarios.mjs": "acfa50e3b0f4713031ce8b2e4b579aeac6e41c4f",
+      "lib/coaching/anti-stress-progress.mjs": "0f835af9f7b80bc2e960f93a04a07006c3219fb9",
+      "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/profile/development-vectors.mjs": "169bcee4f7fec5f291bf7097a8e06843a9fdcbea",
+      "lib/coaching/coach-personal-example.mjs": "85613c9a858d1ef00d04ce69126e0c4dbed5e308",
+      "lib/coaching/coach-personality-reference.mjs": "38957d8e9b4deffee9d1cd93f1274a398a8c683b",
+      "lib/coaching/coach-audio-profiles.mjs": "c4d0e0fbb2f6fd88842f3b100d1a1f0a8d5962f7",
+      "lib/coaching/coach-personality-core.mjs": "1d4e21d7a1b1c68390582635027c1700b3c9db88",
+      "lib/coaching/coach-personality-memory-retrieval.mjs": "a8fdda7d5766573d06624b2118558fcd9256d3a8",
+      "lib/holistic-support/mind-role-router.mjs": "8b24d4bc59c2a80ef3c6ca5175fd92239b6e7787",
+      "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/profile/development-vectors.mjs": "169bcee4f7fec5f291bf7097a8e06843a9fdcbea",
+      "lib/coaching/coach-session-recovery.mjs": "4c5c1d0c190ed3aede72401f4177f25d76223226",
+      "lib/coaching/gemini-live-provider.mjs": "d3a70ede19335c111be7ecd9d903555f6312a4a8",
+      "lib/coaching/gemini-public-audio-regions.mjs": "7de75722e1636fc7a69951994a0f5dd5f203a200",
+      "lib/coaching/coach-session-stage-view.mjs": "8d19cfd47c68b4abb1ea63c6df38589da11aa9c4",
+      "lib/holistic-support/ali-mode-switch.mjs": "0988af71a77ee3dd7b5cd2bd0b6d5bf0e44be2b8",
+      "lib/coaching/coach-early-contact.mjs": "29a094b8717ab3e674cb49cac25b09d313e1dc55",
+      "lib/coaching/coach-opening-revisions.mjs": "f6bdafa4ddafd8bd15a90dbbc9be3109ae0a9b3e",
+      "lib/coaching/coach-opening-protocol.mjs": "002a256696fbe75945be1c2a27a331f19f804c7d",
+      "lib/coaching/gemini-voice-catalog.mjs": "8023cf950298e9fad1629bd5abcc4c71ce20c9e5",
+      "lib/coaching/coach-opening-questions-20261128/index.mjs": "e4084107e68103cd4dde0b76520f034e9a62a998",
+      "lib/coaching/coach-opening-questions-20261128/personas.mjs": "7783f6d5d1736c00c93689c854c40b8f0651f690",
+      "tests/anti-stress-mini-native-relay.test.mjs": "054bd654c1e07264a96c18d6e32665f114bb6725",
+      "lib/coaching/clarity-course-runs.mjs": "df32582250a972053dd66e20b582b8d718068c89",
+      "tests/helpers/anti-stress-mini-live-postgres.mjs": "ef69ff3951605ce2a2ccabd376659a474326e51b",
+      "tests/anti-stress-mini-route.test.mjs": "d18e4e0f94edf46860db7bc8a1e5de42087627c5",
+      "lib/app/http.js": "343f685ecfb3b09ce5b13e9922331f5ada956a02",
+      "lib/app/anti-stress-mini-daybook.mjs": "8d0a62a5227c9c811d96f3466fb2a2c87db0f9f5",
+      "lib/app/daybook-journal-contract.mjs": "9dcdb7a3b9605106a854ac4011fe98d322826af2",
+      "lib/app/client-video-photo-contract.mjs": "80615a1a5a363c12d403d69fd36e71163b2cd37d"
+    },
+    "commandResult": {
+      "chunk_id": "d95a7c",
+      "wall_time_seconds": 0.619743274,
+      "exit_code": 0,
+      "original_token_count": 96,
+      "output": "{\"exactGitBlobsVerified\":125,\"patchTrailingNewlinesNormalized\":125}\n✔ Mini POST cannot supply turns, an unconsented session, a browser clock or a different owner (3.2857ms)\n✔ Mini POST private admission veto performs no durable start or quota write (1.744839ms)\nℹ tests 49\nℹ suites 0\nℹ pass 49\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 430.619142\n"
+    }
+  }
+}

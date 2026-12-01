@@ -28,7 +28,7 @@ import {assertBusinessProtocolBinding} from '@/lib/commerce/business-course-bind
 import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPreview, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
 import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,speakMyCoachAcquaintanceQuestion,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
-import {acquaintanceCountry,acquaintanceModelLimits} from '@/lib/app/my-coach-acquaintance-live'
+import {acquaintanceCountry,acquaintanceModelLimits,nativeAcquaintanceAvailable} from '@/lib/app/my-coach-acquaintance-live'
 import {googleFreeProjectReaderForRequest} from '@/lib/coaching/gemini-free-project-read-token.mjs'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import { exportOwnedAntiStressRuns } from '@/lib/app/anti-stress-runs'
@@ -45,7 +45,7 @@ import {bindCourseProtocolTemplate,thematicRegistrySession,historicalThematicSch
 import {readDirectCoachDraftDecision,readDirectThematicDraftSchema,readDirectThematicDecisionIds,readDirectCoachDraftTime} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
-import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason,normalizeGeminiFreeLiveStart,issueGeminiFreeLiveToken,geminiFreeLiveCheckpoint} from '@/lib/coaching/gemini-live-free.mjs'
+import {geminiFreeLiveConfig,normalizeGeminiFreeLiveStart,issueGeminiFreeLiveToken,geminiFreeLiveCheckpoint} from '@/lib/coaching/gemini-live-free.mjs'
 import { readCoachingReportDraft } from '@/lib/app/coaching-report-v2'
 import { listCoachingReports, exportCoachingReports, readCoachingReport, saveCoachingReport, deleteCoachingReport } from '@/lib/app/coaching-report-store'
 import { readCoachingLifePlan, updateCoachingLifePlanArea, importCoachingReportActions } from '@/lib/app/coaching-life-plan'
@@ -86,7 +86,7 @@ import {
   setGuestCookie,
 } from '@/lib/app/guest-session'
 import { consumeRate,consumeRateBatch,transaction } from '@/lib/app/database'
-import {readTrustedFreeCoachingAllowance,runTrustedFreeCoachingRequest,sharedFreeCoachingAllowanceEnabled} from '@/lib/app/coaching-free-day-quota'
+import {readTrustedFreeCoachingAllowance,sharedFreeCoachingAllowanceEnabled} from '@/lib/app/coaching-free-day-quota'
 import {expressClaimStatus} from '@/lib/app/coach-express-claims'
 import {approvedExpressProvider} from '@/lib/app/coach-express-relay.js'
 import { PUBLIC_COACH_RAIL_IDS } from '@/lib/coaching/persona-registry.mjs'
@@ -1249,19 +1249,17 @@ async function handle(request, { params }) {
         return await directTemplate(scope,{mustExist:true,forDirector:true})||true
       }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
     }
-    const directTextProviderRequest=body=>{
-      if(!sharedFreeCoachingAllowanceEnabled(config))return undefined
+    // Text has its own recovery, provider privacy and request caps. It never
+    // reads, reserves or settles the provider-specific Gemini Live Free minutes.
+    const directTextProviderRequest=body=>async({signal},work)=>{
       const scope=directCoachRecoveryScope(request.headers,body)
-      const protocolId=scope.mode==='continue'?scope.draftId:scope.protocolId||scope.sessionId
-      return async ({signal},work)=>{
-        if(businessDaybookCoachSession(scope.courseSessionId)){
-          await transaction(config,actor,db=>assertBusinessProtocolBinding(db,actor,{
-            id:protocolId,courseScenarioVersion:scope.courseScenarioVersion,
-          },scope.courseSessionId))
-          return work(signal)
-        }
-        return runTrustedFreeCoachingRequest(config,actor,protocolId,work,{signal})
+      if(businessDaybookCoachSession(scope.courseSessionId)){
+        const protocolId=scope.mode==='continue'?scope.draftId:scope.protocolId||scope.sessionId
+        await transaction(config,actor,db=>assertBusinessProtocolBinding(db,actor,{
+          id:protocolId,courseScenarioVersion:scope.courseScenarioVersion,
+        },scope.courseSessionId))
       }
+      return work(signal)
     }
     if(joined==='my-coach/session'){
       if(method==='DELETE')return withCoachMethodCookie(json({ended:true}),null)
@@ -1297,6 +1295,7 @@ async function handle(request, { params }) {
         if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
         if(body.action==='prepare'||body.action==='prepare-text'){
           const text=body.action==='prepare-text'
+          if(!text&&!nativeAcquaintanceAvailable(acquaintanceCountry(request)))throw new AppError('MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE',503)
           onlyKeys(body,['entryKind','action','personaId','locale','reuseProfile','policyVersion'])
           await consumeRate(config,{op:'my-coach-session-recovery',actor:actor.id},24,3600)
           const {entryKind,...selection}=body
@@ -1315,6 +1314,7 @@ async function handle(request, { params }) {
           return json(await withSessionEmotion(config,actor,{...started,entryKind,serverTime:Date.now()},
             {session:started.encounter,entryKind,includeMedia:true}))
         }
+        if(!nativeAcquaintanceAvailable(acquaintanceCountry(request)))throw new AppError('MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE',503)
         onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName','recoveryProof','recoveryMode'])
         const {entryKind,methodSessionId,...selection}=body
         await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
@@ -1372,6 +1372,11 @@ async function handle(request, { params }) {
     }
     if (joined === 'my-coach/live-token') {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
+      // This legacy endpoint permits arbitrary private microphone/context.
+      // An env-only Free key is not server proof of eligible training data,
+      // region or unbilled project ownership. Use the verified fixture pilot.
+      const eligibleTrainingEntry=false
+      if(!eligibleTrainingEntry)throw new AppError('MY_COACH_GEMINI_LIVE_ELIGIBLE_ENTRY_REQUIRED',503)
       const liveBody=await readBody(request,2048)
       if(liveBody?.purpose==='acquaintance'){
         throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
@@ -1400,18 +1405,18 @@ async function handle(request, { params }) {
       await consumeRateBatch(config,liveQuota.attempts)
       start={...start,policy:await withPublishedCoachGraph(config,actor,start.policy)}
       let directLease=null,directWindowNow
-      if(sharedFreeCoachingAllowanceEnabled(config)){
+      if(sharedFreeCoachingAllowanceEnabled(config)&&vendor.provider==='gemini_live_free'){
         const scope=directCoachRecoveryScope(request.headers,liveBody)
         const protocolId=scope.mode==='continue'?scope.draftId:scope.protocolId||scope.sessionId
         requireUUID(protocolId)
-        if(businessDaybookCoachSession(scope.courseSessionId)){
-          directWindowNow=await transaction(config,actor,async db=>{
+        // Course entitlement never changes the admitted provider's free tier.
+        // Purchase binding remains independent; all eligible Free Live uses
+        // of this actual transport share the same account balance.
+        directLease=await transaction(config,actor,async db=>{
+          if(businessDaybookCoachSession(scope.courseSessionId))
             await assertBusinessProtocolBinding(db,actor,{id:protocolId,courseScenarioVersion:scope.courseScenarioVersion},scope.courseSessionId)
-            return reserveOrdinaryGeminiWindowInTransaction(db,actor)
-          })
-        }else{
-          directLease=await transaction(config,actor,db=>reserveOrdinaryGeminiWindowInTransaction(db,actor,{allowanceProtocolId:protocolId}))
-        }
+          return reserveOrdinaryGeminiWindowInTransaction(db,actor,{allowanceProtocolId:protocolId})
+        })
       }else{
         directWindowNow=await reserveOrdinaryGeminiLiveWindow(config,actor)
       }
@@ -1473,11 +1478,11 @@ async function handle(request, { params }) {
       return json({schema:'HH_MY_COACH_ENGINES_V1',
         gemini_free:Boolean(geminiCoachTextConfig(process.env,'gemini_free')),
         gemini_paid:Boolean(geminiCoachTextConfig(process.env,'gemini_paid')),
-        gemini_tts_free:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_free')),
-        gemini_tts_paid:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_paid')),
-        gemini_live_free:Boolean(geminiFreeLiveConfig(process.env)),
+        gemini_tts_free:false,
+        gemini_tts_paid:false,
+        gemini_live_free:false,
         clarity_live_ready:Boolean(clarityLiveRelayConfig()),
-        gemini_live_reason:geminiFreeLiveUnavailableReason(process.env),
+        gemini_live_reason:'eligible_training_entry_required',
         live:false})
     }
     if(joined==='my-coach/free-allowance'&&method==='GET'){

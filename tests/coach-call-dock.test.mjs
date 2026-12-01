@@ -10,7 +10,21 @@ test('shared call dock keeps microphone, speaker and explicit end actions separa
   assert.match(view,/<PhoneOff size=\{24\}/)
   assert.match(view,/onClick=\{openHangupMenu\} aria-label=\{hangupLabel\}/)
   assert.match(view,/\['left','right'\]\.map\(side/)
-  assert.equal((view.match(/onMicLevel=\{level=>/g)||[]).length,2)
+  assert.equal((view.match(/onMicLevel=\{level=>/g)||[]).length,1)
+  assert.equal((view.match(/<MyCoachGeminiLive\b/g)||[]).length,1)
+  assert.match(view,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
+  assert.doesNotMatch(view,/<MyCoachSpeechLoop\b|import MyCoachSpeechLoop/)
+  const meter=view.match(/onMicLevel=\{level=>\{([\s\S]*?)\n\s*\}\}/)
+  assert.ok(meter,'the admitted live capture owns the sole microphone meter')
+  const observed=[],levels=[],wave={dataset:{},style:{setProperty:(name,value)=>levels.push([name,value])}}
+  const onLevel=new Function('reactionActivity','micWaveRef','level',meter[1])
+  for(const [level,expected,detected] of [[0,'0','false'],[.1,'0.30000000000000004','true'],[2,'1','true'],[-1,'0','false'],[NaN,'0','false']]){
+    onLevel({observe:value=>observed.push(value)},{current:wave},level)
+    assert.deepEqual(levels.at(-1),['--coach-mic-level',expected])
+    assert.equal(wave.dataset.voiceDetected,detected)
+  }
+  onLevel({observe:value=>observed.push(value)},{current:null},.25)
+  assert.equal(observed.length,6,'local reactions still receive capture when the visual meter is absent')
   assert.doesNotMatch(view,/data-coach-panel=/)
   assert.match(view,/data-coach-finish-with-protocol/)
   assert.match(view,/data-coach-progress-accordion/)

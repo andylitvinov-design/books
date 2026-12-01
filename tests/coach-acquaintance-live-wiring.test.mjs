@@ -110,9 +110,49 @@ test('the same session screen mounts one common Live transport and keeps course 
  assert.match(dialogue,/data-coach-acquaintance-timer/)
  assert.match(dialogue,/MyCoachMotionMedia personaId=\{personaId\} phase=\{motionPhase\} context="session"/)
  assert.match(shared,/if\(r.nativeAcquaintance\)\{[\s\S]*?await connectAcquaintanceRelay\(r\);return/)
- assert.match(shared,/connectClarityBrowserRelay\(\{selection:\{mode:'acquaintance'/)
+ assert.match(shared,/connectClarityBrowserRelay\(\{selection:\{\.\.\.entry,mode:r\.nativeAcquaintance\.mode==='mini'\?'mini':'acquaintance'\}/)
+ assert.match(dialogue,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
+ assert.doesNotMatch(dialogue,/<MyCoachSpeechLoop\b/)
  assert.doesNotMatch(shared,/public_prompts|requestAcquaintanceReply|AcquaintanceUtterance/)
  assert.match(upgrade,/openAcquaintance:[\s\S]*?openMyCoachAcquaintanceRelay\(config,actor/)
+})
+test('the shared acquaintance and Mini relay retains issued owner bindings and waits for accepted active ACK',async()=>{
+ const shared=await read('components/my-coach-gemini-live.jsx')
+ const start=shared.indexOf('  async function connectAcquaintanceRelay(')
+ const end=shared.indexOf('  async function begin(',start)
+ assert.ok(start>=0&&end>start)
+ for(const mode of ['acquaintance','mini']){
+  const issued={protocolId:'synthetic-protocol',encounterId:mode==='acquaintance'?'synthetic-encounter':undefined,
+   accountId:'synthetic-owner',personaId:'mira',locale:'ru',templateVersion:'synthetic-pinned-version',recoveryProof:'synthetic-proof'}
+  const calls=[],runtime={current:null},propsRef={current:{onSessionStart:()=>calls.push('start')}}
+  let options,accept=true
+  const r={abort:new AbortController(),ended:false,paused:false,ready:false,
+   nativeAcquaintance:{mode,prepare:async signal=>{assert.equal(signal,r.abort.signal);return issued},
+    onClock:()=>accept,onClose:()=>calls.push('closed'),unavailable:'unavailable'},replyWatch:{touch:()=>calls.push('watch')}}
+  runtime.current=r;propsRef.current.nativeAcquaintance=r.nativeAcquaintance
+  const connect=new Function('runtime','connectClarityBrowserRelay','propsRef','phaseChange','finishCourseMedia','notify','coachingAllowanceNoticeText','lang','handleAudio',
+   shared.slice(start,end)+'\nreturn connectAcquaintanceRelay')(
+    runtime,value=>{options=value;return {}},propsRef,phase=>calls.push(phase),()=>calls.push('media-stop'),
+    ()=>calls.push('notice'),()=>'', 'ru',()=>calls.push('audio'))
+  await connect(r)
+  assert.deepEqual(options.selection,{...issued,mode})
+  assert.equal(options.explicitPlay,true)
+  assert.deepEqual(calls,[],'preparation and socket construction are not a completed start')
+  options.onProvider({audio:'synthetic-only'});assert.deepEqual(calls,[])
+  assert.equal(options.onClock({status:'paused'}),true);assert.equal(r.ready,false)
+  accept=false
+  assert.equal(options.onClock({status:'active'}),false);assert.equal(r.ready,false)
+  assert.deepEqual(calls,[],'rejected owner/clock ACK must not open microphone transport')
+  accept=true
+  assert.equal(options.onClock({status:'active'}),true)
+  assert.equal(r.speechEncounterId,issued.encounterId||issued.protocolId)
+  assert.deepEqual(calls,['start','thinking','watch'])
+  options.onProvider({audio:'synthetic-only'});assert.equal(calls.at(-1),'audio')
+  r.paused=true;const count=calls.length
+  options.onProvider({audio:'synthetic-only'});assert.equal(calls.length,count)
+  runtime.current=null
+  assert.equal(options.onClock({status:'active'}),false)
+ }
 })
 test('shared profile is available by default after the owner saves confirmed fields; reads remain account scoped',async()=>{
  const service=await read('lib/app/my-coach-acquaintance.js')
@@ -204,4 +244,86 @@ test('My Page renders the shared topic coverage and continues through the introd
  assert.match(runtime,/freshRecovery\.native\?ACQUAINTANCE_COPY\.title\[conversationLang\]:coachCourseFocusLabel/)
  assert.match(runtime,/requireContinue&&!canResume\(preview\)/)
  assert.match(runtime,/modes\.includes\('continue'\)&&\s*Number\.isInteger\(preview\.remainingSeconds\)&&preview\.remainingSeconds>0/)
+})
+
+test('private native acquaintance never touches the Gemini Free Live meter, even with an obsolete caller option',async()=>{
+ const source=await read('lib/app/my-coach-acquaintance.js')
+ const relay=await read('lib/app/my-coach-acquaintance-live.js')
+ assert.doesNotMatch(relay,/sharedFreeCoachingAllowanceEnabled|reserveTrustedFreeCoachingTime|settleTrustedFreeCoachingTime/)
+ const start=source.indexOf('export async function reserveMyCoachAcquaintanceConnection')
+ const end=source.indexOf('function applyNativeAcquaintanceEvidence',start)
+ assert.ok(start>=0&&end>start)
+ const body=source.slice(start,end).replaceAll('export async function','async function')
+ assert.doesNotMatch(body,/reserveTrustedFreeCoachingTime|settleTrustedFreeCoachingTime/)
+ const owner={id:'owner'},now=1000000,config={}
+ const e={startedAt:now-1000},state={e}
+ let writes=0
+ const factory=new Function('requireUUID','withMyCoachAcquaintance','nativeEncounter','Date','acquaintanceClock','invalid','ACQUAINTANCE_RELAY_CONSENT_MS',body+'\nreturn {reserveMyCoachAcquaintanceConnection,releaseMyCoachAcquaintanceConnection}')
+ const api=factory(id=>assert.ok(id),async(c,a,work,options)=>{
+  assert.equal(c,config);assert.equal(a,owner);assert.equal(options.write,true)
+  const result=await work(state,{consent:{},db:{query:()=>assert.fail('private relay touched the Free ledger')}})
+  assert.equal(result.record,state);writes++;return result.value
+ },(raw,consent,binding,actor,options)=>{assert.equal(actor,owner);assert.equal(options.checkConnection,false);return {s:raw,e:raw.e}},
+ {now:()=>now},()=>({mayTransport:true}),status=>Object.assign(Error('invalid'),{status}),500)
+ const first={connectionId:'first'},second={connectionId:'second'}
+ const lease=await api.reserveMyCoachAcquaintanceConnection(config,owner,first,{sharedAllowance:true})
+ assert.deepEqual(lease,{notBefore:now,providerDeadlineAt:e.startedAt+180000,dailyAllowanceDeadlineAtMs:null})
+ const next=await api.reserveMyCoachAcquaintanceConnection(config,owner,second,{sharedAllowance:true})
+ assert.equal(next.notBefore,now+500)
+ assert.equal(next.providerDeadlineAt,lease.providerDeadlineAt)
+ await api.releaseMyCoachAcquaintanceConnection(config,owner,first,{sharedAllowance:true,receipt:{elapsedMs:1000}})
+ assert.equal(e.connectionId,'second')
+ await api.releaseMyCoachAcquaintanceConnection(config,owner,second,{sharedAllowance:true,receipt:{elapsedMs:1000}})
+ assert.equal(e.connectionId,undefined)
+ assert.equal(writes,4)
+ e.closed=true
+ await assert.rejects(()=>api.reserveMyCoachAcquaintanceConnection(config,owner,first),{status:409})
+ assert.equal(writes,4)
+})
+
+test('fresh admitted acquaintance starts the shared voice runner in the final trusted click only',async()=>{
+ const source=await read('components/my-coach-live-dialogue.jsx')
+ const start=source.indexOf('  async function confirmFreshSession(')
+ const end=source.indexOf('  function enterCoachingFromGreeting(',start)
+ assert.ok(start>=0&&end>start)
+ assert.match(source,/onClick=\{event=>void confirmFreshSession\(id,event\.nativeEvent\?\.isTrusted===true\)\}/)
+ const invoke=new Function('freshRecovery','protocolOwnerRef','freshRecoveryAttempt','enterCoachingFromGreeting','setFreshRecovery','flushSync','speechRef',source.slice(start,end)+'\nreturn confirmFreshSession')
+ const cases=[
+  {mode:'start',voice:true},{mode:'restart',voice:true},
+  {mode:'continue',remainingSeconds:0,voice:true},
+  {mode:'continue',remainingSeconds:90,voice:false},
+  {mode:'start',text:true,voice:false},{mode:'start',text:undefined,voice:false},
+  {mode:'start',trusted:false,voice:false},{mode:'start',trusted:1,voice:false},
+  {mode:'invalid',voice:false,skip:true},{mode:'start',owner:'other',voice:false,skip:true},
+  {mode:'start',pending:true,voice:false,skip:true},{mode:'start',status:'training',voice:false,skip:true},
+  {mode:'start',admitted:false,voice:false},{mode:'start',missingRunner:true,voice:true},
+ ]
+ for(const c of cases){
+  const calls=[]
+  const preview={proof:'server-bound-proof',modes:['start','restart','continue'],remainingSeconds:c.remainingSeconds??0,text:Object.hasOwn(c,'text')?c.text:false}
+  const intent={kind:'acquaintance',accountId:'owner',personaId:'mira'}
+  const prepared={native:true,status:c.status??'ready',owner:c.owner??'owner',preview,intent}
+  let entered=false,committed=false
+  const run=invoke(prepared,{current:'owner'},{current:c.pending?{}:null},
+   (actual,options)=>{
+    assert.equal(actual,intent)
+    assert.deepEqual(options,{nativeRecovery:{...preview,mode:c.mode}})
+    calls.push('enter')
+    if(c.admitted===false||entered)return false
+    entered=true
+    return true
+   },value=>{assert.equal(value,null);calls.push('clear')},
+   apply=>{calls.push('flush');apply();committed=true},
+   {current:c.missingRunner?null:{startSession:()=>{assert.equal(committed,true);calls.push('voice')}}})
+  const trusted=Object.hasOwn(c,'trusted')?c.trusted:true
+  const result=run(c.mode,trusted)
+  // Assert before awaiting: no asynchronous gap can consume iOS activation.
+  const expected=c.skip?[]:[...(c.voice||c.admitted===false?['flush']:[]),'enter',...(c.admitted===false?[]:['clear']),...(c.voice&&!c.missingRunner?['voice']:[])]
+  assert.deepEqual(calls,expected,JSON.stringify(c))
+  await result
+  if(c.voice&&!c.missingRunner){
+   await run(c.mode,trusted)
+   assert.equal(calls.filter(call=>call==='voice').length,1)
+  }
+ }
 })

@@ -122,12 +122,15 @@ test('a fresh recap change requires a new preparation before confirmation',()=>{
  assert.equal(direct.requireDirectCoachRecovery(scope,direct.confirmDirectCoachRecovery(scope,challenge,context),context),true)
 })
 
-test('ordinary My Coach start waits for visible preparation and explicit acknowledgment',async()=>{
+test('ordinary My Coach starts a new encounter despite saved drafts and waits for explicit acknowledgment',async()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
- const owner='active-owner',calls=[],trainingResets=[]
- const context={courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,businessRunId:null,clarityDay:null,draftMountedRef:{current:true},
-  freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
+ const owner='active-owner',calls=[],trainingResets=[],dismissals=[]
+ const prior={id:'old-protocol',courseSessionId:'introductory',personaId:'mira'}
+ const context={businessRunId:null,courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,clarityDay:null,draftMountedRef:{current:true},
+  freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:{owner,item:prior},resumeList:{owner,items:[prior]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
+  canResumeWithSelectedCoach:()=>true,restorePrivateDraft:()=>assert.fail('explicit new conversation must not restore an archived draft'),
+  setDraftRecovery:value=>{context.draftRecovery=value;dismissals.push(value)},
   resolveEntry:()=>({scenarioVersion:'course-v5'}),
   setTrainingPreview:value=>trainingResets.push(value),
   setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
@@ -142,9 +145,13 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  assert.equal(context.offerFreshSession('introductory'),false)
  assert.deepEqual(calls,['loading'])
  assert.deepEqual(trainingResets,[null])
+ assert.deepEqual(dismissals,[null])
+ assert.deepEqual(context.resumeList.items,[prior])
  await new Promise(resolve=>setImmediate(resolve))
  assert.deepEqual(calls,['loading','ready'])
  assert.equal(context.freshRecovery.preview.value,'Earlier topic')
+ assert.equal(context.freshRecovery.freshOrdinary,true)
+ context.resumeList.items.push({...prior,id:'newly-listed-old-protocol'})
  await context.confirmFreshSession()
  assert.deepEqual(calls,['loading','ready','confirming','confirmed','entered','closed'])
 })

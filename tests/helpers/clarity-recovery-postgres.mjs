@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {transaction,closeDatabase} from '../../lib/app/database.js'
 import {seal,openSealed} from '../../lib/app/crypto.js'
 import {bindClarityRunTemplates} from '../../lib/app/clarity-protocol-templates.js'
-import {readClarityResumeBindings,clarityRunStorageEnabled,startFirstClarityRun,applyTrustedClarityRunEvent,reserveClarityRunCredential,retireClarityCredential,createPaidClarityRunFromSettledOrder,recoverExpiredClarityRun} from '../../lib/app/clarity-course-runs.js'
+import {readClarityResumeBindings,clarityRunStorageEnabled,clarityRunLiveEnabled,startFirstClarityRun,applyTrustedClarityRunEvent,reserveClarityRunCredential,retireClarityCredential,createPaidClarityRunFromSettledOrder,recoverExpiredClarityRun} from '../../lib/app/clarity-course-runs.js'
 import {createDaybookJournalRepository} from '../../lib/app/daybook-journal.js'
 import {listCoachDrafts,readClarityRunDraft,resumeCoachDraft,saveCoachDraftInTransaction} from '../../lib/app/my-coach-protocol-drafts.js'
 import {coachDraftReceiptMatches,coachDraftRecoveryContext,normalizeMyCoachDraft} from '../../lib/personal-coaching/protocol-draft.mjs'
@@ -24,6 +24,9 @@ import {checkpointConfirmation} from '../../lib/coaching/coach-course-question-b
 // transport observations are synthetic; persistence, decryption, transaction
 // roles, RLS, binding validation and the recovery projection are production code.
 export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
+ const previousRunFlag=process.env.HH_CLARITY_RUNS_ENABLED
+ process.env.HH_CLARITY_RUNS_ENABLED='false'
+ try{
  const config={databaseUrl:url,test:true,encryptionKey:randomBytes(32),encryptionKeyId:'synthetic'}
  const session=id=>({id,claims:{sub:id,session_id:randomUUID()}})
  const first=session(ownerId),second=session(ownerId),other=session(otherOwnerId)
@@ -61,7 +64,8 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
    values($1,$2,1,$3)`,[ownerId,protocolId,encrypted(draft,protocolId,'my_coach.draft')])
  })
  await closeDatabase()
- assert.equal(clarityRunStorageEnabled(),false,'content persistence does not activate trusted transport writes')
+ assert.equal(clarityRunStorageEnabled(),false,'this legacy read-only fixture explicitly disables owner storage mutations')
+ assert.equal(clarityRunLiveEnabled({HH_CLARITY_RUNS_ENABLED:'true'}),false,'owner storage never admits a private transport')
  const protectedState=async()=>Promise.all(['clarity_course_runs','clarity_course_run_sessions','clarity_live_credential_windows','coaching_free_session_days']
   .map(table=>db.query('select to_jsonb(t) as row from app_private.'+table+' t order by to_jsonb(t)::text').then(result=>result.rows)))
  const initialProtectedState=await protectedState()
@@ -320,4 +324,10 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  assert.equal(continuedDayTwo.draft.protocol.turns.at(-1).content,reviewedTurns.at(-1).content)
  await assert.rejects(write(second,2,{...committed,turns:[...reviewedTurns.slice(0,-1),speak('user','Yes')]}),{status:409})
  assert.equal(await readClarityRunDraft(config,other,dayTwo,2),null)
+ const {verifyClarityOwnerRecovery}=await import('./clarity-owner-recovery-postgres.mjs')
+ await verifyClarityOwnerRecovery(db,url,otherOwnerId,ownerId)
+ }finally{
+  if(previousRunFlag===undefined)delete process.env.HH_CLARITY_RUNS_ENABLED
+  else process.env.HH_CLARITY_RUNS_ENABLED=previousRunFlag
+ }
 }

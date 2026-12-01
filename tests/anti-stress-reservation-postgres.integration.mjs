@@ -86,7 +86,7 @@ function pausedReview(reservation) {
     revision: log.revision, rows: log.rows, pendingFieldIds: [] } }
 }
 
-test('Therapy reservations share the owner allowance and resume the reviewed clock and exact published protocol',
+test('Private Therapy preserves its900-second clock and reviewed protocol independently of exhausted Free audio',
   { skip: !connectionString }, async () => {
     const url = new URL(connectionString)
     assert.ok(url.hostname === '127.0.0.1' && url.pathname === '/hh_anti_stress_reservation_test')
@@ -111,6 +111,15 @@ test('Therapy reservations share the owner allowance and resume the reviewed clo
       await db.query(`insert into app.accounts select id,'active','active',case when
         extract(hour from now() at time zone 'UTC') between 6 and 18 then 'UTC' else 'Etc/GMT-12' end
         from unnest($1::uuid[]) as id`, [[owner.id, other.id]])
+      // Actual Free provider usage may be exhausted without affecting a
+      // separately gated private Therapy session or its owned history.
+      await db.query(`insert into app_private.coaching_free_allowance_leases
+        (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
+        select id,$2,$3,(at at time zone timezone)::date,at-interval '1 hour',at-interval '15 minutes',2700,2700
+        from app.accounts cross join (select clock_timestamp() at) tick where id=$1`,[owner.id,randomUUID(),randomUUID()])
+      const freeUsage=async()=>(await db.query('select * from app_private.coaching_free_allowance_leases where account_id=$1 order by operation_id',[owner.id])).rows
+      const freeBefore=await freeUsage()
+      assert.equal((await tx(owner,()=>db.query('select remaining_seconds from app_private.read_coaching_free_allowance()'))).rows[0].remaining_seconds,0)
       const initialTemplate = await tx(owner, () => resolveProtocolTemplate(db, { sessionId }))
       const { templateVersion } = initialTemplate
       const entryInput={runId:null,sessionId,personaId:'mira',locale:'en',templateVersion,storageConsent:true}
@@ -142,9 +151,8 @@ test('Therapy reservations share the owner allowance and resume the reviewed clo
       await assert.rejects(reserve(owner, { firstProtocolIds }), /ANTI_STRESS_CREDENTIAL_BUSY/)
       const { paused, ledger, log } = pausedReview(first)
       const encrypt = (id, field, payload) => seal(payload, { accountId: owner.id, recordId: id, field }, config)
-      // Age the same observed lease in both stores before settling the historical twelve-second segment.
-      await db.query(`update app_private.coaching_free_allowance_leases set started_at=started_at-interval '30 seconds',
-        expires_at=expires_at-interval '30 seconds' where account_id=$1 and operation_id=$2`, [owner.id, first.leaseId])
+      // Age only the independent credential before the historical twelve-second segment.
+      assert.deepEqual(await freeUsage(),freeBefore)
       await db.query('update app_private.clarity_live_credential_windows set reserved_at_ms=reserved_at_ms-30000,possible_expires_at_ms=possible_expires_at_ms-30000 where account_id=$1', [owner.id])
       await tx(owner, async () => {
         await db.query('insert into app_private.anti_stress_runs(account_id,id,revision,payload_ciphertext) values($1,$2,$3,$4)',
@@ -158,7 +166,7 @@ test('Therapy reservations share the owner allowance and resume the reviewed clo
         { leaseId, courseRunId: runId, day: 1, protocolId, sharedAllowance: true }))
       assert.equal(await retire(first.leaseId), true)
       assert.equal(await retire(first.leaseId), true)
-      assert.equal((await db.query('select verified_seconds from app_private.coaching_free_allowance_leases where operation_id=$1', [first.leaseId])).rows[0].verified_seconds, 12)
+      assert.deepEqual(await freeUsage(),freeBefore,'private normal close must not settle Free usage, even with a stale sharedAllowance:true argument')
       const newHead = await tx(owner, async () => {
         await db.query("select set_config('hh.protocol_editor','1',true)")
         const request = { sessionId, expectedHeadRevision: 1, expectedDraftRevision: 0 }
@@ -191,18 +199,15 @@ test('Therapy reservations share the owner allowance and resume the reviewed clo
       assert.equal(resume.run.clock.days[0].elapsedMs, 12000)
       assert.equal(Date.parse(resume.expiresAt) - resume.now, 888000)
       assert.equal(await retire(resume.leaseId), true)
-      // Another program has already used 2550 confirmed seconds on this owner's pinned day.
-      await db.query(`insert into app_private.coaching_free_allowance_leases
-        (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
-        select account_id,$2,$3,calendar_day,started_at-interval '2550 seconds',started_at,2550,2550
-        from app_private.coaching_free_allowance_leases where operation_id=$1`, [first.leaseId, randomUUID(), randomUUID()])
-      const limited = await reserve(owner)
-      assert.equal(limited.dailyAllowanceDeadlineAtMs, limited.allowanceExpiresAtMs)
-      assert.equal(Date.parse(limited.expiresAt), limited.dailyAllowanceDeadlineAtMs)
-      const dbLease = (await db.query('select reserved_seconds from app_private.coaching_free_allowance_leases where operation_id=$1', [limited.leaseId])).rows[0]
-      assert.equal(dbLease.reserved_seconds, 138)
-      assert.equal(limited.reviewRevision, log.revision)
-      assert.equal(limited.run.clock.days[0].elapsedMs, 12000)
+      const nextPrivate = await reserve(owner)
+      assert.equal(nextPrivate.dailyAllowanceDeadlineAtMs,null)
+      assert.equal(nextPrivate.allowanceExpiresAtMs,undefined)
+      assert.equal(Date.parse(nextPrivate.expiresAt)-nextPrivate.now,888000)
+      assert.equal(nextPrivate.reviewRevision,log.revision)
+      assert.equal(nextPrivate.run.clock.days[0].elapsedMs,12000)
+      assert.deepEqual(await freeUsage(),freeBefore,'private resume neither debits nor resets exhausted Free audio')
+      assert.equal((await tx(owner,()=>db.query('select remaining_seconds from app_private.read_coaching_free_allowance()'))).rows[0].remaining_seconds,0)
+
     } finally {
       if(originalMemoryFlag===undefined)delete process.env.HH_CLIENT_MEMORY_ENABLED
       else process.env.HH_CLIENT_MEMORY_ENABLED=originalMemoryFlag

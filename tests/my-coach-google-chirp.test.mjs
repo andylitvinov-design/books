@@ -78,7 +78,7 @@ test('uses only Google token + Chirp REST endpoints and validates returned MP3 b
  assert.equal(calls[1].options.cache,'no-store')
  assert.equal(calls[1].options.redirect,'error')
 })
-test('hard-bounded first-party cost policy and single Play voice introduction',()=>{
+test('legacy Chirp keeps its hard cost boundary while My Coach mounts only admitted Live',()=>{
  assert.ok(GOOGLE_TTS_MONTHLY_UPPER_BOUND<1000000)
  const api=read('app/api/app/my-coach/voice/synthesize/route.js')
  const speech=read('components/my-coach-speech-loop.jsx')
@@ -87,13 +87,13 @@ test('hard-bounded first-party cost policy and single Play voice introduction',(
    'GOOGLE_TTS_GLOBAL_DAILY_LIMIT,86400','raw.provider!==provider',
    'normalizeGoogleChirpInput','synthesizeGoogleChirp','PRIVATE_HEADERS'])
    assert.ok(api.includes(needle),needle)
- for(const needle of ['cloudProvider={privateResumeVoice?null:chosenCloudProvider}',
-   'cloudAvailable={!privateResumeVoice&&chosenCloudAvailable}',
-   'cloudAgreed={!privateResumeVoice&&chosenCloudAgreed}',
-   'introduction={introduction}','onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}',
-   'authorizeSpeech={sessionSpeechAuthorization}',
-   'startCoachingMp3Playback','voiceProviderDetails','Google Chirp'])
-   assert.ok(ui.includes(needle),needle)
+ for(const needle of ['liveVoiceSelected&&liveVoiceReady?<MyCoachGeminiLive',
+   'enabled={liveVoiceReady}','onPrivateGreeting={capturePrivateLiveSalutation}',
+   'privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation:\'\'}',
+   'data-coach-free-live-unavailable','voiceProviderDetails'])
+    assert.ok(ui.includes(needle),needle)
+ assert.equal((ui.match(/<MyCoachGeminiLive\b/g)||[]).length,1)
+ assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|import MyCoachSpeechLoop|authorizeSpeech=\{sessionSpeechAuthorization\}/)
  for(const needle of ['cloudControllerRef.current?.abort()','cloudPlayerRef.current?.cancel()',
    "voiceProvider==='google_chirp3_hd'","silence();changePhase('idle')",
    'sessionStartRef.current?.()'])
@@ -111,16 +111,19 @@ test('hard-bounded first-party cost policy and single Play voice introduction',(
  assert.ok(speech.includes('coachSessionOpeningAudioPath(personaId,lang,openingScope)'))
  assert.ok(!speech.includes('speakOnDevice()'))
 })
-test('one explicit Play gesture authorizes the configured natural voice, not a checkbox',()=>{
+test('the explicit Live Play keeps visible consent and static greeting accessibility without mounting legacy TTS',()=>{
  const ui=read('components/my-coach-live-dialogue.jsx')
  const voice=read('components/my-coach-speech-loop.jsx')
  assert.ok(ui.includes('const [cloudAgreed,setCloudAgreed]=useState(false)'))
- assert.ok(ui.includes('introduction={introduction}'))
- assert.ok(ui.includes('onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}'))
- assert.ok(ui.includes('authorizeSpeech={sessionSpeechAuthorization}'))
+ const native=read('components/my-coach-gemini-live.jsx')
+ assert.ok(ui.includes('data-gemini-live-free-consent data-consent-on-play'))
+ assert.ok(ui.includes("data-live-consented={geminiLiveConsent?'true':'false'}"))
+ assert.match(ui,/onSessionStart=\{\(\)=>\{[\s\S]*?setGeminiLiveConsent\(true\);setSessionClockStarted\(true\);setIntroComplete\(true\)/)
+ assert.match(native,/if\(frame.setupComplete\)\{[\s\S]*?if\(!r.sessionStarted\)\{[\s\S]*?onSessionStart\?\./)
+ assert.ok(native.indexOf('if(!p.enabled||!p.canStart)')<native.indexOf('microphone=navigator.mediaDevices.getUserMedia'))
+ assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|authorizeSpeech=\{sessionSpeechAuthorization\}/)
  assert.ok(ui.includes('voiceProviderDetails'))
- assert.ok(ui.includes('Fish may use the text to train models'))
- assert.ok(ui.includes('Fish может использовать текст для обучения моделей'))
+ assert.ok(ui.includes('data-coach-free-live-unavailable'))
  assert.ok(!ui.includes('checked={cloudAgreed}'))
  assert.ok(!ui.includes('voiceModalNatural'))
  assert.ok(!ui.includes('naturalVoiceRow'))
@@ -132,7 +135,7 @@ test('one explicit Play gesture authorizes the configured natural voice, not a c
  assert.ok(voice.includes('voiceConsent:true,cloudVoiceConsent:true'))
  assert.ok(voice.includes('trainingUseConsent:true'))
  assert.ok(ui.includes('const result=await sendMessage(draft.trim())'))
- assert.ok(ui.includes('replayCoachReply(result.reply)'))
+ assert.ok(ui.includes('onInputInterim={setSpeechPreview}'))
  assert.ok(ui.includes("onClick={()=>replayCoachReply(coachSessionOpeningLine(personaId,conversationLang,'',openingScope),{freshOpening:true,archiveOnly:true})}"))
  assert.doesNotMatch(ui,/new MediaRecorder|localStorage|sessionStorage/)
 })
