@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { BriefcaseBusiness, Star } from "lucide-react";
 import { StandaloneBusinessProgram } from "@/components/app/profile-space-dashboard";
 import { ShamanicaBusinessContent } from "@/components/shamanica-business-content";
+import { archivedTestimonialPosterFor, testimonialVideos } from "@/components/personal-testimonials";
+import { SiteVideoPlayer } from "@/components/site-video-player";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { SupportBrandBar } from "@/components/services-assist-quiz";
 import supportStyles from "@/components/services-assist-quiz.module.css";
@@ -16,6 +18,26 @@ const copy = {
   ru: { title: "Поддержка бизнеса", consulting: "Консалтинг", extra: "Доп. поддержка", extraLead: "Дополнительные инструменты и форматы поддержки вашего бизнеса." },
   es: { title: "Apoyo empresarial", consulting: "Consultoría", extra: "Apoyo adicional", extraLead: "Herramientas adicionales y apoyo práctico para tu negocio." },
 } as const;
+const reviewCopy = {
+  en: { title: "Video testimonials", audio: "Original English audio", note: "Individual experiences of working together; results vary." },
+  ru: { title: "Видеоотзывы", audio: "Оригинальный звук на русском", note: "Личный опыт клиентов. Индивидуальные результаты могут отличаться." },
+  es: { title: "Testimonios en vídeo", audio: "Audio original en inglés · títulos en español", note: "Experiencias individuales de trabajo. Los resultados pueden variar." },
+} as const;
+
+function BusinessVideoTestimonials({ locale }: { locale: PublicLocale }) {
+  const t = reviewCopy[locale];
+  return <section className={styles.reviews} data-business-testimonials aria-labelledby="business-testimonials-title">
+    <h2 id="business-testimonials-title">{t.title}</h2>
+    <p className={styles.reviewAudio}>{t.audio}</p>
+    <div className={styles.reviewGrid}>
+      {testimonialVideos[locale].map(video => <div key={video.id} className={styles.reviewCard} data-business-testimonial={video.id} data-audio-language={video.language}>
+        <SiteVideoPlayer video={{ youtubeId: video.id, language: video.language, title: video.title }} locale={locale} compact fallbackPoster={archivedTestimonialPosterFor(video.id)} />
+      </div>)}
+    </div>
+    <p className={styles.reviewNote}>{t.note}</p>
+  </section>;
+}
+
 type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<{ tab?: string | string[] }> };
 function isLocale(value: string): value is PublicLocale { return value === "en" || value === "ru" || value === "es"; }
 export function generateStaticParams() { return publicLocales.map(locale => ({ locale })); }
@@ -44,7 +66,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
       {extra ? <section data-business-extra-support aria-label={t.extra}>
         <header className={styles.extraHero}><h1>{t.extra}</h1><p>{t.extraLead}</p></header>
         <ShamanicaBusinessContent locale={locale} />
-      </section> : <StandaloneBusinessProgram locale={locale} />}
+      </section> : <><StandaloneBusinessProgram locale={locale} /><BusinessVideoTestimonials locale={locale} /></>}
       </div>
     </div>
   </main>;
