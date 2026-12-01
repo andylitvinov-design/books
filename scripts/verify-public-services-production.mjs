@@ -249,6 +249,31 @@ try {
         const result = advice.locator('[data-ideas-result="dao"]');
         await expect(question).toBeVisible();
         await expect(result).toHaveCount(0);
+        const nav = page.locator("[data-shamanic-main-navigation]");
+        await expect(nav.locator("a")).toHaveCount(8);
+        for (const width of [320, 354, 390, 430]) {
+          await page.setViewportSize({width, height:844});
+          await assertViewport(page, path + "/landing-" + width);
+          const layout = await nav.evaluate(node => {
+            const panel = document.querySelector("[data-taoist-advice]");
+            const links = [...node.querySelectorAll("a")];
+            return { navBottom:node.getBoundingClientRect().bottom, panelTop:panel.getBoundingClientRect().top,
+              rows:[...node.querySelectorAll("nav")].map(row=>row.querySelectorAll("a").length),
+              clipped:links.some(link=>link.scrollWidth>link.clientWidth+1 || link.querySelector("strong").scrollWidth>link.querySelector("strong").clientWidth+1) };
+          });
+          assert.deepEqual(layout.rows,[4,4]);
+          assert.ok(layout.navBottom<=layout.panelTop+1,"Taoist tabs must be above the reading panel");
+          assert.equal(layout.clipped,false,"Taoist navigation text must not clip at "+width);
+          if (width===390) await page.screenshot({path:output+"/shamanica-guidance-landing-"+locale+"-390.png"});
+        }
+        await page.setViewportSize({width:390,height:844});
+        const more = advice.locator('button[aria-controls="tao-more-questions"]');
+        await more.click();
+        await expect(advice.locator("#tao-more-questions button")).toHaveCount(3);
+        await advice.locator("#tao-more-questions button").first().click();
+        await expect(question).toHaveValue(/\S/);
+        await more.click();
+        await expect(advice.locator("#tao-more-questions")).toBeHidden();
         await question.fill(questions[locale]);
         await advice.locator('form button[type="submit"]').click();
         await expect(result).toBeVisible();

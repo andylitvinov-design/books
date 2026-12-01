@@ -50,7 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ShamanicServicePage({ params }: Props) {
   const { locale, service, card, title, copy } = await resolvePage(params);
-  if (service === "guidance") return <main lang={locale} className={shell.page} data-shamanica-mobile data-shamanica-audience="self"><div className={shell.container}><ShamanicaHeader locale={locale} service={service}/><IdeasDiscovery locale={locale} variant="taoist-advice"/></div></main>;
+  if (service === "guidance") return <main lang={locale} className={shell.page} data-shamanica-mobile data-shamanica-audience="self" data-taoist-guidance-page><div className={shell.container}><ShamanicaHeader locale={locale} service={service}/><IdeasDiscovery locale={locale} variant="taoist-advice"/></div></main>;
   const t = labels[locale];
   const allOptions = service === "mysteries"
     ? "/" + locale + "/academy/mysteries"

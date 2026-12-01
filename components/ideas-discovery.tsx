@@ -648,6 +648,7 @@ export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLo
     if (!showSuggestedTests) return;
     document.getElementById("ideas-filtered-tests")?.scrollIntoView({ block: "nearest" });
   }, [showSuggestedTests]);
+  const [showTaoQuestions, setShowTaoQuestions] = useState(false);
   const detailRef = useRef<HTMLElement>(null);
   useEffect(() => { if (dedicated && expandedDao) detailRef.current?.focus(); }, [dedicated, expandedDao]);
   const d = {
@@ -655,9 +656,16 @@ export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLo
     ru: { title:"Даосская подсказка ИИ", lead:"Задайте вопрос, вытяните гексаграмму И-Цзин и получите даосскую подсказку.", ask:"Спросить И-Цзин", how:"Как это работает", guidance:"Ваша даосская подсказка", features:["Чтение И-Цзин","Даосский смысл","Практические шаги"], placeholder:"Задайте вопрос И-Цзин…", popular:"Популярные вопросы", examples:["Найти верное направление","Принять мудрое решение","Вернуть внутренний баланс"], full:"Полное толкование", interpretation:"Даосское толкование", back:"К афоризмам", download:"Сохранить ответ", source:"Источник и оригинал", next:"Ваш следующий шаг", language:"Полное толкование на английском" },
     es: { title:"Consejo taoísta IA", lead:"Haz una pregunta, extrae un hexagrama del I Ching y recibe orientación taoísta.", ask:"Consultar I Ching", how:"Cómo funciona", guidance:"Tu orientación taoísta", features:["Lectura I Ching","Reflexión taoísta","Próximos pasos"], placeholder:"Tu pregunta para el I Ching…", popular:"Preguntas frecuentes", examples:["Encontrar el rumbo","Tomar una decisión sabia","Recuperar el equilibrio"], full:"Ver lectura completa", interpretation:"Interpretación taoísta", back:"Volver a los aforismos", download:"Guardar lectura", source:"Fuente y original", next:"Tu próximo paso", language:"Lectura completa en inglés" },
   }[locale];
+  const moreTaoQuestions = {
+    en: { all: "See All", less: "Show less", items: ["Understand my relationships", "Find energy for a new beginning", "Take the next step in my work"] },
+    ru: { all: "Все", less: "Скрыть", items: ["Понять мои отношения", "Найти силы для нового начала", "Сделать следующий шаг в работе"] },
+    es: { all: "Ver todas", less: "Ocultar", items: ["Comprender mis relaciones", "Encontrar energía para un nuevo comienzo", "Dar el siguiente paso en mi trabajo"] },
+  }[locale];
   if (dedicated) {
+    const hexIcon = <span className={tao.hexIcon} aria-hidden="true">{Array.from({length:6},(_,i)=><i key={i}/>)}</span>;
+    const selectExample = (example: string) => { setQuestion(example); setError(false); setAttachmentError(false); textareaRef.current?.focus(); };
     function resetReading() {
-      setExpandedDao(false); setResult(null); setQuestion(""); setFullDaoReading(null); setDaoReadingError(false);
+      setExpandedDao(false); setResult(null); setQuestion(""); setFullDaoReading(null); setDaoReadingError(false); setShowTaoQuestions(false);
       requestAnimationFrame(() => textareaRef.current?.focus());
     }
     function downloadReading() {
@@ -668,14 +676,14 @@ export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLo
     }
     return <section className={tao.root} data-taoist-advice lang={locale}>
       {!result || !hexagram ? <>
-        <header className={tao.hero}><small>☯ {d.title}</small><h1>{d.title}</h1><p>{d.lead}</p><div className={tao.actions}><button type="submit" form="tao-question" className={tao.gold}>{d.ask} <ArrowRight size={18}/></button><details className={tao.how}><summary>{d.how} <ChevronDown size={16}/></summary><p>{t.daoNote}</p></details></div></header>
+        <header className={tao.hero}><small>{hexIcon} {d.title}</small><h1>{d.title}</h1><p>{d.lead}</p><div className={tao.actions}><button type="submit" form="tao-question" className={tao.gold}>{d.ask} <ArrowRight size={18}/></button><details className={tao.how}><summary>{d.how} <ChevronDown size={16}/></summary><p>{t.daoNote} {t.privacy}</p></details></div></header>
         <h2 className={tao.heading}>{d.guidance}</h2>
-        <div className={tao.features}>{[BookOpen,Flower2,Sprout].map((Icon,i)=><div key={i}><Icon/>{d.features[i]}</div>)}</div>
-        <form id="tao-question" className={tao.form} onSubmit={submitQuestion}><label className={tao.srOnly} htmlFor="tao-question-input">{t.question}</label><textarea id="tao-question-input" ref={textareaRef} rows={2} maxLength={500} required value={question} placeholder={d.placeholder} onChange={e=>{setQuestion(e.target.value);setError(false);setAttachmentError(false)}}/>
+        <div className={tao.features}>{[hexIcon,<span key="yin" className={tao.yinIcon} aria-hidden="true">☯︎</span>,<Sprout key="sprout" aria-hidden="true"/>].map((symbol,i)=><div key={i}>{symbol}<span>{d.features[i]}</span></div>)}</div>
+        <form id="tao-question" className={tao.form} onSubmit={submitQuestion}><label className={tao.srOnly} htmlFor="tao-question-input">{t.question}</label><Sparkles className={tao.questionSparkle} aria-hidden="true"/><textarea id="tao-question-input" ref={textareaRef} rows={1} maxLength={500} required value={question} placeholder={d.placeholder} onChange={e=>{setQuestion(e.target.value);setError(false);setAttachmentError(false)}}/>
           <input ref={fileInputRef} type="file" accept=".txt,.md,text/plain,text/markdown" hidden onChange={async e=>{const file=e.target.files?.[0]; e.target.value=""; if(!file)return; if(file.size>16384 || !/\.(txt|md)$/i.test(file.name)){setAttachmentError(true);return;} try{setQuestion((await file.text()).slice(0,500));setAttachmentError(false);}catch{setAttachmentError(true);}}}/>
           <button type="button" className={tao.attach} aria-label={t.attach} onClick={()=>fileInputRef.current?.click()}><Paperclip/></button><button type="submit" className={tao.circle} aria-label={d.ask}><ArrowRight/></button></form>
         {error || attachmentError ? <p role="alert">{attachmentError ? t.attachError : t.error}</p> : null}
-        <h2 className={tao.heading}>{d.popular}</h2><div className={tao.examples}>{d.examples.map((example,i)=><button key={example} type="button" data-example={i} onClick={()=>{setQuestion(example);textareaRef.current?.focus();}}>{example}</button>)}</div><p className={tao.note}>{t.privacy} {t.daoNote}</p>
+        <div className={tao.popularHeader}><h2 className={tao.heading}>{hexIcon}{d.popular}</h2><button type="button" className={tao.seeAll} aria-expanded={showTaoQuestions} aria-controls="tao-more-questions" onClick={()=>setShowTaoQuestions(v=>!v)}>{showTaoQuestions ? moreTaoQuestions.less : moreTaoQuestions.all}<ArrowRight size={15} aria-hidden="true"/></button></div><div className={tao.examples}>{d.examples.map((example,i)=>{const Icon=[Compass,BookOpen,Flower2][i];return <button key={example} type="button" data-example={i} onClick={()=>selectExample(example)}><Icon aria-hidden="true"/><span>{example}</span></button>})}</div><div id="tao-more-questions" hidden={!showTaoQuestions}>{showTaoQuestions && <div className={tao.moreQuestions}>{moreTaoQuestions.items.map(example=><button type="button" key={example} onClick={()=>selectExample(example)}>{example}</button>)}</div>}</div><details className={tao.privacy}><summary>{t.privacyShort}</summary><p className={tao.note}>{t.privacy} {t.daoNote}</p></details>
       </> : <div data-ideas-result="dao" data-question-language={answerLocale} lang={answerLocale}>
         <header className={tao.resultHero}><button type="button" className={tao.back} onClick={expandedDao ? ()=>setExpandedDao(false) : resetReading}>← {expandedDao ? d.back : d.title}</button><h1>{d.guidance}</h1></header>
         {!expandedDao ? <>
