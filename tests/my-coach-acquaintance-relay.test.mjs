@@ -57,6 +57,7 @@ test('one native connection forwards PCM and streams Google audio while persisti
  f.provider.receive({serverContent:{turnComplete:true}});await settle()
  assert.equal(f.turns[0].input,'I moved to a quieter apartment.')
  assert.equal(f.turns[0].output,'What feels different there?')
+ assert.deepEqual(f.client.sent.at(-1),{type:'hh_acquaintance_committed',encounterId,revision:1})
  assert.equal(Object.hasOwn(f.turns[0],'audio'),false)
  await f.relay.close()
  assert.deepEqual(f.ends,[])

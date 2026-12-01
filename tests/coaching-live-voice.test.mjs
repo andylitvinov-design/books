@@ -227,7 +227,7 @@ test('selected persona opens immersive My Coach session with real avatar, stages
   for(const token of ['data-my-coach-immersive-session','sessionHero','sessionPortrait','sessionAvatar',
     'CoachingAvatar locale={lang}','sessionProgressSegments','conversationPanel','quickGoalCard',
     'sessionBottomNav','goalRow','onVoiceStateChange={handleVoiceStateChange}']) assert.ok(ui.includes(token),token)
-  for(const token of ['data-coach-stage-index={visibleProgressStep}','replayCoachReply(result.reply)',
+  for(const token of ['data-coach-stage-index={acquaintanceProgress?acquaintanceStageIndex:visibleProgressStep}','replayCoachReply(result.reply)',
     'onClick={()=>chooseTopic(id)}','composerRef.current?.focus()',
     'progressValid?lastRecordedProgress.index:provisionalIndex',
     'coachingBrainSafety(input)||coachingBrainBoundary(input)']) assert.ok(ui.includes(token),token)
