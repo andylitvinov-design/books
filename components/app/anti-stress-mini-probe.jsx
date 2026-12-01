@@ -15,10 +15,14 @@ export default function AntiStressMiniProbe({accountId}){
   const controller=new AbortController();attempt.current=controller
   setStage(0);setStatus('running')
   let audioContext,player,reader
+  let playingStage,groundEndedAt
   try{
    const Audio=window.AudioContext||window.webkitAudioContext
    audioContext=new Audio();await audioContext.resume()
-   player=new GeminiLivePcmPlayer(audioContext,{onError:()=>{setStatus('error');controller.abort()}})
+   player=new GeminiLivePcmPlayer(audioContext,{
+    onEnd:()=>{if(playingStage==='ground')groundEndedAt=audioContext.currentTime},
+    onError:()=>{setStatus('error');controller.abort()}
+   })
    const response=await fetch('/api/app/my-coach/anti-stress-mini/probe',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json','X-HH-Account-ID':accountId},body:JSON.stringify({locale,personaId}),signal:controller.signal})
    if(!response.ok||!response.body)throw Error('unavailable')
@@ -33,13 +37,20 @@ export default function AntiStressMiniProbe({accountId}){
     const lines=pending.split('\n');pending=lines.pop()
     for(const line of lines){
      const packet=JSON.parse(line)
-     if(packet.type==='complete'&&packet.stageCount===stages.length&&index===stages.length){complete=true;continue}
+     if(!complete&&packet.type==='complete'&&packet.stageCount===stages.length&&index===stages.length){complete=true;continue}
      if(complete||packet.type!=='stage'||packet.stageId!==stages[index]?.id||packet.audio?.mimeType!=='audio/pcm;rate=24000'||
-        typeof packet.audio.data!=='string'||!player.append(packet.audio.data))throw Error('unverified response')
+        typeof packet.audio.data!=='string'||player.playing)throw Error('unverified response')
+     // A proxy may buffer the stream. Enforce quiet time on the actual audio
+     // output clock too, so a burst of six queued clips cannot pass the demo.
+     if(packet.stageId==='integration'&&(groundEndedAt===undefined||audioContext.currentTime-groundEndedAt<6)){
+      throw Error('grounding pause incomplete')
+     }
+     playingStage=packet.stageId
+     if(!player.append(packet.audio.data))throw Error('audio unavailable')
      setStage(++index)
     }
    }
-   if(!complete||pending.trim())throw Error('incomplete response')
+   if(!complete||pending.trim()||player.playing)throw Error('incomplete response')
    if(!controller.signal.aborted)setStatus('done')
   }catch{
    if(!controller.signal.aborted)setStatus('error')

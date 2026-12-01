@@ -33,7 +33,7 @@ test('native duplex sends only the bundled synthetic PCM and verifies final inpu
         receive({serverContent:{turnComplete:true,outputTranscription:{text:JSON.parse(question)},modelTurn:{parts:[{
           inlineData:{mimeType:'audio/pcm;rate=24000',data:Buffer.alloc(6000,51).toString('base64')},
         }]}}})
-        receive({serverContent:{inputTranscription:{text:'Solo prueba.'}}})
+        receive({serverContent:{inputTranscription:{text:'Sí, probemos con la silla.'}}})
       }
     }
     queueMicrotask(()=>socket.emit('open'))
@@ -58,7 +58,8 @@ test('Mini cannot mint a standard browser Free Live session even with all client
   /GEMINI_LIVE_REQUEST_INVALID/)
 })
 
-function harness({parent = project + '/locations/global', billingEnabled = false, billingAccountName = '', onConnect, handles = true} = {}) {
+function harness({parent = project + '/locations/global', billingEnabled = false, billingAccountName = '', onConnect, handles = true,
+  fixtureTranscript = 'Sí, probemos con la silla.'} = {}) {
   const calls = []
   let connection = 0
   const connectGemini = (url, options) => {
@@ -67,18 +68,28 @@ function harness({parent = project + '/locations/global', billingEnabled = false
     assert.match(url, /^wss:\/\/generativelanguage\.googleapis\.com\//)
     assert.equal(options.headers['x-goog-api-key'], key)
     const socket = new EventEmitter()
+    let words
+    const receive = frame => queueMicrotask(() => socket.emit('message', JSON.stringify(frame)))
     socket.terminate = () => {}
     socket.send = body => {
       const frame = JSON.parse(body)
       onConnect?.(frame)
       if (frame.setup) queueMicrotask(() => socket.emit('message', JSON.stringify({setupComplete: {}})))
       if (frame.clientContent) {
-        const words = JSON.parse(frame.clientContent.turns[0].parts.at(-1).text.split('Exact server-issued line to speak: ')[1])
+        const instruction = frame.clientContent.turns[0].parts.at(-1).text
+        if (instruction.includes('Exact test coach line: ')) {
+          words = JSON.parse(instruction.split('Exact test coach line: ')[1].split('. Only the actual human')[0])
+          return
+        }
+        words = JSON.parse(instruction.split('Exact server-issued line to speak: ')[1])
+      }
+      if (frame.clientContent || frame.realtimeInput?.activityEnd) {
         const pcm = Buffer.alloc(4800, 13).toString('base64')
         queueMicrotask(() => socket.emit('message', JSON.stringify({serverContent: {
           outputTranscription: {text: words}, turnComplete: true,
           modelTurn: {parts: [{inlineData: {mimeType: 'audio/pcm;rate=24000', data: pcm}}]},
         }})))
+        if (frame.realtimeInput?.activityEnd) receive({serverContent:{inputTranscription:{text:fixtureTranscript,finished:true}}})
         if (handles) queueMicrotask(() => socket.emit('message', JSON.stringify({sessionResumptionUpdate: {
           resumable: true, newHandle: 'synthetic-handle-' + sequence,
         }})))
@@ -158,18 +169,51 @@ test('a failed provider handshake makes one connection and never retries or choo
 
 test('all six synthetic stages retain the first deadline and resume the preceding provider session', async () => {
   const frames = []
-  const {options, calls} = harness({onConnect: frame => { if (frame.setup) frames.push(frame.setup) }})
+  const {options, calls} = harness({onConnect: frame => frames.push(frame)})
   let now = 4000
   const {country, locale, personaId} = selection
   const session = {country, locale, personaId}
   const result = await runAntiStressMiniSyntheticSession(session, {...options, now: () => now, wait: async ms => { now += ms }})
   assert.deepEqual(result.stages.map(stage => stage.stageId), ['contact', 'state', 'need', 'resource', 'ground', 'integration'])
   assert.deepEqual(result.stages.map(stage => stage.remainingMs), [180000, 160000, 135000, 110000, 75000, 30000])
+  assert.equal(result.stages.at(-1).scheduledGroundQuietMs, 44900)
   assert.equal(result.startedAt, 4000)
   assert.equal(result.deadlineAt, 184000)
   assert.equal(result.endedAt, result.deadlineAt)
-  assert.deepEqual(frames.map(frame => frame.sessionResumption), [{}, ...[1,2,3,4,5].map(i => ({handle: 'synthetic-handle-' + i}))])
+  const setups = frames.filter(frame => frame.setup).map(frame => frame.setup)
+  assert.deepEqual(setups.map(setup => setup.sessionResumption), [{}, ...[1,2,3,4,5].map(i => ({handle: 'synthetic-handle-' + i}))])
+  const inputAudio = frames.flatMap(frame => frame.realtimeInput?.audio ? [frame.realtimeInput.audio] : [])
+  assert.ok(inputAudio.length > 0)
+  assert.ok(inputAudio.every(audio => audio.mimeType === 'audio/pcm;rate=16000'))
+  assert.equal(result.stages[0].inputPcmBytes, inputAudio.reduce((size, audio) => size + Buffer.from(audio.data, 'base64').length, 0))
+  assert.deepEqual(result.stages.filter(stage => stage.inputTranscriptionVerified).map(stage => stage.stageId), ['contact'])
   assert.equal(calls.filter(call => call === 'cloudbilling.googleapis.com').length, 6)
+})
+
+test('a wrong final fixture transcript stops the full session before the next stage', async () => {
+  const {options, calls} = harness({fixtureTranscript:'Unrelated words.'})
+  let now = 4000
+  const {country, locale, personaId} = selection
+  await assert.rejects(runAntiStressMiniSyntheticSession({country, locale, personaId}, {
+    ...options, now: () => now, wait: async ms => {now += ms},
+    onStage: () => assert.fail('unverified audio released')
+  }), /GEMINI_LIVE_UNAVAILABLE/)
+  assert.equal(calls.filter(call => call === 'websocket').length, 1)
+})
+
+test('a late grounding cue cannot certify a demo with insufficient quiet time', async () => {
+  const {options} = harness()
+  const {country, locale, personaId} = selection
+  let now = 0
+  const released = []
+  await assert.rejects(runAntiStressMiniSyntheticSession({country, locale, personaId}, {
+    ...options, now: () => now, wait: async ms => {
+      now += ms
+      if (now === 105000) now = 146000
+    },
+    onStage: ({stageId}) => released.push(stageId)
+  }), /MINI_FREE_TRIAL_EXPIRED/)
+  assert.deepEqual(released, ['contact', 'state', 'need', 'resource', 'ground'])
 })
 
 test('a delayed reconnect after the first deadline cannot open another socket', async () => {
