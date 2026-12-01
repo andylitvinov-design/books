@@ -161,7 +161,7 @@ test('mobile My Coach hero displays a still/MP4 scene with no CSS lip or eye dis
   assert.ok(ui.includes('data-voice-phase={trainingEntry?motionPhase:voiceState.phase}'))
   assert.ok(ui.includes("const motionPhase=trainingEntry?(trainingView?.busy===true?(trainingView.playbackPhase==='speaking'?'speaking':'thinking'):'idle'):"))
   assert.ok(ui.includes('data-session-visual-v2'))
-  assert.ok(ui.includes('<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} />'))
+  assert.ok(ui.includes('<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={trainingEntry?null:emotionRelease} />'))
   assert.match(hero,/sessionPortrait\[data-persona\]::after\{display:none!important;content:none!important/)
   assert.doesNotMatch(hero,/hh-hero-mouth-speaking|--hh-hero-mouth-image|--hh-portrait-mouth-scale/)
   assert.ok(media.includes("data-coach-motion-scene={visualScene}"))
