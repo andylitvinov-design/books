@@ -640,7 +640,11 @@ try{
  await page.locator('[data-business-tab="consulting"]').click();
  await expect(page.locator("[data-profile-business]")).toBeVisible();
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
- assert.deepEqual(await page.locator("[data-goal-profile-tab]").evaluateAll(nodes=>nodes.map(node=>node.dataset.goalProfileTab)),["clarity","goals"]);
+ assert.deepEqual(await page.locator("[data-goal-profile-tab]").evaluateAll(nodes=>nodes.map(node=>node.dataset.goalProfileTab)),["clarity","goals","business"]);
+ await expect(page.locator("[data-goal-profile-tab] strong")).toHaveText(["Экспресс","Моя цель","Помощь"]);
+ await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
+ await page.locator('[data-goal-profile-tab="business"]').click();
+ await expect(page.locator("[data-profile-business]")).toBeVisible();
  await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
  await page.locator('[data-unified-dock-item="profile"]').click();
@@ -652,7 +656,7 @@ try{
  await page.waitForURL(/\/ru\/holistic-support\/mandala\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="profile"]')).toHaveAttribute("aria-current","page");
  assert.equal(await page.locator('dialog[data-profile-auth-dialog]:visible').count(),0);
- results.push({journey:"MyTube → Business two tabs → Support two tabs → legacy Reiki → Profile → MyVideo",passed:true});
+ results.push({journey:"MyTube → Business two tabs → Support three tabs → legacy Reiki → Profile → MyVideo",passed:true});
  await page.locator("[data-hh-unified-dock]").waitFor({state:"visible"});
  const videoHeader=page.locator("[data-video-hypno-scroll-start]");
  await videoHeader.waitFor({state:"visible",timeout:45000});
