@@ -24,7 +24,7 @@ const MEDIA_ROOT='/images/holistic-house/my-coach-motion/'
 // Samir's third, no-speech MP4 is owner-approved, not the rejected talking clip.
 
 // Decorative silent video. Never synthesizes facial movement or reads audio.
-export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,emotionRelease=null,presentationLoop=false}){
+export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,emotionRelease=null,presentationLoop=false,pilotActivated=true}){
   const containerRef=useRef(null)
   const videoRef=useRef(null)
   const [motionAllowed,setMotionAllowed]=useState(false)
@@ -185,7 +185,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     <img src={poster} className={styles.poster} alt="" draggable={false} loading={context==='hero'||context==='greeting'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':undefined}
       onError={poster===preferredPoster?()=>setMissingPoster(preferredPoster):undefined} />
     {presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
-        openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
+        openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} pilotActivated={pilotActivated} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie
       ? <SamirMotionVideos take={samirTake} cycle={!neutralOnly&&(state==='idle'||state==='greeting')} onReady={setVideoReady} />
       : <video key={src} ref={videoRef} className={styles.video}
           src={src} poster={poster} muted loop playsInline autoPlay preload="metadata"
