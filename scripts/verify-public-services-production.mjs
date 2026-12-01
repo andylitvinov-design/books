@@ -159,7 +159,7 @@ try {
     const landing = "/" + locale + "/shamanica";
     const shelves = page.locator("[data-shamanica-cabinet-shelves]");
     const slides = [
-      ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, "/" + locale + "/holistic-support#dao-guidance", "#dao-guidance"],
+      ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, landing + "/guidance", "[data-taoist-advice]"],
       ["homeopath-advice", { en: "AI Homeopath Advice", ru: "ИИ-советник по гомеопатии", es: "Orientación homeopática con IA" }, landing + "/remedies", "textarea[data-shamanic-question]"],
       ["live-reading", { en: "Live Reading", ru: "Личное чтение с мастером", es: "Lectura en vivo" }, "/" + locale + "/services/spiritual-reading#spiritual-tao", "#spiritual-tao"],
       ["shamanic-artifacts", { en: "Shamanic Artifacts", ru: "Шаманские артефакты", es: "Artefactos chamánicos" }, landing + "/results?category=artifacts", '[data-shamanica-category-offers="artifacts"] [data-support-uniform-card]'],
@@ -243,6 +243,45 @@ try {
       await expect(card).toBeVisible();
       await card.click();
       await expect(page).toHaveURL(origin + path);
+      if (service === "guidance") {
+        const advice = page.locator("[data-taoist-advice]");
+        const question = advice.locator("textarea");
+        const result = advice.locator('[data-ideas-result="dao"]');
+        await expect(question).toBeVisible();
+        await expect(result).toHaveCount(0);
+        await question.fill(questions[locale]);
+        await advice.locator('form button[type="submit"]').click();
+        await expect(result).toBeVisible();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        for (const aphorism of await result.locator("[data-ideas-aphorism-id]").all()) {
+          await expect(aphorism.locator("p").first()).toContainText(/\S/);
+        }
+        await expect(result.locator("[data-ideas-dao] h2")).toContainText(/\d+/);
+        await assertViewport(page, path + "/result");
+        if (locale === "ru") await page.screenshot({path: output + "/shamanica-guidance-result-ru-390.png"});
+        await result.locator("[data-ideas-dao] button").click();
+        const detailed = result.locator('[data-ideas-dao-expanded="true"]');
+        await expect(detailed).toBeVisible();
+        await expect(detailed.locator("[data-ideas-dao-meaning] article")).toHaveCount(3);
+        await expect(detailed.locator("[data-ideas-dao-reading] h3")).toBeVisible();
+        await expect(detailed.locator("[data-ideas-dao-reading] p").first()).toContainText(/\S/);
+        await assertViewport(page, path + "/reading");
+        if (locale === "ru") await page.screenshot({path: output + "/shamanica-guidance-reading-ru-390.png"});
+        await result.locator("header button").click();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        await result.locator("header button").click();
+        await expect(question).toHaveValue("");
+        await expect(result).toHaveCount(0);
+        await advice.locator("[data-example]").first().click();
+        await expect(question).toHaveValue(/\S/);
+        await expect(question).not.toHaveValue(questions[locale]);
+        await advice.locator('form button[type="submit"]').click();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        await page.goBack({waitUntil:"domcontentloaded"});
+        await expect(page).toHaveURL(origin + landing);
+        await expect(card).toBeVisible();
+        continue;
+      }
       const question = page.locator("textarea[data-shamanic-question]");
       const form = page.locator("form").filter({has:question});
       const submit = form.locator('button[type="submit"]');

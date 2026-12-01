@@ -24,10 +24,10 @@ const labels = {
   es: { main: "Inicio de Academia y programas Reiki", services: "Servicios Reiki" },
 };
 
-export function ShamanicMainNavigation({ locale }: { locale: PublicLocale }) {
+export function ShamanicMainNavigation({ locale, advice = false }: { locale: PublicLocale; advice?: boolean }) {
   return <div className={styles.mainNavigation} data-shamanic-main-navigation>
     <nav className={reikiStyles.tabs + " " + styles.mainProgramRow} aria-label={labels[locale].main}>
-      <Link href={"/" + locale + "/shamanica"} prefetch={false} aria-current="page" data-shamanic-main-tab="main">
+      <Link href={"/" + locale + "/shamanica"} prefetch={false} aria-current={advice ? undefined : "page"} data-shamanic-main-tab="main">
         <Sun aria-hidden="true" /><strong>Main</strong>
       </Link>
       {programs.map(({ id, label, Icon }) => <Link key={id} href={reikiProgramHref(locale, id)} prefetch={false} data-shamanic-main-tab={id}>
@@ -35,8 +35,8 @@ export function ShamanicMainNavigation({ locale }: { locale: PublicLocale }) {
       </Link>)}
     </nav>
     <nav className={reikiStyles.tabs} aria-label={labels[locale].services}>
-      {services.map(({ id, label, Icon }) => <Link key={id} href={reikiSectionHref(locale, "free", id)} prefetch={false} data-shamanic-main-tab={id}>
-        <Icon aria-hidden="true" /><strong>{label}</strong>
+      {services.map(({ id, label, Icon }) => <Link key={id} href={reikiSectionHref(locale, "free", id)} prefetch={false} aria-current={advice && id === "ai-advice" ? "page" : undefined} data-shamanic-main-tab={id}>
+        <Icon aria-hidden="true" /><strong>{id === "ai-advice" && advice ? "AI Taoist Advice" : label}</strong>
       </Link>)}
     </nav>
   </div>;

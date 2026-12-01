@@ -1276,7 +1276,7 @@ try{
  await expect(mainNav.locator('[data-shamanic-main-tab="main"]')).toHaveAttribute('aria-current','page');
  const reikiBase='/ru/academy/principles-of-energywork';
  for(const [id,suffix] of [['free',''],['master','?program=master'],['pro','?program=pro'],['ai-advice','?section=ai-advice'],['readings','?section=readings'],['rituals','?section=rituals'],['artifacts','?section=artifacts']]){
-   await expect(mainNav.locator('[data-shamanic-main-tab="'+id+'"]')).toHaveAttribute('href',reikiBase+suffix);
+   await expect(mainNav.locator('[data-shamanic-main-tab="'+id+'"]')).toHaveAttribute('href',id === "ai-advice" ? "/ru/shamanica/guidance" : reikiBase+suffix);
  }
  await mainNav.locator('[data-shamanic-main-tab="readings"]').click();
  await page.waitForURL(url=>url.pathname===reikiBase&&url.searchParams.get('section')==='readings',{timeout:45000});
@@ -1403,11 +1403,18 @@ try{
  await expect(guidanceEntrance).toHaveAttribute("href","/ru/shamanica/guidance");
  await guidanceEntrance.click();
  await expect(page).toHaveURL(origin+"/ru/shamanica/guidance");
- await expect(page.locator("textarea[data-shamanic-question]")).toBeVisible();
- for(const path of ["/ru/holistic-support#dao-guidance","/ru/services/spiritual-reading#spiritual-tao","/ru/services/spiritual-reading#spiritual-tarot"]){
-   await expect(page.locator('main a[href="'+path+'"]').first()).toBeVisible();
- }
- await page.locator('[data-shamanic-detail="guidance"] a[href="/ru/shamanica"]').click();
+ const tao=page.locator('[data-taoist-advice]');
+ await expect(tao.locator("textarea")).toBeVisible();
+ await expect(page.locator('[data-shamanic-main-tab="ai-advice"]')).toHaveAttribute("aria-current","page");
+ await tao.locator("textarea").fill("Как выбрать направление в работе?");
+ await tao.locator('form button[type="submit"]').click();
+ await expect(tao.locator('[data-ideas-aphorism-id]')).toHaveCount(3);
+ await expect(tao.locator('[data-ideas-dao]')).toBeVisible();
+ await tao.locator('[data-ideas-dao] button').click();
+ await expect(tao.locator('[data-ideas-dao-expanded]')).toBeVisible();
+ await expect(tao.locator('[data-ideas-dao-meaning] article')).toHaveCount(3);
+ await expect(tao.locator('[data-ideas-dao-reading] h3')).toBeVisible();
+ await page.locator('[data-shamanic-main-tab="main"]').click();
  await expect(page).toHaveURL(origin+"/ru/shamanica");
  await expect(guidanceEntrance).toBeVisible();
  await shamanicaHome.locator('[data-shamanica-service="energy"]').click();
