@@ -91,6 +91,7 @@ test('Mira to Max the next day restores the exact prior visit, answer, pending t
  const recovery=coachDraftRecoveryContext(draft,options)
  assert.equal(recovery.previousCoach,'mira')
  assert.equal(recovery.previousMeetingAt,new Date(start+420000).toISOString())
+ assert.equal(recovery.secondsSincePreviousMeeting,86400-420)
  assert.equal(recovery.elapsedSeconds,420)
  assert.equal(recovery.remainingSeconds,780)
  assert.equal(recovery.pendingQuestion,priority.question)
@@ -110,6 +111,7 @@ test('Mira to Max the next day restores the exact prior visit, answer, pending t
  assert.deepEqual(mismatch.confirmed,[])
  assert.equal(mismatch.pendingQuestion,null)
  assert.equal(mismatch.previousMeetingAt,null)
+ assert.equal(mismatch.secondsSincePreviousMeeting,null)
  assert.equal(mismatch.remainingSeconds,null)
  run=advanceClarityRun(run,event(run,1,'begin',nextDay,{seg:51,coachId:'max',decision:'continue'}))
  run=tick(run,1,nextDay,780000,51)
@@ -209,7 +211,7 @@ test('server reads run bindings in the same owner-scoped draft transaction',()=>
  assert.match(store,/requested.get\(id\)!=='clarity_day_'\+day/)
  assert.match(store,/clarityRunResumeMetadata\(run,day,id\)/)
  assert.match(draft,/day&&!binding\?await readClarityCourseClockInTransaction/)
- assert.match(draft,/await readClarityResumeBindings\(db,actor,config,courseItems,\{includeVisits:true\}\)/)
+ assert.match(draft,/await readClarityResumeBindings\(db,actor,config,courseItems,\{includeVisits:true,readOnly:true\}\)/)
 })
 
 test('bound early archive review preserves the draft until a genuine trusted timed end',()=>{

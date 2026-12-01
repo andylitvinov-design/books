@@ -24,15 +24,22 @@ const labels={
   },
 }
 
+/**
+ * @template {string} Mode
+ * @param {{locale: string, choices: {id: Mode, label: string, className?: string}[],
+ *   onChoose: (mode: Mode) => void, facts?: string[], pendingQuestion?: string|null,
+ *   salutation?: string, previousCoachName?: string, previousMeetingAt?: string|null,
+ *   secondsSincePreviousMeeting?: number|null, nextEncounter?: boolean, elapsedSeconds?: number|null, remainingSeconds?: number|null, disabled?: boolean, muted?: boolean}} props
+ */
 export default function CoachRecoveryActions({locale,choices,onChoose,facts,pendingQuestion,salutation,previousCoachName,previousMeetingAt,
-  elapsedSeconds,remainingSeconds,disabled=false,muted=false}){
+  secondsSincePreviousMeeting,nextEncounter=false,elapsedSeconds,remainingSeconds,disabled=false,muted=false}){
   const copy=labels[locale]||labels.en
   const modes=choices.map(({id})=>id)
   const canRead=modes.includes('continue')
   const canRestart=modes.includes('restart')
   const canCommand=canRead||canRestart
   const {context,time,confirmed,review,decision,speech}=privateCoachRecoveryText({locale,salutation,previousCoachName,previousMeetingAt,
-    elapsedSeconds,remainingSeconds,facts,pendingQuestion,canRestart})
+    secondsSincePreviousMeeting,nextEncounter,elapsedSeconds,remainingSeconds,facts,pendingQuestion,canRestart})
   const active=useRef(null)
   const [status,setStatus]=useState('idle')
   const [command,setCommand]=useState('')

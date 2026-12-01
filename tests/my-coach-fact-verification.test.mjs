@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {beginPrivateCoachSalutation,privateCoachRecoveryText} from '../lib/coaching/coach-private-greeting.mjs'
+import {acquaintanceRecoveryChoices,beginPrivateCoachSalutation,privateCoachRecoveryText} from '../lib/coaching/coach-private-greeting.mjs'
 import {coachOpeningProgress,coachSessionOpeningLine,coachSessionNameSalutation,COACH_OPENING_PUBLIC_IDS,coachExplicitNameCorrection,coachNameCorrectionDecision} from '../lib/coaching/coach-opening-protocol.mjs'
 import {coachSessionStateView} from '../lib/coaching/coach-session-state-view.mjs'
 import {coachConfirmedEvidence} from '../lib/coaching/director-evidence.mjs'
@@ -166,6 +166,53 @@ test('the first-party handoff recap uses the previous coach, device calendar, co
  assert.equal(unknown.review,'')
  assert.match(privateCoachRecoveryText({elapsedSeconds:1200,remainingSeconds:0}).time,/0 seconds/u)
  assert.match(privateCoachRecoveryText({elapsedSeconds:425}).time,/recorded duration: 7 minutes 5 seconds/u)
+})
+
+test('S00 distinguishes a new introduction with a retained profile from a resumable encounter',()=>{
+ const labels={
+  en:['Use my saved profile','Start fresh','new introduction'],
+  ru:['Использовать мой профиль','С чистого листа','нового знакомства'],
+  es:['Usar mi perfil guardado','Empezar de cero','nueva presentación'],
+ }
+ for(const [locale,[reuse,fresh,decision]] of Object.entries(labels)){
+  const modes=['continue','restart']
+  const next=acquaintanceRecoveryChoices({modes,remainingSeconds:0},locale)
+  assert.deepEqual(next,{nextEncounter:true,choices:[{id:'continue',label:reuse},{id:'restart',label:fresh}]})
+  const recap=privateCoachRecoveryText({locale,nextEncounter:next.nextEncounter,facts:['Reviewed fact']})
+  assert.ok(recap.decision.includes(decision))
+  assert.ok(recap.speech.includes('Reviewed fact'))
+  assert.equal(recap.time,'')
+  const active=acquaintanceRecoveryChoices({modes,remainingSeconds:65},locale)
+  assert.equal(active.nextEncounter,false)
+  assert.notEqual(active.choices[0].label,reuse)
+  assert.notEqual(privateCoachRecoveryText({locale}).decision,recap.decision)
+  for(const permitted of [['start'],['restart']]){
+   const restricted=acquaintanceRecoveryChoices({modes:permitted,remainingSeconds:0},locale)
+   assert.equal(restricted.nextEncounter,false)
+   assert.deepEqual(restricted.choices.map(row=>row.id),permitted)
+  }
+ }
+})
+
+test('S00 renders the trusted interval since the previous meeting separately from consumed session time',()=>{
+ const previousMeetingAt='2026-11-29T02:15:00.000Z'
+ for(const locale of ['en','ru','es']){
+  for(const [seconds,amount,unit] of [[0,0,'second'],[120,2,'minute'],[86399,23,'hour'],[86400,1,'day']]){
+   const recap=privateCoachRecoveryText({locale,previousMeetingAt,secondsSincePreviousMeeting:seconds,
+    elapsedSeconds:420,remainingSeconds:780})
+   const interval=new Intl.RelativeTimeFormat(locale).format(-amount,unit)
+   assert.ok(recap.context.includes(interval))
+   assert.ok(recap.speech.includes(interval))
+   assert.ok(recap.time.includes('13'))
+  }
+  const dateOnly=new Intl.DateTimeFormat(locale,{dateStyle:'long'}).format(new Date(previousMeetingAt))
+  for(const bad of [null,-1,NaN]){
+   const recap=privateCoachRecoveryText({locale,previousMeetingAt,secondsSincePreviousMeeting:bad})
+   assert.ok(recap.context.includes(dateOnly))
+   assert.ok(!recap.context.includes('('))
+  }
+  assert.equal(privateCoachRecoveryText({locale,secondsSincePreviousMeeting:86400}).context,'')
+ }
 })
 
 test('S00 accepts only an explicit available command in the current language',async()=>{

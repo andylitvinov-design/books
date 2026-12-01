@@ -152,6 +152,28 @@ test('upgrade preserves same-origin auth and shared provider quota; direct token
 })
 
 
+test('shared Vercel deadline shortens the authenticated relay segment and an upgrade failure is private',async()=>{
+ const route=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
+ const run=new Function('Date','getDeadline','prepareClarityLiveUpgrade','getAppConfig','experimental_upgradeWebSocket','AppError','NextResponse','PRIVATE_HEADERS',
+  route.slice(route.indexOf('export const maxDuration')).replaceAll('export ','')+'\nreturn GET')
+ const now=2_000_000
+ const headers={'Cache-Control':'private, no-store'}
+ for(const [platformDuration,expected] of [[undefined,770000],[300000,270000],[900000,770000],[20000,-10000]]){
+  let deadline=null,upgrades=0
+  class SafeAppError extends Error{}
+  const GET=run({now:()=>now},()=>platformDuration===undefined?undefined:new Date(now+platformDuration),
+   async(_req,_config,options)=>{
+    deadline=options.segmentDeadlineMs
+    if(deadline<=now)throw new SafeAppError()
+    return {attach(){}}
+   },()=>({}),async()=>{upgrades++;throw Error('upstream handshake detail')},SafeAppError,
+   {json:(body,options)=>({body,...options})},headers)
+  const response=await GET({})
+  assert.equal(deadline,now+expected)
+  assert.equal(upgrades,expected>0?1:0)
+  if(upgrades)assert.deepEqual(response,{body:{error:'CLARITY_COURSE_UNAVAILABLE'},status:503,headers})
+ }
+})
 test('Vercel SDK route verifies identity before upgrade and attaches synchronously, with bounded segments',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const route=read('app/api/app/my-coach/live-relay/route.js'),upgrade=read('lib/app/clarity-live-upgrade.js')
@@ -162,12 +184,11 @@ test('Vercel SDK route verifies identity before upgrade and attaches synchronous
   assert.ok(lock.packages['node_modules/'+key].integrity)
  }
  assert.match(route,/export const maxDuration=800/)
- assert.match(route,/const segmentDeadlineMs=Date\.now\(\)\+770000/)
  assert.match(upgrade,/createProviderSocket,segmentDeadlineMs,selection/)
  const relay=read('lib/app/clarity-live-relay.js')
  assert.match(relay,/setup,segmentDeadlineMs,/)
  assert.match(relay,/segmentDeadlineMs<=Date\.now\(\)\+15000/)
- assert.ok(route.indexOf('await prepareClarityLiveUpgrade(')<route.indexOf('return experimental_upgradeWebSocket('))
+ assert.ok(route.indexOf('await prepareClarityLiveUpgrade(')<route.indexOf('await experimental_upgradeWebSocket('))
  assert.match(route,/experimental_upgradeWebSocket\(client=>\{[\s\S]*?prepared\.attach\(client\)/)
  assert.match(route,/perMessageDeflate:false,followRedirects:false/)
  assert.match(upgrade,/await consumeRate\(config,\{op:'clarity-live-upgrade',actor:actor\.id\},12,3600\)/)

@@ -75,6 +75,7 @@ import {myCoachProtocolPdfOptions,normalizeMyCoachProtocol,MY_COACH_PROTOCOL_MAX
 import MyCoachCourseFieldReview from './my-coach-course-field-review'
 import MyCoachCourseGateVoice from './my-coach-course-gate-voice'
 import CoachRecoveryActions from './coach-recovery-actions'
+import {acquaintanceRecoveryChoices} from '@/lib/coaching/coach-private-greeting.mjs'
 import MyCoachResultPreview from './my-coach-result-preview'
 import {coachCourseProtocolRows,coachCourseProtocolSchema,resolveSessionContract,normalizeCoachCourseFieldReview,coachCourseGateHandoffRequired,coachStoredScenarioVersion,coachStoredCourseContract,coachCourseReviewMatchesContract,coachSessionAllowsProfile,coachExpandedGateReadbackMatches,deriveClarityRelayReview} from '@/lib/coaching/coach-course-protocol-schema.mjs'
 import {normalizeMyCoachDraft,coachDraftMinuteLabel,coachDraftReceiptMatches} from '@/lib/personal-coaching/protocol-draft.mjs'
@@ -506,7 +507,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [authRequired,setAuthRequired]=useState(false)
-  const [readiness,setReadiness]=useState({status:'checking',reason:''})
+  const [readiness,setReadiness]=useState({status:'unavailable',reason:''})
   const [paused,setPaused]=useState(false)
   const [voiceState,setVoiceState]=useState({phase:'idle',beat:0})
   const [outputMuted,setOutputMuted]=useState(false)
@@ -715,14 +716,18 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       }).catch(()=>{})
     return()=>controller.abort()
   },[protocolOwnerReady,greetingAccepted])
+  // Clarity uses its own Live transport. Acquaintance uses Live or its
+  // first-party text protocol. Neither entry needs the general text provider.
+  const prepareTextModel=greetingAccepted&&!acquaintanceEntry&&!clarityCourseDay(selectedCourseId)
   useEffect(()=>{
-    // This probe sends only a synthetic OK to the free-only ZDR gateway.
-    // The client's message and history remain untouched until consent + Send.
+    if(!prepareTextModel)return
+    setReadiness({status:'checking',reason:''})
     const controller=new AbortController()
     fetch('/api/app/my-coach/probe',{
       method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
       headers:{'Content-Type':'application/json'},body:'{}',
     }).then(async response=>{
+      if(controller.signal.aborted)return null
       if(response.status===401){setAuthRequired(true);return null}
       const result=await response.json().catch(()=>null)
       if(!response.ok||result?.schema!=='HH_COACHING_BRAIN_PROBE_V1')throw Error('PROBE_FAILED')
@@ -741,7 +746,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       }
     })
     return ()=>controller.abort()
-  },[])
+  },[prepareTextModel])
   // Config probe is metadata-only; an initial network/auth error can be
   // retried from Basic → Pro rather than permanently hiding a valid Free tier.
   useEffect(()=>{
@@ -770,7 +775,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   useEffect(()=>{
     // Availability is metadata only. No coach/client text reaches the TTS vendor
     // until the customer separately checks the natural-voice consent box.
-    if(authRequired||readiness.status==='checking'){
+    if(!greetingAccepted||authRequired||readiness.status==='checking'){
       setCloudAvailable(false);setCloudAgreed(false);setCloudProvider(null);return
     }
     const controller=new AbortController()
@@ -783,7 +788,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       }
     }).catch(()=>{if(!controller.signal.aborted)setCloudAvailable(false)})
     return ()=>controller.abort()
-  },[authRequired,readiness.status])
+  },[greetingAccepted,authRequired,readiness.status])
   const name=persona?localCoachText(persona.name,conversationLang):t.coach
   // A restored historical utterance must never be renamed to the newly selected coach.
   const turnCoachName=turn=>{
@@ -3190,12 +3195,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
             {!!freshRecovery.preview.topicCoverage?.length&&<p>{({ru:'Подтверждено',en:'Confirmed',es:'Confirmado'})[lang]} {freshRecovery.preview.topicCoverage.filter(row=>row.status==='confirmed').length}/{freshRecovery.preview.topicCoverage.length}</p>}
             <CoachRecoveryActions key={freshRecovery.preview.proof} locale={conversationLang} muted={outputMuted}
               salutation={recoverySalutation} previousCoachName={localCoachText(getCoachPersona(freshRecovery.preview.previousCoach)?.name,conversationLang)}
-              remainingSeconds={freshRecovery.preview.modes.includes('continue')?freshRecovery.preview.remainingSeconds:null} previousMeetingAt={freshRecovery.preview.previousMeetingAt}
+              remainingSeconds={freshRecovery.preview.modes.includes('continue')&&freshRecovery.preview.remainingSeconds>0?freshRecovery.preview.remainingSeconds:null} previousMeetingAt={freshRecovery.preview.previousMeetingAt}
               facts={freshRecovery.preview.facts?.map(fact=>fact.value)} pendingQuestion={freshRecovery.preview.pendingQuestion}
-              choices={freshRecovery.preview.modes.map(id=>({id,label:({
-                start:{ru:'Начать знакомство',en:'Start introduction',es:'Comenzar presentación'},
-                continue:{ru:'Продолжить',en:'Continue',es:'Continuar'},restart:{ru:'Начать заново',en:'Restart',es:'Empezar de nuevo'},
-              })[id][lang]}))} onChoose={id=>void confirmFreshSession(id)}/>
+              {...acquaintanceRecoveryChoices(freshRecovery.preview,conversationLang)} onChoose={id=>void confirmFreshSession(id)}/>
             {freshRecovery.preview.text?<p>{acquaintanceTextNotice}</p>:
               <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
                 {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
@@ -3214,7 +3216,8 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           {Number.isInteger(draftRecovery.recovery.confirmedCount)&&<p>{({ru:'Подтверждено',en:'Confirmed',es:'Confirmado'})[lang]} {draftRecovery.recovery.confirmedCount}/{draftRecovery.recovery.total}</p>}
           <CoachRecoveryActions key={draftRecovery.recovery.proof} locale={conversationLang} disabled={resumeBusy} muted={outputMuted}
             salutation={recoverySalutation} previousCoachName={localCoachText(getCoachPersona(draftRecovery.recovery.previousCoach)?.name,conversationLang)}
-            previousMeetingAt={draftRecovery.recovery.previousMeetingAt} elapsedSeconds={draftRecovery.recovery.elapsedSeconds}
+            previousMeetingAt={draftRecovery.recovery.previousMeetingAt} secondsSincePreviousMeeting={draftRecovery.recovery.secondsSincePreviousMeeting}
+            elapsedSeconds={draftRecovery.recovery.elapsedSeconds}
             remainingSeconds={draftRecovery.recovery.remainingSeconds}
             facts={draftRecovery.recovery.confirmed?.map(fact=>fact.label+': '+fact.quote)}
             pendingQuestion={draftRecovery.recovery.pendingQuestion}

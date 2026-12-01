@@ -22,6 +22,7 @@ const { appHousekeepingStatus, runAppHousekeeping } = maintenance
 import { getAppConfig } from '../lib/app/config.js'
 import { closeDatabase, transaction } from '../lib/app/database.js'
 import { A, B, SB, actor, setup, adminClient, rawAs } from './helpers/app-db-setup.mjs'
+import { verifyClarityGreetingReads } from './helpers/clarity-greeting-reads.mjs'
 import { verifySnapshotDimensionIdentity } from './helpers/snapshot-dimension-identity-db.mjs'
 import { getAssessmentDefinition } from '../lib/assessments/definitions.js'
 import { MONITORING_CATALOG } from '../data/assessments/catalog.js'
@@ -144,6 +145,7 @@ before(async () => {
   }
 })
 after(closeDatabase)
+test('authenticated Clarity greeting reads the migrated owner catalog while writes are disabled',t=>verifyClarityGreetingReads(t,config,a,b))
 test('coaching report storage enforces owner RLS, immutable versions and deletion tombstones',async()=>{
   const db=await adminClient()
   const reportId='30000000-0000-4000-8000-000000000001',sessionId='30000000-0000-4000-8000-000000000002'
@@ -2743,43 +2745,50 @@ test('Self Discovery history: old baseline, equal retest, CAS, isolation and acc
 })
 
 test('account export includes only owner current corrections and survives forget, revoke and missing schema', async()=>{
+ const owner=actor(randomUUID(),randomUUID()), outsider=actor(randomUUID(),randomUUID())
  const db=await adminClient()
  const {readFile}=await import('node:fs/promises')
  const {projectOwnerMemoryArchiveRow,ownerMemoryFingerprint}=await import('../lib/app/my-coach-memory-source.js')
  const {manageMyCoachMemorySelection}=await import('../lib/app/my-coach-memory-selection.js')
  try{
-  const missing=await repo.exportData(a)
+  for(const who of [owner,outsider]){
+   await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.id+'@example.invalid'])
+   await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
+   await repo.ensureAccount(who)
+   await repo.onboarding(who,{adult:true,necessary:true,marketing:false,displayName:'Synthetic Memory Export',uiLocale:'en',timezone:'UTC',goal:'explore'})
+  }
+  const missing=await repo.exportData(owner)
   assert.equal(missing.format,'holistic-house-app-export-v1');assert.equal(missing.selectedMemory.exportStatus,'schema_unavailable')
   for(const file of ['20261129135000_hh_coach_profile_owner_consent.sql','20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql','20261120190000_hh_context_cloud_grants.sql','20261123023514_hh_daybook_coach_excerpt_consent_20261123.sql','20261129141636_pme_protocol_memory_corrections.sql'])
    await db.query(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'))
-  await db.query('insert into app_private.client_ai_memory_settings(account_id,memory_enabled,sensitive_enabled) values($1,true,true)',[A])
+  await db.query('insert into app_private.client_ai_memory_settings(account_id,memory_enabled,sensitive_enabled) values($1,true,true)',[owner.id])
   const make=async()=>{
    const id=randomUUID(),ref=randomUUID(),quote='A synthetic quiet walk helps me.'
    const protocol={id,locale:'en',provenance:'client_reviewed_dialogue',completedAt:'2026-11-22T10:00:00.000Z',courseSessionId:'clarity_support',courseFieldReview:{version:'hh-coach-course-review-v1',courseSessionId:'clarity_support',events:[{fieldId:'resources',status:'confirmed',turnIndex:0,quote,revision:1}]},turns:[{role:'user',content:quote}]}
-   const ciphertext=seal(protocol,{accountId:A,recordId:id,field:'my_coach.protocol'},config)
-   const item=projectOwnerMemoryArchiveRow(config,a,{account_id:A,protocol_id:id,schema_version:1,protocol_ciphertext:ciphertext}).items[0]
-   await db.query('insert into app_private.my_coach_protocol_records(account_id,protocol_id,protocol_ciphertext) values($1,$2,$3)',[A,id,ciphertext])
-   await db.query("insert into app_private.client_ai_memory_protocol_refs(account_id,id,protocol_id,field_id,field_revision,turn_index,source_hash) values($1,$2,$3,'resources',1,0,$4)",[A,ref,id,ownerMemoryFingerprint(config,A,item)])
-   await manageMyCoachMemorySelection(config,a,{action:'correct',confirmed:true,operationId:randomUUID(),id:ref,expectedRevision:0,value:'Synthetic corrected answer.'})
+   const ciphertext=seal(protocol,{accountId:owner.id,recordId:id,field:'my_coach.protocol'},config)
+   const item=projectOwnerMemoryArchiveRow(config,owner,{account_id:owner.id,protocol_id:id,schema_version:1,protocol_ciphertext:ciphertext}).items[0]
+   await db.query('insert into app_private.my_coach_protocol_records(account_id,protocol_id,protocol_ciphertext) values($1,$2,$3)',[owner.id,id,ciphertext])
+   await db.query("insert into app_private.client_ai_memory_protocol_refs(account_id,id,protocol_id,field_id,field_revision,turn_index,source_hash) values($1,$2,$3,'resources',1,0,$4)",[owner.id,ref,id,ownerMemoryFingerprint(config,owner.id,item)])
+   await manageMyCoachMemorySelection(config,owner,{action:'correct',confirmed:true,operationId:randomUUID(),id:ref,expectedRevision:0,value:'Synthetic corrected answer.'})
    return {id,ref}
   }
   const first=await make()
   const oldSelectionFlag=process.env.HH_COACH_MEMORY_SELECTION_ENABLED,oldMemoryFlag=process.env.HH_CLIENT_MEMORY_ENABLED
   process.env.HH_COACH_MEMORY_SELECTION_ENABLED='false';process.env.HH_CLIENT_MEMORY_ENABLED='false'
-  let current;try{current=await repo.exportData(a)}finally{
+  let current;try{current=await repo.exportData(owner)}finally{
    if(oldSelectionFlag===undefined)delete process.env.HH_COACH_MEMORY_SELECTION_ENABLED;else process.env.HH_COACH_MEMORY_SELECTION_ENABLED=oldSelectionFlag
    if(oldMemoryFlag===undefined)delete process.env.HH_CLIENT_MEMORY_ENABLED;else process.env.HH_CLIENT_MEMORY_ENABLED=oldMemoryFlag
   }
   assert.ok(current.account);assert.ok(Array.isArray(current.runs));assert.equal(current.selectedMemory.exportStatus,'ok')
   assert.deepEqual(current.selectedMemory.items.map(x=>[x.value,x.valueSource,x.revision,x.source.protocolId,x.source.fieldRevision]),[['Synthetic corrected answer.','owner_correction',1,first.id,1]])
   assert.doesNotMatch(JSON.stringify(current.selectedMemory),/ciphertext|source_hash|request_hash|operation_id|encryptionKey|synthetic quiet walk/)
-  const other=await repo.exportData(b);assert.doesNotMatch(JSON.stringify(other.selectedMemory),/Synthetic corrected answer/)
-  await manageMyCoachMemorySelection(config,a,{action:'forget',confirmed:true,operationId:randomUUID(),id:first.ref,expectedRevision:1})
-  assert.equal((await repo.exportData(a)).selectedMemory.exportStatus,'empty')
-  assert.equal((await db.query('select 1 from app_private.my_coach_protocol_records where account_id=$1 and protocol_id=$2',[A,first.id])).rowCount,1)
+  const other=await repo.exportData(outsider);assert.doesNotMatch(JSON.stringify(other.selectedMemory),/Synthetic corrected answer/)
+  await manageMyCoachMemorySelection(config,owner,{action:'forget',confirmed:true,operationId:randomUUID(),id:first.ref,expectedRevision:1})
+  assert.equal((await repo.exportData(owner)).selectedMemory.exportStatus,'empty')
+  assert.equal((await db.query('select 1 from app_private.my_coach_protocol_records where account_id=$1 and protocol_id=$2',[owner.id,first.id])).rowCount,1)
   await make()
-  await db.query('update app_private.client_ai_memory_settings set memory_enabled=false,sensitive_enabled=false where account_id=$1',[A])
-  const revoked=await repo.exportData(a);assert.equal(revoked.selectedMemory.exportStatus,'empty');assert.deepEqual(revoked.selectedMemory.items,[])
-  assert.equal((await db.query('select 1 from app_private.client_ai_memory_protocol_ref_versions where account_id=$1',[A])).rowCount,0)
+  await db.query('update app_private.client_ai_memory_settings set memory_enabled=false,sensitive_enabled=false where account_id=$1',[owner.id])
+  const revoked=await repo.exportData(owner);assert.equal(revoked.selectedMemory.exportStatus,'empty');assert.deepEqual(revoked.selectedMemory.items,[])
+  assert.equal((await db.query('select 1 from app_private.client_ai_memory_protocol_ref_versions where account_id=$1',[owner.id])).rowCount,0)
  }finally{await db.end()}
 })

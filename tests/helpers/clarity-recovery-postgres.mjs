@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {transaction,closeDatabase} from '../../lib/app/database.js'
 import {seal,openSealed} from '../../lib/app/crypto.js'
 import {queryClarityResumeBindings} from '../../lib/app/clarity-course-runs.js'
-import {readClarityRunDraft,resumeCoachDraftInTransaction,saveCoachDraftInTransaction} from '../../lib/app/my-coach-protocol-drafts.js'
+import {listCoachDrafts,readClarityRunDraft,resumeCoachDraft,saveCoachDraftInTransaction} from '../../lib/app/my-coach-protocol-drafts.js'
 import {coachDraftReceiptMatches,coachDraftRecoveryContext,normalizeMyCoachDraft} from '../../lib/personal-coaching/protocol-draft.mjs'
 import {advanceClarityRun,beginFreeClarityRun,clarityRunTranscript} from '../../lib/coaching/clarity-course-runs.mjs'
 import {coachCourseProtocolSchema,deriveClarityRelayReview} from '../../lib/coaching/coach-course-protocol-schema.mjs'
@@ -77,7 +77,15 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  assert.equal(await readClarityRunDraft(config,other,protocolId,1),null)
  await assert.rejects(()=>readBinding(second,[{id:protocolId,courseSessionId:'clarity_day_2'}]),{status:409})
  await assert.rejects(()=>readClarityRunDraft(config,second,protocolId,2),{status:409})
- const choose=(actor,request)=>transaction(config,actor,tx=>resumeCoachDraftInTransaction(tx,config,actor,request,queryClarityResumeBindings))
+ // S00 runs through the ordinary authenticated repository even while the
+ // provider and active clock writer are unavailable.
+ const summary={view:'summary',courseRunId:runId,courseSessionId,personaId:'max'}
+ const listed=await listCoachDrafts(config,second,summary)
+ assert.equal(listed.drafts.length,1)
+ assert.equal(listed.drafts[0].id,protocolId)
+ assert.equal(listed.drafts[0].activeCoachId,'mira')
+ assert.deepEqual([listed.drafts[0].clarityTime.elapsedSeconds,listed.drafts[0].clarityTime.remainingSeconds],[420,780])
+ const choose=(actor,request)=>resumeCoachDraft(config,actor,request)
  const sameCoach={id:protocolId,courseRunId:runId,coachId:'mira',revision:1}
  const {recovery:withMira}=await choose(first,{...sameCoach,action:'prepare-resume'})
  const miraDecision={...sameCoach,action:'resume',confirmed:true,recoveryMode:'continue',recoveryProof:withMira.proof}

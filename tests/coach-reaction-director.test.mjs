@@ -7,6 +7,7 @@ import {createReactionPlayback} from '../lib/coaching/coach-reaction-playback.mj
 import {REACTION_V4_ANCHORS,REACTION_V4_BLOCKS,REACTION_V4_ROOT,REACTION_V5_ALL_BLOCKS,reactionCameraGroup,MAX_COACH_REACTION_FRAMES,coachReactionDurationAllowed,reactionV4File,reactionV4Poster,releasedReactionMedia,COACH_PRESENTATION_LOOPS,isCoachPresentationContext,releasedCoachPresentationLoop,coachPresentationMetadataMatches,coachPresentationOpening,HARRY_PRESENTATION_OPENING,COACH_ORIGINAL_OPENINGS,COACH_PROTECTED_PRESENCE,protectedCoachPresence} from '../lib/coaching/coach-reaction-v4-registry.mjs'
 import {REACTION_V4_RELEASED,REACTION_V5_CAMERA_GROUPS} from '../lib/coaching/coach-reaction-v4-release.mjs'
 import {COACH_REACTION_QUALITY_AUDIT,coachReactionQualityEligible,qualityScreenedReactionMedia,qualityScreenedPresentation,qualityScreenedPublicPresence,coachPresentationReturn,COACH_PUBLIC_RETURN_PLAN} from '../lib/coaching/coach-reaction-quality.mjs'
+import {planEmotionVideo,RELEASED_EMOTION_PILOT_LOOPS} from '../lib/coaching/coach-emotion-video-planner.mjs'
 
 test('speech activity: open microphone alone is not a client turn; hysteresis and expiry',()=>{
  let s=initialCoachMicActivity()
@@ -53,7 +54,7 @@ test('approved persona blocks only; no synthetic empathy, cross-camera, or repea
  assert.equal(chooseCoachReaction('merlin',coachReactionIntent({phase:'greeting',turnKey:9}),['MER-01'],[welcome.key]),null)
  assert.equal(chooseCoachReaction('merlin',coachReactionIntent({phase:'listening',micActive:true}),['MER-01']),null)
  assert.equal(chooseCoachReaction('caesar',smile,ids),null)
- assert.equal(chooseCoachReaction('sofia',coachReactionIntent({phase:'thinking'}),['SOF-01','SOF-02']).id,'SOF-01')
+ assert.equal(chooseCoachReaction('sofia',coachReactionIntent({phase:'thinking'}),['SOF-01','SOF-02']).id,'SOF-02')
  assert.equal(chooseCoachReaction('genie',smile,['SAM-01','SAM-02','SAM-03B']).id,'SAM-03B')
  assert.equal(coachReactionCanStart({playing:true,ready:true,sameAnchor:true}),false)
  assert.equal(coachReactionCanStart({playing:true,atBoundary:true,ready:true,sameAnchor:true}),true)
@@ -96,6 +97,26 @@ test('double buffer: retain outgoing frame until current clip ends and candidate
  videos[1].end();videos[0].ready();assert.equal(visible(),'HAR-01')
  player.update(smile(),true);assert.equal(player.snapshot().used.length,1)
  player.dispose();assert.ok(videos.every(v=>v.getAttribute('src')===null))
+})
+test('opt-in emotion playback requires the exact verified first-party source, digest and closed loop',()=>{
+ const src='/media/mira-neutral.mp4',sha256='a'.repeat(64)
+ const block={id:'MIRA-NEUTRAL',src,sha256,width:1080,height:1512,anchorHash:'contact',duration:5}
+ const verified={videoId:'mira:neutral:v2',runtimeCharacterId:'mira',cameraGroup:'primary',runtimeApproved:true,
+  qualityStatus:'approved',anchorEvidence:'verified',startAnchorId:'contact',endAnchorId:'contact',
+  permanentPlaybackUrl:'https://holistichouse.vercel.app'+src,playbackSha256:sha256,emotionIds:['E00']}
+ for(const patch of [null,{playbackSha256:'b'.repeat(64)},{restoredPlaybackUrl:'https://example.com'+src},
+  {endAnchorId:'other'},{cameraGroup:'alternate'},{runtimeApproved:false}]){
+  const videos=[new FakeVideo(),new FakeVideo()]
+  const player=createReactionPlayback({videos,media:{coach:'mira',blocks:[block],emotionAssets:[{...verified,...patch}],
+   width:block.width,height:block.height,anchorHash:block.anchorHash}})
+  player.update(listening(),true)
+  assert.equal(videos[0].getAttribute('src'),patch===null?src:null)
+  if(patch===null){
+   videos[0].ready(block.width,block.height,block.duration)
+   assert.equal(videos[0].playCount,1)
+  }
+  player.dispose()
+ }
 })
 test('preloaded media does not cut a current action; stale request is discarded at the boundary',()=>{
  const {player,videos,visible}=fixture()
@@ -145,8 +166,8 @@ test('10.20-second cap rejects archived or oversized reaction metadata before di
  assert.equal(z.visible(),null);assert.ok(z.player.snapshot().failed.includes('HAR-01'));z.player.dispose()
  const ids=['HAR-01','HAR-02','HAR-03A','HAR-03B','HAR-03C']
  const base=coachReactionIntent({phase:'speaking',coachScene:'encourage',clientText:'I did it'})
- assert.deepEqual([0,1,2].map(turnKey=>chooseCoachReaction('harry',{...base,turnKey},ids).id),['HAR-02','HAR-03B','HAR-03C'])
- assert.deepEqual([0,1].map(turnKey=>chooseCoachReaction('genie',{...base,turnKey},['SAM-01','SAM-02','SAM-03A','SAM-03B']).id),['SAM-03B','SAM-03A'])
+ assert.deepEqual([0,1,2].map(turnKey=>chooseCoachReaction('harry',{...base,turnKey},ids).id),['HAR-02','HAR-03B','HAR-02'])
+ assert.deepEqual([0,1].map(turnKey=>chooseCoachReaction('genie',{...base,turnKey},['SAM-01','SAM-02','SAM-03A','SAM-03B']).id),['SAM-03B','SAM-03B'])
 })
 test('enabled V4 groups have all byte-verified first-party media and anchors, not provider links',()=>{
  const root=new URL('../public'+REACTION_V4_ROOT,import.meta.url)
@@ -182,7 +203,7 @@ test('canonical session wires both voice engines to the same local director, wit
  assert.doesNotMatch(player,/getUserMedia|fetch\(|speechSynthesis|AudioContext/)
 })
 
-test('every one of 31 active blocks has an explicit role in exactly its camera group',()=>{
+test('mapped video roles stay camera-scoped and rejected takes remain outside active routing',()=>{
  const covered=new Set()
  for(const [group,profiles] of Object.entries(COACH_REACTION_PROFILES)){
   for(const [coach,profile] of Object.entries(profiles)){
@@ -196,18 +217,46 @@ test('every one of 31 active blocks has an explicit role in exactly its camera g
      covered.add(id)
     }
    }
-   for(const b of media.blocks)assert.ok(Object.values(profile).flat().includes(b.id),b.id)
   }
  }
  assert.equal(Object.keys(REACTION_V5_ALL_BLOCKS).length,31)
- assert.equal(covered.size,31)
+ for(const id of ['HAR-03A','HAR-03C','SAM-03A','MIR-A01','MIR-A02','SAM-A01','SAM-A02']){
+  assert.equal(covered.has(id),false,id)
+ }
+ assert.deepEqual(COACH_REACTION_PROFILES.primary.max.empathy,[])
+ assert.deepEqual(COACH_REACTION_PROFILES.primary.harry.thinking,[])
+ assert.deepEqual(COACH_REACTION_PROFILES.primary.harry.interest,[])
  assert.equal(releasedReactionMedia('harry',['primary:harry'],'alternate'),null)
+})
+test('Mira pilot keeps all 29 unreviewed versions out of playback and leaves other coaches on vetted neutral or hold',()=>{
+ const inventory=JSON.parse(readFileSync(new URL('../lib/coaching/coach-emotion-video-registry.json',import.meta.url))).assets
+ assert.equal(new Set(inventory.map(a=>a.videoId)).size,29)
+ assert.equal(inventory.filter(a=>a.runtimeApproved).length,0)
+ assert.deepEqual(RELEASED_EMOTION_PILOT_LOOPS,[])
+ for(const asset of inventory){
+  const request={assets:[asset],characterId:asset.runtimeCharacterId,cameraGroup:asset.cameraGroup,
+   currentAnchorId:asset.startAnchorId,intent:{kind:'presence'},sessionActive:true}
+  assert.equal(planEmotionVideo(request),null,asset.videoId)
+ }
+ const empathy={kind:'empathy',speaker:'client'}
+ assert.equal(chooseCoachReaction('max',empathy,['MAX-01','MAX-02']).id,'MAX-01')
+ assert.equal(chooseCoachReaction('max',empathy,['MAX-02']),null)
+ assert.equal(chooseCoachReaction('merlin',{kind:'presence'},['MER-N02','MER-01']),null)
+ assert.equal(chooseCoachReaction('alex',{kind:'encouragement'},['ALX-A02'],[],{group:'alternate'}),null)
+ assert.equal(chooseCoachReaction('sofia',{kind:'interest'},['SOF-01']),null)
+ assert.equal(chooseCoachReaction('mira',{kind:'interest'},['MIR-02','MIR-02~exact-v8']),null)
+ assert.equal(chooseCoachReaction('mira',{kind:'interest'},['MIR-01','MIR-02']).id,'MIR-01')
+ const nonPilot={videoId:'alex:test:v1',runtimeCharacterId:'alex',cameraGroup:'primary',runtimeApproved:true,
+  qualityStatus:'approved',anchorEvidence:'verified',startAnchorId:'a',endAnchorId:'a',emotionIds:['E00'],
+  permanentPlaybackUrl:'https://holistichouse.vercel.app/media/verified.mp4'}
+ assert.equal(planEmotionVideo({assets:[nonPilot],characterId:'alex',cameraGroup:'primary',currentAnchorId:'a',
+  intent:{kind:'presence'},sessionActive:true}),null)
 })
 test('fallback depends on speech ownership; opening and farewell are explicit and one-shot',()=>{
  const ids=['HAR-01','HAR-02','HAR-03A','HAR-03B','HAR-03C']
  const intents=[coachReactionIntent({phase:'listening',micActive:true}),coachReactionIntent({phase:'speaking'}),coachReactionIntent({phase:'greeting'}),coachReactionIntent({phase:'speaking',coachText:'Спасибо за разговор. До встречи!'})]
  assert.deepEqual(intents.map(x=>x.kind),['listening','speaking','greeting','farewell'])
- assert.deepEqual(intents.map(x=>chooseCoachReaction('harry',x,ids).id),['HAR-01','HAR-01','HAR-03A','HAR-02'])
+ assert.deepEqual(intents.map(x=>chooseCoachReaction('harry',x,ids).id),['HAR-01','HAR-01','HAR-01','HAR-02'])
  assert.equal(coachReactionIntent({phase:'speaking',coachScene:'closure'}).kind,'closure')
  assert.equal(coachReactionIntent({phase:'speaking',closing:true}).kind,'farewell')
  for(const text of ['Goodbye.','До свидания!','Hasta luego.'])assert.ok(coachExplicitFarewell(text))
@@ -404,17 +453,18 @@ test('all seven released coaches choose exact or neutral scene, never another pe
   const ids=media.blocks.map(b=>b.id)
   const profile=COACH_REACTION_PROFILES[group][coach]
   const neutral=new Set([...profile.presence,...profile.listening])
+  const empathyTakes=new Set(profile.empathy?.length?profile.empathy:neutral)
   for(const speaker of ['none','client','coach']){
    const missing=chooseCoachReaction(coach,{kind:'future_unmapped_stage',speaker},ids,[],{group})
    assert.ok(missing&&ids.includes(missing.id),coach+':'+speaker)
    const empathy=chooseCoachReaction(coach,{kind:'empathy',speaker},ids,[],{group})
-   assert.ok(empathy&&neutral.has(empathy.id),coach)
+   assert.ok(empathy&&empathyTakes.has(empathy.id),coach)
   }
   assert.equal(chooseCoachReaction(coach,{kind:'hold',speaker:'none'},ids,[],{group}),null)
  }
  assert.equal(selectCoachReactionCameraGroup('merlin',REACTION_V4_RELEASED,'primary'),'alternate')
  assert.equal(selectCoachReactionCameraGroup('merlin',REACTION_V4_RELEASED,'primary',['alternate']),null)
- assert.equal(selectCoachReactionCameraGroup('harry',REACTION_V4_RELEASED,'primary',['primary']),'alternate')
+ assert.equal(selectCoachReactionCameraGroup('harry',REACTION_V4_RELEASED,'primary',['primary']),null)
  assert.equal(selectCoachReactionCameraGroup('caesar',REACTION_V4_RELEASED),null)
 })
 test('missing or failed stage falls back to same-camera presence; report exhaustion only once',()=>{
@@ -609,7 +659,7 @@ test('V8 restoration requires exact staged digests and complete Merlin primary p
  assert.equal(stagedV8CameraGroup('merlin',[],flags),null)
  const both=withStagedV8Reactions(merlin,flags)
  assert.deepEqual(both.blocks.map(b=>b.id),['MER-01','MER-N02'])
- assert.equal(chooseCoachReaction('merlin',{kind:'presence',speaker:'none'},both.blocks.map(b=>b.id),[],{group:'primary'}).id,'MER-N02')
+ assert.equal(chooseCoachReaction('merlin',{kind:'presence',speaker:'none'},both.blocks.map(b=>b.id),[],{group:'primary'}),null)
  assert.equal(chooseCoachReaction('merlin',{kind:'greeting',speaker:'none'},both.blocks.map(b=>b.id),[],{group:'primary'}).id,'MER-01')
  const fallback=qualityScreenedPublicPresence('merlin',released,protectedCoachPresence('merlin',released))
  assert.equal(stagedV8Presentation('merlin',released,fallback,{}),fallback)
@@ -624,7 +674,7 @@ test('V8 restoration requires exact staged digests and complete Merlin primary p
  assert.equal(validV8Bytes(Buffer.alloc(20),COACH_REACTION_V8_MANIFEST[0]),false)
 })
 
-test('V9 restores Alex interest and Harry recognition without replacing their original greeting bytes',async()=>{
+test('V9 verifies restored bytes independently of the approved reaction assignment',async()=>{
  const {COACH_REACTION_V8_MANIFEST}=await import('../lib/coaching/coach-reaction-v8-manifest.mjs')
  const {withStagedV8Reactions}=await import('../lib/coaching/coach-reaction-v8.mjs')
  const flags=Object.fromEntries(COACH_REACTION_V8_MANIFEST.map(x=>[x.id,x.sha256]))
@@ -642,14 +692,15 @@ test('V9 restores Alex interest and Harry recognition without replacing their or
   assert.match(restored.src,/exact-v9\.mp4$/)
   assert.equal(restored.duration,126/24)
   assert.ok(updated.heldBlocks.includes(original))
-  assert.equal(chooseCoachReaction(coach,{kind:role,speaker:'none'},updated.blocks.map(b=>b.id),[],{group:'primary'}).id,id)
+  const selection=chooseCoachReaction(coach,{kind:role,speaker:'none'},updated.blocks.map(b=>b.id),[],{group:'primary'})
+  assert.equal(selection.id,coach==='alex'?id:'HAR-01')
   assert.equal(withStagedV8Reactions(screened,{[id]:'bad'}),screened)
   assert.equal(withStagedV8Reactions({...screened,group:'alternate'},flags).blocks,screened.blocks)
   assert.ok(coachPresentationOpening(coach).videoBlob)
  }
 })
 
-test('owner-approved historical gestures are restored without relaxing source and anchor integrity',async()=>{
+test('historical originals retain source and anchor integrity independently of current routing',async()=>{
  const {coachApprovedOriginalEligible}=await import('../lib/coaching/coach-reaction-quality.mjs')
  const {ownerSessionCameraPreference}=await import('../lib/coaching/coach-reaction-director.mjs')
  const {withStagedV8Reactions}=await import('../lib/coaching/coach-reaction-v8.mjs')
@@ -673,7 +724,13 @@ test('owner-approved historical gestures are restored without relaxing source an
    assert.equal(coachApprovedOriginalEligible({...b,duration:b.duration+.01},raw),false)
    assert.equal(coachApprovedOriginalEligible({...b,width:480},raw),false)
    const roles=Object.entries(COACH_REACTION_PROFILES[group][coach]).filter(([,ids])=>ids.includes(b.id))
-   assert.ok(roles.some(([role])=>chooseCoachReaction(coach,{kind:role,speaker:'none'},[b.id],[],{group})?.id===b.id))
+   if(roles.length){
+    assert.ok(roles.some(([role])=>chooseCoachReaction(coach,{kind:role,speaker:'none'},[b.id],[],{group})?.id===b.id))
+   }else{
+    for(const role of Object.keys(COACH_REACTION_PROFILES[group][coach])){
+     assert.equal(chooseCoachReaction(coach,{kind:role,speaker:'none'},[b.id],[],{group}),null)
+    }
+   }
   }
   for(const b of media.reviewBlocks)reviewIds.add(b.id)
  }
@@ -687,7 +744,8 @@ test('owner-approved historical gestures are restored without relaxing source an
  const upgraded=withStagedV8Reactions(original,flags)
  const ids=upgraded.blocks.map(b=>b.id)
  assert.ok(ids.includes('MIR-02'));assert.ok(ids.includes('MIR-02~exact-v8'))
- assert.equal(chooseCoachReaction('mira',{kind:'interest',speaker:'client'},ids,[],{previousId:'MIR-02'}).id,'MIR-02~exact-v8')
+ assert.equal(chooseCoachReaction('mira',{kind:'interest',speaker:'client'},ids,[],{previousId:'MIR-02'}).id,'MIR-01')
+ assert.equal(chooseCoachReaction('mira',{kind:'interest',speaker:'client'},['MIR-01~exact-v8']),null)
  const rendered=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
  assert.ok(rendered.includes('{restoreApprovedOriginals:true}'))
  assert.ok(rendered.includes('if(cameraVisitRef.current?.persona===personaId)return'))
