@@ -134,3 +134,22 @@
 @media(max-width:355px){.cinema{padding-inline:7px}.portraitSpace{min-height:220px}.ctaArea{min-height:68px}}
 
 .ctaArea:empty{display:none}
+
+.miniPreview {
+  min-width:0; border:1px solid #dfc69a; border-radius:20px;
+  background:var(--hh-light-surface,#fffcf7); color:var(--hh-light-ink,#143d3a);
+}
+.miniPreview summary {
+  display:grid; grid-template-columns:clamp(54px,15vw,82px) minmax(0,1fr) 20px;
+  gap:12px; align-items:center; padding:12px; cursor:pointer; list-style:none;
+}
+.miniPreview summary::-webkit-details-marker {display:none}
+.miniPreview summary:focus-visible {outline:3px solid #176e6e; outline-offset:-3px; border-radius:20px}
+.miniPreview[open] summary svg {transform:rotate(180deg)}
+.miniCopy {display:grid; gap:3px; overflow-wrap:anywhere; font:500 14px/1.35 system-ui}
+.miniCopy strong {font:700 clamp(18px,4.5vw,23px)/1.15 Georgia,serif}
+.miniCopy span:last-child {color:#4a6254}
+.miniOutline {padding:0 16px 16px; font:400 15px/1.45 system-ui}
+.miniOutline p {margin:0 0 8px}
+.miniOutline ol {margin:0; padding-inline-start:22px}
+.miniOutline li span {font-variant-numeric:tabular-nums; color:#4a6254}
