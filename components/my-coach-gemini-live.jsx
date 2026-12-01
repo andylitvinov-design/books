@@ -135,10 +135,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   canStart=true,elapsedSeconds=0,contactElapsedSeconds=0,outputMuted=false,onSessionStart,onVoiceStateChange,
   onMicLevel,onInputInterim,onInputFinal,onOutputInterim,onOutputFinal,
   onInterrupted,onDirectorProgress,onOpeningProgress,onNotice,
-  nativeAcquaintance=null,
+  nativeAcquaintance=null,contextRevision=0,
   restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,
-  methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,therapyRelaySelection=null,onTherapyRelayClock,onTherapyRelayClosed,onClarityRelayClosed,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
+  methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,therapyRelaySelection=null,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
 },ref){
   const lang=safeLocale(locale),t=ui[lang]
   const [phase,setPhase]=useState('idle')
@@ -153,7 +153,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onOpeningProgress,onNotice,nativeAcquaintance,
-    restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,onClarityRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate}
+    restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate}
 
   const notify=text=>{
     setNotice(text)
@@ -1313,7 +1313,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   async function connectCourseRelay(r){
     const selected=r.claritySelection
-    const recoveryFields=await courseRelayRecoveryFields({therapyMode:r.therapyMode,selection:selected,
+    const {awaitClientTurn=false,...recoveryFields}=await courseRelayRecoveryFields({therapyMode:r.therapyMode,selection:selected,
       personaId:r.personaId,dialogueRelease:r.dialogueRelease,signal:r.abort.signal})
     if(r.ended||r.paused||runtime.current!==r)return
     const body={personaId:r.personaId,locale:r.locale,settings:r.settings,courseSessionId:r.courseSessionId,
@@ -1334,7 +1334,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
           if(!r.sessionStarted){
             r.sessionStarted=true;r.introSent=true // server sends the opening, not this browser
             propsRef.current.onSessionStart?.()
-            if(recovery.awaitClientTurn===true)phaseChange('listening')
+            if(awaitClientTurn)phaseChange('listening')
             else{phaseChange('thinking');r.replyWatch?.touch()}
           }
         }else r.ready=false
@@ -1349,7 +1349,6 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(!verified)relayStopUnverified.current=true
         r.resolveCourseStop?.(verified)
         if(r.therapyMode)propsRef.current.onTherapyRelayClosed?.(receipt)
-        else propsRef.current.onClarityRelayClosed?.(receipt)
         if(current){
           finishCourseMedia(r,receipt.status==='time_limit'?'idle':'paused')
           if(!receipt.terminalVerified)notify(receipt.status==='not_started'?t.failure:t.resumeUnavailable)

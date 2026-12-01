@@ -61,6 +61,7 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
  await input.blur();
  await page.evaluate(()=>window.scrollTo(0,0));
  const initialCalls=calls.count;
+ let agentTurns=0;
  await mic.click();
  try{await phase.waitFor({state:"visible",timeout:10000});}catch(error){
   console.error("dictation first click diagnostic",await page.evaluate(()=>({fixture:window.__hhDictationQA,hidden:document.hidden,phase:document.querySelector("[data-hh-dictation-phase]")?.getAttribute("data-hh-dictation-phase"),alert:document.querySelector("[data-hh-dictation-active] [role=alert]")?.textContent,button:document.querySelector("[data-hh-composer-dictation-mic]")?.outerHTML})));
@@ -77,7 +78,10 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
  const sendLabel=instant?"Отправить голосовое сообщение":"Распознать запись";
  assert.equal(await panel.getByRole("button",{name:sendLabel,exact:true}).isEnabled(),true);
  if(instant){
-  await page.route("**/api/holistic-agent/turn",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Тестовый ответ без внешней модели.",recommendations:[]})}));
+  await page.route("**/api/holistic-agent/turn",route=>{
+   agentTurns++;
+   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Тестовый ответ без внешней модели.",recommendations:[]})});
+  });
   await panel.getByRole("button",{name:"Остановить запись",exact:true}).click();
   await form.locator('[data-hh-dictation-phase="ready"]').waitFor({state:"visible"});
   assert.equal(calls.count,initialCalls,"stop alone does not upload");
@@ -112,11 +116,22 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
   await page.mouse.up();
   await readyMic.waitFor({state:"visible"});
   assert.equal(calls.count,initialCalls+1,"slide-to-cancel sends nothing");
+  const turnsBeforeGoal=agentTurns;
   await holdMic();
   await page.mouse.up();
   await mic.waitFor({state:"visible",timeout:15000});
   assert.equal(calls.count,initialCalls+2,"hold release uploads exactly once");
+  // The standalone dictated goal enters Wave. Sending the recording and
+  // choosing a new guest coaching conversation are separate user decisions.
+  const recovery=page.locator("[data-hh-wave-recovery]");
+  await recovery.waitFor({state:"visible",timeout:15000});
+  assert.equal(agentTurns,turnsBeforeGoal,"no model turn before the guest chooses to start");
+  await recovery.getByRole("button",{name:"Начать без истории",exact:true}).click();
+  await recovery.waitFor({state:"hidden"});
   await page.getByText("Я хочу больше денег",{exact:true}).waitFor({state:"visible",timeout:15000});
+  assert.equal(await page.getByText("Я хочу больше денег",{exact:true}).count(),1,"the goal is not duplicated after consent");
+  await page.getByText("Что сейчас важнее для достижения цели?",{exact:false}).waitFor({state:"visible"});
+  assert.equal(calls.count,initialCalls+2,"starting the goal conversation does not upload the recording again");
   assert.equal(await input.inputValue(),"","hold release auto-sends without confirmation");
  }else assert.equal(await input.inputValue(),baseText+" Я хочу больше денег","home transcription remains editable");
  const stats=await page.evaluate(()=>window.__hhDictationQA);

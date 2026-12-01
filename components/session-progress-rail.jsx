@@ -29,7 +29,7 @@ export default function SessionProgressRail({stages,locale,label,className,posit
    return <span key={row.id} data-stage-id={row.id} data-group-progress data-stage-tone={tone}
     data-stage-status={row.active?'current':row.status} data-stage-resolution={row.status}
     data-complete={row.tone==='green'?'true':undefined} data-current={row.active?'true':undefined}
-    title={text} role="img" aria-label={text}/>
+    title={text} role="img" aria-label={text} aria-current={row.active?'step':undefined}/>
   })}
  </span>
 }
