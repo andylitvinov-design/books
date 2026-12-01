@@ -197,18 +197,18 @@ test('Vercel SDK route verifies identity before upgrade and attaches synchronous
 
 test('relay restart recovers only an exact expired credential and keeps credited time',async()=>{
  const source=readFileSync(new URL('../lib/app/clarity-course-runs.js',import.meta.url),'utf8')
- const start=source.indexOf('export async function readClarityRunForRelay('),end=source.indexOf('export async function listClarityRuns(',start)
+ const start=source.indexOf('async function prepareClarityRunRecoveryInTransaction('),end=source.indexOf('export async function listClarityRuns(',start)
  assert.ok(start>=0&&end>start)
  const original={id:id(10),clock:{days:[{status:'active',day:1,protocolId:id(11),elapsedMs:5000,segments:[{connectionId:id(15),startedAt:1000,observedAt:6000}]}]}}
- const row={lease_id:id(15),course_run_id:id(10),course_day:1,protocol_id:id(11),reserved_at_ms:0,possible_expires_at_ms:30000,provider_closed_at_ms:null}
- let now=30001,credential=row,writes=0,locked=false
+ const row={lease_id:id(15),course_run_id:id(10),course_day:1,protocol_id:id(11),reserved_at_ms:0,possible_expires_at_ms:30000,provider_closed_at_ms:null,program_kind:'clarity'}
+ let now=30001,credential=row,writes=0,locked=false,liveEnabled=true,transactions=0,queries=0,directActive=false
  const after={...original,clock:{days:[{...original.clock.days[0],status:'paused'}]}}
- const db={query:async(sql,params)=>{assert.equal(locked,true);assert.match(sql,/for update/);assert.deepEqual(params,[owner]);return {rows:credential?[credential]:[]}}}
- const f=new Function('requireEnabled','transaction','lockCourseOwner','read','serverStamp','conflict','expireClarityRunObservation','writeClock',
+ const db={query:async(sql,params)=>{queries++;assert.equal(locked,true);assert.match(sql,/for update/);assert.deepEqual(params,[owner]);return {rows:credential?[credential]:[]}}}
+ const f=new Function('requireEnabled','requireLiveEnabled','transaction','lockCourseOwner','read','serverStamp','conflict','unavailable','directCoachingWindowActive','operationHash','expireClarityRunObservation','writeClock',
   source.slice(start,end).replace('export async function','async function')+'\nreturn readClarityRunForRelay')(
-  ()=>{},async(config,actor,fn)=>{assert.equal(actor.id,owner);locked=false;return fn(db)},
+  ()=>{},()=>{if(!liveEnabled)throw Error('live unavailable')},async(config,actor,fn)=>{transactions++;assert.equal(actor.id,owner);locked=false;return fn(db)},
   async()=>{locked=true},async(_db,actor,_config,runId,lock)=>{assert.equal(actor.id,owner);assert.equal(runId,original.id);assert.equal(lock,true);return original},
-  async()=>now,()=>Error('conflict'),(run,t)=>{assert.equal(run,original);assert.equal(t,now);return after},
+  async()=>now,()=>Error('conflict'),()=>Error('unavailable'),async()=>directActive,()=> 'synthetic-recovery-proof',(run,t)=>{assert.equal(run,original);assert.equal(t,now);return after},
   async(_db,actor,_config,before,next)=>{assert.equal(actor.id,owner);assert.equal(before,original);assert.equal(next,after);writes++})
  assert.equal(await f({}, {id:owner},original.id),after)
  assert.equal(writes,1);assert.equal(after.clock.days[0].elapsedMs,5000)
@@ -216,7 +216,23 @@ test('relay restart recovers only an exact expired credential and keeps credited
  now=30001;credential={...row,lease_id:id(99)};await assert.rejects(f({}, {id:owner},original.id),/conflict/)
  credential=null;await assert.rejects(f({}, {id:owner},original.id),/conflict/)
  credential={...row,provider_closed_at_ms:5000};await assert.rejects(f({}, {id:owner},original.id),/conflict/)
+ for(const altered of [
+  {...row,program_kind:'therapy'}, {...row,course_run_id:id(90)},
+  {...row,course_day:2}, {...row,protocol_id:id(91)},
+ ]){
+  credential=altered;await assert.rejects(f({}, {id:owner},original.id),/conflict/)
+ }
+ credential=row;directActive=true
+ await assert.rejects(f({}, {id:owner},original.id),/conflict/)
+ directActive=false
  assert.equal(writes,1)
+ // Storage recovery does not grant private Live admission: the actual wrapper
+ // must reject before opening its transaction or examining owner credentials.
+ const beforeGate={transactions,queries,writes}
+ liveEnabled=false
+ await assert.rejects(f({}, {id:owner},original.id),/live unavailable/)
+ assert.deepEqual({transactions,queries,writes},beforeGate)
+ assert.equal(after.clock.days[0].elapsedMs,5000)
 })
 
 test('browser relay resumes the same exact protocol only after foreground Play and durable clock ACK',async()=>{

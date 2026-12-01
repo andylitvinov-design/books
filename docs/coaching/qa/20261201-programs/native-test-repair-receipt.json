@@ -1,0 +1,124 @@
+{
+  "schema": "HH_PROGRAMS_TEST_REPAIR_V1",
+  "recordedAt": "2026-12-01T16:30:50Z",
+  "repository": "andylitvinov-design/books",
+  "pullRequest": 6026,
+  "baseCommit": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
+  "baseTree": "a40abdefd8808cde5ffa0ca962ca57378ee885e0",
+  "scope": "Three test-only repairs for observed native failures. No runtime, branch, provider, environment, SQL, CI, or deployment mutation.",
+  "nativeFailures": [
+    {
+      "job": 142792828973,
+      "test": "tests/coach-gemini-speech-review.test.mjs:51",
+      "result": "416 pass / 1 fail",
+      "cause": "Stale capability-source expectation; actual dedicated engines route intentionally rejects secondary private voice metadata."
+    },
+    {
+      "job": 142794643589,
+      "test": "tests/clarity-relay-entry.test.mjs:198",
+      "error": "ReferenceError: requireLiveEnabled is not defined",
+      "verifiedLog": true,
+      "cause": "Extracted old wrapper while the implementation now delegates to a separately exported owner-locked recovery seam."
+    },
+    {
+      "job": 142793380657,
+      "test": "tests/helpers/clarity-greeting-reads.mjs:131",
+      "result": "80 pass / 1 fail",
+      "verifiedLog": true,
+      "error": "Expected undefined; actual boundStart contains the owner's courseRunId/day=2/protocolId.",
+      "cause": "Stale all-interaction Free allowance expectation superseded by owner #5708 provider-only scope. Later canonical PG stages skipped, not passed."
+    }
+  ],
+  "changes": [
+    {
+      "path": "tests/coach-gemini-speech-review.test.mjs",
+      "decision": "Preserve the first two independent service tests and all URL/auth/rate/header/default-off assertions. Execute actual GET with injected synthetic dependencies. Stale flags cannot reopen review/TTS/unrestricted mic; check auth/origin/owner/rate failures and zero provider calls."
+    },
+    {
+      "path": "tests/clarity-relay-entry.test.mjs",
+      "decision": "Reuse external fb1/92a actual prepare+wrapper extraction and program_kind fixture. Preserve all old credit/expiry/lease/close checks; add wrong program/run/day/protocol, direct-window conflict, and live gate rejection before any transaction/query/write."
+    },
+    {
+      "path": "tests/helpers/clarity-greeting-reads.mjs",
+      "decision": "Reuse external 403c/81cc owner boundStart expectation and unchanged exhausted balance. Verify complete lease rows and owner record counts before/after reads plus denied private relay admission. Preserve 401/409/404 cross-owner, encrypted revision/ciphertext equality, archive isolation, damaged-row error and no POST assertions."
+    }
+  ],
+  "reused": [
+    {
+      "commit": "fb1ac1ad3b3b92fc034184afe44a6d68f082a87a",
+      "relayBlob": "92a54194a956f8cb1438e9c616cfde3e0549751a",
+      "greetingBlob": "403c9d7d1acb934ca1aaa7d1a885cf1b47eff904"
+    },
+    {
+      "commit": "71d18ca0d806fa40fb4adf454be35c7eb5b89949",
+      "greetingBlob": "81cc1ea79802b3b91df8d6dd23e64914d9021891"
+    }
+  ],
+  "verification": {
+    "babelParse": {
+      "files": 3,
+      "result": "PASS"
+    },
+    "portableActualSource": [
+      {
+        "test": "actual dedicated GET callback",
+        "assertions": 90,
+        "result": "PASS",
+        "runtimeBlob": "c542831460f381b094b6a229085e21a43a9b5558",
+        "sourceCallbacks": 1
+      },
+      {
+        "test": "actual Clarity prepare/wrapper callback",
+        "assertions": 92,
+        "result": "PASS",
+        "runtimeBlob": "7ec6383e36a9195da490ac544daa60167b8a3562",
+        "sourceCallbacks": 1
+      }
+    ],
+    "mutationChecks": {
+      "originalFailuresReproduced": 2,
+      "negativeRuntimeMutationsRejected": 6,
+      "cases": [
+        "secondary capability reopened",
+        "account guard removed",
+        "capability provider request attempted",
+        "live wrapper gate removed",
+        "credential run binding removed",
+        "direct window exclusion removed"
+      ]
+    },
+    "relayFileOutsideChangedCallbackByteIdentical": true,
+    "speechFirstTwoServiceTestsByteIdentical": true,
+    "greetingPostgres": "SOURCE REVIEW AND PARSE ONLY; native database run required in ordinary repair wave.",
+    "node": false,
+    "postgres": false,
+    "browser": false,
+    "live": false
+  },
+  "sourceEvidence": {
+    "ownerScope": "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7314053083",
+    "issue": "https://github.com/andylitvinov-design/books/issues/5708",
+    "actualClarityRuns": "7ec6383e36a9195da490ac544daa60167b8a3562",
+    "actualPrivateGeminiSpeechReviewGate": "43ca9037c05e7c4bf41add957632a3877b87a278"
+  },
+  "files": [
+    {
+      "path": "tests/coach-gemini-speech-review.test.mjs",
+      "before": "85f5df00fc50b4e02e72ac37e247a40db1b70239",
+      "after": "6ac4a51fd74e57b61e0fafa5ecc41ab49603ba19",
+      "chars": 7898
+    },
+    {
+      "path": "tests/clarity-relay-entry.test.mjs",
+      "before": "26eb3a2a15eb4586852ca2b967a36e6b6396ffd0",
+      "after": "8ee5d7dea085e1632e3644e7608a18494feed6c5",
+      "chars": 49387
+    },
+    {
+      "path": "tests/helpers/clarity-greeting-reads.mjs",
+      "before": "721c18a4bacd114f590b02bcbbe2878f72401399",
+      "after": "98f256ce10e6b23aadf080832c1b0ec9bff8d96e",
+      "chars": 12185
+    }
+  ]
+}

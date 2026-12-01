@@ -7,7 +7,7 @@ import {isMyCoachProtocolId} from '../lib/personal-coaching/protocol-archive.mjs
 import {authorizedAcquaintanceFreeProject,isVerifiedAcquaintanceFreeProject,consumeVerifiedAcquaintanceFreeProject} from '../lib/coaching/gemini-unbilled-project.mjs'
 
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
-const module=(path,names,deps)=>new Function(...Object.keys(deps),source(path)
+const loadSourceModule=(path,names,deps)=>new Function(...Object.keys(deps),source(path)
  .replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn {'+names.join(',')+'};')(...Object.values(deps))
 async function project(){
  const projectNumber='123456789012',projectId='hh-synthetic-pilot',parent='projects/'+projectNumber+'/locations/global'
@@ -56,10 +56,10 @@ function fixture({remaining=2700,onReserve,reservationSnapshot={}}={}){
    throw error
   }
  }
- const quota=module('lib/app/coaching-free-day-quota.js',
+ const quota=loadSourceModule('lib/app/coaching-free-day-quota.js',
   ['sharedFreeCoachingAllowanceEnabled','reserveTrustedFreeCoachingTime','settleTrustedFreeCoachingTime'],
   {AppError,isMyCoachProtocolId,transaction,COACHING_FREE_DAILY_SECONDS:2700,process:{env:{}}})
- const adapter=module('lib/app/acquaintance-free-allowance.js',['createAcquaintanceFreeAllowance'],{
+ const adapter=loadSourceModule('lib/app/acquaintance-free-allowance.js',['createAcquaintanceFreeAllowance'],{
   randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,transaction,...quota,process:{env:{}}})
  const config={test:true},env={HH_COACH_SHARED_FREE_ALLOWANCE_ENABLED:'true'}
  return {calls,leases,actor,config,env,adapter,lane:adapter.createAcquaintanceFreeAllowance(config,actor,{env}),

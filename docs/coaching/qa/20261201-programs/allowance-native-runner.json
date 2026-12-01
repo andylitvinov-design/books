@@ -1,0 +1,134 @@
+{
+  "schema": "hh-programs-isolated-allowance-runner-v1",
+  "baseHead": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
+  "sourceOnly": true,
+  "files": [
+    {
+      "path": "scripts/ci-coaching-free-allowance.mjs",
+      "baseSha": null,
+      "sha": "1ab3addaacd92e5f2aa2bfb892ec9099a3c810a2",
+      "mode": "100644"
+    },
+    {
+      "path": "scripts/ci-client-memory-rls.mjs",
+      "baseSha": "a05c8fa287c31667340408d4fc74f7f9bdb929f2",
+      "sha": "eeebe665db621be8e84d37524cfeff4f26f55d44",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/ci-coaching-free-allowance-guard.test.mjs",
+      "baseSha": null,
+      "sha": "4bf4bbbe5854eebb034aa1e030e40c838f92e512",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/ci-coaching-rls-guard.test.mjs",
+      "baseSha": "662a22200d1205ce6d6e9a4a073410c75815dd3b",
+      "sha": "6163166c314776b856aa107ed6795b6bfe195df1",
+      "mode": "100644"
+    }
+  ],
+  "scope": "Execute the existing psql fixture once on the existing App R1 PostgreSQL service, preserve psql statement boundaries, and retain both Memory and allowance acceptance results.",
+  "guards": {
+    "reuse": "scripts/ci-coaching-rls-guard.mjs",
+    "sha": "b49a03b92ec7df356c1e37a93abaab85d316f14d",
+    "exactFixedCiUri": true,
+    "beforeFirstConnect": true,
+    "libpqEnv": "All inherited PG* entries removed; explicit loopback host, port, username, database and synthetic password; -X prevents psqlrc.",
+    "cleanup": "Reject preexisting DB; drop with force only after successful creation by this invocation; any execution or cleanup failure rejects, with both failures preserved."
+  },
+  "fixtures": [
+    {
+      "path": "tests/coaching-free-allowance-isolated.sql",
+      "sha": "c6496871b57b5e8b534f109865164dd98e63f35f",
+      "doBlocks": 17,
+      "previousLocalResult": "EXIT1 before the current concrete corrections; not reclassified as PASS"
+    },
+    {
+      "path": "supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql",
+      "sha": "6d26b5f261d60e76200b6e4497ca040ae12fa5cf"
+    },
+    {
+      "path": "supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql",
+      "sha": "0289b982fed405707d3738e6151acfe6beeeb3fb"
+    }
+  ],
+  "literalMetacommands": [
+    "\\set ON_ERROR_STOP on",
+    "\\ir ../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql",
+    "\\i :migration"
+  ],
+  "execution": "Use unchanged original fixture via existing psql, not one concatenated pg query. No SQL parsing or substitution. psql --version must pass before connecting. Exact SHA256 of fixture and both included migrations logged only after SQL and cleanup succeed.",
+  "runnerProvenance": {
+    "nativeJob": 142793380657,
+    "image": "ubuntu-26.04",
+    "version": "20261122.9.1",
+    "includedSoftware": "https://github.com/actions/runner-images/blob/ubuntu26/20261122.9/images/ubuntu/Ubuntu2604-Readme.md",
+    "postgresql": "18.7 preinstalled, service disabled; no installation or host service startup"
+  },
+  "verification": {
+    "syntax": {
+      "passed": 4
+    },
+    "portable": {
+      "baseline": {
+        "cases": 10,
+        "assertions": 166,
+        "passed": 10,
+        "failed": []
+      },
+      "mutation": [
+        {
+          "name": "drop preexisting DB",
+          "failures": 2,
+          "tests": [
+            "a preexisting database is never changed, claimed, executed or cleaned up",
+            "failed connection or creation cannot authorize destructive cleanup"
+          ]
+        },
+        {
+          "name": "retain inherited PG redirection",
+          "failures": 1,
+          "tests": [
+            "the exact psql fixture runs once with fixed connection and sanitized libpq environment"
+          ]
+        },
+        {
+          "name": "hide SQL exit",
+          "failures": 2,
+          "tests": [
+            "psql failure, timeout or synchronous throw still clean up only the created database",
+            "cleanup failure cannot publish a SQL PASS and combined failures remain visible"
+          ]
+        },
+        {
+          "name": "ignore memory failure",
+          "failures": 1,
+          "tests": [
+            "the existing memory result and new SQL result are both mandatory and neither is hidden"
+          ]
+        }
+      ],
+      "adapters": [
+        "URL file resolution",
+        "node fs exact fixture map",
+        "crypto deterministic content identity adapter",
+        "pg Client fake control DB",
+        "spawnSync recorded psql adapter"
+      ],
+      "native": false
+    },
+    "native": "NOT EXECUTED; runtime unavailable. Next normal mandatory CI is required."
+  },
+  "boundaries": {
+    "newWorkflow": false,
+    "packageOrDependencyChange": false,
+    "controlPolicyChange": false,
+    "newCIService": false,
+    "productionDDL": false,
+    "flags": false,
+    "providerCalls": false,
+    "branchUpdate": false,
+    "canonicalMemoryLifecycle": "Unchanged; only aggregate its existing subprocess result with the independently executed allowance fixture."
+  }
+}

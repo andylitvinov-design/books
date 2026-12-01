@@ -54,3 +54,6 @@ test('draft Clarity proposal rehearsal is exact-diff scoped, disposable and neve
  assert.ok(app.includes('name: Isolated personal coaching owner RLS acceptance'))
  assert.ok(app.includes("github.event.pull_request.draft == false"))
 })
+
+// The same existing Database job owns the isolated Free allowance SQL runner.
+import './ci-coaching-free-allowance-guard.test.mjs'

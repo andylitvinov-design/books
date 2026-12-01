@@ -1,0 +1,310 @@
+{
+  "schema": "HH_VOICE_ROUTE_SINGLE_EVALUATION_REPAIR_V1",
+  "parent": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
+  "parentTree": "a40abdefd8808cde5ffa0ca962ca57378ee885e0",
+  "sourceOwner": "Programs",
+  "sourceRefChanged": false,
+  "observedNativeFailure": {
+    "job": 142792828569,
+    "file": "tests/voice-route-integration.test.mjs",
+    "affectedCases": 8,
+    "error": "Identifier 'myCoachDynamicSpeechEnabled' has already been declared",
+    "cause": "The harness evaluates the same complete route twice using the same contextified VM sandbox. The second evaluation redeclares its top-level const. No duplicate stub was present."
+  },
+  "manifest": [
+    {
+      "path": "tests/voice-route-integration.test.mjs",
+      "base": "3682e8c1011fef8f2ebd16a888504fdc302d343a",
+      "sha": "0d548e9b5a8dc389c8e1d35c335399cf2329787d"
+    }
+  ],
+  "productionRouteUnchanged": "bedc56bab85977aaa47aa22679c2dc68a1369f11",
+  "hunk": {
+    "from": " return {post:vm.runInNewContext(`${code}; POST`,context),get:vm.runInNewContext(`${code}; GET`,context),calls}",
+    "to": " // Evaluate the module body once: GET and POST share the same lexical bindings.\n const handlers=vm.runInNewContext(`${code}; ({post:POST,get:GET})`,context)\n return {...handlers,calls}"
+  },
+  "assertionLinesUnchanged": 51,
+  "checks": {
+    "portable": {
+      "runtime": "pure V8, actual module and test bodies with explicit mocked Node/DOM adapters; not native Node/browser/DB",
+      "parsedModules": 105,
+      "tests": 12,
+      "passed": 12,
+      "assertions": 164,
+      "results": [
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "retired My Coach synthesis cannot reopen Fish from consent or a stale configured voice",
+          "status": "PASS",
+          "assertions": 11
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "a stale Google configuration cannot reopen Fish or switch a My Coach request",
+          "status": "PASS",
+          "assertions": 2
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "fish_free cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+          "status": "PASS",
+          "assertions": 22
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "google_chirp3_hd cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+          "status": "PASS",
+          "assertions": 22
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "gemini_tts_free cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+          "status": "PASS",
+          "assertions": 22
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "gemini_tts_paid cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+          "status": "PASS",
+          "assertions": 22
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "private saved decisions stay unread when the retired My Coach speech route is unavailable",
+          "status": "PASS",
+          "assertions": 9
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "My Coach cannot generate a dynamic Gemini preview from stale voice preferences",
+          "status": "PASS",
+          "assertions": 10
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "Personal Coaching speech binds the current owner login, session and traversal before egress",
+          "status": "PASS",
+          "assertions": 18
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "speech header readback cannot create or reconfirm a choice and rejects a replaced account or scope",
+          "status": "PASS",
+          "assertions": 9
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "public intro uses fixed authored text and applies Sofia prosody",
+          "status": "PASS",
+          "assertions": 6
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "name": "a recorded public intro remains an archive-only read without S00 or provider work",
+          "status": "PASS",
+          "assertions": 3
+        }
+      ],
+      "unclosedMockTimers": 0,
+      "vmEvaluations": 62,
+      "modulePaths": [
+        "tests/voice-route-integration.test.mjs",
+        "lib/coaching/my-coach-fish-voice.mjs",
+        "lib/coaching/persona-registry.mjs",
+        "lib/coaching/public-persona-ids.mjs",
+        "lib/coaching/coach-biographies.mjs",
+        "lib/coaching/coach-personality-memory.mjs",
+        "lib/coaching/persona-presentations.mjs",
+        "lib/coaching/coach-style-passports.mjs",
+        "lib/coaching/coach-character-signature.mjs",
+        "lib/coaching/coach-signature-speech.mjs",
+        "lib/coaching/genie-coach-identity.mjs",
+        "lib/coaching/coach-opening-questions-20261128/genie.mjs",
+        "lib/coaching/coach-personality-dialogue.mjs",
+        "lib/coaching/coach-personality-matrix.mjs",
+        "lib/coaching/coach-personality-memory-retrieval.mjs",
+        "lib/coaching/coach-personality-core.mjs",
+        "lib/coaching/coach-personal-example.mjs",
+        "lib/coaching/coach-early-contact.mjs",
+        "lib/coaching/coach-protocol-relevance.mjs",
+        "lib/coaching/coach-private-recall.mjs",
+        "lib/coaching/coach-opening-revisions.mjs",
+        "lib/coaching/clarity-scenario-releases.mjs",
+        "lib/coaching/clarity-scenario-releases/active.mjs",
+        "lib/coaching/clarity-scenario-releases/catalog.mjs",
+        "lib/coaching/coach-personality-reference.mjs",
+        "lib/coaching/my-coach-google-chirp.mjs",
+        "lib/coaching/gemini-coach-tts.mjs",
+        "lib/coaching/conversational-persona.mjs",
+        "lib/coaching/coach-program-mode.mjs",
+        "lib/personal-coaching/coach-basic-dialogue-policy.mjs",
+        "lib/personal-coaching/coaching-turn-understanding.mjs",
+        "lib/coaching/unified-coach-policy.mjs",
+        "lib/holistic-support/mind-role-router.mjs",
+        "lib/holistic-support/ali-mode-switch.mjs",
+        "lib/personal-coaching/coaching-session-protocol.mjs",
+        "lib/coaching/coach-session-director.mjs",
+        "lib/coaching/coach-acquaintance.mjs",
+        "lib/coaching/course-catalog.mjs",
+        "lib/coaching/acquaintance-v5-scenario.mjs",
+        "lib/coaching/coach-scenario-contract.mjs",
+        "lib/coaching/gemini-voice-catalog.mjs",
+        "lib/coaching/coach-audio-profiles.mjs",
+        "lib/coaching/gemini-live-transport.mjs",
+        "lib/coaching/gemini-live-echo.mjs",
+        "lib/coaching/coach-audio-wire.mjs",
+        "lib/coaching/gemini-live-provider.mjs",
+        "lib/coaching/method-protocol-v4.mjs",
+        "lib/coaching/director-evidence.mjs",
+        "lib/coaching/semantic-evidence.mjs",
+        "lib/coaching/session-timebox.mjs",
+        "lib/coaching/coach-course-journey.mjs",
+        "lib/coaching/clarity-dialogue-scope.mjs",
+        "lib/coaching/clarity-course.mjs",
+        "lib/coaching/clarity-resume-scope.mjs",
+        "lib/coaching/clarity-course-clock.mjs",
+        "lib/coaching/logical-course-clock-engine.mjs",
+        "lib/coaching/coach-course-protocol-schema.mjs",
+        "lib/coaching/course-batch-review.mjs",
+        "lib/coaching/coach-course-question-binding.mjs",
+        "lib/coaching/clarity-course-scenarios.mjs",
+        "lib/coaching/clarity-day-one-scenario.mjs",
+        "lib/profile/development-vectors.mjs",
+        "lib/coaching/coach-profile-intake.mjs",
+        "lib/coaching/clarity-session-fields.mjs",
+        "lib/coaching/clarity-scenario-releases-content.mjs",
+        "lib/coaching/clarity-scenario-releases/bodies.mjs",
+        "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/coaching/clarity-course-scenarios.mjs",
+        "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/coaching/clarity-day-one-scenario.mjs",
+        "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/profile/development-vectors.mjs",
+        "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-course-scenarios.mjs",
+        "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-day-one-scenario.mjs",
+        "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/profile/development-vectors.mjs",
+        "lib/coaching/coach-protocol-validation-gate.mjs",
+        "lib/coaching/course-template-view.mjs",
+        "lib/coaching/coach-profile-session-v3.mjs",
+        "lib/coaching/coach-profile-review.mjs",
+        "lib/app/business-daybook.mjs",
+        "lib/coaching/business-daybook-coach-scenarios.mjs",
+        "lib/coaching/goal-first-session.mjs",
+        "lib/coaching/goal-session-scenarios.mjs",
+        "lib/coaching/session-blueprint.mjs",
+        "lib/coaching/coach-information-checklist.mjs",
+        "lib/coaching/acquaintance-v5-migration.mjs",
+        "lib/app/clarity-program.mjs",
+        "lib/coaching/coach-program-topics.mjs",
+        "lib/coaching/coach-opening-protocol.mjs",
+        "lib/coaching/coach-opening-questions-20261128/index.mjs",
+        "lib/coaching/coach-opening-questions-20261128/personas.mjs",
+        "lib/coaching/coach-dialogue-selector.mjs",
+        "lib/coaching/coach-method-question-variants.mjs",
+        "lib/coaching/coach-persona-speech-variants.mjs",
+        "lib/coaching/coach-stage-response-variants.mjs",
+        "lib/coaching/natural-dialogue-quality.mjs",
+        "lib/holistic-support/empathy-mind.mjs",
+        "lib/coaching/coach-practice-memory.mjs",
+        "lib/inner-growth/course-moment-trends.js",
+        "lib/coaching/coach-rehearsal.mjs",
+        "lib/coaching/coach-session-card.mjs",
+        "lib/coaching/coach-ephemeral-context.mjs",
+        "lib/coaching/coach-information-coverage.mjs",
+        "lib/coaching/grow-dialogue-question-bank.mjs",
+        "lib/coaching/gemini-coach-text.mjs",
+        "lib/personal-coaching/fish-tts-contract.mjs",
+        "lib/coaching/coach-session-recovery.mjs",
+        "lib/coaching/coach-direct-recovery-client.mjs"
+      ],
+      "sha256Vectors": 2,
+      "adapterVectors": {
+        "sha256": 2,
+        "hmacSha256": 1,
+        "base64": 1
+      }
+    },
+    "mutants": [
+      {
+        "name": "dynamic speech veto reopened",
+        "caught": true,
+        "failed": [
+          {
+            "name": "retired My Coach synthesis cannot reopen Fish from consent or a stale configured voice",
+            "error": "Error: equal: 200 != 503"
+          },
+          {
+            "name": "a stale Google configuration cannot reopen Fish or switch a My Coach request",
+            "error": "Error: equal: 1 != 0"
+          },
+          {
+            "name": "fish_free cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+            "error": "Error: equal: 409 != 503"
+          },
+          {
+            "name": "google_chirp3_hd cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+            "error": "Error: equal: 409 != 503"
+          },
+          {
+            "name": "gemini_tts_free cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+            "error": "Error: equal: 409 != 503"
+          },
+          {
+            "name": "gemini_tts_paid cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+            "error": "Error: equal: 409 != 503"
+          },
+          {
+            "name": "private saved decisions stay unread when the retired My Coach speech route is unavailable",
+            "error": "Error: equal: 409 != 503"
+          },
+          {
+            "name": "My Coach cannot generate a dynamic Gemini preview from stale voice preferences",
+            "error": "Error: equal: 200 != 503"
+          }
+        ]
+      },
+      {
+        "name": "request body read before retired veto",
+        "caught": true,
+        "failed": [
+          {
+            "name": "retired My Coach synthesis cannot reopen Fish from consent or a stale configured voice",
+            "error": "Error: no body, quota or provider work"
+          },
+          {
+            "name": "a stale Google configuration cannot reopen Fish or switch a My Coach request",
+            "error": "Error: equal: 1 != 0"
+          },
+          {
+            "name": "fish_free cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+            "error": "Error: equal: 1 != 0"
+          },
+          {
+            "name": "google_chirp3_hd cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+            "error": "Error: equal: 1 != 0"
+          },
+          {
+            "name": "gemini_tts_free cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+            "error": "Error: equal: 1 != 0"
+          },
+          {
+            "name": "gemini_tts_paid cannot reopen My Coach dynamic speech with a valid S00 or changed scope",
+            "error": "Error: equal: 1 != 0"
+          },
+          {
+            "name": "My Coach cannot generate a dynamic Gemini preview from stale voice preferences",
+            "error": "Error: equal: 2 != 1"
+          }
+        ]
+      }
+    ],
+    "dependencyShaVerification": {
+      "source": "7a6ea06b5bb6eda622702b5f527fc240c343fd82",
+      "entryCount": 12380,
+      "loadedUnchangedModules": 104,
+      "mismatches": []
+    },
+    "limitations": [
+      "Whole source/test bodies execute in V8 with explicit Node, crypto, HTTP, URL, VM-evaluation and DOM adapters; not native Node vm isolation or native browser.",
+      "The exact native error is independently observed in job logs; portable VM adapter does not reproduce native contextification.",
+      "Native exact repaired HEAD verification remains pending. No runtime, provider, branch, workflow, deploy or production data modified."
+    ]
+  }
+}

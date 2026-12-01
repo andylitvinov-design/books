@@ -48,7 +48,9 @@ function harness(provider='fish_free',{currentActor=actor,decision='synthetic-cu
   readDirectCoachDraftDecision:async()=>{calls.push({decisionRead:true});if(revoked)throw Error('CONSENT_WITHDRAWN');return decision},
   fetch:async(_url,options)=>{calls.push({payload:JSON.parse(options.body)});return {ok:true,body:'synthetic',headers:{get:()=> 'audio/mpeg'}}}}
  const code=route.replaceAll('export async function ','async function ')
- return {post:vm.runInNewContext(`${code}; POST`,context),get:vm.runInNewContext(`${code}; GET`,context),calls}
+ // Evaluate the module body once: GET and POST share the same lexical bindings.
+ const handlers=vm.runInNewContext(`${code}; ({post:POST,get:GET})`,context)
+ return {...handlers,calls}
 }
 test('retired My Coach synthesis cannot reopen Fish from consent or a stale configured voice',async()=>{
  const {post,get,calls}=harness()

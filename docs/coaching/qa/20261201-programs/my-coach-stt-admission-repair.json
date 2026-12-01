@@ -1,0 +1,126 @@
+{
+  "schema": "HH_MY_COACH_STT_ADMISSION_REPAIR_V1",
+  "recordedAt": "2026-12-01T16:35:34Z",
+  "repository": "andylitvinov-design/books",
+  "pullRequest": 6026,
+  "parentCommit": "dc9a6d8cf7b11557eb5efb844aa29c3a3d1fe7f9",
+  "frozenNativeHead": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
+  "authority": {
+    "comment": "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7314116721",
+    "author": "andylitvinov-design",
+    "createdAt": "2026-12-01T14:21:24Z",
+    "instruction": "Доделай все, только gemini live free tier везде",
+    "context": "Actual My Coach live voice across Chat/Relax/Coaching, every persona/course; no Groq/Fish/Simli automatic live voice fallback. Preserve text, independent provider privacy and region gates.",
+    "distinction": "#5708 provider-specific 2700-second accounting alone is not a ban on other domains' existing providers. This My Coach voice admission change follows the additional owner instruction; Ali and Studio remain independent."
+  },
+  "finding": {
+    "route": "app/api/holistic-support/audio-storyboard/route.js",
+    "baselineBlob": "a6aa1fe972e8b62eb40200d53c2e4c1956c852e7",
+    "baselineConfigBlob": "b599d4feef7fe16716f9ea6136673bb26c73cf5d",
+    "proof": "Actual original POST with synthetic configured legacy flags, purpose=my_coach and Basic filename returned 200 and attempted its injected Groq provider. This bypassed closed My Coach metadata by using the shared route directly.",
+    "geminiTranscription": "Separate /api/coaching/speech-review-gemini already rejects through actual hard-false geminiSpeechReviewEnabled 43ca9037; no change required."
+  },
+  "changes": {
+    "config": "Reuse the existing My Coach speech-review eligibility function; it remains false even with all stale flags. Preserve pure request recognition and ordinary-observation API.",
+    "route": "Immediately after existing verified My Coach authentication, check the existing eligibility gate for every My Coach filename/mode. Reject with existing AUDIO_STT_REVIEW_DISABLED503.",
+    "boundary": "Initial formData is required to establish purpose. On authenticated My Coach denial: no file.arrayBuffer, no WAV parsing, no quota call, no outbound FormData, no provider request. Signed-out remains 401; origin/consent validation order retained.",
+    "manualReview": "Legacy optional My Coach review is also unavailable, consistent with closed My Coach metadata and the current voice instruction. Other domain transcription is not prohibited.",
+    "unchanged": [
+      "Ali and Studio global provider readiness",
+      "Ali authenticated quotas",
+      "Studio original global caps",
+      "output/consent/file constraints",
+      "private no-store headers",
+      "WAV/queue/history/dictionary pure behavior",
+      "2700 ledger/schema/flags/keys/provider activation"
+    ]
+  },
+  "callsiteReview": {
+    "exactHead": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
+    "serverRoots": 521,
+    "missingSources": 0,
+    "onlyCurrentServerImporterOfCoachSpeechReviewConfig": "app/api/holistic-support/audio-storyboard/route.js",
+    "finalImportGraphTopologyUnchanged": true
+  },
+  "verification": {
+    "babelParse": {
+      "files": 3,
+      "result": "PASS"
+    },
+    "actualSourcePortable": {
+      "callbacks": [
+        {
+          "name": "private review stays closed despite legacy opt-in flags",
+          "assertions": 10
+        },
+        {
+          "name": "actual shared STT POST closes only authenticated My Coach and preserves Ali and Studio",
+          "assertions": 131
+        },
+        {
+          "name": "ordinary observation is explicitly gated and excludes sensitive, typed and over-budget turns",
+          "assertions": 10
+        }
+      ],
+      "totalAssertions": 151
+    },
+    "originalDefectReproduced": "Actual source returned 200 instead of expected503 under the same injected test input.",
+    "negativeMutationResults": [
+      {
+        "name": "original provider admission",
+        "result": "EXPECTED FAILURE",
+        "error": "equal: 200 != 503"
+      },
+      {
+        "name": "Basic route guard removed",
+        "result": "EXPECTED FAILURE",
+        "error": "equal: 200 != 503"
+      },
+      {
+        "name": "legacy flags reopen provider",
+        "result": "EXPECTED FAILURE",
+        "error": "equal: 200 != 503"
+      },
+      {
+        "name": "deny before auth",
+        "result": "EXPECTED FAILURE",
+        "error": "deepEqual: [\"origin\",\"form\"] != [\"origin\",\"form\",\"auth\"]"
+      },
+      {
+        "name": "overbroad Ali Studio provider veto",
+        "result": "EXPECTED FAILURE",
+        "error": "deepEqual: [\"origin\",\"form\"] != [\"origin\",\"form\",\"auth\"]"
+      }
+    ],
+    "existingTests": "All previous test bytes preserved except two admission expectations/title changing obsolete optional readiness into closed readiness. No test removed.",
+    "nativeNode": "PENDING existing mandatory repair wave",
+    "postgres": "NOT EXECUTED",
+    "browser": "NOT EXECUTED",
+    "live": "NOT CLAIMED",
+    "providerRequests": "Only injected synthetic fetch implementations; no real provider calls or secrets."
+  },
+  "files": [
+    {
+      "path": "lib/coaching/coach-speech-review-config.mjs",
+      "before": "b599d4feef7fe16716f9ea6136673bb26c73cf5d",
+      "after": "03fcb0b409a4156470efc83aed4af68ee6d5f333",
+      "chars": 673
+    },
+    {
+      "path": "app/api/holistic-support/audio-storyboard/route.js",
+      "before": "a6aa1fe972e8b62eb40200d53c2e4c1956c852e7",
+      "after": "17655f8e74a42a32c93813758039a4a7585d384c",
+      "chars": 9632
+    },
+    {
+      "path": "tests/my-coach-speech-review.test.mjs",
+      "before": "028b8a361bc144fbd6bd572412c1b4c3c002c94c",
+      "after": "f5ee862a8e07b8864e9154396fb3c31bce8e9924",
+      "chars": 23483
+    }
+  ],
+  "noRefMutation": true,
+  "noFlagMutation": true,
+  "noDDL": true,
+  "noDeployment": true
+}

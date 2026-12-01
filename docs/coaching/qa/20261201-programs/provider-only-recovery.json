@@ -1,9 +1,9 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
-  "createdAt": "2026-12-01 16:16:09 UTC",
-  "status": "SOURCE_COMPLETE_MANDATORY_NATIVE_RETEST_REQUIRED_NOT_LIVE",
+  "createdAt": "2026-12-01 16:47:17 UTC",
+  "status": "COHERENT_NATIVE_FAILURE_REPAIR_PREPARED_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
-  "frozenRemoteHead": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
+  "frozenRemoteHead": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
   "protectedBase": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
   "authority": {
     "issue": "https://github.com/andylitvinov-design/books/issues/5708",
@@ -50,6 +50,12 @@
     {
       "path": "app/api/app/my-coach/voice/synthesize/route.js",
       "sha": "bedc56bab85977aaa47aa22679c2dc68a1369f11",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "app/api/holistic-support/audio-storyboard/route.js",
+      "sha": "17655f8e74a42a32c93813758039a4a7585d384c",
       "mode": "100644",
       "type": "blob"
     },
@@ -186,6 +192,12 @@
       "type": "blob"
     },
     {
+      "path": "docs/coaching/qa/20261201-free-only-test-repair/voice-route-single-evaluation.json",
+      "sha": "cbc5c73d99e6a0e987c205bfb0c6833fc0d196e6",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "docs/coaching/qa/20261201-mini-native/pg-consent-regrant-repair.json",
       "sha": "2c7a3b43f5d6436745a504ce731dcaae5eefa12b",
       "mode": "100644",
@@ -194,6 +206,24 @@
     {
       "path": "docs/coaching/qa/20261201-mini-native/provider-scope-receipt.json",
       "sha": "fe518c013effb4b9fcae589c8a79680123ed96fa",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-programs/allowance-native-runner.json",
+      "sha": "257da076788cf4230874fa3d2c87a8b50f77bb3f",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-programs/my-coach-stt-admission-repair.json",
+      "sha": "16937e43734ad1a9cc2d06948ed08681002a109d",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-programs/native-test-repair-receipt.json",
+      "sha": "c7fd7311d7362549e3e8866f9b78d8b0e51dc952",
       "mode": "100644",
       "type": "blob"
     },
@@ -396,6 +426,12 @@
       "type": "blob"
     },
     {
+      "path": "lib/coaching/coach-speech-review-config.mjs",
+      "sha": "03fcb0b409a4156470efc83aed4af68ee6d5f333",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "lib/coaching/coach-video-sources.mjs",
       "sha": "4114e86236d1116e9229625938685501a3204f43",
       "mode": "100644",
@@ -422,6 +458,18 @@
     {
       "path": "middleware.ts",
       "sha": "b5a93e8b9e59e1a7ca8850eb3de9e4a881b475bf",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "scripts/ci-client-memory-rls.mjs",
+      "sha": "eeebe665db621be8e84d37524cfeff4f26f55d44",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "scripts/ci-coaching-free-allowance.mjs",
+      "sha": "1ab3addaacd92e5f2aa2bfb892ec9099a3c810a2",
       "mode": "100644",
       "type": "blob"
     },
@@ -469,7 +517,7 @@
     },
     {
       "path": "tests/acquaintance-free-allowance.test.mjs",
-      "sha": "0df22834472b89532876d4f4873f11bd74cfbe37",
+      "sha": "7a3b1ee92c4bd92347eb07274c832d6d5724e221",
       "mode": "100644",
       "type": "blob"
     },
@@ -540,6 +588,18 @@
       "type": "blob"
     },
     {
+      "path": "tests/ci-coaching-free-allowance-guard.test.mjs",
+      "sha": "4bf4bbbe5854eebb034aa1e030e40c838f92e512",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/ci-coaching-rls-guard.test.mjs",
+      "sha": "6163166c314776b856aa107ed6795b6bfe195df1",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "tests/clarity-course-runs.test.mjs",
       "sha": "f81741b3572a60ec9616a496d00876ce12af062c",
       "mode": "100644",
@@ -554,6 +614,12 @@
     {
       "path": "tests/clarity-provider-scope.test.mjs",
       "sha": "61f098079dbb4a339d79e5077e630942678fed37",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/clarity-relay-entry.test.mjs",
+      "sha": "8ee5d7dea085e1632e3644e7608a18494feed6c5",
       "mode": "100644",
       "type": "blob"
     },
@@ -584,6 +650,12 @@
     {
       "path": "tests/coach-express-relay.test.mjs",
       "sha": "83aacbe99bbe02b4afb8c8375728da1ff36b3c54",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-gemini-speech-review.test.mjs",
+      "sha": "6ac4a51fd74e57b61e0fafa5ecc41ab49603ba19",
       "mode": "100644",
       "type": "blob"
     },
@@ -656,6 +728,12 @@
     {
       "path": "tests/helpers/anti-stress-mini-live.mjs",
       "sha": "19acec1608596ce104be2f4ae21e2fd2b2d190bb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/helpers/clarity-greeting-reads.mjs",
+      "sha": "98f256ce10e6b23aadf080832c1b0ec9bff8d96e",
       "mode": "100644",
       "type": "blob"
     },
@@ -756,6 +834,12 @@
       "type": "blob"
     },
     {
+      "path": "tests/my-coach-speech-review.test.mjs",
+      "sha": "f5ee862a8e07b8864e9154396fb3c31bce8e9924",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "tests/my-coach-training-portrait.test.mjs",
       "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f",
       "mode": "100644",
@@ -781,7 +865,7 @@
     },
     {
       "path": "tests/voice-route-integration.test.mjs",
-      "sha": "3682e8c1011fef8f2ebd16a888504fdc302d343a",
+      "sha": "0d548e9b5a8dc389c8e1d35c335399cf2329787d",
       "mode": "100644",
       "type": "blob"
     }
@@ -1166,7 +1250,7 @@
     "staticSqlBlob": "b6281b627a5696452e4a26c34703238f4ac05584",
     "inputHashParity": {
       "count": 68,
-      "differences": []
+      "changes": []
     },
     "historicalManifestNotice": "The seed bytes and68inputs remain exact; apply only the corrected four migration hashes in this receipt, not the earlier broader migration hash recorded in the historical seed manifest."
   },
@@ -1190,11 +1274,63 @@
   ],
   "verification": {
     "finalSourceParsing": {
-      "kind": "V8 Babel full-source parsing; not native Node or full TypeScript typecheck",
-      "count": 116,
-      "failures": []
+      "parser": "Babel standalone7.26.4",
+      "files": 242,
+      "passed": 242,
+      "failures": [],
+      "native": false,
+      "scope": "All changed JavaScript/TypeScript/JSX files against exact protected dea9, not only new repair paths."
     },
-    "finalNative": "NOT_EXECUTED: execution environment unavailable; mandatory ordinary CI required",
+    "finalNative": {
+      "status": "PENDING_ON_THIS_REPAIR",
+      "previousHead": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
+      "checks": {
+        "total": 42,
+        "success": 32,
+        "failure": 6,
+        "skipped": 4,
+        "pending": 0
+      },
+      "sourcePreflight": {
+        "changedPaths": 260,
+        "syntaxChecks": 234,
+        "typescript": "PASS"
+      },
+      "publicServices": {
+        "job": 142792825967,
+        "result": "PASS",
+        "completedAt": "2026-12-01T16:34:21Z",
+        "productionBuild": "PASS",
+        "publicBrowserMatrix": "PASS"
+      },
+      "broaderSuite": {
+        "job": 142792828569,
+        "total": 1742,
+        "passed": 1733,
+        "failed": 9
+      },
+      "focusedSuite": {
+        "job": 142792828973,
+        "total": 417,
+        "passed": 416,
+        "failed": 1
+      },
+      "iaSuite": {
+        "job": 142794643589,
+        "total": 1253,
+        "passed": 1252,
+        "failed": 1
+      },
+      "mainDatabase": {
+        "job": 142793380657,
+        "total": 81,
+        "passed": 80,
+        "failed": 1
+      },
+      "canonicalPg": "Skipped after main DB failure; never reported PASS",
+      "oldLocalMemoryPg": "EXIT1 unresolved until actual corrected native PASS",
+      "oldLocalStandaloneAllowanceSql": "EXIT1 unresolved until actual corrected native PASS"
+    },
     "actualEarlierNative": {
       "release": {
         "total": 1655,
@@ -1393,13 +1529,153 @@
       "native": "PENDING"
     },
     "mandatoryAggregate": {
-      "path": "tests/coaching-gemini-live-release.test.mjs",
-      "sha": "5d3c3d50e97147c3056f3266f2688f3fb71bd746",
-      "directImports": 39,
-      "completeStaticTestClosure": 46,
-      "edges": 45,
-      "duplicateSuiteImports": 0,
-      "status": "Actual AST static import closure read and Git hash verified; not a native test run"
+      "releaseDirect": 39,
+      "releaseSuiteFiles": 46,
+      "releaseEdges": 45,
+      "duplicateSuites": [],
+      "newSqlGuard": {
+        "existingEntry": "tests/ci-coaching-rls-guard.test.mjs",
+        "suiteFiles": 2,
+        "edges": 1,
+        "duplicates": []
+      },
+      "nativeSqlFixtureCalls": 1
+    },
+    "postPublishedRepair": {
+      "files": [
+        {
+          "path": "tests/acquaintance-free-allowance.test.mjs",
+          "baseSha": "0df22834472b89532876d4f4873f11bd74cfbe37",
+          "sha": "7a3b1ee92c4bd92347eb07274c832d6d5724e221",
+          "carrier": null
+        },
+        {
+          "path": "tests/voice-route-integration.test.mjs",
+          "baseSha": "3682e8c1011fef8f2ebd16a888504fdc302d343a",
+          "sha": "0d548e9b5a8dc389c8e1d35c335399cf2329787d",
+          "carrier": "a51a5881ea157e0ab40625299034c921509ba5f1"
+        },
+        {
+          "path": "docs/coaching/qa/20261201-programs/native-test-repair-receipt.json",
+          "baseSha": null,
+          "sha": "c7fd7311d7362549e3e8866f9b78d8b0e51dc952",
+          "carrier": "dc9a6d8cf7b11557eb5efb844aa29c3a3d1fe7f9"
+        },
+        {
+          "path": "tests/clarity-relay-entry.test.mjs",
+          "baseSha": "26eb3a2a15eb4586852ca2b967a36e6b6396ffd0",
+          "sha": "8ee5d7dea085e1632e3644e7608a18494feed6c5",
+          "carrier": "dc9a6d8cf7b11557eb5efb844aa29c3a3d1fe7f9"
+        },
+        {
+          "path": "tests/coach-gemini-speech-review.test.mjs",
+          "baseSha": "85f5df00fc50b4e02e72ac37e247a40db1b70239",
+          "sha": "6ac4a51fd74e57b61e0fafa5ecc41ab49603ba19",
+          "carrier": "dc9a6d8cf7b11557eb5efb844aa29c3a3d1fe7f9"
+        },
+        {
+          "path": "tests/helpers/clarity-greeting-reads.mjs",
+          "baseSha": "721c18a4bacd114f590b02bcbbe2878f72401399",
+          "sha": "98f256ce10e6b23aadf080832c1b0ec9bff8d96e",
+          "carrier": "dc9a6d8cf7b11557eb5efb844aa29c3a3d1fe7f9"
+        },
+        {
+          "path": "app/api/holistic-support/audio-storyboard/route.js",
+          "baseSha": "a6aa1fe972e8b62eb40200d53c2e4c1956c852e7",
+          "sha": "17655f8e74a42a32c93813758039a4a7585d384c",
+          "carrier": "468a856f5a2bef0c30297af57156ea22d96dd5b5"
+        },
+        {
+          "path": "docs/coaching/qa/20261201-programs/my-coach-stt-admission-repair.json",
+          "baseSha": null,
+          "sha": "16937e43734ad1a9cc2d06948ed08681002a109d",
+          "carrier": "468a856f5a2bef0c30297af57156ea22d96dd5b5"
+        },
+        {
+          "path": "lib/coaching/coach-speech-review-config.mjs",
+          "baseSha": "b599d4feef7fe16716f9ea6136673bb26c73cf5d",
+          "sha": "03fcb0b409a4156470efc83aed4af68ee6d5f333",
+          "carrier": "468a856f5a2bef0c30297af57156ea22d96dd5b5"
+        },
+        {
+          "path": "tests/my-coach-speech-review.test.mjs",
+          "baseSha": "028b8a361bc144fbd6bd572412c1b4c3c002c94c",
+          "sha": "f5ee862a8e07b8864e9154396fb3c31bce8e9924",
+          "carrier": "468a856f5a2bef0c30297af57156ea22d96dd5b5"
+        },
+        {
+          "path": "scripts/ci-coaching-free-allowance.mjs",
+          "baseSha": null,
+          "sha": "1ab3addaacd92e5f2aa2bfb892ec9099a3c810a2",
+          "carrier": "409b71249f12d0c4e80c12578c3c545bc5be168e"
+        },
+        {
+          "path": "scripts/ci-client-memory-rls.mjs",
+          "baseSha": "a05c8fa287c31667340408d4fc74f7f9bdb929f2",
+          "sha": "eeebe665db621be8e84d37524cfeff4f26f55d44",
+          "carrier": "409b71249f12d0c4e80c12578c3c545bc5be168e"
+        },
+        {
+          "path": "tests/ci-coaching-free-allowance-guard.test.mjs",
+          "baseSha": null,
+          "sha": "4bf4bbbe5854eebb034aa1e030e40c838f92e512",
+          "carrier": "409b71249f12d0c4e80c12578c3c545bc5be168e"
+        },
+        {
+          "path": "tests/ci-coaching-rls-guard.test.mjs",
+          "baseSha": "662a22200d1205ce6d6e9a4a073410c75815dd3b",
+          "sha": "6163166c314776b856aa107ed6795b6bfe195df1",
+          "carrier": "409b71249f12d0c4e80c12578c3c545bc5be168e"
+        },
+        {
+          "path": "docs/coaching/qa/20261201-programs/allowance-native-runner.json",
+          "baseSha": null,
+          "sha": "257da076788cf4230874fa3d2c87a8b50f77bb3f",
+          "carrier": "409b71249f12d0c4e80c12578c3c545bc5be168e"
+        },
+        {
+          "path": "docs/coaching/qa/20261201-free-only-test-repair/voice-route-single-evaluation.json",
+          "baseSha": null,
+          "sha": "cbc5c73d99e6a0e987c205bfb0c6833fc0d196e6",
+          "carrier": "a51a5881ea157e0ab40625299034c921509ba5f1"
+        }
+      ],
+      "scope": [
+        "Only rename the reserved fixture loader identifier module in three references; original body reversible.",
+        "Evaluate the actual retired synthesis route once per VM context and return both GET/POST, preserving all51 assertions.",
+        "Execute actual engines metadata under default/stale flags and auth/account/origin/rate denials; retain independent service tests.",
+        "Update actual Clarity recovery extraction and retain hard live gate before transaction/SQL, wrong credential/program/direct-window and credited time checks.",
+        "Require owner-bound Clarity catalog to survive unrelated Free exhaustion while the ledger and four owner row counts remain unchanged.",
+        "Close the legacy MyCoach Groq transcription server entry under exact owner7314116721 while preserving Ali/Studio positive provider and quota behavior.",
+        "Execute original17-block allowance psql fixture in the existing isolated App R1 service, with exact guard, no inherited libpq redirects, owned-only cleanup and both native outcomes mandatory."
+      ],
+      "portable": [
+        {
+          "carrier": "dc9a6d8cf7b11557eb5efb844aa29c3a3d1fe7f9",
+          "speechAssertions": 90,
+          "relayAssertions": 92,
+          "native": false
+        },
+        {
+          "carrier": "468a856f5a2bef0c30297af57156ea22d96dd5b5",
+          "sttCallbacks": 3,
+          "sttAssertions": 151,
+          "native": false
+        },
+        {
+          "carrier": "a51a5881ea157e0ab40625299034c921509ba5f1",
+          "voiceCallbacks": 12,
+          "voiceAssertions": 164,
+          "native": false
+        },
+        {
+          "carrier": "409b71249f12d0c4e80c12578c3c545bc5be168e",
+          "runnerCallbacks": 10,
+          "runnerAssertions": 166,
+          "detectedMutants": 4,
+          "native": false
+        }
+      ]
     }
   },
   "openWork": [
@@ -1417,7 +1693,7 @@
     "productionDdl": 0,
     "providerCalls": 0,
     "flagChanges": 0,
-    "coordinationHold": true,
+    "coordinationHold": false,
     "autoMerge": null,
     "sourceOnly": true,
     "gitDeployment": {
@@ -1427,25 +1703,27 @@
       "protectedAndCandidateEqual": true
     },
     "previousNativeHeadChecks": {
-      "sha": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
+      "sha": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
       "total": 42,
-      "success": 34,
-      "failure": 3,
-      "skipped": 5,
+      "success": 32,
+      "failure": 6,
+      "skipped": 4,
       "pending": 0,
-      "verifiedAt": "2026-12-01 16:09:32 UTC"
+      "verifiedAt": "2026-12-01 16:47:17 UTC"
     },
-    "environment": "Execution runtime unavailable; no final native commands or provider actions executed."
+    "environment": "Execution runtime unavailable; no final native commands or provider actions executed.",
+    "scope": "this prepared follow-up repair",
+    "routingRepairManual": true
   },
-  "sourceCheckpoint": "dc9558f46ac47d2508a3f08abf74a01d392991bc",
+  "sourceCheckpoint": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
   "publicationPlan": {
     "existingPr": 6026,
-    "oneNonForcedCasFrom": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
-    "sourceAncestor": "dfea3ddf52680a16393e9eb58e8cca1755dfd2a5",
+    "oneNonForcedCasFrom": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88",
     "protectedBase": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
     "noWorkflowDispatch": true,
-    "coordinationHold": true,
-    "rootReadbackRequired": true
+    "coordinationHold": false,
+    "rootReadbackRequired": true,
+    "routingRepairManual": "Retain native worker routing status until corrected native GREEN, lease completion and no owner hold; then remove only resolved routing label."
   },
   "transportCoverage": {
     "baseReceiptCommit": "c7d8ecfe215eab59314b593f07247fa8231eba45",
@@ -1472,8 +1750,21 @@
     "activation": "Existing explicit environment opt-in only, server proof and owner SQL required. No production flag value inferred from truncated environment metadata; no flag changed.",
     "limitation": "Code/source coverage only; mandatory native and production acceptance still required.",
     "miniBoundedReceipt": "9a7f397918dbcb1a19f3dd5323ffd3b4d660a93c",
-    "previousCompleteCompositeReceipt": "5ac2f6e945954f0bc48756c5f5213d60a58b0e56",
-    "protectedDelta": "dea9 changes host/pilot UI/tests only, no additional server transport or imports; final exact composite path/SHA readback remains recorded separately."
+    "previousCompleteCompositeReceipt": "9bd01951c9a3603dbbe201e0e4df6e69e494f856",
+    "protectedDelta": "dea9 changes host/pilot UI/tests only, no additional server transport or imports; final exact composite path/SHA readback remains recorded separately.",
+    "boundedRuntimeDelta": [
+      {
+        "path": "app/api/holistic-support/audio-storyboard/route.js",
+        "previous": "a6aa1fe972e8b62eb40200d53c2e4c1956c852e7",
+        "sha": "17655f8e74a42a32c93813758039a4a7585d384c"
+      },
+      {
+        "path": "lib/coaching/coach-speech-review-config.mjs",
+        "previous": "b599d4feef7fe16716f9ea6136673bb26c73cf5d",
+        "sha": "03fcb0b409a4156470efc83aed4af68ee6d5f333"
+      }
+    ],
+    "boundedRuntimeReview": "Two source bodies only; original12 route imports unchanged, config has no imports; no additional provider or ledger callers. Final full-tree hash reconciliation recorded separately after immutable commit creation."
   },
-  "previousCompositeCheckpoint": "dfea3ddf52680a16393e9eb58e8cca1755dfd2a5"
+  "previousCompositeCheckpoint": "15b5e4f3da0a30ccb2e61f52f1e8138230b9ed88"
 }
