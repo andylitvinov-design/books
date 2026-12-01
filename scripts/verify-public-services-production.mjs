@@ -504,11 +504,34 @@ try {
         if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]", { responsiveLauncher: true });
       }
       await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
+      const businessReviews = business.locator("[data-business-testimonials]");
+      await expect(businessReviews.locator("[data-business-testimonial]")).toHaveCount(6);
+      assert.equal(new Set(await businessReviews.locator("[data-business-testimonial]").evaluateAll(nodes => nodes.map(node => node.dataset.businessTestimonial))).size, 6);
+      assert.ok(await businessReviews.locator("[data-business-testimonial]").evaluateAll((nodes, language) => nodes.every(node => node.dataset.audioLanguage === language), locale === "ru" ? "ru" : "en"), "Business testimonials must preserve original audio");
+      await expect(businessReviews.locator("iframe")).toHaveCount(0);
+      assert.ok(await businessReviews.evaluate(node => Boolean(document.querySelector("[data-profile-business]").compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)), "Testimonials belong below the complete Business program");
+      if (locale === "es") await expect(businessReviews).toContainText("Audio original en inglés");
+      await page.evaluate(async () => { await document.fonts.ready; window.scrollTo({top:0,behavior:"instant"}); });
+      const layout = await business.evaluate(root => {
+        const book = root.querySelector("[data-business-book-consultation]");
+        const pdf = root.querySelector("[data-business-report-pdf]");
+        const dock = document.querySelector("[data-hh-unified-dock]");
+        const cards = [...root.querySelectorAll("[data-business-topic]")].map(node => node.getBoundingClientRect());
+        const a = book.getBoundingClientRect(), b = pdf.getBoundingClientRect();
+        return { aTop:a.top,bTop:b.top,aRight:a.right,bLeft:b.left,bRight:b.right,bookFits:book.scrollWidth<=book.clientWidth+2,pdfFits:pdf.scrollWidth<=pdf.clientWidth+2,nowrap:[getComputedStyle(book).whiteSpace,getComputedStyle(pdf).whiteSpace],count:cards.length,grid:cards.length===4&&Math.abs(cards[0].top-cards[1].top)<=2&&Math.abs(cards[2].top-cards[3].top)<=2&&cards[1].left>cards[0].left,lastBottom:Math.max(...cards.map(card=>card.bottom)),dockTop:dock?.getBoundingClientRect().top,viewport:innerWidth };
+      });
+      assert.ok(Math.abs(layout.aTop-layout.bTop)<=2 && layout.aRight<=layout.bLeft && layout.bRight<=layout.viewport && layout.bookFits && layout.pdfFits && layout.nowrap.every(value=>value==="nowrap"), "Business booking and PDF must fit on the same line "+JSON.stringify(layout));
+      if (width<=430) {
+        assert.ok(layout.count===4 && layout.grid, "All four Business topics must form two rows "+JSON.stringify(layout));
+        if (width>=390) assert.ok(layout.lastBottom<=layout.dockTop, "Four Business topics must fit above the dock on a standard phone "+JSON.stringify(layout));
+        if (width===390) await page.screenshot({path:output+"/business-consulting-"+locale+"-390.png",fullPage:false});
+      }
       const businessStage = business.locator('[data-business-session="0"] button').first();
       await businessStage.click();
       await expect(business.locator('[data-business-session-screen="1"]')).toBeVisible();
       await business.locator('[data-business-tab="extra-support"]').click();
       await expect(business.locator("[data-business-cabinet-shelves]")).toBeVisible();
+      await expect(business.locator("[data-business-testimonials]")).toHaveCount(0);
       await expect(business.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current", "page");
       if (width <= 430) {
         await expect(businessBrand).toBeVisible();

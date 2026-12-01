@@ -290,7 +290,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
 
   // Signed-in course management lives only in My Page. Guest discovery remains available.
   if (accountId && !embeddedSection) return <Link href={profile+'#my-courses'} className={styles.profileInsight} prefetch={false} data-profile-my-page-courses-entry><BookOpen size={23} aria-hidden="true"/>{t.courses}<ArrowRight size={19} aria-hidden="true"/></Link>
-  return <div className={styles.dashboard} data-profile-space-dashboard data-profile-space-section={section} data-my-page-embedded-program={embeddedSection || undefined}>
+  return <div className={styles.dashboard} data-profile-space-dashboard data-profile-space-section={section} data-business-standalone={businessStandalone || undefined} data-my-page-embedded-program={embeddedSection || undefined}>
     {!embeddedSection && !supportLanding && <nav className={styles.courseCatalog} aria-label={catalogLabel} data-profile-course-catalog>
       <h2>{catalogLabel}</h2>
       {COACH_COURSE_IDS.map(id=><Link href={coachCourseDetailsHref(selected,id)} key={id} prefetch={false}>
@@ -310,8 +310,8 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         <h1>{businessStandalone ? {en:'Business Consulting',ru:'Бизнес-консалтинг',es:'Consultoría empresarial'}[selected] : b.title}</h1>
         <p className={styles.businessIntro}>{b.intro}</p>
         <div className={styles.businessActions}>
-          {businessStandalone && <Link href={'/'+selected+'/services/business-consulting#business-offers'} prefetch={false} data-business-book-consultation>{ {en:'Book a Consultation',ru:'Записаться на консультацию',es:'Reservar una consulta'}[selected] }<ArrowRight size={18} aria-hidden="true"/></Link>}
-          <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" data-business-details data-business-report-pdf>{b.details}</a>
+          {businessStandalone && <Link href={'/'+selected+'/services/business-consulting#business-offers'} prefetch={false} data-business-book-consultation aria-label={{en:'Book a Consultation',ru:'Записаться на консультацию',es:'Reservar una consulta'}[selected]}>{ {en:'Book a Consultation',ru:'Записаться',es:'Reservar consulta'}[selected] }<ArrowRight size={18} aria-hidden="true"/></Link>}
+          <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" data-business-details data-business-report-pdf aria-label={b.details}>{businessStandalone && selected==='es'?'PDF (EN)':b.details}</a>
         </div>
       </header>
       <h2 className={styles.businessHeading}>{b.question}</h2>
