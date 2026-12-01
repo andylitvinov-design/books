@@ -16,6 +16,8 @@ const fakeCurl = (calls, override = {}) => (cmd, args) => {
   assert.equal(cmd, 'curl');
   assert.ok(!args.includes('-L') && !args.includes('--location'));
   assert.ok(args.includes('--max-time') && args.includes('--max-filesize'));
+  assert.ok(args.includes('Accept: text/html') && args.includes('Accept-Encoding: gzip'));
+  assert.ok(!args.includes('-b') && !args.includes('--cookie') && !args.some(arg => /^(?:cookie|authorization):/i.test(arg)));
   const url = args.at(-1);
   calls.push(url);
   const root = url === origin + '/';
@@ -29,9 +31,22 @@ test('micro probe follows only the validated canonical root redirect', () => {
   assert.equal(result.redirects, 1);
   assert.equal(result.totalMs, 600);
   assert.equal(result.ttfbMs, 200);
+  assert.equal(result.requestAccept, 'text/html');
   assert.equal(result.dnsMs, 10);
   assert.equal(result.tlsReadyMs, 60);
   assert.ok(!JSON.stringify(result).includes('session=private'));
+});
+test('public HTML evidence keeps snapshot and compression markers without private headers', () => {
+  const result = microProbe((cmd, args) => {
+    const response = fakeCurl([])(cmd, args);
+    writeFileSync(args[args.indexOf('-D') + 1], 'HTTP/2 200\r\nX-HH-Public-HTML: build-static-v1\r\nX-Vercel-Cache: HIT\r\nContent-Encoding: gzip\r\nCache-Control: public, max-age=0\r\nAuthorization: secret\r\n\r\n');
+    return response;
+  }, '/en/my-coach');
+  assert.equal(result.requestAccept, 'text/html');
+  assert.equal(result.responses[0].headers['x-hh-public-html'], 'build-static-v1');
+  assert.equal(result.responses[0].headers['x-vercel-cache'], 'HIT');
+  assert.equal(result.responses[0].headers['content-encoding'], 'gzip');
+  assert.ok(!JSON.stringify(result).includes('secret'));
 });
 test('micro probe blocks cross-origin, metadata and query redirects before request', () => {
   for (const location of ['https://example.org/en/my-coach', 'https://169.254.169.254/', '/en/my-coach?private=1', '//evil.example/en/my-coach']) {
@@ -85,7 +100,7 @@ test('existing cloud audit shares the safe HTTP transport, with no extra HTTP pa
     const receipt = JSON.parse(readFileSync(join(out, 'summary.json')));
     assert.equal(calls.length, 10);
     assert.equal(receipt.entries.filter(x => x.method === 'curl' && x.status === 'MEASURED').length, 8);
-    assert.ok(receipt.entries.filter(x => x.method === 'curl').every(x => x.dnsMs === 10 && x.tlsReadyMs === 60));
+    assert.ok(receipt.entries.filter(x => x.method === 'curl').every(x => x.dnsMs === 10 && x.tlsReadyMs === 60 && x.requestAccept === 'text/html'));
     assert.equal(heavy.filter(x => x === 'lighthouse').length, 6);
     assert.equal(heavy.filter(x => x === 'psi').length, 0);
     assert.equal(receipt.psiAdmission, 'HOLD_FREE_QUOTA_UNVERIFIED');

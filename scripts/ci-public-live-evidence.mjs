@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 
 export const origin = 'https://holistichouse.vercel.app';
 export const routes = ['/en/my-coach', '/ru/my-coach', '/es/my-coach'];
-const allowed = new Set(['cache-control', 'x-vercel-cache', 'content-encoding', 'content-type', 'content-length', 'vary', 'age', 'location', 'x-vercel-id', 'x-nextjs-cache']);
+// Match the anonymous browser-navigation branch of the public HTML pilot.
+const publicHtmlAccept = 'text/html';
+const allowed = new Set(['cache-control', 'x-vercel-cache', 'content-encoding', 'content-type', 'content-length', 'vary', 'age', 'location', 'x-vercel-id', 'x-nextjs-cache', 'x-hh-public-html']);
 export function safeHeaders(raw) {
   const blocks = raw.trim().split(/\r?\n\r?\n/).filter(x => /^HTTP\//i.test(x));
   return blocks.map(block => {
@@ -46,7 +48,7 @@ export function microProbe(run, route) {
   const file = join(scratch, 'headers.txt');
   const request = (path) => {
     const url = origin + path;
-    const r = run('curl', ['-q', '-sS', '--noproxy', '*', '--proto', '=https', '--connect-timeout', '4', '--max-time', '12', '--max-filesize', '8388608', '--compressed', '-H', 'Accept-Encoding: gzip', '-D', file, '-o', '/dev/null', '-w', '%{json}', url], 13000);
+    const r = run('curl', ['-q', '-sS', '--noproxy', '*', '--proto', '=https', '--connect-timeout', '4', '--max-time', '12', '--max-filesize', '8388608', '--compressed', '-H', 'Accept: ' + publicHtmlAccept, '-H', 'Accept-Encoding: gzip', '-D', file, '-o', '/dev/null', '-w', '%{json}', url], 13000);
     if (r.error || r.status !== 0) throw Error('CURL_FAILED_' + (Number.isInteger(r.status) ? r.status : 'TIMEOUT'));
     let j;
     try { j = JSON.parse(r.stdout); } catch { throw Error('INVALID_CURL_JSON'); }
@@ -69,7 +71,7 @@ export function microProbe(run, route) {
     }
     const { j, responses } = result;
     if (j.http_code !== 200 || !expectedUrl(route, j.url_effective)) throw Error('INVALID_PUBLIC_RESPONSE');
-    return { url: j.url_effective, http: j.http_code, ttfbMs: j.time_starttransfer * 1000, totalMs: (j.time_total + (first?.j.time_total ?? 0)) * 1000, dnsMs: j.time_namelookup * 1000, tlsReadyMs: j.time_appconnect * 1000, timingScope: 'final-request; totalMs includes validated root redirect', bytes: j.size_download, redirects: first ? 1 : 0, responses: [...(first?.responses ?? []), ...responses] };
+    return { url: j.url_effective, requestAccept: publicHtmlAccept, http: j.http_code, ttfbMs: j.time_starttransfer * 1000, totalMs: (j.time_total + (first?.j.time_total ?? 0)) * 1000, dnsMs: j.time_namelookup * 1000, tlsReadyMs: j.time_appconnect * 1000, timingScope: 'final-request; totalMs includes validated root redirect', bytes: j.size_download, redirects: first ? 1 : 0, responses: [...(first?.responses ?? []), ...responses] };
   } finally { rmSync(scratch, { recursive: true, force: true }); }
 }
 // The ordinary scheduled CLI has no PSI entitlement admission. A trusted caller
