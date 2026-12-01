@@ -80,6 +80,68 @@ test('RU EN ES and boundaries: pause, skip, uncertainty, danger',()=>{
  assert.equal(wavePsychologistNativeTurn({locale:'ru',message:'хочу умереть'}),null);
  assert.equal(wavePsychologistNativeSummary({locale:'ru',slots:{}}),null);
 });
+
+test('one preliminary answer preserves separate literal topics in RU EN ES and resumes at the first unanswered topic',()=>{
+ const turns=[
+  ['ru','Ситуация: Часто задерживаюсь на работе. Я хочу отдыхать по вечерам, а мне мешают поздние совещания. Поддержка: Поможет коллега.',
+   'Часто задерживаюсь на работе.','Я хочу отдыхать по вечерам','мне мешают поздние совещания.','Поможет коллега.'],
+  ['en','Situation: I work late. I want to keep my evenings free, but my obstacle is the late meeting. Support: A colleague can cover.',
+   'I work late.','I want to keep my evenings free','my obstacle is the late meeting.','A colleague can cover.'],
+  ['es','Situación: Trabajo hasta tarde. Quiero tener las tardes libres, pero me impiden las reuniones tardías. Apoyo: Me ayudará una colega.',
+   'Trabajo hasta tarde.','Quiero tener las tardes libres','me impiden las reuniones tardías.','Me ayudará una colega.'],
+ ];
+ for(const [locale,message,situation,goal,challenge,support] of turns){
+  const first=wavePsychologistNativeTurn({locale,message});
+  assert.deepEqual(first.slots,{situation,goal,challenge,support},locale);
+  assert.equal(first.stage,'impact',locale);
+  assert.equal(countQuestions(first.reply),1,locale);
+  for(const value of Object.values(first.slots))assert.ok(message.includes(value));
+  const saved=v3Context({mode:SECRETARY_MODES.PSYCHOLOGIST,
+   intakeStage:first.stage,intakeSlots:first.slots,turns:[]});
+  const second=wavePsychologistNativeTurn({locale,stage:saved.intakeStage,
+   slots:saved.intakeSlots,message:locale==='ru'?'Меньше сплю':locale==='es'?'Duermo menos':'I sleep less'});
+  assert.equal(second.stage,'attempts',locale);
+  const finished=wavePsychologistNativeTurn({locale,stage:second.stage,slots:second.slots,
+   message:locale==='ru'?'Ввёл календарь':locale==='es'?'Probé un calendario':'I tried a calendar'});
+  assert.equal(finished.stage,'ready',locale);
+  assert.equal(finished.slots.support,support,locale);
+ }
+ const reviewed=wavePsychologistNativeTurn({locale:'en',stage:'ready',
+  message:'Difficulty: Evening meetings; Tried: A calendar; For the practitioner: Help me plan.'});
+ assert.deepEqual(reviewed.slots,{challenge:'Evening meetings',attempts:'A calendar',support:'Help me plan.'});
+});
+
+test('conflicting or uncertain clauses reopen only their topic and can be corrected explicitly',()=>{
+ const first=wavePsychologistNativeTurn({locale:'en',stage:'attempts',
+  slots:{situation:'Working late',goal:'An earlier draft',challenge:'Too many meetings',impact:'Less sleep'},
+  message:'Goal: Leave earlier; Goal: Take on more shifts; Attempts: I tried a calendar; Support: I do not know'});
+ assert.equal(first.slots.goal,undefined);
+ assert.equal(first.slots.support,undefined);
+ assert.equal(first.slots.attempts,'I tried a calendar');
+ assert.equal(first.stage,'goal');
+ assert.equal(countQuestions(first.reply),1);
+ const fixed=wavePsychologistNativeTurn({locale:'en',stage:first.stage,slots:first.slots,
+  message:'My goal is to keep two evenings free.'});
+ assert.equal(fixed.slots.goal,'My goal is to keep two evenings free.');
+ assert.equal(fixed.stage,'support');
+ const noJump=wavePsychologistNativeTurn({locale:'en',stage:'situation',message:'Support: I do not know'});
+ assert.deepEqual(noJump.slots,{});
+ assert.equal(noJump.stage,'situation');
+});
+
+test('preliminary interview does not turn other people, commands or user questions into personal evidence',()=>{
+ const slots={situation:'Working late'};
+ for(const message of ['My colleague said my goal is more shifts.','Please repeat that.',
+  'Is my goal to leave earlier?','Goal: Suppose I take on more shifts.']){
+  const result=wavePsychologistNativeTurn({locale:'en',stage:'goal',slots,message});
+  assert.deepEqual(result.slots,slots,message);
+  assert.equal(result.stage,'goal',message);
+ }
+ const paused=wavePsychologistNativeTurn({locale:'en',stage:'goal',slots,message:'No more questions. Goal: Leave earlier.'});
+ assert.deepEqual(paused.slots,slots);
+ assert.equal(paused.stage,'ready');
+ assert.equal(countQuestions(paused.reply),0);
+});
 test('signed psychologist context permits bounded facts, not arbitrary private profile fields',()=>{
  const ctx=v3Context({mode:SECRETARY_MODES.PSYCHOLOGIST,intakeStage:'impact',
    intakeSlots:{situation:'ситуация',goal:'цель',challenge:'сложно',

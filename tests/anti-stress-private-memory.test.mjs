@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createAntiStressRun,advanceAntiStressRun,antiStressRunBinding} from '../lib/coaching/anti-stress-runs.mjs'
@@ -91,44 +92,10 @@ test('owner memory skips excluded records on bounded pages and never mistakes in
  assert.doesNotMatch(panel,/sendSocket|localStorage|sessionStorage|geminiLiveContextMessage/)
 })
 
-test('provider memory shares only one fresh explicitly selected reference, never the archive',async()=>{
- const {crossModeShareOptions,resolveCrossModeShare}=await import('../lib/coaching/anti-stress-memory-share.mjs')
- const owner=id(100),current=id(90)
- const c=projectCoachingPrivateMemory([{id:id(30),provenance:'client_reviewed_dialogue',savedAt:new Date(atMs).toISOString(),goal:'Work',clientSummary:'Reviewed conclusion',clientNextStep:'One step'}])
- const {run,ledger}=fixture()
- const t=projectAntiStressPrivateMemory(run,sessionId,protocolId,ledger,atMs+5000,'en')
- const ok=value=>({status:'fulfilled',value})
- const m=assembleOwnerCrossModeMemory({identity:ok({preferredName:'Mary'}),coaching:ok(c),therapy:ok(t)})
- const choices=crossModeShareOptions(m,owner,current)
- assert.ok(t.fields.length>0)
- assert.deepEqual(choices.map(x=>x.mode),['coaching','coaching','coaching'])
- const {createHash}=await import('node:crypto')
- const oldField=t.fields[0]
- const oldFingerprint=createHash('sha256').update(JSON.stringify(['hh-memory-share-v1','gemini_live_free',owner,current,'therapy',t.protocolId,t.reviewedAt,oldField.fieldId,oldField.value])).digest('hex')
- assert.equal(resolveCrossModeShare(m,owner,current,{provider:'gemini_live_free',consent:true,fingerprint:oldFingerprint}),null)
- const x=choices.find(v=>v.field==='topic')
- const selection={provider:'gemini_live_free',consent:true,fingerprint:x.fingerprint}
- const note=resolveCrossModeShare(m,owner,current,selection)
- assert.match(note,/Work/)
- assert.doesNotMatch(note,/Reviewed conclusion|One step|Mary|Quiet lake/)
- assert.equal(resolveCrossModeShare(m,id(99),current,selection),null)
- assert.equal(resolveCrossModeShare(m,owner,id(91),selection),null)
- assert.equal(resolveCrossModeShare(m,owner,current,{...selection,consent:false}),null)
- assert.equal(resolveCrossModeShare(m,owner,current,{...selection,provider:'groq'}),null)
- const edited={...m,coaching:{status:'available',record:{...c,topic:'Changed'}}}
- assert.equal(resolveCrossModeShare(edited,owner,current,selection),null)
- assert.ok(!crossModeShareOptions(m,owner,c.protocolId).some(v=>v.mode==='coaching'))
-})
-
-test('Clarity uses the same one-record memory gate only for an exact resumed protocol',async()=>{
- const {readFileSync}=await import('node:fs')
- const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
- const ui=read('components/my-coach-live-dialogue.jsx'),panel=read('components/app/anti-stress-memory-panel.jsx'),relay=read('lib/app/clarity-live-relay.js'),ctrl=read('lib/coaching/clarity-trusted-live-connection.mjs'),voice=read('components/my-coach-gemini-live.jsx')
- assert.match(ui,/crossModeChoice\.protocolId===protocolIdRef\.current/)
- assert.match(ui,/onClarityRelayClosed=\{\(\)=>setCrossModeChoice\(null\)\}/)
- assert.match(panel,/checked=\{shareFingerprint===selected\}/)
- assert.match(relay,/readApprovedCrossModeReference\(config,actor,selection\.protocolId,memorySelection,start\.locale\)/)
- assert.match(ctrl,/if\(reference\)sendProvider\(reference\)/)
- assert.match(ctrl,/!started\|\|!mediaReady/)
- assert.match(voice,/const requestedSavedContext=Boolean\(r\.contextSentKey\|\|r\.claritySelection\?\.memorySelection\|\|r\.claritySelection\?\.materialSelection\|\|r\.clarityOpeningMemoryStageToken\)/)
+test('the owner-only archive has no Google Free sharing control or provider receipt',async()=>{
+ const route=await readFile(new URL('../app/api/app/anti-stress/session/route.js',import.meta.url),'utf8')
+ const panel=await readFile(new URL('../components/app/anti-stress-memory-panel.jsx',import.meta.url),'utf8')
+ assert.match(route,/readOwnedCrossModeMemory\(config,actor/)
+ assert.doesNotMatch(route,/ownerCrossModeShareOptions|shareOptions/)
+ assert.doesNotMatch(panel,/gemini_live_free|shareFingerprint/)
 })

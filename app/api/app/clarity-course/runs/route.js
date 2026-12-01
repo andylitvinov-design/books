@@ -4,7 +4,7 @@ import {createRequestAuth} from '@/lib/app/session'
 import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
-import {readClarityRun,listClarityRuns,clarityRunStorageEnabled} from '@/lib/app/clarity-course-runs.js'
+import {readClarityRun,listClarityRuns} from '@/lib/app/clarity-course-runs.js'
 import {readClarityRunDraft} from '@/lib/app/my-coach-protocol-drafts.js'
 import {readMyCoachProtocol} from '@/lib/app/personal-coaching'
 import {clarityRunProtocolId,clarityRunTranscript,isClarityRunId,clarityRunSummary} from '@/lib/coaching/clarity-course-runs.mjs'
@@ -21,7 +21,6 @@ export async function GET(request){
   auth=createRequestAuth(request,config)
   const actor=await auth.verified()
   if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
-  if(!clarityRunStorageEnabled())throw new AppError('CLARITY_RUN_UNAVAILABLE',503)
   await consumeRate(config,{op:'clarity-course-run-read',actor:actor.id},120,3600)
   const q=new URL(request.url).searchParams
   if([...q.keys()].some(k=>!['id','day','before','locale'].includes(k)||q.getAll(k).length!==1))throw new AppError('INVALID_QUERY',400)
