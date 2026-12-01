@@ -1,11 +1,93 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import ts from 'typescript'
 import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLaunchNeighbor,courseLaunchPresentation} from '../lib/coach-course-launch.mjs'
 import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+
+function courseProgressFixture({sessionMayBePresent,bootstrapError=false,clock=null}){
+ const source=read('components/my-coach-course-launch.jsx')
+ const parsed=ts.createSourceFile('course.jsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX)
+ const hook=parsed.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='useCourseSessionProgress')
+ assert.ok(hook,'exercise the actual course progress hook')
+ const effects=[],calls=[],listeners=new Map()
+ let value=null
+ const invokeProgress=runInNewContext('('+hook.getText(parsed)+')',{
+  useState:initial=>{value=initial;return [value,next=>{value=next}]},
+  useEffect:effect=>effects.push(effect),AbortController,projectCourseSession,
+  document:{visibilityState:'visible',addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
+  window:{addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
+  appFetch:async(path,_body,_method,options)=>{
+   calls.push({path,options})
+   if(path.startsWith('bootstrap')){if(bootstrapError)throw new Error('SIGN_IN_REQUIRED');return {account:{id:'verified-owner'}}}
+   return {clock}
+  },
+ })
+ invokeProgress('clarity',3,true,sessionMayBePresent)
+ const cleanups=effects.map(effect=>effect())
+ return {calls,get value(){return value},settled:()=>new Promise(resolve=>setImmediate(resolve)),
+  restore:()=>listeners.get('pageshow')?.({persisted:true}),dispose:()=>cleanups.forEach(cleanup=>cleanup?.())}
+}
+
+test('public course visitors do not request private bootstrap or invent zero progress',async()=>{
+ for(const sessionMayBePresent of [false,undefined]){
+  const fixture=courseProgressFixture({sessionMayBePresent})
+  await fixture.settled();fixture.restore();await fixture.settled()
+  assert.deepEqual(fixture.calls,[])
+  assert.equal(fixture.value,null)
+  fixture.dispose()
+ }
+})
+test('a possible course session still verifies the owner before reading its clock',async()=>{
+ const fixture=courseProgressFixture({sessionMayBePresent:true,clock:{complete:false,currentDay:1,days:[
+  {day:1,status:'paused',elapsedMs:600000,remainingMs:600000},
+  {day:2,status:'not_started',elapsedMs:0,remainingMs:1200000},
+  {day:3,status:'not_started',elapsedMs:0,remainingMs:1200000},
+ ]}})
+ await fixture.settled()
+ assert.deepEqual(fixture.calls.map(call=>call.path),['bootstrap?view=portrait','clarity-course/clock'])
+ assert.equal(fixture.calls[1].options.accountId,'verified-owner')
+ assert.deepEqual(fixture.value,{session:1,percent:50,complete:false})
+ fixture.dispose()
+ const rejected=courseProgressFixture({sessionMayBePresent:true,bootstrapError:true})
+ await rejected.settled()
+ assert.equal(rejected.calls.length,1,'a cookie hint cannot authorize the clock request')
+ assert.equal(rejected.value,null)
+ rejected.dispose()
+})
+
+test('the course page passes only a server cookie-presence hint and ignores PKCE cookies',async()=>{
+ const compiled=ts.transpileModule(read('app/[locale]/my-coach/programs/[program]/page.jsx'),{
+  compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
+ }).outputText
+ for(const [cookieList,expected] of [
+  [[],false],[[{name:'hh-app-auth-code-verifier',value:'synthetic-pkce'}],false],
+  [[{name:'hh-app-auth',value:''}],false],[[{name:'hh-app-auth',value:'synthetic-token'}],true],
+  [[{name:'hh-app-auth.0',value:'synthetic-chunk'}],true],
+  [[{name:'unrelated',value:'synthetic-token'}],false],
+ ]){
+  const compiledModule={exports:{}}
+  const modules={
+   'react/jsx-runtime':{jsx:(type,props)=>({type,props})},
+   'next/navigation':{notFound(){throw new Error('NOT_FOUND')},permanentRedirect(){throw new Error('REDIRECT')}},
+   'next/headers':{cookies:async()=>({getAll:()=>cookieList})},
+   '@/data/site-metadata':{},'@/lib/coach-program-comparison.mjs':{},
+   '@/lib/coach-course-launch.mjs':{getCoachCourseLaunch,normalizeLaunchCoach,coachCourseLaunchHref},
+   '@/components/my-coach-course-launch':{default:'course'},
+  }
+  runInNewContext(compiled,{module:compiledModule,exports:compiledModule.exports,
+   require:name=>{assert.ok(Object.hasOwn(modules,name),name);return modules[name]},
+  })
+  const rendered=await compiledModule.exports.default({params:Promise.resolve({locale:'en',program:'clarity'}),searchParams:Promise.resolve({})})
+  assert.equal(rendered.props.sessionMayBePresent,expected)
+  assert.doesNotMatch(JSON.stringify(rendered.props),/synthetic-(?:pkce|token|chunk)/)
+ }
+})
+
 test('legacy program links remain available and business resolves to the eight-session goal course',()=>{
  for(const lang of ['en','ru','es'])for(const [program,count] of [['clarity',3],['business',8],['love',8],['health',8]]){
   const data=getCoachCourseLaunch(lang,program)
@@ -96,12 +178,17 @@ test('compact course hero and accessible full coach directory do not start or re
  assert.doesNotMatch(directory,/getUserMedia|startSession\(|sessionStorage|localStorage/)
 })
 
-test('archive-only query accepts only exact version and archive flag',()=>{
+test('archive-only query accepts the exact version and archive flag in either order',()=>{
  const route=read('app/api/coaching/intro/[locale]/[coach]/route.js')
- const pattern=route.split("if(archiveOnly){if(!/")[1].split("/.test(url.search)")[0]
- const re=new RegExp(pattern)
- for(const v of [2,3,4,5,6,7])assert.equal(re.test('?v='+v+'&archive=1'),true)
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=4','?v=4&archive=2','?v=4&archive=1&archive=1','?v=4'])assert.equal(re.test(bad),false)
+ const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
+ assert.ok(match,'The archive-only branch validates the complete raw query')
+ const re=new RegExp(match[1])
+ for(const v of [2,3,4,5,6,7,8,9]){
+  for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
+ }
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=10','?v=4&archive=2',
+  '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
+  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34'])assert.equal(re.test(bad),false,bad)
 })
 
 test('My Daybook is a plain localized peer navigation link to the protected free course, not a start action',()=>{

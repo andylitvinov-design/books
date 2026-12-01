@@ -31,3 +31,43 @@ test('activation requires each separate approval and respects PayPal kill switch
  assert.equal(courseCheckoutEnabled(approved,fixture,['one','two']),true)
  assert.equal(courseCheckoutEnabled({...approved,HH_PAYPAL_PERSONAL_DISABLED:'true'},fixture,['one','two']),false)
 })
+
+test('verified Business purchases bind eight private sessions independently across repeats',async()=>{
+ const {verifiedBusinessOrder,businessLessonBinding,businessRepeatFingerprint}=await import('../lib/commerce/business-course-binding.mjs')
+ const {isMyCoachProtocolId}=await import('../lib/personal-coaching/protocol-archive.mjs')
+ const owner={id:'aa123456-1234-4123-8123-123456789012'},other={id:'bb123456-1234-4123-8123-123456789012'}
+ const order={id:'cc123456-1234-4123-8123-123456789012',cart_hash:'b'.repeat(64),verified_receipt_digest:'a'.repeat(64),status:'paid',currency:'EUR',total_minor:2010,items:[{id:'coach-business',amountMinor:1990},{id:'another-course',amountMinor:20}]}
+ const db=record=>({query:async(_sql,[id,accountId])=>({rows:id===order.id&&accountId===owner.id?[record]:[]})})
+ assert.deepEqual(await verifiedBusinessOrder(db(order),owner,order.id),order)
+ for(const update of [{status:'refunded'},{status:'awaiting_payment'},{verified_receipt_digest:null},{cart_hash:'invalid'},{total_minor:1990},{items:[{id:'other-course',amountMinor:2010}]}])await assert.rejects(verifiedBusinessOrder(db({...order,...update}),owner,order.id),{code:'BUSINESS_COURSE_PURCHASE_UNAVAILABLE'})
+ await assert.rejects(verifiedBusinessOrder(db(order),other,order.id),{code:'BUSINESS_COURSE_PURCHASE_UNAVAILABLE'})
+ const sessions=Array.from({length:8},(_,i)=>businessLessonBinding(order,owner.id,i+1))
+ assert.equal(new Set(sessions.map(s=>s.protocolId)).size,8)
+ for(const [i,binding] of sessions.entries()){
+  assert.equal(binding.courseSessionId,'business_daybook_'+(i+1));assert.equal(binding.runId,order.id);assert.ok(isMyCoachProtocolId(binding.protocolId))
+  assert.deepEqual(businessLessonBinding({...order},owner.id,i+1),binding)
+  assert.notEqual(businessLessonBinding({...order,id:'dd123456-1234-4123-8123-123456789012'},owner.id,i+1).protocolId,binding.protocolId)
+ }
+ assert.throws(()=>businessLessonBinding(order,owner.id,9),{code:'BUSINESS_COURSE_LESSON_INVALID'})
+ assert.match(businessRepeatFingerprint(order,owner.id),/^[0-9a-f]{64}$/)
+ assert.equal(businessRepeatFingerprint(order,owner.id),businessRepeatFingerprint({...order},owner.id))
+ assert.notEqual(businessRepeatFingerprint(order,owner.id),businessRepeatFingerprint({...order,id:'ee123456-1234-4123-8123-123456789012'},owner.id))
+})
+
+test('Business writes verify the stored paid run for the selected protocol; historical topics use their original path', async () => {
+ const {assertBusinessProtocolBinding,businessLessonBinding}=await import('../lib/commerce/business-course-binding.mjs')
+ const actor={id:'aa123456-1234-4123-8123-123456789012'}
+ const order={id:'cc123456-1234-4123-8123-123456789012',cart_hash:'d'.repeat(64),items:[{id:'coach-business',amountMinor:1990}],currency:'EUR',total_minor:1990,status:'paid',verified_receipt_digest:'e'.repeat(64)}
+ const binding=businessLessonBinding(order,actor.id,1),protocol={id:binding.protocolId,courseSessionId:binding.courseSessionId,courseScenarioVersion:binding.courseScenarioVersion}
+ const db={query:async(sql,args)=>{assert.ok(sql.includes('account_id=$1'));assert.equal(args[0],actor.id);return {rows:[order]}}}
+ const saved=process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED
+ try{
+  delete process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED
+  await assertBusinessProtocolBinding(null,actor,{courseSessionId:'business_strategy'})
+  await assert.rejects(assertBusinessProtocolBinding(db,actor,protocol),{code:'BUSINESS_COURSE_PURCHASE_UNAVAILABLE'})
+  process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED='true'
+  await assertBusinessProtocolBinding(db,actor,protocol)
+  for(const change of [{id:'dd123456-1234-4123-8123-123456789012'},{courseSessionId:'business_daybook_2'},{courseScenarioVersion:'other'}])await assert.rejects(assertBusinessProtocolBinding(db,actor,{...protocol,...change}),{code:'BUSINESS_COURSE_PURCHASE_UNAVAILABLE'})
+  await assert.rejects(assertBusinessProtocolBinding({query:async()=>({rows:[]})},actor,protocol),{code:'BUSINESS_COURSE_PURCHASE_UNAVAILABLE'})
+ }finally{if(saved===undefined)delete process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED;else process.env.HH_COURSE_CHECKOUT_SCHEMA_APPROVED=saved}
+})

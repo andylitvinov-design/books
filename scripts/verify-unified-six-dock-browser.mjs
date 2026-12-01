@@ -930,21 +930,50 @@ try{
  await chat.locator('[data-hh-ai-landing]').waitFor({state:"visible",timeout:30000});
  const bilingualInput=chat.locator("textarea");
  const bilingualLog=chat.locator('[role="log"]');
- await bilingualInput.fill("Хочу денег");
- await chat.locator('button[type="submit"]').click();
- await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview]')?.getAttribute("lang")==="ru",null,{timeout:15000});
- await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview] textarea')?.getAttribute("aria-label")==="Что сейчас для вас важно?",null,{timeout:10000});
- await page.waitForFunction(()=>[...document.querySelectorAll('[data-hh-agent-preview] [data-hh-chat-turn="user"]')]
-   .some(node=>node.textContent?.includes("Хочу денег")),null,{timeout:10000});
+ // The visible landing can still be SSR-only. This existing compact-composer
+ // effect runs after React owns the controlled input and its submit handler.
+ await page.waitForFunction(()=>{
+   const input=document.querySelector('[data-hh-agent-preview] textarea');
+   return !!input&&Number.parseFloat(input.style.height)>0;
+ },null,{timeout:30000});
+ const submitBilingualTurn=async(text,language,ariaLabel,expectedTurns)=>{
+   await bilingualInput.fill(text);
+   await page.waitForFunction(expected=>{
+     const input=document.querySelector('[data-hh-agent-preview] textarea');
+     return input?.value===expected&&
+       input.closest("form")?.getAttribute("data-hh-chat-has-draft")==="true";
+   },text,{timeout:10000});
+   await chat.locator('button[type="submit"]').click();
+   await page.waitForFunction(expected=>
+     document.querySelector('[data-hh-agent-preview]')?.getAttribute("lang")===expected,
+   language,{timeout:15000});
+   // A goal entry keeps the first draft until the real guest S00 choice.
+   // Accept that choice only when its actual panel is shown; never resubmit.
+   await page.waitForFunction(expected=>{
+     const root=document.querySelector('[data-hh-agent-preview]');
+     const recovery=root?.querySelector('[data-hh-wave-recovery]');
+     return !!recovery?.getClientRects().length||
+       [...(root?.querySelectorAll('[data-hh-chat-turn="user"]')||[])]
+         .some(node=>node.textContent?.includes(expected));
+   },text,{timeout:15000});
+   const recovery=chat.locator('[data-hh-wave-recovery]');
+   if(await recovery.isVisible()){
+     await recovery.getByRole("button",{
+       name:language==="ru"?"Начать без истории":"Start without history",exact:true
+     }).click();
+   }
+   await expect(recovery).toBeHidden();
+   await expect(bilingualInput).toHaveAttribute("aria-label",ariaLabel);
+   await expect(bilingualLog.locator('[data-hh-chat-turn="user"]')).toHaveCount(expectedTurns);
+   await expect(bilingualLog.locator('[data-hh-chat-turn="user"]').last()).toContainText(text);
+ };
+ await submitBilingualTurn("Хочу денег","ru","Что сейчас для вас важно?",1);
  // The exact owner screenshot phrase must open the real menu, not just appear in the transcript.
  const moneyWishMenu=chat.locator('[data-hh-wave-goal-menu]');
  await expect(moneyWishMenu).toBeVisible();
  await expect(moneyWishMenu.locator('[data-hh-wave-goal-step]')).toHaveCount(7);
  await expect(moneyWishMenu.locator('[data-hh-wave-goal-closing]')).toHaveText("Можем начать с 1 пункта.");
- await bilingualInput.fill("I want to discuss my income");
- await chat.locator('button[type="submit"]').click();
- await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview]')?.getAttribute("lang")==="en",null,{timeout:15000});
- await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview] textarea')?.getAttribute("aria-label")==="What's on your mind?",null,{timeout:10000});
+ await submitBilingualTurn("I want to discuss my income","en","What's on your mind?",2);
  assert.equal(new URL(page.url()).pathname,"/en/app/messages",
    "switching dialogue language does not navigate away from the original route");
  const retainedTurns=await bilingualLog.locator('[data-hh-chat-turn="user"]').allTextContents();

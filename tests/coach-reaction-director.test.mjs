@@ -228,9 +228,9 @@ test('mapped video roles stay camera-scoped and rejected takes remain outside ac
  assert.deepEqual(COACH_REACTION_PROFILES.primary.harry.interest,[])
  assert.equal(releasedReactionMedia('harry',['primary:harry'],'alternate'),null)
 })
-test('Mira pilot keeps all 29 unreviewed versions out of playback and leaves other coaches on vetted neutral or hold',()=>{
+test('Mira pilot keeps all 43 unreviewed versions out of playback and leaves other coaches on vetted neutral or hold',()=>{
  const inventory=JSON.parse(readFileSync(new URL('../lib/coaching/coach-emotion-video-registry.json',import.meta.url))).assets
- assert.equal(new Set(inventory.map(a=>a.videoId)).size,29)
+ assert.equal(new Set(inventory.map(a=>a.videoId)).size,43)
  assert.equal(inventory.filter(a=>a.runtimeApproved).length,0)
  assert.deepEqual(RELEASED_EMOTION_PILOT_LOOPS,[])
  for(const asset of inventory){

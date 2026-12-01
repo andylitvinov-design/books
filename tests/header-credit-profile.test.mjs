@@ -86,10 +86,10 @@ function creditProfileFixture(publicCreditState) {
   const compiled = ts.transpileModule(read("components/header-credit-profile.tsx"), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
-  const module = { exports: {} };
-  runInNewContext(compiled, { module, exports: module.exports, document, window,
+  const testModule = { exports: {} };
+  runInNewContext(compiled, { module: testModule, exports: testModule.exports, document, window,
     require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
-  const root = module.exports.HeaderCreditProfile({ locale: "en", publicCreditState });
+  const root = testModule.exports.HeaderCreditProfile({ locale: "en", publicCreditState });
   const disclosure = root.props.children.find(child => child.type === "details");
   const details = { open: false };
   disclosure.props.ref.current = details;

@@ -79,20 +79,16 @@ test("Reader layout owns its responsive stylesheet and the shared enquiry rule s
 });
 
 test("release CSS probe follows nested media rules and tests all actual My Coach routes", async () => {
-  const [{ default: ts }, { runInNewContext }] = await Promise.all([import("typescript"), import("node:vm")]);
+  const { runInNewContext } = await import("node:vm");
   const source = read("scripts/verify-release-reaudit.mjs");
-  const parsed = ts.createSourceFile("verify-release-reaudit.mjs", source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
-  let probe, isolationPredicate;
-  const visit = node => {
-    if (ts.isFunctionDeclaration(node) && node.name?.text === "hasScopedStyle") probe = node.getText(parsed);
-    if (ts.isIfStatement(node) && node.thenStatement.getText(parsed).includes("Home must not load reader-specific CSS")) {
-      isolationPredicate = node.expression.getText(parsed);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(parsed);
-  assert.ok(probe, "Actual release CSSOM probe exists");
-  assert.ok(isolationPredicate, "Actual release route gate exists");
+  const start = source.indexOf("async function hasScopedStyle(page, selector) {");
+  const end = source.indexOf("\nconst scopedReaderRule =", start);
+  assert.ok(start >= 0 && end > start, "Actual release CSSOM probe exists");
+  const probe = source.slice(start, end).trim();
+  assert.ok(probe.endsWith("}"));
+  const matches = [...source.matchAll(/^\s*if \((.+)\) \{\s*\n\s*assert\.equal\(await hasScopedStyle\(page, scopedReaderRule\), false, 'Home must not load reader-specific CSS'\);/gm)];
+  assert.equal(matches.length, 1, "Actual release route gate exists");
+  const isolationPredicate = matches[0][1];
   const applies = new Function("path", "return (" + isolationPredicate + ")");
   for (const path of ["/en/my-coach", "/ru/my-coach", "/es/my-coach"]) assert.equal(applies(path), true, path);
   for (const path of ["/en/client", "/ru/client", "/en/books/maya-calendar"]) assert.equal(applies(path), false, path);

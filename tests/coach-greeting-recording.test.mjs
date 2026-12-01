@@ -332,6 +332,39 @@ test('Harry v6 uses the short name and current voice without replacing old recor
 })
 
 
+test('archive-only reads accept either query order and keep the exact coach, language and recording',async()=>{
+ const h=harness(),audio=await encodedFixture()
+ const get=(path,query)=>h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/'+path+'?'+query,
+  {headers:{range:'bytes=0-1','x-vercel-ip-country':'CA'}}))
+ for(const [path,version] of [['en/mira',4],['ru/mira',2]]){
+  h.objects.set('v'+version+'/'+path+'.mp3',audio)
+  for(const query of ['v='+version+'&archive=1','archive=1&v='+version]){
+   const response=await get(path,query)
+   assert.equal(response.status,206,query)
+   assert.equal(response.headers.get('content-type'),'audio/mpeg')
+   assert.equal(response.headers.get('content-range'),'bytes 0-1/'+audio.length)
+   assert.deepEqual(Buffer.from(await response.arrayBuffer()),audio.subarray(0,2))
+  }
+ }
+ for(const query of ['v=2&archive=1','archive=1&v=2']){
+  for(const path of ['en/mira','ru/max']){
+   const response=await get(path,query)
+   assert.equal(response.status,404)
+   assert.equal((await response.json()).error,'MY_COACH_INTRO_RECORDING_UNAVAILABLE')
+  }
+ }
+ for(const query of ['archive=1','v=1&archive=1','archive=1&v=10','v=2&archive=1&archive=1',
+  'archive=1&v=2&v=4','extra=x&archive=1&v=2','%61rchive=1&v=2','archive=%31&v=2','archive=1&v=%32']){
+  const response=await get('en/mira',query)
+  assert.equal(response.status,400,query)
+  assert.equal((await response.json()).error,'MY_COACH_INTRO_INVALID')
+ }
+ assert.equal(h.rates.length,0)
+ assert.equal(h.syntheses.length,0)
+ assert.equal(h.fishCalls,0)
+ assert.equal(h.writes,0)
+})
+
 test('a fresh Clarity opening uses its approved public track in eligible regions and serves the same archive everywhere',async()=>{
  const h=harness({env:{...free,VERCEL:'1'}})
  const req=(locale,country,query='?v=8')=>new Request('https://holistichouse.vercel.app/api/coaching/intro/'+locale+'/merlin'+query,
