@@ -26,9 +26,21 @@ test('closed session yields reviewed Daybook result only for its exact owner and
     record = event(record, 'turn', {connectionId: 'first', atMs: 25000 + index * 300,
       turnId: 'review-' + index, proof: 'server_observed_final_turn', role: index % 2 === 0 ? 'coach' : 'client', text})
   }
+  assert.deepEqual(record.reviewedFields[0].sourceTurnIds, ['review-0','review-1','review-2','review-3'])
+  assert.equal(record.reviewedFields[0].value, 6)
   assert.equal(readAntiStressMiniSession(record, ids, 27000).daybook, null)
   const closed = event(record, 'close', {atMs: 28000})
   assert.equal(readAntiStressMiniSession(closed, ids, 28100).daybook.result.stress.before, 6)
+  const withoutTranscript = {...closed, turns: []}
+  assert.deepEqual(readAntiStressMiniSession(withoutTranscript, ids, 28100), readAntiStressMiniSession(closed, ids, 28100))
+  const [reviewed] = closed.reviewedFields
+  assert.equal(readAntiStressMiniSession({...closed, reviewedFields: [{...reviewed, protocolId: ids.runId}]}, ids, 28100), null)
+  // A record from before the snapshot writer retains its exact historical confirmation.
+  const legacy = {...record}
+  delete legacy.reviewedFields
+  const adopted = event(legacy, 'close', {atMs: 28000})
+  assert.deepEqual(adopted.reviewedFields, closed.reviewedFields)
+  assert.deepEqual(readAntiStressMiniSession({...adopted, turns: []}, ids, 28100), readAntiStressMiniSession(closed, ids, 28100))
   assert.equal(readAntiStressMiniSession(closed, ids, 28100).progress.activeStage, null)
   assert.equal(readAntiStressMiniSession(closed, {...ids, ownerId: 'different-account'}, 28100), null)
   assert.equal(readAntiStressMiniSession(closed, {...ids, protocolId: ids.runId}, 28100), null)

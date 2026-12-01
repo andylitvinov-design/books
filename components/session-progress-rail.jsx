@@ -17,9 +17,9 @@ export default function SessionProgressRail({stages,locale,label,className,posit
   aria-valuenow={position} aria-valuetext={position==null?undefined:description}>
   {stages.map((row,index)=>{
    const status=row.status==='skipped'||(row.total>0&&row.skipped===row.total)?'skipped':
-    row.tone==='green'?'confirmed':row.tone==='yellow'?'pending':'empty'
+    row.status==='needs_confirmation'?'pending':row.tone==='green'?'confirmed':row.tone==='yellow'||row.tone==='amber'?'pending':'empty'
    const text=[row.label,names[status],Number.isInteger(row.confirmed)&&Number.isInteger(row.total)?row.confirmed+'/'+row.total:null].filter(Boolean).join(' · ')
-   const tone=status==='skipped'?'blue-gray':row.tone
+   const tone=status==='skipped'?'blue-gray':row.status==='needs_confirmation'?'yellow':row.tone
    if(onSelect)return <button key={row.id} type="button" className={buttonClassName}
     data-stage-id={row.id} data-stage-tone={tone} data-evidence={row.evidence||status}
     aria-label={text} aria-expanded={selectedId===row.id} aria-controls={controls}

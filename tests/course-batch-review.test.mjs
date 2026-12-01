@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { authoredProtocolTemplates } from '../lib/coaching/protocol-template-seed.mjs'
-import { pendingCourseBatchRows, courseBatchFacts, courseBatchCopy } from '../lib/coaching/course-batch-review.mjs'
+import { pendingCourseBatchRows, courseBatchFacts, courseBatchCopy, clarityCourseBatchPending, courseBatchDecisionText } from '../lib/coaching/course-batch-review.mjs'
 import { coachCourseGateTransition, coachCourseGateView, coachCourseGateRetry, coachCourseGateArchiveMatches } from '../lib/coaching/coach-course-gate-draft.mjs'
-import { coachCourseProtocolRows, coachExpandedGateReadbackMatches, normalizeCoachCourseFieldReview } from '../lib/coaching/coach-course-protocol-schema.mjs'
+import { coachCourseProtocolRows, coachExpandedGateReadbackMatches, normalizeCoachCourseFieldReview, deriveClarityRelayReview } from '../lib/coaching/coach-course-protocol-schema.mjs'
 import { coachOpeningProgress, coachOpeningProtocolSnapshot } from '../lib/coaching/coach-opening-protocol.mjs'
 import { normalizeMyCoachProtocol } from '../lib/personal-coaching/session-protocol.mjs'
 
@@ -121,4 +121,43 @@ test('mixed owner confirmation, correction and skip resolve all three pending ra
   const forged=structuredClone(ack.review)
   forged.events[1].binding.decisions[1].value='A fabricated correction'
   assert.throws(()=>normalizeCoachCourseFieldReview(forged,template.sessionId,protocol.turns,template))
+})
+
+test('pinned Clarity closes a same-visit mixed review in EN/RU/ES across all three days and released editions',()=>{
+ const ids={
+  clarity_day_1:['situation','feelings','impact'],clarity_day_2:['episode','feelings','needs'],clarity_day_3:['options','next','timing'],
+ }
+ const copy={
+  en:['I see changes in my schedule','I feel calmer with time','I need time to prepare','I feel ready to talk'],
+  ru:['Я замечаю перемены в расписании','Мне спокойнее с запасом времени','Мне нужно время для подготовки','Я готова поговорить'],
+  es:['Noto cambios en mi horario','Siento calma con más tiempo','Necesito tiempo para prepararme','Me siento lista para hablar'],
+ }
+ let cases=0
+ for(const {template:t} of authoredProtocolTemplates().filter(item=>ids[item.template.sessionId])){
+  for(const [locale,quotes] of Object.entries(copy)){
+   const fields=ids[t.sessionId].map(id=>t.fields.find(f=>f.id===id))
+   const turn=(role,content)=>({role,content,coachId:'mira',visitId:'visit-1',...(role==='assistant'?{authorPersonaId:'mira'}:{})})
+   const turns=[turn('assistant',fields[0].question[locale]),turn('user',fields.map((f,i)=>f.label[locale]+': '+quotes[i]).join('; '))]
+   const review=()=>deriveClarityRelayReview(t.sessionId,turns,-1,t.releaseId,t)
+   const pending=clarityCourseBatchPending(t,turns,locale,review())
+   assert.equal(pending?.fields.length,3,t.sessionId+'/'+t.releaseId+'/'+locale)
+   assert.equal(review().events.length,0)
+   const decisions=fields.map((f,i)=>({fieldId:f.id,decision:['confirm','correct','skip'][i],...(i===1?{value:quotes[3]}:{})}))
+   turns.push(turn('assistant',pending.text),turn('user',courseBatchDecisionText(pending.fields,decisions,locale)))
+   const accepted=review()
+   assert.deepEqual(accepted.events.map(e=>[e.fieldId,e.status,e.quote]),[
+    [fields[0].id,'confirmed',quotes[0]],[fields[1].id,'confirmed',quotes[3]],[fields[2].id,'skipped_by_client','']])
+   const rows=coachCourseProtocolRows(t.sessionId,turns,accepted,locale,{scenarioVersion:t.schemaVersion,dialogueRelease:t.releaseId,template:t})
+   assert.deepEqual(fields.map(f=>rows.find(row=>row.id===f.id).reviewDecision),['confirm','correct','skip'])
+   for(const bad of [{...turns[3],visitId:'different'},{...turns[3],interim:true},{...turns[3],content:'yes'}]){
+    const rejected=[...turns.slice(0,3),bad]
+    assert.equal(deriveClarityRelayReview(t.sessionId,rejected,-1,t.releaseId,t).events.length,0)
+    assert.throws(()=>normalizeCoachCourseFieldReview(accepted,t.sessionId,rejected,t))
+   }
+   const consent=t.fields.find(f=>f.id.includes('consent'))
+   assert.equal(clarityCourseBatchPending(t,[turn('assistant',consent.question[locale]),turns[1]],locale),null)
+   ++cases
+  }
+ }
+ assert.equal(cases,36)
 })

@@ -617,7 +617,43 @@ test('chronological checkpoint and reviewed report preserve prior unanswered utt
  const legacy=sample();legacy.turns[0].unanswered=true
  assert.throws(()=>normalizeMyCoachProtocol(legacy),/MY_COACH_PROTOCOL_INVALID/)
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes("row.role==='user'&&(row.unanswered===true||index===rows.length-1)?{unanswered:true}"))
+ const {clarityCourseBatchPending,clarityCourseBatchReceipt,courseBatchCopy}=await import('../lib/coaching/course-batch-review.mjs')
+ const {authoredProtocolTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
+ const {runInNewContext}=await import('node:vm')
+ const template=authoredProtocolTemplates().find(row=>row.current&&row.template.sessionId==='clarity_day_1').template
+ const ref=current=>({current}),scope={coachId:'mira',visitId:'visit-1'}
+ let offered
+ // Invoke the actual panel checkpoint. The writer captures its candidate snapshot
+ // so historical unanswered flags and the terminal owner receipt can be compared.
+ const context={clarityBatchRef:ref(null),courseGateRef:ref(null),courseGateAttemptRef:ref(null),courseGateBusyRef:ref(false),
+   profileV3BusyRef:ref(false),profileV3FaultRef:ref(null),profileV3Ref:ref(null),protocolOwnerRef:ref('owner'),autoSaveRef:ref(true),
+   protocolSaved:false,clarityCourseDay:()=>1,selectedCourseId:template.sessionId,restoredDraft:false,relayClockRef:ref({accountId:'owner'}),
+   protocolIdRef:ref('archive'),protocolStartedRef:ref('2026-01-01T00:00:00Z'),coachOpeningProtocolSnapshot:()=>({}),
+   coachOpeningProgress:()=>({}),traversalStart:0,conversationLang:'en',openingEvidencePersonaId:'mira',localOpeningScope:{},
+   confirmedNameRef:ref(null),selectedClarityTemplate:template,clarityCourseBatchReceipt,freshPrivateProfile:false,
+   normalizeMyCoachDraft:value=>value,protocolOriginPersonaRef:ref('mira'),restoredMethod:ref('test'),
+   restoredProfileProof:ref(null),persistedScenarioVersion:template.schemaVersion,dialogueRelease:template.releaseId,
+   activeClockRef:ref({sample:()=>0}),window:{performance:{now:()=>0}},speechAmendmentsRef:ref([]),coachTranscriptQualityFields,
+   sessionContract:{template},restoredProfileCheckin:ref(null),profileReviewProgress:null,profileProgress:null,
+   autoSaveQueueRef:ref({offer:value=>{offered=value.protocol.turns}})}
+ const checkpoint=runInNewContext(ui.slice(ui.indexOf('  function queuePrivateDraft('),ui.indexOf('  function retainPendingClient('))+';queuePrivateDraft',context)
+ const fields=['situation','feelings','impact'].map(id=>template.fields.find(f=>f.id===id))
+ const quotes=['I see changes in my schedule','I feel calmer with time','I need time to prepare']
+ const source=[...obj.turns,{...scope,role:'assistant',authorPersonaId:'mira',content:fields[0].question.en},
+   {...scope,role:'user',content:fields.map((f,i)=>f.label.en+': '+quotes[i]).join('; ')}]
+ assert.equal(checkpoint(source),true)
+ assert.equal(offered[0].unanswered,true)
+ assert.equal(offered.at(-1).unanswered,true)
+ const batch=clarityCourseBatchPending(template,source,'en',null)
+ const echo={...scope,role:'assistant',authorPersonaId:'mira',mode:'offline',content:batch.text}
+ const approval={...scope,role:'user',content:courseBatchCopy('en').accept}
+ for(const [ending,expected] of [[approval,undefined],[{...approval,content:'Yes'},true],
+   [{...approval,visitId:'different'},true],[{...approval,unanswered:true},true]]){
+   assert.equal(checkpoint([...source,echo,ending]),true)
+   assert.equal(offered[0].unanswered,true)
+   assert.equal(offered[source.length-1].unanswered,undefined)
+   assert.equal(offered.at(-1).unanswered,expected)
+ }
  assert.ok(ui.includes("row.role==='user'&&row.unanswered===true?{unanswered:true}"))
 })
 

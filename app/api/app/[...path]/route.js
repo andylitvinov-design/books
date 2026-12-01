@@ -1471,7 +1471,7 @@ async function handle(request, { params }) {
       }
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
       if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
-      if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
+      if(body?.action==='review'||body?.action==='confirm'||body?.action==='reviewFields')return json(await reviewMyCoachAcquaintance(config,actor,body))
       if(body?.action==='text-turn'){
         onlyKeys(body,['action','encounterId','operationId','revision','message','answerTo'])
         await consumeRate(config,{op:'my-coach-acquaintance-text',actor:actor.id},40,3600)

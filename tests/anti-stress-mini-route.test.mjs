@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {AppError} from '../lib/assessments/contracts.js'
 import {createAntiStressMiniReadHandler} from '../lib/app/anti-stress-mini-read.mjs'
 import {startAntiStressMiniSession,applyAntiStressMiniSessionEvent,readAntiStressMiniSession} from '../lib/coaching/anti-stress-mini-session.mjs'
 import {antiStressMiniScenario} from '../lib/coaching/anti-stress-course.mjs'
@@ -54,4 +55,25 @@ test('the gated route can serve a closed reviewed result for the existing Dayboo
   assert.equal(view.daybook.result.stress.before,6)
   assert.equal(Object.hasOwn(view,'turns'),false)
   assert.match(antiStressMiniJournalDraft(view.daybook,'en','UTC').text,/6\/10/)
+})
+
+test('private Mini review accepts only owner decisions about a saved batch on the same origin', async () => {
+  const eventId = 'c9bd8578-f784-4fe4-bcc1-002fffaeac6c'
+  const body = {type:'review_batch', sessionId:'anti_stress_mini', runId, protocolId, batchId:'observed-echo', eventId,
+    expectedRevision:8, decisions:[{fieldId:'resource_quality',decision:'skip'},{fieldId:'resource_phrase',decision:'confirm'}]}
+  const calls = []
+  const handle = createAntiStressMiniReadHandler({getConfig:()=>({}), enabled:()=>true, auth:()=>({verified:async()=>({id:ownerId}),apply:r=>r}),
+    sameOrigin:req=>{if(req.headers.get('origin')!=='https://site.test')throw new AppError('ORIGIN_DENIED',403)}, rate(){},
+    review:async (_config,actor,action)=>{calls.push({actor,action});return {revision:9}}})
+  const patch = (value, account=ownerId, origin='https://site.test') => handle(new Request('https://site.test/api/app/my-coach/anti-stress-mini',{
+    method:'PATCH', headers:{'content-type':'application/json','origin':origin,'x-hh-account-id':account}, body:JSON.stringify(value)}))
+  assert.equal((await patch(body,ownerId,'https://other.test')).status,403)
+  assert.equal((await patch(body,runId)).status,409)
+  assert.equal((await patch({...body,turns:[{role:'client',text:'fabricated'}]})).status,400)
+  assert.equal((await patch({...body,type:'start'})).status,400)
+  assert.equal(calls.length,0)
+  const res=await patch(body)
+  assert.equal(res.status,200); assert.match(res.headers.get('cache-control'),/private.*no-store/)
+  assert.deepEqual((await res.json()).review,{runId,protocolId,sessionId:'anti_stress_mini',eventId,batchId:body.batchId,reviewRevision:9})
+  assert.equal(calls.length,1); assert.equal(calls[0].action.action,'owner_review')
 })

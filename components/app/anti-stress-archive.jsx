@@ -65,12 +65,12 @@ function MeditationRequest({accountId,locale,run,day,availability,onSaved,t}){
  }
  return <div data-anti-stress-meditation-request><h4>{words[0]}</h4><label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/>{words[1]}</label><button type="button" disabled={!confirmed||busy} onClick={create}>{words[2]}</button>{error&&<p role="alert">{t.error}</p>}</div>
 }
-function PendingBatchReview({accountId,locale,run,day,data,onSaved,t}){
+export function PendingBatchReview({accountId,locale,run,day,data,onSaved,t,endpoint='anti-stress/session',maxCorrection=2000,minFields=2}){
  const batch=data.protocol?.pendingReview
  const [choices,setChoices]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  const pending=useRef(null),attempt=useRef(null)
  useEffect(()=>()=>pending.current?.abort(),[])
- if(!batch||typeof batch.batchId!=='string'||!Array.isArray(batch.fields)||batch.fields.length<2||batch.fields.length>3)return null
+ if(!batch||typeof batch.batchId!=='string'||!Array.isArray(batch.fields)||batch.fields.length<minFields||batch.fields.length>3)return null
  const copy={
   en:{title:'Review proposed answers',choose:'Choose a decision',confirm:'Confirm',correct:'Correct',skip:'Skip',save:'Save decisions privately',refresh:'Refresh protocol'},
   ru:{title:'Проверьте предложенные ответы',choose:'Выберите действие',confirm:'Подтвердить',correct:'Исправить',skip:'Пропустить',save:'Сохранить решения в кабинете',refresh:'Обновить протокол'},
@@ -93,13 +93,13 @@ function PendingBatchReview({accountId,locale,run,day,data,onSaved,t}){
   const {eventId}=attempt.current
   const c=new AbortController();pending.current=c;setBusy(true);setError(false)
   try{
-   const result=await appFetch('anti-stress/session',{type:'review_batch',runId:run.id,sessionId:day.sessionId,protocolId:day.protocolId,
+   const result=await appFetch(endpoint,{type:'review_batch',runId:run.id,sessionId:day.sessionId,protocolId:day.protocolId,
     expectedRevision:data.reviewRevision,batchId:batch.batchId,eventId,decisions},'PATCH',{accountId,signal:c.signal})
    if(c.signal.aborted)return
    const receipt=result?.review
    if(receipt?.runId!==run.id||receipt.protocolId!==day.protocolId||receipt.sessionId!==day.sessionId||
      receipt.eventId!==eventId||receipt.batchId!==batch.batchId||receipt.reviewRevision!==data.reviewRevision+1)throw Error('binding')
-   onSaved()
+   onSaved(result.view)
   }catch{if(!c.signal.aborted)setError(true)}
   finally{if(!c.signal.aborted){pending.current=null;setBusy(false)}}
  }
@@ -111,7 +111,7 @@ function PendingBatchReview({accountId,locale,run,day,data,onSaved,t}){
     <option value="">{copy.choose}</option>
     {['confirm','correct','skip'].map(decision=><option key={decision} value={decision}>{copy[decision]}</option>)}
    </select>
-   {choices[field.fieldId]?.decision==='correct'&&<textarea aria-label={copy.correct+' '+field.label} rows={2} maxLength={2000}
+   {choices[field.fieldId]?.decision==='correct'&&<textarea aria-label={copy.correct+' '+field.label} rows={2} maxLength={maxCorrection}
     value={choices[field.fieldId].value} onChange={e=>setChoice(field,{value:e.target.value})}/>}
   </fieldset>)}
   <button type="submit" disabled={busy||!complete}>{copy.save}</button>

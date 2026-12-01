@@ -8,7 +8,7 @@ const labels = {
   ru: ['Сохранить исходную формулировку', 'Исправить', 'Пропустить', 'Сохранить проверку', 'Ваша формулировка'],
   es: ['Conservar las palabras originales', 'Corregir', 'Omitir', 'Guardar revisión', 'Tu corrección'],
 }
-export default function MyCoachCourseBatchReview({ prompt, locale, disabled, onReview }) {
+export default function MyCoachCourseBatchReview({ prompt, locale, disabled, onReview, allowQuestionByQuestion=true }) {
   const [choices,setChoices]=useState(()=>prompt.fields.map(f=>({fieldId:f.fieldId,decision:'confirm'})))
   const words=labels[locale]||labels.en, copy=courseBatchCopy(locale)
   const update=(i,value)=>setChoices(previous=>previous.map((choice,j)=>j===i?value:choice))
@@ -32,6 +32,6 @@ export default function MyCoachCourseBatchReview({ prompt, locale, disabled, onR
         onChange={event=>update(i,{...choices[i],value:event.target.value})}/></label>}
     </fieldset>)}
     <button type="submit" disabled={disabled||invalid}>{mixed?words[3]:copy.accept}</button>
-    <button type="button" disabled={disabled} onClick={()=>onReview('individual')}>{copy.decline}</button>
+    {allowQuestionByQuestion&&<button type="button" disabled={disabled} onClick={()=>onReview('individual')}>{copy.decline}</button>}
   </form>
 }

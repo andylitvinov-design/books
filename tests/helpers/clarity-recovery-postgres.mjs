@@ -7,7 +7,10 @@ import {readClarityResumeBindings,queryClarityResumeBindings} from '../../lib/ap
 import {listCoachDrafts,readClarityRunDraft,resumeCoachDraft,saveCoachDraftInTransaction} from '../../lib/app/my-coach-protocol-drafts.js'
 import {coachDraftReceiptMatches,coachDraftRecoveryContext,normalizeMyCoachDraft} from '../../lib/personal-coaching/protocol-draft.mjs'
 import {advanceClarityRun,beginFreeClarityRun,clarityRunTranscript} from '../../lib/coaching/clarity-course-runs.mjs'
-import {coachCourseProtocolSchema,deriveClarityRelayReview} from '../../lib/coaching/coach-course-protocol-schema.mjs'
+import {clarityCourseBatchPending,courseBatchDecisionText} from '../../lib/coaching/course-batch-review.mjs'
+import {coachOpeningProgress,coachOpeningProtocolSnapshot} from '../../lib/coaching/coach-opening-protocol.mjs'
+import {courseStagePosition} from '../../lib/coaching/coach-session-stage-view.mjs'
+import {coachCourseProtocolRows,coachCourseProtocolSchema,deriveClarityRelayReview} from '../../lib/coaching/coach-course-protocol-schema.mjs'
 import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario-releases.mjs'
 import {readMyCoachProtocol,saveMyCoachProtocolInTransaction} from '../../lib/app/personal-coaching.js'
 import {myCoachProtocolPdfOptions} from '../../lib/personal-coaching/session-protocol.mjs'
@@ -90,6 +93,7 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  const choose=(actor,request)=>resumeCoachDraft(config,actor,request)
  const sameCoach={id:protocolId,courseRunId:runId,coachId:'mira',revision:1}
  const {recovery:withMira}=await choose(first,{...sameCoach,action:'prepare-resume'})
+ assert.equal(withMira.pendingQuestionId,run.protocolTemplates[0].fields.find(field=>field.id==='priority').questionId)
  const miraDecision={...sameCoach,action:'resume',confirmed:true,recoveryMode:'continue',recoveryProof:withMira.proof}
  const withSameCoach=await choose(first,miraDecision)
  const listItem={id:protocolId,courseSessionId,personaId:'mira',revision:sameCoach.revision}
@@ -196,4 +200,67 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  await assert.rejects(()=>readMyCoachProtocol(config,other,protocolId),{status:404})
  const tombstone=await transaction(config,second,tx=>tx.query('select state,payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,protocolId]))
  assert.deepEqual(tombstone.rows,[{state:'finalized',payload_ciphertext:null}])
+
+ // Day two resumes the pinned enrollment. Only the provider transport is synthetic.
+ const dayTwo=protocolIds[1],dayTwoVisit=randomUUID(),dayTwoConnection=randomUUID(),dayTwoStart=nextDay+86400000
+ run=advanceClarityRun(run,{courseRunId:run.id,day:2,protocolId:dayTwo,type:'begin',atMs:dayTwoStart,expectedRevision:run.clock.revision,
+  segmentId:dayTwoVisit,connectionId:dayTwoConnection,coachId:'mira',consent:{kind:'explicit_client_session_consent',decision:'start',
+   protocolId:dayTwo,connectionId:dayTwoConnection,coachId:'mira',atMs:dayTwoStart,turnId:'start:day2'}})
+ await transaction(config,second,tx=>tx.query('update app_private.clarity_course_runs set revision=$3,payload_ciphertext=$4 where account_id=$1 and id=$2',
+  [ownerId,runId,run.clock.revision,encrypted(run,runId,'clarity.course.run')]))
+ const edition=run.protocolTemplates[1],topic=id=>edition.fields.find(f=>f.id===id)
+ const speak=(role,content)=>({role,content,coachId:'mira',visitId:dayTwoVisit,...(role==='assistant'?{authorPersonaId:'mira'}:{})})
+ const openingAnswers=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
+ const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({turns:openingAnswers,locale:'en',personaId:'mira'}))
+ const homework=topic('review_homework'),quoteTwo='I tracked my work schedule in a notebook'
+ const reviewedHomework=[speak('assistant',homework.question.en),speak('user',quoteTwo),
+  speak('assistant',checkpointConfirmation(homework.question.en,quoteTwo,'en')),speak('user','Yes')]
+ const ids=['episode','feelings','needs'],quotes=['My work schedule changed','I feel hopeful today','I need time to prepare']
+ const compound=ids.map((id,i)=>topic(id).label.en+': '+quotes[i]).join('; ')
+ const turns=[...openingAnswers.map(content=>speak('user',content)),...reviewedHomework,speak('assistant',topic('episode').question.en),speak('user',compound)]
+ const dayTwoProtocol={id:dayTwo,personaId:'mira',locale:'en',courseSessionId:edition.sessionId,turnLayout:'chronological',opening,
+  startedAt:new Date(dayTwoStart).toISOString(),completedAt:new Date(dayTwoStart).toISOString(),durationSeconds:0,
+  courseScenarioVersion:edition.schemaVersion,templateVersion:edition.templateVersion,dialogueRelease:edition.releaseId,turns}
+ const write=(actor,revision,value)=>transaction(config,actor,tx=>saveCoachDraftInTransaction(tx,config,actor,
+  {consent:true,revision,value:{courseSessionId:edition.sessionId,protocol:value}},{readBindings:queryClarityResumeBindings}))
+ assert.equal((await write(second,1,dayTwoProtocol)).revision,1)
+ const dayTwoDraft=await readClarityRunDraft(config,second,dayTwo,2)
+ const pending=clarityCourseBatchPending(dayTwoDraft.template,dayTwoDraft.protocol.turns,'en',dayTwoDraft.review)
+ assert.deepEqual(pending.fields.map(f=>f.fieldId),ids)
+ assert.equal(dayTwoDraft.review.events.some(e=>ids.includes(e.fieldId)),false)
+ const corrected='I am relieved about my work schedule'
+ const decisions=[{fieldId:ids[0],decision:'confirm'},{fieldId:ids[1],decision:'correct',value:corrected},{fieldId:ids[2],decision:'skip'}]
+ const reviewedTurns=[...turns,speak('assistant',pending.text),speak('user',courseBatchDecisionText(pending.fields,decisions,'en'))]
+ const committed={...dayTwoProtocol,turns:reviewedTurns}
+ const receipts=await Promise.all([write(second,2,committed),write(second,2,committed)])
+ assert.deepEqual(receipts.map(r=>r.revision),[2,2])
+ const reloaded=await readClarityRunDraft(config,second,dayTwo,2)
+ const rows=coachCourseProtocolRows(edition.sessionId,reloaded.protocol.turns,reloaded.review,'en',
+  {scenarioVersion:edition.schemaVersion,dialogueRelease:edition.releaseId,template:reloaded.template})
+ assert.deepEqual(ids.map(id=>rows.find(row=>row.id===id).status),['confirmed','confirmed','skipped_by_client'])
+ assert.deepEqual(ids.map(id=>rows.find(row=>row.id===id).quote),[quotes[0],corrected,''])
+ assert.equal(courseStagePosition(rows).rows.find(row=>row.active)?.id,'limits')
+ assert.equal(reloaded.protocol.templateVersion,edition.templateVersion)
+ assert.equal(reloaded.protocol.turns.at(-1).unanswered,undefined)
+ for(const [type,evidence] of [['observe','server_observed_connected'],['disconnect','server_observed_stop']]){
+  run=advanceClarityRun(run,{courseRunId:run.id,day:2,protocolId:dayTwo,type,evidence,atMs:dayTwoStart+10000,expectedRevision:run.clock.revision,
+   segmentId:dayTwoVisit,connectionId:dayTwoConnection,coachId:'mira'})
+ }
+ await transaction(config,second,tx=>tx.query('update app_private.clarity_course_runs set revision=$3,payload_ciphertext=$4 where account_id=$1 and id=$2',
+  [ownerId,runId,run.clock.revision,encrypted(run,runId,'clarity.course.run')]))
+ const nextDevice=session(ownerId),nextScope={id:dayTwo,revision:2,courseRunId:run.id,coachId:'max'}
+ const {recovery:againDayTwo,protocolTemplate}=await choose(nextDevice,{action:'prepare-resume',...nextScope})
+ assert.equal(protocolTemplate.templateVersion,edition.templateVersion)
+ assert.equal(againDayTwo.pendingQuestion,topic('limits').question.en)
+ assert.equal(againDayTwo.pendingQuestionId,topic('limits').questionId)
+ assert.equal(againDayTwo.pendingQuestionTurnIndex,null)
+ assert.equal(againDayTwo.topicId,'limits')
+ assert.ok(againDayTwo.confirmed.some(row=>row.id==='feelings'&&row.quote===corrected))
+ assert.deepEqual([againDayTwo.elapsedSeconds,againDayTwo.remainingSeconds],[10,1190])
+ const continuedDayTwo=await choose(nextDevice,{action:'resume',...nextScope,confirmed:true,recoveryMode:'continue',recoveryProof:againDayTwo.proof})
+ assert.equal(continuedDayTwo.draft.protocol.id,dayTwo)
+ assert.equal(continuedDayTwo.draft.template.templateVersion,edition.templateVersion)
+ assert.equal(continuedDayTwo.draft.protocol.turns.at(-1).content,reviewedTurns.at(-1).content)
+ await assert.rejects(write(second,2,{...committed,turns:[...reviewedTurns.slice(0,-1),speak('user','Yes')]}),{status:409})
+ assert.equal(await readClarityRunDraft(config,other,dayTwo,2),null)
 }
