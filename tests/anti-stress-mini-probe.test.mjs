@@ -34,6 +34,7 @@ test('the owner endpoint streams one complete synthetic session without exposing
  const response=await createAntiStressMiniProbeHandler(services)(request())
  assert.equal(response.status,200)
  assert.match(response.headers.get('cache-control'),/no-store/)
+ assert.match(response.headers.get('cache-control'),/no-transform/)
  assert.match(response.headers.get('content-type'),/application\/x-ndjson/)
  const wire=await response.text()
  assert.doesNotMatch(wire,/never publish|synthetic-access-token/)
@@ -73,6 +74,8 @@ test('the synthetic stage arrives before completion and a browser disconnect abo
  const reader=response.body.getReader()
  const first=await reader.read()
  assert.equal(JSON.parse(new TextDecoder().decode(first.value)).stageId,'contact')
+ const flush=await reader.read()
+ assert.equal(new TextDecoder().decode(flush.value),' ')
  await reader.cancel()
  await finished.promise
  assert.equal(signal.aborted,true)
