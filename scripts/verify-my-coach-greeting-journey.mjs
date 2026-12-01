@@ -249,7 +249,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const composer=page.locator('[data-coach-composer-field]')
       await composer.fill('Да, я готов начать.')
       await composer.locator('..').locator('button[type=submit]').click()
-      await dock.locator('[data-coach-course-text-only]').waitFor()
+      const textMode=dock.locator('[data-coach-course-text-only]')
+      await textMode.waitFor({state:'attached'})
+      // The mobile composer retains focus after Send and hides the voice
+      // controls while typing. Dismiss it before checking the visible dock.
+      await composer.blur()
+      await textMode.waitFor()
       assert.equal(await dock.locator('[data-coach-course-opening-replay], [data-gemini-free-live-audio]').count(),0)
       assert.equal(await page.locator('[data-coach-hero-play]').count(),0)
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
