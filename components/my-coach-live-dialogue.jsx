@@ -461,6 +461,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const [draftRecovery,setDraftRecovery]=useState(null)
   const draftRecoveryRef=useRef(null)
   const [freshRecovery,setFreshRecovery]=useState(null)
+  const [trainingPreview,setTrainingPreview]=useState(null)
   const freshRecoveryRef=useRef(null)
   const freshRecoveryAttempt=useRef(null)
   const continuationOpened=useRef(false)
@@ -821,6 +822,11 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const displayedRemaining=pilotView?.remaining??acquaintanceRemaining
   const acquaintanceProgress=acquaintanceEntry&&displayedContract.kind==='acquaintance'?acquaintanceDialogueProgress(displayedContract,displayedAcquaintance,conversationLang):null
   const acquaintanceStageIndex=acquaintanceProgress?acquaintanceProgress.position.rows.findIndex(row=>row.active)+1:0
+  const trainingView=freshRecovery?.status==='training'&&freshRecovery.owner===protocolOwnerRef.current&&
+    trainingPreview?.accountId===freshRecovery.owner&&trainingPreview.personaId===personaId&&trainingPreview.locale===conversationLang?trainingPreview:null
+  const trainingContract=trainingView?resolveSessionContract({entryKind:'acquaintance',locale:conversationLang,
+    ...(trainingView.protocol?.scenarioVersion?{scenarioVersion:trainingView.protocol.scenarioVersion,resume:true}:{})}):null
+  const trainingProgress=trainingContract?.kind==='acquaintance'?acquaintanceDialogueProgress(trainingContract,trainingView,conversationLang):null
   const acquaintanceTextNotice=({
     en:'Your conversation is saved in your private account. Only details you confirm are added to your coaching profile.',
     ru:'Разговор сохраняется в личном кабинете. В профиль коучинга попадут только сведения, которые вы подтвердите.',
@@ -978,6 +984,12 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       }
       throw error
     }
+  }
+  async function prepareTrainingPilot(accountId){
+    try {
+      const result=await appFetch('my-coach/acquaintance/free-pilot',undefined,'GET',{accountId})
+      return result?.available===true
+    } catch { return false }
   }
   async function prepareAcquaintanceRecovery(accountId,text){
     const {recovery}=await appFetch('my-coach/session',{entryKind:'acquaintance',action:text?'prepare-text':'prepare',personaId,
@@ -2851,6 +2863,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     freshRecoveryAttempt.current=null
     directRecovery.current.reset()
     setFreshRecovery(null)
+    setTrainingPreview(null)
   }
   async function restorePrivateDraft(item,selection=null){
     const owner=protocolOwnerRef.current
@@ -3004,19 +3017,23 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       ...(protocolId?{protocolId}:{})}
     const attempt={owner,id,intent,options,scope,native}
     freshRecoveryAttempt.current=attempt
+    setTrainingPreview(null)
     setFreshRecovery({...attempt,status:'loading'})
     const canResume=preview=>preview.modes.includes('continue')&&
       Number.isInteger(preview.remainingSeconds)&&preview.remainingSeconds>0
     const request=native?(async()=>{
       // The acquaintance CTA is a voice intent. A private text encounter is
       // available only after an explicit text selection, never as a fallback.
+      // The explicitly enabled, staff-only training mode is a synthetic pilot.
+      // It neither reads nor initializes a private acquaintance encounter.
+      if(!options.textOnly&&!options.requireContinue&&await prepareTrainingPilot(owner))return {training:true}
       const preview=await prepareAcquaintanceRecovery(owner,options.textOnly===true)
       if(options.requireContinue&&!canResume(preview))throw Error('RECOVERY_UNAVAILABLE')
       return preview
     })():directRecovery.current.prepare(scope)
     request.then(preview=>{
       if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
-      setFreshRecovery({...attempt,status:'ready',preview:preview??{kind:'unavailable'}})
+      setFreshRecovery({...attempt,status:preview?.training===true&&native?'training':'ready',preview:preview??{kind:'unavailable'}})
     }).catch(error=>{
       if(freshRecoveryAttempt.current===attempt&&protocolOwnerRef.current===owner&&draftMountedRef.current)
         setFreshRecovery({...attempt,status:'error',voiceError:native&&!options.textOnly?error?.code||'RECOVERY_UNAVAILABLE':null})
@@ -3242,6 +3259,17 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           aria-label={({ru:'Контекст перед началом',en:'Context before starting',es:'Contexto antes de comenzar'})[lang]}>
           <p>{freshRecovery.native?ACQUAINTANCE_COPY.title[conversationLang]:coachCourseFocusLabel(freshRecovery.id,conversationLang)}</p>
           {['loading','confirming'].includes(freshRecovery.status)&&<p role="status">{({ru:'Проверяем контекст сессии…',en:'Checking your session context…',es:'Comprobando el contexto de tu sesión…'})[lang]}</p>}
+          {freshRecovery.status==='training'&&freshRecovery.native&&<section data-coach-acquaintance-training>
+            <strong>{({ru:'Тренировочная аудиосессия',en:'Training voice session',es:'Sesión de voz de entrenamiento'})[lang]} · Gemini Live Free</strong>
+            <p>{({ru:'Вымышленный клиент. Тест не использует микрофон, личный профиль или историю.',en:'Fictional client. The test does not use your microphone, personal profile or history.',es:'Cliente ficticio. La prueba no usa tu micrófono, perfil personal ni historial.'})[lang]}</p>
+            <AcquaintanceFreePilot key={'training:'+freshRecovery.owner+':'+personaId+':'+conversationLang}
+              accountId={freshRecovery.owner} locale={conversationLang} personaId={personaId} muted={outputMuted} onPreview={setTrainingPreview}/>
+            {trainingProgress&&<>
+              <time role="timer">{Math.floor(trainingView.remaining/60)}:{String(trainingView.remaining%60).padStart(2,'0')}</time>
+              <MyCoachSessionStateCard locale={conversationLang} contractKind="acquaintance" showLocalDraftNote={true}
+                turns={trainingView.turns||[]} stageLabel={trainingContract.title} stagePosition={trainingProgress.position} scenarioFields={trainingProgress.fields}/>
+            </>}
+          </section>}
           {freshRecovery.status==='ready'&&freshRecovery.native&&<>
             {!freshRecovery.preview.text&&<p>{({ru:'Живое голосовое знакомство с ',en:'Live voice introduction with ',es:'Presentación por voz en directo con '})[lang]}{name}. {ACQUAINTANCE_LIVE_NOTICE[lang]}</p>}
             {acquaintanceRecoveryChoices(freshRecovery.preview,conversationLang).choices.map(({id,label})=>
