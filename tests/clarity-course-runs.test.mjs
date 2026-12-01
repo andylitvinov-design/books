@@ -11,7 +11,7 @@ function event(run,day,type,atMs,{seg=50,coachId='mira',decision='start',turn='c
 }
 function tick(run,day,start,duration,seg=50){for(let t=10000;t<=duration;t+=10000)run=advanceClarityRun(run,event(run,day,'observe',start+t,{seg}));return run}
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
-import {clarityRelayArchiveMatches,clarityRelayHandoffEligible} from '../lib/coaching/clarity-course-runs.mjs'
+import {clarityRelayArchiveMatches,clarityRelayHandoffEligible,clarityRelayVisitMetadata} from '../lib/coaching/clarity-course-runs.mjs'
 test('new Clarity runs pin all three days and reconnect preserves historical or unknown releases',()=>{
  const data=input(1,'free',1),fresh=createClarityRun(data)
  assert.equal(fresh.dialogueRelease,ACTIVE_CLARITY_DIALOGUE_RELEASE)
@@ -61,6 +61,63 @@ test('two independent runs, 7 + 13 minutes, coach change, no reset or cross-run 
  assert.equal(clarityRunSummary(run).currentDay,2)
  assert.throws(()=>advanceClarityRun(run,event(run,2,'begin',1210000,{seg:52})),/DAILY_SESSION_LIMIT/)
  assert.equal(clarityRunSummary(paid).status,'ready')
+})
+test('Mira to Max the next day restores the exact prior visit, answer, pending topic and 780 seconds',async()=>{
+ const {coachDraftRecoveryContext}=await import('../lib/personal-coaching/protocol-draft.mjs')
+ const {coachCourseProtocolSchema,deriveClarityRelayReview}=await import('../lib/coaching/coach-course-protocol-schema.mjs')
+ const {resolveClarityDialogueRelease}=await import('../lib/coaching/clarity-scenario-releases.mjs')
+ const {checkpointConfirmation}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ const start=Date.UTC(2026,10,25,17),nextDay=start+86400000
+ const data={...input(1,'free',1),createdAt:start}
+ let run=beginFreeClarityRun(data,event(data,1,'begin',start))
+ run=tick(run,1,start,420000)
+ run=advanceClarityRun(run,event(run,1,'disconnect',start+425000))
+ const courseSessionId='clarity_day_1',protocolId=run.protocolIds[0]
+ const {scenarioVersion}=resolveClarityDialogueRelease(courseSessionId,run.dialogueRelease)
+ const pin={scenarioVersion,dialogueRelease:run.dialogueRelease}
+ const fields=coachCourseProtocolSchema(courseSessionId,'en',pin).checkpoints
+ const situation=fields.find(field=>field.id==='situation'),priority=fields.find(field=>field.id==='priority')
+ const quote='I am choosing a new work schedule.'
+ const turn=(role,content)=>({role,content,visitId:id(50),coachId:'mira',...(role==='assistant'?{authorPersonaId:'mira'}:{})})
+ const turns=[turn('assistant',situation.question),turn('user',quote),turn('assistant',checkpointConfirmation(situation.question,quote,'en')),
+  turn('user','Yes'),turn('assistant',priority.question)]
+ const protocol={id:protocolId,courseSessionId,courseScenarioVersion:scenarioVersion,dialogueRelease:run.dialogueRelease,
+  locale:'en',personaId:'mira',durationSeconds:1,turns}
+ const draft={protocol,courseSessionId,privateCoachId:'max',updatedAt:new Date(nextDay).toISOString(),
+  draftCourseReview:deriveClarityRelayReview(courseSessionId,turns,-1,run.dialogueRelease)}
+ const binding={...clarityRunResumeMetadata(run,1,protocolId),dialogueRelease:run.dialogueRelease,protocolId,
+  relayVisits:clarityRelayVisitMetadata(run,1,protocolId)}
+ const options={binding,clarityTime:binding.clarityTime,now:nextDay}
+ const recovery=coachDraftRecoveryContext(draft,options)
+ assert.equal(recovery.previousCoach,'mira')
+ assert.equal(recovery.previousMeetingAt,new Date(start+420000).toISOString())
+ assert.equal(recovery.secondsSincePreviousMeeting,86400-420)
+ assert.equal(recovery.elapsedSeconds,420)
+ assert.equal(recovery.remainingSeconds,780)
+ assert.equal(recovery.pendingQuestion,priority.question)
+ assert.equal(recovery.topicId,'priority')
+ assert.equal(recovery.stageId,'needs')
+ assert.equal(recovery.pendingQuestionTurnIndex,4)
+ assert.deepEqual(recovery.confirmed,[{id:'situation',label:situation.label,quote,turnIndex:1}])
+ const restarted=coachDraftRecoveryContext({...draft,traversal:{startTurnIndex:turns.length}},options)
+ assert.deepEqual(restarted.confirmed,[])
+ assert.equal(restarted.pendingQuestion,null)
+ assert.equal(restarted.remainingSeconds,780)
+ assert.equal(restarted.previousCoach,'mira')
+ const interrupted={...protocol,turns:[...turns.slice(0,-1),{...turns.at(-1),interrupted:true}]}
+ assert.equal(coachDraftRecoveryContext({...draft,protocol:interrupted},options).pendingQuestion,null)
+ const wrongBinding={...binding,protocolId:id(99)}
+ const mismatch=coachDraftRecoveryContext(draft,{...options,binding:wrongBinding,clarityTime:null})
+ assert.deepEqual(mismatch.confirmed,[])
+ assert.equal(mismatch.pendingQuestion,null)
+ assert.equal(mismatch.previousMeetingAt,null)
+ assert.equal(mismatch.secondsSincePreviousMeeting,null)
+ assert.equal(mismatch.remainingSeconds,null)
+ run=advanceClarityRun(run,event(run,1,'begin',nextDay,{seg:51,coachId:'max',decision:'continue'}))
+ run=tick(run,1,nextDay,780000,51)
+ assert.equal(run.clock.days[0].protocolId,protocolId)
+ assert.equal(run.clock.days[0].status,'time_limit')
+ assert.deepEqual(run.clock.days[0].segments.map(s=>[s.coachId,s.elapsedMs]),[['mira',420000],['max',780000]])
 })
 test('paid run never uses a free slot; all three sessions cap at sixty minutes',()=>{
  let run=createClarityRun(input(10,'paid',2))
@@ -154,7 +211,7 @@ test('server reads run bindings in the same owner-scoped draft transaction',()=>
  assert.match(store,/requested.get\(id\)!=='clarity_day_'\+day/)
  assert.match(store,/clarityRunResumeMetadata\(run,day,id\)/)
  assert.match(draft,/day&&!binding\?await readClarityCourseClockInTransaction/)
- assert.match(draft,/await readClarityResumeBindings\(db,actor,config,courseItems,\{includeVisits:true\}\)/)
+ assert.match(draft,/await readClarityResumeBindings\(db,actor,config,courseItems,\{includeVisits:true,readOnly:true\}\)/)
 })
 
 test('bound early archive review preserves the draft until a genuine trusted timed end',()=>{

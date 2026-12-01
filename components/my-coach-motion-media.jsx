@@ -8,7 +8,9 @@ import SamirMotionVideos from './samir-motion-videos'
 import {samirMotionTake} from '@/lib/coaching/samir-motion.mjs'
 import {releasedReactionMedia,protectedCoachPresence,isCoachPresentationContext,coachPresentationOpening} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
 import {REACTION_V4_RELEASED,REACTION_V5_CAMERA_GROUPS} from '@/lib/coaching/coach-reaction-v4-release.mjs'
-import CoachReactionDirectorMedia from './coach-reaction-director-media'
+import dynamic from 'next/dynamic'
+// Session-only playback stays outside the public card/homepage critical chunk.
+const CoachReactionDirectorMedia=dynamic(()=>import('./coach-reaction-director-media'),{ssr:false})
 import CoachPresentationLayers from './coach-presentation-layers'
 import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-director.mjs'
 import {qualityScreenedReactionMedia,qualityScreenedPublicPresence,coachPresentationReturn} from '@/lib/coaching/coach-reaction-quality.mjs'
@@ -22,7 +24,7 @@ const MEDIA_ROOT='/images/holistic-house/my-coach-motion/'
 // Samir's third, no-speech MP4 is owner-approved, not the rejected talking clip.
 
 // Decorative silent video. Never synthesizes facial movement or reads audio.
-export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,presentationLoop=false,pilotActivated=true}){
+export default function MyCoachMotionMedia({personaId,phase='idle',context='card',className='',scene,reactionIntent,emotionRelease=null,presentationLoop=false,pilotActivated=true}){
   const containerRef=useRef(null)
   const videoRef=useRef(null)
   const [motionAllowed,setMotionAllowed]=useState(false)
@@ -75,7 +77,11 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   },[sessionContext,personaId,preferredGroup])
   const requestedGroup=sessionContext?(sessionCamera?.persona===personaId?sessionCamera.group:null):preferredGroup
   const cameraGroup=useMemo(()=>!requestedGroup?null:(requestedGroup==='primary'?stagedV8CameraGroup(personaId,REACTION_V4_RELEASED):null)||selectCoachReactionCameraGroup(personaId,REACTION_V4_RELEASED,requestedGroup),[personaId,requestedGroup])
-  const released=useMemo(()=>sessionContext&&cameraGroup?withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(personaId,REACTION_V4_RELEASED,cameraGroup),{restoreApprovedOriginals:true})):null,[sessionContext,personaId,cameraGroup])
+  const released=useMemo(()=>{
+    const original=sessionContext&&cameraGroup?withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(personaId,REACTION_V4_RELEASED,cameraGroup),{restoreApprovedOriginals:true})):null
+    return original&&emotionRelease?.personaId===personaId&&emotionRelease.cameraGroup===cameraGroup?
+      {...original,emotionRelease}:original
+  },[sessionContext,personaId,cameraGroup,emotionRelease])
   const sessionPoster=useMemo(()=>sessionContext?protectedCoachPresence(personaId,REACTION_V4_RELEASED)?.poster:null,[sessionContext,personaId])
   function failCamera(group=cameraGroup){setUnavailableCamera(personaId+':'+group)}
   const phaseState=PHASES.has(phase)?phase:'idle'

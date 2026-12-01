@@ -11,7 +11,7 @@ import {GEMINI_FREE_LIVE_MODEL,GEMINI_FREE_LIVE_MAX_SECONDS,geminiFreeLiveConfig
  geminiFreeLiveCheckpoint} from '../lib/coaching/gemini-live-free.mjs'
 import {GEMINI_LIVE_WEBSOCKET,GEMINI_LIVE_INPUT_RATE,GEMINI_LIVE_OUTPUT_RATE,
  GeminiLivePcmPlayer,GeminiLivePcmResampler,GeminiLiveBargeGate,GeminiLiveBargeDetector,geminiLiveSocketUrl,
- geminiLiveSetupMessage,geminiLivePcmMessage,geminiLiveTextMessage,geminiLiveStartMessage,
+ geminiLiveSetupMessage,geminiLivePcmMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
  geminiLiveContextMessage,geminiLiveDirectorMessage,
  base64ToPcmFloats,bytesToBase64,readGeminiLiveServerMessage,
  assembleGeminiInputCaption,appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
@@ -42,6 +42,21 @@ test('Free Live cannot use Paid key or be enabled without all the privacy gates'
  assert.equal(geminiFreeLiveConfig(free).model,GEMINI_FREE_LIVE_MODEL)
  assert.equal(GEMINI_FREE_LIVE_MAX_SECONDS,1200)
 })
+test('Clarity readiness matches the bound relay even when ordinary Live is available',()=>{
+ const source=load('lib/app/clarity-live-availability.js').replace(/^import .*$/gm,'').replace('export function','function')
+ const ready=(course,runs,env)=>runInNewContext(source+'\nclarityLiveRelayConfig()',{
+  clarityCourseEnabled:()=>course,clarityRunStorageEnabled:()=>runs,geminiFreeLiveConfig,process:{env},
+ })
+ assert.ok(geminiFreeLiveConfig(free))
+ for(const [course,runs] of [[false,false],[true,false],[false,true]])assert.equal(ready(course,runs,free),null)
+ assert.equal(ready(true,true,{}),null)
+ assert.deepEqual(ready(true,true,free),geminiFreeLiveConfig(free))
+ for(const route of ['app/api/app/my-coach/engines/route.js','app/api/app/[...path]/route.js']){
+  assert.match(load(route),/clarity_live_ready:Boolean\(clarityLiveRelayConfig\(\)\)/)
+ }
+ assert.match(load('lib/app/clarity-live-upgrade.js'),/const clarityAvailable=Boolean\(clarityLiveRelayConfig\(\)\)/)
+ assert.match(load('lib/app/clarity-live-relay.js'),/const vendor=clarityLiveRelayConfig\(\)/)
+})
 test('all twelve personas, locked voice candidates, RU/EN/ES and separate audio-training consent',()=>{
  assert.equal(Object.keys(GEMINI_COACH_VOICE_OPTIONS).length,12)
  for(const personaId of Object.keys(GEMINI_COACH_VOICE_OPTIONS))
@@ -53,8 +68,8 @@ test('all twelve personas, locked voice candidates, RU/EN/ES and separate audio-
   assert.equal(setup.model,'models/'+GEMINI_FREE_LIVE_MODEL)
   assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,lockedCoachSessionVoice(personaId,locale)||voiceName)
   assert.match(setup.systemInstruction.parts[0].text,/respond naturally without waiting for an archive request/)
-  assert.match(setup.systemInstruction.parts[0].text,/Only describe the latest client-reviewed prior-session item if it is present in an approved reference packet/)
-  assert.match(setup.systemInstruction.parts[0].text,/never as a new spoken turn/)
+  assert.match(setup.systemInstruction.parts[0].text,/Use only the current conversation/)
+  assert.doesNotMatch(setup.systemInstruction.parts[0].text,/latest client-reviewed prior-session item/)
   assert.match(setup.systemInstruction.parts[0].text,/the server owns coaching method/)
   assert.match(setup.systemInstruction.parts[0].text,/never replace a profile rating or completed profile with a GROW question/)
   assert.match(setup.systemInstruction.parts[0].text,/FORWARD DIALOGUE INVARIANT: ordinary fatigue/)
@@ -419,35 +434,21 @@ test('legacy archived name/topic never enters the Free token/setup or onward gui
  assert.equal(observed,1)
  const {voiceName,...checkpoint}=legacy
  const local=geminiFreeLiveCheckpoint({...checkpoint,message:'Да',openingHistory:[],turns:[]})
- assert.equal(local.openingProgress.prior.name,name,'same-origin Director preserves opted-in continuity')
- assert.equal(local.openingProgress.prior.topic,topic)
+ assert.equal(local.openingProgress.prior,null,'historical private metadata cannot influence Free sideband guidance')
  assert.doesNotMatch(local.guidance,/Q831|P942/)
 })
 
-test('Free Live uses only provider-granted context, never raw client memory props',()=>{
+test('Free Live emits only the public start cue when stale private input is supplied',()=>{
  const live=load('components/my-coach-gemini-live.jsx')
  const ui=load('components/my-coach-live-dialogue.jsx')
- const token=live.split('async function getToken(r){')[1].split('async function begin(')[0]
- assert.doesNotMatch(token,/openingPrior|allowOpeningPrior/)
- assert.doesNotMatch(live,/memoryNote|memoryScopes|deliverReviewedMemory/)
- assert.match(live,/fetch\('\/api\/app\/my-coach\/live-context'/)
- assert.match(live,/r\.contextVersion!==revisionAtRequest/)
- assert.match(live,/r\.pendingContext=result\.note/)
- assert.doesNotMatch(ui,/memoryNote=|memoryScopes=|coachLiveMemoryNote/)
- assert.match(ui,/liveContextAccess=\{liveContextAccess\}/)
+ assert.doesNotMatch(live,/memoryNote|memoryScopes|deliverReviewedMemory|pendingContext|loadApprovedContext|openingPrior|allowOpeningPrior/)
+ assert.doesNotMatch(live,/fetch\('\/api\/app\/my-coach\/live-context'|body\.openingMemoryStageToken|geminiLiveContextMessage/)
+ assert.doesNotMatch(ui,/memoryNote=|memoryScopes=|coachLiveMemoryNote|liveContextAccess=|clarityOpeningMemoryStageToken=/)
+ assert.match(live,/beginPrivateCoachSalutation\(/)
  assert.match(live,/fetch\('\/api\/app\/my-coach\/live-checkpoint'/)
- assert.match(live,/openingPrior:p\.openingPrior/)
- assert.match(ui,/memoryStageToken:stagedMemory\.stageToken/,
-  'non-Live engines retain the existing staged server memory contract')
- const socketCalls=[...live.matchAll(/sendSocket\(r,([^\n]+)/g)].map(match=>match[1].trim())
- assert.match(live,/const cue=r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
- assert.ok(socketCalls.some(value=>value.startsWith('geminiLivePcmMessage(pcm)')))
- assert.ok(socketCalls.some(value=>value.startsWith('geminiLiveTextMessage(body)')))
- assert.match(live,/const packet=geminiLiveContextMessage\(r\.pendingContext\)/)
  assert.match(live,/const packet=geminiLiveDirectorMessage\(r\.pendingDirectorHint\)/)
- assert.ok(socketCalls.some(value=>value.startsWith('packet))')))
- assert.ok(!socketCalls.some(value=>/memoryNote/.test(value)))
- const src=live.slice(live.indexOf('  async function sendInitialLiveCue('),live.indexOf('  function capture('))
+ assert.match(ui,/memoryStageToken:stagedMemory\.stageToken/,'other authorized providers retain their existing first-party grant checks')
+ const src=live.slice(live.indexOf('  function sendInitialLiveCue('),live.indexOf('  function capture('))
  const phases=[], traffic=[], outputs=[]
  const r={ended:false,ready:false,introSent:false,sessionStarted:false,inputText:'',outputText:'',
   context:{state:'running'},socket:{send:packet=>traffic.push(packet)},audioGate:{accept:()=>true},player:{playing:false}}
@@ -470,6 +471,20 @@ test('Free Live uses only provider-granted context, never raw client memory prop
  assert.deepEqual(outputs,['complete'])
  assert.deepEqual(traffic,[{clientContent:{
    turns:[{role:'user',parts:[{text:'APP START'}]}],turnComplete:true}}])
+ const events=[]
+ const expressCue=runInNewContext(src+'\nsendInitialLiveCue',{
+  propsRef:{current:{liveContextAccess:'synthetic-private-grant',contextRevision:1}},
+  loadApprovedContext:()=>assert.fail('Express read private context'),
+  geminiLiveStartMessage:()=>assert.fail('Express invoked course opening'),
+  geminiLiveContinueMessage:()=>assert.fail('Express invoked course resume'),
+  geminiLiveTextMessage:text=>({text}),sendSocket:(_r,packet)=>{events.push(packet.text);return true},
+  phaseChange:()=>{},setTimeout:()=>1,
+ },{timeout:1000})
+ expressCue({ready:true,expressIntro:true,socket:{},contextVersion:1,continuing:true},{})
+ assert.equal(events.length,1)
+ assert.match(events[0],/APPLICATION EXPRESS START EVENT/)
+ assert.doesNotMatch(events[0],/synthetic-private-grant|APP START/)
+
 })
 
 test('Play emits one marked app cue but never fabricated visitor consent',()=>{
@@ -483,7 +498,9 @@ test('Play emits one marked app cue but never fabricated visitor consent',()=>{
  assert.match(speech,/first invitation question/)
   assert.match(speech,/Do not repeat your name, biography or public introduction/)
  assert.doesNotMatch(speech,/previous goal|private session|account ID|API key/i)
- assert.match(geminiLiveStartMessage('CLIENT-APPROVED REFERENCE DATA (synthetic)').clientContent.turns[0].parts[1].text,/reviewed context sent by the application before this event/)
+ const staleNote='CLIENT-APPROVED REFERENCE DATA (synthetic)'
+ assert.deepEqual(geminiLiveStartMessage(staleNote),cue)
+ assert.deepEqual(geminiLiveContinueMessage(staleNote),geminiLiveContinueMessage())
  const client=load('components/my-coach-gemini-live.jsx')
  assert.match(client,/if\(!r\.introSent\)/)
  assert.match(client,/if\(!sendSocket\(r,cue\)\)/)
@@ -555,7 +572,7 @@ test('iPhone audio resume and bounded network backpressure are wired',()=>{
  assert.match(live,/if\(r\.modelTurnComplete\)finishAudibleTurn\(r\)/)
 })
 
-test('meaning axes are withheld from Gemini until separate opt-in, with null never zero',()=>{
+test('reviewed axes keep nullable values in first-party data and cannot enter a Free Live packet',()=>{
  const ids=['anchor','connection','freedom','agency','love','dignity','self-realization','recognition']
  const axes=ids.map((id,i)=>({id,current:i,desired:i===4?null:Math.min(10,i+2),
    status:i===4?'partial':'present',source:'client_reviewed_dialogue',
@@ -572,8 +589,7 @@ test('meaning axes are withheld from Gemini until separate opt-in, with null nev
  assert.equal(coachLiveApprovedAxes({...personal.profileAudit,axes:axes.slice(1)}),null)
  assert.equal(coachLiveApprovedAxes({...personal.profileAudit,completeArchive:false}),null,
    'bounded unknown archive is not a model-verified profile')
- const packet=geminiLiveContextMessage(on)
- assert.equal(packet.clientContent.turnComplete,false)
+ assert.throws(()=>geminiLiveContextMessage(on),/GEMINI_LIVE_CONTEXT_INVALID/)
  assert.throws(()=>geminiLiveContextMessage('unsanctioned raw client details'))
  const next=geminiLiveDirectorMessage('Required opening: ask the client their preferred name')
  assert.equal(next.clientContent.turnComplete,false)
@@ -582,109 +598,41 @@ test('meaning axes are withheld from Gemini until separate opt-in, with null nev
  assert.match(opening,/Self-realization, Recognition/)
  assert.doesNotMatch(opening,/Self-realization, Meaning/)
 })
-test('signed owner-scoped Live memory service rejects fake data, wrong account and missing consent',async()=>{
- const src=load('lib/app/my-coach-live-context.js')
-  .replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')
- class Err extends Error{constructor(code,status){super(code);this.status=status}}
- const onlyKeys=(obj,keys)=>{
-  if(Object.keys(obj).some(key=>!keys.includes(key)))throw new Err('INVALID_FIELDS',400)
+test('Gemini Free Live rejects private context retrieval even with a previously valid signed ticket',async()=>{
+ const source=load('lib/app/my-coach-live-context.js').replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')
+ const readMyCoachLiveContext=runInNewContext(source+'\nreadMyCoachLiveContext',{AppError:Error,onlyKeys:()=>{}})
+ const actor={id:'00000000-0000-4000-8000-000000000001'},config={encryptionKey:Buffer.alloc(32,1)}
+ const {issueCoachMemoryTicket}=await import('../lib/coaching/coach-staged-memory-ticket.mjs')
+ const stageToken=issueCoachMemoryTicket({accountId:actor.id,provider:'gemini_free',secret:config.encryptionKey,priorSessions:true})
+ for(const stage of ['identity','personal']){
+  const value=await readMyCoachLiveContext(config,actor,{stage,stageToken,shareApproved:true,continuity:'previous',
+    consent:{priorSessions:true,goals:true,profile:true,assessments:true,axes:true}})
+  assert.deepEqual(JSON.parse(JSON.stringify(value)),{schema:'HH_MY_COACH_LIVE_CONTEXT_V1',available:false,note:'',fingerprint:'',scopes:[]})
  }
- let entryRevision=1,entryEnabled=true
- const service=runInNewContext(src+'\nreadMyCoachLiveContext',{
-  AppError:Err,onlyKeys,createHmac,COACH_CONTEXT_TOPIC_KEYS,
-  readCoachEntrySources:async(_config,_actor,provider,_env,{topicKey,contextSessionToken})=>{
-   assert.equal(provider,'gemini_free');assert.equal(topicKey,'personal_growth');assert.equal(contextSessionToken,'session-fixture')
-   return [{kind:'test_results',sourceKind:'selected_assessment',text:'Approved scale'},
-    {kind:'journal_excerpt',sourceKind:'selected_daybook_excerpt',text:'Approved excerpt'}]
-  },
-  clientMemoryEnabled:()=>true,readClientMemoryConsentForAccount:async()=>({revision:entryRevision,memory_enabled:entryEnabled}),
-  verifyCoachMemoryTicket:(token,args)=>args.accountId==='client-A'&&
-   args.provider==='gemini_free'&&(args.requireEntry?token==='entry-ticket'&&args.consentRevision===1:
-      token==='prior-ticket'||(!args.requirePrior&&token==='basic-ticket')),
-  geminiFreeLiveConfig:()=>({provider:'gemini_live_free'}),
-  coachLiveMemoryNote,coachLiveMemoryScopes:()=>[],
- },{timeout:1000})
- const axes=['anchor','connection','freedom','agency','love','dignity','self-realization','recognition']
-  .map((id,i)=>({id,current:i,desired:i+2,status:'present',
-   source:'client_reviewed_dialogue',updatedAt:'2026-11-21T12:00:00Z'}))
- const reads=[]
- const readStaged=async(_cfg,_actor,body)=>{
-  reads.push(body)
-  return body.stage==='identity'
-   ?{prior:{hasPreviousSession:true,preferredName:'Anna',
-     previous:[{topic:'Career goal',clientConclusions:'Reviewed last goal',
-       provenance:'client_reviewed_dialogue',date:'2026-11-21'}]}}
-   :{profile:{preferredLanguage:'ru'},profileAudit:{
-      version:'hh-coach-profile-intake-v2',status:'available',completeArchive:true,axes},
-      context:{items:[{kind:'goals',sourceKind:'saved_life_plan',text:'Reviewed chosen action'}]}}
- }
- const actor={id:'client-A'},config={encryptionKey:'fixture-key'}
- const consent={priorSessions:true,goals:true,profile:true,assessments:false,axes:false}
- const body={stage:'personal',stageToken:'prior-ticket',shareApproved:true,
-  consent,continuity:'previous',topicKey:'career_business'}
- const first=await service(config,actor,body,{}, {readStaged})
- assert.equal(first.available,true)
- assert.match(first.fingerprint,/^[a-f0-9]{64}$/)
- assert.doesNotMatch(JSON.stringify(first),/fixture-key/)
- assert.match(first.note,/Reviewed chosen action/)
- assert.match(first.note,/Reviewed last goal/)
- assert.doesNotMatch(first.note,/meaning_axes/)
- assert.equal(reads.length,2)
- const second=await service(config,actor,{...body,consent:{...consent,axes:true}},{},{readStaged})
- assert.match(second.note,/meaning_axes/)
- assert.match(second.fingerprint,/^[a-f0-9]{64}$/)
- assert.notEqual(second.fingerprint,first.fingerprint)
- const same=await service(config,actor,body,{},{readStaged})
- assert.equal(same.fingerprint,first.fingerprint)
- await assert.rejects(service(config,actor,{...body,shareApproved:false},{},{readStaged}),/CONSENT_REQUIRED/)
- await assert.rejects(service(config,{id:'client-B'},body,{},{readStaged}),/MY_COACH_MEMORY_STAGE_REQUIRED/)
- await assert.rejects(service(config,actor,{...body,stageToken:'basic-ticket'},{},{readStaged}),/MY_COACH_MEMORY_STAGE_REQUIRED/)
- await assert.rejects(service(config,actor,{...body,axesRaw:axes},{},{readStaged}),/INVALID_FIELDS/)
- const entry={stage:'identity',stageToken:'entry-ticket',shareApproved:true,entry:true,continuity:'previous',
-  consent:{priorSessions:true,goals:false,profile:false,assessments:false,axes:false}}
- assert.match((await service(config,actor,entry,{},{readStaged})).note,/Reviewed last goal/)
- const materialEntry={...entry,topicKey:'personal_growth',contextSessionToken:'session-fixture'}
- const stored=await service(config,actor,materialEntry,{},{readStaged})
- const firstPacket=geminiLiveStartMessage(stored.note)
- assert.match(firstPacket.clientContent.turns[0].parts[0].text,/Approved scale/)
- assert.match(firstPacket.clientContent.turns[0].parts[0].text,/Approved excerpt/)
- assert.match(firstPacket.clientContent.turns[0].parts[0].text,/Reviewed last goal/)
- const readCount=reads.length
- entryEnabled=false
- await assert.rejects(service(config,actor,entry,{},{readStaged}),/MEMORY_CONSENT_REQUIRED/)
- entryEnabled=true;entryRevision++
- await assert.rejects(service(config,actor,entry,{},{readStaged}),/MY_COACH_MEMORY_STAGE_REQUIRED/)
- assert.equal(reads.length,readCount,'disabled or changed permissions did not reopen the archive')
-
- await assert.rejects(service(config,actor,{...body,consent:{...consent,axes:true,profile:false}},{},{readStaged}),/MY_COACH_LIVE_CONTEXT_INVALID/)
  const route=load('app/api/app/my-coach/live-context/route.js')
  assert.match(route,/requireSameOrigin\(request,config\)/)
  assert.match(route,/await auth\.verified\(\)/)
  assert.match(route,/PRIVATE_HEADERS/)
- assert.doesNotMatch(route,/console\.log|\.send\(/)
 })
-test('Director guidance and consented references never interrupt human speech; revocation closes Live',()=>{
+
+test('public Director guidance waits for idle audio and private data cannot queue a packet',()=>{
  const live=load('components/my-coach-gemini-live.jsx')
- const ui=load('components/my-coach-live-dialogue.jsx')
- const consent=load('components/my-coach-staged-memory-controls.jsx')
  assert.match(live,/r\.lastAssistantTurnFinished&&!r\.speaking/)
  assert.match(live,/!r\.bargeDetector\.userActive/)
  assert.match(live,/ticket===r\.checkpointSerial/)
- assert.match(live,/r\.contextVersion!==revisionAtRequest/)
- assert.match(live,/notify\(t\.contextRevoked\);stop\(\)/)
- assert.match(live,/r\.contextSentKey!==liveContextAccess/)
- assert.match(ui,/shareApproved:true,consent:liveContextConsent/)
- assert.match(consent,/data-coach-prior-provider-sharing/)
- assert.match(consent,/data-coach-axes-provider-sharing/)
- assert.match(consent,/setSharePersonal\(false\);setShareAxes\(false\)/)
+ assert.doesNotMatch(live,/pendingContext|loadApprovedContext|contextRequestKey|contextCheckTimer/)
 })
 
 test('catalog session entries load a new document with the session voice policy',()=>{
  const catalog=load('components/my-coach-catalog.jsx')
- const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*href=\{(?:startHref|withCourse\(coachSessionHref\(lang, persona\.id, normalizeCoachSettings\(persona\.id\)\)\))\}[^<>]*>/g)]
+ const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*>/g)].map(([tag])=>tag)
  assert.equal(entryTags.length,5,'Mira or alternate hero Talk, plan, persona card and legacy Start use the shared auth gate')
- assert.ok(catalog.includes('const startHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))'))
- for(const [tag] of entryTags)assert.doesNotMatch(tag,/prefetch/)
+ assert.equal(entryTags.filter(tag=>tag.includes('href={startHref}')).length,3)
+ assert.equal(entryTags.filter(tag=>tag.includes('href={selectedHref}')).length,1)
+ assert.equal(entryTags.filter(tag=>tag.includes('href={introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id))))}')).length,1)
+ assert.ok(catalog.includes('const selectedHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))'))
+ assert.ok(catalog.includes('const startHref = introductoryCoachHref(selectedHref)'))
+ for(const tag of entryTags)assert.doesNotMatch(tag,/prefetch/)
  const gate=load('components/my-coach-express-start.jsx')
  assert.match(gate,/<a \{\.\.\.buttonProps\}[^>]*href=\{target\} onClick=\{start\}/)
  assert.match(gate,/event\.preventDefault\(\)/)
@@ -692,54 +640,20 @@ test('catalog session entries load a new document with the session voice policy'
  assert.doesNotMatch(gate,/router\.push|<Link\b/)
 })
 
-test('in-call Live context grants are checked without a second Gemini inference',async()=>{
+test('a stale reviewed note cannot reach a running Free socket through the Director queue',()=>{
  const live=load('components/my-coach-gemini-live.jsx')
- const helper=live.slice(live.indexOf('  function scheduleContextFreshnessCheck(r){'),
-   live.indexOf('  async function loadApprovedContext('))
- assert.match(live,/LIVE_CONTEXT_CHECK_MS=5\*60\*1000/)
- assert.match(live,/LIVE_CONTEXT_PACKET_MAX_AGE_MS=60\*1000/)
- assert.match(live,/r\.pendingContextReadAt/)
- assert.match(live,/r\.contextSentFingerprint=r\.pendingContextFingerprint/)
- const key=JSON.stringify({stage:'personal',shareApproved:true})
- const fingerprint='a'.repeat(64),calls=[],timers=[],events=[]
- const access={current:{liveContextAccess:key,contextRevision:3}}
- let currentFingerprint=fingerprint
- const handlers=runInNewContext(helper+
-   '\n({scheduleContextFreshnessCheck,recheckApprovedContext})',{
-   propsRef:access,notify:value=>events.push(value),
-   t:{contextRevoked:'access revoked'},stop:()=>events.push('stopped'),
-   fetch:async(url,opts)=>{
-     calls.push({url,method:opts.method,body:opts.body})
-     return {ok:true,json:async()=>({schema:'HH_MY_COACH_LIVE_CONTEXT_V1',
-       available:true,fingerprint:currentFingerprint})}
-   },
-   setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},
-   LIVE_CONTEXT_CHECK_MS:5*60*1000,
- },{timeout:1000})
- const r={ended:false,contextSentKey:key,contextSentFingerprint:fingerprint,
-   contextVersion:3,contextCheckTimer:null,contextCheckInFlight:false,abort:{signal:{}}}
- handlers.scheduleContextFreshnessCheck(r)
- assert.equal(timers.length,1)
- assert.equal(timers[0].ms,5*60*1000)
- assert.equal(calls.length,0)
- await handlers.recheckApprovedContext(r)
- assert.equal(calls.length,1)
- assert.equal(calls[0].url,'/api/app/my-coach/live-context')
- assert.equal(calls[0].method,'POST')
- assert.equal(calls[0].body,key)
- assert.deepEqual(events,[],'unchanged authorization never stops live speech')
- currentFingerprint='b'.repeat(64)
- await handlers.recheckApprovedContext(r)
- assert.deepEqual(events,['access revoked','stopped'])
- assert.equal(calls.length,2)
- events.length=0;access.current.contextRevision=4
- await handlers.recheckApprovedContext(r)
- assert.deepEqual(events,['access revoked','stopped'])
- assert.equal(calls.length,2,'new scope revision short-circuits database retrieval')
- assert.ok(calls.every(c=>c.url==='/api/app/my-coach/live-context'),
-   'freshness checks use only the existing first-party read route')
+ const source=live.slice(live.indexOf('  function canSendSideband('),live.indexOf('  // A generated/queued assistant turn'))
+ const sent=[]
+ const flush=runInNewContext(source+'\nflushSideband',{geminiLiveDirectorMessage,sendSocket:(_r,packet)=>{sent.push(packet);return true}})
+ const staleNote='CLIENT-APPROVED REFERENCE DATA (synthetic private note)'
+ const r={ready:true,lastAssistantTurnFinished:true,socket:{readyState:1},bargeDetector:{userActive:false},
+  pendingContext:staleNote,contextRequestKey:'legacy',pendingDirectorHint:''}
+ flush(r)
+ assert.equal(sent.length,0)
+ r.pendingDirectorHint='Ask one public follow-up question'
+ flush(r)
+ assert.deepEqual(sent,[geminiLiveDirectorMessage('Ask one public follow-up question')])
 })
-
 test('self-saved owner profile scores require specific Gemini Live axes opt-in',()=>{
  const ids=['anchor','connection','freedom','agency','love','dignity','self-realization','recognition']
  const axes=ids.map((id,i)=>({id,current:i,desired:Math.min(10,i+2),
@@ -948,6 +862,46 @@ test('Gemini Live has one compact Director-led coaching hierarchy and practical 
  assert.match(liveSource,/client-led topic change may require a fresh agreement/)
  assert.match(liveSource,/no model invocation, second fee, DB transcript/)
 })
+test('actual PCM capture blocks sideband until a reply after ordinary human speech',()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const gate=source.slice(source.indexOf('  function canSendSideband(r){'),source.indexOf('  function flushSideband(r){'))
+ const capture=source.slice(source.indexOf('  function capture(r,chunk){'),source.indexOf('  async function installCapture(r,onFrame){'))
+ const finish=source.slice(source.indexOf('  function finishAudibleTurn(r){'),source.indexOf('  function maybeReconnectOnGoAway(r){'))
+ let now=10000; const globals={Date:{now:()=>now},Float32Array,MAX_INPUT_CAPTION_DELAY_MS:5000,MAX_BUFFERED_SOCKET_BYTES:999999,geminiLiveAudioRms:()=>0.1,propsRef:{current:{}},sendSocket:()=>true,geminiLivePcmMessage:()=>({}),notify:()=>{},t:{},phaseChange:()=>{},maybeReconnectOnGoAway:()=>{},preserveUnconfirmedInput:()=>{},flushSideband:()=>{}}
+ const {canSendSideband,record,finishAudibleTurn}=runInNewContext(gate+capture+finish+'\n({canSendSideband,record:capture,finishAudibleTurn})',globals)
+ const detector={userActive:false,sample(){this.userActive=true;return 'active'}}
+ const r={claritySelection:false,acquaintance:false,ended:false,paused:false,ready:true,introSent:true,socket:{readyState:1,bufferedAmount:0},context:{currentTime:1,sampleRate:16000},player:{playing:false,reference:{recent:()=>false,residualLevel:()=>null},userMuted:false},speaking:false,bargeDetector:detector,resampler:{push:()=>new Int16Array([1,2])},pendingMic:[],postBarge:false,lastAssistantTurnFinished:true,modelTurnComplete:false,pendingAudio:[],inputText:'',interimInput:'',reconnectSoon:false,replyWatch:{touch:()=>{}}}
+ record(r,new Float32Array([0.2]));assert.equal(r.inputEvidence.sentAt,10000)
+ detector.userActive=false;now=10400
+ assert.equal(canSendSideband(r),false)
+ r.modelTurnComplete=true;r.hadAudio=false;r.outputText='';r.outputWithoutAudio=false;r.player.setVolume=()=>{};r.replyWatch.clear=()=>{}
+ finishAudibleTurn(r);assert.equal(canSendSideband(r),false,'empty old boundary cannot release pending human turn')
+ r.modelTurnComplete=true;r.hadAudio=true
+ finishAudibleTurn(r);assert.equal(canSendSideband(r),true)
+})
+
+test('typed turn marks pending only after successful socket send',()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const typed=source.slice(source.indexOf('  function sendText(text){'),source.indexOf('  useImperativeHandle(ref,',source.indexOf('  function sendText(text){')))
+ const r={ended:false,paused:false,ready:true,introSent:true,claritySelection:false,history:[],openingHistory:[],replyWatch:{touch:()=>{}},postBarge:false}
+ let succeeds=false
+ const send=runInNewContext(typed+'\nsendText',{runtime:{current:r},propsRef:{current:{}},coachExplicitRecall:()=>false,interrupt:()=>{},sendSocket:()=>succeeds,geminiLiveTextMessage:()=>({}),checkpoint:async()=>{},phaseChange:()=>{}})
+ assert.equal(send('hello'),false);assert.notEqual(r.humanTurnPending,true)
+ succeeds=true;assert.equal(send('hello'),true);assert.equal(r.humanTurnPending,true)
+})
+
+test('reconnect waits for pending human turn through an empty boundary and resumes after a completed reply',()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const finish=source.slice(source.indexOf('  function finishAudibleTurn(r){'),source.indexOf('  function maybeReconnectOnGoAway(r){'))
+ const reconnect=source.slice(source.indexOf('  function maybeReconnectOnGoAway(r){'),source.indexOf('  // The provider may keep the socket open',source.indexOf('  function maybeReconnectOnGoAway(r){')))
+ let closed=0
+ const {finishAudibleTurn,maybeReconnectOnGoAway}=runInNewContext(finish+reconnect+'\n({finishAudibleTurn,maybeReconnectOnGoAway})',{Date:{now:()=>10000},notify:()=>{},t:{reconnecting:''},phaseChange:()=>{},flushSideband:()=>{},scheduleReconnect:()=>{throw Error('unexpected schedule')},recoverStalledReply:()=>{throw Error('unexpected recovery')}})
+ const r={ended:false,paused:false,reconnectSoon:true,reconnects:0,resumeHandle:'synthetic',checkpointCurrent:true,lastAssistantTurnFinished:false,humanTurnPending:true,speaking:false,modelTurnComplete:true,player:{playing:false,setVolume:()=>{}},pendingAudio:[],inputText:'',interimInput:'',bargeDetector:{userActive:false},lastHumanAudioAt:9000,socket:{readyState:1,close:()=>{closed++}},hadAudio:false,outputText:'',outputWithoutAudio:false,replyWatch:{clear:()=>{}}}
+ finishAudibleTurn(r);assert.equal(closed,0);assert.equal(r.humanTurnPending,true)
+ maybeReconnectOnGoAway(r);assert.equal(closed,0)
+ r.modelTurnComplete=true;r.hadAudio=true
+ finishAudibleTurn(r);assert.equal(r.humanTurnPending,false);assert.equal(closed,1)
+})
 
 test('Clarity release controls the actual locked setup, spoken line, follow-up policy and fixed audio together', async()=>{
  const {clarityDialogueScope}=await import('../lib/coaching/clarity-dialogue-scope.mjs')
@@ -973,4 +927,22 @@ test('Clarity release controls the actual locked setup, spoken line, follow-up p
  assert.throws(()=>normalizeGeminiFreeLiveStart({...start,courseSessionId:'clarity_day_2',dialogueRelease:'missing'}))
  assert.throws(()=>normalizeGeminiFreeLiveStart({...start,courseSessionId:'life_direction',dialogueRelease:'clarity-20261129-contact'}))
  assert.equal(coachSessionOpeningAudioPath('mira','en',{courseSessionId:'life_direction',openingPolicy:'contact-first'}),'/api/coaching/intro/en/mira?v=7')
+})
+
+test('continued Live setup receives the restored method position without the private draft',async()=>{
+ const {startCoachMethodSession}=await import('../lib/coaching/method-session-transport.mjs')
+ const hidden='The work example must stay in my private draft.'
+ const saved=startCoachMethodSession({personaId:'mira',methodId:'grow'},{
+  actor:{id:'owner',claims:{session_id:'login'}},
+  recoveredDraft:{personaId:'mira',methodId:'grow',locale:'en',decision:'c'.repeat(64),turns:[
+    {role:'user',content:'My goal is to plan a calmer week.'},
+    {role:'user',content:'For example, yesterday I worked for ten hours. '+hidden},
+  ]},
+ })
+ const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,locale:'en'},{methodSession:saved}))
+ const instruction=setup.systemInstruction.parts[0].text
+ assert.match(instruction,/Continue the restored session at grow:reality/)
+ assert.match(instruction,/Still open: constraintsReviewed/)
+ assert.equal(instruction.includes(hidden),false)
+ assert.equal(instruction.includes(saved.recoveryDecision),false)
 })

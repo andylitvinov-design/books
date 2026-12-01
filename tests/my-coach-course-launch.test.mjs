@@ -96,12 +96,17 @@ test('compact course hero and accessible full coach directory do not start or re
  assert.doesNotMatch(directory,/getUserMedia|startSession\(|sessionStorage|localStorage/)
 })
 
-test('archive-only query accepts only exact version and archive flag',()=>{
+test('archive-only query accepts the exact version and archive flag in either order',()=>{
  const route=read('app/api/coaching/intro/[locale]/[coach]/route.js')
- const pattern=route.split("if(archiveOnly){if(!/")[1].split("/.test(url.search)")[0]
- const re=new RegExp(pattern)
- for(const v of [2,3,4,5,6,7])assert.equal(re.test('?v='+v+'&archive=1'),true)
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=4','?v=4&archive=2','?v=4&archive=1&archive=1','?v=4'])assert.equal(re.test(bad),false)
+ const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
+ assert.ok(match,'The archive-only branch validates the complete raw query')
+ const re=new RegExp(match[1])
+ for(const v of [2,3,4,5,6,7,8,9]){
+  for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
+ }
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=10','?v=4&archive=2',
+  '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
+  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34'])assert.equal(re.test(bad),false,bad)
 })
 
 test('My Daybook is a plain localized peer navigation link to the protected free course, not a start action',()=>{
@@ -211,10 +216,10 @@ test('the introductory start never turns an unrelated draft into the selected co
  assert.equal(resolvePrimaryCoachEntry({...input,items:[mine],cursor:{before:'page'}}).kind,'choose')
  assert.equal(resolvePrimaryCoachEntry({...input,ready:false}).kind,'lookup')
  const gate=read('components/my-coach-greeting-gate.jsx')
- const action=gate.split('function choosePrimarySession(){')[1].split('function showTopics')[0]
- assert.match(action,/chooseSession\(selectedTopic,undefined,mainEntry\)/)
+ const action=gate.split('function choosePrimarySession(startVoice=false){')[1].split('function showTopics')[0]
+ assert.match(action,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/if\(entry.kind==='resume'&&onResumeSession\)\{void onResumeSession\(entry.item\);return\}/)
- assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{choosePrimarySession\}/)
+ assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{\(\)=>choosePrimarySession\(\)\}/)
  assert.match(gate,/freshIntroduction:id===INTRODUCTORY_COACH_SESSION_ID/)
  assert.match(gate,/options\?\.privateProfile\?\{kind:'new'\}/)
  assert.match(gate,/Start introductory session/)

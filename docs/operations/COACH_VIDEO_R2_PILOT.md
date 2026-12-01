@@ -79,3 +79,7 @@ Separately record Cloudflare R2 bytes, operations, cache and cost, and actual
 production fallback requests. Pilot target: >=90% lower Vercel bytes for the two
 paths with no mobile/visual/audio regression. Savings are not confirmed before
 this readback; do not project them to Function Storage or the entire invoice.
+
+## Owner-authorized, expiring test upload in existing production build
+The owner created the empty Standard bucket `holistichouse-media` and enabled its test-only r2.dev URL. Dashboard screenshot shows $0.00 billable usage, 86 bytes stored, 63 Class A and 36 Class B operations for the account (Nov 5–Dec 5). The owner requested upload of the two already-public files. Do not use the test hostname for production playback.
+The reviewed uploader can be invoked at the end of the normal prebuild via `--production-build`. It skips all non-Vercel/non-production/non-protected-branch builds and skips unless `HH_COACH_R2_UPLOAD_UNTIL` is a fresh future UTC time no more than 24 hours away. The protected release must pass CI before merge. Use existing server-only R2 keys only, never disclose them, restrict the code to the two exact SHA-versioned objects in the public bucket, no overwrite or private bucket changes. Failed upload/verification emits HOLD without breaking the existing site build. After the first verified upload, expire the config. No new services, workflows or separate deployments. Test URL is never a production media origin. Directed emotion playback retains first-party source validation.

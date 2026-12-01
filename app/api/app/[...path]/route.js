@@ -24,17 +24,24 @@ import { readDevelopmentGoals, saveDevelopmentGoals } from '@/lib/app/developmen
 import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
-import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
-import {readMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
-import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
+import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPreview, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
+import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,speakMyCoachAcquaintanceQuestion,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {acquaintanceCountry,acquaintanceModelLimits} from '@/lib/app/my-coach-acquaintance-live'
+import {googleFreeProjectReaderForRequest} from '@/lib/coaching/gemini-free-project-read-token.mjs'
+import { exportOwnedAntiStressRuns } from '@/lib/app/anti-stress-runs'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
-import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
+import {readPublishedCoachGraph,withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
+import {withCoachLifeCheckpoint} from '@/lib/app/coach-life-registry'
+import {withSessionEmotion} from '@/lib/app/coach-emotion-studio'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
+import {directCoachRecoveryScope,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
+import {readDirectCoachDraftDecision} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
+import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
 import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason,normalizeGeminiFreeLiveStart,issueGeminiFreeLiveToken,geminiFreeLiveCheckpoint} from '@/lib/coaching/gemini-live-free.mjs'
 import { readCoachingReportDraft } from '@/lib/app/coaching-report-v2'
 import { listCoachingReports, exportCoachingReports, readCoachingReport, saveCoachingReport, deleteCoachingReport } from '@/lib/app/coaching-report-store'
@@ -75,7 +82,12 @@ import {
   parseGuestCookie,
   setGuestCookie,
 } from '@/lib/app/guest-session'
+import {assertBusinessProtocolBinding} from '@/lib/commerce/business-course-binding.mjs'
+import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { consumeRate,consumeRateBatch,transaction } from '@/lib/app/database'
+import {expressClaimStatus} from '@/lib/app/coach-express-claims'
+import {approvedExpressProvider} from '@/lib/app/coach-express-relay.js'
+import { PUBLIC_COACH_RAIL_IDS } from '@/lib/coaching/persona-registry.mjs'
 import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import { operationHash } from '@/lib/app/crypto'
 import { verifiedTelegramSubject } from '@/lib/app/telegram-business-identity.mjs'
@@ -325,7 +337,7 @@ async function handle(request, { params }) {
         recipientSlug = body.recipientSlug ?? null
       if (body.native !== undefined && body.native !== true) throw new AppError('INVALID_CONTINUATION',400)
       if (continueTo !== null && !['tests', 'course', 'consultations', 'business', 'coaching', 'coaching-intake', 'enquiry', 'my-coach-mira','my-coach-action', 'clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(continueTo) &&
-        !['commander-monitor','cabinet','progress','settings','my-practice','practice-preview','direct-messages','video-studio','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner'].includes(continueTo)) throw new AppError('INVALID_CONTINUATION', 400)
+        !['commander-monitor','cabinet','progress','settings','my-practice','practice-preview','direct-messages','video-studio','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-caesarCapture','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner'].includes(continueTo)) throw new AppError('INVALID_CONTINUATION', 400)
       if (coachingMode !== null && (continueTo !== 'coaching' || !['egyptian','greek'].includes(coachingMode))) throw new AppError('INVALID_CONTINUATION', 400)
       if (coachingLang !== null && (continueTo !== 'coaching' || coachingLang !== 'es' || coachingMode === null)) throw new AppError('INVALID_CONTINUATION', 400)
       if (recipientSlug !== null) {
@@ -460,7 +472,7 @@ async function handle(request, { params }) {
       if (serviceId) requireUUID(serviceId)
       if (requestId !== null) requireUUID(requestId)
       if ((continueTo === 'consultations') !== Boolean(requestId)) throw new AppError('INVALID_CONTINUATION', 400)
-      if ((intentId && serviceId) || (continueTo && (!['commander-monitor','tests','course','consultations','business','coaching','cabinet','progress','settings','my-practice','practice-preview','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner','enquiry','coaching-intake','direct-messages','video-studio','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(continueTo) || intentId || serviceId))) throw new AppError('INVALID_CONTINUATION', 400)
+      if ((intentId && serviceId) || (continueTo && (!['commander-monitor','tests','course','consultations','business','coaching','cabinet','progress','settings','my-practice','practice-preview','my-tests','my-courses','reports','practitioner-growth','practitioner-seo','practitioner-acquisition','practitioner-tools','practitioner-caesarCapture','practitioner-youtube','practitioner-youtubeConnect','practitioner-youtubeConnectEn','energywork-daybook','energywork','practitioner','enquiry','coaching-intake','direct-messages','video-studio','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(continueTo) || intentId || serviceId))) throw new AppError('INVALID_CONTINUATION', 400)
       // Native OAuth runs Google in the system browser. This HTTPS callback
       // merely returns the single-use PKCE authorization code to the app;
       // the WebView's existing HttpOnly PKCE cookie then exchanges it through
@@ -540,6 +552,8 @@ async function handle(request, { params }) {
                         ? `${origin}/admin/login?destination=acquisition`
                       : continueTo === 'practitioner-tools'
                         ? `${origin}/admin/login?destination=tools`
+                      : continueTo === 'practitioner-caesarCapture'
+                        ? `${origin}/admin/login?destination=caesarCapture`
                       : continueTo === 'practitioner-youtube'
                         ? `${origin}/admin/login?destination=youtube`
                       : continueTo === 'practitioner-youtubeConnect'
@@ -1178,38 +1192,97 @@ async function handle(request, { params }) {
       try{return prepareCoachMethodTurn(body,coachMethodContext())}
       catch(error){throw methodError(error)}
     }
+    const directRecoveryContext=async scope=>{
+      if(!scope.draftId&&businessDaybookCoachSession(scope.courseSessionId)){
+        await transaction(config,actor,db=>assertBusinessProtocolBinding(db,actor,
+          {id:scope.protocolId,courseSessionId:scope.courseSessionId,courseScenarioVersion:scope.courseScenarioVersion}))
+      }
+      return {key:config.encryptionKey,actor,decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null}
+    }
+    const requireDirectRecovery=async (body,{methodHistory=false,methodSession=null}={})=>{
+      const scope=directCoachRecoveryScope(request.headers,body)
+      try{
+        if(methodHistory&&scope.draftId){
+          const recovered=await readDirectCoachDraftDecision(config,actor,scope,{includeMethodHistory:true})
+          requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),
+            {key:config.encryptionKey,actor,decision:recovered.decision})
+          return recovered
+        }
+        const binding=await directRecoveryContext(scope)
+        if(methodSession&&methodSession.recoveryDecision!==(scope.draftId?binding.decision:undefined))
+          throw Error('COACH_RECOVERY_REQUIRED')
+        return requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),binding)
+      }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
+    }
     if(joined==='my-coach/session'){
       if(method==='DELETE')return withCoachMethodCookie(json({ended:true}),null)
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,512)
+      if(['prepare-recovery','confirm-recovery'].includes(body?.action)){
+        if((body.courseSessionId||body.draftId)&&request.headers.get('x-hh-account-id')!==actor.id)
+          throw new AppError('ACCOUNT_CHANGED',409)
+        const preparing=body.action==='prepare-recovery'
+        onlyKeys(body,['action','sessionId','personaId','courseSessionId','courseScenarioVersion','draftId','protocolId','mode',
+          ...(preparing?[]:['confirmed','challenge'])])
+        await consumeRate(config,{op:preparing?'my-coach-direct-recovery-prepare':'my-coach-direct-recovery',actor:actor.id},24,3600)
+        try{
+          const binding=await directRecoveryContext(body)
+          if(body.courseSessionId&&!body.draftId){
+            // First-party, permission-filtered recap. Never add this result to provider messages.
+            const identity=await readMyCoachGreetingIdentity(config,actor,{includeContext:true}).catch(()=>null)
+            binding.preview=identity?.entryMemoryEnabled&&identity.entryContext?
+              {...identity.entryContext,hasPreviousProtocol:identity.hasPreviousProtocol===true,consentRevision:identity.consentRevision}:
+              {kind:identity?'disabled':'unavailable',hasPreviousProtocol:false,consentRevision:identity?.consentRevision??null}
+          }
+          if(preparing)return json(prepareDirectCoachRecovery(body,binding))
+          const recoveryProof=confirmDirectCoachRecovery(body,body.challenge,{...binding,confirmed:body.confirmed===true})
+          return json({sessionId:body.sessionId,recoveryProof})
+        }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
+      }
       if(body?.entryKind==='acquaintance'){
         if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+        if(body.action==='prepare'||body.action==='prepare-text'){
+          const text=body.action==='prepare-text'
+          onlyKeys(body,['entryKind','action','personaId','locale','reuseProfile','policyVersion'])
+          await consumeRate(config,{op:'my-coach-session-recovery',actor:actor.id},24,3600)
+          const {entryKind,...selection}=body
+          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:!text,text,getAccessToken:text?googleFreeProjectReaderForRequest(request):null}))
+        }
         if(body.action==='finish'||body.action==='finish-text'){
           onlyKeys(body,['entryKind','action','encounterId','personaId','locale'])
           const {encounterId,personaId,locale}=body
           return json(await finishMyCoachAcquaintanceSession(config,actor,{encounterId,personaId,locale},{text:body.action==='finish-text'}))
         }
         if(body.action==='start-text'){
-          onlyKeys(body,['entryKind','action','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion'])
+          onlyKeys(body,['entryKind','action','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','recoveryProof','recoveryMode'])
           const {entryKind,methodSessionId,...selection}=body
           await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
-          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId})
-          return json({...started,entryKind,serverTime:Date.now()})
+          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId},{country:acquaintanceCountry(request),getAccessToken:googleFreeProjectReaderForRequest(request)})
+          return json(await withSessionEmotion(config,actor,{...started,entryKind,serverTime:Date.now()},
+            {session:started.encounter,entryKind,includeMedia:true}))
         }
-        onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName'])
+        onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName','recoveryProof','recoveryMode'])
         const {entryKind,methodSessionId,...selection}=body
         await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
         const started=await startMyCoachAcquaintanceSession(config,actor,{...selection,action:'start',operationId:methodSessionId},
           {country:acquaintanceCountry(request)})
-        return json({...started,started:true,entryKind,targetSeconds:COACH_ACQUAINTANCE_TARGET_SECONDS,serverTime:Date.now()})
+        return json(await withSessionEmotion(config,actor,{...started,started:true,entryKind,targetSeconds:COACH_ACQUAINTANCE_TARGET_SECONDS,serverTime:Date.now()},
+          {session:started.encounter,entryKind,includeMedia:true}))
       }
       requireMethodOwner(body)
+      const {courseSessionId,courseScenarioVersion,...methodSelection}=body
+      if(typeof courseSessionId!=='string'||!courseSessionId)throw new AppError('COACH_RECOVERY_REQUIRED',409)
+      const recovering=['continue','restart'].includes(request.headers.get('x-hh-coach-recovery-mode'))
+      const recovery=await requireDirectRecovery({personaId:methodSelection.personaId,courseSessionId,courseScenarioVersion},
+        {methodHistory:recovering})
+      const recoveredDraft=recovering?recovery:null
       let state
-      try{state=startCoachMethodSession(body,coachMethodContext())}
+      try{state=startCoachMethodSession(methodSelection,{...coachMethodContext(),recoveredDraft})}
       catch(error){throw methodError(error)}
       await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
-      return withCoachMethodCookie(json({started:true,methodId:state.methodId,targetSeconds:1200,
-        ...(state.clientSessionId?{methodSessionId:state.clientSessionId}:{})}),state)
+      return withCoachMethodCookie(json(await withSessionEmotion(config,actor,{started:true,methodId:state.methodId,targetSeconds:1200,
+        ...(state.clientSessionId?{methodSessionId:state.clientSessionId}:{})},
+        {session:state,input:{courseSessionId},includeMedia:true})),state)
     }
     // Signed-in dialogue; no client transcript is stored by the authority.
     if (joined === 'my-coach/stream') {
@@ -1219,7 +1292,8 @@ async function handle(request, { params }) {
       if(clarityCourseDay(streamBody?.courseSessionId))throw new AppError('CLARITY_COURSE_AUDIO_ONLY',409)
       const prepared=prepareMethodTurn(streamBody)
       const stream=await myCoachGenerativeStreamTurn(prepared.body,
-        {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress})
+        {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress,
+          requireRecovery:()=>requireDirectRecovery(streamBody,{methodSession:prepared.progress?.session})})
       const response=auth.apply(new NextResponse(stream,{status:200,headers:{
         ...PRIVATE_HEADERS,
         'Content-Type':'text/event-stream; charset=utf-8',
@@ -1232,6 +1306,15 @@ async function handle(request, { params }) {
     // Gemini Live model, chosen fictional persona and allowed voice.
     // The browser never receives the permanent API key. The audio WebSocket
     // then goes straight to Google, avoiding a billable Vercel audio proxy.
+    if (joined === 'my-coach/express-token') {
+      if(method!=='GET')throw new AppError('MY_COACH_EXPRESS_RELAY_REQUIRED',409)
+      if(!approvedExpressProvider)throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
+      const personaId=new URL(request.url).searchParams.get('personaId')
+      if(!PUBLIC_COACH_RAIL_IDS.includes(personaId))throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)
+      const admin=practitionerEmailAllowed(actor)&&await repo.isPractitioner(actor)
+      const status=admin?'available':await expressClaimStatus(config,actor,personaId)
+      return json({available:status==='available',used:status==='used',busy:status==='busy'})
+    }
     if (joined === 'my-coach/live-token') {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
       const liveBody=await readBody(request,2048)
@@ -1244,6 +1327,7 @@ async function handle(request, { params }) {
       let selected
       try{selected=prepareCoachMethodRequest(liveBody,coachMethodContext())}
       catch(error){throw methodError(error)}
+      await requireDirectRecovery(liveBody,{methodSession:selected.session})
       let start
       try{start=normalizeGeminiFreeLiveStart(selected.body,{methodSession:selected.session})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
@@ -1302,9 +1386,12 @@ async function handle(request, { params }) {
       let selected
       try{selected=prepareCoachMethodRequest(checkpointBody,coachMethodContext())}
       catch(error){throw methodError(error)}
+      await requireDirectRecovery(checkpointBody,{methodSession:selected.session})
       let progress
-      try{progress=geminiFreeLiveCheckpoint(selected.body,{methodSession:selected.session})}
+      try{progress=geminiFreeLiveCheckpoint(selected.body,{methodSession:selected.session,personalityGraph:await readPublishedCoachGraph(config,actor,selected.body.personaId)})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
+      progress=await withCoachLifeCheckpoint(config,actor,progress,selected.body)
+      progress=await withSessionEmotion(config,actor,progress,{session:progress.__methodSession||selected.session,input:selected.body})
       const {__methodSession,...clientProgress}=progress
       const response=json(clientProgress)
       return __methodSession?withCoachMethodCookie(response,__methodSession):response
@@ -1318,12 +1405,16 @@ async function handle(request, { params }) {
         gemini_tts_free:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_free')),
         gemini_tts_paid:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_paid')),
         gemini_live_free:Boolean(geminiFreeLiveConfig(process.env)),
+        clarity_live_ready:Boolean(clarityLiveRelayConfig()),
         gemini_live_reason:geminiFreeLiveUnavailableReason(process.env),
         live:false})
     }
     if(joined==='my-coach/acquaintance'){
       if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
-      if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request)))
+      if(method==='GET'){
+        const result=await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request),googleFreeProjectReaderForRequest(request))
+        return json(await withSessionEmotion(config,actor,result,{session:result.encounter,entryKind:'acquaintance',includeMedia:true}))
+      }
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,16384)
       if(body?.action==='consent'){
@@ -1333,11 +1424,17 @@ async function handle(request, { params }) {
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
       if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
       if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
+      if(body?.action==='speak-question'){
+        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
+        return json(await speakMyCoachAcquaintanceQuestion(config,actor,body,{country:acquaintanceCountry(request),
+          signal:request.signal,getAccessToken:googleFreeProjectReaderForRequest(request),reserveModelCall:()=>acquaintanceModelLimits(config,actor)}))
+      }
       if(body?.action==='text-turn'){
         onlyKeys(body,['action','encounterId','operationId','revision','message','answerTo'])
         await consumeRate(config,{op:'my-coach-acquaintance-text',actor:actor.id},40,3600)
         const result=await turnMyCoachAcquaintance(config,actor,body,{text:true})
-        return json({...result,serverTime:Date.now()})
+        return json(await withSessionEmotion(config,actor,{...result,serverTime:Date.now()},
+          {session:result.encounter,input:body,entryKind:'acquaintance'}))
       }
       if(['start','turn','voice_open'].includes(body?.action))throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
@@ -1359,7 +1456,7 @@ async function handle(request, { params }) {
       const prepared=prepareMethodTurn(body)
       const result=await myCoachGenerativeTurn(prepared.body,
         {signal:request.signal,reserveModelCall:geminiMode?reserveGeminiCall:reserveCoachingFreeCall,
-          config,actor,methodAuthority:prepared.progress})
+          config,actor,methodAuthority:prepared.progress,requireRecovery:()=>requireDirectRecovery(body,{methodSession:prepared.progress?.session})})
       const response=json(result)
       return prepared.progress?withCoachMethodCookie(response,prepared.progress.session):response
     }
@@ -1385,13 +1482,20 @@ async function handle(request, { params }) {
       if (method !== 'POST') throw new AppError('NOT_FOUND', 404)
       await consumeRate(config, {op:'coaching-brain-turn', actor:actor.id}, 40, 3600)
       return json(await personalCoachingBrainTurn(config,actor,
-        await readBody(request,16384),{signal:request.signal,reserveModelCall:reserveCoachingFreeCall}))
+        await readBody(request,16384),{signal:request.signal,reserveModelCall:reserveCoachingFreeCall,
+          recoveryProof:request.headers.get('x-hh-coach-recovery')}))
     }
     if (joined === 'personal-coaching') {
       if (request.headers.get('x-hh-account-id') !== actor.id) throw new AppError('ACCOUNT_CHANGED', 409)
-      if (method === 'GET') return json(await readPersonalCoaching(config, actor))
-      if (method === 'POST') return json(await savePersonalCoaching(config, actor, await readBody(request, 8192)))
-      throw new AppError('NOT_FOUND', 404)
+      let result
+      if (method === 'GET') result=await readPersonalCoaching(config,actor)
+      else if (method === 'POST'){
+        result=await savePersonalCoaching(config,actor,await readBody(request,8192),{requestRecovery:{
+          proof:request.headers.get('x-hh-coach-recovery'),
+          challenge:request.headers.get('x-hh-coach-recovery-challenge'),
+        }})
+      }else throw new AppError('NOT_FOUND',404)
+      return json({...result,recovery:personalCoachingRecoveryPreview(config,actor,result)})
     }
     if (joined === 'personal-coaching-report') {
       if (request.headers.get('x-hh-account-id') !== actor.id) throw new AppError('ACCOUNT_CHANGED', 409)
@@ -1659,6 +1763,7 @@ async function handle(request, { params }) {
       exported.labReports = (await listLabReports(config, actor)).reports
       exported.businessCoaching = await readBusinessCoaching(config, actor)
       exported.personalCoaching = await readPersonalCoaching(config, actor)
+      exported.antiStressCourses = await exportOwnedAntiStressRuns(config, actor)
       exported.coachingReports = (await exportCoachingReports(config, actor)).reports
       exported.coachingLifePlan = await exportCoachingLifePlan(config, actor)
       exported.egyptianCoaching = await readTraditionCoaching(config, actor, 'hh-egyptian-goal-planning-v1')

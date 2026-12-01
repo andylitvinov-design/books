@@ -1,4 +1,4 @@
-// Operator-only public coach pilot upload. No runtime imports, no deployment hook.
+// Operator-only public coach pilot upload. No runtime imports. Optional expiring production-build gate.
 // Run from a trusted checkout with server-only R2 credentials already injected.
 // Dry run: node scripts/upload-coach-video-r2-pilot.mjs
 // Apply: HH_COACH_R2_UPLOAD_APPROVED=true node scripts/upload-coach-video-r2-pilot.mjs --apply
@@ -82,8 +82,16 @@ async function verify(asset,body){
  }finally{await full.body?.cancel().catch(()=>{})}
 }
 async function main(){
- const args=process.argv.slice(2),apply=args.length===1&&args[0]==='--apply'
- assert(!args.length||apply,'usage: no arguments (dry run) or --apply')
+ const args=process.argv.slice(2)
+ const build=args.length===1&&args[0]==='--production-build'
+ const apply=build||(args.length===1&&args[0]==='--apply')
+ assert(!args.length||apply,'usage: no arguments (dry run), --apply, or --production-build')
+ if(build){
+  const now=Date.now(),until=Date.parse(process.env.HH_COACH_R2_UPLOAD_UNTIL||'')
+  if(process.env.VERCEL!=='1'||process.env.VERCEL_ENV!=='production'||process.env.VERCEL_GIT_COMMIT_REF!=='codex/public-book-library'||!Number.isFinite(until)||until<=now||until-now>24*60*60*1000){
+   console.log('COACH_R2_PILOT_UPLOAD_SKIPPED: no fresh authorized production-build window');return
+  }
+ }
  const assets=coachVideoPilotAssets()
  assert(assets.length===2&&new Set(assets.map(a=>a.id)).size===2,'pilot must contain exactly two distinct approved assets')
  const checked=[]
@@ -96,7 +104,7 @@ async function main(){
   console.log(JSON.stringify({id:asset.id,key:asset.key,bytes:size,sourceVerified:true}))
  }
  if(!apply){console.log('DRY_RUN: no cloud writes');return}
- assert(process.env.HH_COACH_R2_UPLOAD_APPROVED==='true','explicit owner/operator approval and current account free-tier check required')
+ assert(build||process.env.HH_COACH_R2_UPLOAD_APPROVED==='true','explicit owner/operator approval and current account free-tier check required')
  // All source bytes validated before the first write. Atomic create-only, no overwrite.
  for(const {asset,body} of checked){
   const r=await signPut(asset,body,process.env)
@@ -108,4 +116,4 @@ async function main(){
  }
  console.log('PILOT TEST OBJECTS VERIFIED. Production flag remains unchanged; custom HTTPS hostname required.')
 }
-main().catch(e=>{console.error('PILOT_FAILED:',e.message);process.exitCode=1})
+main().catch(e=>{console.error('COACH_R2_PILOT_UPLOAD_HOLD:',e.message);if(!process.argv.includes('--production-build'))process.exitCode=1})

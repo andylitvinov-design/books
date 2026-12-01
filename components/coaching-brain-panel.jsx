@@ -63,7 +63,7 @@ const methodLabels={
   values:'Values clarification',decision_options:'Decision options',
 }
 
-export default function CoachingBrainPanel({locale='en',accountId,sessionId,onConfirmDecision}){
+export default function CoachingBrainPanel({locale='en',accountId,sessionId,recoveryProof,onConfirmDecision}){
   const lang=copy[locale]?locale:'en',t=copy[lang]
   const dialog=useRef(null),composer=useRef(null),latest=useRef(null),pending=useRef(null)
   const [consent,setConsent]=useState(false),[turns,setTurns]=useState([])
@@ -112,7 +112,7 @@ export default function CoachingBrainPanel({locale='en',accountId,sessionId,onCo
         sessionId,locale:lang,consent:true,message,
         ...(preferredMethod!=='auto'?{preferredMethod}:{}),
         turns:turns.slice(-10).map(row=>({role:row.role,content:row.content})),
-      },'POST',{accountId,signal:controller.signal})
+      },'POST',{accountId,signal:controller.signal,coachRecovery:{proof:recoveryProof}})
       if(controller.signal.aborted)return
       const replyText=[result.reflection,
         result.hypothesis?t.hypothesis+': '+result.hypothesis:'',

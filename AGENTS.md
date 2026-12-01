@@ -45,6 +45,10 @@ Verified tool versions and project setup are declared in .codex/config.toml and 
 
 Follow [CI_RELEASE_POLICY.md](docs/operations/CI_RELEASE_POLICY.md) for agent ownership, CI, PR delivery and LIVE acceptance.
 
+## AI coaching scenarios
+
+Follow the [Memory and Adaptive Protocol requirements](https://github.com/andylitvinov-design/books/issues/6005) when adding or changing a coaching session. Register versioned scenarios through the existing scenario validator. Require owner-scoped S00 and an explicit Start, Continue or Restart before substantive dialogue or provider use. Continue from persisted eligible progress and keep the original protocol and author provenance. Use the existing Director and encrypted storage, and retain provider consent, safety and mandatory practice gates. Verify the same decision in every transport that invokes the session.
+
 ## Provider credential autonomy: bounded, consented, agent-first
 
 Use `docs/integrations/AGENT_SECRET_AUTOMATION.md` for consent-gated provider integration. This file does not itself grant permission to create, read, change or transmit secrets. The preceding screenshot-driven visual policies and `docs/operations/CI_RELEASE_POLICY.md` remain authoritative; do not bypass production protections.

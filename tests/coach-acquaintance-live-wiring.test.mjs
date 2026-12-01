@@ -1,9 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {findAcquaintanceGreeting} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
 import {readFile} from 'node:fs/promises'
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8')
+test('the normal acquaintance Play selects recorded audio for this coach and locale without generating on a miss',async()=>{
+ for(const [locale,coach,version] of [['ru','merlin',8],['en','mira',4],['es','harry',null]]){
+  const attempts=[]
+  const selected=await findAcquaintanceGreeting(coach,locale,new AbortController().signal,async(url,options)=>{
+   assert.equal(options.method,'HEAD')
+   const path='/api/coaching/intro/'+locale+'/'+coach
+   assert.ok(url.startsWith(path+'?v=')&&url.endsWith('&archive=1'))
+   attempts.push(url)
+   const found=url===path+'?v='+version+'&archive=1'
+   return new Response(null,{status:found?200:404,headers:found?{'Content-Type':'audio/mpeg'}:{}})
+  })
+  assert.equal(selected,version?'/api/coaching/intro/'+locale+'/'+coach+'?v='+version:null)
+  assert.equal(attempts.length,version===8?1:2)
+ }
+ const controller=new AbortController()
+ controller.abort()
+ assert.equal(await findAcquaintanceGreeting('mira','en',controller.signal,()=>assert.fail('cancelled account lookup')),null)
+ const dialogue=await read('components/my-coach-live-dialogue.jsx')
+ assert.match(dialogue,/<AcquaintanceQuestionVoice\b/)
+ assert.match(dialogue,/nextQuestion\?\.\(result\.encounter\)/)
+})
+
 test('native acquaintance admission is dispatched by the standard session API before ordinary method authorization',async()=>{
  const route=await read('app/api/app/[...path]/route.js')
  const start=route.slice(route.indexOf("if(joined==='my-coach/session')"),route.indexOf("if (joined === 'my-coach/stream')"))
@@ -15,17 +38,21 @@ test('native acquaintance admission is dispatched by the standard session API be
  assert.ok(start.indexOf('startMyCoachAcquaintanceSession')<start.indexOf('startCoachMethodSession'))
 })
 
-test('portrait exposes a single selected session action after Play; explicit acquaintance remains in Sessions',async()=>{
+test('portrait exposes separate acquaintance and course actions after Play and preserves both canonical IDs',async()=>{
  const source=await read('components/my-coach-greeting-gate.jsx')
  const slot=source.slice(source.indexOf('data-coach-greeting-cta-slot'),source.indexOf('data-coach-greeting-course={program}'))
  assert.match(slot,/greetingStarted&&/)
- assert.match(slot,/data-coach-greeting-live-start disabled=\{primaryDisabled\} onClick=\{choosePrimarySession\}/)
+ assert.match(slot,/data-coach-greeting-live-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
  assert.equal(slot.split('data-coach-greeting-live-start').length-1,1)
- assert.doesNotMatch(slot,/onClick=\{openAcquaintance\}|ACQUAINTANCE_LIVE_NOTICE|hh-greeting-acquaintance-consent/)
+ assert.equal(slot.split('data-coach-greeting-acquaintance').length-1,1)
+ assert.match(slot,/greetingStarted&&[\s\S]*?data-coach-greeting-acquaintance [^>]*onClick=\{openAcquaintance\}/)
+ assert.doesNotMatch(slot,/ACQUAINTANCE_LIVE_NOTICE|hh-greeting-acquaintance-consent/)
  assert.match(source,/onMeet=\{\(\)=>\{setSheetOpen\(false\);openAcquaintance\(\)\}\}/)
- assert.match(source,/if\(launchIntent.entryKind==='acquaintance'\)\{openAcquaintance\(\);return\}/)
+ assert.match(source,/const sessionProgram=program==='acquaintance'\?'clarity':program/)
+ assert.match(source,/coachGreetingIntent\(\{program:sessionProgram,/)
+ assert.match(source,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(source,/void gate.begin\(\{id:COACH_ACQUAINTANCE_ID,locale:lang\}\)/)
- assert.match(source,/acquaintanceRequest.owner===accountId\)launchAcquaintance\(\)/)
+ assert.match(source,/acquaintanceRequest.owner===accountId\)enterOrNavigateAcquaintance\(\)/)
  assert.match(source,/kind:'acquaintance',courseSessionId:COACH_ACQUAINTANCE_ID,accountId,personaId,courseRunId:null/)
  assert.doesNotMatch(source,/getUserMedia|startSession\(|NEXT_PUBLIC_HH_COACH_ACQUAINTANCE_ENABLED/)
  const live=await read('components/my-coach-live-dialogue.jsx')
@@ -35,9 +62,17 @@ test('portrait exposes a single selected session action after Play; explicit acq
 test('legacy acquaintance APIs cannot offer authored audio or a free-token substitute',async()=>{
  const route=await read('app/api/app/[...path]/route.js')
  const relay=await read('lib/app/my-coach-acquaintance-live.js')
- const start=route.slice(route.indexOf("if (joined === 'my-coach/live-token')"),route.indexOf("if (joined === 'my-coach/live-checkpoint')"))
+ const begin=route.indexOf("if (joined === 'my-coach/live-token')")
+ const end=route.indexOf("if (joined === 'my-coach/live-checkpoint')",begin)
+ assert.ok(begin>=0&&end>begin)
+ const start=route.slice(begin,end)
  assert.match(start,/liveBody\?\.purpose==='acquaintance'[\s\S]*?MY_COACH_ACQUAINTANCE_RELAY_REQUIRED/)
  assert.doesNotMatch(route,/openMyCoachAcquaintanceVoice|authoredAcquaintanceOpening/)
+ const editorial=route.slice(route.indexOf("if(body?.action==='speak-question')"),route.indexOf("if(body?.action==='text-turn')"))
+ assert.match(editorial,/speakMyCoachAcquaintanceQuestion\(config,actor,body/)
+ assert.match(editorial,/country:acquaintanceCountry\(request\)/)
+ assert.match(editorial,/signal:request.signal,getAccessToken:googleFreeProjectReaderForRequest\(request\)/)
+ assert.match(editorial,/reserveModelCall:\(\)=>acquaintanceModelLimits\(config,actor\)/)
  assert.match(route,/\['start','turn','voice_open'\]\.includes\(body\?\.action\).*MY_COACH_ACQUAINTANCE_RELAY_REQUIRED/)
  assert.match(relay,/my-coach-acquaintance-gemini-live-global-day/)
  assert.match(relay,/my-coach-acquaintance-gemini-live-actor-day/)
@@ -138,4 +173,20 @@ test('acquaintance profile permission is default-on for all My Coach personas',a
  assert.doesNotMatch(dialogue,/checked=\{reuseProfile\}/)
 
  assert.match(domain,/owner confirmed acquaintance profile is available to their other AI coaches by default/)
+})
+
+test('My Page renders the shared topic coverage and continues through the introduction S00 route',async()=>{
+ const profile=await read('components/app/my-page-acquaintance-profile.jsx')
+ const page=await read('app/[locale]/coaching/sessions/page.jsx')
+ const discovery=await read('components/public-coaching-discovery.jsx')
+ const runtime=await read('components/my-coach-live-dialogue.jsx')
+ assert.match(profile,/data-acquaintance-topic-coverage/)
+ assert.match(profile,/data\?\.topicCoverage/)
+ assert.match(profile,/href=\{data\.continuation\.href\}/)
+ assert.match(page,/query\?\.acquaintance==='continue'/)
+ assert.match(discovery,/continueAcquaintance=\{personaSelection\?\.continueAcquaintance\}/)
+ assert.match(runtime,/offerFreshSession\(COACH_ACQUAINTANCE_ID,\{requireContinue:true\}\)/)
+ assert.match(runtime,/freshRecovery\.native\?ACQUAINTANCE_COPY\.title\[conversationLang\]:coachCourseFocusLabel/)
+ assert.match(runtime,/requireContinue&&!canResume\(preview\)/)
+ assert.match(runtime,/modes\.includes\('continue'\)&&\s*Number\.isInteger\(preview\.remainingSeconds\)&&preview\.remainingSeconds>0/)
 })

@@ -93,7 +93,7 @@ if(!isolated){
         await db.query(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'))
       }
       const {randomBytes}=await import('node:crypto')
-      const {savePersonalCoaching,readPersonalCoaching}=await import('../lib/app/personal-coaching.js')
+      const {savePersonalCoaching,readPersonalCoaching,personalCoachingRecoveryPreview}=await import('../lib/app/personal-coaching.js')
       const {loadSchemeQuestions}=await import('../lib/app/personal-coaching-catalog.js')
       const {closeDatabase}=await import('../lib/app/database.js')
       const config={databaseUrl:raw,test:true,encryptionKey:randomBytes(32),encryptionKeyId:'isolated-test-v1'}
@@ -102,6 +102,70 @@ if(!isolated){
         const scheme=await loadSchemeQuestions(db,'grow_overload_20_v1',{publishedOnly:true})
         assert.ok(scheme?.questions.length>1,'real migrated catalog must contain pilot questions')
         const start={action:'start',revision:0,schemeKey:'grow_overload_20_v1',clientQuestion:'I need to plan a calmer week',turnId:'90000000-0000-4000-8000-000000000001'}
+        {
+          const owner={id:B,claims:{sub:B,session_id:'coaching-login-b'}}
+          const otherLogin={...owner,claims:{...owner.claims,session_id:'other-login'}}
+          const read=()=>readPersonalCoaching(config,owner)
+          const save=(input,requestRecovery={})=>savePersonalCoaching(config,owner,input,{requestRecovery})
+          const prepare=async()=>personalCoachingRecoveryPreview(config,owner,await read())
+          await assert.rejects(()=>save(start),{code:'COACH_RECOVERY_REQUIRED'})
+          const initial=await save(start,await prepare())
+          assert.ok(initial.recoveryProof)
+          const active=initial.course.current
+          const {personalCoachingBrainTurn}=await import('../lib/app/coaching-brain.js')
+          const turn={sessionId:active.id,locale:'en',consent:true,message:'I want more time to rest',turns:[]}
+          const offline={env:{},fetcher:()=>assert.fail('No provider should be called')}
+          await assert.rejects(()=>personalCoachingBrainTurn(config,owner,turn,offline),{code:'COACH_RECOVERY_REQUIRED'})
+          const urgent=await personalCoachingBrainTurn(config,owner,{...turn,message:'I want to kill myself'},offline)
+          assert.equal(urgent.mode,'safety')
+          const reply=await personalCoachingBrainTurn(config,owner,turn,{...offline,recoveryProof:initial.recoveryProof})
+          assert.equal(reply.mode,'offline')
+          const first=scheme.questions[0]
+          const answer={action:'answer',revision:initial.revision,questionId:first.id,answer:'I want more time to rest',
+            turnId:'90000000-0000-4000-8000-000000000011'}
+          await assert.rejects(()=>save(answer),{code:'COACH_RECOVERY_REQUIRED'})
+          const marked=await save(answer,{proof:initial.recoveryProof})
+          const updated=await prepare()
+          assert.deepEqual(updated.preview.answeredIds,[first.id])
+          const decide={action:'continue',revision:marked.revision}
+          await assert.rejects(()=>savePersonalCoaching(config,otherLogin,decide,{requestRecovery:updated}),{code:'COACH_RECOVERY_REQUIRED'})
+          const continued=await save(decide,updated)
+          assert.equal(continued.course.current.id,active.id)
+          assert.deepEqual(continued.course.current.pendingFollowup,marked.course.current.pendingFollowup)
+          const paused=await save({action:'pause',revision:continued.revision,
+            turnId:'90000000-0000-4000-8000-000000000012'},{proof:continued.recoveryProof})
+          assert.equal(paused.course.current.status,'paused')
+          const resumed=await save({action:'continue',revision:paused.revision},await prepare())
+          assert.equal(resumed.course.current.id,active.id)
+          assert.equal(resumed.course.current.status,'active')
+          assert.deepEqual(resumed.course.current.pendingFollowup,marked.course.current.pendingFollowup)
+          await assert.rejects(()=>personalCoachingBrainTurn(config,owner,turn,
+            {...offline,recoveryProof:continued.recoveryProof}),{code:'COACH_RECOVERY_REQUIRED'})
+          const restart={action:'restart',revision:resumed.revision}
+          const restartChallenge=await prepare()
+          const startedOver=await save(restart,restartChallenge)
+          assert.equal(startedOver.course.current.id,active.id)
+          assert.equal(startedOver.course.current.startedAt,active.startedAt)
+          assert.equal(startedOver.course.current.traversalRevision,2)
+          assert.deepEqual(startedOver.course.current.answers,{})
+          assert.equal(startedOver.course.current.pendingFollowup,undefined)
+          assert.equal(startedOver.course.history.length,0)
+          const [prior]=startedOver.course.current.previousTraversals
+          assert.equal(prior.answers[first.id],answer.answer)
+          assert.deepEqual(prior.pendingFollowup,marked.course.current.pendingFollowup)
+          assert.equal(prior.traversalRevision,1)
+          await assert.rejects(()=>save({...answer,revision:startedOver.revision},{proof:resumed.recoveryProof}),{code:'COACH_RECOVERY_REQUIRED'})
+          const replay=await save(restart,restartChallenge)
+          assert.equal(replay.revision,startedOver.revision)
+          assert.deepEqual(replay.course.current,startedOver.course.current)
+          await assert.rejects(()=>savePersonalCoaching(config,otherLogin,restart,{requestRecovery:restartChallenge}),{code:'COACH_RECOVERY_REQUIRED'})
+          const another=await save({action:'restart',revision:startedOver.revision},await prepare())
+          assert.equal(another.course.current.id,active.id)
+          assert.deepEqual(another.course.current.previousTraversals.map(old=>old.traversalRevision),[2,1])
+          assert.ok(another.course.current.previousTraversals.every(old=>!old.previousTraversals))
+          await assert.rejects(()=>save(restart,restartChallenge),{code:'PERSONAL_COACH_REVISION_CONFLICT'})
+          await save({action:'delete',revision:another.revision,confirmed:true})
+        }
         const starts=await Promise.allSettled([savePersonalCoaching(config,actorA,start),savePersonalCoaching(config,actorA,start)])
         assert.ok(starts.some(result=>result.status==='fulfilled'))
         for(const result of starts.filter(result=>result.status==='rejected'))assert.equal(result.reason.code,'PERSONAL_COACH_REVISION_CONFLICT')
@@ -319,6 +383,81 @@ if(!isolated){
         // Account deletion cascades through the run, day bindings, result and source.
         await db.query('delete from app.accounts where id=$1',[B])
         for(const table of [goals,goalDays,goalResults,archive])assert.equal((await db.query('select * from '+table+' where account_id=$1',[B])).rowCount,0)
+
+        // #6009 reuses the existing isolated DB and actual signed-in reader.
+        // This source-only fixture contains no user content or remote DB URL.
+        await db.query(`
+          do $roles$ begin
+            if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+          end $roles$;
+          grant usage on schema app_private to service_role;
+          create table public.life_registry_fixture(
+            entry_id text primary key,topic text,tags text[],content_type text default 'aphorism',
+            origin text default 'holistic_editorial',attribution text default 'modern_editorial',
+            coach_enabled boolean default true,review_status text default 'curated',
+            text_ru text default 'Учебная мысль о заботе о себе и собственных силах.',
+            text_en text default 'A synthetic thought about taking care of your own energy.',
+            text_es text default 'Una reflexión sintética para cuidar tu propia energía.',
+            coach_question_ru text default 'Что сейчас поддержит вас?',
+            coach_question_en text default 'What supports you right now?',
+            coach_question_es text default '¿Qué te apoya ahora?',
+            source_title text,source_locator text,source_url text,
+            avoid_when text[] default ARRAY['crisis','acute_distress']
+          );
+          create view public.hh_coach_wisdom_catalog_v1 as select * from public.life_registry_fixture;
+          grant select on public.hh_coach_wisdom_catalog_v1 to hh_app_backend,service_role;
+          insert into public.life_registry_fixture(entry_id,topic,tags) values
+            ('mira.wisdom.0001','resources',ARRAY['character_wisdom','persona:mira','friend','therapy','coaching','life:wellbeing','goal:support']),
+            ('max.wisdom.0001','resources',ARRAY['character_wisdom','persona:max','friend','therapy','coaching','life:wellbeing','goal:action']),
+            ('shared-resources-example','resources',ARRAY['resources']);
+        `)
+        const {readCoachLifeWisdom,readCoachLifeBundle,withCoachLifeCheckpoint}=await import('../lib/app/coach-life-registry.js')
+        const input={locale:'en',message:'Give me a quote about resources.',turns:[]}
+        assert.equal(await readCoachLifeWisdom({...config},actorA,{...input,personaKey:'mira'}),null)
+        const lifeSql=await readFile(new URL('../supabase/migrations/20261201042500_coach_life_registry_v1.sql',import.meta.url),'utf8')
+        await db.query(lifeSql)
+        const lifeCount=async table=>Number((await db.query('select count(*) as n from app_private.'+table)).rows[0].n)
+        assert.equal(await lifeCount('hh_coach_life_registry'),94)
+        assert.equal(await lifeCount('hh_coach_persona_reactions'),128)
+        const countBefore=await lifeCount('hh_coach_wisdom_registry_links')
+        await db.query(lifeSql)
+        assert.equal(await lifeCount('hh_coach_wisdom_registry_links'),countBefore)
+        await assert.rejects(()=>db.query("update app_private.hh_coach_life_registry set stable_code='life:replaced' where id=101"),/immutable/i)
+        await assert.rejects(()=>db.query('delete from app_private.hh_coach_life_registry where id=101'),/retire/i)
+        await assert.rejects(()=>db.query('update app_private.hh_coach_life_registry set parent_id=424 where id=101'),/parent cycle/i)
+        await assert.rejects(()=>db.query("insert into app_private.hh_coach_wisdom_registry_links values('foreign-wisdom',101,1,'phrase_review','curated')"),/unregistered/i)
+        const lifeConfig={...config}
+        const own=await readCoachLifeWisdom(lifeConfig,actorA,{...input,personaKey:'mira'})
+        assert.ok(own)
+        assert.notEqual(own.entry_id,'max.wisdom.0001')
+        const noAccount=await readCoachLifeWisdom(lifeConfig,actorB,{...input,personaKey:'mira'})
+        assert.equal(noAccount,null)
+        for(const locale of ['ru','en','es']) {
+          const samples={ru:'Подбери афоризм про ресурсы.',en:'Give me a quote about resources.',es:'Dame una cita sobre recursos.'}
+          assert.ok(await readCoachLifeWisdom(lifeConfig,actorA,{locale,message:samples[locale],turns:[],personaKey:'mira'}))
+        }
+        const lifeBundle=await readCoachLifeBundle(lifeConfig,actorA,'mira',{locale:'en',message:'My wellbeing matters.',turns:[]})
+        assert.ok(lifeBundle?.empathy)
+        const checkpoint={openingProgress:{completed:true},guidance:'Use the same approved Director.'}
+        const enriched=await withCoachLifeCheckpoint(lifeConfig,actorA,checkpoint,{personaId:'mira',locale:'en',message:'My wellbeing matters.',turns:[]})
+        assert.ok(enriched.guidance.startsWith(checkpoint.guidance))
+        assert.ok(enriched.guidance.includes(lifeBundle.empathy))
+        assert.ok(enriched.guidance.length<=620)
+        const opening={openingProgress:{completed:false},guidance:'Required consent.'}
+        assert.equal(await withCoachLifeCheckpoint(lifeConfig,actorA,opening,{personaId:'mira',...input}),opening)
+        for(const message of ['I do not want advice.','I want to kill myself.','What is wellbeing?','Tell me a parable about resources.'])assert.equal(await readCoachLifeBundle(lifeConfig,actorA,'mira',{locale:'en',message,turns:[]}),null)
+        await db.query("update public.life_registry_fixture set coach_enabled=false where entry_id='mira.wisdom.0001'")
+        assert.equal((await as(A,c=>c.query("select * from app_private.hh_coach_wisdom_registry_links where wisdom_id='mira.wisdom.0001'"))).rowCount,0)
+        await db.query("update app_private.hh_coach_life_registry set active=false where id=101")
+        assert.equal((await as(A,c=>c.query('select * from app_private.hh_coach_life_registry where id=101'))).rowCount,0)
+        await assert.rejects(()=>as(A,c=>c.query('update app_private.hh_coach_life_registry set active=true where id=101')),/permission denied/i)
+        for(const table of ['hh_coach_life_registry','hh_coach_life_edges','hh_coach_persona_reactions','hh_coach_wisdom_registry_links','hh_coach_reaction_registry_links']) {
+          const target='app_private.'+table
+          const permissions=(await db.query("select has_table_privilege('anon',$1,'SELECT') as anon_read,has_table_privilege('authenticated',$1,'SELECT') as authenticated_read,has_table_privilege('hh_app_backend',$1,'INSERT') as app_write",[target])).rows[0]
+          assert.deepEqual(permissions,{anon_read:false,authenticated_read:false,app_write:false})
+        }
+        const {verifyCoachEmotionPostgres}=await import('./helpers/coach-emotion-postgres.mjs')
+        await verifyCoachEmotionPostgres({db,as,config,actor:actorA})
       }finally{await closeDatabase()}
     }finally{await db.end()}
   })

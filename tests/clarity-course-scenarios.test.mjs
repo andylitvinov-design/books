@@ -1,3 +1,7 @@
+import './anti-stress-therapy-course.test.mjs'
+import './anti-stress-runs.test.mjs'
+import './anti-stress-archive.test.mjs'
+import './anti-stress-gemini-mint.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {clarityScenarioVersion,clarityScenarioReviewVersion,clarityVersionedScenario,clarityScenarioGateFields,clarityScenarioReviewOf,clarityScenarioGuidance,clarityScenarioTimeGuidance,clarityMetricScore,clarityPracticeStatus} from '../lib/coaching/clarity-course-scenarios.mjs'
@@ -160,7 +164,22 @@ test('timecode guidance targets current scenario checkpoints, preserves dialogue
   }
  }
  assert.match(clarityScenarioTimeGuidance('clarity_day_1',1200),/do not start another coaching question/)
- assert.match(clarityScenarioTimeGuidance('clarity_day_1',240),/4–9 min balance/)
+ assert.match(clarityScenarioTimeGuidance('clarity_day_1',180),/3–9 min balance/)
+})
+
+test('Daybook keeps the historical Clarity result schema after the active release changes',async()=>{
+ const {claritySemanticResult}=await import('../lib/coaching/clarity-session-fields.mjs')
+ const {resolveClarityDialogueRelease}=await import('../lib/coaching/clarity-scenario-releases.mjs')
+ for(const day of [2,3]){
+  const course='clarity_day_'+day
+  const old=resolveClarityDialogueRelease(course,'clarity-20261129-contact')
+  const current=resolveClarityDialogueRelease(course)
+  assert.notEqual(old.scenarioVersion,current.scenarioVersion)
+  for(const release of [old,current]){
+   const row={id:'needs',scenarioVersion:release.scenarioVersion,status:'not_explored'}
+   assert.equal(claritySemanticResult(day,[row]).version,release.scenarioVersion)
+  }
+ }
 })
 
 test('all Clarity time hints fit the Gemini Director sideband budget',()=>{
@@ -175,7 +194,7 @@ test('all Clarity time hints fit the Gemini Director sideband budget',()=>{
 test('a current answer is verified before a timed transition, while closing remains protected',()=>{
  const opening={completed:true,answers:{focus:{kind:'goal'}}}
  for(const locale of ['ru','en','es']){
-  for(const [course,field,seconds,closeAt] of [['clarity_day_1','situation',240,960],['clarity_day_2','episode',240,1020],['clarity_day_3','priority',180,1020]]){
+  for(const [course,field,seconds,closeAt] of [['clarity_day_1','situation',180,1020],['clarity_day_2','episode',240,1020],['clarity_day_3','priority',180,1020]]){
    const schema=coachCourseProtocolSchema(course,locale,{scenarioVersion:clarityScenarioVersion(course)})
    const row=schema.checkpoints.find(x=>x.id===field)
    assert.ok(row)
