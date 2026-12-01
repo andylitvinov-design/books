@@ -81,6 +81,7 @@ test('revocation stops PCM and the hard deadline finalizes with no late turns',a
 test('a committed spoken stop closes the upstream and skips further coaching',async()=>{
  const f=fixture()
  f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
  f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:false}}})
  assert.equal(f.provider.readyState,1)
  f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:true},outputTranscription:{text:'Another question?'}}})
@@ -89,6 +90,18 @@ test('a committed spoken stop closes the upstream and skips further coaching',as
  assert.deepEqual(f.turns.map(({input,output})=>[input,output]),[['Please stop','']])
  assert.equal(f.client.sent.some(item=>item.serverContent?.outputTranscription),false)
  assert.equal(f.client.sent.at(-1).reason,'stopped')
+})
+
+test('native acquaintance keeps noise and wrong-language speech out of the private encounter',async t=>{
+ for(const mode of ['no mic','silence','wrong language']){
+  const f=fixture();t.after(()=>f.relay.close())
+  f.provider.receive({setupComplete:{}});await settle()
+  if(mode==='silence')f.client.receive(geminiLivePcmMessage(new Uint8Array(640)))
+  if(mode==='wrong language')f.client.receive(pcm)
+  f.provider.receive({serverContent:{inputTranscription:{text:'Eu não quero isso.',languageCode:'pt-BR',finished:true},turnComplete:true}})
+  await settle()
+  assert.deepEqual(f.turns,[])
+ }
 })
 
 test('reconnect supplies authorized recent encounter text only after setup and preserves the deadline',async t=>{
@@ -151,6 +164,7 @@ test('v5 relay accepts a sparse fact batch beyond four while the legacy limit st
   const f=fixture([],{scenarioVersion})
   try{
    f.provider.receive({setupComplete:{}});await settle()
+   f.client.receive(pcm)
    f.provider.receive({serverContent:{inputTranscription:{text:'Synthetic spoken response.'}}})
    f.provider.receive({toolCall:{functionCalls:[{id:'facts',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:offered}}]}})
    f.provider.receive({serverContent:{outputTranscription:{text:'Thank you.'},turnComplete:true}})
@@ -173,6 +187,7 @@ test('v5 chooses the next question in the tool response after grounded input arr
  try{
   f.provider.receive({setupComplete:{}});await settle()
   f.provider.receive({toolCall:{functionCalls:[{id:'next',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts}}]}})
+  f.client.receive(pcm)
   f.provider.receive({serverContent:{interimInputTranscription:{text:'partial speech'}}})
   await settle()
   assert.equal(answer(),undefined)
@@ -194,6 +209,7 @@ test('an interrupted v5 tool cannot authorize a question from an obsolete turn',
   selectQuestion:()=>{started++;return new Promise(resolve=>{finish=resolve})}})
  try{
   f.provider.receive({setupComplete:{}});await settle()
+  f.client.receive(pcm)
   f.provider.receive({serverContent:{inputTranscription:{text:'Some information.'}}})
   f.provider.receive({toolCall:{functionCalls:[{id:'old',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:[]}}]}})
   await settle()
@@ -224,6 +240,7 @@ test('v5 pairs late committed speech and facts with the completed reply',async t
  const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
  t.after(()=>f.relay.close())
  f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
  const facts=[{field:'occupation',evidenceQuote:'I teach music',normalizedValue:'I teach music'}]
  f.provider.receive({toolCall:{functionCalls:[{id:'late',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts}}]}})
  const reply={outputTranscription:{text:'Thank you for telling me.'},turnComplete:true}
@@ -250,6 +267,7 @@ test('v5 keeps an untranscribed reply separate when the next voice activity star
  await settle()
  assert.equal(f.turns.length,0)
  f.provider.receive({voiceActivity:{type:'ACTIVITY_START'}})
+ f.client.receive(pcm)
  f.provider.receive({serverContent:{inputTranscription:{text:'Second answer.',finished:true}}})
  f.provider.receive({serverContent:{outputTranscription:{text:'Second reply.'},turnComplete:true}})
  await settle()
@@ -262,6 +280,7 @@ test('a delayed v5 stop is committed without the coach reply and ends the sessio
  const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
  t.after(()=>f.relay.close())
  f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
  f.provider.receive({serverContent:{interimInputTranscription:{text:'Please'}}})
  f.provider.receive({serverContent:{outputTranscription:{text:'Another question?'},turnComplete:true}})
  f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:true}}})

@@ -126,7 +126,7 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[]
- const context={crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   resolveEntry:()=>({scenarioVersion:'course-v5'}),
   setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
@@ -248,7 +248,7 @@ test('My Page introduction intent refuses a preview for a finished or replaced m
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',states=[]
- const context={protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={courseRunId:null,protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},
   personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
   setFreshRecovery:value=>{context.freshRecovery=value;states.push(value.status)},

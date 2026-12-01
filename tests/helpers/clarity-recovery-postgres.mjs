@@ -5,11 +5,12 @@ import {transaction,closeDatabase} from '../../lib/app/database.js'
 import {seal,openSealed} from '../../lib/app/crypto.js'
 import {queryClarityResumeBindings} from '../../lib/app/clarity-course-runs.js'
 import {readClarityRunDraft,resumeCoachDraftInTransaction,saveCoachDraftInTransaction} from '../../lib/app/my-coach-protocol-drafts.js'
-import {coachDraftRecoveryContext,normalizeMyCoachDraft} from '../../lib/personal-coaching/protocol-draft.mjs'
+import {coachDraftReceiptMatches,coachDraftRecoveryContext,normalizeMyCoachDraft} from '../../lib/personal-coaching/protocol-draft.mjs'
 import {advanceClarityRun,beginFreeClarityRun,clarityRunTranscript} from '../../lib/coaching/clarity-course-runs.mjs'
 import {coachCourseProtocolSchema,deriveClarityRelayReview} from '../../lib/coaching/coach-course-protocol-schema.mjs'
 import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario-releases.mjs'
 import {readMyCoachProtocol,saveMyCoachProtocolInTransaction} from '../../lib/app/personal-coaching.js'
+import {myCoachProtocolPdfOptions} from '../../lib/personal-coaching/session-protocol.mjs'
 import {claritySessionProtocol} from '../../lib/coaching/clarity-course-protocol.mjs'
 import {clarityCourseResult} from '../../lib/coaching/clarity-course-results.mjs'
 import {checkpointConfirmation} from '../../lib/coaching/coach-course-question-binding.mjs'
@@ -77,20 +78,33 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  await assert.rejects(()=>readBinding(second,[{id:protocolId,courseSessionId:'clarity_day_2'}]),{status:409})
  await assert.rejects(()=>readClarityRunDraft(config,second,protocolId,2),{status:409})
  const choose=(actor,request)=>transaction(config,actor,tx=>resumeCoachDraftInTransaction(tx,config,actor,request,queryClarityResumeBindings))
+ const sameCoach={id:protocolId,courseRunId:runId,coachId:'mira',revision:1}
+ const {recovery:withMira}=await choose(first,{...sameCoach,action:'prepare-resume'})
+ const miraDecision={...sameCoach,action:'resume',confirmed:true,recoveryMode:'continue',recoveryProof:withMira.proof}
+ const withSameCoach=await choose(first,miraDecision)
+ const listItem={id:protocolId,courseSessionId,personaId:'mira',revision:sameCoach.revision}
+ assert.equal(coachDraftReceiptMatches(listItem,withSameCoach.draft,'mira',false),true)
+ assert.equal(withSameCoach.draft.revision,sameCoach.revision+1)
+ assert.deepEqual(await choose(first,miraDecision),withSameCoach)
  const scope={id:protocolId,courseRunId:runId,coachId:'max'}
  const prepare=revision=>choose(second,{action:'prepare-resume',revision,...scope})
- const {recovery:offered}=await prepare(1)
+ const {recovery:offered}=await prepare(withSameCoach.draft.revision)
  assert.equal(offered.pendingQuestion,priority.question)
  assert.deepEqual(offered.modes,['continue','restart'])
- const resume={action:'resume',confirmed:true,revision:1,...scope,recoveryMode:'continue',recoveryProof:offered.proof}
+ const resume={action:'resume',confirmed:true,revision:withSameCoach.draft.revision,...scope,recoveryMode:'continue',recoveryProof:offered.proof}
  await assert.rejects(()=>choose(first,resume),{status:409})
  const continued=await choose(second,resume)
+ assert.equal(coachDraftReceiptMatches({...listItem,revision:resume.revision},continued.draft,'max',continued.relayHandoff),true)
+ assert.equal(coachDraftReceiptMatches({...listItem,revision:resume.revision},continued.draft,'max',false),false)
+ assert.equal(continued.draft.revision,resume.revision+1)
  assert.equal(continued.draft.id,protocolId)
  assert.equal(continued.draft.protocol.turns.at(-1).content,priority.question)
  assert.deepEqual([continued.clarityTime.elapsedSeconds,continued.clarityTime.remainingSeconds],[420,780])
  const {recovery:again}=await prepare(continued.draft.revision)
  const restart={...resume,revision:continued.draft.revision,recoveryMode:'restart',recoveryProof:again.proof}
  const restarted=await choose(second,restart)
+ assert.equal(coachDraftReceiptMatches({...listItem,revision:restart.revision},restarted.draft,'max',restarted.relayHandoff),true)
+ assert.equal(restarted.draft.revision,restart.revision+1)
  assert.deepEqual(await choose(second,restart),restarted)
  assert.equal(restarted.draft.id,protocolId)
  assert.equal(restarted.draft.traversal.startTurnIndex,draft.protocol.turns.length)
@@ -139,6 +153,26 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  assert.equal(archive.durationSeconds,1200)
  assert.equal(archive.clarityTimeLimitReached,true)
  assert.deepEqual(archive.traversalHistory[0].review,draft.draftCourseReview)
+ for(const [locale,heading] of [['en','Confirmed before restart'],['ru','Подтверждено до перезапуска'],['es','Confirmado antes de reiniciar']]){
+  for(const documentKind of ['protocol','combined']){
+   const pdf=myCoachProtocolPdfOptions(archive,{locale,documentKind})
+   assert.ok(pdf.protocolOverview.split(heading+'\n')[1]?.includes(quote),'owner PDF includes archived, client-confirmed literal')
+   assert.match(pdf.protocolOverview.split(heading+'\n')[1],/2 · mira\)/)
+   if(documentKind==='protocol')assert.deepEqual(pdf.entries,[])
+  }
+  const transcriptOnly=myCoachProtocolPdfOptions(archive,{locale,documentKind:'transcript'})
+  assert.equal(transcriptOnly.protocolOverview,'')
+ }
+ const [oldTraversal]=archive.traversalHistory
+ for(const invalidArchive of [
+  {...archive,savedAt:undefined},
+  {...archive,traversal:{...archive.traversal,startTurnIndex:0}},
+  {...archive,traversalHistory:[{...oldTraversal,startTurnIndex:2}]},
+  {...archive,traversalHistory:[{...oldTraversal,endTurnIndex:2}]},
+  {...archive,traversalHistory:[{...oldTraversal,review:{...oldTraversal.review,events:oldTraversal.review.events.map(row=>({...row,quote:'Different client words'}))}}]}
+ ]){
+  assert.doesNotMatch(myCoachProtocolPdfOptions(invalidArchive,{locale:'en',documentKind:'protocol'}).protocolOverview,/Confirmed before restart/)
+ }
  const transcript=clarityRunTranscript(archive,1,run,archive.savedAt)
  assert.equal(transcript.courseRunId,runId)
  assert.equal(transcript.id,protocolId)

@@ -3,7 +3,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const url = process.env.HH_TEST_ADMIN_DATABASE_URL || ''
 let isolated = false
@@ -298,6 +299,43 @@ if(!isolated){
       assert.equal((await as(A,d=>d.query('select count(*)::int n from app_private.client_ai_memory_protocol_refs'))).rows[0].n,0)
       assert.equal((await as(A,d=>d.query('select count(*)::int n from app_private.client_ai_memory_protocol_ref_ops'))).rows[0].n,1)
       const actor=id=>({id,claims:{sub:id}})
+      await t.test('concurrent selection removal and consent revocation both finish without a deadlock',async()=>{
+        const id=randomUUID(),protocolId=randomUUID(),refId=randomUUID()
+        await db.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[id])
+        await as(id,c=>c.query('insert into app_private.client_ai_memory_settings(account_id,memory_enabled,sensitive_enabled) values($1,true,true)',[id]))
+        await as(id,c=>c.query('insert into app_private.my_coach_protocol_records(account_id,protocol_id,protocol_ciphertext) values($1,$2,$3)',[id,protocolId,'synthetic-ciphertext']))
+        await insertRef(id,refId,protocolId)
+        const {updateClientMemoryConsent}=await import('../lib/app/client-memory-store.js')
+        const blocker=new pg.Client({connectionString:url})
+        const pending=[]
+        const waitForBlocked=async count=>{
+          const deadline=Date.now()+5000
+          while(Date.now()<deadline){
+            const waiters=await db.query("select count(*)::int as n from pg_stat_activity where application_name='holistic-house-app' and wait_event_type='Lock'")
+            if(waiters.rows[0].n>=count)return
+            await delay(10)
+          }
+          assert.fail('Expected '+count+' waiting application transactions')
+        }
+        await blocker.connect()
+        try{
+          await blocker.query('begin')
+          await blocker.query('select account_id from app_private.client_ai_memory_settings where account_id=$1 for update',[id])
+          pending.push(manageMyCoachMemorySelection(config,actor(id),{action:'forget',confirmed:true,id:refId,expectedRevision:0,operationId:randomUUID()}))
+          await waitForBlocked(1)
+          pending.push(updateClientMemoryConsent(config,actor(id),{values:{memory_enabled:false},expectedRevision:0,operationId:randomUUID()}))
+          await waitForBlocked(2)
+          await blocker.query('commit')
+          const [forgot,revoked]=await Promise.all(pending)
+          assert.equal(forgot.status,'blocked')
+          assert.equal(revoked.settings.memory_enabled,false)
+          const saved=await db.query('select action from app_private.client_ai_memory_protocol_ref_ops where account_id=$1',[id])
+          assert.deepEqual(saved.rows,[{action:'forget'}])
+        }finally{
+          await blocker.end()
+          await Promise.allSettled(pending)
+        }
+      })
       const exportFor=id=>manageMyCoachMemorySelection(config,actor(id),{action:'export'})
       try {
         assert.equal((await exportFor(A)).exportStatus,'empty')

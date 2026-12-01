@@ -17,7 +17,7 @@ test('the native acquaintance scenario shares ordinary duplex audio framing and 
       const voiceName=lockedCoachSessionVoice(personaId,locale)||coachGeminiVoiceOptions(personaId)[0]
       const {setup}=buildCoachAcquaintanceLiveSetup({model,personaId,locale})
       const {systemInstruction,tools,...audio}=setup
-      assert.deepEqual(audio,geminiLiveSetupMessage(model,voiceName).setup)
+      assert.deepEqual(audio,geminiLiveSetupMessage(model,voiceName,locale).setup)
       assert.equal(tools[0].functionDeclarations[0].name,'propose_acquaintance_facts')
       assert.ok(systemInstruction.parts[0].text.includes('Speak '+language))
       assert.match(systemInstruction.parts[0].text,/ACQUAINTANCE ONLY/)

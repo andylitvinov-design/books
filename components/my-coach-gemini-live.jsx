@@ -1,4 +1,5 @@
 'use client'
+import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {connectClarityBrowserRelay} from '@/lib/coaching/clarity-relay-client.mjs'
@@ -22,11 +23,11 @@ import {
   geminiLiveAudioRms,geminiLiveSocketUrl,geminiLiveSetupForToken,
   geminiLivePcmMessage,geminiLiveTextMessage,geminiLiveStartMessage,
   geminiLiveDirectorMessage,readGeminiLiveServerMessage,
-  appendGeminiLiveTranscript,geminiLiveContinueMessage,geminiLiveLocalRecovery,
+  assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveContinueMessage,geminiLiveLocalRecovery,
 } from '@/lib/coaching/gemini-live-transport.mjs'
 
 const ui={
-  ru:{start:'Начать живой разговор',paused:'Разговор на паузе',continue:'Продолжить разговор',resumeUnavailable:'Прежнее голосовое соединение недоступно. История текущего диалога сохранена; можно продолжить текстом или завершить сессию.',connecting:'Подключаем голос Gemini…',
+  ru:{clarifySpeech:'Не удалось уверенно распознать фразу. Повторите её или введите текст.',start:'Начать живой разговор',paused:'Разговор на паузе',continue:'Продолжить разговор',resumeUnavailable:'Прежнее голосовое соединение недоступно. История текущего диалога сохранена; можно продолжить текстом или завершить сессию.',connecting:'Подключаем голос Gemini…',
     listening:'Слушаю',speaking:'Коуч говорит',thinking:'Коуч отвечает…',
     interrupt:'Перебить коуча',stop:'Завершить разговор',mic:'Микрофон недоступен',micRecovering:'Восстанавливаем микрофон…',micResumeFailed:'Микрофон не восстановился. Нажмите Play ещё раз или продолжите текстом. История сохранена.',
     failure:'Живой голос недоступен. Можно продолжить текстом.',
@@ -51,7 +52,7 @@ const ui={
      captureFailure:'Не удалось запустить аудиозахват на устройстве (G-L9). Обновите Safari.',
      tokenNetwork:'Не удалось связаться с сервером голосовой связи (G-L10). Проверьте интернет.',
      ended:'20 минут — голосовую сессию можно завершить или начать новую.'},
-  en:{start:'Start live conversation',paused:'Conversation paused',continue:'Continue conversation',resumeUnavailable:'The previous voice connection is unavailable. Your current dialogue is preserved; continue by text or end the session.',connecting:'Connecting Gemini Live…',
+  en:{clarifySpeech:'I couldn’t make out that phrase. Please repeat it or type it.',start:'Start live conversation',paused:'Conversation paused',continue:'Continue conversation',resumeUnavailable:'The previous voice connection is unavailable. Your current dialogue is preserved; continue by text or end the session.',connecting:'Connecting Gemini Live…',
     listening:'Listening',speaking:'Coach speaking',thinking:'Coach replying…',
     interrupt:'Interrupt coach',stop:'End conversation',mic:'Microphone unavailable',micRecovering:'Restoring microphone…',micResumeFailed:'The microphone did not recover. Press Play again or continue by text. Your conversation is preserved.',
     failure:'Live voice is unavailable. You can continue by text.',
@@ -76,7 +77,7 @@ const ui={
      captureFailure:'Audio capture could not start on this device (G-L9). Reload Safari.',
      tokenNetwork:'Could not reach the voice token server (G-L10). Check your connection.',
      ended:'20 minutes — close the voice session or begin a new one.'},
-  es:{start:'Iniciar voz en vivo',paused:'Conversación en pausa',continue:'Continuar conversación',resumeUnavailable:'La conexión de voz anterior no está disponible. Tu diálogo se conserva; continúa por texto o termina la sesión.',connecting:'Conectando voz Gemini…',
+  es:{clarifySpeech:'No he entendido bien esa frase. Repítela o escríbela.',start:'Iniciar voz en vivo',paused:'Conversación en pausa',continue:'Continuar conversación',resumeUnavailable:'La conexión de voz anterior no está disponible. Tu diálogo se conserva; continúa por texto o termina la sesión.',connecting:'Conectando voz Gemini…',
     listening:'Escuchando',speaking:'El coach habla',thinking:'Respondiendo…',
     interrupt:'Interrumpir al coach',stop:'Terminar conversación',mic:'Micrófono no disponible',micRecovering:'Restableciendo el micrófono…',micResumeFailed:'El micrófono no se recuperó. Pulsa Play de nuevo o continúa por texto. Tu conversación se conserva.',
     failure:'La voz en vivo no está disponible. Puedes seguir por texto.',
@@ -511,18 +512,25 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       await r.methodCheckpointQueue
     }else await deliver()
   }
-  function preserveUnconfirmedInput(r){
+  function preserveUnconfirmedInput(r,offerDraft=true){
     const text=audioTranscription(r.inputText||r.interimInput)
     r.inputEvidence=null
     r.interimInput=''
     r.inputText=''
     r.speechReviewBuffer?.clear()
     propsRef.current.onInputInterim?.('')
-    if(text)propsRef.current.onUnconfirmedInput?.(text)
+    if(text&&offerDraft)propsRef.current.onUnconfirmedInput?.(text)
   }
   function commitInput(r,atBoundary=false){
     const value=audioTranscription(r.inputText)
-    const coachText=r.inputEvidence?.playbackText
+    const evidence=r.inputEvidence
+    if(Number.isFinite(evidence?.endOffset))r.lastInputEnd=Math.max(r.lastInputEnd??0,evidence.endOffset)
+    if(suspectSpokenLanguage(value,r.locale,evidence?.inputLanguage)){
+      preserveUnconfirmedInput(r,false)
+      notify(t.clarifySpeech)
+      return false
+    }
+    const coachText=evidence?.playbackText
     if(coachText&&(isCoachPlaybackPhrase(value,coachText)||isCoachBargeEcho(value,coachText))){
       // Sustained loudspeaker leakage can cross the local acoustic threshold.
       // A matching overlapping caption is ambiguous; the person can edit it.
@@ -538,7 +546,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // Do not associate a still-speaking or stale segment with a completed caption.
     const audioClip=r.bargeDetector.userActive?(r.speechReviewBuffer?.invalidate(),null):r.speechReviewBuffer?.takeClip()
     const audioParts=audioClip?.parts
-    const decision=propsRef.current.onInputFinal?.(value,{source:'speech',reviewAvailable:Boolean(audioParts)&&propsRef.current.speechReviewConsent===true})
+    const decision=propsRef.current.onInputFinal?.(value,{source:'speech',encounterId:r.speechEncounterId,
+      connectionEpoch:evidence?.connectionEpoch,turnId:evidence?.turnId,eventId:evidence?.turnId+':final',
+      speaker:'user',final:true,expectedLocale:r.locale,providerLocale:evidence?.inputLanguage,reviewAvailable:Boolean(audioParts)&&propsRef.current.speechReviewConsent===true})
     if(decision?.transcriptReview){
       if(propsRef.current.speechReviewConsent===true&&audioParts&&(decision.observationOnly!==true||propsRef.current.speechReviewAll===true)){
         const reviewProvider=propsRef.current.speechReviewProvider
@@ -864,10 +874,12 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // Captions can arrive with, before or after the model reply. Only local
     // mic speech that survived the playback echo gate and reached this socket
     // can supply a client turn. Interim ASR is exclusively a preview.
-    if((frame.input||frame.interim)&&!r.paused&&r.inputEvidence&&
+    const oldInput=Number.isFinite(frame.inputEnd)&&Number.isFinite(r.lastInputEnd)&&frame.inputEnd<=r.lastInputEnd
+    if((frame.input||frame.interim)&&!oldInput&&!r.paused&&r.inputEvidence&&
        Date.now()-r.inputEvidence.sentAt<=MAX_INPUT_CAPTION_DELAY_MS){
       if(frame.input){
-        r.inputText=appendGeminiLiveTranscript(r.inputText,frame.input)
+        r.inputText=assembleGeminiInputCaption(r.inputEvidence,r.inputText,frame)
+        if(frame.inputLanguage)r.inputEvidence.inputLanguage=frame.inputLanguage
         r.interimInput=''
       }else r.interimInput=frame.interim
       if(r.postBarge){
@@ -875,7 +887,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         r.awaitingBargeReply=true
         r.lastAssistantTurnFinished=false
       }else r.replyWatch?.touch()
-      propsRef.current.onInputInterim?.(appendGeminiLiveTranscript(r.inputText,r.interimInput))
+      const preview=appendGeminiLiveTranscript(r.inputText,r.interimInput)
+      propsRef.current.onInputInterim?.(suspectSpokenLanguage(preview,r.locale,frame.inputLanguage)?'':preview)
       if(frame.input&&r.inputEvidence.afterBoundary){
         // Once the response is in the protocol, appending a late answer would
         // associate it with the next question. Offer the recognized draft.
@@ -1046,7 +1059,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
             const previous=r.inputEvidence
             if(previous&&(previous.afterBoundary||sentAt-previous.sentAt>MAX_INPUT_CAPTION_DELAY_MS))
               preserveUnconfirmedInput(r)
-            r.inputEvidence??={sentAt,afterBoundary:false}
+            if(!r.inputEvidence){
+              const sequence=r.speechSequence=(r.speechSequence||0)+1
+              r.inputEvidence={sentAt,afterBoundary:false,connectionEpoch:r.speechEpoch,
+                turnId:r.speechEncounterId+':'+r.speechEpoch+':'+sequence}
+            }
             if(playbackText)r.inputEvidence.playbackText=playbackText
           }
           if(r.inputEvidence)r.inputEvidence.sentAt=sentAt
@@ -1109,6 +1126,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       socket.binaryType='arraybuffer'
     }catch{if(resume)failPausedResume(r);else{notify(t.connection);stop()}return}
     r.socket=socket
+    r.speechEpoch=(r.speechEpoch||0)+1
+    r.lastInputEnd=null
     r.ready=false
     r.liveToken=token
     phaseChange('loading')
@@ -1292,6 +1311,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(propsRef.current.onClarityRelayClock?.(ack,selected)!==true)return false
         if(ack.status==='active'&&!r.ended&&!r.paused&&runtime.current===r){
           r.ready=true
+          r.speechEncounterId=ack.visitId||r.speechEncounterId
           if(!r.sessionStarted){
             r.sessionStarted=true;r.introSent=true // server sends the opening, not this browser
             propsRef.current.onSessionStart?.()
@@ -1332,6 +1352,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         r.nativeAcquaintance.onClock(ack)
         if(ack.status!=='active')return true
         if(r.ended||runtime.current!==r)return false
+        r.speechEncounterId=entry.encounterId
         r.ready=true;r.introSent=true;r.sessionStarted=true
         propsRef.current.onSessionStart?.();phaseChange('thinking');r.replyWatch?.touch()
         return true
@@ -1452,6 +1473,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }
     const recovery=geminiLiveLocalRecovery(p.localRecoveryTurns)
     const r={context,stream:null,source:null,processor:null,sink:null,
+      speechEncounterId:crypto.randomUUID(),speechEpoch:0,speechSequence:0,
       socket:null,ready:false,ended:false,history:recovery.history,openingHistory:recovery.openingHistory,characterSeenIds:new Set(coachCharacterObservedIds(p.localRecoveryTurns)),
       continuing:p.restoredConversation||recovery.continuing,pilotHasRecovery:p.restoredConversation||recovery.continuing,inputText:'',interimInput:'',inputEvidence:null,outputText:'',
       speaking:false,interrupted:false,postBarge:false,awaitingBargeReply:false,resumeHandle:null,checkpointCurrent:false,
