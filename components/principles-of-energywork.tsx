@@ -348,7 +348,7 @@ export function PrinciplesOfEnergywork({ locale, program: rawProgram, section: r
     <main className={styles.page} lang={locale} data-reiki-practitioner-landing>
       <div className={styles.reikiShell}>
         <MyReikiHeader locale={locale} program={program} section={section} />
-        <ReikiProgramNavigation locale={locale} active={section ? undefined : program} showMain={section === "readings"} />
+        <ReikiProgramNavigation locale={locale} active={section ? undefined : program} showMain={section === "readings" || section === "rituals"} />
         <ReikiServiceNavigation locale={locale} program={program} active={section} />
       </div>
       <div className={`${styles.wrap} ${styles.courseDeck}`}>
