@@ -25,8 +25,10 @@ import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
 import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPreview, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
-import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
-import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
+import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,speakMyCoachAcquaintanceQuestion,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {acquaintanceCountry,acquaintanceModelLimits} from '@/lib/app/my-coach-acquaintance-live'
+import {googleFreeProjectReaderForRequest} from '@/lib/coaching/gemini-free-project-read-token.mjs'
+import { exportOwnedAntiStressRuns } from '@/lib/app/anti-stress-runs'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
@@ -79,7 +81,12 @@ import {
   parseGuestCookie,
   setGuestCookie,
 } from '@/lib/app/guest-session'
+import {assertBusinessProtocolBinding} from '@/lib/commerce/business-course-binding.mjs'
+import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { consumeRate,consumeRateBatch,transaction } from '@/lib/app/database'
+import {expressClaimStatus} from '@/lib/app/coach-express-claims'
+import {approvedExpressProvider} from '@/lib/app/coach-express-relay.js'
+import { PUBLIC_COACH_RAIL_IDS } from '@/lib/coaching/persona-registry.mjs'
 import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import { operationHash } from '@/lib/app/crypto'
 import { verifiedTelegramSubject } from '@/lib/app/telegram-business-identity.mjs'
@@ -1184,8 +1191,13 @@ async function handle(request, { params }) {
       try{return prepareCoachMethodTurn(body,coachMethodContext())}
       catch(error){throw methodError(error)}
     }
-    const directRecoveryContext=async scope=>({key:config.encryptionKey,actor,
-      decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null})
+    const directRecoveryContext=async scope=>{
+      if(!scope.draftId&&businessDaybookCoachSession(scope.courseSessionId)){
+        await transaction(config,actor,db=>assertBusinessProtocolBinding(db,actor,
+          {id:scope.protocolId,courseSessionId:scope.courseSessionId,courseScenarioVersion:scope.courseScenarioVersion}))
+      }
+      return {key:config.encryptionKey,actor,decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null}
+    }
     const requireDirectRecovery=async (body,{methodHistory=false,methodSession=null}={})=>{
       const scope=directCoachRecoveryScope(request.headers,body)
       try{
@@ -1233,7 +1245,7 @@ async function handle(request, { params }) {
           onlyKeys(body,['entryKind','action','personaId','locale','reuseProfile','policyVersion'])
           await consumeRate(config,{op:'my-coach-session-recovery',actor:actor.id},24,3600)
           const {entryKind,...selection}=body
-          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:!text,text}))
+          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:!text,text,getAccessToken:text?googleFreeProjectReaderForRequest(request):null}))
         }
         if(body.action==='finish'||body.action==='finish-text'){
           onlyKeys(body,['entryKind','action','encounterId','personaId','locale'])
@@ -1244,7 +1256,7 @@ async function handle(request, { params }) {
           onlyKeys(body,['entryKind','action','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','recoveryProof','recoveryMode'])
           const {entryKind,methodSessionId,...selection}=body
           await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
-          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId})
+          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId},{country:acquaintanceCountry(request),getAccessToken:googleFreeProjectReaderForRequest(request)})
           return json({...started,entryKind,serverTime:Date.now()})
         }
         onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName','recoveryProof','recoveryMode'])
@@ -1290,6 +1302,15 @@ async function handle(request, { params }) {
     // Gemini Live model, chosen fictional persona and allowed voice.
     // The browser never receives the permanent API key. The audio WebSocket
     // then goes straight to Google, avoiding a billable Vercel audio proxy.
+    if (joined === 'my-coach/express-token') {
+      if(method!=='GET')throw new AppError('MY_COACH_EXPRESS_RELAY_REQUIRED',409)
+      if(!approvedExpressProvider)throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
+      const personaId=new URL(request.url).searchParams.get('personaId')
+      if(!PUBLIC_COACH_RAIL_IDS.includes(personaId))throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)
+      const admin=practitionerEmailAllowed(actor)&&await repo.isPractitioner(actor)
+      const status=admin?'available':await expressClaimStatus(config,actor,personaId)
+      return json({available:status==='available',used:status==='used',busy:status==='busy'})
+    }
     if (joined === 'my-coach/live-token') {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
       const liveBody=await readBody(request,2048)
@@ -1385,7 +1406,7 @@ async function handle(request, { params }) {
     }
     if(joined==='my-coach/acquaintance'){
       if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
-      if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request)))
+      if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request),googleFreeProjectReaderForRequest(request)))
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,16384)
       if(body?.action==='consent'){
@@ -1395,6 +1416,11 @@ async function handle(request, { params }) {
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
       if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
       if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
+      if(body?.action==='speak-question'){
+        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
+        return json(await speakMyCoachAcquaintanceQuestion(config,actor,body,{country:acquaintanceCountry(request),
+          signal:request.signal,getAccessToken:googleFreeProjectReaderForRequest(request),reserveModelCall:()=>acquaintanceModelLimits(config,actor)}))
+      }
       if(body?.action==='text-turn'){
         onlyKeys(body,['action','encounterId','operationId','revision','message','answerTo'])
         await consumeRate(config,{op:'my-coach-acquaintance-text',actor:actor.id},40,3600)
@@ -1728,6 +1754,7 @@ async function handle(request, { params }) {
       exported.labReports = (await listLabReports(config, actor)).reports
       exported.businessCoaching = await readBusinessCoaching(config, actor)
       exported.personalCoaching = await readPersonalCoaching(config, actor)
+      exported.antiStressCourses = await exportOwnedAntiStressRuns(config, actor)
       exported.coachingReports = (await exportCoachingReports(config, actor)).reports
       exported.coachingLifePlan = await exportCoachingLifePlan(config, actor)
       exported.egyptianCoaching = await readTraditionCoaching(config, actor, 'hh-egyptian-goal-planning-v1')

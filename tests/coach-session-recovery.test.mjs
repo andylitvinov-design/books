@@ -126,7 +126,7 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[]
- const context={courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={businessRunId:null,courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   resolveEntry:()=>({scenarioVersion:'course-v5'}),
   setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
@@ -141,6 +141,28 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  assert.equal(context.freshRecovery.preview.value,'Earlier topic')
  await context.confirmFreshSession()
  assert.deepEqual(calls,['loading','ready','confirming','confirmed','entered','closed'])
+})
+
+test('fresh paid Business S00 uses the server lesson identity and refuses a stale or mismatched purchase',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
+ const owner='active-owner',id='business_daybook_3',protocolId='123e4567-e89b-42d3-a456-426614174333',scopes=[]
+ const businessBinding={runId:'paid-repeat',courseSessionId:id,protocolId,courseScenarioVersion:'sold-version'}
+ const context={courseRunId:null,businessRunId:businessBinding.runId,initialBusinessCourseId:id,entryKindFor:()=>'course',
+  protocolOwnerRef:{current:owner},personaId:'mira',clarityCourseDay:()=>false,
+  resumeBusy:false,resumeError:false,resumeList:{owner,items:[],businessCompleted:false,businessBinding},
+  isMyCoachProtocolId:value=>value===protocolId,freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},
+  draftRecovery:null,COACH_ACQUAINTANCE_ID:'acquaintance',draftMountedRef:{current:true},setFreshRecovery(){},
+  directRecovery:{current:{prepare:async scope=>{scopes.push(scope);return {kind:'none'}}}}}
+ runInNewContext(functions+'\nObject.assign(globalThis,{offerFreshSession})',context)
+ context.offerFreshSession('another-lesson')
+ context.resumeList.businessCompleted=true;context.offerFreshSession(id)
+ context.resumeList.businessCompleted=false;context.resumeList.owner='another-account';context.offerFreshSession(id)
+ assert.equal(scopes.length,0)
+ context.resumeList.owner=owner;context.offerFreshSession(id)
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(scopes.length,1)
+ assert.deepEqual({...scopes[0]},{personaId:'mira',courseSessionId:id,courseScenarioVersion:'sold-version',protocolId})
 })
 
 test('the method start endpoint requires S00 before allocating a fresh or resumed method session',async()=>{
@@ -248,7 +270,7 @@ test('My Page introduction intent refuses a preview for a finished or replaced m
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',states=[]
- const context={courseRunId:null,protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={businessRunId:null,courseRunId:null,protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},
   personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
   setFreshRecovery:value=>{context.freshRecovery=value;states.push(value.status)},

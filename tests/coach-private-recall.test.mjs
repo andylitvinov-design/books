@@ -54,7 +54,7 @@ assert.equal(resolvePrivateCoachRecallTurn(createPrivateCoachRecallTurn(false),'
 assert.ok(privateCoachRecallText(reviewed&&projectPrivateCoachRecall(reviewed,null),'fr').includes('Topic: Work'))
 const transport=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
 assert.doesNotMatch(transport,/privateRecallTurn|startPrivateRecall|finishPrivateRecall|beginPrivateCoachRecallSpeech/)
-assert.ok(transport.includes("if(r.ended||r.paused||!r.ready||!r.introSent||((r.claritySelection||r.nativeAcquaintance)?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return"))
+assert.ok(transport.includes("if(r.ended||r.paused||!r.ready||!r.introSent||((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return"))
 assert.ok(transport.indexOf("if(coachExplicitRecall(body))")<transport.indexOf("sendSocket(r,geminiLiveTextMessage(body))"))
 const typedRecall=transport.slice(transport.indexOf('if(coachExplicitRecall(body))'),transport.indexOf('    interrupt()',transport.indexOf('if(coachExplicitRecall(body))')))
 assert.match(typedRecall,/onPrivateRecallRequest\?\.\(body\)===true\)return true/)

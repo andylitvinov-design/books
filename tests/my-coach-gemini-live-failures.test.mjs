@@ -148,7 +148,7 @@ test('iPhone and desktop clients show actionable RU EN ES errors rather than gen
   assert.ok(stop>marker)
   const body=src.slice(marker,stop)
   const t={
-    rateLimit:'free quota',login:'login',
+    rateLimit:'free quota',login:'login',expressUsed:'express used',
     providerAccess:'Google access denied (G-L1)',
     providerSetup:'Google setup rejected (G-L2)',
     providerModel:'model unavailable (G-L3)',
@@ -163,6 +163,7 @@ test('iPhone and desktop clients show actionable RU EN ES errors rather than gen
   assert.equal(resolve(new Error('GEMINI_LIVE_SETUP_INVALID')),t.setupInvalid)
   assert.equal(resolve(new Error('GEMINI_LIVE_LIMIT')),t.rateLimit)
   assert.equal(resolve(new Error('GEMINI_LIVE_LOGIN')),t.login)
+  assert.equal(resolve(new Error('GEMINI_LIVE_EXPRESS_USED')),t.expressUsed)
   assert.equal(resolve(new Error('private raw network failure')),t.failure)
   for(const suffix of ['G-L1','G-L2','G-L3','G-L4','G-L5','G-L6','G-L7'])
     assert.match(src,new RegExp(suffix))
@@ -353,7 +354,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.doesNotMatch(marker,/setItem\([^)]*(?:transcript|providerToken|sessionText)/)
   assert.doesNotMatch(gate,/my-coach\/live-token|issueGeminiFreeLiveToken|speechRef|getUserMedia|XP.*deduct/)
   assert.match(dialogue,/data-coach-greeting-stage=\{greetingAccepted\?'session':'introduction'\}/)
-  assert.match(dialogue,/!greetingAccepted&&<MyCoachGreetingGate/)
+  assert.match(dialogue,/!greetingAccepted&&!expressOpen&&!\(businessRunId&&resumeList\?\.owner===protocolOwnerRef\.current&&resumeList\?\.businessCompleted\)&&<MyCoachGreetingGate/)
   assert.match(dialogue,/speechRef\.current\?\.startSession\?\.\(\)/)
   assert.match(dialogue,/greetingAccepted\?styles\.sessionScroll:styles\.sessionScrollAwaitingGreeting/)
   assert.match(gateCss,/min-height:calc\(100dvh - 65px\)/)
@@ -503,7 +504,7 @@ test('greeting navigation cancels old audio before switching and never starts Li
  assert.ok(gate.includes('onTouchCancel')&&gate.includes('onTouchEnd')&&gate.includes('onClickCapture'))
  assert.ok(load('components/my-coach-greeting-gate.module.css').includes('touch-action:pan-y pinch-zoom'))
  const discovery=load('components/public-coaching-discovery.jsx')
- assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||'unbound')}"))
+ assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||businessCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||businessRunId||'unbound')}"))
  assert.ok(discovery.includes('clarityDay={personaSelection?.clarityDay}'))
 })
 
