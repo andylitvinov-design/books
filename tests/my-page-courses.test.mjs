@@ -232,3 +232,26 @@ test('greeting preserves independent authenticated enrollments, units and histor
  const repeat=await readGreetingCourseHistory(async()=>({runs:[{...therapy,id:id(9)}],nextCursor:id(9)}),owner,undefined,first)
  assert.equal(repeat.incomplete,true);assert.equal(repeat.owned.length,first.owned.length);assert.equal(repeat.therapyCursor,id(9))
 })
+
+test('Business history paginates exact paid runs without conflating the 90-day workbook',async()=>{
+ const owner='00000000-0000-4000-8000-000000000099'
+ const before='00000000-0000-4000-8000-000000000002'
+ const id='00000000-0000-4000-8000-000000000001'
+ const workbook={kind:'business',state:'active',key:'business'}
+ const course={kind:'business-coaching',state:'active',key:'business-coaching:'+id,id,day:3,done:1,total:8,percent:12}
+ const calls=[]
+ const load=async(path,body,method,{accountId})=>{
+  calls.push(path);assert.equal(method,'GET');assert.equal(accountId,owner)
+  if(path==='clarity-course/runs')return {runs:[],nextCursor:null,hasMore:false}
+  if(path==='my-page?view=enrollments')return {accountId,courses:[workbook],businessNextCursor:before}
+  if(path==='my-page?view=enrollments&beforeBusiness='+before)return {accountId,courses:[course],businessNextCursor:null}
+  throw Error('unexpected path')
+ }
+ const first=await readGreetingCourseHistory(load,owner)
+ assert.deepEqual(first.owned,[workbook])
+ const last=await readGreetingCourseHistory(load,owner,undefined,first)
+ assert.deepEqual(last.owned,[workbook,course]);assert.equal(last.businessCursor,null);assert.equal(last.incomplete,false)
+ assert.equal(calls.length,3)
+ const repeated=await readGreetingCourseHistory(async()=>({accountId:owner,courses:[course],businessNextCursor:before}),owner,undefined,first)
+ assert.equal(repeated.incomplete,true);assert.deepEqual(repeated.owned,[workbook]);assert.equal(repeated.businessCursor,before)
+})
