@@ -15,6 +15,17 @@ test('Day 1 budgets, stages and all localized protocol fields',()=>{
   assert.equal(p.fields.find(f=>f.id==='balance_review').progressStage,'balance')
  }
 })
+test('Day 1 rail uses field titles while the Director retains the authored questions',()=>{
+ for(const locale of ['ru','en','es']){
+  const scenario=clarityDayOneScenario(locale)
+  const {checkpoints}=coachCourseProtocolSchema('clarity_day_1',locale,{scenarioVersion:scenario.version})
+  for(const row of checkpoints){
+   assert.notEqual(row.label,row.question,row.id+' in '+locale)
+   assert.doesNotMatch(row.label,/[?¿]/)
+   assert.equal(row.question,scenario.fields.find(field=>field.id===row.id).question)
+  }
+ }
+})
 test('each approved active-time schedule preserves contact, integration and the 20-minute cap',()=>{
  const stages=['situation','balance','verification','needs','support','integration','reserve']
  const schedules={short:[2,6,1,5,3,2,1],normal:[3,6,1,4,3,2,1],long:[5,5,1,4,2,2,1]}
