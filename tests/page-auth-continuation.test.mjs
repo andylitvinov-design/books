@@ -4,7 +4,8 @@ import {safePageAuthReturnPath,pageAuthSuccessPath,rememberPageAuthAction,takePa
 import {coachSessionHref, PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
 import {introductoryCoachHref, goalCoachHref} from '../lib/coaching/coach-program-topics.mjs'
 import {clarityCoachHref} from '../lib/coaching/clarity-course.mjs'
-import {coachGreetingIntent} from '../lib/coach-course-session-progress.mjs'
+import {coachGreetingIntent,savedDraftForFreshCoachEntry} from '../lib/coach-course-session-progress.mjs'
+import {readFileSync} from 'node:fs'
 const now=1234567890000
 function browser(path){
  const store=new Map()
@@ -157,4 +158,25 @@ test('an explicit course, day, or saved run retains its exact address', () => {
     base + '&greetingProgram=clarity&greetingTopic=clarity_day_3',
   ]
   for (const href of addresses) assert.equal(introductoryCoachHref(href), href)
+})
+
+
+test('fresh ordinary entry and confirmation never hijack the new session with an old draft',()=>{
+ const owner='fixture',old={id:'old',courseSessionId:'introductory'},course={id:'course',courseSessionId:'goal_result'}
+ const resumeList={owner,items:[old,course]},canResume=()=>true
+ const pick=(intent,list=resumeList,eligible=canResume)=>savedDraftForFreshCoachEntry({intent,owner,resumeList:list,canResume:eligible})
+ const ordinary={kind:'free-method',courseSessionId:'introductory',courseRunId:null}
+ assert.equal(pick(ordinary),null)
+ assert.equal(pick(ordinary,{owner,items:[old]}),null)
+ assert.equal(pick({kind:'profile',courseSessionId:'introductory',courseRunId:null}),old)
+ const courseIntent={kind:'course',courseSessionId:'goal_result',courseRunId:null}
+ assert.equal(pick(courseIntent),course)
+ assert.equal(pick({...courseIntent,courseRunId:'bound'}),course)
+ assert.equal(pick(courseIntent,{owner:'other',items:[course]}),null)
+ assert.equal(pick(courseIntent,resumeList,()=>false),null)
+ assert.equal(pick(courseIntent,null),null)
+ const host=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ assert.match(host,/function offerFreshSession[\s\S]*?savedDraftForFreshCoachEntry\(\{intent,owner,resumeList,canResume:canResumeWithSelectedCoach\}\)/)
+ assert.match(host,/function confirmFreshSession[\s\S]*?savedDraftForFreshCoachEntry\(\{intent:prepared.intent,owner:prepared.owner,resumeList,canResume:canResumeWithSelectedCoach\}\)/)
+ assert.match(host,/onResumeSession=\{restorePrivateDraft\}/)
 })

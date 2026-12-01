@@ -4,7 +4,7 @@ import {clarityCourseId,clarityCourseDay,clarityReturnHref,clarityCoachHref,clar
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
-import {validBoundClarityStart} from '@/lib/coach-course-session-progress.mjs'
+import {validBoundClarityStart,savedDraftForFreshCoachEntry} from '@/lib/coach-course-session-progress.mjs'
 import {coachPrivateMemoryRecipient} from '@/lib/coaching/coach-staged-memory.mjs'
 import MyCoachContext from '@/components/app/my-coach-context'
 import AcquaintanceFreePilot from '@/components/app/my-coach-acquaintance-free-pilot'
@@ -3119,7 +3119,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(businessRunId&&(intent.kind!=='course'||id!==initialBusinessCourseId||resumeBusy||resumeError||
        resumeList?.owner!==owner||businessBinding?.runId!==businessRunId||businessBinding.courseSessionId!==id||
        resumeList.businessCompleted||!isMyCoachProtocolId(businessBinding.protocolId)))return false
-    const saved=resumeList?.owner===owner?resumeList.items.find(item=>item.courseSessionId===id&&canResumeWithSelectedCoach(item)):null
+    const saved=savedDraftForFreshCoachEntry({intent,owner,resumeList,canResume:canResumeWithSelectedCoach})
     if(saved){void restorePrivateDraft(saved);return false}
     const native=id===COACH_ACQUAINTANCE_ID
     if(businessBinding&&resumeList.items.length)return false
@@ -3161,7 +3161,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         setFreshRecovery(null)
       return
     }
-    const saved=resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
+    const saved=savedDraftForFreshCoachEntry({intent:prepared.intent,owner:prepared.owner,resumeList,canResume:canResumeWithSelectedCoach})
     if(saved){await restorePrivateDraft(saved);return}
     freshRecoveryAttempt.current=prepared
     setFreshRecovery({...prepared,status:'confirming'})
