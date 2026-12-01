@@ -725,3 +725,39 @@
     clip-path: inset(50%);
   }
 }
+
+/* 2026-12-01: taller first-fold portrait, unchanged six square coach tiles.
+   Reclaim only outer spacing; dynamic viewport follows Safari browser chrome.
+   Keep a clearance for the dock's raised center action and let short/translated
+   content grow naturally rather than clipping the rail or its controls. */
+@media (max-width: 540px) {
+  .landing:has(> .heroStage) {
+    --coach-header-budget: 54px;
+    --coach-dock-clearance: 24px;
+    min-height: calc(100svh - var(--coach-header-budget) - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - var(--coach-dock-clearance)) !important;
+    min-height: calc(100dvh - var(--coach-header-budget) - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - var(--coach-dock-clearance)) !important;
+  }
+  .landing:has(> .heroStage) .heroHeading {
+    padding-bottom: 2px !important;
+  }
+  .landing:has(> .heroStage) .programPanel {
+    margin-top: 3px;
+  }
+  .landing:has(> .heroStage) .coachRailHeading {
+    margin-block: 3px 2px;
+  }
+}
+@media (max-width: 540px) and (max-height: 620px) {
+  .landing:has(> .heroStage) {
+    --coach-header-budget: 48px;
+  }
+  .landing:has(> .heroStage) .heroHeading {
+    padding-bottom: 0 !important;
+  }
+  .landing:has(> .heroStage) .programPanel {
+    margin-top: 2px;
+  }
+  .landing:has(> .heroStage) .coachRailHeading {
+    margin-block: 0;
+  }
+}
