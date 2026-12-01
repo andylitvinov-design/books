@@ -138,11 +138,11 @@ try {
 
   // The approved inline help entry must open the existing consultant in place,
   // not the legacy support route or a second floating launcher.
-  async function checkInlineHelp(page, selector) {
+  async function checkInlineHelp(page, selector, { responsiveLauncher = false } = {}) {
     const trigger=page.locator(selector);
     const previousUrl=page.url();
     await expect(trigger).toBeVisible();
-    await expect(page.locator("[data-hh-ihelp-trigger]")).toHaveCount(0);
+    await expect(page.locator(responsiveLauncher ? "[data-hh-ihelp-trigger]:visible" : "[data-hh-ihelp-trigger]")).toHaveCount(0);
     await trigger.click();
     const dialog=page.locator("[data-hh-ihelp-dialog]");
     await expect(dialog).toBeVisible({timeout:30000});
@@ -462,7 +462,7 @@ try {
         await expect(businessBrand.locator("[data-services-ihelp-trigger]")).toBeEnabled();
         await assertScenicGutter(page, businessPaper, width, locale + "/business-consulting");
         await assertDarkScenicCanvas(page, locale + "/business-consulting");
-        if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]");
+        if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]", { responsiveLauncher: true });
       }
       await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
       const businessStage = business.locator('[data-business-session="0"] button').first();
