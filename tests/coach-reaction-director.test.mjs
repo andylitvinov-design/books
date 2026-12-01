@@ -848,6 +848,6 @@ test('public R2 upload is inert without an explicit fresh protected-production w
  assert.equal(productionPilotUploadAllowed(env,now),true)
  for(const changes of [{VERCEL:''},{VERCEL_ENV:'preview'},{VERCEL_GIT_COMMIT_REF:'other'},{HH_COACH_R2_UPLOAD_UNTIL:''},{HH_COACH_R2_UPLOAD_UNTIL:'invalid'},{HH_COACH_R2_UPLOAD_UNTIL:'2026-12-01T12:00:00Z'},{HH_COACH_R2_UPLOAD_UNTIL:'2026-12-02T12:00:01Z'}])assert.equal(productionPilotUploadAllowed({...env,...changes},now),false)
  assert.equal(productionPilotUploadAllowed({},now),false)
- const prepare=read('scripts/prepare-my-coach-natural-mp4.mjs')
+ const prepare=readFileSync(new URL('../scripts/prepare-my-coach-natural-mp4.mjs',import.meta.url),'utf8')
  assert.ok(prepare.includes("await runCoachVideoPilotUpload(['--production-build'])"))
 })
