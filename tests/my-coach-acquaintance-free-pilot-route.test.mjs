@@ -191,3 +191,28 @@ test('malformed daily balance cannot reach the browser as an authoritative clock
   assert.deepEqual(packets,[{type:'error',code:'ACQUAINTANCE_FREE_UNAVAILABLE'}])
  }
 })
+
+test('registered course smoke stays on the same staff-only synthetic endpoint and redacts the receipt',async()=>{
+  const courseSessionId='clarity_day_1'
+  const {handler,calls}=harness({courseSmokeAllowed:id=>id===courseSessionId,
+    runCourseSmoke:async(scope,opts)=>{
+      calls.push(scope)
+      await opts.reserveAttempt()
+      opts.onEvent({type:'clock',remainingMs:110000,dailyAllowance})
+      return {provider:'gemini_live_free',model:sampleReceipt.model,courseSessionId,scope:'synthetic_transport_only',closed:true,
+        turns:['first','second'].map(stageId=>({stageId,inputVerified:true,outputVerified:true,latencyMs:100,outputBytes:4800,handle:'sensitive'}))}
+    }})
+  const response=await handler(request({...selection,courseSessionId}))
+  assert.equal(response.status,200)
+  const raw=await response.text()
+  assert.doesNotMatch(raw,/sensitive|handle/)
+  const packets=raw.trim().split('\n').map(JSON.parse)
+  assert.equal(packets.at(-1).receipt.scope,'synthetic_transport_only')
+  assert.equal(packets.at(-1).receipt.courseSessionId,courseSessionId)
+  assert.deepEqual(calls,['session',{country:'CA',locale:'ru',personaId:'mira',courseSessionId},'attempt'])
+  for(const bad of [{...selection,courseSessionId:'unknown'},{...selection,courseSessionId,pcm:'private'},{...selection,courseSessionId,profile:{}},{...selection,courseSessionId,model:'paid'}]){
+    const rejected=await handler(request(bad))
+    assert.equal(rejected.status,400)
+  }
+  assert.equal(calls.length,3)
+})

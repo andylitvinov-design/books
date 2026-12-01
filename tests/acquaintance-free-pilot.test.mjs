@@ -189,3 +189,46 @@ test('a proof that expires after the reservation commits cannot construct an ups
  assert.equal(fixture.connections.length,0)
  assert.deepEqual(receipts,[{elapsedMs:0,observedEndMs:fixture.options.now()}])
 })
+
+import {COURSE_FREE_SMOKE_IDS,buildCourseFreeSmokeSetup,runCourseFreeSmoke} from '../lib/coaching/coach-course-free-smoke.mjs'
+
+test('course smoke uses registered scenarios and locked audio setup for all eight coaches and three languages',()=>{
+  assert.equal(COURSE_FREE_SMOKE_IDS.length,22)
+  for(const courseSessionId of COURSE_FREE_SMOKE_IDS)for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['en','ru','es']){
+    const {setup}=buildCourseFreeSmokeSetup({courseSessionId,personaId,locale,model:'gemini-3.1-flash-live-preview'})
+    assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
+    assert.ok(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)
+    assert.match(setup.systemInstruction.parts[0].text,/TRAINING ONLY/)
+  }
+})
+test('course smoke reuses the same verified project, PCM transport, allowance and actual close receipt',async()=>{
+  const events=[]
+  let count=0,closed=0,verified=0,reserved=0
+  const selection={country:'CA',locale:'en',personaId:'mira',courseSessionId:'clarity_day_1'}
+  const now=()=>100000
+  const options={env:{HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED:'true'},now,reserveAttempt:async()=>{},
+    verifyProject:async()=>{verified++;return {apiKey:'fake',model:'gemini-3.1-flash-live-preview'}},
+    reserveConnection:async({maxSeconds})=>{reserved++;return {expiresAtMs:now()+132000,admissionExpiresAtMs:now()+30000,reservedSeconds:maxSeconds,remainingSeconds:2700-maxSeconds,resetAt:'1970-01-02T00:00:00.000Z',timezone:'UTC'}},
+    settleConnection:async()=>{closed++;return true},
+    openSession:async({onClosed,onActive,deadlineAt})=>{
+      const finish=()=>onClosed({elapsedMs:1000,observedEndMs:now()+1000})
+      return {finish,close:finish,speak:async({pcm,onAudio})=>{
+        if(count===0)onActive({deadlineAt})
+        const sample=fixtures.en[['continuity','direction'][count++]]
+        assert.deepEqual(pcm,gunzipSync(Buffer.from(sample.pcmGzip,'base64')))
+        const audio={data:Buffer.alloc(4800,16).toString('base64'),mimeType:'audio/pcm;rate=24000'}
+        onAudio(audio)
+        return {audio,inputTranscript:sample.phrase,outputTranscript:'Fictional sample response.',latencyMs:100}
+      }}
+    },onEvent:e=>events.push(e)}
+  const result=await runCourseFreeSmoke(selection,options)
+  assert.equal(result.scope,'synthetic_transport_only')
+  assert.equal(result.closed,true)
+  assert.equal(result.courseSessionId,'clarity_day_1')
+  assert.equal(result.turns.length,2)
+  assert.deepEqual([verified,reserved,count,closed],[1,1,2,1])
+  for(const bad of [{...selection,profile:{}},{...selection,pcm:'x'},{...selection,courseSessionId:'unknown'}, {...selection,country:'FR'}])
+    await assert.rejects(runCourseFreeSmoke(bad,options),/ACQUAINTANCE_FREE_UNAVAILABLE/)
+  assert.deepEqual([verified,reserved,count,closed],[1,1,2,1])
+  assert.deepEqual(events.filter(e=>e.type==='clock').map(e=>e.dailyAllowance.active),[false,true])
+})
