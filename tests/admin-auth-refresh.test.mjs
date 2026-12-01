@@ -6,6 +6,7 @@ import ts from 'typescript'
 import { NextRequest, NextResponse } from 'next/server.js'
 import * as redirects from '../lib/canonical-redirect.js'
 import { personalVideoStorageCsp } from '../lib/app/personal-video-storage-csp.mjs'
+import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching/coach-video-sources.mjs'
 import * as publicHomeDocument from '../lib/public-home-document-request.mjs'
 
 function middlewareModule(refreshAdminAuth) {
@@ -15,6 +16,7 @@ function middlewareModule(refreshAdminAuth) {
     './lib/canonical-redirect': redirects,
     './lib/app/admin-auth-refresh': { refreshAdminAuth },
     './lib/app/personal-video-storage-csp.mjs': { personalVideoStorageCsp },
+    './lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin('', '') },
     // The public-only static router is inert on these protected auth paths.
     './lib/instant-home-policy.mjs': { instantHomeLocale: () => null },
     // Exercise the actual public-only CSS route gate, not a permissive stub.

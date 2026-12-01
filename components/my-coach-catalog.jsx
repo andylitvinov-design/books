@@ -407,7 +407,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
         {directoryMode !== 'human' && <>
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
-            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" allowMotion={motionRequestedId === selected.id} />
+            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" allowMotion={motionRequestedId === selected.id} pilotActivated={motionRequestedId === selected.id} />
           </div>
           <div className={heroStyles.stageGreeting}>
             <h2>{selectedName}</h2>

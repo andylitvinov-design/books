@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
 import {NextRequest,NextResponse} from 'next/server.js'
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
+import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
 import * as publicHomeDocument from '../lib/public-home-document-request.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
@@ -55,16 +56,17 @@ test('iPhone MP4 with an omitted MIME still needs the extension and actual MP4 s
 
 // Run the actual document middleware: an API can authorize a private upload
 // while the delivered browser CSP still blocks its upload or photo preview.
-function mediaMiddleware(env){
+function mediaMiddleware(env,{compiledDocuments=true}={}){
   const modules={
     'next/server':{NextResponse},
     './lib/canonical-redirect':{canonicalRedirectTarget:()=>null,privateMigrationBridge:()=>null},
     './lib/app/admin-auth-refresh':{refreshAdminAuth:async()=>[]},
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
+    './lib/coaching/coach-video-sources.mjs':{coachVideoPilotPath,configuredCoachVideoOrigin:()=>configuredCoachVideoOrigin(env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED||'',env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN||'')},
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
     './lib/public-home-document-request.mjs':publicHomeDocument,
   }
-  const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{...env,HH_HAVE_PUBLIC_HOME_DOCUMENTS:'1'}},
+  const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{...env,HH_HAVE_PUBLIC_HOME_DOCUMENTS:compiledDocuments?'1':'0'}},
     require(name){assert.ok(Object.hasOwn(modules,name),name);return modules[name]}}
   runInNewContext(ts.transpileModule(read('middleware.ts'),{compilerOptions:{
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
@@ -254,4 +256,22 @@ test('Supabase private save is host-independent but capped and consented',async(
   assert.match(server,/input\.consent!==true/)
   assert.match(list,/const actor=await auth\.verified\(\)/)
   assert.match(item,/const actor=await auth\.verified\(\)/)
+})
+
+
+test('enabled public coach CDN is media-only and cannot widen private document policy',async()=>{
+ const origin='https://media.example.com'
+ // This test exercises the live document CSP. Compiled public documents carry
+ // their build-generated hash policy; all private-isolation fixtures above keep
+ // the compiled-document flag enabled to prove they cannot enter that path.
+ const middleware=mediaMiddleware({NODE_ENV:'production',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED:'true',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN:origin},{compiledDocuments:false})
+ for(const path of ['/en/my-coach','/ru/my-coach/programs/anti-stress','/es/coaching/sessions']){
+  const csp=await browserPolicy(middleware,path)
+  assert.ok(csp['media-src'].includes(origin),path)
+  for(const directive of ['connect-src','img-src','frame-src','script-src'])assert.ok(!csp[directive].includes(origin),path+' '+directive)
+ }
+ for(const path of ['/en/app/videos','/ru/client','/admin/videos','/es/my-coach/real/someone','/en/about']){
+  const csp=await browserPolicy(middleware,path)
+  assert.ok(!Object.values(csp).flat().includes(origin),path)
+ }
 })

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { isNativePsiAlchemy } from "@/lib/native/client";
+import { coachVideoPilotPath, configuredCoachVideoOrigin } from "@/lib/coaching/coach-video-sources.mjs";
 
 declare global {
   interface Window {
@@ -35,6 +36,7 @@ function cspClassForPath(pathname: string) {
   if (privatePath(pathname)) return "private";
   if (/^\/(en|ru|es)\/academy\/reiki\/tantra-reiki(?:\/|$)/.test(pathname)) return "tantra-media";
   if (pathname.startsWith("/api/")) return "restricted";
+  if (coachVideoPilotPath(pathname) && configuredCoachVideoOrigin()) return "public-coach-r2";
   return "public-video";
 }
 

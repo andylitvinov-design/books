@@ -151,3 +151,17 @@ test('approved catalog uses a tall media card, no AI tagline or play icon, and a
  assert.doesNotMatch(rail, /persona\.role|<small>/)
  assert.match(css, /\.landing \.coachRail\s*\{[^}]*grid-auto-columns: max\(44px, calc\(\(100% - 20px\) \/ 6\)\)/)
 })
+
+
+test('mobile catalog gives spare dynamic viewport height to the hero without resizing the six coach tiles', () => {
+  const css = read('components/my-coach-mira-landing.module.css')
+  const motion = read('components/my-coach-motion-media.module.css')
+  const latest = css.slice(css.indexOf('/* 2026-12-01: taller first-fold portrait'))
+  assert.match(latest, /--coach-dock-clearance: 24px/)
+  assert.match(latest, /min-height: calc\(100dvh - var\(--coach-header-budget\) - var\(--hh-unified-nav-height/)
+  assert.match(latest, /\(min-height: 621px\) and \(max-height: 780px\)/)
+  assert.doesNotMatch(latest, /\.railPortrait|\.railCard|grid-auto-columns/)
+  assert.match(css, /grid-template-rows: auto minmax\(min-content, 1fr\) auto auto auto/)
+  assert.match(css, /\.landing \.railPortrait\s*\{[^}]*aspect-ratio: 1;/)
+  assert.match(motion, /data-coach-motion-context='hero'\] :is\(\.poster,\.video\)\{object-fit:cover/)
+})

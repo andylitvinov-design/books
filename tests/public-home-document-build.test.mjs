@@ -121,7 +121,7 @@ test('deferred stylesheet hints preserve exact href, precedence and original att
   }
 });
 
-function deferredFixture(globals = {}, posters = [], initialReadyState = 'loading') {
+function deferredFixture(globals = {}, posters = [], initialReadyState = 'loading', portraitOptions = {}) {
   const events = {}, frames = [], timers = new Map(), requests = [];
   let decoded, removed = false, count = 0;
   const links = [null, 'screen'].map(media => ({
@@ -136,7 +136,12 @@ function deferredFixture(globals = {}, posters = [], initialReadyState = 'loadin
     get() { return this.off ?? false; },
     set(v) { this.off = v; if (!v) requests.push(i); },
   }));
-  const portrait = {decode: () => new Promise(resolve => { decoded = resolve; })};
+  const portrait = {
+    complete: true, naturalWidth: 100, handlers: {}, ...portraitOptions,
+    addEventListener(type, listener) { this.handlers[type] = listener; },
+    removeEventListener(type, listener) { if (this.handlers[type] === listener) delete this.handlers[type]; },
+    decode: () => new Promise(resolve => { decoded = resolve; }),
+  };
   const document = {
     readyState: initialReadyState,
     adoptedStyleSheets: [],
@@ -158,7 +163,7 @@ function deferredFixture(globals = {}, posters = [], initialReadyState = 'loadin
     setTimeout: (f, ms) => { timers.set(++count, {f, ms}); return count; },
     clearTimeout: id => timers.delete(id),
   });
-  return {links, requests, frames, events, document, decode: () => decoded(),
+  return {links, requests, frames, events, document, portrait, decode: () => decoded(),
     removed: () => removed, tick(ms) {
       for (const [id, timer] of [...timers]) if (timer.ms === ms) {
         timers.delete(id); timer.f();
@@ -266,5 +271,79 @@ test('catalog images return to native loading on proximity, focus and stylesheet
     } else if (exit === 'focus') f.events.focusin();
     assert.equal(f.document.adoptedStyleSheets.length, 0, exit);
     assert.equal(observed.size, 0, exit);
+  }
+});
+
+test('the first eager portrait precedes secondary requests without waiting for or changing the full cascade', async () => {
+  for (const finish of ['load', 'error', 'cached', 'cached-error']) {
+    const f = deferredFixture({
+      CSS: {escape: value => value}, CSSStyleSheet: class { replaceSync(rule) { this.rule = rule; } },
+      matchMedia: query => ({matches: !query.includes('prefers-reduced-motion')}), location: {hash: ''}, scrollY: 0,
+      IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    }, [{getAttribute: () => 'alex'}], 'loading', {
+      complete: finish.startsWith('cached'), naturalWidth: finish === 'cached-error' ? 0 : 100,
+      src: '/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp',
+    });
+    const [directory, priority] = f.document.adoptedStyleSheets;
+    assert.ok(priority, 'The same supported first-screen admission installs the bounded secondary hint');
+    assert.match(priority.rule, /\[data-my-coach-rail\] \[data-persona="genie"\] > picture > img\[loading="lazy"\]\[src\$="\/genie-natural-opening-v2\.webp"\]\{display:none!important\}/);
+    assert.doesNotMatch(priority.rule, /\[data-my-coach-rail\] \[data-persona\]\[aria-hidden/);
+    assert.doesNotMatch(priority.rule, /\[data-my-coach-rail\] img\[/);
+    assert.match(priority.rule, /\[data-my-coach-hero\] > \[data-persona\]/);
+    assert.doesNotMatch(priority.rule, /data-coach-motion-context="hero".*display:none/);
+    f.document.readyState = 'interactive'; f.events.DOMContentLoaded();
+    if (!finish.startsWith('cached')) {
+      assert.equal(f.document.adoptedStyleSheets.includes(priority), true);
+      f.portrait.handlers[finish]();
+    }
+    assert.equal(priority.rule, '', 'Native fallback and rail images are restored on success or any error');
+    assert.equal(f.document.adoptedStyleSheets.length, 1);
+    assert.equal(f.document.adoptedStyleSheets[0], directory, 'Preserve the same original directory sheet');
+    assert.equal(f.portrait.handlers.load, undefined); assert.equal(f.portrait.handlers.error, undefined);
+    assert.equal(f.portrait.src, '/images/holistic-house/my-coach-motion/mira-natural-calm-v2.webp');
+    assert.equal(f.links[0].media, 'print', 'Portrait readiness cannot activate an incomplete cascade');
+    assert.equal(f.removed(), false);
+    f.links[0].fire('load'); f.links[1].fire('load'); await flush();
+    assert.equal(f.removed(), true, 'The original independent all-sheet handoff remains authoritative');
+  }
+});
+
+test('a stalled first portrait releases every secondary resource on intent, timeout or page departure', () => {
+  for (const finish of ['pointerdown', 'touchstart', 'focusin', 'keydown', 'scroll', 'beforeprint', 'pagehide', 'timeout']) {
+    const f = deferredFixture({
+      CSS: {escape: value => value}, CSSStyleSheet: class { replaceSync(rule) { this.rule = rule; } },
+      matchMedia: query => ({matches: !query.includes('prefers-reduced-motion')}), location: {hash: ''}, scrollY: 0,
+      IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    }, [{getAttribute: () => 'alex'}], 'loading', {complete: false});
+    const priority = f.document.adoptedStyleSheets[1];
+    f.document.readyState = 'interactive'; f.events.DOMContentLoaded();
+    if (finish === 'timeout') f.tick(2500); else f.events[finish]();
+    assert.equal(priority.rule, '', finish);
+    assert.equal(f.document.adoptedStyleSheets.includes(priority), false, finish);
+    assert.equal(f.portrait.handlers.load, undefined, finish);
+    assert.equal(f.portrait.handlers.error, undefined, finish);
+    // Late callbacks cannot bring back a temporary rule or request another asset.
+    f.events.DOMContentLoaded();
+    assert.equal(priority.rule, '', finish);
+    assert.deepEqual(f.requests, [], 'Keep each original link enabled and issued only once');
+  }
+});
+
+test('secondary loading stays native for deep links, restored scroll, wide screens and unsupported browsers', () => {
+  for (const mode of ['hash', 'scroll', 'wide', 'unsupported', 'reduced-motion']) {
+    const f = deferredFixture({
+      CSS: {escape: value => value}, CSSStyleSheet: class { replaceSync(rule) { this.rule = rule; } },
+      matchMedia: query => ({matches: query.includes('prefers-reduced-motion') ? mode === 'reduced-motion' : mode !== 'wide'}),
+      location: {hash: mode === 'hash' ? '#all-coaches' : ''}, scrollY: mode === 'scroll' ? 1 : 0,
+      IntersectionObserver: mode === 'unsupported' ? undefined : class { observe() {} unobserve() {} disconnect() {} },
+    }, [], 'loading', {complete: false});
+    assert.equal(f.document.adoptedStyleSheets.length, mode === 'reduced-motion' ? 1 : 0, mode);
+    if (mode === 'reduced-motion') {
+      assert.match(f.document.adoptedStyleSheets[0].rule, /data-my-coach-card/);
+      assert.doesNotMatch(f.document.adoptedStyleSheets[0].rule, /data-my-coach-rail/);
+    }
+    assert.equal(f.portrait.handlers.load, undefined, mode);
+    f.document.readyState = 'interactive'; f.events.DOMContentLoaded();
+    assert.equal(f.document.adoptedStyleSheets.length, mode === 'reduced-motion' ? 1 : 0, mode);
   }
 });

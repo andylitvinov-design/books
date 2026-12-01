@@ -26,3 +26,8 @@ await import('./prepare-coach-directory-posters.mjs')
 // Optional verified static reactions; no new generation or FFmpeg.
 const {prepareCoachV8}=await import('./prepare-coach-reaction-v8.mjs')
 await prepareCoachV8()
+
+// Owner-approved, expiring upload of two immutable public MP4s. The uploader
+// independently checks protected production context, approval and source hashes.
+const {runCoachVideoPilotUpload}=await import('./upload-coach-video-r2-pilot.mjs')
+await runCoachVideoPilotUpload(['--production-build'])

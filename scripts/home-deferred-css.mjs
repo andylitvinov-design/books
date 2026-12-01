@@ -59,10 +59,60 @@ function prepareCatalogPosters() {
   };
 }
 
+// Give the existing eager/high hero one short, bounded loading interval before
+// the measured large Samir rail image and redundant offscreen fallbacks share it.
+// All rail backgrounds and other rail tiles retain their native loading.
+// This alters no image URL, dimensions, crop, React node or final stylesheet.
+function prioritizeCatalogPortrait() {
+  if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const sheet = new CSSStyleSheet();
+  const events = ['beforeprint', 'focusin', 'pointerdown', 'keydown', 'touchstart', 'scroll', 'pagehide'];
+  let active = true, portrait, timeout;
+  function release() {
+    if (!active) return;
+    active = false;
+    clearTimeout(timeout);
+    portrait?.removeEventListener('load', release);
+    portrait?.removeEventListener('error', release);
+    removeEventListener('DOMContentLoaded', watch);
+    for (const type of events) removeEventListener(type, release, true);
+    // Clear first: even a browser refusing an adopted-list replacement must
+    // restore its original visible artwork and native lazy-loading behavior.
+    try { sheet.replaceSync(''); } catch {}
+    try { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(item => item !== sheet); } catch {}
+  }
+  function watch() {
+    if (!active) return;
+    try {
+      portrait = document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img');
+      if (!portrait) { release(); return; }
+      portrait.addEventListener('load', release, {once: true});
+      portrait.addEventListener('error', release, {once: true});
+      // Includes cached success and a failure predating the listeners.
+      if (portrait.complete) release();
+    } catch { release(); }
+  }
+  try {
+    const scope = '[data-my-coach-catalog][lang]';
+    sheet.replaceSync('@media screen and (max-width: 540px) and (max-height: 950px){' +
+      scope + ' [data-my-coach-hero] > [data-persona][aria-hidden="true"],' +
+      scope + ' [data-my-coach-card] > [data-persona][aria-hidden="true"]{background-image:none!important}' +
+      scope + ' [data-my-coach-rail] [data-persona="genie"] > picture > img[loading="lazy"][src$="/genie-natural-opening-v2.webp"]{display:none!important}}');
+    for (const type of events) addEventListener(type, release, {capture: true, passive: true});
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    timeout = setTimeout(release, 2500);
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', watch, {once: true});
+    else watch();
+  } catch { release(); }
+}
+
 // Serialized into the generated public document and authorized by its CSP hash.
-export function restoreHomeStyles(preparePosters) {
+export function restoreHomeStyles(preparePosters, prioritizePortrait) {
   let resumePosters;
   try { resumePosters = preparePosters?.(); } catch {}
+  // Reuse the same supported, unscrolled mobile-only entry admission. All other
+  // pages and browsers keep their native image behavior without a loading gate.
+  if (resumePosters) { try { prioritizePortrait?.(); } catch {} }
 
   let started = false;
   function start() {
@@ -116,4 +166,4 @@ export function restoreHomeStyles(preparePosters) {
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start, {once: true});
   else start();
 }
-export const restoreStyles = '(' + restoreHomeStyles.toString() + ')(' + prepareCatalogPosters.toString() + ');';
+export const restoreStyles = '(' + restoreHomeStyles.toString() + ')(' + prepareCatalogPosters.toString() + ',' + prioritizeCatalogPortrait.toString() + ');';
