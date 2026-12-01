@@ -2,6 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCoachDraftQueue} from '../lib/personal-coaching/protocol-draft-queue.mjs'
+import {coachDraftReceiptMatches} from '../lib/personal-coaching/protocol-draft.mjs'
+
+test('resume binds the inner protocol ID, course, author and exact private handoff revision before hydration',()=>{
+ const id='abcd1234-abcd-4321-8123-abcdef123456'
+ const item={id,revision:4,courseSessionId:'clarity_day_1',personaId:'mira'}
+ const draft={...item,protocol:{id:id.toUpperCase(),personaId:'mira'}}
+ assert.equal(coachDraftReceiptMatches(item,draft,'mira',false),true)
+ for(const mismatch of [{id:'other'},{revision:3},{revision:5},{courseSessionId:'introductory'},
+   {protocol:{...draft.protocol,id:'other'}},{protocol:{...draft.protocol,personaId:'max'}}])
+   assert.equal(coachDraftReceiptMatches(item,{...draft,...mismatch},'mira',false),false)
+ const handoff={...item,courseSessionId:'introductory',privateHandoff:true,activeCoachId:'mira'}
+ const moved={...draft,courseSessionId:handoff.courseSessionId,revision:5}
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'max',true),true)
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'max',false),false)
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'mira',true),false)
+})
 test('restored revision continues, never resets',async()=>{
  const calls=[];const queue=createCoachDraftQueue(async(revision,value)=>{calls.push(revision);return {id:value.protocol.id,revision,saved:true}},()=>{},8)
  queue.offer({courseSessionId:'introductory',protocol:{id:'test',turns:[{role:'user',content:'First'}]}})
@@ -222,7 +238,7 @@ test('explicit continuation after private restore freezes the active clock and k
  assert.ok(ui.includes('data-coach-resume-minutes'))
  assert.doesNotMatch(gate,/Начать заново|window\.confirm/)
  assert.ok(gate.includes('onResumeSession(entry.item)'))
- assert.ok(gate.indexOf("if(entry.kind!=='new')")<gate.indexOf('onStart?.(id,options)'))
+ assert.ok(gate.indexOf("if(entry.kind!=='new')")<gate.indexOf('onStart?.({kind,courseSessionId:id'))
  assert.ok(ui.includes('onResumeSession={restorePrivateDraft}'))
 })
 
@@ -255,7 +271,7 @@ test('a bound but unstarted course cannot inherit the legacy clock',()=>{
  assert.equal(result.clarityTime,undefined)
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.ok(ui.includes('(result.courseRunId||null)!==(item.courseRunId||null)'))
- assert.ok(ui.includes('restored.courseSessionId!==item.courseSessionId'))
+ assert.ok(ui.includes('!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff)'))
 })
 
 

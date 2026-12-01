@@ -78,6 +78,7 @@ test('revocation stops PCM and the hard deadline finalizes with no late turns',a
 test('a committed spoken stop closes the upstream and skips further coaching',async()=>{
  const f=fixture()
  f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
  f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:false}}})
  assert.equal(f.provider.readyState,1)
  f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:true},outputTranscription:{text:'Another question?'}}})
@@ -86,6 +87,18 @@ test('a committed spoken stop closes the upstream and skips further coaching',as
  assert.deepEqual(f.turns.map(({input,output})=>[input,output]),[['Please stop','']])
  assert.equal(f.client.sent.some(item=>item.serverContent?.outputTranscription),false)
  assert.equal(f.client.sent.at(-1).reason,'stopped')
+})
+
+test('native acquaintance keeps noise and wrong-language speech out of the private encounter',async t=>{
+ for(const mode of ['no mic','silence','wrong language']){
+  const f=fixture();t.after(()=>f.relay.close())
+  f.provider.receive({setupComplete:{}});await settle()
+  if(mode==='silence')f.client.receive(geminiLivePcmMessage(new Uint8Array(640)))
+  if(mode==='wrong language')f.client.receive(pcm)
+  f.provider.receive({serverContent:{inputTranscription:{text:'Eu não quero isso.',languageCode:'pt-BR',finished:true},turnComplete:true}})
+  await settle()
+  assert.deepEqual(f.turns,[])
+ }
 })
 
 test('reconnect supplies authorized recent encounter text only after setup and preserves the deadline',async t=>{
