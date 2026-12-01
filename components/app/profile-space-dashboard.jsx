@@ -434,3 +434,8 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     </Link>}
   </div>
 }
+
+// Public standalone Business entry: keep the embedded mode internal to this JS component.
+export function StandaloneBusinessProgram({locale = "en"}) {
+  return <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} embeddedSection="business" homeDiscovery={true} businessStandalone={true} />
+}
