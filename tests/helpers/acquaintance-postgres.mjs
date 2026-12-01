@@ -913,6 +913,65 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(saved.profile.find(x=>x.id==='preferred_name').value,'Violet')
     await revokeDuringVoiceReservation(owner, saved.encounter, unpaid)
   })
+  await t.test('verified Free editorial playback binds the first-party question and never opens a socket on stale input or billable credentials',async()=>{
+    const owner=actor()
+    owner.claims.session_id=randomUUID()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    await encounter.editMyCoachAcquaintanceProfile(config,owner,{action:'editProfile',field:'preferred_name',value:'Private Canary',
+      confirmed:true,profileRevision:0,operationId:randomUUID()})
+    const publicEnv={...unpaid,HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_ID:'synthetic-not-billed',
+      HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_NUMBER:'123456789'}
+    const project='projects/123456789'
+    let billed=false,providers=0
+    const access=[], renderedBefore=voicedLines.length
+    const options={env:publicEnv,country:'CA',reserveModelCall:async()=>{},getAccessToken:async()=>'fake-test-token',
+      fetcher:async url=>{
+        const u=new URL(url)
+        access.push(u.hostname)
+        if(u.hostname==='apikeys.googleapis.com')return Response.json({parent:project+'/locations/global',name:project+'/locations/global/keys/fixture'})
+        if(u.hostname==='cloudresourcemanager.googleapis.com')return Response.json({name:project,projectId:'synthetic-not-billed',state:'ACTIVE'})
+        assert.equal(u.hostname,'cloudbilling.googleapis.com')
+        return Response.json({projectId:'synthetic-not-billed',name:'projects/synthetic-not-billed/billingInfo',billingEnabled:billed})
+      },
+      connectGemini:(...args)=>{providers++;return voiceTransport.connectGemini(...args)},
+    }
+    const selected={action:'prepare-text',personaId:'mira',locale:'en',reuseProfile:true,policyVersion:gated.policy.version}
+    const prepare=reader=>encounter.prepareMyCoachAcquaintance(config,owner,selected,publicEnv,'CA',{text:true,getAccessToken:reader})
+    assert.equal((await prepare(null)).recovery.publicQuestionVoiceAvailable,false)
+    const {recovery}=await prepare(options.getAccessToken)
+    assert.equal(recovery.publicQuestionVoiceAvailable,true)
+    const started=await encounter.startMyCoachAcquaintanceText(config,owner,{...selected,action:'start-text',accepted:true,privateSave:true,
+      operationId:randomUUID(),recoveryProof:recovery.proof,recoveryMode:recovery.modes[0]},options)
+    assert.equal(started.publicQuestionVoiceAvailable,true)
+    assert.equal(started.encounter.transport,'first_party_text')
+    const state=started.encounter
+    const operation={action:'speak-question',operationId:randomUUID(),encounterId:state.id,
+      revision:state.revision,questionId:state.protocol.currentQuestion.questionId}
+    const say=(input=operation,transport=options)=>encounter.speakMyCoachAcquaintanceQuestion(config,owner,input,transport)
+    await assert.rejects(say({...operation,message:'private'}),{status:400})
+    await assert.rejects(say({...operation,revision:state.revision+1}),{status:409})
+    await assert.rejects(say({...operation,questionId:'another checkpoint'}),{status:409})
+    await assert.rejects(say(operation,{...options,country:'FR'}),{status:503})
+    await assert.rejects(say(operation,{...options,getAccessToken:null}),{status:503})
+    assert.equal(access.length,0)
+    billed=true
+    await assert.rejects(say({...operation,operationId:randomUUID()}),{status:503})
+    assert.equal(providers,0)
+    billed=false
+    const spoken=await say()
+    assert.deepEqual(access,Array(2).fill(['apikeys.googleapis.com','cloudresourcemanager.googleapis.com','cloudbilling.googleapis.com']).flat())
+    assert.equal(providers,1)
+    assert.equal(voicePcm.toString('base64'),spoken.audio.data)
+    assert.equal(spoken.provider,'gemini_live_free')
+    assert.equal(spoken.voiceMode,'public_prompts')
+    assert.equal(spoken.questionId,operation.questionId)
+    assert.equal(spoken.revision,state.revision)
+    assert.equal(voicedLines.length,renderedBefore+1)
+    assert.ok(voicedLines.at(-1).text.includes(acquaintanceQuestion(operation.questionId,'en',state.scenarioVersion).question))
+    assert.doesNotMatch(voicedLines.at(-1).text,/Private Canary/)
+    await assert.rejects(say(),{status:409})
+    assert.equal(providers,1)
+  })
   await t.test('declining private third-party inference preserves a first-party answer when private storage is authorized',async()=>{
     const owner=actor()
     await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])

@@ -5,7 +5,7 @@ import {consumeRate, consumeRateBatch} from '@/lib/app/database'
 import {practitionerEmailAllowed} from '@/lib/app/practitioner-access.js'
 import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live.js'
 import {acquaintanceFreePilotHandler, acquaintanceFreePilotAvailabilityHandler} from '@/lib/app/acquaintance-free-pilot-route.mjs'
-import {createGoogleFreeProjectReadToken} from '@/lib/coaching/gemini-free-project-read-token.mjs'
+import {googleFreeProjectReaderForRequest} from '@/lib/coaching/gemini-free-project-read-token.mjs'
 import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import {runAcquaintanceFreePilot} from '@/lib/coaching/acquaintance-free-pilot.mjs'
 
@@ -26,13 +26,7 @@ export const POST = acquaintanceFreePilotHandler({
   getConfig:getAppConfig, sameOrigin:requireSameOrigin, auth:createRequestAuth,
   owner:practitionerEmailAllowed, country:acquaintanceCountry,
   enabled,
-  token:request => process.env.VERCEL === '1' && createGoogleFreeProjectReadToken({
-    oidc:request.headers.get('x-vercel-oidc-token'),
-    wifProjectNumber:process.env.HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_WIF_PROJECT_NUMBER,
-    geminiProjectNumber:process.env.HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_NUMBER,
-    pool:process.env.HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_WIF_POOL,
-    provider:process.env.HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_WIF_PROVIDER,
-  }),
+  token:request => googleFreeProjectReaderForRequest(request),
   // The DB window starts on admission. Duplicate clicks, tabs and reloads
   // cannot open another synthetic session within its full server deadline.
   reserve:(config, actor) => consumeRate(config, {op:'my-coach-acquaintance-free-pilot',actor:actor.id}, 1, 180),

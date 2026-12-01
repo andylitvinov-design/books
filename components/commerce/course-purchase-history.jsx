@@ -15,6 +15,7 @@ export function CoursePurchaseHistory({locale='en',orders=[]}){
   {orders.filter(o=>o&&typeof o.id==='string'&&o.currency==='EUR'&&Number.isSafeInteger(o.totalMinor)&&o.totalMinor>0&&Object.hasOwn(t,o.status)&&Array.isArray(o.items)).map(o=><details key={o.id}>
    <summary><strong>{o.items.map(i=>courseOffer(i.id,lang)?.title||i.id).join(' · ')}</strong> · {formatServiceAmount(o.totalMinor,lang)} · {t[o.status]}</summary>
    <p>{t.order}: <code>{o.id}</code></p>
+   {o.status==='paid'&&o.items.some(item=>item.id==='coach-business')&&<Link href={'/'+lang+'/app/daybook/business?businessRunId='+encodeURIComponent(o.id)} prefetch={false}>{{en:'Open this Business course',ru:'Открыть это прохождение бизнес-курса',es:'Abrir esta edición del curso de negocios'}[lang]}</Link>}
    <Link href={'/'+lang+'/cart'} prefetch={false}>{t.open}<ArrowRight size={16} aria-hidden="true"/></Link>
   </details>)}
  </section>

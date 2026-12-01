@@ -1,0 +1,19 @@
+# Mira: three existing priority briefs
+
+These briefs implement the three source gaps named by the [owner's ERE2.0 specification](https://docs.google.com/document/d/1UdtJZrf0qPgXjMcc6ybQ5DlzRCvTQTCEAIhpuIUTUjo/edit): E01 hospitality, E04 loving acceptance and E07 light joy. They are **preparation only**. No generation has been ordered, no provider credit consumed, and no new take is considered accepted. Existing interest takes must not be relabeled to fill these gaps.
+
+## Shared camera and continuity contract
+
+Reuse Mira's approved primary identity, hair, clothing, room, light, focal framing and native1080×1512 geometry. Preserve the existing A0 reference and consider the actual MIR-02 frame120 A1 reference before inventing another endpoint. Do not mix an alternate camera, scale the face to disguise a mismatch, add speech, generate an audio track, reverse an existing performance, or make abrupt symmetrical head loops.
+
+A directed ENTRY and RETURN are separate physical motions, with reviewed start/end frames and hashes. A natural moving HOLD is optional only if a compatible existing take is available; a freeze fallback must be described honestly. Duration follows the performance, usually within the specified2–6s guidance per motion, with no compulsory speed-up. Any provider task still requires the owner's reference-frame/prompt and budget decision under the existing specification.
+
+| Brief | Acting description | Intensity and use | Directed structure and rejection conditions |
+| --- | --- | --- | --- |
+| **MIR-E01: warm hospitality** | Mira notices the person, gently opens her expression and offers a small welcoming smile. Soft eyes, relaxed shoulders and a natural minimal head acknowledgement. The invitation should feel calm and personal. | Proposed intensity2 in friend/coach; intensity1 in therapist only if a genuinely softer take exists. Use for an actual opening, not every reply or distress. | A0 → compatible A1; natural returnA1 → A0. Reject exaggerated nodding, constant grin, open-mouth pretend speech, camera/lighting jumps or a mechanically repeated entrance. |
+| **MIR-E04: loving acceptance** | An attentive receptive expression becomes warmer without celebrating. A small softening of gaze, gentle breathing and grounded stillness communicate that the person is understood. | Proposed intensity1; appropriate for understanding after a difficult disclosure or insight. This is neither pity nor a sad diagnosis. | Prefer shared A0/A1 if the physical poses fit; otherwise document why another approved anchor is necessary. Reject approving celebration during grief, patronizing expression, tear simulation or an unpaired exit. |
+| **MIR-E07: light joy** | A clear but restrained sincere smile grows from an accepted positive moment; eyes brighten and the expression settles gently. Preserve Mira's soft accepting character. | Proposed intensity2; a more expressive friend variant is a separate review decision. Select only after explicit unambiguous positive progress and joy, with an admitted individual take. | A0 → joyful but physically compatible A1 → A0. Reject high-energy cheerleading, laughter without source intent, tooth/eye deformation, surprise or broad joy in distress/boundary/safety contexts. |
+
+## Completion evidence
+
+Before runtime admission, retain the unchanged source and its provenance; verify native dimensions, full decode, zero audio, actual source/start/end hashes, character/camera fidelity, and the entire ENTRY/HOLD-if-present/RETURN sequence in the existing player. Record actual technical and artistic outcomes independently. Exact first/last frame equality alone is not smooth-motion acceptance. Add real signed-in Mira and physical Safari evidence through the existing private pilot, then use an immutable release and reversible rollout pointer. Reserve/unknown material stays outside runtime.

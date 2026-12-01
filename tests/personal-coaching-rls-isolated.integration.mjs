@@ -383,6 +383,81 @@ if(!isolated){
         // Account deletion cascades through the run, day bindings, result and source.
         await db.query('delete from app.accounts where id=$1',[B])
         for(const table of [goals,goalDays,goalResults,archive])assert.equal((await db.query('select * from '+table+' where account_id=$1',[B])).rowCount,0)
+
+        // #6009 reuses the existing isolated DB and actual signed-in reader.
+        // This source-only fixture contains no user content or remote DB URL.
+        await db.query(`
+          do $roles$ begin
+            if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+          end $roles$;
+          grant usage on schema app_private to service_role;
+          create table public.life_registry_fixture(
+            entry_id text primary key,topic text,tags text[],content_type text default 'aphorism',
+            origin text default 'holistic_editorial',attribution text default 'modern_editorial',
+            coach_enabled boolean default true,review_status text default 'curated',
+            text_ru text default 'Учебная мысль о заботе о себе и собственных силах.',
+            text_en text default 'A synthetic thought about taking care of your own energy.',
+            text_es text default 'Una reflexión sintética para cuidar tu propia energía.',
+            coach_question_ru text default 'Что сейчас поддержит вас?',
+            coach_question_en text default 'What supports you right now?',
+            coach_question_es text default '¿Qué te apoya ahora?',
+            source_title text,source_locator text,source_url text,
+            avoid_when text[] default ARRAY['crisis','acute_distress']
+          );
+          create view public.hh_coach_wisdom_catalog_v1 as select * from public.life_registry_fixture;
+          grant select on public.hh_coach_wisdom_catalog_v1 to hh_app_backend,service_role;
+          insert into public.life_registry_fixture(entry_id,topic,tags) values
+            ('mira.wisdom.0001','resources',ARRAY['character_wisdom','persona:mira','friend','therapy','coaching','life:wellbeing','goal:support']),
+            ('max.wisdom.0001','resources',ARRAY['character_wisdom','persona:max','friend','therapy','coaching','life:wellbeing','goal:action']),
+            ('shared-resources-example','resources',ARRAY['resources']);
+        `)
+        const {readCoachLifeWisdom,readCoachLifeBundle,withCoachLifeCheckpoint}=await import('../lib/app/coach-life-registry.js')
+        const input={locale:'en',message:'Give me a quote about resources.',turns:[]}
+        assert.equal(await readCoachLifeWisdom({...config},actorA,{...input,personaKey:'mira'}),null)
+        const lifeSql=await readFile(new URL('../supabase/migrations/20261201042500_coach_life_registry_v1.sql',import.meta.url),'utf8')
+        await db.query(lifeSql)
+        const lifeCount=async table=>Number((await db.query('select count(*) as n from app_private.'+table)).rows[0].n)
+        assert.equal(await lifeCount('hh_coach_life_registry'),94)
+        assert.equal(await lifeCount('hh_coach_persona_reactions'),128)
+        const countBefore=await lifeCount('hh_coach_wisdom_registry_links')
+        await db.query(lifeSql)
+        assert.equal(await lifeCount('hh_coach_wisdom_registry_links'),countBefore)
+        await assert.rejects(()=>db.query("update app_private.hh_coach_life_registry set stable_code='life:replaced' where id=101"),/immutable/i)
+        await assert.rejects(()=>db.query('delete from app_private.hh_coach_life_registry where id=101'),/retire/i)
+        await assert.rejects(()=>db.query('update app_private.hh_coach_life_registry set parent_id=424 where id=101'),/parent cycle/i)
+        await assert.rejects(()=>db.query("insert into app_private.hh_coach_wisdom_registry_links values('foreign-wisdom',101,1,'phrase_review','curated')"),/unregistered/i)
+        const lifeConfig={...config}
+        const own=await readCoachLifeWisdom(lifeConfig,actorA,{...input,personaKey:'mira'})
+        assert.ok(own)
+        assert.notEqual(own.entry_id,'max.wisdom.0001')
+        const noAccount=await readCoachLifeWisdom(lifeConfig,actorB,{...input,personaKey:'mira'})
+        assert.equal(noAccount,null)
+        for(const locale of ['ru','en','es']) {
+          const samples={ru:'Подбери афоризм про ресурсы.',en:'Give me a quote about resources.',es:'Dame una cita sobre recursos.'}
+          assert.ok(await readCoachLifeWisdom(lifeConfig,actorA,{locale,message:samples[locale],turns:[],personaKey:'mira'}))
+        }
+        const lifeBundle=await readCoachLifeBundle(lifeConfig,actorA,'mira',{locale:'en',message:'My wellbeing matters.',turns:[]})
+        assert.ok(lifeBundle?.empathy)
+        const checkpoint={openingProgress:{completed:true},guidance:'Use the same approved Director.'}
+        const enriched=await withCoachLifeCheckpoint(lifeConfig,actorA,checkpoint,{personaId:'mira',locale:'en',message:'My wellbeing matters.',turns:[]})
+        assert.ok(enriched.guidance.startsWith(checkpoint.guidance))
+        assert.ok(enriched.guidance.includes(lifeBundle.empathy))
+        assert.ok(enriched.guidance.length<=620)
+        const opening={openingProgress:{completed:false},guidance:'Required consent.'}
+        assert.equal(await withCoachLifeCheckpoint(lifeConfig,actorA,opening,{personaId:'mira',...input}),opening)
+        for(const message of ['I do not want advice.','I want to kill myself.','What is wellbeing?','Tell me a parable about resources.'])assert.equal(await readCoachLifeBundle(lifeConfig,actorA,'mira',{locale:'en',message,turns:[]}),null)
+        await db.query("update public.life_registry_fixture set coach_enabled=false where entry_id='mira.wisdom.0001'")
+        assert.equal((await as(A,c=>c.query("select * from app_private.hh_coach_wisdom_registry_links where wisdom_id='mira.wisdom.0001'"))).rowCount,0)
+        await db.query("update app_private.hh_coach_life_registry set active=false where id=101")
+        assert.equal((await as(A,c=>c.query('select * from app_private.hh_coach_life_registry where id=101'))).rowCount,0)
+        await assert.rejects(()=>as(A,c=>c.query('update app_private.hh_coach_life_registry set active=true where id=101')),/permission denied/i)
+        for(const table of ['hh_coach_life_registry','hh_coach_life_edges','hh_coach_persona_reactions','hh_coach_wisdom_registry_links','hh_coach_reaction_registry_links']) {
+          const target='app_private.'+table
+          const permissions=(await db.query("select has_table_privilege('anon',$1,'SELECT') as anon_read,has_table_privilege('authenticated',$1,'SELECT') as authenticated_read,has_table_privilege('hh_app_backend',$1,'INSERT') as app_write",[target])).rows[0]
+          assert.deepEqual(permissions,{anon_read:false,authenticated_read:false,app_write:false})
+        }
+        const {verifyCoachEmotionPostgres}=await import('./helpers/coach-emotion-postgres.mjs')
+        await verifyCoachEmotionPostgres({db,as,config,actor:actorA})
       }finally{await closeDatabase()}
     }finally{await db.end()}
   })

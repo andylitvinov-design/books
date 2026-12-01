@@ -471,6 +471,20 @@ test('Free Live emits only the public start cue when stale private input is supp
  assert.deepEqual(outputs,['complete'])
  assert.deepEqual(traffic,[{clientContent:{
    turns:[{role:'user',parts:[{text:'APP START'}]}],turnComplete:true}}])
+ const events=[]
+ const expressCue=runInNewContext(src+'\nsendInitialLiveCue',{
+  propsRef:{current:{liveContextAccess:'synthetic-private-grant',contextRevision:1}},
+  loadApprovedContext:()=>assert.fail('Express read private context'),
+  geminiLiveStartMessage:()=>assert.fail('Express invoked course opening'),
+  geminiLiveContinueMessage:()=>assert.fail('Express invoked course resume'),
+  geminiLiveTextMessage:text=>({text}),sendSocket:(_r,packet)=>{events.push(packet.text);return true},
+  phaseChange:()=>{},setTimeout:()=>1,
+ },{timeout:1000})
+ expressCue({ready:true,expressIntro:true,socket:{},contextVersion:1,continuing:true},{})
+ assert.equal(events.length,1)
+ assert.match(events[0],/APPLICATION EXPRESS START EVENT/)
+ assert.doesNotMatch(events[0],/synthetic-private-grant|APP START/)
+
 })
 
 test('Play emits one marked app cue but never fabricated visitor consent',()=>{

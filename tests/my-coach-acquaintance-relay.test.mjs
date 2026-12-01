@@ -63,6 +63,32 @@ test('one native connection forwards PCM and streams Google audio while persisti
  assert.deepEqual(f.ends,[])
 })
 
+test('native relay cannot turn a provider-only caption or silent PCM into client evidence',async t=>{
+ const f=fixture()
+ t.after(()=>f.relay.close())
+ f.provider.receive({setupComplete:{}});await settle()
+ for(const packet of [null,geminiLivePcmMessage(new Uint8Array(320)),pcm]){
+  if(packet)f.client.receive(packet)
+  if(packet===pcm)f.advance(10001)
+  f.provider.receive({serverContent:{inputTranscription:{text:'No rush.'},interimInputTranscription:{text:'No'},
+   outputTranscription:{text:'No rush.'},turnComplete:true}})
+  await settle()
+ }
+ assert.deepEqual(f.turns.map(({input,output})=>[input,output]),Array.from({length:3},()=>['','No rush.']))
+ assert.equal(f.client.sent.some(packet=>packet.serverContent?.inputTranscription||packet.serverContent?.interimInputTranscription),false)
+ f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:true},turnComplete:true}})
+ await settle()
+ assert.equal(f.provider.readyState,1)
+ assert.deepEqual(f.ends,[])
+ f.client.receive(pcm);await settle()
+ f.provider.receive({serverContent:{inputTranscription:{text:'I would like to continue.'},turnComplete:true}})
+ await settle()
+ assert.equal(f.turns.at(-1).input,'I would like to continue.')
+ f.provider.receive({serverContent:{inputTranscription:{text:'I would like to continue.'},turnComplete:true}})
+ await settle()
+ assert.equal(f.turns.filter(turn=>turn.input).length,1)
+})
+
 test('revocation stops PCM and the hard deadline finalizes with no late turns',async()=>{
  const revoked=fixture()
  revoked.provider.receive({setupComplete:{}});await settle()

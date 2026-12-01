@@ -60,7 +60,7 @@ function simulateGreetingReads(){
   const start=ui.indexOf('  useEffect(()=>{\n    let active=true\n    const controller=new AbortController()')
   const nextEffect=ui.indexOf('\n  useEffect(',start+12)
   const pending=[],timers=new Set(),states=[],ready=[],recoveryResets=[]
-  const owner={current:null}
+  const owner={current:null},emotionReleaseRef={current:{sessionId:'old-visit'}},visualResets=[]
   let cleanup
   runInNewContext(ui.slice(start,nextEffect),{
     AbortController,greetingIdentityAttempt:0,
@@ -69,7 +69,8 @@ function simulateGreetingReads(){
     clearTimeout:callback=>timers.delete(callback),
     turnsRef:{current:[]},protocolStartedRef:{current:null},protocolOwnerRef:owner,
     directRecovery:{current:{reset:()=>recoveryResets.push(owner.current)}},
-    namePreferenceVersion:{current:null},
+    namePreferenceVersion:{current:null},emotionReleaseRef,
+    setEmotionRelease:value=>visualResets.push(['release',value]),setEmotionDecision:value=>visualResets.push(['decision',value]),setEmotionSuspended:value=>visualResets.push(['suspended',value]),
     setGreetingIdentity:value=>states.push(value),
     setProtocolOwnerReady:value=>ready.push(value),
     appFetch:(path,body,method,{accountId,signal})=>new Promise((resolve,reject)=>{
@@ -77,7 +78,7 @@ function simulateGreetingReads(){
       pending.push({path,accountId,signal,resolve,reject})
     }),
   })
-  return {pending,timers,states,ready,owner,cleanup,recoveryResets}
+  return {pending,timers,states,ready,owner,cleanup,recoveryResets,emotionReleaseRef,visualResets}
 }
 
 const ownerId='10000000-0000-4000-8000-000000000001'
@@ -92,6 +93,8 @@ test('slow account verification and memory loading each get their own bounded ti
   state.pending[1].resolve({account:{id:ownerId}})
   await nextRead()
   assert.equal(state.pending[2].accountId,ownerId)
+  assert.equal(state.emotionReleaseRef.current,null)
+  assert.deepEqual(state.visualResets,[['release',null],['decision',null],['suspended',false]])
   ;[...state.timers][0]()
   await nextRead()
   assert.equal(state.pending.length,4)
