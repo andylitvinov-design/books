@@ -570,7 +570,7 @@ test('personalized greeting is local-only, never the generic public MP3 or cloud
 
 test('manual replay reads committed opening evidence before any cloud request',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- const start=ui.indexOf('function replayCoachReply(overrideText)')
+ const start=ui.indexOf('function replayCoachReply(')
  const end=ui.indexOf("void fetch('/api/app/my-coach/voice/synthesize'",start)
  assert.ok(start>=0&&end>start)
  const guard=ui.slice(start,end)
@@ -613,4 +613,23 @@ test('uncertain Russian wrong-script ASR keeps the next microphone in RU without
  assert.deepEqual(session.inputs,['Мне нужна поддержка'])
  assert.equal(session.ttsCalls,1)
  session.ref.current.stop()
+})
+
+
+test('unavailable course voice shows the authored replay only before a fresh reply and never mounts a duplex Play for text or restored sessions',()=>{
+ const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const declarations=ui.slice(ui.indexOf('  const courseVoiceUnavailable='),ui.indexOf('  const hearOpening='))
+ const project=new Function('selectedCourseId','clarityCourseDay','liveVoiceSelected','liveVoiceReady','acquaintanceEntry','restoredDraft','privateTextOnly','turns',
+   declarations+'\nreturn {courseVoiceUnavailable,canReplayCourseOpening}')
+ for(const restored of [false,true])for(const turns of [[],[{role:'user',content:'A synthetic reply'}]]){
+   const unavailable=project('clarity_day_1',()=>1,true,false,null,restored,false,turns)
+   assert.equal(unavailable.courseVoiceUnavailable,true)
+   assert.equal(unavailable.canReplayCourseOpening,!restored&&!turns.length)
+   const ready=project('clarity_day_1',()=>1,true,true,null,restored,false,turns)
+   assert.deepEqual(ready,{courseVoiceUnavailable:false,canReplayCourseOpening:false})
+ }
+ assert.match(ui,/:canReplayCourseOpening\?<div [^>]*data-coach-course-opening-replay/)
+ assert.match(ui,/:courseVoiceUnavailable\?<span data-coach-course-text-only>[\s\S]*?<\/span>:liveVoiceSelected\?<MyCoachGeminiLive/)
+ assert.match(ui,/:courseVoiceUnavailable\?courseVoiceOffline:restoredDraft&&liveVoiceSelected/)
+ assert.match(ui,/!replaying&&\(!liveVoiceSelected\|\|liveVoiceReady\)&&\(\(!introComplete/)
 })
