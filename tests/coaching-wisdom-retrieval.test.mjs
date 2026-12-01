@@ -73,6 +73,33 @@ test('one appropriate thought has a transparent label and one localized question
   assert.match(formatWisdomTurn(koan,'ru').reflection,/Современная притча из архива/);
 });
 
+
+test('character wisdom requires one matching catalogue persona and a valid versioned ID',()=>{
+  for(const [lang,acceptance,creativity] of [
+    ['en','Give me a quote about acceptance','Give me a quote about creativity'],
+    ['ru','Подбери афоризм про принятие себя','Подбери афоризм про творчество'],
+    ['es','Dame un aforismo sobre la aceptación','Dame un aforismo sobre la creatividad'],
+  ]){
+    assert.equal(intent(acceptance,lang)?.topic,'acceptance');
+    assert.equal(intent(creativity,lang)?.topic,'creativity');
+  }
+  const options={topic:'boundaries',locale:'en',preferredType:'aphorism',personaKey:'mira'};
+  const own=example({entry_id:'mira.wisdom.0001',tags:['character_wisdom','persona:mira']});
+  const shared=example();
+  const other=example({entry_id:'max.wisdom.0001',tags:['character_wisdom','persona:max']});
+  assert.equal(selectWisdomRow([other,shared,own],options),own);
+  assert.equal(formatWisdomTurn(own,'en').wisdomEntryId,own.entry_id);
+  assert.equal(selectWisdomRow([other,own,shared],{...options,personaKey:null}),shared);
+  for(const invalid of [
+    {...own,entry_id:'max.wisdom.0001'}, {...own,entry_id:'mira.wisdom.12'},
+    {...own,entry_id:'mira..wisdom.0001'}, {...own,entry_id:'mira.wisdom.0001/extra'},
+    {...own,tags:[]}, {...own,tags:['persona:mira']}, {...own,tags:['character_wisdom']},
+    {...own,tags:['character_wisdom','persona:mira','persona:max']},
+    {...own,entry_id:shared.entry_id}, {...shared,entry_id:'not.a.shared.id'},
+    {...shared,entry_id:'x'.repeat(112)},
+  ])assert.equal(selectWisdomRow([invalid,shared],options),shared);
+});
+
 test('all three first-party coaching routes use the same server-side catalogue',()=>{
   const brain=source('lib/app/coaching-brain.js');
   const api=source('app/api/app/[...path]/route.js');
@@ -81,13 +108,16 @@ test('all three first-party coaching routes use the same server-side catalogue',
   const client=source('components/my-coach-live-dialogue.jsx');
   assert.match(brain,/resolveWisdomRequest\(config,actor/);
   assert.match(brain,/if\(boundary\)return boundary[\s\S]*wisdomLookup/);
-  assert.match(api,/myCoachGenerativeTurn\(await readBody\(request,16384\)/);
+  assert.match(api,/const body=await readBody\(request,16384\)[\s\S]*?const prepared=prepareMethodTurn\(body\)\s+const result=await myCoachGenerativeTurn\(prepared\.body/);
+  assert.match(api,/myCoachGenerativeStreamTurn\(prepared\.body,[\s\S]*?reserveModelCall:reserveCoachingFreeCall,config,actor/);
+  assert.match(brain,/resolveWisdomRequest\(config,actor,input,\{personaId:persona\.personaId\}\)/);
+  assert.match(brain,/resolveWisdomRequest\(config,actor,input,\{personaId:parsed\.persona\.personaId\}\)/);
   assert.match(api,/reserveCoachingFreeCall,config,actor/);
   assert.match(messenger,/safety\.status==="clear" && !recentUnsafe[\s\S]*resolveWisdomRequest/);
   assert.match(server,/FROM public\.hh_coach_wisdom_catalog_v1/);
   assert.match(server,/topic=\$1/);
   assert.doesNotMatch(server,/NEXT_PUBLIC_|OPENROUTER_API_KEY|write.*client.*message/iu);
-  assert.match(client,/turn.mode==='wisdom'\?t.wisdom/);
+  assert.match(client,/turn\.role==='assistant'&&turn\.mode==='wisdom'&&\s*<span className=\{styles\.responseSource\}>[^<]*\{t\.wisdom\}<\/span>/);
 });
 
 
