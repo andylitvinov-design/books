@@ -22,6 +22,7 @@ const { appHousekeepingStatus, runAppHousekeeping } = maintenance
 import { getAppConfig } from '../lib/app/config.js'
 import { closeDatabase, transaction } from '../lib/app/database.js'
 import { A, B, SB, actor, setup, adminClient, rawAs } from './helpers/app-db-setup.mjs'
+import { verifyClarityGreetingReads } from './helpers/clarity-greeting-reads.mjs'
 import { verifySnapshotDimensionIdentity } from './helpers/snapshot-dimension-identity-db.mjs'
 import { getAssessmentDefinition } from '../lib/assessments/definitions.js'
 import { MONITORING_CATALOG } from '../data/assessments/catalog.js'
@@ -144,6 +145,7 @@ before(async () => {
   }
 })
 after(closeDatabase)
+test('authenticated Clarity greeting reads the migrated owner catalog while writes are disabled',t=>verifyClarityGreetingReads(t,config,a,b))
 test('coaching report storage enforces owner RLS, immutable versions and deletion tombstones',async()=>{
   const db=await adminClient()
   const reportId='30000000-0000-4000-8000-000000000001',sessionId='30000000-0000-4000-8000-000000000002'

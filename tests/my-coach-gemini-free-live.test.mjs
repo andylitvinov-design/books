@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import './coach-audio-profiles.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -13,7 +14,7 @@ import {GEMINI_LIVE_WEBSOCKET,GEMINI_LIVE_INPUT_RATE,GEMINI_LIVE_OUTPUT_RATE,
  geminiLiveSetupMessage,geminiLivePcmMessage,geminiLiveTextMessage,geminiLiveStartMessage,
  geminiLiveContextMessage,geminiLiveDirectorMessage,
  base64ToPcmFloats,bytesToBase64,readGeminiLiveServerMessage,
- appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
+ assembleGeminiInputCaption,appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
 import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,coachVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {coachLiveMemoryNote,coachLiveApprovedAxes} from '../lib/coaching/coach-live-memory-note.mjs'
 import {COACH_CONTEXT_TOPIC_KEYS} from '../lib/coaching/coach-staged-memory.mjs'
@@ -135,6 +136,16 @@ test('Director never confuses spoken model output with client-agreed stage progr
  assert.throws(()=>geminiFreeLiveCheckpoint({...checkpoint,message:''}))
  assert.throws(()=>geminiFreeLiveCheckpoint({...checkpoint,message:'Хочу разобраться',voiceConsent:false}))
 })
+test('token constraints and the actual Gemini input recognizer share the session locale',()=>{
+ for(const [locale,bcp47] of Object.entries({ru:'ru-RU',en:'en-US',es:'es-ES'})){
+  const input=normalizeGeminiFreeLiveStart({...start,locale})
+  const locked=geminiFreeLiveSetup(input)
+  const socket=geminiLiveSetupMessage(GEMINI_FREE_LIVE_MODEL,input.voiceName,locale).setup
+  assert.deepEqual(locked.inputAudioTranscription,{languageCodes:[bcp47]})
+  assert.deepEqual(socket.inputAudioTranscription,locked.inputAudioTranscription)
+  assert.equal(socket.generationConfig.speechConfig.languageCode,undefined)
+ }
+})
 test('direct constrained WebSocket and genuine 16 kHz little-endian audio frames',()=>{
  assert.match(GEMINI_LIVE_WEBSOCKET,/^wss:\/\/generativelanguage.googleapis.com\/ws\//)
  const ws=geminiLiveSocketUrl('auth_tokens/test-token')
@@ -223,7 +234,7 @@ test('discarded speaker frames cannot repopulate captions or create a completed 
   player:{playing:false,append:value=>{pcm.push(value);return true}}}
  const wrapper=runInNewContext(src+'\nhandleAudio',{
   readGeminiLiveServerMessage:frame=>frame,phaseChange:()=>{},deliverReviewedMemory:()=>{},
-  appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
+  suspectSpokenLanguage,assembleGeminiInputCaption,appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
   queueLivePart:(_r,value)=>{pcm.push(value);return 'queued'},
   finishAudibleTurn:state=>{
     if(!state.player.playing&&state.outputText){final.push(state.outputText);state.outputText=''}
@@ -936,6 +947,46 @@ test('Gemini Live has one compact Director-led coaching hierarchy and practical 
  assert.match(liveSource,/Never announce traffic-light colors/)
  assert.match(liveSource,/client-led topic change may require a fresh agreement/)
  assert.match(liveSource,/no model invocation, second fee, DB transcript/)
+})
+test('actual PCM capture blocks sideband until a reply after ordinary human speech',()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const gate=source.slice(source.indexOf('  function canSendSideband(r){'),source.indexOf('  function flushSideband(r){'))
+ const capture=source.slice(source.indexOf('  function capture(r,chunk){'),source.indexOf('  async function installCapture(r,onFrame){'))
+ const finish=source.slice(source.indexOf('  function finishAudibleTurn(r){'),source.indexOf('  function maybeReconnectOnGoAway(r){'))
+ let now=10000; const globals={Date:{now:()=>now},Float32Array,MAX_INPUT_CAPTION_DELAY_MS:5000,MAX_BUFFERED_SOCKET_BYTES:999999,geminiLiveAudioRms:()=>0.1,propsRef:{current:{}},sendSocket:()=>true,geminiLivePcmMessage:()=>({}),notify:()=>{},t:{},phaseChange:()=>{},maybeReconnectOnGoAway:()=>{},preserveUnconfirmedInput:()=>{},flushSideband:()=>{}}
+ const {canSendSideband,record,finishAudibleTurn}=runInNewContext(gate+capture+finish+'\n({canSendSideband,record:capture,finishAudibleTurn})',globals)
+ const detector={userActive:false,sample(){this.userActive=true;return 'active'}}
+ const r={claritySelection:false,acquaintance:false,ended:false,paused:false,ready:true,introSent:true,socket:{readyState:1,bufferedAmount:0},context:{currentTime:1,sampleRate:16000},player:{playing:false,reference:{recent:()=>false,residualLevel:()=>null},userMuted:false},speaking:false,bargeDetector:detector,resampler:{push:()=>new Int16Array([1,2])},pendingMic:[],postBarge:false,lastAssistantTurnFinished:true,modelTurnComplete:false,pendingAudio:[],inputText:'',interimInput:'',reconnectSoon:false,replyWatch:{touch:()=>{}}}
+ record(r,new Float32Array([0.2]));assert.equal(r.inputEvidence.sentAt,10000)
+ detector.userActive=false;now=10400
+ assert.equal(canSendSideband(r),false)
+ r.modelTurnComplete=true;r.hadAudio=false;r.outputText='';r.outputWithoutAudio=false;r.player.setVolume=()=>{};r.replyWatch.clear=()=>{}
+ finishAudibleTurn(r);assert.equal(canSendSideband(r),false,'empty old boundary cannot release pending human turn')
+ r.modelTurnComplete=true;r.hadAudio=true
+ finishAudibleTurn(r);assert.equal(canSendSideband(r),true)
+})
+
+test('typed turn marks pending only after successful socket send',()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const typed=source.slice(source.indexOf('  function sendText(text){'),source.indexOf('  useImperativeHandle(ref,',source.indexOf('  function sendText(text){')))
+ const r={ended:false,paused:false,ready:true,introSent:true,claritySelection:false,history:[],openingHistory:[],replyWatch:{touch:()=>{}},postBarge:false}
+ let succeeds=false
+ const send=runInNewContext(typed+'\nsendText',{runtime:{current:r},propsRef:{current:{}},coachExplicitRecall:()=>false,interrupt:()=>{},sendSocket:()=>succeeds,geminiLiveTextMessage:()=>({}),checkpoint:async()=>{},phaseChange:()=>{}})
+ assert.equal(send('hello'),false);assert.notEqual(r.humanTurnPending,true)
+ succeeds=true;assert.equal(send('hello'),true);assert.equal(r.humanTurnPending,true)
+})
+
+test('reconnect waits for pending human turn through an empty boundary and resumes after a completed reply',()=>{
+ const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ const finish=source.slice(source.indexOf('  function finishAudibleTurn(r){'),source.indexOf('  function maybeReconnectOnGoAway(r){'))
+ const reconnect=source.slice(source.indexOf('  function maybeReconnectOnGoAway(r){'),source.indexOf('  // The provider may keep the socket open',source.indexOf('  function maybeReconnectOnGoAway(r){')))
+ let closed=0
+ const {finishAudibleTurn,maybeReconnectOnGoAway}=runInNewContext(finish+reconnect+'\n({finishAudibleTurn,maybeReconnectOnGoAway})',{Date:{now:()=>10000},notify:()=>{},t:{reconnecting:''},phaseChange:()=>{},flushSideband:()=>{},scheduleReconnect:()=>{throw Error('unexpected schedule')},recoverStalledReply:()=>{throw Error('unexpected recovery')}})
+ const r={ended:false,paused:false,reconnectSoon:true,reconnects:0,resumeHandle:'synthetic',checkpointCurrent:true,lastAssistantTurnFinished:false,humanTurnPending:true,speaking:false,modelTurnComplete:true,player:{playing:false,setVolume:()=>{}},pendingAudio:[],inputText:'',interimInput:'',bargeDetector:{userActive:false},lastHumanAudioAt:9000,socket:{readyState:1,close:()=>{closed++}},hadAudio:false,outputText:'',outputWithoutAudio:false,replyWatch:{clear:()=>{}}}
+ finishAudibleTurn(r);assert.equal(closed,0);assert.equal(r.humanTurnPending,true)
+ maybeReconnectOnGoAway(r);assert.equal(closed,0)
+ r.modelTurnComplete=true;r.hadAudio=true
+ finishAudibleTurn(r);assert.equal(r.humanTurnPending,false);assert.equal(closed,1)
 })
 
 test('Clarity release controls the actual locked setup, spoken line, follow-up policy and fixed audio together', async()=>{

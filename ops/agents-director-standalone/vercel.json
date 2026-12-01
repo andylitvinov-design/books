@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "codex/**": false,
+      "chatgpt/**": false,
+      "codex/bootstrap-books": true,
+      "feat/business-daybook-eight-coach-scenarios-20261128": false
+    }
+  }
+}
