@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
+import { verifyMyCoachGreetingJourney } from './verify-my-coach-greeting-journey.mjs'
 import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.HH_PLAYWRIGHT_PACKAGE || 'playwright')
@@ -34,6 +35,10 @@ if (origin === live) {
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch()
 try {
+  if (mutation && origin !== live) {
+    await verifyMyCoachGreetingJourney(browser, origin, 'en')
+    await verifyMyCoachGreetingJourney(browser, origin, 'ru', {routeLocale:'en'})
+  }
   for (const locale of ['en', 'ru', 'es']) {
     for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000 }]) {
       const context = await browser.newContext({
