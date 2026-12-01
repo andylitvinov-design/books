@@ -81,6 +81,9 @@ import {
   setGuestCookie,
 } from '@/lib/app/guest-session'
 import { consumeRate,consumeRateBatch,transaction } from '@/lib/app/database'
+import {expressClaimStatus} from '@/lib/app/coach-express-claims'
+import {approvedExpressProvider} from '@/lib/app/coach-express-relay.js'
+import { PUBLIC_COACH_RAIL_IDS } from '@/lib/coaching/persona-registry.mjs'
 import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import { operationHash } from '@/lib/app/crypto'
 import { verifiedTelegramSubject } from '@/lib/app/telegram-business-identity.mjs'
@@ -1291,6 +1294,15 @@ async function handle(request, { params }) {
     // Gemini Live model, chosen fictional persona and allowed voice.
     // The browser never receives the permanent API key. The audio WebSocket
     // then goes straight to Google, avoiding a billable Vercel audio proxy.
+    if (joined === 'my-coach/express-token') {
+      if(method!=='GET')throw new AppError('MY_COACH_EXPRESS_RELAY_REQUIRED',409)
+      if(!approvedExpressProvider)throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
+      const personaId=new URL(request.url).searchParams.get('personaId')
+      if(!PUBLIC_COACH_RAIL_IDS.includes(personaId))throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)
+      const admin=practitionerEmailAllowed(actor)&&await repo.isPractitioner(actor)
+      const status=admin?'available':await expressClaimStatus(config,actor,personaId)
+      return json({available:status==='available',used:status==='used',busy:status==='busy'})
+    }
     if (joined === 'my-coach/live-token') {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
       const liveBody=await readBody(request,2048)
