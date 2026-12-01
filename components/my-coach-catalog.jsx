@@ -1,5 +1,5 @@
 'use client'
-import {goalCoachHref} from '@/lib/coaching/goal-coach-href.mjs'
+import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-coach-href.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-resume-scope.mjs'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -342,7 +342,8 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))
   const safeMethod=selectedMethod&&resolveCoachMethodId(selected.id,selectedMethod)||''
   const withCourse = href => goalCoachHref(clarityCoachHref(href,clarityDay,courseRunId),goalCourseId)
-  const startHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))
+  const selectedHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))
+  const startHref = introductoryCoachHref(selectedHref)
   const selectedName = localCoachText(selected.name, lang)
   const followupPreview = coachStagePrompt(selected.id, 'goal', lang, safeSettings)
   // Reuse the website's service-specific, privacy-filtered messenger handoff.
@@ -469,7 +470,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
         <div className={heroStyles.benefitTiles}>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>
           <a href="#all-coaches"><Sparkles size={27} aria-hidden="true" /><strong>{hw.hint}</strong></a>
-          <MyCoachExpressStart locale={lang} className="" href={startHref}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
+          <MyCoachExpressStart locale={lang} className="" href={selectedHref}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
       )}
       <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" data-my-coach-deferred aria-label={hw.browse}>
@@ -608,7 +609,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
                   <button type="button" className={styles.viewProfile} onClick={() => choose(persona.id)}
                     aria-expanded={isExpanded} aria-controls={'my-coach-profile-' + persona.id}>{d.showProfile}</button>
                   <MyCoachExpressStart locale={lang} className={styles.cardButton}
-                    href={withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id)))}>
+                    href={introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id))))}>
                     {d.startNow}<ArrowRight size={16} aria-hidden="true" /></MyCoachExpressStart>
                 </div>
               </div>

@@ -10,7 +10,7 @@ import styles from './my-coach-program-comparison.module.css'
 
 function ComparisonCard({program:p,lang,coach}){
  const paidOffer=coachCourseOffer(p.id,lang)
- return <article className={styles.card} data-coach-comparison-program={p.id}>
+ return <article className={styles.card} data-coach-comparison-program={p.id} data-program-type={p.id==='antistress'||p.id==='anti-stress'?'therapy':'coaching'}>
   <span className={styles.art} data-art={p.id} aria-hidden="true"/>
   <div className={styles.intro}>
    <Link href={coachCourseLaunchHref(lang,p.id,coach)} prefetch={false} className={styles.select} data-coach-comparison-launch={p.id}>

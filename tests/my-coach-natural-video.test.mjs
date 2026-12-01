@@ -149,7 +149,10 @@ test('public catalog has eager hero poster and does not mount motion before a co
  assert.match(catalog,/context="card" allowMotion=\{false\}/)
  assert.match(catalog,/setMotionRequestedId\(id\)/)
  assert.match(player,/const shouldPlay=allowMotion&&supported/)
- assert.match(player,/context==='hero'\?'eager'/)
+ const loading = player.match(/loading=\{([^}]+)\}/)?.[1]
+ assert.ok(loading)
+ const imageLoading = new Function('context', 'return (' + loading + ')')
+ assert.deepEqual(['hero', 'greeting', 'card', 'session'].map(imageLoading), ['eager', 'eager', 'lazy', 'lazy'])
  assert.match(player,/fetchPriority=\{context==='hero'/)
  // The actual session/presentation defaults remain untouched.
  assert.match(player,/presentationLoop=false,allowMotion=true/)

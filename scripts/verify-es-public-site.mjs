@@ -67,15 +67,17 @@ async function assertSpanishNavigation(page, path) {
     ...compact.map(item => item.href),
     '/es/shop', '/es/cart', '/es/install',
     ...more.map(item => item.href),
-    '/es/temple-insights', '/es/services', '/es/about',
+    '/es/holistic-support/mobile', '/es/temple-insights', '/es/my-coach',
+    '/es/services', '/es/masters', '/es/about',
   ];
   for (const required of [
     '/es', '/es/services/free-situation-review', '/es/academy',
-    '/es/personality-profiles', '/es/services/alchemy-of-soul',
+    '/en/app/portrait', '/es/services/alchemy-of-soul',
     '/es/pro', '/es/holistic-support', '/es/shop', '/es/cart',
     '/es/install', '/es/explore/energy', '/es/explore/love',
     '/es/explore/business', '/es/library', '/es/events',
-    '/es/temple-insights', '/es/services', '/es/about',
+    '/es/holistic-support/mobile', '/es/temple-insights', '/es/my-coach',
+    '/es/services', '/es/masters', '/es/about',
   ]) assert.ok(destinations.includes(required), 'Missing required Spanish public menu destination: ' + required);
   const menu = navigation.locator('details.site-main-menu');
   const trigger = menu.locator('summary');

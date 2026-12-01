@@ -63,14 +63,15 @@ test('canonical runtime contract and remaining privacy/language checks are retai
 // keyboard evidence. These fast tests validate its real source and JSX routing.
 const navigationSource = read('components/site-navigation.tsx')
 const treeNodes = tree => !tree || typeof tree !== 'object' ? [] : Array.isArray(tree) ? tree.flatMap(treeNodes) : [tree, ...treeNodes(tree.props.children)]
-const jsx = (type, props) => typeof type === 'function' ? type(props || {}) : { type, props: props || {} }
+const Fragment = Symbol('Fragment')
+const jsx = (type, props) => type === Fragment ? props.children : typeof type === 'function' ? type(props || {}) : { type, props: props || {} }
 function renderNavigation(path) {
   const locale = 'es'
   const modules = {
-    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment },
     'next/link': { default: props => jsx('a', props) },
     react: { useEffect() {}, useRef: () => ({ current: null }) },
-    'next/navigation': { usePathname: () => path },
+    './document-pathname': { useDocumentPathname: () => path },
     'lucide-react': { Menu: () => null, Sparkles: () => null, LayoutDashboard: () => null, ArrowRight: () => null },
     '@/components/commerce/cart-nav-link': { CartNavLink: () => null },
     '@/components/site-search': { SiteSearch: () => null },
@@ -78,7 +79,12 @@ function renderNavigation(path) {
     '@/lib/public-locales': { hasSpanishCounterpart: () => true, publicCounterpart: (_value, language) => language === 'en' ? '/' : '/' + language, savePublicLocale() {} },
     '@/lib/site-navigation-model': navigationModel,
     './compact-navigation-icons': { compactNavigationIcons: Object.fromEntries(navigationModel.compactNavigationIds.map(id => [id, () => null])) },
-    './home-personal-space': { HomePersonalSpaceNavEntry: () => jsx('button', { className:'site-cabinet-entry','data-nav-item':'cabinet', 'aria-label':'Mi espacio', 'aria-haspopup':'dialog','aria-controls':'home-personal-space-dialog' }) },
+    './home-personal-space': { HomePersonalSpaceNavEntry: ({ locale, href }) => {
+      assert.equal(locale, 'es')
+      assert.equal(href, '/en/app')
+      return jsx('button', { className:'site-cabinet-entry','data-nav-item':'cabinet', 'aria-label':'Mi espacio', 'aria-haspopup':'dialog','aria-controls':'home-personal-space-dialog' })
+    } },
+    './header-credit-profile': { HeaderCreditProfile: () => null },
     './use-navigation-locale': { useNavigationLocale: () => locale },
   }
   const compiled = ts.transpileModule(navigationSource, {
@@ -89,21 +95,37 @@ function renderNavigation(path) {
   runInNewContext(compiled, { exports, require(name) { assert.ok(Object.hasOwn(modules, name), 'Known navigation dependency: ' + name); return modules[name] } })
   return exports.SiteNavigation({ locale })
 }
-test('Spanish direction links and legacy catalogs remain discoverable in actual navigation JSX', () => {
+test('Spanish directions, courses, coaches and private handoff remain discoverable in actual navigation JSX', () => {
   const desired = ['/es/services/free-situation-review','/es/explore/energy','/es/explore/love','/es/explore/business','/es/about']
   const menuUrls = [
-    '/es/services/free-situation-review','/es','/es/explore/energy','/es/explore/love','/es/explore/business',
-    '/es/books','/es/pro','/es/shop','/es/cart','/es/library','/es/courses','/es/events',
-    '/es/services','/es/academy','/es/about',
+    '/es/services/free-situation-review',
+    '/es','/es/services/free-situation-review','/es/academy','/en/app/portrait',
+    '/es/services/alchemy-of-soul','/es/pro','/es/holistic-support',
+    '/es/shop','/es/cart','/es/install',
+    '/es/explore/energy','/es/explore/love','/es/explore/business','/es/library','/es/events',
+    '/es/holistic-support/mobile','/es/temple-insights','/es/my-coach',
+    '/es/services','/es/masters','/es/about',
   ]
+  const contractStart = source.indexOf("  const compact = getCompactNavigation('es');")
+  const contractEnd = source.indexOf("  const menu = navigation.locator(", contractStart)
+  assert.ok(contractStart > 0 && contractEnd > contractStart)
+  const expectedByBrowser = new Function('assert', 'getCompactNavigation', 'getSiteNavigation',
+    source.slice(contractStart, contractEnd) + '\nreturn destinations;')
+  assert.deepEqual(expectedByBrowser(assert, navigationModel.getCompactNavigation, navigationModel.getSiteNavigation), menuUrls)
+  assert.throws(() => expectedByBrowser(assert,
+    locale => navigationModel.getCompactNavigation(locale).filter(item => item.id !== 'courses'),
+    navigationModel.getSiteNavigation))
   for(const path of ['/es','/es/library','/es/services','/es/academy','/es/books','/es/about','/es/client']) {
     const tree = renderNavigation(path)
     const direct = Array.from(tree.props.children).flat(Infinity).filter(node =>
       node?.type === 'a' && node.props['data-nav-item'] !== 'shop')
-    assert.deepEqual(direct.map(node=>node.props.href), path === '/es' ? desired : [...desired,'/en/app'])
+    assert.deepEqual(direct.map(node=>node.props.href), desired)
     const cabinet = treeNodes(tree).filter(node => node.props.className === 'site-cabinet-entry')
     assert.equal(cabinet.length, 1, path + ': unique Cabinet or My Space control')
-    assert.equal(cabinet[0].type, path === '/es' ? 'button' : 'a')
+    assert.equal(cabinet[0].type, 'button')
+    assert.equal(cabinet[0].props['aria-haspopup'], 'dialog')
+    assert.equal(cabinet[0].props['aria-controls'], 'home-personal-space-dialog')
+    assert.equal(cabinet[0].props['aria-label'], 'Mi espacio')
     const menu = treeNodes(tree).find(node => node.type === 'details' && node.props.className === 'site-main-menu')
     assert.ok(menu, path + ': menu available')
     const links = treeNodes(menu).filter(node=>node.type==='a')
@@ -115,10 +137,18 @@ test('Spanish browser verifier matches actual My Space, public directions, acces
   assert.match(source, /aria-haspopup','dialog'/)
   assert.match(source, /toHaveAccessibleName\('Mi espacio'\)/)
   assert.match(source, /'\/es\/explore\/energy', '\/es\/explore\/love'/)
-  assert.match(source, /'\/es\/services', '\/es\/academy', '\/es\/about'/)
+  assert.match(source, /assert\.deepEqual\(compact\.map\(item => item\.id\)/)
+  assert.match(source, /assert\.deepEqual\(more\.map\(item => item\.id\)/)
+  for (const path of ['/es/academy','/en/app/portrait','/es/holistic-support/mobile','/es/my-coach','/es/masters']) {
+    assert.ok(source.includes("'" + path + "'"), 'Required menu destination is guarded: ' + path)
+  }
+  assert.match(source, /Missing required Spanish public menu destination/)
   assert.match(source, /await trigger.press\('Tab'\)/)
   assert.match(source, /await page.keyboard.press\('Escape'\)/)
-  assert.match(source, /const accountLink = page.locator\('\.site-navigation a\.site-cabinet-entry\[href="\/en\/app"\]'\)/)
+  assert.match(source, /const accountCabinet = page\.locator\('\.site-navigation \.site-cabinet-entry'\)/)
+  assert.match(source, /await click\(accountCabinet\)/)
+  assert.match(source, /accountDialog\.locator\('a\[data-space-link="profile"\]'\)/)
+  assert.match(source, /expect\(accountLink\)\.toHaveAttribute\('href', entry\.href\)/)
   assert.match(source, /await click\(accountLink\)/)
   assert.doesNotMatch(source, /four direct links plus eleven-entry Spanish menu/)
   assert.match(source, /await assertSpanishNavigation\(page, path\)/)
@@ -126,9 +156,12 @@ test('Spanish browser verifier matches actual My Space, public directions, acces
   assert.match(source, /assert\.deepEqual\(unselectedClientRequests,\[\]/)
   assert.match(source, /await context.close\(\)/)
 })
-test('Spanish Academy remains available without inventing an Academy bottom-bar slot', () => {
+test('Spanish Academy selects exactly the existing Courses bottom-bar slot', () => {
   assert.match(source, /getByRole\('heading', \{ level: 1, name: 'Cursos de IA gratuitos'/)
   assert.match(source, /await expect\(freeStart\)\.toHaveAttribute\('href', '\/es\/services\/free-situation-review'\)/)
-  assert.match(source, /mobile-bottom-navigation \[aria-current="page"\]'\)\)\.toHaveCount\(0\)/)
+  assert.match(source, /mobile-bottom-navigation \[data-nav-item="courses"\]\[aria-current="page"\]'\)\)\.toHaveCount\(1\)/)
+  assert.match(source, /mobile-bottom-navigation \[aria-current="page"\]'\)\)\.toHaveCount\(1\)/)
+  assert.equal(navigationModel.activeCompactNavigationId('/es/academy/free-ai-courses'), 'courses')
+  assert.deepEqual(navigationModel.getCompactNavigation('es').filter(item => item.id === 'courses').map(item => item.href), ['/es/academy'])
   assert.doesNotMatch(navigationSource, /getCompactNavigation\(activeLocale\)\.filter\(item => item\.id === 'academy'\)/)
 })
