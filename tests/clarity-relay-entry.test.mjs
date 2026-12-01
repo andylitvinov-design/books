@@ -107,6 +107,21 @@ test('existing Clarity S00 keeps the pinned protocol and requires a current hand
  receipt='subsequent-decision'
  await assert.rejects(clarityRelayRecoveryProof({...handoff,recoveryProof:recovery.recoveryProof},{...approved,verify:true}),invalid)
 })
+test('replacing a same-coach decision invalidates old Play and bounds a restarted opening to the prior visit',async()=>{
+ const runId=id(30),protocolId=id(31),connectionId=id(36),segmentId=id(35)
+ const run=createClarityRun({id:runId,ordinal:1,access:'free',protocolIds:[protocolId,id(32),id(33)],createdAt:0})
+ const active=advanceClarityRun(run,{type:'begin',courseRunId:runId,expectedRevision:0,day:1,protocolId,segmentId,connectionId,coachId:'mira',atMs:0,
+  consent:{kind:'explicit_client_session_consent',decision:'start',protocolId,connectionId,coachId:'mira',atMs:0,turnId:'consent:1'}})
+ const input={runId,day:1,personaId:'mira',dialogueRelease:active.dialogueRelease,confirmed:true}
+ let handoff={request:'continue',restartAfterVisitId:null}
+ const context={actor:{id:owner,claims:{session_id:'my-login'}},key:Buffer.alloc(32,6),now:1000000,readRun:()=>active,readHandoff:()=>handoff}
+ const original=await clarityRelayRecoveryProof(input,context)
+ handoff={request:'new-restart',restartAfterVisitId:segmentId}
+ await assert.rejects(clarityRelayRecoveryProof({...input,recoveryProof:original.recoveryProof},{...context,verify:true}),invalid)
+ const prepared=await clarityRelayRecoveryProof(input,context)
+ const verified=await clarityRelayRecoveryProof({...input,recoveryProof:prepared.recoveryProof},{...context,verify:true})
+ assert.equal(verified.restartOpening,true)
+})
 test('initial listener attaches synchronously; one accepted frame opens relay once without exposing token',async()=>{
  const x=fixture({open:async ({selection})=>{assert.equal(selection.protocolId,id(2));return {close:async()=>{}}}})
  x.client.emit('message',Buffer.from(frame()));await x.relay.settled()

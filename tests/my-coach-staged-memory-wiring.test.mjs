@@ -250,9 +250,8 @@ test('first text-model request receives reviewed server context only for the con
  assert.equal(await read('groq',{}),null)
  assert.equal(reads,2,'a concurrent revocation discards the loaded result')
  memoryEnabled=true;revokeOnRead=false
- const restoredDefault=await read('groq',{})
- assert.equal(restoredDefault.items.length,1)
- assert.equal(restoredDefault.items[0].text,'Confirmed acquaintance preference')
+ const expired=await read('groq',{})
+ assert.deepEqual(JSON.parse(JSON.stringify(expired.items)),[{kind:'preferences',sourceKind:'client_preference',text:'Confirmed acquaintance preference'}])
  assert.equal(reads,2,'re-enabling memory does not revive an old sharing ticket')
  const nextToken=issueCoachMemoryTicket({accountId:actor.id,provider:'groq',secret,
    priorSessions:true,entry:true,consentRevision:revision,topicKey:'personal_growth',contextSessionToken:'approved-session'})
@@ -261,10 +260,23 @@ test('first text-model request receives reviewed server context only for the con
  const payload=withCoachContext([{role:'user',content:'Продолжим'}],approved)
  assert.match(payload.at(-2).content,/Approved growth scale/)
  assert.match(payload.at(-2).content,/Approved cedar excerpt/)
- const wrongTopic=await make({encryptionKey:secret},actor,{...sourceBody,memoryEntryTopic:'relationships'})('groq',{})
- assert.equal(wrongTopic.items.length,1)
- assert.equal(wrongTopic.items[0].text,'Confirmed acquaintance preference')
+ const mismatched=await make({encryptionKey:secret},actor,{...sourceBody,memoryEntryTopic:'relationships'})('groq',{})
+ assert.deepEqual(JSON.parse(JSON.stringify(mismatched.items)),[{kind:'preferences',sourceKind:'client_preference',text:'Confirmed acquaintance preference'}])
 
+})
+
+test('model packets treat a staged checkbox as a request and require a separate current ledger check',()=>{
+  const content=service()
+  assert.match(content,/await readApprovedCoachReviewedFields\(config,actor,/)
+  assert.doesNotMatch(content,/supplemental\.push\(\.\.\.coachReviewedFieldContext\(/)
+  assert.match(content,/provider==='groq'/)
+  assert.match(content,/input\?\.voiceTurn!==true/)
+})
+
+test('reviewed-field expiry cannot downgrade a prior personal context request to account-wide',()=>{
+  assert.match(ui(),/contextSessionToken=\{contextSession\?\.token\}/)
+  assert.match(ui(),/reviewedSessionActive=\{Boolean\(contextSession&&!contextSession\.expired\)\}/)
+  assert.match(control(),/reviewedSessionActive&&contextSessionToken/)
 })
 
 test('default first-turn coach context includes the confirmed profile without a separate sharing token',async()=>{

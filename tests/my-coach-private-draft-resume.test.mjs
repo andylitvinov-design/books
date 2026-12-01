@@ -30,7 +30,7 @@ test('reviewed draft retains selected course and finalized tombstone cannot recr
  const writer=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
  assert.ok(archive.includes('courseSessionId:item.courseSessionId'))
  assert.ok(server.includes('protocol.courseSessionId!==old.courseSessionId'))
- assert.ok(writer.includes('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision)'))
+ assert.ok(writer.includes('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision,readBindings)'))
  assert.ok(server.includes('coachDraftReviewDecision(row,revision,Boolean(existing))'))
  assert.ok(server.includes("if(decision==='conflict')throw conflict()"))
  assert.match(writer,/if\(draft\?\.state==='finalized'&&!existing\)throw new AppError\('MY_COACH_PROTOCOL_CONFLICT',409\)/)

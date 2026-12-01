@@ -216,11 +216,11 @@ const prettyAnswer=(value,item,lang,missing)=>{
 }
 const recoveryCopy={
   en:{title:'Resume your private session',saved:'Saved answers',pending:'Next',restart:'Restart session',
-    archive:'Restart saves your previous session in your private history.',fresh:'This session starts with your selected topic.',review:'Review the saved context for this session.'},
+    earlier:'Earlier discussion',archive:'You will restart this discussion in the same session. Your earlier answers stay in its private history.',fresh:'This session starts with your selected topic.',review:'Review the saved context for this session.'},
   ru:{title:'Восстановите личную сессию',saved:'Сохранённые ответы',pending:'Следом',restart:'Начать заново',
-    archive:'При перезапуске предыдущая сессия сохранится в личной истории.',fresh:'Сессия начнётся с выбранной темы.',review:'Проверьте сохранённый контекст для этой сессии.'},
+    earlier:'Предыдущее обсуждение',archive:'Вы начнёте обсуждение заново в той же сессии. Предыдущие ответы сохранятся в её личной истории.',fresh:'Сессия начнётся с выбранной темы.',review:'Проверьте сохранённый контекст для этой сессии.'},
   es:{title:'Retoma tu sesión privada',saved:'Respuestas guardadas',pending:'Siguiente',restart:'Reiniciar sesión',
-    archive:'Al reiniciar, tu sesión anterior quedará en tu historial privado.',fresh:'La sesión empieza con el tema elegido.',review:'Revisa el contexto guardado para esta sesión.'},
+    earlier:'Conversación anterior',archive:'Volverás a empezar en la misma sesión. Tus respuestas anteriores se guardan en su historial privado.',fresh:'La sesión empieza con el tema elegido.',review:'Revisa el contexto guardado para esta sesión.'},
 }
 
 export default function PersonalCoaching({locale='en',accountId}){
@@ -243,7 +243,9 @@ export default function PersonalCoaching({locale='en',accountId}){
   useCoachingVisualViewport(viewportRef)
   const pendingTurn=useRef(null)
   const course=state?.course,session=course?.current,langCopy=extraCopy[lang]
-  useEffect(()=>{setConflictingPlan(undefined)},[session?.id])
+  const traversalKey=session?.id?session.id+'/'+(session.traversalRevision??1):null
+  const history=[...(session?.previousTraversals??[]),...(course?.history??[]).flatMap(old=>[old,...(old.previousTraversals??[])])]
+  useEffect(()=>{setConflictingPlan(undefined)},[traversalKey])
   useEffect(()=>{
     if(!recoveryGrant)return
     const timer=setTimeout(()=>setRecoveryGrant(null),119*60_000)
@@ -256,7 +258,7 @@ export default function PersonalCoaching({locale='en',accountId}){
   const activeQuestions=questionsFor(course,catalog)
   const question=activeQuestions[index]||activeQuestions[0]
   const recovery=state?.recovery
-  const recoveryProof=recoveryGrant?.accountId===accountId&&recoveryGrant?.sessionId===session?.id&&session?.status==='active'
+  const recoveryProof=recoveryGrant?.accountId===accountId&&recoveryGrant?.sessionId===session?.id&&recoveryGrant?.epoch===(session?.recoveryEpoch??null)&&session?.status==='active'
     ?recoveryGrant.proof:null
   const needsRecovery=['active','paused'].includes(session?.status)&&!recoveryProof
   const recoveryPendingId=recovery?.preview?.pendingQuestionId
@@ -377,11 +379,11 @@ export default function PersonalCoaching({locale='en',accountId}){
   useEffect(()=>{
     setVisualCoachId(null)
     setCoachSpeech({phase:'idle',beat:0})
-  },[session?.id])
+  },[traversalKey])
   useEffect(()=>{
     if(loading||(!entry&&!session)||finished&&!entry)return
     titleRef.current?.focus({preventScroll:true})
-  },[index,loading,session?.id,finished,pendingFollowup,entry?.step])
+  },[index,loading,traversalKey,finished,pendingFollowup,entry?.step])
   useEffect(()=>{
     // Main answer AND optional dictated follow-up must survive accidental reloads.
     if(!dirty&&!((pendingFollowup&&reflectionDraft.trim().length>0)))return
@@ -399,7 +401,7 @@ export default function PersonalCoaching({locale='en',accountId}){
       const value=await appFetch('personal-coaching',{action,revision,...fields,...(turnId?{turnId}:{})},'POST',{
         accountId,coachRecovery:choosing?{challenge:recovery?.challenge}:{proof:recoveryProof},
       })
-      if(value.recoveryProof)setRecoveryGrant({accountId,sessionId:value.course.current.id,proof:value.recoveryProof})
+      if(value.recoveryProof)setRecoveryGrant({accountId,sessionId:value.course.current.id,epoch:value.course.current.recoveryEpoch??null,proof:value.recoveryProof})
       else if(value.course?.current?.status!=='active')setRecoveryGrant(null)
       if(turnId)pendingTurn.current=null
       setState(value)
@@ -621,7 +623,7 @@ export default function PersonalCoaching({locale='en',accountId}){
         <Link href={root+'/course?view=courses'} className={styles.close} onClick={exit} aria-label={t.close} title={t.close}><X size={21}/></Link>
         <span className={styles.brand}>HOLISTIC HOUSE</span>
         {!loading&&!entry&&!newSelection&&session?.status==='active'&&recoveryProof&&accountId&&
-          <CoachingBrainPanel key={session.id} locale={lang} accountId={accountId}
+          <CoachingBrainPanel key={traversalKey} locale={lang} accountId={accountId}
             sessionId={session.id} recoveryProof={recoveryProof} onConfirmDecision={async actionText=>
               Boolean(await command('brain-decision',{sessionId:session.id,actionText}))}/>}
         <span className={styles.private}><LockKeyhole size={14}/>{lang==='ru'?'Личное':'Private'}</span>
@@ -712,7 +714,7 @@ export default function PersonalCoaching({locale='en',accountId}){
                 <p><em>{followupCopy[lang].answer}:</em> {session.reflections[item.id].text}</p>}
             </div>)}
           </div>
-          <CoachingActionPlan key={session.id} locale={lang} privateSave lowConfidenceGuidance={isOverload} growPilot={isOverload}
+          <CoachingActionPlan key={traversalKey} locale={lang} privateSave lowConfidenceGuidance={isOverload} growPilot={isOverload}
             initial={session.actionPlan||{...draftCoachingActionPlan(activeQuestions,session.answers,session.clientQuestion||'',lang),
               ...(session.brainDecision?.confirmedAt?{actionText:session.brainDecision.actionText}:{})}}
             disabled={busy} onSave={async fields=>{
@@ -764,10 +766,10 @@ export default function PersonalCoaching({locale='en',accountId}){
           <CoachingReportPreview accountId={accountId} sessionId={session.id} revision={state.revision} locale={lang}/>
           <button type="button" className={styles.primary} data-coaching-download-pdf disabled={busy} onClick={()=>downloadReport(session)}><Download size={18}/>{t.pdf}</button>
           <p className={styles.privacyNote}>{t.share}</p>
-          {course.history?.length>0&&<details className={styles.history}>
-            <summary>{t.history} ({course.history.length})</summary>
-            {course.history.map(old=><article key={old.id}>
-              <strong>{t.historyItem} · {coachingReportDate(old.completedAt||old.startedAt,lang)}</strong>
+          {history.length>0&&<details className={styles.history}>
+            <summary>{t.history} ({history.length})</summary>
+            {history.map(old=><article key={old.id+'/'+(old.traversalRevision??1)}>
+              <strong>{old.endedAt?recoveryText.earlier:t.historyItem} · {coachingReportDate(old.completedAt||old.endedAt||old.startedAt,lang)}</strong>
               {questionsFor({current:old},catalog).map(item=><p key={item.id}>
                 <b>{translated(item.prompt||item.question,lang)}</b> {prettyAnswer(old.answers[item.id],item,lang,t.noAnswer)}
               </p>)}
@@ -867,7 +869,7 @@ export default function PersonalCoaching({locale='en',accountId}){
             <span className={styles.eyebrow}>{t.title}</span>
             <strong>{t.question} {index+1} {t.of} {activeQuestions.length}</strong>
             {process.env.NEXT_PUBLIC_HH_COACHING_LIVE_VOICE_UI==='true'&&
-              <CoachingLiveVoice key={session?.id} locale={lang} sessionId={session?.id} accountId={accountId} recoveryProof={recoveryProof}
+              <CoachingLiveVoice key={traversalKey} locale={lang} sessionId={session?.id} accountId={accountId} recoveryProof={recoveryProof}
                 disabled={busy||dictating}/>}
           </div>
           <div className={styles.progressTrack} role="progressbar" aria-label={t.question} aria-valuemin={0} aria-valuemax={activeQuestions.length} aria-valuenow={index+1}>

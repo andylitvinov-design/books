@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {beginPrivateCoachSalutation} from '../lib/coaching/coach-private-greeting.mjs'
+import {beginPrivateCoachSalutation,privateCoachRecoveryText} from '../lib/coaching/coach-private-greeting.mjs'
 import {coachOpeningProgress,coachSessionOpeningLine,coachSessionNameSalutation,COACH_OPENING_PUBLIC_IDS,coachExplicitNameCorrection,coachNameCorrectionDecision} from '../lib/coaching/coach-opening-protocol.mjs'
 import {coachSessionStateView} from '../lib/coaching/coach-session-state-view.mjs'
 import {coachConfirmedEvidence} from '../lib/coaching/director-evidence.mjs'
@@ -141,6 +141,31 @@ test('S00 speaks the approved recovery facts, stopping point and decision in sch
   assert.notEqual(continueOnly.decision,decision)
   assert.ok(continueOnly.speech.includes('Exact pending question?'))
  }
+})
+
+test('the first-party handoff recap uses the previous coach, device calendar, confirmed evidence and server remainder',()=>{
+ for(const [locale,salutation,minutes] of [['en','Hello, Anna.','minutes'],['ru','Здравствуйте, Анна.','минут'],['es','Hola, Ana.','minutos']]){
+  const previousMeetingAt='2026-11-29T02:15:00.000Z'
+  const recap=privateCoachRecoveryText({locale,salutation,previousMeetingAt,previousCoachName:'Mira',
+   elapsedSeconds:420,remainingSeconds:780,pendingQuestion:'Priority?',facts:['one','two','three','four']})
+  const expectedDate=new Intl.DateTimeFormat(locale,{dateStyle:'long'}).format(new Date(previousMeetingAt))
+  assert.ok(recap.context.includes(expectedDate))
+  assert.ok(recap.context.startsWith(salutation))
+  assert.ok(recap.context.includes('Mira'))
+  assert.ok(recap.time.includes('7 '+minutes))
+  assert.ok(recap.time.includes('13 '+minutes))
+  assert.deepEqual(recap.confirmed,['one','two','three'])
+  assert.ok(!recap.speech.includes('four'))
+  assert.ok(recap.speech.indexOf('Priority?')<recap.speech.indexOf(recap.time))
+  assert.ok(recap.speech.includes(recap.review))
+  assert.equal(privateCoachRecoveryText({locale,elapsedSeconds:420,remainingSeconds:null}).time.includes('13'),false)
+ }
+ const unknown=privateCoachRecoveryText({previousMeetingAt:'yesterday',updatedAt:'2026-11-29T10:00:00Z',elapsedSeconds:null,remainingSeconds:null})
+ assert.equal(unknown.context,'')
+ assert.equal(unknown.time,'')
+ assert.equal(unknown.review,'')
+ assert.match(privateCoachRecoveryText({elapsedSeconds:1200,remainingSeconds:0}).time,/0 seconds/u)
+ assert.match(privateCoachRecoveryText({elapsedSeconds:425}).time,/recorded duration: 7 minutes 5 seconds/u)
 })
 
 test('S00 accepts only an explicit available command in the current language',async()=>{

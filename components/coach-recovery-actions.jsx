@@ -5,32 +5,34 @@ import {beginPrivateCoachRecallSpeech,coachRecoveryCommand,createLocalCoachRecog
 
 const labels={
   en:{
-    listen:'Listen to the recap',stop:'Stop recap',unavailable:'A local voice is unavailable. You can read the recap above.',
+    listen:'Listen with the device voice',stop:'Stop recap',unavailable:'A local voice is unavailable. You can read the recap above.',
     command:'Use a command',entry:'Recovery command',submit:'Confirm command',mic:'Say command on this device',
     listening:'Listening for your choice',stopMic:'Stop listening',
     invalid:'Use one of the choices shown above.',micError:'Voice input is unavailable. Type a command or use the buttons.',
   },
   ru:{
-    listen:'Прослушать резюме',stop:'Остановить озвучивание',unavailable:'Локальный голос недоступен. Резюме можно прочитать выше.',
+    listen:'Прослушать голосом устройства',stop:'Остановить озвучивание',unavailable:'Локальный голос недоступен. Резюме можно прочитать выше.',
     command:'Ввести команду',entry:'Команда восстановления',submit:'Подтвердить команду',mic:'Произнести команду на устройстве',
     listening:'Слушаю ваш выбор',stopMic:'Остановить запись',
     invalid:'Укажите один из вариантов выше.',micError:'Голосовой ввод недоступен. Введите команду или выберите кнопку.',
   },
   es:{
-    listen:'Escuchar el resumen',stop:'Detener el resumen',unavailable:'No hay una voz local disponible. Puedes leer el resumen arriba.',
+    listen:'Escuchar con la voz del dispositivo',stop:'Detener el resumen',unavailable:'No hay una voz local disponible. Puedes leer el resumen arriba.',
     command:'Usar un comando',entry:'Comando de recuperación',submit:'Confirmar comando',mic:'Decir el comando en el dispositivo',
     listening:'Escuchando tu elección',stopMic:'Dejar de escuchar',
     invalid:'Usa una de las opciones que aparecen arriba.',micError:'La entrada por voz no está disponible. Escribe un comando o usa los botones.',
   },
 }
 
-export default function CoachRecoveryActions({locale,choices,onChoose,facts,pendingQuestion,disabled=false,muted=false}){
+export default function CoachRecoveryActions({locale,choices,onChoose,facts,pendingQuestion,salutation,previousCoachName,previousMeetingAt,
+  elapsedSeconds,remainingSeconds,disabled=false,muted=false}){
   const copy=labels[locale]||labels.en
   const modes=choices.map(({id})=>id)
   const canRead=modes.includes('continue')
   const canRestart=modes.includes('restart')
   const canCommand=canRead||canRestart
-  const {decision,speech}=privateCoachRecoveryText({locale,facts,pendingQuestion,canRestart})
+  const {context,time,confirmed,review,decision,speech}=privateCoachRecoveryText({locale,salutation,previousCoachName,previousMeetingAt,
+    elapsedSeconds,remainingSeconds,facts,pendingQuestion,canRestart})
   const active=useRef(null)
   const [status,setStatus]=useState('idle')
   const [command,setCommand]=useState('')
@@ -131,7 +133,12 @@ export default function CoachRecoveryActions({locale,choices,onChoose,facts,pend
   }
 
   return <>
+    {context&&<p>{context}</p>}
+    {confirmed.map((fact,index)=><p key={index}>{fact}</p>)}
+    {pendingQuestion&&<p>{pendingQuestion}</p>}
+    {time&&<p>{time}</p>}
     {canRead&&<>
+      {review&&<p>{review}</p>}
       <p>{decision}</p>
       <button type="button" disabled={disabled||muted} onClick={status==='playing'?stop:listen}>
         {status==='playing'?copy.stop:copy.listen}

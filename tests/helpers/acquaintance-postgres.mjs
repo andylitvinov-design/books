@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { EventEmitter } from 'node:events'
 import { closeDatabase } from '../../lib/app/database.js'
 import { updateClientMemoryConsent } from '../../lib/app/client-memory-store.js'
@@ -26,9 +25,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   }
   const actor = () => { const id = randomUUID(); return {id, claims: {sub: id}} }
   const first = actor(), second = actor()
-  for (const migration of ['20261023183700_hh_personal_coaching_sessions.sql', '20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql']) {
-    await admin.query(await readFile(new URL('../../supabase/migrations/' + migration, import.meta.url), 'utf8'))
-  }
+  // The parent fixture already applied these migrations.
   await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active'),($2,'active','active')", [first.id, second.id])
   t.after(closeDatabase)
   await t.test('direct text and stream check S00 before processing while retaining local urgent help',async()=>{
@@ -44,6 +41,35 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const response=await new Response(await myCoachGenerativeStreamTurn(urgent,options)).text()
     assert.match(response,/"mode":"safety"/)
     assert.equal(checks,2)
+  })
+  await t.test('a consent change invalidates a prepared draft choice, its acknowledged retry and transport access',async t=>{
+    const priorFlag=process.env.HH_CLIENT_MEMORY_ENABLED
+    process.env.HH_CLIENT_MEMORY_ENABLED='true'
+    t.after(()=>{if(priorFlag===undefined)delete process.env.HH_CLIENT_MEMORY_ENABLED;else process.env.HH_CLIENT_MEMORY_ENABLED=priorFlag})
+    const id=randomUUID(),accountId=randomUUID(),owner={id:accountId,claims:{sub:accountId,session_id:randomUUID()}}
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[accountId])
+    const courseSessionId='introductory'
+    const protocol={id,courseSessionId,personaId:'mira',locale:'en',startedAt:'2026-11-25T12:00:00.000Z',
+      completedAt:'2026-11-25T12:01:00.000Z',durationSeconds:60,turns:[{role:'user',content:'A synthetic goal'},{role:'assistant',content:'What matters most?'}]}
+    await saveCoachDraft(config,owner,{consent:true,revision:1,value:{courseSessionId,protocol}})
+    const input={id,revision:1,coachId:'max'}
+    const prepare=async()=> (await resumeCoachDraft(config,owner,{...input,action:'prepare-resume'})).recovery
+    const choose=proof=>resumeCoachDraft(config,owner,{...input,action:'resume',confirmed:true,recoveryMode:'continue',recoveryProof:proof})
+    const consent=(expectedRevision,enabled)=>updateClientMemoryConsent(config,owner,{operationId:randomUUID(),expectedRevision,values:{memory_enabled:enabled}})
+    const initial=await prepare()
+    assert.equal(initial.consentRevision,0)
+    await consent(0,true)
+    await assert.rejects(choose(initial.proof),{status:409})
+    const optedIn=await prepare()
+    assert.equal(optedIn.consentRevision,1)
+    await choose(optedIn.proof)
+    const scope={draftId:id,mode:'continue',personaId:'max',courseSessionId}
+    assert.ok(await readDirectCoachDraftDecision(config,owner,scope))
+    await consent(1,false)
+    await assert.rejects(choose(optedIn.proof),{status:409})
+    await assert.rejects(readDirectCoachDraftDecision(config,owner,scope),{status:409})
+    const fresh=await resumeCoachDraft(config,owner,{...input,revision:2,action:'prepare-resume'})
+    assert.equal(fresh.recovery.consentRevision,2)
   })
   await t.test('ordinary draft S00 authorizes only the chosen owner, draft revision and coach',async()=>{
     const owner={...first,claims:{...first.claims,session_id:randomUUID()}}
@@ -219,12 +245,16 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   })
   await t.test('first-party text persists and resumes without provider access or third-party consent',async()=>{
     const owner=actor()
+    owner.claims.session_id=randomUUID()
     await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')", [owner.id])
     await grant(owner,0,{memory_enabled:true,sensitive_enabled:true,third_party_inference_enabled:false})
     const start={action:'start-text',personaId:'max',locale:'en',operationId:randomUUID(),reuseProfile:true,accepted:true,privateSave:true,
       policyVersion:'hh-acquaintance-first-party-v1'}
     await assert.rejects(encounter.startMyCoachAcquaintanceText(config,owner,start),{status:409})
-    const opened=(await encounter.startMyCoachAcquaintanceText(config,owner,await confirmEntry(owner,start))).encounter
+    const confirmed=await confirmEntry(owner,start,{})
+    const otherSession={...owner,claims:{...owner.claims,session_id:randomUUID()}}
+    await assert.rejects(encounter.startMyCoachAcquaintanceText(config,otherSession,confirmed),{status:409})
+    const opened=(await encounter.startMyCoachAcquaintanceText(config,owner,confirmed)).encounter
     assert.equal(opened.transport,'first_party_text')
     assert.match(opened.turns[0].content,/Max/i)
     const request={action:'text-turn',encounterId:opened.id,revision:opened.revision,operationId:randomUUID(),
@@ -236,13 +266,14 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const retry=await encounter.turnMyCoachAcquaintance(config,owner,request,options)
     assert.equal(retry.already,true)
     assert.equal(result.encounter.candidates.some(row=>row.field==='preferred_name'&&row.value==='Nina'),true)
-    const resumed=(await encounter.startMyCoachAcquaintanceText(config,owner,await confirmEntry(owner,{...start,operationId:randomUUID()}))).encounter
+    const resumed=(await encounter.startMyCoachAcquaintanceText(config,owner,await confirmEntry(owner,{...start,operationId:randomUUID()},{},null,'continue'))).encounter
     assert.equal(resumed.id,opened.id)
     assert.equal(resumed.deadlineAt,opened.deadlineAt)
     assert.deepEqual(resumed.turns,result.encounter.turns)
     assert.deepEqual(resumed.protocol,result.encounter.protocol)
     assert.equal((await read(owner)).profile.length,0)
     const closed=await encounter.finishMyCoachAcquaintanceSession(config,owner,{encounterId:opened.id,personaId:'max',locale:'en'},{text:true})
+    assert.equal(closed.encounter.protocol.activeStageId,'S06')
     const saved=await encounter.reviewMyCoachAcquaintance(config,owner,{action:'review',encounterId:opened.id,
       revision:closed.encounter.revision,profileRevision:closed.profileRevision,approvedFields:['preferred_name'],shareApproved:true})
     assert.equal(saved.profile.find(row=>row.id==='preferred_name')?.value,'Nina')
@@ -308,7 +339,8 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.match(pageView.continuation.href,/^\/es\/coaching\/sessions\?coach=mira&/)
     assert.match(pageView.continuation.href,/&acquaintance=continue$/)
     assert.equal(pageView.continuation.href.includes(binding.encounterId),false)
-    assert.equal((await encounter.readMyCoachAcquaintance(config,owner,{},'CA')).continuationUnavailable,true)
+    assert.match((await encounter.readMyCoachAcquaintance(config,owner,{},'CA')).continuation.href,/&acquaintance=continue$/)
+    assert.equal((await encounter.readMyCoachAcquaintance(config,owner,{HH_COACH_ACQUAINTANCE_ENABLED:'false'},'CA')).continuationUnavailable,true)
     assert.equal((await encounter.readMyCoachAcquaintance(config,second,env,'CA')).continuation,undefined)
     await assert.rejects(recordMyCoachAcquaintanceLiveTurn(config,owner,{...entry,output:'different'}),{status:409})
     await assert.rejects(recordMyCoachAcquaintanceLiveTurn(config,owner,{...entry,operationId:randomUUID(),revision:turn.encounter.revision},
@@ -369,7 +401,8 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,restartBinding,{env,country:'CA'}),{status:403})
   })
   await t.test('a detached voice session continues in text with the same clock, turns and draft facts',async()=>{
-    const owner=actor();owner.claims.session_id=randomUUID()
+    const owner=actor()
+    owner.claims.session_id=randomUUID()
     await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')", [owner.id])
     const start={action:'start',personaId:'mira',locale:'en',operationId:randomUUID(),reuseProfile:true,accepted:true,privateSave:true,policyVersion}
     const {encounter:opened}=await encounter.startMyCoachAcquaintanceSession(config,owner,await confirmEntry(owner,start,env,'CA','start',true),{env,country:'CA'})

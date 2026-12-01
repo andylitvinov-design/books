@@ -169,5 +169,7 @@ test('My Page renders the shared topic coverage and continues through the introd
  assert.match(page,/query\?\.acquaintance==='continue'/)
  assert.match(discovery,/continueAcquaintance=\{personaSelection\?\.continueAcquaintance\}/)
  assert.match(runtime,/offerFreshSession\(COACH_ACQUAINTANCE_ID,\{requireContinue:true\}\)/)
- assert.match(runtime,/requireContinue&&\(!preview\.modes\.includes\('continue'\)/)
+ assert.match(runtime,/freshRecovery\.native\?ACQUAINTANCE_COPY\.title\[conversationLang\]:coachCourseFocusLabel/)
+ assert.match(runtime,/requireContinue&&!canResume\(preview\)/)
+ assert.match(runtime,/modes\.includes\('continue'\)&&\s*Number\.isInteger\(preview\.remainingSeconds\)&&preview\.remainingSeconds>0/)
 })

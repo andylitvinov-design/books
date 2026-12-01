@@ -106,7 +106,7 @@ test('a fresh recap change requires a new preparation before confirmation',()=>{
 
 test('ordinary My Coach start waits for visible preparation and explicit acknowledgment',async()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- const functions=source.slice(source.indexOf('  async function prepareAcquaintanceRecovery('),source.indexOf('  async function prepareAcquaintanceSession('))+source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
+ const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[]
  const context={crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
@@ -228,11 +228,11 @@ test('a fresh structured S00 grant is usable only for the exact allocated protoc
 
 test('My Page introduction intent refuses a preview for a finished or replaced meeting',async()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- const functions=source.slice(source.indexOf('  async function prepareAcquaintanceRecovery('),source.indexOf('  async function prepareAcquaintanceSession('))+source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
+ const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',states=[]
  const context={protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},
-  personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_TEXT_POLICY_VERSION:'text-policy',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
+  personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
   setFreshRecovery:value=>{context.freshRecovery=value;states.push(value.status)},
   appFetch:async()=>({recovery:{proof:'expired-encounter-proof',modes:['continue','restart'],remainingSeconds:0}}),
   enterCoachingFromGreeting:()=>assert.fail('Navigation may prepare S00 but cannot start any encounter'),

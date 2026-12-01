@@ -1223,10 +1223,11 @@ async function handle(request, { params }) {
       if(body?.entryKind==='acquaintance'){
         if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
         if(body.action==='prepare'||body.action==='prepare-text'){
+          const text=body.action==='prepare-text'
           onlyKeys(body,['entryKind','action','personaId','locale','reuseProfile','policyVersion'])
           await consumeRate(config,{op:'my-coach-session-recovery',actor:actor.id},24,3600)
           const {entryKind,...selection}=body
-          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:body.action==='prepare',text:body.action==='prepare-text'}))
+          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:!text,text}))
         }
         if(body.action==='finish'||body.action==='finish-text'){
           onlyKeys(body,['entryKind','action','encounterId','personaId','locale'])
