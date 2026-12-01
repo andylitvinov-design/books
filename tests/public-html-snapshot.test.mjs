@@ -68,3 +68,20 @@ test('webpack script preload carries the same verified integrity as its script',
   preload.replace('/>',' integrity="sha256-wrong"/>'),
  ]) await assert.rejects(securePublicSnapshot({...input,html:doc(bad+validScripts)}));
 });
+
+
+test('Vercel and existing performance CI use the same fail-closed snapshot build sequence',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const config=JSON.parse(await read('vercel.json'));
+ const pkg=JSON.parse(await read('package.json'));
+ const workflow=await read('.github/workflows/hh-public-performance-audit.yml');
+ const command='node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs';
+ assert.equal(config.buildCommand,command);
+ assert.equal(config.git.deploymentEnabled,false);
+ assert.equal(pkg.scripts.build,'next build');
+ assert.ok(!JSON.stringify(pkg.scripts).includes('build-public-html-snapshots.mjs'));
+ const step=workflow.split('- name: Actual Next production build and public document generation')[1]?.split('\n      - name:')[0];
+ assert.ok(step?.includes('HH_PUBLIC_HTML_STATIC_PILOT: \'true\''));
+ assert.ok(step?.includes('run: '+command));
+});

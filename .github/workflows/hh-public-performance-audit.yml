@@ -234,7 +234,7 @@ jobs:
         env:
           HH_PUBLIC_HTML_STATIC_PILOT: 'true'
           NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
+        run: node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs
       - name: Install pinned Chromium and WebKit
         if: steps.snapshot_scope.outputs.changed == 'true'
         run: |
