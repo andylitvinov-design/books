@@ -125,10 +125,11 @@ test('a fresh recap change requires a new preparation before confirmation',()=>{
 test('ordinary My Coach start waits for visible preparation and explicit acknowledgment',async()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
- const owner='active-owner',calls=[]
+ const owner='active-owner',calls=[],trainingResets=[]
  const context={courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   resolveEntry:()=>({scenarioVersion:'course-v5'}),
+  setTrainingPreview:value=>trainingResets.push(value),
   setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
   directRecovery:{current:{prepare:async()=>({kind:'topic',value:'Earlier topic'}),confirm:async()=>{calls.push('confirmed')}}},
   enterCoachingFromGreeting:(_id,options)=>{assert.equal(options.confirmedFresh,true);assert.equal(options.recoveryProtocolId,'allocated-protocol');calls.push('entered');return true},
@@ -136,6 +137,7 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  runInNewContext(functions+'\nObject.assign(globalThis,{offerFreshSession,confirmFreshSession})',context)
  assert.equal(context.offerFreshSession('introductory'),false)
  assert.deepEqual(calls,['loading'])
+ assert.deepEqual(trainingResets,[null])
  await new Promise(resolve=>setImmediate(resolve))
  assert.deepEqual(calls,['loading','ready'])
  assert.equal(context.freshRecovery.preview.value,'Earlier topic')
@@ -247,16 +249,21 @@ test('a fresh structured S00 grant is usable only for the exact allocated protoc
 test('My Page introduction intent refuses a preview for a finished or replaced meeting',async()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
- const owner='active-owner',states=[]
+ const owner='active-owner',states=[],trainingResets=[]
  const context={courseRunId:null,protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},
   personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
   setFreshRecovery:value=>{context.freshRecovery=value;states.push(value.status)},
-  appFetch:async()=>({recovery:{proof:'expired-encounter-proof',modes:['continue','restart'],remainingSeconds:0}}),
+  setTrainingPreview:value=>trainingResets.push(value),
+  prepareTrainingPilot:()=>assert.fail('Private continuation must never enter synthetic training'),
+  appFetch:async(path,body)=>{assert.equal(path,'my-coach/session');assert.equal(body.action,'prepare');return {recovery:{proof:'expired-encounter-proof',modes:['continue','restart'],remainingSeconds:0}}},
   enterCoachingFromGreeting:()=>assert.fail('Navigation may prepare S00 but cannot start any encounter'),
  }
- runInNewContext(functions+'\nObject.assign(globalThis,{offerFreshSession})',context)
+ const prepare=source.slice(source.indexOf('  async function prepareAcquaintanceRecovery('),source.indexOf('  async function startAcquaintanceText('))
+ assert.ok(prepare.includes('async function prepareAcquaintanceRecovery'))
+ runInNewContext(prepare+'\n'+functions+'\nObject.assign(globalThis,{offerFreshSession})',context)
  context.offerFreshSession('acquaintance',{requireContinue:true})
  await new Promise(resolve=>setImmediate(resolve))
  assert.deepEqual(states,['loading','error'])
+ assert.deepEqual(trainingResets,[null])
 })
