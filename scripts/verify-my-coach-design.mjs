@@ -40,10 +40,14 @@ try {
     await verifyMyCoachGreetingJourney(browser, origin, 'ru', {routeLocale:'en'})
   }
   for (const locale of ['en', 'ru', 'es']) {
-    for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000 }]) {
+    const viewports = [{ width: 390, height: 844 }, { width: 1440, height: 1000 }]
+    if (!capture) viewports.push({ width: 390, height: 680 }, { width: 430, height: 740 })
+    for (const viewport of viewports) {
+      const compact = viewport.height < 781
+      const mobile = viewport.width <= 540
       const context = await browser.newContext({
-        viewport, deviceScaleFactor: 1, isMobile: viewport.width === 390,
-        hasTouch: viewport.width === 390, reducedMotion: 'reduce', serviceWorkers: 'block',
+        viewport, deviceScaleFactor: 1, isMobile: mobile,
+        hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
       })
       try {
         await context.route('**/*', route => {
@@ -86,7 +90,7 @@ try {
         }
         await page.evaluate(() => window.scrollTo(0, 0))
 
-        const id = locale + '-' + viewport.width
+        const id = locale + '-' + viewport.width + (compact ? 'x' + viewport.height : '')
         const actual = resolve(output, id + '.png')
         // The production-only Samir poster is generated from a provider video.
         // Keep its slot and mask its pixels, as with the moving hero video.
@@ -95,6 +99,11 @@ try {
           animations: 'disabled', caret: 'hide', path, style: mask + extraStyle,
         })
         await screenshot(actual)
+        if (compact) {
+          await verifyCompactPortrait(page, root, id)
+          console.log(id + ' compact portrait geometry PASS')
+          continue
+        }
         const style = await root.evaluate(node => {
           const selectors = ['[data-my-coach-hero]', '[data-my-coach-hero-start]',
             '[data-my-coach-program-details]', '[data-my-coach-rail]']
@@ -175,4 +184,64 @@ async function compare(page, reference, candidate, id) {
   const summary = id + ' visual difference: ' + (difference * 100).toFixed(2) + '%'
   assert.ok(difference <= manifest.maxDifferentPixels, summary)
   console.log(summary)
+}
+
+/* Additional compact-browser scenarios, not a replacement for the existing
+   six versioned full-screen/desktop snapshots or their mutation check. */
+async function verifyCompactPortrait(page, root, id) {
+  const measure = () => root.evaluate(node => {
+    const hero = node.querySelector('[data-my-coach-hero]')
+    const rail = node.querySelector('[data-my-coach-rail]')
+    const action = hero.querySelector('[data-my-coach-hero-start]')
+    const program = node.querySelector('[data-my-coach-program-details]')
+    const firstSix = [...rail.querySelectorAll('button')].slice(0, 6)
+    const rect = element => {
+      const r = element.getBoundingClientRect()
+      return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
+    }
+    const cards = firstSix.map(rect)
+    return {
+      hero: rect(hero), rail: rect(rail), action: rect(action), program: rect(program),
+      cards, width: innerWidth, height: innerHeight,
+      mediaFit: [...hero.querySelectorAll('[data-coach-motion-context="hero"] :is(img,video)')]
+        .map(element => getComputedStyle(element).objectFit),
+      unobstructed: firstSix.every((button, i) => {
+        const r = cards[i]
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.bottom - 4)
+        return hit !== null && button.contains(hit)
+      }),
+    }
+  })
+  const actual = await measure()
+  assert.equal(actual.cards.length, 6, id + ' six coach choices')
+  assert.ok(actual.cards.every(card => card.x >= -1 && card.right <= actual.width + 1),
+    id + ' all six coach choices fit across the screen')
+  assert.ok(actual.unobstructed, id + ' dock must not cover any of the six coach choices')
+  assert.ok(actual.action.y >= actual.hero.y && actual.action.bottom <= actual.hero.bottom + 1,
+    id + ' conversation CTA must fit within the portrait')
+  assert.ok(actual.program.y >= actual.hero.bottom - 1 && actual.rail.y >= actual.program.bottom - 1,
+    id + ' portrait, program link and coach rail stay in order')
+  assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
+    id + ' portrait media retains natural aspect ratio')
+
+  // Reconstruct only the previous compact layout's four sizing declarations
+  // on this isolated guest page, then remove them. No production CSS is changed.
+  const previous = await page.addStyleTag({ content: `
+    #my-coach-top:has(> [data-my-coach-hero]) {
+      min-height: calc(100svh - 54px - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - 30px) !important;
+    }
+    #my-coach-top > div:has(> #my-coach-heading), #my-coach-top > div:has(#my-coach-heading) { padding-bottom: 5px !important; }
+    #my-coach-top > [data-my-coach-program-panel] { margin-top: 6px !important; }
+    #my-coach-top > div:has(> a[href="#all-coaches"]) { margin-block: 6px 4px !important; }
+  ` })
+  try {
+    const before = await measure()
+    assert.ok(actual.hero.height >= before.hero.height + 5, id + ' portrait height must increase')
+    assert.ok(actual.cards.every((card, i) =>
+      Math.abs(card.width - before.cards[i].width) <= 1 &&
+      Math.abs(card.height - before.cards[i].height) <= 1), id + ' rail tile dimensions must stay unchanged')
+    console.log(id + ' hero: ' + before.hero.height + ' → ' + actual.hero.height + ' CSS px')
+  } finally {
+    await previous.evaluate(node => node.remove())
+  }
 }
