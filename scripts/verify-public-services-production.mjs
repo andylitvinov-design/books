@@ -158,6 +158,79 @@ try {
   async function checkPersonalShamanicPages(page, locale) {
     const landing = "/" + locale + "/shamanica";
     const shelves = page.locator("[data-shamanica-cabinet-shelves]");
+    const slides = [
+      ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, "/" + locale + "/holistic-support#dao-guidance", "#dao-guidance"],
+      ["homeopath-advice", { en: "AI Homeopath Advice", ru: "ИИ-советник по гомеопатии", es: "Orientación homeopática con IA" }, landing + "/remedies", "textarea[data-shamanic-question]"],
+      ["live-reading", { en: "Live Reading", ru: "Личное чтение с мастером", es: "Lectura en vivo" }, "/" + locale + "/services/spiritual-reading#spiritual-tao", "#spiritual-tao"],
+      ["shamanic-artifacts", { en: "Shamanic Artifacts", ru: "Шаманские артефакты", es: "Artefactos chamánicos" }, landing + "/results?category=artifacts", '[data-shamanica-category-offers="artifacts"] [data-support-uniform-card]'],
+    ];
+    assert.deepEqual(await page.locator("[data-shamanic-slide]").evaluateAll(nodes => nodes.map(node => node.id)),
+      slides.map(([id]) => id), "All four presentation slides appear in the approved order");
+    if (locale === "ru") {
+      await page.evaluate(() => window.scrollTo({top: 0, behavior: "instant"}));
+      await page.screenshot({path: output + "/shamanic-first-screen-ru-390.png", animations: "disabled"});
+    }
+    for (const [id, title, href, destination] of slides) {
+      const tile = shelves.locator('a[data-shamanica-service][href="#' + id + '"]');
+      const slide = page.locator('section[id="' + id + '"][data-shamanic-slide="' + id + '"]');
+      await expect(tile.locator("strong")).toHaveText(title[locale]);
+      await tile.click();
+      await expect(page).toHaveURL(origin + landing + "#" + id);
+      const heading = slide.getByRole("heading", {level: 2});
+      await expect(heading).toBeInViewport();
+      await expect(heading).toHaveText(title[locale]);
+      await expect(slide.locator("p").first()).toContainText(/\S/);
+      const photo = slide.locator("img");
+      await expect(photo).toBeInViewport();
+      await expect.poll(() => photo.evaluate(node => node.complete && node.naturalWidth > 0)).toBe(true);
+      assert.ok(await slide.evaluate(node => node.getBoundingClientRect().height >= innerHeight * 0.75),
+        "A mobile presentation slide must occupy most of the viewport: " + id);
+      const cta = slide.locator("a[data-shamanic-slide-cta]");
+      await expect(cta).toHaveCount(1);
+      await expect(cta).toHaveAttribute("href", href);
+      await expect(cta).toHaveAccessibleName(/\S/);
+      await expect(cta).toBeInViewport();
+      await assertViewport(page, locale + "/" + id);
+      if (locale === "ru") {
+        await page.screenshot({path: output + "/shamanic-" + id + "-ru-390.png", animations: "disabled"});
+      }
+      await cta.click();
+      await expect(page).toHaveURL(new URL(href, origin + landing).href);
+      await expect(page.locator(destination).first()).toBeVisible();
+      if (id === "shamanic-artifacts") {
+        const catalog = page.locator('[data-shamanica-category-offers="artifacts"]');
+        const items = catalog.locator("[data-service-variant]");
+        assert.deepEqual(await items.evaluateAll(nodes => nodes.map(node => node.dataset.serviceVariant)),
+          ["shamanica-artifacts-personal", "shamanica-artifacts-fu", "shamanica-artifacts-mandala"]);
+        const item = items.first();
+        await item.locator("[data-service-card-controls] button").first().click();
+        const product = item.locator("[data-service-card-details] a");
+        await expect(product).toBeVisible();
+        const itemHref = await product.getAttribute("href");
+        assert.ok(itemHref);
+        await product.click();
+        await expect(page).toHaveURL(new URL(itemHref, origin + landing).href);
+        await expect(page.locator("#talismans")).toBeVisible();
+        await page.goBack({waitUntil: "domcontentloaded"});
+        await expect(page).toHaveURL(new URL(href, origin + landing).href);
+        await expect(item).toBeVisible();
+      }
+      await page.goBack({waitUntil: "domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing + "#" + id);
+    }
+    await page.goto(origin + landing, {waitUntil: "domcontentloaded"});
+    if (locale === "ru") {
+      const featured = page.locator("#shamanic-artifact-list a[data-shamanic-featured]").first();
+      await page.locator('a[href="#shamanic-artifact-list"]').first().click();
+      await expect(featured).toBeVisible();
+      await featured.click();
+      await expect(page.locator("#talismans")).toBeVisible();
+      await page.goBack({waitUntil: "domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing + "#shamanic-artifact-list");
+      await expect(featured).toBeVisible();
+      await page.goto(origin + landing, {waitUntil: "domcontentloaded"});
+    }
+    const practiceLibrary = shelves.locator("nav[data-shamanic-practice-library]");
     const serviceQuestions = [
       ["guidance", {ru:"С чего начать, если я выбираю между двумя проектами?", en:"Where do I start when choosing between two projects?", es:"¿Por dónde empiezo si debo elegir entre dos proyectos?"}],
       ["rituals", {ru:"Какой предмет поможет мне помнить о моём творческом проекте?", en:"How could an object remind me of my creative project?", es:"¿Cómo podría un objeto recordarme mi proyecto creativo?"}],
@@ -166,7 +239,7 @@ try {
     ];
     for (const [service, questions] of serviceQuestions) {
       const path = landing + "/" + service;
-      const card = shelves.locator('a[href="' + path + '"]');
+      const card = practiceLibrary.locator('a[href="' + path + '"]');
       await expect(card).toBeVisible();
       await card.click();
       await expect(page).toHaveURL(origin + path);
@@ -202,6 +275,18 @@ try {
       await expect(panel.locator("a[data-shamanica-subcategory]").first()).toBeVisible();
       await panel.getByRole("button").click();
       await expect(panel).toBeHidden();
+    }
+    if (locale === "ru" || locale === "es") {
+      await page.setViewportSize({width: 320, height: 568});
+      for (const [id] of slides) {
+        await shelves.locator('a[data-shamanica-service][href="#' + id + '"]').click();
+        const action = page.locator('#' + id + ' [data-shamanic-slide-cta]');
+        await expect.poll(() => action.evaluate(link => {
+          const box = link.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return box.top >= 0 && box.bottom <= innerHeight && link.contains(hit);
+        }), {message: locale + "/" + id + " action must be tappable above the compact dock"}).toBe(true);
+      }
     }
   }
 
