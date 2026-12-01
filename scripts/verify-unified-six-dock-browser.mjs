@@ -1353,7 +1353,7 @@ try{
  assert.equal(await academySubcategories.locator("[data-shamanica-subcategory]").count(),4,
    "Academy keeps the four existing course pathways");
  await academySubcategories.locator("button").click();
- const guidanceEntrance=shamanicaHome.locator('[data-shamanica-service="guidance"]');
+ const guidanceEntrance=shamanicaHome.locator('nav[data-shamanic-practice-library] a[href="/ru/shamanica/guidance"]');
  await expect(guidanceEntrance).toHaveAttribute("href","/ru/shamanica/guidance");
  await guidanceEntrance.click();
  await expect(page).toHaveURL(origin+"/ru/shamanica/guidance");
