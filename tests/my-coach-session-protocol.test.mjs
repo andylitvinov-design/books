@@ -1311,3 +1311,15 @@ test('authenticated draft continuation can render before greeting playback',()=>
  const start=greeting.indexOf('data-coach-greeting-start',greetingGate)
  assert.ok(resume>=0&&resume<greetingGate&&start>greetingGate,'saved draft is available before the gated greeting start')
 })
+
+test('coach biography remains on greeting and cannot return in an accepted session with idle voice',()=>{
+  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+  const greeting=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+  assert.match(greeting,/<MyCoachInlineProfile personaId=/)
+  assert.doesNotMatch(ui,/MyCoachInlineProfile/)
+  assert.match(ui,/const showCoachProfile=!greetingAccepted&&!sessionHasStarted/)
+  assert.match(ui,/\{showCoachProfile&&<button[^>]*data-coach-profile-open/)
+  assert.match(ui,/\{showCoachProfile&&coachProfileOpen&&<MyCoachCompactProfile/)
+  assert.match(ui,/data-coach-prestart-profile=\{showCoachProfile\?'true':'false'\}/)
+  assert.match(ui,/if\(!showCoachProfile\)\{coachProfileOpenRef\.current=false;setCoachProfileOpen\(false\)\}/)
+})
