@@ -11,11 +11,11 @@ if(!["localhost","127.0.0.1"].includes(url.hostname)||
 const folder="artifacts/unified-six-dock";
 mkdirSync(folder,{recursive:true});
 const results=[];
-const ids=["mytube","business","coach","ai","services","practice","profile"];
+const ids=["mytube","business","services","ai","coach","practice","profile"];
 const labels={
-  en:["MyTube","Business","My Coach","AI/Chat","Support","Academy","Profile"],
-  ru:["MyTube","Бизнес","Мой коуч","ИИ/Чат","Поддержка","Академия","Профиль"],
-  es:["MyTube","Negocios","Mi coach","IA/Chat","Apoyo","Academia","Perfil"],
+  en:["MyTube","Business","Support","AI/Chat","My Coach","Academy","Profile"],
+  ru:["MyTube","Бизнес","Поддержка","ИИ/Чат","Мой коуч","Академия","Профиль"],
+  es:["MyTube","Negocios","Apoyo","IA/Chat","Mi coach","Academia","Perfil"],
 };
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
