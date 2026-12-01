@@ -1017,7 +1017,7 @@ function SupportProgramScreen({ locale }: { locale: PublicLocale }) {
   return (
     <section id="support-programs" className={styles.programScreen} data-support-program-screen
       aria-label={locale==="ru"?"Программы поддержки":locale==="es"?"Programas de apoyo":"Support programs"}>
-      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} />
+      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} />
     </section>
   );
 }

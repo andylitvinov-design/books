@@ -50,11 +50,18 @@ export default function AcquaintanceFreePilot({accountId, locale, personaId, mut
     active.current = attempt
     let deadline = null, protocol = null, turns = [], timer, context, reader
     let stage = null, sent = false, resolveDrain, verifiedReceipt
+    let playbackPhase = 'thinking'
     const completed = []
     const current = () => active.current === attempt
     const publish = busy => {
       if (current()) onPreview({accountId, locale, personaId, busy, protocol, turns,
+        playbackPhase:busy ? playbackPhase : 'idle',
         remaining:deadline === null ? 180 : Math.max(0, Math.ceil((deadline - performance.now()) / 1000))})
+    }
+    const setPlaybackPhase = phase => {
+      if (!current() || controller.signal.aborted || phase === playbackPhase) return
+      playbackPhase = phase
+      publish(true)
     }
     const failPlayback = () => { if (current()) { setStatus('error'); controller.abort() } }
 
@@ -65,7 +72,11 @@ export default function AcquaintanceFreePilot({accountId, locale, personaId, mut
       await context.resume()
       if (controller.signal.aborted) return
       const player = new GeminiLivePcmPlayer(context, {
-        onEnd:() => { if (!player.playing) resolveDrain?.() }, onError:failPlayback,
+        // Only successfully scheduled PCM may put the portrait into speaking.
+        // The final onEnd runs after the WebAudio queue has drained.
+        onStart:() => setPlaybackPhase('speaking'),
+        onEnd:() => { if (!player.playing) { setPlaybackPhase('thinking'); resolveDrain?.() } },
+        onError:failPlayback,
       })
       attempt.player = player
       player.setMuted(mutedRef.current)
@@ -116,6 +127,7 @@ export default function AcquaintanceFreePilot({accountId, locale, personaId, mut
             stage.outputBytes += data.length * 3 / 4 - padding
           } else if (event.type === 'interrupted') {
             player.stop()
+            setPlaybackPhase('thinking')
             stage.interrupted = true
             stage.outputBytes = 0
           } else if (event.type === 'turn') {

@@ -72,11 +72,12 @@ test("Shamanic branding and navigation are consistent without changing shared ro
  const results=read("app/[locale]/shamanica/results/page.tsx");
  const services=read("components/services-assist-quiz.tsx");
  const dockCss=read("app/unified-mobile-dock.css");
- assert.match(dock,/practice: "Шаманик"/);
- assert.match(dock,/practice: "Shamanic"/);
+ assert.match(dock,/practice: "Академия"/);
+ assert.match(dock,/practice: "Academy"/);
+ assert.match(dock,/practice: "Academia"/);
  assert.doesNotMatch(dock,/practice: "Shamanica"/);
  assert.match(banner,/isShamanicPracticePage/);
- assert.match(meta,/Shamanic — practices/);
+ assert.match(meta,/Academy — practices/);
  assert.match(meta,/canonical:"\/"\+locale\+"\/shamanica"/);
  assert.match(results,/Your Shamanic path/);
  assert.match(services,/Shamanic · energy/);

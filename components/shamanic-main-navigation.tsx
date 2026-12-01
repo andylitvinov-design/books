@@ -19,9 +19,9 @@ const services = [
 ] as const;
 
 const labels = {
-  en: { main: "Shamanic main and Reiki programs", services: "Reiki services" },
-  ru: { main: "Главная Shamanic и программы Рейки", services: "Сервисы Рейки" },
-  es: { main: "Inicio de Shamanic y programas Reiki", services: "Servicios Reiki" },
+  en: { main: "Academy main and Reiki programs", services: "Reiki services" },
+  ru: { main: "Главная Академии и программы Рейки", services: "Сервисы Рейки" },
+  es: { main: "Inicio de Academia y programas Reiki", services: "Servicios Reiki" },
 };
 
 export function ShamanicMainNavigation({ locale }: { locale: PublicLocale }) {

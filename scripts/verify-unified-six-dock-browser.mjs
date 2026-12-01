@@ -13,9 +13,9 @@ mkdirSync(folder,{recursive:true});
 const results=[];
 const ids=["mytube","business","coach","ai","services","practice","profile"];
 const labels={
-  en:["MyTube","Business","My Coach","AI/Chat","Support","Shamanic","Profile"],
-  ru:["MyTube","Бизнес","Мой коуч","ИИ/Чат","Поддержка","Шаманик","Профиль"],
-  es:["MyTube","Negocios","Mi coach","IA/Chat","Apoyo","Shamanic","Perfil"],
+  en:["MyTube","Business","My Coach","AI/Chat","Support","Academy","Profile"],
+  ru:["MyTube","Бизнес","Мой коуч","ИИ/Чат","Поддержка","Академия","Профиль"],
+  es:["MyTube","Negocios","Mi coach","IA/Chat","Apoyo","Academia","Perfil"],
 };
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
