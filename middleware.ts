@@ -1,3 +1,4 @@
+import { snapshotCandidate, SNAPSHOT_PREFIX, SNAPSHOT_REWRITE } from './lib/public-html-snapshot-policy.mjs'
 import { coachVideoPilotPath, configuredCoachVideoOrigin } from './lib/coaching/coach-video-sources.mjs'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
@@ -30,6 +31,23 @@ function privatePath(pathname: string) {
 export async function middleware(request: NextRequest) {
   const redirectTarget = canonicalRedirectTarget(request.url, request.method)
   if (redirectTarget) return NextResponse.redirect(redirectTarget, 308)
+  // Build-generated public HTML only. All query, RSC, authenticated and
+  // private paths keep their existing per-request nonce and server rendering.
+  if (request.nextUrl.pathname.startsWith(SNAPSHOT_PREFIX)) {
+    if (process.env.HH_PUBLIC_HTML_STATIC_PILOT === 'true' && request.headers.get(SNAPSHOT_REWRITE) === '1') return NextResponse.next()
+    return new NextResponse(null,{status:404,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'}})
+  }
+  const publicSnapshot = snapshotCandidate({
+    pathname:request.nextUrl.pathname,method:request.method,headers:request.headers,
+    search:request.nextUrl.search,enabled:process.env.HH_PUBLIC_HTML_STATIC_PILOT === 'true',
+  })
+  if (publicSnapshot) {
+    const snapshotHeaders = new Headers(request.headers)
+    snapshotHeaders.set(SNAPSHOT_REWRITE,'1')
+    return NextResponse.rewrite(new URL(SNAPSHOT_PREFIX+publicSnapshot.locale+'/'+publicSnapshot.page,request.url),{
+      request:{headers:snapshotHeaders},
+    })
+  }
   // Rewrites can traverse middleware again at their internal static document.
   // Exempt these two public files only; every private route keeps strict CSP.
   if (/^\/instant-home\/(?:en|ru)\.html$/.test(request.nextUrl.pathname)
