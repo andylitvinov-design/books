@@ -450,12 +450,32 @@ try {
       const business = page.locator("[data-business-landing]");
       await expect(business.locator("[data-profile-space-dashboard]")).toHaveAttribute("data-profile-space-section", "business");
       await expect(business.locator("[data-business-top-tabs] a")).toHaveCount(2);
+      const businessPaper = business.locator("[data-business-program-screen]");
+      const businessBrand = business.locator("[data-hh-program-brand]");
+      await expect(page.locator("[data-sitewide-personal-review-banner]")).toHaveCount(0);
+      await expect(business.locator('[data-business-tab="consulting"]')).toHaveAttribute("aria-current", "page");
+      await expect(business.locator("[data-business-book-consultation]")).toHaveAttribute("href", "/" + locale + "/services/business-consulting#business-offers");
+      if (width <= 430) {
+        await expect(businessBrand).toBeVisible();
+        await expect(business.locator(".house-header--services")).toBeHidden();
+        await expect(page.locator("[data-hh-ihelp-trigger]:visible")).toHaveCount(0);
+        await expect(businessBrand.locator("[data-services-ihelp-trigger]")).toBeEnabled();
+        await assertScenicGutter(page, businessPaper, width, locale + "/business-consulting");
+        await assertDarkScenicCanvas(page, locale + "/business-consulting");
+        if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]");
+      }
       await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
       const businessStage = business.locator('[data-business-session="0"] button').first();
       await businessStage.click();
       await expect(business.locator('[data-business-session-screen="1"]')).toBeVisible();
       await business.locator('[data-business-tab="extra-support"]').click();
       await expect(business.locator("[data-business-cabinet-shelves]")).toBeVisible();
+      await expect(business.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current", "page");
+      if (width <= 430) {
+        await expect(businessBrand).toBeVisible();
+        await assertScenicGutter(page, businessPaper, width, locale + "/business-extra-support");
+        await expect(businessBrand.locator('a[lang="ru"]')).toHaveAttribute("href", "/ru/business?tab=extra-support");
+      }
       await business.locator('[data-business-tab="consulting"]').click();
       await expect(business.locator("[data-profile-business]")).toBeVisible();
       await assertNoDevIssueOverlay(page, locale + "/support-programs/" + width);

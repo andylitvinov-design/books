@@ -172,7 +172,7 @@ function PageHelp({pathname}:{pathname:string}){
  },[pathname,locale]);
  function restoreHelpFocus(){
   const trigger=document.querySelector<HTMLButtonElement>("[data-daybook-inline-help], [data-shamanica-ihelp-trigger], [data-services-ihelp-trigger], [data-my-page-inline-help]");
-  (trigger||launcher.current)?.focus({preventScroll:true});
+  (trigger?.getClientRects().length ? trigger : launcher.current)?.focus({preventScroll:true});
  }
  function chooseTopic(prompt:string){
    // An explicit chip fills the existing unsent composer; no network call or diagnosis.
