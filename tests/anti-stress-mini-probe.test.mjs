@@ -59,6 +59,12 @@ test('Google read token uses a separate WIF project and does not follow redirect
  assert.equal(createMiniGoogleReadToken({...config,wifProjectNumber:config.geminiProjectNumber}),null)
 })
 
+test('the shared STS exchange preserves the sanitized Mini failure', async () => {
+ const reader=createMiniGoogleReadToken({oidc:'test-only',wifProjectNumber:'123456789',geminiProjectNumber:'987654321',
+  pool:'mini-read',provider:'vercel-prod',fetcher:async()=>Response.json({access_token:'invalid token',expires_in:90})})
+ await assert.rejects(reader({signal:new AbortController().signal}),{message:'MINI_FREE_PROJECT_UNVERIFIED'})
+})
+
 test('the synthetic stage arrives before completion and a browser disconnect aborts the runner',{timeout:1000},async()=>{
  let signal
  const finished=Promise.withResolvers()
