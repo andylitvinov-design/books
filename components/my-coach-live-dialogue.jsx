@@ -3925,6 +3925,8 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
                   {' · '}{turn.inference.provider==='groq'?'Groq':turn.inference.provider?.startsWith('gemini_')?'Gemini':'OpenRouter'} · {turn.inference.model}
                   {turn.inference.reasoningEffort?' · '+turn.inference.reasoningEffort:''}
                 </span>}
+              {turn.role==='assistant'&&turn.mode==='wisdom'&&
+                <span className={styles.responseSource}> · {t.wisdom}</span>}
               {turn.role==='assistant'&&turn.mode==='offline'&&turn.stage!=='opening'&&
                 <span className={styles.responseSource}> · {t.offline}</span>}
             </strong><p>{turn.content}</p>
