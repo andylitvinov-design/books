@@ -23,9 +23,10 @@ async function handle(request){
   await consumeRate(config,{op:'my-page-'+request.method,accountId:actor.id},request.method==='POST'?15:60,60)
   const query=new URL(request.url).searchParams
   if(request.method==='GET'&&query.has('view')){
-    if(query.get('view')!=='courses'||[...query.keys()].length!==1||request.headers.get('x-hh-account-id')!==actor.id)
+    const view=query.get('view')
+    if(!['courses','enrollments'].includes(view)||[...query.keys()].length!==1||request.headers.get('x-hh-account-id')!==actor.id)
       throw new AppError('INVALID_QUERY',400)
-    return auth.apply(NextResponse.json(await readMyPageCourses(config,actor),{headers:PRIVATE_HEADERS}))
+    return auth.apply(NextResponse.json(await readMyPageCourses(config,actor,{enrollmentsOnly:view==='enrollments'}),{headers:PRIVATE_HEADERS}))
   }
   const data=request.method==='GET'
     ?{...await getMyPage(config,actor),accountId:actor.id}
