@@ -1,18 +1,19 @@
 /* Local browser acceptance using a synthetic NDJSON stream. Run in a browser
  * test environment with Playwright, WebKit and the project dependencies. */
-const assert = require('node:assert/strict')
-const fs = require('node:fs/promises')
-const http = require('node:http')
-const path = require('node:path')
-const os = require('node:os')
-const {webkit, devices} = require('playwright')
-const ts = require('typescript')
-const nextWebpack = require('next/dist/compiled/webpack/webpack')
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {webkit, devices} from 'playwright'
+import ts from 'typescript'
+import nextWebpack from 'next/dist/compiled/webpack/webpack.js'
+import {ACQUAINTANCE_STAGES} from '../lib/coaching/coach-acquaintance.mjs'
 
-const root = path.resolve(__dirname, '..')
+const root = fileURLToPath(new URL('../', import.meta.url))
 const locales = {en:'Voice test complete', ru:'Голосовая проверка завершена', es:'Prueba de voz completada'}
 const coaches = ['mira', 'max', 'sofia', 'alex', 'merlin', 'harry', 'genie', 'caesar']
-const {ACQUAINTANCE_STAGES} = require('../lib/coaching/coach-acquaintance.mjs')
 const stages = ACQUAINTANCE_STAGES.map(stage=>stage.id)
 
 async function bundle(dir) {
