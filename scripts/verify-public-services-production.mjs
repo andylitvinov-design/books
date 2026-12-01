@@ -162,7 +162,7 @@ try {
       ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, "/" + locale + "/holistic-support#dao-guidance", "#dao-guidance"],
       ["homeopath-advice", { en: "AI Homeopath Advice", ru: "ИИ-советник по гомеопатии", es: "Orientación homeopática con IA" }, landing + "/remedies", "textarea[data-shamanic-question]"],
       ["live-reading", { en: "Live Reading", ru: "Личное чтение с мастером", es: "Lectura en vivo" }, "/" + locale + "/services/spiritual-reading#spiritual-tao", "#spiritual-tao"],
-      ["shamanic-artifacts", { en: "Shamanic Artifacts", ru: "Шаманские артефакты", es: "Artefactos chamánicos" }, "#shamanic-artifact-list", "#shamanic-artifact-list [data-shamanic-featured]"],
+      ["shamanic-artifacts", { en: "Shamanic Artifacts", ru: "Шаманские артефакты", es: "Artefactos chamánicos" }, landing + "/results?category=artifacts", '[data-shamanica-category-offers="artifacts"] [data-support-uniform-card]'],
     ];
     assert.deepEqual(await page.locator("[data-shamanic-slide]").evaluateAll(nodes => nodes.map(node => node.id)),
       slides.map(([id]) => id), "All four presentation slides appear in the approved order");
@@ -198,20 +198,38 @@ try {
       await expect(page).toHaveURL(new URL(href, origin + landing).href);
       await expect(page.locator(destination).first()).toBeVisible();
       if (id === "shamanic-artifacts") {
-        const item = page.locator("#shamanic-artifact-list a[data-shamanic-featured]").first();
-        const itemHref = await item.getAttribute("href");
+        const catalog = page.locator('[data-shamanica-category-offers="artifacts"]');
+        const items = catalog.locator("[data-service-variant]");
+        assert.deepEqual(await items.evaluateAll(nodes => nodes.map(node => node.dataset.serviceVariant)),
+          ["shamanica-artifacts-personal", "shamanica-artifacts-fu", "shamanica-artifacts-mandala"]);
+        const item = items.first();
+        await item.locator("[data-service-card-controls] button").first().click();
+        const product = item.locator("[data-service-card-details] a");
+        await expect(product).toBeVisible();
+        const itemHref = await product.getAttribute("href");
         assert.ok(itemHref);
-        await item.click();
+        await product.click();
         await expect(page).toHaveURL(new URL(itemHref, origin + landing).href);
-        await expect(page.locator("main h1").first()).toBeVisible();
+        await expect(page.locator("#talismans")).toBeVisible();
         await page.goBack({waitUntil: "domcontentloaded"});
-        await expect(page).toHaveURL(origin + landing + "#shamanic-artifact-list");
+        await expect(page).toHaveURL(new URL(href, origin + landing).href);
         await expect(item).toBeVisible();
       }
       await page.goBack({waitUntil: "domcontentloaded"});
       await expect(page).toHaveURL(origin + landing + "#" + id);
     }
     await page.goto(origin + landing, {waitUntil: "domcontentloaded"});
+    if (locale === "ru") {
+      const featured = page.locator("#shamanic-artifact-list a[data-shamanic-featured]").first();
+      await page.locator('a[href="#shamanic-artifact-list"]').first().click();
+      await expect(featured).toBeVisible();
+      await featured.click();
+      await expect(page.locator("#talismans")).toBeVisible();
+      await page.goBack({waitUntil: "domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing + "#shamanic-artifact-list");
+      await expect(featured).toBeVisible();
+      await page.goto(origin + landing, {waitUntil: "domcontentloaded"});
+    }
     const practiceLibrary = shelves.locator("nav[data-shamanic-practice-library]");
     const serviceQuestions = [
       ["guidance", {ru:"С чего начать, если я выбираю между двумя проектами?", en:"Where do I start when choosing between two projects?", es:"¿Por dónde empiezo si debo elegir entre dos proyectos?"}],

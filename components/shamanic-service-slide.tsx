@@ -9,7 +9,7 @@ export function ShamanicServiceSlide({ slide, locale }: {
   locale: PublicLocale;
 }) {
   const t = slide.copy[locale];
-  const href = slide.destination.startsWith("#") ? slide.destination : `/${locale}/${slide.destination}`;
+  const href = `/${locale}/${slide.destination}`;
   return (
     <section className={styles.slide} id={slide.id} data-shamanic-slide={slide.id}
       aria-labelledby={slide.id + "-title"} tabIndex={-1}>

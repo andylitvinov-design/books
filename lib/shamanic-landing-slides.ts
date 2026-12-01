@@ -90,7 +90,7 @@ export const shamanicLandingSlides = [
     id: "shamanic-artifacts",
     shelf: "rituals",
     image: "/images/holistic-house/hero-olive-incense.webp",
-    destination: "#shamanic-artifact-list",
+    destination: "shamanica/results?category=artifacts",
     copy: {
       en: {
         title: "Shamanic Artifacts", summary: "Talismans, Fu and mandalas",
