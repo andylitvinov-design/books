@@ -36,7 +36,7 @@ test('coaching model follows persona allowlist, never a forged method',()=>{
       original.availableMethods.includes('grow')?'grow':original.methodId)
   }
 })
-test('profile stays inside existing live conversation with user-invoked Back',()=>{
+test('profile is available before session entry with user-invoked Back',()=>{
   const live=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const component=readFileSync(new URL('../components/my-coach-compact-profile.jsx',import.meta.url),'utf8')
   const css=readFileSync(new URL('../components/my-coach-compact-profile.module.css',import.meta.url),'utf8')
@@ -44,7 +44,9 @@ test('profile stays inside existing live conversation with user-invoked Back',()
   assert.match(live,/MyCoachCompactProfile/)
   assert.match(live,/setCoachProfileOpen\(true\)/)
   assert.match(live,/setCoachProfileOpen\(false\)/)
-  // Owner-approved layout: Profile moved from voice toolbar into the header.
+  // The profile action is available only before accepted session entry.
+  assert.match(live,/\{showCoachProfile&&<button[^>]*data-coach-profile-open/)
+  assert.match(live,/\{showCoachProfile&&coachProfileOpen&&<MyCoachCompactProfile/)
   assert.match(live,/className=\{styles\.headerProfileControl\}/)
   const header=live.slice(live.indexOf('<header className={styles.sessionTopbar}>'),live.indexOf('</header>'))
   assert.ok(header.indexOf('headerProfileControl')<header.indexOf('data-coach-language-control'))
@@ -81,16 +83,20 @@ test('approved profile has separate large cards, localized 100 XP price and a cl
   assert.match(css,/@media\(max-width:355px\)/)
 })
 
-test('public coach profile precedes progress; selected courses show authored stages before voice',()=>{
+test('coach profile stays on greeting; selected courses show authored stages before voice',()=>{
   const live=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+  const greeting=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
   const compact=readFileSync(new URL('../components/my-coach-compact-profile.jsx',import.meta.url),'utf8')
   const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
   const profileCss=readFileSync(new URL('../components/my-coach-compact-profile.module.css',import.meta.url),'utf8')
   assert.match(live,/const sessionHasStarted=sessionClockStarted\|\|voiceState\.phase!=='idle'\|\|turns\.length>0/)
-  assert.match(live,/data-coach-prestart-profile=\{sessionHasStarted\?'false':'true'\}/)
-  const inline=live.indexOf('{!acquaintanceEntry&&!sessionHasStarted&&<MyCoachInlineProfile')
+  assert.match(live,/const showCoachProfile=!greetingAccepted&&!sessionHasStarted/)
+  assert.match(live,/data-coach-prestart-profile=\{showCoachProfile\?'true':'false'\}/)
+  assert.match(greeting,/<MyCoachInlineProfile personaId=/)
+  assert.doesNotMatch(live,/MyCoachInlineProfile/)
+  assert.match(live,/\{!greetingAccepted&&<MyCoachGreetingGate/)
   const lamps=live.indexOf('{(acquaintanceProgress||(greetingAccepted&&selectedCourseProtocol)||(sessionHasStarted&&!courseUnavailable))&&<details className={styles.sessionProgress}')
-  assert.ok(inline>0&&lamps>inline,'inline profile before the authored course rail or active dialogue progress')
+  assert.ok(lamps>0,'authored course rail remains available in accepted dialogue')
   assert.match(live,/const stagePosition=approvedClarity\?\.position\|\|groupedSessionPosition\(openingPosition,detailPosition/)
   assert.match(live,/methodStagePosition\(stageIds,stageChecklistTitles,\s*Math\.max\(0,Math\.min\(stageIds\.length-1,visibleStageIndex\)\),progressValid,/)
   assert.match(live,/data-group-progress/)
