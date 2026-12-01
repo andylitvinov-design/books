@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BriefcaseBusiness, Star } from "lucide-react";
-import { ProfileSpaceDashboard } from "@/components/app/profile-space-dashboard";
+import { StandaloneBusinessProgram } from "@/components/app/profile-space-dashboard";
 import { ShamanicaBusinessContent } from "@/components/shamanica-business-content";
 import { PublicSiteHeader } from "@/components/public-site-header";
 import { publicLocales, type PublicLocale } from "@/lib/public-locales";
@@ -44,7 +44,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
       {extra ? <section data-business-extra-support aria-label={t.extra}>
         <header className={styles.extraHero}><h1>{t.extra}</h1><p>{t.extraLead}</p></header>
         <ShamanicaBusinessContent locale={locale} />
-      </section> : <ProfileSpaceDashboard locale={locale} root={"/" + (locale === "es" ? "en" : locale) + "/app"} embeddedSection="business" homeDiscovery={true} businessStandalone={true} />}
+      </section> : <StandaloneBusinessProgram locale={locale} />}
     </div>
   </main>;
 }
