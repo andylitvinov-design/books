@@ -159,7 +159,7 @@ try {
     const landing = "/" + locale + "/shamanica";
     const shelves = page.locator("[data-shamanica-cabinet-shelves]");
     const slides = [
-      ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, "/" + locale + "/holistic-support#dao-guidance", "#dao-guidance"],
+      ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, landing + "/guidance", "[data-taoist-advice]"],
       ["homeopath-advice", { en: "AI Homeopath Advice", ru: "ИИ-советник по гомеопатии", es: "Orientación homeopática con IA" }, landing + "/remedies", "textarea[data-shamanic-question]"],
       ["live-reading", { en: "Live Reading", ru: "Личное чтение с мастером", es: "Lectura en vivo" }, "/" + locale + "/services/spiritual-reading#spiritual-tao", "#spiritual-tao"],
       ["shamanic-artifacts", { en: "Shamanic Artifacts", ru: "Шаманские артефакты", es: "Artefactos chamánicos" }, landing + "/results?category=artifacts", '[data-shamanica-category-offers="artifacts"] [data-support-uniform-card]'],

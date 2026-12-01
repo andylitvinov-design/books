@@ -26,7 +26,7 @@ async function resolvePage(params: Props["params"]) {
   if (!isPublicLocale(locale) || !isShamanicServiceId(service)) notFound();
   const card = shelfCatalog.find(item => item.id === service);
   if (!card) notFound();
-  const title = service === "remedies"
+  const title = service === "guidance" ? ({en:"AI Taoist Advice",ru:"Даосская подсказка ИИ",es:"Consejo taoísta IA"}[locale]) : service === "remedies"
     ? shamanicLandingSlides.find(slide => slide.shelf === service)?.copy[locale].title ?? card.title[locale]
     : card.title[locale];
   return { locale, service, card, title, copy: getShamanicServiceCopy(service, locale) };

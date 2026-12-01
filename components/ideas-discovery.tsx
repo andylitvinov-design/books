@@ -570,7 +570,8 @@ export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLo
 
   useEffect(() => {
     const number = result?.mode === "dao" ? result.hexagram : undefined;
-    const readingLocale = detectIdeasQuestionLocale(question, locale) === "en" || (dedicated && detectIdeasQuestionLocale(question, locale) === "es") ? "en" : "ru";
+    const questionLocale = detectIdeasQuestionLocale(question, locale);
+    const readingLocale = questionLocale === "en" || (dedicated && questionLocale === "es") ? "en" : "ru";
     if (!expandedDao || !number || (fullDaoReading?.number === number && fullDaoReading.locale === readingLocale)) return;
     const selectedNumber: number = number;
     let cancelled = false;
