@@ -34,8 +34,10 @@ for(const browserType of [chromium,webkit]){
    const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
    try{
     const page=await context.newPage();
-    await page.addInitScript(()=>{window.__hhSnapshotViolations=[];document.addEventListener('securitypolicyviolation',e=>{if(e.violatedDirective.startsWith('script-src'))window.__hhSnapshotViolations.push(e.violatedDirective);});});
+    await page.addInitScript(()=>{window.__hhSnapshotViolations=[];document.addEventListener('securitypolicyviolation',e=>{if(e.violatedDirective.startsWith('script-src'))window.__hhSnapshotViolations.push({directive:e.violatedDirective,blocked:e.blockedURI?.split('?')[0],source:e.sourceFile?.split('?')[0],line:e.lineNumber,column:e.columnNumber,sample:e.sample});});});
     const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+    page.on('console',message=>{if(message.type()==='error'&&/content security policy|integrity|refused to execute|refused to load/i.test(message.text()))console.error('Browser security diagnostic:',message.text().replace(/\?[^\s"']+/g,'?[redacted]').slice(0,1200));});
+    page.on('requestfailed',request=>{if(request.resourceType()==='script')console.error('Script load failure:',new URL(request.url()).pathname,request.failure()?.errorText);});
     const response=await page.goto(base+item.path,{waitUntil:'load'});
     assert.equal(response?.status(),200,item.path);
     assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1',item.path);
@@ -52,7 +54,8 @@ for(const browserType of [chromium,webkit]){
         await page.waitForFunction(()=>document.querySelector('[data-my-coach-mode="all"]')?.getAttribute('aria-pressed')==='true');
       }
     }
-    assert.deepEqual(await page.evaluate(()=>window.__hhSnapshotViolations),[],item.path+' CSP violations');
+    const violations=await page.evaluate(()=>window.__hhSnapshotViolations);
+    assert.deepEqual(violations,[],item.path+' CSP violations');
     assert.deepEqual(errors,[],item.path+' page errors');
     console.log(browserType.name()+': '+item.path);
    }finally{await context.close();}
