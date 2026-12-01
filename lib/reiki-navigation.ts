@@ -8,5 +8,6 @@ export function reikiProgramHref(locale: PublicLocale, program: ReikiProgramId) 
 }
 
 export function reikiSectionHref(locale: PublicLocale, program: ReikiProgramId, section: ReikiSectionId) {
+  if (section === "ai-advice") return "/" + locale + "/shamanica/guidance";
   return reikiProgramHref(locale, program) + (program === "free" ? "?" : "&") + "section=" + section;
 }

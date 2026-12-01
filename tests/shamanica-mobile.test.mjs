@@ -167,7 +167,7 @@ test("Shamanic Main puts the sun first and shares exactly the seven My Reiki des
  const programs=read("components/reiki-programs.tsx");
  const services=read("components/reiki-service-sections.tsx");
  const css=read("components/shamanica-mobile.module.css");
- assert.ok(client.includes('!business && !service ? <ShamanicMainNavigation locale={locale} />'));
+ assert.ok(client.includes('!business && (!service || service === "guidance") ? <ShamanicMainNavigation locale={locale} advice={service === "guidance"} />'));
  assert.ok(client.includes('data-shamanic-business-link'));
  assert.ok(nav.indexOf('data-shamanic-main-tab="main"')<nav.indexOf('{programs.map'));
  assert.ok(nav.indexOf('{programs.map')<nav.indexOf('{services.map'));

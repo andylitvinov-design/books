@@ -43,6 +43,179 @@ if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
 const localesFor = (locales, offset = 0) => shard === "all"
   ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
 const includesShard = id => shard === "all" || shard === id;
+
+// Passive evidence for the existing native Shamanica journey. This observer
+// never patches History/Navigation APIs or delays any successful interaction.
+const shamanicHistoryTraceKey = "__hhPublicShamanicaHistoryTraceV1";
+function installShamanicHistoryTrace({ expectedOrigin, key }) {
+  try {
+    if (window.top !== window || window.location.origin !== expectedOrigin) return;
+    const cap = 96;
+    const events = [];
+    let storageBlocked = false;
+    const eventTypes = new Set(["init", "DOMContentLoaded", "load", "pageshow", "pagehide", "popstate", "hashchange", "navigate", "currententrychange"]);
+    const navigationTypes = new Set(["push", "replace", "traverse", "reload"]);
+    const readyStates = new Set(["loading", "interactive", "complete"]);
+    const publicPath = /^\/(?:en|ru|es)\/(?:shamanica(?:\/(?:results|remedies|guidance|rituals|mysteries))?|holistic-support|services(?:\/[a-z0-9-]+)?)$/;
+    const publicHash = /^#(?:taoist-advice|homeopath-advice|live-reading|shamanic-artifacts|shamanic-artifact-list|dao-guidance|spiritual-tao|talismans)$/;
+    const token = value => typeof value === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(value) ? value : null;
+    const address = value => {
+      try {
+        const url = new URL(value, expectedOrigin);
+        if (url.origin !== expectedOrigin || !publicPath.test(url.pathname)) return null;
+        return { path: url.pathname, hash: publicHash.test(url.hash) ? url.hash : "" };
+      } catch { return null; }
+    };
+    const cleanAddress = value => value && typeof value.path === "string" &&
+      value.path.length <= 160 && publicPath.test(value.path)
+      ? { path: value.path, hash: typeof value.hash === "string" && publicHash.test(value.hash) ? value.hash : "" } : null;
+    const cleanStack = value => {
+      if (!Array.isArray(value)) return [];
+      const frames = [];
+      for (const frame of value.slice(0, 6)) {
+        if (!frame || typeof frame.asset !== "string" ||
+            !/^\/_next\/static\/[a-zA-Z0-9_./-]+\.js$/.test(frame.asset) ||
+            frame.asset.length > 180 || frame.asset.includes("/../") || frame.asset.includes("/./") ||
+            !Number.isSafeInteger(frame.line) || frame.line < 1 ||
+            !Number.isSafeInteger(frame.column) || frame.column < 1) continue;
+        frames.push({
+          name: typeof frame.name === "string" && /^[a-zA-Z_$][a-zA-Z0-9_.$<>]{0,79}$/.test(frame.name) ? frame.name : "anonymous",
+          asset: frame.asset, line: Math.min(frame.line, 10000000), column: Math.min(frame.column, 10000000),
+        });
+      }
+      return JSON.stringify(frames).length <= 1500 ? frames : [];
+    };
+    const initiatorStack = () => {
+      try {
+        const frames = [];
+        for (const line of String(new Error("HH_SHAMANICA_HISTORY_REPLACE").stack || "").slice(0, 4096).split("\n").slice(1, 13)) {
+          const match = line.match(/^\s*at (?:(.*?) \()?((?:https?):\/\/[^\s()]+):(\d+):(\d+)\)?$/);
+          if (!match) continue;
+          const url = new URL(match[2]);
+          if (url.origin !== expectedOrigin || url.search || url.hash) continue;
+          frames.push({ name: match[1] || "anonymous", asset: url.pathname, line: Number(match[3]), column: Number(match[4]) });
+        }
+        return cleanStack(frames);
+      } catch { return []; }
+    };
+    const clean = event => {
+      if (!event || !eventTypes.has(event.type) || !token(event.document)) return null;
+      const entry = {
+        type: event.type, document: token(event.document),
+        atMs: Number.isFinite(event.atMs) && event.atMs >= 0 ? Math.min(Math.round(event.atMs), 86400000) : 0,
+        address: cleanAddress(event.address),
+        key: token(event.key),
+        readyState: readyStates.has(event.readyState) ? event.readyState : null,
+        routerPatched: event.routerPatched === true,
+        stateNA: event.stateNA === true,
+        owned: typeof event.owned === "boolean" ? event.owned : null,
+      };
+      for (const field of ["persisted", "cancelable", "defaultPrevented", "sourceElement", "sameDocument", "hashChange", "eventStateNA"]) {
+        if (typeof event[field] === "boolean") entry[field] = event[field];
+      }
+      if (navigationTypes.has(event.navigationType)) entry.navigationType = event.navigationType;
+      for (const field of ["destination", "from", "oldAddress", "newAddress"]) {
+        if (Object.hasOwn(event, field)) entry[field] = cleanAddress(event[field]);
+      }
+      if (Object.hasOwn(event, "destinationKey")) entry.destinationKey = token(event.destinationKey);
+      if (Object.hasOwn(event, "fromKey")) entry.fromKey = token(event.fromKey);
+      if (event.type === "navigate" && event.navigationType === "replace" && event.sourceElement === false) entry.initiatorStack = cleanStack(event.initiatorStack);
+      return entry;
+    };
+    const restoreEvents = () => {
+      try {
+        const previous = sessionStorage.getItem(key);
+        if (previous && previous.length <= 65536) {
+          const parsed = JSON.parse(previous);
+          if (Array.isArray(parsed)) {
+            const restored = parsed.slice(-cap).map(clean).filter(Boolean);
+            events.splice(0, events.length, ...restored);
+          }
+        }
+      } catch { storageBlocked = true; }
+    };
+    restoreEvents();
+    const documentToken = "d" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    const read = () => ({
+      version: 1, storageBlocked,
+      events: events.slice(-cap).map(clean).filter(Boolean),
+    });
+    // Only this diagnostic namespace is added; browser/application APIs remain intact.
+    window[key] = { read };
+    const record = (type, extra = {}) => {
+      try {
+        let owned = null;
+        try {
+          const value = window.__hhOwnsHistoryEntry?.();
+          if (typeof value === "boolean") owned = value;
+        } catch {}
+        const event = clean({
+          type, document: documentToken, atMs: performance.now(),
+          address: address(window.location.href),
+          key: window.navigation?.currentEntry?.key ?? null,
+          readyState: document.readyState,
+          routerPatched: Function.prototype.toString.call(history.pushState).includes("__NA"),
+          stateNA: history.state?.__NA === true,
+          owned, ...extra,
+        });
+        if (!event) return;
+        events.push(event);
+        if (events.length > cap) events.splice(0, events.length - cap);
+        try { sessionStorage.setItem(key, JSON.stringify(events)); }
+        catch { storageBlocked = true; }
+      } catch {}
+    };
+    document.addEventListener("DOMContentLoaded", () => record("DOMContentLoaded"), { once: true });
+    window.addEventListener("load", () => record("load"), { once: true });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) restoreEvents();
+      record("pageshow", { persisted: event.persisted });
+    }, true);
+    window.addEventListener("pagehide", event => record("pagehide", { persisted: event.persisted }), true);
+    window.addEventListener("popstate", event => record("popstate", { eventStateNA: event.state?.__NA === true }), true);
+    window.addEventListener("hashchange", event => record("hashchange", {
+      oldAddress: address(event.oldURL), newAddress: address(event.newURL),
+    }), true);
+    window.navigation?.addEventListener("navigate", event => record("navigate", {
+      navigationType: event.navigationType,
+      destination: address(event.destination?.url),
+      destinationKey: event.destination?.key,
+      sameDocument: event.destination?.sameDocument,
+      hashChange: event.hashChange,
+      cancelable: event.cancelable,
+      defaultPrevented: event.defaultPrevented,
+      sourceElement: Boolean(event.sourceElement),
+      initiatorStack: event.navigationType === "replace" && !event.sourceElement ? initiatorStack() : [],
+    }));
+    window.navigation?.addEventListener("currententrychange", event => record("currententrychange", {
+      navigationType: event.navigationType,
+      from: address(event.from?.url), fromKey: event.from?.key,
+    }));
+    record("init");
+  } catch {}
+}
+
+async function captureShamanicHistoryFailure(page, locale) {
+  let timer;
+  try {
+    const trace = await Promise.race([
+      page.evaluate(key => window[key]?.read?.() ?? null, shamanicHistoryTraceKey).catch(() => null),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000); }),
+    ]);
+    const report = {
+      schema: "HH_PUBLIC_SHAMANICA_HISTORY_FAILURE_V1",
+      locale: ["en", "ru", "es"].includes(locale) ? locale : "unknown",
+      trace,
+    };
+    console.error("HH_SHAMANICA_HISTORY_FAILURE " + JSON.stringify(report));
+    await writeFile(output + "/shamanica-history-failure-" + report.locale + ".json", JSON.stringify(report, null, 2));
+  } catch {
+    // Diagnostic availability never changes the original failing assertion.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const output = "artifacts/public-services-production" + (shard === "all" ? "" : "/shard-" + shard);
 await mkdir(output, { recursive: true });
 
@@ -159,7 +332,7 @@ try {
     const landing = "/" + locale + "/shamanica";
     const shelves = page.locator("[data-shamanica-cabinet-shelves]");
     const slides = [
-      ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, "/" + locale + "/holistic-support#dao-guidance", "#dao-guidance"],
+      ["taoist-advice", { en: "AI Taoist Advice", ru: "Даосский ИИ-советник", es: "Orientación taoísta con IA" }, landing + "/guidance", "[data-taoist-advice]"],
       ["homeopath-advice", { en: "AI Homeopath Advice", ru: "ИИ-советник по гомеопатии", es: "Orientación homeopática con IA" }, landing + "/remedies", "textarea[data-shamanic-question]"],
       ["live-reading", { en: "Live Reading", ru: "Личное чтение с мастером", es: "Lectura en vivo" }, "/" + locale + "/services/spiritual-reading#spiritual-tao", "#spiritual-tao"],
       ["shamanic-artifacts", { en: "Shamanic Artifacts", ru: "Шаманские артефакты", es: "Artefactos chamánicos" }, landing + "/results?category=artifacts", '[data-shamanica-category-offers="artifacts"] [data-support-uniform-card]'],
@@ -243,6 +416,45 @@ try {
       await expect(card).toBeVisible();
       await card.click();
       await expect(page).toHaveURL(origin + path);
+      if (service === "guidance") {
+        const advice = page.locator("[data-taoist-advice]");
+        const question = advice.locator("textarea");
+        const result = advice.locator('[data-ideas-result="dao"]');
+        await expect(question).toBeVisible();
+        await expect(result).toHaveCount(0);
+        await question.fill(questions[locale]);
+        await advice.locator('form button[type="submit"]').click();
+        await expect(result).toBeVisible();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        for (const aphorism of await result.locator("[data-ideas-aphorism-id]").all()) {
+          await expect(aphorism.locator("p").first()).toContainText(/\S/);
+        }
+        await expect(result.locator("[data-ideas-dao] h2")).toContainText(/\d+/);
+        await assertViewport(page, path + "/result");
+        if (locale === "ru") await page.screenshot({path: output + "/shamanica-guidance-result-ru-390.png"});
+        await result.locator("[data-ideas-dao] button").click();
+        const detailed = result.locator('[data-ideas-dao-expanded="true"]');
+        await expect(detailed).toBeVisible();
+        await expect(detailed.locator("[data-ideas-dao-meaning] article")).toHaveCount(3);
+        await expect(detailed.locator("[data-ideas-dao-reading] h3")).toBeVisible();
+        await expect(detailed.locator("[data-ideas-dao-reading] p").first()).toContainText(/\S/);
+        await assertViewport(page, path + "/reading");
+        if (locale === "ru") await page.screenshot({path: output + "/shamanica-guidance-reading-ru-390.png"});
+        await result.locator("header button").click();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        await result.locator("header button").click();
+        await expect(question).toHaveValue("");
+        await expect(result).toHaveCount(0);
+        await advice.locator("[data-example]").first().click();
+        await expect(question).toHaveValue(/\S/);
+        await expect(question).not.toHaveValue(questions[locale]);
+        await advice.locator('form button[type="submit"]').click();
+        await expect(result.locator("[data-ideas-aphorism-id]")).toHaveCount(3);
+        await page.goBack({waitUntil:"domcontentloaded"});
+        await expect(page).toHaveURL(origin + landing);
+        await expect(card).toBeVisible();
+        continue;
+      }
       const question = page.locator("textarea[data-shamanic-question]");
       const form = page.locator("form").filter({has:question});
       const submit = form.locator('button[type="submit"]');
@@ -1994,12 +2206,16 @@ try {
   }
   for(const locale of localesFor(["ru","en","es"], 1)){
     const page=await createPage(390);
+    await page.addInitScript(installShamanicHistoryTrace, { expectedOrigin: origin, key: shamanicHistoryTraceKey }).catch(() => {});
     try{
       await page.goto(origin+"/"+locale+"/shamanica",{waitUntil:"domcontentloaded"});
       await assertDarkScenicCanvas(page, locale + "/shamanic");
       await assertScenicGutter(page, page.locator('main[data-shamanica-mobile] section[aria-labelledby="shamanica-hero-title"]'), 390, locale + "/shamanic");
       await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
       await checkPersonalShamanicPages(page, locale);
+    }catch(error){
+      try { await captureShamanicHistoryFailure(page, locale); } catch {}
+      throw error;
     }finally{await page.close();}
   }
   // Reuse this existing browser run for the three My Reiki program variants.

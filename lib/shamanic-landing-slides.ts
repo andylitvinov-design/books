@@ -21,7 +21,7 @@ export const shamanicLandingSlides = [
     id: "taoist-advice",
     shelf: "guidance",
     image: "/images/dao-stages/dao-river-original.jpg",
-    destination: "holistic-support#dao-guidance",
+    destination: "shamanica/guidance",
     copy: {
       en: {
         title: "AI Taoist Advice", summary: "Ask the I Ching",

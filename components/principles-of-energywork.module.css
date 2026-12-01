@@ -1248,3 +1248,7 @@
 
 /* Preserve the compact quiz slot when moved beneath the five-week syllabus. */
 .reikiDetailsScreen .reikiQuiz{margin:10px 0 0;min-width:0;}
+
+/* Readings uses the approved four-part program navigation. */
+.reikiProgramTabs[data-readings-main="true"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 390px) { .reikiProgramTabs[data-readings-main="true"] a { gap: 3px; padding-inline: 2px; } .reikiProgramTabs[data-readings-main="true"] strong { font-size: 12px; } .reikiProgramTabs[data-readings-main="true"] svg { width: 15px; height: 15px; } }
