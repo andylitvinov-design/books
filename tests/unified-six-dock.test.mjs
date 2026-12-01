@@ -382,13 +382,15 @@ test("MyVideo is one visible Profile tool with the original public Studio destin
  assert.ok(!read("components/unified-mobile-dock.tsx").includes('video: "MyVideo"'));
 });
 
-test("standalone Business keeps the two real tabs and the Support screen no longer duplicates Business",()=>{
+test("standalone Business keeps the two real tabs and the Support screen uses the revised three short tabs",()=>{
  const route=read("app/[locale]/business/page.tsx");
  assert.match(route,/data-business-tab="consulting"/);
  assert.match(route,/data-business-tab="extra-support"/);
  assert.match(route,/StandaloneBusinessProgram locale=\{locale\}/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/embeddedSection="business" homeDiscovery=\{true\} businessStandalone=\{true\}/);
  assert.match(route,/ShamanicaBusinessContent locale=\{locale\}/);
- assert.match(read("components/services-assist-quiz.tsx"),/hideBusinessTab=\{true\}/);
+ assert.match(read("components/services-assist-quiz.tsx"),/supportLanding=\{true\}/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/data-business-book-consultation/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/Extra Help/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/!embeddedSection && !supportLanding && <nav className=\{styles.courseCatalog\}/);
 });
