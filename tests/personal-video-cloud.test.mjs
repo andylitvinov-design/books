@@ -4,6 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
 import {NextRequest,NextResponse} from 'next/server.js'
+import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mjs'
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
 import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
@@ -58,13 +59,14 @@ test('iPhone MP4 with an omitted MIME still needs the extension and actual MP4 s
 function mediaMiddleware(env){
   const modules={
     'next/server':{NextResponse},
+    './lib/public-html-snapshot-policy.mjs':publicHtmlSnapshotPolicy,
     './lib/canonical-redirect':{canonicalRedirectTarget:()=>null,privateMigrationBridge:()=>null},
     './lib/app/admin-auth-refresh':{refreshAdminAuth:async()=>[]},
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
     './lib/coaching/coach-video-sources.mjs':{coachVideoPilotPath,configuredCoachVideoOrigin:()=>configuredCoachVideoOrigin(env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED||'',env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN||'')},
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
   }
-  const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env},
+  const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{HH_PUBLIC_HTML_STATIC_PILOT:'true',...env}},
     require(name){assert.ok(Object.hasOwn(modules,name),name);return modules[name]}}
   runInNewContext(ts.transpileModule(read('middleware.ts'),{compilerOptions:{
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
