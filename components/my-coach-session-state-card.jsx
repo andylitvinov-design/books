@@ -3,7 +3,7 @@
 import {useMemo} from 'react'
 import {coachCapturedClientTurns,coachStageCounts,coachEvidenceMarks} from '@/lib/coaching/coach-session-stage-view.mjs'
 import Link from 'next/link'
-import {BookOpenCheck,Check,CheckCircle2,Compass,FileText,Flag,HeartHandshake,Milestone,Scale,ShieldCheck,Target} from 'lucide-react'
+import {BookOpenCheck,Check,CheckCircle2,Compass,FileText,Flag,HeartHandshake,ListOrdered,Milestone,Scale,ShieldCheck,Target} from 'lucide-react'
 import {coachSessionStateView} from '@/lib/coaching/coach-session-state-view.mjs'
 import {COACH_PROFILE_AXES} from '@/lib/coaching/coach-profile-intake.mjs'
 import {COACH_PROFILE_REVIEW_VERSION,coachProfileReviewNextReply} from '@/lib/coaching/coach-profile-review.mjs'
@@ -18,7 +18,7 @@ const copy={
     method:'Коучинговая методика',stage:'Текущий этап',
     unknown:'Пока не уточнено',methodUnknown:'Не подтверждена алгоритмом',stageProvisional:'Предварительно',
     notice:'Галочки этапов ставит алгоритм. Предварительные сведения без проверки не отмечаются как подтверждённые.',
-    privacy:'Данные остаются в текущей вкладке. Для долгосрочного сохранения нужно отдельное согласие.'
+    privacy:'Автосохранение черновика выключено.'
   },
   en:{
     subtitle:'Live protocol · your words',stages:'Coaching stages',information:'Key information',
@@ -28,7 +28,7 @@ const copy={
     method:'Coaching method',stage:'Current stage',
     unknown:'Not yet clarified',methodUnknown:'Not confirmed by Director',stageProvisional:'Provisional',
     notice:'Stage checkmarks require Director evidence. Mentioned information is not marked as a verified fact.',
-    privacy:'This stays in the current tab. Long-term saving requires separate consent.'
+    privacy:'Draft autosave is off.'
   },
   es:{
     subtitle:'Protocolo en curso · tus palabras',stages:'Etapas del coaching',information:'Información esencial',
@@ -38,7 +38,7 @@ const copy={
     method:'Método de coaching',stage:'Etapa actual',
     unknown:'Aún sin aclarar',methodUnknown:'No confirmado por Director',stageProvisional:'Provisional',
     notice:'Las etapas requieren evidencia del Director. Una mención no se marca como un hecho confirmado.',
-    privacy:'Esta ficha sigue en la pestaña. Guardarla a largo plazo requiere consentimiento aparte.'
+    privacy:'El guardado automático del borrador está desactivado.'
   }
 }
 const openingLampKey={invitation:'invitation',name:'identity',focus:'focus',confirmation:'confirmation'}
@@ -127,7 +127,7 @@ function ReadOnlyCheckbox({checked}){
  */
 export default function MyCoachSessionStateCard({
   locale='en',turns=[],progress=null,stageLabel='',
-  opening=null,profile=null,openingPosition,profilePosition,stagePosition,progressMode,stageGroups=[],contractKind,compactOpening=false,scenarioFields=null
+  opening=null,profile=null,openingPosition,profilePosition,stagePosition,progressMode,stageGroups=[],contractKind,compactOpening=false,scenarioFields=null,showLocalDraftNote=false
 }){
   const language=copy[locale]?locale:'en'
   const t=copy[language]
@@ -161,7 +161,7 @@ export default function MyCoachSessionStateCard({
     {contractKind==='course-ready'?<details><summary>{captureT.title} ({captured.length})</summary><CapturedStatements items={captured} t={captureT}/></details>:<CapturedStatements items={captured} t={captureT}/>}
     {opening&&<OpeningBlock className={styles.stageSection} data-coach-opening-checklist
       aria-label={language==='ru'?'Начало сессии':language==='es'?'Inicio de sesión':'Session opening'}>
-      <OpeningTitle className={styles.sectionTitle}><CheckCircle2 size={18} aria-hidden="true"/>
+      <OpeningTitle className={styles.sectionTitle}><ListOrdered size={18} aria-hidden="true"/>
         {language==='ru'?'Начало сессии · 6 шагов':language==='es'?'Inicio de sesión · 6 pasos':'Session opening · 6 steps'}
       </OpeningTitle>
       <p className={styles.captureCount}>{captureT.confirmed}: {openingCounts.confirmed}/{openingCounts.total}{openingCounts.skipped>0?' · '+captureT.skipped+': '+openingCounts.skipped:''}</p>
@@ -263,7 +263,7 @@ export default function MyCoachSessionStateCard({
     </section>}
     {!scenarioFields&&<>
       <p className={styles.note}><BookOpenCheck size={15} aria-hidden="true"/>{t.notice}</p>
-      <p className={styles.note}><ShieldCheck size={15} aria-hidden="true"/>{t.privacy}</p>
+      {showLocalDraftNote&&<p className={styles.note} data-coach-draft-local-note><ShieldCheck size={15} aria-hidden="true"/>{t.privacy}</p>}
     </>}
   </div>
 }

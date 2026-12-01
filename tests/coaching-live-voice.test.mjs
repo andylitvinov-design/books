@@ -437,7 +437,7 @@ test('a silent iPhone recognizer retries automatically without stopping to recor
 })
 test('My Coach Replay animates large portrait only on actual device or cloud audio playback',()=>{
   const page=source('components/my-coach-live-dialogue.jsx')
-  const replay=page.split('function replayCoachReply(overrideText){')[1]?.split('  useEffect(()=>{')[0]
+  const replay=page.split('function replayCoachReply(')[1]?.split('  useEffect(()=>{')[0]
   assert.ok(replay,'Replay handler exists in existing voice session')
   const cloud=replay.split('replayPlayerRef.current=startCoachingMp3Playback(response,{')[1]?.split('\n        })')[0]
   assert.ok(cloud,'existing consented MP3 player reused')
