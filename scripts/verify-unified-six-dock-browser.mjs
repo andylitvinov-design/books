@@ -11,11 +11,11 @@ if(!["localhost","127.0.0.1"].includes(url.hostname)||
 const folder="artifacts/unified-six-dock";
 mkdirSync(folder,{recursive:true});
 const results=[];
-const ids=["mytube","reiki","coach","ai","services","practice","profile"];
+const ids=["mytube","business","coach","ai","services","practice","profile"];
 const labels={
-  en:["MyTube","My Reiki","My Coach","AI/Chat","Support","Shamanic","Profile"],
-  ru:["MyTube","My Reiki","Мой коуч","ИИ/Чат","Поддержка","Шаманик","Профиль"],
-  es:["MyTube","My Reiki","Mi coach","IA/Chat","Apoyo","Shamanic","Perfil"],
+  en:["MyTube","Business","My Coach","AI/Chat","Support","Shamanic","Profile"],
+  ru:["MyTube","Бизнес","Мой коуч","ИИ/Чат","Поддержка","Шаманик","Профиль"],
+  es:["MyTube","Negocios","Mi coach","IA/Chat","Apoyo","Shamanic","Perfil"],
 };
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
@@ -294,7 +294,8 @@ async function inspect(browserType,locale,width){
     const prefix="/"+locale;
     const routeCases=[
       ["practice",prefix+"/shamanica","practice"],
-      ["reiki",prefix+"/academy/principles-of-energywork","reiki"],
+      ["business",prefix+"/business","business"],
+      ["reiki-legacy",prefix+"/academy/principles-of-energywork","practice"],
       ["video-profile",prefix+"/holistic-support/mandala","profile"],
       ["ai",prefix+"/app/messages?section=ai","ai"],
       ["coach",prefix+"/my-coach","coach"],
@@ -581,14 +582,14 @@ async function inspect(browserType,locale,width){
     // The root dock is server-rendered; wait until React owns the click
     // before testing same-document navigation (no pre-hydration hard link).
     await page.waitForFunction(()=>{
-      const link=document.querySelector('[data-unified-dock-item="reiki"]');
+      const link=document.querySelector('[data-unified-dock-item="business"]');
       return link && Object.keys(link).some(key=>key.startsWith("__reactProps$"));
     },null,{timeout:15000});
     const initialDocument=await page.evaluate(()=>performance.timeOrigin);
     let popups=0;
     page.on("popup",()=>{popups++});
     for(const [tab,path] of [
-      ["reiki","/ru/academy/principles-of-energywork"],
+      ["business","/ru/business"],
       ["mytube","/ru/mytube"],
       ["coach","/ru/my-coach"],
       ["services","/ru/services"],
@@ -600,7 +601,7 @@ async function inspect(browserType,locale,width){
         tab+" standalone public navigation must stay in the same document");
     }
     assert.equal(popups,0,"standalone public tabs must not open another page");
-    results.push({journey:"Simulated iOS standalone Practice → My Reiki → MyTube → My Coach → Services → Practice",sameDocument:true});
+    results.push({journey:"Simulated iOS standalone Practice → Business → MyTube → My Coach → Services → Practice",sameDocument:true});
   }
  }finally{
   // WebKit may dispose a context as part of a crash/teardown race after the
@@ -626,9 +627,21 @@ try{
  await page.goto(origin+"/ru/mytube",{waitUntil:"domcontentloaded",timeout:75000});
  const dock=page.locator("[data-hh-unified-dock]");
  await dock.waitFor({state:"visible"});
- await dock.locator('[data-unified-dock-item="reiki"]').click();
- await page.waitForURL(/\/ru\/academy\/principles-of-energywork\/?$/,{timeout:45000});
- await expect(page.locator('[data-unified-dock-item="reiki"]')).toHaveAttribute("aria-current","page");
+ await dock.locator('[data-unified-dock-item="business"]').click();
+ await page.waitForURL(/\/ru\/business\/?$/,{timeout:45000});
+ await expect(page.locator('[data-unified-dock-item="business"]')).toHaveAttribute("aria-current","page");
+ await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
+ await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
+ await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
+ assert.equal(await page.locator("[data-business-top-tabs] a").count(),2);
+ await page.locator('[data-business-tab="extra-support"]').click();
+ await expect(page.locator("[data-business-extra-support] [data-business-cabinet-shelves]")).toBeVisible({timeout:30000});
+ await expect(page.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current","page");
+ await page.locator('[data-business-tab="consulting"]').click();
+ await expect(page.locator("[data-profile-business]")).toBeVisible();
+ await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
+ assert.deepEqual(await page.locator("[data-goal-profile-tab]").evaluateAll(nodes=>nodes.map(node=>node.dataset.goalProfileTab)),["clarity","goals"]);
+ await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
  await page.locator('[data-unified-dock-item="profile"]').click();
  await page.waitForURL(/\/ru\/my-page\/?$/,{timeout:45000});
@@ -639,7 +652,7 @@ try{
  await page.waitForURL(/\/ru\/holistic-support\/mandala\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="profile"]')).toHaveAttribute("aria-current","page");
  assert.equal(await page.locator('dialog[data-profile-auth-dialog]:visible').count(),0);
- results.push({journey:"MyTube → My Reiki landing → Profile → original MyVideo Studio",passed:true});
+ results.push({journey:"MyTube → Business two tabs → Support two tabs → legacy Reiki → Profile → MyVideo",passed:true});
  await page.locator("[data-hh-unified-dock]").waitFor({state:"visible"});
  const videoHeader=page.locator("[data-video-hypno-scroll-start]");
  await videoHeader.waitFor({state:"visible",timeout:45000});
