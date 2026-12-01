@@ -46,7 +46,7 @@ test('actual shared text/live prompt and timed checkpoint consume v5 policy',()=
  assert.match(coachCourseProtocolGuidance('clarity_day_2','ru'),/Shared flow/)
 })
 
-import {clarityDayOneStageView,openingStagePosition,courseStagePosition} from '../lib/coaching/coach-session-stage-view.mjs'
+import {clarityDayOneStageView,openingStagePosition,courseStagePosition,groupedSessionPosition} from '../lib/coaching/coach-session-stage-view.mjs'
 import {coachProtocolSessionControlUtterance,coachProtocolEvidenceVeto} from '../lib/coaching/coach-protocol-relevance.mjs'
 import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 test('owner regression: interface commands are not goals, facts or a refusal of coaching',()=>{
@@ -323,11 +323,12 @@ test('live course panel keeps authored wheel checkpoints in the same six groups 
  }
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const card=readFileSync(new URL('../components/my-coach-session-state-card.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes("courseProtocol={coreMode==='course'}"))
+ assert.ok(ui.includes('contractKind={sessionContract.kind}'))
   assert.ok(ui.includes('const stagePosition=approvedClarity?.position||groupedSessionPosition'))
   assert.ok(ui.includes('position={approvedClarity?.core||detailPosition}'))
   assert.ok(ui.includes('clarityVersionedStageView(selectedCourseId,openingPosition,detailPosition'))
- assert.ok(card.includes('{!courseProtocol&&<section className={styles.informationSection}'))
+ assert.ok(card.includes("const standardInformation=contractKind==='profile'||contractKind==='free-method'"))
+ assert.ok(card.includes("{(standardInformation||contractKind==='acquaintance')&&<section"))
  assert.ok(card.includes('data-coach-preferred-name'))
 })
 
@@ -374,4 +375,20 @@ test('explicit opening refusal stops the bound relay, not ordinary protocol requ
  const transport=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.ok(transport.includes('if(decision===true){stop();return true}'))
  assert.ok(transport.includes("if(r?.claritySelection){stopCourseRelay(r,'idle');return}"))
+})
+
+test('unversioned day one resumes only its own legacy fields in all three locales',async()=>{
+ const {resolveSessionContract}=await import('../lib/coaching/coach-course-protocol-schema.mjs')
+ for(const locale of ['en','ru','es']){
+  const contract=resolveSessionContract({entryKind:'course',courseSessionId:'clarity_day_1',resume:true,scenarioVersion:null,dialogueRelease:null,locale})
+  assert.equal(contract.kind,'course-ready')
+  assert.equal(contract.stages,null)
+  const opening=openingStagePosition(coachOpeningProgress({turns:[],locale}),locale)
+  const core=courseStagePosition(contract.schema.checkpoints.map(field=>({...field,status:'not_explored'})),{allowProvisional:false})
+  const groups=groupedSessionPosition(opening,core,{mode:'course',courseId:contract.courseSessionId,courseStages:contract.stages,locale,openingActive:true})
+  const rows=groups.rows.flatMap(group=>group.coreChildren)
+  assert.deepEqual(rows.map(row=>row.id).sort(),contract.schema.checkpoints.map(row=>row.id).sort())
+  assert.ok(rows.some(row=>row.id==='request'))
+  assert.ok(!rows.some(row=>row.id==='balance_consent'))
+ }
 })

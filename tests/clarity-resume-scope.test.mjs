@@ -21,7 +21,7 @@ test('scope is owner-filtered before pagination, exact on resume and passed thro
  assert.ok(route.includes("courseRunId:params.get('courseRunId')"))
  assert.ok(ui.includes('item.courseRunId?{courseRunId:item.courseRunId}'))
  assert.ok(ui.includes("if(greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading')return"))
- assert.match(ui,/if\(courseRunId&&\(privateProfile\|\|resumeBusy\|\|resumeError\|\|resumeList\?\.owner!==protocolOwnerRef\.current\|\|resumeList\?\.cursor\|\|resumeList\?\.items.length!==0\|\|!validBoundClarityStart\(resumeList.boundStart,courseRunId,id\)\)\)return/)
+ assert.match(ui,/if\(courseRunId&&\(privateProfile\|\|resumeBusy\|\|resumeError\|\|resumeList\?\.owner!==accountId\|\|resumeList\.cursor\|\|resumeList\.items.length!==0\|\|!validBoundClarityStart\(resumeList.boundStart,courseRunId,id\)\)\)return/)
  assert.ok(read('components/app/clarity-run-catalog.jsx').includes("clarityCoachHref('/'+locale+'/my-coach',day.day,run.id)"))
 })
 
@@ -61,7 +61,7 @@ test('restored server-ended session opens results without restarting or silently
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const restore=ui.slice(ui.indexOf('async function restorePrivateDraft('),ui.indexOf('function beginRestoredConversation('))
  assert.ok(restore.includes('const restored=result?.draft'))
- assert.ok(restore.includes('if(!response.ok||restored?.id!==item.id||'))
+ assert.ok(restore.includes('if(!response.ok||!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff)||'))
  assert.ok(restore.includes('(result.courseRunId||null)!==(item.courseRunId||null)'))
  assert.match(restore,/if\(timedEnd\)\{\s*clarityTimeLimit\.current=true\s*setResumePending\(false\);setPaused\(true\)\s*setProtocolFinishedAt\(new Date\(\)\.toISOString\(\)\);setProtocolEditing\(false\);setProtocolOpen\(true\)/)
  assert.ok(restore.includes('if(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused)toggleComposer()'))

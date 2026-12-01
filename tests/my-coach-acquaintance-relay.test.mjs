@@ -1,0 +1,138 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {EventEmitter} from 'node:events'
+import {geminiLivePcmMessage} from '../lib/coaching/gemini-live-transport.mjs'
+import {connectClarityBrowserRelay} from '../lib/coaching/clarity-relay-client.mjs'
+
+const {bindAcquaintanceLiveConnection,readAcquaintanceRelayEntry}=await import('../lib/coaching/acquaintance-live-connection.mjs')
+const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
+const owner=id(1),encounterId=id(2)
+const entry={type:'hh_acquaintance_enter',accountId:owner,encounterId,personaId:'mira',locale:'en'}
+const pcm=geminiLivePcmMessage(Uint8Array.of(1,2,3,4))
+const settle=()=>new Promise(resolve=>setImmediate(resolve))
+
+class Socket extends EventEmitter {
+ constructor(){super();this.readyState=1;this.bufferedAmount=0;this.sent=[]}
+ send(raw){this.sent.push(JSON.parse(raw))}
+ receive(value){this.emit('message',Buffer.from(JSON.stringify(value)))}
+ close(){if(this.readyState===3)return;this.readyState=3;this.emit('close')}
+}
+
+test('entry is scoped to the authenticated owner, encounter, persona and locale',()=>{
+ assert.deepEqual(readAcquaintanceRelayEntry(JSON.stringify(entry),owner),{encounterId,personaId:'mira',locale:'en'})
+ for(const extra of [{accountId:id(3)},{deadlineAt:3000},{token:'bad'},{locale:'no'},{personaId:'invalid'}])
+  assert.throws(()=>readAcquaintanceRelayEntry(JSON.stringify({...entry,...extra}),owner))
+})
+
+function fixture(history=[]){
+ const client=new Socket(),provider=new Socket(),turns=[],ends=[]
+ let revoked=false,at=2000
+ const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}}}
+ const relay=bindAcquaintanceLiveConnection({client,provider,binding,clock:()=>at,
+  authorize:async()=>{if(revoked)throw Error('CONSENT_REVOKED');return binding},
+  recordTurn:async turn=>{turns.push(turn);return {encounter:{revision:turn.revision+1}}},
+  finishEncounter:async()=>{ends.push(at)},
+ })
+ return {client,provider,turns,ends,relay,revoke:()=>{revoked=true;at+=3000},advance:value=>{at=value}}
+}
+
+test('one native connection forwards PCM and streams Google audio while persisting committed transcripts',async()=>{
+ const f=fixture()
+ assert.deepEqual(f.provider.sent,[{setup:{type:'synthetic'}}])
+ f.client.receive(pcm)
+ assert.equal(f.provider.sent.length,1)
+ f.provider.receive({setupComplete:{}});await settle()
+ assert.equal(f.client.sent[0].type,'hh_acquaintance_active')
+ assert.match(JSON.stringify(f.provider.sent[1]),/Maya/)
+ f.client.receive(pcm)
+ assert.deepEqual(f.provider.sent.at(-1),pcm)
+ f.provider.receive({serverContent:{inputTranscription:{text:'I moved to a quieter apartment.'}}})
+ const spoken={modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000',data:'AQI='}}]},outputTranscription:{text:'What feels different there?'}}
+ f.provider.receive({serverContent:spoken})
+ assert.deepEqual(f.client.sent.at(-1),{serverContent:spoken})
+ assert.equal(f.turns.length,0)
+ f.provider.receive({serverContent:{turnComplete:true}});await settle()
+ assert.equal(f.turns[0].input,'I moved to a quieter apartment.')
+ assert.equal(f.turns[0].output,'What feels different there?')
+ assert.deepEqual(f.client.sent.at(-1),{type:'hh_acquaintance_committed',encounterId,revision:1})
+ assert.equal(Object.hasOwn(f.turns[0],'audio'),false)
+ await f.relay.close()
+ assert.deepEqual(f.ends,[])
+})
+
+test('revocation stops PCM and the hard deadline finalizes with no late turns',async()=>{
+ const revoked=fixture()
+ revoked.provider.receive({setupComplete:{}});await settle()
+ revoked.revoke();revoked.client.receive(pcm);await settle()
+ assert.equal(revoked.provider.readyState,3)
+ assert.equal(revoked.provider.sent.some(frame=>frame.realtimeInput),false)
+ assert.deepEqual(revoked.ends,[])
+ const timed=fixture()
+ timed.provider.receive({setupComplete:{}});await settle()
+ timed.advance(182000);timed.provider.receive({serverContent:{turnComplete:true}});await settle()
+ assert.equal(timed.provider.readyState,3)
+ assert.deepEqual(timed.ends,[182000])
+ assert.deepEqual(timed.turns,[])
+})
+
+test('a committed spoken stop closes the upstream and skips further coaching',async()=>{
+ const f=fixture()
+ f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
+ f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:false}}})
+ assert.equal(f.provider.readyState,1)
+ f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:true},outputTranscription:{text:'Another question?'}}})
+ await settle()
+ assert.equal(f.provider.readyState,3)
+ assert.deepEqual(f.turns.map(({input,output})=>[input,output]),[['Please stop','']])
+ assert.equal(f.client.sent.some(item=>item.serverContent?.outputTranscription),false)
+ assert.equal(f.client.sent.at(-1).reason,'stopped')
+})
+
+test('native acquaintance keeps noise and wrong-language speech out of the private encounter',async t=>{
+ for(const mode of ['no mic','silence','wrong language']){
+  const f=fixture();t.after(()=>f.relay.close())
+  f.provider.receive({setupComplete:{}});await settle()
+  if(mode==='silence')f.client.receive(geminiLivePcmMessage(new Uint8Array(640)))
+  if(mode==='wrong language')f.client.receive(pcm)
+  f.provider.receive({serverContent:{inputTranscription:{text:'Eu não quero isso.',languageCode:'pt-BR',finished:true},turnComplete:true}})
+  await settle()
+  assert.deepEqual(f.turns,[])
+ }
+})
+
+test('reconnect supplies authorized recent encounter text only after setup and preserves the deadline',async t=>{
+ const history=[{role:'user',parts:[{text:'I have just moved.'}]},{role:'model',parts:[{text:'What changed for you?'}]}]
+ const f=fixture(history)
+ t.after(()=>f.relay.close())
+ assert.equal(f.provider.sent.length,1)
+ assert.doesNotMatch(JSON.stringify(f.provider.sent[0]),/just moved/)
+ f.provider.receive({setupComplete:{}});await settle()
+ assert.deepEqual(f.provider.sent[1].clientContent.turns.slice(0,2),history)
+ assert.match(f.provider.sent[1].clientContent.turns.at(-1).parts[0].text,/Continue the same acquaintance/)
+ assert.equal(f.client.sent[0].deadlineAt,182000)
+})
+
+test('browser reuses the same relay, only opens the mic after the bound ACK, and stops explicitly',()=>{
+ const sockets=[]
+ class BrowserSocket extends Socket{
+  constructor(url){super();this.url=url;sockets.push(this)}
+  receive(value){this.onmessage({data:JSON.stringify(value)})}
+ }
+ const deadlineAt=Date.now()+180000,controls=[],output=[],closed=[]
+ const call=connectClarityBrowserRelay({selection:{mode:'acquaintance',accountId:owner,encounterId,personaId:'mira',locale:'en',deadlineAt},
+  explicitPlay:true,isForeground:()=>true,onClock:frame=>{controls.push(frame);return true},onProvider:frame=>output.push(JSON.parse(frame)),
+  onClosed:receipt=>closed.push(receipt),origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket})
+ const [socket]=sockets
+ assert.equal(socket.url,'wss://holistichouse.vercel.app/api/app/my-coach/live-relay')
+ socket.onopen();assert.deepEqual(socket.sent,[entry]);assert.equal(call.sendAudio(pcm),false)
+ socket.receive({type:'hh_acquaintance_active',encounterId,deadlineAt,revision:0})
+ assert.equal(call.sendAudio(pcm),true)
+ socket.receive({serverContent:{outputTranscription:{text:'Hello!'}}})
+ assert.deepEqual(output,[{serverContent:{outputTranscription:{text:'Hello!'}}}])
+ assert.equal(call.finish(),true);assert.equal(call.sendAudio(pcm),false)
+ assert.deepEqual(socket.sent.at(-1),{type:'hh_acquaintance_stop'})
+ socket.receive({type:'hh_acquaintance_ended',encounterId,reason:'stopped',revision:1})
+ assert.deepEqual(controls.map(frame=>frame.status),['active','stopped'])
+ assert.equal(closed[0].terminalVerified,true)
+})

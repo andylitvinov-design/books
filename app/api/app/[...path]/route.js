@@ -1,4 +1,3 @@
-import {geolocation} from '@vercel/functions'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {clarityCourseEnabled,clarityReserve,clarityConfirm,clarityRelease} from '@/lib/app/clarity-course-access.js'
 import {reserveOrdinaryGeminiLiveWindow} from '@/lib/app/clarity-course-runs.js'
@@ -26,7 +25,9 @@ import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
 import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
-import {readMyCoachAcquaintance,startMyCoachAcquaintance,openMyCoachAcquaintanceVoice,turnMyCoachAcquaintance,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {readMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
+import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
 import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
@@ -277,20 +278,6 @@ async function disableVerifiedTelegramBusinessSync(config,actor){
    [actor.id])
   return result.rowCount
  })
-}
-
-// Vercel overwrites this geolocation metadata at ingress. Outside that
-// environment the public-audio region is unknown and the local protocol still works.
-function acquaintanceCountry(request) {
-  return process.env.VERCEL==='1'?geolocation(request).country:null
-}
-
-async function acquaintanceModelLimits(config, actor) {
-  return consumeRateBatch(config, [
-    {bucket:{op:'my-coach-acquaintance-gemini-live-actor-minute',actor:actor.id},limit:4,seconds:60},
-    {bucket:{op:'my-coach-acquaintance-gemini-live-actor-day',actor:actor.id},limit:12,seconds:86400},
-    {bucket:{op:'my-coach-acquaintance-gemini-live-global-day'},limit:90,seconds:86400},
-  ])
 }
 
 async function handle(request, { params }) {
@@ -1197,6 +1184,27 @@ async function handle(request, { params }) {
       if(method==='DELETE')return withCoachMethodCookie(json({ended:true}),null)
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,512)
+      if(body?.entryKind==='acquaintance'){
+        if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+        if(body.action==='finish'||body.action==='finish-text'){
+          onlyKeys(body,['entryKind','action','encounterId','personaId','locale'])
+          const {encounterId,personaId,locale}=body
+          return json(await finishMyCoachAcquaintanceSession(config,actor,{encounterId,personaId,locale},{text:body.action==='finish-text'}))
+        }
+        if(body.action==='start-text'){
+          onlyKeys(body,['entryKind','action','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion'])
+          const {entryKind,methodSessionId,...selection}=body
+          await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
+          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId})
+          return json({...started,entryKind,serverTime:Date.now()})
+        }
+        onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName'])
+        const {entryKind,methodSessionId,...selection}=body
+        await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
+        const started=await startMyCoachAcquaintanceSession(config,actor,{...selection,action:'start',operationId:methodSessionId},
+          {country:acquaintanceCountry(request)})
+        return json({...started,started:true,entryKind,targetSeconds:COACH_ACQUAINTANCE_TARGET_SECONDS,serverTime:Date.now()})
+      }
       requireMethodOwner(body)
       let state
       try{state=startCoachMethodSession(body,coachMethodContext())}
@@ -1230,15 +1238,7 @@ async function handle(request, { params }) {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
       const liveBody=await readBody(request,2048)
       if(liveBody?.purpose==='acquaintance'){
-        if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
-        onlyKeys(liveBody,['purpose','encounterId','revision','operationId'])
-        const {encounterId,revision,operationId}=liveBody
-        // A private timed protocol uses the course player's server-owned transport.
-        // The account-bound operation opens the authorized PCM stream without a free browser bearer.
-        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
-        return json(await openMyCoachAcquaintanceVoice(config,actor,{action:'voice_open',encounterId,revision,operationId},{
-          country:acquaintanceCountry(request),signal:request.signal,reserveModelCall:()=>acquaintanceModelLimits(config,actor),
-        }))
+        throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       }
       const vendor=geminiFreeLiveConfig(process.env)
       if (!vendor) throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
@@ -1327,7 +1327,7 @@ async function handle(request, { params }) {
       if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
       if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request)))
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
-      const body=await readBody(request,860000)
+      const body=await readBody(request,16384)
       if(body?.action==='consent'){
         const consentInput={operationId:body.operationId,expectedRevision:body.expectedRevision,values:body.values}
         return json(await updateClientMemoryConsent(config,actor,consentInput))
@@ -1335,17 +1335,13 @@ async function handle(request, { params }) {
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
       if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
       if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
-      if(process.env.HH_COACH_ACQUAINTANCE_ENABLED==='false')throw new AppError('MY_COACH_ACQUAINTANCE_UNAVAILABLE',503)
-      if(body?.action==='start'){
-        await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
-        return json(await startMyCoachAcquaintance(config,actor,body,process.env,acquaintanceCountry(request)))
+      if(body?.action==='text-turn'){
+        onlyKeys(body,['action','encounterId','operationId','revision','message','answerTo'])
+        await consumeRate(config,{op:'my-coach-acquaintance-text',actor:actor.id},40,3600)
+        const result=await turnMyCoachAcquaintance(config,actor,body,{text:true})
+        return json({...result,serverTime:Date.now()})
       }
-      if(body?.action==='turn'||body?.action==='voice_open'){
-        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
-        const reserveAcquaintanceGeminiLiveCall=()=>acquaintanceModelLimits(config,actor)
-        const respond=body.action==='voice_open'?openMyCoachAcquaintanceVoice:turnMyCoachAcquaintance
-        return json(await respond(config,actor,body,{country:acquaintanceCountry(request),signal:request.signal,reserveModelCall:reserveAcquaintanceGeminiLiveCall}))
-      }
+      if(['start','turn','voice_open'].includes(body?.action))throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
     }
     if (joined === 'my-coach/turn') {

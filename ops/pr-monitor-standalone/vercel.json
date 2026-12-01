@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "codex/**": false,
+      "chatgpt/**": false,
+      "codex/bootstrap-books": true
+    }
+  }
+}
