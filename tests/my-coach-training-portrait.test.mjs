@@ -8,7 +8,7 @@ test('synthetic training mirrors actual scheduled output and drains to idle',asy
  assert.match(pilot,/onEnd:\(\) => \{ if \(!player.playing\) \{ setPlaybackPhase\('thinking'\); resolveDrain\?\.\(\) \} \}/)
  assert.match(pilot,/player.stop\(\)\s+setPlaybackPhase\('thinking'\)/)
  assert.match(pilot,/playbackPhase:busy \? playbackPhase : 'idle'/)
- assert.match(pilot,/if \(current\(\)\) \{ publish\(false\); active.current = null \}/)
+ assert.match(pilot,/if \(current\(\)\) \{\s+if \(!completedSuccessfully\) setAllowance\(null\)\s+publish\(false\); active.current = null\s+\}/)
  const transition=pilot.split('const setPlaybackPhase = phase => {')[1].split('const failPlayback')[0]
  let phase='thinking',calls=[]
  const change=new Function('current','controller','publish','readPhase','return function(phase){let playbackPhase=readPhase();'+transition.replace('playbackPhase = phase','playbackPhase = phase; this.phase=phase') )

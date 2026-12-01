@@ -31,11 +31,12 @@ test('homework is bound to the exact owned report and course, including legacy b
  assert.throws(()=>assertClarityJournalIdentityUnchanged(scoped(1,hw,field),scoped(1,hw,'hw-field:outer_work')),/SCOPE_INVALID/)
  assert.throws(()=>clarityJournalIdentity(scoped(1,hw)),/SCOPE_INVALID/)
 })
-test('server binds ownership inside existing transaction before writes; disabled gate does not query proposal tables',()=>{
+test('server binds ownership and installed schema before content writes independently of transport availability',()=>{
  const s=readFileSync(new URL('../lib/app/daybook-journal.js',import.meta.url),'utf8')
  assert.match(s,/where account_id=\$1 and id=\$2/)
  assert.match(s,/where account_id=\$1 and protocol_id=\$2/)
- assert.match(s,/if\(!clarityRunStorageEnabled\(\)\)/)
+ assert.match(s,/if\(!await clarityRunTablesPresent\(db\)\)/)
+ assert.doesNotMatch(s,/clarityRunStorageEnabled/)
  assert.ok(s.indexOf('await active(db,actor,true)')<s.indexOf('await verifyCourseScope(db,actor,config,input)'))
  assert.ok(s.indexOf('await verifyCourseScope(db,actor,config,input)')<s.indexOf('const ciphertext=seal(payload'))
 })

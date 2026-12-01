@@ -79,6 +79,6 @@ test('Goal session selection survives coach selection, OAuth return and matching
  assert.match(live,/<MyCoachGreetingGate goalTopic=\{goalTopic\}/)
  assert.match(load('lib/coach-course-session-progress.mjs'),/if\(goalTopic\)return session\(goalTopic.id\)/)
  assert.match(gate,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
- assert.match(live,/if\(\(clarityDay\|\|initialGoalCourseId\)&&id!==\(clarityCourseId\(clarityDay\)\|\|initialGoalCourseId\)\)return/)
+ assert.match(live,/const boundCourseId=clarityCourseId\(clarityDay\)\|\|initialBusinessCourseId\|\|goalTopic\?\.id\s+if\(boundCourseId&&id!==boundCourseId\)return false/)
  assert.match(live,/if\(goalTopic&&item.courseSessionId!==goalTopic.id\)return false/)
 })

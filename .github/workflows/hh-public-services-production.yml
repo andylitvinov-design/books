@@ -531,6 +531,7 @@ jobs:
             if (( code != 0 )); then
               outcome=FAIL
               echo "::error::Public Services browser case $label failed (exit $code)"
+              head -n 100 "$log" || true
               tail -n 100 "$log" || true
             else
               echo "$label: PASS in $((SECONDS-started))s"

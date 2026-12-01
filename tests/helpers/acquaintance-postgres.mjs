@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
@@ -6,10 +7,11 @@ import { updateClientMemoryConsent } from '../../lib/app/client-memory-store.js'
 import * as encounter from '../../lib/app/my-coach-acquaintance.js'
 import {readSavedMyCoachMini,writeTrustedMyCoachMini} from '../../lib/app/personal-coaching.js'
 import {antiStressMiniScenario} from '../../lib/coaching/anti-stress-course.mjs'
-import {antiStressReviewEcho} from '../../lib/coaching/anti-stress-observed-review.mjs'
+import {antiStressBatchReviewEcho,antiStressReviewEcho} from '../../lib/coaching/anti-stress-observed-review.mjs'
 import { PUBLIC_COACH_PERSONA_IDS } from '../../lib/coaching/persona-registry.mjs'
 import { acquaintanceQuestion } from '../../lib/coaching/coach-acquaintance.mjs'
-import { readDirectCoachDraftDecision,resumeCoachDraft,saveCoachDraft,stepCoachProfileDraft,stepCoachCourseGate } from '../../lib/app/my-coach-protocol-drafts.js'
+import { readDirectCoachDraftDecision,resumeCoachDraft,saveCoachDraft,stepCoachProfileDraft,stepCoachCourseGate,stepCoachDraftClock } from '../../lib/app/my-coach-protocol-drafts.js'
+import {readTrustedFreeCoachingAllowance} from '../../lib/app/coaching-free-day-quota.js'
 import {myCoachGenerativeTurn,myCoachGenerativeStreamTurn} from '../../lib/app/coaching-brain.js'
 
 // Called only by the existing empty, disposable client-memory PostgreSQL fixture.
@@ -44,6 +46,18 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const response=await new Response(await myCoachGenerativeStreamTurn(urgent,options)).text()
     assert.match(response,/"mode":"safety"/)
     assert.equal(checks,2)
+  })
+  await t.test('generic timed Brain paths require an active server clock after intake and never call a provider at its limit',async()=>{
+    const body={personaId:'mira',locale:'en',consent:true,courseSessionId:'goal_motivation',message:'I want calmer evenings after work.',
+      openingHistory:['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes'],turns:[]}
+    for(const status of ['unknown','not_started','paused','time_limit','unavailable']){
+      const options={env:{HH_COACHING_BRAIN_ENABLED:'true'},requireRecovery:async()=>({logicalTime:{status,historyKnown:false,elapsedSeconds:null}}),
+        fetcher:()=>assert.fail('held clock called provider'),reserveModelCall:()=>assert.fail('held clock reserved quota')}
+      await assert.rejects(myCoachGenerativeTurn(body,options),{status:409})
+      await assert.rejects(myCoachGenerativeStreamTurn(body,options),{status:409})
+      assert.equal((await myCoachGenerativeTurn({...body,message:'I want to kill myself.'},options)).mode,'safety')
+      if(['unknown','not_started'].includes(status))assert.equal((await myCoachGenerativeTurn({...body,message:'Yes',openingHistory:[]},options)).stage,'opening')
+    }
   })
   await t.test('a consent change invalidates a prepared draft choice, its acknowledged retry and transport access',async t=>{
     const priorFlag=process.env.HH_CLIENT_MEMORY_ENABLED
@@ -177,15 +191,16 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
       await assert.rejects(step(config,owner,start,{headers:headersFor()}),{code:'COACH_RECOVERY_REQUIRED'})
       await assert.rejects(step(config,{...owner,claims:{...owner.claims,session_id:randomUUID()}},start,{headers}),{code:'COACH_RECOVERY_REQUIRED'})
       const result=await step(config,owner,start,{headers})
+      const clock=!profile?await stepCoachDraftClock(config,owner,{action:'clock',id,operation:'start',operationId:randomUUID(),expectedClockRevision:0,confirmed:true},{headers}):null
       assert.equal(result.draft.revision,2)
       assert.ok(profile?result.draft.profileStep.pending:result.draft.courseGateStep.prompt)
       assert.equal(result.draft.entryRecoverySessionId,undefined)
       assert.equal(result.draft.recoveryDecision,undefined)
       const prepareChoice={action:'prepare-resume',id,revision:2,coachId:personaId}
       const {recovery:protectedGate}=await resumeCoachDraft(config,owner,prepareChoice)
-      assert.deepEqual(protectedGate.modes,['continue'])
+      assert.deepEqual(protectedGate.modes,['continue','restart'])
       await assert.rejects(resumeCoachDraft(config,owner,{...prepareChoice,action:'resume',confirmed:true,
-        recoveryMode:'restart',recoveryProof:protectedGate.proof}),{status:409})
+        recoveryMode:'restart',recoveryProof:protectedGate.proof.slice(0,-1)+'x'}),{status:409})
       assert.equal((await resumeCoachDraft(config,owner,prepareChoice)).recovery.pendingQuestion,protectedGate.pendingQuestion)
       if(!profile){
         const q=result.draft.courseGateStep.prompt
@@ -194,11 +209,12 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         const advanced=await step(config,owner,reply,{headers})
         assert.equal(advanced.draft.revision,3)
         const pending=advanced.draft.courseGateStep.prompt
+        await stepCoachDraftClock(config,owner,{action:'clock',id,operation:'pause',operationId:randomUUID(),expectedClockRevision:clock.logicalTime.revision,leaseId:clock.leaseId},{headers})
         const selection={id,revision:3,coachId:personaId}
         const {recovery}=await resumeCoachDraft(config,owner,{...selection,action:'prepare-resume'})
         const resumed=await resumeCoachDraft(config,owner,{...selection,action:'resume',confirmed:true,
           recoveryMode:'continue',recoveryProof:recovery.proof})
-        assert.deepEqual(recovery.modes,['continue'])
+        assert.deepEqual(recovery.modes,['continue','restart'])
         assert.deepEqual(resumed.draft.courseGateStep.prompt,pending)
         const scope={personaId,courseSessionId,draftId:id,mode:'continue',protocolId:null}
         const continuedHeaders=headersFor(scope,await readDirectCoachDraftDecision(config,owner,scope))
@@ -215,6 +231,37 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         assert.equal(repeated.draft.courseGateStep.prompt.kind,'confirm')
         assert.equal(repeated.draft.courseGateStep.acceptedCount,1)
       }else{
+        const pending=result.draft.profileStep.pending
+        const answered=await step(config,owner,{action:'profile-answer',id,revision:2,consent:true,
+          questionId:pending.id,questionTurnId:pending.turnId,content:'5'},{headers})
+        assert.ok(answered.draft.protocol.lifeBalanceCheckin?.receipt)
+        const choice={action:'prepare-resume',id,revision:3,coachId:personaId}
+        const prepared=await resumeCoachDraft(config,owner,choice)
+        const selected={...choice,action:'resume',confirmed:true,recoveryMode:'restart',recoveryProof:prepared.recovery.proof}
+        const restarted=await resumeCoachDraft(config,owner,selected)
+        assert.equal(restarted.draft.protocol.id,id)
+        assert.equal(restarted.draft.privateProfileV3Requested,true)
+        assert.equal(restarted.draft.profileStep,undefined)
+        assert.equal(restarted.draft.protocol.lifeBalanceCheckin,undefined)
+        assert.equal(restarted.draft.traversal.reopenedProfileFields.length,17)
+        assert.deepEqual(restarted.draft.protocol.turns,answered.draft.protocol.turns)
+        assert.equal((await resumeCoachDraft(config,owner,selected)).draft.revision,4)
+        const {openSealed}=await import('../../lib/app/crypto.js')
+        const {verifyCoachProfileArchiveProof}=await import('../../lib/app/my-coach-profile-proof.js')
+        const encrypted=(await admin.query('select payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[owner.id,id])).rows[0]
+        const stored=openSealed(encrypted.payload_ciphertext,{accountId:owner.id,recordId:id,field:'my_coach.draft'},config)
+        assert.deepEqual(stored.traversalHistory[0].lifeBalanceCheckin,answered.draft.protocol.lifeBalanceCheckin)
+        assert.equal(verifyCoachProfileArchiveProof(config,owner,stored.protocol,stored.traversalHistory[0].lifeBalanceCheckin),true)
+        const recoveryScope={personaId,courseSessionId,protocolId:id,draftId:id,mode:'restart'}
+        const reopenedHeaders=headersFor(recoveryScope,await readDirectCoachDraftDecision(config,owner,recoveryScope))
+        await assert.rejects(step(config,owner,{...start,revision:4},{headers:reopenedHeaders}),{status:400})
+        const freshOpening=turns.map(row=>row.role==='assistant'?{...row,coachId:personaId}:row)
+        await saveCoachDraft(config,owner,{consent:true,revision:5,value:{courseSessionId,privateProfileV3Requested:true,
+          protocol:{...restarted.draft.protocol,opening,turnLayout:'chronological',turns:[...restarted.draft.protocol.turns,...freshOpening]}}})
+        const reopened=await step(config,owner,{...start,revision:5},{headers:reopenedHeaders})
+        assert.equal(reopened.draft.profileStep.pending.axis,pending.axis)
+        assert.equal(reopened.draft.profileStep.pending.slot,'current')
+        assert.equal(reopened.draft.protocol.lifeBalanceCheckin,undefined)
         const legacyId=randomUUID()
         await saveCoachDraft(config,owner,{...draft,value:{...draft.value,protocol:{...protocol,id:legacyId}}})
         await assert.rejects(step(config,owner,{...start,id:legacyId},
@@ -231,10 +278,11 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
       const restart=await resumeCoachDraft(config,owner,{...choose,action:'resume',confirmed:true,recoveryMode:'restart',recoveryProof:prepared.recovery.proof})
       const restoredHeaders=headersFor(scope,await readDirectCoachDraftDecision(config,owner,scope))
       const typed={...start,id:another,revision:2}
-      await assert.rejects(step(config,owner,typed,{headers:restoredHeaders}),{status:400})
+      await assert.rejects(step(config,owner,typed,{headers:restoredHeaders}),{status:profile?400:409})
       const newTurns=turns.map(row=>row.role==='assistant'?{...row,coachId:personaId}:row)
       await saveCoachDraft(config,owner,{consent:true,revision:3,value:{courseSessionId,protocol:{
         ...fork,turnLayout:'chronological',turns:[...turns,...newTurns]}}})
+      if(!profile)await stepCoachDraftClock(config,owner,{action:'clock',id:another,operation:'start',operationId:randomUUID(),expectedClockRevision:0,confirmed:true},{headers:restoredHeaders})
       const typedResult=await step(config,owner,{...typed,revision:3},{headers:restoredHeaders})
       assert.deepEqual(typedResult.draft.traversal,restart.draft.traversal)
       assert.equal(typedResult.draft.traversal.startTurnIndex,turns.length)
@@ -312,6 +360,174 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const body=await confirmEntry(owner,{ action: 'start', personaId, locale, operationId, reuseProfile, accepted: true, privateSave: true, policyVersion })
     return encounter.startMyCoachAcquaintance(config,owner,body,env)
   }
+  await t.test('owner start, private Director and rail use the same immutable published introduction',async test=>{
+    const {authoredProtocolTemplates}=await import('../../lib/coaching/protocol-template-seed.mjs')
+    const {writeProtocolStudio}=await import('../../lib/app/protocol-template-registry.js')
+    const {template}=authoredProtocolTemplates().find(row=>row.current&&row.template.sessionId==='acquaintance')
+    const current=process.env.HH_PROTOCOL_REGISTRY_ENABLED
+    process.env.HH_PROTOCOL_REGISTRY_ENABLED='true'
+    test.after(()=>{if(current===undefined)delete process.env.HH_PROTOCOL_REGISTRY_ENABLED;else process.env.HH_PROTOCOL_REGISTRY_ENABLED=current})
+    const owners=[actor(),actor(),actor()]
+    for(const owner of owners){
+      owner.claims.session_id=randomUUID()
+      await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    }
+    const text=owner=>({action:'start-text',personaId:'max',locale:'en',operationId:randomUUID(),reuseProfile:true,accepted:true,privateSave:true,policyVersion:'hh-acquaintance-first-party-v1'})
+    const launchText=async owner=>encounter.startMyCoachAcquaintanceText(config,owner,await confirmEntry(owner,text(owner)))
+    const old=(await launchText(owners[0])).encounter
+    assert.equal(old.template.templateVersion,template.templateVersion)
+    const late=await confirmEntry(owners[1],text(owners[1]))
+    const edit={collection:'fields',id:template.fields[0].id,property:'question',locale:'en',text:'Which name should I use for you today?'}
+    const write=(action,expectedHeadRevision,expectedDraftRevision,extra={})=>writeProtocolStudio(admin,owners[0].id,
+      {action,expectedHeadRevision,expectedDraftRevision,sessionId:'acquaintance',...extra})
+    const archivedStage={collection:'stages',id:template.stages[0].id,property:'label',locale:'ru',text:'Сохранённая редакция знакомства'}
+    const archivedLabel={collection:'fields',id:template.fields[0].id,property:'label',locale:'ru',text:'Имя в этой редакции'}
+    await write('save',1,0,{edits:[edit,archivedStage,archivedLabel]})
+    const published=await write('publish',1,1)
+    await assert.rejects(encounter.startMyCoachAcquaintanceText(config,owners[1],late),{code:'MY_COACH_ACQUAINTANCE_RECOVERY_REQUIRED'})
+    const voice=await confirmEntry(owners[1],{...text(owners[1]),action:'start',policyVersion},env,'CA','start',true)
+    const opened=(await encounter.startMyCoachAcquaintanceSession(config,owners[1],voice,{env,country:'CA'})).encounter
+    assert.equal(opened.template.templateVersion,published.version)
+    assert.equal(opened.template.questions[0].question,edit.text)
+    const authorized=await encounter.authorizeMyCoachAcquaintanceSession(config,owners[1],{encounterId:opened.id,personaId:'max',locale:'en'},{env,country:'CA'})
+    assert.ok(authorized.setup.setup.systemInstruction.parts[0].text.includes(edit.text))
+    const resumed=(await launchText(owners[0])).encounter
+    assert.equal(resumed.id,old.id)
+    assert.deepEqual(resumed.template,old.template)
+    await write('rollback',2,0,{version:template.templateVersion})
+    assert.equal((await launchText(owners[2])).encounter.template.templateVersion,old.template.templateVersion)
+    assert.equal((await encounter.readMyCoachAcquaintance(config,owners[1],env,'CA')).encounter.template.templateVersion,published.version)
+    const restart=await confirmEntry(owners[1],{...text(owners[1]),action:'start',policyVersion},env,'CA','restart',true)
+    await encounter.startMyCoachAcquaintanceSession(config,owners[1],restart,{env,country:'CA'})
+    const archive=await encounter.readMyCoachAcquaintance(config,owners[1],env,'CA',null,'ru')
+    const previous=archive.sessions.find(session=>session.id===opened.id)
+    const {acquaintanceArchiveScenario}=await import('../../lib/coaching/acquaintance-template-view.mjs')
+    assert.equal(previous.protocol.templateVersion,published.version)
+    assert.equal(acquaintanceArchiveScenario(previous.protocol,'ru',previous.archiveTemplate).stages[0].title,archivedStage.text)
+    assert.equal(previous.archiveTemplate.questions.find(q=>q.id===template.fields[0].questionId).label,archivedLabel.text)
+    assert.equal(archive.encounter.archiveTemplate.stages[0].title,template.stages[0].label.ru)
+    assert.equal(acquaintanceArchiveScenario(previous.protocol,'ru',archive.encounter.archiveTemplate),null)
+    assert.equal(acquaintanceArchiveScenario(previous.protocol,'es',previous.archiveTemplate),null)
+    assert.equal(acquaintanceArchiveScenario(previous.protocol,'ru',null),null)
+    const english=(await encounter.readMyCoachAcquaintance(config,owners[1],env,'CA',null,'en')).sessions.find(s=>s.id===opened.id)
+    assert.equal(english.archiveTemplate.questions.find(q=>q.id===template.fields[0].questionId).question,edit.text)
+    assert.equal((await encounter.readMyCoachAcquaintance(config,owners[0],env,'CA',null,'ru')).sessions.some(s=>s.id===opened.id),false)
+    assert.equal(acquaintanceArchiveScenario({scenarioVersion:'hh-coach-acquaintance-v3'},'ru').version,'hh-coach-acquaintance-v3')
+    assert.equal(acquaintanceArchiveScenario({scenarioVersion:'unknown'},'ru'),null)
+  })
+  await t.test('Mini Studio publication changes the next owner start and preserves encrypted pinned and legacy sessions',async child=>{
+    const {seedProtocolTemplates}=await import('../../lib/coaching/protocol-template-seed.mjs')
+    const {writeProtocolStudio}=await import('../../lib/app/protocol-template-registry.js')
+    await seedProtocolTemplates(admin)
+    let now=Date.now()
+    child.mock.method(Date,'now',()=>now)
+    const oldFlag=process.env.HH_PROTOCOL_REGISTRY_ENABLED
+    child.after(()=>{if(oldFlag===undefined)delete process.env.HH_PROTOCOL_REGISTRY_ENABLED;else process.env.HH_PROTOCOL_REGISTRY_ENABLED=oldFlag})
+    const owner=actor(),other=actor(),sessionId='anti_stress_mini'
+    for(const user of [owner,other]){
+      await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[user.id])
+      await grant(user,0,{memory_enabled:true,sensitive_enabled:true})
+    }
+    const start=()=>writeTrustedMyCoachMini(config,owner,{action:'start',runId:randomUUID(),protocolId:randomUUID(),
+      locale:'es',personaId:'mira',consent:'explicit_client_session_consent'})
+    const row=view=>view.progress.groups.flatMap(stage=>stage.children).find(field=>field.fieldId==='stress_before')
+    const read=(view,who=owner)=>readSavedMyCoachMini(config,who,view.selection)
+    process.env.HH_PROTOCOL_REGISTRY_ENABLED='false'
+    const legacy=await start()
+    assert.equal(legacy.templateVersion,undefined)
+    process.env.HH_PROTOCOL_REGISTRY_ENABLED='true'
+    const original=await start(),originalQuestion=row(original).question
+    assert.equal(original.templateVersion,antiStressMiniScenario('es').version)
+    const edit={collection:'fields',id:'stress_before',property:'question',locale:'es',text:'¿Cuánta tensión sientes ahora, de cero a diez?'}
+    const studio=(action,expectedHeadRevision,expectedDraftRevision,extra={})=>writeProtocolStudio(admin,owner.id,
+      {sessionId,action,expectedHeadRevision,expectedDraftRevision,...extra})
+    await studio('save',1,0,{edits:[edit]})
+    const published=await studio('publish',1,1)
+    let updated=await start()
+    assert.equal(updated.templateVersion,published.version)
+    assert.equal(row(updated).question,edit.text)
+    assert.notEqual(edit.text,originalQuestion)
+    assert.equal(row(await read(legacy)).question,originalQuestion)
+    assert.equal(row(await read(original)).question,originalQuestion)
+    const write=(action,rest={})=>writeTrustedMyCoachMini(config,owner,{...updated.selection,action,expectedRevision:updated.revision,...rest})
+    const connectionId='mini-studio-probe'
+    updated=await write('connect',{connectionId})
+    now+=22000
+    for(const [index,text] of [edit.text,'6',antiStressReviewEcho('6','es'),'Sí'].entries()){
+      updated=await write('turn',{connectionId,turnId:'edited-'+index,role:index%2?'client':'coach',proof:'server_observed_final_turn',text})
+    }
+    now+=51000
+    const resourceFields=antiStressMiniScenario('es').fields.filter(f=>['ground_anchor','resource_selected','resource_phrase'].includes(f.id))
+    const quotes=['Noto los pies en la alfombra','Prefiero el apoyo de la silla','Elijo mi propia frase tranquila']
+    const echo=antiStressBatchReviewEcho(resourceFields.map((field,i)=>({label:field.label,quote:quotes[i]})),'es')
+    for(const [i,text] of [resourceFields[0].question,quotes.join('; '),echo].entries()){
+      updated=await write('turn',{connectionId,turnId:'mixed-mini-'+i,role:i===1?'client':'coach',proof:'server_observed_final_turn',text})
+    }
+    assert.deepEqual(updated.pendingReview.fields.map(f=>f.fieldId),resourceFields.map(f=>f.id))
+    const pendingBatch=updated.pendingReview
+    updated=await write('turn',{connectionId,turnId:'unrelated-turn',role:'client',proof:'server_observed_final_turn',text:'Un momento, por favor'})
+    assert.deepEqual(updated.pendingReview,pendingBatch)
+    const batch={...updated.selection,action:'owner_review',expectedRevision:updated.revision,eventId:randomUUID(),batchId:updated.pendingReview.batchId,
+      decisions:resourceFields.map((field,i)=>({fieldId:field.id,decision:['confirm','correct','skip'][i],...(i===1?{value:'Prefiero apoyar los pies'}:{})}))}
+    await assert.rejects(()=>writeTrustedMyCoachMini(config,other,batch),{status:409})
+    await assert.rejects(()=>writeTrustedMyCoachMini(config,owner,{...batch,expectedRevision:batch.expectedRevision-1}),{status:409})
+    await assert.rejects(()=>writeTrustedMyCoachMini(config,owner,{...batch,decisions:[{fieldId:'practice_consent',decision:'confirm'},...batch.decisions.slice(1)]}),{status:409})
+    updated=await writeTrustedMyCoachMini(config,owner,batch)
+    assert.equal(updated.revision,batch.expectedRevision+1)
+    assert.deepEqual(await writeTrustedMyCoachMini(config,owner,batch),updated)
+    const resourceRows=view=>resourceFields.map(field=>view.progress.groups.flatMap(group=>group.children).find(row=>row.fieldId===field.id))
+    assert.deepEqual(resourceRows(updated).map(row=>[row.status,row.value]),[['confirmed',quotes[0]],['confirmed','Prefiero apoyar los pies'],['skipped',null]])
+    updated=await write('close')
+    assert.deepEqual(resourceRows(await read(updated)),resourceRows(updated))
+    assert.equal((await read(updated)).daybook.result.stress.before,6)
+    await studio('rollback',2,0,{version:original.templateVersion})
+    assert.equal(row(await start()).question,originalQuestion)
+    await closeDatabase()
+    process.env.HH_PROTOCOL_REGISTRY_ENABLED='false'
+    const restored=await read(updated)
+    assert.equal(restored.templateVersion,published.version)
+    assert.equal(row(restored).question,edit.text)
+    assert.equal(restored.daybook.result.stress.before,6)
+    assert.equal(await read(updated,other),null)
+    await grant(owner,1,{memory_enabled:false})
+    assert.equal(await read(updated),null)
+  })
+  await t.test('private native acquaintance preserves an exhausted Free Live balance and its own deadline',async()=>{
+    const owner=actor()
+    owner.claims.session_id=randomUUID()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
+    const prior=randomUUID()
+    await admin.query(`insert into app_private.coaching_free_allowance_leases
+      (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
+      values ($1,$2,$2,(now() at time zone 'UTC')::date,now()-interval '2800 seconds',now()-interval '100 seconds',2700,2700)`,[owner.id,prior])
+    const input={action:'start',personaId:'mira',locale:'en',operationId:randomUUID(),reuseProfile:false,
+      accepted:true,privateSave:true,policyVersion}
+    const start=await encounter.startMyCoachAcquaintanceSession(config,owner,
+      await confirmEntry(owner,input,env,'CA','start',true),{env,country:'CA'})
+    const first={encounterId:start.encounter.id,personaId:'mira',locale:'en',connectionId:randomUUID()}
+    const nextConnection={...first,connectionId:randomUUID()}
+    const before=await readTrustedFreeCoachingAllowance(config,owner)
+    assert.equal(before.accountId,owner.id)
+    assert.equal(before.remainingSeconds,0)
+    assert.equal(before.timezone,'UTC')
+    assert.match(before.resetAt,/T00:00:00\.000Z$/)
+    assert.equal(before.busy,false)
+    assert.equal((await readTrustedFreeCoachingAllowance(config,second)).remainingSeconds,2700)
+    // Even a stale internal caller that passes the old option cannot debit Free.
+    const lease=await encounter.reserveMyCoachAcquaintanceConnection(config,owner,first,{sharedAllowance:true})
+    assert.equal(lease.providerDeadlineAt,start.encounter.deadlineAt)
+    assert.equal(lease.dailyAllowanceDeadlineAtMs,null)
+    assert.deepEqual(await readTrustedFreeCoachingAllowance(config,owner),before)
+    await encounter.authorizeMyCoachAcquaintanceSession(config,owner,first,{env,country:'CA'})
+    await encounter.releaseMyCoachAcquaintanceConnection(config,owner,first,{sharedAllowance:true,receipt:{elapsedMs:1}})
+    const reconnect=await encounter.reserveMyCoachAcquaintanceConnection(config,owner,nextConnection)
+    assert.equal(reconnect.providerDeadlineAt,lease.providerDeadlineAt)
+    await encounter.releaseMyCoachAcquaintanceConnection(config,owner,nextConnection)
+    assert.deepEqual(await readTrustedFreeCoachingAllowance(config,owner),before)
+    const {rows}=await admin.query(`select operation_id from app_private.coaching_free_allowance_leases
+      where account_id=$1 and operation_id<>$2`,[owner.id,prior])
+    assert.deepEqual(rows,[])
+  })
   await t.test('aged facts remain owner-visible but S00 and coaches ask for current state again', async test => {
     const owner=actor()
     await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[owner.id])
@@ -370,6 +586,15 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.deepEqual(resumed.turns,result.encounter.turns)
     assert.deepEqual(resumed.protocol,result.encounter.protocol)
     assert.equal((await read(owner)).profile.length,0)
+    const nameCandidate=resumed.candidates.find(c=>c.field==='preferred_name')
+    const privateReview=await encounter.reviewMyCoachAcquaintance(config,owner,{action:'reviewFields',operationId:randomUUID(),
+      encounterId:resumed.id,revision:resumed.revision,scenarioVersion:resumed.protocol.scenarioVersion,templateVersion:resumed.protocol.templateVersion??null,
+      decisions:[{field:'preferred_name',answerId:nameCandidate.turnId,decision:'confirm'}]})
+    assert.equal(privateReview.encounter.protocol.answers.find(a=>a.id===nameCandidate.turnId).status,'confirmed_by_client')
+    assert.equal(privateReview.topicCoverage.find(r=>r.field==='preferred_name').status,'confirmed')
+    assert.notEqual(privateReview.encounter.protocol.currentQuestion?.field,'preferred_name')
+    assert.deepEqual((await read(owner)).profile,[])
+
     const closed=await encounter.finishMyCoachAcquaintanceSession(config,owner,{encounterId:opened.id,personaId:'max',locale:'en'},{text:true})
     assert.equal(closed.encounter.protocol.activeStageId,'S06')
     const saved=await encounter.reviewMyCoachAcquaintance(config,owner,{action:'review',encounterId:opened.id,
@@ -719,7 +944,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     await assert.rejects(encounter.authorizeMyCoachAcquaintanceSession(config,owner,original,{env,country:'CA'}),{status:409})
     const next={...original,personaId:'max',connectionId:randomUUID()}
     const reserved=await encounter.reserveMyCoachAcquaintanceConnection(config,owner,next)
-    assert.ok(reserved>Date.now())
+    assert.ok(reserved.notBefore>Date.now())
     const newCoach=await encounter.authorizeMyCoachAcquaintanceSession(config,owner,next,{env,country:'CA'})
     assert.equal(newCoach.continuing,true)
     assert.equal(newCoach.nextQuestion.id,nextQuestion.id)
@@ -793,6 +1018,10 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     await assertNoGlobalGrants()
 
     await revokeDuringVoiceReservation(owner, confirmed.encounter, env)
+    await assert.rejects(encounter.reviewMyCoachAcquaintance(config,owner,{action:'reviewFields',operationId:randomUUID(),
+      encounterId:confirmed.encounter.id,revision:confirmed.encounter.revision,scenarioVersion:confirmed.encounter.protocol.scenarioVersion,
+      templateVersion:confirmed.encounter.protocol.templateVersion??null,decisions:[{field:'preferred_name',answerId:'synthetic',decision:'skip'}]}),
+      e=>e.status===403||e.status===409)
     const revoked = await read(owner)
     assert.equal(revoked.memoryChoiceRecorded, true)
     assert.equal(revoked.ownerProfileEditable, false)
@@ -811,14 +1040,18 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   })
   // The first owner uses disclosed, per-encounter permission for native voice; the second has global settings.
   await grant(second, 0, allow)
-  // The live production configuration has free Live enabled and private/spend approval disabled.
+  // Stale Free env flags alone do not prove an admitted authored-question voice.
+  // This read has no project credential reader and must preserve first-party text only.
   const unpaid = {...env, HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'false', HH_MY_COACH_GEMINI_SPEND_APPROVED:'false',
     HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',
     HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_COACHING_BRAIN_ENABLED:'true',HH_COACHING_LIVE_VOICE_ENABLED:'true',HH_COACHING_LIVE_VOICE_APPROVED:'true', HH_GEMINI_FREE_API_KEY:'AIza'+'unpaid'.repeat(7)}
   const gated = await encounter.readMyCoachAcquaintance(config, first, unpaid,'CA')
   assert.equal(gated.available,true)
-  assert.equal(gated.voiceMode,'public_prompts')
+  assert.equal(gated.voiceMode,'unavailable')
   assert.equal(gated.privateVoiceAvailable,false)
+  assert.equal(gated.publicQuestionVoiceAvailable,false)
+  assert.equal(gated.speechAvailable,false)
+  assert.equal(gated.unavailableReason,'gemini_voice_unavailable')
   await assert.rejects(encounter.startMyCoachAcquaintance(config, first, { action:'start', personaId:'mira', locale:'en',
     operationId:randomUUID(), reuseProfile:true, accepted:true, privateSave:true, policyVersion }, unpaid))
   assert.equal((await read(first)).encounter,null)
@@ -902,7 +1135,11 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.notEqual(next.encounter.protocol.currentQuestion.questionId,q.questionId)
     assert.equal((await encounter.turnMyCoachAcquaintance(config,owner,request,noProvider)).encounter.revision,next.encounter.revision)
     const resumed=await encounter.readMyCoachAcquaintance(config,owner,gatedEnv,'CA')
-    assert.equal(resumed.voiceMode,'public_prompts')
+    assert.equal(resumed.voiceMode,'unavailable')
+    assert.equal(resumed.publicQuestionVoiceAvailable,false)
+    assert.equal(resumed.privateVoiceAvailable,false)
+    assert.equal(resumed.speechAvailable,false)
+    assert.equal(authoredCalls,1,'owner metadata reads do not render another public question')
     assert.equal(resumed.encounter.id,started.encounter.id)
     assert.equal(resumed.encounter.deadlineAt,started.encounter.deadlineAt)
     const question=await encounter.openMyCoachAcquaintanceVoice(config,owner,{...audioBody,operationId:randomUUID(),revision:next.encounter.revision},{...authored,env:gatedEnv})
@@ -922,9 +1159,9 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const publicEnv={...unpaid,HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_ID:'synthetic-not-billed',
       HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_NUMBER:'123456789'}
     const project='projects/123456789'
-    let billed=false,providers=0
+    let billed=false,providers=0,credentialReads=0
     const access=[], renderedBefore=voicedLines.length
-    const options={env:publicEnv,country:'CA',reserveModelCall:async()=>{},getAccessToken:async()=>'fake-test-token',
+    const options={env:publicEnv,country:'CA',reserveModelCall:async()=>{},getAccessToken:async()=>{credentialReads++;return 'fake-test-token'},
       fetcher:async url=>{
         const u=new URL(url)
         access.push(u.hostname)
@@ -944,6 +1181,19 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
       operationId:randomUUID(),recoveryProof:recovery.proof,recoveryMode:recovery.modes[0]},options)
     assert.equal(started.publicQuestionVoiceAvailable,true)
     assert.equal(started.encounter.transport,'first_party_text')
+    const metadata=await encounter.readMyCoachAcquaintance(config,owner,publicEnv,'CA',options.getAccessToken)
+    assert.equal(metadata.available,true)
+    assert.equal(metadata.voiceMode,'public_prompts')
+    assert.equal(metadata.publicQuestionVoiceAvailable,true)
+    assert.equal(metadata.speechAvailable,true)
+    assert.equal(metadata.privateVoiceAvailable,false)
+    assert.equal(metadata.encounter.id,started.encounter.id)
+    assert.equal(metadata.encounter.revision,started.encounter.revision)
+    assert.equal(metadata.encounter.deadlineAt,started.encounter.deadlineAt)
+    assert.deepEqual(metadata.encounter.turns,started.encounter.turns,'public-question metadata does not add an owner turn')
+    assert.equal(credentialReads,0,'metadata does not request project credentials')
+    assert.equal(access.length,0,'metadata does not request project or billing proof over the network')
+    assert.equal(providers,0,'metadata does not open a provider')
     const state=started.encounter
     const operation={action:'speak-question',operationId:randomUUID(),encounterId:state.id,
       revision:state.revision,questionId:state.protocol.currentQuestion.questionId}
@@ -1199,7 +1449,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   assert.equal(reflection.encounter.protocol.currentQuestion,null)
   const freeVariant=quiet.encounter.protocol.currentQuestion.questionId.split('.')[1]
   const literalFacts={Q04:'I teach music',Q08:'I feel hopeful',Q11:'I need time to rest',Q12:'My priority is sleep',Q15:'I value kindness'}
-  const freeText=await answer(second,reflection,Object.values(literalFacts).join('. ')+'.',null,{additionalFacts:
+  let freeText=await answer(second,reflection,Object.values(literalFacts).join('. ')+'.',null,{additionalFacts:
     Object.entries({...literalFacts,Q17:'Music always makes me happy'}).map(([id,evidenceQuote])=>({
       questionId:id+'.'+freeVariant,confidence:'high',evidenceQuote,normalizedValue:evidenceQuote,
     }))})
@@ -1209,6 +1459,34 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   assert.deepEqual(freeText.encounter.protocol.answers.slice(reflection.encounter.protocol.answers.length).map(row=>row.field),expectedFields)
   assert.deepEqual(freeText.encounter.candidates.slice(reflection.encounter.candidates.length).map(row=>row.field),expectedFields)
   assert.equal(new Set(freeText.encounter.candidates.slice(-expectedFields.length).map(row=>row.sourceTurnId)).size,1)
+  const draftBefore=freeText
+  const decision=(field,decision,value)=>{
+    const answerId=freeText.encounter.candidates.find(c=>c.field===field).turnId
+    return {field,answerId,decision,...(value?{value}:{})}
+  }
+  const choices=[decision('current_needs','confirm'),decision('priorities','correct','Meeting friends matters to me'),decision('values','skip')]
+  const fieldReview={action:'reviewFields',operationId:randomUUID(),encounterId:freeText.encounter.id,revision:freeText.encounter.revision,
+    scenarioVersion:freeText.encounter.protocol.scenarioVersion,templateVersion:freeText.encounter.protocol.templateVersion??null,decisions:choices}
+  const submit=(payload,owner=second)=>encounter.reviewMyCoachAcquaintance(config,owner,payload)
+  await assert.rejects(submit({...fieldReview,templateVersion:'other'}),{status:409})
+  await assert.rejects(submit({...fieldReview,revision:fieldReview.revision-1}),{status:409})
+  await assert.rejects(submit(fieldReview,first),{status:409})
+  await assert.rejects(submit({...fieldReview,decisions:[choices[0],{...choices[1],answerId:choices[2].answerId}]}),{status:409})
+  freeText=await submit(fieldReview)
+  assert.equal(freeText.encounter.protocol.revision,draftBefore.encounter.protocol.revision+1)
+  assert.equal(freeText.encounter.revision,draftBefore.encounter.revision+1)
+  assert.equal(freeText.profileRevision,draftBefore.profileRevision)
+  assert.deepEqual(freeText.profile,draftBefore.profile)
+  const reviewed=(field,record=freeText)=>record.encounter.protocol.answers.findLast(row=>row.field===field)
+  assert.equal(reviewed('current_needs').status,'confirmed_by_client')
+  assert.equal(reviewed('priorities').normalizedValue,choices[1].value)
+  assert.equal(reviewed('values').status,'skipped_by_client')
+  assert.ok(freeText.encounter.turns.some(t=>t.content===choices[1].value&&t.correctsAnswerId===choices[1].answerId))
+  assert.ok(freeText.encounter.turns.some(t=>t.role==='user'&&t.content.includes(literalFacts.Q12)))
+  assert.deepEqual((await submit(fieldReview)).encounter,freeText.encounter)
+  await assert.rejects(submit({...fieldReview,decisions:[choices[2]]}),{status:409})
+  await assert.rejects(submit({...fieldReview,operationId:randomUUID()}),{status:409})
+  assert.deepEqual((await read(second)).encounter.protocol,freeText.encounter.protocol)
   // A clarification started before review arrives just after it: no further question or empty assistant turn.
   const reviewEdge=freeText.encounter.deadlineAt-35000
   const crossing=t.mock.method(Date,'now',()=>reviewEdge-500)
@@ -1226,6 +1504,8 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   const savedFreeText=await review(second,closing,['current_needs'])
   assert.deepEqual(savedFreeText.profile.map(row=>[row.id,row.value]),[['current_needs','I need time to rest']])
   assert.equal(savedFreeText.encounter.protocol.answers.find(row=>row.field==='occupation').status,'not_shared_by_client')
+  assert.equal(reviewed('values',savedFreeText).status,'skipped_by_client')
+  assert.equal(reviewed('priorities',savedFreeText).status,'not_shared_by_client')
   const clearedFreeText=await encounter.editMyCoachAcquaintanceProfile(config,second,{action:'editProfile',operationId:randomUUID(),
     field:'current_needs',value:null,confirmed:true,profileRevision:savedFreeText.profileRevision})
   assert.equal(clearedFreeText.topicCoverage.find(row=>row.id==='T11').status,'private')

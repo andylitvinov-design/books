@@ -16,19 +16,20 @@ const setup = {setup: {
   tools: [{functionDeclarations: [{name: factTool}]}, {googleSearch: {}}]
 }}
 
-function harness({onOpen, onSend, handle, signal, policy = setup} = {}) {
+function harness({onOpen, onSend, handle, signal, policy = setup, metering={},normalClose=false,terminateCloses=false} = {}) {
   const frames = []
   const socket = new EventEmitter()
   let terminated = false
   const emit = (event) => socket.emit('message', Buffer.from(JSON.stringify(event)))
-  socket.terminate = () => {terminated = true}
+  socket.terminate = () => {terminated = true;if(terminateCloses)socket.emit('close',1006)}
+  if(normalClose)socket.close=code=>{terminated=true;if(normalClose==='automatic')socket.emit('close',code)}
   socket.send = data => {
     const frame = JSON.parse(data)
     frames.push(frame)
     if (frame.setup) queueMicrotask(() => emit({setupComplete: {}}))
     onSend?.(frame, emit)
   }
-  const session = openAcquaintanceFreeDuplex({apiKey: 'key-used-only-in-this-test', model, setup: policy, handle, signal,
+  const session = openAcquaintanceFreeDuplex({apiKey: 'key-used-only-in-this-test', model, setup: policy, handle, signal,...metering,
     connect(url, options) {
       assert.equal(new URL(url).search, '')
       assert.equal(new URL(url).hostname, 'generativelanguage.googleapis.com')
@@ -200,4 +201,133 @@ test('a rejected HTTP upgrade / in-session quota closes without dialing another 
   const reply = live.speak({pcm})
   socket.emit('close', 1008, Buffer.from('RESOURCE_EXHAUSTED secret details'))
   await assert.rejects(reply, e => e.message === 'GEMINI_LIVE_QUOTA_EXHAUSTED')
+})
+
+test('metered Free speech begins after setup and settles only after the real normal close, excluding close-handshake wait',async()=>{
+ let now=1000
+ const receipts=[],active=[]
+ const f=harness({normalClose:true,metering:{now:()=>now,deadlineAt:133000,activeSeconds:120,
+  onActive:event=>active.push(event),onClosed:receipt=>{receipts.push(receipt);return true}}})
+ const live=await f.session
+ now=6000
+ const reply=live.speak({pcm})
+ f.emit({serverContent:{...spoken(),inputTranscription:{text:'A synthetic answer'},turnComplete:true}})
+ await reply
+ assert.deepEqual(active,[{startedAt:6000,deadlineAt:126000}])
+ now=11000
+ const finished=live.finish()
+ await Promise.resolve()
+ assert.deepEqual(receipts,[],'a browser/server stop request is not a provider close receipt')
+ now=12000
+ f.socket.emit('close',1000)
+ assert.equal(await finished,true)
+ assert.deepEqual(receipts,[{elapsedMs:5000,observedEndMs:11000}])
+ assert.equal(await live.finish(),true)
+ f.socket.emit('close',1000)
+ assert.equal(receipts.length,1)
+})
+
+test('a failed setup with an observed socket close or rejected HTTP upgrade has zero active usage',async()=>{
+ for(const kind of ['socket','http']){
+  let now=1000
+  const receipts=[]
+  const f=harness({terminateCloses:true,metering:{now:()=>now,deadlineAt:193000,activeSeconds:180,
+   onClosed:receipt=>{receipts.push(receipt);return true}},onOpen(socket){
+    now=5000
+    if(kind==='socket')socket.emit('error',Error('synthetic failure'))
+    else socket.emit('unexpected-response',{}, {statusCode:403,destroy(){}})
+   }})
+  await assert.rejects(f.session,/GEMINI_LIVE_UNAVAILABLE/)
+  await Promise.resolve()
+  assert.deepEqual(receipts,[{elapsedMs:0,observedEndMs:5000}])
+  assert.equal(f.frames.some(frame=>frame.realtimeInput?.audio),false)
+ }
+})
+
+test('a short daily remainder terminates at its active cap even when a timer callback is delayed',async()=>{
+ let now=1000
+ const receipts=[],active=[]
+ const f=harness({normalClose:'automatic',metering:{now:()=>now,deadlineAt:15000,activeSeconds:2,
+  onActive:event=>active.push(event),onClosed:receipt=>{receipts.push(receipt);return true}}})
+ const live=await f.session
+ const reply=live.speak({pcm})
+ assert.deepEqual(active,[{startedAt:1000,deadlineAt:3000}])
+ const forwarded=f.frames.length
+ now=4000
+ f.emit({serverContent:{...spoken(),inputTranscription:{text:'Late'},turnComplete:true}})
+ await assert.rejects(reply,/COACHING_FREE_DAILY_LIMIT/)
+ assert.equal(await live.closed(),true)
+ assert.equal(f.frames.length,forwarded)
+ assert.deepEqual(receipts,[{elapsedMs:2000,observedEndMs:3000}])
+})
+
+test('abnormal active close never invents a refundable duration or an overlapping connection grant',async()=>{
+ let now=1000
+ const receipts=[]
+ const f=harness({metering:{now:()=>now,deadlineAt:193000,activeSeconds:180,
+  onClosed:receipt=>{receipts.push(receipt);return receipt!==null}}})
+ const live=await f.session,reply=live.speak({pcm})
+ now=5000
+ f.socket.emit('close',1006)
+ await assert.rejects(reply,/GEMINI_LIVE_RECONNECT_REQUIRED/)
+ assert.equal(await live.closed(),false)
+ assert.deepEqual(receipts,[null])
+})
+
+test('cancellation without an observed upstream close resolves conservatively instead of refunding or waiting indefinitely',async()=>{
+ const receipts=[],cancel=new AbortController()
+ const f=harness({signal:cancel.signal,metering:{onClosed:receipt=>{receipts.push(receipt);return receipt!==null}}})
+ const live=await f.session,reply=live.speak({pcm})
+ cancel.abort()
+ await assert.rejects(reply,/GEMINI_LIVE_CLOSED/)
+ assert.equal(await live.closed(),false)
+ assert.deepEqual(receipts,[null])
+})
+
+test('failed guidance, activityStart and first PCM sends remain setup until a successful audio send',async()=>{
+ for(const failure of ['guidance','activity','pcm']){
+  let now=1000
+  const receipts=[],active=[]
+  const f=harness({terminateCloses:true,metering:{now:()=>now,deadlineAt:193000,activeSeconds:180,
+   onActive:event=>active.push(event),onClosed:receipt=>{receipts.push(receipt);return receipt!==null}},
+   onSend:frame=>{
+    if(failure==='guidance'&&frame.clientContent||failure==='activity'&&frame.realtimeInput?.activityStart||
+      failure==='pcm'&&frame.realtimeInput?.audio)throw Error('synthetic send rejection')
+   }})
+  const live=await f.session
+  now=6000
+  await assert.rejects(live.speak({pcm,directive:'Synthetic guidance'}),/GEMINI_LIVE_UNAVAILABLE/)
+  assert.equal(await live.closed(),true)
+  assert.deepEqual(active,[],failure+' never started active time')
+  assert.deepEqual(receipts,[{elapsedMs:0,observedEndMs:6000}],failure)
+ }
+})
+
+test('an active notification failure after the successful first PCM closes the socket without inventing a setup refund',async()=>{
+ const receipts=[]
+ const f=harness({terminateCloses:true,metering:{onActive:()=>{throw Error('observer failed')},
+  onClosed:receipt=>{receipts.push(receipt);return receipt!==null}}})
+ const live=await f.session
+ await assert.rejects(live.speak({pcm}),/GEMINI_LIVE_UNAVAILABLE/)
+ assert.equal(await live.closed(),false)
+ assert.deepEqual(receipts,[null])
+})
+
+test('an aborted request before socket creation proves zero audio and never constructs an upstream',async()=>{
+ const receipts=[]
+ await assert.rejects(()=>openAcquaintanceFreeDuplex({apiKey:'local-fixture',model,setup,
+  signal:AbortSignal.abort(),now:()=>1000,deadlineAt:193000,
+  connect:()=>assert.fail('aborted admission constructed socket'),
+  onClosed:receipt=>{receipts.push(receipt);return true}}),/GEMINI_LIVE_UNAVAILABLE/)
+ assert.deepEqual(receipts,[{elapsedMs:0,observedEndMs:1000}])
+})
+
+
+test('expired Google admission at the actual socket boundary proves zero and never dials',async()=>{
+ const receipts=[]
+ await assert.rejects(()=>openAcquaintanceFreeDuplex({apiKey:'local-fixture',model,setup,
+  now:()=>1000,deadlineAt:193000,admissionExpiresAtMs:999,
+  connect:()=>assert.fail('expired Google proof constructed socket'),
+  onClosed:receipt=>{receipts.push(receipt);return true}}),/GEMINI_LIVE_UNAVAILABLE/)
+ assert.deepEqual(receipts,[{elapsedMs:0,observedEndMs:1000}])
 })

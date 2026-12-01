@@ -207,3 +207,189 @@ test('Therapy review requires exact question, client answer, exact echo and expl
  assert.equal(antiStressExactObservedReview({sessionId:scenario.sessionId,turns:build('попробовать'),locale:'ru'}).value,'accepted')
  assert.equal(antiStressExactObservedReview({sessionId:scenario.sessionId,turns:build('пропустить'),locale:'ru'}).status,'skipped')
 })
+
+test('new My Ground runs keep their pinned template through serialization, review and Director',async()=>{
+ const {antiStressExactObservedReview,antiStressReviewEcho}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ const {antiStressProgressProjection}=await import('../lib/coaching/anti-stress-progress.mjs')
+ const sid=ANTI_STRESS_SESSION_IDS[0],version='hh-anti-stress-v2-s1-ground-2.0'
+ const legacy=createAntiStressRun(input())
+ let run=createAntiStressRun({...input(10),groundTemplateVersion:version})
+ const pid=run.protocolIds[0]
+ assert.equal(antiStressRunBinding(legacy,sid,legacy.protocolIds[0]).scenarioVersion,'hh-anti-stress-v2-s1')
+ assert.equal(antiStressRunBinding(JSON.parse(JSON.stringify(run)),sid,pid).scenarioVersion,version)
+ assert.equal(antiStressRunBinding(run,ANTI_STRESS_SESSION_IDS[1],run.protocolIds[1]).scenarioVersion,'hh-anti-stress-v2-s2')
+ assert.throws(()=>validateAntiStressRun({...run,groundTemplateVersion:'unknown'}))
+ assert.throws(()=>antiStressRunNewDailyClaims(legacy,{...legacy,groundTemplateVersion:version}),/ANTI_STRESS_RUN_CONFLICT/)
+ run=advanceAntiStressRun(run,event(run,1,'begin',0))
+ const ledger={courseRunId:run.id,protocolId:pid,sessionId:sid,scenarioVersion:version,rows:[]}
+ const report=antiStressBoundProtocol(run,sid,pid,ledger)
+ assert.equal(report.rows.find(r=>r.fieldId==='name').status,'not_explored')
+ assert.equal(antiStressRunDirective(run,sid,pid,ledger,{safetyState:'clear',connected:true}).scenarioVersion,version)
+ assert.throws(()=>antiStressBoundProtocol(run,sid,pid,{...ledger,scenarioVersion:'hh-anti-stress-v2-s1'}))
+ const scope={courseRunId:run.id,sessionId:sid,protocolId:pid,scenarioVersion:version,segmentId:id(50),connectionId:id(150),coachId:'mira',atMs:0}
+ const turn=(n,role,text)=>({...scope,kind:'turn',eventId:'event-'+n,expectedRevision:n-1,proof:'server_observed_final_turn',turnId:'turn-'+n,role,text})
+ const field=antiStressScenario(sid,'en',{version}).fields.find(f=>f.id==='name')
+ let observations=null
+ for(const t of [turn(1,'coach',field.question),turn(2,'client','Robin'),turn(3,'coach',antiStressReviewEcho('Robin')),turn(4,'client','Yes')]){
+  observations=appendAntiStressObservation(run,sid,pid,observations,t)
+ }
+ const accepted=antiStressExactObservedReview({sessionId:sid,turns:observations.turns,scenarioVersion:version})
+ assert.equal(accepted.fieldId,'name')
+ assert.equal(antiStressExactObservedReview({sessionId:sid,turns:observations.turns}),null)
+ const recorded=appendAntiStressObservation(run,sid,pid,observations,{...accepted,eventId:'review-1',expectedRevision:4})
+ const saved={...ledger,rows:recorded.rows}
+ const protocol=antiStressBoundProtocol(run,sid,pid,saved)
+ const rail=antiStressProgressProjection({selection:{runId:run.id,sessionId:sid,protocolId:pid,scenarioVersion:version},
+  data:{binding:protocol.binding,protocol,run:antiStressRunSummary(run),reviewRevision:recorded.revision}})
+ assert.equal(rail.groups[0].contactConfirmed,true)
+ assert.equal(rail.groups[0].children.find(r=>r.fieldId==='name').value,'Robin')
+ assert.equal(rail.groups[0].confirmed,1)
+ assert.equal(rail.elapsedMinutes,0)
+ const directive=antiStressRunDirective(run,sid,pid,saved,{safetyState:'clear',connected:true})
+ assert.ok(!directive.instruction.includes(field.question))
+})
+
+test('one finalized My Ground answer yields three pending fields and one atomic explicit review',async()=>{
+ const {antiStressBatchReviewEcho,antiStressObservedBatch}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ const {antiStressProgressProjection}=await import('../lib/coaching/anti-stress-progress.mjs')
+ const sid=ANTI_STRESS_SESSION_IDS[0],version='hh-anti-stress-v2-s1-ground-2.0'
+ let run=createAntiStressRun({...input(10),groundTemplateVersion:version})
+ run=advanceAntiStressRun(run,event(run,1,'begin',0))
+ const pid=run.protocolIds[0]
+ const binding={courseRunId:run.id,protocolId:pid,sessionId:sid,scenarioVersion:version}
+ const scope={...binding,segmentId:id(50),connectionId:id(150),coachId:'mira',atMs:0}
+ const fieldIds=['name','context','initial_state']
+ const values=['My name is Robin','Work has been busy','I feel tense today']
+ const fields=fieldIds.map(id=>antiStressScenario(sid,'en',{version}).fields.find(f=>f.id===id))
+ const turn=(n,role,text)=>({...scope,kind:'turn',eventId:'event-'+n,expectedRevision:n-1,proof:'server_observed_final_turn',turnId:'turn-'+n,role,text})
+ const echo=antiStressBatchReviewEcho(fields.map((f,i)=>({label:f.label,quote:values[i]})))
+ let state
+ for(const t of [turn(1,'coach',fields[0].question),turn(2,'client',values.join('. ')),turn(3,'coach',echo)])
+  state=appendAntiStressObservation(run,sid,pid,state,t)
+ const batchInput={sessionId:sid,scenarioVersion:version,turns:state.turns}
+ assert.deepEqual(antiStressObservedBatch(batchInput).fields.map(f=>f.fieldId),fieldIds)
+ assert.equal(antiStressObservedBatch({...batchInput,decision:true}),null)
+ const protocol=antiStressBoundProtocol(run,sid,pid,{...binding,rows:[],pendingFieldIds:fieldIds})
+ const rail=antiStressProgressProjection({selection:{runId:run.id,sessionId:sid,protocolId:pid,scenarioVersion:version},
+  data:{binding:protocol.binding,protocol,run:antiStressRunSummary(run),reviewRevision:3}})
+ assert.equal(rail.groups[0].pending,3)
+ assert.equal(rail.groups[0].confirmed,0)
+ const ack=turn(4,'client','Yes')
+ state=appendAntiStressObservation(run,sid,pid,state,ack)
+ const confirmedInput={...batchInput,turns:state.turns,decision:true}
+ const candidate=antiStressObservedBatch(confirmedInput)
+ const review={...candidate,eventId:'review-batch',expectedRevision:4}
+ const lease={leaseId:id(150),courseRunId:run.id,protocolId:pid,day:1,programKind:'therapy',reservedAtMs:0,possibleExpiresAtMs:900000}
+ assert.equal(assertAntiStressCredentialEvent(lease,review,{observation:true}),true)
+ assert.throws(()=>assertAntiStressCredentialEvent({...lease,protocolId:id(123)},review,{observation:true}),/REJECTED/)
+ assert.throws(()=>appendAntiStressObservation(run,sid,pid,state,{...review,expectedRevision:3}),/CONFLICT/)
+ assert.throws(()=>appendAntiStressObservation(run,sid,pid,state,{...review,fields:[...review.fields.slice(0,2),{...review.fields[2],value:'invented'}]}),/CONFLICT/)
+ assert.equal(antiStressObservedBatch({...confirmedInput,turns:[...state.turns.slice(0,3),{...ack,connectionId:id(99)}]}),null)
+ assert.equal(antiStressObservedBatch({...confirmedInput,turns:[...state.turns.slice(0,2),{...state.turns[2],text:echo.replace(values[2],'invented')},ack]}),null)
+ const saved=appendAntiStressObservation(run,sid,pid,state,review)
+ assert.equal(saved.revision,4)
+ assert.equal(saved.reviews.length,1)
+ assert.deepEqual(saved.rows.map(r=>r.value),values)
+ assert.equal(new Set(saved.rows.map(r=>r.evidenceId)).size,3)
+ const reopened=antiStressBoundProtocol(run,sid,pid,{...binding,rows:JSON.parse(JSON.stringify(saved.rows))})
+ const updated=antiStressProgressProjection({selection:{runId:run.id,sessionId:sid,protocolId:pid,scenarioVersion:version},
+  data:{binding:reopened.binding,protocol:reopened,run:antiStressRunSummary(run),reviewRevision:saved.revision}})
+ assert.equal(updated.groups[0].pending,0)
+ assert.equal(updated.groups[0].confirmed,3)
+ assert.equal(updated.elapsedMinutes,rail.elapsedMinutes)
+ assert.equal(appendAntiStressObservation(run,sid,pid,saved,review),saved)
+ assert.equal(antiStressObservedBatch({...confirmedInput,turns:[...state.turns.slice(0,3),{...ack,text:'No'}]}),null)
+ const skipped=antiStressObservedBatch({...confirmedInput,turns:[...state.turns.slice(0,3),{...ack,text:'Skip'}]})
+ assert.ok(skipped.fields.every(r=>r.status==='skipped'&&r.value===null))
+})
+
+test('owner review restores a paused batch and applies confirm, correction and skip in one revision',async()=>{
+ const {antiStressBatchReviewEcho,antiStressPendingBatch}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ const {applyAntiStressOwnerBatch}=await import('../lib/coaching/anti-stress-runs.mjs')
+ const {projectAntiStressPrivateMemory}=await import('../lib/coaching/anti-stress-private-memory.mjs')
+ const sessionId=ANTI_STRESS_SESSION_IDS[0],scenarioVersion='hh-anti-stress-v2-s1-ground-2.0'
+ let run=createAntiStressRun({...input(10),groundTemplateVersion:scenarioVersion})
+ const protocolId=run.protocolIds[0]
+ run=advanceAntiStressRun(run,event(run,1,'begin',0))
+ const scope={courseRunId:run.id,protocolId,sessionId,scenarioVersion,segmentId:id(50),connectionId:id(150),coachId:'mira',atMs:0}
+ const fieldIds=['name','context','initial_state']
+ const fields=antiStressScenario(sessionId,'en',{version:scenarioVersion}).fields.filter(f=>fieldIds.includes(f.id))
+ const values=['My name is Robin','Work has been busy','I feel tense today']
+ const echo=antiStressBatchReviewEcho(fields.map((f,i)=>({label:f.label,quote:values[i]})))
+ let state
+ for(const [i,[role,text]] of [['coach',fields[0].question],['client',values.join('. ')],['coach',echo],['coach','Welcome back']].entries()){
+  state=appendAntiStressObservation(run,sessionId,protocolId,state,{...scope,kind:'turn',role,text,eventId:'event-'+i,turnId:'turn-'+i,proof:'server_observed_final_turn',expectedRevision:i})
+ }
+ state={...state,pendingFieldIds:fieldIds,pendingEchoTurnId:'turn-2'}
+ const restored=JSON.parse(JSON.stringify(state))
+ assert.deepEqual(antiStressPendingBatch(restored).fields.map(f=>f.value),values)
+ const action={eventId:'owner-1',batchId:'turn-2',expectedRevision:4,atMs:1,decisions:[
+  {fieldId:'name',decision:'confirm'},{fieldId:'context',decision:'correct',value:'I had a busy week'},{fieldId:'initial_state',decision:'skip'}]}
+ assert.throws(()=>applyAntiStressOwnerBatch(run,sessionId,protocolId,restored,action),/CONFLICT/)
+ run=advanceAntiStressRun(run,event(run,1,'pause',0))
+ const review=(extra={})=>applyAntiStressOwnerBatch(run,sessionId,protocolId,restored,{...action,...extra})
+ assert.throws(()=>review({expectedRevision:3}),/CONFLICT/)
+ assert.throws(()=>review({batchId:'turn-1'}),/CONFLICT/)
+ assert.throws(()=>review({decisions:[...action.decisions.slice(0,2),{fieldId:'practice_consent',decision:'confirm'}]}),/CONFLICT/)
+ const saved=review()
+ assert.equal(saved.revision,5)
+ assert.deepEqual(saved.rows.map(r=>[r.fieldId,r.status,r.value]),[
+  ['name','confirmed',values[0]],['context','confirmed','I had a busy week'],['initial_state','skipped',null]])
+ assert.equal(saved.reviews[0].proof,'authenticated_owner_batch_review')
+ assert.equal(saved.rows[1].sourceTurnIds.length,0)
+ assert.equal(saved.turns,restored.turns)
+ assert.equal(antiStressPendingBatch(saved),null)
+ const memory=projectAntiStressPrivateMemory(run,sessionId,protocolId,saved,1)
+ assert.deepEqual(memory.fields,[])
+ assert.equal(applyAntiStressOwnerBatch(run,sessionId,protocolId,saved,action),saved)
+})
+
+test('finalization keeps the same protocol and one immutable revision across retries and reads',async()=>{
+ const {finalizeAntiStressProtocol,antiStressFinalProtocolEntries}=await import('../lib/coaching/anti-stress-runs.mjs')
+ const sid=ANTI_STRESS_SESSION_IDS[0],version='hh-anti-stress-v2-s1-ground-2.0'
+ let run=createAntiStressRun({...input(10,'paid'),groundTemplateVersion:version})
+ run=advanceAntiStressRun(run,event(run,1,'begin',0))
+ const pid=run.protocolIds[0]
+ const binding={courseRunId:run.id,protocolId:pid,sessionId:sid,scenarioVersion:version}
+ const action={eventId:'final-1',expectedRevision:1,atMs:900001}
+ const prior={...binding,revision:1,pendingFieldIds:[],turns:[],reviews:[{eventId:'review-1',kind:'owner_batch',atMs:1}],
+  rows:[{fieldId:'name',value:'Robin',scenarioVersion:version,status:'confirmed',reviewed:true,evidenceId:'review-1:name'},
+   {fieldId:'context',value:null,scenarioVersion:version,status:'skipped',reviewed:true,evidenceId:'review-1:context'}]}
+ assert.throws(()=>finalizeAntiStressProtocol(run,sid,pid,prior,action),/CONFLICT/)
+ run=tick(run,1,0,900000)
+ assert.throws(()=>finalizeAntiStressProtocol(run,sid,pid,{...prior,pendingFieldIds:['name']},action),/CONFLICT/)
+ assert.throws(()=>finalizeAntiStressProtocol(run,sid,pid,prior,{...action,expectedRevision:0}),/CONFLICT/)
+ const done=finalizeAntiStressProtocol(run,sid,pid,prior,action)
+ assert.equal(done.revision,2)
+ assert.equal(done.protocolId,pid)
+ assert.equal(done.rows,prior.rows)
+ assert.equal(finalizeAntiStressProtocol(run,sid,pid,done,{...action,eventId:'retry',atMs:901000}),done)
+ const report=antiStressBoundProtocol(run,sid,pid,JSON.parse(JSON.stringify(done)))
+ assert.deepEqual(report.finalization,{eventId:'final-1',revision:2,atMs:900001})
+ const entries=antiStressFinalProtocolEntries(report,'Skipped')
+ assert.deepEqual(entries.map(entry=>entry.answer),['Robin','Skipped'])
+ assert.throws(()=>appendAntiStressObservation(run,sid,pid,done,{...binding,kind:'turn',atMs:900000,eventId:'late-turn'}),/CONFLICT/)
+})
+
+test('later Therapy sessions review separate literal facts from the pinned localized protocol',async()=>{
+ const {authoredProtocolTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
+ const {antiStressBatchReviewEcho,antiStressObservedBatch}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ const inventory=authoredProtocolTemplates()
+ for(const sessionId of ANTI_STRESS_SESSION_IDS.slice(1)){
+  const {template}=inventory.find(x=>x.current&&x.template.sessionId===sessionId)
+  for(const locale of ['en','ru','es']){
+   const scenarioVersion=template.schemaVersion
+   const fields=antiStressScenario(sessionId,locale,{version:scenarioVersion,template}).fields.filter(f=>f.kind==='text').slice(0,3)
+   const values={en:['I want a calm evening','There is time after lunch','Reading quietly helps me'],ru:['Мне нужен спокойный вечер','У меня есть время после обеда','Мне помогает тихое чтение'],es:['Quiero una tarde tranquila','Tengo tiempo después del almuerzo','Leer en silencio me ayuda']}[locale]
+   const scope={sessionId,scenarioVersion,courseRunId:id(10),protocolId:id(20),segmentId:id(30),connectionId:id(40),coachId:'mira',kind:'turn',proof:'server_observed_final_turn'}
+   const turn=(i,role,text)=>({...scope,role,text,turnId:'turn-'+i,atMs:i})
+   const turns=[turn(1,'coach',fields[0].question),turn(2,'client',values.join('; ')),
+    turn(3,'coach',antiStressBatchReviewEcho(fields.map((f,i)=>({label:f.label,quote:values[i]})),locale))]
+   const request={sessionId,scenarioVersion,locale,turns,template}
+   assert.deepEqual(antiStressObservedBatch(request)?.fields.map(f=>f.fieldId),fields.map(f=>f.id))
+   assert.equal(antiStressObservedBatch({...request,template:undefined}),null)
+   assert.equal(antiStressObservedBatch({...request,decision:true}),null)
+   assert.deepEqual(antiStressObservedBatch({...request,decision:true,turns:[...turns,turn(4,'client',{en:'Yes',ru:'Да',es:'Sí'}[locale])]})?.fields.map(f=>f.value),values)
+  }
+ }
+})

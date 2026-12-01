@@ -10,8 +10,10 @@ import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 import {clarityMyPageRunHref} from '@/lib/coaching/clarity-resume-scope.mjs'
-import {greetingRunPage} from '@/lib/coaching/greeting-course-runs.mjs'
+import {COURSE_COPY,courseView} from './app/my-page-course-view'
+import {readGreetingCourseHistory} from '@/lib/coaching/greeting-course-runs.mjs'
 import {coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
+import CoachingDailyAllowance from './coaching-daily-allowance'
 import {CourseCartButton} from './commerce/course-cart-button'
 import covers from './my-coach-program-comparison.module.css'
 import styles from './my-coach-course-sheet.module.css'
@@ -21,22 +23,36 @@ const words={
   ru:{sessions:'Сессии',courses:'Курсы',meet:'Познакомиться со мной',active:'Активные курсы',explore:'Откройте новые программы',completed:'Завершённые курсы',topics:'Выбрать тему сессии',close:'Закрыть',resume:'Продолжить сессию',daybook:'Открыть мой дневник',results:'Посмотреть результаты в дневнике',empty:'Пока нет активных курсов.',none:'Пока нет завершённых курсов.',guest:'Войдите, чтобы увидеть историю курсов.',loading:'Загружаем ваши курсы…',error:'История курсов сейчас недоступна.',retry:'Попробовать снова',more:'Загрузить ещё курсы',planned:'Плановая цена',details:'О курсе',preview:'Предпросмотр',kind:'Коучинг-курс',minute:'мин',run:'Прохождение',time:'Время курса',status:{not_started:'Предстоит',active:'В процессе',paused:'На паузе',time_limit:'Завершена'}},
   es:{sessions:'Sesiones',courses:'Cursos',meet:'Conóceme',active:'Cursos activos',explore:'Explora nuevos programas',completed:'Cursos completados',topics:'Elige el tema de tu sesión',close:'Cerrar',resume:'Continuar sesión',daybook:'Abrir mi diario',results:'Ver resultados en mi diario',empty:'Todavía no hay cursos activos.',none:'Todavía no hay cursos completados.',guest:'Inicia sesión para ver tu historial de cursos.',loading:'Cargando tus cursos…',error:'El historial de cursos no está disponible.',retry:'Reintentar',more:'Cargar más cursos',planned:'Precio previsto',details:'Ver curso',preview:'Vista previa',kind:'Curso de coaching',minute:'min',run:'Inscripción',time:'Tiempo del curso',status:{not_started:'Pendiente',active:'En curso',paused:'En pausa',time_limit:'Completada'}}
 }
-const blank={cards:[],nextCursor:null,phase:'loading'}
+const blank={cards:[],owned:[],nextCursor:null,therapyCursor:null,phase:'loading',incomplete:false}
+
+function OwnedCourseCard({card,lang,therapyPresentation}){
+  const t=words[lang],labels=COURSE_COPY[lang],view=courseView(card,lang)
+  if(!view)return null
+  const therapy=card.kind==='therapy'?therapyPresentation:null
+  const number=new Intl.NumberFormat(lang,{maximumFractionDigits:1})
+  const minutes=ms=>number.format(Math.floor(ms/6000)/10)
+  const known=Number.isInteger(card.percent)&&card.percent>=0&&card.percent<=100
+  return <article className={styles.card} data-course-enrollment={card.key}>
+    <div className={styles.cardHead}><span className={covers.art} data-art={view.art||card.kind} aria-hidden="true"/><div><h4>{therapy?.title?.[lang]||view.title}</h4>{view.detail&&<small>{view.detail}</small>}</div>
+      {known?<div className={styles.ring} role="progressbar" aria-label={labels.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={card.percent} style={{'--progress':card.percent+'%'}}><strong>{card.percent}%</strong></div>:<small>{labels.unknown}</small>}
+    </div>
+    {card.kind==='therapy'&&Array.isArray(card.days)&&<ol className={styles.rows}>{card.days.map((day,i)=><li key={day.protocolId}><span>{therapy?.sessions?.[day.sessionId]?.[lang]||labels.session+' '+(i+1)}</span><small>{t.status[day.status]} · {minutes(day.elapsedMs)} / {minutes(day.targetMs)} {t.minute}</small></li>)}</ol>}
+    {card.kind==='business-coaching'&&Array.isArray(card.lessons)&&<ol className={styles.rows}>{card.lessons.map(lesson=><li key={lesson.lesson}><span>{lesson.title[lang]}</span><small>{['completed','closed'].includes(lesson.state)?labels[lesson.state]:t.status[lesson.state]}</small></li>)}</ol>}
+    <Link className={styles.primary} href={view.href} prefetch={false}><BookOpen size={16}/>{t.details}<ChevronRight size={16}/></Link>
+  </article>
+}
+
 function RunHistory({accountId,course,completed,personaId,lang}){
   const t=words[lang],request=useRef(null),[page,setPage]=useState(blank)
-  const load=useCallback(async(before=null)=>{
+  const load=useCallback(async(previous=null)=>{
     request.current?.abort()
     const controller=new AbortController();request.current=controller
-    setPage(previous=>before?{...previous,phase:'loadingMore'}:blank)
+    setPage(previous?{...previous,phase:'loadingMore'}:blank)
     try{
-      const data=await appFetch('clarity-course/runs'+(before?'?before='+before:''),undefined,'GET',{accountId,signal:controller.signal})
-      const next=greetingRunPage(data,before)
-      if(!next)throw Error('INVALID_COURSE_HISTORY')
-      if(!controller.signal.aborted)setPage(previous=>({cards:before?[...previous.cards,...next.cards]:next.cards,nextCursor:next.nextCursor,phase:'ready'}))
-    }catch(error){
-      if(controller.signal.aborted)return
-      if(before&&![401,403,409].includes(error.status))setPage(previous=>({...previous,phase:'moreError'}))
-      else setPage({...blank,phase:'error'})
+      const next=await readGreetingCourseHistory(appFetch,accountId,controller.signal,previous)
+      if(!controller.signal.aborted)setPage({...next,phase:'ready'})
+    }catch{
+      if(!controller.signal.aborted)setPage({...blank,phase:'error'})
     }
   },[accountId])
   useEffect(()=>{
@@ -46,15 +62,18 @@ function RunHistory({accountId,course,completed,personaId,lang}){
     refresh();document.addEventListener('visibilitychange',refresh);window.addEventListener('pageshow',restore)
     return()=>{request.current?.abort();document.removeEventListener('visibilitychange',refresh);window.removeEventListener('pageshow',restore)}
   },[accountId,load])
-  const matching=page.cards.filter(c=>c.complete===completed)
+  const matching=page.cards.filter(card=>card.complete===completed&&card.days.some(day=>day.status!=='not_started'))
+  const owned=page.owned.filter(card=>(card.state==='completed')===completed)
+  const more=Boolean(page.nextCursor||page.therapyCursor||page.businessCursor)
   return <section className={styles.section}>
     <h3>{completed?t.completed:t.active}</h3>
     {!accountId?<p>{t.guest}</p>:<>
       {matching.map(card=><RunCard key={card.id} card={card} course={course} personaId={personaId} lang={lang}/>)}
-      {page.phase==='ready'&&!matching.length&&!page.nextCursor&&<p>{completed?t.none:t.empty}</p>}
+      {owned.map(card=><OwnedCourseCard key={card.key} card={card} lang={lang} therapyPresentation={page.therapyPresentation}/>)}
+      {page.phase==='ready'&&!page.incomplete&&!matching.length&&!owned.length&&!more&&<p>{completed?t.none:t.empty}</p>}
       {['loading','loadingMore'].includes(page.phase)&&<p role="status">{t.loading}</p>}
-      {['error','moreError'].includes(page.phase)&&<p role="status">{t.error} <button type="button" onClick={()=>load(page.nextCursor)}>{t.retry}</button></p>}
-      {page.nextCursor&&page.phase==='ready'&&<button type="button" onClick={()=>load(page.nextCursor)}>{t.more}</button>}
+      {(page.phase==='error'||page.phase==='ready'&&page.incomplete)&&<p role="status">{COURSE_COPY[lang].partial} <button type="button" onClick={()=>load()}>{t.retry}</button></p>}
+      {more&&page.phase==='ready'&&<button type="button" onClick={()=>load(page)}>{t.more}</button>}
     </>}
   </section>
 }
@@ -79,7 +98,7 @@ function CourseCatalog({programs,lang,personaId}){
       {offer&&<CourseCartButton sku={offer.id} locale={lang}/>}<Link href={coachCourseLaunchHref(lang,course.id,personaId)} prefetch={false}>{t.details}<ChevronRight size={16}/></Link></div></article>
   })}</section>
 }
-export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,onClose,canMeet,onMeet,onTopics}){
+export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,allowance,onClose,canMeet,onMeet,onTopics}){
   const ref=useRef(null),t=words[lang],{programs}=getVisibleCoachPrograms(lang),sessions=mode==='sessions'
   useEffect(()=>{ref.current?.showModal()},[])
   const portrait={harry:'harry-soft-still.webp',genie:'genie-calm-loop-poster.webp',caesar:'caesar-emblem.svg'}[personaId]||personaId+'-still.webp'
@@ -88,6 +107,7 @@ export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,o
     if(event.target!==event.currentTarget)return
     const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)ref.current.close()
   }}><header className={styles.header}><h2 id={'coach-sheet-'+mode}>{sessions?t.sessions:t.courses}</h2><button type="button" aria-label={t.close} onClick={()=>ref.current.close()}><X size={22}/></button></header>
+    <CoachingDailyAllowance value={allowance}/>
     {sessions?<div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+portrait} width="60" height="68" alt=""/><div><strong>{name}</strong><button type="button" disabled={!canMeet} onClick={onMeet}>{coachCourseTitle('acquaintance',lang)}<ChevronRight size={16}/></button></div></div>:<CourseCatalog programs={programs} lang={lang} personaId={personaId}/>}
     <RunHistory key={accountId||'guest'} accountId={accountId} course={programs.find(course=>course.id==='clarity')} completed={!sessions} lang={lang} personaId={personaId}/>
     {sessions&&onTopics&&<button type="button" className={styles.topics} onClick={onTopics}>{t.topics}<ChevronRight size={16}/></button>}

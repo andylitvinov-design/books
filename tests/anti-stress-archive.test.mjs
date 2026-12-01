@@ -10,7 +10,7 @@ test('owner data export remains reachable when the therapy runtime is disabled',
  assert.match(exportBody,/readAntiStressExportRows/)
  assert.doesNotMatch(exportBody,/enabled\(\)|antiStressStorageEnabled/)
 })
-test('private therapy archive is wired to owner-scoped no-store reads, with only a separate owner meditation edit',()=>{
+test('private therapy archive is wired to owner-scoped no-store reads, with scoped owner review and meditation actions',()=>{
  const route=read('app/api/app/anti-stress/session/route.js'),store=read('lib/app/anti-stress-runs.js'),ui=read('components/app/anti-stress-archive.jsx'),plan=read('components/app/my-coaching-plan.jsx')
  assert.match(route,/await auth\.verified\(\)/)
  assert.match(route,/request\.headers\.get\('x-hh-account-id'\)!==actor\.id/)
@@ -19,9 +19,9 @@ test('private therapy archive is wired to owner-scoped no-store reads, with only
  assert.doesNotMatch(route,/export (?:async function|function|const) (?:POST|PUT|DELETE)/)
  assert.match(store,/where account_id=\$1/)
  assert.match(store,/where account_id=\$1 and course_run_id=\$2 and session_number=\$3/)
- assert.match(store,/const field=view==='log'\?'log_ciphertext':view==='protocol'\?'ledger_ciphertext':'ledger_ciphertext,meditation_revision,meditation_ciphertext'/)
+ assert.match(store,/const field=view==='log'\?'log_ciphertext':view==='protocol'\?'ledger_ciphertext,log_ciphertext':'ledger_ciphertext,meditation_revision,meditation_ciphertext'/)
  assert.match(store,/if\(view==='log'\)\{[\s\S]*?return \{\.\.\.base,log\}/)
- assert.match(store,/if\(view==='protocol'\)return \{\.\.\.base,protocol:\{binding,rows:report.rows\}\}/)
+ assert.match(store,/if\(view==='protocol'\)\{[\s\S]*return \{\.\.\.base,protocol:\{binding,template,rows:currentReport.rows,pendingReview,finalization:report.finalization\}\}/)
  assert.match(store,/TRUSTED_ANTI_STRESS_ADAPTER_READY=false/)
  assert.match(ui,/view=catalog/)
  assert.match(ui,/activeOwner\.current!==accountId/)
@@ -37,6 +37,10 @@ test('private therapy archive is wired to owner-scoped no-store reads, with only
  assert.match(edit,/!antiStressStorageEnabled\(\)/)
  assert.match(edit,/request\.headers\.get\('x-hh-account-id'\)!==actor\.id/)
  assert.match(edit,/await readBody\(request,65536\)/)
+ assert.match(edit,/reviewOwnedAntiStressBatch\(config,actor,body\)/)
+ assert.match(edit,/finalizeOwnedAntiStressProtocol\(config,actor,body\)/)
+ assert.match(ui,/entries:antiStressFinalProtocolEntries\(report,t.states.skipped\)/)
+ assert.match(ui,/expectedRevision:data.reviewRevision,batchId:batch.batchId,eventId,decisions/)
  assert.match(edit,/editOwnedAntiStressMeditation\(config,actor,body\)/)
  assert.doesNotMatch(edit,/finalizeTrustedAntiStressMeditation|appendTrustedAntiStressObservation/)
  assert.match(store,/meditation_revision=\$5/)
@@ -54,7 +58,14 @@ test('My Page reads exact owned therapy run without relying on catalog paginatio
  assert.match(store,/antiStressRunSummary\(await read\(db,actor,config,runId\)\)/)
  assert.match(ui,/data.run.id!==runId/)
  assert.match(ui,/runId!==null&&!uuid\(runId\)/)
- assert.match(cards,/tab=reports&antiStressRun=/)
+ assert.match(cards,/import \{courseView,COURSE_COPY as COPY\} from '\.\/my-page-course-view'/)
+ assert.match(cards,/const view=courseView\(c,lang,t\);if\(!view\)return null/)
+ const projection=read('components/app/my-page-course-view.js').replace(/^import [^\n]+\n/gm,'').replace(/^export /gm,'')
+ const courseView=new Function('coachCourseTitle','Flower2',projection+'\nreturn courseView')((id)=>id,Symbol('therapy'))
+ for(const locale of ['en','ru','es'])for(const id of ['00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000022','reserved/?&']) {
+  const view=courseView({kind:'therapy',id,day:2,done:120000,total:2700000},locale)
+  assert.equal(view.href,'/'+(locale==='es'?'en':locale)+'/app/my-coaching-plan?tab=reports&antiStressRun='+encodeURIComponent(id))
+ }
  assert.match(server,/antiStressStorageEnabled\(\)\?listAntiStressRuns/)
 })
 
@@ -85,4 +96,14 @@ test('lost therapy connection recovery is an explicit owner action with exact sc
  assert.match(ui,/type:'recover_connection',runId:run\.id,sessionId:day\.sessionId,protocolId:day\.protocolId/)
  assert.match(ui,/receipt\.run\.days\[day\.day-1\]\?\.protocolId!==day\.protocolId/)
  assert.match(ui,/updated\.revision>=r\.revision/)
+})
+
+test('Daybook opens the existing authenticated protocol reader in finalized-only mode',()=>{
+ const daybook=read('components/app/anti-stress-daybook.jsx'),archive=read('components/app/anti-stress-archive.jsx')
+ assert.match(daybook,/<AntiStressArchive[^>]+accountId=\{props.accountId\}[^>]+finalizedOnly/)
+ assert.match(archive,/useState\(finalizedOnly\?'protocol':'result'\)/)
+ assert.match(archive,/finalization\.revision!==data\.reviewRevision/)
+ const branch=archive.slice(archive.indexOf('if(finalizedOnly){'),archive.indexOf('<AntiStressMemoryPanel'))
+ assert.match(branch,/<AntiStressProgress/)
+ assert.doesNotMatch(branch,/PendingBatchReview|AntiStressLivePanel|onSaved|appFetch/)
 })

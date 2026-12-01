@@ -1,6 +1,10 @@
 // Executes only inside the existing App R1 CI PostgreSQL service. Never production.
 import pg from 'pg'
 import { spawnSync } from 'node:child_process'
+import {coachingFreeAllowanceCiUrls,runCoachingFreeAllowanceFixture,requireClientMemoryAcceptance} from './ci-coaching-free-allowance.mjs'
+
+// Validate the exact existing CI service before either acceptance connects.
+coachingFreeAllowanceCiUrls(process.env)
 
 const raw = process.env.HH_TEST_ADMIN_DATABASE_URL || ''
 let input
@@ -26,5 +30,7 @@ const result = spawnSync(process.execPath, ['--conditions=react-server', '--test
     HH_CLIENT_MEMORY_TEST_APPLY_PROPOSALS: 'synthetic-only',
   }, timeout: 120000,
 })
-if (result.error) throw result.error
-if (result.status !== 0) process.exit(result.status ?? 1)
+// Both independent acceptances run once; neither failure hides the other.
+let allowanceError
+try { await runCoachingFreeAllowanceFixture() } catch (error) { allowanceError=error }
+requireClientMemoryAcceptance(result,allowanceError)

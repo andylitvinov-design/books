@@ -180,9 +180,19 @@ export function ShamanicaHeader({locale, business = false, service}: {
  </>;
 }
 
+// A native hash click before App Router hydration can be overwritten by its
+// initial canonical history replace. Keep the real anchors and their layout,
+// but do not expose same-document navigation until this client tree commits.
+// useSyncExternalStore keeps SSR and the hydration render identical; its
+// client snapshot is published after hydration, without a timer or URL rewrite.
+const subscribeFragmentHydration = () => () => {};
+const fragmentClientSnapshot = () => true;
+const fragmentServerSnapshot = () => false;
+
 export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;audience?:"self"|"business"}){
  const business=audience==="business";
  const router=useRouter(),t=copy[locale],a=(business?businessArtifactsUi:artifactsUi)[locale];
+ const fragmentNavigationReady = useSyncExternalStore(subscribeFragmentHydration, fragmentClientSnapshot, fragmentServerSnapshot);
  const [step,setStep]=useState(0);
  const [goal,setGoal]=useState<Goal>("energy");
  const [method,setMethod]=useState<Method>("energy");
@@ -240,7 +250,7 @@ export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;au
       <p>{a.lead}</p>
      </div>
      <div className={styles.artifactActions}>
-      {business?<a href="#business-artifact-list" data-shamanic-explore-artifacts>{a.explore}<ArrowRight size={18} aria-hidden="true"/></a>:<a href="#shamanic-artifact-list" data-shamanic-explore-artifacts>{a.explore}<ArrowRight size={18} aria-hidden="true"/></a>}
+      {business?<a href="#business-artifact-list" data-shamanic-explore-artifacts>{a.explore}<ArrowRight size={18} aria-hidden="true"/></a>:<a href="#shamanic-artifact-list" inert={!fragmentNavigationReady} data-shamanic-explore-artifacts>{a.explore}<ArrowRight size={18} aria-hidden="true"/></a>}
       <button type="button" aria-expanded={requestOpen} aria-controls="shamanic-session-contact" data-shamanic-request-session onClick={()=>setRequestOpen(open=>!open)}>{a.request}<ChevronDown size={17} aria-hidden="true"/></button>
      </div>
      <div id="shamanic-session-contact" className={styles.sessionContact} hidden={!requestOpen} data-shamanic-session-contact>
@@ -269,7 +279,7 @@ export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;au
        {personalUi[locale].all}<ArrowRight size={17} aria-hidden="true"/>
       </Link>
      </div>:<div className={styles.serviceGrid}>{shamanicLandingSlides.map(slide =>
-       <a key={slide.id} href={"#" + slide.id} className={styles.serviceCard} data-shamanica-service={slide.shelf}>
+       <a key={slide.id} href={"#" + slide.id} inert={!fragmentNavigationReady} className={styles.serviceCard} data-shamanica-service={slide.shelf}>
         <ShelfFace id={slide.shelf} title={slide.copy[locale].title} summary={slide.copy[locale].summary} />
        </a>
      )}</div>}
