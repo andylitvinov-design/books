@@ -98,7 +98,7 @@ test('coach profile stays on greeting; selected courses show authored stages bef
   assert.match(live,/\{expressOpen&&<CoachExpressPanel key=\{personaId\+'-'\+conversationLang\}/)
   const lamps=live.indexOf('{(acquaintanceProgress||((greetingAccepted&&selectedCourseProtocol||sessionHasStarted)&&!courseUnavailable&&!gateConflict))&&<details className={styles.sessionProgress}')
   assert.ok(lamps>0,'authored course rail remains available in accepted dialogue')
-  assert.match(live,/const stagePosition=approvedClarity\?\.position\|\|groupedSessionPosition\(openingPosition,detailPosition/)
+  assert.match(live,/const stagePosition=acquaintanceProgress\?\.position\|\|approvedClarity\?\.position\|\|groupedSessionPosition\(openingPosition,detailPosition/)
   assert.match(live,/methodStagePosition\(stageIds,stageChecklistTitles,\s*Math\.max\(0,Math\.min\(stageIds\.length-1,visibleStageIndex\)\),progressValid,/)
   assert.match(live,/<SessionProgressRail/)
   assert.match(live,/stagePosition:detailPosition,\s*progressMode,stageGroups:stagePosition\.rows/)

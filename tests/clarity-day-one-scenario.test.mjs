@@ -363,7 +363,7 @@ test('live course panel keeps authored wheel checkpoints in the same six groups 
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const card=readFileSync(new URL('../components/my-coach-session-state-card.jsx',import.meta.url),'utf8')
  assert.ok(ui.includes('contractKind={sessionContract.kind}'))
-  assert.ok(ui.includes('const stagePosition=approvedClarity?.position||groupedSessionPosition'))
+  assert.ok(ui.includes('const stagePosition=acquaintanceProgress?.position||approvedClarity?.position||groupedSessionPosition'))
   assert.ok(ui.includes('position={approvedClarity?.core||detailPosition}'))
   assert.ok(ui.includes('clarityVersionedStageView(selectedCourseId,openingPosition,detailPosition'))
  assert.ok(card.includes("const standardInformation=contractKind==='profile'||contractKind==='free-method'"))

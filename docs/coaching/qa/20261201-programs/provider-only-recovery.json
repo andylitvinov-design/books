@@ -1,9 +1,9 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
-  "createdAt": "2026-12-01 18:07:58 UTC",
-  "status": "COHERENT_RENDER_FORCE_RLS_SYNTHETIC_READINESS_AND_TEXT_CHOICE_REPAIR_PREPARED_NOT_LIVE",
+  "createdAt": "2026-12-01 18:27:27 UTC",
+  "status": "FIVE_TEST_REPAIR_PREPARED_EDITOR_DIAGNOSIS_AND_TERMINAL_GATES_PENDING_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
-  "frozenRemoteHead": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+  "frozenRemoteHead": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
   "protectedBase": "0f4c0620d36649750e1ba496027823d4b111d319",
   "authority": {
     "issue": "https://github.com/andylitvinov-design/books/issues/5708",
@@ -407,6 +407,12 @@
       "type": "blob"
     },
     {
+      "path": "docs/coaching/qa/20261201-programs/compact-profile-stage-contract.json",
+      "sha": "79120041e1a2f8db37788a2318d639536af6f416",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "docs/coaching/qa/20261201-programs/my-coach-stt-admission-repair.json",
       "sha": "16937e43734ad1a9cc2d06948ed08681002a109d",
       "mode": "100644",
@@ -421,6 +427,24 @@
     {
       "path": "docs/coaching/qa/20261201-programs/personal-force-rls-source-repair.json",
       "sha": "63a5a0ad95fd0470054ee950863e701b9cad838f",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-programs/personal-native-provider-boundary-repair.json",
+      "sha": "4623926cc936dd4dfd9bb9b449fe93405fd8c94e",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-programs/stage-priority-native-repair.json",
+      "sha": "099a45100ef4b761f03b5347abefab024e000fe8",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-programs/stage-priority-test-repair.json",
+      "sha": "ec14d63759fa27da805ca64101d29bb3ede0d711",
       "mode": "100644",
       "type": "blob"
     },
@@ -1266,7 +1290,7 @@
     },
     {
       "path": "tests/clarity-day-one-scenario.test.mjs",
-      "sha": "05695aa3056fa39cc0ad9430de7ae80b03c0c37d",
+      "sha": "2c3ca3cbdae02bc3b08e00e4dece907493f9ef6e",
       "mode": "100644",
       "type": "blob"
     },
@@ -1446,7 +1470,7 @@
     },
     {
       "path": "tests/coaching-gemini-live-release.test.mjs",
-      "sha": "6a31166c4735a3b5695bbc7bf4a68acc88100fea",
+      "sha": "80334f06d9872443519f70a8e43a0b0edcf847cf",
       "mode": "100644",
       "type": "blob"
     },
@@ -1554,7 +1578,7 @@
     },
     {
       "path": "tests/my-coach-compact-profile.test.mjs",
-      "sha": "d2394264a6a83ef1343fef9902f1d62bf4e0c770",
+      "sha": "55451a705c4c8fb5efd5b3ef9829b80f90466ab0",
       "mode": "100644",
       "type": "blob"
     },
@@ -1650,7 +1674,7 @@
     },
     {
       "path": "tests/my-coach-session-progress.test.mjs",
-      "sha": "97efd95be09b0871d8f966d44d8204e85b3660d7",
+      "sha": "f0bdd24a8d94a8702e30c882a2656eb90ce0b56c",
       "mode": "100644",
       "type": "blob"
     },
@@ -1680,7 +1704,7 @@
     },
     {
       "path": "tests/personal-coaching-rls-isolated.integration.mjs",
-      "sha": "8574a70c11160e80d03884697460aa7e9311a097",
+      "sha": "38cd54eca08d2c8250e7433d8f87a02bb70fd4bd",
       "mode": "100644",
       "type": "blob"
     },
@@ -2363,297 +2387,542 @@
   "verification": {
     "finalSourceParsing": {
       "parser": "Babel standalone 7.26.4",
-      "scope": "All distinct JS/JSX/TS modules changed in this post-b841 coherent repair; full types/build/native behavior remain pending on the final composition.",
+      "scope": "Five changed existing test modules only. Runtime source is byte-identical to49d, whose native282-path/247-syntax/full-TypeScript preflight passed.",
       "results": [
         {
-          "path": "app/[locale]/business/page.tsx",
-          "sha": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+          "path": "tests/clarity-day-one-scenario.test.mjs",
+          "sha": "2c3ca3cbdae02bc3b08e00e4dece907493f9ef6e",
           "pass": true
         },
         {
-          "path": "app/[locale]/shamanica/page.tsx",
-          "sha": "3da15cf3528dafb839247592843b6108f3bfdffb",
+          "path": "tests/my-coach-session-progress.test.mjs",
+          "sha": "f0bdd24a8d94a8702e30c882a2656eb90ce0b56c",
           "pass": true
         },
         {
-          "path": "app/api/app/[...path]/route.js",
-          "sha": "d89166edfd555bd77246771228ea9fcc7d5f3eda",
-          "pass": true
-        },
-        {
-          "path": "app/api/app/my-coach/acquaintance/free-pilot/route.js",
-          "sha": "6748323909c51c7694ad7f52c9777bab748693e2",
-          "pass": true
-        },
-        {
-          "path": "app/api/app/my-coach/engines/route.js",
-          "sha": "79fc11598fa482168af72a53f17935a9fd05a73f",
-          "pass": true
-        },
-        {
-          "path": "components/app/profile-space-dashboard.jsx",
-          "sha": "febeea4200dfa3dee6f370a2a933743ce06a3b01",
-          "pass": true
-        },
-        {
-          "path": "components/my-coach-live-dialogue.jsx",
-          "sha": "838cc9d94800dc525290d784a1012e4ed2796659",
-          "pass": true
-        },
-        {
-          "path": "components/reiki-programs.tsx",
-          "sha": "ff4580dd4dff318a0d9d3f3f6c4a4564270d5b9b",
-          "pass": true
-        },
-        {
-          "path": "components/reiki-service-sections.tsx",
-          "sha": "520c5961555c71f6abe731eee1a9719f145a20ef",
-          "pass": true
-        },
-        {
-          "path": "components/services-assist-quiz.tsx",
-          "sha": "4cbff0e3f2c15420de5d684e956abde1376eb771",
-          "pass": true
-        },
-        {
-          "path": "components/shamanic-main-navigation.tsx",
-          "sha": "3380fb1b11a6c78467cb21b735e6d845943cd865",
-          "pass": true
-        },
-        {
-          "path": "components/shamanica-mobile.tsx",
-          "sha": "8cd9aa0d71c1443a00a85bf72eeb325e8d1a5068",
-          "pass": true
-        },
-        {
-          "path": "components/unified-mobile-dock.tsx",
-          "sha": "8138a4f1f899d68f5de5bfee88352a1382ee4f3c",
-          "pass": true
-        },
-        {
-          "path": "lib/app/acquaintance-free-pilot-readiness.js",
-          "sha": "cc29bc5366f07c453db3dfaeaec3f5ed64b32797",
-          "pass": true
-        },
-        {
-          "path": "lib/app/acquaintance-free-pilot-route.mjs",
-          "sha": "22130de0277f4ec3d1cb88ddeb1ce8cb1bc79612",
-          "pass": true
-        },
-        {
-          "path": "lib/reiki-navigation.ts",
-          "sha": "228754b3648f4b3af3da30f9892b2fb69e8705fb",
-          "pass": true
-        },
-        {
-          "path": "lib/unified-mobile-dock.d.mts",
-          "sha": "28678e6919b2fb255691475caae1468cad67a6e4",
-          "pass": true
-        },
-        {
-          "path": "lib/unified-mobile-dock.mjs",
-          "sha": "2ceeba84fc3fe9d56277ba463809498e5bf62415",
-          "pass": true
-        },
-        {
-          "path": "scripts/verify-holistic-master-browser.mjs",
-          "sha": "59171197606e0e34398653c5ba175d5ad82f7d27",
-          "pass": true
-        },
-        {
-          "path": "scripts/verify-home-consultation-first-screen.mjs",
-          "sha": "d3e40eca2d01f830137bafd2f488a0694ea412a5",
-          "pass": true
-        },
-        {
-          "path": "scripts/verify-public-services-production.mjs",
-          "sha": "67748b1f30947e09a0d926d32d88cd37a59f772b",
-          "pass": true
-        },
-        {
-          "path": "scripts/verify-unified-six-dock-browser.mjs",
-          "sha": "36e7e5013f409dee5b733ec1c1620ed436e6cdd3",
-          "pass": true
-        },
-        {
-          "path": "tests/acquaintance-free-pilot-availability.test.mjs",
-          "sha": "e0f2a006c69f5f459a260163981640f1bf6c0f83",
-          "pass": true
-        },
-        {
-          "path": "tests/acquaintance-free-pilot-readiness.test.mjs",
-          "sha": "e0122d3e740e7d3034a458626150e6d41db6236b",
-          "pass": true
-        },
-        {
-          "path": "tests/client-memory-postgres.integration.mjs",
-          "sha": "d37cb99490d160e53a9ae5ffb8cc7046ec98ec5d",
-          "pass": true
-        },
-        {
-          "path": "tests/coach-acquaintance-live-wiring.test.mjs",
-          "sha": "98fbc42981bff8a435288641f0bb07059894485d",
-          "pass": true
-        },
-        {
-          "path": "tests/coach-acquaintance-render.test.mjs",
-          "sha": "d594460a94a3a850499da7ea22f4f383367fc83c",
-          "pass": true
-        },
-        {
-          "path": "tests/coach-gemini-speech-review.test.mjs",
-          "sha": "06c5b5e8332321e9990dfc87c52708e6122d0986",
-          "pass": true
-        },
-        {
-          "path": "tests/coaching-gemini-live-release.test.mjs",
-          "sha": "6a31166c4735a3b5695bbc7bf4a68acc88100fea",
-          "pass": true
-        },
-        {
-          "path": "tests/coaching-live-voice.test.mjs",
-          "sha": "623304b11dbde90253fbf9009f96f408db4a91d8",
-          "pass": true
-        },
-        {
-          "path": "tests/helpers/acquaintance-postgres.mjs",
-          "sha": "77c574f0e57dd5668000bda93c81edb02a8fdb12",
-          "pass": true
-        },
-        {
-          "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
-          "sha": "ccc62971d6f54f3eaaef3949d7e32c59e1ab9c01",
-          "pass": true
-        },
-        {
-          "path": "tests/holistic-house-home-streaming.test.mjs",
-          "sha": "1c9fe92e9376332d6d2f36aa2a434ab7ffb5f582",
-          "pass": true
-        },
-        {
-          "path": "tests/home-carousel-first-screen-cta.test.mjs",
-          "sha": "1336bcd4e7a453a9efe865f7b701975f6b4550ef",
+          "path": "tests/my-coach-compact-profile.test.mjs",
+          "sha": "55451a705c4c8fb5efd5b3ef9829b80f90466ab0",
           "pass": true
         },
         {
           "path": "tests/personal-coaching-rls-isolated.integration.mjs",
-          "sha": "8574a70c11160e80d03884697460aa7e9311a097",
+          "sha": "38cd54eca08d2c8250e7433d8f87a02bb70fd4bd",
           "pass": true
         },
         {
-          "path": "tests/shamanica-mobile.test.mjs",
-          "sha": "d7d20cd2b1b18e6df08008d1e545bf80c9e95552",
-          "pass": true
-        },
-        {
-          "path": "tests/shamanica-unified-hd.test.mjs",
-          "sha": "ead6d8feca581db9dbe8ba140112e30e25a42aa3",
-          "pass": true
-        },
-        {
-          "path": "tests/unified-six-dock.test.mjs",
-          "sha": "d5ecf31bd607a24f62e166fed52f1d7a876f31c2",
+          "path": "tests/coaching-gemini-live-release.test.mjs",
+          "sha": "80334f06d9872443519f70a8e43a0b0edcf847cf",
           "pass": true
         }
       ],
       "native": false,
-      "files": 38,
-      "passed": 38
+      "files": 5,
+      "passed": 5
     },
     "finalNative": {
-      "status": "PENDING_ON_NEW_REPAIR",
-      "previousHead": "b8416753309aa3822c8a9921cb14374b40bf7d15",
-      "checks": {
-        "sha": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+      "status": "PENDING_ON_THIS_TEST_REPAIR",
+      "previousHead": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+      "previousChecks": {
+        "recordedAt": "2026-12-01 18:27:27 UTC",
         "total": 42,
-        "success": 32,
-        "failure": 5,
         "skipped": 5,
-        "pending": 0,
-        "verifiedAt": "2026-12-01 17:11 UTC"
-      },
-      "sourcePreflight": {
-        "changedPaths": 272,
-        "syntaxChecks": 242,
-        "typescript": "PASS on b841 only"
+        "failure": 7,
+        "success": 29,
+        "in_progress": 1
       },
       "core": {
-        "job": 142818071100,
-        "release": {
-          "total": 1743,
-          "passed": 1743,
-          "failed": 0,
-          "skipped": 0
-        },
-        "productionBuild": {
+        "run": 46711510857,
+        "job": 142871971015,
+        "sourcePreflight": {
           "result": "PASS",
-          "pages": 836
+          "changedPaths": 282,
+          "syntaxChecks": 247,
+          "typescript": "PASS"
         },
-        "designGuard": {
-          "result": "FAIL",
-          "path": "scripts/verify-my-coach-greeting-journey.mjs:348",
-          "cause": "Actual Acquaintance render TypeError before the session marker"
-        }
-      },
-      "focused": {
-        "job": 142818072148,
-        "total": 437,
-        "passed": 427,
-        "failed": 10,
-        "cause": "Obsolete current-host voice fallback expectations"
-      },
-      "ia": {
-        "job": 142820068356,
-        "result": "FAIL",
-        "path": "scripts/helpers/signed-in-clarity-greeting.mjs:130",
-        "cause": "Same actual Acquaintance render TypeError"
-      },
-      "publicServices": {
-        "job": 142818074567,
-        "result": "PASS"
-      },
-      "database": {
-        "job": 142818406777,
-        "main": {
-          "total": 81,
-          "passed": 81,
-          "failed": 0
-        },
-        "therapyExport": "PASS",
-        "private900Reservation": "PASS",
-        "registry": "PASS",
-        "archive": "PASS",
-        "canonicalMemory": {
-          "total": 27,
-          "passed": 24,
-          "failed": 3,
-          "directFailures": 2,
-          "parentFailure": 1,
+        "lint": "PASS",
+        "release": {
+          "tests": 1779,
+          "pass": 1777,
+          "fail": 2,
           "skipped": 0,
-          "causes": [
-            "Personal blanket FORCE assertion identified real additive hardening to implement; assertion remains, historical migration stays unchanged.",
-            "Credentials-less Acquaintance metadata incorrectly expected authored public voice"
+          "failedTests": [
+            "tests/my-coach-session-progress.test.mjs:108",
+            "tests/my-coach-compact-profile.test.mjs:86"
           ]
         },
-        "downstreamSkipped": [
-          "Daybook goals/daily",
-          "Standalone Personal owner RLS",
-          "Exact eight-row registry proposal"
+        "nextBuild": "NOT_REACHED_PREBUILD_FAILURE",
+        "designGuard": "SKIPPED",
+        "artifact": "No files uploaded"
+      },
+      "ia": {
+        "run": 46711511090,
+        "job": 142872774106,
+        "security": {
+          "tests": 194,
+          "pass": 194,
+          "fail": 0
+        },
+        "application": {
+          "tests": 1253,
+          "pass": 1252,
+          "fail": 1,
+          "failedTest": "tests/clarity-day-one-scenario.test.mjs:348",
+          "failedAssertionLine": 366
+        },
+        "browser": "SKIPPED",
+        "cause": "Exact previous stagePosition prefix is obsolete after accepted canonical Acquaintance projection priority."
+      },
+      "database": {
+        "workflowRun": 46711511095,
+        "job": 142872339987,
+        "url": "https://github.com/andylitvinov-design/books/actions/runs/46711511095/job/142872339987",
+        "conclusion": "FAILURE",
+        "testedMerge": {
+          "sha": "160c3c430657179c1c4ebd16fce45dd9c1edd24a",
+          "parents": [
+            "0f4c0620d36649750e1ba496027823d4b111d319",
+            "49d35d106cee9703f89cbab76145bf8408dbb0e2"
+          ],
+          "tree": "4ec1f6db8bfa6058915f475e11dd46bf6529abae"
+        },
+        "runtime": {
+          "node": "22.23.5",
+          "postgres": "17.12",
+          "psql": "psql (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg26.04+5)"
+        },
+        "stages": [
+          {
+            "name": "Main application SQL/RLS/repositories",
+            "result": "PASS",
+            "tests": 81,
+            "pass": 81,
+            "fail": 0,
+            "skip": 0,
+            "at": "2026-12-01T18:12:59.0033412Z"
+          },
+          {
+            "name": "Anti-Stress owner export",
+            "result": "PASS",
+            "tests": 1,
+            "pass": 1,
+            "at": "2026-12-01T18:12:59.3819451Z"
+          },
+          {
+            "name": "Therapy credential/private-Free exclusion",
+            "result": "PASS",
+            "tests": 1,
+            "pass": 1,
+            "at": "2026-12-01T18:13:00.3233451Z"
+          },
+          {
+            "name": "Protocol registry",
+            "result": "PASS",
+            "tests": 1,
+            "pass": 1,
+            "at": "2026-12-01T18:13:01.5203218Z"
+          },
+          {
+            "name": "Pinned encrypted archive",
+            "result": "PASS",
+            "tests": 1,
+            "pass": 1,
+            "at": "2026-12-01T18:13:02.7279103Z"
+          },
+          {
+            "name": "Canonical Memory",
+            "result": "PASS",
+            "tests": 33,
+            "pass": 33,
+            "fail": 0,
+            "skip": 0,
+            "at": "2026-12-01T18:13:14.0189025Z",
+            "includes": [
+              "Mini180 actual encrypted writer56assertions",
+              "exhausted Free allowance/private Express/text separation with strict4FORCE and real Personal service start/answer/read/delete/account cascade",
+              "verified Free Acquaintance/Mini cross-entry owner race, actual SQL, receipt and ambiguous holds",
+              "Clarity420/780 owner S00 recovery",
+              "generic server clock65assertions",
+              "all24 acquaintance child tests, including formerly not reached public-authored/Free editorial/no-third-party/v5/owner-edit/no-approved-voice cases",
+              "Wave checkpoint"
+            ]
+          },
+          {
+            "name": "Standalone registered allowance SQL",
+            "result": "PASS",
+            "doBlocks": 17,
+            "at": "2026-12-01T18:13:15.3022328Z",
+            "marker": {
+              "database": "hh_coaching_allowance_test",
+              "psql": "psql (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg26.04+5)",
+              "fixtureSha256": "d2989ebdcbab953924f5867f7a23bcf179dcff65179175ee87deea249ce4e596",
+              "boundStorageSha256": "7a58b088a8f41868c490281fa9b67c050ebc2fcd1140adac55ec3e02c502cfea",
+              "allowanceSha256": "2349e224a1def6f1c002f55466954797273b90c07ed6c2aba4050b85186108d6"
+            }
+          },
+          {
+            "name": "Daybook",
+            "result": "PASS",
+            "tests": 64,
+            "pass": 64,
+            "fail": 0,
+            "skip": 0,
+            "suites": [
+              8,
+              9,
+              8,
+              10,
+              9,
+              9,
+              11
+            ],
+            "completedAt": "2026-12-01T18:13:20.9003914Z"
+          },
+          {
+            "name": "Personal isolation runner guards",
+            "result": "PASS",
+            "tests": 14,
+            "pass": 14,
+            "fail": 0,
+            "skip": 0,
+            "at": "2026-12-01T18:13:21.0808743Z"
+          },
+          {
+            "name": "Standalone Personal RLS",
+            "result": "FAIL",
+            "tests": 1,
+            "pass": 0,
+            "fail": 1,
+            "skip": 0,
+            "at": "2026-12-01T18:13:22.1521186Z",
+            "failure": "tests/personal-coaching-rls-isolated.integration.mjs:328 assert.ok(Date.parse(metered.expiresAt)<=metered.allowanceExpiresAtMs)",
+            "reachedBeforeFailure": "Initial FORCE first-apply/nonempty-replay metadata equality, owner/cross-owner CRUD, inactive isolation, real Personal S00/revision/concurrency and legacy independent day/credential checks reached and passed.",
+            "notReached": "Later legacy direct-window owner/cascade checks, Goal proposed storage and Registry/Emotion subfixture remained after this failing assertion; not declared PASS.",
+            "runner": "COACHING_RLS_TEST_NOT_EXECUTED is the runner's generic child-failure guard; the trace proves the child DID execute and failed an assertion."
+          },
+          {
+            "name": "Exact eight-row v2 registry proposal/publication",
+            "result": "SKIPPED",
+            "reason": "Prior standalone Personal step failed."
+          }
+        ],
+        "supersedes": "Earlier b841 canonical24/27FAIL and unknown local Memory/allowance EXIT1 are resolved for these now actually passing canonical/allowance stages only. Whole Database and downstream8-row acceptance remain open. The unread old local EXIT1 cause is not retroactively attributed."
+      },
+      "focused": {
+        "workflow": "HH Personal Coaching Session",
+        "runId": 46711511009,
+        "jobId": 142871975053,
+        "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+        "attempt": 1,
+        "conclusion": "failure",
+        "failedStep": "Verify private GROW model, old programme pause and course discovery",
+        "earlyGroups": [
+          {
+            "tests": 433,
+            "pass": 433,
+            "fail": 0
+          },
+          {
+            "tests": 7,
+            "pass": 7,
+            "fail": 0
+          },
+          {
+            "tests": 51,
+            "pass": 51,
+            "fail": 0
+          },
+          {
+            "tests": 22,
+            "pass": 22,
+            "fail": 0
+          }
+        ],
+        "lastGroup": {
+          "tests": 438,
+          "pass": 436,
+          "fail": 2,
+          "skipped": 0
+        },
+        "rootCause": "Two imported executions of the same outdated source assertion in tests/my-coach-session-progress.test.mjs:108 expect Clarity before generic and omit the accepted acquaintance projection. Runtime uses Acquaintance -> Clarity -> generic, avoiding the proven authored-v5 generic adapter crash.",
+        "excerpt": [
+          "not ok 53 - Mobile progress shares one active stage projection and is still server-evidence-driven",
+          "location: tests/my-coach-session-progress.test.mjs:108:1",
+          "The input did not match /const stagePosition=approvedClarity\\?\\.position\\|\\|groupedSessionPosition\\(openingPosition,detailPosition/",
+          "not ok 279 - Mobile progress shares one active stage projection and is still server-evidence-driven",
+          "# tests 438",
+          "# pass 436",
+          "# fail 2",
+          "# skipped 0"
+        ],
+        "laterFocusedSteps": "relay, eslint, tsc and build were skipped after failure; no acceptance claim for them"
+      },
+      "voice": {
+        "suite": "tests/coaching-live-voice.test.mjs",
+        "blob": "623304b11dbde90253fbf9009f96f408db4a91d8",
+        "actualNamedCallbacks": 33,
+        "pass": 33,
+        "fail": 0,
+        "eachObservedOnce": true,
+        "unchangedTypescriptParserCallbacks": "Both previously portable-pending parser callbacks actually PASS in this native log.",
+        "names": [
+          {
+            "name": "voice release requires explicit live voice and existing Brain approval with no new provider key",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "voice input rejects missing consent, different IDs, injected fields, overlong text and forged roles",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "language selector is authoritative for ambiguous text; Cyrillic and Spanish accents auto-detect",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "voice feeds reviewed Coaching Brain method selector, not a second model or prompt",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "provider policy remains zero-price free-only, no collecting providers and no fallback escalation",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "Brain mode is always disclosed; safety is terminal and offline is not called AI",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "private voice route is account-bound and reuses the pre-existing Brain zero-cost + crisis gates",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "mic permission is only for signed-in coaching routes and voice conversation remounts on session change or Restart",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "mobile controls include explicit mic/pause/manual interrupt, language, text fallback and safety stop",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "voice JSX and server route parse as ES2022 without introducing a duplicate session runner",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "My Coach persona dialogue keeps consented Free Live, text, owner and model-readiness boundaries",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "My Coach host, legacy speech component and microphone configuration parse as ES2022",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "selected persona opens immersive My Coach session with real avatar, stages and consented voice",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "My Coach displays live voice in the transcript without recording/uploading a media file",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "approved live-session visual hierarchy keeps a real voice pipeline, readable transcript and functional mobile controls",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "standalone Fish expiry and consent remain enforced while My Coach dynamic speech is disabled",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "iOS 27 Safari automatically restarts a silent recognizer and settles real phrases",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "Safari MP3 autoplay denial is recoverable on one tap without another synthesis",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "Gemini WAV never enters WebCodecs MP3 on iPhone, even when fast voice is enabled",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "My Coach uses archive-only greeting replay while standalone speech keeps clean transcription and tap recovery",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "iOS Safari settles final speech once and keeps interim-only speech editable",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "a silent iPhone recognizer retries automatically without stopping to record a file",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "My Coach archive replay animates only after actual playback and cannot synthesize a private reply",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "quality-first coach never offers the old robotic wizard/device voice",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "My Coach preserves complete text replies and replays only its exact authored opening",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "iPhone buffered MP3 animates from decoded actual waveform without another service call",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "one iPhone Play primes the MP3 audio element and blocked cloud speech never requires Replay",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "one Play unlocks Web Audio and speaks the fetched MP3 after asynchronous synthesis",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "Web Audio unlock is used only for WebKit phones; desktop retains streaming MP3",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "Gemini Live is the default and Basic/Pro returns to a two-way Free stream with visible Play consent",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "iOS 27 output routing yields the receiver to the speaker, restores mic, and leaves other browsers untouched",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "Safari iOS 27 silent output recovers by asynchronous ambient to playback cycle without cloud retries",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "AI coach never claims to run on unverified OpenAI GPT-4",
+            "pass": 1,
+            "fail": 0
+          }
         ]
       },
-      "standaloneAllowanceSql": {
-        "result": "PASS",
-        "marker": "COACHING_ALLOWANCE_SQL_OK",
-        "blocks": 17,
-        "fixtureGitSha": "c6496871b57b5e8b534f109865164dd98e63f35f",
-        "fixtureSha256": "d2989ebdcbab953924f5867f7a23bcf179dcff65179175ee87deea249ce4e596",
-        "allowanceMigrationSha256": "2349e224a1def6f1c002f55466954797273b90c07ed6c2aba4050b85186108d6",
-        "note": "Guarded original psql fixture actually executed and passed; overall canonical Memory failure was retained."
+      "readinessNamedCallbacks": {
+        "job": 142871971015,
+        "run": 46711510857,
+        "scope": "Named readiness-related callbacks within prebuild release suite; overall suite1777/1779FAIL and browser not run",
+        "results": [
+          {
+            "name": "existing configured owner training is discoverable without claiming proof or contacting Google",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "readiness rejects absent or aliased Free keys and unsupported models using actual provider configuration",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "readiness requires existing project identity and structurally valid request workload identity",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "actor rollout region and shared allowance gates cannot be replaced by client hints",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "configured model is reported truthfully and no proof object is cached or serialized",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "both actual metadata branches expose only the isolated training capability and keep private/direct audio closed",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "only authorized enabled regional training is discoverable",
+            "pass": 0,
+            "fail": 0
+          },
+          {
+            "name": "structural configuration is required even after owner rollout and region checks pass",
+            "pass": 0,
+            "fail": 0
+          },
+          {
+            "name": "identity is rechecked after async authentication before evaluating training readiness",
+            "pass": 0,
+            "fail": 0
+          },
+          {
+            "name": "private runtime stays disabled even with every flag; payload helpers remain testable",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "separate consent, same quota and cancellation; no runtime fallback",
+            "pass": 1,
+            "fail": 0
+          },
+          {
+            "name": "dedicated engine capability route preserves exact URL, authentication, rate and default-off provider",
+            "pass": 1,
+            "fail": 0
+          }
+        ]
       },
-      "historicalLocalExit1": {
-        "standalone": "Superseded by actual b841 native original-fixture PASS, retained as historical failure evidence.",
-        "canonicalMemory": "Not waived: b841 still fails two direct cases; corrected native suite and downstream stages are required."
-      }
+      "videoBrowser": {
+        "job": 142871973023,
+        "result": "FAIL_IN_PREBUILD",
+        "tests": 1779,
+        "passed": 1777,
+        "failed": 2,
+        "skipped": 0,
+        "cause": "Same progress and compact-profile stage-prefix expectations; actual browser not reached.",
+        "sourceReceipt": "79120041e1a2f8db37788a2318d639536af6f416"
+      },
+      "videoEditor": {
+        "job": 142871972286,
+        "result": "FAIL",
+        "unitTestsPassed": 5,
+        "browser": "Save expected published text but UI returned Could not save after HTTP200 ServerAction",
+        "investigationOwner": "root/persona_video",
+        "cause": "OPEN: not classified as a stale test or waived; separate concrete diagnosis required before next coherent publication."
+      },
+      "publicServices": {
+        "job": 142871971937,
+        "status": "in_progress",
+        "result": null
+      },
+      "limitations": "Canonical Memory/allowance/Daybook/voice passes are stage-specific. Whole Database, new production build/Design Guard, IA browser, video editor and protected merge remain unaccepted."
     },
     "actualEarlierNative": {
       "release": {
@@ -2850,19 +3119,19 @@
       "freePilotHelper": "11f896c01f24540c2d2e0f7bc0ededffc0b21585",
       "crossEntryRace": "Existing pilot helper now races actual distinct Acquaintance and Mini branded proofs under one owner; one success/one BUSY/one row. Mini own flag enabled while Acquaintance flags off. No new harness invocation.",
       "legacyClock": "Canonical65-case helper calledonce; duplicate archive invocation removed; archive-specific owner-clock regression retained.",
-      "native": "b841 actually executed: 24/27 passed; two direct failures plus parent. The repaired composition and skipped downstream stages require new native PASS.",
+      "native": "Actual49d canonicalMemory33/33PASS and original17-blockSQLPASS. Standalone Personal late legacy fixture failed; corrected complete standalone and previously skipped8-row proposal remain required.",
       "acquaintanceMetadataRepair": "77c574f0e57dd5668000bda93c81edb02a8fdb12"
     },
     "mandatoryAggregate": {
       "releaseRoot": "tests/coaching-gemini-live-release.test.mjs",
-      "releaseDirect": 40,
-      "releaseSuiteFiles": 48,
-      "releaseEdges": 47,
+      "releaseDirect": 41,
+      "releaseSuiteFiles": 49,
+      "releaseEdges": 48,
       "previous": {
-        "suiteFiles": 47,
-        "edges": 46,
-        "releaseDirect": 39,
-        "checkpoint": "fee7d6cd92d4513fb8847a795a3cd59957d4883c"
+        "releaseDirect": 40,
+        "suiteFiles": 48,
+        "edges": 47,
+        "checkpoint": "49d35d106cee9703f89cbab76145bf8408dbb0e2"
       },
       "newEntryChain": [
         "package.json test:coaching:release",
@@ -2884,7 +3153,13 @@
         "tests/coaching-gemini-live-release.test.mjs",
         "tests/acquaintance-free-pilot-readiness.test.mjs"
       ],
-      "additionalNewEntryCount": 1
+      "additionalNewEntryCount": 1,
+      "additionalExistingEntryChain": [
+        "package.json test:coaching:release",
+        "tests/coaching-gemini-live-release.test.mjs",
+        "tests/acquaintance-free-pilot-availability.test.mjs"
+      ],
+      "additionalExistingEntryCount": 1
     },
     "postPublishedRepair": {
       "files": [
@@ -3183,331 +3458,65 @@
     },
     "currentRepairFiles": [
       {
-        "path": "app/[locale]/business/page.module.css",
+        "path": "tests/clarity-day-one-scenario.test.mjs",
+        "sha": "2c3ca3cbdae02bc3b08e00e4dece907493f9ef6e",
+        "baseSha": "05695aa3056fa39cc0ad9430de7ae80b03c0c37d",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "docs/coaching/qa/20261201-programs/stage-priority-native-repair.json",
+        "sha": "099a45100ef4b761f03b5347abefab024e000fe8",
         "baseSha": null,
-        "sha": "d04e5e08a062163b72306d8a62641bcea3322a8c",
         "mode": "100644",
         "type": "blob"
       },
       {
-        "path": "app/[locale]/business/page.tsx",
+        "path": "docs/coaching/qa/20261201-programs/stage-priority-test-repair.json",
+        "sha": "ec14d63759fa27da805ca64101d29bb3ede0d711",
         "baseSha": null,
-        "sha": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
         "mode": "100644",
         "type": "blob"
       },
       {
-        "path": "app/[locale]/shamanica/page.tsx",
-        "baseSha": "2162f50919fe34723b879ad3d72479c0fa1f8072",
-        "sha": "3da15cf3528dafb839247592843b6108f3bfdffb",
+        "path": "tests/my-coach-session-progress.test.mjs",
+        "sha": "f0bdd24a8d94a8702e30c882a2656eb90ce0b56c",
+        "baseSha": "97efd95be09b0871d8f966d44d8204e85b3660d7",
         "mode": "100644",
         "type": "blob"
       },
       {
-        "path": "app/api/app/[...path]/route.js",
-        "baseSha": "75d970d2f30a8d9237e2a04fb90f1606307ef3b3",
-        "sha": "d89166edfd555bd77246771228ea9fcc7d5f3eda",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "app/api/app/my-coach/acquaintance/free-pilot/route.js",
-        "baseSha": "e7569ec20d140015b37cc5e114aa641de149a6eb",
-        "sha": "6748323909c51c7694ad7f52c9777bab748693e2",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "app/api/app/my-coach/engines/route.js",
-        "baseSha": "c542831460f381b094b6a229085e21a43a9b5558",
-        "sha": "79fc11598fa482168af72a53f17935a9fd05a73f",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "app/unified-mobile-dock.css",
-        "baseSha": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
-        "sha": "1c42c45e1ec88cdbdfd065005bcac5869b996915",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "components/app/profile-space-dashboard.jsx",
-        "baseSha": "00f5e9936fe3757d266752ffa882764eb11288ff",
-        "sha": "febeea4200dfa3dee6f370a2a933743ce06a3b01",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "components/app/profile-space-dashboard.module.css",
-        "baseSha": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
-        "sha": "bbfdf2c986067f20c65d5356e8997681165fa3e6",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "components/my-coach-live-dialogue.jsx",
-        "baseSha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
-        "sha": "838cc9d94800dc525290d784a1012e4ed2796659",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "components/reiki-programs.tsx",
-        "baseSha": "83a11d9816cdb5842d8cbe6f80f8dc77e6c569ef",
-        "sha": "ff4580dd4dff318a0d9d3f3f6c4a4564270d5b9b",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "components/reiki-service-sections.tsx",
-        "baseSha": "76cd0b7dd5bec8fbee84ce6b4fc664b7d8d19a09",
-        "sha": "520c5961555c71f6abe731eee1a9719f145a20ef",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "components/services-assist-quiz.tsx",
-        "baseSha": "48ecaec422910ca5e55122d2c13a569e204c5651",
-        "sha": "4cbff0e3f2c15420de5d684e956abde1376eb771",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "components/shamanic-main-navigation.tsx",
+        "path": "docs/coaching/qa/20261201-programs/compact-profile-stage-contract.json",
+        "sha": "79120041e1a2f8db37788a2318d639536af6f416",
         "baseSha": null,
-        "sha": "3380fb1b11a6c78467cb21b735e6d845943cd865",
         "mode": "100644",
         "type": "blob"
       },
       {
-        "path": "components/shamanica-mobile.module.css",
-        "baseSha": "dd0335388366575896b116708767b33cf5dbcf45",
-        "sha": "6bffd5cf476fc412b84309ab65fe627e40ac26c1",
+        "path": "tests/my-coach-compact-profile.test.mjs",
+        "sha": "55451a705c4c8fb5efd5b3ef9829b80f90466ab0",
+        "baseSha": "d2394264a6a83ef1343fef9902f1d62bf4e0c770",
         "mode": "100644",
         "type": "blob"
       },
       {
-        "path": "components/shamanica-mobile.tsx",
-        "baseSha": "f9a365c953ff363886d6678187b517569a09d7d1",
-        "sha": "8cd9aa0d71c1443a00a85bf72eeb325e8d1a5068",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "components/unified-mobile-dock.tsx",
-        "baseSha": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
-        "sha": "8138a4f1f899d68f5de5bfee88352a1382ee4f3c",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "docs/coaching/qa/20261201-free-only-test-repair/coaching-live-voice-contract.json",
+        "path": "docs/coaching/qa/20261201-programs/personal-native-provider-boundary-repair.json",
+        "sha": "4623926cc936dd4dfd9bb9b449fe93405fd8c94e",
         "baseSha": null,
-        "sha": "d70bd2c17b864dc3ca0158b0b7142965283c257e",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "docs/coaching/qa/20261201-programs/acquaintance-render-recovery-proof.json",
-        "baseSha": null,
-        "sha": "43873f6ad6e0f8e631634fd71b7ddaaf6445bafe",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "docs/coaching/qa/20261201-programs/personal-force-rls-source-repair.json",
-        "baseSha": null,
-        "sha": "63a5a0ad95fd0470054ee950863e701b9cad838f",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "docs/coaching/qa/20261201-programs/synthetic-free-readiness.json",
-        "baseSha": null,
-        "sha": "f142cfad1018733789b26a669f230773d2f11f2c",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "lib/app/acquaintance-free-pilot-readiness.js",
-        "baseSha": null,
-        "sha": "cc29bc5366f07c453db3dfaeaec3f5ed64b32797",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "lib/app/acquaintance-free-pilot-route.mjs",
-        "baseSha": "a2866d0989e5e62c466f49260bdf891d8c2f95f0",
-        "sha": "22130de0277f4ec3d1cb88ddeb1ce8cb1bc79612",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "lib/reiki-navigation.ts",
-        "baseSha": null,
-        "sha": "228754b3648f4b3af3da30f9892b2fb69e8705fb",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "lib/unified-mobile-dock.d.mts",
-        "baseSha": "8df6e2d498defdab099ae98e4726672706c7cb6c",
-        "sha": "28678e6919b2fb255691475caae1468cad67a6e4",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "lib/unified-mobile-dock.mjs",
-        "baseSha": "4f079abe827fa23de9e81d98557a725a944d3eb4",
-        "sha": "2ceeba84fc3fe9d56277ba463809498e5bf62415",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "scripts/verify-holistic-master-browser.mjs",
-        "baseSha": "1d362657089ba475073c6449936d3bc13874c8eb",
-        "sha": "59171197606e0e34398653c5ba175d5ad82f7d27",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "scripts/verify-home-consultation-first-screen.mjs",
-        "baseSha": "389cf2982de9a3a07651640beef62e7359f81d65",
-        "sha": "d3e40eca2d01f830137bafd2f488a0694ea412a5",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "scripts/verify-public-services-production.mjs",
-        "baseSha": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
-        "sha": "67748b1f30947e09a0d926d32d88cd37a59f772b",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "scripts/verify-unified-six-dock-browser.mjs",
-        "baseSha": "76b320c61d35a6344b5562415971f9d7e3c005d9",
-        "sha": "36e7e5013f409dee5b733ec1c1620ed436e6cdd3",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql",
-        "baseSha": null,
-        "sha": "957003721ecc6ede5cd7ed5570a2e3a977b2eeb6",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/acquaintance-free-pilot-availability.test.mjs",
-        "baseSha": "16483a3e3fb874269f9682660294283353e4745b",
-        "sha": "e0f2a006c69f5f459a260163981640f1bf6c0f83",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/acquaintance-free-pilot-readiness.test.mjs",
-        "baseSha": null,
-        "sha": "e0122d3e740e7d3034a458626150e6d41db6236b",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/client-memory-postgres.integration.mjs",
-        "baseSha": "e8beb882a83983999e9bc9974ea881089e9a0358",
-        "sha": "d37cb99490d160e53a9ae5ffb8cc7046ec98ec5d",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/coach-acquaintance-live-wiring.test.mjs",
-        "baseSha": "a789871b3ae6bbadadc2bdeb1f7305857130cb12",
-        "sha": "98fbc42981bff8a435288641f0bb07059894485d",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/coach-acquaintance-render.test.mjs",
-        "baseSha": null,
-        "sha": "d594460a94a3a850499da7ea22f4f383367fc83c",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/coach-gemini-speech-review.test.mjs",
-        "baseSha": "6ac4a51fd74e57b61e0fafa5ecc41ab49603ba19",
-        "sha": "06c5b5e8332321e9990dfc87c52708e6122d0986",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/coaching-gemini-live-release.test.mjs",
-        "baseSha": "5d3c3d50e97147c3056f3266f2688f3fb71bd746",
-        "sha": "6a31166c4735a3b5695bbc7bf4a68acc88100fea",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/coaching-live-voice.test.mjs",
-        "baseSha": "f106b0bb0319ae1e46ca457a851cd046c83cd4f8",
-        "sha": "623304b11dbde90253fbf9009f96f408db4a91d8",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/helpers/acquaintance-postgres.mjs",
-        "baseSha": "3ea2979dbc910584c964ca73fc8ef1c57b735edb",
-        "sha": "77c574f0e57dd5668000bda93c81edb02a8fdb12",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
-        "baseSha": "c59cbcca711cb3d664e86da84421e79e71348bf1",
-        "sha": "ccc62971d6f54f3eaaef3949d7e32c59e1ab9c01",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/holistic-house-home-streaming.test.mjs",
-        "baseSha": "cd66ee26db0737303f0e04c83226a3730f69a9eb",
-        "sha": "1c9fe92e9376332d6d2f36aa2a434ab7ffb5f582",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/home-carousel-first-screen-cta.test.mjs",
-        "baseSha": "11ae53c62f0823a09fc919ac1347a2bffbc52c5f",
-        "sha": "1336bcd4e7a453a9efe865f7b701975f6b4550ef",
         "mode": "100644",
         "type": "blob"
       },
       {
         "path": "tests/personal-coaching-rls-isolated.integration.mjs",
-        "baseSha": "b3f12a85260fde90e274b86ce075e48f44aa26c1",
-        "sha": "8574a70c11160e80d03884697460aa7e9311a097",
+        "sha": "38cd54eca08d2c8250e7433d8f87a02bb70fd4bd",
+        "baseSha": "8574a70c11160e80d03884697460aa7e9311a097",
         "mode": "100644",
         "type": "blob"
       },
       {
-        "path": "tests/shamanica-mobile.test.mjs",
-        "baseSha": "291185e5540e51bc6add1f4baaeadee077895cb4",
-        "sha": "d7d20cd2b1b18e6df08008d1e545bf80c9e95552",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/shamanica-unified-hd.test.mjs",
-        "baseSha": "d4197a18c02eb9c420a1f7d40cdc71941aba5cdd",
-        "sha": "ead6d8feca581db9dbe8ba140112e30e25a42aa3",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/unified-six-dock.test.mjs",
-        "baseSha": "0b5db296e315bae4def1ac813582784e9b593a0e",
-        "sha": "d5ecf31bd607a24f62e166fed52f1d7a876f31c2",
+        "path": "tests/coaching-gemini-live-release.test.mjs",
+        "sha": "80334f06d9872443519f70a8e43a0b0edcf847cf",
+        "baseSha": "6a31166c4735a3b5695bbc7bf4a68acc88100fea",
         "mode": "100644",
         "type": "blob"
       }
@@ -3651,17 +3660,770 @@
         "scope": "Reported in authenticated comment7320360495; native Node/browser remains pending and Programs does not claim this as independently executed."
       },
       "native": "PENDING: both mandatory original browser journeys and complete native suites must pass."
+    },
+    "precedingPreparedSyntax": {
+      "parser": "Babel standalone 7.26.4",
+      "scope": "All distinct JS/JSX/TS modules changed in this post-b841 coherent repair; full types/build/native behavior remain pending on the final composition.",
+      "results": [
+        {
+          "path": "app/[locale]/business/page.tsx",
+          "sha": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+          "pass": true
+        },
+        {
+          "path": "app/[locale]/shamanica/page.tsx",
+          "sha": "3da15cf3528dafb839247592843b6108f3bfdffb",
+          "pass": true
+        },
+        {
+          "path": "app/api/app/[...path]/route.js",
+          "sha": "d89166edfd555bd77246771228ea9fcc7d5f3eda",
+          "pass": true
+        },
+        {
+          "path": "app/api/app/my-coach/acquaintance/free-pilot/route.js",
+          "sha": "6748323909c51c7694ad7f52c9777bab748693e2",
+          "pass": true
+        },
+        {
+          "path": "app/api/app/my-coach/engines/route.js",
+          "sha": "79fc11598fa482168af72a53f17935a9fd05a73f",
+          "pass": true
+        },
+        {
+          "path": "components/app/profile-space-dashboard.jsx",
+          "sha": "febeea4200dfa3dee6f370a2a933743ce06a3b01",
+          "pass": true
+        },
+        {
+          "path": "components/my-coach-live-dialogue.jsx",
+          "sha": "838cc9d94800dc525290d784a1012e4ed2796659",
+          "pass": true
+        },
+        {
+          "path": "components/reiki-programs.tsx",
+          "sha": "ff4580dd4dff318a0d9d3f3f6c4a4564270d5b9b",
+          "pass": true
+        },
+        {
+          "path": "components/reiki-service-sections.tsx",
+          "sha": "520c5961555c71f6abe731eee1a9719f145a20ef",
+          "pass": true
+        },
+        {
+          "path": "components/services-assist-quiz.tsx",
+          "sha": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+          "pass": true
+        },
+        {
+          "path": "components/shamanic-main-navigation.tsx",
+          "sha": "3380fb1b11a6c78467cb21b735e6d845943cd865",
+          "pass": true
+        },
+        {
+          "path": "components/shamanica-mobile.tsx",
+          "sha": "8cd9aa0d71c1443a00a85bf72eeb325e8d1a5068",
+          "pass": true
+        },
+        {
+          "path": "components/unified-mobile-dock.tsx",
+          "sha": "8138a4f1f899d68f5de5bfee88352a1382ee4f3c",
+          "pass": true
+        },
+        {
+          "path": "lib/app/acquaintance-free-pilot-readiness.js",
+          "sha": "cc29bc5366f07c453db3dfaeaec3f5ed64b32797",
+          "pass": true
+        },
+        {
+          "path": "lib/app/acquaintance-free-pilot-route.mjs",
+          "sha": "22130de0277f4ec3d1cb88ddeb1ce8cb1bc79612",
+          "pass": true
+        },
+        {
+          "path": "lib/reiki-navigation.ts",
+          "sha": "228754b3648f4b3af3da30f9892b2fb69e8705fb",
+          "pass": true
+        },
+        {
+          "path": "lib/unified-mobile-dock.d.mts",
+          "sha": "28678e6919b2fb255691475caae1468cad67a6e4",
+          "pass": true
+        },
+        {
+          "path": "lib/unified-mobile-dock.mjs",
+          "sha": "2ceeba84fc3fe9d56277ba463809498e5bf62415",
+          "pass": true
+        },
+        {
+          "path": "scripts/verify-holistic-master-browser.mjs",
+          "sha": "59171197606e0e34398653c5ba175d5ad82f7d27",
+          "pass": true
+        },
+        {
+          "path": "scripts/verify-home-consultation-first-screen.mjs",
+          "sha": "d3e40eca2d01f830137bafd2f488a0694ea412a5",
+          "pass": true
+        },
+        {
+          "path": "scripts/verify-public-services-production.mjs",
+          "sha": "67748b1f30947e09a0d926d32d88cd37a59f772b",
+          "pass": true
+        },
+        {
+          "path": "scripts/verify-unified-six-dock-browser.mjs",
+          "sha": "36e7e5013f409dee5b733ec1c1620ed436e6cdd3",
+          "pass": true
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-availability.test.mjs",
+          "sha": "e0f2a006c69f5f459a260163981640f1bf6c0f83",
+          "pass": true
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-readiness.test.mjs",
+          "sha": "e0122d3e740e7d3034a458626150e6d41db6236b",
+          "pass": true
+        },
+        {
+          "path": "tests/client-memory-postgres.integration.mjs",
+          "sha": "d37cb99490d160e53a9ae5ffb8cc7046ec98ec5d",
+          "pass": true
+        },
+        {
+          "path": "tests/coach-acquaintance-live-wiring.test.mjs",
+          "sha": "98fbc42981bff8a435288641f0bb07059894485d",
+          "pass": true
+        },
+        {
+          "path": "tests/coach-acquaintance-render.test.mjs",
+          "sha": "d594460a94a3a850499da7ea22f4f383367fc83c",
+          "pass": true
+        },
+        {
+          "path": "tests/coach-gemini-speech-review.test.mjs",
+          "sha": "06c5b5e8332321e9990dfc87c52708e6122d0986",
+          "pass": true
+        },
+        {
+          "path": "tests/coaching-gemini-live-release.test.mjs",
+          "sha": "6a31166c4735a3b5695bbc7bf4a68acc88100fea",
+          "pass": true
+        },
+        {
+          "path": "tests/coaching-live-voice.test.mjs",
+          "sha": "623304b11dbde90253fbf9009f96f408db4a91d8",
+          "pass": true
+        },
+        {
+          "path": "tests/helpers/acquaintance-postgres.mjs",
+          "sha": "77c574f0e57dd5668000bda93c81edb02a8fdb12",
+          "pass": true
+        },
+        {
+          "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
+          "sha": "ccc62971d6f54f3eaaef3949d7e32c59e1ab9c01",
+          "pass": true
+        },
+        {
+          "path": "tests/holistic-house-home-streaming.test.mjs",
+          "sha": "1c9fe92e9376332d6d2f36aa2a434ab7ffb5f582",
+          "pass": true
+        },
+        {
+          "path": "tests/home-carousel-first-screen-cta.test.mjs",
+          "sha": "1336bcd4e7a453a9efe865f7b701975f6b4550ef",
+          "pass": true
+        },
+        {
+          "path": "tests/personal-coaching-rls-isolated.integration.mjs",
+          "sha": "8574a70c11160e80d03884697460aa7e9311a097",
+          "pass": true
+        },
+        {
+          "path": "tests/shamanica-mobile.test.mjs",
+          "sha": "d7d20cd2b1b18e6df08008d1e545bf80c9e95552",
+          "pass": true
+        },
+        {
+          "path": "tests/shamanica-unified-hd.test.mjs",
+          "sha": "ead6d8feca581db9dbe8ba140112e30e25a42aa3",
+          "pass": true
+        },
+        {
+          "path": "tests/unified-six-dock.test.mjs",
+          "sha": "d5ecf31bd607a24f62e166fed52f1d7a876f31c2",
+          "pass": true
+        }
+      ],
+      "native": false,
+      "files": 38,
+      "passed": 38
+    },
+    "olderNativeB841": {
+      "status": "PENDING_ON_NEW_REPAIR",
+      "previousHead": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+      "checks": {
+        "sha": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+        "total": 42,
+        "success": 32,
+        "failure": 5,
+        "skipped": 5,
+        "pending": 0,
+        "verifiedAt": "2026-12-01 17:11 UTC"
+      },
+      "sourcePreflight": {
+        "changedPaths": 272,
+        "syntaxChecks": 242,
+        "typescript": "PASS on b841 only"
+      },
+      "core": {
+        "job": 142818071100,
+        "release": {
+          "total": 1743,
+          "passed": 1743,
+          "failed": 0,
+          "skipped": 0
+        },
+        "productionBuild": {
+          "result": "PASS",
+          "pages": 836
+        },
+        "designGuard": {
+          "result": "FAIL",
+          "path": "scripts/verify-my-coach-greeting-journey.mjs:348",
+          "cause": "Actual Acquaintance render TypeError before the session marker"
+        }
+      },
+      "focused": {
+        "job": 142818072148,
+        "total": 437,
+        "passed": 427,
+        "failed": 10,
+        "cause": "Obsolete current-host voice fallback expectations"
+      },
+      "ia": {
+        "job": 142820068356,
+        "result": "FAIL",
+        "path": "scripts/helpers/signed-in-clarity-greeting.mjs:130",
+        "cause": "Same actual Acquaintance render TypeError"
+      },
+      "publicServices": {
+        "job": 142818074567,
+        "result": "PASS"
+      },
+      "database": {
+        "job": 142818406777,
+        "main": {
+          "total": 81,
+          "passed": 81,
+          "failed": 0
+        },
+        "therapyExport": "PASS",
+        "private900Reservation": "PASS",
+        "registry": "PASS",
+        "archive": "PASS",
+        "canonicalMemory": {
+          "total": 27,
+          "passed": 24,
+          "failed": 3,
+          "directFailures": 2,
+          "parentFailure": 1,
+          "skipped": 0,
+          "causes": [
+            "Personal blanket FORCE assertion identified real additive hardening to implement; assertion remains, historical migration stays unchanged.",
+            "Credentials-less Acquaintance metadata incorrectly expected authored public voice"
+          ]
+        },
+        "downstreamSkipped": [
+          "Daybook goals/daily",
+          "Standalone Personal owner RLS",
+          "Exact eight-row registry proposal"
+        ]
+      },
+      "standaloneAllowanceSql": {
+        "result": "PASS",
+        "marker": "COACHING_ALLOWANCE_SQL_OK",
+        "blocks": 17,
+        "fixtureGitSha": "c6496871b57b5e8b534f109865164dd98e63f35f",
+        "fixtureSha256": "d2989ebdcbab953924f5867f7a23bcf179dcff65179175ee87deea249ce4e596",
+        "allowanceMigrationSha256": "2349e224a1def6f1c002f55466954797273b90c07ed6c2aba4050b85186108d6",
+        "note": "Guarded original psql fixture actually executed and passed; overall canonical Memory failure was retained."
+      },
+      "historicalLocalExit1": {
+        "standalone": "Superseded by actual b841 native original-fixture PASS, retained as historical failure evidence.",
+        "canonicalMemory": "Not waived: b841 still fails two direct cases; corrected native suite and downstream stages are required."
+      }
+    },
+    "fiveTestRepair": {
+      "carriers": [
+        "ab9b610b3c69e3fe77dbca5acfe298f16ba0bdf8",
+        "d4eac0857ce6846976050a2302e1e70742e57f8c",
+        "9b37953a7433eec51f8aaf08d81531d24b05e908",
+        "d444566c90583a38b0be0921aa6ca137c6c5e2ed"
+      ],
+      "runtimeChanged": false,
+      "sqlChanged": false,
+      "seedChanged": false,
+      "controlChanged": false,
+      "stagePriority": {
+        "files": [
+          "tests/clarity-day-one-scenario.test.mjs",
+          "tests/my-coach-session-progress.test.mjs",
+          "tests/my-coach-compact-profile.test.mjs"
+        ],
+        "meaning": "Retain the already approved Acquaintance → Clarity → generic priority. Progress executes actual expression identity/lazy fallback/args; two other existing full selectors are corrected without removing scenario/profile assertions."
+      },
+      "standalonePrivateBoundary": {
+        "file": "tests/personal-coaching-rls-isolated.integration.mjs",
+        "meaning": "Only stale private-to-Free block changes: empty2700/exhausted0 preserve full private20/21-minute credential windows and identical Free rows/balance; deprecated unverified option fails beforeSQL. All FORCE/owner CRUD/ciphertext/cascade/race coverage remains."
+      },
+      "availabilityCoverage": {
+        "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+        "packageNoExplicitAvailability": true,
+        "exactAggregate": {
+          "root": "tests/coaching-gemini-live-release.test.mjs",
+          "base": "6a31166c4735a3b5695bbc7bf4a68acc88100fea",
+          "nodes": 48,
+          "edges": 47,
+          "direct": 40,
+          "sourceFiles": [
+            {
+              "path": "tests/coaching-gemini-live-release.test.mjs",
+              "sha": "6a31166c4735a3b5695bbc7bf4a68acc88100fea"
+            },
+            {
+              "path": "tests/acquaintance-gemini-live.test.mjs",
+              "sha": "8243b1694c07b4397e3bbde2af9a759425bad50e"
+            },
+            {
+              "path": "tests/coach-session-recovery.test.mjs",
+              "sha": "9edf2c36b2001a484e441c0d77bdd38c9f78a91a"
+            },
+            {
+              "path": "tests/voice-route-integration.test.mjs",
+              "sha": "0d548e9b5a8dc389c8e1d35c335399cf2329787d"
+            },
+            {
+              "path": "tests/my-coach-google-chirp.test.mjs",
+              "sha": "4094a93b2c1f2e3b9c182c5ba6aca2ea9ada19b6"
+            },
+            {
+              "path": "tests/coach-session-contract.test.mjs",
+              "sha": "cde86933d455d1ccdca6ce7b17969439a22d9f07"
+            },
+            {
+              "path": "tests/coach-acquaintance-live-wiring.test.mjs",
+              "sha": "98fbc42981bff8a435288641f0bb07059894485d"
+            },
+            {
+              "path": "tests/coach-acquaintance.test.mjs",
+              "sha": "c87c635ad1bc0bac52339a851c4510a77e388501"
+            },
+            {
+              "path": "tests/my-coach-acquaintance-relay.test.mjs",
+              "sha": "f75c83923ada8472cf2d8debdd9cf4305f4caab4"
+            },
+            {
+              "path": "tests/my-coach-private-draft-resume.test.mjs",
+              "sha": "91613c014da486d6c9f8ba91932dc6758e091fe7"
+            },
+            {
+              "path": "tests/coach-gemini-live-stt-benchmark.test.mjs",
+              "sha": "2f093213a19b2a3fd10d2e0df81a576f3931a37f"
+            },
+            {
+              "path": "tests/my-coach-gemini-tiers-tts.test.mjs",
+              "sha": "5ab648cdd5b85ffe833760c1623187cbf54cab77"
+            },
+            {
+              "path": "tests/my-coach-gemini-free-live.test.mjs",
+              "sha": "d5255f3918527810504ea362e8fa2fb4e275a243"
+            },
+            {
+              "path": "tests/my-coach-gemini-live-playback.test.mjs",
+              "sha": "b6695fd766a82e96d1c7418f4ba1d7142d4e340d"
+            },
+            {
+              "path": "tests/my-coach-gemini-live-session-playback.test.mjs",
+              "sha": "2e6157dff1b5161b7f046489b92233d0d06d3940"
+            },
+            {
+              "path": "tests/my-coach-gemini-live-failures.test.mjs",
+              "sha": "4831dd979e22560ceb8ff5b755a3d5d3718422f2"
+            },
+            {
+              "path": "tests/my-coach-gemini-approved-voices.test.mjs",
+              "sha": "8f2b308600a8b9e376b56728d610323432453980"
+            },
+            {
+              "path": "tests/my-coach-webcodecs-stream.test.mjs",
+              "sha": "1c53b678429879864a672e06b27d37c0c00d7ef3"
+            },
+            {
+              "path": "tests/my-coach-stt-recovery.test.mjs",
+              "sha": "06fae7efa394037407f6637962c8d559b029d30f"
+            },
+            {
+              "path": "tests/my-coach-fact-verification.test.mjs",
+              "sha": "5a1da1258270372f5f2ab0cec80dc03b628eca89"
+            },
+            {
+              "path": "tests/acquaintance-free-duplex.test.mjs",
+              "sha": "96eb9338e7a445f9c6e5082bc9f6fe698a6a4809"
+            },
+            {
+              "path": "tests/acquaintance-free-pilot.test.mjs",
+              "sha": "cf0ece8eb45e002f05fccca3b17a1836012439d4"
+            },
+            {
+              "path": "tests/gemini-unbilled-project.test.mjs",
+              "sha": "d19a53de956fddc4cc917aad953a2659191086ec"
+            },
+            {
+              "path": "tests/my-coach-acquaintance-free-pilot-route.test.mjs",
+              "sha": "d6d65fe2b5ec4087a9502fe82276a9d93d177341"
+            },
+            {
+              "path": "tests/gemini-live-upstream.test.mjs",
+              "sha": "2a38be264b61a3c365fb26b408cf8e0a698cf479"
+            },
+            {
+              "path": "tests/course-batch-review.test.mjs",
+              "sha": "b31979f206aa34d82fb5c5c0e5d0964ce16acf4f"
+            },
+            {
+              "path": "tests/clarity-relay-batch-panel.test.mjs",
+              "sha": "1413931b0612cd9777a96452426006c66f29accc"
+            },
+            {
+              "path": "tests/clarity-published-protocol.test.mjs",
+              "sha": "113aee646a0f9cb36690698dfe86e80fb361a981"
+            },
+            {
+              "path": "tests/my-coach-course-launch.test.mjs",
+              "sha": "29ff5953d7612e51eaef2f1e2b3bd1ae12486e73"
+            },
+            {
+              "path": "tests/clarity-course-runs.test.mjs",
+              "sha": "f81741b3572a60ec9616a496d00876ce12af062c"
+            },
+            {
+              "path": "tests/anti-stress-mini-live.test.mjs",
+              "sha": "562b72f2cff6178cc0e2fa6017d5bd23bb9dc73b"
+            },
+            {
+              "path": "tests/anti-stress-mini-native-relay.test.mjs",
+              "sha": "054bd654c1e07264a96c18d6e32665f114bb6725"
+            },
+            {
+              "path": "tests/anti-stress-mini-route.test.mjs",
+              "sha": "d18e4e0f94edf46860db7bc8a1e5de42087627c5"
+            },
+            {
+              "path": "tests/my-coach-entry-recovery-shell.test.mjs",
+              "sha": "9f8230029d44b8e9ea6c0390d7163afd3c75c2b5"
+            },
+            {
+              "path": "tests/my-coach-acquaintance-availability.test.mjs",
+              "sha": "4fed2e4234586a39274d24de9fec050666e2d437"
+            },
+            {
+              "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+              "sha": "b645894775a069d85b53173f09d986e1131c13c2"
+            },
+            {
+              "path": "tests/anti-stress-mini-free-live.test.mjs",
+              "sha": "d18759d92f6423783d05034e00f24573ef4fbda8"
+            },
+            {
+              "path": "tests/anti-stress-mini-probe.test.mjs",
+              "sha": "c672f5945bdd8508e7df69a390b3f6714c77f94d"
+            },
+            {
+              "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+              "sha": "fa97dc77e513cb3c1c31419a0dabb6c7f57ac2f4"
+            },
+            {
+              "path": "tests/my-coach-training-portrait.test.mjs",
+              "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f"
+            },
+            {
+              "path": "tests/acquaintance-free-pilot-readiness.test.mjs",
+              "sha": "e0122d3e740e7d3034a458626150e6d41db6236b"
+            },
+            {
+              "path": "tests/coach-acquaintance-render.test.mjs",
+              "sha": "d594460a94a3a850499da7ea22f4f383367fc83c"
+            },
+            {
+              "path": "tests/coach-speech-live-compare.test.mjs",
+              "sha": "12e2ad2cf71d4ac007f36794fe0aed929879209f"
+            },
+            {
+              "path": "tests/coach-audio-profiles.test.mjs",
+              "sha": "1bd9fc99835e4e1bb1580890843c1a97f48a4c22"
+            },
+            {
+              "path": "tests/clarity-greeting-preflight.test.mjs",
+              "sha": "ddac5f89053c6590caf2c5ebb232c2f83eedd98e"
+            },
+            {
+              "path": "tests/acquaintance-free-allowance.test.mjs",
+              "sha": "7a3b1ee92c4bd92347eb07274c832d6d5724e221"
+            },
+            {
+              "path": "tests/clarity-owner-recovery.test.mjs",
+              "sha": "2f6653a9b022d05978818a0cd1ade684a4eeaadb"
+            },
+            {
+              "path": "tests/clarity-provider-scope.test.mjs",
+              "sha": "61f098079dbb4a339d79e5077e630942678fed37"
+            }
+          ],
+          "allEdges": [
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/acquaintance-gemini-live.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/coach-session-recovery.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/voice-route-integration.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-google-chirp.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/coach-session-contract.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/coach-acquaintance-live-wiring.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/coach-acquaintance.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-acquaintance-relay.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-private-draft-resume.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/coach-gemini-live-stt-benchmark.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-gemini-tiers-tts.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-gemini-free-live.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-gemini-live-playback.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-gemini-live-session-playback.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-gemini-live-failures.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-gemini-approved-voices.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-webcodecs-stream.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-stt-recovery.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-fact-verification.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/acquaintance-free-duplex.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/acquaintance-free-pilot.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/gemini-unbilled-project.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-acquaintance-free-pilot-route.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/gemini-live-upstream.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/course-batch-review.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/clarity-relay-batch-panel.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/clarity-published-protocol.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-course-launch.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/clarity-course-runs.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/anti-stress-mini-live.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/anti-stress-mini-native-relay.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/anti-stress-mini-route.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-entry-recovery-shell.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-acquaintance-availability.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/acquaintance-free-pilot-allowance-ui.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/anti-stress-mini-free-live.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/anti-stress-mini-probe.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/anti-stress-mini-free-allowance.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/my-coach-training-portrait.test.mjs"
+            ],
+            [
+              "tests/coaching-gemini-live-release.test.mjs",
+              "tests/acquaintance-free-pilot-readiness.test.mjs"
+            ],
+            [
+              "tests/coach-acquaintance-live-wiring.test.mjs",
+              "tests/coach-acquaintance-render.test.mjs"
+            ],
+            [
+              "tests/coach-gemini-live-stt-benchmark.test.mjs",
+              "tests/coach-speech-live-compare.test.mjs"
+            ],
+            [
+              "tests/my-coach-gemini-free-live.test.mjs",
+              "tests/coach-audio-profiles.test.mjs"
+            ],
+            [
+              "tests/my-coach-gemini-live-failures.test.mjs",
+              "tests/clarity-greeting-preflight.test.mjs"
+            ],
+            [
+              "tests/acquaintance-free-pilot.test.mjs",
+              "tests/acquaintance-free-allowance.test.mjs"
+            ],
+            [
+              "tests/clarity-course-runs.test.mjs",
+              "tests/clarity-owner-recovery.test.mjs"
+            ],
+            [
+              "tests/clarity-course-runs.test.mjs",
+              "tests/clarity-provider-scope.test.mjs"
+            ]
+          ],
+          "availabilityAbsent": true
+        },
+        "actualNativeCore": "The three exact existing availability callback names are absent from job142871971015 while the six readiness helper callbacks and three speech metadata callbacks each passed once.",
+        "repair": {
+          "path": "tests/coaching-gemini-live-release.test.mjs",
+          "sha": "80334f06d9872443519f70a8e43a0b0edcf847cf",
+          "addedImport": "import './acquaintance-free-pilot-availability.test.mjs'",
+          "direct": 41,
+          "nodes": 49,
+          "edges": 48
+        },
+        "newTestsCreated": 0,
+        "workflowChanges": 0,
+        "packageChanges": 0,
+        "native": "New wired 3-case suite still requires actual native PASS."
+      },
+      "portable": {
+        "progress": {
+          "callbacks": 12,
+          "assertions": 129,
+          "mutantsRejected": 3
+        },
+        "privateLegacyOption": {
+          "cases": 3,
+          "assertions": 11,
+          "queries": 0
+        },
+        "compact": {
+          "changedMatcher": "PASS",
+          "wrongPriorityMutantsRejected": 3,
+          "fullCallbackExecuted": false
+        },
+        "clarity": {
+          "oneAssertionChanged": true,
+          "totalAssertionsRetained": 194,
+          "fullCallbackExecuted": false
+        }
+      },
+      "native": "All corrected bytes and newly mandatory3-case availability suite require the next ordinary native wave."
     }
   },
   "openWork": [
     {
-      "reason": "One ordinary native wave must pass the actual Design Guard and IA journeys, repaired voice/PG suites and previously skipped database stages."
+      "reason": "Complete actual Video Editor save diagnosis and include any necessary concrete correction in the same unpublished candidate."
     },
     {
-      "reason": "Protected merge, single-operator registered migrations/seed, configuration verification, ordinary publisher and actual LIVE acceptance remain required."
+      "reason": "Wait for terminal current native checks, fresh source/protected/lease/owner readbacks and independent final-tree review before one ordinary coherent update."
     },
     {
-      "reason": "Verify actual production synthetic-pilot configuration/model and server proof after protected source/DDL; structural metadata is not provider admission or LIVE PCM acceptance. Root coordinates the existing model override; this source work changes no environment."
+      "reason": "New corrected native tests, actual production build, original Design Guard/IA browsers and previously skipped eight-row database stage must pass."
+    },
+    {
+      "reason": "Then normal protected merge, root single-operator five registered migrations/seed/configuration, ordinary batch publisher and actual authenticated LIVE acceptance."
     }
   ],
   "operations": {
@@ -3681,30 +4443,40 @@
       "protectedAndCandidateEqual": true
     },
     "previousNativeHeadChecks": {
-      "sha": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+      "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
       "total": 42,
-      "success": 32,
-      "failure": 5,
-      "skipped": 5,
-      "pending": 0,
-      "verifiedAt": "2026-12-01 17:11 UTC"
+      "counts": {
+        "skipped": 5,
+        "failure": 7,
+        "success": 29,
+        "in_progress": 1
+      },
+      "recordedAt": "2026-12-01 18:27:27 UTC"
     },
     "environment": "Execution runtime unavailable; no final native commands or provider actions executed.",
-    "scope": "One coherent substantive correction after terminal b841: actual rendering, strict RLS, scoped training readiness, explicit independent text choice, current protected 0f4.",
-    "routingRepairManual": true
+    "scope": "Detached five-test/coverage repair after actual49d native failures; root still diagnosing separate Video Editor failure.",
+    "routingRepairManual": true,
+    "previousPublication": {
+      "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+      "at": "2026-12-01 18:09:39 UTC",
+      "updates": 1,
+      "receipt": "fd0fe8105a4c42511905df9a815de384db657b84"
+    },
+    "currentSourceFrozen": true
   },
-  "sourceCheckpoint": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+  "sourceCheckpoint": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
   "publicationPlan": {
     "existingPr": 6026,
-    "oneNonForcedCasFrom": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+    "oneNonForcedCasFrom": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+    "preparedParent": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
     "protectedBase": "0f4c0620d36649750e1ba496027823d4b111d319",
+    "protectedAncestor": "0f4c0620d36649750e1ba496027823d4b111d319",
+    "protectedBranch": "codex/public-book-library",
     "noWorkflowDispatch": true,
     "coordinationHold": false,
     "rootReadbackRequired": true,
-    "routingRepairManual": "Retain native worker routing status until corrected native GREEN, lease completion and no owner hold; then remove only resolved routing label.",
-    "protectedBranch": "codex/public-book-library",
-    "preparedParent": "ca77ff12d48139bb1d6da77a3d4ab4b1161784e1",
-    "protectedAncestor": "0f4c0620d36649750e1ba496027823d4b111d319"
+    "routingRepairManual": "Retain existing bot routing marker while native failures are unresolved; release same source lease only after finished source/native verification and fresh no-owner-hold audit.",
+    "unresolvedNativeFailure": "Video Editor actual save failure still requires concrete diagnosis/repair; Public Services currently active. This detached five-test carrier is not permission for CAS."
   },
   "transportCoverage": {
     "baseReceiptCommit": "c7d8ecfe215eab59314b593f07247fa8231eba45",
@@ -3746,7 +4518,7 @@
       }
     ],
     "boundedRuntimeReview": "Two source bodies only; original12 route imports unchanged, config has no imports; no additional provider or ledger callers. Final full-tree hash reconciliation recorded separately after immutable commit creation.",
-    "thisRepair": "Readiness adds one server source root/node with seven existing internal dependencies and three literal route imports (+10 edges). It only projects structural configuration for existing synthetic training; POST, branded project proof, owner ledger and all other provider paths remain unchanged. Final whole-tree reconciliation is recorded separately. The final two-path UI/test correction changes no server source/import: explicit text selection and truthful archive-only greeting do not add provider or allowance admission.",
+    "thisRepair": "Five existing test files plus QA receipts only; all runtime/server/provider/ledger sources, import graph, workflow/control files, five registered SQL migrations and authored seed inputs remain byte-identical to49d.",
     "previousFinalBoundedReview": {
       "serverRoots": 521,
       "codeFiles": 1573,
@@ -3764,8 +4536,9 @@
       "standaloneLegacyTokenClosed": true,
       "postProofAndAllowanceUnchanged": true
     },
-    "readinessPeerReceipt": "27575da032a2c976be96e11a34a8a978b99b2ef6"
+    "readinessPeerReceipt": "27575da032a2c976be96e11a34a8a978b99b2ef6",
+    "testOnlyRepairParent": "49d35d106cee9703f89cbab76145bf8408dbb0e2"
   },
-  "previousCompositeCheckpoint": "ca77ff12d48139bb1d6da77a3d4ab4b1161784e1",
+  "previousCompositeCheckpoint": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
   "sourceInventoryScope": "All changed blob paths against exact protected 0f4, except this self-referential receipt. Complete final path/SHA/mode mapping is issued separately after tree creation."
 }

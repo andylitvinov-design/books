@@ -113,7 +113,32 @@ test('Mobile progress shares one active stage projection and is still server-evi
  assert.match(rail,/aria-valuemax=\{position==null\?undefined:stages\.length\}/)
  assert.match(ui,/const visibleProgressTotal=stagePosition\.total/)
  assert.match(ui,/const visibleProgressStep=stagePosition\.step/)
- assert.match(ui,/const stagePosition=approvedClarity\?\.position\|\|groupedSessionPosition\(openingPosition,detailPosition/)
+ const stageExpression=ui.match(/^\s*const stagePosition=(.+)$/m)?.[1]
+ assert.ok(stageExpression,'the host must derive one stage position')
+ const selectStage=new Function('acquaintanceProgress','approvedClarity','groupedSessionPosition',
+  'openingPosition','detailPosition','coreMode','selectedCourseId','conversationLang',
+  'sessionContract','openingActive','openingProgress','return '+stageExpression)
+ const acquaintance={step:2,total:6,rows:[{id:'S02',active:true}]}
+ const clarity={step:3,total:6,rows:[{id:'clarity',active:true}]}
+ const generic={step:1,total:5,rows:[{id:'contact',active:true}]}
+ const opening={rows:[]},details={rows:[{id:'pending',status:'pending'}]}
+ const stages=[{id:'S01',title:'Authored contact',fields:['topic']}]
+ const args=[opening,details,'course','clarity-1','ru',{stages},true,{declined:false}]
+ const forbidGeneric=()=>assert.fail('authored Acquaintance or Clarity must not evaluate the generic stage adapter')
+ assert.equal(selectStage({position:acquaintance},{position:clarity},forbidGeneric,...args),acquaintance)
+ assert.equal(selectStage({position:acquaintance},null,forbidGeneric,...args),acquaintance)
+ assert.equal(selectStage(null,{position:clarity},forbidGeneric,...args),clarity)
+ let genericCalls=0
+ const fallback=(actualOpening,actualDetails,options)=>{
+  genericCalls++
+  assert.equal(actualOpening,opening)
+  assert.equal(actualDetails,details)
+  assert.deepEqual(options,{mode:'course',courseId:'clarity-1',locale:'ru',courseStages:stages,openingActive:true})
+  return generic
+ }
+ assert.equal(selectStage(null,null,fallback,...args),generic)
+ assert.equal(selectStage({},null,fallback,...args),generic)
+ assert.equal(genericCalls,2)
  assert.match(ui,/const profileActive=Boolean\(profileSelected&&profileProgress&&!profileV3&&!restoredProfileProof\.current\)/)
  assert.match(ui,/const profileV3Active=Boolean\(profileV3&&!profileV3\.step\.closed\)/)
  const projection=readFileSync(new URL('../lib/coaching/coach-session-stage-view.mjs',import.meta.url),'utf8')

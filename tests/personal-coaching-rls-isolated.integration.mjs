@@ -321,39 +321,78 @@ if(!isolated){
         assert.equal(await retire(actorA,binding),true)
         assert.equal(await retire(actorA,binding),true)
         await db.query(await readFile(new URL('../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql',import.meta.url),'utf8'))
+        // Unverified/private credentials retain their own windows and owner
+        // exclusion. A stale option cannot turn them into Gemini Live Free.
         const E='10000000-0000-4000-8000-000000000005'
-        const actorE={id:E,claims:{sub:E}}
-        await db.query('insert into app.accounts(id,status,onboarding_state,timezone) values ($1,$2,$2,$3)',[E,'active','UTC'])
-        const metered=await transaction(config,actorE,c=>reserveClarityCredentialInTransaction(c,actorE,candidate(7),{day:1,protocolId:p1,sharedAllowance:true}))
-        assert.ok(Date.parse(metered.expiresAt)<=metered.allowanceExpiresAtMs)
-        assert.equal((await as(E,c=>c.query('select operation_id from app_private.coaching_free_allowance_leases'))).rows[0].operation_id,metered.leaseId)
-        assert.equal(await retire(actorE,{leaseId:metered.leaseId,courseRunId:metered.run.id,day:1,protocolId:p1,sharedAllowance:true}),true)
-        assert.equal((await as(E,c=>c.query('select verified_seconds from app_private.coaching_free_allowance_leases'))).rows[0].verified_seconds,0)
-        assert.equal((await as(A,c=>c.query('select operation_id from app_private.coaching_free_allowance_leases'))).rowCount,0)
-        const reserveMeteredDirect=()=>transaction(config,actorE,c=>reserveOrdinaryGeminiWindowInTransaction(c,actorE,{allowanceProtocolId:p2}))
-        const [directFirst,directSecond]=(await Promise.allSettled([reserveMeteredDirect(),reserveMeteredDirect()]))
-          .sort((a,b)=>a.status.localeCompare(b.status))
-        assert.equal(directFirst.status,'fulfilled')
-        assert.equal(directSecond.reason.code,'COACHING_FREE_DAILY_BUSY')
-        const directLease=directFirst.value
-        assert.ok(directLease.expiresAtMs>directLease.reservedAtMs&&directLease.expiresAtMs-directLease.reservedAtMs<=1200000)
-        const storedDirect=(await as(E,c=>c.query('select possible_expires_at_ms from app_private.coaching_direct_live_windows'))).rows[0]
-        assert.equal(Number(storedDirect.possible_expires_at_ms),directLease.expiresAtMs)
-        const directRemaining=(await as(E,c=>c.query('select protocol_id,reserved_seconds,verified_seconds from app_private.coaching_free_allowance_leases where verified_seconds is null'))).rows
-        assert.equal(directRemaining.length,1)
-        assert.equal(directRemaining[0].protocol_id,p2)
-        assert.ok(directRemaining[0].reserved_seconds<=1200)
-        await assert.rejects(()=>transaction(config,actorE,c=>reserveClarityCredentialInTransaction(c,actorE,candidate(8),{day:1,protocolId:p1,sharedAllowance:true})),{code:'CLARITY_CREDENTIAL_BUSY'})
-        assert.equal(directLease.dailyAllowanceEnds,false)
         const F='10000000-0000-4000-8000-000000000006'
-        const actorF={id:F,claims:{sub:F}}
-        await db.query('insert into app.accounts(id,status,onboarding_state,timezone) values ($1,$2,$2,$3)',[F,'active','UTC'])
+        await db.query('insert into app.accounts(id,status,onboarding_state,timezone) values ($1,$3,$3,$4),($2,$3,$3,$4)',[E,F,'active','UTC'])
         await db.query(`insert into app_private.coaching_free_allowance_leases
           (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
-          values ($1,$2,$2,(now() at time zone 'UTC')::date,now()-interval '2700 seconds',now()-interval '65 seconds',2635,2635)`,[F,p3])
-        const terminal=await transaction(config,actorF,c=>reserveOrdinaryGeminiWindowInTransaction(c,actorF,{allowanceProtocolId:p2}))
-        assert.equal(terminal.dailyAllowanceEnds,true)
-        assert.ok(terminal.expiresAtMs-terminal.reservedAtMs<=66000)
+          values ($1,$2,$2,(now() at time zone 'UTC')::date,now()-interval '2701 seconds',now()-interval '1 second',2700,2700)`,[F,p3])
+        const allowanceRows=owner=>as(owner,c=>c.query('select * from app_private.coaching_free_allowance_leases order by operation_id')).then(result=>result.rows)
+        const withoutFreeLedger=(actor,work)=>transaction(config,actor,c=>work({
+          query(sql,values){
+            assert.doesNotMatch(String(sql?.text??sql),/coaching_free_allowance/i,
+              'private credential storage cannot read or mutate the Free Live ledger')
+            return c.query(sql,values)
+          },
+        }))
+        for(const owner of [E,F]){
+          const actor={id:owner,claims:{sub:owner}}
+          const beforeAllowance=await allowanceRows(owner)
+          assert.equal(beforeAllowance.length,owner===E?0:1)
+          if(owner===F)assert.equal(beforeAllowance[0].verified_seconds,2700)
+          const beforeBalance=(await as(owner,c=>c.query('select remaining_seconds,busy from app_private.read_coaching_free_allowance()'))).rows[0]
+          assert.deepEqual(beforeBalance,{remaining_seconds:owner===E?2700:0,busy:false})
+          const privateRace=await Promise.allSettled([7,8].map(n=>withoutFreeLedger(actor,c=>
+            reserveClarityCredentialInTransaction(c,actor,candidate(n),{day:1,protocolId:p1,sharedAllowance:true}))))
+          assert.equal(privateRace.filter(result=>result.status==='fulfilled').length,1)
+          assert.equal(privateRace.find(result=>result.status==='rejected').reason.code,'CLARITY_CREDENTIAL_BUSY')
+          const privateLease=privateRace.find(result=>result.status==='fulfilled').value
+          assert.equal(Date.parse(privateLease.expiresAt)-privateLease.now,1200000)
+          assert.equal(Date.parse(privateLease.newSessionExpireTime)-privateLease.now,45000)
+          assert.equal(privateLease.dailyAllowanceDeadlineAtMs,null)
+          assert.equal(Object.hasOwn(privateLease,'allowanceExpiresAtMs'),false)
+          const storedPrivate=(await as(owner,c=>c.query('select lease_id,possible_expires_at_ms,provider_closed_at_ms from '+leases))).rows[0]
+          assert.equal(storedPrivate.lease_id,privateLease.leaseId)
+          assert.equal(Number(storedPrivate.possible_expires_at_ms),Date.parse(privateLease.expiresAt))
+          assert.equal(storedPrivate.provider_closed_at_ms,null)
+          await assert.rejects(()=>withoutFreeLedger(actor,c=>reserveOrdinaryGeminiWindowInTransaction(c,actor)),
+            {code:'CLARITY_CREDENTIAL_BUSY'})
+
+          // An arbitrary protocol UUID supplies no provider proof: reject it
+          // before even taking an owner lock, for empty and exhausted balances.
+          let unverifiedQueries=0
+          await assert.rejects(()=>reserveOrdinaryGeminiWindowInTransaction({
+            query(){unverifiedQueries++;assert.fail('unverified Free admission reached SQL')},
+          },actor,{allowanceProtocolId:p2}),{code:'MY_COACH_GEMINI_LIVE_ELIGIBLE_ENTRY_REQUIRED',status:503})
+          assert.equal(unverifiedQueries,0)
+          assert.equal((await as(owner,c=>c.query('select * from app_private.coaching_direct_live_windows'))).rowCount,0)
+
+          const privateBinding={leaseId:privateLease.leaseId,courseRunId:privateLease.run.id,day:1,protocolId:p1,sharedAllowance:true}
+          const retirePrivate=()=>withoutFreeLedger(actor,c=>retireClarityCredentialInTransaction(c,actor,config,privateBinding))
+          assert.equal(await retirePrivate(),true)
+          const retiredPrivate=(await as(owner,c=>c.query('select * from '+leases))).rows
+          assert.notEqual(retiredPrivate[0].provider_closed_at_ms,null)
+          const closedAt=Number(retiredPrivate[0].provider_closed_at_ms)
+          assert.ok(Number.isSafeInteger(closedAt)&&closedAt>=privateLease.now&&closedAt<=Date.parse(privateLease.expiresAt))
+          assert.equal(await retirePrivate(),true)
+          assert.deepEqual((await as(owner,c=>c.query('select * from '+leases))).rows,retiredPrivate,'normal-close replay never changes the credential again')
+
+          // The existing unmetered direct-window tracker remains independent:
+          // no provider is called, no Free deadline is borrowed, and Clarity
+          // cannot overlap its full original 21-minute possible credential.
+          const directAt=await withoutFreeLedger(actor,c=>reserveOrdinaryGeminiWindowInTransaction(c,actor))
+          assert.ok(Number.isSafeInteger(directAt))
+          const directWindow=(await as(owner,c=>c.query('select possible_expires_at_ms from app_private.coaching_direct_live_windows'))).rows[0]
+          assert.equal(Number(directWindow.possible_expires_at_ms),directAt+21*60*1000)
+          await assert.rejects(()=>withoutFreeLedger(actor,c=>
+            reserveClarityCredentialInTransaction(c,actor,candidate(8),{day:1,protocolId:p1,sharedAllowance:true})),
+            {code:'CLARITY_CREDENTIAL_BUSY'})
+          assert.deepEqual(await allowanceRows(owner),beforeAllowance,'reserve, denied admission, close/replay and direct tracking preserve every Free ledger byte')
+          assert.deepEqual((await as(owner,c=>c.query('select remaining_seconds,busy from app_private.read_coaching_free_allowance()'))).rows[0],beforeBalance,'private credential fences never change Free remaining minutes or busy state')
+        }
+        assert.equal((await as(A,c=>c.query('select operation_id from app_private.coaching_free_allowance_leases'))).rowCount,0)
         const earlyReplacement=await reserve(actorA,candidate(3))
         assert.notEqual(earlyReplacement.leaseId,lease.leaseId)
         assert.equal(await retire(actorA,binding),false)

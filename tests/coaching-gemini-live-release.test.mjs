@@ -43,3 +43,4 @@ import './anti-stress-mini-free-allowance.test.mjs'
 import './my-coach-training-portrait.test.mjs'
 
 import './acquaintance-free-pilot-readiness.test.mjs'
+import './acquaintance-free-pilot-availability.test.mjs'
