@@ -249,3 +249,9 @@
 }
 .chat :global([data-hh-agent-preview][data-page-help]:not([data-has-messages])>form:not([data-gemini-pending="true"]):not([data-voice-onboarding="true"])>div>button[type="submit"]){margin-left:auto;width:46px;min-width:46px;height:46px}
 .bottomNav{background:transparent}
+
+/* Business uses the shared inline Support help on phones. Keep the existing
+   floating launcher on desktop, where the desktop site navigation remains. */
+@media(max-width:760px){
+ :global(body:has(main[data-business-landing])) .launcher{display:none;}
+}
