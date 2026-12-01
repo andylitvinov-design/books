@@ -11,3 +11,7 @@ import './my-coach-gemini-approved-voices.test.mjs';
 import './my-coach-webcodecs-stream.test.mjs';
 import './my-coach-stt-recovery.test.mjs';
 import './my-coach-fact-verification.test.mjs';
+import './acquaintance-free-duplex.test.mjs';
+import './acquaintance-free-pilot.test.mjs';
+import './gemini-unbilled-project.test.mjs';
+import './my-coach-acquaintance-free-pilot-route.test.mjs';
