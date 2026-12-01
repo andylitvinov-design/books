@@ -17,6 +17,7 @@ import {appendSpokenAnswer} from '../lib/personal-coaching/speech-text.js'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute,setCoachIos27DuplexRoute} from '../lib/personal-coaching/coach-ios-audio-route.mjs'
 import {coachVoiceFragmentNeedsReview,coachDraftWithoutUncertainSpeech} from '../lib/personal-coaching/coach-voice-turn-quality.mjs'
 import {createCoachBasicEndpointPolicy,coachBasicListeningMode,coachBasicBackchannel} from '../lib/personal-coaching/coach-basic-dialogue-policy.mjs'
+import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
 import {coachRecordingMime,createCoachVoiceGate,coachFallbackLocale,coachRecordedSupported,startCoachRecordedTurn} from '../lib/personal-coaching/coach-recorded-turn.mjs'
 
@@ -83,7 +84,7 @@ function createSession({speechLocale='ru',personaId='mira',cloudProvider='gemini
     ...hooks,window:fakeWindow,document:fakeDocument,
     setTimeout:schedule,clearTimeout:cancel,queueMicrotask,AbortController,
     chooseDictationLanguage,detectedSpeechLocale,coachSpokenTurnLocale,ios27NeedsSpeechRecovery,
-    coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,
+    coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,suspectSpokenLanguage,
     setCoachIos27AudioSession,setCoachIos27DuplexRoute,
     // Feed the real category-reset logic into the evaluated controller, while
     // using a synthetic browser microtask instead of touching real hardware.
@@ -209,15 +210,15 @@ test('iOS interim-only end and error keep the candidate out of subsequent submit
  const session=createSession()
  session.ref.current.startSession(coachSessionOpeningLine('mira','ru'),{naturalVoice:true})
  const first=await nextMic(session,1)
- const partial={isFinal:false,0:{transcript:'No rush.'}}
+ const partial={isFinal:false,0:{transcript:'Не спешу.'}}
  first.onresult?.({results:[partial]})
  first.onend?.()
  const second=await nextMic(session,2)
- second.onresult?.({results:[{isFinal:true,0:{transcript:'I'}},partial]})
+ second.onresult?.({results:[{isFinal:true,0:{transcript:'Я'}},partial]})
  second.onerror?.({error:'network'})
  const third=await nextMic(session,3)
  assert.deepEqual(session.inputs,[])
- assert.deepEqual(session.drafts.slice(-2),['No rush.','I No rush.'])
+ assert.deepEqual(session.drafts.slice(-2),['Не спешу.','Я Не спешу.'])
  third.hear('Да')
  await nextMic(session,4)
  assert.deepEqual(session.inputs,['Да'])
@@ -578,6 +579,21 @@ test('manual replay reads committed opening evidence before any cloud request',(
  assert.match(guard,/replayTurn\.content===spokenText&&\(replayTurn\.stage==='opening'\|\|Boolean\(replayTurn\.openingProgress\)\)/)
  assert.match(guard,/if\(privateOpening\)\{[\s\S]*?setPlaybackNotice\([\s\S]*?\n\s*return\n\s*\}/)
  assert.ok(guard.indexOf('if(privateOpening)')<guard.indexOf('startDirectCoachIntroAudio(introUrl'))
+})
+
+test('foreign speech in a Russian browser session neither fills the composer nor starts a coach turn',async()=>{
+ const session=createSession()
+ session.ref.current.startSession(coachSessionOpeningLine('mira','ru'),{naturalVoice:true})
+ const mic=await nextMic(session,1)
+ mic.hear('Eu não estou pronto.')
+ const next=await nextMic(session,2)
+ assert.deepEqual(session.inputs,[])
+ assert.equal(session.drafts.includes('Eu não estou pronto.'),false)
+ assert.equal(next.lang,'ru-RU')
+ next.hear('Готов начать')
+ await nextMic(session,3)
+ assert.deepEqual(session.inputs,['Готов начать'])
+ session.ref.current.stop()
 })
 
 test('uncertain Russian wrong-script ASR keeps the next microphone in RU without creating a coach turn',async()=>{
