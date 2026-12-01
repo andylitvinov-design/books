@@ -191,13 +191,20 @@ test('a proof that expires after the reservation commits cannot construct an ups
 })
 
 import {COURSE_FREE_SMOKE_IDS,buildCourseFreeSmokeSetup,runCourseFreeSmoke} from '../lib/coaching/coach-course-free-smoke.mjs'
+import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {antiStressMiniVoice} from '../lib/coaching/anti-stress-mini.mjs'
 
 test('course smoke uses registered scenarios and locked audio setup for all eight coaches and three languages',()=>{
   assert.equal(COURSE_FREE_SMOKE_IDS.length,22)
   for(const courseSessionId of COURSE_FREE_SMOKE_IDS)for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['en','ru','es']){
     const {setup}=buildCourseFreeSmokeSetup({courseSessionId,personaId,locale,model:'gemini-3.1-flash-live-preview'})
     assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
-    assert.ok(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)
+    const voice=setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName
+    if(locale==='es'){
+      assert.equal(lockedCoachSessionVoice(personaId,locale),null)
+      assert.equal(voice,antiStressMiniVoice(personaId,locale,{synthetic:true}).voiceName)
+      assert.equal(antiStressMiniVoice(personaId,locale),null)
+    }else assert.equal(voice,lockedCoachSessionVoice(personaId,locale))
     assert.match(setup.systemInstruction.parts[0].text,/TRAINING ONLY/)
   }
 })

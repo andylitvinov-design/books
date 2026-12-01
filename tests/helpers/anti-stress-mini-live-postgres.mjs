@@ -4,7 +4,7 @@ import {transaction,closeDatabase} from '../../lib/app/database.js'
 import {openSealed} from '../../lib/app/crypto.js'
 import {updateClientMemoryConsent} from '../../lib/app/client-memory-store.js'
 import {withMyCoachMini,readSavedMyCoachMini} from '../../lib/app/personal-coaching.js'
-import {reserveTrustedFreeCoachingTime,settleTrustedFreeCoachingTime,directCoachingWindowActive} from '../../lib/app/coaching-free-day-quota.js'
+import {reserveTrustedFreeCoachingTime,settleTrustedFreeCoachingTime,directCoachingWindowActive,readTrustedFreeCoachingAllowance} from '../../lib/app/coaching-free-day-quota.js'
 import {createMiniLiveService} from '../../lib/coaching/anti-stress-mini-live-service.mjs'
 import {authoredProtocolTemplates} from '../../lib/coaching/protocol-template-seed.mjs'
 import {AppError} from '../../lib/assessments/contracts.js'
@@ -103,10 +103,15 @@ export async function verifyAntiStressMiniLive(db,url){
   await transaction(config,denied.actor,tx=>settleTrustedFreeCoachingTime(tx,busyId,busyProtocol,0))
 
   const exhausted=await fixture(),exhaustedEntry=await exhausted.confirm(),usedId=randomUUID(),usedProtocol=randomUUID()
-  await transaction(config,exhausted.actor,tx=>reserveTrustedFreeCoachingTime(tx,usedId,usedProtocol,2700))
-  // Seed completed historical use in this disposable fixture. No provider
-  // activity or verified production duration is being claimed by the test.
-  await db.query('update app_private.coaching_free_allowance_leases set verified_seconds=reserved_seconds where account_id=$1 and operation_id=$2',[exhausted.actor.id,usedId])
+  // Seed completed historical use, not a new live reservation. The real
+  // reservation correctly caps seconds at local midnight, so it cannot
+  // reliably manufacture an exhausted 2700s fixture late in the day.
+  // This disposable DB pattern is shared with the Free exclusions test.
+  await db.query("insert into app_private.coaching_free_allowance_accounts(account_id,timezone) values($1,'UTC')",[exhausted.actor.id])
+  await db.query(`insert into app_private.coaching_free_allowance_leases(account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
+   select $1,$2,$3,(at at time zone 'UTC')::date,at-interval '1 hour',at-interval '15 minutes',2700,2700 from (select clock_timestamp() at) t`,
+   [exhausted.actor.id,usedId,usedProtocol])
+  check('exhausted fixture has zero remaining Free seconds',(await readTrustedFreeCoachingAllowance(config,exhausted.actor)).remainingSeconds,0)
   const usedBefore=await freeRows(exhausted.actor),privateExhaustedConnection={...exhaustedEntry,connectionId:randomUUID()}
   check('fixture has consumed the full Free daily balance',Number(usedBefore.leases[0].verified_seconds),2700)
   await exhausted.service.reserveConnection(privateExhaustedConnection)

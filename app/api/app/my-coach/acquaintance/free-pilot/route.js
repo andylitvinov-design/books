@@ -37,7 +37,7 @@ export const POST = acquaintanceFreePilotHandler({
   reserve:(config, actor) => consumeRate(config, {op:'my-coach-acquaintance-free-pilot',actor:actor.id}, 1, 180),
   reserveAttempt:(config, actor) => consumeRateBatch(config, geminiLiveTokenQuota(actor.id,{ownerTrial:true}).attempts),
   createAllowance:createAcquaintanceFreeAllowance,
-  run:runAcquaintanceFreePilot, courseSmokeAllowed:isCourseFreeSmokeId, runCourseSmoke,
+  run:runAcquaintanceFreePilot, courseSmokeAllowed:isCourseFreeSmokeId, runCourseSmoke:runCourseFreeSmoke,
   json:NextResponse.json.bind(NextResponse),
   response:(stream, init) => new NextResponse(stream, init),
 })
