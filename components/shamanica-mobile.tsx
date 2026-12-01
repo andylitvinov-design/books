@@ -271,10 +271,10 @@ export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;au
      )}</div>}
      <section id="shamanic-artifact-list" className={styles.featuredArtifacts} data-shamanic-featured-artifacts aria-labelledby="shamanic-featured-title">
       <div className={styles.featuredHeader}><h2 id="shamanic-featured-title"><Sparkles size={20} aria-hidden="true"/>{a.popular}</h2>
-       <Link href={shamanicaCategoryHref(locale,"artifacts")} prefetch={false}>{a.all}<ArrowRight size={15} aria-hidden="true"/></Link></div>
-      <div className={styles.featuredGrid}>{featuredArtifacts.map(item=><Link key={item.id} href={"/"+locale+"/"+item.path} prefetch={false} data-shamanic-featured={item.id}>
+       <a href={shamanicaCategoryHref(locale,"artifacts")}>{a.all}<ArrowRight size={15} aria-hidden="true"/></a></div>
+      <div className={styles.featuredGrid}>{featuredArtifacts.map(item=><a key={item.id} href={"/"+locale+"/"+item.path} data-shamanic-featured={item.id}>
        <span className={styles.featuredPhoto}><Image src={item.image} alt="" fill sizes="(max-width:640px) 30vw, 190px"/></span><strong>{item.title[locale]}</strong>
-      </Link>)}</div>
+      </a>)}</div>
      </section>
      {!selectedShelf && <div className={styles.serviceGrid} data-shamanic-more-practices>
       {shelfCatalog.filter(({ id }) => !isShamanicServiceId(id)).map(({ id, title, subtitle }) =>

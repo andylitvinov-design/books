@@ -197,6 +197,17 @@ try {
       await cta.click();
       await expect(page).toHaveURL(new URL(href, origin + landing).href);
       await expect(page.locator(destination).first()).toBeVisible();
+      if (id === "shamanic-artifacts") {
+        const item = page.locator("#shamanic-artifact-list a[data-shamanic-featured]").first();
+        const itemHref = await item.getAttribute("href");
+        assert.ok(itemHref);
+        await item.click();
+        await expect(page).toHaveURL(new URL(itemHref, origin + landing).href);
+        await expect(page.locator("main h1").first()).toBeVisible();
+        await page.goBack({waitUntil: "domcontentloaded"});
+        await expect(page).toHaveURL(origin + landing + "#shamanic-artifact-list");
+        await expect(item).toBeVisible();
+      }
       await page.goBack({waitUntil: "domcontentloaded"});
       await expect(page).toHaveURL(origin + landing + "#" + id);
     }
