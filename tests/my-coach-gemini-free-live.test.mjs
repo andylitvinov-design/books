@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import './coach-audio-profiles.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -13,7 +14,7 @@ import {GEMINI_LIVE_WEBSOCKET,GEMINI_LIVE_INPUT_RATE,GEMINI_LIVE_OUTPUT_RATE,
  geminiLiveSetupMessage,geminiLivePcmMessage,geminiLiveTextMessage,geminiLiveStartMessage,
  geminiLiveContextMessage,geminiLiveDirectorMessage,
  base64ToPcmFloats,bytesToBase64,readGeminiLiveServerMessage,
- appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
+ assembleGeminiInputCaption,appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
 import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,coachVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {coachLiveMemoryNote,coachLiveApprovedAxes} from '../lib/coaching/coach-live-memory-note.mjs'
 import {COACH_CONTEXT_TOPIC_KEYS} from '../lib/coaching/coach-staged-memory.mjs'
@@ -135,6 +136,16 @@ test('Director never confuses spoken model output with client-agreed stage progr
  assert.throws(()=>geminiFreeLiveCheckpoint({...checkpoint,message:''}))
  assert.throws(()=>geminiFreeLiveCheckpoint({...checkpoint,message:'Хочу разобраться',voiceConsent:false}))
 })
+test('token constraints and the actual Gemini input recognizer share the session locale',()=>{
+ for(const [locale,bcp47] of Object.entries({ru:'ru-RU',en:'en-US',es:'es-ES'})){
+  const input=normalizeGeminiFreeLiveStart({...start,locale})
+  const locked=geminiFreeLiveSetup(input)
+  const socket=geminiLiveSetupMessage(GEMINI_FREE_LIVE_MODEL,input.voiceName,locale).setup
+  assert.deepEqual(locked.inputAudioTranscription,{languageCodes:[bcp47]})
+  assert.deepEqual(socket.inputAudioTranscription,locked.inputAudioTranscription)
+  assert.equal(socket.generationConfig.speechConfig.languageCode,undefined)
+ }
+})
 test('direct constrained WebSocket and genuine 16 kHz little-endian audio frames',()=>{
  assert.match(GEMINI_LIVE_WEBSOCKET,/^wss:\/\/generativelanguage.googleapis.com\/ws\//)
  const ws=geminiLiveSocketUrl('auth_tokens/test-token')
@@ -223,7 +234,7 @@ test('discarded speaker frames cannot repopulate captions or create a completed 
   player:{playing:false,append:value=>{pcm.push(value);return true}}}
  const wrapper=runInNewContext(src+'\nhandleAudio',{
   readGeminiLiveServerMessage:frame=>frame,phaseChange:()=>{},deliverReviewedMemory:()=>{},
-  appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
+  suspectSpokenLanguage,assembleGeminiInputCaption,appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
   queueLivePart:(_r,value)=>{pcm.push(value);return 'queued'},
   finishAudibleTurn:state=>{
     if(!state.player.playing&&state.outputText){final.push(state.outputText);state.outputText=''}

@@ -61,7 +61,7 @@ test('restored server-ended session opens results without restarting or silently
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const restore=ui.slice(ui.indexOf('async function restorePrivateDraft('),ui.indexOf('function beginRestoredConversation('))
  assert.ok(restore.includes('const restored=result?.draft'))
- assert.ok(restore.includes('if(!response.ok||restored?.id!==item.id||'))
+ assert.ok(restore.includes("if(!response.ok||result.continuity?.mode!=='continue'||!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff,result.continuity)||"))
  assert.ok(restore.includes('(result.courseRunId||null)!==(item.courseRunId||null)'))
  assert.match(restore,/if\(timedEnd\)\{\s*clarityTimeLimit\.current=true\s*setResumePending\(false\);setPaused\(true\)\s*setProtocolFinishedAt\(new Date\(\)\.toISOString\(\)\);setProtocolEditing\(false\);setProtocolOpen\(true\)/)
  assert.ok(restore.includes('if(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused)toggleComposer()'))
