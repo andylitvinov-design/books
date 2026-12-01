@@ -14,7 +14,7 @@ test("Readings uses the existing section, retains four working options and the p
   for (const image of panel.matchAll(/art \+ "([^"]+)"/g)) assert.ok(existsSync("public/images/holistic-house/"+image[1]),image[1]);
 });
 test("Readings keeps four upper navigation buttons, local editable questions and deliberate dictation", () => {
-  assert.match(read("components/principles-of-energywork.tsx"),/showMain=\{section === "readings"\}/);
+  assert.match(read("components/principles-of-energywork.tsx"),/showMain=\{section === "readings" \|\| section === "artifacts"\}/);
   assert.match(read("components/reiki-programs.tsx"),/data-reiki-main-tab/);
   assert.match(panel,/getShamanicServiceHint\("guidance", locale, value\)/);
   assert.match(panel,/MessengerDictationButton/);
