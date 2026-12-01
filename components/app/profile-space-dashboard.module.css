@@ -1163,3 +1163,10 @@
 .courseCatalog a{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.7rem .9rem;min-height:44px;color:inherit;border:1px solid #ddc9a3;border-radius:12px;text-decoration:none}
 .courseCatalog a:focus-visible{outline:2px solid #205542;outline-offset:2px}
 .courseCatalog svg{flex:none}
+
+/* Support: three equal short tabs without horizontal overflow. */
+.dashboard[data-profile-space-dashboard] .profileTabs[data-support-personal-tabs]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+.dashboard[data-profile-space-dashboard] .profileTabs[data-support-personal-tabs] button{width:100%;min-width:0;padding-inline:3px;gap:3px;}
+.dashboard[data-profile-space-dashboard] .profileTabs[data-support-personal-tabs] strong{min-width:0;white-space:normal;overflow-wrap:normal;font-size:clamp(12px,3.4vw,17px)!important;}
+.dashboard[data-profile-space-dashboard] .profileTabs[data-support-personal-tabs] svg{width:18px;height:18px;}
+.dashboard .businessActions:has([data-business-book-consultation]) [data-business-report-pdf]{min-height:36px;border:1px solid #e9c583;background:#fff7df;color:#153e32!important;box-shadow:none;font-size:14px!important;}
