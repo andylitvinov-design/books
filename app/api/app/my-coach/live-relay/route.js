@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server'
-import {experimental_upgradeWebSocket} from '@vercel/functions'
+import {experimental_upgradeWebSocket,getDeadline} from '@vercel/functions'
 import WebSocket from 'ws'
 import {getAppConfig} from '@/lib/app/config'
 import {PRIVATE_HEADERS} from '@/lib/app/http'
@@ -18,14 +18,15 @@ export const maxDuration=800
 export async function GET(request){
  // Reserve 30 seconds before the platform's hard limit for closing sockets
  // and durably stopping the segment. The logical course clock never resets.
- const segmentDeadlineMs=Date.now()+770000
  try{
+  const routeDeadlineMs=Date.now()+maxDuration*1000
+  const segmentDeadlineMs=Math.min(routeDeadlineMs,getDeadline()?.getTime()??routeDeadlineMs)-30000
   // Verify origin, deployment veto and the signed-in owner before upgrading.
   const prepared=await prepareClarityLiveUpgrade(request,getAppConfig(),{
    segmentDeadlineMs,
-   createProviderSocket:url=>new WebSocket(url,{handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
+   createProviderSocket:(url,headers)=>new WebSocket(url,{headers,handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
   })
-  return experimental_upgradeWebSocket(client=>{
+  return await experimental_upgradeWebSocket(client=>{
    // Install the first-frame listener synchronously inside the upgrade callback.
    try{prepared.attach(client)}catch{try{client.close(1008,'entry rejected')}catch{}}
   })

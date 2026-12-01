@@ -1,0 +1,172 @@
+'use client'
+import {useEffect, useRef, useState} from 'react'
+import {ACQUAINTANCE_STAGES} from '@/lib/coaching/coach-acquaintance.mjs'
+import {supportsPrivateGeminiLiveModel} from '@/lib/coaching/gemini-live-provider.mjs'
+import {GeminiLivePcmPlayer} from '@/lib/coaching/gemini-live-transport.mjs'
+
+const copy = {
+  en:{start:'Test Gemini Live with sample audio', stop:'Stop test', notice:'This test sends synthetic speech to Google. Your microphone and profile stay private.', running:'Voice test in progress', done:'Voice test complete', cancelled:'Test stopped', error:'Voice test unavailable. You can start in text.', quota:'The free voice limit was reached. You can start in text.', project:'Google project ownership and disabled billing could not be verified. Check the project and its read access.', resume:'Google did not confirm session resumption. You can start in text.', receipt:'Test results', input:'Sample speaker', output:'Coach'},
+  ru:{start:'Проверить Gemini Live на примере', stop:'Остановить проверку', notice:'Для проверки Google получит синтезированную речь. Ваш микрофон и профиль останутся приватными.', running:'Идёт голосовая проверка', done:'Голосовая проверка завершена', cancelled:'Проверка остановлена', error:'Голосовая проверка недоступна. Можно начать знакомство текстом.', quota:'Достигнут лимит бесплатного голоса. Можно начать знакомство текстом.', project:'Не удалось проверить принадлежность ключа и отключённый биллинг. Проверьте проект Google и права чтения.', resume:'Google не подтвердил восстановление соединения. Можно начать знакомство текстом.', receipt:'Результаты проверки', input:'Тестовая реплика', output:'Коуч'},
+  es:{start:'Probar Gemini Live con audio de muestra', stop:'Detener la prueba', notice:'Esta prueba envía voz sintética a Google. Tu micrófono y perfil permanecen privados.', running:'Prueba de voz en curso', done:'Prueba de voz completada', cancelled:'Prueba detenida', error:'La prueba de voz no está disponible. Puedes empezar por texto.', quota:'Se alcanzó el límite de voz gratuito. Puedes empezar por texto.', project:'No se pudo verificar el proyecto de la clave ni la facturación desactivada. Revisa el proyecto de Google y sus permisos de lectura.', resume:'Google no confirmó la reanudación. Puedes empezar por texto.', receipt:'Resultados de la prueba', input:'Voz de muestra', output:'Coach'},
+}
+
+function readPilotReceipt(receipt, completed) {
+  if (!supportsPrivateGeminiLiveModel(receipt?.model) || receipt.resumed !== true ||
+      completed.length !== ACQUAINTANCE_STAGES.length || !Array.isArray(receipt.stages) ||
+      receipt.stages.length !== completed.length) throw Error('INCOMPLETE')
+  const stages = receipt.stages.map((row, index) => {
+    const observed = completed[index]
+    if (row?.stageId !== observed.id || row.outputBytes !== observed.outputBytes ||
+        typeof row.interrupted !== 'boolean' || (row.interrupted && !observed.interrupted) ||
+        (row.stageId === 'support' && !row.interrupted) ||
+        !Number.isSafeInteger(row.latencyMs) || row.latencyMs < 0 || row.latencyMs > 180000) throw Error('INVALID_RECEIPT')
+    return {stageId:row.stageId, latencyMs:row.latencyMs, outputBytes:row.outputBytes, interrupted:row.interrupted}
+  })
+  return {model:receipt.model, resumed:true, stages}
+}
+
+export default function AcquaintanceFreePilot({accountId, locale, personaId, muted, onPreview}) {
+  const labels = copy[locale]
+  const active = useRef(null)
+  const [status, setStatus] = useState('idle')
+  const [captions, setCaptions] = useState(null)
+  const [receipt, setReceipt] = useState(null)
+  const mutedRef = useRef(muted)
+  useEffect(() => {
+    mutedRef.current = muted
+    active.current?.player?.setMuted(muted)
+  }, [muted])
+  useEffect(() => () => {
+    const attempt = active.current
+    active.current = null
+    attempt?.controller.abort()
+    attempt?.player?.stop()
+  }, [])
+
+  async function start() {
+    if (active.current) return
+    const controller = new AbortController()
+    const attempt = {controller, player:null}
+    active.current = attempt
+    let deadline = null, protocol = null, turns = [], timer, context, reader
+    let stage = null, sent = false, resolveDrain, verifiedReceipt
+    const completed = []
+    const current = () => active.current === attempt
+    const publish = busy => {
+      if (current()) onPreview({accountId, locale, personaId, busy, protocol, turns,
+        remaining:deadline === null ? 180 : Math.max(0, Math.ceil((deadline - performance.now()) / 1000))})
+    }
+    const failPlayback = () => { if (current()) { setStatus('error'); controller.abort() } }
+
+    try {
+      setCaptions(null); setReceipt(null); setStatus('running'); publish(true)
+      const Audio = window.AudioContext || window.webkitAudioContext
+      context = new Audio()
+      await context.resume()
+      if (controller.signal.aborted) return
+      const player = new GeminiLivePcmPlayer(context, {
+        onEnd:() => { if (!player.playing) resolveDrain?.() }, onError:failPlayback,
+      })
+      attempt.player = player
+      player.setMuted(mutedRef.current)
+      const response = await fetch('/api/app/my-coach/acquaintance/free-pilot', {
+        method:'POST', credentials:'same-origin', cache:'no-store', signal:controller.signal,
+        headers:{'Content-Type':'application/json', 'X-HH-Account-ID':accountId},
+        body:JSON.stringify({locale, personaId, syntheticAudioConsent:true}),
+      })
+      if (response.status === 429) throw Error('RATE_LIMITED')
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}))
+        throw Error(error.error === 'ACQUAINTANCE_FREE_PROJECT_UNVERIFIED' ? error.error : 'UNAVAILABLE')
+      }
+      if (!response.body) throw Error('UNAVAILABLE')
+      reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let pending = ''
+      for (;;) {
+        const {done, value} = await reader.read()
+        if (done) break
+        pending += decoder.decode(value, {stream:true})
+        const lines = pending.split('\n')
+        pending = lines.pop()
+        if (pending.length > 2000000) throw Error('INVALID_STREAM')
+        for (const line of lines) {
+          if (line.length > 2000000 || verifiedReceipt) throw Error('INVALID_STREAM')
+          const event = JSON.parse(line)
+          if (event.type === 'error') throw Error(event.code)
+          if (event.type === 'started') {
+            if (sent || !Number.isFinite(event.remainingMs) || event.remainingMs <= 0 || event.remainingMs > 180000) throw Error('INVALID_CLOCK')
+            sent = true; deadline = performance.now() + event.remainingMs
+            timer = setInterval(() => publish(true), 1000)
+          } else if (!sent) throw Error('INVALID_STREAM')
+          else if (event.type === 'stage') {
+            if (stage || completed.length >= ACQUAINTANCE_STAGES.length ||
+                event.stageId !== ACQUAINTANCE_STAGES[completed.length].id) throw Error('INVALID_STAGE')
+            stage = {id:event.stageId, outputBytes:0, interrupted:false}
+            protocol = event.protocol || {...(protocol || {stages:[],answers:[]}), activeStageId:stage.id}
+            publish(true)
+          } else if (event.type === 'complete') {
+            if (stage) throw Error('INCOMPLETE')
+            verifiedReceipt = readPilotReceipt(event.receipt, completed)
+          } else if (!stage || event.stageId !== stage.id) throw Error('INVALID_STAGE')
+          else if (event.type === 'audio') {
+            if (event.audio?.mimeType !== 'audio/pcm;rate=24000' || !player.append(event.audio.data)) throw Error('INVALID_AUDIO')
+            const data = event.audio.data
+            const padding = data.endsWith('==') ? 2 : Number(data.endsWith('='))
+            stage.outputBytes += data.length * 3 / 4 - padding
+          } else if (event.type === 'interrupted') {
+            player.stop()
+            stage.interrupted = true
+            stage.outputBytes = 0
+          } else if (event.type === 'turn') {
+            const {inputTranscript, outputTranscript} = event
+            if (stage.outputBytes < 4800 || typeof inputTranscript !== 'string' || !inputTranscript.trim() ||
+                typeof outputTranscript !== 'string' || !outputTranscript.trim()) throw Error('INVALID_TURN')
+            turns = [...turns, {role:'user',content:inputTranscript}, {role:'assistant',content:outputTranscript}]
+            protocol = event.protocol || protocol
+            completed.push(stage)
+            stage = null
+            setCaptions({input:inputTranscript, output:outputTranscript})
+            publish(true)
+          }
+          else throw Error('INVALID_STREAM')
+        }
+      }
+      if (!verifiedReceipt || pending.trim()) throw Error('INCOMPLETE')
+      if (player.playing && !controller.signal.aborted) {
+        await new Promise((resolve, reject) => {
+          const abort = () => { cleanup(); reject(Error('AUDIO_CANCELLED')) }
+          const timeout = setTimeout(abort, 61000)
+          const cleanup = () => { clearTimeout(timeout); controller.signal.removeEventListener('abort', abort) }
+          resolveDrain = () => { cleanup(); resolve() }
+          controller.signal.addEventListener('abort', abort, {once:true})
+        })
+      }
+      if (current() && !controller.signal.aborted) { setReceipt(verifiedReceipt); setStatus('done') }
+    } catch (error) {
+      if (current() && !controller.signal.aborted) {
+        const known = {RATE_LIMITED:'quota', ACQUAINTANCE_FREE_PROJECT_UNVERIFIED:'project', ACQUAINTANCE_FREE_RESUMPTION_UNVERIFIED:'resume'}
+        setStatus(Object.hasOwn(known,error.message) ? known[error.message] : 'error')
+      }
+    } finally {
+      clearInterval(timer)
+      controller.abort()
+      await reader?.cancel().catch(() => {})
+      attempt.player?.stop()
+      await context?.close().catch(() => {})
+      if (current()) { publish(false); active.current = null }
+    }
+  }
+  function stop() {
+    active.current?.controller.abort()
+    active.current?.player?.stop()
+    setStatus('cancelled')
+  }
+  return <section data-acquaintance-free-pilot>
+    <p>{labels.notice}</p>
+    <button type="button" onClick={status === 'running' ? stop : start}>{status === 'running' ? labels.stop : labels.start}</button>
+    {status !== 'idle' && <span role="status"> {labels[status]}</span>}
+    {receipt && <details><summary>{labels.receipt}</summary><pre>{JSON.stringify(receipt,null,2)}</pre></details>}
+    {captions && <dl><dt>{labels.input}</dt><dd>{captions.input}</dd><dt>{labels.output}</dt><dd>{captions.output}</dd></dl>}
+  </section>
+}

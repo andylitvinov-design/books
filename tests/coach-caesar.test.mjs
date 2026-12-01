@@ -69,6 +69,10 @@ test('visual identity is honest and existing owner video pilot is Caesar-only',(
  const live=read('components/my-coach-gemini-live.jsx')
  assert.match(live,/personaId\s*===\s*['"]caesar['"]/)
  assert.ok(live.includes('NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT'))
+ const dialogue=read('components/my-coach-live-dialogue.jsx')
+ assert.match(dialogue,/<MyCoachGeminiLive\b[^>]*\bcontextRevision=\{contextRevision\}/u)
+ assert.match(live,/forwardRef\(function MyCoachGeminiLive\(\{[\s\S]*?\bcontextRevision\s*=\s*0\b[\s\S]*?\},ref\)/u)
+ assert.match(live,/revision=\{personaId\+'\|'\+lang\+'\|'\+voiceName\+'\|'\+contextRevision\}/u)
  assert.ok(read('public/images/holistic-house/my-coach-motion/caesar-emblem.svg').includes('<svg'))
  assert.ok(read('components/my-coach-motion-media.jsx').includes('caesar-emblem.svg'))
 })
@@ -77,3 +81,4 @@ test('visual identity is honest and existing owner video pilot is Caesar-only',(
 import './coach-caesar-static-video.test.mjs'
 import './caesar-webrtc-capture.test.mjs'
 import './caesar-capture-ui.test.mjs'
+import './caesar-capture-archive.test.mjs'

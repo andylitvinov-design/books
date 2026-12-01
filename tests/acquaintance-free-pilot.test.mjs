@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {gunzipSync} from 'node:zlib'
+import {runAcquaintanceFreePilot} from '../lib/coaching/acquaintance-free-pilot.mjs'
+import fixtures from '../lib/coaching/fixtures/acquaintance-speech.json' with {type:'json'}
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
+import {resolveSessionContract} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {ACQUAINTANCE_STAGES,acquaintanceStageQuestions,acquaintanceDialogueProgress} from '../lib/coaching/coach-acquaintance.mjs'
+
+const selection = {personaId:'mira',locale:'en',country:'CA'}
+function fakeLive(locale, overrides={}) {
+  let now = 100000, index = 0, verifications = 0, attempts = 0, closes = 0
+  const connections = [], events = []
+  const options = {
+    env:{HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED:'true'}, now:() => now,
+    wait:async ms => {now += ms}, reserveAttempt:async () => {attempts++},
+    verifyProject:async () => {verifications++; return {apiKey:'fixture',model:'gemini-3.1-flash-live-preview'}},
+    openSession:async ({setup,handle}) => {
+      connections.push({setup,handle})
+      return {close:() => {closes++}, speak:async ({pcm,interrupt,onAudio,onInterrupted}) => {
+        const stage=ACQUAINTANCE_STAGES[index++]
+        const sample=fixtures[locale][stage.id]
+        const isBarge=stage.id==='support'
+        assert.equal(Boolean(interrupt),isBarge)
+        assert.deepEqual(interrupt || pcm,gunzipSync(Buffer.from(sample.pcmGzip,'base64')))
+        const audio={data:Buffer.alloc(4800,10).toString('base64'),mimeType:'audio/pcm;rate=24000'}
+        onAudio(audio)
+        if (isBarge) onInterrupted()
+        now+=500
+        const field=acquaintanceStageQuestions(stage.id)[0]?.field
+        const proposals=field?[{field,evidenceQuote:sample.phrase,normalizedValue:stage.id==='contact'?
+          {en:'Amber',ru:'Янтарь',es:'Ámbar'}[locale]:sample.phrase}]:[]
+        return {proposals,inputTranscript:sample.phrase,outputTranscript:stage.id==='review'?{en:'Tomatoes.',ru:'Помидоры.',es:'Tomates.'}[locale]:'Synthetic response.',audio,
+          interrupted:isBarge,handle:'test-resume',latencyMs:100,...overrides}
+      }}
+    },
+    onEvent:event => events.push(event)
+  }
+  return {options,events,connections,counts:() => ({verifications,attempts,closes})}
+}
+
+test('all eight coaches and three UI locales complete the six existing stages with fixture-only speech and one resume', async () => {
+  for (const personaId of PUBLIC_COACH_PERSONA_IDS) for (const locale of ['en','ru','es']) {
+    const fixture = fakeLive(locale)
+    const receipt=await runAcquaintanceFreePilot({...selection,personaId,locale},fixture.options)
+    assert.equal(receipt.deadlineAt-receipt.startedAt,180000)
+    assert.equal(receipt.stages.length,6)
+    assert.equal(receipt.resumed,true)
+    assert.equal(fixture.connections[1].handle,'test-resume')
+    assert.deepEqual(fixture.counts(),{attempts:2,verifications:2,closes:2})
+    assert.ok(fixture.connections[0].setup.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)
+    const turns=fixture.events.filter(e=>e.type==='turn')
+    assert.deepEqual(turns.map(e=>e.stageId),ACQUAINTANCE_STAGES.map(s=>s.id))
+    for (const {protocol,stageId} of turns) {
+      assert.equal(protocol.scenarioVersion,'hh-coach-acquaintance-v5')
+      const contract=resolveSessionContract({entryKind:'acquaintance',locale,scenarioVersion:protocol.scenarioVersion,resume:true})
+      assert.equal(acquaintanceDialogueProgress(contract,{protocol},locale).position.rows.find(row=>row.active)?.id,stageId)
+    }
+    const answers=turns.at(-1).protocol.answers
+    assert.deepEqual(answers.map(answer=>answer.questionId),['Q01','Q04','Q07','Q11','Q14'])
+    assert.deepEqual(answers.map(answer=>answer.evidenceQuote),turns.slice(0,5).map(turn=>turn.inputTranscript))
+    assert.equal(new Set(answers.map(answer=>answer.sourceTurnId)).size,5)
+    assert.ok(answers.every(answer=>answer.volunteered && answer.status==='not_shared_by_client'))
+    assert.equal(fixture.events.filter(e=>e.type==='interrupted').length,1)
+    assert.equal(fixture.events.filter(e=>e.type==='audio').length,6)
+  }
+})
+
+test('private input, unauthenticated configuration or disallowed location never reaches a provider', async () => {
+  for (const body of [{...selection,profile:{}},{...selection,pcm:'...'}, {...selection,country:'FR'},
+    {...selection,locale:'constructor'},{...selection,personaId:'nonexistent'}]) {
+    const fixture=fakeLive('en')
+    await assert.rejects(runAcquaintanceFreePilot(body,fixture.options),/ACQUAINTANCE_FREE_UNAVAILABLE/)
+    assert.equal(fixture.connections.length,0)
+  }
+  const fixture=fakeLive('en')
+  await assert.rejects(runAcquaintanceFreePilot(selection,{...fixture.options,env:{}}),/UNAVAILABLE/)
+  await assert.rejects(runAcquaintanceFreePilot(selection,{...fixture.options,deadlineAt:99000}),/EXPIRED/)
+})
+
+test('wrong input transcript, missing resume handle, failed interruption or quota cannot create a success receipt', async () => {
+  for (const [override,error] of [[{inputTranscript:'wrong words'},/SPEECH_MISMATCH/],
+    [{handle:null},/RESUMPTION_UNVERIFIED/],[{interrupted:false},/TURN_UNVERIFIED/]]) {
+    const fixture=fakeLive('en',override)
+    await assert.rejects(runAcquaintanceFreePilot(selection,fixture.options),error)
+    assert.ok(fixture.counts().closes>0)
+  }
+  const fixture=fakeLive('en')
+  await assert.rejects(runAcquaintanceFreePilot(selection,{...fixture.options,reserveAttempt:async()=>{throw Error('quota')}}),/quota/)
+  assert.equal(fixture.connections.length,0)
+})
+
+test('a resumed model must recall evidence from before the disconnect', async () => {
+  const fixture=fakeLive('en',{outputTranscript:'Thanks for sharing.'})
+  await assert.rejects(runAcquaintanceFreePilot(selection,fixture.options),/RESUMPTION_UNVERIFIED/)
+  assert.deepEqual(fixture.counts(),{attempts:2,verifications:2,closes:2})
+})
+
+test('an unexpected disconnection resumes only the uncommitted turn under the same server deadline', async () => {
+  const fixture=fakeLive('en')
+  const original=fixture.options.openSession
+  let failed=false,turnCount=0
+  fixture.options.openSession=async args=>{
+    const socket=await original(args)
+    const speak=socket.speak
+    socket.speak=async turn=>{
+      if (++turnCount===2 && !failed) {failed=true;throw Error('GEMINI_LIVE_RECONNECT_REQUIRED')}
+      return speak(turn)
+    }
+    return socket
+  }
+  const receipt=await runAcquaintanceFreePilot(selection,fixture.options)
+  assert.equal(receipt.stages.length,6)
+  assert.equal(fixture.connections[1].handle,'test-resume')
+  assert.deepEqual(fixture.counts(),{attempts:3,verifications:3,closes:3})
+  assert.equal(fixture.events.filter(e=>e.type==='turn').length,6)
+})
+
+test('a successful speech transcript alone cannot create an introduction protocol fact',async () => {
+  for (const proposals of [[], [{field:'preferred_name',evidenceQuote:'Call me Amber.',normalizedValue:'Call me Amber.'}],
+    [{field:'preferred_name',evidenceQuote:'Call me Red.',normalizedValue:'Red'}],
+    [{field:'priorities',evidenceQuote:'Call me Amber.',normalizedValue:'Call me Amber.'}]]) {
+    const fixture = fakeLive('en',{proposals})
+    await assert.rejects(runAcquaintanceFreePilot(selection,fixture.options), /EVIDENCE_UNVERIFIED/)
+    assert.equal(fixture.events.filter(event => event.type==='turn').length,0)
+    assert.equal(fixture.counts().attempts,1)
+  }
+})

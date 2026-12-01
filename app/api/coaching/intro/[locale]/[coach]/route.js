@@ -1,4 +1,6 @@
 import {NextResponse} from 'next/server'
+import {geolocation} from '@vercel/functions'
+import {mayRenderPublicGeminiAudio} from '@/lib/coaching/gemini-public-audio-regions.mjs'
 import {getAppConfig} from '@/lib/app/config'
 import {consumeRate} from '@/lib/app/database'
 import {safeError} from '@/lib/app/http'
@@ -76,7 +78,10 @@ export async function GET(request){
     const url=new URL(request.url)
     const archiveOnly=url.searchParams.get('archive')==='1'
     // The explicit archive-only query is read-only: no rate grant, provider call or storage write on miss.
-    if(archiveOnly){if(!/^[?]v=[2-9]&archive=1$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400);url.searchParams.delete('archive')}
+    if(archiveOnly){
+      if(!/^\?(?:v=[2-9]&archive=1|archive=1&v=[2-9])$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
+      url.searchParams.delete('archive')
+    }
     const match=/^\/api\/coaching\/intro\/(en|ru|es)\/(mira|max|sofia|alex|merlin|harry|genie|caesar|lea|noah|iris|ray)\/?$/.exec(url.pathname)
     if(!match||!['','?v=2','?v=3','?v=4','?v=5','?v=6','?v=7','?v=8','?v=9'].includes(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
     const [,locale,personaId]=match
@@ -103,6 +108,11 @@ export async function GET(request){
       if(saved)return storedAudioResponse(saved)
       if(archiveOnly)throw new AppError('MY_COACH_INTRO_RECORDING_UNAVAILABLE',404)
     }
+
+    // Cached public MP3s are playable everywhere. Creating an uncached Clarity
+    // opening uses the free provider only in its eligible ingress region.
+    if(openingRecording&&(process.env.VERCEL!=='1'||!mayRenderPublicGeminiAudio(geolocation(request).country)))
+      throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
 
     // Never record a new voice into Caesar's obsolete v2 cache key.
     if(personaId==='caesar'&&!['v5','v7','v8','v9'].includes(version))throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {setImmediate as settleResume,setTimeout as nextTimer} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
 import {coachCapturedClientTurns,coachEvidenceMarks,openingCapturedAnswers} from '../lib/coaching/coach-session-stage-view.mjs'
+import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
 import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 import * as duplex from '../lib/personal-coaching/coach-ios-live-duplex.mjs'
@@ -14,8 +15,8 @@ import {
   GeminiLiveReplyWatchdog,geminiLiveCanResumeStalledReply,
   GeminiLivePcmResampler,geminiLiveAudioRms,geminiLivePcmMessage,base64ToPcmFloats,
   geminiLiveSetupMessage,geminiLiveSetupForToken,geminiLiveSocketUrl,
-  geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
-  readGeminiLiveServerMessage,appendGeminiLiveTranscript,
+  geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
+  readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,
 } from '../lib/coaching/gemini-live-transport.mjs'
 
 const component=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
@@ -28,7 +29,7 @@ const helpers=[
   section('function audioTranscription(','\n\n'),
   section('  function silence(r){','  function teardown(r){'),
   section('  function interrupt(){','  async function checkpoint('),
-  section('  function preserveUnconfirmedInput(','  // Deliver server-rechecked references'),
+  section('  function preserveUnconfirmedInput(','  function canSendSideband('),
   section('  function finishAudibleTurn(','  async function installCapture('),
   section('  function sendText(','  useImperativeHandle('),
 ].join('\n')
@@ -119,7 +120,7 @@ function session(sampleRate=48000,environment={}){
   }}
   const methods=runInNewContext(limits+'\n'+helpers+'\n'+playerFactory+
     '\n({handleAudio,capture,sendText,preserveUnconfirmedInput,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
-    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,...privateRecall,
+    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,suspectSpokenLanguage,...privateRecall,
     geminiLiveAudioRms,geminiLivePcmMessage,geminiLiveTextMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
     propsRef,runtime,
@@ -127,7 +128,7 @@ function session(sampleRate=48000,environment={}){
     notify:notice=>events.notices.push(notice),
     setNotice:notice=>events.notices.push(notice),
     setAudioNeedsGesture:value=>events.gestures.push(value),
-    t:{failure:'unavailable',audioRoute:'paused',audioUnavailable:'device unavailable',playbackInterrupted:'reply interrupted',reconnecting:'reconnecting',
+    t:{clarifySpeech:'repeat phrase',failure:'unavailable',audioRoute:'paused',audioUnavailable:'device unavailable',playbackInterrupted:'reply interrupted',reconnecting:'reconnecting',
       resumedEarlier:'resumed from previous checkpoint',noReplyAudio:'missing audio'},
     checkpoint:()=>{},flushSideband:()=>{},
     stop:()=>{stops++;r.ended=true;track.stop();socket.close();r.player?.stop()},
@@ -138,11 +139,11 @@ function session(sampleRate=48000,environment={}){
     ...duplex,...environment,
   },{timeout:1000})
   methods.makePlayer(r,clock.context)
-  function receive({audio=[],output,input,inputFinished,interim,turnComplete=false,interrupted=false}={}){
+  function receive({audio=[],output,input,inputFinished,inputLanguage,inputStart,inputEnd,interim,turnComplete=false,interrupted=false}={}){
     methods.handleAudio(r,JSON.stringify({serverContent:{
       modelTurn:{parts:audio.map(data=>({inlineData:{mimeType:'audio/pcm;rate=24000',data}}))},
       ...(output?{outputTranscription:{text:output}}:{}),
-      ...(input?{inputTranscription:{text:input,finished:inputFinished}}:{}),
+      ...(input?{inputTranscription:{text:input,finished:inputFinished,languageCode:inputLanguage,startOffset:inputStart,endOffset:inputEnd}}:{}),
       ...(interim?{interimInputTranscription:{text:interim}}:{}),turnComplete,interrupted,
     }}))
   }
@@ -280,8 +281,47 @@ test('actual mic speech authorizes only one committed caption, even if the clien
   assert.deepEqual(checkpoints,['No rush.'])
   assert.deepEqual(h.r.history.map(turn=>turn.role),['assistant','user','assistant'])
   const captured=openingCapturedAnswers(h.r.history,turns=>coachOpeningProgress({turns,locale:'en'}))
-  assert.equal(captured.invitation,'No rush.')
-  assert.deepEqual(coachEvidenceMarks({quote:captured.invitation,status:'pending'}),{recorded:true,verified:false})
+  assert.equal(captured.invitation,undefined)
+  assert.deepEqual(coachEvidenceMarks({quote:captured.invitation,status:'pending'}),{recorded:false,verified:false})
+})
+
+test('a suspect caption cannot reach the Director or invitation, and the next genuine mic turn remains available',()=>{
+  for(const [locale,foreign,providerLanguage,valid] of [
+    ['ru','Eu não estou pronto.',undefined,'Да, я готов.'],
+    ['en','Aún no estoy listo.','es-ES','Yes, I am ready.'],
+    ['es','Eu não estou pronto.','pt-BR','Sí, quiero empezar.'],
+  ]){
+    const checkpoints=[]
+    const h=session(48000,{checkpoint:(_r,text)=>checkpoints.push(text)})
+    h.r.locale=locale
+    humanTurn(h)
+    h.receive({input:foreign,inputLanguage:providerLanguage,inputFinished:true,turnComplete:true})
+    h.receive({input:foreign,inputLanguage:providerLanguage,turnComplete:true})
+    assert.deepEqual(h.events.input,[])
+    assert.deepEqual(checkpoints,[])
+    assert.deepEqual(h.events.drafts,[])
+    assert.deepEqual(h.events.notices.slice(-1),['repeat phrase'])
+    assert.deepEqual(h.r.openingHistory,[])
+    humanTurn(h)
+    h.receive({input:valid,inputFinished:true,turnComplete:true})
+    assert.deepEqual(checkpoints,[valid])
+    assert.deepEqual(h.r.openingHistory,[valid])
+  }
+})
+
+test('reordered and repeated timed captions keep their microphone turn and preserve repeated words',()=>{
+  const h=session()
+  h.r.locale='ru'
+  humanTurn(h)
+  for(const [input,start,end] of [['очень',1,2],['Я',0,1],['очень',2,3],['очень',1,2],['устал.',3,4]]){
+    h.receive({input,inputStart:start+'s',inputEnd:end+'s',inputFinished:true})
+  }
+  h.receive({turnComplete:true})
+  assert.deepEqual(h.events.input,['Я очень очень устал.'])
+  humanTurn(h)
+  h.receive({input:'Устаревший ответ.',inputStart:'1s',inputEnd:'2s'})
+  h.receive({input:'Моя цель — Project Atlas.',inputStart:'6s',inputEnd:'8s',inputLanguage:'en-US',turnComplete:true})
+  assert.deepEqual(h.events.input,['Я очень очень устал.','Моя цель — Project Atlas.'])
 })
 
 test('speech classified as a barge-in during playback needs review only if it matches the coach',()=>{
@@ -296,6 +336,19 @@ test('speech classified as a barge-in during playback needs review only if it ma
     assert.deepEqual(h.events.input,text==='No rush.'?[]:[text])
     assert.deepEqual(h.r.openingHistory,h.events.input)
   }
+})
+
+test('barge-in while a coach caption is missing stays outside the client protocol',()=>{
+ const checkpoints=[]
+ const h=session(48000,{checkpoint:(_r,text)=>checkpoints.push(text)})
+ h.receive({audio:[coachVoicePcm(2)]})
+ humanTurn(h)
+ h.receive({interrupted:true,input:'No rush.'})
+ h.receive({output:'Can I help?',audio:[pcm(.4)],turnComplete:true})
+ assert.deepEqual(h.events.input,[])
+ assert.deepEqual(h.events.drafts,['No rush.'])
+ assert.deepEqual(checkpoints,[])
+ assert.deepEqual(coachCapturedClientTurns(h.r.history),[])
 })
 
 test('a final arriving after a published coach reply remains an editable draft in its original session',()=>{
@@ -624,50 +677,25 @@ test('after an abrupt drop outside a checkpoint, a resumed connection surfaces t
   h.assertLive()
 })
 
-test('approved context precedes the first provider cue and early microphone audio',async()=>{
-  let resolve
-  const context=new Promise(r=>{resolve=r})
-  const h=session(48000,{loadApprovedContext:()=>context,
-    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
-    scheduleContextFreshnessCheck:()=>{}})
+test('a stale context grant cannot delay, duplicate or add private data to the first cue',()=>{
+  const h=session(48000,{geminiLiveStartMessage,geminiLiveContinueMessage,
+    loadApprovedContext:()=>assert.fail('Free Live cannot read private context')})
   h.r.introSent=false
   h.propsRef.current.liveContextAccess='signed-synthetic-grant'
+  h.r.pendingContext='CLIENT-APPROVED REFERENCE DATA (synthetic)'
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
-  h.capture(h.r,new Float32Array(1536).fill(.2))
-  assert.equal(h.sent.length,0)
-  const note='CLIENT-APPROVED REFERENCE DATA (synthetic)'
-  resolve({note,fingerprint:'a'.repeat(64)})
-  await settleResume()
-  assert.deepEqual(h.sent,[geminiLiveStartMessage(note)])
-  assert.equal(h.sent[0].clientContent.turns[0].parts[0].text,note)
-  assert.equal(h.sent[0].clientContent.turnComplete,true)
-  assert.equal(h.r.contextSentFingerprint,'a'.repeat(64))
-})
-
-test('changing the approved key while it loads discards the old context and opens neutrally',async()=>{
-  let resolve
-  const h=session(48000,{loadApprovedContext:()=>new Promise(r=>{resolve=r}),
-    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
-    scheduleContextFreshnessCheck:()=>assert.fail('discarded context has no freshness timer')})
-  h.r.introSent=false
-  h.propsRef.current.liveContextAccess='previous-grant'
-  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
-  h.propsRef.current.liveContextAccess=''
-  resolve({note:'CLIENT-APPROVED REFERENCE DATA (revoked)',fingerprint:'a'.repeat(64)})
-  await settleResume()
   assert.deepEqual(h.sent,[geminiLiveStartMessage()])
 })
 
-test('an unavailable approved snapshot produces only a neutral first cue',async()=>{
-  const h=session(48000,{loadApprovedContext:async()=>undefined,
-    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
-    scheduleContextFreshnessCheck:()=>assert.fail('no snapshot was sent')})
+test('a new Free transport resumes with a public cue even when legacy props contain private context',()=>{
+  const h=session(48000,{geminiLiveStartMessage,geminiLiveContinueMessage,
+    loadApprovedContext:()=>assert.fail('Free Live cannot read private context')})
   h.r.introSent=false
+  h.r.continuing=true
   h.propsRef.current.liveContextAccess='signed-synthetic-grant'
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
-  await settleResume()
-  assert.deepEqual(h.sent,[geminiLiveStartMessage()])
+  assert.deepEqual(h.sent,[geminiLiveContinueMessage()])
 })
 
 test('socket rollover drains a completed reply and resumes the original credential and handle',()=>{
@@ -721,6 +749,7 @@ test('socket rollover drains a completed reply and resumes the original credenti
   assert.equal(sockets[1].url,sockets[0].url)
   assert.equal(sent.at(-1).setup.sessionResumption.handle,'prior-handle')
   assert.equal(sent.at(-1).setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Orus')
+  assert.equal(sent.at(-1).setup.realtimeInputConfig.automaticActivityDetection.silenceDurationMs,900)
   assert.equal(r.audioGate.blocked,false)
   assert.equal(stops,0)
   r.resumeHandle=null
@@ -1040,7 +1069,7 @@ test('a stalled permission prompt times out and its late stream is stopped',asyn
   assert.equal(h.r.history,h.history)
 })
 test('page lifecycle routes visibility and pagehide to pause, retaining explicit stop on unmount',()=>{
-  const lifecycle=section('  useEffect(()=>{\n    const onHidden=', '  useEffect(()=>{\n    const r=runtime.current')
+  const lifecycle=section('  useEffect(()=>{\n    const onHidden=', '  const nativeSelected=')
   assert.match(lifecycle,/visibilityState==='hidden'\)pauseSession\(\)/)
   assert.match(lifecycle,/onPageHide=event=>pauseSession\(\{disconnect:event\?\.persisted!==true\}\)/)
   assert.match(lifecycle,/removeEventListener\('pagehide',onPageHide\)[\s\S]*stop\(\)/)
@@ -1402,4 +1431,39 @@ test('private archive read never blocks microphone, playback or next voice turn'
   assert.equal(h.events.phases.at(-1),'listening')
   h.assertLive()
  }
+})
+
+test('course relay recovery uses the selected transport and its own authorization',async()=>{
+  const connect=section('  async function connectCourseRelay(r){','  function stopAcquaintanceMedia(')
+  async function run(therapyMode,matches=true){
+    const selection={accountId:'owner',runId:'run',protocolId:'protocol',day:1}
+    const runtime={current:{therapyMode,claritySelection:selection,abort:new AbortController(),
+      personaId:'mira',locale:'en',dialogueRelease:'release',voiceName:'Puck',
+      courseSessionId:therapyMode?'anti_stress_ground':'clarity_day_1'}}
+    let prepares=0,relay=null
+    const open=kind=>settings=>{relay={kind,body:settings.selection.body};return {}}
+    const start=runInNewContext(connect+'\nconnectCourseRelay',{
+      runtime,
+      fetch:async (url,request)=>{
+        prepares++
+        assert.equal(url,'/api/app/my-coach/draft')
+        assert.equal(JSON.parse(request.body).action,'clarity-recovery')
+        return {ok:true,json:async()=>({protocolId:matches?'protocol':'other',recoveryProof:'bound-proof'})}
+      },
+      connectAntiStressBrowserRelay:open('therapy'),connectClarityBrowserRelay:open('clarity'),
+    })
+    if(!matches)await assert.rejects(start(runtime.current),/GEMINI_LIVE_UNAVAILABLE/)
+    else await start(runtime.current)
+    return {prepares,relay}
+  }
+  const therapy=await run(true)
+  assert.equal(therapy.prepares,0)
+  assert.equal(therapy.relay.kind,'therapy')
+  assert.equal(therapy.relay.body.trainingUseConsent,false)
+  assert.equal(therapy.relay.body.recoveryProof,undefined)
+  const clarity=await run(false)
+  assert.equal(clarity.prepares,1)
+  assert.equal(clarity.relay.kind,'clarity')
+  assert.equal(clarity.relay.body.recoveryProof,'bound-proof')
+  assert.equal((await run(false,false)).relay,null)
 })

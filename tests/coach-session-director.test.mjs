@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {runInNewContext} from 'node:vm'
+import {clarityDialogueScope} from '../lib/coaching/clarity-dialogue-scope.mjs'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
 import {COACH_PERSONAS} from '../lib/coaching/persona-registry.mjs'
 import {conversationalCoachMessages} from '../lib/coaching/conversational-persona.mjs'
@@ -347,6 +349,36 @@ test('Model phrase freedom is bounded by the Director-owned question and safety 
   const noQuestion={...d,allowQuestion:false}
   assert.throws(()=>enforceCoachSessionDirective({mode:'ai',message:'Какой вариант ты выберешь?'},noQuestion),
     /COACHING_BRAIN_RESPONSE_INVALID/)
+})
+
+test('local text continuation of a pinned Clarity session respects the Director without inventing a pending checkpoint',()=>{
+  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+  const begin=source.indexOf('let courseReply=null'),end=source.indexOf('if(!commitCompletedClientTurn',begin)
+  assert.ok(begin>=0&&end>begin)
+  const branch=source.slice(begin,end)+'\n;({answer,offlinePrompt})'
+  const persona=COACH_PERSONAS.find(p=>p.id==='merlin')
+  for(const [locale,message] of Object.entries({ru:'Хочу понять, что мешает выбрать направление.',en:'I want to understand why it is hard to choose a direction.',es:'Quiero comprender por qué me cuesta elegir un rumbo.'})){
+    for(const [courseSessionId,release] of [['clarity_day_1',undefined],['clarity_day_2','clarity-20261128-topic']]){
+      const openingScope=clarityDialogueScope(courseSessionId,release)
+      const input={turns:[],message,locale},settings=persona.defaults
+      const scope={input,openingScope,settings,persona,personaId:persona.id,clarityPinnedVersion:true,
+        coachSessionDirective,directedCoachOfflineReply,responseLocale:locale,message,offlineOpening:null,interruption:null,
+        offlineCoachingBrainReply:()=>assert.fail('unexpected generic coaching turn'),coachStagePrompt:()=>assert.fail('unexpected method question'),
+        sessionTimebox:{offerWrapUp:false}}
+      const expectedInput={...input,...openingScope}
+      const directive=coachSessionDirective(expectedInput,{personaId:persona.id,allowedMethods:persona.methods,settings})
+      assert.equal(directive.courseScenarioFirst,true)
+      assert.equal(directive.timebox.phase,'not_started')
+      const expected=directedCoachOfflineReply(expectedInput,directive)
+      const actual=runInNewContext(branch,scope)
+      assert.equal(expected.question,'')
+      assert.equal(actual.offlinePrompt,'')
+      assert.equal(actual.answer,expected.reflection)
+      assert.ok(actual.answer.length>0)
+      const paused=runInNewContext(branch,{...scope,interruption:{mode:'boundary',reflection:'Pause.',question:''}})
+      assert.equal(paused.answer,'Pause.')
+    }
+  }
 })
 
 test('Provider-free answers are also directed; speech never chooses the next technique',()=>{

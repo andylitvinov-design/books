@@ -148,7 +148,7 @@ test('iPhone and desktop clients show actionable RU EN ES errors rather than gen
   assert.ok(stop>marker)
   const body=src.slice(marker,stop)
   const t={
-    rateLimit:'free quota',login:'login',
+    rateLimit:'free quota',login:'login',expressUsed:'express used',
     providerAccess:'Google access denied (G-L1)',
     providerSetup:'Google setup rejected (G-L2)',
     providerModel:'model unavailable (G-L3)',
@@ -163,6 +163,7 @@ test('iPhone and desktop clients show actionable RU EN ES errors rather than gen
   assert.equal(resolve(new Error('GEMINI_LIVE_SETUP_INVALID')),t.setupInvalid)
   assert.equal(resolve(new Error('GEMINI_LIVE_LIMIT')),t.rateLimit)
   assert.equal(resolve(new Error('GEMINI_LIVE_LOGIN')),t.login)
+  assert.equal(resolve(new Error('GEMINI_LIVE_EXPRESS_USED')),t.expressUsed)
   assert.equal(resolve(new Error('private raw network failure')),t.failure)
   for(const suffix of ['G-L1','G-L2','G-L3','G-L4','G-L5','G-L6','G-L7'])
     assert.match(src,new RegExp(suffix))
@@ -245,7 +246,10 @@ test('a stalled method registration releases its shared promise for an explicit 
   let expire,requests=0
   const methodSession={accountId:'account',methodId:'grow',methodSessionId:'session'}
   const register=runInNewContext(body+'\nensureCoachMethodSession',{
-    AbortController,methodSession,methodHandshake:{current:null},personaId:'merlin',
+    AbortController,methodSession,methodHandshake:{current:null},directRecoveryOrigin:{current:null},personaId:'merlin',
+    protocolOwnerRef:{current:'account'},applyEmotionResponse:(result,options)=>{assert.equal(result.started,true);assert.equal(options.sessionId,methodSession.methodSessionId)},
+    selectedCourseId:'introductory',conversationalScenarioVersion:null,
+    directRecovery:{current:{headers:async()=>({'X-HH-Coach-Recovery':'confirmed'})}},
     setTimeout(callback){expire=callback;return 1},clearTimeout(){},
     fetch(_url,{signal}){
       if(++requests>1)return Promise.resolve({ok:true,json:async()=>({...methodSession,started:true})})
@@ -253,6 +257,7 @@ test('a stalled method registration releases its shared promise for an explicit 
     },
   })
   const first=register(),duplicate=register()
+  await new Promise(resolve=>setImmediate(resolve))
   assert.equal(requests,1)
   expire()
   assert.deepEqual(await Promise.all([first,duplicate]),[false,false])
@@ -330,15 +335,15 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.match(gate,/MyCoachInlineProfile personaId=\{personaId\}/)
   assert.match(gate,/data-coach-greeting-start/)
   assert.match(gate,/data-coach-greeting-replay/)
-  assert.match(gate,/onStart:\(\)=>\{if\(audioRun.current===generation\)\{setGreetingStarted\(true\)/)
+  assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+setGreetingStarted\(true\)/)
   assert.match(gate,/if\(entryPending\|\|!greetingStarted\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
   assert.match(gate,/setPhase\('complete'\)/)
   assert.match(gate,/data-coach-greeting-thematic/)
-  assert.match(gate,/const sessionMenuTopic=clarityCourseId\(clarityDay\)\|\|readyTopic\|\|\(explicitClarity\?mainTopic:INTRODUCTORY_COACH_SESSION_ID\)/);assert.match(gate,/chooseSession\(sessionMenuTopic,undefined,sessionMenuEntry\)/)
-  assert.match(gate,/disabled=\{Boolean\(courseRunId\)\|\|entryPending\|\|gate.busy\}/)
+  assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{\(\)=>choosePrimarySession\(\)\}/)
+  assert.match(gate,/Boolean\(courseRunId&&!accountSaving\)/)
   assert.match(gate,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
-  assert.match(gate,/if\(!accountSaving\)\{topicDialog.current\?\.close\(\);void gate.begin\(\{id\}\);return\}/)
+  assert.match(gate,/if\(!accountSaving\)\{topicDialog.current\?\.close\(\);void gate.begin\(\{id,locale:lang\}\);return\}/)
   assert.match(gate,/setReadyTopic\(action.id\)/)
   const auth=gate.slice(gate.indexOf('const gate=useGooglePageAction'),gate.indexOf('useEffect(()=>()=>'))
   assert.doesNotMatch(auth,/setPhase\('complete'\)/)
@@ -350,7 +355,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.doesNotMatch(marker,/setItem\([^)]*(?:transcript|providerToken|sessionText)/)
   assert.doesNotMatch(gate,/my-coach\/live-token|issueGeminiFreeLiveToken|speechRef|getUserMedia|XP.*deduct/)
   assert.match(dialogue,/data-coach-greeting-stage=\{greetingAccepted\?'session':'introduction'\}/)
-  assert.match(dialogue,/!greetingAccepted&&<MyCoachGreetingGate/)
+  assert.match(dialogue,/!greetingAccepted&&!expressOpen&&!\(businessRunId&&resumeList\?\.owner===protocolOwnerRef\.current&&resumeList\?\.businessCompleted\)&&<MyCoachGreetingGate/)
   assert.match(dialogue,/speechRef\.current\?\.startSession\?\.\(\)/)
   assert.match(dialogue,/greetingAccepted\?styles\.sessionScroll:styles\.sessionScrollAwaitingGreeting/)
   assert.match(gateCss,/min-height:calc\(100dvh - 65px\)/)
@@ -495,12 +500,12 @@ test('greeting navigation cancels old audio before switching and never starts Li
  assert.ok(navigation.includes('greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,personaId,direction)'))
  assert.ok(navigation.includes('clarityCoachHref(coachSessionHref(lang,nextId),clarityDay,courseRunId)'))
  assert.ok(navigation.indexOf('audioRun.current++')<navigation.indexOf('player.current?.cancel?.()'))
- assert.ok(navigation.indexOf('player.current?.cancel?.()')<navigation.indexOf('router.push(href+'))
+ assert.ok(navigation.indexOf('player.current?.cancel?.()')<navigation.indexOf('router.push('))
  assert.doesNotMatch(navigation,/onStart\?\.|startSession\(|playGreeting\(|fetch\(/)
  assert.ok(gate.includes('onTouchCancel')&&gate.includes('onTouchEnd')&&gate.includes('onClickCapture'))
  assert.ok(load('components/my-coach-greeting-gate.module.css').includes('touch-action:pan-y pinch-zoom'))
  const discovery=load('components/public-coaching-discovery.jsx')
- assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||'general')+':'+(personaSelection?.courseRunId||'unbound')}"))
+ assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||businessCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||businessRunId||'unbound')}"))
  assert.ok(discovery.includes('clarityDay={personaSelection?.clarityDay}'))
 })
 
@@ -508,14 +513,15 @@ test('approved cinematic greeting retains course and controls before, during and
  const gate=load('components/my-coach-greeting-gate.jsx'),css=load('components/my-coach-greeting-gate.module.css')
  const slot=gate.slice(gate.indexOf('data-coach-greeting-cta-slot'),gate.indexOf('data-coach-greeting-course={program}'))
  assert.match(slot,/greetingStarted&&/)
- assert.match(slot,/progress\?\.complete&&card\?\.runId\?<Link/)
- assert.match(slot,/progress\?\.complete\?<ClarityStartLink/)
- assert.match(slot,/data-coach-greeting-live-start disabled=\{gate.busy\|\|entryPending\} onClick=\{choosePrimarySession\}/)
- assert.match(gate,/if\(mainEntry.kind==='resume'&&onResumeSession\)/)
- assert.match(gate,/if\(mainEntry.kind==='new'\)\{chooseSession\(mainTopic,undefined,mainEntry\);return\}/)
- assert.match(gate,/onStart:\(\)=>\{if\(audioRun.current===generation\)\{setGreetingStarted\(true\)/)
+ assert.match(slot,/launchIntent.kind==='completed'\?\(launchIntent.runId\?<Link/)
+ assert.match(slot,/<ClarityStartLink locale=\{lang\} coachId=\{personaId\}/)
+ assert.match(slot,/data-coach-greeting-live-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
+ assert.match(gate,/if\(entry.kind==='resume'&&onResumeSession\)/)
+ assert.match(gate,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
+ assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+setGreetingStarted\(true\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
- assert.match(gate,/player.current=null\s+onStart\?\.\(id,options\)/)
+ assert.match(gate,/player\.current=null\s+const kind=[^\n]+\s+if\(onStart\?\.\(\{kind,courseSessionId:id/)
+ assert.match(gate,/onStart\?\.\(\{kind,courseSessionId:id,[^\n]*?\}\)===false\)\{\s*chosen\.current=false/)
  assert.match(slot,/href=\{'\/'\+lang\+'\/app\/daybook\?program=clarity&courseRunId='/)
  assert.match(gate,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*setPhase\('complete'\)/)
  assert.match(gate,/function fail\(\).*setPhase\('preview'\)/)
@@ -523,7 +529,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/phase==='preview'\|\|phase==='paused'/)
  assert.match(gate,/data-coach-greeting-course-previous/)
  assert.match(gate,/data-coach-greeting-course-next/)
- assert.match(gate,/router.push\(href\+'&greetingProgram='\+encodeURIComponent\(program\)\)/)
+ assert.match(gate,/next.searchParams.set\('greetingProgram',program\)/)
  assert.match(gate,/if\(entryPending\|\|!greetingStarted\|\|chosen.current\|\|switching.current\|\|gate.busy\)return/)
  assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return\s+chosen.current=true/)
  for(const marker of ['data-coach-greeting-tiles','data-coach-greeting-player','data-coach-greeting-replay','data-coach-greeting-courses'])assert.ok(gate.indexOf(marker)>gate.indexOf('data-coach-greeting-course={program}'))
@@ -543,7 +549,7 @@ test('Clarity credential expiry pauses without claiming trusted time-limit compl
  const restored=ui.slice(ui.indexOf('  async function restorePrivateDraft('),ui.indexOf('  function ',ui.indexOf('  async function restorePrivateDraft(')+1))
  assert.match(restored,/if\(identity\?\.account\?\.id!==owner\)throw Error\('ACCOUNT_CHANGED'\)/)
  assert.match(restored,/const restored=result\?\.draft/)
- assert.match(restored,/if\(!response\.ok\|\|restored\?\.id!==item\.id\|\|/)
+ assert.match(restored,/if\(!response\.ok\|\|!coachDraftReceiptMatches\(item,restored,personaId,approvedHandoff\)\|\|/)
  assert.match(restored,/const restoredTime=result\.clarityTime/)
  assert.match(restored,/const timeKnown=isClarity&&Number\.isInteger\(restoredTime\?\.elapsedSeconds\)[^\n]*remainingSeconds===CLARITY_COURSE_SECONDS-restoredTime\.elapsedSeconds/)
  assert.match(restored,/const timedEnd=timeKnown&&restoredTime\.status==='time_limit'&&restoredTime\.elapsedSeconds===CLARITY_COURSE_SECONDS&&restoredTime\.remainingSeconds===0/)
@@ -577,4 +583,25 @@ test('disabled Clarity entry cannot consume quota and retired grants stay off wi
  assert.equal(clarityCourseEnabled(),true)
  await assert.rejects(()=>clarityReserve({}, {}, 'clarity_day_1'),/CLARITY_COURSE_UNAVAILABLE/)
  assert.equal(writes,0)
+})
+
+test('continued method registration waits for the same S00 authorization used by dialogue',async()=>{
+  const source=load('components/my-coach-live-dialogue.jsx')
+  const implementation=source.slice(source.indexOf('  async function ensureCoachMethodSession()'),source.indexOf('  async function rateCoachAnswer('))
+  const methodSession={accountId:'account',methodId:'tgrow',methodSessionId:'method'}
+  let suppliedScope,request
+  const register=runInNewContext(implementation+'\nensureCoachMethodSession',{
+    AbortController,methodSession,methodHandshake:{current:null},personaId:'max',setTimeout,clearTimeout,
+    protocolOwnerRef:{current:'account'},applyEmotionResponse:(result,options)=>{assert.equal(result.started,true);assert.equal(options.sessionId,methodSession.methodSessionId)},
+    selectedCourseId:'introductory',conversationalScenarioVersion:'scenario',
+    directRecoveryOrigin:{current:{draftId:'draft',mode:'continue'}},
+    directRecovery:{current:{async headers(scope){suppliedScope=scope;return {'X-HH-Coach-Recovery':'proof'}}}},
+    async fetch(_url,options){request=options;return {ok:true,json:async()=>({...methodSession,started:true})}},
+  })
+  assert.equal(await register(),true)
+  assert.equal(suppliedScope.draftId,'draft')
+  assert.equal(suppliedScope.mode,'continue')
+  assert.equal(suppliedScope.courseSessionId,'introductory')
+  assert.equal(JSON.parse(request.body).courseScenarioVersion,'scenario')
+  assert.equal(request.headers['X-HH-Coach-Recovery'],'proof')
 })
