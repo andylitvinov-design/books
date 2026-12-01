@@ -133,7 +133,7 @@ function CourseProgress({progress,lang}){
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,onExpressStart,onRelaxStart,expressAvailable=false,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,clarityLiveReady=false}){
+export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,onExpressStart,onRelaxStart,expressAvailable=false,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,clarityLiveReady=false,clarityPreparation=null,onPrepareClaritySession}){
  const lang=words[locale]?locale:'en',t=words[lang]
  const playerReady=useSyncExternalStore(subscribeToHydration,playerIsReadyInBrowser,playerIsPendingOnServer)
  const router=useRouter(),query=useSearchParams()
@@ -184,7 +184,16 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const selectedCard=card&&selectedTopic===clarityCourseId(card.progress.session)?card:null
  const freshIntroduction=launchIntent.entryKind==='free-method'
  const mainEntry=launchIntent.kind==='session'?resolvePrimaryCoachEntry({...entryInput(selectedTopic),freshIntroduction},selectedCard):null
- const readyForLive=mainEntry?.kind==='new'&&accountSaving&&Boolean(clarityCourseDay(selectedTopic)&&clarityLiveReady)
+ const needsClarityPreparation=mainEntry?.kind==='new'&&accountSaving&&Boolean(clarityCourseDay(selectedTopic))&&!clarityDay&&!courseRunId
+ const selectedClarityPreparation=clarityPreparation?.sessionId===selectedTopic?clarityPreparation:null
+ const clarityPreparationPending=needsClarityPreparation&&!['ready','error'].includes(selectedClarityPreparation?.status)
+ const clarityPreparationFailed=needsClarityPreparation&&selectedClarityPreparation?.status==='error'
+ const prepareClarityRef=useRef(onPrepareClaritySession);prepareClarityRef.current=onPrepareClaritySession
+ useEffect(()=>{
+   if(!accountSaving||entryPending||resumeBusy||!resumeLookupReady)return
+   void prepareClarityRef.current?.(needsClarityPreparation?selectedTopic:null)
+ },[needsClarityPreparation,selectedTopic,accountSaving,accountId,personaId,lang,entryPending,resumeBusy,resumeLookupReady])
+ const readyForLive=mainEntry?.kind==='new'&&accountSaving&&!clarityPreparationPending&&!clarityPreparationFailed&&Boolean(clarityCourseDay(selectedTopic)&&clarityLiveReady)
  const liveNotice=({
    en:'Starting voice consents to sending your voice and transcripts to Google Gemini through an eligible private connection. Microphone permission is required. Google Free may use inputs to improve models and is limited to isolated training, not personal sessions. You can choose text.',
    ru:'Запуская голос, вы соглашаетесь передавать голос и расшифровки Google Gemini через доступное приватное подключение. Требуется разрешение на микрофон. Google Free может использовать данные для улучшения моделей и допускается только для изолированной тренировки, не личных сессий. Можно выбрать текст.',
@@ -195,8 +204,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const startLabel=({en:'Start session',ru:'Начать сессию',es:'Iniciar sesión'})[lang]
  const retryLabel=({en:'Retry session lookup',ru:'Повторить поиск сессии',es:'Reintentar búsqueda de sesión'})[lang]
  const checkingLabel=({en:'Checking session…',ru:'Проверяем сессию…',es:'Comprobando sesión…'})[lang]
- const checkingSession=launchIntent.kind==='lookup'&&launchIntent.status==='loading'||mainEntry?.kind==='lookup'&&resumeBusy
- const needsLookup=launchIntent.kind==='lookup'||mainEntry?.kind==='lookup'
+ const checkingSession=clarityPreparationPending||launchIntent.kind==='lookup'&&launchIntent.status==='loading'||mainEntry?.kind==='lookup'&&resumeBusy
+ const needsLookup=clarityPreparationFailed||launchIntent.kind==='lookup'||mainEntry?.kind==='lookup'
  const actionLabel=checkingSession?checkingLabel:needsLookup?retryLabel:mainEntry?.kind==='resume'?ui.resume:
    mainEntry?.kind==='choose'?({en:'Choose saved session',ru:'Выбрать сохранённую сессию',es:'Elegir sesión guardada'})[lang]:
    mainEntry?.kind==='route'?({en:'Open session',ru:'Открыть сессию',es:'Abrir sesión'})[lang]:actions.start
@@ -409,6 +418,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  function choosePrimarySession(startVoice=false){
     if(!greetingStarted||chosen.current||switching.current||primaryDisabled)return
     setPrimaryNotice('')
+    if(clarityPreparationFailed){void prepareClarityRef.current?.(selectedTopic,{retry:true});return}
     if(launchIntent.kind==='authorize'){topicDialog.current?.close();void gate.begin({id:launchIntent.action,locale:lang});return}
     if(launchIntent.kind==='lookup'){courseLookup.retry();return}
     if(launchIntent.kind!=='session')return

@@ -7,7 +7,7 @@ import { transaction, closeDatabase } from '../lib/app/database.js'
 import { bindCourseProtocolTemplate } from '../lib/app/course-protocol-run-template.js'
 import { seedProtocolTemplates } from '../lib/coaching/protocol-template-seed.mjs'
 import { writeProtocolStudio } from '../lib/app/protocol-template-registry.js'
-import { saveCoachDraft, listCoachDrafts, resumeCoachDraft, readDirectCoachDraftDecision, stepCoachCourseGate } from '../lib/app/my-coach-protocol-drafts.js'
+import { saveCoachDraft, listCoachDrafts, resumeCoachDraft, readDirectCoachDraftDecision, stepCoachCourseGate, stepCoachDraftClock } from '../lib/app/my-coach-protocol-drafts.js'
 import { saveMyCoachProtocol, listMyCoachProtocols, readMyCoachProtocol, deleteMyCoachProtocol } from '../lib/app/personal-coaching.js'
 import { prepareDirectCoachRecovery, confirmDirectCoachRecovery } from '../lib/coaching/coach-session-recovery.mjs'
 import { coachOpeningProgress, coachOpeningProtocolSnapshot } from '../lib/coaching/coach-opening-protocol.mjs'
@@ -105,7 +105,7 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   const headers=new Headers({'x-hh-coach-protocol-id':batchId,'x-hh-coach-session-id':session,'x-hh-coach-recovery':proof})
   const openingAnswers=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
   const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({turns:openingAnswers,locale:'en',personaId:'mira'}))
-  const initial={...protocol,id:batchId,courseSessionId:course,templateVersion:template.templateVersion,
+  const initial={...protocol,id:batchId,courseSessionId:course,durationSeconds:0,templateVersion:template.templateVersion,
     courseScenarioVersion:template.schemaVersion,opening,turns:[...openingAnswers.map(content=>({role:'user',content})),{role:'assistant',content:'Let us begin.'}]}
   await saveCoachDraft(config,batchOwner,{revision:1,consent:true,value:{courseSessionId:course,protocol:initial}},{headers})
   const step=(action,revision,extra={})=>({action,id:batchId,revision,consent:true,requestId:randomUUID(),...extra})
@@ -113,7 +113,16 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   const started=(await run(step('course-gate-start',1))).draft
   const fields=['situation','wishes','direction'],original=['I work long shifts','I hope to switch teams','I want to teach locally']
   const compound=fields.map((id,i)=>template.fields.find(f=>f.id===id).label.en+': '+original[i]).join('; ')
-  const proposed=(await run(step('course-gate-answer',started.revision,{promptId:started.courseGateStep.prompt.id,content:compound}))).draft
+  // A new S00-bound opening has zero verified history. A substantive answer
+  // still requires the actual owner clock; a source fixture may not bypass it.
+  const answer=step('course-gate-answer',started.revision,{promptId:started.courseGateStep.prompt.id,content:compound})
+  await assert.rejects(run(answer),{code:'COACH_RECOVERY_REQUIRED'})
+  const clock=await stepCoachDraftClock(config,batchOwner,{action:'clock',id:batchId,
+    operation:'start',operationId:randomUUID(),expectedClockRevision:0,confirmed:true},{headers})
+  assert.equal(clock.logicalTime.status,'active')
+  assert.equal(clock.logicalTime.historyKnown,true)
+  assert.equal(clock.logicalTime.elapsedSeconds,0)
+  const proposed=(await run(answer)).draft
   assert.equal(proposed.courseGateStep.acceptedCount,0)
   assert.equal(proposed.courseGateStep.prompt.kind,'batch')
   const railFor=draft=>{
@@ -142,6 +151,13 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   const next=persisted.courseGateStep.prompt
   assert.ok(next?.questionId&&!fields.includes(next.fieldId))
   assert.equal(railFor(persisted).rows.find(row=>row.active)?.id,next.fieldId)
+
+  // The active browser lease must be stopped before a new authenticated
+  // session can confirm continuation; pause does not credit an unobserved tail.
+  const paused=await stepCoachDraftClock(config,batchOwner,{action:'clock',id:batchId,
+    operation:'pause',operationId:randomUUID(),expectedClockRevision:clock.logicalTime.revision,leaseId:clock.leaseId},{headers})
+  assert.equal(paused.logicalTime.status,'paused')
+  assert.equal(paused.logicalTime.elapsedSeconds,0)
 
   // Re-open under a new authenticated browser session for the same synthetic owner.
   const returning={id:ownerId,claims:{sub:ownerId,session_id:randomUUID()}}
@@ -196,6 +212,13 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   const withoutGate=randomUUID()
   await transaction(config,batchOwner,c=>bindCourseProtocolTemplate(c,batchOwner,{protocolId:withoutGate,courseSessionId:course,create:true}))
   await assert.rejects(saveMyCoachProtocol(config,batchOwner,{consent:true,protocol:{...final,id:withoutGate}}),{code:'MY_COACH_DRAFT_CONFLICT'})
+
+  // Exercise the existing generic clock/F5 acceptance against the same
+  // disposable migrated database, using two fresh owners and no providers.
+  const clockOwnerId=randomUUID(),clockOtherId=randomUUID()
+  await db.query("insert into app.accounts values($1,'active','active'),($2,'active','active')",[clockOwnerId,clockOtherId])
+  const {verifyCoachDraftClock}=await import('./helpers/coach-draft-clock-postgres.mjs')
+  await verifyCoachDraftClock(db,connectionString,clockOwnerId,clockOtherId)
 
  }finally{
   if(previousFlag===undefined)delete process.env.HH_PROTOCOL_REGISTRY_ENABLED

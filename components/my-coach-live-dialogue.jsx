@@ -4,7 +4,7 @@ import {clarityCourseId,clarityCourseDay,clarityReturnHref,clarityCoachHref,clar
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
-import {claritySessionTemplate} from '@/lib/coaching/clarity-protocol-template.mjs'
+import {claritySessionTemplate,createClarityGreetingPreflight} from '@/lib/coaching/clarity-protocol-template.mjs'
 import MyCoachCourseBatchReview from './my-coach-course-batch-review'
 import {pendingCourseBatchRows,courseBatchFacts,courseBatchPrompt,courseBatchCopy,courseBatchDecisions,courseBatchDecisionText,clarityCourseBatchPending,clarityCourseBatchReceipt} from '@/lib/coaching/course-batch-review.mjs'
 import {validBoundClarityStart} from '@/lib/coach-course-session-progress.mjs'
@@ -515,6 +515,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     !profileV3&&!profileV3Busy&&!profileV3Fault&&!courseGate&&!courseGateBusy&&!courseGateAttemptRef.current
   const resumeInFlight=useRef(false)
   const [resumeList,setResumeList]=useState(null)
+  const [,refreshGreetingClarity]=useState(0)
+  const greetingClarityScope=useRef(null),greetingClarityReader=useRef(null)
+  if(!greetingClarityReader.current)greetingClarityReader.current=createClarityGreetingPreflight({
+    readScope:()=>greetingClarityScope.current,onState:()=>refreshGreetingClarity(value=>value+1),
+  })
   const [draftRecovery,setDraftRecovery]=useState(null)
   const draftRecoveryRef=useRef(null)
   const [freshRecovery,setFreshRecovery]=useState(null)
@@ -882,13 +887,19 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     entryKind:entryKindFor(id,privateProfile),courseSessionId:id,locale:conversationLang,...pin
   })
   const storedTemplate=acquaintanceSnapshot?.template||acquaintanceEntry?.template
+  const greetingClarityOwner=protocolOwnerReady?protocolOwnerRef.current:null
+  greetingClarityScope.current=greetingClarityOwner?{accountId:greetingClarityOwner,personaId,locale:conversationLang}:null
+  const preparedGreetingClarity=greetingClarityReader.current.read()
+  useEffect(()=>{greetingClarityReader.current.syncScope()},[greetingClarityOwner,personaId,conversationLang])
+  useEffect(()=>()=>{greetingClarityReader.current.cancel(false)},[])
   const preflightTemplate=resumeList?.owner===protocolOwnerRef.current?
     resumeList.boundStart?.protocolTemplate||resumeList.clarityProtocolTemplate:null
   const selectedClarityTemplate=clarityCourseDay(selectedCourseId)?claritySessionTemplate(selectedCourseId,
     sessionPin?.templateOwner===protocolOwnerRef.current&&sessionPin?.template?sessionPin.template:preflightTemplate,
     sessionPin?.dialogueRelease??(sessionPin?.resume?null:preflightTemplate?.releaseId),sessionPin?.scenarioVersion):null
   const legacyClarityAllowed=protocolOwnerReady&&!sessionPin?.template&&!preflightTemplate&&
-    (sessionPin?.resume?sessionPin.legacyClarity===true:resumeList?.owner===protocolOwnerRef.current&&resumeList.clarityRegistryRequired===false)
+    (sessionPin?.templateOwner===protocolOwnerRef.current&&sessionPin.legacyClarity===true||
+      (sessionPin?.resume?sessionPin.legacyClarity===true:resumeList?.owner===protocolOwnerRef.current&&resumeList.clarityRegistryRequired===false))
   const sessionContract=acquaintanceEntry&&storedTemplate?{...storedTemplate,kind:'acquaintance',scenarioVersion:storedTemplate.version}:
     acquaintanceEntry?resolveSessionContract({entryKind:'acquaintance',locale:conversationLang,...(acquaintanceSnapshot?{scenarioVersion:acquaintanceSnapshot.scenarioVersion,resume:true}:{})}):clarityCourseDay(selectedCourseId)&&!selectedClarityTemplate&&!legacyClarityAllowed?
       {kind:'course-unavailable',courseSessionId:selectedCourseId,reason:'REGISTRY_PIN_REQUIRED'}:
@@ -3474,12 +3485,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       ?{resume:true,scenarioVersion:clarityPlaybackRelease(id,null)?.scenarioVersion??null,dialogueRelease:null}
       :{dialogueRelease:boundRelease}
     if(clarityCourseDay(id)){
-      if(!clarityDay){
-        window.location.assign(clarityCoachHref(coachSessionHref(lang,personaId,settings),clarityCourseDay(id),courseRunId))
-        return false
+      const prepared=!clarityDay&&!courseRunId?preparedGreetingClarity:null
+      if(!clarityDay&&!courseRunId&&(prepared?.status!=='ready'||prepared.sessionId!==id)){
+        setError(unavailableCourseText);return false
       }
-      const selected=claritySessionTemplate(id,preflightTemplate,boundRelease)
-      if(!selected&&(preflightTemplate||resumeList?.clarityRegistryRequired!==false)||resumeBusy||resumeError||resumeList?.owner!==protocolOwnerRef.current){
+      const entryTemplate=prepared?prepared.template:preflightTemplate
+      const registryRequired=prepared?prepared.registryRequired:resumeList?.clarityRegistryRequired
+      const selected=claritySessionTemplate(id,entryTemplate,boundRelease)
+      if(!selected&&(entryTemplate||registryRequired!==false)||resumeBusy||resumeError||resumeList?.owner!==protocolOwnerRef.current){
         setError(unavailableCourseText);return false
       }
       boundPin.legacyClarity=!selected
@@ -3629,6 +3642,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     {expressOpen&&<CoachExpressPanel key={personaId+'-'+conversationLang} personaId={personaId} locale={conversationLang} name={name} voiceName={selectedGeminiVoice} settings={settings} onClose={()=>setExpressOpen(false)}/>}
     {!greetingAccepted&&!expressOpen&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
+      clarityPreparation={preparedGreetingClarity} onPrepareClaritySession={(id,options)=>{void greetingClarityReader.current.prepare(id,options)}}
       personaId={personaId} locale={conversationLang} pageLocale={lang} onRestoreLocale={setSpeechLocale} name={name}
       onRetryGreetingIdentity={retryGreetingIdentity}
       methodId={visibleMethodId} onStart={acceptGreetingIntent} onRelaxStart={acceptRelaxIntent} expressAvailable={expressAvailable&&!clarityDay&&!courseRunId} onExpressStart={async({personaId:expressPersonaId})=>{

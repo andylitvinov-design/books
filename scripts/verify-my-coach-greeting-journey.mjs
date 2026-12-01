@@ -8,6 +8,8 @@ import {coachSessionDirective} from '../lib/coaching/coach-session-director.mjs'
 import {resolveCoachDialogueCourseContract} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import {createClarityRun,clarityRunSummary} from '../lib/coaching/clarity-course-runs.mjs'
 import {claritySessionProtocol} from '../lib/coaching/clarity-course-protocol.mjs'
+import {authoredProtocolTemplates} from '../lib/coaching/protocol-template-seed.mjs'
+import {claritySessionTemplate} from '../lib/coaching/clarity-protocol-template.mjs'
 
 const account = '12345678-1234-4234-8234-123456789012'
 const runId = '12345678-1234-4234-8234-123456789010'
@@ -15,6 +17,9 @@ const protocolIds = [1,2,3].map(day=>'12345678-1234-4234-8234-12345678900'+day)
 const sessionLabel = {en:/^Start coaching session/i, ru:/^Начать коучинг-сессию/i, es:/^Iniciar sesión de coaching/i}
 const acquaintanceLabel = {en:'Let’s chat', ru:'Поболтать', es:'Charlar'}
 const relaxLabel = {en:'Relax', ru:'Релакс', es:'Relajarse'}
+const clarityRelease=resolveClarityDialogueRelease('clarity_day_1')
+const clarityTemplate=authoredProtocolTemplates().find(({current,template})=>current&&template.sessionId==='clarity_day_1'&&template.releaseId===clarityRelease.id)?.template
+assert.ok(claritySessionTemplate('clarity_day_1',clarityTemplate,clarityRelease.id),'Browser fixture uses the exact authored Clarity template')
 
 function greetingWav() {
   const rate = 8000
@@ -142,7 +147,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         return route.fulfill({json:{preferredName:'',hasPreviousProtocol:false,entryContext:{},entryMemoryEnabled:false}})
       }
       if (url.pathname==='/api/app/my-coach/draft' && request.method()==='GET') {
-        return route.fulfill({json:url.searchParams.get('view')==='summary'?{drafts:[],nextCursor:null}:{}})
+        assert.equal(request.headers()['x-hh-account-id'],account)
+        const selected=url.searchParams.get('courseSessionId')
+        if(selected){assert.equal(selected,'clarity_day_1');assert.equal(url.searchParams.get('personaId'),personaId)}
+        return route.fulfill({json:url.searchParams.get('view')==='summary'?{
+          drafts:[],nextCursor:null,...(selected?{clarityRegistryRequired:true,clarityProtocolTemplate:clarityTemplate}:{}),
+        }:{}})
       }
       if (url.pathname==='/api/app/my-coach/acquaintance' && request.method()==='GET') {
         assert.equal(request.headers()['x-hh-account-id'], account)
@@ -215,6 +225,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.deepEqual(starts,[])
     assert.deepEqual(voice,[])
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    const entryDocumentTime=await page.evaluate(()=>performance.timeOrigin)
     const expectSessionAudio=!explicit && (locale!=='en' || routeLocale!==locale)
     const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v=8'+(routeLocale!==locale?'':'&archive=1')
     const shortRequest=expectSessionAudio?page.waitForRequest(request=>{
@@ -239,6 +250,10 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.deepEqual(sessionAudioRequests,expectSessionAudio?[shortAudio]:[])
     const rail = page.locator('[data-coach-progress-accordion]')
     await rail.waitFor({timeout:15000})
+    assert.equal(await page.evaluate(()=>performance.timeOrigin),entryDocumentTime,'The one main action must not reload the document')
+    assert.equal(new URL(page.url()).pathname,'/'+routeLocale+'/coaching/sessions','The main tap must retain the current document and selected language')
+    assert.equal(new URL(page.url()).searchParams.has('clarityDay'),false,'Prepared generic entry must not reload through a second greeting')
+    assert.ok(requests.some(path=>path.startsWith('/api/app/my-coach/draft?')&&new URL(path,origin).searchParams.get('courseSessionId')==='clarity_day_1'),'Selected Clarity template is read before entry')
     assert.ok(requests.includes('/api/app/clarity-course/runs'),'Private run catalog must settle before launch')
     assert.equal(await page.locator('[data-coach-greeting-stage="session"]').count(),1)
     assert.equal(await rail.count(),1)
