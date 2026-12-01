@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
 import type { ShamanicLandingSlide } from "@/lib/shamanic-landing-slides";
@@ -11,7 +10,6 @@ export function ShamanicServiceSlide({ slide, locale }: {
 }) {
   const t = slide.copy[locale];
   const href = slide.destination.startsWith("#") ? slide.destination : `/${locale}/${slide.destination}`;
-  const content = <>{t.action}<ArrowRight size={19} aria-hidden="true" /></>;
   return (
     <section className={styles.slide} id={slide.id} data-shamanic-slide={slide.id}
       aria-labelledby={slide.id + "-title"} tabIndex={-1}>
@@ -21,9 +19,9 @@ export function ShamanicServiceSlide({ slide, locale }: {
       <div className={styles.body}>
         <h2 id={slide.id + "-title"}>{t.title}</h2>
         <p>{t.description}</p>
-        {href.startsWith("#")
-          ? <a href={href} data-shamanic-slide-cta className={styles.action}>{content}</a>
-          : <Link href={href} data-shamanic-slide-cta className={styles.action} prefetch={false}>{content}</Link>}
+        <a href={href} data-shamanic-slide-cta className={styles.action}>
+          {t.action}<ArrowRight size={19} aria-hidden="true" />
+        </a>
       </div>
     </section>
   );
