@@ -386,7 +386,8 @@ test("standalone Business keeps the two real tabs and the Support screen no long
  const route=read("app/[locale]/business/page.tsx");
  assert.match(route,/data-business-tab="consulting"/);
  assert.match(route,/data-business-tab="extra-support"/);
- assert.match(route,/embeddedSection="business"/);
+ assert.match(route,/StandaloneBusinessProgram locale=\{locale\}/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/embeddedSection="business" homeDiscovery=\{true\} businessStandalone=\{true\}/);
  assert.match(route,/ShamanicaBusinessContent locale=\{locale\}/);
  assert.match(read("components/services-assist-quiz.tsx"),/hideBusinessTab=\{true\}/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/data-business-book-consultation/);
