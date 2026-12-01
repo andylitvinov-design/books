@@ -1,0 +1,271 @@
+{
+  "schema": "HH_COACH_6046_UI_RECONCILIATION_V1",
+  "createdAt": "2026-12-01 16:14:16 UTC",
+  "parent": "dfea3ddf52680a16393e9eb58e8cca1755dfd2a5",
+  "parentTree": "7ec653cd136e4d62b12df6f548371951090d608c",
+  "protected": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+  "validationHostBlob": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
+  "manifest": [
+    {
+      "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
+      "sha": "5324486908488fbb4882ae976ffd1d3d95be9da6",
+      "characters": 14608,
+      "baseline": "caddd6d8b9679c03b529c3a5caa7b41d4e05e0e4",
+      "protected": "9d6959816be7094c184712c65b4e658a29c733bf"
+    },
+    {
+      "path": "tests/my-coach-personas.test.mjs",
+      "sha": "c97a60902445ad4f1a5b64fef57938109b7d9167",
+      "characters": 24245,
+      "baseline": "aee369114ab3d01817ffe24cd0f8a7a0cf08ac0a",
+      "protected": "a9aedba7c23e00d46dab54a33fbd63de7e52eedf"
+    },
+    {
+      "path": "tests/my-coach-training-portrait.test.mjs",
+      "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f",
+      "characters": 2790,
+      "baseline": null,
+      "protected": "dada70bd6c4d4589023192160120595f48abeb65"
+    }
+  ],
+  "sourceChanges": {
+    "pilotHunks": [
+      {
+        "from": "    let stage = null, sent = false, resolveDrain, verifiedReceipt, completedSuccessfully = false\n",
+        "to": "    let stage = null, sent = false, resolveDrain, verifiedReceipt, completedSuccessfully = false\n    let playbackPhase = 'thinking'\n"
+      },
+      {
+        "from": "        onPreview({accountId, locale, personaId, busy, protocol, turns,\n          remaining:",
+        "to": "        onPreview({accountId, locale, personaId, busy, protocol, turns,\n          playbackPhase:busy ? playbackPhase : 'idle',\n          remaining:"
+      },
+      {
+        "from": "    const failPlayback = () => {",
+        "to": "    const setPlaybackPhase = phase => {\n      if (!current() || controller.signal.aborted || phase === playbackPhase) return\n      playbackPhase = phase\n      publish(true)\n    }\n    const failPlayback = () => {"
+      },
+      {
+        "from": "        onEnd:() => { if (!player.playing) resolveDrain?.() }, onError:failPlayback,",
+        "to": "        // Only successfully scheduled PCM may put the portrait into speaking.\n        // The final onEnd runs after the WebAudio queue has drained.\n        onStart:() => setPlaybackPhase('speaking'),\n        onEnd:() => { if (!player.playing) { setPlaybackPhase('thinking'); resolveDrain?.() } },\n        onError:failPlayback,"
+      },
+      {
+        "from": "            player.stop()\n            stage.interrupted",
+        "to": "            player.stop()\n            setPlaybackPhase('thinking')\n            stage.interrupted"
+      }
+    ],
+    "personasHunks": [
+      {
+        "from": "  assert.ok(ui.includes('data-voice-phase={voiceState.phase}'))",
+        "to": "  // The isolated training portrait follows actual PCM playback, never private turns.\n  assert.ok(ui.includes('data-voice-phase={trainingEntry?motionPhase:voiceState.phase}'))\n  assert.ok(ui.includes(\"const motionPhase=trainingEntry?(trainingView?.busy===true?(trainingView.playbackPhase==='speaking'?'speaking':'thinking'):'idle'):\"))"
+      },
+      {
+        "from": "  assert.ok(ui.includes('<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context=\"session\" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} />'))",
+        "to": "  assert.ok(ui.includes('<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context=\"session\" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={trainingEntry?null:emotionRelease} />'))"
+      }
+    ],
+    "trainingCleanupAssertion": {
+      "from": " assert.match(pilot,/if \\(current\\(\\)\\) \\{ publish\\(false\\); active.current = null \\}/)",
+      "to": " assert.match(pilot,/if \\(current\\(\\)\\) \\{\\s+if \\(!completedSuccessfully\\) setAllowance\\(null\\)\\s+publish\\(false\\); active.current = null\\s+\\}/)"
+    },
+    "reverseReconstructsBothCurrentBaselines": true
+  },
+  "verification": {
+    "portable": {
+      "runtime": "pure V8, actual module and test bodies with explicit mocked Node/DOM adapters; not native Node/browser/DB",
+      "parsedModules": 10,
+      "tests": 11,
+      "passed": 11,
+      "assertions": 117,
+      "results": [
+        {
+          "path": "tests/my-coach-training-portrait.test.mjs",
+          "name": "synthetic training mirrors actual scheduled output and drains to idle",
+          "status": "PASS",
+          "assertions": 7
+        },
+        {
+          "path": "tests/my-coach-training-portrait.test.mjs",
+          "name": "shared portrait uses only synthetic playback while training, never private reactions or captions",
+          "status": "PASS",
+          "assertions": 10
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+          "name": "daily display is account-bound, bounded and localized, while setup never consumes it",
+          "status": "PASS",
+          "assertions": 27
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+          "name": "active receipts only reduce a display estimate and later server snapshots replace that estimate",
+          "status": "PASS",
+          "assertions": 6
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+          "name": "actual started, clock and complete callbacks keep setup, 180-second preview and settled daily balance independent",
+          "status": "PASS",
+          "assertions": 12
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+          "name": "actual independent synthetic receipt can omit allowance without fabricating a daily balance",
+          "status": "PASS",
+          "assertions": 4
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+          "name": "actual error and incomplete closure clear balance rather than claiming a refund",
+          "status": "PASS",
+          "assertions": 8
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+          "name": "actual stop aborts a running attempt and discards late snapshots",
+          "status": "PASS",
+          "assertions": 5
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+          "name": "actual account-change cleanup cancels the old attempt and cannot publish old-owner allowance",
+          "status": "PASS",
+          "assertions": 9
+        },
+        {
+          "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+          "name": "settled display is only published after a complete real receipt and uses the existing three-language presenter",
+          "status": "PASS",
+          "assertions": 8
+        },
+        {
+          "path": "tests/portable-6046-personas.test.mjs",
+          "name": "mobile My Coach hero displays a still/MP4 scene with no CSS lip or eye distortion",
+          "status": "PASS",
+          "assertions": 10
+        }
+      ],
+      "unclosedMockTimers": 0,
+      "modulePaths": [
+        "tests/my-coach-training-portrait.test.mjs",
+        "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
+        "lib/coaching/coach-acquaintance.mjs",
+        "lib/coaching/course-catalog.mjs",
+        "lib/coaching/public-persona-ids.mjs",
+        "lib/coaching/acquaintance-v5-scenario.mjs",
+        "lib/coaching/coach-scenario-contract.mjs",
+        "lib/coaching/gemini-live-provider.mjs",
+        "lib/coaching/coaching-allowance-presentation.mjs",
+        "tests/portable-6046-personas.test.mjs"
+      ],
+      "sha256Vectors": 2,
+      "adapterVectors": {
+        "sha256": 2,
+        "hmacSha256": 1,
+        "base64": 1
+      }
+    },
+    "mutants": [
+      {
+        "name": "duplicate PCM phase republishes",
+        "caught": true,
+        "failures": [
+          {
+            "name": "synthetic training mirrors actual scheduled output and drains to idle",
+            "error": "Error: deepEqual: [true,true,true] != [true,true]"
+          }
+        ]
+      },
+      {
+        "name": "setup daily estimate decreases without active receipt",
+        "caught": true,
+        "failures": [
+          {
+            "name": "daily display is account-bound, bounded and localized, while setup never consumes it",
+            "error": "Error: equal: 44:01 != 45:00"
+          },
+          {
+            "name": "active receipts only reduce a display estimate and later server snapshots replace that estimate",
+            "error": "Error: equal: 0:00 != 1:57"
+          },
+          {
+            "name": "actual started, clock and complete callbacks keep setup, 180-second preview and settled daily balance independent",
+            "error": "Error: equal: error != done"
+          }
+        ]
+      }
+    ],
+    "exactDependencyReads": [
+      {
+        "status": "fulfilled",
+        "value": {
+          "path": "components/my-coach-live-dialogue.module.css",
+          "sha": "6b7411de132d287a17d62b9f86e4501aa1eb03df",
+          "same": true
+        }
+      },
+      {
+        "status": "fulfilled",
+        "value": {
+          "path": "components/my-coach-motion-media.jsx",
+          "sha": "a8a14e99c2fbbafcc70f0d612ec2474af9dd148c",
+          "same": true
+        }
+      },
+      {
+        "status": "fulfilled",
+        "value": {
+          "path": "lib/coaching/coach-acquaintance.mjs",
+          "sha": "dedd737f2a4e9a6196935751e8d2b18fcbaa52b7",
+          "same": true
+        }
+      },
+      {
+        "status": "fulfilled",
+        "value": {
+          "path": "lib/coaching/course-catalog.mjs",
+          "sha": "68969fccb050bb354a849a19c23035816def7e21",
+          "same": true
+        }
+      },
+      {
+        "status": "fulfilled",
+        "value": {
+          "path": "lib/coaching/public-persona-ids.mjs",
+          "sha": "82a73012d924afdd7439e00f18540f64e52cdf19",
+          "same": true
+        }
+      },
+      {
+        "status": "fulfilled",
+        "value": {
+          "path": "lib/coaching/acquaintance-v5-scenario.mjs",
+          "sha": "b6d893d1a2d7eae96f7bc38d2e18abc43e049ca5",
+          "same": true
+        }
+      },
+      {
+        "status": "fulfilled",
+        "value": {
+          "path": "lib/coaching/coach-scenario-contract.mjs",
+          "sha": "e7e4b029c7bbba09e38e1c1e2a4cd76c42759603",
+          "same": true
+        }
+      },
+      {
+        "status": "fulfilled",
+        "value": {
+          "path": "lib/coaching/gemini-live-provider.mjs",
+          "sha": "34fbfcc475323876338d7904c4cbcf04c8401036",
+          "same": true
+        }
+      }
+    ],
+    "nativeNode": "not run: execution environment unavailable",
+    "browser": "not run",
+    "production": "not tested by this source reconciliation"
+  },
+  "limits": [
+    "Only the three manifest paths are intended for the Programs sole-writer composition.",
+    "Validation host dd3b is a separately provided immutable Programs blob, not part of this commit.",
+    "No source ref, PR state, provider, deployment, flag, or database change.",
+    "Existing daily-account allowance stays server authoritative and owner scoped."
+  ]
+}

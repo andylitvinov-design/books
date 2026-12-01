@@ -1,10 +1,10 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
-  "createdAt": "2026-12-01T16:08:00Z",
+  "createdAt": "2026-12-01 16:16:09 UTC",
   "status": "SOURCE_COMPLETE_MANDATORY_NATIVE_RETEST_REQUIRED_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
   "frozenRemoteHead": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
-  "protectedBase": "6abfc950b940fb8d3e836cbb2b6372a4b4fb8972",
+  "protectedBase": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
   "authority": {
     "issue": "https://github.com/andylitvinov-design/books/issues/5708",
     "updatedAt": "2026-12-01T14:18:51Z",
@@ -61,7 +61,7 @@
     },
     {
       "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
-      "sha": "caddd6d8b9679c03b529c3a5caa7b41d4e05e0e4",
+      "sha": "5324486908488fbb4882ae976ffd1d3d95be9da6",
       "mode": "100644",
       "type": "blob"
     },
@@ -103,7 +103,7 @@
     },
     {
       "path": "components/my-coach-live-dialogue.jsx",
-      "sha": "fce553c58a5374370c8c1ace0b68e2419419621e",
+      "sha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
       "mode": "100644",
       "type": "blob"
     },
@@ -170,6 +170,12 @@
     {
       "path": "docs/coaching/qa/20261201-free-only-test-repair/pilot-daily-allowance-ui.json",
       "sha": "4983e8ab6d294a4c552af436a173ecbfa8d65e30",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-free-only-test-repair/protected-training-portrait-reconciliation.json",
+      "sha": "61bdae01de84cbf6534d278457ed1ecbeb034351",
       "mode": "100644",
       "type": "blob"
     },
@@ -619,7 +625,7 @@
     },
     {
       "path": "tests/coaching-gemini-live-release.test.mjs",
-      "sha": "e6e77cf975a82be6dacc3a57b99703ebc1ff5721",
+      "sha": "5d3c3d50e97147c3056f3266f2688f3fb71bd746",
       "mode": "100644",
       "type": "blob"
     },
@@ -721,7 +727,7 @@
     },
     {
       "path": "tests/my-coach-gemini-live-failures.test.mjs",
-      "sha": "74dfce33bb05d4808d1ba631f9f040ded8e31bfb",
+      "sha": "4831dd979e22560ceb8ff5b755a3d5d3718422f2",
       "mode": "100644",
       "type": "blob"
     },
@@ -739,13 +745,19 @@
     },
     {
       "path": "tests/my-coach-personas.test.mjs",
-      "sha": "aee369114ab3d01817ffe24cd0f8a7a0cf08ac0a",
+      "sha": "c97a60902445ad4f1a5b64fef57938109b7d9167",
       "mode": "100644",
       "type": "blob"
     },
     {
       "path": "tests/my-coach-private-draft-resume.test.mjs",
       "sha": "91613c014da486d6c9f8ba91932dc6758e091fe7",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-training-portrait.test.mjs",
+      "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f",
       "mode": "100644",
       "type": "blob"
     },
@@ -775,19 +787,30 @@
     }
   ],
   "protectedPreservation": {
-    "protectedCommit": "6abfc950b940fb8d3e836cbb2b6372a4b4fb8972",
-    "protectedTree": "edb8a26715740fc5fbc258d64dc1e12bdcf59167",
-    "delta": 32,
+    "protectedCommit": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+    "protectedTree": "f4089c2cd1b9b78976d696f7f5f6c6eed9663201",
+    "delta": 36,
     "equal": 28,
     "composed": [
       {
-        "path": "components/my-coach-live-dialogue.jsx",
+        "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
         "protected": {
-          "sha": "fa2ba013c8780a3bde279de650d5b0b09c6c4761",
+          "sha": "9d6959816be7094c184712c65b4e658a29c733bf",
           "mode": "100644"
         },
         "candidate": {
-          "sha": "fce553c58a5374370c8c1ace0b68e2419419621e",
+          "sha": "5324486908488fbb4882ae976ffd1d3d95be9da6",
+          "mode": "100644"
+        }
+      },
+      {
+        "path": "components/my-coach-live-dialogue.jsx",
+        "protected": {
+          "sha": "fd0bce242b6bd35bb8c23213887325b0c2ccce16",
+          "mode": "100644"
+        },
+        "candidate": {
+          "sha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
           "mode": "100644"
         }
       },
@@ -821,6 +844,39 @@
         },
         "candidate": {
           "sha": "9f8230029d44b8e9ea6c0390d7163afd3c75c2b5",
+          "mode": "100644"
+        }
+      },
+      {
+        "path": "tests/my-coach-gemini-live-failures.test.mjs",
+        "protected": {
+          "sha": "9a83a24e511c82ffda250252dcc4cc0a0aab464b",
+          "mode": "100644"
+        },
+        "candidate": {
+          "sha": "4831dd979e22560ceb8ff5b755a3d5d3718422f2",
+          "mode": "100644"
+        }
+      },
+      {
+        "path": "tests/my-coach-personas.test.mjs",
+        "protected": {
+          "sha": "a9aedba7c23e00d46dab54a33fbd63de7e52eedf",
+          "mode": "100644"
+        },
+        "candidate": {
+          "sha": "c97a60902445ad4f1a5b64fef57938109b7d9167",
+          "mode": "100644"
+        }
+      },
+      {
+        "path": "tests/my-coach-training-portrait.test.mjs",
+        "protected": {
+          "sha": "dada70bd6c4d4589023192160120595f48abeb65",
+          "mode": "100644"
+        },
+        "candidate": {
+          "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f",
           "mode": "100644"
         }
       }
@@ -1134,8 +1190,8 @@
   ],
   "verification": {
     "finalSourceParsing": {
-      "kind": "V8 Babel full-source parsing; not native Node or TypeScript typecheck",
-      "count": 115,
+      "kind": "V8 Babel full-source parsing; not native Node or full TypeScript typecheck",
+      "count": 116,
       "failures": []
     },
     "finalNative": "NOT_EXECUTED: execution environment unavailable; mandatory ordinary CI required",
@@ -1190,7 +1246,7 @@
         "nativeStoredFunction": "PENDING: existing mandatory isolated PostgreSQL fixture expanded, earlier EXIT1 remains failed evidence"
       },
       "ownerS00": {
-        "host": "fce553c58a5374370c8c1ace0b68e2419419621e",
+        "host": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
         "browserHelper": "79c7b2452dc6d814446c19c52b022e1d57783027",
         "change": "Current owner/context readiness disables S00 confirmation; rejected current selection becomes existing localized retry, stale cleared/replaced state is never revived. Trusted synchronous admitted ACK remains intact.",
         "portable": {
@@ -1227,7 +1283,21 @@
           "native": "PENDING",
           "source": "actual complete added and changed callbacks; explicit fs/URL/vm adapters"
         },
-        "browser": "53 assertions preserve owner, Clarity registry/same-document/rail, route identity and no-provider checks; unavailable voice then explicit text S00. Native browser pending; not a claimed attribution of prior failure."
+        "browser": "53 assertions preserve owner, Clarity registry/same-document/rail, route identity and no-provider checks; unavailable voice then explicit text S00. Native browser pending; not a claimed attribution of prior failure.",
+        "revalidatedAfterProtected": {
+          "host": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
+          "results": [
+            {
+              "name": "readiness current-proof boundaries",
+              "assertions": 43
+            },
+            {
+              "name": "14 synchronous trusted-ACK vectors",
+              "assertions": 50
+            }
+          ],
+          "native": "PENDING"
+        }
       }
     },
     "portable": {
@@ -1249,7 +1319,9 @@
         "cases": 8,
         "assertions": 90,
         "sourceReceipt": "4983e8ab6d294a4c552af436a173ecbfa8d65e30",
-        "note": "after receipt only three localized quota labels were made explicitly Gemini Live Free"
+        "note": "after receipt only three localized quota labels were made explicitly Gemini Live Free",
+        "latestSource": "5324486908488fbb4882ae976ffd1d3d95be9da6",
+        "afterProtectedReceipt": "61bdae01de84cbf6534d278457ed1ecbeb034351"
       },
       "clarity": {
         "cases": 21,
@@ -1280,6 +1352,35 @@
         "sourceOnly": true,
         "native": "PENDING",
         "independentReview": "Memory read all5runtime sources and verified their Git byte hashes; no blocking source defect found."
+      },
+      "protectedTraining": {
+        "protected": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+        "mergeReason": "Actual protected overlap after dfea was fully prepared, before any branch update. Preserve scheduled PCM portrait state and owner-ready metadata recovery alongside Programs daily display/privacy.",
+        "sourceHandoff": "dc37fbec7a43944970ae9cfefc1058e634f5da22",
+        "receipt": "61bdae01de84cbf6534d278457ed1ecbeb034351",
+        "host": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
+        "pilotUi": "5324486908488fbb4882ae976ffd1d3d95be9da6",
+        "sourceMerge": {
+          "protectedPaths": 5,
+          "hostHunks": 7,
+          "contextOnlyConflicts": 2,
+          "reverseHunks": "PASS; all prior Programs bytes retained"
+        },
+        "capabilityCallback": {
+          "cases": 1,
+          "assertions": 14,
+          "actualBody": true,
+          "syntax": 2,
+          "native": "PENDING"
+        },
+        "uiPortraitAndPersonas": {
+          "actualCallbacks": 11,
+          "assertions": 117,
+          "mutantsCaught": 2,
+          "sourceOnly": true
+        },
+        "policy": "No speech loop/dynamic TTS/private provider restored; Basic capability fallback still selects working text only. Training excludes private microphone/emotion/history/caption input.",
+        "native": "PENDING"
       }
     },
     "canonicalPgWiring": {
@@ -1293,10 +1394,10 @@
     },
     "mandatoryAggregate": {
       "path": "tests/coaching-gemini-live-release.test.mjs",
-      "sha": "e6e77cf975a82be6dacc3a57b99703ebc1ff5721",
-      "directImports": 38,
-      "completeStaticTestClosure": 45,
-      "edges": 44,
+      "sha": "5d3c3d50e97147c3056f3266f2688f3fb71bd746",
+      "directImports": 39,
+      "completeStaticTestClosure": 46,
+      "edges": 45,
       "duplicateSuiteImports": 0,
       "status": "Actual AST static import closure read and Git hash verified; not a native test run"
     }
@@ -1331,7 +1432,8 @@
       "success": 34,
       "failure": 3,
       "skipped": 5,
-      "pending": 0
+      "pending": 0,
+      "verifiedAt": "2026-12-01 16:09:32 UTC"
     },
     "environment": "Execution runtime unavailable; no final native commands or provider actions executed."
   },
@@ -1339,8 +1441,8 @@
   "publicationPlan": {
     "existingPr": 6026,
     "oneNonForcedCasFrom": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
-    "sourceAncestor": "dc9558f46ac47d2508a3f08abf74a01d392991bc",
-    "protectedBase": "6abfc950b940fb8d3e836cbb2b6372a4b4fb8972",
+    "sourceAncestor": "dfea3ddf52680a16393e9eb58e8cca1755dfd2a5",
+    "protectedBase": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
     "noWorkflowDispatch": true,
     "coordinationHold": true,
     "rootReadbackRequired": true
@@ -1368,6 +1470,10 @@
     "sameQuota": "8cd6c91355d33ca023b1b3fe47021c5e7e5977d8",
     "excluded": "Text/private/paid transport and public fixed editorial audio do not use2700. Privacy export remains owner-scoped read-only. Legacy unverified token is refused before body/rate/provider.",
     "activation": "Existing explicit environment opt-in only, server proof and owner SQL required. No production flag value inferred from truncated environment metadata; no flag changed.",
-    "limitation": "Code/source coverage only; mandatory native and production acceptance still required."
-  }
+    "limitation": "Code/source coverage only; mandatory native and production acceptance still required.",
+    "miniBoundedReceipt": "9a7f397918dbcb1a19f3dd5323ffd3b4d660a93c",
+    "previousCompleteCompositeReceipt": "5ac2f6e945954f0bc48756c5f5213d60a58b0e56",
+    "protectedDelta": "dea9 changes host/pilot UI/tests only, no additional server transport or imports; final exact composite path/SHA readback remains recorded separately."
+  },
+  "previousCompositeCheckpoint": "dfea3ddf52680a16393e9eb58e8cca1755dfd2a5"
 }
