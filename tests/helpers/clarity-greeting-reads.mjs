@@ -1,3 +1,4 @@
+import {readTrustedFreeCoachingAllowance} from '../../lib/app/coaching-free-day-quota.js'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
@@ -115,6 +116,22 @@ export async function verifyClarityGreetingReads(t,config,owner,other){
     const draftPage=await listCoachDrafts(config,owner,scope)
     assert.deepEqual(draftPage.boundStart,{courseRunId:run.id,day:2,protocolId:run.protocolIds[1]})
     assert.deepEqual(draftPage.drafts,[])
+    const leaseId=randomUUID()
+    await assert.rejects(()=>reserveClarityRunCredential(config,owner,{runId:run.id,day:2,protocolId:run.protocolIds[1]}),{code:'CLARITY_RUN_UNAVAILABLE'})
+    await migration('20261130161515_hh_coaching_shared_free_allowance.sql')
+    assert.deepEqual((await listCoachDrafts(config,owner,scope)).boundStart,draftPage.boundStart)
+    const allowance=await readTrustedFreeCoachingAllowance(config,owner)
+    assert.equal(allowance.remainingSeconds,2700)
+    await db.query(`insert into app_private.coaching_free_allowance_leases
+      (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
+      values ($1,$2,$3,(now() at time zone $4)::date,now(),now()+interval '45 minutes',2700,2700)`,[owner.id,leaseId,run.protocolIds[1],allowance.timezone])
+    try{
+      assert.equal((await readTrustedFreeCoachingAllowance(config,owner)).remainingSeconds,0)
+      const exhausted=await listCoachDrafts(config,owner,scope)
+      assert.equal(exhausted.boundStart,undefined)
+      assert.deepEqual(exhausted.drafts,[])
+      assert.deepEqual(await get('?id='+run.id),exact)
+    }finally{await db.query('delete from app_private.coaching_free_allowance_leases where account_id=$1 and operation_id=$2',[owner.id,leaseId])}
     await assert.rejects(()=>listCoachDrafts(config,other,scope),{status:404})
     assert.doesNotMatch(JSON.stringify(listed.body),/Synthetic private conversation|segments|consentTurnId|ciphertext/)
     assert.deepEqual((await get('',otherCookie,other.id)).body,empty.body)
