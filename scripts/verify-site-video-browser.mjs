@@ -173,12 +173,75 @@ try {
     await expect(block.locator('iframe')).toHaveAttribute('src', new RegExp(`^https://www\\.youtube-nocookie\\.com/embed/${youtubeId}\\?`), { timeout: 10000 })
     await expect(block.locator('iframe')).toHaveAttribute('data-video-playback', 'youtube')
   }
-  for (const locale of ['en', 'ru', 'es']) {
-    const entry = locale === 'en' ? '/' : '/' + locale
-    await navigate(entry + '?full=1')
-    await verifyMyCoachEntry(page, expect, origin + '/' + locale + '/my-coach?full=1', locale)
+  let russianPresentationVerified = false
+  let coachHomeVerified = 0
+  for (const home of ['/?full=1', '/ru?full=1', '/es?full=1']) {
+    await navigate(home)
+    const locale = home.startsWith('/ru') ? 'ru' : home.startsWith('/es') ? 'es' : 'en'
+    const canonical = '/' + locale + '/my-coach'
+    if (!live || new URL(page.url()).pathname === canonical) {
+      // Candidate and updated production must expose the actual catalog, never the retired video/composer.
+      await verifyMyCoachEntry(page, expect, origin + canonical + '?full=1', locale)
+      await expect(page).toHaveURL(url => url.pathname === canonical)
+      const catalog = page.locator('[data-my-coach-catalog]')
+      await expect(catalog).toHaveCount(1)
+      await expect(catalog).toHaveAttribute('lang', locale)
+      await expect(catalog.locator('[data-my-coach-hero]')).toBeVisible()
+      await expect(page.locator('[data-video-slot="home-intro"], [data-video-slot="home-presentation"], [data-home-dialogue-entry], [data-home-intent-form]')).toHaveCount(0)
+      await expect(page.locator('[data-unified-dock-item="coach"]')).toHaveAttribute('aria-current', 'page')
+      coachHomeVerified++
+      continue
+    }
+    // The withdrawn 2026-10-01 intro remains retired; this is a different
+    // owner-approved 2026-10-30 presentation, not an old HeyGen fallback.
+    await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
+    const presentation = page.locator('[data-video-slot="home-presentation"]')
+    if (home.startsWith('/ru')) {
+      // A production-domain check may run before this PR is deployed.
+      // Local/preview builds MUST show the approved RU presentation.
+      if (!live || await presentation.count()) {
+        await expect(presentation).toHaveCount(1)
+        await expect(presentation).toHaveAttribute('data-video-locale', 'ru')
+        await expect(presentation.locator('iframe')).toHaveCount(0)
+        // This secondary player is below the initial Home fold. A DEV
+        // DOMContentLoaded response may precede React hydration, leaving
+        // its intentionally inert SSR Play button disabled. Simulate the
+        // real visitor scrolling into view and prove hydration rather than
+        // pressing an unbound control or waiving the playback assertion.
+        await presentation.scrollIntoViewIfNeeded()
+        if (!live) await page.waitForLoadState('load', { timeout: 60000 })
+        await expect.poll(
+          () => page.evaluate(() => history.pushState.toString().includes('__NA')),
+          { timeout: 30000, message: 'RU presentation requires a hydrated Next router' },
+        ).toBe(true)
+        const play = presentation.locator('button.site-video-play')
+        await expect(play).toHaveAttribute('aria-busy', 'false', { timeout: 30000 })
+        await expect(play).toBeEnabled()
+        await play.click()
+        await expect(presentation.locator('iframe')).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/G0Db6yOCMto\?/, { timeout: 10000 })
+        russianPresentationVerified = true
+      }
+    } else if (await presentation.count()) {
+      // English is visible only if a separately approved English YouTube
+      // presentation exists; never reuse the Russian publication.
+      await expect(presentation).toHaveAttribute('data-video-locale', 'en')
+      await expect(presentation.locator('iframe')).toHaveCount(0)
+    }
+    await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1)
+    await expect(page.locator('[data-home-intent-form]')).toHaveCount(1)
+    // Testimonial galleries now load only when the visitor explicitly expands
+    // the lower catalogue, never before Ali's main composer is interactive.
   }
-  pass(`${live ? 'Production' : 'Local'}: canonical My Coach entry, selected poster and deferred media in all locales`)
+  pass(`${live ? 'Production' : 'Local'}: withdrawn intros hidden; EN publication gate checked`)
+  if (coachHomeVerified === 3) {
+    pass(`${live ? 'Production' : 'Local'}: EN/RU/ES aliases open My Coach; retired Home video and composer absent`)
+  } else if (russianPresentationVerified) {
+    pass(`${live ? 'Production' : 'Local'}: approved RU presentation click-to-iframe verified`)
+  } else {
+    const skipped = 'SKIPPED: production RU presentation slot absent; click-to-iframe not verified'
+    skippedResults.push(skipped)
+    console.log(skipped)
+  }
 
   // Regressions reported by the owner: the Services videos were buried inside
   // Approved 10x3 Services catalogue: the legacy intro and video gallery remain
@@ -186,9 +249,11 @@ try {
   // First-screen Videos is a three-offer shelf, not a duplicate page or hidden checkout.
   if (!live) {
     for (const locale of ['en', 'ru']) {
+      // The real Support entry is programs-only; the legacy video catalogue
+      // remains reachable by its existing explicit compatibility URL.
       await navigate('/' + locale + '/services')
-      await expect(page.locator('[data-support-programs-only]')).toHaveCount(1)
-      await expect(page.locator('[data-services-unified-panel="about"]')).toHaveCount(0)
+      await expect(page.locator('main[data-support-programs-only]')).toBeVisible()
+      await expect(page.locator('[data-services-unified-panel]')).toHaveCount(0)
       await navigate('/' + locale + '/services?assist=quiz')
       await expect.poll(
         () => page.evaluate(() => history.pushState.toString().includes("__NA")),

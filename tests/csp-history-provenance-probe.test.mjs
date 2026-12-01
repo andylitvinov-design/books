@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { assertHistoryProvenanceEvidence } from '../scripts/csp-history-provenance-probe.mjs';
-const entry = (key, document = 'original', hash = '', pathname = '/en/about') => ({ key, document, hash, pathname, owned: true });
+const entry = (key, document = 'original', hash = '', pathname = '/en/services') => ({ key, document, hash, pathname, owned: true });
 function evidence() {
-  return { home: entry('home', 'original', '', '/'), about: entry('about'),
+  return { home: entry('home', 'original', '', '/en/about'), about: entry('about'),
     repeated: [entry('home'), entry('about'), entry('home'), entry('about')],
     hashes: [entry('hash', 'original', '#hh-provenance-hash'), entry('about'), entry('hash', 'original', '#hh-provenance-hash')],
-    reloadedHome: entry('home', 'fresh-home', '', '/'), foreignAbout: entry('about', 'fresh-about', '', '/en/services'),
+    reloadedHome: entry('home', 'fresh-home', '', '/en/about'), foreignAbout: entry('about', 'fresh-about'),
     events: [{ type: 'popstate', document: 'fresh-home', owned: false, key: 'about', url: 'https://example.test/en/services' }], errors: [] };
 }
 test('native owned and foreign history evidence establishes strict acceptance', () => {
@@ -42,19 +42,26 @@ test('persisted pageshow can establish foreign restore when its document and ent
 });
 
 
-test('CSP browser audit identifies the canonical server-rendered My Coach page and its real hero',()=>{
-  const page = readFileSync(new URL('../app/[locale]/my-coach/page.jsx',import.meta.url),'utf8');
+test('CSP browser audit identifies the actual My Coach home and keeps visible hero and navigation assertions',()=>{
   const catalog = readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8');
+  const helper = readFileSync(new URL('../scripts/verify-my-coach-home-entry.mjs',import.meta.url),'utf8');
   const audit = readFileSync(new URL('../scripts/verify-release-reaudit.mjs',import.meta.url),'utf8');
   const history = readFileSync(new URL('../scripts/csp-history-provenance-probe.mjs',import.meta.url),'utf8');
-  assert.match(page,/data-my-coach-page/);
-  assert.match(catalog,/data-my-coach-catalog/);
-  assert.match(catalog,/<h1 id="my-coach-heading">My Coach<\/h1>/);
-  assert.match(catalog,/data-my-coach-hero=\{selected.id\}/);
-  for (const source of [audit,history]) {
-    assert.ok(source.includes('[data-my-coach-catalog]'), 'SSR selector must identify the real My Coach root');
-    assert.match(source,/my-coach-heading/);
-    assert.match(source,/data-my-coach-hero/);
-    assert.doesNotMatch(source,/dialogue-first-v1|data-home-dialogue-entry|approved-v2/);
+  assert.match(catalog,/<main[^>]*data-my-coach-catalog/);
+  for (const marker of ['data-my-coach-hero', 'data-my-coach-rail', 'my-coach-heading']) {
+    assert.ok(catalog.includes(marker), 'Real catalog must retain ' + marker);
+    assert.ok(helper.includes(marker), 'Browser helper must verify ' + marker);
   }
+  for (const check of ["page.locator('main[data-my-coach-catalog]')", "page.waitForURL(url=>url.pathname===target", "await root.count(),1", "await root.getAttribute('lang'),locale", "waitFor({state:'visible'", "data-my-coach-program-details", "data-home-dialogue-entry", "document.documentElement.scrollWidth<=innerWidth+1"]) {
+    assert.ok(helper.includes(check), 'Home acceptance must retain ' + check);
+  }
+  for (const source of [audit,history]) {
+    assert.ok(source.includes("import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs'"));
+    assert.match(source,/await verifyMyCoachHome\(/);
+    assert.doesNotMatch(source,/main\[data-home-design=|approved-v2/);
+  }
+  assert.ok(history.includes("await ready('/en/about'); result.home = await snapshot()"));
+  assert.ok(history.includes("href: '/en/services', trusted: true"));
+  assert.ok(history.includes("await aboutLink.click()"));
+  assert.ok(history.includes("assertHistoryProvenanceEvidence(result)"));
 });

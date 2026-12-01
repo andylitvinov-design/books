@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLaunchNeighbor,courseLaunchPresentation} from '../lib/coach-course-launch.mjs'
-import {projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
+import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
-test('one localized template for all four courses; only existing free course is launchable',()=>{
+test('legacy program links remain available and business resolves to the eight-session goal course',()=>{
  for(const lang of ['en','ru','es'])for(const [program,count] of [['clarity',3],['business',8],['love',8],['health',8]]){
   const data=getCoachCourseLaunch(lang,program)
   assert.equal(data.course.count,count);assert.equal(data.course.rows.length,count)
@@ -14,7 +14,7 @@ test('one localized template for all four courses; only existing free course is 
   assert.ok(data.copy.meet&&data.copy.details&&data.intro)
   assert.deepEqual(JSON.parse(JSON.stringify(data)),data)
   const path=coachCourseLaunchHref(lang,program)
-  assert.equal(path,'/'+lang+'/my-coach/programs/'+program)
+  assert.equal(path,'/'+lang+'/my-coach/programs/'+(program==='business'?'goal':program))
   assert.equal(isUnifiedMobileDockAppPath(path),true);assert.equal(unifiedMobileDockActive(path),'coach')
   assert.equal(coachCourseLaunchHref(lang,program,'genie'),path+'?coach=genie')
  }
@@ -45,12 +45,13 @@ test('course entry, selector, details below rail and private Daybook handoff are
  assert.ok(landing.includes("'/my-coach/programs'"))
  assert.match(landing,/data-my-coach-program-details/)
  assert.doesNotMatch(landing,/data-my-coach-free-course/)
- assert.match(comparison,/coachCourseLaunchHref\(lang,p\.id\)/)
+ assert.match(comparison,/coachCourseLaunchHref\(lang,p\.id,coach\)/)
  assert.match(page,/normalizeLaunchCoach\(query\?\.coach\)/)
  assert.match(view,/data-my-coach-hero=\{selected\.id\}/)
  assert.match(view,/data-course-coach-choice=\{id\}/)
  assert.match(view,/course\.available&&course\.id==='clarity'/)
- assert.match(view,/<Link href=\{coachSessionHref\(lang,selected\.id\)\+'&greetingProgram='\+encodeURIComponent\(course\.id\)\}/)
+ assert.match(view,/coachCourseEntryHref\(lang,course.id,selected.id\)/)
+ assert.match(view,/<Link href=\{startHref\} data-course-greeting-start/)
  assert.match(view,/data-course-greeting-start data-course-selected-coach=\{selected\.id\}/)
  assert.doesNotMatch(view,/<ClarityStartLink/)
  const greeting=read('components/my-coach-greeting-gate.jsx')
@@ -119,14 +120,14 @@ test('My Daybook is a plain localized peer navigation link to the protected free
 test('greeting course metadata is real and course selection wraps without changing coach',()=>{
  for(const lang of ['en','ru','es']){
   const p=courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'clarity').course)
-  assert.equal(p.bonus,'+ Bonus: 18 Practices in Daybook.')
+  assert.equal(p.bonus,({en:'18 Daybook practices',ru:'Практик в дневнике: 18',es:'18 prácticas en el diario'})[lang])
   assert.match(p.duration,/3.*20/)
   assert.equal(courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'business').course).bonus,null)
  }
- assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Ясность в своих желаниях')
- assert.equal(courseLaunchNeighbor('clarity',-1),'health')
- assert.equal(courseLaunchNeighbor('clarity',1),'business')
- assert.equal(courseLaunchNeighbor('health',1),'clarity')
+ assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Ясность цели')
+ assert.equal(courseLaunchNeighbor('clarity',-1),'acquaintance')
+ assert.equal(courseLaunchNeighbor('clarity',1),'goal')
+ assert.equal(courseLaunchNeighbor('self-discovery',1),'acquaintance')
 })
 
 test('old personal review ribbon is excluded from program launch and greeting routes in all locales',()=>{
@@ -154,7 +155,7 @@ test('exact course-run CTA restores only its verified matching saved session',()
  const gate=read('components/my-coach-greeting-gate.jsx')
  assert.doesNotMatch(gate,/window\.confirm/)
  assert.match(gate,/onResumeSession\(entry.item\)/)
- assert.ok(gate.indexOf('if(courseRunId&&!entry.boundStart)return',gate.indexOf('function chooseSession'))<gate.indexOf('onStart?.(id,options)'))
+ assert.ok(gate.indexOf('if(courseRunId&&!entry.boundStart)return',gate.indexOf('function chooseSession'))<gate.indexOf('onStart?.({kind,courseSessionId:id'))
 })
 test('saved session entry never restarts on unknown, partial or ambiguous history',()=>{
  const item={id:'saved',courseSessionId:'intro',personaId:'genie',durationSeconds:420}
@@ -169,7 +170,7 @@ test('saved session entry never restarts on unknown, partial or ambiguous histor
  const gate=read('components/my-coach-greeting-gate.jsx')
  assert.doesNotMatch(gate,/window\.confirm/)
  assert.match(gate,/onResumeSession\(entry.item\)/)
- assert.ok(gate.indexOf("if(entry.kind!=='new')")<gate.indexOf('onStart?.(id,options)'))
+ assert.ok(gate.indexOf("if(entry.kind!=='new')")<gate.indexOf('onStart?.({kind,courseSessionId:id'))
 })
 
 
@@ -210,14 +211,14 @@ test('the introductory start never turns an unrelated draft into the selected co
  assert.equal(resolvePrimaryCoachEntry({...input,items:[mine],cursor:{before:'page'}}).kind,'choose')
  assert.equal(resolvePrimaryCoachEntry({...input,ready:false}).kind,'lookup')
  const gate=read('components/my-coach-greeting-gate.jsx')
- const action=gate.split('function choosePrimarySession(){')[1].split('function showTopics')[0]
- assert.match(action,/onResumeSession\(mainEntry.item\)/)
- assert.match(action,/if\(mainEntry.kind==='choose'\)\{\s*resumePanel/)
- assert.match(gate,/chooseSession\(sessionMenuTopic,undefined,sessionMenuEntry\)/)
- assert.match(gate,/freshIntroduction:sessionMenuTopic===INTRODUCTORY_COACH_SESSION_ID/)
+ const action=gate.split('function choosePrimarySession(startVoice=false){')[1].split('function showTopics')[0]
+ assert.match(action,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
+ assert.match(gate,/if\(entry.kind==='resume'&&onResumeSession\)\{void onResumeSession\(entry.item\);return\}/)
+ assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{\(\)=>choosePrimarySession\(\)\}/)
+ assert.match(gate,/freshIntroduction:id===INTRODUCTORY_COACH_SESSION_ID/)
  assert.match(gate,/options\?\.privateProfile\?\{kind:'new'\}/)
  assert.match(gate,/Start introductory session/)
- assert.match(gate,/freshIntroduction&&<CourseProgress/)
+ assert.match(gate,/displayProgress&&<CourseProgress progress=\{displayProgress\}/)
  assert.match(gate,/clarity-course\/runs/)
  assert.doesNotMatch(gate,/appFetch\('clarity-course\/clock'/)
 })
@@ -267,4 +268,27 @@ test('a missing course card cannot resume a bound draft by topic or substitute t
  const gate=read('components/my-coach-greeting-gate.jsx')
  assert.match(gate,/const deadline=window.setTimeout\(\(\)=>\{[^}]*request.abort\(\)/)
  assert.match(gate,/finally\{window.clearTimeout\(deadline\)\}/)
+})
+
+test('default Clarity resolves only from its authenticated run card and keeps explicit session kinds separate',()=>{
+ const noRuns=projectClarityCard({runs:[],hasMore:false})
+ const base={program:'clarity',accountSaving:true,lookup:{status:'ready',card:noRuns}}
+ const expected=(topic,entryKind='course')=>({kind:'session',topic,entryKind})
+ assert.deepEqual(coachGreetingIntent(base),expected('clarity_day_1'))
+ assert.deepEqual(coachGreetingIntent({...base,restoredTopic:'clarity_day_3'}),expected('clarity_day_1'))
+ const card={runId:'current-run',progress:{session:2,complete:false}}
+ const active={...base,lookup:{status:'ready',card}}
+ assert.deepEqual(coachGreetingIntent({...active,restoredTopic:'clarity_day_1'}),expected('clarity_day_2'))
+ assert.deepEqual(coachGreetingIntent({...active,restoredTopic:'goal_result'}),expected('clarity_day_2'))
+ assert.deepEqual(coachGreetingIntent({...base,clarityDay:2}),expected('clarity_day_2'))
+ assert.deepEqual(coachGreetingIntent({...active,clarityDay:3,courseRunId:'other-run'}),{kind:'lookup',status:'error'})
+ for(const status of ['loading','error','unavailable']){
+  assert.deepEqual(coachGreetingIntent({...base,lookup:{status,card:null}}),{kind:'lookup',status})
+ }
+ assert.deepEqual(coachGreetingIntent({...active,lookup:{status:'ready',card:{...card,progress:{session:3,complete:true}}}}),{kind:'completed',runId:'current-run'})
+ assert.deepEqual(coachGreetingIntent({...base,accountSaving:false}),{kind:'authorize',action:'clarity'})
+ assert.deepEqual(coachGreetingIntent({...base,program:'goal',goalTopic:{id:'goal_result'}}),expected('goal_result'))
+ assert.deepEqual(coachGreetingIntent({...base,restoredTopic:'introductory'}),expected('introductory','free-method'))
+ assert.equal(coachGreetingIntent({...base,program:'acquaintance'}).entryKind,'acquaintance')
+ assert.deepEqual(coachGreetingIntent({...base,program:'anti-stress'}),{kind:'program'})
 })

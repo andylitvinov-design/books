@@ -272,7 +272,10 @@ for (const engine of [chromium, webkit]) {
 
           // The independent talisman flow still opens an existing SKU and local
           // quotation dialog; a click is NOT a lead, charge or delivery.
-          await root.locator('[data-support-tool="talisman"]').click();
+          const talismanTool = root.locator('[data-support-tool="talisman"]');
+          await talismanTool.tap();
+          await root.locator('[data-support-tool="talisman"][aria-pressed="true"]')
+            .waitFor({ state: "visible" });
           const viewer = root.locator("[data-support-talisman-viewer]");
           await viewer.waitFor({ state: "visible" });
           assert.equal(await viewer.locator("[data-support-talisman-thumb]").count(), 3,
@@ -418,6 +421,8 @@ for (const engine of [chromium, webkit]) {
           assert.deepEqual(errors, [], label + " no JS exceptions");
           evidence.push({ locale, width, engine:engine.name(), firstId, fourVideos:true,
             highestNeed:"money=1", railAboveHero:true, noAutoplay:true, quoteNotSubmitted:true });
+        } catch (cause) {
+          throw new Error(label + " support recommendations case failed", { cause });
         } finally { await page.close(); }
       }
     }

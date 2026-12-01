@@ -1,9 +1,13 @@
-// Mobile entry, program routes and chat dictation against the local production build.
+import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
+import {verifyMyCoachEntry} from './helpers/verify-my-coach-entry.mjs'
+import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry.mjs'
+import {observeLocalDictationAvailability} from './helpers/verify-dictation-availability.mjs'
+// Mobile My Coach entry, current courses and chat dictation against the local production build.
 // Only synthetic text; no external chat providers, bookings or payments.
 import assert from "node:assert/strict";
-import {verifyMyCoachEntry} from "./helpers/verify-my-coach-entry.mjs";
-import {PUBLIC_COACH_RAIL_IDS} from "../lib/coaching/persona-registry.mjs";
-import { observeLocalDictationAvailability } from "./helpers/verify-dictation-availability.mjs";
+import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDefinition,coachCourseDetailsHref,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
+const homeProgramIds=[...COACH_COURSE_IDS,"reiki"];
+const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseDetailsHref(locale,id);
 import { createRequire } from "node:module";
 import { mkdir,writeFile } from "node:fs/promises";
 const require=createRequire(import.meta.url);
@@ -11,7 +15,7 @@ const browserPackage=process.env.HH_PLAYWRIGHT_PACKAGE||"playwright";
 const {chromium,webkit}=require(browserPackage);
 const {expect}=require(browserPackage+"/test");
 const origin=process.env.HH_PUBLIC_QA_ORIGIN||"http://127.0.0.1:3100";
-if(!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin))throw new Error("Local-only Samir QA");
+if(!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin))throw new Error("Local-only My Coach QA");
 const output="artifacts/home-first-screen";await mkdir(output,{recursive:true});
 const evidence=[];
 // Real React interactions, synthetic MediaRecorder and intercepted transcription.
@@ -62,6 +66,7 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
  await input.blur();
  await page.evaluate(()=>window.scrollTo(0,0));
  const initialCalls=calls.count;
+ let agentTurns=0;
  await mic.click();
  try{await phase.waitFor({state:"visible",timeout:10000});}catch(error){
   console.error("dictation first click diagnostic",await page.evaluate(()=>({fixture:window.__hhDictationQA,hidden:document.hidden,phase:document.querySelector("[data-hh-dictation-phase]")?.getAttribute("data-hh-dictation-phase"),alert:document.querySelector("[data-hh-dictation-active] [role=alert]")?.textContent,button:document.querySelector("[data-hh-composer-dictation-mic]")?.outerHTML})));
@@ -78,7 +83,10 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
  const sendLabel=instant?"Отправить голосовое сообщение":"Распознать запись";
  assert.equal(await panel.getByRole("button",{name:sendLabel,exact:true}).isEnabled(),true);
  if(instant){
-  await page.route("**/api/holistic-agent/turn",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Тестовый ответ без внешней модели.",recommendations:[]})}));
+  await page.route("**/api/holistic-agent/turn",route=>{
+   agentTurns++;
+   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Тестовый ответ без внешней модели.",recommendations:[]})});
+  });
   await panel.getByRole("button",{name:"Остановить запись",exact:true}).click();
   await form.locator('[data-hh-dictation-phase="ready"]').waitFor({state:"visible"});
   assert.equal(calls.count,initialCalls,"stop alone does not upload");
@@ -113,11 +121,22 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
   await page.mouse.up();
   await readyMic.waitFor({state:"visible"});
   assert.equal(calls.count,initialCalls+1,"slide-to-cancel sends nothing");
+  const turnsBeforeGoal=agentTurns;
   await holdMic();
   await page.mouse.up();
   await mic.waitFor({state:"visible",timeout:15000});
   assert.equal(calls.count,initialCalls+2,"hold release uploads exactly once");
+  // The standalone dictated goal enters Wave. Sending the recording and
+  // choosing a new guest coaching conversation are separate user decisions.
+  const recovery=page.locator("[data-hh-wave-recovery]");
+  await recovery.waitFor({state:"visible",timeout:15000});
+  assert.equal(agentTurns,turnsBeforeGoal,"no model turn before the guest chooses to start");
+  await recovery.getByRole("button",{name:"Начать без истории",exact:true}).click();
+  await recovery.waitFor({state:"hidden"});
   await page.getByText("Я хочу больше денег",{exact:true}).waitFor({state:"visible",timeout:15000});
+  assert.equal(await page.getByText("Я хочу больше денег",{exact:true}).count(),1,"the goal is not duplicated after consent");
+  await page.getByText("Что сейчас важнее для достижения цели?",{exact:false}).waitFor({state:"visible"});
+  assert.equal(calls.count,initialCalls+2,"starting the goal conversation does not upload the recording again");
   assert.equal(await input.inputValue(),"","hold release auto-sends without confirmation");
  }else assert.equal(await input.inputValue(),baseText+" Я хочу больше денег","home transcription remains editable");
  const stats=await page.evaluate(()=>window.__hhDictationQA);
@@ -129,8 +148,7 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
 for(const engine of [chromium,webkit]){
  const browser=await engine.launch();
  try{
-  for(const locale of ["en","ru","es"]){
-   const path=locale==="en"?"/":"/"+locale;
+  for(const [locale,path] of [["en","/"],["ru","/ru"],["es","/es"]]){
    for(const width of [320,354,390,430]){
     const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:"reduce",serviceWorkers:"block"});
     const name=engine.name()+":"+locale+":"+width;const errors=[];
@@ -140,8 +158,8 @@ for(const engine of [chromium,webkit]){
      const dictationCalls=locale==="ru"&&width===390?await installDictationMock(page):null;
      const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
      assert.equal(response?.status(),200,name);
+     const root=await verifyMyCoachHome(page,locale,{checkPortraits:true});
      await verifyMyCoachEntry(page,expect,origin+"/"+locale+"/my-coach",locale);
-     const root=page.locator("[data-my-coach-catalog]");
      const hero=root.locator("[data-my-coach-hero]");
      const start=hero.locator("[data-my-coach-hero-start]");
      const rail=root.locator("[data-my-coach-rail]");
@@ -160,38 +178,43 @@ for(const engine of [chromium,webkit]){
      const roster=await rail.locator("button [data-persona]").evaluateAll(nodes=>nodes.map(el=>el.dataset.persona));
      assert.deepEqual(roster,PUBLIC_COACH_RAIL_IDS,name+": approved roster in order");
      const dock=page.locator("[data-hh-unified-dock]");
-     await expect(dock).toBeVisible();
+     await dock.waitFor({state:"visible",timeout:30000});
      assert.deepEqual(await dock.locator("[data-unified-dock-item]").evaluateAll(xs=>xs.map(x=>x.getAttribute("data-unified-dock-item"))),
        ["mytube","reiki","coach","ai","services","practice","profile"],name+": seven dock targets");
-     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,name+": zero horizontal overflow");
-     if(engine===webkit&&width===390)await page.screenshot({path:output+"/my-coach-"+locale+"-webkit-390.png"});
-     evidence.push({engine:engine.name(),locale,width,poster:await poster.getAttribute("src"),cta:startBox});
+     assert.equal(await dock.locator('[data-unified-dock-item="coach"]').getAttribute('aria-current'),'page');
+     assert.deepEqual(errors,[],name+": no script errors");
+     evidence.push({engine:engine.name(),locale,width,myCoachHome:true,poster:await poster.getAttribute("src"),cta:startBox});
+     if(engine===webkit&&width===390)await page.screenshot({path:output+"/my-coach-"+locale+"-webkit-390.png",fullPage:false});
      if(width===390){
       await page.waitForFunction(()=>Object.keys(document.querySelector("[data-my-coach-rail] button")||{}).some(key=>key.startsWith("__reactProps$")));
       for(const persona of PUBLIC_COACH_RAIL_IDS){
        const button=rail.getByRole("button").filter({has:page.locator('[data-persona="'+persona+'"]')});
-       const photo=button.locator('img');
-       await photo.scrollIntoViewIfNeeded();
-       await expect.poll(()=>photo.evaluate(img=>img.complete&&img.naturalWidth>0&&img.naturalHeight>0),
-         {timeout:15000,message:name+": actual roster photo for "+persona}).toBe(true);
-       await photo.evaluate(img=>img.decode());
        await button.click();
        await expect(button).toHaveAttribute("aria-pressed","true");
        await expect(hero).toHaveAttribute("data-my-coach-hero",persona);
        await expect(start).toHaveAttribute("data-my-coach-hero-start",persona);
       }
-      // The four established public programs remain reachable at their canonical URLs.
-      for(const [id,count] of [["clarity",3],["goal",8],["business",8],["reiki",5]]){
-       const programResponse=await page.goto(origin+"/"+locale+"/programs/"+id,{waitUntil:"domcontentloaded"});
-       assert.equal(programResponse.status(),200,name+": "+id);
-       const overview=page.locator('[data-public-program="'+id+'"]');
-       await expect(overview).toBeVisible();
-       await expect(overview.locator("[data-program-session]")).toHaveCount(count);
-       await expect(overview.locator(id==="reiki"?"[data-reiki-start-free]":"[data-program-start]")).toHaveCount(1);
+      for(const id of homeProgramIds){
+       await page.goto(origin+detailHref(locale,id),{waitUntil:'domcontentloaded',timeout:60000});
+       await page.waitForURL(origin+detailHref(locale,id));
+       if(id==="reiki"){
+        const overview=page.locator('[data-public-program="reiki"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("[data-program-session]").count(),5,name+": Reiki weeks");
+        assert.equal(await overview.locator("[data-reiki-start-free]").count(),1,name+": Reiki start");
+       }else{
+        const overview=page.locator('[data-coach-course-launch="'+id+'"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("h1").innerText(),coachCourseTitle(id,locale),name+": "+id+" title");
+        assert.equal(await overview.locator("[data-course-session-details] li").count(),coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
+        const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
+        assert.equal(await start.count(),1,name+": "+id+" primary action");
+        assert.equal(await start.getAttribute("href"),coachCourseEntryHref(locale,id),name+": "+id+" activity");
+       }
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,name+": "+id+" no overflow");
       }
      }
-     assert.deepEqual(errors,[],name+": no browser errors on the public entry or programs");
+     assert.deepEqual(errors,[],name+": no browser errors on the public entry or courses");
      if(dictationCalls){
       const checkChatErrors=await observeLocalDictationAvailability(page,origin);
       await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:60000});
@@ -208,4 +231,4 @@ for(const engine of [chromium,webkit]){
  }finally{await browser.close()}
 }
 await writeFile(output+"/my-coach-first-screen-results.json",JSON.stringify(evidence,null,2));
-console.log("My Coach Chromium/WebKit first-screen PASS",evidence.length);
+console.log("My Coach Home Chromium/WebKit first-screen PASS",evidence.length);

@@ -9,14 +9,15 @@ import { ShamanicQuestion } from "@/components/shamanic-question";
 import shell from "@/components/shamanica-mobile.module.css";
 import styles from "@/components/shamanic-service.module.css";
 import { isShamanicServiceId, personalSubcategories, shelfCatalog, shamanicServiceHref } from "@/lib/shamanica-personal-catalog";
+import { shamanicLandingSlides } from "@/lib/shamanic-landing-slides";
 import { getShamanicServiceCopy } from "@/lib/shamanica-service-hints";
 import { shamanicaCategoryHref } from "@/lib/shamanica-recommendations.mjs";
 
 type Props = { params: Promise<{ locale: string; service: string }> };
 const labels = {
-  en: { back: "All Shamanic practices", options: "Explore this practice", all: "View all options" },
-  ru: { back: "Все практики Shamanic", options: "Практики этого направления", all: "Смотреть все варианты" },
-  es: { back: "Todas las prácticas de Shamanic", options: "Explora esta práctica", all: "Ver todas las opciones" },
+  en: { back: "All Shamanic practices", options: "Explore this practice", all: "View all options", library: "Browse the homeopathy library" },
+  ru: { back: "Все практики Shamanic", options: "Практики этого направления", all: "Смотреть все варианты", library: "Открыть библиотеку гомеопатии" },
+  es: { back: "Todas las prácticas de Shamanic", options: "Explora esta práctica", all: "Ver todas las opciones", library: "Explorar la biblioteca de homeopatía" },
 };
 
 async function resolvePage(params: Props["params"]) {
@@ -24,14 +25,17 @@ async function resolvePage(params: Props["params"]) {
   if (!isPublicLocale(locale) || !isShamanicServiceId(service)) notFound();
   const card = shelfCatalog.find(item => item.id === service);
   if (!card) notFound();
-  return { locale, service, card, copy: getShamanicServiceCopy(service, locale) };
+  const title = service === "remedies"
+    ? shamanicLandingSlides.find(slide => slide.shelf === service)?.copy[locale].title ?? card.title[locale]
+    : card.title[locale];
+  return { locale, service, card, title, copy: getShamanicServiceCopy(service, locale) };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale, service, card, copy } = await resolvePage(params);
+  const { locale, service, title, copy } = await resolvePage(params);
   return {
     metadataBase: metadataBaseFor(),
-    title: card.title[locale],
+    title,
     description: copy.description,
     alternates: {
       canonical: shamanicServiceHref(locale, service),
@@ -44,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ShamanicServicePage({ params }: Props) {
-  const { locale, service, card, copy } = await resolvePage(params);
+  const { locale, service, card, title, copy } = await resolvePage(params);
   const t = labels[locale];
   const allOptions = service === "mysteries"
     ? "/" + locale + "/academy/mysteries"
@@ -59,9 +63,12 @@ export default async function ShamanicServicePage({ params }: Props) {
           </Link>
           <header className={styles.intro}>
             <span className={styles.photo} aria-hidden="true" />
-            <h1>{card.title[locale]}</h1>
+            <h1>{title}</h1>
           </header>
           <p className={styles.description}>{copy.description}</p>
+          {service === "remedies" && <Link className={styles.all} href={`/${locale}/homeopathy`} prefetch={false}>
+            {t.library}<ArrowRight size={16} aria-hidden="true" />
+          </Link>}
           <ShamanicQuestion key={locale + "/" + service} locale={locale} service={service} examples={copy.examples} />
           <section className={styles.options} aria-labelledby="practice-list">
             <h2 id="practice-list">{t.options}</h2>

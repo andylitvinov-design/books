@@ -9,6 +9,7 @@ import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
+import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
 import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason} from '@/lib/coaching/gemini-live-free.mjs'
 import {coachSpeechReviewEnabled,coachOrdinarySpeechReviewEnabled} from '@/lib/coaching/coach-speech-review-config.mjs'
 import {geminiSpeechReviewEnabled} from '@/lib/coaching/gemini-speech-review-provider.mjs'
@@ -36,6 +37,7 @@ async function handle(request){
         gemini_tts_free:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_free')),
         gemini_tts_paid:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_paid')),
         gemini_live_free:Boolean(geminiFreeLiveConfig(process.env)),
+        clarity_live_ready:Boolean(clarityLiveRelayConfig()),
         gemini_live_reason:geminiFreeLiveUnavailableReason(process.env),
         speech_review_free:coachSpeechReviewEnabled(process.env),
         speech_review_ordinary:coachOrdinarySpeechReviewEnabled(process.env),

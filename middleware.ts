@@ -39,7 +39,7 @@ export async function middleware(request: NextRequest) {
     : request.nextUrl.pathname === "/" ? "en" : null
   if (rootLocale && ["GET", "HEAD"].includes(request.method)) {
     const requested = request.nextUrl.searchParams.get("lang")
-    const locale = request.nextUrl.pathname === "/" &&
+    const locale = ["/", "/en"].includes(request.nextUrl.pathname) &&
       (requested === "ru" || requested === "es") ? requested : rootLocale
     // Keep routing inside Next. An absolute rewrite can send TLS back to a
     // plaintext origin when a CDN terminates HTTPS in front of the server.
@@ -164,6 +164,7 @@ export async function middleware(request: NextRequest) {
   // The canonical unprefixed home always renders English; /ru renders Russian.
   // Legacy ?lang=ru links redirect at the page boundary, never emit mixed-language HTML.
   const pageLocale = pathname === '/' ? 'en' : (urlLocale ?? (['en', 'ru', 'es'].includes(queryLocale ?? '') ? queryLocale : preference) ?? 'en')
+  requestHeaders.set('x-hh-document-pathname', pathname)
   requestHeaders.set('x-public-page-locale', pathname === '/commander-connect.html' ? 'ru' : pageLocale)
   if (pathname === '/commander-connect.html') requestHeaders.set('x-standalone-commander', '1')
   const nonce = crypto.randomUUID().replaceAll('-', '')
@@ -358,6 +359,7 @@ export async function middleware(request: NextRequest) {
   const ownerAvatarPilotOrigin = ownerAvatarPilotPage ? (() => {
     let extra=''
     try{const u=new URL(process.env.HH_COACH_AVATAR_LIVEKIT_ORIGIN||'');if(u.protocol==='wss:'&&!u.username&&!u.password&&!u.port&&u.pathname==='/'&&!u.search&&!u.hash)extra=' '+u.origin+' https://'+u.host}catch{}
+    try{const storage=new URL(process.env.HH_APP_SUPABASE_URL||'');if(storage.protocol==='https:'&&/^[a-z0-9]{20}\.supabase\.co$/.test(storage.hostname)&&!storage.port&&!storage.username&&!storage.password&&storage.pathname==='/'&&!storage.search&&!storage.hash)extra+=' '+storage.origin}catch{}
     return ' wss://api.simli.ai https://api.simli.ai wss://*.livekit.cloud https://*.livekit.cloud'+extra
   })() : ''
   const ownerSimliDialoguePage = /^\/(en|ru|es)\/(?:app\/messages|coaching\/sessions)\/?$/.test(pathname) &&

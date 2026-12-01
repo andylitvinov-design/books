@@ -1,3 +1,4 @@
+import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 
@@ -29,7 +30,7 @@ export function assertHistoryProvenanceEvidence(result) {
     (event.type === 'popstate' || (event.type === 'pageshow' && event.persisted === true))
     && event.document === reloadedHome.document && event.owned === false
     && event.key === about.key && new URL(event.url).pathname === '/en/services');
-  assert.ok(foreignRestore, 'Guard proof requires an unowned About restore observed inside the reloaded Home document');
+  assert.ok(foreignRestore, 'Guard proof requires an unowned Services restore observed inside the reloaded About document');
   assert.deepEqual(errors, [], 'No browser JavaScript errors in provenance journey');
   return { foreignHistoryReloadVerified: true, ownedHistoryVerified: true, hashHistoryVerified: true };
 }
@@ -58,34 +59,32 @@ export async function verifyHistoryProvenance({ browser, origin, evidencePath })
     key: window.navigation?.currentEntry?.key ?? null, owned: window.__hhOwnsHistoryEntry?.() ?? null,
     pathname: location.pathname, hash: location.hash }));
   const ready = async path => {
+    // Support and About retain the same real public router and CSP class.
     await expect(page).toHaveURL(origin + path, { timeout: 20000 });
-    if (path === "/en/my-coach") {
-      const catalog = page.locator('[data-my-coach-catalog]');
-      await expect(catalog).toBeVisible();
-      await expect(catalog.locator('h1#my-coach-heading')).toHaveCount(1);
-      await expect(catalog.locator('[data-my-coach-hero]')).toBeVisible();
-      await expect(catalog.locator('[data-my-coach-rail]')).toBeVisible();
-    } else {
-      await expect(page.locator('main').first()).toBeVisible();
-    }
+    if (path.split('#')[0] === '/en/services') await expect(page.locator('main.services-shell')).toBeVisible();
+    else await expect(page.locator("#psychic-alchemy-video")).toBeVisible();
     await expect.poll(() => page.evaluate(() => history.pushState.toString().includes('__NA'))).toBe(true);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   };
   try {
-    // The owner-selected entry is the complete, server-rendered My Coach page.
-    // The real shared dock link supplies a same-origin same-policy soft navigation.
-    await page.goto(origin + '/en/my-coach', { waitUntil: 'networkidle' });
-    await ready('/en/my-coach'); result.home = await snapshot();
+    // Verify the approved root, then use the existing visible About -> Services
+    // link instead of the intentionally hidden Support menu.
+    await page.goto(origin + '/', { waitUntil: 'networkidle' });
+    await verifyMyCoachHome(page, 'en');
+    await expect(page.locator('body[data-fast-home]')).toHaveCount(0);
+    await page.goto(origin + '/en/about', { waitUntil: 'networkidle' });
+    await ready('/en/about'); result.home = await snapshot();
     result.stage = 'prepare-services';
-    const servicesLink = page.locator('[data-hh-unified-dock] [data-unified-dock-item="services"]');
-    await expect(servicesLink).toHaveCount(1);
-    await expect(servicesLink).toBeVisible();
-    await servicesLink.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
-    await expect.poll(() => servicesLink.evaluate(node => {
+    await page.locator('.site-main-menu-trigger').click();
+    const aboutLink = page.locator('.site-main-menu-more [data-nav-item="services"]');
+    await expect(aboutLink).toHaveCount(1);
+    await expect(aboutLink).toBeVisible();
+    await aboutLink.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+    await expect.poll(() => aboutLink.evaluate(node => {
       const rect = node.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       return Boolean(hit && node.contains(hit));
-    }), { message: 'Services dock item must be hit-testable' }).toBe(true);
+    }), { message: 'Services link center must be hit-testable after opening the About menu' }).toBe(true);
     await page.evaluate(() => {
       window.__historyProofAboutClick = null;
       document.addEventListener('click', event => {
@@ -94,14 +93,14 @@ export async function verifyHistoryProvenance({ browser, origin, evidencePath })
       }, { capture: true, once: true });
     });
     result.stage = 'click-services';
-    await servicesLink.click();
+    await aboutLink.click();
     await ready('/en/services');
     result.aboutClick = await page.evaluate(() => window.__historyProofAboutClick);
-    assert.deepEqual(result.aboutClick, { href: '/en/services', trusted: true }, 'Same-policy navigation must come from the real Services dock item');
+    assert.deepEqual(result.aboutClick, { href: '/en/services', trusted: true }, 'The same-policy navigation must come from a real click on Services');
     result.about = await snapshot();
     result.stage = 'owned-back-forward';
     for (let i = 0; i < 2; i++) {
-      await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/my-coach'); result.repeated.push(await snapshot());
+      await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/about'); result.repeated.push(await snapshot());
       await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/services'); result.repeated.push(await snapshot());
     }
     result.stage = 'hash-back-forward';
@@ -117,9 +116,9 @@ export async function verifyHistoryProvenance({ browser, origin, evidencePath })
     await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/services'); result.hashes.push(await snapshot());
     await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/services#hh-provenance-hash'); result.hashes.push(await snapshot());
     await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/services');
-    await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/my-coach');
-    result.stage = 'reload-home';
-    await page.reload({ waitUntil: 'networkidle' }); await ready('/en/my-coach'); result.reloadedHome = await snapshot();
+    await page.goBack({ waitUntil: 'domcontentloaded' }); await ready('/en/about');
+    result.stage = 'reload-about';
+    await page.reload({ waitUntil: 'networkidle' }); await ready('/en/about'); result.reloadedHome = await snapshot();
     result.stage = 'restore-foreign-services';
     await page.goForward({ waitUntil: 'domcontentloaded' }); await ready('/en/services');
     await expect.poll(async () => (await snapshot()).document).not.toBe(result.reloadedHome.document);

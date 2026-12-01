@@ -66,3 +66,14 @@ test('historical field memory is literal, reviewed and bounded; never a current 
  assert.doesNotMatch(coachLiveMemoryNote({prior:projectCoachPriorSessions([protocol]),priorAllowed:true,continuity:'previous'}),/more predictable schedule/)
  assert.deepEqual(coachReviewedFieldContext({...projection,source:'draft'}),[])
 })
+test('reviewed prior fields exclude private recall and private greeting provenance without losing ordinary evidence',()=>{
+ const quote='I need a more predictable schedule.'
+ const make=(flag,target)=>({...record,locale:'en',courseSessionId:'clarity_discover',
+  turns:[{role:'assistant',content:'What is important?',...(target==='question'?{[flag]:true}:{})},
+         {role:'user',content:quote,...(target==='answer'?{[flag]:true}:{})}],
+  courseFieldReview:{version:'hh-coach-course-review-v1',courseSessionId:'clarity_discover',events:[{fieldId:'needs',status:'confirmed',turnIndex:1,quote,revision:1}]}})
+ const ordinary=projectCoachReviewedFields(make('requestedSavedContext','none'))
+ assert.equal(ordinary?.fields[0]?.answer,quote)
+ for(const flag of ['requestedSavedContext','privateGreetingPrefix'])for(const target of ['question','answer'])
+  assert.equal(projectCoachReviewedFields(make(flag,target)),null,flag+' '+target)
+})

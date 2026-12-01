@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useCallback,useEffect,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
@@ -115,14 +116,16 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
   {(status==='guest'||status==='error')?<section className={css.card} data-my-page-public-fallback={status}>
     {status==='error'?<><p className={css.error}>{t.error}</p><button className={css.secondary} type="button" onClick={()=>void load()}>{t.retry}</button></>:<><p>{t.guest}</p>
     <button className={css.button} type="button" disabled={busy} onClick={()=>void google()} data-my-page-google>{t.login}</button></>}
-    <div className={css.actions}><Link className={css.secondary} href={locale==='es'?'/es/app/portrait?discover=programs':'/'+cabinetLocale+'/app/portrait'} prefetch={false} data-my-page-discover>{({en:'Explore programs and tests',ru:'Посмотреть программы и тесты',es:'Explorar programas y tests'})[locale]||'Explore programs and tests'}</Link>
+    <div className={css.actions}>
+    <Link className={css.secondary} href={'/'+locale+'/my-coach/programs'} prefetch={false} data-my-page-course-catalog>{({en:'Explore courses',ru:'Посмотреть курсы',es:'Ver cursos'})[locale]||'Explore courses'}</Link>
+    <Link className={css.secondary} href={locale==='es'?'/es/app/portrait?discover=programs':'/'+cabinetLocale+'/app/portrait'} prefetch={false} data-my-page-discover>{({en:'My space and tests',ru:'Моё пространство и тесты',es:'Mi espacio y pruebas'})[locale]||'My space and tests'}</Link>
     <Link className={css.secondary} href={'/'+locale+'/holistic-support/mandala'} prefetch={false} data-my-page-my-video>MyVideo</Link></div></section>:null}
   {notice?<p role="status" className={notice===t.saved?css.notice:css.error}>{notice}</p>:null}
   {status==='ready'&&data?<>
    <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section}
        onEdit={()=>{window.location.hash='my-page-name'}}
        onAddVideo={video=>void perform({action:'addVideo',videoId:video.id,title:video.theme+' · '+video.duration_seconds+'s'})}/>
-   {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}
+   {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={'memory:'+data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}
    <p hidden={section!=='my-resources'} data-my-page-media-library style={{margin:'12px 0'}}>
      <Link href={'/'+locale+'/app/videos?tab=avatars'} className={css.secondary} prefetch={false}>
        {locale==='ru'?'Мои материалы · AI-аватары, видео, фотографии':
@@ -154,7 +157,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
    </section>
    </>:null}
    <section hidden={section!=='my-resources'} className={css.card} data-my-page-anti-stress-practices>
-    <h2>{({ru:'Антистресс · практики',en:'Anti-Stress · Practices',es:'Antiestrés · Prácticas'})[locale]}</h2>
+    <h2>{coachCourseTitle('anti-stress',locale)}</h2>
     <p>{({ru:'Три дня самостоятельных упражнений в личном Daybook.',en:'Three days of self-guided exercises in your private Daybook.',es:'Tres días de ejercicios autónomos en tu diario privado.'})[locale]}</p>
     <Link className={css.button} href={'/'+locale+'/app/daybook?program=anti-stress'} prefetch={false}>{({ru:'Открыть практики',en:'Open practices',es:'Abrir prácticas'})[locale]}</Link>
    </section>

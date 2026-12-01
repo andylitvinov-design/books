@@ -1,9 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {readGeminiLiveServerMessage, bytesToBase64} from '../lib/coaching/gemini-live-transport.mjs'
+import * as transport from '../lib/coaching/gemini-live-transport.mjs'
+import {buildCoachAcquaintanceLiveSetup} from '../lib/coaching/coach-session-director.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
+import {coachGeminiVoiceOptions,lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+
+const {readGeminiLiveServerMessage,bytesToBase64,geminiLiveSetupMessage}=transport
 
 const binary = msg => new TextEncoder().encode(JSON.stringify(msg)).buffer
+
+test('the native acquaintance scenario shares ordinary duplex audio framing and persona voice selection', () => {
+  for (const personaId of PUBLIC_COACH_PERSONA_IDS) {
+    for (const [locale,language] of Object.entries({en:'English',ru:'Russian',es:'Spanish'})) {
+      const model='gemini-3.1-flash-live-preview'
+      const voiceName=lockedCoachSessionVoice(personaId,locale)||coachGeminiVoiceOptions(personaId)[0]
+      const {setup}=buildCoachAcquaintanceLiveSetup({model,personaId,locale})
+      const {systemInstruction,tools,...audio}=setup
+      assert.deepEqual(audio,geminiLiveSetupMessage(model,voiceName,locale).setup)
+      assert.equal(tools[0].functionDeclarations[0].name,'propose_acquaintance_facts')
+      assert.ok(systemInstruction.parts[0].text.includes('Speak '+language))
+      assert.match(systemInstruction.parts[0].text,/ACQUAINTANCE ONLY/)
+      assert.match(systemInstruction.parts[0].text,/stop ordinary dialogue by 180 seconds/)
+      assert.match(systemInstruction.parts[0].text,/ask whether the new name is correct/)
+      assert.doesNotMatch(systemInstruction.parts[0].text,/LIVE FREE GEMINI|MANDATORY OPENING FIRST/)
+    }
+  }
+  assert.throws(()=>buildCoachAcquaintanceLiveSetup({model:'unreviewed',personaId:'mira',locale:'en'}))
+  assert.throws(()=>buildCoachAcquaintanceLiveSetup({model:'gemini-3.1-flash-live-preview',personaId:'foreign',locale:'en'}))
+})
 
 test('Gemini Live receives setup, PCM and interruptions as ordered binary JSON frames', () => {
   const pcm = bytesToBase64(Uint8Array.of(0x10, 0x00, 0x20, 0x00))

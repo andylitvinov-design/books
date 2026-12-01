@@ -7,6 +7,7 @@ import test from 'node:test'
 import { createServer } from 'node:http'
 import { requestHomeDocument } from '../scripts/public-home-http.mjs'
 import { publicHomeDocumentLocale, publicHomeEncoding } from '../lib/public-home-document-request.mjs'
+import { GET as getHomeEntry, HEAD as headHomeEntry } from '../app/hh-home-entry/[locale]/route.js'
 import { GET, generateStaticParams, revalidate } from '../app/hh-public-document/[locale]/route.js'
 
 function select(pathname = '/', fields = {}, method = 'GET', search = '') {
@@ -33,7 +34,28 @@ test('only canonical anonymous document navigations qualify for shared home HTML
     { 'cache-control': 'no-store' }, { pragma: 'no-cache' }, { 'cache-control': 'no-cache' },
     { accept: 'application/json' }, { accept: 'text/x-component' }, { 'sec-fetch-dest': 'script' },
     { 'sec-fetch-mode': 'cors' }, { range: 'bytes=0-42' }, { 'x-prerender-revalidate': 'fixture' },
-  ]) assert.equal(select('/', headers), null, Object.keys(headers)[0])
+  ]) assert.equal(select('/en/my-coach', headers), null, Object.keys(headers)[0])
+})
+
+test('localized home redirects retain course and tracking parameters without sharing their response', async () => {
+  const runId = '00000000-0000-4000-8000-000000000001'
+  for (const locale of ['en', 'ru', 'es']) {
+    for (const query of [
+      'clarityDay=2&courseRunId=' + runId,
+      'goalCourse=goal_plan&utm_content=a%2Bb&utm_content=caf%C3%A9',
+    ]) {
+      for (const [method, handler] of [['GET', getHomeEntry], ['HEAD', headHomeEntry]]) {
+        const request = new Request('https://fixture.invalid/hh-home-entry/' + locale + '?lang=es&' + query + '&lang=en', {
+          method, headers: { 'x-hh-home-entry-locale': locale },
+        })
+        const response = await handler(request, { params: Promise.resolve({ locale }) })
+        assert.equal(response.status, 308)
+        assert.equal(response.headers.get('location'), '/' + locale + '/my-coach?' + query)
+        assert.equal(response.headers.get('cache-control'), 'private, no-store')
+        assert.equal(response.headers.get('vercel-cdn-cache-control'), null)
+      }
+    }
+  }
 })
 
 test('anonymous HTML negotiates explicit, wildcard and forbidden encodings', () => {
@@ -121,7 +143,7 @@ test('built canonical CSS delivery is edge-cacheable only for anonymous requests
   assert.ok(['localhost','127.0.0.1'].includes(origin.hostname), 'local build only')
   const request=(path,fields={},method='GET')=>requestHomeDocument(new URL(path,origin),{method,headers:fields})
   for (const [path, target] of [
-    ['/', '/en/my-coach'], ['/en?lang=ru', '/en/my-coach'],
+    ['/', '/en/my-coach'], ['/en?lang=ru', '/ru/my-coach'],
     ['/ru?lang=en&topic=one&topic=two', '/ru/my-coach?topic=one&topic=two'],
     ['/?lang=es&topic=one&topic=two', '/es/my-coach?topic=one&topic=two'],
     ['/?lang=other', '/en/my-coach'], ['/es', '/es/my-coach'],

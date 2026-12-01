@@ -126,9 +126,9 @@ const designCopy = {
   },
 }
 const programLandingCopy = {
-  en: { details: 'All programs available', mira: 'Gentle clarity and support for your next step.', clarity: 'Clarity & Support', goal: 'Achieving My Goal', business: 'Business Support' },
-  ru: { details: 'Все доступные программы', mira: 'Мягкая поддержка и ясность для вашего следующего шага.', clarity: 'Ясность и опора', goal: 'Достижение моей цели', business: 'Поддержка бизнеса' },
-  es: { details: 'Todos los programas disponibles', mira: 'Claridad y apoyo para tu próximo paso.', clarity: 'Claridad y apoyo', goal: 'Alcanzar mi meta', business: 'Apoyo empresarial' },
+  en: { details: 'All programs available', mira: 'Gentle clarity and support for your next step.' },
+  ru: { details: 'Все доступные программы', mira: 'Мягкая поддержка и ясность для вашего следующего шага.' },
+  es: { details: 'Todos los programas disponibles', mira: 'Claridad y apoyo para tu próximo paso.' },
 }
 
 const miraCopy = {
@@ -174,7 +174,7 @@ const landingCoachKinds = {
 const humanCopy = {
   en: {
     chooser: 'Choose a section', all: 'All', ai: 'AI Coach', real: 'Human Coach', express: 'Express Diagnostics', tao: 'Tao Advice',
-    combinedIntro: 'Explore seven AI coaches, then meet real practitioners.',
+    combinedIntro: `Explore ${PUBLIC_COACH_PERSONA_IDS.length} AI coaches, then meet real practitioners.`,
     contactLabel: 'Contact Andrey through WhatsApp or Telegram',
     contactRequest: 'I would like to request a personal psychotherapy and guided imagery session. Please let me know your availability and next steps.',
     intro: 'Meet a real practitioner for a personal therapy session.',
@@ -188,7 +188,7 @@ const humanCopy = {
   },
   ru: {
     chooser: 'Выберите раздел', all: 'Все', ai: 'AI-коуч', real: 'Живой коуч', express: 'Экспресс-диагностика', tao: 'Советы Дао',
-    combinedIntro: 'Сначала четыре AI-коуча, затем реальные специалисты.',
+    combinedIntro: `Сначала ${PUBLIC_COACH_PERSONA_IDS.length} AI-коучей, затем реальные специалисты.`,
     contactLabel: 'Связаться с Андреем через WhatsApp или Telegram',
     contactRequest: 'Хочу узнать о персональной сессии психотерапии и работы с образами. Подскажите, пожалуйста, доступное время и дальнейшие шаги.',
     intro: 'Выберите живого специалиста для индивидуальной терапевтической сессии.',
@@ -202,7 +202,7 @@ const humanCopy = {
   },
   es: {
     chooser: 'Elige una sección', all: 'Todos', ai: 'Coach IA', real: 'Coach humano', express: 'Diagnóstico exprés', tao: 'Consejo Tao',
-    combinedIntro: 'Primero siete coaches IA; después, profesionales reales.',
+    combinedIntro: `Primero ${PUBLIC_COACH_PERSONA_IDS.length} coaches IA; después, profesionales reales.`,
     contactLabel: 'Contactar con Andrey por WhatsApp o Telegram',
     contactRequest: 'Quisiera solicitar una sesión personal de psicoterapia e imaginación guiada. ¿Qué disponibilidad hay y cuál es el siguiente paso?',
     intro: 'Conoce a un profesional real para una sesión de terapia individual.',
@@ -332,7 +332,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
     const score = persona => (persona.topic === topic ? 3 : persona.related.includes(topic) ? 2 : 0)
     return score(b) - score(a)
   }) : list, [list, sortBy, topic])
-  // All and AI-only views include the same six registered public personas.
+  // All and AI-only views use the same registered public personas.
   const displayedCoaches = visibleList
   const coachModes = directoryMode === 'all' || directoryMode === 'ai' || directoryMode === 'human'
   const selected = getCoachPersona(selectedId) || PUBLIC_COACH_PERSONAS[0]
@@ -365,7 +365,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
   return <main className={styles.root} data-my-coach-catalog lang={lang}>
     <div className={styles.frame}>
       <header className={[styles.brandHeader, heroStyles.stickyHeader].join(' ')}>
-        <Link href={'/' + lang} className={styles.brand} aria-label="Holistic House">
+        <Link href={'/' + lang + '/my-coach'} prefetch={false} className={styles.brand} aria-label="Holistic House">
           <span className={styles.brandMark} aria-hidden="true" />
           <span>Holistic House<sup>®</sup></span>
         </Link>
@@ -422,7 +422,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
         </div>
           <div className={heroStyles.programPanel} data-my-coach-program-panel>
             <div className={heroStyles.programActions}>
-              <Link href={'/' + lang + '/my-coach/programs'} prefetch={false} className={heroStyles.programDetails} data-my-coach-program-details>
+              <Link href={'/' + lang + '/my-coach/programs' + (selected.id==='mira'?'':'?coach='+selected.id)} prefetch={false} className={heroStyles.programDetails} data-my-coach-program-details>
                 <ClipboardCheck size={16} aria-hidden="true"/><span>{programs.details}</span><ArrowRight size={15} aria-hidden="true"/>
               </Link>
             </div>

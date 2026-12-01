@@ -1,5 +1,6 @@
 "use client";
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { isShamanicPracticePage } from "@/lib/shamanica-personal-catalog";
 import Link from "next/link";
 import Image from "next/image";
@@ -20,7 +21,7 @@ const copy = {
 
 const courseCopy = {
   ru: {
-    eyebrow: "ОПОРА · 14 ДНЕЙ",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'ru'),
     title: "Пройдите курс «Антистресс»",
     intro: "14 дней коротких практик, чтобы замечать напряжение и постепенно находить внутреннюю опору.",
     cta: "Пройти курс бесплатно",
@@ -30,7 +31,7 @@ const courseCopy = {
     photoAlt: "Горный пейзаж — обложка курса «Антистресс»",
   },
   en: {
-    eyebrow: "OPORA · 14 DAYS",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'en'),
     title: "Take the free Anti-Stress course",
     intro: "14 days of short practices to notice tension and find more steadiness in daily life.",
     cta: "Start the free course",
@@ -40,7 +41,7 @@ const courseCopy = {
     photoAlt: "Quiet mountain scene from the Anti-Stress course",
   },
   es: {
-    eyebrow: "OPORA · 14 DÍAS",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'es'),
     title: "Haz el curso gratuito «Antiestrés»",
     intro: "14 días de prácticas breves para reconocer la tensión y encontrar más estabilidad.",
     cta: "Empezar el curso en inglés",

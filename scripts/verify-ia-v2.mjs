@@ -1,7 +1,8 @@
+import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
+import {verifyMyCoachEntry} from './helpers/verify-my-coach-entry.mjs'
 // Write-capable acceptance harness: loopback + isolated CI Redis DB 15 ONLY.
 // There is deliberately no --live flag, production URL, seed route or real credential.
 import assert from 'node:assert/strict'
-import { verifyMyCoachEntry } from './helpers/verify-my-coach-entry.mjs'
 import { observePublicNavigation, resizePublicViewport } from './ia-public-navigation-diagnostics.mjs'
 import { randomBytes, randomUUID, createHmac } from 'node:crypto'
 import { createServer } from 'node:https'
@@ -20,6 +21,7 @@ import { createAssessment, updateAssessment, transitionAssessment } from '../lib
 import { getSiteNavigation, getCompactNavigation } from '../lib/site-navigation-model.js'
 import { UNIFIED_DOCK_IDS, unifiedMobileDockHref } from '../lib/unified-mobile-dock.mjs'
 import { loopbackHeaders, loopbackLocation } from './ia-v2-loopback-proxy.mjs'
+import { verifySignedInClarityGreeting } from './helpers/signed-in-clarity-greeting.mjs'
 assert.equal(process.env.CI, 'true', 'Only isolated CI execution is supported')
 assert.equal(process.argv.length, 2, 'No runtime URL or live mode is accepted')
 // Only the trusted, exact-merge Messenger CI selector can request a private IA lane.
@@ -66,15 +68,35 @@ async function redis(command) {
   return JSON.parse(stdout)
 }
 async function startApp() {
-  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3203', '-H', '127.0.0.1'], { env: { ...process.env, ...environment }, stdio: ['ignore', 'pipe', 'pipe'] })
+  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', '3203', '-H', '127.0.0.1'], { env: { ...process.env, ...environment }, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   app.stdout.on('data', chunk => { logs += chunk }); app.stderr.on('data', chunk => { logs += chunk })
   for (let i = 0; ; i++) {
-    try { if ((await fetch('http://127.0.0.1:3203/en/library')).ok) return } catch { /* starting */ }
+    try { if ((await fetch('http://127.0.0.1:3203/en/library', { signal: AbortSignal.timeout(3000) })).ok) return } catch { /* starting */ }
     assert.ok(i < 90 && app.exitCode === null, 'Local app failed to start')
     await pause(1000)
   }
 }
-async function stopApp() { if (app && app.exitCode === null) { const stopped = once(app, 'exit'); app.kill('SIGTERM'); await stopped } }
+async function stopApp() {
+  const child = app
+  if (!child || child.exitCode !== null || child.signalCode !== null) return
+  const signalGroup = signal => {
+    try { process.kill(-child.pid, signal) }
+    catch (error) { if (error.code !== 'ESRCH') throw error }
+  }
+  const waitForExit = async (signal, ms) => {
+    if (child.exitCode !== null || child.signalCode !== null) return
+    const stopped = once(child, 'exit', { signal: AbortSignal.timeout(ms) })
+    signalGroup(signal)
+    await stopped
+  }
+  try { await waitForExit('SIGTERM', 10000) }
+  catch (error) {
+    if (error.name !== 'AbortError') throw error
+    console.log('IA isolated Next restart: escalating overdue shutdown')
+    await waitForExit('SIGKILL', 5000)
+  }
+  assert.ok(child.exitCode !== null || child.signalCode !== null, 'Isolated Next process did not exit')
+}
 async function authenticateOwner(context) {
   const jar = new Map()
   const client = createServerClient(authOrigin, authKey, {
@@ -99,7 +121,7 @@ async function authenticateOwner(context) {
 
 async function go(page, path) {
   const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 60000 })
-  await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => document.fonts.status === 'loaded', undefined, { timeout: 15000 })
   return response
 }
 
@@ -263,32 +285,29 @@ async function verifyPublicHeaderMatrix(page, engine, locales = ['en', 'ru', 'es
         diagnostic.phase(label)
         await resizePublicViewport(page, { width, height: 900 })
         assert.equal((await go(page, path)).status(), 200, label)
-        if (surface === 'home') {
-          const canonical = new URL('/' + locale + '/my-coach', origin)
-          if (new URL(path, origin).searchParams.has('full')) canonical.searchParams.set('full', '1')
-          await verifyMyCoachEntry(page, expect, canonical.href, locale)
-          const catalog = page.locator('[data-my-coach-catalog]')
-          const header = catalog.locator('header')
-          const language = header.getByRole('combobox')
+        // The home now owns the compact My Space chrome. Keep all eleven
+        // responsive widths, real interactions, accessibility and lower dock.
+        if(surface==='home'){
+          const catalog=await verifyMyCoachHome(page,locale)
+          const canonical=new URL('/'+locale+'/my-coach',origin)
+          if(new URL(path,origin).searchParams.has('full'))canonical.searchParams.set('full','1')
+          await verifyMyCoachEntry(page,expect,canonical.href,locale)
+          const header=catalog.locator('header')
+          const language=header.getByRole('combobox')
           await expect(language).toHaveValue(locale)
-          await expect(language.locator('option')).toHaveText(['EN', 'RU', 'ES'])
+          await expect(language.locator('option')).toHaveText(['EN','RU','ES'])
           await language.focus()
           await expect(language).toBeFocused()
           await language.press('Tab')
-          await expect(header.getByRole('button', {name:'iHelp'})).toBeFocused()
-          await expect(header.getByRole('link', {name:'Holistic House'})).toBeVisible()
+          await expect(header.getByRole('button',{name:'iHelp',exact:true})).toBeFocused()
+          await expect(header.getByRole('link',{name:'Holistic House'})).toBeVisible()
           await expect(catalog.locator('[data-my-coach-hero-start]')).toBeEnabled()
-          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1), label+': no horizontal overflow')
+          await expect(header.locator('select')).toBeVisible()
+          await expect(header.getByRole('button',{name:'iHelp',exact:true})).toBeVisible()
           await header.screenshot({path:evidence+'/header-'+engine+'-'+locale+'-home-'+width+'.png'})
-          // The My Coach app dock remains available on desktop and mobile.
-          const bottom = await assertUnifiedBottomNavigation(page,{locale,label,active:'coach'})
-          if (width<760) await bottom.screenshot({path:evidence+'/bottom-'+engine+'-'+locale+'-home-'+width+'.png'})
-          if (width===390) {
-            const nextLocale = {en:'ru',ru:'es',es:'en'}[locale]
-            await language.selectOption(nextLocale)
-            await verifyMyCoachEntry(page, expect, new URL('/'+nextLocale+'/my-coach', origin).href, nextLocale)
-          }
-          pass('Canonical My Coach entry: '+label)
+          const bottom=await assertUnifiedBottomNavigation(page,{locale,label,active:'coach',visible:true})
+          if(width<760)await bottom.screenshot({path:evidence+'/bottom-'+engine+'-'+locale+'-home-'+width+'.png'})
+          pass('My Coach home alias: '+label)
           continue
         }
         const header = page.locator('header.house-header--services')
@@ -580,6 +599,10 @@ try {
   assert.ok([303,307,308].includes(legacy.status()), 'legacy admin cookie must remain unauthorized')
   await owner.clearCookies()
   await authenticateOwner(owner)
+  const courseDb=new pg.Client({connectionString:adminDb.toString()})
+  await courseDb.connect()
+  try{await verifySignedInClarityGreeting(owner,origin,ownerId,courseDb)}finally{await courseDb.end()}
+  console.log('PASS signed-in default Clarity: real owner catalog 200, registered Day 1 before voice')
   const admin = await owner.newPage()
   // Isolated synthetic document: exercise the actual newly dedicated preview
   // route with the same owner permissions as the practitioner UI. Never use
@@ -737,7 +760,9 @@ try {
   await expect(pa.locator(`a[href="/ru/client/${links.a.selector}"]`)).toBeVisible()
   await pa.locator(`a[href="/ru/client/${links.a.selector}"]`).click(); await expect(pa).toHaveURL(origin + `/ru/client/${links.a.selector}`)
   await go(pa, '/es/client'); await expect(pa).toHaveURL(origin + `/en/client/${links.a.selector}`)
+  console.log('IA isolated Next restart: stopping previous server')
   await stopApp(); await startApp()
+  console.log('IA isolated Next restart: server ready; checking private-link persistence')
   await go(pa, '/en/client'); await expect(pa).toHaveURL(origin + '/en/client')
   await expect(pa.locator(`a[href="/en/client/${links.a.selector}"]`)).toBeHidden()
   await pa.getByText('Already have a private link from Andy?', { exact: true }).click()

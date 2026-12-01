@@ -200,7 +200,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     {context === "hero" && poster ? <link rel="preload" as="image" href={poster} fetchPriority="high" /> : null}
     <img src={poster} srcSet={posterSrcSet}
       sizes={posterSrcSet ? '(max-width: 355px) 88px, (max-width: 540px) 100px, 136px' : undefined}
-      className={styles.poster} alt="" draggable={false} loading={context==='greeting'||context==='hero'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':context==='card'?'low':undefined}
+      className={styles.poster} alt="" draggable={false} loading={context==='hero'||context==='greeting'?'eager':'lazy'} decoding="async" fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':context==='card'?'low':undefined}
       onError={onPosterError} />
     {presentationActive?<CoachPresentationLayers key={personaId} opening={opening} returnClip={returnClip} presence={presentation}
         openingActive={openingActive} returnActive={returnActive} enabled={shouldPlay} onOpeningDone={finishPresentationOpening} onReturnDone={finishPresentationReturn} onReady={setVideoReady} />:released?<CoachReactionDirectorMedia key={personaId+':'+released.anchorHash} media={released} intent={reactionIntent} enabled={shouldPlay} onReady={value=>{setVideoReady(value);if(value)setUnavailableCamera(null)}} onUnavailable={failCamera} />:!sessionContext&&shouldPlay&&(isGenie

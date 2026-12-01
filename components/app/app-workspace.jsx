@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import { TraumaFrontMatter, TraumaSectionInstructions } from './trauma-administration'
 import { hasTraumaAdministration, traumaContextReady } from '@/lib/assessments/trauma-administration'
 import { canAutoContinueSave, savedResourcePath } from '@/lib/app/client-handoff'
@@ -687,7 +688,7 @@ export default function AppWorkspace({ locale, path = [] }) {
         <section className="hh-entry hh-panel">
           <p className="hh-kicker">Holistic House · {c.portrait}</p>
           <h1>{state === 'unavailable' ? c.unavailable : stressSignup
-            ? (locale === 'ru' ? 'ОПОРА — Антистресс: сначала тесты' : 'OPORA Stress Relief: assessments first')
+            ? (locale === 'ru' ? 'Антистресс: ключевые навыки: сначала тесты' : 'Anti-Stress: Key Skills: assessments first')
             : page === 'course'
               ? (locale === 'ru' ? 'Личный курс на 14 дней' : 'Your personal 14-day course')
               : page === 'progress'
@@ -3347,7 +3348,7 @@ function ResultPage({ id, locale, data }) {
   }
   return (
     <article className="hh-result-page">
-      {discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>{locale==='ru'?'Вернуться в самопознание':locale==='es'?'Volver a Autoconocimiento':'Back to Self Discovery'}</Link></div>}
+      {discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>{coachCourseTitle('self-discovery',locale)}</Link></div>}
       <header className="hh-result-hero">
         <div>
           <p className="hh-kicker">{c.result}</p>

@@ -62,7 +62,9 @@ export function HeaderCreditProfile({ locale = "en", publicCreditState }: {
 
   useEffect(() => {
     if (!publicCreditState) void refresh();
-    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && (!publicCreditState || detailsRef.current?.open)) void refresh();
+    };
     const onChanged = () => { void refresh(); };
     window.addEventListener("focus", onVisible);
     window.addEventListener("hh:video-credits-changed", onChanged);

@@ -79,7 +79,7 @@ test("slider and benefit-rich banner fit the first mobile fold without impacting
 
 
 
-test("paid consultation destinations stay in the optional legacy catalog; My Coach owns the site entry",()=>{
+test("retained consultation links and My Coach first screen remain independently covered",()=>{
  const carousel=read("components/home-section-carousel.tsx");
  const browser=read("scripts/verify-home-consultation-first-screen.mjs");
  const entry=read("components/home-dialogue-entry.tsx");
@@ -88,17 +88,20 @@ test("paid consultation destinations stay in the optional legacy catalog; My Coa
   assert.ok(carousel.includes('action: "'+label+'"'),"Optional paid action missing: "+label);
  assert.match(carousel,/data-home-first-screen-cta=\{slide\.key === "services" \? "paid" : undefined\}/);
  assert.match(carousel,/key === "cabinet" && locale === "es" \? "\/en\/app"/);
- const root=read("app/page.tsx");
- assert.match(root,/redirect\(/);
- assert.match(root,/\/my-coach/);
- assert.doesNotMatch(root,/HomeDialogueEntry|HomeSectionCarousel/);
- assert.match(read("components/my-coach-catalog.jsx"),/data-my-coach-hero=\{selected.id\}/);
+ assert.match(home,/<HomeDialogueEntry locale=\{locale\}/);
+ assert.doesNotMatch(home,/<HomeSectionCarousel/);
  assert.match(entry,/data-home-intent-form/);
  assert.match(entry,/data-home-send-to-ali/);
+ assert.match(browser,/verifyMyCoachHome/);
  assert.match(browser,/verifyMyCoachEntry\(page,expect/);
  assert.match(browser,/data-my-coach-hero-start/);
  assert.match(browser,/PUBLIC_COACH_RAIL_IDS/);
- assert.match(entry,/data-home-intent-option=\{art\.id\}/);
+ assert.match(read("scripts/verify-my-coach-home-entry.mjs"),/data-my-coach-catalog/);
+ assert.match(browser,/homeProgramIds=\[\.\.\.COACH_COURSE_IDS,"reiki"\]/);
+ assert.match(browser,/await page\.goto\(origin\+detailHref\(locale,id\)/);
+ assert.match(browser,/coachCourseEntryHref\(locale,id\)/);
+ assert.match(entry,/data-home-intent-option=\{program\.id\}/);
+ assert.match(entry,/<Link href=\{program\.href\}/);
  // The approved seven-slot dock now uses My Reiki; MyVideo lives in Profile.
  assert.match(browser,/"mytube","reiki","coach","ai","services","practice","profile"/);
  assert.doesNotMatch(browser,/data-home-quick-booking|data-home-quick-cta/);

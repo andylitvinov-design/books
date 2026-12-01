@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { COACH_COURSE_IDS, coachCourseDetailsHref } from "@/lib/coaching/course-catalog.mjs";
 import { academyPublicBlocks, mediaForRecord, preferredAcademyRecords, youtubeIdFromUrl } from "@/data/academy/catalog";
 import type { PublicLocale } from "@/lib/public-locales";
 import { getPrioritySitemapEntries } from '@/data/seo-priority-paths';
@@ -92,6 +93,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch {
     // Keep the static sitemap healthy during a temporary app-database outage.
   }
+  const courseCatalog: MetadataRoute.Sitemap = (['en', 'ru', 'es'] as const).flatMap(locale => {
+    const paths = ['/' + locale + '/my-coach/programs', ...COACH_COURSE_IDS.map(id => coachCourseDetailsHref(locale, id))];
+    return paths.filter((path): path is string => Boolean(path)).map(path => ({
+      url: base + path, lastModified: new Date('2026-11-29T00:00:00Z'), changeFrequency: 'weekly' as const,
+    }));
+  });
   const priorityEntries = getPrioritySitemapEntries(base);
   const homes = getHomepageSitemapEntries(base);
   // No redirecting URLs in sitemap: exclude known legacy service aliases too.
@@ -103,7 +110,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/ru/services/andy-litvinov/homeopathy-consultation',
   ]);
   const unique: MetadataRoute.Sitemap = [...new Map(
-    [...existing, ...entries, ...priorityEntries, ...network, ...homes]
+    [...existing, ...entries, ...priorityEntries, ...network, ...homes, ...courseCatalog]
       .filter(entry => {
         const pathname = new URL(entry.url).pathname;
         return pathname !== '/books' && !pathname.startsWith('/books/') && !knownServiceRedirects.has(pathname);

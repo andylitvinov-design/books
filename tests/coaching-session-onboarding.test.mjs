@@ -81,7 +81,7 @@ test('private start happens only after both slides, then stores consented topic 
   assert.match(privateClient,/function begin\(\)/)
   assert.match(privateClient,/entry\.step==='intro'\?<CoachingSessionIntroduction/)
   assert.match(privateClient,/CoachingSessionTopic locale=/)
-  assert.match(privateClient,/entry\.step==='topic'&&\(!entry\.clientTopic/)
+  assert.match(privateClient,/entry\.step==='topic'&&\(!recovery\?\.challenge\|\|!entry\.clientTopic/)
   assert.match(privateClient,/begin\(\)/)
   assert.match(privateClient,/clientQuestion,clientTopic/)
   assert.match(backend,/function validatedCoachingTopic\(value\)/)

@@ -1,34 +1,51 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import {verifyMyCoachHome} from '../scripts/verify-my-coach-home-entry.mjs';
 
 const source = readFileSync(new URL('../scripts/verify-release-reaudit.mjs', import.meta.url), 'utf8');
 const helper = source.match(/async function assertCspPublicHome\(page\) \{[\s\S]*?\n\}/)?.[0];
 assert.ok(helper, 'Exercise the actual browser verifier readiness helper');
 const origin = 'https://example.test';
-const homeSelector = 'main[data-home-design="approved-v2"]';
+const homeSelector = 'main[data-my-coach-catalog]';
 
 function harness(overrides = {}) {
-  const state = { url: origin + '/', cspClass: 'public-video', count: 1, visible: true, hydrated: false, loaded: false, ...overrides };
+  const state = { url: origin + '/en/my-coach', cspClass: 'public-video', count: 1, visible: true, hydrated: false, loaded: false, ...overrides };
   const calls = [];
+  const locator = selector => ({
+    selector,
+    locator(child) { return locator(selector + ' ' + child); },
+    async waitFor() {
+      if (state.destinationReady) await state.destinationReady;
+      assert.equal(state.visible, true);
+    },
+    async count() {
+      if (selector === homeSelector) return state.count;
+      if (selector === '[data-my-coach-page]') return 1;
+      return 0;
+    },
+    async getAttribute(name) {
+      if (selector === homeSelector && name === 'lang') return 'en';
+      if (selector.endsWith(' [data-my-coach-program-details]') && name === 'href') return '/en/my-coach/programs';
+      return null;
+    },
+    async innerText() { return 'My Coach'; },
+    async inputValue() { return 'en'; },
+  });
   const page = {
-    locator(selector) { calls.push(selector); return { selector }; },
+    locator(selector) { calls.push(selector); return locator(selector); },
+    async waitForURL(predicate) { assert.equal(predicate(new URL(state.url)), true); },
     waitForLoadState() { throw new Error('Rapid history must not wait for load'); },
-    evaluate() { throw new Error('Rapid history must not wait for hydration'); },
+    async evaluate() { return true; }, // Width check only; never waits for hydration.
   };
   const expect = target => ({
-    async toHaveURL(value) { assert.equal(target, page); assert.equal(state.url, value); },
     async toHaveAttribute(name, value) {
-      assert.equal(target.selector, 'body'); assert.equal(name, 'data-csp-class'); assert.equal(state.cspClass, value);
+      if (target.selector === 'body') { assert.equal(name, 'data-csp-class'); assert.equal(state.cspClass, value); }
+      else { assert.match(target.selector, /data-unified-dock-item/); assert.equal(name, 'aria-current'); assert.equal(value, 'page'); }
     },
-    async toHaveCount(value) {
-      assert.equal(target.selector, homeSelector);
-      if (state.destinationReady) await state.destinationReady;
-      assert.equal(state.count, value);
-    },
-    async toBeVisible() { assert.equal(target.selector, homeSelector); assert.equal(state.visible, true); },
+    async toHaveCount(value) { assert.equal(target.selector, 'body[data-fast-home]'); assert.equal(value, 0); },
   });
-  const check = new Function('expect', 'origin', `${helper}; return assertCspPublicHome;`)(expect, origin);
+  const check = new Function('expect', 'origin', 'verifyMyCoachHome', `${helper}; return assertCspPublicHome;`)(expect, origin, verifyMyCoachHome);
   return { state, calls, check: () => check(page) };
 }
 
@@ -37,9 +54,10 @@ test('visible SSR home is sufficient before full hydration or load', async () =>
   await fixture.check();
   assert.equal(fixture.state.hydrated, false);
   assert.equal(fixture.state.loaded, false);
-  assert.deepEqual(fixture.calls, ['body', homeSelector]);
-  const homeSource = readFileSync(new URL('../components/holistic-house-home.tsx', import.meta.url), 'utf8');
-  assert.match(homeSource, /<main\b[^>]*data-home-design="approved-v2"/);
+  assert.ok(fixture.calls.includes(homeSelector));
+  assert.ok(fixture.calls.includes('body'));
+  const homeSource = readFileSync(new URL('../components/my-coach-catalog.jsx', import.meta.url), 'utf8');
+  assert.match(homeSource, /<main\b[^>]*data-my-coach-catalog/);
 });
 
 for (const [name, state] of [
@@ -73,7 +91,7 @@ test('all home arrivals use semantic readiness while preserving rapid traversal'
     ['forward-to-public-home', 'forward-to-public'],
   ]) {
     const block = source.slice(source.indexOf(`historyPhase = '${phase}'`), source.indexOf(`historyPhase = '${nextPhase}'`));
-    assert.match(block, /await cspPage\.go(?:Back|Forward)\(\{ waitUntil: 'domcontentloaded' \}\);\s+await assertCspPublicHome\(cspPage\);\s+await waitForDocument\(\);/);
+    assert.match(block, /await traverseHistory\('(?:back|forward)', '\/en\/my-coach', 'public-video', 'main\[data-my-coach-catalog\]'\);\s+await assertCspPublicHome\(cspPage\);\s+await waitForDocument\(\);/);
     assert.doesNotMatch(block, /catch|retry|waitForTimeout/);
   }
   assert.match(source, /const waitForDocument = async \(\) => \{\s+if \(readiness !== 'loaded-history'\) return;/);

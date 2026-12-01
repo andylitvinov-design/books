@@ -32,12 +32,14 @@ export default async function MyCoachPage({ params, searchParams }) {
   if (!locales.includes(locale)) notFound()
   const query=await searchParams
   const day=clarityDay(query?.clarityDay)
+  const goalCourseId=goalTopicById(query?.goalCourse)?.id??null
+  if((query?.clarityDay!==undefined&&!day)||(query?.goalCourse!==undefined&&(!goalCourseId||day)))notFound()
   if(query?.courseRunId!==undefined&&(!day||!clarityResumeRunId(query.courseRunId)))notFound()
   // Only the isolated postbuild renderer handles the credential-free snapshot.
   // Ordinary SSR and client navigations verify the account through its private API.
   const publicCreditState = process.env.HH_RENDERING_PUBLIC_HOME_SNAPSHOT === '1'
     ? (videoCreditCatalog().ready ? 'guest' : 'disabled') : undefined
   return <div className={styles.page} lang={locale} data-my-coach-page>
-    <MyCoachCatalog locale={locale} publicCreditState={publicCreditState} goalCourseId={day?null:goalTopicById(query?.goalCourse)?.id} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)} />
+    <MyCoachCatalog locale={locale} publicCreditState={publicCreditState} goalCourseId={goalCourseId} clarityDay={day} courseRunId={clarityResumeRunId(query?.courseRunId)} />
   </div>
 }
