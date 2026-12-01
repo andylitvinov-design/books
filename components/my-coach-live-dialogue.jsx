@@ -52,6 +52,7 @@ import {addSpeechAmendment} from '@/lib/personal-coaching/speech-amendments.mjs'
 import {archivedSpeechSuggestion} from '@/lib/personal-coaching/speech-dictionary.mjs'
 import MyCoachStagedMemoryControls,{coachContextTopicOptions} from './my-coach-staged-memory-controls'
 import {coachExplicitRecall,privateCoachEntryText,privateCoachRecallText,coachReturningSalutation,coachReturningEntryRecall} from '@/lib/coaching/coach-private-recall.mjs'
+import AntiStressMemoryPanel from './app/anti-stress-memory-panel'
 import MyCoachSessionStateCard from './my-coach-session-state-card'
 import {startCoachingMp3Playback,unlockCoachingAudioContext,shouldUseCoachingWebAudio} from '@/lib/personal-coaching/streamed-mp3-playback.mjs'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute} from '@/lib/personal-coaching/coach-ios-audio-route.mjs'
@@ -814,9 +815,11 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   // private encounter, editable transcript, protocol store or shared memory.
   const pilotView=freePilotPreview&&acquaintanceEntry?.accountId===freePilotPreview.accountId&&
     freePilotPreview.personaId===personaId&&freePilotPreview.locale===conversationLang&&!acquaintanceSnapshot?freePilotPreview:null
+  const displayedContract=pilotView?.protocol?.scenarioVersion?resolveSessionContract({entryKind:'acquaintance',locale:conversationLang,
+    scenarioVersion:pilotView.protocol.scenarioVersion,resume:true}):sessionContract
   const displayedAcquaintance=pilotView||acquaintanceSnapshot
   const displayedRemaining=pilotView?.remaining??acquaintanceRemaining
-  const acquaintanceProgress=acquaintanceEntry&&sessionContract.kind==='acquaintance'?acquaintanceDialogueProgress(sessionContract,displayedAcquaintance,conversationLang):null
+  const acquaintanceProgress=acquaintanceEntry&&displayedContract.kind==='acquaintance'?acquaintanceDialogueProgress(displayedContract,displayedAcquaintance,conversationLang):null
   const acquaintanceStageIndex=acquaintanceProgress?acquaintanceProgress.position.rows.findIndex(row=>row.active)+1:0
   const acquaintanceTextNotice=({
     en:'Your conversation is saved in your private account. Only details you confirm are added to your coaching profile.',
@@ -3636,7 +3639,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       {sessionHasStarted&&courseReviewInvalid&&!courseUnavailable&&<p className={styles.error} role="status">{({ru:'Данные протокола не совпадают с этой сессией. Откройте сохранённую сессию снова.',en:'The protocol data does not match this session. Reopen the saved session.',es:'Los datos del protocolo no corresponden a esta sesión. Abre de nuevo la sesión guardada.'})[lang]}</p>}
       {(acquaintanceProgress||(greetingAccepted&&selectedCourseProtocol)||(sessionHasStarted&&!courseUnavailable))&&<details className={styles.sessionProgress} data-coach-progress-accordion
         lang={conversationLang} data-coach-contract-kind={sessionContract.kind} data-coach-course-session-id={sessionContract.courseSessionId}
-        data-coach-scenario-version={sessionContract.scenarioVersion} data-coach-dialogue-release={sessionContract.dialogueRelease}
+        data-coach-scenario-version={displayedContract.scenarioVersion} data-coach-dialogue-release={displayedContract.dialogueRelease}
         open={acquaintanceProgress?true:undefined}
         aria-label={ui.stageQuestion}
         data-coach-stage-index={acquaintanceProgress?acquaintanceStageIndex:visibleProgressStep}
@@ -3680,6 +3683,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         {!acquaintanceProgress&&coreMode==='course'&&<MyCoachCourseProgress courseSessionId={selectedCourseId} turns={turns} review={courseFieldReview} locale={conversationLang} position={approvedClarity?.core||detailPosition} groups={stagePosition.rows.filter(row=>row.coreChildren.length>0).map(row=>({...row,children:row.coreChildren}))} provisional={plannedCourse}/>}
         {!acquaintanceProgress&&profileV3&&<p data-coach-profile-v3-progress style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{coachSavedProfileV3Text(profileV3.protocol,conversationLang)}</p>}
       </details>}
+      {protocolOwnerReady&&process.env.NEXT_PUBLIC_HH_ANTI_STRESS_MEMORY_ENABLED==='true'&&<AntiStressMemoryPanel key={'shared-memory:'+protocolOwnerRef.current+':'+(protocolIdRef.current||'')} accountId={protocolOwnerRef.current} exclude={protocolIdRef.current} locale={conversationLang}/>}
       <MyCoachStagedMemoryControls key={memoryProvider} locale={conversationLang} provider={memoryProvider}
         invitationAccepted={openingProgress.checkmarks.invitation&&!openingProgress.declined}
         identityConfirmed={openingProgress.checkmarks.name&&openingProgress.checkmarks.continuity}

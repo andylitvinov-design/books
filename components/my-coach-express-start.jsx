@@ -1,5 +1,6 @@
 'use client'
 import {ArrowRight,Mic} from 'lucide-react'
+import {introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import {ReikiJoinDialog} from './reiki-join-dialog'
 import {useGooglePageAction} from './use-google-page-action'
@@ -12,7 +13,7 @@ const COPY={
 }
 export default function MyCoachExpressStart({locale='en',embedded=false,href,children,className,...buttonProps}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang]
- const target=href||coachSessionHref(lang,'mira')
+ const target=href||introductoryCoachHref(coachSessionHref(lang,'mira'))
  const {busy,error,open,begin,signIn,dismiss}=useGooglePageAction({
   locale:lang,continuation:'my-coach-action',kind:'coach-link',
   onAuthorized:action=>window.location.assign(action.href),
