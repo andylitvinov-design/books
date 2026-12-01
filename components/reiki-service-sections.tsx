@@ -6,6 +6,7 @@ import { reikiSectionHref, type ReikiSectionId } from "@/lib/reiki-navigation";
 import { personalSubcategories, shelfCatalog } from "@/lib/shamanica-personal-catalog";
 import type { ReikiProgram } from "./reiki-programs";
 import styles from "./reiki-service-sections.module.css";
+import { ReadingsPanel } from "./readings-panel";
 
 export type ReikiSection = ReikiSectionId;
 
@@ -87,12 +88,13 @@ const ui = {
 export function ReikiServiceNavigation({ locale, program, active }: { locale: PublicLocale; program: ReikiProgram; active?: ReikiSection }) {
   return <nav className={styles.tabs} aria-label={ui[locale].nav} data-my-reiki-service-tabs>
     {tabs.map(({ id, label, Icon }) => <Link key={id} href={reikiServiceHref(locale, program, id)} prefetch={false} aria-current={active === id ? "page" : undefined} data-reiki-service-tab={id}>
-      <Icon aria-hidden="true" /><strong>{label}</strong>
+      <Icon aria-hidden="true" /><strong>{active === "readings" && id === "ai-advice" ? "AI Taoist Advice" : label}</strong>
     </Link>)}
   </nav>;
 }
 
 export function ReikiServicePanel({ locale, section }: { locale: PublicLocale; section: ReikiSection }) {
+  if (section === "readings") return <ReadingsPanel locale={locale} />;
   const panel = panels[section];
   const t = ui[locale];
   return <section className={styles.panel} data-reiki-service-panel={section} aria-labelledby="reiki-service-title">

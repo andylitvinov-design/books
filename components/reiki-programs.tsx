@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen, GraduationCap, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, GraduationCap, Sparkles, Sun } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
 import { reikiProgramHref, type ReikiProgramId } from "@/lib/reiki-navigation";
 import curriculum from "@/data/academy/yggdrasil-curriculum.json";
@@ -62,8 +62,9 @@ function programPath(locale: PublicLocale, program: ReikiProgram) {
   return reikiProgramHref(locale, program);
 }
 
-export function ReikiProgramNavigation({ locale, active }: { locale: PublicLocale; active: ReikiProgram | undefined }) {
-  return <nav className={styles.reikiProgramTabs} aria-label={content[locale].nav} data-my-reiki-program-tabs>
+export function ReikiProgramNavigation({ locale, active, showMain = false }: { locale: PublicLocale; active: ReikiProgram | undefined; showMain?: boolean }) {
+  return <nav className={styles.reikiProgramTabs} aria-label={content[locale].nav} data-my-reiki-program-tabs data-readings-main={showMain ? "true" : undefined}>
+    {showMain && <Link href={"/" + locale + "/shamanica"} prefetch={false} data-reiki-main-tab><Sun aria-hidden="true" /><strong>Main</strong></Link>}
     {tabs.map(({ id, label, Icon }) => <Link key={id} href={programPath(locale, id)} prefetch={false} aria-current={id === active ? "page" : undefined} data-reiki-program-tab={id}>
       <Icon aria-hidden="true" /><strong>{label}</strong>
     </Link>)}
