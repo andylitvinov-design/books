@@ -241,7 +241,7 @@ test('Play starts the authored natural voice once, without recording or extra ch
   const voice=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
   assert.ok(ui.includes("const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')"))
   assert.ok(ui.includes("const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang,'',openingScope)].filter(Boolean).join(' ')"))
-  assert.ok(ui.includes("const conversationLang=['en','ru','es'].includes(speechLocale)?speechLocale:lang"))
+  assert.ok(ui.includes("const conversationLang=sessionPin?.locale||(['en','ru','es'].includes(speechLocale)?speechLocale:lang)"))
   assert.ok(ui.includes('const [cloudAgreed,setCloudAgreed]=useState(false)'))
   assert.ok(ui.includes('introduction={introduction} onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}'))
   assert.ok(ui.includes('voiceProviderDetails'))
