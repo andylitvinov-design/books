@@ -37,6 +37,7 @@ import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest
 import {directCoachRecoveryScope,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
 import {readDirectCoachDraftDecision} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
+import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
 import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason,normalizeGeminiFreeLiveStart,issueGeminiFreeLiveToken,geminiFreeLiveCheckpoint} from '@/lib/coaching/gemini-live-free.mjs'
 import { readCoachingReportDraft } from '@/lib/app/coaching-report-v2'
 import { listCoachingReports, exportCoachingReports, readCoachingReport, saveCoachingReport, deleteCoachingReport } from '@/lib/app/coaching-report-store'
@@ -1386,6 +1387,7 @@ async function handle(request, { params }) {
         gemini_tts_free:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_free')),
         gemini_tts_paid:Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_paid')),
         gemini_live_free:Boolean(geminiFreeLiveConfig(process.env)),
+        clarity_live_ready:Boolean(clarityLiveRelayConfig()),
         gemini_live_reason:geminiFreeLiveUnavailableReason(process.env),
         live:false})
     }
