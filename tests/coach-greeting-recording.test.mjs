@@ -1,6 +1,6 @@
 import './my-coach-greeting-mp3-store.test.mjs'
 import test from 'node:test'
-import {coachIntroAudioPath,coachSessionOpeningAudioPath} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
+import {coachIntroAudioPath,coachSessionOpeningAudioPath,startDirectCoachIntroAudio} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
@@ -12,6 +12,9 @@ import {COACH_OPENING_PUBLIC_IDS,coachOpeningIntro,coachSessionOpeningLine} from
 import {getCoachPresentation} from '../lib/coaching/persona-presentations.mjs'
 import {coachSpokenText} from '../lib/coaching/coach-spoken-text.mjs'
 import {isMp3Bytes,readSavedCoachGreeting,saveCoachGreetingOnce} from '../lib/coaching/coach-greeting-mp3-store.mjs'
+
+import {coachOpeningRecordingLine} from '../lib/coaching/coach-opening-revisions.mjs'
+import {mayRenderPublicGeminiAudio} from '../lib/coaching/gemini-public-audio-regions.mjs'
 
 const source=readFileSync(new URL('../app/api/coaching/intro/[locale]/[coach]/route.js',import.meta.url),'utf8')
 const config={supabaseUrl:'https://test.supabase.co',secretKey:'sb_secret_test'}
@@ -59,7 +62,8 @@ function harness({env=free,lookupError=false,writeError=false,synthError=false}=
   const deps={NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
     getAppConfig:()=>config,consumeRate:async(_c,bucket,limit,seconds)=>rates.push({bucket,limit,seconds}),
     safeError:error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),AppError,
-    getCoachPresentation,coachOpeningIntro,coachSessionOpeningLine,coachSpokenText,
+    getCoachPresentation,coachOpeningIntro,coachSessionOpeningLine,coachSpokenText,coachOpeningRecordingLine,
+    mayRenderPublicGeminiAudio,geolocation:request=>({country:request.headers.get('x-vercel-ip-country')}),
     readSavedCoachGreeting:(c,id,locale,_fetch,range,version)=>readSavedCoachGreeting(c,id,locale,fetcher,range,version),
     saveCoachGreetingOnce:(c,id,locale,audio,_fetch,version)=>saveCoachGreetingOnce(c,id,locale,audio,fetcher,version),isMp3Bytes,
     approvedGeminiVoice,geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,
@@ -325,4 +329,50 @@ test('Harry v6 uses the short name and current voice without replacing old recor
  const disabled=harness({env:{}})
  assert.equal((await disabled.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/harry?v=6'))).status,503)
  assert.equal(disabled.fishCalls,0)
+})
+
+
+test('a fresh Clarity opening uses its approved public track in eligible regions and serves the same archive everywhere',async()=>{
+ const h=harness({env:{...free,VERCEL:'1'}})
+ const req=(locale,country,query='?v=8')=>new Request('https://holistichouse.vercel.app/api/coaching/intro/'+locale+'/merlin'+query,
+   {headers:country?{'x-vercel-ip-country':country}:{}})
+ for(const region of ['GB','DE',null]){
+   assert.equal((await h.GET(req('ru',region))).status,503)
+   assert.equal(h.rates.length,0)
+ }
+ assert.equal((await h.GET(req('es','US'))).status,503)
+ assert.equal((await h.GET(req('ru','US','?v=8&archive=1'))).status,404)
+ assert.equal(h.syntheses.length,0)
+ assert.equal((await h.GET(req('ru','CA'))).status,200)
+ assert.equal(h.syntheses.length,1)
+ assert.equal(h.syntheses[0].text,coachOpeningRecordingLine('merlin','ru','contact-first'))
+ assert.equal(h.syntheses[0].voiceName,approvedGeminiVoice('merlin','ru'))
+ assert.equal((await h.GET(req('ru','GB','?v=8&archive=1'))).status,200)
+ assert.equal(h.syntheses.length,1)
+ assert.equal(h.fishCalls,0)
+})
+
+test('missing short recording can speak its exact public line with a local voice in the session language',async()=>{
+ const path='/api/coaching/intro/ru/merlin?v=8'
+ const line=coachOpeningRecordingLine('merlin','ru','contact-first')
+ const local={lang:'ru_RU',localService:true},remote={lang:'ru-RU',localService:false},foreign={lang:'en-US',localService:true}
+ for(const voices of [[remote,local],[foreign,remote],[]]){
+   const urls=[],events=[]
+   class Audio{
+     play(){urls.push(this.src);return Promise.reject(Error('ARCHIVE_MISS'))}
+     pause(){} removeAttribute(){} load(){}
+   }
+   class Utterance{constructor(text){this.text=text}}
+   const environment={Audio,SpeechSynthesisUtterance:Utterance,setTimeout,clearTimeout,
+     speechSynthesis:{getVoices:()=>voices,speak(utterance){
+       assert.equal(utterance.voice,local);assert.equal(utterance.text,line);assert.equal(utterance.lang,'ru-RU')
+       utterance.onstart();utterance.onend()
+     }}}
+   startDirectCoachIntroAudio(path,{archiveOnly:true,environment,locale:'ru',fallbackText:line,
+     onStart:source=>events.push(source),onEnd:()=>events.push('end'),onError:()=>events.push('unavailable')})
+   assert.equal(urls[0],path+'&archive=1','start happens in the original gesture')
+   await new Promise(resolve=>setImmediate(resolve))
+   assert.deepEqual(urls,[path+'&archive=1',path+'&archive=1'])
+   assert.deepEqual(events,voices.includes(local)?['device','end']:['unavailable'])
+ }
 })
