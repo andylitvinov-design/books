@@ -1,10 +1,10 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
   "createdAt": "2026-12-01 20:41:53 UTC",
-  "status": "PROTECTED_GUARD_REPAIR_AND_PASSIVE_NATIVE_HISTORY_DIAGNOSTICS_PREPARED_NATIVE_REQUIRED_NOT_LIVE",
+  "status": "BROWSER_REPAIR_AND_PROTECTED_ARTIFACTS_PREPARED_NATIVE_REQUIRED_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
-  "frozenRemoteHead": "c10ffe0db12ddbe95d86315918b5e6034e20369a",
-  "protectedBase": "273201b8ba2ecbcfd71bf400703c8fcba80f4c38",
+  "frozenRemoteHead": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
+  "protectedBase": "7f3f070969fdad606fb67e1b865fb3d3920097cc",
   "authority": {
     "issue": "https://github.com/andylitvinov-design/books/issues/5708",
     "updatedAt": "2026-12-01T14:18:51Z",
@@ -343,6 +343,12 @@
     {
       "path": "components/session-progress-rail.jsx",
       "sha": "c364b30c7646755d0692af53b53784bc9e84d35a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "components/shamanica-mobile.tsx",
+      "sha": "a6e6f1e3714912e817d3dd2de0902ba1f9ade770",
       "mode": "100644",
       "type": "blob"
     },
@@ -1109,6 +1115,12 @@
       "type": "blob"
     },
     {
+      "path": "scripts/verify-service-cart-browser.mjs",
+      "sha": "cb3c4a8241872ab2afbdbe3df4d0cb408542809d",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "scripts/verify-site-video-admin-browser.mjs",
       "sha": "75a170c7dea5a507e7b34b5b1216bce55ef1b048",
       "mode": "100644",
@@ -1741,6 +1753,12 @@
     {
       "path": "tests/protocol-template-registry-postgres.integration.mjs",
       "sha": "6da3fc4c23fc7a5b628864a350e9435c3b44bbdf",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/shamanica-mobile.test.mjs",
+      "sha": "c7c54251c7dabfa30064b0c4b4ba273128e3b4f5",
       "mode": "100644",
       "type": "blob"
     },
@@ -5044,16 +5062,13 @@
   },
   "openWork": [
     {
-      "reason": "Root independently reviews the exact24-path composite/full map, then one nonforced CAS under the same active source lease."
+      "reason": "Run mandatory native Core, Public Services including original forward/nested/two-Back and all identity checks, and required aggregate on new source."
     },
     {
-      "reason": "New current-base native, unchanged Public Services forward/nested/two-Back browser assertions and required aggregate must pass. Trace/logging diagnose only and cannot turn a failure into success."
+      "reason": "After actual GREEN and fresh review/hold audit, retire resolved bot routing marker via normal merge path."
     },
     {
-      "reason": "After actual required GREEN and fresh owner/review audit, explicitly release the source lease and retire only the resolved bot routing marker through the existing normal merge path."
-    },
-    {
-      "reason": "Normal protected merge, root's five pending migrations/seed/config, ordinary publisher and signed-in/provider/device functional LIVE acceptance remain required."
+      "reason": "Root coordinates five exact pending migrations, seed, ordinary publisher and separate real synthetic audio/functional LIVE acceptance."
     }
   ],
   "operations": {
@@ -5098,22 +5113,22 @@
     },
     "currentSourceFrozen": true
   },
-  "sourceCheckpoint": "c10ffe0db12ddbe95d86315918b5e6034e20369a",
+  "sourceCheckpoint": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
   "publicationPlan": {
     "existingPr": 6026,
-    "oneNonForcedCasFrom": "c10ffe0db12ddbe95d86315918b5e6034e20369a",
+    "oneNonForcedCasFrom": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
     "parents": [
-      "c10ffe0db12ddbe95d86315918b5e6034e20369a",
-      "273201b8ba2ecbcfd71bf400703c8fcba80f4c38"
+      "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
+      "7f3f070969fdad606fb67e1b865fb3d3920097cc"
     ],
-    "protectedBase": "273201b8ba2ecbcfd71bf400703c8fcba80f4c38",
-    "protectedAncestor": "273201b8ba2ecbcfd71bf400703c8fcba80f4c38",
+    "protectedBase": "7f3f070969fdad606fb67e1b865fb3d3920097cc",
+    "protectedAncestor": "7f3f070969fdad606fb67e1b865fb3d3920097cc",
     "protectedBranch": "codex/public-book-library",
     "noWorkflowDispatch": true,
     "rootReadbackRequired": true,
     "coordinationHold": false,
     "routingRepairManual": "Retain proven bot routing marker until actual new required gate success, fresh holds audit and explicit source-lease release.",
-    "reason": "One required coherent Guard repair plus passive observation of the still-failed native history contract; include exact current protected6057/6055 with a verifier-only three-way composition before publication. No unchanged retry or acceptance waiver."
+    "reason": "Verified Public Services terminal failure: scoped fragment hydration and deterministic accepted-cart fixture; inherit seven protected Artifacts blobs exactly. No relaxed tests or unchanged rerun."
   },
   "transportCoverage": {
     "baseReceiptCommit": "c7d8ecfe215eab59314b593f07247fa8231eba45",
@@ -5237,6 +5252,90 @@
       ]
     }
   },
-  "previousCompositeCheckpoint": "c10ffe0db12ddbe95d86315918b5e6034e20369a",
-  "sourceInventoryScope": "All changed blob paths against exact protected 273201b8ba2ecbcfd71bf400703c8fcba80f4c38 except this self-referential manifest; complete path/SHA/mode map follows."
+  "previousCompositeCheckpoint": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
+  "sourceInventoryScope": "All 292 changed blob paths against exact protected 7f3f070969fdad606fb67e1b865fb3d3920097cc except this self-referential manifest. Previous full-tree map is historical evidence only; current delta and blob parity are separately verified.",
+  "browserRepairSuccessor": {
+    "parent": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
+    "protectedBase": "7f3f070969fdad606fb67e1b865fb3d3920097cc",
+    "priorManifest": "3e4f21d66c3f8ae95782e4bac19de4e440804688",
+    "leaseComment": 7326959008,
+    "protectedDelta": [
+      {
+        "path": "components/artifacts-panel.module.css",
+        "sha": "65723dbefc13e744e39ecdc739929066de99fdb6",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "components/artifacts-panel.tsx",
+        "sha": "d7851b5c83cfba4c4bfd01081af3487080e024b9",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "components/principles-of-energywork.tsx",
+        "sha": "bcca49b09933d044d514003244e41b80e1bb315c",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "components/reiki-service-sections.module.css",
+        "sha": "41ec2e1fd41990203a084cc5cf20b87d3717e8e6",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "components/reiki-service-sections.tsx",
+        "sha": "d530151d59e426ec8c3bdc6cb538654eefb0d96c",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "tests/artifacts-mobile-layout.test.mjs",
+        "sha": "47827498b873e9058c5b7fb3e911c754989b6691",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "tests/readings-mobile-layout.test.mjs",
+        "sha": "6c0217dc074388773f13dc90811447980845ce96",
+        "mode": "100644",
+        "type": "blob"
+      }
+    ],
+    "repairDelta": [
+      {
+        "path": "components/shamanica-mobile.tsx",
+        "sha": "a6e6f1e3714912e817d3dd2de0902ba1f9ade770",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "tests/shamanica-mobile.test.mjs",
+        "sha": "c7c54251c7dabfa30064b0c4b4ba273128e3b4f5",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "scripts/verify-service-cart-browser.mjs",
+        "sha": "cb3c4a8241872ab2afbdbe3df4d0cb408542809d",
+        "mode": "100644",
+        "type": "blob"
+      }
+    ],
+    "nativeFailure": {
+      "publicRun": 46741326198,
+      "publicJob": 142978988672,
+      "aggregateRun": 46741326553,
+      "aggregateJob": 142984551159,
+      "shamanica": "trusted native fragment push at340ms overwritten by initial same-key Next canonical replace at426ms",
+      "cart": "waitForRequest precedes route acceptance; A request observed by handler after switch to B"
+    },
+    "fragmentCandidate": "eea3311ff9929e07a650c98af8be34d54724517b",
+    "cartCandidate": "20b8cae3866ec2fbdd307f5d8958a3eeccfe677f",
+    "choice": "Use scoped hydration inert gate, not global CSP/history wrapper. Native href/layout preserved; links temporarily inert until JS hydration; no-JS fallback unavailable for these links. Actual native browser coverage mandatory.",
+    "verification": "Exact candidate readbacks and source inventory; 8 prior static fragment checks and 10 prior cart portable assertions, not native acceptance.",
+    "nativeCurrent": "PENDING",
+    "fullMap": "Not independently reconstructed; inherited untouched paths by exact base tree overlay and Compare."
+  }
 }
