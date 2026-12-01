@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { safeHeaders, expectedUrl, metric, origin } from '../scripts/ci-public-live-evidence.mjs';
+const now = Date.now();
+const fixture = () => ({ finalDisplayedUrl: origin + '/en/my-coach', fetchTime: new Date(now).toISOString(), configSettings: { formFactor: 'mobile' }, categories: { performance: { score: .91 } }, audits: { 'largest-contentful-paint': { numericValue: 2400 }, 'first-contentful-paint': { numericValue: 1100 }, 'cumulative-layout-shift': { numericValue: 0 } } });
+test('public canonical final route only', () => { assert.ok(expectedUrl('/', origin + '/en/my-coach')); assert.ok(expectedUrl('/ru/my-coach', origin + '/ru/my-coach')); assert.ok(!expectedUrl('/', 'https://other.example/en/my-coach')); assert.ok(!expectedUrl('/ru/my-coach', origin + '/en/my-coach')); });
+test('headers retain only public allowlist and cookie presence', () => { const a = safeHeaders('HTTP/2 307\r\nLocation: /en/my-coach\r\n\r\nHTTP/2 200\r\nSet-Cookie: private=secret\r\nX-Vercel-Cache: HIT\r\nAuthorization: secret\r\n\r\n'); assert.equal(a.length, 2); assert.equal(a[1].headers['x-vercel-cache'], 'HIT'); assert.equal(a[1].setCookiePresent, true); assert.ok(!JSON.stringify(a).includes('secret')); });
+test('valid mobile metrics and PSI wrapper', () => { assert.equal(metric(fixture(), '/en/my-coach', now).lcp, 2400); assert.equal(metric({ lighthouseResult: fixture() }, '/en/my-coach', now).performance, .91); });
+test('reject old, desktop, runtime-error and invalid numeric results', () => { for (const patch of [{ fetchTime: '2020-01-01T00:00:00Z' }, { configSettings: { formFactor: 'desktop' } }, { runtimeError: { code: 'FAIL' } }, { categories: { performance: { score: null } } }]) assert.throws(() => metric({ ...fixture(), ...patch }, '/en/my-coach', now)); });

@@ -157,6 +157,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      - name: Checkout trusted control-plane public measurement script
+        id: live_script
+        if: always() && steps.source.outcome == 'success'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .hh-live-control
+          persist-credentials: false
+          sparse-checkout: scripts/ci-public-live-evidence.mjs
+          sparse-checkout-cone-mode: false
+      - name: Measure real public LIVE routes (cloud only; not a release gate)
+        if: always() && steps.live_script.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          HH_AUDIT_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: node .hh-live-control/scripts/ci-public-live-evidence.mjs
+      - name: Upload public LIVE measurement evidence
+        if: always() && steps.live_script.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: hh-public-live-evidence-${{ github.run_id }}
+          path: artifacts/hh-public-live-evidence/
+          if-no-files-found: warn
+          retention-days: 3
+
   validate-design-schedule:
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
@@ -178,6 +206,8 @@ jobs:
           printf '%s  %s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' "$archive" | sha256sum --check --status
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= .github/workflows/hh-nightly-public-crawl.yml
+      - name: Test public LIVE evidence parsing and fail-closed checks
+        run: node --test tests/ci-public-live-evidence.test.mjs
       - name: Verify original nightly crawl plus daily Toronto issue handoff
         run: |
           node --input-type=module -e '
