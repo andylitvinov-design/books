@@ -2,6 +2,7 @@
 
 import {useEffect,useRef,useState} from 'react'
 import {createReactionPlayback} from '@/lib/coaching/coach-reaction-playback.mjs'
+import {coachVideoDocumentOrigin} from '@/lib/coaching/coach-video-sources.mjs'
 import styles from './my-coach-motion-media.module.css'
 
 // Separate visual-only renderer for the verified V4 original-camera group.
@@ -21,7 +22,7 @@ export default function CoachReactionDirectorMedia({media,intent,enabled,onReady
     if(!a||!b||!media)return
     setVisible(null);setActiveBlock(null);readyRef.current?.(false)
     const player=createReactionPlayback({
-      media,videos:[a,b],
+      media,videos:[a,b],origin:coachVideoDocumentOrigin(window),
       onVisible:(slot,id)=>{setVisible(slot);setActiveBlock(id)},
       onReady:value=>readyRef.current?.(value),
       onUnavailable:()=>unavailableRef.current?.()

@@ -63,11 +63,11 @@ class FakeVideo{
  constructor(){this.listeners={};this.attrs={};this.videoWidth=0;this.videoHeight=0;this.readyState=0;this.duration=NaN;this.currentSrc='';this._time=0;this.ended=false;this.playCount=0;this.pauseCount=0}
  addEventListener(n,f){(this.listeners[n]??=[]).push(f)}
  removeEventListener(n,f){this.listeners[n]=(this.listeners[n]||[]).filter(x=>x!==f)}
- emit(n){for(const f of [...(this.listeners[n]||[])])f()}
+ emit(n){if(n==='error')this.error={code:4};for(const f of [...(this.listeners[n]||[])])f()}
  setAttribute(k,v){this.attrs[k]=v}
  getAttribute(k){return this.attrs[k]||null}
  removeAttribute(k){delete this.attrs[k]}
- load(){this.currentSrc=this.attrs.src||'';this.readyState=0;this.duration=NaN;this.videoWidth=0;this.videoHeight=0;this._time=0;this.ended=false}
+ load(){this.error=null;this.currentSrc=this.attrs.src||'';this.readyState=0;this.duration=NaN;this.videoWidth=0;this.videoHeight=0;this._time=0;this.ended=false}
  ready(w=1080,h=1890,duration=5){this.videoWidth=w;this.videoHeight=h;this.duration=duration;this.readyState=2;this.emit('loadeddata')}
  pause(){this.pauseCount++}
  play(){this.playCount++;this.ended=false;this.emit('playing');return Promise.resolve()}
@@ -285,7 +285,7 @@ test('presentation contexts use a stable source independent of greeting audio an
  const layers=read('components/coach-presentation-layers.jsx')
  const css=read('components/my-coach-motion-media.module.css')
  assert.ok(motion.includes('presentationActive?<CoachPresentationLayers key={personaId}'))
- assert.ok(layers.includes("loop={videoRole==='presence'} playsInline preload={videoRole==='opening'?'auto':'metadata'}"))
+ assert.ok(layers.includes("loop={videoRole==='presence'} playsInline preload={!src?'none':videoRole==='opening'?'auto':'metadata'}"))
  assert.ok(layers.includes('onLoadedMetadata={event=>metadata(event.currentTarget,clip,videoRole)}'))
  assert.ok(layers.includes("layer(opening,'opening',openingRef)"))
  assert.ok(layers.includes("layer(presence,'presence',presenceRef)"))
@@ -589,7 +589,7 @@ test('measured original returns are one-shot same-camera tails, never a held ful
  assert.ok(src.includes("target.removeEventListener('seeked',play)"))
  assert.ok(src.includes("mediaTime<clip.startTime-1/48"))
  assert.ok(src.includes("if(videoRole==='return')onReturnDone()"))
- assert.ok(src.includes("key={videoRole+':'+clip.src}"))
+ assert.ok(src.includes("key={videoRole+':'+(src||clip.src)}"))
 })
 
 test('V8 restoration requires exact staged digests and complete Merlin primary pair',async()=>{
@@ -691,4 +691,93 @@ test('owner-approved historical gestures are restored without relaxing source an
  const rendered=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
  assert.ok(rendered.includes('{restoreApprovedOriginals:true}'))
  assert.ok(rendered.includes('if(cameraVisitRef.current?.persona===personaId)return'))
+})
+
+test('R2 pilot checks immutable clip identity, exact source and localized scope',async()=>{
+ const {coachVideoPilotAssets,coachVideoSources,coachVideoSourceMatches,coachVideoPilotPath,coachVideoR2Origin}=await import('../lib/coaching/coach-video-sources.mjs')
+ const origin='https://media.example.com'
+ for(const asset of coachVideoPilotAssets()){
+  const {id,src,sha256,key}=asset
+  assert.equal(coachVideoSources({id,src,sha256},origin).remote,origin+'/'+key)
+  assert.equal(coachVideoSources({id:id+'-return',sourceId:id,src,sha256},origin).remote,origin+'/'+key)
+  assert.deepEqual(coachVideoSources({id,src,sha256}),{pilot:true,local:src,remote:null})
+  assert.equal(coachVideoSources({id,src,sha256:'other'},origin).remote,null)
+  assert.equal(coachVideoSources({id,src:'/another.mp4',sha256},origin).remote,null)
+  const video={currentSrc:origin+'/'+key,getAttribute:()=>origin+'/'+key}
+  assert.equal(coachVideoSourceMatches(video,origin+'/'+key),true)
+  video.currentSrc='https://wrong.example.com/'+key
+  assert.equal(coachVideoSourceMatches(video,origin+'/'+key),false)
+ }
+ for(const bad of ['https://media.example.com/a','https://media.example.com?x','https://user@media.example.com','http://media.example.com','https://media.example.com:8443','https://pub-example.r2.dev','https://account.r2.cloudflarestorage.com']){
+  assert.equal(coachVideoR2Origin(bad),'',bad)
+ }
+ assert.deepEqual(['/en/my-coach','/ru/coaching/sessions','/es/my-coach/programs/anti-stress','/en/app/messages','/api/app/my-coach','/en/my-coach/real/someone','/en/app/report','/admin/coaching'].map(coachVideoPilotPath),[true,true,true,false,false,false,false,false])
+})
+
+async function r2Fixture(startupMs=4000){
+ const {coachVideoPilotAssets}=await import('../lib/coaching/coach-video-sources.mjs')
+ const asset=coachVideoPilotAssets().find(a=>a.id==='SAM-01')
+ const media=releasedReactionMedia('genie',['genie'],'primary')
+ const videos=[new FakeVideo(),new FakeVideo()]
+ const origin='https://media.example.com'
+ let shown=null,unavailable=0
+ const player=createReactionPlayback({media:{...media,blocks:media.blocks.filter(b=>b.id===asset.id)},videos,origin,startupMs,onVisible:(_,id)=>shown=id,onUnavailable:()=>unavailable++})
+ return {player,videos,asset,shown:()=>shown,unavailable:()=>unavailable,remote:origin+'/'+asset.key}
+}
+const idle=()=>coachReactionIntent({phase:'idle'})
+test('R2 loads no bytes before activation and only the current slot until first frame',async()=>{
+ const {player,videos,asset,shown,remote}=await r2Fixture()
+ player.update(idle(),false)
+ assert.ok(videos.every(v=>v.getAttribute('src')===null))
+ player.update(idle(),true)
+ assert.equal(videos[0].getAttribute('src'),remote)
+ assert.equal(videos[0].getAttribute('crossorigin'),'anonymous')
+ assert.equal(videos[1].getAttribute('src'),null)
+ videos[0].currentSrc='https://other.example.com/'+asset.key
+ videos[0].ready(1080,1350,193/24)
+ assert.equal(shown(),null)
+ videos[0].currentSrc=remote
+ videos[0].ready(1080,1350,193/24)
+ assert.equal(shown(),asset.id)
+ player.dispose()
+ assert.ok(videos.every(v=>v.getAttribute('src')===null))
+})
+test('R2 load error retries same approved clip locally only once; double failure holds the still',async()=>{
+ const {player,videos,asset,shown,unavailable}=await r2Fixture()
+ player.update(idle(),true)
+ videos[0].emit('error')
+ assert.equal(videos[0].getAttribute('src'),asset.src)
+ assert.equal(videos[0].getAttribute('crossorigin'),null)
+ videos[0].emit('error')
+ assert.equal(shown(),null)
+ assert.equal(unavailable(),1)
+ assert.ok(videos.every(v=>v.getAttribute('src')===null))
+ player.update(idle(),true)
+ assert.equal(unavailable(),1)
+ player.dispose()
+})
+test('R2 first-frame deadline falls back locally; hidden/disposed attempts do not',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const a=await r2Fixture(12)
+ a.player.update(idle(),true)
+ t.mock.timers.tick(13)
+ assert.equal(a.videos[0].getAttribute('src'),a.asset.src)
+ a.videos[0].ready(1080,1350,193/24)
+ assert.equal(a.shown(),a.asset.id)
+ a.player.dispose()
+ const b=await r2Fixture(12)
+ b.player.update(idle(),true);b.player.update(idle(),false)
+ t.mock.timers.tick(13)
+ assert.ok(b.videos.every(v=>v.getAttribute('src')===null))
+ b.player.dispose()
+})
+test('R2 autoplay rejection does not create a Vercel retry',async()=>{
+ const {player,videos,shown}=await r2Fixture()
+ videos[0].play=()=>Promise.reject(Object.assign(new Error('autoplay'),{name:'NotAllowedError'}))
+ player.update(idle(),true)
+ videos[0].ready(1080,1350,193/24)
+ await Promise.resolve()
+ assert.equal(shown(),null)
+ assert.ok(videos.every(v=>v.getAttribute('src')===null))
+ player.dispose()
 })
