@@ -378,6 +378,11 @@ jobs:
       - name: Execute SQL, restricted-role RLS, concurrency, rollback and repository tests
         if: needs.impact.outputs.database == 'true'
         run: npm run test:app:db
+      - name: Verify owner-isolated Anti-Stress data export
+        if: needs.impact.outputs.database == 'true'
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const db=new pg.Client({connectionString:process.env.HH_TEST_ADMIN_DATABASE_URL}); await db.connect(); try { await db.query('create database hh_anti_stress_export_test') } finally { await db.end() }"
+          HH_ANTI_STRESS_EXPORT_TEST_URL=postgres://postgres:synthetic-ci-admin@127.0.0.1:5432/hh_anti_stress_export_test node --test tests/anti-stress-export-postgres.integration.mjs
       - name: Isolated two-client/two-master client memory SQL and RLS acceptance
         if: needs.impact.outputs.database == 'true'
         run: node scripts/ci-client-memory-rls.mjs
