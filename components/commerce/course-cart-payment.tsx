@@ -16,6 +16,7 @@ export function CourseCartPayment({locale,ids,remove,enabled,ordersEnabled,mixed
  const t=COPY[locale]
  const [identity,setIdentity]=useState<{accountId:string;onboardingState:string}|null>(null)
  const [consent,setConsent]=useState(false)
+ const [repeatFrom,setRepeatFrom]=useState('')
  const [busy,setBusy]=useState(false)
  const [failed,setFailed]=useState(false)
  const [pending,setPending]=useState<{id:string;redirectUrl:string|null;status:string}|null>(null)
@@ -24,7 +25,7 @@ export function CourseCartPayment({locale,ids,remove,enabled,ordersEnabled,mixed
  const generation=useRef(0)
  const key=ids.join(',')
  useEffect(()=>{
-  generation.current+=1;setPending(null);setConsent(false);setFailed(false);setIdentity(null);setBusy(false);setOrders([]);setIdentityLoaded(false)
+  generation.current+=1;setPending(null);setConsent(false);setRepeatFrom('');setFailed(false);setIdentity(null);setBusy(false);setOrders([]);setIdentityLoaded(false)
   if(!ordersEnabled)return
   const controller=new AbortController()
   const load=()=>{const version=++generation.current;setIdentityLoaded(false);return fetch('/api/app/course-checkout',{credentials:'same-origin',cache:'no-store',signal:controller.signal})
@@ -41,10 +42,14 @@ export function CourseCartPayment({locale,ids,remove,enabled,ordersEnabled,mixed
  const items=ids.map(id=>courseOffer(id,locale)).filter(item=>item!==null)
  if(!items.length&&!orders.length)return null
  const total=items.length?quoteCourseCart(items.map(item=>item.id),locale).totalMinor:0
+ const paidBusinessOrders=items.length===1&&items[0].id==='coach-business'?orders.filter(order=>order.status==='paid'&&order.items.some(item=>item.id==='coach-business')):[]
+ const repeatLabel={en:'Business course purchase',ru:'Покупка бизнес-курса',es:'Compra del curso de negocios'}[locale]
+ const originalLabel={en:'First purchase or existing order',ru:'Первая покупка или существующий заказ',es:'Primera compra o pedido existente'}[locale]
+ const repeatLabelFrom={en:'Purchase another run after order',ru:'Купить новое прохождение после заказа',es:'Comprar otra edición después del pedido'}[locale]
  const retryText={en:{retry:'Reopen PayPal',confirm:'Confirm you have NOT sent any payment for this order. If you have already paid, submit your transaction ID instead.'},ru:{retry:'Повторно открыть PayPal',confirm:'Подтвердите, что вы НЕ отправляли оплату по этому заказу. Если уже оплатили — укажите номер операции.'},es:{retry:'Volver a abrir PayPal',confirm:'Confirma que NO has enviado ningún pago. Si ya pagaste, envía el ID de transacción.'}}[locale]
  const orderText={en:{history:'Your course orders',receipt:'PayPal transaction ID',send:'Submit receipt for review',submitted:'Receipt submitted · awaiting review',paid:'Payment verified',refunded:'Refund recorded',hold:'Payment not verified',existing:'An order already exists. Do not pay again.'},ru:{history:'Ваши заказы курсов',receipt:'Номер операции PayPal',send:'Отправить номер на проверку',submitted:'Номер отправлен · ожидаем проверки',paid:'Оплата проверена',refunded:'Возврат записан',hold:'Оплата не подтверждена',existing:'Заказ уже существует. Не платите повторно.'},es:{history:'Tus pedidos de cursos',receipt:'ID de transacción PayPal',send:'Enviar referencia para revisión',submitted:'Referencia enviada · en revisión',paid:'Pago verificado',refunded:'Reembolso registrado',hold:'Pago sin verificar',existing:'El pedido ya existe. No pagues otra vez.'}}[locale]
  async function checkout(){
-  if(!enabled||busy||!consent||pending||!identityLoaded||!items.length)return
+  if(!enabled||busy||!consent||pending||!identityLoaded||!items.length||Boolean(repeatFrom&&!paidBusinessOrders.some(o=>o.id===repeatFrom)))return
   setBusy(true);setFailed(false)
   const version=generation.current
   try{
@@ -58,7 +63,7 @@ export function CourseCartPayment({locale,ids,remove,enabled,ordersEnabled,mixed
    }
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
    const r=await fetch('/api/app/course-checkout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-HH-Account-ID':identity.accountId},
-     body:JSON.stringify({items:ids,locale,confirmed:true,timezone})})
+     body:JSON.stringify({items:ids,locale,confirmed:true,timezone,...(repeatFrom?{repeatBusinessOrderId:repeatFrom}:{})})})
    const data=await r.json()
    if(!r.ok||typeof data.order?.id!=='string')throw Error('ORDER')
    if(data.redirectUrl===null){if(version===generation.current){setPending({id:data.order.id,redirectUrl:null,status:data.order.status});setOrders(current=>[data.order,...current.filter(x=>x.id!==data.order.id)])}return}
@@ -95,6 +100,7 @@ export function CourseCartPayment({locale,ids,remove,enabled,ordersEnabled,mixed
   </li>)}</ul>
   <div className={styles.total}><span>{t.total}</span><strong>{formatServiceAmount(total,locale)}</strong></div>
   {enabled?<><p className={styles.hint}>{t.note}</p>
+   {enabled&&paidBusinessOrders.length>0&&<label>{repeatLabel}<select value={repeatFrom} disabled={busy||!!pending} onChange={event=>{setRepeatFrom(event.currentTarget.value);setConsent(false)}}><option value="">{originalLabel}</option>{paidBusinessOrders.map(order=><option key={order.id} value={order.id}>{repeatLabelFrom} {order.id}</option>)}</select></label>}
    <label><input type="checkbox" checked={consent} disabled={busy||!!pending} onChange={e=>setConsent(e.currentTarget.checked)}/>{t.consent}</label>
    <p><Link href="/terms">{t.terms}</Link> · <Link href="/privacy">{t.privacy}</Link></p>
    {pending?<div role="status">{pending.redirectUrl?t.pending:orderText.existing} <code>{pending.id}</code>{pending.redirectUrl&&<a className={styles.primary} href={pending.redirectUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={()=>setPending(p=>p?{...p,redirectUrl:null}:null)}><CreditCard size={18}/>{t.pay}</a>}</div>:

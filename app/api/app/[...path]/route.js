@@ -80,6 +80,8 @@ import {
   parseGuestCookie,
   setGuestCookie,
 } from '@/lib/app/guest-session'
+import {assertBusinessProtocolBinding} from '@/lib/commerce/business-course-binding.mjs'
+import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { consumeRate,consumeRateBatch,transaction } from '@/lib/app/database'
 import {expressClaimStatus} from '@/lib/app/coach-express-claims'
 import {approvedExpressProvider} from '@/lib/app/coach-express-relay.js'
@@ -1188,8 +1190,13 @@ async function handle(request, { params }) {
       try{return prepareCoachMethodTurn(body,coachMethodContext())}
       catch(error){throw methodError(error)}
     }
-    const directRecoveryContext=async scope=>({key:config.encryptionKey,actor,
-      decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null})
+    const directRecoveryContext=async scope=>{
+      if(!scope.draftId&&businessDaybookCoachSession(scope.courseSessionId)){
+        await transaction(config,actor,db=>assertBusinessProtocolBinding(db,actor,
+          {id:scope.protocolId,courseSessionId:scope.courseSessionId,courseScenarioVersion:scope.courseScenarioVersion}))
+      }
+      return {key:config.encryptionKey,actor,decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null}
+    }
     const requireDirectRecovery=async (body,{methodHistory=false,methodSession=null}={})=>{
       const scope=directCoachRecoveryScope(request.headers,body)
       try{

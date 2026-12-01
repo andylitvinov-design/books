@@ -69,8 +69,10 @@ import MyCoachGreetingGate from './my-coach-greeting-gate'
 import CoachExpressPanel from './my-coach-express-panel'
 import {markCoachGreetingConnected} from '@/lib/coaching/coach-greeting-visit.mjs'
 import MyCoachCourseJourney from './my-coach-course-journey'
+import {isMyCoachProtocolId} from '@/lib/personal-coaching/protocol-archive.mjs'
+import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
+import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel,COACH_PROGRAM_GROUPS} from '@/lib/coaching/coach-course-journey.mjs'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
-import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel} from '@/lib/coaching/coach-course-journey.mjs'
 import MyCoachCompactProfile from './my-coach-compact-profile'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachReactionIntent,coachExplicitFarewell} from '@/lib/coaching/coach-reaction-director.mjs'
@@ -339,7 +341,7 @@ function CoachCheckpointMemory({accountId,id,revision,promptId,locale}){
   </aside>
 }
 
-export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,continueAcquaintance=false,clarityDay=null,courseRunId=null}){
+export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',personaId='mira',settings={},methodPreference,onClose,onGuided,initialGoalCourseId=null,initialBusinessCourseId=null,businessRunId=null,continueAcquaintance=false,clarityDay=null,courseRunId=null}){
   const lang=copy[locale]?locale:'en',t=copy[lang]
   const persona=getCoachPersona(personaId)
   const [draft,setDraft]=useState('')
@@ -526,8 +528,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const voicePaused=voiceState.phase==='paused'
   const [editablePlan,setEditablePlan]=useState('')
   const [selectedGoal,setSelectedGoal]=useState('')
-  const goalTopic=clarityDay||courseRunId?null:goalTopicById(initialGoalCourseId)
-  const [selectedCourseId,setSelectedCourseId]=useState(()=>clarityCourseId(clarityDay)||initialGoalCourseId||DEFAULT_COACH_COURSE_SESSION_ID)
+  const goalTopic=clarityDay||courseRunId||businessRunId?null:goalTopicById(initialGoalCourseId)
+  const [selectedCourseId,setSelectedCourseId]=useState(()=>clarityCourseId(clarityDay)||businessDaybookCoachSession(initialBusinessCourseId)?.id||goalTopic?.id||DEFAULT_COACH_COURSE_SESSION_ID)
   const [acquaintanceEntry,setAcquaintanceEntry]=useState(null)
   const [freePilotAccount,setFreePilotAccount]=useState(null)
   const [freePilotPreview,setFreePilotPreview]=useState(null)
@@ -2592,6 +2594,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     let protocol
     try{
       if(!protocolSaveSnapshotRef.current&&autoSaveStatus==='discarded'){
+        if(businessRunId){setProtocolError(({en:'This private session was erased.',ru:'Эта личная сессия удалена.',es:'Esta sesión privada se ha eliminado.'})[lang]);return false}
         // Explicitly erased record cannot authorize a new logical ID.
         restoredProfileProof.current=null
         protocolIdRef.current=crypto.randomUUID()
@@ -2732,6 +2735,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     const controller=new AbortController()
     const deadline=window.setTimeout(()=>controller.abort(),10000)
     try{
+      if(businessRunId){
+        const lesson=businessDaybookCoachSession(initialBusinessCourseId)?.number
+        const query=new URLSearchParams({run:businessRunId,lesson:String(lesson),view:'entry'})
+        const response=await fetch('/api/app/business-course/lesson?'+query,{signal:controller.signal,credentials:'same-origin',cache:'no-store',headers:{'X-HH-Account-ID':owner}})
+        const data=await response.json().catch(()=>null)
+        if(!response.ok||data?.accountId!==owner||data.binding?.runId!==businessRunId||data.binding.lesson!==lesson||data.binding.courseSessionId!==initialBusinessCourseId||!isMyCoachProtocolId(data.binding.protocolId)||typeof data.completed!=='boolean'||(data.draft!==null&&data.draft?.id!==data.binding.protocolId))throw Error('BUSINESS_RUN_UNAVAILABLE')
+        if(draftMountedRef.current&&protocolOwnerRef.current===owner&&!protocolStartedRef.current)setResumeList({owner,items:data.draft?[data.draft]:[],cursor:null,businessBinding:data.binding,businessCompleted:data.completed})
+        return
+      }
       const query=clarityDay?new URLSearchParams({view:'summary',personaId,...(clarityDay?{courseSessionId:clarityCourseId(clarityDay)}:{}),...(courseRunId?{courseRunId}:{}),...(cursor||{})}):new URLSearchParams({view:'summary',...(cursor||{})})
       const response=await fetch('/api/app/my-coach/draft?'+query.toString(),{signal:controller.signal,credentials:'same-origin',cache:'no-store',headers:{'X-HH-Account-ID':owner}})
       const result=await response.json().catch(()=>null)
@@ -2875,6 +2887,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     finally{courseGateBusyRef.current=false;if(draftMountedRef.current)setCourseGateBusy(false)}
   }
   function canResumeWithSelectedCoach(item){
+    if(businessRunId&&(resumeList?.owner!==protocolOwnerRef.current||item.id!==resumeList?.businessBinding?.protocolId||item.courseSessionId!==initialBusinessCourseId))return false
     if(goalTopic&&item.courseSessionId!==goalTopic.id)return false
     if(clarityDay)return item.courseSessionId===clarityCourseId(clarityDay)&&
       (item.personaId===personaId||item.crossCoach===true||item.relayHandoff===true)
@@ -3036,11 +3049,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(!owner||intent.accountId!==owner||intent.personaId!==personaId||intent.courseSessionId!==id||intent.courseRunId!==(courseRunId||null))return false
     if(clarityCourseDay(id))return enterCoachingFromGreeting(intent,options)
     if(freshRecoveryAttempt.current||resumeInFlight.current||draftRecovery?.owner===owner)return false
+    const businessBinding=businessRunId?resumeList?.businessBinding:null
+    if(businessRunId&&(intent.kind!=='course'||id!==initialBusinessCourseId||resumeBusy||resumeError||
+       resumeList?.owner!==owner||businessBinding?.runId!==businessRunId||businessBinding.courseSessionId!==id||
+       resumeList.businessCompleted||!isMyCoachProtocolId(businessBinding.protocolId)))return false
     const saved=resumeList?.owner===owner?resumeList.items.find(item=>item.courseSessionId===id&&canResumeWithSelectedCoach(item)):null
     if(saved){void restorePrivateDraft(saved);return false}
     const native=id===COACH_ACQUAINTANCE_ID
-    const version=native?null:resolveEntry(id,options.privateProfile,{}).scenarioVersion
-    const protocolId=!native&&!clarityCourseDay(id)?crypto.randomUUID():null
+    if(businessBinding&&resumeList.items.length)return false
+    const version=businessBinding?.courseScenarioVersion??(native?null:resolveEntry(id,options.privateProfile,{}).scenarioVersion)
+    const protocolId=businessBinding?.protocolId??(!native&&!clarityCourseDay(id)?crypto.randomUUID():null)
     const scope={personaId,courseSessionId:id,...(version?{courseScenarioVersion:version}:{}),
       ...(protocolId?{protocolId}:{})}
     const attempt={owner,id,intent,options,scope,native}
@@ -3099,6 +3117,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     const {courseSessionId:id,kind}=intent
     if(typeof id!=='string'||!id||intent.courseRunId!==(courseRunId||null))return false
     if((clarityDay||initialGoalCourseId)&&id!==(clarityCourseId(clarityDay)||initialGoalCourseId))return false
+    if(businessRunId){
+      const binding=resumeList?.businessBinding
+      if(kind!=='course'||id!==initialBusinessCourseId||resumeBusy||resumeError||resumeList?.owner!==accountId||
+        binding?.runId!==businessRunId||binding.courseSessionId!==id||resumeList.businessCompleted||
+        resumeList.items.length||!isMyCoachProtocolId(binding.protocolId)||recoveryProtocolId!==binding.protocolId)return false
+    }else if(businessDaybookCoachSession(id))return false
     if(kind==='acquaintance'){
       if(id!==COACH_ACQUAINTANCE_ID||courseRunId)return false
       if(!nativeRecovery?.proof)return false
@@ -3125,7 +3149,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(privateProfile&&(!profileV3Enabled||!coachProfileTrackForCourse(id)))return false
     if(courseRunId&&(privateProfile||resumeBusy||resumeError||resumeList?.owner!==accountId||resumeList.cursor||resumeList.items.length!==0||!validBoundClarityStart(resumeList.boundStart,courseRunId,id)))return false
     const boundRelease=courseRunId?resumeList.boundStart.dialogueRelease??null:undefined
-    const boundPin=boundRelease===null
+    const boundPin=businessRunId?{resume:true,scenarioVersion:resumeList.businessBinding.courseScenarioVersion}:boundRelease===null
       ?{resume:true,scenarioVersion:clarityPlaybackRelease(id,null)?.scenarioVersion??null,dialogueRelease:null}
       :{dialogueRelease:boundRelease}
     const nextContract=resolveEntry(id,privateProfile,boundPin)
@@ -3261,8 +3285,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         </Link>
       </div>
     </header>
+    {!greetingAccepted&&businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted&&<Link href={'/'+lang+'/app/daybook/business?businessRunId='+encodeURIComponent(businessRunId)+'&week='+resumeList.businessBinding.lesson} prefetch={false}>{{en:'Open this lesson in your Business daybook',ru:'Открыть этот урок в бизнес-дневнике',es:'Abrir esta lección en tu diario de negocios'}[lang]}</Link>}
     {expressOpen&&<CoachExpressPanel key={personaId+'-'+conversationLang} personaId={personaId} locale={conversationLang} name={name} voiceName={selectedGeminiVoice} settings={settings} onClose={()=>setExpressOpen(false)}/>}
-    {!greetingAccepted&&!expressOpen&&<MyCoachGreetingGate goalTopic={goalTopic}
+    {!greetingAccepted&&!expressOpen&&!(businessRunId&&resumeList?.owner===protocolOwnerRef.current&&resumeList?.businessCompleted)&&<MyCoachGreetingGate goalTopic={goalTopic}
       clarityLiveReady={geminiCapabilities.clarity_live_ready}
       personaId={personaId} locale={conversationLang} pageLocale={lang} onRestoreLocale={setSpeechLocale} name={name}
       onRetryGreetingIdentity={retryGreetingIdentity}
@@ -3273,7 +3298,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(status.used)return 'used'
         if(!status.available)return false
         setExpressOpen(true);return true
-      }} entryPending={greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading'} accountSaving={protocolOwnerReady} accountId={protocolOwnerReady?protocolOwnerRef.current:null} clarityDay={clarityDay} courseRunId={courseRunId}
+      }} entryPending={greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading'} accountSaving={protocolOwnerReady} accountId={protocolOwnerReady?protocolOwnerRef.current:null} clarityDay={clarityDay} courseRunId={courseRunId} initialBusinessCourseId={initialBusinessCourseId} businessRunId={businessRunId}
       selectedMethod={selectedMethod} onMethodSelect={setSelectedMethod}
       speechReviewControl={protocolOwnerReady&&liveVoiceSelected&&geminiCapabilities.speech_review_free===true&&<label data-coach-preplay-speech-review style={{display:'flex',alignItems:'flex-start',gap:8,fontSize:12,lineHeight:1.35,padding:'6px 0',overflowWrap:'anywhere'}}>
         <input type="checkbox" checked={activeSpeechReviewConsent&&speechReviewProvider==='groq'} onChange={event=>{setSpeechReviewProvider('groq');setSpeechReviewConsent(event.target.checked);if(!event.target.checked)setSpeechReviewAll(false)}} style={{flex:'none',width:18,height:18}}/>
