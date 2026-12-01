@@ -182,9 +182,15 @@ create function app_private.settle_coaching_free_allowance(p_operation uuid,p_pr
    -- Only final provider history can settle a delayed credential. Its
    -- provider-observed end must be inside the original hold, even if reported
    -- after expiry. The ordinary three-argument stop cannot settle this lease.
-   if p_observed_end is null or p_observed_end<previous.started_at or
-      p_observed_end>previous.expires_at or p_observed_end>now_at then return 'unverified'; end if;
    measured_through:=p_observed_end;
+   -- JavaScript receipts have millisecond precision. A trusted zero-media
+   -- close in the exact starting millisecond represents zero elapsed time,
+   -- not an earlier provider event. Never widen this for positive usage.
+   if p_verified_seconds=0 and p_observed_end=date_trunc('milliseconds',previous.started_at) then
+    measured_through:=previous.started_at;
+   end if;
+   if measured_through is null or measured_through<previous.started_at or
+      measured_through>previous.expires_at or measured_through>now_at then return 'unverified'; end if;
   else
    if p_observed_end is not null then return 'unverified'; end if;
    if now_at>=previous.expires_at then return 'expired'; end if;

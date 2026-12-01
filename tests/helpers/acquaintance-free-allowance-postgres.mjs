@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {createAcquaintanceFreeAllowance} from '../../lib/app/acquaintance-free-allowance.js'
-import {authorizedAcquaintanceFreeProject} from '../../lib/coaching/gemini-unbilled-project.mjs'
+import {authorizedAcquaintanceFreeProject,authorizedAntiStressMiniFreeProject} from '../../lib/coaching/gemini-unbilled-project.mjs'
 import {readTrustedFreeCoachingAllowance} from '../../lib/app/coaching-free-day-quota.js'
 import {closeDatabase,transaction} from '../../lib/app/database.js'
 
@@ -22,10 +22,12 @@ export async function verifyAcquaintanceFreeAllowance(db,url){
   owners.push(actor);return actor
  }
  const stamp=async()=>Number((await db.query('select floor(extract(epoch from clock_timestamp())*1000)::bigint as ms')).rows[0].ms)
- const proof=async()=>{
+ const proof=async(mini=false)=>{
   const projectId='hh-synthetic-pilot',number='123456789012',parent='projects/'+number+'/locations/global'
-  return authorizedAcquaintanceFreeProject({country:'CA',getAccessToken:async()=> 'synthetic-read',
-   env:{HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(35),HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED:'true',
+  const authorize=mini?authorizedAntiStressMiniFreeProject:authorizedAcquaintanceFreeProject
+  return authorize({country:'CA',getAccessToken:async()=> 'synthetic-read',
+   env:{HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(35),HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED:mini?'false':'true',
+    HH_COACH_ACQUAINTANCE_ENABLED:mini?'false':'true',HH_MY_COACH_ANTI_STRESS_MINI_SYNTHETIC_ENABLED:mini?'true':'false',
     HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_NUMBER:number,HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_ID:projectId},
    fetcher:async input=>{
     const host=new URL(input).hostname
@@ -67,7 +69,12 @@ export async function verifyAcquaintanceFreeAllowance(db,url){
 
   const raceOwner=await make()
   const racers=[createAcquaintanceFreeAllowance(config,raceOwner,{env}),createAcquaintanceFreeAllowance(config,raceOwner,{env})]
-  const entries=await Promise.all(racers.map(async candidate=>({candidate,project:await proof(),protocolId:randomUUID()})))
+  // Distinct synthetic transports share one owner-wide live allowance. Mini
+  // obtains its own verified proof even while the Acquaintance rollout is off.
+  const entries=await Promise.all(racers.map(async(candidate,index)=>({candidate,project:await proof(index===1),protocolId:randomUUID()})))
+  assert.notEqual(entries[0].project,entries[1].project)
+  assert.equal(entries[1].project.provider,'gemini_live_free')
+  assert.notEqual(entries[0].protocolId,entries[1].protocolId)
   const raced=await Promise.allSettled(entries.map(entry=>entry.candidate.reserveConnection({
    project:entry.project,protocolId:entry.protocolId,maxSeconds:180})))
   assert.equal(raced.filter(row=>row.status==='fulfilled').length,1)

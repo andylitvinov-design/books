@@ -200,6 +200,53 @@ begin
   raise exception 'Verified failed issuance did not restore its unused allowance: %', status;
  end if;
 end $$;
+-- Exercise real stored functions at the JS/PostgreSQL precision boundary.
+-- A zero-media close may be in the starting millisecond; positive or earlier
+-- observations remain unverified and cannot refund a delayed provider hold.
+do $$
+begin
+ perform app_private.reserve_coaching_free_allowance(
+  '20000000-0000-4000-8000-000000000040',
+  '30000000-0000-4000-8000-000000000040',1,12);
+end $$;
+reset role;
+with precise as materialized (
+ select date_trunc('milliseconds',clock_timestamp()-interval '1 second')+interval '500 microseconds' as stamp
+)
+update app_private.coaching_free_allowance_leases l
+ set started_at=precise.stamp,expires_at=precise.stamp+(l.reserved_seconds+l.start_delay_seconds)*interval '1 second'
+ from precise where l.operation_id='20000000-0000-4000-8000-000000000040';
+set role hh_app_backend;
+do $$
+declare held app_private.coaching_free_allowance_leases%rowtype; observed timestamptz; balance record;
+begin
+ select * into held from app_private.coaching_free_allowance_leases
+  where operation_id='20000000-0000-4000-8000-000000000040';
+ observed:=date_trunc('milliseconds',held.started_at);
+ if observed>=held.started_at then raise exception 'Precision fixture lost its microseconds'; end if;
+ if app_private.settle_coaching_free_allowance(held.operation_id,held.protocol_id,1,observed)<>'unverified' then
+  raise exception 'Positive usage accepted before the actual server start';
+ end if;
+ if app_private.settle_coaching_free_allowance(held.operation_id,held.protocol_id,0,observed-interval '1 millisecond')<>'unverified' then
+  raise exception 'An earlier zero-media observation was accepted';
+ end if;
+ if app_private.settle_coaching_free_allowance(held.operation_id,held.protocol_id,0,null)<>'unverified' then
+  raise exception 'A missing delayed-provider close was accepted';
+ end if;
+ if app_private.settle_coaching_free_allowance(held.operation_id,held.protocol_id,0,observed)<>'settled' then
+  raise exception 'A verified zero-media close in the starting millisecond was charged';
+ end if;
+ if app_private.settle_coaching_free_allowance(held.operation_id,held.protocol_id,0,observed)<>'replayed' then
+  raise exception 'Zero-media precision settlement did not replay safely';
+ end if;
+ if (select verified_seconds from app_private.coaching_free_allowance_leases where operation_id=held.operation_id)<>0 then
+  raise exception 'Zero-media normalization manufactured active seconds';
+ end if;
+ select * into balance from app_private.read_coaching_free_allowance();
+ if balance.remaining_seconds<>2700 or balance.busy then
+  raise exception 'Zero-media precision settlement failed to release the unused window: %',balance;
+ end if;
+end $$;
 do $$ begin
  if (select reset_at-opened_at from app_private.coaching_free_allowance_window('2026-03-08 16:00Z','America/Toronto')) <> interval '23 hours' or
     (select reset_at-opened_at from app_private.coaching_free_allowance_window('2026-11-01 16:00Z','America/Toronto')) <> interval '25 hours' then

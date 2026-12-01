@@ -1,7 +1,7 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
-  "createdAt": "2026-12-01T15:43:06Z",
-  "status": "SOURCE_CHECKPOINT_NOT_READY_FOR_PUBLICATION_MINI_SYNTHETIC_PROBE_PENDING",
+  "createdAt": "2026-12-01T16:08:00Z",
+  "status": "SOURCE_COMPLETE_MANDATORY_NATIVE_RETEST_REQUIRED_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
   "frozenRemoteHead": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
   "protectedBase": "6abfc950b940fb8d3e836cbb2b6372a4b4fb8972",
@@ -12,278 +12,8 @@
   },
   "source": [
     {
-      "path": "lib/app/clarity-course-runs.js",
-      "sha": "7ec6383e36a9195da490ac544daa60167b8a3562",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/clarity-live-availability.js",
-      "sha": "bd6ebb65af296c37063a3f4bfd8c545d1a378a7b",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/my-coach-protocol-drafts.js",
-      "sha": "7deec88ddab51803f51a960bd90037580faa9de3",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/clarity-course-runs.test.mjs",
-      "sha": "f81741b3572a60ec9616a496d00876ce12af062c",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/clarity-owner-recovery.test.mjs",
-      "sha": "2f6653a9b022d05978818a0cd1ade684a4eeaadb",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/helpers/clarity-owner-recovery-postgres.mjs",
-      "sha": "d0fcc97b0e154aafbd0065b2e837b7cfc517e914",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/helpers/clarity-recovery-postgres.mjs",
-      "sha": "047527fc4140b6ad587e4d6a14b3c8851d2f932d",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/personal-coaching.js",
-      "sha": "b61fdd48cb0c321ec00a3638555577fc00551ce1",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/anti-stress-mini-live.mjs",
-      "sha": "9c7d50b3aa0883833e608bc596d23cd60afd63ed",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/anti-stress-mini.mjs",
-      "sha": "d8cc324724a4e1118575a45ccfdfaa2d36d515c0",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/anti-stress-mini-live-service.mjs",
-      "sha": "c116eff793d9fe888c0829581ef6122397469d81",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/acquaintance-live-connection.mjs",
-      "sha": "f0c9a34acfd59331dc0fb912554d7b2c07fb66d5",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/anti-stress-mini-live.js",
-      "sha": "bb48063d1049ecc6f840423f4b2c3b0cf264a8ad",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/anti-stress-mini-live-view.mjs",
-      "sha": "76d85256e55a2cb14213a7a3c85bceb894ec11ee",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/clarity-relay-client.mjs",
-      "sha": "99a7d03374c813d6b5f42bc3b4d1da25798709fa",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/clarity-relay-entry.mjs",
-      "sha": "8ccd32e14ed8ec232d48c40c527abf22976cf10f",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/clarity-live-upgrade.js",
-      "sha": "3b76ff433efc52b00eea8ffb02913b9306048837",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/anti-stress-mini-read.mjs",
-      "sha": "023f7c90d09ae77e092cc0fc8a8f5f11a5ce897a",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "app/api/app/my-coach/anti-stress-mini/route.js",
-      "sha": "5a458089fe150157139ff86ed2ed1563d54ef4bb",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "components/my-coach-gemini-live.jsx",
-      "sha": "a980b4cb1a990a4f9fbcceecfb6de834e4697991",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "components/anti-stress-mini-live.jsx",
-      "sha": "ffdbd418306b3fc94fcf3d199c9c9609ef6b455a",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "components/my-coach-live-dialogue.jsx",
-      "sha": "67c3ff2f68758d101717f323ded0454a428bf596",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/helpers/anti-stress-mini-live.mjs",
-      "sha": "19acec1608596ce104be2f4ae21e2fd2b2d190bb",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/anti-stress-mini-live.test.mjs",
-      "sha": "562b72f2cff6178cc0e2fa6017d5bd23bb9dc73b",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/anti-stress-mini-native-relay.test.mjs",
-      "sha": "054bd654c1e07264a96c18d6e32665f114bb6725",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/helpers/anti-stress-mini-live-postgres.mjs",
-      "sha": "bc105dbfb0454aa8c73c4710618c8822f8da88b8",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/anti-stress-mini-route.test.mjs",
-      "sha": "d18e4e0f94edf46860db7bc8a1e5de42087627c5",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "scripts/verify-my-coach-greeting-journey.mjs",
-      "sha": "136159a9d0d44bcf2e46bfab17c44d710bdbc277",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "components/my-coach-mira-landing.module.css",
-      "sha": "94653139680e1125747c5fff38756f1d8558f240",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "scripts/verify-my-coach-design.mjs",
-      "sha": "97a21476e4d60e8d55fda25a7b2d66381b77762e",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-first-fold.test.mjs",
-      "sha": "612d2c0434ccb0e263861a28d1a85a6749c80590",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "components/coach-recovery-actions.jsx",
-      "sha": "99251628c71f16cea92f5e4109527d78eb445bca",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "components/my-coach-live-dialogue.module.css",
-      "sha": "6b7411de132d287a17d62b9f86e4501aa1eb03df",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-entry-recovery-shell.test.mjs",
-      "sha": "9f8230029d44b8e9ea6c0390d7163afd3c75c2b5",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coach-session-recovery.test.mjs",
-      "sha": "017d2984f8cd501e9c538c5b2babf1db5bbe38f8",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coaching-archive-template-postgres.integration.mjs",
-      "sha": "236fd15e2022706993c3bcc216bddd012b43cbdb",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coaching-gemini-live-release.test.mjs",
-      "sha": "3bac34d16fc3979325f3ad93f933865bc37b51fd",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/my-coach-acquaintance-live.js",
-      "sha": "d68f330868edafea00ef26e6edcd6826d917d314",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/my-coach-acquaintance.js",
-      "sha": "428b24b0722e171889231a2114efd0101b35390a",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coach-acquaintance-live-wiring.test.mjs",
-      "sha": "2eedbf86f241a48cef863fa004b88a51db84e1f9",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/helpers/acquaintance-postgres.mjs",
-      "sha": "3ea2979dbc910584c964ca73fc8ef1c57b735edb",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/coaching-allowance-presentation.mjs",
-      "sha": "37743a186a4ab89deda506b8df8cf66b4de6b056",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/gemini-live-provider.mjs",
-      "sha": "34fbfcc475323876338d7904c4cbcf04c8401036",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-gemini-live-failures.test.mjs",
-      "sha": "74dfce33bb05d4808d1ba631f9f040ded8e31bfb",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-private-draft-resume.test.mjs",
-      "sha": "91613c014da486d6c9f8ba91932dc6758e091fe7",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "docs/coaching/qa/20261201-mini-native/provider-scope-receipt.json",
-      "sha": "fe518c013effb4b9fcae589c8a79680123ed96fa",
+      "path": "app/[locale]/academy/[[...slug]]/page.tsx",
+      "sha": "1cdcbf15525c178b091337191713bc97f8a321c5",
       "mode": "100644",
       "type": "blob"
     },
@@ -294,62 +24,44 @@
       "type": "blob"
     },
     {
-      "path": "lib/app/coach-express-relay-session.js",
-      "sha": "dbbbbb4a6f5169d59bd779905a776491fdbc2f55",
+      "path": "app/api/app/my-coach/acquaintance/free-pilot/route.js",
+      "sha": "e7569ec20d140015b37cc5e114aa641de149a6eb",
       "mode": "100644",
       "type": "blob"
     },
     {
-      "path": "lib/app/coach-express-relay.js",
-      "sha": "7b502981074bc30785b123fea11008d245c9355a",
+      "path": "app/api/app/my-coach/anti-stress-mini/probe/route.js",
+      "sha": "76249d3d3b74ae57af9235724155ab030ba264ad",
       "mode": "100644",
       "type": "blob"
     },
     {
-      "path": "lib/app/coaching-brain.js",
-      "sha": "c2ea4a4fe76ff62cb88f28fdefb971b413f0ab8a",
+      "path": "app/api/app/my-coach/anti-stress-mini/route.js",
+      "sha": "5a458089fe150157139ff86ed2ed1563d54ef4bb",
       "mode": "100644",
       "type": "blob"
     },
     {
-      "path": "lib/app/coaching-free-day-quota.js",
-      "sha": "8cd6c91355d33ca023b1b3fe47021c5e7e5977d8",
+      "path": "app/api/app/my-coach/engines/route.js",
+      "sha": "c542831460f381b094b6a229085e21a43a9b5558",
       "mode": "100644",
       "type": "blob"
     },
     {
-      "path": "lib/coaching/coach-express-relay.mjs",
-      "sha": "1f59b457fa7085e0e89ec15031211b8d30bc7446",
+      "path": "app/api/app/my-coach/voice/synthesize/route.js",
+      "sha": "bedc56bab85977aaa47aa22679c2dc68a1369f11",
       "mode": "100644",
       "type": "blob"
     },
     {
-      "path": "tests/client-memory-postgres.integration.mjs",
-      "sha": "e8beb882a83983999e9bc9974ea881089e9a0358",
+      "path": "components/anti-stress-mini-live.jsx",
+      "sha": "ffdbd418306b3fc94fcf3d199c9c9609ef6b455a",
       "mode": "100644",
       "type": "blob"
     },
     {
-      "path": "tests/coach-express-provider-scope.test.mjs",
-      "sha": "f3f3e63abb0658965bcb1f093ceea84df3b3a91f",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coach-express-relay.test.mjs",
-      "sha": "83aacbe99bbe02b4afb8c8375728da1ff36b3c54",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coaching-free-text-allowance.test.mjs",
-      "sha": "23b4afaddb9ad6aed2ec996c0c4582411ab71447",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
-      "sha": "c59cbcca711cb3d664e86da84421e79e71348bf1",
+      "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
+      "sha": "caddd6d8b9679c03b529c3a5caa7b41d4e05e0e4",
       "mode": "100644",
       "type": "blob"
     },
@@ -366,6 +78,12 @@
       "type": "blob"
     },
     {
+      "path": "components/coach-recovery-actions.jsx",
+      "sha": "99251628c71f16cea92f5e4109527d78eb445bca",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "components/csp-navigation-boundary.tsx",
       "sha": "e2fcaabf6557094cf6fc3be1ea2e588bcfee8776",
       "mode": "100644",
@@ -378,272 +96,32 @@
       "type": "blob"
     },
     {
+      "path": "components/my-coach-gemini-live.jsx",
+      "sha": "a980b4cb1a990a4f9fbcceecfb6de834e4697991",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "components/my-coach-live-dialogue.jsx",
+      "sha": "fce553c58a5374370c8c1ace0b68e2419419621e",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "components/my-coach-live-dialogue.module.css",
+      "sha": "6b7411de132d287a17d62b9f86e4501aa1eb03df",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "components/my-coach-mira-landing.module.css",
+      "sha": "94653139680e1125747c5fff38756f1d8558f240",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "components/my-coach-motion-media.jsx",
       "sha": "a8a14e99c2fbbafcc70f0d612ec2474af9dd148c",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "docs/operations/COACH_VIDEO_R2_PILOT.md",
-      "sha": "17b030e77940fbb80b31fe9a2205ddc265d3b66c",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/coach-reaction-playback.mjs",
-      "sha": "f6f966666c2c0eddd8812393641da1c4ef7f315c",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/coach-video-sources.mjs",
-      "sha": "4114e86236d1116e9229625938685501a3204f43",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "middleware.ts",
-      "sha": "b5a93e8b9e59e1a7ca8850eb3de9e4a881b475bf",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "scripts/prepare-my-coach-natural-mp4.mjs",
-      "sha": "d1b0b6db429c69aed62c9e5a332132b0e498bd29",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "scripts/upload-coach-video-r2-pilot.mjs",
-      "sha": "76f061641788ea4cb217e0f6012bf22189527d6a",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "scripts/verify-coach-video-r2.mjs",
-      "sha": "b3d5c50819890aa4f44ad7febe521fce7e4f40e2",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/admin-auth-refresh.test.mjs",
-      "sha": "7a75a62fbe86ad8810b4e2bc3c6ad9fb6c78cc06",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coach-reaction-director.test.mjs",
-      "sha": "4602f045723a3f8d400ed4886616287bc9b4c150",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/csp-history-provenance.test.mjs",
-      "sha": "c445afd687eac69bdcb1dd125953ac07056df474",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/personal-video-cloud.test.mjs",
-      "sha": "cb8dcb6232d4149572878e4b823b13cda6466d21",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/video-csp-navigation.test.mjs",
-      "sha": "66717799e59fe5c4aa6bc2df415f38bc7f27abd4",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql",
-      "sha": "e1a5c7282bb048028052a0c77c460a7b52a45c3c",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coaching-free-allowance-isolated.sql",
-      "sha": "3485508939cbb8e201556444ab3ddcbf63038c1b",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "app/api/app/my-coach/engines/route.js",
-      "sha": "c542831460f381b094b6a229085e21a43a9b5558",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-gemini-free-live.test.mjs",
-      "sha": "d5255f3918527810504ea362e8fa2fb4e275a243",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/anti-stress-runs.js",
-      "sha": "214dbcf1f7b4e595b963d56a6d3c393f71c1d520",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/anti-stress-live-relay.js",
-      "sha": "9eabbc8a86b100a1ad9015cf1dcb0fb354a142e5",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/anti-stress-reservation-postgres.integration.mjs",
-      "sha": "168861b3e4de23a458d905b3d8e8aca649af3228",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "app/api/app/my-coach/voice/synthesize/route.js",
-      "sha": "bedc56bab85977aaa47aa22679c2dc68a1369f11",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "app/api/app/my-coach/acquaintance/free-pilot/route.js",
-      "sha": "e7569ec20d140015b37cc5e114aa641de149a6eb",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
-      "sha": "caddd6d8b9679c03b529c3a5caa7b41d4e05e0e4",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/acquaintance-free-allowance.js",
-      "sha": "3091ccebe2a8bb086075200de1ab1e02f369a5ae",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/acquaintance-free-pilot-route.mjs",
-      "sha": "a2866d0989e5e62c466f49260bdf891d8c2f95f0",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/acquaintance-free-duplex.mjs",
-      "sha": "21fca16e25f0ceb3d7b0abaaba2acde0d63683bb",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/acquaintance-free-pilot.mjs",
-      "sha": "fc750e882d5da120a17c7031db109a00fbc38dc6",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/coaching/gemini-unbilled-project.mjs",
-      "sha": "470d2cfb9dd11fdc25075d09d60fc0b0a8a60130",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/acquaintance-free-allowance.test.mjs",
-      "sha": "0df22834472b89532876d4f4873f11bd74cfbe37",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/acquaintance-free-duplex.test.mjs",
-      "sha": "96eb9338e7a445f9c6e5082bc9f6fe698a6a4809",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/acquaintance-free-pilot.test.mjs",
-      "sha": "cf0ece8eb45e002f05fccca3b17a1836012439d4",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/helpers/acquaintance-free-allowance-postgres.mjs",
-      "sha": "c3df844e1d7ce2945ac40f815a92bf7473b52ca4",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-acquaintance-free-pilot-route.test.mjs",
-      "sha": "d6d65fe2b5ec4087a9502fe82276a9d93d177341",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coach-call-dock.test.mjs",
-      "sha": "7cab9ca29dd6fc106d3c5e19e2eae1d76e8804f3",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/coach-session-director.test.mjs",
-      "sha": "61d7632c1f1e6737092bf86bdc717cba9cc94208",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-dictation.test.mjs",
-      "sha": "f8e5561199c4a4460eefdaec288166a80a85176c",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-five-turn-flow.test.mjs",
-      "sha": "e39bbc04be516f9b5b9bf0a2c1729606e88da871",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-google-chirp.test.mjs",
-      "sha": "4094a93b2c1f2e3b9c182c5ba6aca2ea9ada19b6",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-early-stream.test.mjs",
-      "sha": "cec03f579c5acc5b39c378d2a46a652441f82cd7",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-personas.test.mjs",
-      "sha": "aee369114ab3d01817ffe24cd0f8a7a0cf08ac0a",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "docs/coaching/qa/20261201-free-only-test-repair/receipt.json",
-      "sha": "177084742ff92bab24b9e0b0b4572f6700537e56",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/voice-route-integration.test.mjs",
-      "sha": "3682e8c1011fef8f2ebd16a888504fdc302d343a",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/my-coach-gemini-tiers-tts.test.mjs",
-      "sha": "5ab648cdd5b85ffe833760c1623187cbf54cab77",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "docs/coaching/qa/20261201-mini-native/pg-consent-regrant-repair.json",
-      "sha": "2c7a3b43f5d6436745a504ce731dcaae5eefa12b",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "app/[locale]/academy/[[...slug]]/page.tsx",
-      "sha": "1cdcbf15525c178b091337191713bc97f8a321c5",
       "mode": "100644",
       "type": "blob"
     },
@@ -678,32 +156,14 @@
       "type": "blob"
     },
     {
-      "path": "tests/reiki-practitioner-landing.test.mjs",
-      "sha": "21f40a9e9e7e934c7e6b34eb1beedad9576b7224",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "lib/app/clarity-live-relay.js",
-      "sha": "8cb854bc7bfba738a838fc122e85b41bca975326",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
-      "path": "tests/clarity-provider-scope.test.mjs",
-      "sha": "61f098079dbb4a339d79e5077e630942678fed37",
-      "mode": "100644",
-      "type": "blob"
-    },
-    {
       "path": "docs/coaching/qa/20261201-free-only-test-repair/acquaintance-availability.json",
       "sha": "ddebfcfd3b29b44f928d6ecfeb69fec046e53243",
       "mode": "100644",
       "type": "blob"
     },
     {
-      "path": "tests/my-coach-acquaintance-availability.test.mjs",
-      "sha": "4fed2e4234586a39274d24de9fec050666e2d437",
+      "path": "docs/coaching/qa/20261201-free-only-test-repair/mini-synthetic-free-allowance.json",
+      "sha": "6c0061cc0255be64de99005b88311846e68ab62c",
       "mode": "100644",
       "type": "blob"
     },
@@ -714,8 +174,602 @@
       "type": "blob"
     },
     {
+      "path": "docs/coaching/qa/20261201-free-only-test-repair/receipt.json",
+      "sha": "177084742ff92bab24b9e0b0b4572f6700537e56",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-mini-native/pg-consent-regrant-repair.json",
+      "sha": "2c7a3b43f5d6436745a504ce731dcaae5eefa12b",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/coaching/qa/20261201-mini-native/provider-scope-receipt.json",
+      "sha": "fe518c013effb4b9fcae589c8a79680123ed96fa",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "docs/operations/COACH_VIDEO_R2_PILOT.md",
+      "sha": "17b030e77940fbb80b31fe9a2205ddc265d3b66c",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/acquaintance-free-allowance.js",
+      "sha": "3091ccebe2a8bb086075200de1ab1e02f369a5ae",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/acquaintance-free-pilot-route.mjs",
+      "sha": "a2866d0989e5e62c466f49260bdf891d8c2f95f0",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/anti-stress-live-relay.js",
+      "sha": "9eabbc8a86b100a1ad9015cf1dcb0fb354a142e5",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/anti-stress-mini-live.js",
+      "sha": "bb48063d1049ecc6f840423f4b2c3b0cf264a8ad",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/anti-stress-mini-probe.mjs",
+      "sha": "342ea867361d7ac5e7501ea15b7a7ef59fdecd02",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/anti-stress-mini-read.mjs",
+      "sha": "023f7c90d09ae77e092cc0fc8a8f5f11a5ce897a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/anti-stress-runs.js",
+      "sha": "214dbcf1f7b4e595b963d56a6d3c393f71c1d520",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/clarity-course-runs.js",
+      "sha": "7ec6383e36a9195da490ac544daa60167b8a3562",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/clarity-live-availability.js",
+      "sha": "bd6ebb65af296c37063a3f4bfd8c545d1a378a7b",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/clarity-live-relay.js",
+      "sha": "8cb854bc7bfba738a838fc122e85b41bca975326",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/clarity-live-upgrade.js",
+      "sha": "3b76ff433efc52b00eea8ffb02913b9306048837",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/coach-express-relay-session.js",
+      "sha": "dbbbbb4a6f5169d59bd779905a776491fdbc2f55",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/coach-express-relay.js",
+      "sha": "7b502981074bc30785b123fea11008d245c9355a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/coaching-brain.js",
+      "sha": "c2ea4a4fe76ff62cb88f28fdefb971b413f0ab8a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/coaching-free-day-quota.js",
+      "sha": "8cd6c91355d33ca023b1b3fe47021c5e7e5977d8",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/my-coach-acquaintance-live.js",
+      "sha": "d68f330868edafea00ef26e6edcd6826d917d314",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/my-coach-acquaintance.js",
+      "sha": "428b24b0722e171889231a2114efd0101b35390a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/my-coach-protocol-drafts.js",
+      "sha": "7deec88ddab51803f51a960bd90037580faa9de3",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/personal-coaching.js",
+      "sha": "b61fdd48cb0c321ec00a3638555577fc00551ce1",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/acquaintance-free-duplex.mjs",
+      "sha": "21fca16e25f0ceb3d7b0abaaba2acde0d63683bb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/acquaintance-free-pilot.mjs",
+      "sha": "fc750e882d5da120a17c7031db109a00fbc38dc6",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/acquaintance-gemini-live.mjs",
+      "sha": "e328d8a25c6c0b2ed4acdbef8000a334397aeefb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/acquaintance-live-connection.mjs",
+      "sha": "f0c9a34acfd59331dc0fb912554d7b2c07fb66d5",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/anti-stress-mini-free-live.mjs",
+      "sha": "31efe0338d4f3e6a5ee4d9b095b570563279097a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/anti-stress-mini-live-service.mjs",
+      "sha": "c116eff793d9fe888c0829581ef6122397469d81",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/anti-stress-mini-live-view.mjs",
+      "sha": "76d85256e55a2cb14213a7a3c85bceb894ec11ee",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/anti-stress-mini-live.mjs",
+      "sha": "9c7d50b3aa0883833e608bc596d23cd60afd63ed",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/anti-stress-mini.mjs",
+      "sha": "d8cc324724a4e1118575a45ccfdfaa2d36d515c0",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/clarity-relay-client.mjs",
+      "sha": "99a7d03374c813d6b5f42bc3b4d1da25798709fa",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/clarity-relay-entry.mjs",
+      "sha": "8ccd32e14ed8ec232d48c40c527abf22976cf10f",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/coach-express-relay.mjs",
+      "sha": "1f59b457fa7085e0e89ec15031211b8d30bc7446",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/coach-reaction-playback.mjs",
+      "sha": "f6f966666c2c0eddd8812393641da1c4ef7f315c",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/coach-video-sources.mjs",
+      "sha": "4114e86236d1116e9229625938685501a3204f43",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/coaching-allowance-presentation.mjs",
+      "sha": "37743a186a4ab89deda506b8df8cf66b4de6b056",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/gemini-live-provider.mjs",
+      "sha": "34fbfcc475323876338d7904c4cbcf04c8401036",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/coaching/gemini-unbilled-project.mjs",
+      "sha": "bb5af26cbe8365af0592984fee91761bd5b7a66d",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "middleware.ts",
+      "sha": "b5a93e8b9e59e1a7ca8850eb3de9e4a881b475bf",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "scripts/helpers/signed-in-clarity-greeting.mjs",
+      "sha": "79c7b2452dc6d814446c19c52b022e1d57783027",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "scripts/prepare-my-coach-natural-mp4.mjs",
+      "sha": "d1b0b6db429c69aed62c9e5a332132b0e498bd29",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "scripts/upload-coach-video-r2-pilot.mjs",
+      "sha": "76f061641788ea4cb217e0f6012bf22189527d6a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "scripts/verify-coach-video-r2.mjs",
+      "sha": "b3d5c50819890aa4f44ad7febe521fce7e4f40e2",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "scripts/verify-my-coach-design.mjs",
+      "sha": "97a21476e4d60e8d55fda25a7b2d66381b77762e",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "scripts/verify-my-coach-greeting-journey.mjs",
+      "sha": "136159a9d0d44bcf2e46bfab17c44d710bdbc277",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql",
+      "sha": "0289b982fed405707d3738e6151acfe6beeeb3fb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/acquaintance-free-allowance.test.mjs",
+      "sha": "0df22834472b89532876d4f4873f11bd74cfbe37",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/acquaintance-free-duplex.test.mjs",
+      "sha": "96eb9338e7a445f9c6e5082bc9f6fe698a6a4809",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
       "path": "tests/acquaintance-free-pilot-allowance-ui.test.mjs",
       "sha": "b645894775a069d85b53173f09d986e1131c13c2",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/acquaintance-free-pilot.test.mjs",
+      "sha": "cf0ece8eb45e002f05fccca3b17a1836012439d4",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/admin-auth-refresh.test.mjs",
+      "sha": "7a75a62fbe86ad8810b4e2bc3c6ad9fb6c78cc06",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/anti-stress-mini-free-allowance.test.mjs",
+      "sha": "fa97dc77e513cb3c1c31419a0dabb6c7f57ac2f4",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/anti-stress-mini-free-live.test.mjs",
+      "sha": "d18759d92f6423783d05034e00f24573ef4fbda8",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/anti-stress-mini-live.test.mjs",
+      "sha": "562b72f2cff6178cc0e2fa6017d5bd23bb9dc73b",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/anti-stress-mini-native-relay.test.mjs",
+      "sha": "054bd654c1e07264a96c18d6e32665f114bb6725",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/anti-stress-mini-probe.test.mjs",
+      "sha": "c672f5945bdd8508e7df69a390b3f6714c77f94d",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/anti-stress-mini-route.test.mjs",
+      "sha": "d18e4e0f94edf46860db7bc8a1e5de42087627c5",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/anti-stress-reservation-postgres.integration.mjs",
+      "sha": "168861b3e4de23a458d905b3d8e8aca649af3228",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/clarity-course-runs.test.mjs",
+      "sha": "f81741b3572a60ec9616a496d00876ce12af062c",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/clarity-owner-recovery.test.mjs",
+      "sha": "2f6653a9b022d05978818a0cd1ade684a4eeaadb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/clarity-provider-scope.test.mjs",
+      "sha": "61f098079dbb4a339d79e5077e630942678fed37",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/client-memory-postgres.integration.mjs",
+      "sha": "e8beb882a83983999e9bc9974ea881089e9a0358",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-acquaintance-live-wiring.test.mjs",
+      "sha": "a789871b3ae6bbadadc2bdeb1f7305857130cb12",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-call-dock.test.mjs",
+      "sha": "7cab9ca29dd6fc106d3c5e19e2eae1d76e8804f3",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-express-provider-scope.test.mjs",
+      "sha": "f3f3e63abb0658965bcb1f093ceea84df3b3a91f",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-express-relay.test.mjs",
+      "sha": "83aacbe99bbe02b4afb8c8375728da1ff36b3c54",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-reaction-director.test.mjs",
+      "sha": "4602f045723a3f8d400ed4886616287bc9b4c150",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-session-director.test.mjs",
+      "sha": "61d7632c1f1e6737092bf86bdc717cba9cc94208",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-session-recovery.test.mjs",
+      "sha": "9edf2c36b2001a484e441c0d77bdd38c9f78a91a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coaching-archive-template-postgres.integration.mjs",
+      "sha": "236fd15e2022706993c3bcc216bddd012b43cbdb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coaching-free-allowance-isolated.sql",
+      "sha": "c6496871b57b5e8b534f109865164dd98e63f35f",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coaching-free-text-allowance.test.mjs",
+      "sha": "23b4afaddb9ad6aed2ec996c0c4582411ab71447",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coaching-gemini-live-release.test.mjs",
+      "sha": "e6e77cf975a82be6dacc3a57b99703ebc1ff5721",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/csp-history-provenance.test.mjs",
+      "sha": "c445afd687eac69bdcb1dd125953ac07056df474",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/helpers/acquaintance-free-allowance-postgres.mjs",
+      "sha": "11f896c01f24540c2d2e0f7bc0ededffc0b21585",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/helpers/acquaintance-postgres.mjs",
+      "sha": "3ea2979dbc910584c964ca73fc8ef1c57b735edb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/helpers/anti-stress-mini-live-postgres.mjs",
+      "sha": "bc105dbfb0454aa8c73c4710618c8822f8da88b8",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/helpers/anti-stress-mini-live.mjs",
+      "sha": "19acec1608596ce104be2f4ae21e2fd2b2d190bb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/helpers/clarity-owner-recovery-postgres.mjs",
+      "sha": "d0fcc97b0e154aafbd0065b2e837b7cfc517e914",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/helpers/clarity-recovery-postgres.mjs",
+      "sha": "047527fc4140b6ad587e4d6a14b3c8851d2f932d",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
+      "sha": "c59cbcca711cb3d664e86da84421e79e71348bf1",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-acquaintance-availability.test.mjs",
+      "sha": "4fed2e4234586a39274d24de9fec050666e2d437",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-acquaintance-free-pilot-route.test.mjs",
+      "sha": "d6d65fe2b5ec4087a9502fe82276a9d93d177341",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-dictation.test.mjs",
+      "sha": "f8e5561199c4a4460eefdaec288166a80a85176c",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-early-stream.test.mjs",
+      "sha": "cec03f579c5acc5b39c378d2a46a652441f82cd7",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-entry-recovery-shell.test.mjs",
+      "sha": "9f8230029d44b8e9ea6c0390d7163afd3c75c2b5",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-first-fold.test.mjs",
+      "sha": "612d2c0434ccb0e263861a28d1a85a6749c80590",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-five-turn-flow.test.mjs",
+      "sha": "e39bbc04be516f9b5b9bf0a2c1729606e88da871",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-gemini-free-live.test.mjs",
+      "sha": "d5255f3918527810504ea362e8fa2fb4e275a243",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-gemini-live-failures.test.mjs",
+      "sha": "74dfce33bb05d4808d1ba631f9f040ded8e31bfb",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-gemini-tiers-tts.test.mjs",
+      "sha": "5ab648cdd5b85ffe833760c1623187cbf54cab77",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-google-chirp.test.mjs",
+      "sha": "4094a93b2c1f2e3b9c182c5ba6aca2ea9ada19b6",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-personas.test.mjs",
+      "sha": "aee369114ab3d01817ffe24cd0f8a7a0cf08ac0a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/my-coach-private-draft-resume.test.mjs",
+      "sha": "91613c014da486d6c9f8ba91932dc6758e091fe7",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/personal-video-cloud.test.mjs",
+      "sha": "cb8dcb6232d4149572878e4b823b13cda6466d21",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/reiki-practitioner-landing.test.mjs",
+      "sha": "21f40a9e9e7e934c7e6b34eb1beedad9576b7224",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/video-csp-navigation.test.mjs",
+      "sha": "66717799e59fe5c4aa6bc2df415f38bc7f27abd4",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/voice-route-integration.test.mjs",
+      "sha": "3682e8c1011fef8f2ebd16a888504fdc302d343a",
       "mode": "100644",
       "type": "blob"
     }
@@ -733,7 +787,7 @@
           "mode": "100644"
         },
         "candidate": {
-          "sha": "67c3ff2f68758d101717f323ded0454a428bf596",
+          "sha": "fce553c58a5374370c8c1ace0b68e2419419621e",
           "mode": "100644"
         }
       },
@@ -755,7 +809,7 @@
           "mode": "100644"
         },
         "candidate": {
-          "sha": "017d2984f8cd501e9c538c5b2babf1db5bbe38f8",
+          "sha": "9edf2c36b2001a484e441c0d77bdd38c9f78a91a",
           "mode": "100644"
         }
       },
@@ -1053,27 +1107,35 @@
     "definitions": 70,
     "currentScopes": 40,
     "businessLessons": 8,
-    "staticSqlBlob": "b6281b627a5696452e4a26c34703238f4ac05584"
+    "staticSqlBlob": "b6281b627a5696452e4a26c34703238f4ac05584",
+    "inputHashParity": {
+      "count": 68,
+      "differences": []
+    },
+    "historicalManifestNotice": "The seed bytes and68inputs remain exact; apply only the corrected four migration hashes in this receipt, not the earlier broader migration hash recorded in the historical seed manifest."
   },
   "pendingMigrations": [
     {
       "path": "supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql",
-      "sha": "e1a5c7282bb048028052a0c77c460a7b52a45c3c"
+      "sha": "0289b982fed405707d3738e6151acfe6beeeb3fb"
     },
     {
+      "path": "supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql",
       "sha": "1321f919ef398cef58ad605c4475c9dd5dd95457"
     },
     {
+      "path": "supabase/migrations/20261130183359_protocol_template_registry.sql",
       "sha": "90f256f1f5ff75130760c25fd5ae24f35da1a245"
     },
     {
+      "path": "supabase/migrations/20261201000001_protocol_template_run_bindings.sql",
       "sha": "ba3f4e1580c11dfefb91b33608ed5c3235394758"
     }
   ],
   "verification": {
     "finalSourceParsing": {
-      "kind": "V8 Babel full-source parsing, not native Node or TypeScript typecheck",
-      "count": 107,
+      "kind": "V8 Babel full-source parsing; not native Node or TypeScript typecheck",
+      "count": 115,
       "failures": []
     },
     "finalNative": "NOT_EXECUTED: execution environment unavailable; mandatory ordinary CI required",
@@ -1118,7 +1180,55 @@
         ],
         "native": "pending; original isolated SQL EXIT1 cause not attributed"
       },
-      "browser": "original rail selector, archive-only mixed-locale audio, explicit unavailable voice then prepare-text S00; no native browser claim"
+      "browser": "original rail selector, archive-only mixed-locale audio, explicit unavailable voice then prepare-text S00; no native browser claim",
+      "sqlZeroPrecision": {
+        "migration": "0289b982fed405707d3738e6151acfe6beeeb3fb",
+        "fixture": "c6496871b57b5e8b534f109865164dd98e63f35f",
+        "boundary": "Only verified_seconds=0 with observed_end exactly date_trunc(milliseconds,started_at) normalizes to exact started_at, producing zero elapsed; positive/earlier/null/expired/future receipts remain denied.",
+        "readOnlyConstantPostgresProof": "Memory independently executed constant VALUES vectors15:49UTC; no tables or DDL. Durable evidence c7d8ecfe215eab59314b593f07247fa8231eba45.",
+        "fixtureQuoting": "Callback replacement preserves17 DO/END $$ pairs; peer-reviewed; new prepublication defect caught and corrected, unrelated to unobserved earlier native failure causes.",
+        "nativeStoredFunction": "PENDING: existing mandatory isolated PostgreSQL fixture expanded, earlier EXIT1 remains failed evidence"
+      },
+      "ownerS00": {
+        "host": "fce553c58a5374370c8c1ace0b68e2419419621e",
+        "browserHelper": "79c7b2452dc6d814446c19c52b022e1d57783027",
+        "change": "Current owner/context readiness disables S00 confirmation; rejected current selection becomes existing localized retry, stale cleared/replaced state is never revived. Trusted synchronous admitted ACK remains intact.",
+        "portable": {
+          "results": [
+            {
+              "mode": "readiness-proof-current-stale-unmounted",
+              "assertions": 43,
+              "reads": 1
+            },
+            {
+              "mode": "14 trusted ACK vectors",
+              "assertions": 50,
+              "reads": 1
+            }
+          ],
+          "detected": [
+            {
+              "name": "baseline",
+              "error": "assertion failed"
+            },
+            {
+              "name": "skip readiness",
+              "error": "strict equal mismatch: 1 !== 0"
+            },
+            {
+              "name": "revive stale S00",
+              "error": "strict equal mismatch: [object Object] !== null"
+            },
+            {
+              "name": "voice on rejected ACK",
+              "error": "strict equal mismatch: 2 !== 1"
+            }
+          ],
+          "native": "PENDING",
+          "source": "actual complete added and changed callbacks; explicit fs/URL/vm adapters"
+        },
+        "browser": "53 assertions preserve owner, Clarity registry/same-document/rail, route identity and no-provider checks; unavailable voice then explicit text S00. Native browser pending; not a claimed attribution of prior failure."
+      }
     },
     "portable": {
       "snapshotAdapter": {
@@ -1156,16 +1266,47 @@
         "cases": 1,
         "assertions": 14,
         "status": "portable-pass"
+      },
+      "miniSynthetic": {
+        "commit": "6290865546fb275b2a5888ee27f567b39c99ff3a",
+        "receipt": "6c0061cc0255be64de99005b88311846e68ab62c",
+        "actualCallbacks": 16,
+        "bodyAssertions": 472,
+        "adapterAssertions": 8,
+        "mutantsCaught": 4,
+        "unclosedMockTimers": 0,
+        "retainedExistingAssertions": 85,
+        "retainedExistingCallbacks": 16,
+        "sourceOnly": true,
+        "native": "PENDING",
+        "independentReview": "Memory read all5runtime sources and verified their Git byte hashes; no blocking source defect found."
       }
+    },
+    "canonicalPgWiring": {
+      "harness": "e8beb882a83983999e9bc9974ea881089e9a0358",
+      "miniHelper": "bc105dbfb0454aa8c73c4710618c8822f8da88b8",
+      "exclusions": "c59cbcca711cb3d664e86da84421e79e71348bf1",
+      "freePilotHelper": "11f896c01f24540c2d2e0f7bc0ededffc0b21585",
+      "crossEntryRace": "Existing pilot helper now races actual distinct Acquaintance and Mini branded proofs under one owner; one success/one BUSY/one row. Mini own flag enabled while Acquaintance flags off. No new harness invocation.",
+      "legacyClock": "Canonical65-case helper calledonce; duplicate archive invocation removed; archive-specific owner-clock regression retained.",
+      "native": "PENDING"
+    },
+    "mandatoryAggregate": {
+      "path": "tests/coaching-gemini-live-release.test.mjs",
+      "sha": "e6e77cf975a82be6dacc3a57b99703ebc1ff5721",
+      "directImports": 38,
+      "completeStaticTestClosure": 45,
+      "edges": 44,
+      "duplicateSuiteImports": 0,
+      "status": "Actual AST static import closure read and Git hash verified; not a native test run"
     }
   },
   "openWork": [
     {
-      "path": "app/api/app/my-coach/anti-stress-mini/probe/route.js",
-      "reason": "Existing staff synthetic live PCM also needs same verified provider admission and2700 ledger. Persona preparing bounded original renderer lifecycle + shared adapter; source is not yet complete."
+      "reason": "Actual final native Node/PostgreSQL/SQL/build/browser checks through the ordinary mandatory CI; the two previous local PostgreSQL EXIT1 results remain open until new actual PASS."
     },
     {
-      "reason": "Complete transport-first inventory and native PG/SQL verification must close before protected merge/activation."
+      "reason": "Protected merge, single-operator exact migrations+seed, configuration readback, ordinary publisher and actual production acceptance remain pending. Private/ineligible voice stays unavailable; no paid substitution."
     }
   ],
   "operations": {
@@ -1177,6 +1318,56 @@
     "flagChanges": 0,
     "coordinationHold": true,
     "autoMerge": null,
-    "sourceOnly": true
+    "sourceOnly": true,
+    "gitDeployment": {
+      "path": "vercel.json",
+      "sha": "df359de08ce6dcefea6bd8fd3792f51b2ae8d421",
+      "deploymentEnabled": false,
+      "protectedAndCandidateEqual": true
+    },
+    "previousNativeHeadChecks": {
+      "sha": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
+      "total": 42,
+      "success": 34,
+      "failure": 3,
+      "skipped": 5,
+      "pending": 0
+    },
+    "environment": "Execution runtime unavailable; no final native commands or provider actions executed."
+  },
+  "sourceCheckpoint": "dc9558f46ac47d2508a3f08abf74a01d392991bc",
+  "publicationPlan": {
+    "existingPr": 6026,
+    "oneNonForcedCasFrom": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
+    "sourceAncestor": "dc9558f46ac47d2508a3f08abf74a01d392991bc",
+    "protectedBase": "6abfc950b940fb8d3e836cbb2b6372a4b4fb8972",
+    "noWorkflowDispatch": true,
+    "coordinationHold": true,
+    "rootReadbackRequired": true
+  },
+  "transportCoverage": {
+    "baseReceiptCommit": "c7d8ecfe215eab59314b593f07247fa8231eba45",
+    "baseSourceManifest": "dd8b07247108ee9c4c6e5d42bd1889ca268e491c",
+    "baseImportGraph": "11d536f9b262b8ce7f04c251f16d7a3be5bc97ae",
+    "baseClassificationAndConstantSql": "f32bd9b3b0fb591e1a58ef6e7cbb095c33feb070",
+    "miniOverlayCommit": "6290865546fb275b2a5888ee27f567b39c99ff3a",
+    "finalBoundedReview": {
+      "serverRoots": 521,
+      "codeFiles": 1573,
+      "imports": 4984,
+      "missing": 0,
+      "unresolved": 0,
+      "nonliteral": 0,
+      "hashMismatches": 0
+    },
+    "interactiveFreeEntrypoints": [
+      "Acquaintance synthetic staff pilot",
+      "Anti-stress Mini synthetic staff probe"
+    ],
+    "sameAdapter": "3091ccebe2a8bb086075200de1ab1e02f369a5ae",
+    "sameQuota": "8cd6c91355d33ca023b1b3fe47021c5e7e5977d8",
+    "excluded": "Text/private/paid transport and public fixed editorial audio do not use2700. Privacy export remains owner-scoped read-only. Legacy unverified token is refused before body/rate/provider.",
+    "activation": "Existing explicit environment opt-in only, server proof and owner SQL required. No production flag value inferred from truncated environment metadata; no flag changed.",
+    "limitation": "Code/source coverage only; mandatory native and production acceptance still required."
   }
 }

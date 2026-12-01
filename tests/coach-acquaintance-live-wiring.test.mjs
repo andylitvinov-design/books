@@ -283,11 +283,11 @@ test('private native acquaintance never touches the Gemini Free Live meter, even
 
 test('fresh admitted acquaintance starts the shared voice runner in the final trusted click only',async()=>{
  const source=await read('components/my-coach-live-dialogue.jsx')
- const start=source.indexOf('  async function confirmFreshSession(')
+ const start=source.indexOf('  function nativeRecoveryReady(')
  const end=source.indexOf('  function enterCoachingFromGreeting(',start)
  assert.ok(start>=0&&end>start)
  assert.match(source,/onClick=\{event=>void confirmFreshSession\(id,event\.nativeEvent\?\.isTrusted===true\)\}/)
- const invoke=new Function('freshRecovery','protocolOwnerRef','freshRecoveryAttempt','enterCoachingFromGreeting','setFreshRecovery','flushSync','speechRef',source.slice(start,end)+'\nreturn confirmFreshSession')
+ const invoke=new Function('freshRecovery','protocolOwnerRef','freshRecoveryAttempt','enterCoachingFromGreeting','setFreshRecovery','flushSync','speechRef','protocolOwnerReady','greetingIdentity','entryMemoryGrant','draftMountedRef',source.slice(start,end)+'\nreturn confirmFreshSession')
  const cases=[
   {mode:'start',voice:true},{mode:'restart',voice:true},
   {mode:'continue',remainingSeconds:0,voice:true},
@@ -303,7 +303,7 @@ test('fresh admitted acquaintance starts the shared voice runner in the final tr
   const preview={proof:'server-bound-proof',modes:['start','restart','continue'],remainingSeconds:c.remainingSeconds??0,text:Object.hasOwn(c,'text')?c.text:false}
   const intent={kind:'acquaintance',accountId:'owner',personaId:'mira'}
   const prepared={native:true,status:c.status??'ready',owner:c.owner??'owner',preview,intent}
-  let entered=false,committed=false
+  let entered=false,committed=false,currentRecovery=prepared
   const run=invoke(prepared,{current:'owner'},{current:c.pending?{}:null},
    (actual,options)=>{
     assert.equal(actual,intent)
@@ -312,13 +312,19 @@ test('fresh admitted acquaintance starts the shared voice runner in the final tr
     if(c.admitted===false||entered)return false
     entered=true
     return true
-   },value=>{assert.equal(value,null);calls.push('clear')},
+   },value=>{
+    const next=typeof value==='function'?value(currentRecovery):value
+    if(next===currentRecovery)return
+    currentRecovery=next
+    if(next===null)calls.push('clear')
+    else{assert.equal(next.status,'error');assert.equal(next.preview,preview);calls.push('retry')}
+   },
    apply=>{calls.push('flush');apply();committed=true},
-   {current:c.missingRunner?null:{startSession:()=>{assert.equal(committed,true);calls.push('voice')}}})
+   {current:c.missingRunner?null:{startSession:()=>{assert.equal(committed,true);calls.push('voice')}}},true,{status:'ready'},null,{current:true})
   const trusted=Object.hasOwn(c,'trusted')?c.trusted:true
   const result=run(c.mode,trusted)
   // Assert before awaiting: no asynchronous gap can consume iOS activation.
-  const expected=c.skip?[]:[...(c.voice||c.admitted===false?['flush']:[]),'enter',...(c.admitted===false?[]:['clear']),...(c.voice&&!c.missingRunner?['voice']:[])]
+  const expected=c.skip?[]:[...(c.voice||c.admitted===false?['flush']:[]),'enter',...(c.admitted===false?['retry']:['clear']),...(c.voice&&!c.missingRunner?['voice']:[])]
   assert.deepEqual(calls,expected,JSON.stringify(c))
   await result
   if(c.voice&&!c.missingRunner){

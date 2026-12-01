@@ -331,3 +331,60 @@ test('My Page introduction intent refuses a preview for a finished or replaced m
  assert.deepEqual(states,['loading','error'])
  assert.deepEqual(trainingResets,[null])
 })
+
+test('native introduction S00 waits for current owner context and keeps rejected proof only in the current panel',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const begin=source.indexOf('  function nativeRecoveryReady('),end=source.indexOf('  async function acceptRelaxIntent(',begin)
+ assert.ok(begin>=0&&end>begin)
+ const functions=source.slice(begin,end)
+ const owner='active-owner',intent={kind:'acquaintance',courseSessionId:'acquaintance',accountId:owner,personaId:'mira',courseRunId:null}
+ const prepared={owner,status:'ready',native:true,intent,preview:{proof:'isolated-first-visit',modes:['start'],text:true}}
+ const updates=[],entries=[]
+ let accept=false,onEnter=()=>{}
+ const context={protocolOwnerRef:{current:owner},freshRecoveryAttempt:{current:null},freshRecovery:prepared,
+  protocolOwnerReady:true,greetingIdentity:{status:'ready'},entryMemoryGrant:null,draftMountedRef:{current:true},
+  setFreshRecovery:value=>{
+   const next=typeof value==='function'?value(context.freshRecovery):value
+   if(next!==context.freshRecovery)updates.push(next)
+   context.freshRecovery=next
+  },
+  enterCoachingFromGreeting:(selection,options)=>{
+   assert.equal(selection,intent);assert.equal(options.nativeRecovery.proof,prepared.preview.proof)
+   assert.equal(options.nativeRecovery.mode,'start');entries.push(selection);onEnter();return accept
+  },
+  flushSync:apply=>apply(),speechRef:{current:{startSession:()=>assert.fail('Text selection must not open the microphone')}},
+ }
+ runInNewContext(functions+'\nObject.assign(globalThis,{nativeRecoveryReady,confirmFreshSession})',context)
+ for(const patch of [{protocolOwnerReady:false},{greetingIdentity:{status:'loading'}},{entryMemoryGrant:{status:'loading'}}]){
+  const old=Object.fromEntries(Object.keys(patch).map(key=>[key,context[key]]))
+  Object.assign(context,patch)
+  assert.equal(context.nativeRecoveryReady(),false)
+  await context.confirmFreshSession('start',true)
+  assert.equal(entries.length,0);assert.equal(updates.length,0)
+  Object.assign(context,old)
+ }
+ assert.equal(context.nativeRecoveryReady(),true)
+ await context.confirmFreshSession('restart',true)
+ context.protocolOwnerRef.current='different-owner'
+ await context.confirmFreshSession('start',true)
+ context.protocolOwnerRef.current=owner
+ assert.equal(entries.length,0);assert.equal(updates.length,0)
+ await context.confirmFreshSession('start',true)
+ assert.equal(entries.length,1);assert.equal(updates.length,1)
+ assert.equal(updates[0].status,'error');assert.equal(updates[0].voiceError,null)
+ assert.equal(updates[0].preview,prepared.preview);assert.equal(prepared.status,'ready')
+ for(const superseded of [null,{owner,status:'ready',preview:{proof:'new-proof'}}]){
+  context.freshRecovery=prepared;onEnter=()=>{context.freshRecovery=superseded}
+  await context.confirmFreshSession('start',true)
+  assert.equal(context.freshRecovery,superseded)
+  assert.equal(updates.length,1,'A rejected stale callback must not revive a cleared or newer S00')
+ }
+ context.freshRecovery=prepared;onEnter=()=>{};context.draftMountedRef.current=false
+ await context.confirmFreshSession('start',true)
+ assert.equal(updates.length,1)
+ context.draftMountedRef.current=true;accept=true
+ await context.confirmFreshSession('start',true)
+ assert.equal(context.freshRecovery,null);assert.equal(updates.length,2)
+ assert.equal(updates[1],null)
+ assert.match(source,/disabled=\{!nativeRecoveryReady\(\)\} onClick=\{event=>void confirmFreshSession\(id,event\.nativeEvent\?\.isTrusted===true\)\}/)
+})

@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import {createAntiStressMiniProbeHandler,createMiniGoogleReadToken} from '../lib/app/anti-stress-mini-probe.mjs'
 
 const id='3ce09279-e040-4cdc-9a9f-8c268737406b'
+const allowance=()=>({reserveConnection(){assert.fail('mock runner must not open a provider')},settleConnection(){assert.fail('mock runner must not settle a provider')}})
 const request=(body={locale:'es',personaId:'mira'},account=id)=>new Request('https://site.test/api/app/my-coach/anti-stress-mini/probe',{
  method:'POST',headers:{'Content-Type':'application/json','x-hh-account-id':account},body:JSON.stringify(body)
 })
 
 test('the probe is owner-only, requires readiness and rejects arbitrary input',async()=>{
  let calls=0
- const services={getConfig:()=>({}),sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),owner:()=>true,
+ const services={getConfig:()=>({}),allowance,sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),owner:()=>true,
   country:()=>'CA',token:()=>async()=> 'synthetic-access-token',reserve(){},run:async()=>{calls++;return {mode:'synthetic_duplex'}}}
  assert.equal((await createAntiStressMiniProbeHandler(services)(request())).status,503)
  const active=createAntiStressMiniProbeHandler({...services,enabled:()=>true})
@@ -22,12 +23,13 @@ test('the probe is owner-only, requires readiness and rejects arbitrary input',a
 })
 
 test('the owner endpoint streams one complete synthetic session without exposing raw internal state',async()=>{
- const services={getConfig:()=>({}),sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),owner:()=>true,
+ const services={getConfig:()=>({}),allowance,sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),owner:()=>true,
   enabled:()=>true,country:()=>'CA',token:()=>async()=> 'synthetic-access-token',
   reserve(_config,actor){assert.equal(actor.id,id)},
   async run(selection,options){
    assert.deepEqual(selection,{country:'CA',locale:'es',personaId:'mira'})
    assert.equal(await options.getAccessToken(), 'synthetic-access-token')
+   assert.equal(typeof options.reserveConnection,'function');assert.equal(typeof options.settleConnection,'function')
    options.onStage({stageId:'state',remainingMs:160000,audio:{mimeType:'audio/pcm;rate=24000',data:'AQI='}})
    return {sessionId:'anti_stress_mini',stages:[{stageId:'state',audioBytes:2}],resumeHandle:'never publish'}
   }}
@@ -68,7 +70,7 @@ test('the shared STS exchange preserves the sanitized Mini failure', async () =>
 test('the synthetic stage arrives before completion and a browser disconnect aborts the runner',{timeout:1000},async()=>{
  let signal
  const finished=Promise.withResolvers()
- const response=await createAntiStressMiniProbeHandler({getConfig:()=>({}),sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),
+ const response=await createAntiStressMiniProbeHandler({getConfig:()=>({}),allowance,sameOrigin(){},auth:()=>({verified:async()=>({id}),apply:r=>r}),
   owner:()=>true,enabled:()=>true,country:()=>'CA',token:()=>async()=> 'synthetic-access-token',reserve(){},
   async run(_selection,options){
    signal=options.signal

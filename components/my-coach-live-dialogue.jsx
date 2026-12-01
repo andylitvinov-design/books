@@ -3310,11 +3310,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     }).finally(()=>{if(freshRecoveryAttempt.current===attempt)freshRecoveryAttempt.current=null})
     return false
   }
+  function nativeRecoveryReady(){
+    return protocolOwnerReady&&greetingIdentity.status!=='loading'&&entryMemoryGrant?.status!=='loading'
+  }
   async function confirmFreshSession(recoveryMode,trustedVoiceStart=false){
     const prepared=freshRecovery
     if(prepared?.status!=='ready'||prepared.owner!==protocolOwnerRef.current||freshRecoveryAttempt.current)return
     if(prepared.native){
-      if(!prepared.preview.modes.includes(recoveryMode))return
+      if(!prepared.preview.modes.includes(recoveryMode)||!nativeRecoveryReady())return
       // Use only the final, disclosed native voice choice as the activation
       // gesture. Active continuations first load their verified history.
       const startVoice=trustedVoiceStart===true&&prepared.preview.text===false&&
@@ -3322,6 +3325,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       const select=()=>{
         const entered=enterCoachingFromGreeting(prepared.intent,{nativeRecovery:{...prepared.preview,mode:recoveryMode}})
         if(entered)setFreshRecovery(null)
+        else if(prepared.owner===protocolOwnerRef.current&&draftMountedRef.current)
+          setFreshRecovery(current=>current===prepared?{...current,status:'error',voiceError:null}:current)
         return entered
       }
       if(startVoice){
@@ -3584,8 +3589,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           </section>}
           {freshRecovery.status==='ready'&&freshRecovery.native&&<>
             {!freshRecovery.preview.text&&<p>{({ru:'Живое голосовое знакомство с ',en:'Live voice introduction with ',es:'Presentación por voz en directo con '})[lang]}{name}. {ACQUAINTANCE_LIVE_NOTICE[lang]}</p>}
+            {!nativeRecoveryReady()&&<p role="status">{({ru:'Проверяем контекст сессии…',en:'Checking your session context…',es:'Comprobando el contexto de tu sesión…'})[lang]}</p>}
             {acquaintanceRecoveryChoices(freshRecovery.preview,conversationLang).choices.map(({id,label})=>
-              <button key={id} type="button" onClick={event=>void confirmFreshSession(id,event.nativeEvent?.isTrusted===true)}>{label}</button>)}
+              <button key={id} type="button" disabled={!nativeRecoveryReady()} onClick={event=>void confirmFreshSession(id,event.nativeEvent?.isTrusted===true)}>{label}</button>)}
             {freshRecovery.preview.text?<p>{acquaintanceTextNotice}</p>:
               <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
                 {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
