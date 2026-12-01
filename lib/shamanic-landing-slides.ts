@@ -20,7 +20,7 @@ export const shamanicLandingSlides = [
   {
     id: "taoist-advice",
     shelf: "guidance",
-    image: "/videos/holistic-house/film-collection-v3/lake-mist-dawn.jpg",
+    image: "/images/dao-stages/dao-river-original.jpg",
     destination: "holistic-support#dao-guidance",
     copy: {
       en: {

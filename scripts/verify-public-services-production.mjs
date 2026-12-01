@@ -247,6 +247,18 @@ try {
       await panel.getByRole("button").click();
       await expect(panel).toBeHidden();
     }
+    if (locale === "ru" || locale === "es") {
+      await page.setViewportSize({width: 320, height: 568});
+      for (const [id] of slides) {
+        await shelves.locator('a[data-shamanica-service][href="#' + id + '"]').click();
+        const action = page.locator('#' + id + ' [data-shamanic-slide-cta]');
+        await expect.poll(() => action.evaluate(link => {
+          const box = link.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return box.top >= 0 && box.bottom <= innerHeight && link.contains(hit);
+        }), {message: locale + "/" + id + " action must be tappable above the compact dock"}).toBe(true);
+      }
+    }
   }
 
  // Shamanica Business currently has six expandable service shelves beneath
