@@ -589,7 +589,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   // clientContent can interrupt a Google model, even with turnComplete:false.
   function canSendSideband(r){
     return !r.claritySelection&&!r.ended&&!r.paused&&r.ready&&r.socket?.readyState===1&&
-      r.lastAssistantTurnFinished&&!r.speaking&&!r.player?.playing&&
+      r.lastAssistantTurnFinished&&!r.speaking&&!r.humanTurnPending&&!r.player?.playing&&
       !r.modelTurnComplete&&!r.pendingAudio?.length&&!r.inputText&&!r.interimInput&&!r.postBarge&&
       !r.bargeDetector.userActive&&!r.reconnectSoon&&
       Date.now()-(r.lastHumanAudioAt||0)>350
@@ -725,6 +725,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       r.lastAssistantTurnFinished=false
       return
     }
+    if(r.hadAudio||r.outputWithoutAudio||r.outputText)r.humanTurnPending=false
     const missingAudio=Boolean(r.outputText&&!r.hadAudio&&!r.outputWithoutAudio&&!r.interrupted)
     if(r.hadAudio||r.outputWithoutAudio||missingAudio)r.replyWatch?.clear()
     if(r.outputText){
@@ -743,7 +744,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
   function maybeReconnectOnGoAway(r){
     if(!r.reconnectSoon||r.ended||r.paused||r.reconnects>=3||!r.resumeHandle||r.checkpointCurrent!==true||
-      !r.lastAssistantTurnFinished||r.speaking||r.modelTurnComplete||
+      !r.lastAssistantTurnFinished||r.humanTurnPending||r.speaking||r.modelTurnComplete||
       r.player?.playing||r.pendingAudio?.length||r.inputText||r.interimInput||r.bargeDetector.userActive||
       Date.now()-(r.lastHumanAudioAt||0)<=350)return
     r.reconnectSoon=false
@@ -1165,6 +1166,8 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         if(protectedPlayback&&!confirmed)pcm.fill(0)
         const sent=sendSocket(r,geminiLivePcmMessage(pcm))
         if(sent&&(event==='active'||event==='interrupt')){
+          // The human's successfully sent speech starts a turn even before ASR or reply frames arrive.
+          r.lastAssistantTurnFinished=false;r.humanTurnPending=true
           const sentAt=Date.now()
           if(!wasUserActive){
             const previous=r.inputEvidence
@@ -1457,6 +1460,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         propsRef.current.onSessionStart?.();phaseChange('thinking');r.replyWatch?.touch()
         return true
       },
+      onAcquaintanceCommit:ack=>propsRef.current.nativeAcquaintance?.onCommit?.(ack),
       onProvider:packet=>{if(!r.ended&&!r.paused&&runtime.current===r&&r.ready)handleAudio(r,packet)},
       onClosed:receipt=>{
         if(runtime.current===r){
@@ -1647,6 +1651,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }
     interrupt()
     if(!sendSocket(r,geminiLiveTextMessage(body)))return false
+    r.humanTurnPending=true
     if(r.postBarge)r.awaitingBargeReply=true
     r.replyWatch?.touch(r.awaitingBargeReply?5000:undefined)
     r.inputEvidence=null

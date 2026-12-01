@@ -25,12 +25,12 @@ import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
 import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
-import {readMyCoachAcquaintance,startMyCoachAcquaintanceSession,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {readMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
-import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
+import {readPublishedCoachGraph,withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
@@ -1184,10 +1184,17 @@ async function handle(request, { params }) {
       const body=await readBody(request,512)
       if(body?.entryKind==='acquaintance'){
         if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
-        if(body.action==='finish'){
+        if(body.action==='finish'||body.action==='finish-text'){
           onlyKeys(body,['entryKind','action','encounterId','personaId','locale'])
           const {encounterId,personaId,locale}=body
-          return json(await finishMyCoachAcquaintanceSession(config,actor,{encounterId,personaId,locale}))
+          return json(await finishMyCoachAcquaintanceSession(config,actor,{encounterId,personaId,locale},{text:body.action==='finish-text'}))
+        }
+        if(body.action==='start-text'){
+          onlyKeys(body,['entryKind','action','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion'])
+          const {entryKind,methodSessionId,...selection}=body
+          await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
+          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId})
+          return json({...started,entryKind,serverTime:Date.now()})
         }
         onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName'])
         const {entryKind,methodSessionId,...selection}=body
@@ -1296,7 +1303,7 @@ async function handle(request, { params }) {
       try{selected=prepareCoachMethodRequest(checkpointBody,coachMethodContext())}
       catch(error){throw methodError(error)}
       let progress
-      try{progress=geminiFreeLiveCheckpoint(selected.body,{methodSession:selected.session})}
+      try{progress=geminiFreeLiveCheckpoint(selected.body,{methodSession:selected.session,personalityGraph:await readPublishedCoachGraph(config,actor,selected.body.personaId)})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
       const {__methodSession,...clientProgress}=progress
       const response=json(clientProgress)
@@ -1326,6 +1333,12 @@ async function handle(request, { params }) {
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
       if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
       if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
+      if(body?.action==='text-turn'){
+        onlyKeys(body,['action','encounterId','operationId','revision','message','answerTo'])
+        await consumeRate(config,{op:'my-coach-acquaintance-text',actor:actor.id},40,3600)
+        const result=await turnMyCoachAcquaintance(config,actor,body,{text:true})
+        return json({...result,serverTime:Date.now()})
+      }
       if(['start','turn','voice_open'].includes(body?.action))throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
     }

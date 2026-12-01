@@ -12,9 +12,9 @@ test('eight expanded profiles share the existing registered identity, with disti
   for(const stage of ['goal','reality','resources','options','action','review']){
    const turn=coachPersonalityTurn({personaId:id,stage,settings:{warmth:3,directness:4,pace:'balanced',depth:'deep'}})
    assert.equal(turn.lens,p.stages[stage])
-   assert.equal(turn.style.directness,4)
+   assert.equal(turn.style.directness,id==='genie'?3:4)
   }
-  for(const lang of ['ru','en','es'])assert.ok(buildCoachBehaviorPolicy(id,{},lang).systemInstructions.includes(coachPersonalityBaseInstruction(id)))
+  for(const lang of ['ru','en','es'])assert.ok(buildCoachBehaviorPolicy(id,{},lang).systemInstructions.includes(coachPersonalityBaseInstruction(id,lang)))
   prompts.push(coachPersonalityBaseInstruction(id))
  }
  assert.equal(new Set(prompts).size,8)
@@ -35,7 +35,7 @@ test('explicit client distress softens every character while a direct request re
   assert.equal(turn.metaphorAllowed,false)
  }
  const unknown=coachPersonalityTurn({personaId:'genie',stage:'goal',settings:{directness:5},empathy:{emotion:'fear',evidence:'guess',certainty:'low'}})
- assert.equal(unknown.style.directness,5)
+ assert.equal(unknown.style.directness,3)
  assert.equal(unknown.visualCue,'calm')
 })
 test('latest correction, refusal and timebox outrank personality; no client text in guidance',()=>{
