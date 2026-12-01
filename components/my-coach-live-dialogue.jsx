@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
 import {validBoundClarityStart} from '@/lib/coach-course-session-progress.mjs'
-import {coachLiveReviewedEntryInput} from '@/lib/coaching/coach-live-memory-note.mjs'
+import {coachPrivateMemoryRecipient} from '@/lib/coaching/coach-staged-memory.mjs'
 import MyCoachContext from '@/components/app/my-coach-context'
 import MyPageAcquaintanceReview from '@/components/app/my-page-acquaintance-review'
 import Link from 'next/link'
@@ -361,7 +361,8 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const methodHandshake=useRef(null)
   const directRecovery=useRef(null)
   const directRecoveryOrigin=useRef(null)
-  if(!directRecovery.current)directRecovery.current=createCoachDirectRecoveryClient()
+  const protocolOwnerRef=useRef(null)
+  if(!directRecovery.current)directRecovery.current=createCoachDirectRecoveryClient(()=>protocolOwnerRef.current)
   const [coachProfileOpen,setCoachProfileOpen]=useState(false)
   const coachProfileOpenRef=useRef(false)
   const [speechPreview,setSpeechPreview]=useState('')
@@ -477,7 +478,6 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const protocolSaveInFlightRef=useRef(false)
   // Bind private writes to the verified account before any dialogue is collected.
   // Do not rebind an existing in-tab transcript after a sign-in/account change.
-  const protocolOwnerRef=useRef(null)
   const [protocolOwnerReady,setProtocolOwnerReady]=useState(false)
   const [protocolError,setProtocolError]=useState('')
   const [protocolFinishedAt,setProtocolFinishedAt]=useState(null)
@@ -557,7 +557,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     entryMemoryRequest.current?.abort()
     entryMemoryRequest.current=null
     const owner=protocolOwnerRef.current,provider=memoryProvider
-    if(!approved||!owner){setEntryMemoryGrant(null);return}
+    if(!approved||!owner||!coachPrivateMemoryRecipient(provider)){setEntryMemoryGrant(null);return}
     const controller=new AbortController()
     entryMemoryRequest.current=controller
     setEntryMemoryGrant({owner,provider,status:'loading'})
@@ -1111,6 +1111,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     setContextAssessments(false)
     setContextPaused(true)
   },[memoryProvider])
+  const shareSavedMemory=coachPrivateMemoryRecipient(memoryProvider)
   const memoryReady=Boolean(stagedMemory?.stageToken)&&stagedMemory?.provider===memoryProvider
   const openingPrior=memoryReady&&allowOpeningPrior?{
     name:String(stagedMemory?.prior?.preferredName||'').slice(0,60),
@@ -1120,7 +1121,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const openingHistory=confirmedClientTurns.slice(0,32)
     .map(turn=>String(turn.content||'').slice(0,160))
   // The preferred name stays first-party; sharing past-session context remains opt-in.
-  const entryMemoryReady=entryMemoryGrant?.status==='ready'&&entryMemoryGrant.owner===protocolOwnerRef.current&&entryMemoryGrant.provider===memoryProvider
+  const entryMemoryReady=shareSavedMemory&&entryMemoryGrant?.status==='ready'&&entryMemoryGrant.owner===protocolOwnerRef.current&&entryMemoryGrant.provider===memoryProvider
   const entryTopic=entryMemoryReady?entryMemoryGrant.topic:''
   const localNameScope={
     allowPrior:allowOpeningPrior||Boolean(greetingIdentity.name||entryTopic),
@@ -1221,43 +1222,14 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const structuredProfileCanStart=freshPrivateProfile?Boolean(freshProfileAwaiting&&autoSaveEnabled&&profileV3Enabled&&coachProfileTrackForCourse(selectedCourseId)):restoredDraft&&profileV3CanStart
   const profileActive=Boolean(profileSelected&&profileProgress&&!profileV3&&!restoredProfileProof.current)
   const continuityChoice=openingProgress.answers.continuity?.kind||''
-  const personalApproved=memoryReady&&openingProgress.checkmarks.name&&
+  const personalApproved=shareSavedMemory&&memoryReady&&openingProgress.checkmarks.name&&
     openingProgress.checkmarks.continuity&&openingProgress.checkmarks.focus&&
     stagedMemory?.sharePersonal===true&&stagedMemory?.personal?.stage==='personal'
-  const memorySharePrior=memoryReady&&allowOpeningPrior&&stagedMemory?.sharePrior===true&&continuityChoice==='previous'
+  const memorySharePrior=shareSavedMemory&&memoryReady&&allowOpeningPrior&&stagedMemory?.sharePrior===true&&continuityChoice==='previous'
   const memoryShareGoals=Boolean(personalApproved&&stagedMemory?.allowGoals&&!contextPaused)
   const memoryShareTests=Boolean(personalApproved&&stagedMemory?.assessmentsAllowed&&!contextPaused)
-  // The owner-only preview never automatically reaches an external Live AI.
-  // A model context request carries only signed stage/consent pointers, not
-  // client facts. The separate Live endpoint re-reads current item grants.
-  const livePriorApproved=Boolean(memorySharePrior&&openingProgress.checkmarks.invitation&&openingProgress.checkmarks.name&&!contextPaused)
-  const livePersonalApproved=Boolean(personalApproved&&!contextPaused)
-  const liveContextConsent={
-    priorSessions:livePriorApproved,
-    goals:livePersonalApproved&&stagedMemory?.allowGoals===true,
-    profile:livePersonalApproved&&stagedMemory?.allowProfile===true,
-    assessments:livePersonalApproved&&stagedMemory?.assessmentsAllowed===true,
-    axes:livePersonalApproved&&stagedMemory?.allowProfile===true&&stagedMemory?.shareAxes===true,
-  }
-  const liveContextStage=(liveContextConsent.goals||liveContextConsent.profile||
-    liveContextConsent.assessments)?'personal':livePriorApproved?'identity':null
-  const liveSessionScope=contextSession&&!contextSession.expired&&
-    contextSession.expiresAt>Date.now()?contextSession.token:null
   const entryMemoryToken=entryMemoryReady&&!contextPaused&&!openingProgress.declined&&
     (continuityChoice!=='new'||openingProgress.answers.continuity?.automatic===true)?entryMemoryGrant.token:''
-  const liveEntryToken=liveVoiceSelected?entryMemoryToken:''
-  const liveEntryAccess=liveEntryToken&&!clarityCourseDay(selectedCourseId)&&!restoredDraft
-    ?JSON.stringify(coachLiveReviewedEntryInput(liveEntryToken,entryMemoryGrant.scope)):''
-  const liveContextAccess=!acquaintanceEntry&&liveVoiceSelected&&!restoredDraft&&liveContextStage&&stagedMemory?.stageToken
-    ?JSON.stringify({stage:liveContextStage,stageToken:stagedMemory.stageToken,
-      shareApproved:true,consent:liveContextConsent,
-      continuity:continuityChoice==='previous'?'previous':continuityChoice==='new'?'new':'pending',
-      ...(liveContextStage==='personal'?{
-        topicKey:stagedMemory?.topicKey||
-          (liveContextConsent.profile?'meaning_purpose':contextTopic),
-        ...(liveSessionScope?{contextSessionToken:liveSessionScope}:{})
-      }:{})
-    }):liveEntryAccess
   // An optional, very soft acknowledgment on the FOUR lit milestones only.
   // The feelings checkbox (step 5) has no sound or lamp by design.
   const previousOpeningLamps=useRef(null)
@@ -2204,7 +2176,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     pending.current=controller
     setBusy(true);setError('');setStreamingPreview('')
     const sessionValid=!contextSession||(!contextSession.expired&&contextSession.expiresAt>Date.now())
-    const requestedSavedContext=!contextFocusChanged&&!contextPaused&&memoryReady&&sessionValid&&
+    const requestedSavedContext=shareSavedMemory&&!contextFocusChanged&&!contextPaused&&memoryReady&&sessionValid&&
       (memorySharePrior||memoryShareGoals||memoryShareTests)
     const sessionToken=contextSession&&!contextSession.expired&&contextSession.expiresAt>Date.now()
       ?contextSession.token:undefined
@@ -2249,7 +2221,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           openingHistory,
           // The deterministic server opening needs the same name-only context.
           // External-provider memory sharing still requires its separate consent.
-          ...(localOpeningScope.allowPrior&&localOpeningScope.priorSession?{openingPrior:localOpeningScope.priorSession,allowOpeningPrior:true}:{}),
+          ...(shareSavedMemory&&localOpeningScope.allowPrior&&localOpeningScope.priorSession?{openingPrior:localOpeningScope.priorSession,allowOpeningPrior:true}:{}),
           sessionContext:coachEphemeralContext(providerHistory,providerWindow,responseLocale,message),
           semanticHints:semanticHintsRef.current,
           characterSeenIds:coachCharacterObservedIds(providerHistory),
@@ -2848,15 +2820,6 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           ...scope,recoveryMode:selection,recoveryProof:draftRecovery.recovery.proof})})
       const result=await response.json().catch(()=>null)
       if(!draftMountedRef.current||protocolOwnerRef.current!==owner||protocolStartedRef.current)return
-      if(selection==='restart'&&!clarityCourseDay(item.courseSessionId)){
-        if(!response.ok||result?.continuity?.mode!=='restart'||result.restart?.courseSessionId!==item.courseSessionId||courseRunId)
-          throw Error('RESUME_CONFLICT')
-        setDraftRecovery(null)
-        resumeInFlight.current=false
-        enterCoachingFromGreeting(item.courseSessionId,{privateProfile:result.restart.privateProfile===true,recoveryRestart:true,
-          recoveryOriginDraftId:item.id})
-        return
-      }
       const restored=result?.draft
       const approvedHandoff=item.privateHandoff===true&&!clarityCourseDay(item.courseSessionId)
         ?(restored?.privateCoachId||restored?.protocol?.personaId)===personaId
@@ -2869,7 +2832,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       const recovered=normalizeMyCoachDraft(result.draft),p=recovered.protocol
       const boundary=restored.traversal||null
       if(boundary&&(!Number.isInteger(boundary.startTurnIndex)||boundary.startTurnIndex<1||boundary.startTurnIndex>p.turns.length||
-          !getCoachPersona(boundary.coachId)||!clarityCourseDay(item.courseSessionId)))throw Error('RESUME_CONFLICT')
+          !getCoachPersona(boundary.coachId)))throw Error('RESUME_CONFLICT')
       if(selection==='restart'&&(!boundary||boundary.startTurnIndex!==p.turns.length||boundary.coachId!==personaId))throw Error('RESUME_CONFLICT')
       const restoredPin={resume:true,scenarioVersion:p.courseScenarioVersion??restored.courseGateStep?.scenarioVersion??coachStoredScenarioVersion(p),dialogueRelease:p.dialogueRelease??null}
       if(resolveEntry(recovered.courseSessionId,recovered.privateProfileV3Requested,restoredPin).kind==='course-unavailable')throw Error('RESUME_CONFLICT')
@@ -2913,7 +2876,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       restoredProfileCheckin.current=p.profileCheckin?.version===COACH_PROFILE_REVIEW_VERSION?p.profileCheckin:null
       autoSaveRef.current=true;engineManuallySelectedRef.current=true;turnsRef.current=p.turns
       directRecovery.current.reset()
-      directRecoveryOrigin.current={draftId:p.id,mode:'continue'}
+      directRecoveryOrigin.current={protocolId:p.id,draftId:p.id,mode:selection}
       setDraftRecovery(null)
       flushSync(()=>{
         setTraversal(boundary);setLiveDirectorProgress(null)
@@ -2921,7 +2884,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         setSessionPin(restoredPin)
         setRestoredDraft(true);setFreshPrivateProfile(recovered.privateProfileV3Requested===true);setAutoSaveEnabled(true);setAutoSaveStatus('saved')
         setMethodSession(!isClarity&&!thematic&&!structured&&!recovered.privateProfileV3Requested&&resumedMethod
-          ?{methodId:resumedMethod,methodSessionId:crypto.randomUUID(),accountId:owner}:null)
+          ?{methodId:resumedMethod,methodSessionId:p.id,accountId:owner}:null)
         setTurns(p.turns);setSelectedCourseId(recovered.courseSessionId);setSpeechLocale(p.locale)
         setSelectedGoal('')
         if(restoredProfileCheckin.current)setProfileReviewStart({from:p.turns.filter(row=>row.role==='user'&&row.unanswered!==true).length,token:null,provider:null})
@@ -3020,7 +2983,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
         setFreshRecovery({...prepared,status:'error'})
     }finally{if(freshRecoveryAttempt.current===prepared)freshRecoveryAttempt.current=null}
   }
-  function enterCoachingFromGreeting(id=INTRODUCTORY_COACH_SESSION_ID,{privateProfile=false,recoveryRestart=false,recoveryOriginDraftId=null,recoveryProtocolId=null,confirmedFresh=false,nativeRecovery=null}={}){
+  function enterCoachingFromGreeting(id=INTRODUCTORY_COACH_SESSION_ID,{privateProfile=false,recoveryProtocolId=null,confirmedFresh=false,nativeRecovery=null}={}){
 
     if(id===COACH_ACQUAINTANCE_ID){
       const accountId=protocolOwnerRef.current
@@ -3041,7 +3004,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       return true
     }
     if(greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading')return
-    if(!recoveryRestart&&draftRecovery?.owner===protocolOwnerRef.current)return
+    if(draftRecovery?.owner===protocolOwnerRef.current)return
     if((clarityDay||initialGoalCourseId)&&id!==(clarityCourseId(clarityDay)||initialGoalCourseId))return
     if(courseRunId&&(privateProfile||resumeBusy||resumeError||resumeList?.owner!==protocolOwnerRef.current||resumeList?.cursor||resumeList?.items.length!==0||!validBoundClarityStart(resumeList.boundStart,courseRunId,id)))return
     if(resumeInFlight.current||(clarityCourseDay(id)&&!protocolOwnerRef.current))return
@@ -3068,10 +3031,9 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     const saveToAccount=Boolean(protocolOwnerRef.current)
     if(!confirmedFresh)directRecovery.current.reset()
     restoredMethod.current=null
-    const allocatedProtocol=recoveryProtocolId||(recoveryOriginDraftId?crypto.randomUUID():null)
+    const allocatedProtocol=recoveryProtocolId
     if(allocatedProtocol)protocolIdRef.current=allocatedProtocol
-    directRecoveryOrigin.current=allocatedProtocol?{protocolId:allocatedProtocol,
-      ...(recoveryOriginDraftId?{draftId:recoveryOriginDraftId,mode:'restart'}:{})}:null
+    directRecoveryOrigin.current=allocatedProtocol?{protocolId:allocatedProtocol}:null
     autoSaveRef.current=saveToAccount
     flushSync(()=>{
       setAutoSaveEnabled(saveToAccount)
@@ -3094,7 +3056,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
     // local UUID (even for a returning client) would reject its first ACK.
     if(!clarityCourseDay(id)&&saveToAccount&&greetingIdentity.hasPreviousProtocol&&!protocolIdRef.current)
       protocolIdRef.current=crypto.randomUUID()
-    if(!confirmedFresh&&!recoveryRestart&&liveVoiceSelected&&liveVoiceReady&&!busy&&!paused&&!replaying){
+    if(!confirmedFresh&&liveVoiceSelected&&liveVoiceReady&&!busy&&!paused&&!replaying){
       speechRef.current?.startSession?.()
     }
     return true
@@ -3227,7 +3189,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           </>}
           {freshRecovery.status==='ready'&&!freshRecovery.native&&<>
             <p>{privateCoachEntryText(freshRecovery.preview,conversationLang)||({ru:'Можно начать новую сессию.',en:'You can start a new session.',es:'Puedes comenzar una nueva sesión.'})[lang]}</p>
-            <button type="button" onClick={()=>void confirmFreshSession()}>{(freshRecovery.preview.kind==='unavailable'?
+            <button type="button" onClick={()=>void confirmFreshSession()}>{(['unavailable','disabled'].includes(freshRecovery.preview.kind)?
               {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>
           </>}
           {freshRecovery.status==='error'&&<p role="alert">{({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]} <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,freshRecovery.options)}>{({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button></p>}
@@ -3247,7 +3209,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
             })[id][lang]}))} onChoose={id=>void restorePrivateDraft(draftRecovery.item,id)}/>
           <button type="button" disabled={resumeBusy} onClick={()=>setDraftRecovery(null)}>{({ru:'Закрыть',en:'Close',es:'Cerrar'})[lang]}</button>
         </section>}
-        {greetingIdentity.entryMemoryEnabled&&<>
+        {shareSavedMemory&&greetingIdentity.entryMemoryEnabled&&<>
           <label>
             {({ru:'Тема для разрешённых записей',en:'Topic for approved items',es:'Tema para elementos autorizados'})[lang]}
             <select value={entryContextTopic} onChange={event=>{void approveEntryMemory(false);setEntryContextTopic(event.target.value)}}>
@@ -3262,11 +3224,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
           <label>
             <input type="checkbox" checked={['loading','ready'].includes(entryMemoryGrant?.status)}
               onChange={event=>void approveEntryMemory(event.target.checked)}/>
-            {memoryProvider==='gemini_free'
-              ?({ru:'Разрешить Gemini использовать ваше имя и проверенные итоги прошлых сессий для приветствия. Google может использовать эти данные для улучшения моделей.',
-                en:'Allow Gemini to use your name and reviewed past-session results for the greeting. Google may use this data to improve models.',
-                es:'Permitir que Gemini use tu nombre y resultados revisados anteriores para saludar. Google puede usar estos datos para mejorar sus modelos.'})[lang]
-              :({ru:`Разрешить ${memoryProviderLabel} использовать проверенные итоги прошлых сессий в этой беседе, начиная с первого ответа.`,en:`Allow ${memoryProviderLabel} to use reviewed past-session results in this conversation, starting with its first reply.`,
+            {({ru:`Разрешить ${memoryProviderLabel} использовать проверенные итоги прошлых сессий в этой беседе, начиная с первого ответа.`,en:`Allow ${memoryProviderLabel} to use reviewed past-session results in this conversation, starting with its first reply.`,
                 es:`Permitir que ${memoryProviderLabel} use resultados revisados anteriores en esta conversación desde su primera respuesta.`})[lang]}
           </label>
           {entryContextTopic&&<p>{({ru:'К первому ответу этого провайдера можно подключить только записи, которые вы отдельно разрешили для выбранной темы.',
@@ -3388,11 +3346,8 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
             methodSession={methodSession} prepareMethodSession={ensureCoachMethodSession}
             getRecoveryHeaders={scope=>directRecovery.current.headers({...scope,...directRecoveryOrigin.current})}
             voiceName={selectedGeminiVoice} elapsedSeconds={activeSessionSeconds} contactElapsedSeconds={contactElapsedSeconds}
-            openingPrior={restoredDraft?null:openingPrior} allowOpeningPrior={!restoredDraft&&Boolean(openingPrior)&&openingProgress.checkmarks.invitation}
             enabled={liveVoiceReady} canStart={acquaintanceEntry?liveVoiceReady:!courseUnavailable&&!gateConflict&&!nameCorrectionRef.current&&!courseGateRequired&&!busy&&!voiceStartHeld&&!coachProfileOpen&&!replaying&&liveVoiceReady}
-            liveContextAccess={liveContextAccess} contextRevision={contextRevision}
-            clarityOpeningMemoryStageToken={restoredDraft?'':liveEntryToken} clarityOpeningMemoryScope={entryMemoryGrant?.scope}
-            restoredConversation={restoredDraft}
+            restoredConversation={restoredDraft&&(!traversal||activeTurns.length>0)}
             localRecoveryTurns={restoredDraft?[]:coachProviderHistory(turns.filter(row=>!row.privateGreetingPrefix))}
             privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation:''}
             onPrivateGreeting={capturePrivateLiveSalutation}

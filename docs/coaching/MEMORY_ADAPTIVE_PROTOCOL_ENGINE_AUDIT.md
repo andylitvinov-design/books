@@ -1,5 +1,29 @@
 # Memory & Adaptive Protocol Engine
 
+## v4.0 implementation and acceptance · 30 November 2026
+
+The functional specification and release checklist are maintained in [#6010](https://github.com/andylitvinov-design/books/issues/6010). [#6005](https://github.com/andylitvinov-design/books/issues/6005) remains the requirements authority. The checkpoints below supersede the earlier baseline for the named paths.
+
+| Phase | Implementation boundary | Verification or outstanding work |
+| --- | --- | --- |
+| F0 · Reconcile | Production and the READY site alias were at `497f6e9b`. Combined owner-memory/S00 source `7490806b` exists in the repository. Preserve #6015 Wave/Telegram changes when incorporating it. | Use the existing #6015 release writer, #5824 for owner memory and #6022 for shared quota. The downstream My Ground/registry/Rail integration has a separately rehearsed checkout under #6026. |
+| F1 · Identity and time | `queryClarityResumeBindings` resolves an owner's logical protocol and course day from encrypted run storage. The archived duration uses the same run clock. `resumeCoachDraftInTransaction` rechecks run, release, scenario, target coach and revision. | PostgreSQL recovered 420 s used / 780 s left even when the saved client duration read 1 s. A different owner cannot read the saved record. Other timed programs require their registered clock and separate acceptance. |
+| F2 · Recovery | `coachDraftRecoveryContext` projects the last eligible pending question, confirmed source turns, previous coach and dated meeting. `resumeCoachDraft` binds the prepare/confirm exchange to the current consent revision. The recovery component localizes the signed-in user's recap in EN/RU/ES. | New login, altered consent and changed revision covered. A missing trusted meeting time remains unknown. Persona-specific private voice needs an eligible deployed transport. |
+| F3 · Choice and Director | Bound, paused Clarity restarts under its original ID and release with a fresh traversal. Existing evidence remains encrypted. A new traversal omits the preceding discussion from active context. Ordinary My Coach and Personal Coaching keep their logical sessions and acknowledge identical retries. Specialized writers protect their existing question and evidence when a traversal restart is unavailable. | Verify the pending question and author on Continue, clean opening on Restart and an unchanged clock in both cases. Validate specialized profile/thematic writers and all other entry points before claiming universal coverage. |
+| F4 · Shared memory | Keep #5824's existing owner-controlled confirmed records, purpose-specific grants, RLS, correction and revocation. The S00 transport decision is rechecked against the consent revision. | Tested isolated PostgreSQL using two accounts. A fresh first-party review remains available after consent changes. The Free Live compatibility response returns an empty note even for previously granted tickets. The model loader rechecks the actual provider before reading persisted memory. Confirm deployed export/erase and recipient boundaries at release. |
+| F5 · Results and Daybook | `saveMyCoachProtocolInTransaction` validates the final draft and run as one owner operation. Daybook projects the archived protocol with both original coach/visit IDs. | Two concurrent final saves yield one archive and one acknowledged retry. Acceptance still requires the authenticated Cabinet and PDF on the release candidate. |
+| F6 · Release | Run the exact merged tree through protected Core, Specialist and `hh-merge-check`. Use reviewed additive migrations and the existing hourly release. | Report deployed SHA and READY deployment ID. Exercise two device sessions with an authorized synthetic account and an eligible private voice transport. Preserve public release gates while this evidence is outstanding. |
+
+### Reproducible acceptance
+
+Use disposable accounts and the existing PostgreSQL integration suites. The Clarity fixture is in `tests/helpers/clarity-recovery-postgres.mjs`, called by `tests/client-memory-postgres.integration.mjs`. It creates synthetic relay observations and uses the production encryption, owner transaction, revision checks and archive writers. The fixture applies the proposed Clarity DDL only inside its empty disposable database. The locally rendered S00 component also passed on Chromium and WebKit in EN/RU/ES at 320, 375, 390 and 430 px. It used a device-speech test double. The hosted API, production schema and actual microphone are separate checks.
+
+1. Record Mira's confirmed client quote followed by an unanswered authored question. Accumulate 420 seconds of accounted connection time, disconnect, and close the first database connection.
+2. Open the same owner's account with a different authentication session the following day. Prepare for Max and verify the original run, day, scenario, release, protocol, quote, pending question, and 780 remaining seconds. Reject a different owner and a mismatched day.
+3. Confirm Continue. Exercise Restart separately under the same logical protocol, preserve the old traversal and verify that retrying the same decision cannot duplicate it. Reject a revoked or stale grant.
+4. Complete the remaining 780 seconds. Check 1,200 total, 0 remaining, one immutable archive, both coach visit IDs and a finalized draft. Verify the Cabinet, PDF and Daybook using the deployed version before declaring LIVE.
+
+
 F0 baseline for [#6010](https://github.com/andylitvinov-design/books/issues/6010) and [#6005](https://github.com/andylitvinov-design/books/issues/6005), 2026-11-29.
 
 - Production source `771ba47df1854023cc373f1e74b2f01b94da22de` includes #5972, #5989 and #6007. GitHub classic protection and active ruleset 26269892 require `hh-merge-check`.

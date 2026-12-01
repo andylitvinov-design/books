@@ -1185,14 +1185,14 @@ async function handle(request, { params }) {
     const requireDirectRecovery=async (body,{methodHistory=false,methodSession=null}={})=>{
       const scope=directCoachRecoveryScope(request.headers,body)
       try{
-        if(methodHistory&&scope.mode==='continue'){
+        if(methodHistory&&scope.draftId){
           const recovered=await readDirectCoachDraftDecision(config,actor,scope,{includeMethodHistory:true})
           requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),
             {key:config.encryptionKey,actor,decision:recovered.decision})
           return recovered
         }
         const binding=await directRecoveryContext(scope)
-        if(methodSession&&methodSession.recoveryDecision!==(scope.mode==='continue'?binding.decision:undefined))
+        if(methodSession&&methodSession.recoveryDecision!==(scope.draftId?binding.decision:undefined))
           throw Error('COACH_RECOVERY_REQUIRED')
         return requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),binding)
       }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
@@ -1202,6 +1202,8 @@ async function handle(request, { params }) {
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,512)
       if(['prepare-recovery','confirm-recovery'].includes(body?.action)){
+        if((body.courseSessionId||body.draftId)&&request.headers.get('x-hh-account-id')!==actor.id)
+          throw new AppError('ACCOUNT_CHANGED',409)
         const preparing=body.action==='prepare-recovery'
         onlyKeys(body,['action','sessionId','personaId','courseSessionId','courseScenarioVersion','draftId','protocolId','mode',
           ...(preparing?[]:['confirmed','challenge'])])
@@ -1212,8 +1214,8 @@ async function handle(request, { params }) {
             // First-party, permission-filtered recap. Never add this result to provider messages.
             const identity=await readMyCoachGreetingIdentity(config,actor,{includeContext:true}).catch(()=>null)
             binding.preview=identity?.entryMemoryEnabled&&identity.entryContext?
-              {...identity.entryContext,hasPreviousProtocol:identity.hasPreviousProtocol===true}:
-              {kind:'unavailable',hasPreviousProtocol:false}
+              {...identity.entryContext,hasPreviousProtocol:identity.hasPreviousProtocol===true,consentRevision:identity.consentRevision}:
+              {kind:identity?'disabled':'unavailable',hasPreviousProtocol:false,consentRevision:identity?.consentRevision??null}
           }
           if(preparing)return json(prepareDirectCoachRecovery(body,binding))
           const recoveryProof=confirmDirectCoachRecovery(body,body.challenge,{...binding,confirmed:body.confirmed===true})
@@ -1251,10 +1253,10 @@ async function handle(request, { params }) {
       requireMethodOwner(body)
       const {courseSessionId,courseScenarioVersion,...methodSelection}=body
       if(typeof courseSessionId!=='string'||!courseSessionId)throw new AppError('COACH_RECOVERY_REQUIRED',409)
-      const continuing=request.headers.get('x-hh-coach-recovery-mode')==='continue'
+      const recovering=['continue','restart'].includes(request.headers.get('x-hh-coach-recovery-mode'))
       const recovery=await requireDirectRecovery({personaId:methodSelection.personaId,courseSessionId,courseScenarioVersion},
-        {methodHistory:continuing})
-      const recoveredDraft=continuing?recovery:null
+        {methodHistory:recovering})
+      const recoveredDraft=recovering?recovery:null
       let state
       try{state=startCoachMethodSession(methodSelection,{...coachMethodContext(),recoveredDraft})}
       catch(error){throw methodError(error)}

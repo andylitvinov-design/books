@@ -46,6 +46,21 @@ test('browser shares one S00 acknowledgment and clears it on a logical restart',
  assert.notEqual(first['X-HH-Coach-Session-ID'],second['X-HH-Coach-Session-ID'])
 })
 
+test('an account switch after a private preview requires a fresh account-scoped preparation',async t=>{
+ let account='first'
+ const headers=[]
+ t.mock.method(globalThis,'fetch',async(_url,request)=>{
+  headers.push(request.headers['X-HH-Account-ID'])
+  return {ok:true,json:async()=>({challenge:'prepared',mode:'start',preview:{kind:'none'}})}
+ })
+ const client=createCoachDirectRecoveryClient(()=>account),scope={personaId:'mira',courseSessionId:'introductory'}
+ await client.prepare(scope)
+ account='second'
+ await assert.rejects(client.confirm(scope),/COACH_RECOVERY_REQUIRED/)
+ await client.prepare(scope)
+ assert.deepEqual(headers,['first','second'])
+})
+
 test('interactive S00 displays the prepared context before minting transport authorization',async t=>{
  const calls=[]
  t.mock.method(globalThis,'fetch',async (_url,{body})=>{
@@ -101,6 +116,9 @@ test('a fresh recap change requires a new preparation before confirmation',()=>{
  const context={key:randomBytes(32),actor:{id:'owner-one',claims:{session_id:'login-one'}},now:1000000,preview,confirmed:true}
  const {challenge}=direct.prepareDirectCoachRecovery(scope,context)
  assert.throws(()=>direct.confirmDirectCoachRecovery(scope,challenge,{...context,preview:{kind:'unavailable'}}),/COACH_RECOVERY_REQUIRED/)
+ const prior={...context,preview:{kind:'none',consentRevision:1}}
+ const prepared=direct.prepareDirectCoachRecovery(scope,prior)
+ assert.throws(()=>direct.confirmDirectCoachRecovery(scope,prepared.challenge,{...prior,preview:{kind:'none',consentRevision:3}}),/COACH_RECOVERY_REQUIRED/)
  assert.equal(direct.requireDirectCoachRecovery(scope,direct.confirmDirectCoachRecovery(scope,challenge,context),context),true)
 })
 
@@ -134,13 +152,13 @@ test('the method start endpoint requires S00 before allocating a fresh or resume
   requireMethodOwner:()=>{},request:{headers:{get:()=>mode}},AppError:Error,
   requireDirectRecovery:async (body,{methodHistory}={})=>{
    assert.equal(body.courseSessionId,'introductory')
-   assert.equal(Boolean(methodHistory),mode==='continue')
+   assert.equal(Boolean(methodHistory),['continue','restart'].includes(mode))
    if(!authorized)throw Error('COACH_RECOVERY_REQUIRED')
    return methodHistory?restored:true
   },
   startCoachMethodSession:(selection,{recoveredDraft})=>{
    assert.equal(selection.courseSessionId,undefined)
-   assert.equal(recoveredDraft,mode==='continue'?restored:null)
+   assert.equal(recoveredDraft,['continue','restart'].includes(mode)?restored:null)
    starts++
    return {methodId:'grow'}
   },

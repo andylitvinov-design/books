@@ -111,13 +111,35 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const {recovery:restart}=await resumeCoachDraft(config,owner,{...input,revision:2,action:'prepare-resume'})
     const restarted=await resumeCoachDraft(config,owner,{...choice,revision:2,recoveryMode:'restart',recoveryProof:restart.proof})
     await assert.rejects(readDirectCoachDraftDecision(config,owner,scope),{status:409})
-    const restartScope={...scope,mode:'restart'}
-    assert.match(await readDirectCoachDraftDecision(config,owner,restartScope,{includeMethodHistory:true}),/^[a-f0-9]{64}$/)
-    assert.equal(restarted.restart.courseSessionId,courseSessionId)
-    assert.equal(restarted.draft,undefined)
+    const restartScope={...scope,mode:'restart',protocolId:id}
+    const empty=await readDirectCoachDraftDecision(config,owner,restartScope,{includeMethodHistory:true})
+    assert.match(empty.decision,/^[a-f0-9]{64}$/)
+    assert.deepEqual(empty.turns,[])
+    assert.equal(restarted.draft.courseSessionId,courseSessionId)
+    assert.equal(restarted.draft.protocol.startedAt,startedAt)
+    assert.equal(restarted.draft.id,id)
+    assert.equal(restarted.draft.traversal.startTurnIndex,protocol.turns.length)
+    assert.deepEqual(restarted.draft.protocol.turns,restored.draft.protocol.turns)
+    assert.deepEqual(await resumeCoachDraft(config,owner,{...choice,revision:2,recoveryMode:'restart',recoveryProof:restart.proof}),restarted)
+    await assert.rejects(readDirectCoachDraftDecision(config,owner,{...restartScope,protocolId:randomUUID()}),{status:409})
     const {recovery:preserved}=await resumeCoachDraft(config,owner,{...input,revision:3,action:'prepare-resume'})
     assert.equal(preserved.elapsedSeconds,60)
-    assert.equal(preserved.pendingQuestion,'What matters most to you?')
+    assert.equal(preserved.pendingQuestion,null)
+    const updated={...protocol,durationSeconds:65,turnLayout:'chronological',
+      turns:[...restarted.draft.protocol.turns,{role:'assistant',coachId:'max',content:'Would you like to begin again?'}]}
+    const write=(actor,p)=>saveCoachDraft(config,actor,{consent:true,revision:4,value:{courseSessionId,protocol:p}})
+    await assert.rejects(write({...owner,claims:{...owner.claims,session_id:randomUUID()}},updated),{status:409})
+    await assert.rejects(write(owner,{...updated,durationSeconds:0}),{status:409})
+    await assert.rejects(write(owner,{...updated,turns:[...protocol.turns,{...updated.turns.at(-1),coachId:'mira'}]}),{status:409})
+    assert.equal((await write(owner,updated)).id,id)
+    const next={...input,revision:4,action:'prepare-resume'}
+    const {recovery:nextOffer}=await resumeCoachDraft(config,owner,next)
+    assert.equal(nextOffer.pendingQuestion,'Would you like to begin again?')
+    await resumeCoachDraft(config,owner,{...choice,revision:4,recoveryProof:nextOffer.proof})
+    const active=await readDirectCoachDraftDecision(config,owner,{...scope,protocolId:id},{includeMethodHistory:true})
+    assert.deepEqual(active.turns,[updated.turns.at(-1)])
+    await assert.rejects(readDirectCoachDraftDecision(config,owner,restartScope),{status:409})
+
   })
   await t.test('structured course and private profile gates require the exact S00 and remain revision bound',async()=>{
     const {coachOpeningProgress,coachOpeningProtocolSnapshot}=await import('../../lib/coaching/coach-opening-protocol.mjs')
@@ -154,6 +176,12 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
       assert.ok(profile?result.draft.profileStep.pending:result.draft.courseGateStep.prompt)
       assert.equal(result.draft.entryRecoverySessionId,undefined)
       assert.equal(result.draft.recoveryDecision,undefined)
+      const prepareChoice={action:'prepare-resume',id,revision:2,coachId:personaId}
+      const {recovery:protectedGate}=await resumeCoachDraft(config,owner,prepareChoice)
+      assert.deepEqual(protectedGate.modes,['continue'])
+      await assert.rejects(resumeCoachDraft(config,owner,{...prepareChoice,action:'resume',confirmed:true,
+        recoveryMode:'restart',recoveryProof:protectedGate.proof}),{status:409})
+      assert.equal((await resumeCoachDraft(config,owner,prepareChoice)).recovery.pendingQuestion,protectedGate.pendingQuestion)
       if(!profile){
         const q=result.draft.courseGateStep.prompt
         const reply={action:'course-gate-answer',id,revision:2,consent:true,requestId:randomUUID(),promptId:q.id,content:'Work keeps me busy; Desired result / goal: I want more free time'}
@@ -165,6 +193,7 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         const {recovery}=await resumeCoachDraft(config,owner,{...selection,action:'prepare-resume'})
         const resumed=await resumeCoachDraft(config,owner,{...selection,action:'resume',confirmed:true,
           recoveryMode:'continue',recoveryProof:recovery.proof})
+        assert.deepEqual(recovery.modes,['continue'])
         assert.deepEqual(resumed.draft.courseGateStep.prompt,pending)
         const scope={personaId,courseSessionId,draftId:id,mode:'continue',protocolId:null}
         const continuedHeaders=headersFor(scope,await readDirectCoachDraftDecision(config,owner,scope))
@@ -186,6 +215,25 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
         await assert.rejects(step(config,owner,{...start,id:legacyId},
           {headers:headersFor({protocolId:legacyId})}),{code:'COACH_RECOVERY_REQUIRED'})
       }
+
+      // A typed writer may enter a restarted ordinary draft only once the
+      // current traversal has its own opening, and must preserve the boundary.
+      const another=randomUUID(),fork={...protocol,id:another}
+      await saveCoachDraft(config,owner,{...draft,value:{courseSessionId,protocol:fork}})
+      const scope={personaId,courseSessionId,protocolId:another,draftId:another,mode:'restart'}
+      const choose={action:'prepare-resume',id:another,revision:1,coachId:personaId}
+      const prepared=await resumeCoachDraft(config,owner,choose)
+      const restart=await resumeCoachDraft(config,owner,{...choose,action:'resume',confirmed:true,recoveryMode:'restart',recoveryProof:prepared.recovery.proof})
+      const restoredHeaders=headersFor(scope,await readDirectCoachDraftDecision(config,owner,scope))
+      const typed={...start,id:another,revision:2}
+      await assert.rejects(step(config,owner,typed,{headers:restoredHeaders}),{status:400})
+      const newTurns=turns.map(row=>row.role==='assistant'?{...row,coachId:personaId}:row)
+      await saveCoachDraft(config,owner,{consent:true,revision:3,value:{courseSessionId,protocol:{
+        ...fork,turnLayout:'chronological',turns:[...turns,...newTurns]}}})
+      const typedResult=await step(config,owner,{...typed,revision:3},{headers:restoredHeaders})
+      assert.deepEqual(typedResult.draft.traversal,restart.draft.traversal)
+      assert.equal(typedResult.draft.traversal.startTurnIndex,turns.length)
+      assert.ok(profile?typedResult.draft.profileStep.pending:typedResult.draft.courseGateStep.prompt)
     }
   })
   const grant = (owner, expectedRevision, values) => updateClientMemoryConsent(config, owner, { expectedRevision, values, operationId: randomUUID() })

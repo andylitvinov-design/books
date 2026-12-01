@@ -433,11 +433,11 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(live,/if\(frame\.setupComplete\)[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(live,/ack\.status==='active'[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]/)
- assert.match(ui,/openingPrior=\{restoredDraft\?null:openingPrior\}/)
- assert.match(ui,/clarityOpeningMemoryStageToken=\{restoredDraft\?'':liveEntryToken\}/)
- assert.match(ui,/const liveContextAccess=!acquaintanceEntry&&liveVoiceSelected&&!restoredDraft&&/)
+ const freeVoice=ui.slice(ui.indexOf('<MyCoachGeminiLive ref='),ui.indexOf('/>:<MyCoachSpeechLoop'))
+ assert.ok(freeVoice.includes('localRecoveryTurns='))
+ assert.doesNotMatch(freeVoice,/\b(?:openingPrior|clarityOpeningMemoryStageToken|liveContextAccess)=/)
  assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)
- assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
+ assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(\):geminiLiveStartMessage\(\)/)
 })
 
 test('coach handoff selects an allowed active method while keeping the original protocol method',()=>{

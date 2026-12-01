@@ -64,71 +64,16 @@ test('resumed relay selects the recorded release time cue and keeps untagged run
   resumed.client.input({type:'hh_clarity_pause'});await resumed.relay.settled()
  }
 })
-test('relay loads an approved reference only after consent and before its first generation',async()=>{
- let finish,entered
- const reading=new Promise(resolve=>{entered=resolve})
- const note='CLIENT-APPROVED REFERENCE DATA (synthetic reviewed results)'
- const f=fixture({loadOpeningNote:()=>new Promise(resolve=>{finish=resolve;entered()})})
- f.ready()
- assert.equal(f.provider.messages.length,1)
- f.consent()
- await reading
+test('Free relay never loads an archived note even with historical sharing options',async()=>{
+ let reads=0
+ const secret='Synthetic private prior quote'
+ const f=fixture({loadOpeningNote:async()=>{reads++;return secret}})
+ f.ready();f.consent();await f.relay.settled()
+ const requests=f.provider.messages.filter(packet=>packet.clientContent?.turnComplete)
+ assert.equal(requests.length,1)
+ assert.equal(reads,0)
+ assert.ok(!JSON.stringify(f.provider.messages).includes(secret))
  assert.deepEqual(f.events.map(event=>event.type),['begin'])
- f.client.input({realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}})
- f.provider.input({serverContent:{turnComplete:true}})
- assert.equal(f.provider.messages.length,1)
- assert.ok(!f.client.messages.some(frame=>frame.serverContent))
- finish(note)
- await f.relay.settled()
- const requests=f.provider.messages.filter(packet=>packet.clientContent?.turnComplete)
- assert.equal(requests.length,1)
- assert.equal(requests[0].clientContent.turns[0].parts[0].text,note)
- assert.ok(!f.client.messages.some(frame=>JSON.stringify(frame).includes(note)))
-})
-test('loss of the relay client during the opening lookup never discloses the stored reference',async()=>{
- let finish,entered
- const reading=new Promise(resolve=>{entered=resolve})
- const f=fixture({loadOpeningNote:()=>new Promise(resolve=>{finish=resolve;entered()})})
- f.ready();f.consent();await reading
- f.client.close()
- finish('CLIENT-APPROVED REFERENCE DATA (stale synthetic results)')
- await f.relay.settled()
- assert.equal(f.provider.messages.length,1)
- assert.deepEqual(f.events.map(event=>event.type),['begin','disconnect'])
-})
-test('Clarity rechecks opening memory after persisting begin when consent is revoked during that write',async()=>{
- let pendingBegin,completeBegin
- const writing=new Promise(resolve=>{pendingBegin=resolve})
- const write=new Promise(resolve=>{completeBegin=resolve})
- let memoryApproved=true
- const note='CLIENT-APPROVED REFERENCE DATA (revoked during begin)'
- const f=fixture({
-  beforePersist:async event=>{if(event.type==='begin'){pendingBegin();await write}},
-  loadOpeningNote:async()=>memoryApproved?note:'',
- })
- f.ready();f.consent();await writing
- memoryApproved=false
- completeBegin()
- await f.relay.settled()
- const requests=f.provider.messages.filter(packet=>packet.clientContent?.turnComplete)
- assert.equal(requests.length,1)
- assert.equal(JSON.stringify(requests).includes(note),false)
-})
-test('Clarity completes an explicit pause while opening memory is still pending',async()=>{
- let entered,release
- const checking=new Promise(resolve=>{entered=resolve})
- const pending=new Promise(resolve=>{release=resolve})
- const f=fixture({loadOpeningNote:()=>{entered();return pending}})
- f.ready();f.consent();await checking
- f.client.input({type:'hh_clarity_pause'})
- await new Promise(resolve=>setImmediate(resolve))
- assert.equal(f.provider.readyState,3)
- assert.equal(f.client.readyState,3)
- assert.deepEqual(f.events.map(event=>event.type),['begin','pause'])
- assert.equal(f.run.clock.days[0].elapsedMs,0)
- release('CLIENT-APPROVED REFERENCE DATA (late synthetic source)')
- await f.relay.settled()
- assert.equal(f.provider.messages.length,1)
 })
 test('real pongs credit only the observed interval; pause closes upstream before persisting stop',async()=>{
  const f=fixture();f.ready();f.consent();await f.relay.settled()
