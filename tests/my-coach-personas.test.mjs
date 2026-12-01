@@ -157,7 +157,9 @@ test('mobile My Coach hero displays a still/MP4 scene with no CSS lip or eye dis
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const media=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
   assert.ok(hero.includes('.sessionAvatar{display:none}'))
-  assert.ok(ui.includes('data-voice-phase={voiceState.phase}'))
+  // The isolated training portrait follows actual PCM playback, never private turns.
+  assert.ok(ui.includes('data-voice-phase={trainingEntry?motionPhase:voiceState.phase}'))
+  assert.ok(ui.includes("const motionPhase=trainingEntry?(trainingView?.busy===true?(trainingView.playbackPhase==='speaking'?'speaking':'thinking'):'idle'):"))
   assert.ok(ui.includes('data-session-visual-v2'))
   assert.ok(ui.includes('<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} />'))
   assert.match(hero,/sessionPortrait\[data-persona\]::after\{display:none!important;content:none!important/)
