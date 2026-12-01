@@ -10,6 +10,25 @@ import {clarityRelayRecoveryProof} from '../lib/coaching/clarity-relay-entry.mjs
 import {geminiLiveTokenQuota} from '../lib/coaching/gemini-live-quota.mjs'
 import {bindClarityTrustedLiveConnection} from '../lib/coaching/clarity-trusted-live-connection.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+test('stalled provider close is terminated while durable stop is still pending', {timeout:5000}, async()=>{
+ let releaseStop
+ const stopPending=new Promise(resolve=>{releaseStop=resolve})
+ const f=fixture({beforePersist:async e=>{if(e.type==='pause')await stopPending}})
+ f.ready();f.consent();await f.relay.settled()
+ f.provider.close=()=>{f.provider.readyState=2}
+ let terminated=false
+ f.provider.terminate=()=>{terminated=true;f.provider.readyState=3;f.provider.emit('close',1006)}
+ try{
+  f.client.input({type:'hh_clarity_pause'})
+  assert.equal(f.provider.readyState,2)
+  await new Promise(resolve=>setTimeout(resolve,1650))
+  assert.equal(terminated,true)
+  assert.equal(f.client.readyState,1)
+  assert.equal(f.retirements.length,0)
+ }finally{releaseStop();await f.relay.settled()}
+ assert.equal(f.client.messages.at(-1).status,'paused')
+ assert.equal(f.retirements.length,0)
+})
 class Socket extends EventEmitter{
  constructor(){super();this.readyState=1;this.bufferedAmount=0;this.messages=[];this.pings=[]}
  send(value){this.messages.push(JSON.parse(value))}
@@ -18,13 +37,14 @@ class Socket extends EventEmitter{
  input(value){this.emit('message',JSON.stringify(value))}
  pong(){this.emit('pong',Buffer.from(this.pings.at(-1)))}
 }
-function fixture({beforePersist=async()=>{},segmentBudgetMs=null,previousRun=null,loadOpeningNote,restartOpening=false,awaitClientTurn=false,coachId='mira',reconnectDelayMs=1000}={}){
+function fixture({beforePersist=async()=>{},segmentBudgetMs=null,dailyBudgetMs=null,previousRun=null,loadOpeningNote,restartOpening=false,awaitClientTurn=false,coachId='mira',reconnectDelayMs=1000}={}){
  const visits=previousRun?.clock.days[0].segments.length||0
  const base=previousRun?previousRun.clock.lastEventAt+reconnectDelayMs:1795100000000,client=new Socket(),provider=new Socket(),protocolId=id(2)
  let run=previousRun||createClarityRun({id:id(1),ordinal:1,access:'free',protocolIds:[protocolId,id(3),id(4)],createdAt:base})
  const previousCredentialExpiresAt=previousRun?base:null
  const lease={leaseId:id(10+visits),run,day:1,protocolId,now:base,previousCredentialExpiresAt,
-  ...clarityRunCredentialWindow(run,{day:1,protocolId,now:base,previousCredentialExpiresAt})}
+  dailyAllowanceDeadlineAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs,
+  ...clarityRunCredentialWindow(run,{day:1,protocolId,now:base,previousCredentialExpiresAt,allowanceExpiresAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs})}
  let now=base,seq=20+visits*1000,tid=0;const timers=new Map(),events=[],retirements=[]
  const relay=bindClarityTrustedLiveConnection({client,provider,lease,coachId,setup:{setup:{model:'synthetic'}},loadOpeningNote,restartOpening,awaitClientTurn,segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),
   schedule:(fn,ms)=>{timers.set(++tid,{fn,at:now+ms});return tid},cancel:key=>timers.delete(key),
@@ -431,4 +451,24 @@ test('pause racing the last observation cannot retire twice or overwrite termina
  assert.equal(g.retirements.length,1)
  assert.equal(g.client.messages.filter(m=>m.status==='time_limit').length,1)
  assert.equal(g.events.filter(e=>e.type==='pause').length,0)
+})
+
+test('the verified daily cutoff warns twice and pauses without completing Clarity',async()=>{
+ const f=fixture({dailyBudgetMs:325000})
+ f.ready();f.consent();await f.relay.settled()
+ for(let step=0;step<64;step++){
+  f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()
+ }
+ f.advance(5000);await f.relay.settled()
+ assert.deepEqual(f.client.messages.filter(packet=>packet.type==='hh_coaching_allowance').map(packet=>packet.level),['low','critical','empty'])
+ assert.equal(f.client.messages.at(-1).status,'paused')
+ assert.equal(f.run.clock.days[0].elapsedMs,320000)
+})
+
+test('a shorter platform segment does not issue daily exhaustion notices',async()=>{
+ const f=fixture({dailyBudgetMs:55000,segmentBudgetMs:20000})
+ f.ready();f.consent();await f.relay.settled()
+ f.advance(20000);await f.relay.settled()
+ assert.deepEqual(f.client.messages.filter(packet=>packet.type==='hh_coaching_allowance'),[])
+ assert.equal(f.client.messages.at(-1).status,'paused')
 })

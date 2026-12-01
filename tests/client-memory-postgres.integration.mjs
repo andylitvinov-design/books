@@ -56,7 +56,7 @@ if(!isolated){
         create function auth.uid() returns uuid language sql stable as
           $$ select nullif((coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb->>'sub'),'')::uuid $$;
         create table app.accounts (id uuid primary key,status text not null,onboarding_state text not null,
-          display_name text,updated_at timestamptz default now());
+          display_name text,timezone text default 'UTC',updated_at timestamptz default now());
         create table app.practitioners(id uuid primary key,trusted_auth_user_id uuid not null,
            active boolean not null,status text not null,public_profile jsonb not null default '{}'::jsonb);
         create table app.consultation_requests(id uuid primary key, account_id uuid not null references app.accounts(id),
@@ -155,10 +155,13 @@ if(!isolated){
       }
       await db.query(await readFile(new URL('../supabase/migrations/20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261023183700_hh_personal_coaching_sessions.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261120190000_hh_context_cloud_grants.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261123023514_hh_daybook_coach_excerpt_consent_20261123.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261129141636_pme_protocol_memory_corrections.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql',import.meta.url),'utf8'))
       const force = await db.query(`select relname,relrowsecurity,relforcerowsecurity from pg_class
         where oid in ('app_private.client_ai_memory_settings'::regclass,
         'app_private.client_ai_memory_items'::regclass,
@@ -630,9 +633,29 @@ if(!isolated){
           await assert.rejects(()=>db.query('select * from app_private.client_ai_memory_items'))
         }finally{await db.query('rollback')}
       }
+      await db.query(await readFile(new URL('../supabase/migrations/20261130183359_protocol_template_registry.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261201000001_protocol_template_run_bindings.sql',import.meta.url),'utf8'))
+      const {seedProtocolTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
+      await seedProtocolTemplates(db)
+      await t.test('Mini independent private session safety with the Free Live provider boundary',async()=>{
+        const {verifyAntiStressMiniLive}=await import('./helpers/anti-stress-mini-live-postgres.mjs')
+        await verifyAntiStressMiniLive(db,url)
+      })
+      await t.test('exhausted Gemini Live Free minutes never block text or meter private Express',async()=>{
+        const {verifyCoachFreeLiveExclusions}=await import('./helpers/coach-free-live-exclusions-postgres.mjs')
+        await verifyCoachFreeLiveExclusions(db,url)
+      })
+      await t.test('verified unbilled Free pilot shares one daily audio allowance and preserves ambiguous holds',async()=>{
+        const {verifyAcquaintanceFreeAllowance}=await import('./helpers/acquaintance-free-allowance-postgres.mjs')
+        await verifyAcquaintanceFreeAllowance(db,url)
+      })
       await t.test('Clarity 420/780 restores the pinned encrypted transcript and pending question in a fresh owner session',async()=>{
         const {verifyClarityRecovery}=await import('./helpers/clarity-recovery-postgres.mjs')
         await verifyClarityRecovery(db,url,A,B)
+      })
+      await t.test('ordinary thematic sessions retain one server clock across devices, pauses, review and legacy recovery',async()=>{
+        const {verifyCoachDraftClock}=await import('./helpers/coach-draft-clock-postgres.mjs')
+        await verifyCoachDraftClock(db,url,A,B)
       })
       await t.test('three coaches share one confirmed protocol across reconnect, consent withdrawal and deletion', async child => {
         const {verifyAcquaintance}=await import('./helpers/acquaintance-postgres.mjs')

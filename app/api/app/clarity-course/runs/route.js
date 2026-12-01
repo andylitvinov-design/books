@@ -39,7 +39,7 @@ export async function GET(request){
    try{reviewed=await readMyCoachProtocol(config,actor,protocolId)}catch(error){if(error.code!=='MY_COACH_PROTOCOL_NOT_FOUND')throw error}
    const protocol=reviewed||draft?.protocol||null
    const transcript=protocol?clarityRunTranscript(protocol,day,run,reviewed?.savedAt||draft?.updatedAt):null
-   const sessionProtocol=reviewed?claritySessionProtocol(reviewed,day,locale):draft?claritySessionProtocol(draft.protocol,day,locale,{draftReview:draft.review,scenarioVersion:draft.scenarioVersion,updatedAt:draft.updatedAt}):null
+   const sessionProtocol=reviewed?claritySessionProtocol(reviewed,day,locale):draft?claritySessionProtocol(draft.protocol,day,locale,{draftReview:draft.review,scenarioVersion:draft.scenarioVersion,updatedAt:draft.updatedAt,template:draft.template||draft.protocol.template}):null
    if(protocol&&(!transcript||!sessionProtocol))throw new AppError('CLARITY_RUN_CONFLICT',409)
    data={courseRunId:run.id,day,protocolId,transcript,sessionProtocol,result:reviewed?clarityCourseResult(reviewed,locale,{clock:run.clock}):null}
   }else{

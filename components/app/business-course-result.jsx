@@ -26,7 +26,7 @@ export default function BusinessCourseResult({accountId, runId, lesson, locale})
       if (request.signal.aborted) return
       if (data.accountId !== accountId || data.binding?.runId !== runId || data.binding?.lesson !== lesson ||
           (data.protocol !== null && data.protocol?.id !== data.binding.protocolId)) throw Error('BUSINESS_RESULT_MISMATCH')
-      setResult(data.protocol ? {protocol:data.protocol, overview:myCoachProtocolPdfOptions(data.protocol, {locale,documentKind:'protocol'}).protocolOverview} : null)
+      setResult(data.protocol ? {protocol:data.protocol, overview:myCoachProtocolPdfOptions(data.protocol, {locale,documentKind:'protocol',template:data.protocol.template}).protocolOverview} : null)
       setState(data.closed && !data.protocol ? 'erased' : 'ready')
     } catch {
       if (!request.signal.aborted) { setResult(null); setState('error') }

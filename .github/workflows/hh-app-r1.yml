@@ -383,6 +383,21 @@ jobs:
         run: |
           node --input-type=module -e "import pg from 'pg'; const db=new pg.Client({connectionString:process.env.HH_TEST_ADMIN_DATABASE_URL}); await db.connect(); try { await db.query('create database hh_anti_stress_export_test') } finally { await db.end() }"
           HH_ANTI_STRESS_EXPORT_TEST_URL=postgres://postgres:synthetic-ci-admin@127.0.0.1:5432/hh_anti_stress_export_test node --test tests/anti-stress-export-postgres.integration.mjs
+      - name: Verify Therapy credentials against pinned protocols and the account allowance
+        if: needs.impact.outputs.database == 'true'
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const db=new pg.Client({connectionString:process.env.HH_TEST_ADMIN_DATABASE_URL}); await db.connect(); try { await db.query('create database hh_anti_stress_reservation_test') } finally { await db.end() }"
+          HH_ANTI_STRESS_RESERVATION_TEST_URL=postgres://postgres:synthetic-ci-admin@127.0.0.1:5432/hh_anti_stress_reservation_test node --conditions=react-server --test tests/anti-stress-reservation-postgres.integration.mjs
+      - name: Verify protocol template publication, restart pins and editor isolation
+        if: needs.impact.outputs.database == 'true'
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const db=new pg.Client({connectionString:process.env.HH_TEST_ADMIN_DATABASE_URL}); await db.connect(); try { await db.query('create database hh_protocol_registry_test') } finally { await db.end() }"
+          HH_PROTOCOL_REGISTRY_TEST_URL=postgres://postgres:synthetic-ci-admin@127.0.0.1:5432/hh_protocol_registry_test node --conditions=react-server --test tests/protocol-template-registry-postgres.integration.mjs
+      - name: Verify immutable course pins through encrypted drafts and canonical archives
+        if: needs.impact.outputs.database == 'true'
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const db=new pg.Client({connectionString:process.env.HH_TEST_ADMIN_DATABASE_URL}); await db.connect(); try { await db.query('create database hh_coach_archive_test') } finally { await db.end() }"
+          HH_COACH_ARCHIVE_TEST_URL=postgres://postgres:synthetic-ci-admin@127.0.0.1:5432/hh_coach_archive_test node --conditions=react-server --test tests/coaching-archive-template-postgres.integration.mjs
       - name: Isolated two-client/two-master client memory SQL and RLS acceptance
         if: needs.impact.outputs.database == 'true'
         run: node scripts/ci-client-memory-rls.mjs

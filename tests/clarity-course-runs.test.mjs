@@ -10,6 +10,21 @@ function event(run,day,type,atMs,{seg=50,coachId='mira',decision='start',turn='c
   ...(type==='begin'?{consent:{kind:'explicit_client_session_consent',decision,protocolId,connectionId,coachId,atMs,turnId:turn}}:{evidence:type==='observe'?'server_observed_connected':'server_observed_stop'})}
 }
 function tick(run,day,start,duration,seg=50){for(let t=10000;t<=duration;t+=10000)run=advanceClarityRun(run,event(run,day,'observe',start+t,{seg}));return run}
+test('an allowance-managed Clarity run preserves completed time and caps the next protocol credential',async()=>{
+ const {clarityRunCredentialWindow}=await import('../lib/coaching/clarity-course-runs.mjs')
+ const data=input(1,'free',1)
+ let run=beginFreeClarityRun(data,event(data,1,'begin',0))
+ run=tick(run,1,0,1200000)
+ // The server may move an existing free clock to allowance-backed admission.
+ run=validateClarityRun({...run,clock:{...run.clock,dailyPolicy:'shared_allowance'}})
+ const now=1200001, cutoff=now+32000
+ const window=clarityRunCredentialWindow(run,{day:2,protocolId:run.protocolIds[1],now,previousCredentialExpiresAt:now,allowanceExpiresAtMs:cutoff})
+ assert.equal(Date.parse(window.expiresAt),cutoff)
+ assert.equal(Date.parse(window.newSessionExpireTime),cutoff)
+ const active=advanceClarityRun(run,event(run,2,'begin',now,{seg:51}))
+ assert.equal(active.clock.days[0].elapsedMs,1200000)
+ assert.equal(active.clock.days[1].status,'active')
+})
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
 import {clarityRelayArchiveMatches,clarityRelayHandoffEligible,clarityRelayVisitMetadata} from '../lib/coaching/clarity-course-runs.mjs'
 test('new Clarity runs pin all three days and reconnect preserves historical or unknown releases',()=>{
@@ -294,8 +309,9 @@ test('stale connection recovery uses owner lock, database time and CAS, never a 
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const store=read('lib/app/clarity-course-runs.js')
  const wrapper=store.slice(store.indexOf('export async function recoverExpiredClarityRun('),store.indexOf('// Called by existing draft/report adapters'))
- assert.match(wrapper,/return clarityRunSummary\(await readClarityRunForRelay\(config,actor,runId\)\)/)
- const recovery=store.slice(store.indexOf('export async function readClarityRunForRelay('),store.indexOf('export async function listClarityRuns('))
+ assert.match(wrapper,/prepareClarityRunRecoveryInTransaction\(db,actor,config,runId\)/)
+ assert.match(wrapper,/return clarityRunSummary\(await recovery\.commit\(\)\)/)
+ const recovery=store.slice(store.indexOf('export async function prepareClarityRunRecoveryInTransaction('),store.indexOf('export async function listClarityRuns('))
  assert.match(recovery,/requireEnabled\(\)/)
  assert.match(recovery,/await lockCourseOwner\(db,actor\)/)
  assert.match(recovery,/await read\(db,actor,config,id,true\)/)
@@ -303,6 +319,10 @@ test('stale connection recovery uses owner lock, database time and CAS, never a 
  assert.match(recovery,/row\.course_run_id!==id/)
  assert.match(recovery,/Math\.min\(closed,expires\)>now/)
  assert.match(recovery,/const now=await serverStamp\(db\)/)
+ assert.match(recovery,/row\.program_kind!=='clarity'/)
+ assert.match(recovery,/directCoachingWindowActive\(db,actor,now\)/)
+ assert.match(recovery,/leaseProof=operationHash/)
+ assert.match(store.slice(store.indexOf('export async function readClarityRunForRelay(')),/requireLiveEnabled\(\)/)
  assert.match(recovery,/expireClarityRunObservation\(before,now\)/)
  assert.match(recovery,/if\(after!==before\)await writeClock\(db,actor,config,before,after\)/)
  assert.doesNotMatch(recovery,/claimTrustedFreeCoachingDays|issueGeminiFreeLiveToken|fetch\(/)
@@ -324,6 +344,9 @@ test('private credential reservation is account-locked, bounded and cannot expos
  assert.match(sql,/account_id uuid primary key references app.accounts\(id\) on delete cascade/)
  assert.doesNotMatch(sql,/grant delete[^\n]*clarity_live_credential_windows/i)
  assert.match(store,/const TRUSTED_RUN_ADAPTER_READY=false/)
+ assert.match(store,/clarityRunLiveEnabled=.*TRUSTED_RUN_ADAPTER_READY&&clarityRunStorageEnabled/)
+ const reservation=store.slice(store.indexOf('export async function reserveClarityRunCredential('),store.indexOf('// Internal relay only:'))
+ assert.match(reservation,/requireLiveEnabled\(\)/)
 })
 
 
@@ -375,8 +398,9 @@ test('daily quota preflight reads the shared slot before credential reservation 
  assert.match(preflight,/protocolId.toLowerCase\(\)/)
  assert.doesNotMatch(preflight,/insert into|update |delete from/i)
  const body=store.slice(store.indexOf('export async function reserveClarityCredentialInTransaction'),store.indexOf('export async function reserveClarityRunCredential'))
- const lock=body.indexOf('await lockCourseOwner'),check=body.indexOf("if(run.access==='free')await assertFreeCoachingDayAvailable")
+ const lock=body.indexOf('await lockCourseOwner'),check=body.indexOf('await assertFreeCoachingDayAvailable')
  assert.ok(lock>=0&&check>lock&&check<body.indexOf('insert into '))
+ assert.doesNotMatch(store,/reserveTrustedFreeCoachingTime|settleTrustedFreeCoachingTime|hasTrustedFreeCoachingWindow/)
  assert.match(body,/new Date\(now\).toISOString\(\).slice\(0,10\)/)
  assert.doesNotMatch(body,/await claimTrustedFreeCoachingDays/)
 })
@@ -451,3 +475,8 @@ test('invalid clock, shared logical day or run ID, improperly ordered pages and 
  const first=Array.from({length:20},(_,i)=>run(23-i));assert.equal(greetingRunPage({runs:first,hasMore:true,nextCursor:4}).nextCursor,4)
  assert.equal(greetingRunPage(page({...run(1),totalElapsedMs:9})),null)
 })
+
+// Owner storage recovery shares the required coaching release suite.
+import './clarity-owner-recovery.test.mjs'
+
+import './clarity-provider-scope.test.mjs'
