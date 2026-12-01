@@ -58,7 +58,7 @@ test('Mini cannot mint a standard browser Free Live session even with all client
   /GEMINI_LIVE_REQUEST_INVALID/)
 })
 
-function harness({parent = project + '/locations/global', billingEnabled = false, billingAccountName = '', onConnect, handles = true,
+function harness({parent = project + '/locations/global', keyId = 'test-key', billingEnabled = false, billingAccountName = '', onConnect, handles = true,
   fixtureTranscript = 'Sí, probemos con la silla.'} = {}) {
   const calls = []
   let connection = 0
@@ -105,7 +105,7 @@ function harness({parent = project + '/locations/global', billingEnabled = false
     assert.equal(options.headers.Authorization, 'Bearer synthetic-credentials')
     if (request.host === 'apikeys.googleapis.com') {
       assert.equal(request.searchParams.get('keyString'), key)
-      return Response.json({parent, name: parent + '/keys/test-key'})
+      return Response.json({parent, name: parent + '/keys/' + keyId})
     }
     if (request.host === 'cloudresourcemanager.googleapis.com') {
       assert.equal(request.pathname, '/v3/' + project)
@@ -139,6 +139,14 @@ test('billing enabled, a linked account or a different key project prevent any G
     const {trial, calls} = harness(input)
     await assert.rejects(trial(), /MINI_FREE_PROJECT_UNVERIFIED/)
     assert.equal(calls.includes('websocket'), false)
+  }
+})
+
+test('a malformed Google key resource stops Mini before project reads or Gemini', async () => {
+  for (const keyId of ['', 'extra/path', '.', 'bad%2fkey', 'has space']) {
+    const {trial, calls} = harness({keyId})
+    await assert.rejects(trial(), {message:'MINI_FREE_PROJECT_UNVERIFIED'})
+    assert.deepEqual(calls, ['apikeys.googleapis.com'])
   }
 })
 
