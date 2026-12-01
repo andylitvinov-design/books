@@ -113,6 +113,12 @@ test('workload identity must be separate from the Gemini project and only reache
   assert.equal(requests,1)
 })
 
+test('the shared STS exchange preserves the sanitized acquaintance failure', async () => {
+  const reader = createGoogleFreeProjectReadToken({oidc:'test-only',wifProjectNumber:'123456789',geminiProjectNumber:'987654321',
+    pool:'mini-read',provider:'vercel-prod',fetcher:async () => Response.json({access_token:'invalid token',expires_in:90})})
+  await assert.rejects(reader({signal:new AbortController().signal}), {message:'ACQUAINTANCE_FREE_PROJECT_UNVERIFIED'})
+})
+
 test('provider quota, missing project proof and unverified reconnect have distinct safe staff feedback',async () => {
   for (const [error,code] of [
     ['GEMINI_LIVE_QUOTA_EXHAUSTED','RATE_LIMITED'],

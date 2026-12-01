@@ -4,6 +4,7 @@ import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP} 
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {COACH_ACQUAINTANCE_ID} from '@/lib/coaching/coach-acquaintance.mjs'
 import MyCoachCourseSheet from './my-coach-course-sheet'
+import AntiStressMiniPreview from './anti-stress-mini-preview'
 import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
 import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,Info,BookOpen,CalendarDays,Gift,GraduationCap,RotateCcw,Maximize,Minimize} from 'lucide-react'
@@ -399,6 +400,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      </div>
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
      <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
+     <AntiStressMiniPreview locale={lang}/>
      {greetingStarted&&resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
    </div>
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null}

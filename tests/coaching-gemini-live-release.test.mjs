@@ -15,3 +15,4 @@ import './acquaintance-free-duplex.test.mjs';
 import './acquaintance-free-pilot.test.mjs';
 import './gemini-unbilled-project.test.mjs';
 import './my-coach-acquaintance-free-pilot-route.test.mjs';
+import './gemini-live-upstream.test.mjs';
