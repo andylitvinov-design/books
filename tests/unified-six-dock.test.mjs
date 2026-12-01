@@ -8,14 +8,14 @@ import {requiresRealMediaWebKit} from "../lib/ci/merge-check-light.mjs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("one seven-button dock includes Services and My Coach on existing destinations",()=>{
- assert.deepEqual(UNIFIED_DOCK_IDS,["mytube","business","coach","ai","services","practice","profile"]);
+ assert.deepEqual(UNIFIED_DOCK_IDS,["mytube","business","services","ai","coach","practice","profile"]);
  for(const locale of ["en","ru","es"]){
   assert.deepEqual(UNIFIED_DOCK_IDS.map(id=>unifiedMobileDockHref(locale,id)),[
    "/"+locale+"/mytube",
    "/"+locale+"/business",
-   "/"+locale+"/my-coach",
-   "/"+locale+"/app/messages?section=ai",
    "/"+locale+"/services",
+   "/"+locale+"/app/messages?section=ai",
+   "/"+locale+"/my-coach",
    "/"+locale+"/shamanica",
    "/"+locale+"/my-page"
   ]);
@@ -27,9 +27,9 @@ test("one seven-button dock includes Services and My Coach on existing destinati
 test("shared seven-tab dock has the approved labels in every language",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  const expected={
-  en:{mytube:"MyTube",business:"Business",coach:"My Coach",ai:"AI/Chat",services:"Support",practice:"Shamanic",profile:"Profile"},
-  ru:{mytube:"MyTube",business:"Бизнес",coach:"Мой коуч",ai:"ИИ/Чат",services:"Поддержка",practice:"Шаманик",profile:"Профиль"},
-  es:{mytube:"MyTube",business:"Negocios",coach:"Mi coach",ai:"IA/Chat",services:"Apoyo",practice:"Shamanic",profile:"Perfil"}
+  en:{mytube:"MyTube",business:"Business",coach:"My Coach",ai:"AI/Chat",services:"Support",practice:"Academy",profile:"Profile"},
+  ru:{mytube:"MyTube",business:"Бизнес",coach:"Мой коуч",ai:"ИИ/Чат",services:"Поддержка",practice:"Академия",profile:"Профиль"},
+  es:{mytube:"MyTube",business:"Negocios",coach:"Mi coach",ai:"IA/Chat",services:"Apoyo",practice:"Academia",profile:"Perfil"}
  };
  for(const [locale,names] of Object.entries(expected)){
   const row=dock.split("\n").find(line=>line.trimStart().startsWith(locale+": {"));
