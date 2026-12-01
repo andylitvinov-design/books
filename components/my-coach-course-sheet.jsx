@@ -37,6 +37,7 @@ function OwnedCourseCard({card,lang,therapyPresentation}){
       {known?<div className={styles.ring} role="progressbar" aria-label={labels.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={card.percent} style={{'--progress':card.percent+'%'}}><strong>{card.percent}%</strong></div>:<small>{labels.unknown}</small>}
     </div>
     {card.kind==='therapy'&&Array.isArray(card.days)&&<ol className={styles.rows}>{card.days.map((day,i)=><li key={day.protocolId}><span>{therapy?.sessions?.[day.sessionId]?.[lang]||labels.session+' '+(i+1)}</span><small>{t.status[day.status]} · {minutes(day.elapsedMs)} / {minutes(day.targetMs)} {t.minute}</small></li>)}</ol>}
+    {card.kind==='business-coaching'&&Array.isArray(card.lessons)&&<ol className={styles.rows}>{card.lessons.map(lesson=><li key={lesson.lesson}><span>{lesson.title[lang]}</span><small>{['completed','closed'].includes(lesson.state)?labels[lesson.state]:t.status[lesson.state]}</small></li>)}</ol>}
     <Link className={styles.primary} href={view.href} prefetch={false}><BookOpen size={16}/>{t.details}<ChevronRight size={16}/></Link>
   </article>
 }
@@ -63,7 +64,7 @@ function RunHistory({accountId,course,completed,personaId,lang}){
   },[accountId,load])
   const matching=page.cards.filter(card=>card.complete===completed&&card.days.some(day=>day.status!=='not_started'))
   const owned=page.owned.filter(card=>(card.state==='completed')===completed)
-  const more=Boolean(page.nextCursor||page.therapyCursor)
+  const more=Boolean(page.nextCursor||page.therapyCursor||page.businessCursor)
   return <section className={styles.section}>
     <h3>{completed?t.completed:t.active}</h3>
     {!accountId?<p>{t.guest}</p>:<>

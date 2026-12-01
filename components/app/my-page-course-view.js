@@ -17,6 +17,7 @@ export function courseView(c,locale,t=COURSE_COPY[locale]){
   case 'goal':return {art:/health|здоров|salud|well.?being/i.test(c.title)?'health':/money|деньг|финанс|dinero|finanz/i.test(c.title)?'money':'goal',title:c.title,detail:c.progress?c.progress.completedWeeks+'/8 '+({en:'weeks',ru:'недель',es:'semanas'})[locale]:'',href:c.progress?.next?profileDaybookHref(root+'/app',c.id,c.progress.next.week,c.progress.next.step):profileDaybookHref(root+'/app',c.id),Icon:Target}
   case 'growth':return {art:c.courseId==='anti-stress-skills'||c.presetId==='calm_balance'?'antistress':'growth',title:coachCourseTitle(c.courseId,locale)||t[c.presetId]||t.growth,detail:fallback?fallback+' '+t.lessons:'',href:appRoot+'/course?view=courses&courseId='+encodeURIComponent(c.id),Icon:BookOpen}
   case 'reiki':return {title:t.reiki,detail:fallback?(c.state==='completed'?fallback+' · '+t.completed:t.slides+' · '+fallback):'',href:root+'/academy/principles-of-energywork/learn'+(c.slideId?'?slide='+encodeURIComponent(c.slideId):''),Icon:Flower2}
+  case 'business-coaching':return {art:'business',title:c.title?.[locale],detail:fallback+' '+t.lessons,href:root+'/app/daybook/business?businessRunId='+encodeURIComponent(c.id)+(c.day?'&week='+c.day:''),Icon:Briefcase}
   case 'business':return {title:t.business,detail:fallback+' '+t.days,href:appRoot+'/business',Icon:Briefcase}
   case 'clarity':{
    const href=clarityMyPageRunHref(locale,c)
