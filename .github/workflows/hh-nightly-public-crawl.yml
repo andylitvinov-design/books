@@ -16,7 +16,11 @@ on:
   workflow_dispatch:
   pull_request:
     branches: ['codex/bootstrap-books']
-    paths: ['.github/workflows/hh-nightly-public-crawl.yml']
+    paths:
+      - '.github/workflows/hh-nightly-public-crawl.yml'
+      - 'scripts/ci-public-live-evidence.mjs'
+      - 'tests/ci-public-live-evidence.test.mjs'
+      - 'ops/hh-cloud-worker/**'
 permissions:
   contents: read
 concurrency:
