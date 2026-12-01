@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {expect} from '@playwright/test'
+import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario-releases.mjs'
+import {clarityReleaseScenario} from '../../lib/coaching/clarity-scenario-releases-content.mjs'
+
+// This fixture uses the same migrations and owner policy as the deployed route.
+// Keep it local to the browser suite so the DB suite can exercise missing-schema behavior.
+export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
+ assert.equal(process.env.HH_APP_TEST_RUNTIME,'isolated')
+ assert.ok(['127.0.0.1','localhost'].includes(new URL(origin).hostname))
+ const coachPage=await context.newPage()
+ const unexpectedVoice=[]
+ try{
+  for(const [table,file] of [
+   ['personal_coaching_sessions','20261023183700_hh_personal_coaching_sessions.sql'],
+   ['my_coach_protocol_records','20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql'],
+   ['my_coach_protocol_drafts','20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql'],
+   ['clarity_course_runs','20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql'],
+  ]){
+   const {rows}=await db.query('select to_regclass($1) as relation',['app_private.'+table])
+   if(!rows[0].relation)await db.query(await readFile(new URL('../../supabase/migrations/'+file,import.meta.url),'utf8'))
+  }
+  await coachPage.addInitScript(()=>{
+   window.__hhClarityMicStarts=0
+   if(navigator.mediaDevices)Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+    window.__hhClarityMicStarts++
+    throw new Error('Synthetic course session has no microphone')
+   }})
+  })
+  await coachPage.routeWebSocket('**/*',socket=>{
+   if(new URL(socket.url()).pathname.startsWith('/_next/'))return socket.connectToServer()
+   unexpectedVoice.push('WebSocket')
+   socket.close()
+  })
+  await coachPage.route('**/*',route=>{
+   const req=route.request(),url=new URL(req.url())
+   if(url.origin!==origin)return route.abort()
+   if(url.pathname.startsWith('/api/coaching/intro/')&&url.searchParams.get('archive')==='1')return route.continue()
+   if(url.pathname.startsWith('/api/coaching/')||url.pathname.includes('/live-token')||
+      (req.method()!=='GET'&&/^\/api\/app\/(my-coach|clarity-course)\//.test(url.pathname))){
+    unexpectedVoice.push(req.method()+' '+url.pathname)
+    return route.abort()
+   }
+   return route.continue()
+  })
+  const catalogResponse=coachPage.waitForResponse(response=>new URL(response.url()).pathname==='/api/app/clarity-course/runs'&&response.request().method()==='GET',{timeout:60000})
+  await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin',{waitUntil:'domcontentloaded',timeout:90000})
+  const catalog=await catalogResponse
+  assert.equal(await catalog.request().headerValue('x-hh-account-id'),ownerId)
+  assert.equal(catalog.status(),200,'The real signed-in owner catalog must work with transport writes disabled')
+  assert.deepEqual((await catalog.json()).runs,[])
+  const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
+  const chat=gate.locator('[data-coach-greeting-cta-slot]').getByRole('button',{name:/let[’']s chat/i})
+  await expect(gate.locator('[data-coach-greeting-course]')).toHaveAttribute('data-coach-greeting-course','clarity')
+  await expect(chat).toHaveCount(0)
+  await gate.locator('[data-coach-greeting-play]').click()
+  await expect(chat).toBeEnabled()
+  await chat.click()
+  const rail=coachPage.locator('[data-coach-progress-accordion]')
+  const release=resolveClarityDialogueRelease('clarity_day_1')
+  const scenario=clarityReleaseScenario('clarity_day_1',release.id,'en')
+  await expect(rail).toBeVisible({timeout:15000})
+  await expect(rail).toHaveAttribute('data-coach-contract-kind','course-ready')
+  await expect(rail).toHaveAttribute('data-coach-course-session-id','clarity_day_1')
+  await expect(rail).toHaveAttribute('data-coach-dialogue-release',release.id)
+  await expect(rail).toHaveAttribute('data-coach-scenario-version',scenario.version)
+  assert.deepEqual(await rail.locator('[data-group-progress]').evaluateAll(nodes=>nodes.map(node=>node.dataset.stageId)),scenario.stages.map(stage=>stage.id))
+  const checkpointIds=scenario.fields.filter(field=>field.stage!=='contact').map(field=>field.id)
+  assert.deepEqual(await rail.locator('[data-course-field-status]').evaluateAll(nodes=>nodes.map(node=>node.dataset.stageId)),checkpointIds)
+  await expect(rail.locator('[data-evidence-checked="true"],[data-client-evidence]')).toHaveCount(0)
+  await expect(rail.locator('[data-coach-minute-ruler]')).toHaveAttribute('aria-valuenow','0')
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+  assert.equal((await db.query('select 1 from app_private.clarity_course_runs where account_id=$1',[ownerId])).rowCount,0)
+
+ }finally{await coachPage.close()}
+}

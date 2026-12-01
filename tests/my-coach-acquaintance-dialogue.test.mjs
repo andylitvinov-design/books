@@ -9,13 +9,13 @@ test('every coach and locale starts with the same canonical six-stage layout bef
   const contract=resolveSessionContract({entryKind:'acquaintance',locale})
   const view=acquaintanceDialogueProgress(contract,null,locale)
   assert.equal(view.position.rows.length,6,personaId+' '+locale)
-  assert.equal(view.position.rows.find(row=>row.active).id,'contact')
+  assert.equal(view.position.rows.find(row=>row.active).id,'S01')
   assert.ok(view.fields.every(row=>row.status==='not_explored'))
  }
 })
 
 test('uses persisted progress and distinguishes client confirmation from draft evidence',()=>{
- const contract=resolveSessionContract({entryKind:'acquaintance',locale:'en'})
+ const contract=resolveSessionContract({entryKind:'acquaintance',locale:'en',scenarioVersion:'hh-coach-acquaintance-v5',resume:true})
  const encounter={phase:'active',protocol:{activeStageId:'priorities',stages:[],answers:[
   {field:'preferred_name',normalizedValue:'Lee',status:'confirmed_by_client'},
   {field:'priorities',evidenceQuote:'more sleep',status:'needs_review'},

@@ -50,8 +50,11 @@ test('all eight coaches and three UI locales complete the six existing stages wi
     assert.ok(fixture.connections[0].setup.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)
     const turns=fixture.events.filter(e=>e.type==='turn')
     assert.deepEqual(turns.map(e=>e.stageId),ACQUAINTANCE_STAGES.map(s=>s.id))
-    assert.equal(turns.at(-1).protocol.answers.length,5)
-    assert.ok(turns.at(-1).protocol.answers.every(a=>a.status==='not_shared_by_client'))
+    const answers=turns.at(-1).protocol.answers
+    assert.deepEqual(answers.map(answer=>answer.questionId),['Q01','Q04','Q07','Q11','Q14'])
+    assert.deepEqual(answers.map(answer=>answer.evidenceQuote),turns.slice(0,5).map(turn=>turn.inputTranscript))
+    assert.equal(new Set(answers.map(answer=>answer.sourceTurnId)).size,5)
+    assert.ok(answers.every(answer=>answer.volunteered && answer.status==='not_shared_by_client'))
     assert.equal(fixture.events.filter(e=>e.type==='interrupted').length,1)
     assert.equal(fixture.events.filter(e=>e.type==='audio').length,6)
   }

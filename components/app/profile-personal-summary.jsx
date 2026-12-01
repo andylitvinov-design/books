@@ -69,13 +69,15 @@ export default function ProfilePersonalSummary({locale='en',profile={},data={},o
  const [videoError,setVideoError]=useState('')
  const [loadingVideo,setLoadingVideo]=useState('')
  useEffect(()=>{
-  let current=true
-  Promise.allSettled([getCabinetBootstrap('portrait'),appFetch('development-goals')]).then(([a,b])=>{
-   if(!current)return
-   setPrivateState({loading:false,bootstrap:a.status==='fulfilled'?a.value:null,goals:b.status==='fulfilled'?b.value?.goals:null,failed:a.status!=='fulfilled'})
+  if(!accountId)return
+  const controller=new AbortController()
+  Promise.allSettled([getCabinetBootstrap('portrait'),appFetch('development-goals',undefined,'GET',{accountId,signal:controller.signal})]).then(([a,b])=>{
+   if(controller.signal.aborted)return
+   const bootstrap=a.status==='fulfilled'&&a.value?.account?.id===accountId?a.value:null
+   setPrivateState({loading:false,bootstrap,goals:b.status==='fulfilled'?b.value?.goals:null,failed:!bootstrap})
   })
-  return ()=>{current=false}
- },[])
+  return ()=>controller.abort()
+ },[accountId])
  const measured=useMemo(()=>privateState.bootstrap?buildProfileAssessmentView(privateState.bootstrap,appLocale).measured.slice(0,4):[],[privateState.bootstrap,appLocale])
  const checkin=privateState.goals?.goalCheckin
  const name=String(profile.displayName||data?.suggested?.name||'').trim()
@@ -130,8 +132,8 @@ export default function ProfilePersonalSummary({locale='en',profile={},data={},o
      <p className={styles.biography}>{bio||t.emptyBio}</p>
      <button type="button" className={styles.primary} onClick={onEdit}>{t.edit}</button>
     </section>
-    <MyPageClientProfile key={accountId||'guest'} locale={language} accountId={accountId}/>
-    {accountId && <MyPageAcquaintanceProfile key={accountId} locale={language} accountId={accountId}/>}
+    <MyPageClientProfile key={'client-profile:'+(accountId||'guest')} locale={language} accountId={accountId}/>
+    {accountId && <MyPageAcquaintanceProfile key={'acquaintance-profile:'+accountId} locale={language} accountId={accountId}/>}
    </div>
    <section id="my-journal" tabIndex={-1} hidden={section!=='my-journal'&&section!=='my-page-entry'} className={styles.card}>
     <header className={styles.heading}><CalendarDays size={20} aria-hidden="true"/><h2>{dashboard.todayPlan}</h2></header>
