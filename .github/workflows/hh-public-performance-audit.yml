@@ -4,6 +4,13 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - 'scripts/measure-hh-public-ttfb.mjs'
+      - 'lib/public-html-snapshot-*.mjs'
+      - 'scripts/build-public-html-snapshots.mjs'
+      - 'scripts/verify-public-html-snapshot-local.mjs'
+      - 'scripts/verify-public-html-cache.mjs'
+      - 'app/internal-public-html/**'
+      - 'tests/public-html-snapshot.test.mjs'
+      - '.github/workflows/hh-public-performance-audit.yml'
       - 'scripts/hh-public-html-metrics.mjs'
       - 'tests/hh-public-html-metrics.test.mjs'
       - 'components/personal-testimonials.tsx'
@@ -58,6 +65,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -65,14 +73,28 @@ jobs:
         run: node --test tests/home-css-isolation.test.mjs tests/home-mobile-compare.test.mjs
       - name: Validate targeted safety and booking contracts
         run: node --test tests/holistic-house-image-quota.test.mjs tests/hh-public-html-metrics.test.mjs tests/holistic-house-speed-and-cta.test.mjs tests/holistic-house-home-streaming.test.mjs tests/home-carousel-first-screen-cta.test.mjs tests/home-rsc-on-demand.test.mjs tests/public-consultation-cta-design.test.mjs tests/consultation-capture-choice.test.mjs tests/personal-testimonials.test.mjs
+      - name: Classify public HTML snapshot changes on exact PR merge checkout
+        id: snapshot_scope
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' && github.event.pull_request.head.repo.full_name == github.repository }}
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD^2)" == "$EXPECTED_HEAD" ]] || { echo 'Unexpected PR merge checkout' >&2; exit 1; }
+          changed="$(git diff --name-only HEAD^1 HEAD -- 'lib/public-html-snapshot-*.mjs' 'scripts/build-public-html-snapshots.mjs' 'scripts/verify-public-html-snapshot-local.mjs' 'scripts/verify-public-html-cache.mjs' 'app/internal-public-html/**' 'tests/public-html-snapshot.test.mjs')"
+          if [[ -n "$changed" ]]; then echo 'changed=true' >> "$GITHUB_OUTPUT"; else echo 'changed=false' >> "$GITHUB_OUTPUT"; fi
+      - name: Public allowlist and CSP unit tests
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        run: node --test tests/public-html-snapshot.test.mjs
       - name: Stage checksum-verified FFmpeg before npm lifecycle
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
+        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
         uses: ./.github/actions/ci-ffmpeg-static
       - name: Install exact lockfile dependencies
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
+        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
         run: npm ci --no-audit --no-fund
       - name: Materialize checksum-verified FFmpeg after npm install
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
+        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
         uses: ./.github/actions/ci-ffmpeg-static
         with:
           stage: materialize
@@ -207,6 +229,36 @@ jobs:
           path: artifacts/home-perf/*.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Actual Next production build and public document generation
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        env:
+          HH_PUBLIC_HTML_STATIC_PILOT: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs
+      - name: Install pinned Chromium and WebKit
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hh-static-browser" --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.63.0
+          "$RUNNER_TEMP/hh-static-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Verify local production document routing, isolation and hydration
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        env:
+          HH_PUBLIC_HTML_STATIC_PILOT: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+          HH_SNAPSHOT_PLAYWRIGHT: ${{ runner.temp }}/hh-static-browser/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          PORT=3399 HOSTNAME=127.0.0.1 npm start >/tmp/hh-static-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in {1..45}; do
+            if curl -fsS -o /dev/null http://127.0.0.1:3399/robots.txt; then ready=true; break; fi
+            printf 'Static pilot readiness attempt %s\n' "$attempt"
+            sleep 1
+          done
+          [[ "$ready" == true ]]
+          node scripts/verify-public-html-snapshot-local.mjs
       - name: Measure public TTFB and HTML/RSC size (no login, no private routes)
         # PR runs validate source only; the live production alias is not that PR.
         # Explicit manual audits check actual hourly LIVE rather than the stale alias after merge.

@@ -1,10 +1,10 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
-  "createdAt": "2026-12-01 19:11:15 UTC",
-  "status": "EXPLICIT_FRESHNESS_GATE_RECONCILIATION_PREPARED_NATIVE_REQUIRED_NOT_LIVE",
+  "createdAt": "2026-12-01 19:41:02 UTC",
+  "status": "EXPLICIT_4A68_FRESHNESS_RECONCILIATION_PREPARED_NATIVE_REQUIRED_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
-  "frozenRemoteHead": "ded34e8424127fce58a8cb5105bcf11775911598",
-  "protectedBase": "552eebd59af7ba187a01c21f42697832166e95be",
+  "frozenRemoteHead": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
+  "protectedBase": "4a68a6de442050c8f52afd43371330875a7dff0b",
   "authority": {
     "issue": "https://github.com/andylitvinov-design/books/issues/5708",
     "updatedAt": "2026-12-01T14:18:51Z",
@@ -1734,441 +1734,565 @@
     }
   ],
   "protectedPreservation": {
-    "protectedCommit": "552eebd59af7ba187a01c21f42697832166e95be",
-    "protectedTree": "45f4f425c81c5849d860b2de96c20980ab7ffea3",
-    "previousPublishedCheckpoint": "ded34e8424127fce58a8cb5105bcf11775911598",
-    "previousReceipt": "f31ecbc4fc1bd40199de5ba66d9e634e46f58651",
+    "protectedCommit": "4a68a6de442050c8f52afd43371330875a7dff0b",
+    "protectedTree": "ade197a07b1c5ad637cbc22487f73f3273f2ec38",
+    "previousPublishedCheckpoint": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
+    "previousReceipt": "3f42ad11dfeb8940ada53ef6ef6a5607d3a51304",
     "previousProtectedPreservation": {
-      "protectedCommit": "0f4c0620d36649750e1ba496027823d4b111d319",
-      "protectedTree": "4555c4719f8e1fa94a098e24659937ac24787979",
-      "previousPublishedCheckpoint": "b8416753309aa3822c8a9921cb14374b40bf7d15",
-      "previousPreparedCheckpoint": "fee7d6cd92d4513fb8847a795a3cd59957d4883c",
+      "protectedCommit": "552eebd59af7ba187a01c21f42697832166e95be",
+      "protectedTree": "45f4f425c81c5849d860b2de96c20980ab7ffea3",
+      "previousPublishedCheckpoint": "ded34e8424127fce58a8cb5105bcf11775911598",
+      "previousReceipt": "f31ecbc4fc1bd40199de5ba66d9e634e46f58651",
       "previousProtectedPreservation": {
-        "protectedCommit": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
-        "protectedTree": "be874ef0dca7f5cc40dc78267e842cefdb6b444e",
+        "protectedCommit": "0f4c0620d36649750e1ba496027823d4b111d319",
+        "protectedTree": "4555c4719f8e1fa94a098e24659937ac24787979",
         "previousPublishedCheckpoint": "b8416753309aa3822c8a9921cb14374b40bf7d15",
-        "previousReceipt": "5e5079a3a2c7e1bbfd39a700dd0b643557b069f2",
+        "previousPreparedCheckpoint": "fee7d6cd92d4513fb8847a795a3cd59957d4883c",
         "previousProtectedPreservation": {
-          "protectedCommit": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
-          "protectedTree": "f4089c2cd1b9b78976d696f7f5f6c6eed9663201",
-          "delta": 36,
-          "equal": 28,
-          "composed": [
-            {
-              "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
-              "protected": {
-                "sha": "9d6959816be7094c184712c65b4e658a29c733bf",
-                "mode": "100644"
+          "protectedCommit": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
+          "protectedTree": "be874ef0dca7f5cc40dc78267e842cefdb6b444e",
+          "previousPublishedCheckpoint": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+          "previousReceipt": "5e5079a3a2c7e1bbfd39a700dd0b643557b069f2",
+          "previousProtectedPreservation": {
+            "protectedCommit": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+            "protectedTree": "f4089c2cd1b9b78976d696f7f5f6c6eed9663201",
+            "delta": 36,
+            "equal": 28,
+            "composed": [
+              {
+                "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
+                "protected": {
+                  "sha": "9d6959816be7094c184712c65b4e658a29c733bf",
+                  "mode": "100644"
+                },
+                "candidate": {
+                  "sha": "5324486908488fbb4882ae976ffd1d3d95be9da6",
+                  "mode": "100644"
+                }
               },
-              "candidate": {
-                "sha": "5324486908488fbb4882ae976ffd1d3d95be9da6",
-                "mode": "100644"
+              {
+                "path": "components/my-coach-live-dialogue.jsx",
+                "protected": {
+                  "sha": "fd0bce242b6bd35bb8c23213887325b0c2ccce16",
+                  "mode": "100644"
+                },
+                "candidate": {
+                  "sha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
+                  "mode": "100644"
+                }
+              },
+              {
+                "path": "tests/coach-reaction-director.test.mjs",
+                "protected": {
+                  "sha": "7d9ced3ebc358684ddb8e4c0e6c7dc69812e88b5",
+                  "mode": "100644"
+                },
+                "candidate": {
+                  "sha": "4602f045723a3f8d400ed4886616287bc9b4c150",
+                  "mode": "100644"
+                }
+              },
+              {
+                "path": "tests/coach-session-recovery.test.mjs",
+                "protected": {
+                  "sha": "4819a0acbe56417771ffbcae3d382f8ccffd1f78",
+                  "mode": "100644"
+                },
+                "candidate": {
+                  "sha": "9edf2c36b2001a484e441c0d77bdd38c9f78a91a",
+                  "mode": "100644"
+                }
+              },
+              {
+                "path": "tests/my-coach-entry-recovery-shell.test.mjs",
+                "protected": {
+                  "sha": "ebf73bc753114be136925448eb6adb2e63919987",
+                  "mode": "100644"
+                },
+                "candidate": {
+                  "sha": "9f8230029d44b8e9ea6c0390d7163afd3c75c2b5",
+                  "mode": "100644"
+                }
+              },
+              {
+                "path": "tests/my-coach-gemini-live-failures.test.mjs",
+                "protected": {
+                  "sha": "9a83a24e511c82ffda250252dcc4cc0a0aab464b",
+                  "mode": "100644"
+                },
+                "candidate": {
+                  "sha": "4831dd979e22560ceb8ff5b755a3d5d3718422f2",
+                  "mode": "100644"
+                }
+              },
+              {
+                "path": "tests/my-coach-personas.test.mjs",
+                "protected": {
+                  "sha": "a9aedba7c23e00d46dab54a33fbd63de7e52eedf",
+                  "mode": "100644"
+                },
+                "candidate": {
+                  "sha": "c97a60902445ad4f1a5b64fef57938109b7d9167",
+                  "mode": "100644"
+                }
+              },
+              {
+                "path": "tests/my-coach-training-portrait.test.mjs",
+                "protected": {
+                  "sha": "dada70bd6c4d4589023192160120595f48abeb65",
+                  "mode": "100644"
+                },
+                "candidate": {
+                  "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f",
+                  "mode": "100644"
+                }
               }
+            ],
+            "deleted": []
+          },
+          "incrementalFrom": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+          "incrementalPaths": [
+            {
+              "path": "app/[locale]/business/page.module.css",
+              "before": null,
+              "sourceBefore": null,
+              "after": "d04e5e08a062163b72306d8a62641bcea3322a8c",
+              "mode": "100644",
+              "nonoverlap": true
             },
             {
-              "path": "components/my-coach-live-dialogue.jsx",
-              "protected": {
-                "sha": "fd0bce242b6bd35bb8c23213887325b0c2ccce16",
-                "mode": "100644"
-              },
-              "candidate": {
-                "sha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
-                "mode": "100644"
-              }
+              "path": "app/[locale]/business/page.tsx",
+              "before": null,
+              "sourceBefore": null,
+              "after": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+              "mode": "100644",
+              "nonoverlap": true
             },
             {
-              "path": "tests/coach-reaction-director.test.mjs",
-              "protected": {
-                "sha": "7d9ced3ebc358684ddb8e4c0e6c7dc69812e88b5",
-                "mode": "100644"
-              },
-              "candidate": {
-                "sha": "4602f045723a3f8d400ed4886616287bc9b4c150",
-                "mode": "100644"
-              }
+              "path": "app/unified-mobile-dock.css",
+              "before": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
+              "sourceBefore": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
+              "after": "1c42c45e1ec88cdbdfd065005bcac5869b996915",
+              "mode": "100644",
+              "nonoverlap": true
             },
             {
-              "path": "tests/coach-session-recovery.test.mjs",
-              "protected": {
-                "sha": "4819a0acbe56417771ffbcae3d382f8ccffd1f78",
-                "mode": "100644"
-              },
-              "candidate": {
-                "sha": "9edf2c36b2001a484e441c0d77bdd38c9f78a91a",
-                "mode": "100644"
-              }
+              "path": "components/app/profile-space-dashboard.jsx",
+              "before": "00f5e9936fe3757d266752ffa882764eb11288ff",
+              "sourceBefore": "00f5e9936fe3757d266752ffa882764eb11288ff",
+              "after": "febeea4200dfa3dee6f370a2a933743ce06a3b01",
+              "mode": "100644",
+              "nonoverlap": true
             },
             {
-              "path": "tests/my-coach-entry-recovery-shell.test.mjs",
-              "protected": {
-                "sha": "ebf73bc753114be136925448eb6adb2e63919987",
-                "mode": "100644"
-              },
-              "candidate": {
-                "sha": "9f8230029d44b8e9ea6c0390d7163afd3c75c2b5",
-                "mode": "100644"
-              }
+              "path": "components/app/profile-space-dashboard.module.css",
+              "before": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
+              "sourceBefore": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
+              "after": "bbfdf2c986067f20c65d5356e8997681165fa3e6",
+              "mode": "100644",
+              "nonoverlap": true
             },
             {
-              "path": "tests/my-coach-gemini-live-failures.test.mjs",
-              "protected": {
-                "sha": "9a83a24e511c82ffda250252dcc4cc0a0aab464b",
-                "mode": "100644"
-              },
-              "candidate": {
-                "sha": "4831dd979e22560ceb8ff5b755a3d5d3718422f2",
-                "mode": "100644"
-              }
+              "path": "components/services-assist-quiz.tsx",
+              "before": "48ecaec422910ca5e55122d2c13a569e204c5651",
+              "sourceBefore": "48ecaec422910ca5e55122d2c13a569e204c5651",
+              "after": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+              "mode": "100644",
+              "nonoverlap": true
             },
             {
-              "path": "tests/my-coach-personas.test.mjs",
-              "protected": {
-                "sha": "a9aedba7c23e00d46dab54a33fbd63de7e52eedf",
-                "mode": "100644"
-              },
-              "candidate": {
-                "sha": "c97a60902445ad4f1a5b64fef57938109b7d9167",
-                "mode": "100644"
-              }
+              "path": "components/unified-mobile-dock.tsx",
+              "before": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
+              "sourceBefore": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
+              "after": "7f00b3b54cb9a8a5d0f40def20e06a222ee4bb26",
+              "mode": "100644",
+              "nonoverlap": true
             },
             {
-              "path": "tests/my-coach-training-portrait.test.mjs",
-              "protected": {
-                "sha": "dada70bd6c4d4589023192160120595f48abeb65",
-                "mode": "100644"
-              },
-              "candidate": {
-                "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f",
-                "mode": "100644"
-              }
+              "path": "lib/unified-mobile-dock.d.mts",
+              "before": "8df6e2d498defdab099ae98e4726672706c7cb6c",
+              "sourceBefore": "8df6e2d498defdab099ae98e4726672706c7cb6c",
+              "after": "28678e6919b2fb255691475caae1468cad67a6e4",
+              "mode": "100644",
+              "nonoverlap": true
+            },
+            {
+              "path": "lib/unified-mobile-dock.mjs",
+              "before": "4f079abe827fa23de9e81d98557a725a944d3eb4",
+              "sourceBefore": "4f079abe827fa23de9e81d98557a725a944d3eb4",
+              "after": "c63178ec68fd3b95d6162ca2132e129a3a757e98",
+              "mode": "100644",
+              "nonoverlap": true
+            },
+            {
+              "path": "scripts/verify-holistic-master-browser.mjs",
+              "before": "1d362657089ba475073c6449936d3bc13874c8eb",
+              "sourceBefore": "1d362657089ba475073c6449936d3bc13874c8eb",
+              "after": "9f96cd6940830b665b4bb88cd14cebc91d484d2d",
+              "mode": "100644",
+              "nonoverlap": true
+            },
+            {
+              "path": "scripts/verify-home-consultation-first-screen.mjs",
+              "before": "389cf2982de9a3a07651640beef62e7359f81d65",
+              "sourceBefore": "389cf2982de9a3a07651640beef62e7359f81d65",
+              "after": "aaaae6bfd7469289078122c6893e268845b0c726",
+              "mode": "100644",
+              "nonoverlap": true
+            },
+            {
+              "path": "scripts/verify-public-services-production.mjs",
+              "before": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
+              "sourceBefore": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
+              "after": "67748b1f30947e09a0d926d32d88cd37a59f772b",
+              "mode": "100644",
+              "nonoverlap": true
+            },
+            {
+              "path": "scripts/verify-unified-six-dock-browser.mjs",
+              "before": "76b320c61d35a6344b5562415971f9d7e3c005d9",
+              "sourceBefore": "76b320c61d35a6344b5562415971f9d7e3c005d9",
+              "after": "bf407db21bf6f0a1cb26d9aca86d27dc619f8850",
+              "mode": "100644",
+              "nonoverlap": true
+            },
+            {
+              "path": "tests/unified-six-dock.test.mjs",
+              "before": "0b5db296e315bae4def1ac813582784e9b593a0e",
+              "sourceBefore": "0b5db296e315bae4def1ac813582784e9b593a0e",
+              "after": "c04f5874dacb65a22a9a0c8978b9d8f11940fc60",
+              "mode": "100644",
+              "nonoverlap": true
             }
           ],
-          "deleted": []
+          "exactNonoverlapping": true,
+          "hostRepairDoesNotRemoveProtectedTrainingPortrait": true
         },
-        "incrementalFrom": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+        "incrementalFrom": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
         "incrementalPaths": [
           {
-            "path": "app/[locale]/business/page.module.css",
-            "before": null,
-            "sourceBefore": null,
-            "after": "d04e5e08a062163b72306d8a62641bcea3322a8c",
+            "path": "app/[locale]/shamanica/page.tsx",
+            "baseSha": "2162f50919fe34723b879ad3d72479c0fa1f8072",
+            "sha": "3da15cf3528dafb839247592843b6108f3bfdffb",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
-            "path": "app/[locale]/business/page.tsx",
-            "before": null,
-            "sourceBefore": null,
-            "after": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+            "path": "components/reiki-programs.tsx",
+            "baseSha": "83a11d9816cdb5842d8cbe6f80f8dc77e6c569ef",
+            "sha": "ff4580dd4dff318a0d9d3f3f6c4a4564270d5b9b",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
-            "path": "app/unified-mobile-dock.css",
-            "before": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
-            "sourceBefore": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
-            "after": "1c42c45e1ec88cdbdfd065005bcac5869b996915",
+            "path": "components/reiki-service-sections.tsx",
+            "baseSha": "76cd0b7dd5bec8fbee84ce6b4fc664b7d8d19a09",
+            "sha": "520c5961555c71f6abe731eee1a9719f145a20ef",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
-            "path": "components/app/profile-space-dashboard.jsx",
-            "before": "00f5e9936fe3757d266752ffa882764eb11288ff",
-            "sourceBefore": "00f5e9936fe3757d266752ffa882764eb11288ff",
-            "after": "febeea4200dfa3dee6f370a2a933743ce06a3b01",
+            "path": "components/shamanic-main-navigation.tsx",
+            "baseSha": null,
+            "sha": "3380fb1b11a6c78467cb21b735e6d845943cd865",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
-            "path": "components/app/profile-space-dashboard.module.css",
-            "before": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
-            "sourceBefore": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
-            "after": "bbfdf2c986067f20c65d5356e8997681165fa3e6",
+            "path": "components/shamanica-mobile.module.css",
+            "baseSha": "dd0335388366575896b116708767b33cf5dbcf45",
+            "sha": "6bffd5cf476fc412b84309ab65fe627e40ac26c1",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
-            "path": "components/services-assist-quiz.tsx",
-            "before": "48ecaec422910ca5e55122d2c13a569e204c5651",
-            "sourceBefore": "48ecaec422910ca5e55122d2c13a569e204c5651",
-            "after": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+            "path": "components/shamanica-mobile.tsx",
+            "baseSha": "f9a365c953ff363886d6678187b517569a09d7d1",
+            "sha": "8cd9aa0d71c1443a00a85bf72eeb325e8d1a5068",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
             "path": "components/unified-mobile-dock.tsx",
-            "before": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
-            "sourceBefore": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
-            "after": "7f00b3b54cb9a8a5d0f40def20e06a222ee4bb26",
+            "baseSha": "7f00b3b54cb9a8a5d0f40def20e06a222ee4bb26",
+            "sha": "8138a4f1f899d68f5de5bfee88352a1382ee4f3c",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
-            "path": "lib/unified-mobile-dock.d.mts",
-            "before": "8df6e2d498defdab099ae98e4726672706c7cb6c",
-            "sourceBefore": "8df6e2d498defdab099ae98e4726672706c7cb6c",
-            "after": "28678e6919b2fb255691475caae1468cad67a6e4",
+            "path": "lib/reiki-navigation.ts",
+            "baseSha": null,
+            "sha": "228754b3648f4b3af3da30f9892b2fb69e8705fb",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
             "path": "lib/unified-mobile-dock.mjs",
-            "before": "4f079abe827fa23de9e81d98557a725a944d3eb4",
-            "sourceBefore": "4f079abe827fa23de9e81d98557a725a944d3eb4",
-            "after": "c63178ec68fd3b95d6162ca2132e129a3a757e98",
+            "baseSha": "c63178ec68fd3b95d6162ca2132e129a3a757e98",
+            "sha": "2ceeba84fc3fe9d56277ba463809498e5bf62415",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
             "path": "scripts/verify-holistic-master-browser.mjs",
-            "before": "1d362657089ba475073c6449936d3bc13874c8eb",
-            "sourceBefore": "1d362657089ba475073c6449936d3bc13874c8eb",
-            "after": "9f96cd6940830b665b4bb88cd14cebc91d484d2d",
+            "baseSha": "9f96cd6940830b665b4bb88cd14cebc91d484d2d",
+            "sha": "59171197606e0e34398653c5ba175d5ad82f7d27",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
             "path": "scripts/verify-home-consultation-first-screen.mjs",
-            "before": "389cf2982de9a3a07651640beef62e7359f81d65",
-            "sourceBefore": "389cf2982de9a3a07651640beef62e7359f81d65",
-            "after": "aaaae6bfd7469289078122c6893e268845b0c726",
+            "baseSha": "aaaae6bfd7469289078122c6893e268845b0c726",
+            "sha": "d3e40eca2d01f830137bafd2f488a0694ea412a5",
             "mode": "100644",
-            "nonoverlap": true
-          },
-          {
-            "path": "scripts/verify-public-services-production.mjs",
-            "before": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
-            "sourceBefore": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
-            "after": "67748b1f30947e09a0d926d32d88cd37a59f772b",
-            "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           },
           {
             "path": "scripts/verify-unified-six-dock-browser.mjs",
-            "before": "76b320c61d35a6344b5562415971f9d7e3c005d9",
-            "sourceBefore": "76b320c61d35a6344b5562415971f9d7e3c005d9",
-            "after": "bf407db21bf6f0a1cb26d9aca86d27dc619f8850",
+            "baseSha": "bf407db21bf6f0a1cb26d9aca86d27dc619f8850",
+            "sha": "36e7e5013f409dee5b733ec1c1620ed436e6cdd3",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
+          },
+          {
+            "path": "tests/holistic-house-home-streaming.test.mjs",
+            "baseSha": "cd66ee26db0737303f0e04c83226a3730f69a9eb",
+            "sha": "1c9fe92e9376332d6d2f36aa2a434ab7ffb5f582",
+            "mode": "100644",
+            "type": "blob"
+          },
+          {
+            "path": "tests/home-carousel-first-screen-cta.test.mjs",
+            "baseSha": "11ae53c62f0823a09fc919ac1347a2bffbc52c5f",
+            "sha": "1336bcd4e7a453a9efe865f7b701975f6b4550ef",
+            "mode": "100644",
+            "type": "blob"
+          },
+          {
+            "path": "tests/shamanica-mobile.test.mjs",
+            "baseSha": "291185e5540e51bc6add1f4baaeadee077895cb4",
+            "sha": "d7d20cd2b1b18e6df08008d1e545bf80c9e95552",
+            "mode": "100644",
+            "type": "blob"
+          },
+          {
+            "path": "tests/shamanica-unified-hd.test.mjs",
+            "baseSha": "d4197a18c02eb9c420a1f7d40cdc71941aba5cdd",
+            "sha": "ead6d8feca581db9dbe8ba140112e30e25a42aa3",
+            "mode": "100644",
+            "type": "blob"
           },
           {
             "path": "tests/unified-six-dock.test.mjs",
-            "before": "0b5db296e315bae4def1ac813582784e9b593a0e",
-            "sourceBefore": "0b5db296e315bae4def1ac813582784e9b593a0e",
-            "after": "c04f5874dacb65a22a9a0c8978b9d8f11940fc60",
+            "baseSha": "c04f5874dacb65a22a9a0c8978b9d8f11940fc60",
+            "sha": "d5ecf31bd607a24f62e166fed52f1d7a876f31c2",
             "mode": "100644",
-            "nonoverlap": true
+            "type": "blob"
           }
         ],
         "exactNonoverlapping": true,
-        "hostRepairDoesNotRemoveProtectedTrainingPortrait": true
+        "preservedPreviousPaths": 8,
+        "supersededPreviousPathsByActualProtectedCommit": 6,
+        "hostRepairDoesNotRemoveProtectedTrainingPortrait": true,
+        "note": "All seventeen #6048 paths had exact unchanged 8ffe bases in fee7; copied exact protected SHAs/modes. This includes six legitimately updated paths from the prior fourteen #6049 paths."
       },
-      "incrementalFrom": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
+      "incrementalFrom": "0f4c0620d36649750e1ba496027823d4b111d319",
       "incrementalPaths": [
         {
-          "path": "app/[locale]/shamanica/page.tsx",
-          "baseSha": "2162f50919fe34723b879ad3d72479c0fa1f8072",
-          "sha": "3da15cf3528dafb839247592843b6108f3bfdffb",
+          "path": "app/[locale]/business/page.module.css",
+          "sha": "29a51576baa8742a5d3468c6aee66ff2f0203518",
           "mode": "100644",
-          "type": "blob"
+          "type": "blob",
+          "baseSha": "d04e5e08a062163b72306d8a62641bcea3322a8c",
+          "sourceBefore": "d04e5e08a062163b72306d8a62641bcea3322a8c",
+          "nonoverlap": true
         },
         {
-          "path": "components/reiki-programs.tsx",
-          "baseSha": "83a11d9816cdb5842d8cbe6f80f8dc77e6c569ef",
-          "sha": "ff4580dd4dff318a0d9d3f3f6c4a4564270d5b9b",
+          "path": "app/[locale]/business/page.tsx",
+          "sha": "dd0f00146ac8aa6771f5aeffe9dfffa4dd93c3a0",
           "mode": "100644",
-          "type": "blob"
+          "type": "blob",
+          "baseSha": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+          "sourceBefore": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+          "nonoverlap": true
         },
         {
-          "path": "components/reiki-service-sections.tsx",
-          "baseSha": "76cd0b7dd5bec8fbee84ce6b4fc664b7d8d19a09",
-          "sha": "520c5961555c71f6abe731eee1a9719f145a20ef",
+          "path": "app/public-wide-layout.css",
+          "sha": "10a0400abff7351d63b73e0befc2974849f3be3c",
           "mode": "100644",
-          "type": "blob"
+          "type": "blob",
+          "baseSha": "d1216a7627648cf2a57ce4a350b3bfb45bcf5d06",
+          "sourceBefore": "d1216a7627648cf2a57ce4a350b3bfb45bcf5d06",
+          "nonoverlap": true
         },
         {
-          "path": "components/shamanic-main-navigation.tsx",
-          "baseSha": null,
-          "sha": "3380fb1b11a6c78467cb21b735e6d845943cd865",
+          "path": "components/services-assist-quiz.tsx",
+          "sha": "e893e5892de904b8809bcd1daa341a3e33e3be98",
           "mode": "100644",
-          "type": "blob"
+          "type": "blob",
+          "baseSha": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+          "sourceBefore": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+          "nonoverlap": true
         },
         {
-          "path": "components/shamanica-mobile.module.css",
-          "baseSha": "dd0335388366575896b116708767b33cf5dbcf45",
-          "sha": "6bffd5cf476fc412b84309ab65fe627e40ac26c1",
+          "path": "components/sitewide-antistress-banner.tsx",
+          "sha": "7cf1adddffa61e04081b0494028001a03501c7fb",
           "mode": "100644",
-          "type": "blob"
+          "type": "blob",
+          "baseSha": "c2204615fe9da41c71b4c27eee294c0173db8b03",
+          "sourceBefore": "c2204615fe9da41c71b4c27eee294c0173db8b03",
+          "nonoverlap": true
         },
         {
-          "path": "components/shamanica-mobile.tsx",
-          "baseSha": "f9a365c953ff363886d6678187b517569a09d7d1",
-          "sha": "8cd9aa0d71c1443a00a85bf72eeb325e8d1a5068",
+          "path": "components/sitewide-ihelp.module.css",
+          "sha": "6dd0aea947837cf599a096ddd8150dd9f7cefc25",
           "mode": "100644",
-          "type": "blob"
+          "type": "blob",
+          "baseSha": "994d4c05347d28ae8e0a858300120992252c37e4",
+          "sourceBefore": "994d4c05347d28ae8e0a858300120992252c37e4",
+          "nonoverlap": true
         },
         {
-          "path": "components/unified-mobile-dock.tsx",
-          "baseSha": "7f00b3b54cb9a8a5d0f40def20e06a222ee4bb26",
-          "sha": "8138a4f1f899d68f5de5bfee88352a1382ee4f3c",
+          "path": "components/sitewide-ihelp.tsx",
+          "sha": "8748fa8b56891749358ac04f0db8ea446196f36e",
           "mode": "100644",
-          "type": "blob"
+          "type": "blob",
+          "baseSha": "5ba2a865ec716bbff4eb5eb2b143103c8bb81123",
+          "sourceBefore": "5ba2a865ec716bbff4eb5eb2b143103c8bb81123",
+          "nonoverlap": true
         },
         {
-          "path": "lib/reiki-navigation.ts",
-          "baseSha": null,
-          "sha": "228754b3648f4b3af3da30f9892b2fb69e8705fb",
+          "path": "scripts/verify-public-services-production.mjs",
+          "sha": "ab747fa78eb6f7ecbb249af94c76504e8670f18e",
           "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "lib/unified-mobile-dock.mjs",
-          "baseSha": "c63178ec68fd3b95d6162ca2132e129a3a757e98",
-          "sha": "2ceeba84fc3fe9d56277ba463809498e5bf62415",
-          "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "scripts/verify-holistic-master-browser.mjs",
-          "baseSha": "9f96cd6940830b665b4bb88cd14cebc91d484d2d",
-          "sha": "59171197606e0e34398653c5ba175d5ad82f7d27",
-          "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "scripts/verify-home-consultation-first-screen.mjs",
-          "baseSha": "aaaae6bfd7469289078122c6893e268845b0c726",
-          "sha": "d3e40eca2d01f830137bafd2f488a0694ea412a5",
-          "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "scripts/verify-unified-six-dock-browser.mjs",
-          "baseSha": "bf407db21bf6f0a1cb26d9aca86d27dc619f8850",
-          "sha": "36e7e5013f409dee5b733ec1c1620ed436e6cdd3",
-          "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "tests/holistic-house-home-streaming.test.mjs",
-          "baseSha": "cd66ee26db0737303f0e04c83226a3730f69a9eb",
-          "sha": "1c9fe92e9376332d6d2f36aa2a434ab7ffb5f582",
-          "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "tests/home-carousel-first-screen-cta.test.mjs",
-          "baseSha": "11ae53c62f0823a09fc919ac1347a2bffbc52c5f",
-          "sha": "1336bcd4e7a453a9efe865f7b701975f6b4550ef",
-          "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "tests/shamanica-mobile.test.mjs",
-          "baseSha": "291185e5540e51bc6add1f4baaeadee077895cb4",
-          "sha": "d7d20cd2b1b18e6df08008d1e545bf80c9e95552",
-          "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "tests/shamanica-unified-hd.test.mjs",
-          "baseSha": "d4197a18c02eb9c420a1f7d40cdc71941aba5cdd",
-          "sha": "ead6d8feca581db9dbe8ba140112e30e25a42aa3",
-          "mode": "100644",
-          "type": "blob"
-        },
-        {
-          "path": "tests/unified-six-dock.test.mjs",
-          "baseSha": "c04f5874dacb65a22a9a0c8978b9d8f11940fc60",
-          "sha": "d5ecf31bd607a24f62e166fed52f1d7a876f31c2",
-          "mode": "100644",
-          "type": "blob"
+          "type": "blob",
+          "baseSha": "67748b1f30947e09a0d926d32d88cd37a59f772b",
+          "sourceBefore": "67748b1f30947e09a0d926d32d88cd37a59f772b",
+          "nonoverlap": true
         }
       ],
       "exactNonoverlapping": true,
-      "preservedPreviousPaths": 8,
-      "supersededPreviousPathsByActualProtectedCommit": 6,
-      "hostRepairDoesNotRemoveProtectedTrainingPortrait": true,
-      "note": "All seventeen #6048 paths had exact unchanged 8ffe bases in fee7; copied exact protected SHAs/modes. This includes six legitimately updated paths from the prior fourteen #6049 paths."
+      "exactProtectedBytes": true,
+      "reason": "The actual required hh-merge-check failed on PRODUCTION_BASE_CHANGED after all24 specialist workflows completed successfully. Current protected policy rejects the complete advance for this sensitive mixed PR even with mergeable=true; this is an explicitly required freshness reconciliation, not a cosmetic base refresh or a retry."
     },
-    "incrementalFrom": "0f4c0620d36649750e1ba496027823d4b111d319",
+    "incrementalFrom": "552eebd59af7ba187a01c21f42697832166e95be",
     "incrementalPaths": [
       {
-        "path": "app/[locale]/business/page.module.css",
-        "sha": "29a51576baa8742a5d3468c6aee66ff2f0203518",
+        "path": ".github/workflows/hh-public-performance-audit.yml",
+        "status": "modified",
+        "beforeSha": "9cd054de79501b2866ec4a102608fd8bf2893874",
+        "sha": "5ef4984b4ccb4241d1815f03105eeaa3e21e3f6b",
         "mode": "100644",
-        "type": "blob",
-        "baseSha": "d04e5e08a062163b72306d8a62641bcea3322a8c",
-        "sourceBefore": "d04e5e08a062163b72306d8a62641bcea3322a8c",
-        "nonoverlap": true
+        "type": "blob"
       },
       {
-        "path": "app/[locale]/business/page.tsx",
-        "sha": "dd0f00146ac8aa6771f5aeffe9dfffa4dd93c3a0",
+        "path": ".gitignore",
+        "status": "modified",
+        "beforeSha": "5f2463d641cdbabe0730dd672a85da7ac3a9846d",
+        "sha": "e07362708953679cb7abdf2d5f7d99bfb0c6945b",
         "mode": "100644",
-        "type": "blob",
-        "baseSha": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
-        "sourceBefore": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
-        "nonoverlap": true
+        "type": "blob"
       },
       {
-        "path": "app/public-wide-layout.css",
-        "sha": "10a0400abff7351d63b73e0befc2974849f3be3c",
+        "path": "app/internal-public-html/[locale]/[page]/route.js",
+        "status": "added",
+        "beforeSha": null,
+        "sha": "c7514e4d50b779cda10d34131db860b854ddd94e",
         "mode": "100644",
-        "type": "blob",
-        "baseSha": "d1216a7627648cf2a57ce4a350b3bfb45bcf5d06",
-        "sourceBefore": "d1216a7627648cf2a57ce4a350b3bfb45bcf5d06",
-        "nonoverlap": true
+        "type": "blob"
       },
       {
-        "path": "components/services-assist-quiz.tsx",
-        "sha": "e893e5892de904b8809bcd1daa341a3e33e3be98",
+        "path": "lib/public-html-snapshot-build.mjs",
+        "status": "added",
+        "beforeSha": null,
+        "sha": "75bd0511c0231dd2a7cd0805c13466e880b790d3",
         "mode": "100644",
-        "type": "blob",
-        "baseSha": "4cbff0e3f2c15420de5d684e956abde1376eb771",
-        "sourceBefore": "4cbff0e3f2c15420de5d684e956abde1376eb771",
-        "nonoverlap": true
+        "type": "blob"
       },
       {
-        "path": "components/sitewide-antistress-banner.tsx",
-        "sha": "7cf1adddffa61e04081b0494028001a03501c7fb",
+        "path": "lib/public-html-snapshot-policy.mjs",
+        "status": "added",
+        "beforeSha": null,
+        "sha": "82186aeb3df6b9529717d2b7298df326e600a6e2",
         "mode": "100644",
-        "type": "blob",
-        "baseSha": "c2204615fe9da41c71b4c27eee294c0173db8b03",
-        "sourceBefore": "c2204615fe9da41c71b4c27eee294c0173db8b03",
-        "nonoverlap": true
+        "type": "blob"
       },
       {
-        "path": "components/sitewide-ihelp.module.css",
-        "sha": "6dd0aea947837cf599a096ddd8150dd9f7cefc25",
+        "path": "middleware.ts",
+        "status": "modified",
+        "beforeSha": "b5a93e8b9e59e1a7ca8850eb3de9e4a881b475bf",
+        "sha": "61cc15706a701cfb004520790ca10c0d9a6ade5f",
         "mode": "100644",
-        "type": "blob",
-        "baseSha": "994d4c05347d28ae8e0a858300120992252c37e4",
-        "sourceBefore": "994d4c05347d28ae8e0a858300120992252c37e4",
-        "nonoverlap": true
+        "type": "blob"
       },
       {
-        "path": "components/sitewide-ihelp.tsx",
-        "sha": "8748fa8b56891749358ac04f0db8ea446196f36e",
+        "path": "next.config.ts",
+        "status": "modified",
+        "beforeSha": "7fd43eb93bc6d859d3aafb7d3a370edffbe4318a",
+        "sha": "1ba4087262bdc73a19115ad2a93ce8bfdc38e408",
         "mode": "100644",
-        "type": "blob",
-        "baseSha": "5ba2a865ec716bbff4eb5eb2b143103c8bb81123",
-        "sourceBefore": "5ba2a865ec716bbff4eb5eb2b143103c8bb81123",
-        "nonoverlap": true
+        "type": "blob"
       },
       {
-        "path": "scripts/verify-public-services-production.mjs",
-        "sha": "ab747fa78eb6f7ecbb249af94c76504e8670f18e",
+        "path": "scripts/build-public-html-snapshots.mjs",
+        "status": "added",
+        "beforeSha": null,
+        "sha": "624c570739dde83adced55c1b8fba5446d93d6ae",
         "mode": "100644",
-        "type": "blob",
-        "baseSha": "67748b1f30947e09a0d926d32d88cd37a59f772b",
-        "sourceBefore": "67748b1f30947e09a0d926d32d88cd37a59f772b",
-        "nonoverlap": true
+        "type": "blob"
+      },
+      {
+        "path": "scripts/verify-public-html-cache.mjs",
+        "status": "added",
+        "beforeSha": null,
+        "sha": "70d6a7b53952b1626efdb563ffa3fb1ac8ad6cc6",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "scripts/verify-public-html-snapshot-local.mjs",
+        "status": "added",
+        "beforeSha": null,
+        "sha": "abe06957fd94f523e2bcd06dc0846313f9ef237d",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "tests/admin-auth-refresh.test.mjs",
+        "status": "modified",
+        "beforeSha": "7a75a62fbe86ad8810b4e2bc3c6ad9fb6c78cc06",
+        "sha": "4561e6b5cd9ca7fbaf235fbc65e27d345a989c12",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "tests/personal-video-cloud.test.mjs",
+        "status": "modified",
+        "beforeSha": "cb8dcb6232d4149572878e4b823b13cda6466d21",
+        "sha": "087fc476f15c88d1f4f8589e0406c1a83a291552",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "tests/public-html-snapshot.test.mjs",
+        "status": "added",
+        "beforeSha": null,
+        "sha": "18d477d55f803c8f1c68e6328e4963907978a374",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "vercel.json",
+        "status": "modified",
+        "beforeSha": "df359de08ce6dcefea6bd8fd3792f51b2ae8d421",
+        "sha": "591bd17938914c7568e6b7f8d19244158eb4695a",
+        "mode": "100644",
+        "type": "blob"
       }
     ],
     "exactNonoverlapping": true,
     "exactProtectedBytes": true,
-    "reason": "The actual required hh-merge-check failed on PRODUCTION_BASE_CHANGED after all24 specialist workflows completed successfully. Current protected policy rejects the complete advance for this sensitive mixed PR even with mergeable=true; this is an explicitly required freshness reconciliation, not a cosmetic base refresh or a retry."
+    "reason": "Required gate rejected the independently published #6050 shared CSP/router/build/workflow change after all24 specialists passed. Copy exactly14 already-protected blobs; preserve all Programs bytes and authored inputs."
   },
   "seed": {
     "manifestBlob": "8e9349e537bb9bccfd2fd3c701b824216752eac5",
@@ -2483,49 +2607,103 @@
   "verification": {
     "finalSourceParsing": {
       "parser": "Babel standalone 7.26.4",
-      "scope": "Five changed existing test modules and one diagnostic-only browser verifier. App runtime remains byte-identical to49d, whose282-path/247-syntax/full-TypeScript preflight passed.",
+      "scope": "Exact14 inherited protected paths, including11 JavaScript/TypeScript files. All14 raw blobs independently Git-SHA verified; vercel.json parsed with git.deploymentEnabled=false. No custom source changes.",
       "results": [
         {
-          "path": "tests/clarity-day-one-scenario.test.mjs",
-          "sha": "2c3ca3cbdae02bc3b08e00e4dece907493f9ef6e",
-          "pass": true
+          "path": ".github/workflows/hh-public-performance-audit.yml",
+          "sha": "5ef4984b4ccb4241d1815f03105eeaa3e21e3f6b",
+          "hashVerified": true,
+          "syntax": "notJS"
         },
         {
-          "path": "tests/my-coach-session-progress.test.mjs",
-          "sha": "f0bdd24a8d94a8702e30c882a2656eb90ce0b56c",
-          "pass": true
+          "path": ".gitignore",
+          "sha": "e07362708953679cb7abdf2d5f7d99bfb0c6945b",
+          "hashVerified": true,
+          "syntax": "notJS"
         },
         {
-          "path": "tests/my-coach-compact-profile.test.mjs",
-          "sha": "55451a705c4c8fb5efd5b3ef9829b80f90466ab0",
-          "pass": true
+          "path": "app/internal-public-html/[locale]/[page]/route.js",
+          "sha": "c7514e4d50b779cda10d34131db860b854ddd94e",
+          "hashVerified": true,
+          "syntax": "PASS"
         },
         {
-          "path": "tests/personal-coaching-rls-isolated.integration.mjs",
-          "sha": "38cd54eca08d2c8250e7433d8f87a02bb70fd4bd",
-          "pass": true
+          "path": "lib/public-html-snapshot-build.mjs",
+          "sha": "75bd0511c0231dd2a7cd0805c13466e880b790d3",
+          "hashVerified": true,
+          "syntax": "PASS"
         },
         {
-          "path": "tests/coaching-gemini-live-release.test.mjs",
-          "sha": "80334f06d9872443519f70a8e43a0b0edcf847cf",
-          "pass": true
+          "path": "lib/public-html-snapshot-policy.mjs",
+          "sha": "82186aeb3df6b9529717d2b7298df326e600a6e2",
+          "hashVerified": true,
+          "syntax": "PASS"
         },
         {
-          "path": "scripts/verify-site-video-admin-browser.mjs",
-          "sha": "75a170c7dea5a507e7b34b5b1216bce55ef1b048",
-          "pass": true
+          "path": "middleware.ts",
+          "sha": "61cc15706a701cfb004520790ca10c0d9a6ade5f",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "next.config.ts",
+          "sha": "1ba4087262bdc73a19115ad2a93ce8bfdc38e408",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "scripts/build-public-html-snapshots.mjs",
+          "sha": "624c570739dde83adced55c1b8fba5446d93d6ae",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "scripts/verify-public-html-cache.mjs",
+          "sha": "70d6a7b53952b1626efdb563ffa3fb1ac8ad6cc6",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "scripts/verify-public-html-snapshot-local.mjs",
+          "sha": "abe06957fd94f523e2bcd06dc0846313f9ef237d",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "tests/admin-auth-refresh.test.mjs",
+          "sha": "4561e6b5cd9ca7fbaf235fbc65e27d345a989c12",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "tests/personal-video-cloud.test.mjs",
+          "sha": "087fc476f15c88d1f4f8589e0406c1a83a291552",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "tests/public-html-snapshot.test.mjs",
+          "sha": "18d477d55f803c8f1c68e6328e4963907978a374",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "vercel.json",
+          "sha": "591bd17938914c7568e6b7f8d19244158eb4695a",
+          "hashVerified": true,
+          "syntax": "JSON PASS; deploymentEnabled false"
         }
       ],
-      "native": false,
-      "files": 6,
-      "passed": 6
+      "files": 11,
+      "passed": 11,
+      "native": false
     },
     "finalNative": {
-      "status": "PENDING_ON_RECONCILED_552_BASE",
-      "previousHead": "ded34e8424127fce58a8cb5105bcf11775911598",
-      "testedBase": "0f4c0620d36649750e1ba496027823d4b111d319",
-      "testedMerge": "c7f2b819a051b232e324f188e096b015b4f25b8f",
-      "testedTree": "db759b0f7fbd8a89aeb2102cd05150e792191a1f",
+      "status": "PENDING_ON_RECONCILED_4A68_BASE",
+      "previousHead": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
+      "testedBase": "552eebd59af7ba187a01c21f42697832166e95be",
+      "testedMerge": "8ffd2569d0f4d7c196b6fe6f14a2534f8e6c34f8",
+      "testedTree": "7a7b5da755863579ad927522fd34e1a6f3e6ecd4",
       "previousChecks": {
         "total": 42,
         "success": 36,
@@ -2535,8 +2713,8 @@
         "allTerminal": true
       },
       "priorCore": {
-        "run": 46717931555,
-        "job": 142895059511,
+        "run": 46724038003,
+        "job": 142916945988,
         "result": "SUCCESS",
         "releasePass": 1782,
         "releaseFail": 0,
@@ -2546,25 +2724,26 @@
           "syntax": 248,
           "fullTypes": "PASS"
         },
-        "designGuard": "PASS actual original browser and visual matrices",
+        "designGuard": "PASS actual original browser and EN/RU/ES visual and compact matrices",
         "newAvailabilityGetCases": 3,
-        "receipt": "8b4d59245ead2e34647b500328d207dccd5d8fe5"
+        "receipt": "a1da9662e637ba6a56d888600c721f4c02f1c11c"
       },
       "priorIA": {
-        "run": 46717931010,
-        "job": 142896143942,
+        "run": 46724038061,
+        "job": 142918571993,
         "result": "SUCCESS",
+        "completedAt": "2026-12-01T19:30:58Z",
         "staticPages": 839,
         "security": 194,
         "application": 1253,
         "domain": 1127,
         "release": 1782,
-        "chromiumAndWebkit": "PASS",
-        "receipt": "98249f5f45f2b6165bf68af2a6471cacc5e7eb04"
+        "chromiumAndWebkit": "PASS actual owner/S00/Clarity/public-private isolation/browser scenarios",
+        "receipt": "b99b62c717af50d9ede1cd37210912aca9a37173"
       },
       "priorDatabase": {
-        "run": 46717931554,
-        "job": 142896973373,
+        "run": 46724038093,
+        "job": 142917879487,
         "result": "SUCCESS",
         "main": 81,
         "canonicalMemory": 33,
@@ -2573,50 +2752,57 @@
         "runnerGuards": 14,
         "standalonePersonal": "PASS full lifecycle/FORCE/late suffix",
         "assessmentProposal": "PASS all11 real database checks for exact8rows",
-        "receipt": "4a984c077f4dec5d7e9183935ed2583e839ba540"
+        "testedTree": "7a7b5da755863579ad927522fd34e1a6f3e6ecd4",
+        "receipt": "0d489b9e96f5e0caed3ae0645172a9787b0225a5"
       },
       "priorFocusedVideo": {
-        "focusedRun": 46717931109,
-        "focusedJob": 142895058107,
+        "focusedRun": 46724038056,
+        "focusedJob": 142916944282,
         "focusedPassExecutions": 1383,
         "focusedResult": "SUCCESS",
-        "videoRun": 46717931147,
-        "editorJob": 142895057758,
+        "voiceCallbacks": 33,
+        "videoRun": 46724038130,
+        "editorJob": 142916947237,
         "editorResult": "SUCCESS",
         "editorGroups": 12,
-        "websiteJob": 142895058457,
+        "websiteJob": 142916946831,
         "websiteResult": "SUCCESS",
         "websiteGroups": 10,
         "actualIndependentBuildPages": 839,
-        "receipt": "01127af16920291713fa8fc9469f88c7d4648d5e",
+        "websiteTap": {
+          "executions": 3908,
+          "pass": 3903,
+          "skip": 5,
+          "fail": 0
+        },
+        "receipt": "65f674fd32dfefe7beb958b1afdfe6cdc91c199a",
         "oldEditorFailureCause": "UNKNOWN; actual new pass does not retroactively attribute earlier failure."
       },
       "priorPublicServices": {
-        "run": 46717931169,
-        "job": 142895057684,
+        "run": 46724038127,
+        "job": 142916946083,
         "result": "SUCCESS",
-        "buildSeconds": 438,
-        "browserGroups": 14,
-        "durationSeconds": 1028,
-        "artifactId": 15524624642,
-        "artifactBytes": 36063436,
-        "source": "Root actual full log read"
+        "artifactId": 15531006657,
+        "source": "Root actual terminal full-log report; prior ded timings are not reused."
       },
       "requiredAggregate": {
-        "run": 46717931555,
-        "job": 142899832856,
+        "run": 46724038003,
+        "job": 142925355472,
         "result": "FAILURE",
         "allApplicableSpecialistWorkflows": 24,
         "executed": 24,
         "reused": 0,
         "failedSpecialistWorkflows": 0,
         "reason": "BASE_ADVANCED: PR_HEAD_BASE_OR_RELEASE_STATE_CHANGED:PRODUCTION_BASE_CHANGED",
-        "observedBase": "552eebd59af7ba187a01c21f42697832166e95be",
-        "liveMergeabilityAtFailure": null,
-        "subsequentMergeability": true,
+        "observedBase": "4a68a6de442050c8f52afd43371330875a7dff0b",
+        "testedBase": "552eebd59af7ba187a01c21f42697832166e95be",
+        "reportedChangedPaths": 14,
+        "overlap": [],
+        "proof": "NOT_ACCEPTED",
+        "at": "2026-12-01T19:32:04Z",
         "acceptance": "NOT_WAIVED"
       },
-      "currentCandidateNative": "All ordinary applicable exact-HEAD and current-base gates remain mandatory. Prior ded34 successes are evidence at the tested0f4 merge, not proof of the new552 composite or production LIVE."
+      "currentCandidateNative": "All ordinary applicable exact-HEAD and current-base gates remain mandatory. Prior ccf5 successes are evidence at tested552/8ffd, not proof of the new4a68 composite or production LIVE."
     },
     "actualEarlierNative": {
       "release": {
@@ -3371,202 +3557,42 @@
     },
     "precedingPreparedSyntax": {
       "parser": "Babel standalone 7.26.4",
-      "scope": "All distinct JS/JSX/TS modules changed in this post-b841 coherent repair; full types/build/native behavior remain pending on the final composition.",
+      "scope": "Five changed existing test modules and one diagnostic-only browser verifier. App runtime remains byte-identical to49d, whose282-path/247-syntax/full-TypeScript preflight passed.",
       "results": [
         {
-          "path": "app/[locale]/business/page.tsx",
-          "sha": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+          "path": "tests/clarity-day-one-scenario.test.mjs",
+          "sha": "2c3ca3cbdae02bc3b08e00e4dece907493f9ef6e",
           "pass": true
         },
         {
-          "path": "app/[locale]/shamanica/page.tsx",
-          "sha": "3da15cf3528dafb839247592843b6108f3bfdffb",
+          "path": "tests/my-coach-session-progress.test.mjs",
+          "sha": "f0bdd24a8d94a8702e30c882a2656eb90ce0b56c",
           "pass": true
         },
         {
-          "path": "app/api/app/[...path]/route.js",
-          "sha": "d89166edfd555bd77246771228ea9fcc7d5f3eda",
-          "pass": true
-        },
-        {
-          "path": "app/api/app/my-coach/acquaintance/free-pilot/route.js",
-          "sha": "6748323909c51c7694ad7f52c9777bab748693e2",
-          "pass": true
-        },
-        {
-          "path": "app/api/app/my-coach/engines/route.js",
-          "sha": "79fc11598fa482168af72a53f17935a9fd05a73f",
-          "pass": true
-        },
-        {
-          "path": "components/app/profile-space-dashboard.jsx",
-          "sha": "febeea4200dfa3dee6f370a2a933743ce06a3b01",
-          "pass": true
-        },
-        {
-          "path": "components/my-coach-live-dialogue.jsx",
-          "sha": "838cc9d94800dc525290d784a1012e4ed2796659",
-          "pass": true
-        },
-        {
-          "path": "components/reiki-programs.tsx",
-          "sha": "ff4580dd4dff318a0d9d3f3f6c4a4564270d5b9b",
-          "pass": true
-        },
-        {
-          "path": "components/reiki-service-sections.tsx",
-          "sha": "520c5961555c71f6abe731eee1a9719f145a20ef",
-          "pass": true
-        },
-        {
-          "path": "components/services-assist-quiz.tsx",
-          "sha": "4cbff0e3f2c15420de5d684e956abde1376eb771",
-          "pass": true
-        },
-        {
-          "path": "components/shamanic-main-navigation.tsx",
-          "sha": "3380fb1b11a6c78467cb21b735e6d845943cd865",
-          "pass": true
-        },
-        {
-          "path": "components/shamanica-mobile.tsx",
-          "sha": "8cd9aa0d71c1443a00a85bf72eeb325e8d1a5068",
-          "pass": true
-        },
-        {
-          "path": "components/unified-mobile-dock.tsx",
-          "sha": "8138a4f1f899d68f5de5bfee88352a1382ee4f3c",
-          "pass": true
-        },
-        {
-          "path": "lib/app/acquaintance-free-pilot-readiness.js",
-          "sha": "cc29bc5366f07c453db3dfaeaec3f5ed64b32797",
-          "pass": true
-        },
-        {
-          "path": "lib/app/acquaintance-free-pilot-route.mjs",
-          "sha": "22130de0277f4ec3d1cb88ddeb1ce8cb1bc79612",
-          "pass": true
-        },
-        {
-          "path": "lib/reiki-navigation.ts",
-          "sha": "228754b3648f4b3af3da30f9892b2fb69e8705fb",
-          "pass": true
-        },
-        {
-          "path": "lib/unified-mobile-dock.d.mts",
-          "sha": "28678e6919b2fb255691475caae1468cad67a6e4",
-          "pass": true
-        },
-        {
-          "path": "lib/unified-mobile-dock.mjs",
-          "sha": "2ceeba84fc3fe9d56277ba463809498e5bf62415",
-          "pass": true
-        },
-        {
-          "path": "scripts/verify-holistic-master-browser.mjs",
-          "sha": "59171197606e0e34398653c5ba175d5ad82f7d27",
-          "pass": true
-        },
-        {
-          "path": "scripts/verify-home-consultation-first-screen.mjs",
-          "sha": "d3e40eca2d01f830137bafd2f488a0694ea412a5",
-          "pass": true
-        },
-        {
-          "path": "scripts/verify-public-services-production.mjs",
-          "sha": "67748b1f30947e09a0d926d32d88cd37a59f772b",
-          "pass": true
-        },
-        {
-          "path": "scripts/verify-unified-six-dock-browser.mjs",
-          "sha": "36e7e5013f409dee5b733ec1c1620ed436e6cdd3",
-          "pass": true
-        },
-        {
-          "path": "tests/acquaintance-free-pilot-availability.test.mjs",
-          "sha": "e0f2a006c69f5f459a260163981640f1bf6c0f83",
-          "pass": true
-        },
-        {
-          "path": "tests/acquaintance-free-pilot-readiness.test.mjs",
-          "sha": "e0122d3e740e7d3034a458626150e6d41db6236b",
-          "pass": true
-        },
-        {
-          "path": "tests/client-memory-postgres.integration.mjs",
-          "sha": "d37cb99490d160e53a9ae5ffb8cc7046ec98ec5d",
-          "pass": true
-        },
-        {
-          "path": "tests/coach-acquaintance-live-wiring.test.mjs",
-          "sha": "98fbc42981bff8a435288641f0bb07059894485d",
-          "pass": true
-        },
-        {
-          "path": "tests/coach-acquaintance-render.test.mjs",
-          "sha": "d594460a94a3a850499da7ea22f4f383367fc83c",
-          "pass": true
-        },
-        {
-          "path": "tests/coach-gemini-speech-review.test.mjs",
-          "sha": "06c5b5e8332321e9990dfc87c52708e6122d0986",
-          "pass": true
-        },
-        {
-          "path": "tests/coaching-gemini-live-release.test.mjs",
-          "sha": "6a31166c4735a3b5695bbc7bf4a68acc88100fea",
-          "pass": true
-        },
-        {
-          "path": "tests/coaching-live-voice.test.mjs",
-          "sha": "623304b11dbde90253fbf9009f96f408db4a91d8",
-          "pass": true
-        },
-        {
-          "path": "tests/helpers/acquaintance-postgres.mjs",
-          "sha": "77c574f0e57dd5668000bda93c81edb02a8fdb12",
-          "pass": true
-        },
-        {
-          "path": "tests/helpers/coach-free-live-exclusions-postgres.mjs",
-          "sha": "ccc62971d6f54f3eaaef3949d7e32c59e1ab9c01",
-          "pass": true
-        },
-        {
-          "path": "tests/holistic-house-home-streaming.test.mjs",
-          "sha": "1c9fe92e9376332d6d2f36aa2a434ab7ffb5f582",
-          "pass": true
-        },
-        {
-          "path": "tests/home-carousel-first-screen-cta.test.mjs",
-          "sha": "1336bcd4e7a453a9efe865f7b701975f6b4550ef",
+          "path": "tests/my-coach-compact-profile.test.mjs",
+          "sha": "55451a705c4c8fb5efd5b3ef9829b80f90466ab0",
           "pass": true
         },
         {
           "path": "tests/personal-coaching-rls-isolated.integration.mjs",
-          "sha": "8574a70c11160e80d03884697460aa7e9311a097",
+          "sha": "38cd54eca08d2c8250e7433d8f87a02bb70fd4bd",
           "pass": true
         },
         {
-          "path": "tests/shamanica-mobile.test.mjs",
-          "sha": "d7d20cd2b1b18e6df08008d1e545bf80c9e95552",
+          "path": "tests/coaching-gemini-live-release.test.mjs",
+          "sha": "80334f06d9872443519f70a8e43a0b0edcf847cf",
           "pass": true
         },
         {
-          "path": "tests/shamanica-unified-hd.test.mjs",
-          "sha": "ead6d8feca581db9dbe8ba140112e30e25a42aa3",
-          "pass": true
-        },
-        {
-          "path": "tests/unified-six-dock.test.mjs",
-          "sha": "d5ecf31bd607a24f62e166fed52f1d7a876f31c2",
+          "path": "scripts/verify-site-video-admin-browser.mjs",
+          "sha": "75a170c7dea5a507e7b34b5b1216bce55ef1b048",
           "pass": true
         }
       ],
       "native": false,
-      "files": 38,
-      "passed": 38
+      "files": 6,
+      "passed": 6
     },
     "olderNativeB841": {
       "status": "PENDING_ON_NEW_REPAIR",
@@ -4277,27 +4303,27 @@
       "native": "PENDING: original real save and revision assertions must succeed. Diagnostic completion does not change pass/fail, await streams, add Redis/API calls, or imply a runtime fix."
     },
     "precedingNativeAssessment": {
-      "manifestBlob": "f31ecbc4fc1bd40199de5ba66d9e634e46f58651",
-      "publishedHead": "ded34e8424127fce58a8cb5105bcf11775911598",
-      "note": "Historical earlier failures and repair-specific pending records remain available in that immutable manifest. The actual ded34 evidence below supersedes pending status for ded34 only."
+      "manifestBlob": "3f42ad11dfeb8940ada53ef6ef6a5607d3a51304",
+      "publishedHead": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
+      "note": "Historical earlier failures and repair-specific pending records remain in the referenced manifest. Fresh actual ccf5 native evidence below supersedes those pending states only at tested552/8ffd; the new4a68 composite still requires actual ordinary native checks."
     },
     "baseReconciliation": {
       "currentProtectedPolicy": {
         "path": "lib/ci/production-base-impact.mjs",
         "sha": "63d38af67bb560c0fc52cfd89367a95f28f17322",
-        "unchangedFromDed": true
+        "unchangedFromCcf": true
       },
       "currentNativePolicy": {
         "path": "scripts/ci-pr-base-freshness.cjs",
         "ref": "d15a4201b5785b2fa2bc92dd942dfc4ccb40eca7"
       },
       "compare": {
-        "from": "0f4c0620d36649750e1ba496027823d4b111d319",
-        "to": "552eebd59af7ba187a01c21f42697832166e95be",
+        "from": "552eebd59af7ba187a01c21f42697832166e95be",
+        "to": "4a68a6de442050c8f52afd43371330875a7dff0b",
         "ahead": 1,
         "behind": 0,
         "complete": true,
-        "files": 8
+        "files": 14
       },
       "candidatePaths": 287,
       "packageChanges": 0,
@@ -4327,73 +4353,111 @@
         "safeIndependentOwnerHarnessAdvance": false,
         "safeNonOverlappingProductAdvance": false
       },
-      "rejectedCandidateReleaseControlPaths": [
-        "scripts/ci-client-memory-rls.mjs",
-        "scripts/ci-coaching-free-allowance.mjs",
-        "tests/ci-workflow-globs.test.mjs"
-      ],
-      "decision": "All actual protected pure predicates were executed and reject. Reading the unchanged native assessBaseFreshness branches implies SENSITIVE_COMPARE_UNSAFE even with mergeable=true; this is source reasoning, not a native audit execution. Do not retry unchanged required aggregate or alter policy.",
+      "actualPurePredicateCount": 23,
+      "decision": "All23 applicable protected boolean predicates were executed and reject the full14-path advance even with mergeable=true. The unchanged native assessBaseFreshness branches imply sensitive compare rejection; this is source reasoning, not a substitute for the actual required job142925355472 rejection. Do not retry unchanged required aggregate or alter policy.",
       "protectedSource": [
         {
-          "path": "app/[locale]/business/page.module.css",
-          "sha": "29a51576baa8742a5d3468c6aee66ff2f0203518",
-          "hash": "29a51576baa8742a5d3468c6aee66ff2f0203518",
-          "parse": "Not JS/TS"
+          "path": ".github/workflows/hh-public-performance-audit.yml",
+          "sha": "5ef4984b4ccb4241d1815f03105eeaa3e21e3f6b",
+          "hashVerified": true,
+          "syntax": "notJS"
         },
         {
-          "path": "app/[locale]/business/page.tsx",
-          "sha": "dd0f00146ac8aa6771f5aeffe9dfffa4dd93c3a0",
-          "hash": "dd0f00146ac8aa6771f5aeffe9dfffa4dd93c3a0",
-          "parse": "PASS"
+          "path": ".gitignore",
+          "sha": "e07362708953679cb7abdf2d5f7d99bfb0c6945b",
+          "hashVerified": true,
+          "syntax": "notJS"
         },
         {
-          "path": "app/public-wide-layout.css",
-          "sha": "10a0400abff7351d63b73e0befc2974849f3be3c",
-          "hash": "10a0400abff7351d63b73e0befc2974849f3be3c",
-          "parse": "Not JS/TS"
+          "path": "app/internal-public-html/[locale]/[page]/route.js",
+          "sha": "c7514e4d50b779cda10d34131db860b854ddd94e",
+          "hashVerified": true,
+          "syntax": "PASS"
         },
         {
-          "path": "components/services-assist-quiz.tsx",
-          "sha": "e893e5892de904b8809bcd1daa341a3e33e3be98",
-          "hash": "e893e5892de904b8809bcd1daa341a3e33e3be98",
-          "parse": "PASS"
+          "path": "lib/public-html-snapshot-build.mjs",
+          "sha": "75bd0511c0231dd2a7cd0805c13466e880b790d3",
+          "hashVerified": true,
+          "syntax": "PASS"
         },
         {
-          "path": "components/sitewide-antistress-banner.tsx",
-          "sha": "7cf1adddffa61e04081b0494028001a03501c7fb",
-          "hash": "7cf1adddffa61e04081b0494028001a03501c7fb",
-          "parse": "PASS"
+          "path": "lib/public-html-snapshot-policy.mjs",
+          "sha": "82186aeb3df6b9529717d2b7298df326e600a6e2",
+          "hashVerified": true,
+          "syntax": "PASS"
         },
         {
-          "path": "components/sitewide-ihelp.module.css",
-          "sha": "6dd0aea947837cf599a096ddd8150dd9f7cefc25",
-          "hash": "6dd0aea947837cf599a096ddd8150dd9f7cefc25",
-          "parse": "Not JS/TS"
+          "path": "middleware.ts",
+          "sha": "61cc15706a701cfb004520790ca10c0d9a6ade5f",
+          "hashVerified": true,
+          "syntax": "PASS"
         },
         {
-          "path": "components/sitewide-ihelp.tsx",
-          "sha": "8748fa8b56891749358ac04f0db8ea446196f36e",
-          "hash": "8748fa8b56891749358ac04f0db8ea446196f36e",
-          "parse": "PASS"
+          "path": "next.config.ts",
+          "sha": "1ba4087262bdc73a19115ad2a93ce8bfdc38e408",
+          "hashVerified": true,
+          "syntax": "PASS"
         },
         {
-          "path": "scripts/verify-public-services-production.mjs",
-          "sha": "ab747fa78eb6f7ecbb249af94c76504e8670f18e",
-          "hash": "ab747fa78eb6f7ecbb249af94c76504e8670f18e",
-          "parse": "PASS"
+          "path": "scripts/build-public-html-snapshots.mjs",
+          "sha": "624c570739dde83adced55c1b8fba5446d93d6ae",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "scripts/verify-public-html-cache.mjs",
+          "sha": "70d6a7b53952b1626efdb563ffa3fb1ac8ad6cc6",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "scripts/verify-public-html-snapshot-local.mjs",
+          "sha": "abe06957fd94f523e2bcd06dc0846313f9ef237d",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "tests/admin-auth-refresh.test.mjs",
+          "sha": "4561e6b5cd9ca7fbaf235fbc65e27d345a989c12",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "tests/personal-video-cloud.test.mjs",
+          "sha": "087fc476f15c88d1f4f8589e0406c1a83a291552",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "tests/public-html-snapshot.test.mjs",
+          "sha": "18d477d55f803c8f1c68e6328e4963907978a374",
+          "hashVerified": true,
+          "syntax": "PASS"
+        },
+        {
+          "path": "vercel.json",
+          "sha": "591bd17938914c7568e6b7f8d19244158eb4695a",
+          "hashVerified": true,
+          "syntax": "JSON PASS; deploymentEnabled false"
         }
       ],
-      "sourceScope": "Exactly8 protected blobs plus this operative manifest; no hand-written application edit, no test changes, no workflow or control change, no SQL or seed change.",
-      "localNative": "Execution environment unavailable. Five exact protected JS/TS sources parsed with trusted Babel7.26.4; this is syntax-only, not full TypeScript, build or browser acceptance.",
-      "rootAuthorization": "Root authorized one bounded reconciliation after the actual terminal required freshness failure; final independent whole-tree readback and fresh lease/ref/comments gates still required before one nonforced CAS."
+      "sourceScope": "Exactly14 protected blobs plus this operative manifest. Inherited shared middleware/CSP, internal public route, build scripts/config, three tests and existing performance-audit workflow remain byte-exact #6050. No custom application, test, SQL, seed or control edit.",
+      "localNative": "Execution environment unavailable. Eleven exact protected JS/TS sources parsed with trusted Babel7.26.4; syntax-only, not full TypeScript, build or browser acceptance.",
+      "coordination": {
+        "issue": 6050,
+        "comment": 7323056330,
+        "url": "https://github.com/andylitvinov-design/books/pull/6050#issuecomment-7323056330",
+        "scope": "Existing coordination requests a short optional protected-advance window until20:15UTC or normal6026 merge; no new hold/policy or urgent-fix restriction."
+      },
+      "rootAuthorization": "Root authorized one bounded reconciliation after the actual terminal required freshness failure; final independent whole-tree readback and fresh lease/ref/comments gates remain required before one nonforced CAS."
     }
   },
   "openWork": [
     {
-      "reason": "Root independently reviews this exact9-path reconciliation/full mapping; then one nonforced CAS under the same fresh source lease after complete terminal/check/hold readback."
+      "reason": "Root independently reviews this exact15-path reconciliation/full mapping; then one nonforced CAS under the same fresh source lease after complete terminal/check/hold readback."
     },
     {
-      "reason": "Actual new current-base Core/specialist/required hh-merge-check must pass; prior ded34 native successes are preserved with their tested0f4 provenance."
+      "reason": "Actual new current-base Core/specialist/required hh-merge-check must pass; prior ccf5 native successes retain their tested552 provenance."
     },
     {
       "reason": "After complete native success and fresh review/owner-hold audit, explicitly release this same source lease and retire only the resolved bot routing marker through root's existing normal merge path."
@@ -4414,12 +4478,13 @@
     "sourceOnly": true,
     "gitDeployment": {
       "path": "vercel.json",
-      "sha": "df359de08ce6dcefea6bd8fd3792f51b2ae8d421",
+      "sha": "591bd17938914c7568e6b7f8d19244158eb4695a",
       "deploymentEnabled": false,
-      "protectedAndCandidateEqual": true
+      "protectedAndCandidateEqual": true,
+      "buildCommand": "node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs"
     },
     "previousNativeHeadChecks": {
-      "head": "ded34e8424127fce58a8cb5105bcf11775911598",
+      "head": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
       "total": 42,
       "counts": {
         "success": 36,
@@ -4430,33 +4495,33 @@
       "allTerminal": true,
       "reason": "Only required aggregate base-freshness failure"
     },
-    "environment": "Local execution runtime unavailable; prior actual ded34 native evidence complete. Reconciled composite requires ordinary mandatory CI.",
-    "scope": "One required freshness reconciliation: exactly8 already-protected552 blobs plus manifest. No source redesign or extra application/test/CI/control/SQL/seed changes.",
+    "environment": "Local execution runtime unavailable; actual ccf5 native evidence complete. Reconciled4a68 composite requires ordinary mandatory CI. Production opt-in values are not inferred from truncated metadata.",
+    "scope": "One required freshness reconciliation: exact14 already-protected4a68 blobs plus manifest. The sole changed workflow and Vercel build configuration are inherited byte-for-byte; no additional control or application/test/SQL/seed changes.",
     "routingRepairManual": true,
     "previousPublication": {
-      "head": "ded34e8424127fce58a8cb5105bcf11775911598",
-      "at": "2026-12-01 18:42:35 UTC",
+      "head": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
+      "at": "2026-12-01 19:14:21 UTC",
       "updates": 1,
-      "receipt": "c7d3bac14ec1cd15d825c10433725f768c4b8a14"
+      "receipt": "1524e873edecfd7bb109af4b37f5225b2173b6d7"
     },
     "currentSourceFrozen": true
   },
-  "sourceCheckpoint": "ded34e8424127fce58a8cb5105bcf11775911598",
+  "sourceCheckpoint": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
   "publicationPlan": {
     "existingPr": 6026,
-    "oneNonForcedCasFrom": "ded34e8424127fce58a8cb5105bcf11775911598",
+    "oneNonForcedCasFrom": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
     "parents": [
-      "ded34e8424127fce58a8cb5105bcf11775911598",
-      "552eebd59af7ba187a01c21f42697832166e95be"
+      "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
+      "4a68a6de442050c8f52afd43371330875a7dff0b"
     ],
-    "protectedBase": "552eebd59af7ba187a01c21f42697832166e95be",
-    "protectedAncestor": "552eebd59af7ba187a01c21f42697832166e95be",
+    "protectedBase": "4a68a6de442050c8f52afd43371330875a7dff0b",
+    "protectedAncestor": "4a68a6de442050c8f52afd43371330875a7dff0b",
     "protectedBranch": "codex/public-book-library",
     "noWorkflowDispatch": true,
     "rootReadbackRequired": true,
     "coordinationHold": false,
     "routingRepairManual": "Retain proven bot routing marker until actual new required gate success, fresh holds audit and explicit source-lease release.",
-    "reason": "Required base-freshness gate failed after all application specialists passed; exact current protected8path merge, no policy bypass or unchanged retry."
+    "reason": "Required freshness gate failed after all24 application specialists passed; exact current protected14path merge, no policy bypass or unchanged retry."
   },
   "transportCoverage": {
     "baseReceiptCommit": "c7d8ecfe215eab59314b593f07247fa8231eba45",
@@ -4484,7 +4549,7 @@
     "limitation": "Code/source coverage only; mandatory native and production acceptance still required.",
     "miniBoundedReceipt": "9a7f397918dbcb1a19f3dd5323ffd3b4d660a93c",
     "previousCompleteCompositeReceipt": "700b03a8351adb1570c9122703e0c846e8f4330d",
-    "protectedDelta": "The 8ffe and 0f4 approved Business/Shamanica/navigation changes are copied exactly; no new provider or ledger admission.",
+    "protectedDelta": "Earlier Business/chrome/navigation changes are retained exactly. This reconciliation additionally inherits #6050 public snapshot route, strict CSP/shared middleware/build policy and existing performance workflow. Existing provider/owner-ledger proof, POST and admission source bytes remain unchanged.",
     "boundedRuntimeDelta": [
       {
         "path": "app/api/holistic-support/audio-storyboard/route.js",
@@ -4498,7 +4563,7 @@
       }
     ],
     "boundedRuntimeReview": "Two source bodies only; original12 route imports unchanged, config has no imports; no additional provider or ledger callers. Final full-tree hash reconciliation recorded separately after immutable commit creation.",
-    "thisRepair": "Five existing test modules and one diagnostic-only existing browser verifier plus QA receipts. All app runtime/server/provider/ledger sources and522-root/1574-body/4994-edge graph, workflow/control, five SQL and68 authored seed inputs remain byte-identical to49d.",
+    "thisRepair": "Required protected-base reconciliation only:14 exact #6050 public snapshot/CSP/router/build/test/workflow files plus operative manifest. No custom Programs implementation change; existing private/provider app/api +lib/app graph bodies, five SQL and68 authored seed inputs remain byte-identical to ccf5. The separate new protected public snapshot surface and shared middleware/build are explicitly recorded below and require current-base native validation.",
     "previousFinalBoundedReview": {
       "serverRoots": 521,
       "codeFiles": 1573,
@@ -4519,17 +4584,43 @@
     "readinessPeerReceipt": "27575da032a2c976be96e11a34a8a978b99b2ef6",
     "testOnlyRepairParent": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
     "baseReconciliation": {
-      "from": "0f4c0620d36649750e1ba496027823d4b111d319",
-      "to": "552eebd59af7ba187a01c21f42697832166e95be",
-      "scope": "Exact8 already-protected public Business/chrome/verifier paths. MyCoach provider proof/admission/ledger/runtime bytes unchanged from ded34.",
+      "from": "552eebd59af7ba187a01c21f42697832166e95be",
+      "to": "4a68a6de442050c8f52afd43371330875a7dff0b",
+      "scope": "Exact14 already-protected public snapshot/CSP/router/build/test/workflow paths. Existing bounded app/api +lib/app private/provider closure remains separate from the new app/internal-public-html route.",
       "priorGraph": {
         "serverRoots": 522,
         "sourceBodies": 1574,
         "internalEdges": 4994
       },
-      "nativeTransfer": false
+      "newProtectedPublicSurface": {
+        "route": "app/internal-public-html/[locale]/[page]/route.js",
+        "source": "c7514e4d50b779cda10d34131db860b854ddd94e",
+        "policy": "lib/public-html-snapshot-policy.mjs",
+        "sharedMiddleware": true,
+        "allowlist": "EN/RU/ES anonymous My Coach, My Coach programs, and Services; nine public documents",
+        "boundaries": "Only exact protected implementation is inherited. Cookie/auth/query/RSC/action/private request boundaries and strict snapshot CSP are preserved; new composite must pass current-base native."
+      },
+      "nativeTransfer": false,
+      "boundedPeerReview": {
+        "reviewer": "memory_dialogue",
+        "exactProtectedBlobsRead": 14,
+        "existingGraph": {
+          "serverRoots": 522,
+          "codeFiles": 1574,
+          "internalEdges": 4994,
+          "changedBodies": 0
+        },
+        "separatePublicRouteClosure": {
+          "codeFiles": 2,
+          "internalEdges": 1,
+          "route": "c7514e4d50b779cda10d34131db860b854ddd94e",
+          "policy": "82186aeb3df6b9529717d2b7298df326e600a6e2",
+          "dbOrProviderImports": 0
+        },
+        "conclusion": "No source-level private/provider boundary blocker found. Nine exact public paths; cookies/auth/query/RSC/actions/cache-bypass retain prior rendering. Local unauthenticated build denies Set-Cookie. CSP hashes exact scripts and retains strict-dynamic. New build/CDN/platform behavior still requires native and LIVE verification."
+      }
     }
   },
-  "previousCompositeCheckpoint": "ded34e8424127fce58a8cb5105bcf11775911598",
-  "sourceInventoryScope": "All changed blob paths against exact protected552eebd59af7ba187a01c21f42697832166e95be, except this self-referential manifest. Full path/SHA/mode mapping is issued separately after tree creation."
+  "previousCompositeCheckpoint": "ccf5d4727172e01c40d015a7ed32da0e5f3f565a",
+  "sourceInventoryScope": "All changed blob paths against exact protected4a68a6de442050c8f52afd43371330875a7dff0b, except this self-referential manifest. Full path/SHA/mode mapping is issued separately after tree creation."
 }
