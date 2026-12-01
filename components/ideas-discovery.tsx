@@ -15,6 +15,7 @@ import { stageRemoteSupportLandingIntention } from "@/lib/practitioners/remote-e
 import type { IdeasTopic } from "@/lib/ideas-guidance.mjs";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./ideas-discovery.module.css";
+import tao from "./taoist-advice.module.css";
 import { TestsCoachingSwitchboard } from "@/components/tests-coaching-switchboard";
 
 type Mode = "dao" | "aphorisms" | "personal";
@@ -497,9 +498,10 @@ function DaoOfferCards({ locale, openOffer, onToggle }: {
   );
 }
 
-export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLocale; variant?: "ideas" | "temple" | "holistic" | "holistic-dao" }) {
+export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLocale; variant?: "ideas" | "temple" | "holistic" | "holistic-dao" | "taoist-advice" }) {
   const t = copy[locale];
-  const daoFocused = variant === "holistic-dao";
+  const dedicated = variant === "taoist-advice";
+  const daoFocused = variant === "holistic-dao" || dedicated;
   const isHolistic = variant === "holistic";
   const isTemple = variant !== "ideas";
   const intro = daoFocused
@@ -531,11 +533,11 @@ export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLo
 
   useEffect(() => {
     // Only public quote IDs are retained; the visitor's question never leaves React memory.
-    if (previewLocaleRef.current === locale) return;
+    if (dedicated || previewLocaleRef.current === locale) return;
     previewLocaleRef.current = locale;
     setPreviewAphorisms(rotateIdeasPreviewAphorisms(locale));
     setPreviewReady(true);
-  }, [locale]);
+  }, [locale, dedicated]);
 
   function choose(mode: Mode) {
     setTestPickerOpen(false);
@@ -568,7 +570,7 @@ export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLo
 
   useEffect(() => {
     const number = result?.mode === "dao" ? result.hexagram : undefined;
-    const readingLocale = detectIdeasQuestionLocale(question, locale) === "en" ? "en" : "ru";
+    const readingLocale = detectIdeasQuestionLocale(question, locale) === "en" || (dedicated && detectIdeasQuestionLocale(question, locale) === "es") ? "en" : "ru";
     if (!expandedDao || !number || (fullDaoReading?.number === number && fullDaoReading.locale === readingLocale)) return;
     const selectedNumber: number = number;
     let cancelled = false;
@@ -600,7 +602,7 @@ export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLo
     }
     void loadReading();
     return () => { cancelled = true; };
-  }, [expandedDao, result?.mode, result?.hexagram, fullDaoReading, question, locale]);
+  }, [expandedDao, result?.mode, result?.hexagram, fullDaoReading, question, locale, dedicated]);
 
   const exampleHexagram = getHexagram(42);
   const hexagram = result?.mode === "dao" && result.hexagram ? getHexagram(result.hexagram) : null;
@@ -645,6 +647,49 @@ export function IdeasDiscovery({ locale, variant = "ideas" }: { locale: PublicLo
     if (!showSuggestedTests) return;
     document.getElementById("ideas-filtered-tests")?.scrollIntoView({ block: "nearest" });
   }, [showSuggestedTests]);
+  const detailRef = useRef<HTMLElement>(null);
+  useEffect(() => { if (dedicated && expandedDao) detailRef.current?.focus(); }, [dedicated, expandedDao]);
+  const d = {
+    en: { title:"AI Taoist Advice", lead:"Ask a question, draw an I Ching hexagram and receive personal Taoist guidance.", ask:"Ask the I Ching", how:"How It Works", guidance:"Your Taoist Guidance", features:["I Ching Reading","Taoist Insight","Practical Next Steps"], placeholder:"Ask your question for the I Ching…", popular:"Popular Taoist Questions", examples:["Find the right direction","Make a wise decision","Restore inner balance"], full:"View Full Reading", interpretation:"Daoist Interpretation", back:"Back to aphorisms", download:"Save reading", source:"Source and original", next:"Your Next Step", language:"Full reading in English" },
+    ru: { title:"Даосская подсказка ИИ", lead:"Задайте вопрос, вытяните гексаграмму И-Цзин и получите даосскую подсказку.", ask:"Спросить И-Цзин", how:"Как это работает", guidance:"Ваша даосская подсказка", features:["Чтение И-Цзин","Даосский смысл","Практические шаги"], placeholder:"Задайте вопрос И-Цзин…", popular:"Популярные вопросы", examples:["Найти верное направление","Принять мудрое решение","Вернуть внутренний баланс"], full:"Полное толкование", interpretation:"Даосское толкование", back:"К афоризмам", download:"Сохранить ответ", source:"Источник и оригинал", next:"Ваш следующий шаг", language:"Полное толкование на английском" },
+    es: { title:"Consejo taoísta IA", lead:"Haz una pregunta, extrae un hexagrama del I Ching y recibe orientación taoísta.", ask:"Consultar I Ching", how:"Cómo funciona", guidance:"Tu orientación taoísta", features:["Lectura I Ching","Reflexión taoísta","Próximos pasos"], placeholder:"Tu pregunta para el I Ching…", popular:"Preguntas frecuentes", examples:["Encontrar el rumbo","Tomar una decisión sabia","Recuperar el equilibrio"], full:"Ver lectura completa", interpretation:"Interpretación taoísta", back:"Volver a los aforismos", download:"Guardar lectura", source:"Fuente y original", next:"Tu próximo paso", language:"Lectura completa en inglés" },
+  }[locale];
+  if (dedicated) {
+    function resetReading() {
+      setExpandedDao(false); setResult(null); setQuestion(""); setFullDaoReading(null); setDaoReadingError(false);
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+    function downloadReading() {
+      if (!hexagram || !result) return;
+      const text = [d.guidance, ...aphorismMatches.slice(0,3).map(item => [item.text, item.source ? item.source.author+" · "+item.source.work+" · "+item.source.url : answerCopy.editorial, item.original?.text].filter(Boolean).join("\n")), answerCopy.hexagramWord+" "+hexagram.number+" — "+hexagramTitle(hexagram,answerLocale), hexagramEssence(hexagram,answerLocale), answerCopy.topicMessage[result.topic], answerCopy.topicStep[result.topic], fullDaoReading?.text, answerCopy.daoNote].filter(Boolean).join("\n\n");
+      const url = URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+      const a=document.createElement("a"); a.href=url; a.download="i-ching-"+hexagram.number+".txt"; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    return <section className={tao.root} data-taoist-advice lang={locale}>
+      {!result || !hexagram ? <>
+        <header className={tao.hero}><small>☯ {d.title}</small><h1>{d.title}</h1><p>{d.lead}</p><div className={tao.actions}><button type="submit" form="tao-question" className={tao.gold}>{d.ask} <ArrowRight size={18}/></button><details className={tao.how}><summary>{d.how} <ChevronDown size={16}/></summary><p>{t.daoNote}</p></details></div></header>
+        <h2 className={tao.heading}>{d.guidance}</h2>
+        <div className={tao.features}>{[BookOpen,Flower2,Sprout].map((Icon,i)=><div key={i}><Icon/>{d.features[i]}</div>)}</div>
+        <form id="tao-question" className={tao.form} onSubmit={submitQuestion}><label className={tao.srOnly} htmlFor="tao-question-input">{t.question}</label><textarea id="tao-question-input" ref={textareaRef} rows={2} maxLength={500} required value={question} placeholder={d.placeholder} onChange={e=>{setQuestion(e.target.value);setError(false);setAttachmentError(false)}}/>
+          <input ref={fileInputRef} type="file" accept=".txt,.md,text/plain,text/markdown" hidden onChange={async e=>{const file=e.target.files?.[0]; e.target.value=""; if(!file)return; if(file.size>16384 || !/\.(txt|md)$/i.test(file.name)){setAttachmentError(true);return;} try{setQuestion((await file.text()).slice(0,500));setAttachmentError(false);}catch{setAttachmentError(true);}}}/>
+          <button type="button" className={tao.attach} aria-label={t.attach} onClick={()=>fileInputRef.current?.click()}><Paperclip/></button><button type="submit" className={tao.circle} aria-label={d.ask}><ArrowRight/></button></form>
+        {error || attachmentError ? <p role="alert">{attachmentError ? t.attachError : t.error}</p> : null}
+        <h2 className={tao.heading}>{d.popular}</h2><div className={tao.examples}>{d.examples.map((example,i)=><button key={example} type="button" data-example={i} onClick={()=>{setQuestion(example);textareaRef.current?.focus();}}>{example}</button>)}</div><p className={tao.note}>{t.privacy} {t.daoNote}</p>
+      </> : <div data-ideas-result="dao" data-question-language={answerLocale} lang={answerLocale}>
+        <header className={tao.resultHero}><button type="button" className={tao.back} onClick={expandedDao ? ()=>setExpandedDao(false) : resetReading}>← {expandedDao ? d.back : d.title}</button><h1>{d.guidance}</h1></header>
+        {!expandedDao ? <>
+          <h2 className={tao.heading}><Quote size={24}/> {answerCopy.aphorismsForYou}</h2><div className={tao.quotes} data-ideas-aphorisms>{aphorismMatches.slice(0,3).map((item,i)=><article key={item.id} data-ideas-aphorism-id={item.id} data-quote={i}><p>“{item.text}”</p><details><summary>{item.kind==="editorial" ? answerCopy.editorial : d.source}</summary>{item.source && <a href={item.source.url} target="_blank" rel="noopener noreferrer">{item.source.author} · {item.source.work}</a>}{item.original && <p lang={item.original.language}>{answerCopy.originalLabel}: {item.original.text}</p>}</details></article>)}</div>
+          <article className={tao.insight} data-ideas-dao><div><small>☯ {answerCopy.dao}</small><h2>{answerCopy.hexagramWord} {hexagram.number} — {hexagramTitle(hexagram,answerLocale)}</h2><p>{hexagramEssence(hexagram,answerLocale)}</p></div><div className={tao.glyph}><DaoHexagramGlyph upper={hexagram.upper} lower={hexagram.lower} label={"Hexagram "+hexagram.number}/></div><button className={tao.green} onClick={()=>setExpandedDao(true)}>{d.full} <ArrowRight size={18}/></button></article>
+          <div className={tao.actions}><button className={tao.outline} onClick={resetReading}>{answerCopy.reset}</button><button className={tao.green} onClick={downloadReading}>{d.download}</button></div>
+        </> : <section ref={detailRef} tabIndex={-1} data-ideas-dao-expanded="true" className={tao.detail}>
+          <div className={tao.insight}><div><small>{answerCopy.dao}</small><h2>{hexagram.number} — {hexagramTitle(hexagram,answerLocale)}</h2><p>{hexagramEssence(hexagram,answerLocale)}</p></div><div className={tao.glyph}><DaoHexagramGlyph upper={hexagram.upper} lower={hexagram.lower} label={"Hexagram "+hexagram.number}/></div></div>
+          <h2 className={tao.heading}>{d.interpretation}</h2><div className={tao.points} data-ideas-dao-meaning>{[{Icon:Sprout,title:answerCopy.meaning,body:hexagramEssence(hexagram,answerLocale)},{Icon:Flower2,title:answerCopy.message,body:answerCopy.topicMessage[result.topic]},{Icon:Sun,title:answerCopy.step,body:answerCopy.topicStep[result.topic]}].map(({Icon,title,body})=><article key={title}><Icon/><div><h3>{title}</h3><p>{body}</p></div></article>)}</div>
+          <article className={tao.next}><h3>{d.next}</h3><p>{answerCopy.topicStep[result.topic]}</p></article><div className={tao.prose} data-ideas-dao-reading>{fullDaoReading?.number===hexagram.number ? <><h3>{answerLocale==="es" ? d.language : fullDaoReading.kind==="original" ? answerCopy.originalReading : answerCopy.editorialReading}</h3><div lang={fullDaoReading.locale}>{fullDaoReading.text.split(/\n\n+/).filter(Boolean).map((part,i)=><p key={i}>{part}</p>)}</div></> : <p role="status">{daoReadingError ? answerCopy.unavailableReading : answerCopy.loadingReading}</p>}</div>
+          <div className={tao.actions}><button className={tao.outline} onClick={resetReading}>{answerCopy.reset}</button><button className={tao.green} onClick={downloadReading}>{d.download}</button></div>
+        </section>}<p className={tao.note}>{answerCopy.daoNote}</p>
+      </div>}
+    </section>;
+  }
   const templeContent = (<>
       {/* The shared Ideas controls remain unchanged. Only Temple groups its header,
           question, actions and privacy within the approved scenic surface. */}

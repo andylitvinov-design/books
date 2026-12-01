@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
 import { ShamanicaHeader } from "@/components/shamanica-mobile";
+import { IdeasDiscovery } from "@/components/ideas-discovery";
 import { ShamanicQuestion } from "@/components/shamanic-question";
 import shell from "@/components/shamanica-mobile.module.css";
 import styles from "@/components/shamanic-service.module.css";
@@ -49,6 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ShamanicServicePage({ params }: Props) {
   const { locale, service, card, title, copy } = await resolvePage(params);
+  if (service === "guidance") return <main lang={locale} className={shell.page} data-shamanica-mobile data-shamanica-audience="self"><div className={shell.container}><ShamanicaHeader locale={locale} service={service}/><IdeasDiscovery locale={locale} variant="taoist-advice"/></div></main>;
   const t = labels[locale];
   const allOptions = service === "mysteries"
     ? "/" + locale + "/academy/mysteries"
