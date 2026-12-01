@@ -64,7 +64,8 @@ function prepareCatalogPosters() {
 // All rail backgrounds and other rail tiles retain their native loading.
 // This alters no image URL, dimensions, crop, React node or final stylesheet.
 function prioritizeCatalogPortrait() {
-  if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  // This changes only static request order. Reduced motion keeps every native
+  // animation/video restriction while its eager portrait gets the same priority.
   const sheet = new CSSStyleSheet();
   const events = ['beforeprint', 'focusin', 'pointerdown', 'keydown', 'touchstart', 'scroll', 'pagehide'];
   let active = true, portrait, timeout;

@@ -274,11 +274,11 @@ test('catalog images return to native loading on proximity, focus and stylesheet
   }
 });
 
-test('the first eager portrait precedes secondary requests without waiting for or changing the full cascade', async () => {
-  for (const finish of ['load', 'error', 'cached', 'cached-error']) {
+test('the first eager portrait precedes secondary requests under either motion preference without changing the cascade', async () => {
+  for (const reducedMotion of [false, true]) for (const finish of ['load', 'error', 'cached', 'cached-error']) {
     const f = deferredFixture({
       CSS: {escape: value => value}, CSSStyleSheet: class { replaceSync(rule) { this.rule = rule; } },
-      matchMedia: query => ({matches: !query.includes('prefers-reduced-motion')}), location: {hash: ''}, scrollY: 0,
+      matchMedia: query => ({matches: query.includes('prefers-reduced-motion') ? reducedMotion : true}), location: {hash: ''}, scrollY: 0,
       IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     }, [{getAttribute: () => 'alex'}], 'loading', {
       complete: finish.startsWith('cached'), naturalWidth: finish === 'cached-error' ? 0 : 100,
@@ -291,6 +291,7 @@ test('the first eager portrait precedes secondary requests without waiting for o
     assert.doesNotMatch(priority.rule, /\[data-my-coach-rail\] img\[/);
     assert.match(priority.rule, /\[data-my-coach-hero\] > \[data-persona\]/);
     assert.doesNotMatch(priority.rule, /data-coach-motion-context="hero".*display:none/);
+    assert.doesNotMatch(priority.rule, /(?:animation|transition|video|data-coach-motion-context="hero"[^}]*display:none)/, 'Static priority cannot change reduced-motion, video or the eager portrait');
     f.document.readyState = 'interactive'; f.events.DOMContentLoaded();
     if (!finish.startsWith('cached')) {
       assert.equal(f.document.adoptedStyleSheets.includes(priority), true);
@@ -309,10 +310,10 @@ test('the first eager portrait precedes secondary requests without waiting for o
 });
 
 test('a stalled first portrait releases every secondary resource on intent, timeout or page departure', () => {
-  for (const finish of ['pointerdown', 'touchstart', 'focusin', 'keydown', 'scroll', 'beforeprint', 'pagehide', 'timeout']) {
+  for (const reducedMotion of [false, true]) for (const finish of ['pointerdown', 'touchstart', 'focusin', 'keydown', 'scroll', 'beforeprint', 'pagehide', 'timeout']) {
     const f = deferredFixture({
       CSS: {escape: value => value}, CSSStyleSheet: class { replaceSync(rule) { this.rule = rule; } },
-      matchMedia: query => ({matches: !query.includes('prefers-reduced-motion')}), location: {hash: ''}, scrollY: 0,
+      matchMedia: query => ({matches: query.includes('prefers-reduced-motion') ? reducedMotion : true}), location: {hash: ''}, scrollY: 0,
       IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     }, [{getAttribute: () => 'alex'}], 'loading', {complete: false});
     const priority = f.document.adoptedStyleSheets[1];
@@ -330,20 +331,16 @@ test('a stalled first portrait releases every secondary resource on intent, time
 });
 
 test('secondary loading stays native for deep links, restored scroll, wide screens and unsupported browsers', () => {
-  for (const mode of ['hash', 'scroll', 'wide', 'unsupported', 'reduced-motion']) {
+  for (const mode of ['hash', 'scroll', 'wide', 'unsupported']) {
     const f = deferredFixture({
       CSS: {escape: value => value}, CSSStyleSheet: class { replaceSync(rule) { this.rule = rule; } },
-      matchMedia: query => ({matches: query.includes('prefers-reduced-motion') ? mode === 'reduced-motion' : mode !== 'wide'}),
+      matchMedia: query => ({matches: query.includes('prefers-reduced-motion') ? false : mode !== 'wide'}),
       location: {hash: mode === 'hash' ? '#all-coaches' : ''}, scrollY: mode === 'scroll' ? 1 : 0,
       IntersectionObserver: mode === 'unsupported' ? undefined : class { observe() {} unobserve() {} disconnect() {} },
     }, [], 'loading', {complete: false});
-    assert.equal(f.document.adoptedStyleSheets.length, mode === 'reduced-motion' ? 1 : 0, mode);
-    if (mode === 'reduced-motion') {
-      assert.match(f.document.adoptedStyleSheets[0].rule, /data-my-coach-card/);
-      assert.doesNotMatch(f.document.adoptedStyleSheets[0].rule, /data-my-coach-rail/);
-    }
+    assert.equal(f.document.adoptedStyleSheets.length, 0, mode);
     assert.equal(f.portrait.handlers.load, undefined, mode);
     f.document.readyState = 'interactive'; f.events.DOMContentLoaded();
-    assert.equal(f.document.adoptedStyleSheets.length, mode === 'reduced-motion' ? 1 : 0, mode);
+    assert.equal(f.document.adoptedStyleSheets.length, 0, mode);
   }
 });

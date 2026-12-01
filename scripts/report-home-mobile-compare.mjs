@@ -75,7 +75,8 @@ function emitLighthouseFailureEvidence(lhr) {
   const audits = lhr.audits ?? {};
   const ids = Object.keys(audits).filter(id =>
     id === 'largest-contentful-paint' || id === 'largest-contentful-paint-element' ||
-    id.includes('lcp') || id.startsWith('render-blocking-'));
+    id.includes('lcp') || id.startsWith('render-blocking-') ||
+    ['network-dependency-tree-insight', 'mainthread-work-breakdown', 'bootup-time', 'metrics'].includes(id));
   console.log(JSON.stringify({schema: 'HH_HOME_LH_FAILURE_V1', ...scope,
     requestedUrl: lhr.requestedUrl, version: lhr.lighthouseVersion, auditIds: ids}));
   for (const id of ids) {

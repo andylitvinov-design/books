@@ -61,7 +61,7 @@ function programPath(locale: PublicLocale, program: ReikiProgram) {
   return "/" + locale + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program);
 }
 
-export function ReikiProgramNavigation({ locale, active }: { locale: PublicLocale; active: ReikiProgram }) {
+export function ReikiProgramNavigation({ locale, active }: { locale: PublicLocale; active: ReikiProgram | undefined }) {
   return <nav className={styles.reikiProgramTabs} aria-label={content[locale].nav} data-my-reiki-program-tabs>
     {tabs.map(({ id, label, Icon }) => <Link key={id} href={programPath(locale, id)} prefetch={false} aria-current={id === active ? "page" : undefined} data-reiki-program-tab={id}>
       <Icon aria-hidden="true" /><strong>{label}</strong>
