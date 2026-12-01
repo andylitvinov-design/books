@@ -812,24 +812,40 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     })
     return ()=>controller.abort()
   },[prepareTextModel])
-  // Config probe is metadata-only; an initial network/auth error can be
-  // retried from Basic → Pro rather than permanently hiding a valid Free tier.
+  // Read capabilities only after account bootstrap. A transient initial
+  // auth/network failure must not permanently select Basic over Free Live.
   useEffect(()=>{
-    const controller=new AbortController()
-    let active=true
-    const deadline=setTimeout(()=>controller.abort(),8000)
-    void readGeminiEngineStatus(controller.signal).then(status=>{
-      if(!active)return
+    if(!protocolOwnerReady||!protocolOwnerRef.current)return
+    const owner=protocolOwnerRef.current
+    let active=true,request=null,deadline=null
+    const current=()=>active&&protocolOwnerRef.current===owner
+    const canChoose=()=>current()&&!engineManuallySelectedRef.current&&!protocolStartedRef.current&&!turnsRef.current.length
+    async function check(){
+      let status={kind:'unavailable'}
+      for(let attempt=0;attempt<2&&current();attempt++){
+        request=new AbortController()
+        deadline=setTimeout(()=>request?.abort(),8000)
+        try{status=await readGeminiEngineStatus(request.signal)}
+        finally{clearTimeout(deadline);deadline=null}
+        if(status.kind!=='unavailable')break
+      }
+      if(!current())return
       if(status.kind==='ok'){
         setGeminiCapabilities(status.capabilities)
-        // A late metadata response must not undo an explicit provider choice.
-        if(!engineManuallySelectedRef.current)
+        if(canChoose()){
+          setAuthRequired(false)
           setCoachEngine(clarityDay?'gemini_live_free':status.capabilities.gemini_live_free?'gemini_live_free':'groq_stream')
-      }else if(status.kind==='login')setAuthRequired(true)
-      else if(!engineManuallySelectedRef.current&&!clarityDay)setCoachEngine('groq_stream')
-    }).finally(()=>clearTimeout(deadline))
-    return ()=>{active=false;clearTimeout(deadline);controller.abort()}
-  },[])
+        }
+      }else if(status.kind==='login'){
+        setAuthRequired(true)
+      }else if(canChoose()&&!clarityDay){
+        setCoachEngine('groq_stream')
+        setPlaybackNotice(({ru:'Не удалось проверить Gemini Live. Нажмите Pro для повторной проверки.',en:'Could not verify Gemini Live. Tap Pro to retry.',es:'No se pudo verificar Gemini Live. Pulsa Pro para reintentar.'})[lang])
+      }
+    }
+    void check()
+    return ()=>{active=false;clearTimeout(deadline);request?.abort()}
+  },[protocolOwnerReady,greetingIdentityAttempt])
   useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,speechPreview,streamingPreview,speechReviewActivity,speechAmendments.length])
   useEffect(()=>{
     if(['idle','paused','ready'].includes(voiceState.phase)){
@@ -896,7 +912,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const displayedRemaining=pilotView?.remaining??acquaintanceRemaining
   const acquaintanceProgress=acquaintanceEntry&&displayedContract.kind==='acquaintance'?acquaintanceDialogueProgress(displayedContract,displayedAcquaintance,conversationLang):null
   const acquaintanceStageIndex=acquaintanceProgress?acquaintanceProgress.position.rows.findIndex(row=>row.active)+1:0
-  const trainingView=freshRecovery?.status==='training'&&freshRecovery.owner===protocolOwnerRef.current&&
+  const trainingEntry=Boolean(freshRecovery?.status==='training'&&protocolOwnerReady&&protocolOwnerRef.current&&freshRecovery.owner===protocolOwnerRef.current)
+  const trainingView=trainingEntry&&
     trainingPreview?.accountId===freshRecovery.owner&&trainingPreview.personaId===personaId&&trainingPreview.locale===conversationLang?trainingPreview:null
   const trainingContract=trainingView?resolveSessionContract({entryKind:'acquaintance',locale:conversationLang,
     ...(trainingView.protocol?.scenarioVersion?{scenarioVersion:trainingView.protocol.scenarioVersion,resume:true}:{})}):null
@@ -3273,7 +3290,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     if(intent.startVoice===true&&!confirmedFresh)startFreshVoiceRef.current?.(id,intent.liveConsent===true)
     return true
   }
-  const motionPhase=paused||voiceState.phase==='paused'?'idle':voiceState.phase==='speaking'?'speaking':
+  const motionPhase=trainingEntry?(trainingView?.busy===true?(trainingView.playbackPhase==='speaking'?'speaking':'thinking'):'idle'):
+    paused||voiceState.phase==='paused'?'idle':voiceState.phase==='speaking'?'speaking':
     voiceState.phase==='listening'?'listening':
     (voiceState.phase==='thinking'||busy)?'thinking':!introComplete?'greeting':'idle'
   // The visual director observes real speech ownership and the current turn only.
@@ -3286,17 +3304,23 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     ['thinking','speaking'].includes(motionPhase)?
       (inFlightClientRef.current?.message||[...turns].reverse().find(turn=>turn.role==='user')?.content||''):''
   const reactionReplyScene=selectCoachVisualScene({phase:motionPhase,text:reactionReplyText,stage:reactionStage})
-  const observedReactionIntent=coachReactionIntent({
+  // Training reactions are isolated from private turns, microphone state and
+  // personal emotion decisions. The existing character media remains a mirror.
+  const observedReactionIntent=trainingEntry?coachReactionIntent({
+    phase:motionPhase,micActive:false,coachScene:selectCoachVisualScene({phase:motionPhase,text:'',stage:''}),
+    turnKey:trainingView?.turns?.length||0,
+  }):coachReactionIntent({
     phase:voiceState.phase==='loading'?'loading':motionPhase,micActive:reactionActivity.micActive,
     clientText:reactionClientText,coachText:reactionReplyText,coachScene:reactionReplyScene,stage:reactionStage,
     paused:paused||voicePaused,opening:!restoredDraft&&(!introComplete||(!turns.length&&!inFlightClientRef.current)),
     closing:reactionStage==='closing'||reactionStage==='farewell'||coachExplicitFarewell(reactionClientText),
     turnKey:turns.filter(turn=>turn.role==='user').length+(inFlightClientRef.current?1:0)
   })
-  const reactionIntent={...observedReactionIntent,
+  const reactionIntent=trainingEntry?observedReactionIntent:{...observedReactionIntent,
     ...(emotionRelease?{emotionDecision}:{}),
     ...(emotionRelease&&emotionSuspended?{kind:'hold',reason:'emotion-release-disabled'}:{})}
   const visualScene=reactionIntent.scene
+  const portraitCaption=trainingEntry?(trainingView?.turns?.at(-1)?.role==='assistant'?trainingView.turns.at(-1).content:''):latestCoachText
   const speakerLabel=outputMuted?({ru:'Включить звук коуча',en:'Unmute coach audio',es:'Activar sonido del coach'})[lang]:({ru:'Выключить звук коуча',en:'Mute coach audio',es:'Silenciar al coach'})[lang]
   const hangupLabel=({ru:'Завершить диалог',en:'End conversation',es:'Finalizar conversación'})[lang]
   const videoViewLabel=viewExpanded?
@@ -3504,11 +3528,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       data-coaching-session-scroll={greetingAccepted?'true':undefined} data-coach-entry-preview={entryRecoveryVisible?'true':undefined}
       style={!greetingAccepted&&!entryRecoveryVisible?{display:'none'}:undefined}
       inert={!greetingAccepted} aria-hidden={!greetingAccepted}>
-    <section className={styles.sessionHero} aria-label={name} data-voice-phase={voiceState.phase}>
+    <section className={styles.sessionHero} aria-label={name} data-voice-phase={trainingEntry?motionPhase:voiceState.phase}>
       <div className={styles.sessionPortrait} data-persona={personaId}
         data-coach-motion-video={['mira','max','sofia','alex','merlin','harry','genie'].includes(personaId)?'true':undefined}
         role="img" aria-label={name}>
-        <MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} />
+        <MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={trainingEntry?null:emotionRelease} />
       </div>
       <div className={styles.sessionHeroShade} aria-hidden="true"/>
       <button type="button" className={styles.heroViewToggle} data-coach-view-toggle
@@ -3530,7 +3554,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       <div className={styles.sessionAvatar}>
         <CoachingAvatar locale={lang} avatarId={avatarVisuals[personaId]||'warm'} personaId={personaId} displayName={name}
           showPicker={false} size="large"
-          phase={voiceState.phase==='speaking'?'speaking':paused?'paused':busy?'thinking':voiceState.phase} beat={voiceState.beat} scene={visualScene}/>
+          phase={trainingEntry?motionPhase:voiceState.phase==='speaking'?'speaking':paused?'paused':busy?'thinking':voiceState.phase} beat={trainingEntry?null:voiceState.beat} scene={visualScene}/>
       </div>
       {!entryRecoveryVisible&&!acquaintanceResult&&(acquaintancePlayback||!acquaintanceTextChoice)&&!replaying&&(!liveVoiceSelected||liveVoiceReady)&&((!introComplete&&['idle','loading'].includes(voiceState.phase))||voiceState.phase==='paused')&&
         <button type="button" className={styles.heroPlayControl}
@@ -3541,9 +3565,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           {voiceState.phase==='loading'?<LoaderCircle size={40} aria-hidden="true"/>:
             <Play size={42} fill="currentColor" aria-hidden="true"/>}
         </button>}
-      {showCaptions&&<div className={styles.heroSubtitle} aria-hidden="true">
+      {showCaptions&&(!trainingEntry||portraitCaption)&&<div className={styles.heroSubtitle} aria-hidden="true">
         <span className={styles.promptWave}><i/><i/><i/><i/><i/></span>
-        <p>{latestCoachText.length>160?latestCoachText.slice(0,157).trimEnd()+'…':latestCoachText}</p>
+        <p>{portraitCaption.length>160?portraitCaption.slice(0,157).trimEnd()+'…':portraitCaption}</p>
       </div>}
     </section>
     </div>
