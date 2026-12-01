@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
+import {readFile} from 'node:fs/promises'
 import {transaction,closeDatabase} from '../../lib/app/database.js'
 import {seal,openSealed} from '../../lib/app/crypto.js'
 import {bindClarityRunTemplates} from '../../lib/app/clarity-protocol-templates.js'
-import {readClarityResumeBindings,queryClarityResumeBindings} from '../../lib/app/clarity-course-runs.js'
+import {readClarityResumeBindings,clarityRunStorageEnabled,startFirstClarityRun,applyTrustedClarityRunEvent,reserveClarityRunCredential,retireClarityCredential,createPaidClarityRunFromSettledOrder,recoverExpiredClarityRun} from '../../lib/app/clarity-course-runs.js'
+import {createDaybookJournalRepository} from '../../lib/app/daybook-journal.js'
 import {listCoachDrafts,readClarityRunDraft,resumeCoachDraft,saveCoachDraftInTransaction} from '../../lib/app/my-coach-protocol-drafts.js'
 import {coachDraftReceiptMatches,coachDraftRecoveryContext,normalizeMyCoachDraft} from '../../lib/personal-coaching/protocol-draft.mjs'
 import {advanceClarityRun,beginFreeClarityRun,clarityRunTranscript} from '../../lib/coaching/clarity-course-runs.mjs'
@@ -59,8 +61,21 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
    values($1,$2,1,$3)`,[ownerId,protocolId,encrypted(draft,protocolId,'my_coach.draft')])
  })
  await closeDatabase()
+ assert.equal(clarityRunStorageEnabled(),false,'content persistence does not activate trusted transport writes')
+ const protectedState=async()=>Promise.all(['clarity_course_runs','clarity_course_run_sessions','clarity_live_credential_windows','coaching_free_session_days']
+  .map(table=>db.query('select to_jsonb(t) as row from app_private.'+table+' t order by to_jsonb(t)::text').then(result=>result.rows)))
+ const initialProtectedState=await protectedState()
+ for(const blocked of [
+  ()=>startFirstClarityRun(config,second,{id:runId,protocolIds,event:event('begin',start,0)}),
+  ()=>applyTrustedClarityRunEvent(config,second,event('observe',start+430000,run.clock.revision)),
+  ()=>reserveClarityRunCredential(config,second,{runId,day:1,protocolId}),
+  ()=>retireClarityCredential(config,second,{runId,day:1,protocolId}),
+  ()=>createPaidClarityRunFromSettledOrder(config,second,randomUUID()),
+  ()=>recoverExpiredClarityRun(config,second,runId),
+ ])await assert.rejects(blocked,{code:'CLARITY_RUN_UNAVAILABLE'})
+ assert.deepEqual(await protectedState(),initialProtectedState,'blocked operations cannot issue a run, lease, clock observation or free-day grant')
  const items=[{id:protocolId,courseSessionId}]
- const readBinding=(actor,itemsToRead=items)=>transaction(config,actor,tx=>queryClarityResumeBindings(tx,actor,config,itemsToRead,{includeVisits:true}))
+ const readBinding=(actor,itemsToRead=items)=>transaction(config,actor,tx=>readClarityResumeBindings(tx,actor,config,itemsToRead,{includeVisits:true}))
  const binding=(await readBinding(second)).get(protocolId)
  const restored=await readClarityRunDraft(config,second,protocolId,1)
  assert.equal(binding.courseRunId,runId)
@@ -84,7 +99,39 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  // S00 runs through the ordinary authenticated repository even while the
  // provider and active clock writer are unavailable.
  const summary={view:'summary',courseRunId:runId,courseSessionId,personaId:'max'}
- await assert.rejects(transaction(config,second,tx=>readClarityResumeBindings(tx,second,config,items)),{code:'CLARITY_RUN_UNAVAILABLE'})
+ assert.equal((await transaction(config,second,tx=>readClarityResumeBindings(tx,second,config,items))).get(protocolId).courseRunId,runId)
+ await assert.rejects(()=>readBinding(second,[...items,...items]),{status:409})
+ await assert.rejects(()=>readBinding(second,[{id:'malformed',courseSessionId}]),{status:409})
+ // Existing private Daybook content is independently authorized by its owner
+ // and immutable run/report binding, not by the availability of a provider.
+ await db.query(await readFile(new URL('../../supabase/migrations/20261122182733_hh_daybook_private_journal_20261122.sql',import.meta.url),'utf8'))
+ const journal=createDaybookJournalRepository(config)
+ const note=(extra={})=>({id:randomUUID(),operationId:randomUUID(),revision:0,text:'Synthetic private reflection',
+  tags:['cr:'+runId,'clarity-v2-day-1'],kind:'note',locale:'en',timezone:'UTC',localDay:'2026-11-25',goalId:null,...extra})
+ for(const locale of ['en','ru','es']){
+  const input=note({locale}),savedNote=await journal.save(second,input)
+  assert.equal(savedNote.entry.revision,1)
+  assert.deepEqual((await journal.read(first,input.id)).entry,savedNote.entry)
+  assert.equal((await journal.save(second,input)).replayed,true)
+  assert.equal((await journal.save(second,{...input,revision:1,operationId:randomUUID(),text:'Updated private reflection'})).entry.revision,2)
+  const storedNote=(await db.query('select payload_ciphertext from app_private.daybook_entries where id=$1',[input.id])).rows[0]
+  assert.equal(storedNote.payload_ciphertext.includes('private reflection'),false)
+  await assert.rejects(()=>journal.read(other,input.id),{status:404})
+  await assert.rejects(()=>journal.save(second,{...input,revision:1,operationId:randomUUID()}),{code:'JOURNAL_REVISION_CONFLICT'})
+ }
+ await assert.rejects(()=>journal.save(other,note()),{code:'CLARITY_RUN_NOT_FOUND'})
+ await assert.rejects(()=>journal.save(second,note({tags:['cr:'+randomUUID(),'clarity-v2-day-1']})),{code:'CLARITY_RUN_NOT_FOUND'})
+ await assert.rejects(()=>journal.save(second,note({tags:['cr:malformed','clarity-v2-day-1']})),{code:'CLARITY_JOURNAL_SCOPE_INVALID'})
+ await assert.rejects(()=>journal.save(second,note({tags:['hw:'+protocolId,'hw-field:situation']})),{code:'CLARITY_JOURNAL_SCOPE_INVALID'})
+ await assert.rejects(()=>journal.save(second,note({tags:['cr:'+runId,'hw:'+randomUUID(),'hw-field:situation']})),{code:'CLARITY_JOURNAL_SCOPE_INVALID'})
+ assert.equal((await journal.save(second,note({tags:['cr:'+runId,'hw:'+protocolId,'hw-field:situation']}))).saved,true)
+ assert.equal((await journal.save(second,note({tags:['hw:'+randomUUID(),'hw-field:situation']}))).saved,true,'unbound historical homework remains supported')
+ await db.query('alter table app_private.clarity_course_run_sessions rename to clarity_course_run_sessions_unavailable_fixture')
+ try{
+  await assert.rejects(()=>readBinding(second),{code:'CLARITY_RUN_UNAVAILABLE'})
+  await assert.rejects(()=>journal.save(second,note()),{code:'CLARITY_RUN_UNAVAILABLE'})
+ }finally{await db.query('alter table app_private.clarity_course_run_sessions_unavailable_fixture rename to clarity_course_run_sessions')}
+ assert.deepEqual(await protectedState(),initialProtectedState,'private note writes preserve all trusted run/grant/credential state')
  const listed=await listCoachDrafts(config,second,summary)
  assert.equal(listed.drafts.length,1)
  assert.equal(listed.drafts[0].id,protocolId)
@@ -136,7 +183,11 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  const plaintext=openSealed(saved.payload_ciphertext,{accountId:ownerId,recordId:protocolId,field:'my_coach.draft'},config)
  assert.deepEqual(plaintext.traversalHistory[0].review,draft.draftCourseReview)
  const checkpoint=protocol=>transaction(config,second,tx=>saveCoachDraftInTransaction(tx,config,second,
-  {consent:true,revision:restarted.draft.revision+1,value:{courseSessionId,protocol}},{readBindings:queryClarityResumeBindings}))
+  {consent:true,revision:restarted.draft.revision+1,value:{courseSessionId,protocol}}))
+ await assert.rejects(()=>checkpoint({...draft.protocol,id:randomUUID()}),{status:409})
+ await assert.rejects(()=>checkpoint({...draft.protocol,templateVersion:'wrong-version'}),{status:409})
+ await assert.rejects(()=>transaction(config,other,tx=>saveCoachDraftInTransaction(tx,config,other,
+  {consent:true,revision:1,value:{courseSessionId,protocol:draft.protocol}})),{status:409})
  await assert.rejects(()=>checkpoint({...draft.protocol,turns:[...draft.protocol.turns,turn('assistant','Old visit arriving late')]}),{status:409})
  const maxVisit=randomUUID(),maxConnection=randomUUID()
  const maxEvent=(type,atMs)=>({courseRunId:runId,protocolId,day:1,type,atMs,expectedRevision:run.clock.revision,
@@ -146,14 +197,18 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  run=advanceClarityRun(run,maxEvent('begin',nextDay))
  await transaction(config,second,tx=>tx.query('update app_private.clarity_course_runs set revision=$3,payload_ciphertext=$4 where account_id=$1 and id=$2',[ownerId,runId,run.clock.revision,encrypted(run,runId,'clarity.course.run')]))
  const nextProtocol={...restarted.draft.protocol,turns:[...draft.protocol.turns,{role:'assistant',coachId:'max',authorPersonaId:'max',visitId:maxVisit,content:'Would you like to begin?'}]}
+ const beforeCheckpoint=await protectedState()
+ await assert.rejects(()=>checkpoint({...nextProtocol,turns:nextProtocol.turns.map((turn,index)=>index===0?{...turn,content:'Altered prior source'}:turn)}),{status:409})
+ await assert.rejects(()=>checkpoint({...nextProtocol,turns:[...nextProtocol.turns.slice(0,-1),{...nextProtocol.turns.at(-1),visitId:randomUUID()}]}),{status:409})
  const fresh=await checkpoint(nextProtocol)
  assert.equal(fresh.id,protocolId)
  assert.equal(fresh.revision,restarted.draft.revision+1)
  assert.deepEqual((await prepare(fresh.revision)).recovery.pendingQuestion,'Would you like to begin?')
+ assert.deepEqual(await protectedState(),beforeCheckpoint,'default checkpoint writes only the encrypted protocol draft')
 
  // Review is still unavailable after a connected but uncredited second visit.
  const publishInput={consent:true,draftRevision:fresh.revision,protocol:nextProtocol}
- const publish=()=>transaction(config,second,tx=>saveMyCoachProtocolInTransaction(tx,config,second,publishInput,queryClarityResumeBindings))
+ const publish=()=>transaction(config,second,tx=>saveMyCoachProtocolInTransaction(tx,config,second,publishInput))
  await assert.rejects(publish,{code:'CLARITY_SESSION_STILL_OPEN'})
  for(let ms=10000;ms<=780000;ms+=10000)run=advanceClarityRun(run,maxEvent('observe',nextDay+ms))
  assert.deepEqual(run.clock.days[0].segments.map(({coachId,elapsedMs})=>[coachId,elapsedMs]),[['mira',420000],['max',780000]])
@@ -161,7 +216,9 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
   [ownerId,runId,run.clock.revision,encrypted(run,runId,'clarity.course.run')]))
  const finalBinding=(await readBinding(second)).get(protocolId)
  assert.deepEqual([finalBinding.clarityTime.elapsedSeconds,finalBinding.clarityTime.remainingSeconds],[1200,0])
+ const beforePublish=await protectedState()
  const publications=await Promise.all([publish(),publish()])
+ assert.deepEqual(await protectedState(),beforePublish,'finalization does not change the trusted clock, bindings, quota or credentials')
  assert.deepEqual(publications.map(result=>result.alreadySaved).sort(),[false,true])
  assert.ok(publications.every(result=>result.id===protocolId))
  const archive=await readMyCoachProtocol(config,second,protocolId)
@@ -222,7 +279,7 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
   startedAt:new Date(dayTwoStart).toISOString(),completedAt:new Date(dayTwoStart).toISOString(),durationSeconds:0,
   courseScenarioVersion:edition.schemaVersion,templateVersion:edition.templateVersion,dialogueRelease:edition.releaseId,turns}
  const write=(actor,revision,value)=>transaction(config,actor,tx=>saveCoachDraftInTransaction(tx,config,actor,
-  {consent:true,revision,value:{courseSessionId:edition.sessionId,protocol:value}},{readBindings:queryClarityResumeBindings}))
+  {consent:true,revision,value:{courseSessionId:edition.sessionId,protocol:value}}))
  assert.equal((await write(second,1,dayTwoProtocol)).revision,1)
  const dayTwoDraft=await readClarityRunDraft(config,second,dayTwo,2)
  const pending=clarityCourseBatchPending(dayTwoDraft.template,dayTwoDraft.protocol.turns,'en',dayTwoDraft.review)

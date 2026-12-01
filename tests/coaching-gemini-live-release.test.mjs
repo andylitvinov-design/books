@@ -1,5 +1,7 @@
 import './acquaintance-gemini-live.test.mjs'
 import './coach-session-recovery.test.mjs'
+import './voice-route-integration.test.mjs'
+import './my-coach-google-chirp.test.mjs'
 import './coach-session-contract.test.mjs'
 import './coach-acquaintance-live-wiring.test.mjs'
 import './coach-acquaintance.test.mjs'

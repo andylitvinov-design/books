@@ -1,3 +1,6 @@
+import './coach-draft-clock.test.mjs'
+import './coach-profile-intake.test.mjs'
+import './coach-profile-review.test.mjs'
 import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
 import './clarity-scenario-releases.test.mjs'
 import {COACH_COURSE_FIELD_REVIEW_VERSION} from '../lib/coaching/coach-course-protocol-schema.mjs'

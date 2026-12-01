@@ -633,11 +633,16 @@ if(!isolated){
         }finally{await db.query('rollback')}
       }
       await db.query(await readFile(new URL('../supabase/migrations/20261130183359_protocol_template_registry.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261201000001_protocol_template_run_bindings.sql',import.meta.url),'utf8'))
       const {seedProtocolTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
       await seedProtocolTemplates(db)
       await t.test('Clarity 420/780 restores the pinned encrypted transcript and pending question in a fresh owner session',async()=>{
         const {verifyClarityRecovery}=await import('./helpers/clarity-recovery-postgres.mjs')
         await verifyClarityRecovery(db,url,A,B)
+      })
+      await t.test('ordinary thematic sessions retain one server clock across devices, pauses, review and legacy recovery',async()=>{
+        const {verifyCoachDraftClock}=await import('./helpers/coach-draft-clock-postgres.mjs')
+        await verifyCoachDraftClock(db,url,A,B)
       })
       await t.test('three coaches share one confirmed protocol across reconnect, consent withdrawal and deletion', async child => {
         const {verifyAcquaintance}=await import('./helpers/acquaintance-postgres.mjs')

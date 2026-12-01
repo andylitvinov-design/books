@@ -197,7 +197,8 @@ test('Clarity resume does not promote a browser duration into verified minutes',
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  assert.match(store,/clarityClockResumeTime\(clock,day,value\.protocol\.id\)/)
  assert.match(ui,/data-clarity-resume-time/)
- assert.match(ui,/clarityTimeUnknown\?timeUnverifiedText/)
+ assert.match(ui,/sessionTimeUnknown=clarityTimeUnknown\|\|draftClockEligible/)
+ assert.match(ui,/sessionTimeUnknown\?timeUnverifiedText/)
 })
 
 
@@ -355,7 +356,7 @@ test('thematic non-Clarity gates hand off through the existing server continuati
 test('a verified ordinary draft can continue through the voice loop without restarting or cloud synthesis',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const voice=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
- assert.match(ui,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered\.privateProfileV3Requested\)/)
+ assert.match(ui,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered\.privateProfileV3Requested&&\s*!p\.profileCheckin&&!coachProfileArchiveEnvelope\(p\)&&!boundary\?\.profileTrack\)/)
  assert.match(ui,/setRestoredPrivateVoice\(ordinaryVoice\)/)
  assert.match(ui,/privateTextOnly&&!privateResumeVoice\?<span data-coach-private-text-resume/)
  assert.match(ui,/<MyCoachSpeechLoop ref=\{speechRef\} privateResume=\{privateResumeVoice\}/)

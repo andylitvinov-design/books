@@ -3,9 +3,9 @@ import test from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { authoredProtocolTemplates } from '../lib/coaching/protocol-template-seed.mjs'
 import { pendingCourseBatchRows, courseBatchFacts, courseBatchCopy, clarityCourseBatchPending, courseBatchDecisionText } from '../lib/coaching/course-batch-review.mjs'
-import { coachCourseGateTransition, coachCourseGateView, coachCourseGateRetry, coachCourseGateArchiveMatches, restartCoachCourseGate } from '../lib/coaching/coach-course-gate-draft.mjs'
+import { coachCourseGateTransition, coachCourseGateView, coachCourseGateRetry, coachCourseGateArchiveMatches, restartCoachCourseGate, coachCourseGateReviewAction } from '../lib/coaching/coach-course-gate-draft.mjs'
 import { coachCourseProtocolRows, coachExpandedGateReadbackMatches, normalizeCoachCourseFieldReview, deriveClarityRelayReview, resolveSessionContract } from '../lib/coaching/coach-course-protocol-schema.mjs'
-import { createCoachProtocolGate } from '../lib/coaching/coach-protocol-validation-gate.mjs'
+import { createCoachProtocolGate, coachProtocolGateNext } from '../lib/coaching/coach-protocol-validation-gate.mjs'
 import { coachOpeningProgress, coachOpeningProtocolSnapshot } from '../lib/coaching/coach-opening-protocol.mjs'
 import { normalizeMyCoachProtocol } from '../lib/personal-coaching/session-protocol.mjs'
 
@@ -28,9 +28,9 @@ function session(locale='en') {
     courseSessionId: template.sessionId, courseScenarioVersion: template.schemaVersion, opening, turnLayout: 'chronological',
     startedAt: time, completedAt: time, turns: openingAnswers.map(content => ({role: 'user', content})) } }
   let last
-  const step = (action, extra = {}) => {
+  const step = (action, extra = {}, options = {}) => {
     last = { action, id: value.protocol.id, revision: value.revision, requestId: randomUUID(), consent: true, ...extra }
-    const change = coachCourseGateTransition(value, last, time, template)
+    const change = coachCourseGateTransition(value, last, time, template, options)
     value = {...value, ...change, revision: value.revision + 1}
     return coachCourseGateView(value, template)
   }
@@ -38,6 +38,131 @@ function session(locale='en') {
   const prompt = step('course-gate-answer', { promptId: start.prompt.id, content: source(locale) })
   return { step, prompt, get value() {return value}, get last() {return last} }
 }
+
+const reviewOnly={reviewOnly:true}
+const gateInput=(value,action,extra={})=>({action,id:value.protocol.id,revision:value.revision,requestId:randomUUID(),consent:true,...extra})
+test('server review-only batch/confirmation preserves old evidence without issuing a new substantive question',()=>{
+ for(const locale of ['en','ru','es']){
+  const owner=session(locale),before=structuredClone(owner.value.protocol.turns)
+  const input=gateInput(owner.value,'course-gate-batch',{promptId:owner.prompt.prompt.id,decision:'confirm'})
+  assert.equal(coachCourseGateReviewAction(owner.value,input),true)
+  const result=owner.step('course-gate-batch',{promptId:input.promptId,decision:'confirm'},reviewOnly)
+  assert.equal(result.acceptedCount,3)
+  assert.equal(result.prompt,null)
+  assert.equal(result.completed,false)
+  assert.deepEqual(owner.value.protocol.turns.slice(0,before.length),before)
+  assert.equal(owner.value.protocol.turns.length,before.length+1)
+  assert.equal(owner.value.protocol.turns.at(-1).role,'user')
+  assert.ok(coachProtocolGateNext(owner.value.courseGate.gate))
+  assert.equal(owner.value.courseGate.paused,false)
+  const continuation=gateInput(owner.value,'course-gate-continue',{coachId:'max',resumeConfirmed:true})
+  assert.equal(coachCourseGateReviewAction(owner.value,continuation),false)
+  assert.throws(()=>coachCourseGateTransition(owner.value,continuation,owner.value.protocol.completedAt,template,reviewOnly),/COACH_COURSE_GATE_INVALID/)
+  const fresh=session(locale)
+  const first=fresh.step('course-gate-batch',{promptId:fresh.prompt.prompt.id,decision:'individual'},reviewOnly)
+  assert.equal(first.prompt.fieldId,topics[0])
+  let view=first
+  for(let i=0;i<3;i++){
+   const answer=gateInput(fresh.value,'course-gate-answer',{promptId:view.prompt.id,content:statements[i]})
+   assert.equal(coachCourseGateReviewAction(fresh.value,answer),true)
+   view=fresh.step('course-gate-answer',{promptId:answer.promptId,content:answer.content},reviewOnly)
+   assert.equal(view.prompt.kind,'confirm')
+   const confirm=gateInput(fresh.value,'course-gate-answer',{promptId:view.prompt.id,content:{en:'Yes',ru:'Да',es:'Sí'}[locale]})
+   assert.equal(coachCourseGateReviewAction(fresh.value,confirm),true)
+   view=fresh.step('course-gate-answer',{promptId:confirm.promptId,content:confirm.content},reviewOnly)
+  }
+  assert.equal(view.prompt,null)
+  assert.equal(view.completed,false)
+  assert.equal(view.acceptedCount,3)
+ }
+})
+test('review-only corrections apply only to an existing fact and cannot reopen skipped topics or continue into new work',()=>{
+ const owner=session()
+ let view=owner.step('course-gate-batch',{promptId:owner.prompt.prompt.id,decision:'confirm'},reviewOnly)
+ const correction=gateInput(owner.value,'course-gate-correct',{fieldId:topics[0]})
+ assert.equal(coachCourseGateReviewAction(owner.value,correction),true)
+ view=owner.step('course-gate-correct',{fieldId:topics[0]},reviewOnly)
+ assert.equal(view.prompt.fieldId,topics[0])
+ const revised='I work regular hours now'
+ assert.equal(coachCourseGateReviewAction(owner.value,gateInput(owner.value,'course-gate-answer',{promptId:view.prompt.id,content:revised})),true)
+ view=owner.step('course-gate-answer',{promptId:view.prompt.id,content:revised},reviewOnly)
+ assert.equal(view.prompt.kind,'confirm')
+ view=owner.step('course-gate-answer',{promptId:view.prompt.id,content:'Yes'},reviewOnly)
+ assert.equal(view.prompt,null)
+ assert.equal(view.completed,false)
+ const history=owner.value.courseGate.review.events.filter(event=>event.fieldId===topics[0]&&event.status==='confirmed')
+ assert.deepEqual(history.map(event=>event.quote),[statements[0],revised])
+ const fresh=session()
+ view=fresh.step('course-gate-batch',{promptId:fresh.prompt.prompt.id,decision:'confirm'})
+ const fieldId=view.prompt.fieldId,before=structuredClone(fresh.value)
+ const input=gateInput(fresh.value,'course-gate-answer',{promptId:view.prompt.id,content:'I want to choose another direction now'})
+ assert.equal(coachCourseGateReviewAction(fresh.value,input),false)
+ assert.throws(()=>coachCourseGateTransition(fresh.value,input,fresh.value.protocol.completedAt,template,reviewOnly),/COACH_COURSE_GATE_INVALID/)
+ assert.deepEqual(fresh.value,before)
+ view=fresh.step('course-gate-answer',{promptId:view.prompt.id,content:'Skip'},reviewOnly)
+ assert.equal(view.prompt,null)
+ assert.equal(fresh.value.courseGate.gate.accepted[fieldId].status,'skipped_by_client')
+ const reopen=gateInput(fresh.value,'course-gate-correct',{fieldId})
+ assert.equal(coachCourseGateReviewAction(fresh.value,reopen),false)
+ assert.throws(()=>coachCourseGateTransition(fresh.value,reopen,fresh.value.protocol.completedAt,template,reviewOnly),/COACH_COURSE_GATE_INVALID/)
+})
+test('a final allowed confirmation leaves authored practice and observation unfinished after the server budget ends',()=>{
+ const t=authoredProtocolTemplates().find(row=>row.current&&row.template.sessionId==='goal_resources').template
+ const locale='en',personaId='mira',time='2026-11-20T18:12:00.000Z',openingAnswers=openingByLocale.en
+ let value={courseSessionId:t.sessionId,revision:1,protocol:{id:randomUUID(),personaId,locale,courseSessionId:t.sessionId,
+  opening:coachOpeningProtocolSnapshot(coachOpeningProgress({turns:openingAnswers,locale,personaId})),
+  turnLayout:'chronological',startedAt:time,completedAt:time,turns:openingAnswers.map(content=>({role:'user',content}))}}
+ const step=(action,extra={},options={})=>{
+  const input=gateInput(value,action,extra)
+  value={...value,...coachCourseGateTransition(value,input,time,t,options),revision:value.revision+1}
+  return coachCourseGateView(value,t)
+ }
+ let view=step('course-gate-start')
+ for(const [i,content] of ['My strength is organising projects calmly','I have time and support from a colleague','I can spend two hours each week','I choose to speak with my colleague tomorrow'].entries()){
+  view=step('course-gate-answer',{promptId:view.prompt.id,content})
+  assert.equal(view.prompt.kind,'confirm')
+  view=step('course-gate-answer',{promptId:view.prompt.id,content:'Yes'},i===3?reviewOnly:{})
+ }
+ assert.equal(view.prompt,null)
+ assert.equal(view.completed,false)
+ assert.equal(coachProtocolGateNext(value.courseGate.gate).fieldId,'practices')
+ for(const fieldId of ['practices','resource_observation']){
+  assert.equal(Object.hasOwn(value.courseGate.gate.accepted,fieldId),false)
+  assert.equal(value.courseGate.review.events.some(event=>event.fieldId===fieldId),false)
+ }
+ assert.equal(value.protocol.turns.at(-1).role,'user')
+})
+test('review-only guards use the exact pending source, retain stop, and reject browser-proposed review authority',()=>{
+ const owner=session()
+ let view=owner.step('course-gate-batch',{promptId:owner.prompt.prompt.id,decision:'individual'})
+ view=owner.step('course-gate-answer',{promptId:view.prompt.id,content:statements[0]})
+ const confirm=gateInput(owner.value,'course-gate-answer',{promptId:view.prompt.id,content:'Yes'})
+ assert.equal(coachCourseGateReviewAction(owner.value,confirm),true)
+ const altered=structuredClone(owner.value)
+ altered.courseGate.gate.pending.candidate.quote='An unrecorded statement'
+ assert.equal(coachCourseGateReviewAction(altered,confirm),false)
+ assert.equal(coachCourseGateReviewAction(owner.value,{...confirm,promptId:'previous-prompt'}),false)
+ assert.equal(coachCourseGateReviewAction(owner.value,{...confirm,reviewOnly:true}),false)
+ assert.throws(()=>coachCourseGateTransition(owner.value,{...confirm,reviewOnly:true},owner.value.protocol.completedAt,template),/COACH_COURSE_GATE_INVALID/)
+ view=owner.step('course-gate-answer',{promptId:view.prompt.id,content:'No'},reviewOnly)
+ assert.equal(view.prompt.fieldId,topics[0])
+ assert.equal(view.prompt.kind,'answer')
+ const repair=gateInput(owner.value,'course-gate-answer',{promptId:view.prompt.id,content:'I work shorter shifts now'})
+ assert.equal(coachCourseGateReviewAction(owner.value,repair),true)
+ view=owner.step('course-gate-answer',{promptId:view.prompt.id,content:repair.content},reviewOnly)
+ assert.equal(view.prompt.kind,'confirm')
+ for(const content of ['Stop','I want to hurt myself']){
+  const stopped=session()
+  const active=stopped.step('course-gate-batch',{promptId:stopped.prompt.prompt.id,decision:'confirm'})
+  const input=gateInput(stopped.value,'course-gate-answer',{promptId:active.prompt.id,content})
+  assert.equal(coachCourseGateReviewAction(stopped.value,input),true)
+  const result=stopped.step('course-gate-answer',{promptId:active.prompt.id,content},reviewOnly)
+  assert.equal(result.paused,true)
+  assert.equal(result.prompt,null)
+  assert.equal(result.completed,false)
+  assert.equal(result.acceptedCount,3)
+ }
+})
 
 const restartDecision=()=>({mode:'restart',coachId:'max',chosenAt:'2026-11-20T18:19:00.000Z',
  request:'c'.repeat(64),consentRevision:2,sessionId:randomUUID()})

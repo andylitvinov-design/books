@@ -170,9 +170,11 @@ test('compact 20-minute ruler follows the existing active clock, not the stage i
  for(const [seconds,completed] of [[null,0],[0,0],[59,0],[60,1],[239,3],[240,4],[1199,19],[1200,20],[7200,20]]){
   assert.deepEqual(coachMinuteRuler(seconds),{total:20,completed})
  }
+ assert.deepEqual(coachMinuteRuler(420,600),{total:10,completed:7})
+ assert.deepEqual(coachMinuteRuler(720,600),{total:10,completed:10})
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
- assert.match(ui,/coachMinuteRuler\(sessionTimebox\.elapsedSeconds\)/)
+ assert.match(ui,/coachMinuteRuler\(sessionTimebox\.elapsedSeconds,logicalTime\?\.budgetSeconds\)/)
  assert.match(ui,/sessionClockStarted&&openingProgress\.completed&&!openingProgress\.declined&&!resumePending&&document\.visibilityState/)
  assert.ok(ui.indexOf('data-coach-progress-ruler')<ui.indexOf('data-coach-minute-ruler'))
  assert.ok(ui.indexOf('data-coach-minute-ruler')<ui.indexOf('<ChevronDown className={styles.sessionProgressChevron}'))

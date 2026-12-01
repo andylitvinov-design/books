@@ -39,7 +39,7 @@ import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
 import {directCoachRecoveryScope,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
 import {bindCourseProtocolTemplate,thematicRegistrySession,historicalThematicSchemaVersion} from '@/lib/app/course-protocol-run-template'
-import {readDirectCoachDraftDecision,readDirectThematicDraftSchema,readDirectThematicDecisionIds} from '@/lib/app/my-coach-protocol-drafts'
+import {readDirectCoachDraftDecision,readDirectThematicDraftSchema,readDirectThematicDecisionIds,readDirectCoachDraftTime} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {clarityLiveRelayConfig} from '@/lib/app/clarity-live-availability.js'
 import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason,normalizeGeminiFreeLiveStart,issueGeminiFreeLiveToken,geminiFreeLiveCheckpoint} from '@/lib/coaching/gemini-live-free.mjs'
@@ -1205,9 +1205,10 @@ async function handle(request, { params }) {
           ...(thematic?{expectedSchemaVersion:historicalThematicSchemaVersion(scope.courseSessionId,
             historical===undefined?scope.courseScenarioVersion:historical)}:{})}
         const template=await bindCourseProtocolTemplate(db,actor,{...selection,mustExist})
-        if(forDirector&&template){
-          const decidedFieldIds=await readDirectThematicDecisionIds(db,actor,config,scope.courseSessionId,protocolId,template)
-          return {template,decidedFieldIds}
+        if(forDirector){
+          const logicalTime=await readDirectCoachDraftTime(db,actor,config,scope,template)
+          const decidedFieldIds=template?await readDirectThematicDecisionIds(db,actor,config,scope.courseSessionId,protocolId,template):[]
+          return {...(template?{template,decidedFieldIds}:{}),...(logicalTime?{logicalTime}:{})}
         }
         if(!confirm)return template
         const result=confirm(template)

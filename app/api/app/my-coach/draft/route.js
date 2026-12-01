@@ -5,7 +5,7 @@ import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,readBody,safeError} from '@/lib/app/http'
 import {coachMemorySelectionEnabled} from '@/lib/app/my-coach-memory-selection'
 import {AppError} from '@/lib/assessments/contracts'
-import {listCoachDrafts,saveCoachDraft,discardCoachDraft,resumeCoachDraft,clarityRelayRecovery,stepCoachProfileDraft,stepCoachCourseGate,recallCoachCourseCheckpoint} from '@/lib/app/my-coach-protocol-drafts'
+import {listCoachDrafts,saveCoachDraft,stepCoachDraftClock,discardCoachDraft,resumeCoachDraft,clarityRelayRecovery,stepCoachProfileDraft,stepCoachCourseGate,recallCoachCourseCheckpoint} from '@/lib/app/my-coach-protocol-drafts'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 export const revalidate=0
@@ -25,6 +25,11 @@ async function handle(request,write){
    if(input.action==='checkpoint'&&Object.keys(input).every(k=>['action','consent','revision','value'].includes(k))){
     await consumeRate(config,{op:'my-coach-draft-checkpoint',actor:actor.id},240,3600)
     result=await saveCoachDraft(config,actor,input,{headers:request.headers})
+   }else if(input.action==='clock'&&Object.keys(input).every(k=>['action','id','operation','operationId','expectedClockRevision','leaseId','confirmed'].includes(k))){
+    // One small observation per 30s replaces periodic full-draft checkpoints.
+    // Share the existing owner budget; no new provider or quota reservation.
+    await consumeRate(config,{op:'my-coach-draft-checkpoint',actor:actor.id},240,3600)
+    result=await stepCoachDraftClock(config,actor,input,{headers:request.headers})
    }else if(input.action==='clarity-recovery'&&Object.keys(input).every(k=>['action','confirmed','runId','day','personaId','dialogueRelease','expectedTemplateVersion'].includes(k))){
     await consumeRate(config,{op:'my-coach-clarity-recovery',actor:actor.id},24,3600)
     result=await clarityRelayRecovery(config,actor,input)

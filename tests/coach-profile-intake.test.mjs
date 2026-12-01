@@ -111,8 +111,20 @@ test('focus is a starting point, and short contextual replies are recognized in 
  assert.equal(coachOpeningFocusExchange([{role:'assistant',content:oldQuestion}],'проблема и цель'),'')
  assert.equal(coachOpeningFocusExchange([{role:'assistant',content:oldQuestion}],'трудность?'),'')
  assert.equal(coachOpeningNameCandidate('трудность'),'')
- const p=coachOpeningProgress({locale:'ru',turns:['да','Андрей','трудность']})
- assert.match(coachOpeningNextReply(p),/начнём с вашей трудности/)
+ // The authored persona reaction acknowledges the chosen focus without
+ // advancing past the still-unanswered feelings and confirmation gates.
+ for(const [locale,turns,acknowledgement,question] of [
+  ['en',['yes','Andrew','difficulty'],"I'd look for what can support you through this.",'How are you feeling in yourself right now?'],
+  ['ru',['да','Андрей','трудность'],'Я бы поискала, что поможет вам опереться в этой ситуации.','Как вы себя сейчас чувствуете?'],
+  ['es',['sí','Andrés','dificultad'],'Buscaría qué puede sostenerte en esta situación.','¿Cómo te sientes por dentro ahora mismo?'],
+ ]){
+  const p=coachOpeningProgress({locale,personaId:'mira',turns})
+  assert.equal(p.answers.focus.kind,'challenge')
+  assert.equal(p.current,'feelings')
+  assert.equal(p.completed,false)
+  assert.equal(coachOpeningQuestion('mira','feelings',locale),question)
+  assert.equal(coachOpeningNextReply(p),acknowledgement+' '+question)
+ }
  assert.equal(coachOpeningProgress({locale:'ru',turns:['трудность']}).current,'invitation')
  assert.equal(coachOpeningProgress({locale:'ru',turns:['нет','трудность']}).declined,true)
 })
