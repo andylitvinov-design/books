@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { restoreStyles } from '../scripts/home-deferred-css.mjs';
-import { compilePublicDocument } from '../scripts/build-public-home-documents.mjs';
+import { compilePublicDocument, deferStylesheetTag } from '../scripts/build-public-home-documents.mjs';
 
 const nonce = 'a'.repeat(32);
 const csp = "default-src 'self'; script-src 'self' 'nonce-" + nonce + "' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
@@ -45,9 +45,22 @@ test('the build pins only authorized scripts, preserves the public React documen
     assert.equal(late.policy, result.policy);
     const media = await compilePublicDocument({...options, source: source.replace('data-precedence="next">', 'data-precedence="next" media="screen">')});
     assert.ok(media.html.includes('data-home-original-media="screen"'));
-    assert.ok(media.html.includes('<link media="print" data-home-full-style=""'));
+    assert.ok(media.html.includes('<link media="print" fetchpriority="high" data-home-full-style=""'));
     assert.ok(media.html.includes('<noscript><link rel="stylesheet"'));
     assert.ok(!media.html.includes('<link disabled data-home-full-style'));
+    const prioritySource = source.replace('data-precedence="next">', 'fetchpriority="low" data-precedence="next" media="screen">');
+    const priority = await compilePublicDocument({...options, source: prioritySource});
+    const liveStyle = priority.html.match(/<link\b[^>]*\bdata-home-full-style=""[^>]*>/)?.[0];
+    assert.ok(liveStyle, 'The original full stylesheet must remain a live non-blocking link');
+    assert.equal((liveStyle.match(/\sfetchpriority=/g) || []).length, 1, 'Do not emit duplicate priority attributes');
+    assert.match(liveStyle, /\sfetchpriority="high"/);
+    assert.match(liveStyle, /\smedia="print"/);
+    assert.match(liveStyle, /\sdata-home-original-media="screen"/);
+    assert.match(liveStyle, /\sdata-home-original-fetchpriority="low"/);
+    assert.match(liveStyle, /href="\/_next\/static\/css\/home\.css\?dpl=fixture"/);
+    assert.ok(priority.html.includes('<noscript><link rel="stylesheet" href="/_next/static/css/home.css?dpl=fixture" fetchpriority="low" data-precedence="next" media="screen"></noscript>'));
+    assert.equal(priority.policy, result.policy, 'A priority hint must not alter authorized scripts');
+
     assert.ok(result.html.includes('integrity="' + hash('self.started=true') + '"'));
     assert.ok(result.html.includes('src="/_next/static/chunks/app.js?dpl=fixture"'), 'Keep the original deployment on requests for SRI-pinned JavaScript');
     assert.ok(result.policy.includes("'" + hash('self.initial=""') + "'"));
@@ -61,12 +74,12 @@ test('the build pins only authorized scripts, preserves the public React documen
     assert.match(await readFile(join(dir, 'static/css/home.css'), 'utf8'), /\.below-fold-copy\{color:purple\}/);
     assert.match(result.html, /<noscript><link rel="stylesheet"/);
     assert.doesNotMatch(result.html, /rel="preload" as="style"/);
-    assert.match(result.html, /<link media="print" data-home-full-style="" rel="stylesheet" href="\/_next\/static\/css\/home\.css\?dpl=fixture" data-precedence="next">/);
+    assert.match(result.html, /<link media="print" fetchpriority="high" data-home-full-style="" rel="stylesheet" href="\/_next\/static\/css\/home\.css\?dpl=fixture" data-precedence="next">/);
     assert.match(result.html, /data-home-full-style/);
     assert.equal(result.html.split('.original-inline-fixture{color:teal}').length - 1, 1, 'original inline styles must not be copied into critical CSS');
     assert.match(result.html, /Promise\.all\(pending\)/);
     assert.match(result.html, /setTimeout\(activateFallback, 2500\)/);
-    assert.match(result.html, /<link media="print" data-home-full-style/);
+    assert.match(result.html, /<link media="print" fetchpriority="high" data-home-full-style/);
     assert.ok(result.policy.includes("'" + hash(restoreStyles) + "'"));
     assert.match(result.html, /<style data-home-critical-css="">[^<]*\.visible-summary\{/);
     assert.doesNotMatch(result.html, /\.closed-menu\{|\.hidden-stream\{/);
@@ -79,6 +92,32 @@ test('the build pins only authorized scripts, preserves the public React documen
     await assert.rejects(compilePublicDocument({...options, source: source.replace('/_next/static/chunks/app.js', '/api/client')}), /Unexpected public build asset/);
   } finally {
     await rm(dir, {recursive: true, force: true});
+  }
+});
+
+
+test('deferred stylesheet hints preserve exact href, precedence and original attributes in either order', () => {
+  const examples = [
+    ['<link rel="stylesheet" href="/_next/static/css/home.css?dpl=a" data-precedence="next">', {}],
+    ['<link media="screen" rel="stylesheet" fetchpriority="low" href="/_next/static/css/home.css?dpl=a" data-precedence="next">', {media: 'screen', fetchpriority: 'low'}],
+    ["<LINK FETCHPRIORITY='auto' href='/_next/static/css/home.css?dpl=a' MEDIA='print' data-precedence='next'>", {media: 'print', fetchpriority: 'auto'}],
+  ];
+  for (const [tag, attributes] of examples) {
+    const loc = {startOffset: 137, attrs: {}};
+    for (const name of Object.keys(attributes)) {
+      const match = new RegExp('\\s' + name + '\\s*=', 'i').exec(tag);
+      assert.ok(match);
+      loc.attrs[name] = {startOffset: loc.startOffset + match.index + 1};
+    }
+    const result = deferStylesheetTag(tag, loc);
+    assert.equal((result.match(/\sfetchpriority=/gi) || []).length, 1);
+    assert.equal((result.match(/\smedia=/gi) || []).length, 1);
+    assert.match(result, /^<link media="print" fetchpriority="high" data-home-full-style=""/);
+    assert.ok(result.includes("/_next/static/css/home.css?dpl=a"));
+    assert.match(result, /data-precedence=["']next["']/);
+    for (const [name, value] of Object.entries(attributes)) {
+      assert.match(result, new RegExp('data-home-original-' + name + '=["\\x27]' + value + '["\\x27]', 'i'));
+    }
   }
 });
 

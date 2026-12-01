@@ -66,6 +66,18 @@ function localAsset(href, kind, origin) {
   return path;
 }
 
+// Keep complete styles non-blocking while loading them ahead of unrelated
+// async scripts. The actual mobile waterfall showed every print stylesheet at
+// VeryLow priority even though the atomic cascade handoff waits for all of them.
+export function deferStylesheetTag(originalTag, loc) {
+  const preserve = ['media', 'fetchpriority'].flatMap(name => {
+    const attr = loc.attrs?.[name];
+    return attr ? [[attr.startOffset - loc.startOffset, attr.startOffset - loc.startOffset, 'data-home-original-']] : [];
+  });
+  const tag = applyEdits(originalTag, preserve);
+  return tag.replace(/^<link(?=[\s/>])/i, '<link media="print" fetchpriority="high" data-home-full-style=""');
+}
+
 // Capture only renderer-authorized scripts. Keep the original markup, including
 // React's stream comments and Flight data. The CSS extractor sees a disposable copy.
 export async function compilePublicDocument({ source, csp, origin, buildDir, buildId, locale }) {
@@ -130,21 +142,16 @@ export async function compilePublicDocument({ source, csp, origin, buildDir, bui
     const path = localAsset(attrs.href, 'css', origin);
     await access(resolve(buildDir, path.slice('/_next/'.length)));
     const originalTag = source.slice(loc.startOffset, loc.endOffset);
-    // The speculative scanner may fetch even a disabled stylesheet.
-    // Keep the original link/href/precedence and fetch at print priority;
-    // restore original media without restarting a disabled stylesheet.
+    // Keep the exact link/href/precedence nodes and a non-blocking media type.
+    // Complete sheets are all needed by the existing atomic cascade handoff;
+    // explicit high priority prevents them from waiting behind async scripts.
     deferredStylesheets.add(attrs.href);
-    const media = loc.attrs.media;
-    const preservedTag = media
-      ? originalTag.slice(0, media.startOffset - loc.startOffset) +
-        'data-home-original-' + originalTag.slice(media.startOffset - loc.startOffset)
-      : originalTag;
-    edits.push([loc.startOffset, loc.endOffset, preservedTag.replace('<link ', '<link media="print" data-home-full-style="" ') + '<noscript>' + originalTag + '</noscript>']);
+    edits.push([loc.startOffset, loc.endOffset, deferStylesheetTag(originalTag, loc) + '<noscript>' + originalTag + '</noscript>']);
     const href = loc.attrs.href;
     cssInputEdits.push([href.startOffset, href.endOffset, 'href="' + path + '"']);
     styles++;
   }
-  // Do not let a redundant stylesheet preload defeat the on-demand fetch.
+  // Keep one request per original stylesheet; the deferred link owns its priority.
   for (const {href, loc} of stylesheetPreloads) {
     if (deferredStylesheets.has(href)) edits.push([loc.startOffset, loc.endOffset, '']);
   }
