@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import pg from 'pg'
-import { reserveAntiStressRunCredentialInTransaction, retireAntiStressCredentialInTransaction } from '../lib/app/anti-stress-runs.js'
+import { reserveAntiStressRunCredentialInTransaction, retireAntiStressCredentialInTransaction, prepareOwnedAntiStressRecoveryInTransaction, confirmOwnedAntiStressRecoveryInTransaction } from '../lib/app/anti-stress-runs.js'
+import { readClientMemoryConsent } from '../lib/app/client-memory-store.js'
+import { requireAntiStressRecovery } from '../lib/app/anti-stress-session-recovery.js'
 import { seal } from '../lib/app/crypto.js'
 import { resolveProtocolTemplate, writeProtocolStudio } from '../lib/app/protocol-template-registry.js'
 import { antiStressBatchReviewEcho, antiStressObservedBatch } from '../lib/coaching/anti-stress-observed-review.mjs'
@@ -39,6 +41,18 @@ async function bootstrap(db) {
     await db.query(await readFile(new URL('../supabase/migrations/' + file, import.meta.url), 'utf8'))
   }
   await seedProtocolTemplates(db)
+  // Existing memory consent reader, scoped to a minimal isolated owner table.
+  // No private provider or production flag is changed by this rehearsal.
+  await db.query(`create table app_private.client_ai_memory_settings(
+    account_id uuid primary key references app.accounts(id),revision bigint not null default 0,
+    memory_enabled boolean not null default false,sensitive_enabled boolean not null default false,
+    chat_history_enabled boolean not null default false,master_sharing_enabled boolean not null default false,
+    reminders_enabled boolean not null default false,third_party_inference_enabled boolean not null default false);
+    alter table app_private.client_ai_memory_settings enable row level security;
+    alter table app_private.client_ai_memory_settings force row level security;
+    create policy owner_consent on app_private.client_ai_memory_settings for all to hh_app_backend
+      using(account_id=auth.uid() and app_private.session_active()) with check(account_id=auth.uid() and app_private.session_active());
+    grant select,insert,update on app_private.client_ai_memory_settings to hh_app_backend;`)
 }
 
 function pausedReview(reservation) {
@@ -78,7 +92,7 @@ test('Therapy reservations share the owner allowance and resume the reviewed clo
     assert.ok(url.hostname === '127.0.0.1' && url.pathname === '/hh_anti_stress_reservation_test')
     const db = new pg.Client({ connectionString })
     await db.connect()
-    const owner = { id: randomUUID() }, other = { id: randomUUID() }
+    const owner = { id: randomUUID(), claims:{session_id:randomUUID()} }, other = { id: randomUUID(), claims:{session_id:randomUUID()} }
     const tx = async (actor, work) => {
       await db.query('begin')
       try {
@@ -89,20 +103,36 @@ test('Therapy reservations share the owner allowance and resume the reviewed clo
         return value
       } catch (error) { await db.query('rollback'); throw error }
     }
+    const originalMemoryFlag=process.env.HH_CLIENT_MEMORY_ENABLED
+    process.env.HH_CLIENT_MEMORY_ENABLED='true'
     try {
       await bootstrap(db)
       // Both accounts have ample time left before their local day reset, irrespective of CI wall time.
       await db.query(`insert into app.accounts select id,'active','active',case when
         extract(hour from now() at time zone 'UTC') between 6 and 18 then 'UTC' else 'Etc/GMT-12' end
         from unnest($1::uuid[]) as id`, [[owner.id, other.id]])
-      const { templateVersion } = await tx(owner, () => resolveProtocolTemplate(db, { sessionId }))
-      const runId = randomUUID(), firstProtocolIds = Array.from({ length: 3 }, () => randomUUID())
+      const initialTemplate = await tx(owner, () => resolveProtocolTemplate(db, { sessionId }))
+      const { templateVersion } = initialTemplate
+      const entryInput={runId:null,sessionId,personaId:'mira',locale:'en',templateVersion,storageConsent:true}
+      const prepared=await tx(owner,()=>prepareOwnedAntiStressRecoveryInTransaction(db,config,owner,entryInput))
+      const confirmation={request:prepared.request,mode:'start',challenge:prepared.challenge,snapshot:prepared.snapshot,confirmed:true}
+      await assert.rejects(tx(owner,()=>confirmOwnedAntiStressRecoveryInTransaction(db,config,owner,{...confirmation,confirmed:false})),/COACH_RECOVERY_REQUIRED/)
+      await assert.rejects(tx(other,()=>confirmOwnedAntiStressRecoveryInTransaction(db,config,other,confirmation)),/COACH_RECOVERY_REQUIRED/)
+      const grant=await tx(owner,()=>confirmOwnedAntiStressRecoveryInTransaction(db,config,owner,confirmation))
+      assert.deepEqual(await tx(owner,()=>confirmOwnedAntiStressRecoveryInTransaction(db,config,owner,confirmation)),grant)
+      assert.equal((await db.query('select count(*)::int as n from app_private.anti_stress_runs')).rows[0].n,0)
+      assert.equal((await db.query('select count(*)::int as n from app_private.clarity_live_credential_windows')).rows[0].n,0)
+      const runId=prepared.request.candidateRunId,firstProtocolIds=prepared.request.protocolIds
       const protocolId = firstProtocolIds[0]
       const reserve = (actor, options = {}) => tx(actor, () => reserveAntiStressRunCredentialInTransaction(db, actor, config,
         { runId, sessionId, protocolId, expectedTemplateVersion: templateVersion,
           entitlement: { verified: true, accountId: actor.id, programId: 'anti-stress-three-session', courseRunId: runId, access: 'free' }, ...options }))
       await assert.rejects(reserve(owner, { firstProtocolIds, expectedTemplateVersion: 'unpublished' }), /ANTI_STRESS_CONFLICT/)
-      const first = await reserve(owner, { firstProtocolIds })
+      const proofFor=(proof,log=null,actor=owner)=>({verifyLocked:async(lockedDb,current)=>requireAntiStressRecovery(proof,{key:config.encryptionKey,actor,
+        request:proof.request,run:current,log,template:current.protocolTemplates[0],consentRevision:(await readClientMemoryConsent(lockedDb,actor.id,{lockOwner:true})).revision})})
+      await assert.rejects(reserve(owner,{firstProtocolIds,recovery:proofFor(grant,null,other)}),/COACH_RECOVERY_REQUIRED/)
+      assert.equal((await db.query('select count(*)::int as n from app_private.clarity_live_credential_windows')).rows[0].n,0)
+      const first = await reserve(owner, { firstProtocolIds,recovery:proofFor(grant) })
       assert.equal(first.run.protocolTemplates.length, 3)
       assert.equal(first.run.clock.dailyPolicy, 'shared_allowance')
       assert.equal(Date.parse(first.expiresAt) - first.now, 900000)
@@ -140,7 +170,22 @@ test('Therapy reservations share the owner allowance and resume the reviewed clo
       assert.notEqual(newHead.templateVersion, templateVersion)
       await assert.rejects(reserve(other), /ANTI_STRESS_NOT_FOUND/)
       await assert.rejects(reserve(owner, { expectedTemplateVersion: newHead.templateVersion }), /ANTI_STRESS_CONFLICT/)
-      const resume = await reserve(owner)
+      const resumedPreview=await tx(owner,()=>prepareOwnedAntiStressRecoveryInTransaction(db,config,owner,{...entryInput,runId}))
+      assert.equal(resumedPreview.request.templateVersion,templateVersion)
+      assert.equal(resumedPreview.preview.elapsedSeconds,12)
+      assert.equal(resumedPreview.preview.remainingSeconds,888)
+      assert.deepEqual(resumedPreview.preview.facts,['My name is Robin','Work has been busy'])
+      assert.equal(resumedPreview.preview.previousCoachId,'mira')
+      assert.equal(resumedPreview.preview.previousMeetingAt,new Date(log.turns.at(-1).atMs).toISOString())
+      await assert.rejects(tx(other,()=>prepareOwnedAntiStressRecoveryInTransaction(db,config,other,{...entryInput,runId})),/ANTI_STRESS_NOT_FOUND/)
+      const resumedGrant=await tx(owner,()=>confirmOwnedAntiStressRecoveryInTransaction(db,config,owner,{request:resumedPreview.request,
+        mode:'continue',challenge:resumedPreview.challenge,snapshot:resumedPreview.snapshot,confirmed:true}))
+      await tx(owner,()=>db.query('insert into app_private.client_ai_memory_settings(account_id,revision) values($1,1)',[owner.id]))
+      await assert.rejects(reserve(owner,{recovery:proofFor(resumedGrant,log)}),/COACH_RECOVERY_REQUIRED/)
+      const renewedPreview=await tx(owner,()=>prepareOwnedAntiStressRecoveryInTransaction(db,config,owner,{...entryInput,runId}))
+      const renewedGrant=await tx(owner,()=>confirmOwnedAntiStressRecoveryInTransaction(db,config,owner,{request:renewedPreview.request,
+        mode:'continue',challenge:renewedPreview.challenge,snapshot:renewedPreview.snapshot,confirmed:true}))
+      const resume = await reserve(owner,{recovery:proofFor(renewedGrant,log)})
       assert.deepEqual(resume.run.protocolTemplates, first.run.protocolTemplates)
       assert.equal(resume.reviewRevision, log.revision)
       assert.equal(resume.run.clock.days[0].elapsedMs, 12000)
@@ -158,5 +203,9 @@ test('Therapy reservations share the owner allowance and resume the reviewed clo
       assert.equal(dbLease.reserved_seconds, 138)
       assert.equal(limited.reviewRevision, log.revision)
       assert.equal(limited.run.clock.days[0].elapsedMs, 12000)
-    } finally { await db.end() }
+    } finally {
+      if(originalMemoryFlag===undefined)delete process.env.HH_CLIENT_MEMORY_ENABLED
+      else process.env.HH_CLIENT_MEMORY_ENABLED=originalMemoryFlag
+      await db.end()
+    }
   })

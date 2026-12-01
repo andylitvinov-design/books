@@ -42,6 +42,26 @@ test('verified Business orders isolate encrypted archive and independent course 
   await assert.rejects(readBusinessCourseLesson(config,b,orderIds[0],1,false))
   await assert.rejects(verifiedBusinessOrder({query:async()=>({rows:[]})},a,orderIds[0]))
   const now=new Date().toISOString(),protocol={id:first.protocolId,personaId:'mira',locale:'en',startedAt:now,completedAt:now,durationSeconds:0,courseSessionId:first.courseSessionId,courseScenarioVersion:first.courseScenarioVersion,turns:[{role:'user',content:marker},{role:'assistant',content:'Synthetic response.'}]}
+  // Two simultaneous autosaves of one paid lesson retain the same signed S00 identity.
+  const paid=businessLessonBinding(rows[1],A,3)
+  const {prepareDirectCoachRecovery,confirmDirectCoachRecovery}=await import('../lib/coaching/coach-session-recovery.mjs')
+  const {saveCoachDraft}=await import('../lib/app/my-coach-protocol-drafts.js')
+  const scope={sessionId:'123e4567-e89b-42d3-a456-426614174333',personaId:'mira',
+   courseSessionId:paid.courseSessionId,courseScenarioVersion:paid.courseScenarioVersion,protocolId:paid.protocolId}
+  const context={key:config.encryptionKey,actor:a,confirmed:true}
+  const {challenge}=prepareDirectCoachRecovery(scope,context)
+  const proof=confirmDirectCoachRecovery(scope,challenge,context)
+  const headers=new Headers({'X-HH-Coach-Session-ID':scope.sessionId,'X-HH-Coach-Protocol-ID':paid.protocolId,'X-HH-Coach-Recovery':proof})
+  const input={consent:true,revision:1,value:{courseSessionId:paid.courseSessionId,
+   protocol:{...protocol,id:paid.protocolId,courseSessionId:paid.courseSessionId,courseScenarioVersion:paid.courseScenarioVersion}}}
+  const starts=await Promise.all([saveCoachDraft(config,a,input,{headers}),saveCoachDraft(config,a,input,{headers})])
+  assert.deepEqual(starts.map(result=>[result.id,result.revision]),[[paid.protocolId,1],[paid.protocolId,1]])
+  const state=await readBusinessCourseLesson(config,a,orderIds[1],3,false)
+  assert.equal(state.draft.id,paid.protocolId)
+  assert.equal((await readBusinessCourseLesson(config,a,orderIds[0],3,false)).draft,null)
+  const other=businessLessonBinding(rows[0],A,3),different={...input,value:{...input.value,protocol:{...input.value.protocol,id:other.protocolId}}}
+  await assert.rejects(saveCoachDraft(config,a,different,{headers}),error=>error.code==='COACH_RECOVERY_REQUIRED')
+  await assert.rejects(saveCoachDraft(config,b,input,{headers}),error=>error.code==='BUSINESS_COURSE_PURCHASE_UNAVAILABLE')
   const saved=await saveMyCoachProtocol(config,a,{consent:true,protocol})
   assert.equal(saved.saved,true)
   const again=await saveMyCoachProtocol(config,a,{consent:true,protocol})
@@ -53,7 +73,7 @@ test('verified Business orders isolate encrypted archive and independent course 
   assert.equal(report.protocol.turns[0].content,marker)
   assert.equal((await readBusinessCourseLesson(config,a,orderIds[1],1,true)).protocol,null)
   const enrollment=await listStartedBusinessCourseRuns(config,a)
-  assert.deepEqual(enrollment.courses.map(c=>[c.id,c.kind,c.done,c.total,c.day,c.percent]),[[orderIds[0],'business-coaching',1,8,2,12]])
+  assert.deepEqual(enrollment.courses.map(c=>[c.id,c.kind,c.done,c.total,c.day,c.percent]),[[orderIds[1],'business-coaching',0,8,3,0],[orderIds[0],'business-coaching',1,8,2,12]])
   assert.deepEqual((await listStartedBusinessCourseRuns(config,b)).courses,[])
   assert.ok(!JSON.stringify(enrollment).includes(marker))
   assert.ok(!JSON.stringify(enrollment).includes(rows[0].cart_hash))
@@ -64,7 +84,7 @@ test('verified Business orders isolate encrypted archive and independent course 
   await deleteMyCoachProtocol(config,a,{confirmed:true,id:erased.id})
   const erasedState=await readBusinessCourseLesson(config,a,orderIds[0],8,false)
   assert.equal(erasedState.completed,true)
-  const visible=(await listStartedBusinessCourseRuns(config,a)).courses[0]
+  const visible=(await listStartedBusinessCourseRuns(config,a)).courses.find(course=>course.id===orderIds[0])
   assert.equal(visible.lessons[7].state,'closed')
   assert.equal(visible.done,1)
   await assert.rejects(saveMyCoachProtocol(config,a,{consent:true,protocol:erased}))
@@ -73,7 +93,7 @@ test('verified Business orders isolate encrypted archive and independent course 
   await assert.rejects(saveMyCoachProtocol(config,a,{consent:true,protocol:{...protocol,courseScenarioVersion:'invalid'}}))
   await db.query("update app_private.course_purchase_orders set status='refunded' where id=$1",[orderIds[0]])
   await assert.rejects(readBusinessCourseLesson(config,a,orderIds[0],1,true))
-  assert.deepEqual((await listStartedBusinessCourseRuns(config,a)).courses,[])
+  assert.deepEqual((await listStartedBusinessCourseRuns(config,a)).courses.map(course=>course.id),[orderIds[1]])
   await db.query("update app_private.course_purchase_orders set status='paid' where id=$1",[orderIds[0]])
  } finally { await db.end() }
 })

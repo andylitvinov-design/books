@@ -8,13 +8,13 @@ import {coachSessionDirective} from '../lib/coaching/coach-session-director.mjs'
 import {resolveCoachDialogueCourseContract} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import {createClarityRun,clarityRunSummary} from '../lib/coaching/clarity-course-runs.mjs'
 import {claritySessionProtocol} from '../lib/coaching/clarity-course-protocol.mjs'
-import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 
 const account = '12345678-1234-4234-8234-123456789012'
 const runId = '12345678-1234-4234-8234-123456789010'
 const protocolIds = [1,2,3].map(day=>'12345678-1234-4234-8234-12345678900'+day)
-const sessionLabel = {en:/^Start session/i, ru:/^Начать сессию/i, es:/^Iniciar sesión/i}
-const acquaintanceLabel = {en:'Get to know me', ru:'Знакомство', es:'Conóceme'}
+const sessionLabel = {en:/^Start coaching session/i, ru:/^Начать коучинг-сессию/i, es:/^Iniciar sesión de coaching/i}
+const acquaintanceLabel = {en:'Let’s chat', ru:'Поболтать', es:'Charlar'}
+const relaxLabel = {en:'Relax', ru:'Релакс', es:'Relajarse'}
 
 function greetingWav() {
   const rate = 8000
@@ -163,8 +163,11 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     if (routeLocale!==locale) await language.selectOption(locale)
     const slot = gate.locator('[data-coach-greeting-cta-slot]')
     const primary = slot.getByRole('button',{name:sessionLabel[locale]})
-    const meet = slot.getByRole('button',{name:acquaintanceLabel[locale],exact:true})
+    const meet = slot.locator('[data-coach-greeting-acquaintance]')
+    const relax = slot.locator('[data-coach-greeting-relax]')
     assert.equal(await meet.count(),0)
+    assert.equal(await relax.count(),0)
+    assert.equal(await slot.locator('[data-coach-greeting-live-start]').count(),0,'All three actions must wait for portrait Play')
     assert.equal(await primary.count(),0,'The visible Clarity greeting must wait for Play')
     assert.equal(await slot.locator('#hh-greeting-acquaintance-consent').count(),0)
     const recording = page.waitForRequest(request=>new URL(request.url()).pathname.startsWith('/api/coaching/intro/'))
@@ -176,7 +179,40 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     releaseRecording()
     assert.equal(await primary.count(),1)
     assert.equal(await meet.count(),1)
+    assert.equal(await relax.count(),1)
     assert.ok(await meet.isVisible())
+    assert.ok(await relax.isVisible())
+    assert.equal(await meet.locator('strong').innerText(),acquaintanceLabel[locale])
+    assert.equal(await relax.locator('strong').innerText(),relaxLabel[locale])
+    assert.equal(await meet.getAttribute('data-coach-greeting-action-seconds'),'180')
+    assert.equal(await relax.getAttribute('data-coach-greeting-action-seconds'),'180')
+    assert.equal(await relax.getAttribute('data-coach-greeting-action-session'),'anti_stress_mini')
+    assert.equal(await relax.getAttribute('data-coach-greeting-action-version'),'hh-anti-stress-mini-v1')
+    assert.equal(await relax.getAttribute('data-coach-greeting-action-mode'),'therapy')
+    if(!explicit&&routeLocale===locale){
+      for(const width of [320,390,430]){
+        await page.setViewportSize({width,height:844})
+        const [chatBox,relaxBox,mainBox]=await Promise.all([meet.boundingBox(),relax.boundingBox(),primary.boundingBox()])
+        assert.ok(chatBox&&relaxBox&&mainBox)
+        assert.ok(Math.abs(chatBox.width-relaxBox.width)<=1,'Compact controls must be equal width')
+        assert.ok(Math.abs(chatBox.y-relaxBox.y)<=1,'Compact controls must share the top row')
+        for(const box of [chatBox,relaxBox])assert.ok(box.height>=50&&box.height<=56,'Compact controls retain approved height')
+        const gap=relaxBox.x-chatBox.x-chatBox.width
+        assert.ok(gap>=7.5&&gap<=12.5,'Compact controls retain the approved gap')
+        assert.ok(Math.abs(mainBox.x-chatBox.x)<=1)
+        assert.ok(Math.abs(mainBox.x+mainBox.width-relaxBox.x-relaxBox.width)<=1,'Main action spans both controls')
+        assert.ok(mainBox.y>=Math.max(chatBox.y+chatBox.height,relaxBox.y+relaxBox.height)+7.5)
+        assert.ok(mainBox.x>=0&&mainBox.x+mainBox.width<=width+1,'Actions remain within the mobile viewport')
+      }
+      await page.setViewportSize({width:390,height:844})
+    }
+    const beforeMini=page.url()
+    await relax.click()
+    await slot.locator('[data-coach-greeting-mini-unavailable="true"]').waitFor()
+    assert.equal(await gate.locator('[data-anti-stress-mini-preview]').getAttribute('open'),'')
+    assert.equal(page.url(),beforeMini,'Unavailable Mini must not navigate into a full course or generic chat')
+    assert.equal(await slot.locator('[data-coach-greeting-live-start]').getAttribute('data-coach-greeting-session-id'),'clarity_day_1')
+    assert.deepEqual(starts,[])
     assert.deepEqual(voice,[])
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     const expectSessionAudio=!explicit && (locale!=='en' || routeLocale!==locale)
@@ -294,10 +330,14 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await page.reload({waitUntil:'domcontentloaded'})
       await gate.locator('[data-coach-greeting-play]:enabled').waitFor()
       assert.equal(await meet.count(),0)
+      assert.equal(await relax.count(),0)
+      assert.equal(await slot.locator('[data-coach-greeting-live-start]').count(),0)
       assert.equal(await page.locator('[data-coach-session-kind="acquaintance"]').count(),0)
       await gate.locator('[data-coach-greeting-play]').click()
       await primary.waitFor()
-      assert.ok((await primary.innerText()).includes(coachCourseTitle('clarity',locale)))
+      assert.equal(await primary.getAttribute('data-coach-greeting-session-id'),'clarity_day_1')
+      assert.match(await primary.getAttribute('aria-label'),sessionLabel[locale])
+      assert.equal(await relax.count(),1)
       assert.equal(await meet.count(),1)
       assert.deepEqual(starts,[])
     }
@@ -315,6 +355,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await gate.locator('[data-coach-greeting-play]').click()
       await gate.locator('#hh-greeting-course-voice').waitFor()
       assert.equal(await primary.getAttribute('aria-describedby'),'hh-greeting-course-voice')
+      assert.match(await gate.locator('#hh-greeting-course-voice').innerText(),/Google Free may use inputs/)
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await primary.click()
       await page.waitForFunction(()=>window.__hhCaptureAttempts===1)

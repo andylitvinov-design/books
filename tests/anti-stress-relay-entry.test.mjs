@@ -5,7 +5,14 @@ import {createAntiStressRun,advanceAntiStressRun} from '../lib/coaching/anti-str
 import {normalizeAntiStressRelayEntry,resolveAntiStressRelaySelection,attachAntiStressRelayEntry,resolveAntiStressFreeAccess} from '../lib/coaching/anti-stress-relay-entry.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const owner=id(100),sessionId='anti_stress_ground',body={personaId:'mira',locale:'en',courseSessionId:sessionId,consent:true,voiceConsent:true,trainingUseConsent:false},base=1795100000000
-const wire=(overrides={})=>JSON.stringify({type:'hh_anti_stress_enter',accountId:owner,runId:null,sessionId,body,...overrides})
+const recoveryFixture=(runId=null)=>({request:{runId,candidateRunId:runId??id(20),protocolIds:runId?[id(2),id(3),id(4)]:[id(21),id(22),id(23)],
+ sessionId,personaId:'mira',locale:'en',templateVersion:'test',storageConsent:false},snapshot:[0,0,null,null,null,'not_started',0],mode:'start',proof:'test-proof'})
+const wire=(overrides={})=>JSON.stringify({type:'hh_anti_stress_enter',accountId:owner,runId:null,sessionId,body,recovery:recoveryFixture(overrides.runId??null),...overrides})
+// The socket unit fixture injects the server authorization boundary. Actual
+// HMAC, login, consent, replay and stale-state rejection are tested separately.
+const authorizeRecovery=async entry=>({runId:entry.recovery.request.candidateRunId,
+ protocolIds:entry.recovery.request.protocolIds,existingRun:entry.runId?fixture().run:null,
+ verifyLocked:async()=>{},applyLocked:async(_db,run)=>run})
 const entitlement=({owner,runId,existingRun})=>({accountId:owner,courseRunId:runId,programId:'anti-stress-three-session',verified:true,access:existingRun?.access||'free'})
 function fixture(){
  let run=createAntiStressRun({id:id(1),protocolIds:[id(2),id(3),id(4)],createdAt:base,access:'free'})
@@ -50,7 +57,7 @@ test('the approved free offer starts only on day one and cannot convert an exist
 class Socket extends EventEmitter{constructor(){super();this.readyState=1;this.messages=[]}send(raw){this.messages.push(JSON.parse(raw))}close(){if(this.readyState===3)return;this.readyState=3;this.emit('close')}input(raw){this.emit('message',raw)}}
 test('entry attaches synchronously and does not mint while entitlement is pending or rejected',async()=>{
  const {run}=fixture();let release;const blocked=new Promise(r=>release=r),socket=new Socket();let opens=0,n=40
- const args={owner,readRun:async()=>run,uuid:()=>id(++n),resolveEntitlement:async v=>{await blocked;return entitlement(v)},prepareBody:async b=>({body:b,session:null}),open:async()=>{opens++;return {close:async()=>{}}},schedule:()=>1,cancel:()=>{}}
+ const args={owner,authorizeRecovery,readRun:async()=>run,uuid:()=>id(++n),resolveEntitlement:async v=>{await blocked;return entitlement(v)},prepareBody:async b=>({body:b,session:null}),open:async()=>{opens++;return {close:async()=>{}}},schedule:()=>1,cancel:()=>{}}
  const h=attachAntiStressRelayEntry(socket,args);socket.input(wire({runId:run.id}));socket.input(wire());release();await h.settled()
  assert.equal(opens,0);assert.equal(socket.readyState,3);assert.equal(socket.messages[0].type,'hh_anti_stress_unavailable')
  const s=new Socket(),g=attachAntiStressRelayEntry(s,{...args,resolveEntitlement:entitlement});s.input(wire({runId:run.id}));await g.settled()
@@ -159,7 +166,7 @@ test('Therapy initialization timeout rejects stalled authorization and disposes 
  let release,entered
  const wait=new Promise(r=>release=r),enteredOpen=new Promise(r=>entered=r)
  const s=new Socket();let timer,closes=0,n=50
- const h=attachAntiStressRelayEntry(s,{owner,readRun:async()=>fixture().run,uuid:()=>id(++n),resolveEntitlement:entitlement,prepareBody:async b=>({body:b,session:null}),open:async()=>{entered();await wait;return {close:async()=>{closes++}}},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
+ const h=attachAntiStressRelayEntry(s,{owner,authorizeRecovery,readRun:async()=>fixture().run,uuid:()=>id(++n),resolveEntitlement:entitlement,prepareBody:async b=>({body:b,session:null}),open:async()=>{entered();await wait;return {close:async()=>{closes++}}},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
  s.input(wire());await enteredOpen;timer();release();await h.settled()
  assert.equal(s.readyState,3);assert.equal(closes,1);assert.equal(s.messages.at(-1).type,'hh_anti_stress_unavailable')
 })
@@ -269,4 +276,18 @@ test('private Therapy enters without a Clarity proof and Clarity requires its ex
  assert.equal(requests,0)
  assert.deepEqual(await courseRelayRecoveryFields({...args,therapyMode:false},fetcher),{recoveryProof:'s00-proof',dialogueRelease:'fixed'})
  await assert.rejects(courseRelayRecoveryFields({...args,selection:{...args.selection,protocolId:id(9)}},fetcher),/UNAVAILABLE/)
+})
+
+test('missing or rejected S00 closes the private entry before method, entitlement or provider work',async()=>{
+ const socket=new Socket(),calls=[]
+ const options={owner,readRun:async()=>{calls.push('read');return fixture().run},uuid:()=>id(99),
+  resolveEntitlement:async()=>{calls.push('entitlement');return null},
+  prepareBody:async()=>{calls.push('prepare');return {}},open:async()=>{calls.push('provider');return {}},
+  schedule:()=>1,cancel:()=>{}}
+ assert.throws(()=>attachAntiStressRelayEntry(socket,options),/INVALID/)
+ const controller=attachAntiStressRelayEntry(socket,{...options,authorizeRecovery:async()=>{calls.push('s00');throw Error('COACH_RECOVERY_REQUIRED')}})
+ socket.input(wire());await controller.settled()
+ assert.deepEqual(calls,['s00'])
+ assert.equal(socket.readyState,3)
+ assert.equal(socket.messages[0].type,'hh_anti_stress_unavailable')
 })

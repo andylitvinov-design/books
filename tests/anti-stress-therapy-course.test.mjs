@@ -4,7 +4,7 @@ import {COACH_PROGRAM_TYPES,coachProgramSettings,coachProgramModeInstruction,ANT
 import {ANTI_STRESS_COURSE,antiStressScenario,antiStressTimeGuidance,antiStressLiveInstruction,antiStressProtocolRows,antiStressResult,antiStressDirective,antiStressCourseResult} from '../lib/coaching/anti-stress-course.mjs'
 test('program mode is server catalog-owned and old programs retain coaching',()=>{
  assert.deepEqual(COACH_PROGRAM_TYPES,['coaching','therapy'])
- for(const id of [null,'clarity','clarity-three-day','goal','business'])assert.equal(coachProgramSettings(id).type,'coaching')
+ for(const id of [null,'clarity','clarity-three-day','goal','business','business_daybook'])assert.equal(coachProgramSettings(id).type,'coaching')
  assert.equal(coachProgramSettings(ANTI_STRESS_PROGRAM_ID).type,'therapy')
  assert.throws(()=>coachProgramSettings('therapy'))
  assert.match(coachProgramModeInstruction(ANTI_STRESS_PROGRAM_ID),/Safety, consent and client pace override/)

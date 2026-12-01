@@ -1,9 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {findAcquaintanceGreeting} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
 import {readFile} from 'node:fs/promises'
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8')
+test('the normal acquaintance Play selects recorded audio for this coach and locale without generating on a miss',async()=>{
+ for(const [locale,coach,version] of [['ru','merlin',8],['en','mira',4],['es','harry',null]]){
+  const attempts=[]
+  const selected=await findAcquaintanceGreeting(coach,locale,new AbortController().signal,async(url,options)=>{
+   assert.equal(options.method,'HEAD')
+   const path='/api/coaching/intro/'+locale+'/'+coach
+   assert.ok(url.startsWith(path+'?v=')&&url.endsWith('&archive=1'))
+   attempts.push(url)
+   const found=url===path+'?v='+version+'&archive=1'
+   return new Response(null,{status:found?200:404,headers:found?{'Content-Type':'audio/mpeg'}:{}})
+  })
+  assert.equal(selected,version?'/api/coaching/intro/'+locale+'/'+coach+'?v='+version:null)
+  assert.equal(attempts.length,version===8?1:2)
+ }
+ const controller=new AbortController()
+ controller.abort()
+ assert.equal(await findAcquaintanceGreeting('mira','en',controller.signal,()=>assert.fail('cancelled account lookup')),null)
+ const dialogue=await read('components/my-coach-live-dialogue.jsx')
+ assert.match(dialogue,/<AcquaintanceQuestionVoice\b/)
+ assert.match(dialogue,/nextQuestion\?\.\(result\.encounter\)/)
+})
+
 test('native acquaintance admission is dispatched by the standard session API before ordinary method authorization',async()=>{
  const route=await read('app/api/app/[...path]/route.js')
  const start=route.slice(route.indexOf("if(joined==='my-coach/session')"),route.indexOf("if (joined === 'my-coach/stream')"))
@@ -40,9 +63,17 @@ test('portrait exposes separate acquaintance and course actions after Play and p
 test('legacy acquaintance APIs cannot offer authored audio or a free-token substitute',async()=>{
  const route=await read('app/api/app/[...path]/route.js')
  const relay=await read('lib/app/my-coach-acquaintance-live.js')
- const start=route.slice(route.indexOf("if (joined === 'my-coach/live-token')"),route.indexOf("if (joined === 'my-coach/live-checkpoint')"))
+ const begin=route.indexOf("if (joined === 'my-coach/live-token')")
+ const end=route.indexOf("if (joined === 'my-coach/live-checkpoint')",begin)
+ assert.ok(begin>=0&&end>begin)
+ const start=route.slice(begin,end)
  assert.match(start,/liveBody\?\.purpose==='acquaintance'[\s\S]*?MY_COACH_ACQUAINTANCE_RELAY_REQUIRED/)
  assert.doesNotMatch(route,/openMyCoachAcquaintanceVoice|authoredAcquaintanceOpening/)
+ const editorial=route.slice(route.indexOf("if(body?.action==='speak-question')"),route.indexOf("if(body?.action==='text-turn')"))
+ assert.match(editorial,/speakMyCoachAcquaintanceQuestion\(config,actor,body/)
+ assert.match(editorial,/country:acquaintanceCountry\(request\)/)
+ assert.match(editorial,/signal:request.signal,getAccessToken:googleFreeProjectReaderForRequest\(request\)/)
+ assert.match(editorial,/reserveModelCall:\(\)=>acquaintanceModelLimits\(config,actor\)/)
  assert.match(route,/\['start','turn','voice_open'\]\.includes\(body\?\.action\).*MY_COACH_ACQUAINTANCE_RELAY_REQUIRED/)
  assert.match(relay,/my-coach-acquaintance-gemini-live-global-day/)
  assert.match(relay,/my-coach-acquaintance-gemini-live-actor-day/)

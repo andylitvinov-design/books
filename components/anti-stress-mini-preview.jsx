@@ -25,10 +25,10 @@ function timeLabel(seconds) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-export default function AntiStressMiniPreview({locale}) {
+export default function AntiStressMiniPreview({locale,previewRef}) {
   const t = copy[locale] ?? copy.en
   const scenario = antiStressMiniScenario(locale)
-  return <details className={styles.miniPreview} data-anti-stress-mini-preview>
+  return <details ref={previewRef} id={previewRef?'coach-anti-stress-mini-preview':undefined} className={styles.miniPreview} data-anti-stress-mini-preview>
     <summary>
       <span className={covers.art} data-art="anti-stress" aria-hidden="true"/>
       <span className={styles.miniCopy}>

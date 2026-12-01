@@ -41,7 +41,7 @@ async function session(actor,locale,lesson){
  switches++
  await expect(page.locator('[data-coach-greeting-play]')).toBeEnabled({timeout:30000})
  await page.locator('[data-coach-greeting-play]').click()
- const action=page.locator('[data-coach-greeting-cta-slot] button').nth(1)
+ const action=page.locator('[data-coach-greeting-cta-slot] [data-coach-greeting-live-start]')
  await expect(action).toBeVisible({timeout:30000})
  await expect(action).toBeEnabled({timeout:30000})
  await action.click()

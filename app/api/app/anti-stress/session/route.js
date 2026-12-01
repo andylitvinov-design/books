@@ -4,7 +4,7 @@ import {createRequestAuth} from '@/lib/app/session'
 import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,safeError,readBody} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
-import {readAntiStressEntryTemplate,readAntiStressSession,antiStressStorageEnabled,listAntiStressRuns,readAntiStressRunSummary,editOwnedAntiStressMeditation,recoverExpiredAntiStressRun,reviewOwnedAntiStressBatch,finalizeOwnedAntiStressProtocol} from '@/lib/app/anti-stress-runs'
+import {readAntiStressEntryTemplate,readAntiStressSession,antiStressStorageEnabled,antiStressLiveEnabled,prepareOwnedAntiStressRecovery,confirmOwnedAntiStressRecovery,listAntiStressRuns,readAntiStressRunSummary,editOwnedAntiStressMeditation,recoverExpiredAntiStressRun,reviewOwnedAntiStressBatch,finalizeOwnedAntiStressProtocol} from '@/lib/app/anti-stress-runs'
 import {readOwnedCrossModeMemory} from '@/lib/app/anti-stress-private-memory'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -24,7 +24,7 @@ export async function GET(request){
   if(url.searchParams.get('view')==='template'){
    if(url.searchParams.size!==1)throw new AppError('ANTI_STRESS_INVALID',400)
    const template=await readAntiStressEntryTemplate(config,actor)
-   return auth.apply(NextResponse.json({template},{headers:PRIVATE_HEADERS}))
+   return auth.apply(NextResponse.json({template,liveAvailable:antiStressLiveEnabled()},{headers:PRIVATE_HEADERS}))
   }
   if(url.searchParams.get('view')==='continuity'){
    if([...url.searchParams.keys()].some(k=>!['view','exclude','locale'].includes(k)||url.searchParams.getAll(k).length!==1))throw new AppError('ANTI_STRESS_INVALID',400)
@@ -43,7 +43,7 @@ export async function GET(request){
   const view=url.searchParams.get('view')||'result'
   if(!['result','protocol','log'].includes(view))throw new AppError('ANTI_STRESS_INVALID',400)
   const session=await readAntiStressSession(config,actor,url.searchParams.get('runId'),url.searchParams.get('sessionId'),locale,view)
-  return auth.apply(NextResponse.json(session,{headers:PRIVATE_HEADERS}))
+  return auth.apply(NextResponse.json({...session,liveAvailable:antiStressLiveEnabled()},{headers:PRIVATE_HEADERS}))
  }catch(error){
   const safe=safeError(error),response=NextResponse.json({error:safe.code},{status:safe.status,headers:PRIVATE_HEADERS})
   return auth?auth.apply(response):response
@@ -60,6 +60,13 @@ export async function PATCH(request){
   if(!antiStressStorageEnabled())throw new AppError('ANTI_STRESS_UNAVAILABLE',503)
   await consumeRate(config,{op:'anti-stress-session-owner-action',actor:actor.id},20,3600)
   const body=await readBody(request,65536)
+  if(body.type==='prepare_recovery'||body.type==='confirm_recovery'){
+   const {type,...input}=body
+   try{
+    const recovery=type==='prepare_recovery'?await prepareOwnedAntiStressRecovery(config,actor,input):await confirmOwnedAntiStressRecovery(config,actor,input)
+    return auth.apply(NextResponse.json({recovery},{headers:PRIVATE_HEADERS}))
+   }catch(error){if(error?.message==='COACH_RECOVERY_REQUIRED')throw new AppError('COACH_RECOVERY_REQUIRED',409);throw error}
+  }
   const ids=typeof body.runId==='string'&&typeof body.protocolId==='string'
   if(body.type==='finalize_protocol'){
    if(!ids||Object.keys(body).some(k=>!['type','runId','sessionId','protocolId','eventId','expectedRevision'].includes(k))||

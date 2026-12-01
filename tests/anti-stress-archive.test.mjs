@@ -21,7 +21,7 @@ test('private therapy archive is wired to owner-scoped no-store reads, with scop
  assert.match(store,/where account_id=\$1 and course_run_id=\$2 and session_number=\$3/)
  assert.match(store,/const field=view==='log'\?'log_ciphertext':view==='protocol'\?'ledger_ciphertext,log_ciphertext':'ledger_ciphertext,meditation_revision,meditation_ciphertext'/)
  assert.match(store,/if\(view==='log'\)\{[\s\S]*?return \{\.\.\.base,log\}/)
- assert.match(store,/if\(view==='protocol'\)\{[\s\S]*return \{\.\.\.base,protocol:\{binding,template,rows:report.rows,pendingReview,finalization:report.finalization\}\}/)
+ assert.match(store,/if\(view==='protocol'\)\{[\s\S]*return \{\.\.\.base,protocol:\{binding,template,rows:currentReport.rows,pendingReview,finalization:report.finalization\}\}/)
  assert.match(store,/TRUSTED_ANTI_STRESS_ADAPTER_READY=false/)
  assert.match(ui,/view=catalog/)
  assert.match(ui,/activeOwner\.current!==accountId/)

@@ -1393,3 +1393,6 @@ test('coach biography remains on greeting and cannot return in an accepted sessi
   assert.match(ui,/data-coach-prestart-profile=\{showCoachProfile\?'true':'false'\}/)
   assert.match(ui,/if\(!showCoachProfile\)\{coachProfileOpenRef\.current=false;setCoachProfileOpen\(false\)\}/)
 })
+import './coach-express-intro.test.mjs'
+
+import './coach-express-relay.test.mjs'
