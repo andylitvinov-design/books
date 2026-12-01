@@ -25,6 +25,8 @@ import {ClarityStartLink} from './app/clarity-program'
 import styles from './my-coach-greeting-gate.module.css'
 import {ReikiJoinDialog} from './reiki-join-dialog'
 import {useGooglePageAction} from './use-google-page-action'
+import {CoachExpressButton} from './my-coach-express-intro'
+import {expressCopy} from '@/lib/coaching/coach-express-intro.mjs'
 
 // A tap before React attaches the media handlers cannot unlock audio on iOS.
 const subscribeToHydration = () => () => {}
@@ -124,7 +126,7 @@ function CourseProgress({progress,lang}){
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,clarityLiveReady=false}){
+export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,onExpressStart,expressAvailable=false,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,clarityLiveReady=false}){
  const lang=words[locale]?locale:'en',t=words[lang]
  const playerReady=useSyncExternalStore(subscribeToHydration,playerIsReadyInBrowser,playerIsPendingOnServer)
  const router=useRouter(),query=useSearchParams()
@@ -189,9 +191,30 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    mainEntry?.kind==='route'?({en:'Open session',ru:'Открыть сессию',es:'Abrir sesión'})[lang]:startLabel
  const primaryLabel=freshIntroduction?introductoryLabel:
    purchasedLesson?coachCourseLocal(purchasedLesson.title,lang):goalTopic?coachCourseLocal(goalTopic.title,lang):selectedTopic&&clarityCourseDay(selectedTopic)?CLARITY_COURSE_GROUP.sessions[clarityCourseDay(selectedTopic)-1].title[lang]:sessionCourse.title
+ const publicExpressCoach=PUBLIC_COACH_RAIL_IDS.includes(personaId)
+ const expressActionId='express_intro-'+personaId
+ const [expressNotice,setExpressNotice]=useState('')
  const gateError=({en:'Could not continue. Please try again.',ru:'Не удалось продолжить. Попробуйте ещё раз.',es:'No pudimos continuar. Inténtalo de nuevo.'})[lang]
  const gate=useGooglePageAction({locale:pageLocale,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:async action=>{
    if(action.locale&&words[action.locale])onRestoreLocale?.(action.locale)
+   if(action.id===expressActionId){
+     if(!publicExpressCoach||chosen.current||switching.current)return
+     const selectedLang=words[action.locale]?action.locale:lang
+     if(!expressAvailable||typeof onExpressStart!=='function'){
+       setExpressNotice(expressCopy(selectedLang).unavailable)
+       return
+     }
+     chosen.current=true
+     try{
+       audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
+       setAudioActive(false);setPhase('preview');topicDialog.current?.close()
+       // Authorization resumes only the requested introduction. The host still
+       // has to obtain explicit consent and a dedicated server entitlement.
+       const result=await onExpressStart({personaId,locale:selectedLang,mode:'express_intro'})
+       if(result===false||result==='used'){chosen.current=false;setExpressNotice(result==='used'?({en:'You have already used your free chat with this coach. Choose another coach or start a full course.',ru:'Вы уже использовали бесплатный чат с этим коучем. Выберите другого коуча или начните курс.',es:'Ya usaste tu chat gratuito con este coach. Elige otro coach o empieza un curso.'})[lang]:gateError)}
+     }catch(error){chosen.current=false;throw error}
+     return
+   }
    if(action.id===COACH_ACQUAINTANCE_ID){
      const {account}=await appFetch('bootstrap?view=portrait')
      setAcquaintanceRequest({owner:account.id,personaId})
@@ -216,7 +239,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  useEffect(()=>()=>{audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null},[])
  useEffect(()=>{audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null;
    topicDialog.current?.close();setSheetOpen(false);chosen.current=false;switching.current=false;touchOrigin.current=null;setExpandedGroup(null);
-   setGreetingStarted(false);setPhase('preview');setError('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false)},[personaId,lang])
+   setGreetingStarted(false);setPhase('preview');setError('');setExpressNotice('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false)},[personaId,lang])
  useEffect(()=>{
    const pending=pendingAcquaintanceNavigation
    if(!pending||courseRunId||clarityDay||goalTopic||businessRunId)return
@@ -357,6 +380,13 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
     if(launchIntent.kind!=='session')return
     chooseSession(selectedTopic,{startVoice},mainEntry)
   }
+ function chooseExpress(){
+   if(!publicExpressCoach||entryPending||gate.busy||chosen.current||switching.current)return
+   setExpressNotice('');topicDialog.current?.close()
+   audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
+   setAudioActive(false);setPhase('preview')
+   void gate.begin({id:expressActionId,locale:lang})
+ }
   function showTopics(){
    setSheetOpen(false);setExpandedGroup(null)
    requestAnimationFrame(()=>{if(topicDialog.current&&!topicDialog.current.open)topicDialog.current.showModal()})
@@ -393,6 +423,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
          <span className={styles.videoLabel}><GraduationCap size={19} aria-hidden="true"/>{ui.video}</span>
+         {publicExpressCoach&&<CoachExpressButton locale={lang} busy={gate.busy||entryPending} onStart={chooseExpress}/>}
        </div>
        <div className={styles.portraitSpace} data-coach-greeting-swipe={canSwitch?'true':undefined}
          onTouchStart={beginSwipe} onTouchEnd={endSwipe}
@@ -492,6 +523,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        </>:<p className={styles.planNotice}>{({en:'Listen to the coach’s greeting before starting a session.',ru:'Прослушайте приветствие коуча, чтобы начать сессию.',es:'Escucha la bienvenida antes de iniciar una sesión.'})[lang]}</p>}
      </div>
    </dialog>
+   {expressNotice&&<p role="status" className={styles.mediaError}>{expressNotice}</p>}
    {gate.error&&!gate.open&&<p role="alert" className={styles.mediaError}>{gateError}</p>}
    {gate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={gate.busy} error={gate.error?gateError:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>}
    <div className={styles.profileBelow} ref={profileBelow} tabIndex={-1}>

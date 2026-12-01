@@ -62,7 +62,10 @@ test('portrait exposes separate acquaintance and course actions after Play and p
 test('legacy acquaintance APIs cannot offer authored audio or a free-token substitute',async()=>{
  const route=await read('app/api/app/[...path]/route.js')
  const relay=await read('lib/app/my-coach-acquaintance-live.js')
- const start=route.slice(route.indexOf("if (joined === 'my-coach/live-token')"),route.indexOf("if (joined === 'my-coach/live-checkpoint')"))
+ const begin=route.indexOf("if (joined === 'my-coach/live-token')")
+ const end=route.indexOf("if (joined === 'my-coach/live-checkpoint')",begin)
+ assert.ok(begin>=0&&end>begin)
+ const start=route.slice(begin,end)
  assert.match(start,/liveBody\?\.purpose==='acquaintance'[\s\S]*?MY_COACH_ACQUAINTANCE_RELAY_REQUIRED/)
  assert.doesNotMatch(route,/openMyCoachAcquaintanceVoice|authoredAcquaintanceOpening/)
  const editorial=route.slice(route.indexOf("if(body?.action==='speak-question')"),route.indexOf("if(body?.action==='text-turn')"))
