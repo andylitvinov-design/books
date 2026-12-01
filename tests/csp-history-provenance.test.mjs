@@ -244,6 +244,24 @@ test('normal parser-time documents and hash-only navigation never reload spuriou
   assert.equal(typeof fresh.listeners.popstate, 'function');
 });
 
+test('native fragment entry and Back stay in the loading document, while query changes still replace it', () => {
+  const path = '/ru/shamanica';
+  const f = parserHistoryFixture(path, path);
+  const pop = () => f.listeners.popstate({ stopImmediatePropagation() { f.calls.push('block-router'); } });
+  for (const fragment of ['#taoist-advice', '#homeopath-advice', '#homeopath-advice', '']) {
+    f.navigate(path + fragment);
+    pop();
+  }
+  assert.deepEqual(f.calls, []);
+  assert.equal(f.window.__hhOptionalReadsDeparting, false);
+  assert.equal(f.window.__cspPreHydration.destination, null);
+  const other = path + '?view=other#shamanic-artifacts';
+  f.navigate(other);
+  pop();
+  pop();
+  assert.deepEqual(f.calls, ['block-router', 'stop', 'replace:https://example.test' + other, 'block-router']);
+});
+
 test('outgoing hydration cannot rewrite a foreign entry while its real URL is being replaced', () => {
   const diagnostics = 'https://example.test/en/services/free-situation-review';
   const support = 'https://example.test/en/services';
