@@ -52,6 +52,7 @@ import {addSpeechAmendment} from '@/lib/personal-coaching/speech-amendments.mjs'
 import {archivedSpeechSuggestion} from '@/lib/personal-coaching/speech-dictionary.mjs'
 import MyCoachStagedMemoryControls,{coachContextTopicOptions} from './my-coach-staged-memory-controls'
 import {coachExplicitRecall,privateCoachEntryText,privateCoachRecallText,coachReturningSalutation,coachReturningEntryRecall} from '@/lib/coaching/coach-private-recall.mjs'
+import AntiStressMemoryPanel from './app/anti-stress-memory-panel'
 import MyCoachSessionStateCard from './my-coach-session-state-card'
 import {startCoachingMp3Playback,unlockCoachingAudioContext,shouldUseCoachingWebAudio} from '@/lib/personal-coaching/streamed-mp3-playback.mjs'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute} from '@/lib/personal-coaching/coach-ios-audio-route.mjs'
@@ -69,7 +70,7 @@ import {markCoachGreetingConnected} from '@/lib/coaching/coach-greeting-visit.mj
 import MyCoachCourseJourney from './my-coach-course-journey'
 import {goalTopicById,goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {DEFAULT_COACH_COURSE_SESSION_ID,INTRODUCTORY_COACH_SESSION_ID,coachCourseFocusLabel} from '@/lib/coaching/coach-course-journey.mjs'
-import MyCoachCompactProfile,{MyCoachInlineProfile} from './my-coach-compact-profile'
+import MyCoachCompactProfile from './my-coach-compact-profile'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachReactionIntent,coachExplicitFarewell} from '@/lib/coaching/coach-reaction-director.mjs'
 import useCoachReactionActivity from './use-coach-reaction-activity'
@@ -816,9 +817,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // private encounter, editable transcript, protocol store or shared memory.
   const pilotView=freePilotPreview&&acquaintanceEntry?.accountId===freePilotPreview.accountId&&
     freePilotPreview.personaId===personaId&&freePilotPreview.locale===conversationLang&&!acquaintanceSnapshot?freePilotPreview:null
+  const displayedContract=pilotView?.protocol?.scenarioVersion?resolveSessionContract({entryKind:'acquaintance',locale:conversationLang,
+    scenarioVersion:pilotView.protocol.scenarioVersion,resume:true}):sessionContract
   const displayedAcquaintance=pilotView||acquaintanceSnapshot
   const displayedRemaining=pilotView?.remaining??acquaintanceRemaining
-  const acquaintanceProgress=acquaintanceEntry&&sessionContract.kind==='acquaintance'?acquaintanceDialogueProgress(sessionContract,displayedAcquaintance,conversationLang):null
+  const acquaintanceProgress=acquaintanceEntry&&displayedContract.kind==='acquaintance'?acquaintanceDialogueProgress(displayedContract,displayedAcquaintance,conversationLang):null
   const acquaintanceStageIndex=acquaintanceProgress?acquaintanceProgress.position.rows.findIndex(row=>row.active)+1:0
   const acquaintanceTextNotice=({
     en:'Your conversation is saved in your private account. Only details you confirm are added to your coaching profile.',
@@ -2683,6 +2686,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
 
   // Preserve the approved pre-session profile until voice or a client turn starts.
   const sessionHasStarted=sessionClockStarted||voiceState.phase!=='idle'||turns.length>0
+  // Explicit entry, not the provider's transient connection phase, owns profile visibility.
+  const showCoachProfile=!greetingAccepted&&!sessionHasStarted
+  useEffect(()=>{
+    if(!showCoachProfile){coachProfileOpenRef.current=false;setCoachProfileOpen(false)}
+  },[showCoachProfile])
   async function loadPrivateResume(cursor=null){
     const owner=protocolOwnerRef.current
     if(!owner||resumeBusy||protocolStartedRef.current)return
@@ -3007,25 +3015,18 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     const canResume=preview=>preview.modes.includes('continue')&&
       Number.isInteger(preview.remainingSeconds)&&preview.remainingSeconds>0
     const request=native?(async()=>{
-      let preview
-      if(!options.textOnly){
-        try{
-          preview=await prepareAcquaintanceRecovery(owner,false)
-        }catch(error){
-          if(!['MY_COACH_ACQUAINTANCE_VOICE_UNAVAILABLE','MY_COACH_ACQUAINTANCE_VOICE_REGION_UNAVAILABLE',
-            'MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'].includes(error.code))throw error
-        }
-      }
-      if(!preview||(options.requireContinue&&!canResume(preview)))preview=await prepareAcquaintanceRecovery(owner,true)
+      // The acquaintance CTA is a voice intent. A private text encounter is
+      // available only after an explicit text selection, never as a fallback.
+      const preview=await prepareAcquaintanceRecovery(owner,options.textOnly===true)
       if(options.requireContinue&&!canResume(preview))throw Error('RECOVERY_UNAVAILABLE')
       return preview
     })():directRecovery.current.prepare(scope)
     request.then(preview=>{
       if(freshRecoveryAttempt.current!==attempt||protocolOwnerRef.current!==owner||!draftMountedRef.current)return
       setFreshRecovery({...attempt,status:'ready',preview:preview??{kind:'unavailable'}})
-    }).catch(()=>{
+    }).catch(error=>{
       if(freshRecoveryAttempt.current===attempt&&protocolOwnerRef.current===owner&&draftMountedRef.current)
-        setFreshRecovery({...attempt,status:'error'})
+        setFreshRecovery({...attempt,status:'error',voiceError:native&&!options.textOnly?error?.code||'RECOVERY_UNAVAILABLE':null})
     }).finally(()=>{if(freshRecoveryAttempt.current===attempt)freshRecoveryAttempt.current=null})
     return false
   }
@@ -3196,17 +3197,17 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               if(!greetingAccepted)void approveEntryMemory(false)
             }}/>}
   </>
-  return <section ref={sessionRootRef} className={`${styles.root} ${callStyles.rootV6}`} lang={lang} data-coach-dock-v6 data-coach-dialogue-active={sessionHasStarted?'true':'false'} data-my-coach-live-dialogue={personaId} data-coach-session-kind={acquaintanceEntry?'acquaintance':undefined} data-my-coach-immersive-session data-session-visual-v2 data-session-visual-v3 data-session-visual-v4 data-session-visual-v5 data-coach-view-expanded={viewExpanded?'true':'false'} data-coach-session-started={sessionClockStarted?'true':'false'} data-coach-prestart-profile={sessionHasStarted?'false':'true'} data-coach-showcase={introComplete?'false':'true'}
+  return <section ref={sessionRootRef} className={`${styles.root} ${callStyles.rootV6}`} lang={lang} data-coach-dock-v6 data-coach-dialogue-active={sessionHasStarted?'true':'false'} data-my-coach-live-dialogue={personaId} data-coach-session-kind={acquaintanceEntry?'acquaintance':undefined} data-my-coach-immersive-session data-session-visual-v2 data-session-visual-v3 data-session-visual-v4 data-session-visual-v5 data-coach-view-expanded={viewExpanded?'true':'false'} data-coach-session-started={sessionClockStarted?'true':'false'} data-coach-prestart-profile={showCoachProfile?'true':'false'} data-coach-showcase={introComplete?'false':'true'}
     data-coach-greeting-stage={greetingAccepted?'session':'introduction'}>
     <header className={styles.sessionTopbar}>
       <Link className={styles.sessionBrand} href={'/'+lang} {...browseProps} onClick={keepCoachTab?pauseForNavigation:navigateBackToCoaches} aria-label="Holistic House">
         <span className={styles.sessionBrandMark} aria-hidden="true">✿</span><span>Holistic House</span>
       </Link>
       <div className={styles.sessionTopbarActions}>
-        <button type="button" className={styles.headerProfileControl} data-coach-profile-open
+        {showCoachProfile&&<button type="button" className={styles.headerProfileControl} data-coach-profile-open
           onClick={openCoachProfile} aria-label={lang==='ru'?'Профиль коуча':lang==='es'?'Perfil del coach':'Coach profile'} title={ui.profile}>
           <UserRound size={18} aria-hidden="true"/><span>{ui.profile}</span>
-        </button>
+        </button>}
         <label className={styles.languageControl}
           title={captions.languageLabel+' · '+conversationLang.toUpperCase()} data-coach-language-control>
           <Languages size={16} aria-hidden="true"/>
@@ -3257,12 +3258,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           <p>{freshRecovery.native?ACQUAINTANCE_COPY.title[conversationLang]:coachCourseFocusLabel(freshRecovery.id,conversationLang)}</p>
           {['loading','confirming'].includes(freshRecovery.status)&&<p role="status">{({ru:'Проверяем контекст сессии…',en:'Checking your session context…',es:'Comprobando el contexto de tu sesión…'})[lang]}</p>}
           {freshRecovery.status==='ready'&&freshRecovery.native&&<>
-            {!!freshRecovery.preview.topicCoverage?.length&&<p>{({ru:'Подтверждено',en:'Confirmed',es:'Confirmado'})[lang]} {freshRecovery.preview.topicCoverage.filter(row=>row.status==='confirmed').length}/{freshRecovery.preview.topicCoverage.length}</p>}
-            <CoachRecoveryActions key={freshRecovery.preview.proof} locale={conversationLang} muted={outputMuted}
-              salutation={recoverySalutation} previousCoachName={localCoachText(getCoachPersona(freshRecovery.preview.previousCoach)?.name,conversationLang)}
-              remainingSeconds={freshRecovery.preview.modes.includes('continue')&&freshRecovery.preview.remainingSeconds>0?freshRecovery.preview.remainingSeconds:null} previousMeetingAt={freshRecovery.preview.previousMeetingAt}
-              facts={freshRecovery.preview.facts?.map(fact=>fact.value)} pendingQuestion={freshRecovery.preview.pendingQuestion}
-              {...acquaintanceRecoveryChoices(freshRecovery.preview,conversationLang)} onChoose={id=>void confirmFreshSession(id)}/>
+            {!freshRecovery.preview.text&&<p>{({ru:'Живое голосовое знакомство с ',en:'Live voice introduction with ',es:'Presentación por voz en directo con '})[lang]}{name}. {ACQUAINTANCE_LIVE_NOTICE[lang]}</p>}
+            {acquaintanceRecoveryChoices(freshRecovery.preview,conversationLang).choices.map(({id,label})=>
+              <button key={id} type="button" onClick={()=>void confirmFreshSession(id)}>{label}</button>)}
             {freshRecovery.preview.text?<p>{acquaintanceTextNotice}</p>:
               <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
                 {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
@@ -3273,7 +3271,14 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             <button type="button" onClick={()=>void confirmFreshSession()}>{(['unavailable','disabled'].includes(freshRecovery.preview.kind)?
               {ru:'Начать без истории',en:'Start without history',es:'Comenzar sin historial'}:{ru:'Начать сессию',en:'Start session',es:'Comenzar sesión'})[lang]}</button>
           </>}
-          {freshRecovery.status==='error'&&<p role="alert">{({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]} <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,freshRecovery.options)}>{({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button></p>}
+          {freshRecovery.status==='error'&&<div role="alert">
+            <p>{freshRecovery.voiceError==='MY_COACH_ACQUAINTANCE_CONSENT_REQUIRED'?acquaintanceConsentRequired:
+              freshRecovery.voiceError?acquaintanceUnavailable:({ru:'Контекст изменился или недоступен.',en:'The context changed or is unavailable.',es:'El contexto cambió o no está disponible.'})[lang]}</p>
+            <button type="button" onClick={()=>offerFreshSession(freshRecovery.id,freshRecovery.options)}>{({ru:'Проверить снова',en:'Check again',es:'Volver a comprobar'})[lang]}</button>
+            {freshRecovery.native&&freshRecovery.voiceError&&<button type="button" onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
+              {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
+            </button>}
+          </div>}
           <button type="button" disabled={freshRecovery.status==='confirming'} onClick={closeFreshRecovery}>{({ru:'Закрыть',en:'Close',es:'Cerrar'})[lang]}</button>
         </section>}
         {draftRecovery?.owner===protocolOwnerRef.current&&<section ref={draftRecoveryRef} tabIndex={-1} data-coach-draft-s00>
@@ -3637,13 +3642,11 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           setSelectedCourseId(id)
           setSelectedGoal(coachCourseFocusLabel(id,conversationLang))
         }}/>}
-      {!acquaintanceEntry&&!sessionHasStarted&&<MyCoachInlineProfile personaId={personaId}
-        locale={conversationLang} methodId={visibleMethodId}/>}
       {courseUnavailable&&<p className={styles.error} role="alert">{unavailableCourseText}</p>}
       {sessionHasStarted&&courseReviewInvalid&&!courseUnavailable&&<p className={styles.error} role="status">{({ru:'Данные протокола не совпадают с этой сессией. Откройте сохранённую сессию снова.',en:'The protocol data does not match this session. Reopen the saved session.',es:'Los datos del protocolo no corresponden a esta sesión. Abre de nuevo la sesión guardada.'})[lang]}</p>}
       {(acquaintanceProgress||(greetingAccepted&&selectedCourseProtocol)||(sessionHasStarted&&!courseUnavailable))&&<details className={styles.sessionProgress} data-coach-progress-accordion
         lang={conversationLang} data-coach-contract-kind={sessionContract.kind} data-coach-course-session-id={sessionContract.courseSessionId}
-        data-coach-scenario-version={sessionContract.scenarioVersion} data-coach-dialogue-release={sessionContract.dialogueRelease}
+        data-coach-scenario-version={displayedContract.scenarioVersion} data-coach-dialogue-release={displayedContract.dialogueRelease}
         open={acquaintanceProgress?true:undefined}
         aria-label={ui.stageQuestion}
         data-coach-stage-index={acquaintanceProgress?acquaintanceStageIndex:visibleProgressStep}
@@ -3687,6 +3690,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         {!acquaintanceProgress&&coreMode==='course'&&<MyCoachCourseProgress courseSessionId={selectedCourseId} turns={turns} review={courseFieldReview} locale={conversationLang} position={approvedClarity?.core||detailPosition} groups={stagePosition.rows.filter(row=>row.coreChildren.length>0).map(row=>({...row,children:row.coreChildren}))} provisional={plannedCourse}/>}
         {!acquaintanceProgress&&profileV3&&<p data-coach-profile-v3-progress style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{coachSavedProfileV3Text(profileV3.protocol,conversationLang)}</p>}
       </details>}
+      {protocolOwnerReady&&process.env.NEXT_PUBLIC_HH_ANTI_STRESS_MEMORY_ENABLED==='true'&&<AntiStressMemoryPanel key={'shared-memory:'+protocolOwnerRef.current+':'+(protocolIdRef.current||'')} accountId={protocolOwnerRef.current} exclude={protocolIdRef.current} locale={conversationLang}/>}
       <MyCoachStagedMemoryControls key={memoryProvider} locale={conversationLang} provider={memoryProvider}
         invitationAccepted={openingProgress.checkmarks.invitation&&!openingProgress.declined}
         identityConfirmed={openingProgress.checkmarks.name&&openingProgress.checkmarks.continuity}
@@ -3732,6 +3736,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
                   {' · '}{turn.inference.provider==='groq'?'Groq':turn.inference.provider?.startsWith('gemini_')?'Gemini':'OpenRouter'} · {turn.inference.model}
                   {turn.inference.reasoningEffort?' · '+turn.inference.reasoningEffort:''}
                 </span>}
+              {turn.role==='assistant'&&turn.mode==='wisdom'&&
+                <span className={styles.responseSource}> · {t.wisdom}</span>}
               {turn.role==='assistant'&&turn.mode==='offline'&&turn.stage!=='opening'&&
                 <span className={styles.responseSource}> · {t.offline}</span>}
             </strong><p>{turn.content}</p>
@@ -4255,7 +4261,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       <Link href={'/'+lang+'/holistic-support/mandala'} {...browseProps}><Video size={21} aria-hidden="true"/><span>{ui.video}</span></Link>
       <Link href={'/'+(lang==='es'?'en':lang)+'/app/portrait'} {...browseProps}><UserRound size={21} aria-hidden="true"/><span>{ui.profile}</span></Link>
     </nav>
-    {coachProfileOpen&&<MyCoachCompactProfile personaId={personaId} locale={conversationLang}
+    {showCoachProfile&&coachProfileOpen&&<MyCoachCompactProfile personaId={personaId} locale={conversationLang}
       methodId={visibleMethodId}
       onBack={()=>{coachProfileOpenRef.current=false;setCoachProfileOpen(false)}}/>}
   </section>

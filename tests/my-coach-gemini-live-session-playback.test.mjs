@@ -749,6 +749,7 @@ test('socket rollover drains a completed reply and resumes the original credenti
   assert.equal(sockets[1].url,sockets[0].url)
   assert.equal(sent.at(-1).setup.sessionResumption.handle,'prior-handle')
   assert.equal(sent.at(-1).setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Orus')
+  assert.equal(sent.at(-1).setup.realtimeInputConfig.automaticActivityDetection.silenceDurationMs,900)
   assert.equal(r.audioGate.blocked,false)
   assert.equal(stops,0)
   r.resumeHandle=null
@@ -1430,4 +1431,39 @@ test('private archive read never blocks microphone, playback or next voice turn'
   assert.equal(h.events.phases.at(-1),'listening')
   h.assertLive()
  }
+})
+
+test('course relay recovery uses the selected transport and its own authorization',async()=>{
+  const connect=section('  async function connectCourseRelay(r){','  function stopAcquaintanceMedia(')
+  async function run(therapyMode,matches=true){
+    const selection={accountId:'owner',runId:'run',protocolId:'protocol',day:1}
+    const runtime={current:{therapyMode,claritySelection:selection,abort:new AbortController(),
+      personaId:'mira',locale:'en',dialogueRelease:'release',voiceName:'Puck',
+      courseSessionId:therapyMode?'anti_stress_ground':'clarity_day_1'}}
+    let prepares=0,relay=null
+    const open=kind=>settings=>{relay={kind,body:settings.selection.body};return {}}
+    const start=runInNewContext(connect+'\nconnectCourseRelay',{
+      runtime,
+      fetch:async (url,request)=>{
+        prepares++
+        assert.equal(url,'/api/app/my-coach/draft')
+        assert.equal(JSON.parse(request.body).action,'clarity-recovery')
+        return {ok:true,json:async()=>({protocolId:matches?'protocol':'other',recoveryProof:'bound-proof'})}
+      },
+      connectAntiStressBrowserRelay:open('therapy'),connectClarityBrowserRelay:open('clarity'),
+    })
+    if(!matches)await assert.rejects(start(runtime.current),/GEMINI_LIVE_UNAVAILABLE/)
+    else await start(runtime.current)
+    return {prepares,relay}
+  }
+  const therapy=await run(true)
+  assert.equal(therapy.prepares,0)
+  assert.equal(therapy.relay.kind,'therapy')
+  assert.equal(therapy.relay.body.trainingUseConsent,false)
+  assert.equal(therapy.relay.body.recoveryProof,undefined)
+  const clarity=await run(false)
+  assert.equal(clarity.prepares,1)
+  assert.equal(clarity.relay.kind,'clarity')
+  assert.equal(clarity.relay.body.recoveryProof,'bound-proof')
+  assert.equal((await run(false,false)).relay,null)
 })

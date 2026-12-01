@@ -97,3 +97,37 @@ test('the registered relay dispatches express explicitly and rejects the mode wh
     entry.close()
   }
 })
+
+test('Express never attributes a provider caption to the client without recent audible microphone PCM',async()=>{
+  for(const pcm of [null,new Uint8Array(640)]){
+    const f=setup()
+    f.provider.emit('message',JSON.stringify({setupComplete:{}}));await f.lane.settled()
+    if(pcm)f.client.emit('message',JSON.stringify(geminiLivePcmMessage(pcm)))
+    f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'No rush.',finished:true},outputTranscription:{text:'No rush.'}}}))
+    const content=f.client.sent.at(-1).serverContent
+    assert.equal(content.inputTranscription,undefined)
+    assert.equal(content.outputTranscription.text,'No rush.')
+    f.lane.close()
+  }
+})
+
+test('Express preserves streaming speech provenance, rejects expired and duplicate captions, and accepts fresh speech',async()=>{
+  const f=setup(),pcm=geminiLivePcmMessage(Uint8Array.of(1,2,3,4))
+  f.provider.emit('message',JSON.stringify({setupComplete:{}}));await f.lane.settled()
+  f.client.emit('message',JSON.stringify(pcm))
+  f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'I would',finished:false,languageCode:'en-US',startOffset:'1s',endOffset:'2s'}}}))
+  assert.deepEqual(f.client.sent.at(-1).serverContent.inputTranscription,{text:'I would',finished:false,languageCode:'en-US',startOffset:'1s',endOffset:'2s'})
+  f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'I would like to discuss learning.',finished:true,languageCode:'en-US',startOffset:'1s',endOffset:'3s'}}}))
+  assert.equal(f.client.sent.at(-1).serverContent.inputTranscription.text,'I would like to discuss learning.')
+  const count=f.client.sent.length
+  f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'Duplicate',finished:true,startOffset:'1s',endOffset:'3s'}}}))
+  assert.equal(f.client.sent.length,count)
+  f.move(10001)
+  f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'Expired',finished:true,startOffset:'4s',endOffset:'5s'},outputTranscription:{text:'Which topic?'}}}))
+  assert.equal(f.client.sent.at(-1).serverContent.inputTranscription,undefined)
+  assert.equal(f.client.sent.at(-1).serverContent.outputTranscription.text,'Which topic?')
+  f.client.emit('message',JSON.stringify(pcm))
+  f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'Languages.',finished:true,languageCode:'en-US',startOffset:'6s',endOffset:'7s'}}}))
+  assert.equal(f.client.sent.at(-1).serverContent.inputTranscription.text,'Languages.')
+  f.lane.close()
+})

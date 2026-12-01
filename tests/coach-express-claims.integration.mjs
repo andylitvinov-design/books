@@ -4,7 +4,7 @@ import {randomUUID,randomBytes} from 'node:crypto'
 import {EventEmitter} from 'node:events'
 import {readFile} from 'node:fs/promises'
 import pg from 'pg'
-import {closeDatabase} from '../lib/app/database.js'
+import {closeDatabase,transaction} from '../lib/app/database.js'
 import {expressClaimStatus,reserveExpressClaim,confirmExpressClaim} from '../lib/app/coach-express-claims.js'
 
 import {takeExpressConnection,activateExpressConnection,releaseExpressConnection} from '../lib/app/coach-express-relay-session.js'
@@ -129,6 +129,33 @@ test('PostgreSQL serializes express starts and fences expired attempts without c
     controller.close()
     assert.equal(upstream.readyState,3)
     assert.equal(await expressClaimStatus(config,owner,'iris').catch(error=>error.message),'EXPRESS_PERSONA_INVALID')
+
+    // Verify the actual owner policies as the non-bypass application role,
+    // independently of the recovery-proof rejection above.
+    const other={id:randomUUID(),claims:{session_id:randomUUID()}}
+    other.claims.sub=other.id
+    await db.query('insert into auth.users(id) values($1)',[other.id])
+    assert.equal(await expressClaimStatus(config,other,'mira'),'available')
+    const otherClaim=await reserveExpressClaim(config,other,'mira')
+    assert.ok(otherClaim)
+    for(const table of ['coach_express_claims','coach_express_relay_sessions']){
+      const hidden=await transaction(config,other,conn=>conn.query('select * from app_private.'+table+' where account_id=$1',[owner.id]))
+      assert.equal(hidden.rowCount,0,'cross-account rows remain hidden: '+table)
+    }
+    const foreignUpdate=await transaction(config,other,conn=>conn.query('update app_private.coach_express_relay_sessions set connection_id=null where account_id=$1',[owner.id]))
+    assert.equal(foreignUpdate.rowCount,0)
+    await assert.rejects(transaction(config,owner,conn=>conn.query('delete from app_private.coach_express_claims where account_id=$1',[owner.id])),error=>error.code==='42501')
+    await assert.rejects(transaction(config,other,conn=>conn.query('update app_private.coach_express_claims set account_id=$1 where account_id=$2',[owner.id,other.id])),error=>error.code==='42501')
+    await assert.rejects(transaction(config,other,conn=>conn.query("insert into app_private.coach_express_claims(account_id,persona_id) values($1,'iris')",[other.id])),error=>error.code==='23514')
+    const meta=(await db.query("select relrowsecurity,relforcerowsecurity from pg_class where oid in ('app_private.coach_express_claims'::regclass,'app_private.coach_express_relay_sessions'::regclass)")).rows
+    assert.equal(meta.length,2);assert.ok(meta.every(row=>row.relrowsecurity&&row.relforcerowsecurity))
+    const role=(await transaction(config,owner,conn=>conn.query('select current_user as role,rolsuper,rolbypassrls from pg_roles where rolname=current_user'))).rows[0]
+    assert.deepEqual(role,{role:'hh_app_backend',rolsuper:false,rolbypassrls:false})
+    await db.query('delete from auth.users where id=$1',[owner.id])
+    for(const table of ['coach_express_claims','coach_express_relay_sessions']){
+      assert.equal((await db.query('select 1 from app_private.'+table+' where account_id=$1',[owner.id])).rowCount,0,'account deletion cascades: '+table)
+    }
+    assert.equal(await expressClaimStatus(config,other,'mira'),'busy','deleting another account preserves this owner')
   }finally{
     await closeDatabase()
     await db.end()
