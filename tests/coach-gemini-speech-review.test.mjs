@@ -62,7 +62,7 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   const moduleSource=route.replace(/^import[^\n]*\n/gm,'').replace(/^export const /gm,'const ')
    .replace(/^export \{handle as GET,handle as HEAD,handle as POST\}\s*$/m,'return {GET:handle}')
   const factory=new Function('NextResponse','getAppConfig','requireSameOrigin','requestOrigin','createRequestAuth',
-   'consumeRate','PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfig','clarityLiveRelayConfig','process','fetch',moduleSource)
+   'consumeRate','PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfig','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','process','fetch',moduleSource)
   const exported=factory(
    {json:(body,{status=200,headers}={})=>({body,status,headers})},
    ()=>config,
@@ -78,7 +78,9 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
    privateHeaders,error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),ErrorResponse,
    (actual,tier)=>{calls.push('text:'+tier);assert.equal(actual,env)
     return actual[tier==='gemini_free'?'HH_GEMINI_FREE_API_KEY':'HH_GEMINI_PAID_API_KEY']?{}:null},
-   ()=>{calls.push('clarity');return null},{env},
+   ()=>{calls.push('clarity');return null},
+   (request,actualConfig,actualActor)=>{calls.push('training');assert.equal(actualConfig,config);assert.equal(actualActor,actor)
+    assert.equal(request.method,'GET');return options.training||{available:false,model:null,reason:'feature_disabled'}},{env},
    ()=>{providerCalls++;throw Error('Capability GET must not contact a provider')})
   assert.equal(typeof exported.GET,'function')
   const response=await exported.GET({method:options.method||'GET',
@@ -101,10 +103,17 @@ test('dedicated engine capability route preserves exact URL, authentication, rat
   for(const key of ['speech_review_free','speech_review_ordinary','speech_review_gemini',
    'gemini_tts_free','gemini_tts_paid','gemini_live_free','live'])assert.equal(response.body[key],false,key)
   assert.equal(response.body.gemini_live_reason,'eligible_training_entry_required')
+  assert.deepEqual(response.body.gemini_live_free_training,{available:false,model:null,reason:'feature_disabled'})
+  assert.doesNotMatch(JSON.stringify(response.body),/synthetic-free-key|synthetic-paid-key|synthetic-transcription-key/)
   assert.equal(response.body.gemini_free,env===stale)
   assert.equal(response.body.gemini_paid,env===stale)
-  assert.deepEqual(calls,['origin','auth','verified','rate','text:gemini_free','text:gemini_paid','clarity'])
+  assert.deepEqual(calls,['origin','auth','verified','rate','text:gemini_free','text:gemini_paid','training','clarity'])
  }
+ const training={available:true,model:'gemini-3.1-flash-live-preview',reason:'configured_pending_server_proof'}
+ const selected=await probe(stale,{training})
+ assert.deepEqual(selected.response.body.gemini_live_free_training,training)
+ assert.equal(selected.response.body.gemini_live_free,false)
+ assert.equal(selected.response.body.live,false)
  for(const [options,status,code,expectedCalls] of [
   [{badOrigin:true},403,'ORIGIN_NOT_ALLOWED',['origin']],
   [{signedOut:true},401,'SIGN_IN_REQUIRED',['origin','auth','verified']],

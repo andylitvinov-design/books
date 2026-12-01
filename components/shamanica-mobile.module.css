@@ -1044,3 +1044,8 @@
 }
 .practiceLibrary svg { flex: none; }
 .practiceLibrary a:focus-visible { outline: 2px solid #176e6e; outline-offset: 2px; }
+
+/* SHAMANIC_MAIN_EIGHT_TABS_20261201 — keep the existing personal hero and catalogue. */
+.page[data-shamanica-mobile] .mainNavigation { order:1; width:100%; min-width:0; display:grid; gap:5px; margin:0 auto 2px; }
+.mainNavigation nav { margin:0; }
+.mainNavigation .mainProgramRow strong { font-family:Georgia,serif; }

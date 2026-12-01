@@ -1,3 +1,4 @@
+import {acquaintanceFreePilotReadiness} from '@/lib/app/acquaintance-free-pilot-readiness.js'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {clarityCourseEnabled,clarityReserve,clarityConfirm,clarityRelease} from '@/lib/app/clarity-course-access.js'
 import {reserveOrdinaryGeminiLiveWindow,reserveOrdinaryGeminiWindowInTransaction} from '@/lib/app/clarity-course-runs.js'
@@ -1481,6 +1482,7 @@ async function handle(request, { params }) {
         gemini_tts_free:false,
         gemini_tts_paid:false,
         gemini_live_free:false,
+        gemini_live_free_training:acquaintanceFreePilotReadiness(request,config,actor),
         clarity_live_ready:Boolean(clarityLiveRelayConfig()),
         gemini_live_reason:'eligible_training_entry_required',
         live:false})

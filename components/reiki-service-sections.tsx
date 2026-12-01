@@ -2,11 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Bot, Layers, Flame, Gem } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
+import { reikiSectionHref, type ReikiSectionId } from "@/lib/reiki-navigation";
 import { personalSubcategories, shelfCatalog } from "@/lib/shamanica-personal-catalog";
 import type { ReikiProgram } from "./reiki-programs";
 import styles from "./reiki-service-sections.module.css";
 
-export type ReikiSection = "ai-advice" | "readings" | "rituals" | "artifacts";
+export type ReikiSection = ReikiSectionId;
 
 const tabs = [
   { id: "ai-advice", label: "AI Advice", Icon: Bot },
@@ -20,8 +21,7 @@ export function resolveReikiSection(raw?: string | string[]): ReikiSection | und
 }
 
 export function reikiServiceHref(locale: PublicLocale, program: ReikiProgram, section: ReikiSection) {
-  return "/" + locale + "/academy/principles-of-energywork?" +
-    (program === "free" ? "" : "program=" + program + "&") + "section=" + section;
+  return reikiSectionHref(locale, program, section);
 }
 
 type Localized = Record<PublicLocale, string>;

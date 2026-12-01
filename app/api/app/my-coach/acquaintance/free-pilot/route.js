@@ -10,6 +10,7 @@ import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import {createAcquaintanceFreeAllowance} from '@/lib/app/acquaintance-free-allowance.js'
 import {sharedFreeCoachingAllowanceEnabled} from '@/lib/app/coaching-free-day-quota.js'
 import {runAcquaintanceFreePilot} from '@/lib/coaching/acquaintance-free-pilot.mjs'
+import {acquaintanceFreePilotReadiness} from '@/lib/app/acquaintance-free-pilot-readiness.js'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -21,7 +22,8 @@ const enabled=() => process.env.HH_COACH_ACQUAINTANCE_ENABLED !== 'false' && pro
 
 export const GET = acquaintanceFreePilotAvailabilityHandler({
   getConfig:getAppConfig, auth:createRequestAuth, owner:practitionerEmailAllowed,
-  country:acquaintanceCountry, enabled, json:NextResponse.json.bind(NextResponse),
+  country:acquaintanceCountry, enabled, readiness:acquaintanceFreePilotReadiness,
+  json:NextResponse.json.bind(NextResponse),
 })
 
 export const POST = acquaintanceFreePilotHandler({
