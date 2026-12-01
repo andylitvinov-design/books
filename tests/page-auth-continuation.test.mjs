@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {safePageAuthReturnPath,pageAuthSuccessPath,rememberPageAuthAction,takePageAuthAction,PAGE_AUTH_KEY} from '../lib/app/page-auth-continuation.mjs'
+import {coachSessionHref, PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
+import {introductoryCoachHref, goalCoachHref} from '../lib/coaching/coach-program-topics.mjs'
+import {clarityCoachHref} from '../lib/coaching/clarity-course.mjs'
+import {coachGreetingIntent} from '../lib/coach-course-session-progress.mjs'
 const now=1234567890000
 function browser(path){
  const store=new Map()
@@ -109,4 +113,37 @@ test('English sign-in restores an explicitly chosen Russian conversation locale'
  assert.deepEqual(takePageAuthAction(request,b,now+1),action)
  for(const bad of [{id:'clarity',locale:'auto'},{id:'clarity',locale:'en',owner:'x'}])
   assert.throws(()=>rememberPageAuthAction({...request,action:bad},browser(path),now))
+})
+
+
+test('a directory conversation survives Google sign-in and opens the ordinary session for the selected coach', () => {
+  for (const locale of ['en', 'ru', 'es']) {
+    for (const coach of PUBLIC_COACH_PERSONA_IDS) {
+      const base = coachSessionHref(locale, coach, {pace: 'slow', warmth: 3})
+      const href = introductoryCoachHref(base)
+      const input = {locale, continuation: 'my-coach-action', kind: 'coach-link', action: {href}}
+      const tab = browser('/' + locale + '/my-coach')
+      const page = rememberPageAuthAction(input, tab, now)
+      tab.location = new URL(pageAuthSuccessPath(page, input.continuation, locale), tab.location)
+      const restored = takePageAuthAction(input, tab, now + 1)
+      assert.equal(restored.href, href)
+      const {searchParams} = new URL(restored.href, tab.location)
+      for (const [key, value] of new URL(base, tab.location).searchParams) assert.equal(searchParams.get(key), value)
+      const intent = coachGreetingIntent({program: searchParams.get('greetingProgram'),
+        restoredTopic: searchParams.get('greetingTopic'), accountSaving: true, lookup: {status: 'loading'}})
+      assert.deepEqual(intent, {kind: 'session', topic: 'introductory', entryKind: 'free-method'})
+    }
+  }
+})
+
+test('an explicit course, day, or saved run retains its exact address', () => {
+  const base = coachSessionHref('ru', 'harry')
+  const addresses = [
+    clarityCoachHref(base, 1),
+    clarityCoachHref(base, 2, '12345678-1234-4234-8234-123456789abc'),
+    goalCoachHref(base, 'goal_result'),
+    ...['clarity', 'acquaintance', 'anti-stress'].map(id => base + '&greetingProgram=' + id),
+    base + '&greetingProgram=clarity&greetingTopic=clarity_day_3',
+  ]
+  for (const href of addresses) assert.equal(introductoryCoachHref(href), href)
 })
