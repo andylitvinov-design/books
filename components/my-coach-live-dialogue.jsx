@@ -812,24 +812,40 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     })
     return ()=>controller.abort()
   },[prepareTextModel])
-  // Config probe is metadata-only; an initial network/auth error can be
-  // retried from Basic → Pro rather than permanently hiding a valid Free tier.
+  // Read capabilities only after account bootstrap. A transient initial
+  // auth/network failure must not permanently select Basic over Free Live.
   useEffect(()=>{
-    const controller=new AbortController()
-    let active=true
-    const deadline=setTimeout(()=>controller.abort(),8000)
-    void readGeminiEngineStatus(controller.signal).then(status=>{
-      if(!active)return
+    if(!protocolOwnerReady||!protocolOwnerRef.current)return
+    const owner=protocolOwnerRef.current
+    let active=true,request=null,deadline=null
+    const current=()=>active&&protocolOwnerRef.current===owner
+    const canChoose=()=>current()&&!engineManuallySelectedRef.current&&!protocolStartedRef.current&&!turnsRef.current.length
+    async function check(){
+      let status={kind:'unavailable'}
+      for(let attempt=0;attempt<2&&current();attempt++){
+        request=new AbortController()
+        deadline=setTimeout(()=>request?.abort(),8000)
+        try{status=await readGeminiEngineStatus(request.signal)}
+        finally{clearTimeout(deadline);deadline=null}
+        if(status.kind!=='unavailable')break
+      }
+      if(!current())return
       if(status.kind==='ok'){
         setGeminiCapabilities(status.capabilities)
-        // A late metadata response must not undo an explicit provider choice.
-        if(!engineManuallySelectedRef.current)
+        if(canChoose()){
+          setAuthRequired(false)
           setCoachEngine(clarityDay?'gemini_live_free':status.capabilities.gemini_live_free?'gemini_live_free':'groq_stream')
-      }else if(status.kind==='login')setAuthRequired(true)
-      else if(!engineManuallySelectedRef.current&&!clarityDay)setCoachEngine('groq_stream')
-    }).finally(()=>clearTimeout(deadline))
-    return ()=>{active=false;clearTimeout(deadline);controller.abort()}
-  },[])
+        }
+      }else if(status.kind==='login'){
+        setAuthRequired(true)
+      }else if(canChoose()&&!clarityDay){
+        setCoachEngine('groq_stream')
+        setPlaybackNotice(({ru:'Не удалось проверить Gemini Live. Нажмите Pro для повторной проверки.',en:'Could not verify Gemini Live. Tap Pro to retry.',es:'No se pudo verificar Gemini Live. Pulsa Pro para reintentar.'})[lang])
+      }
+    }
+    void check()
+    return ()=>{active=false;clearTimeout(deadline);request?.abort()}
+  },[protocolOwnerReady,greetingIdentityAttempt])
   useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,speechPreview,streamingPreview,speechReviewActivity,speechAmendments.length])
   useEffect(()=>{
     if(['idle','paused','ready'].includes(voiceState.phase)){
