@@ -28,6 +28,7 @@ import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPre
 import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,speakMyCoachAcquaintanceQuestion,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {acquaintanceCountry,acquaintanceModelLimits} from '@/lib/app/my-coach-acquaintance-live'
 import {googleFreeProjectReaderForRequest} from '@/lib/coaching/gemini-free-project-read-token.mjs'
+import { exportOwnedAntiStressRuns } from '@/lib/app/anti-stress-runs'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
@@ -1732,6 +1733,7 @@ async function handle(request, { params }) {
       exported.labReports = (await listLabReports(config, actor)).reports
       exported.businessCoaching = await readBusinessCoaching(config, actor)
       exported.personalCoaching = await readPersonalCoaching(config, actor)
+      exported.antiStressCourses = await exportOwnedAntiStressRuns(config, actor)
       exported.coachingReports = (await exportCoachingReports(config, actor)).reports
       exported.coachingLifePlan = await exportCoachingLifePlan(config, actor)
       exported.egyptianCoaching = await readTraditionCoaching(config, actor, 'hh-egyptian-goal-planning-v1')

@@ -4,7 +4,8 @@ import {gunzipSync} from 'node:zlib'
 import {runAcquaintanceFreePilot} from '../lib/coaching/acquaintance-free-pilot.mjs'
 import fixtures from '../lib/coaching/fixtures/acquaintance-speech.json' with {type:'json'}
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
-import {ACQUAINTANCE_STAGES,acquaintanceStageQuestions} from '../lib/coaching/coach-acquaintance.mjs'
+import {resolveSessionContract} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {ACQUAINTANCE_STAGES,acquaintanceStageQuestions,acquaintanceDialogueProgress} from '../lib/coaching/coach-acquaintance.mjs'
 
 const selection = {personaId:'mira',locale:'en',country:'CA'}
 function fakeLive(locale, overrides={}) {
@@ -50,6 +51,11 @@ test('all eight coaches and three UI locales complete the six existing stages wi
     assert.ok(fixture.connections[0].setup.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)
     const turns=fixture.events.filter(e=>e.type==='turn')
     assert.deepEqual(turns.map(e=>e.stageId),ACQUAINTANCE_STAGES.map(s=>s.id))
+    for (const {protocol,stageId} of turns) {
+      assert.equal(protocol.scenarioVersion,'hh-coach-acquaintance-v5')
+      const contract=resolveSessionContract({entryKind:'acquaintance',locale,scenarioVersion:protocol.scenarioVersion,resume:true})
+      assert.equal(acquaintanceDialogueProgress(contract,{protocol},locale).position.rows.find(row=>row.active)?.id,stageId)
+    }
     const answers=turns.at(-1).protocol.answers
     assert.deepEqual(answers.map(answer=>answer.questionId),['Q01','Q04','Q07','Q11','Q14'])
     assert.deepEqual(answers.map(answer=>answer.evidenceQuote),turns.slice(0,5).map(turn=>turn.inputTranscript))
