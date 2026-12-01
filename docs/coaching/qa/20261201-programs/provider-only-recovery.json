@@ -1,10 +1,10 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
   "createdAt": "2026-12-01 20:41:53 UTC",
-  "status": "BROWSER_REPAIR_AND_PROTECTED_ARTIFACTS_PREPARED_NATIVE_REQUIRED_NOT_LIVE",
+  "status": "BUSINESS_PROTECTED_VERIFIER_OVERLAP_RECONCILED_NATIVE_REQUIRED_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
-  "frozenRemoteHead": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
-  "protectedBase": "7f3f070969fdad606fb67e1b865fb3d3920097cc",
+  "frozenRemoteHead": "76077f18919deadb866cf6503315161607f4b7a1",
+  "protectedBase": "2acbb8c33115956403f89e397a4769548944e862",
   "authority": {
     "issue": "https://github.com/andylitvinov-design/books/issues/5708",
     "updatedAt": "2026-12-01T14:18:51Z",
@@ -1110,7 +1110,7 @@
     },
     {
       "path": "scripts/verify-public-services-production.mjs",
-      "sha": "cd738373f08f012bea9abc875fd8d440cc1e6a53",
+      "sha": "d43e89e233ba88805d4612feb8d3b2bd54aa3d42",
       "mode": "100644",
       "type": "blob"
     },
@@ -5062,13 +5062,10 @@
   },
   "openWork": [
     {
-      "reason": "Run mandatory native Core, Public Services including original forward/nested/two-Back and all identity checks, and required aggregate on new source."
+      "reason": "Mandatory native CI on reconciled source including new Business checks, existing cart/navigation, original checksum verified FFmpeg and required aggregate."
     },
     {
-      "reason": "After actual GREEN and fresh review/hold audit, retire resolved bot routing marker via normal merge path."
-    },
-    {
-      "reason": "Root coordinates five exact pending migrations, seed, ordinary publisher and separate real synthetic audio/functional LIVE acceptance."
+      "reason": "After actual GREEN, fresh hold and review audit, normal protected merge and root-coordinated five migrations/seed, ordinary batch and actual voice acceptance."
     }
   ],
   "operations": {
@@ -5113,22 +5110,22 @@
     },
     "currentSourceFrozen": true
   },
-  "sourceCheckpoint": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
+  "sourceCheckpoint": "76077f18919deadb866cf6503315161607f4b7a1",
   "publicationPlan": {
     "existingPr": 6026,
-    "oneNonForcedCasFrom": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
+    "oneNonForcedCasFrom": "76077f18919deadb866cf6503315161607f4b7a1",
     "parents": [
-      "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
-      "7f3f070969fdad606fb67e1b865fb3d3920097cc"
+      "76077f18919deadb866cf6503315161607f4b7a1",
+      "2acbb8c33115956403f89e397a4769548944e862"
     ],
-    "protectedBase": "7f3f070969fdad606fb67e1b865fb3d3920097cc",
-    "protectedAncestor": "7f3f070969fdad606fb67e1b865fb3d3920097cc",
+    "protectedBase": "2acbb8c33115956403f89e397a4769548944e862",
+    "protectedAncestor": "2acbb8c33115956403f89e397a4769548944e862",
     "protectedBranch": "codex/public-book-library",
     "noWorkflowDispatch": true,
     "rootReadbackRequired": true,
     "coordinationHold": false,
     "routingRepairManual": "Retain proven bot routing marker until actual new required gate success, fresh holds audit and explicit source-lease release.",
-    "reason": "Verified Public Services terminal failure: scoped fragment hydration and deterministic accepted-cart fixture; inherit seven protected Artifacts blobs exactly. No relaxed tests or unchanged rerun."
+    "reason": "Actual overlapping protected Business verifier assertions and product source must be preserved; compose exact 23 protected inserted lines with unchanged existing native history observer. Pinned FFmpeg prior failure is transient as demonstrated by later exact-head download; no bypass or blind retry."
   },
   "transportCoverage": {
     "baseReceiptCommit": "c7d8ecfe215eab59314b593f07247fa8231eba45",
@@ -5252,8 +5249,8 @@
       ]
     }
   },
-  "previousCompositeCheckpoint": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
-  "sourceInventoryScope": "All 292 changed blob paths against exact protected 7f3f070969fdad606fb67e1b865fb3d3920097cc except this self-referential manifest. Previous full-tree map is historical evidence only; current delta and blob parity are separately verified.",
+  "previousCompositeCheckpoint": "76077f18919deadb866cf6503315161607f4b7a1",
+  "sourceInventoryScope": "All 292 changed blob paths against exact protected 2acbb8c33115956403f89e397a4769548944e862 except self-referential manifest; prior full-tree map historical only.",
   "browserRepairSuccessor": {
     "parent": "62fbaec447c940ddd89534d30c033b0a6da7b6ad",
     "protectedBase": "7f3f070969fdad606fb67e1b865fb3d3920097cc",
@@ -5337,5 +5334,82 @@
     "verification": "Exact candidate readbacks and source inventory; 8 prior static fragment checks and 10 prior cart portable assertions, not native acceptance.",
     "nativeCurrent": "PENDING",
     "fullMap": "Not independently reconstructed; inherited untouched paths by exact base tree overlay and Compare."
+  },
+  "protectedBusinessReconciliation": {
+    "parent": "76077f18919deadb866cf6503315161607f4b7a1",
+    "protectedBase": "2acbb8c33115956403f89e397a4769548944e862",
+    "previousManifest": "aa22be0add73c4765fba180f78bc7e78b47d0565",
+    "leaseComment": 7326959008,
+    "exactProtectedDelta": [
+      {
+        "path": "app/[locale]/business/page.module.css",
+        "sha": "617c93ca919994a4216f37b038fada6101d3e6b8",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "app/[locale]/business/page.tsx",
+        "sha": "85ba6a7108b3603c00541278dcbf329c7c8f2e07",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "components/app/profile-space-dashboard.jsx",
+        "sha": "219b88225583c72d3f0056cebea1e3fcc63d7d2a",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "components/app/profile-space-dashboard.module.css",
+        "sha": "171c72f6657efa1ffe3cbf7910c5d5365d998fa3",
+        "mode": "100644",
+        "type": "blob"
+      }
+    ],
+    "overlap": {
+      "path": "scripts/verify-public-services-production.mjs",
+      "oldProtectedBlob": "11833450825ecc95ae4dc0864a66653e23f51b86",
+      "newProtectedBlob": "c81fafa3b3d71d788aa565e62f84b2a31bf30d09",
+      "oldCandidateBlob": "cd738373f08f012bea9abc875fd8d440cc1e6a53",
+      "composedBlob": "d43e89e233ba88805d4612feb8d3b2bd54aa3d42",
+      "addedLines": 23,
+      "protectedForwardExact": true,
+      "candidateReverseExact": true,
+      "observerUnchanged": true
+    },
+    "nativePrevious": {
+      "head": "76077f18919deadb866cf6503315161607f4b7a1",
+      "workflows": {
+        "success": 23,
+        "failure": 2,
+        "total": 25
+      },
+      "public": {
+        "run": 46754229906,
+        "job": 143025292638,
+        "result": "SUCCESS",
+        "shamanicaAndCart": "PASS"
+      },
+      "core": {
+        "run": 46754229709,
+        "job": 143025292418,
+        "result": "SUCCESS"
+      },
+      "axis": {
+        "run": 46754229894,
+        "job": 143025293208,
+        "result": "FAIL",
+        "cause": "Official pinned FFmpeg API HTTP403, browser HTTP500 twice before npm ci"
+      },
+      "aggregate": {
+        "job": 143030947493,
+        "result": "FAIL",
+        "cause": "axis specialist failed"
+      },
+      "transientTransportEvidence": "Same exact head public job143025292638 used identical checksum-verified bootstrap successfully at21:57:30Z after failed axis download21:56:44Z. No change to FFmpeg policy, binary, source or checks; ordinary new native wave is required because actual shared verifier overlap must preserve new protected Business assertions."
+    },
+    "nativeCurrent": "PENDING",
+    "localNative": false,
+    "fullMap": "Not independently reconstructed; exact overlay on published parent tree and compare."
   }
 }
