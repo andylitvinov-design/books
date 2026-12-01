@@ -25,8 +25,9 @@ import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
 import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPreview, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
-import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
-import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
+import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,speakMyCoachAcquaintanceQuestion,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {acquaintanceCountry,acquaintanceModelLimits} from '@/lib/app/my-coach-acquaintance-live'
+import {googleFreeProjectReaderForRequest} from '@/lib/coaching/gemini-free-project-read-token.mjs'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
@@ -1229,7 +1230,7 @@ async function handle(request, { params }) {
           onlyKeys(body,['entryKind','action','personaId','locale','reuseProfile','policyVersion'])
           await consumeRate(config,{op:'my-coach-session-recovery',actor:actor.id},24,3600)
           const {entryKind,...selection}=body
-          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:!text,text}))
+          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:!text,text,getAccessToken:text?googleFreeProjectReaderForRequest(request):null}))
         }
         if(body.action==='finish'||body.action==='finish-text'){
           onlyKeys(body,['entryKind','action','encounterId','personaId','locale'])
@@ -1240,7 +1241,7 @@ async function handle(request, { params }) {
           onlyKeys(body,['entryKind','action','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','recoveryProof','recoveryMode'])
           const {entryKind,methodSessionId,...selection}=body
           await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
-          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId})
+          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId},{country:acquaintanceCountry(request),getAccessToken:googleFreeProjectReaderForRequest(request)})
           return json({...started,entryKind,serverTime:Date.now()})
         }
         onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName','recoveryProof','recoveryMode'])
@@ -1379,7 +1380,7 @@ async function handle(request, { params }) {
     }
     if(joined==='my-coach/acquaintance'){
       if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
-      if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request)))
+      if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request),googleFreeProjectReaderForRequest(request)))
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,16384)
       if(body?.action==='consent'){
@@ -1389,6 +1390,11 @@ async function handle(request, { params }) {
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
       if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
       if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
+      if(body?.action==='speak-question'){
+        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
+        return json(await speakMyCoachAcquaintanceQuestion(config,actor,body,{country:acquaintanceCountry(request),
+          signal:request.signal,getAccessToken:googleFreeProjectReaderForRequest(request),reserveModelCall:()=>acquaintanceModelLimits(config,actor)}))
+      }
       if(body?.action==='text-turn'){
         onlyKeys(body,['action','encounterId','operationId','revision','message','answerTo'])
         await consumeRate(config,{op:'my-coach-acquaintance-text',actor:actor.id},40,3600)
