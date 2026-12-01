@@ -20,7 +20,7 @@ test("Rituals: approved order, translations, distinct detail screens and local r
   assert.ok(source.includes('href={"#"+direction.id}'));
   assert.ok(source.includes('"/services/remote-energy-support"'));
   assert.ok(read("components/reiki-service-sections.tsx").includes('if (section === "rituals") return <RitualsPanel locale={locale} />'));
-  assert.ok(read("components/principles-of-energywork.tsx").includes('showMain={section === "readings" || section === "rituals"}'));
+  assert.ok(read("components/principles-of-energywork.tsx").includes('showMain={section === "readings" || section === "artifacts" || section === "rituals"}'));
 });
 test("No invented booking, data storage or automatic provider call; mobile focus and wrap retained",()=>{
   assert.ok(source.includes('getShamanicServiceHint("rituals", locale, value)'));
