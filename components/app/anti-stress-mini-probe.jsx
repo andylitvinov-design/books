@@ -16,6 +16,14 @@ export default function AntiStressMiniProbe({accountId}){
   setStage(0);setStatus('running')
   let audioContext,player,reader
   let playingStage,groundEndedAt
+  async function awaitAudio(ready,timeoutMs){
+   const deadline=performance.now()+timeoutMs
+   while(!ready()){
+    if(controller.signal.aborted||audioContext.state!=='running'||performance.now()>=deadline)throw Error('playback stopped')
+    await new Promise(resolve=>setTimeout(resolve,50))
+   }
+  }
+  const finishCurrentClip=()=>awaitAudio(()=>!player.playing,2000+Math.ceil(player.bufferedSamples/24))
   try{
    const Audio=window.AudioContext||window.webkitAudioContext
    audioContext=new Audio();await audioContext.resume()
@@ -39,18 +47,25 @@ export default function AntiStressMiniProbe({accountId}){
      const packet=JSON.parse(line)
      if(!complete&&packet.type==='complete'&&packet.stageCount===stages.length&&index===stages.length){complete=true;continue}
      if(complete||packet.type!=='stage'||packet.stageId!==stages[index]?.id||packet.audio?.mimeType!=='audio/pcm;rate=24000'||
-        typeof packet.audio.data!=='string'||player.playing)throw Error('unverified response')
-     // A proxy may buffer the stream. Enforce quiet time on the actual audio
-     // output clock too, so a burst of six queued clips cannot pass the demo.
-     if(packet.stageId==='integration'&&(groundEndedAt===undefined||audioContext.currentTime-groundEndedAt<6)){
-      throw Error('grounding pause incomplete')
-     }
+        typeof packet.audio.data!=='string')throw Error('unverified response')
+     // Network delivery can coalesce the last two frames. Preserve the
+     // practice pause on the listener's audio clock before playing the close.
+     if(packet.stageId==='integration'){
+      await finishCurrentClip()
+      if(groundEndedAt===undefined)throw Error('grounding playback incomplete')
+      await awaitAudio(()=>audioContext.currentTime-groundEndedAt>=6,8000)
+     }else if(player.playing)throw Error('overlapping stages')
      playingStage=packet.stageId
      if(!player.append(packet.audio.data))throw Error('audio unavailable')
      setStage(++index)
     }
    }
-   if(!complete||pending.trim()||player.playing)throw Error('incomplete response')
+   if(!complete||pending.trim())throw Error('incomplete response')
+   if(player.playing){
+    // The transport deadline has passed. Finish only the PCM already
+    // received; a delayed last packet must not cut off the closing words.
+    await finishCurrentClip()
+   }
    if(!controller.signal.aborted)setStatus('done')
   }catch{
    if(!controller.signal.aborted)setStatus('error')
