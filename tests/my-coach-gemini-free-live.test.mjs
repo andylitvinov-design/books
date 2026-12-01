@@ -42,6 +42,21 @@ test('Free Live cannot use Paid key or be enabled without all the privacy gates'
  assert.equal(geminiFreeLiveConfig(free).model,GEMINI_FREE_LIVE_MODEL)
  assert.equal(GEMINI_FREE_LIVE_MAX_SECONDS,1200)
 })
+test('Clarity readiness matches the bound relay even when ordinary Live is available',()=>{
+ const source=load('lib/app/clarity-live-availability.js').replace(/^import .*$/gm,'').replace('export function','function')
+ const ready=(course,runs,env)=>runInNewContext(source+'\nclarityLiveRelayConfig()',{
+  clarityCourseEnabled:()=>course,clarityRunStorageEnabled:()=>runs,geminiFreeLiveConfig,process:{env},
+ })
+ assert.ok(geminiFreeLiveConfig(free))
+ for(const [course,runs] of [[false,false],[true,false],[false,true]])assert.equal(ready(course,runs,free),null)
+ assert.equal(ready(true,true,{}),null)
+ assert.deepEqual(ready(true,true,free),geminiFreeLiveConfig(free))
+ for(const route of ['app/api/app/my-coach/engines/route.js','app/api/app/[...path]/route.js']){
+  assert.match(load(route),/clarity_live_ready:Boolean\(clarityLiveRelayConfig\(\)\)/)
+ }
+ assert.match(load('lib/app/clarity-live-upgrade.js'),/const clarityAvailable=Boolean\(clarityLiveRelayConfig\(\)\)/)
+ assert.match(load('lib/app/clarity-live-relay.js'),/const vendor=clarityLiveRelayConfig\(\)/)
+})
 test('all twelve personas, locked voice candidates, RU/EN/ES and separate audio-training consent',()=>{
  assert.equal(Object.keys(GEMINI_COACH_VOICE_OPTIONS).length,12)
  for(const personaId of Object.keys(GEMINI_COACH_VOICE_OPTIONS))
