@@ -77,3 +77,24 @@ test('selected greeting program survives Google return without accepting arbitra
  assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&greetingProgram=business','my-coach-action','en'),true)
  assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&greetingProgram=unknown','my-coach-action','en'),false)
 })
+
+test('coach switch and sign-in carry a public topic only within its matching unbound program',()=>{
+ const path='/ru/coaching/sessions?coach=mira&greetingProgram=clarity&greetingTopic=introductory'
+ const b=browser(path),action={id:'introductory'}
+ const request={locale:'ru',continuation:'my-coach-action',kind:'coach-topic'}
+ assert.equal(rememberPageAuthAction({...request,action},b,now),path)
+ b.location=new URL(pageAuthSuccessPath(path,request.continuation,'ru'),b.location)
+ assert.deepEqual(takePageAuthAction(request,b,now+1),action)
+ for(const invalid of [path.replace('=clarity&','=goal&'),path+'&clarityDay=2',path.replace('=introductory','=goal_result'),path.replace('/coaching/sessions','/app/daybook')])
+  assert.equal(safePageAuthReturnPath(invalid,request.continuation,'ru'),false)
+})
+
+test('English sign-in restores an explicitly chosen Russian conversation locale',()=>{
+ const request={continuation:'my-coach-action',locale:'en',kind:'coach-topic'}
+ const path='/en/coaching/sessions?coach=mira',b=browser(path),action={id:'clarity',locale:'ru'}
+ assert.equal(rememberPageAuthAction({...request,action},b,now),path)
+ b.location=new URL(pageAuthSuccessPath(path,request.continuation,'en'),b.location)
+ assert.deepEqual(takePageAuthAction(request,b,now+1),action)
+ for(const bad of [{id:'clarity',locale:'auto'},{id:'clarity',locale:'en',owner:'x'}])
+  assert.throws(()=>rememberPageAuthAction({...request,action:bad},browser(path),now))
+})

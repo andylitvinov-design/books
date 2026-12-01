@@ -110,7 +110,7 @@ test('private voice route is account-bound and reuses the pre-existing Brain zer
   assert.doesNotMatch(api,/OPENROUTER_API_KEY|HH_COACHING_LIVE_VOICE_MODEL|savePersonalCoaching|MediaRecorder|sendBeacon/)
 })
 
-test('mic permission is only for signed-in coaching routes and voice conversation remounts between sessions',()=>{
+test('mic permission is only for signed-in coaching routes and voice conversation remounts on session change or Restart',()=>{
   const config=source('next.config.ts')
   const page=source('components/app/personal-coaching.jsx')
   assert.match(config,/const privateCoachingVoiceSources = \["\/en\/app\/coaching", "\/ru\/app\/coaching", "\/es\/app\/coaching"\]/)
@@ -118,7 +118,8 @@ test('mic permission is only for signed-in coaching routes and voice conversatio
   assert.match(config,/microphone=\(\)/)
   assert.match(config,/microphone=\(self\)/)
   assert.match(page,/<CoachingBrainPanel/)
-  assert.match(page,/CoachingLiveVoice key=\{session\?\.id\}/)
+  assert.ok(page.includes("const traversalKey=session?.id?session.id+'/'+(session.traversalRevision??1):null"))
+  assert.match(page,/<CoachingLiveVoice key=\{traversalKey\}[^>]*sessionId=\{session\?\.id\}[^>]*recoveryProof=\{recoveryProof\}/)
   assert.match(page,/NEXT_PUBLIC_HH_COACHING_LIVE_VOICE_UI/)
 })
 
@@ -197,7 +198,7 @@ test('My Coach persona dialogue speaks and listens on exactly the consented sess
   assert.match(ui,/Браузер может отправлять звук поставщику распознавания речи/)
   for(const phrase of ['window.SpeechRecognition||window.webkitSpeechRecognition',
     'recognition.interimResults=true','recognition.lang=chooseDictationLanguage',
-    'void deliver(appendSpokenAnswer(draftAtStartRef.current,finished,MY_COACH_PROTOCOL_MAX_TURN_CHARS))','turnRef.current?.(text,{locale:utteranceLocale,','window.SpeechSynthesisUtterance',
+    'void deliver(appendSpokenAnswer(draftAtStartRef.current,final,MY_COACH_PROTOCOL_MAX_TURN_CHARS))','turnRef.current?.(text,{locale:utteranceLocale,','window.SpeechSynthesisUtterance',
     'activeRef.current=false','document.visibilityState===\'hidden\'',
     'recognition.abort()','onCancelTurn','aria-pressed={active&&!ready}'])
     assert.ok(loop.includes(phrase),phrase)
@@ -227,7 +228,7 @@ test('selected persona opens immersive My Coach session with real avatar, stages
   for(const token of ['data-my-coach-immersive-session','sessionHero','sessionPortrait','sessionAvatar',
     'CoachingAvatar locale={lang}','sessionProgressSegments','conversationPanel','quickGoalCard',
     'sessionBottomNav','goalRow','onVoiceStateChange={handleVoiceStateChange}']) assert.ok(ui.includes(token),token)
-  for(const token of ['data-coach-stage-index={visibleProgressStep}','replayCoachReply(result.reply)',
+  for(const token of ['data-coach-stage-index={acquaintanceProgress?acquaintanceStageIndex:visibleProgressStep}','replayCoachReply(result.reply)',
     'onClick={()=>chooseTopic(id)}','composerRef.current?.focus()',
     'progressValid?lastRecordedProgress.index:provisionalIndex',
     'coachingBrainSafety(input)||coachingBrainBoundary(input)']) assert.ok(ui.includes(token),token)
@@ -252,9 +253,8 @@ test('My Coach displays live voice in the transcript without recording/uploading
     'className={styles.textComposer} open','voiceProviderDetails']){
     assert.ok(ui.includes(marker),marker)
   }
-  for(const marker of ['heardRef.current=visible','finished=visible',
-    'transcriptRef.current?.(visible)','const recovered=heardRef.current.trim()',
-    'void deliver(appendSpokenAnswer(draftAtStartRef.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS))']){
+  for(const marker of ['heardRef.current=visible','transcriptRef.current?.(visible)',
+    'const finishRecognition=()=>finishCoachDictation(dictation','if(!finishRecognition())']) {
     assert.ok(loop.includes(marker),marker)
   }
   assert.match(css,/\.liveTranscript/)
@@ -406,13 +406,12 @@ test('My Coach has private default TTS, no stale transcription, and tap-to-recov
   assert.doesNotMatch(loop,/api\.fish\.audio|texttospeech\.googleapis\.com/)
 })
 
-test('iOS Safari naturally ending with interim-only speech commits another user turn exactly once',()=>{
+test('iOS Safari settles final speech once and keeps interim-only speech editable',()=>{
   const loop=source('components/my-coach-speech-loop.jsx')
   const onend=loop.slice(loop.indexOf('    recognition.onend=()=>{'),loop.indexOf('    const startRecognition='))
-  assert.ok(onend.includes("if(hasCoachSpokenAnswer(finished))void deliver(appendSpokenAnswer(draftAtStartRef.current,finished,MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
-  assert.ok(onend.includes("if(hasCoachSpokenAnswer(recovered)){"))
-  assert.ok(onend.includes("void deliver(appendSpokenAnswer(draftAtStartRef.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
-  assert.ok(!onend.includes("draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
+  assert.ok(onend.includes('recognitionRef.current=null'))
+  assert.ok(onend.includes('if(!finishRecognition())'))
+  assert.doesNotMatch(onend,/void deliver\(/)
   const stopped=loop.slice(loop.indexOf('  function stopVoice({pause=false}={}){'),loop.indexOf('  function pauseSession(){'))
   assert.ok(stopped.length>0,'inspect actual stop controller')
   assert.ok(stopped.includes("draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,heardRef.current.trim(),MY_COACH_PROTOCOL_MAX_TURN_CHARS))"))
@@ -470,7 +469,7 @@ test('quality-first coach never offers the old robotic wizard/device voice',()=>
  assert.ok(!loop.includes('speakOnDevice()'))
  assert.ok(!loop.includes('new Utterance(reply)'))
  assert.ok(loop.includes('cue.volume=0'),'silent Safari recognition cue is not spoken to visitor')
- assert.ok(loop.includes('coachSessionOpeningAudioPath(personaId,lang)'))
+ assert.ok(loop.includes('coachSessionOpeningAudioPath(personaId,lang,openingScope)'))
  assert.ok(loop.includes("mode:'intro'"))
  assert.ok(loop.includes('startCoachingMp3Playback'))
 })
@@ -483,7 +482,7 @@ test('spoken My Coach reply retains the reflection and short session opening',()
  assert.ok(loop.includes('introPlayerRef.current=startDirectCoachIntroAudio'))
  assert.doesNotMatch(loop,/questions\.slice\(\)\.reverse\(\)\.find/)
  assert.ok(ui.includes('coachSpokenText(spokenText).text'))
- assert.ok(ui.includes('coachSessionOpeningLine(personaId,conversationLang)'))
+ assert.ok(ui.includes("coachSessionOpeningLine(personaId,conversationLang,'',openingScope)"))
  assert.ok(ui.includes('introduction={introduction}'))
  assert.ok(ui.includes('onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}'))
  assert.ok(loop.includes('(naturalVoice||voiceAgreed)&&voiceAvailable'))

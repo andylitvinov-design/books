@@ -1,3 +1,5 @@
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
+import {verifySignedInClarityGreeting} from './helpers/signed-in-clarity-greeting.mjs'
 import { observeHistoryNavigation, collectHistoryNavigationEvidence } from './helpers/history-navigation-diagnostics.mjs'
 import { boundedBestEffort, preserveBrowserFailure } from './helpers/browser-failure-evidence.mjs'
 import { assertAlchemyPaymentsExpanded } from './helpers/alchemy-payment-disclosure-verifier.mjs'
@@ -103,6 +105,11 @@ async function ready(){
    await page.reload({waitUntil:'domcontentloaded'})
   }
  }
+}
+async function checkSignedInClarityGreeting(){
+ const db=await adminClient()
+ try{await verifySignedInClarityGreeting(context,origin,A,db)}finally{await db.end()}
+ passed('signed-in default Clarity reads the real owner catalog (HTTP 200) and opens Day 1 progress before voice or a run starts')
 }
 // The compact account suggestions may already include Monthly Life Profile.
 // Exercise a genuinely new public selection, never infer novelty from a title.
@@ -667,7 +674,23 @@ async function verifyPublicServiceConversionJourneys(){
  passed('public EN/RU service conversion journeys: mobile/desktop layout, hydrated same-service footer, disclosure, private free-review handoff and screenshots')
 }
 
-try {
+
+if(process.argv.includes('--clarity-greeting')){
+ try{
+  const login=await api('auth/start',{locale:'en'})
+  assert.equal(login.status,200)
+  const provider=new URL(login.data.redirectUrl)
+  assert.equal(provider.origin,new URL(process.env.HH_APP_SUPABASE_URL).origin)
+  const consent=await context.request.get(provider.href,{maxRedirects:0})
+  assert.equal(consent.status(),302)
+  const callback=new URL(consent.headers().location)
+  assert.equal(callback.origin,origin)
+  const session=await context.request.get(callback.href,{maxRedirects:0})
+  assert.ok([302,303,307].includes(session.status()))
+  assert.equal((await api('onboarding',{adult:true,necessary:true,marketing:false,uiLocale:'en',timezone:'UTC',goal:'explore',displayName:''})).status,200)
+  await checkSignedInClarityGreeting()
+ }finally{await browser.close()}
+}else try {
  await verifyPublicServiceConversionJourneys()
  // Public test picker must work anonymously before OAuth.
  const guestPickerContext=await browser.newContext({viewport:{width:390,height:844}})
@@ -828,15 +851,14 @@ try {
 
  // The new public course presentation is a real mobile-first landing,
  // with seven expandable skills and all 14 days accessible before consent.
- for (const [language, title] of [
-   ['en',/Stress Relief/],
-   ['ru',/Антистресс/],
- ]) {
-   await page.goto(origin+'/'+language+'/app/course?program=stress')
-   const landing=page.locator('[data-opora-guest-landing]')
+ for (const language of ['en','ru']) {
+   const title=coachCourseTitle('anti-stress-skills',language)
+   await page.goto(origin+'/'+language+'/courses/antistress')
+   const landing=page.locator('[data-opora-antistress-landing]')
    await expect(landing).toBeVisible({timeout:20000})
-   await expect(landing.getByRole('heading',{name:title,level:1})).toBeVisible()
-   await expect(landing.locator('[data-antistress-start-tests]')).toBeVisible()
+   await expect(landing.getByRole('heading',{name:title,level:1,exact:true})).toBeVisible()
+   const openCourse=landing.locator('[data-antistress-start]').first()
+   await expect(openCourse).toHaveAttribute('href','/'+language+'/app/course?program=stress')
    const overview=landing.locator('[data-course-before-signup="guest"]')
    await expect(overview).toBeVisible()
    await expect(overview.locator('[data-course-phase]')).toHaveCount(7)
@@ -853,6 +875,11 @@ try {
        language+' redesigned OPORA landing must fit the mobile viewport')
    }
    await screenshotEvidence(page,{path:output+'/course-public-'+language+'.png',fullPage:false})
+   await openCourse.click()
+   const invite=page.locator('[data-opora-guest-landing] [data-opora-first-week-intro]')
+   await expect(invite.getByText(title,{exact:true})).toBeVisible()
+   await expect(invite.locator('[data-opora-preview-day]')).toHaveCount(7)
+   await expect(invite.locator('[data-course-google-signin]')).toBeVisible()
  }
  await page.setViewportSize({width:390,height:844})
  passed('anonymous EN/RU OPORA landing exposes seven skills and all 14 days without account access')
@@ -861,6 +888,7 @@ try {
  await page.getByRole('button',{name:'Continue with Google'}).click();await expect(page.getByRole('heading',{name:'Create my private space'})).toBeVisible({timeout:60000})
  await page.getByLabel('I am 18 or older.').check();await page.getByLabel('I agree to private processing',{exact:false}).check();assert.equal(await page.getByLabel('I agree to optional marketing',{exact:false}).count(),0)
  await page.getByRole('button',{name:'Create my private space'}).click();await ready();
+ await checkSignedInClarityGreeting()
  await assertCabinetPortrait(page,expect,{origin});
  await expect(page.locator('[data-profile-report-archive]')).toBeVisible();
  await openCabinetMyTests(page,expect,{origin});

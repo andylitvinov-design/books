@@ -1,3 +1,4 @@
+import {greetingRunPage} from '../lib/coaching/greeting-course-runs.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createClarityRun,beginFreeClarityRun,advanceClarityRun,clarityRunSummary,clarityRunNotes,clarityRunScopeTag,validateClarityRun,clarityRunTranscript,clarityRunResumeMetadata,clarityRunReviewPatch,expireClarityRunObservation,assertClarityCredentialEvent} from '../lib/coaching/clarity-course-runs.mjs'
@@ -9,6 +10,30 @@ function event(run,day,type,atMs,{seg=50,coachId='mira',decision='start',turn='c
   ...(type==='begin'?{consent:{kind:'explicit_client_session_consent',decision,protocolId,connectionId,coachId,atMs,turnId:turn}}:{evidence:type==='observe'?'server_observed_connected':'server_observed_stop'})}
 }
 function tick(run,day,start,duration,seg=50){for(let t=10000;t<=duration;t+=10000)run=advanceClarityRun(run,event(run,day,'observe',start+t,{seg}));return run}
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
+import {clarityRelayArchiveMatches,clarityRelayHandoffEligible,clarityRelayVisitMetadata} from '../lib/coaching/clarity-course-runs.mjs'
+test('new Clarity runs pin all three days and reconnect preserves historical or unknown releases',()=>{
+ const data=input(1,'free',1),fresh=createClarityRun(data)
+ assert.equal(fresh.dialogueRelease,ACTIVE_CLARITY_DIALOGUE_RELEASE)
+ const legacy={...fresh};delete legacy.dialogueRelease
+ const historical=createClarityRun({...data,dialogueRelease:'clarity-20261128-topic'})
+ // The first consent may be persisted after the release used to reserve its lease was superseded.
+ assert.equal(beginFreeClarityRun({...data,dialogueRelease:historical.dialogueRelease},event(historical,1,'begin',0)).dialogueRelease,historical.dialogueRelease)
+ for(const run of [fresh,historical,legacy]){
+  let active=advanceClarityRun(run,event(run,1,'begin',0))
+  active=advanceClarityRun(active,event(active,1,'coach_change',10000))
+  const resumed=advanceClarityRun(active,event(active,1,'begin',10001,{seg:52,coachId:'merlin',decision:'continue'}))
+  assert.equal(resumed.dialogueRelease,run.dialogueRelease)
+  assert.equal(Object.hasOwn(resumed,'dialogueRelease'),Object.hasOwn(run,'dialogueRelease'))
+ }
+ assert.throws(()=>validateClarityRun({...historical,dialogueRelease:'missing'}),/INVALID/)
+ const protocol={id:data.protocolIds[0],courseSessionId:'clarity_day_1',personaId:'mira',turns:[{role:'user',content:'Да'}],dialogueRelease:historical.dialogueRelease}
+ const binding={day:1,protocolId:protocol.id,clarityTime:{status:'paused'},relayVisits:[{visitId:id(50),coachId:'mira'}],dialogueRelease:historical.dialogueRelease}
+ assert.ok(clarityRelayHandoffEligible({protocol},binding))
+ assert.ok(!clarityRelayArchiveMatches(binding,{...protocol,dialogueRelease:'clarity-20261129-contact'}))
+ assert.ok(!clarityRelayArchiveMatches(binding,{...protocol,dialogueRelease:undefined}))
+ assert.ok(!clarityRelayArchiveMatches({...binding,dialogueRelease:undefined},protocol))
+})
 test('first run is created only with actual first begin; no premature enrollment',()=>{
  const data=input(1,'free',1),begin=event(data,1,'begin',0)
  assert.throws(()=>beginFreeClarityRun(data,{...begin,consent:true}),/NOT_AUTHORIZED/)
@@ -36,6 +61,63 @@ test('two independent runs, 7 + 13 minutes, coach change, no reset or cross-run 
  assert.equal(clarityRunSummary(run).currentDay,2)
  assert.throws(()=>advanceClarityRun(run,event(run,2,'begin',1210000,{seg:52})),/DAILY_SESSION_LIMIT/)
  assert.equal(clarityRunSummary(paid).status,'ready')
+})
+test('Mira to Max the next day restores the exact prior visit, answer, pending topic and 780 seconds',async()=>{
+ const {coachDraftRecoveryContext}=await import('../lib/personal-coaching/protocol-draft.mjs')
+ const {coachCourseProtocolSchema,deriveClarityRelayReview}=await import('../lib/coaching/coach-course-protocol-schema.mjs')
+ const {resolveClarityDialogueRelease}=await import('../lib/coaching/clarity-scenario-releases.mjs')
+ const {checkpointConfirmation}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ const start=Date.UTC(2026,10,25,17),nextDay=start+86400000
+ const data={...input(1,'free',1),createdAt:start}
+ let run=beginFreeClarityRun(data,event(data,1,'begin',start))
+ run=tick(run,1,start,420000)
+ run=advanceClarityRun(run,event(run,1,'disconnect',start+425000))
+ const courseSessionId='clarity_day_1',protocolId=run.protocolIds[0]
+ const {scenarioVersion}=resolveClarityDialogueRelease(courseSessionId,run.dialogueRelease)
+ const pin={scenarioVersion,dialogueRelease:run.dialogueRelease}
+ const fields=coachCourseProtocolSchema(courseSessionId,'en',pin).checkpoints
+ const situation=fields.find(field=>field.id==='situation'),priority=fields.find(field=>field.id==='priority')
+ const quote='I am choosing a new work schedule.'
+ const turn=(role,content)=>({role,content,visitId:id(50),coachId:'mira',...(role==='assistant'?{authorPersonaId:'mira'}:{})})
+ const turns=[turn('assistant',situation.question),turn('user',quote),turn('assistant',checkpointConfirmation(situation.question,quote,'en')),
+  turn('user','Yes'),turn('assistant',priority.question)]
+ const protocol={id:protocolId,courseSessionId,courseScenarioVersion:scenarioVersion,dialogueRelease:run.dialogueRelease,
+  locale:'en',personaId:'mira',durationSeconds:1,turns}
+ const draft={protocol,courseSessionId,privateCoachId:'max',updatedAt:new Date(nextDay).toISOString(),
+  draftCourseReview:deriveClarityRelayReview(courseSessionId,turns,-1,run.dialogueRelease)}
+ const binding={...clarityRunResumeMetadata(run,1,protocolId),dialogueRelease:run.dialogueRelease,protocolId,
+  relayVisits:clarityRelayVisitMetadata(run,1,protocolId)}
+ const options={binding,clarityTime:binding.clarityTime,now:nextDay}
+ const recovery=coachDraftRecoveryContext(draft,options)
+ assert.equal(recovery.previousCoach,'mira')
+ assert.equal(recovery.previousMeetingAt,new Date(start+420000).toISOString())
+ assert.equal(recovery.secondsSincePreviousMeeting,86400-420)
+ assert.equal(recovery.elapsedSeconds,420)
+ assert.equal(recovery.remainingSeconds,780)
+ assert.equal(recovery.pendingQuestion,priority.question)
+ assert.equal(recovery.topicId,'priority')
+ assert.equal(recovery.stageId,'needs')
+ assert.equal(recovery.pendingQuestionTurnIndex,4)
+ assert.deepEqual(recovery.confirmed,[{id:'situation',label:situation.label,quote,turnIndex:1}])
+ const restarted=coachDraftRecoveryContext({...draft,traversal:{startTurnIndex:turns.length}},options)
+ assert.deepEqual(restarted.confirmed,[])
+ assert.equal(restarted.pendingQuestion,null)
+ assert.equal(restarted.remainingSeconds,780)
+ assert.equal(restarted.previousCoach,'mira')
+ const interrupted={...protocol,turns:[...turns.slice(0,-1),{...turns.at(-1),interrupted:true}]}
+ assert.equal(coachDraftRecoveryContext({...draft,protocol:interrupted},options).pendingQuestion,null)
+ const wrongBinding={...binding,protocolId:id(99)}
+ const mismatch=coachDraftRecoveryContext(draft,{...options,binding:wrongBinding,clarityTime:null})
+ assert.deepEqual(mismatch.confirmed,[])
+ assert.equal(mismatch.pendingQuestion,null)
+ assert.equal(mismatch.previousMeetingAt,null)
+ assert.equal(mismatch.secondsSincePreviousMeeting,null)
+ assert.equal(mismatch.remainingSeconds,null)
+ run=advanceClarityRun(run,event(run,1,'begin',nextDay,{seg:51,coachId:'max',decision:'continue'}))
+ run=tick(run,1,nextDay,780000,51)
+ assert.equal(run.clock.days[0].protocolId,protocolId)
+ assert.equal(run.clock.days[0].status,'time_limit')
+ assert.deepEqual(run.clock.days[0].segments.map(s=>[s.coachId,s.elapsedMs]),[['mira',420000],['max',780000]])
 })
 test('paid run never uses a free slot; all three sessions cap at sixty minutes',()=>{
  let run=createClarityRun(input(10,'paid',2))
@@ -129,7 +211,7 @@ test('server reads run bindings in the same owner-scoped draft transaction',()=>
  assert.match(store,/requested.get\(id\)!=='clarity_day_'\+day/)
  assert.match(store,/clarityRunResumeMetadata\(run,day,id\)/)
  assert.match(draft,/day&&!binding\?await readClarityCourseClockInTransaction/)
- assert.match(draft,/await readClarityResumeBindings\(db,actor,config,courseItems,\{includeVisits:true\}\)/)
+ assert.match(draft,/await readClarityResumeBindings\(db,actor,config,courseItems,\{includeVisits:true,readOnly:true\}\)/)
 })
 
 test('bound early archive review preserves the draft until a genuine trusted timed end',()=>{
@@ -341,4 +423,31 @@ test('bound day eligibility requires reviewed prior protocols and rejects a pree
 
  const draftsSource=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  assert.match(draftsSource,/courseRunId&&!cursor&&!hasMore&&drafts.length===0\?await readClarityBoundStart/)
+})
+
+const uuid=n=>'b1074911-5534-41eb-a3c1-'+String(n).padStart(12,'0')
+function run(ordinal,elapsed=[300000,0,0]){
+ const days=elapsed.map((elapsedMs,i)=>({day:i+1,protocolId:uuid(ordinal*4+i+1),elapsedMs,remainingMs:1200000-elapsedMs,status:elapsedMs===1200000?'time_limit':elapsedMs?'paused':'not_started'}))
+ const currentDay=days.find(d=>d.status!=='time_limit')?.day??null
+ return {id:uuid(ordinal*4),ordinal,access:ordinal===1?'free':'paid',status:currentDay?'in_progress':'completed',days,currentDay,totalElapsedMs:elapsed.reduce((a,b)=>a+b)}
+}
+const page=(...runs)=>({runs,hasMore:false,nextCursor:null})
+test('one enrollment with five elapsed minutes has 8% total and 25% on its own day',()=>{
+ const [card]=greetingRunPage(page(run(1))).cards
+ assert.equal(card.percent,8);assert.deepEqual(card.days.map(d=>d.percent),[25,0,0]);assert.equal(card.elapsedMs,300000);assert.equal(card.targetMs,3600000)
+ assert.equal(card.id,uuid(4));assert.deepEqual(card.days.map(d=>d.protocolId),[uuid(5),uuid(6),uuid(7)])
+})
+test('empty account is empty; enrollment history separates completed and active runs even for the same coach',()=>{
+ assert.deepEqual(greetingRunPage(page()),{cards:[],nextCursor:null})
+ const cards=greetingRunPage(page(run(3),run(2,[1200000,1200000,1200000]),run(1,[1200000,600000,0]))).cards
+ assert.deepEqual(cards.map(c=>[c.ordinal,c.complete,c.percent]),[[3,false,8],[2,true,100],[1,false,50]])
+})
+test('invalid clock, shared logical day or run ID, improperly ordered pages and forged cursors fail closed',()=>{
+ assert.equal(greetingRunPage(page(run(1,[0,100,0]))),null)
+ const cross=run(1);cross.days[0].protocolId=run(2).days[0].protocolId
+ assert.equal(greetingRunPage(page(run(2),cross)),null);assert.equal(greetingRunPage(page(run(2),run(2))),null)
+ assert.equal(greetingRunPage(page(run(1),run(2))),null);assert.equal(greetingRunPage(page(run(3)),3),null)
+ assert.equal(greetingRunPage({...page(run(2)),hasMore:true,nextCursor:4}),null)
+ const first=Array.from({length:20},(_,i)=>run(23-i));assert.equal(greetingRunPage({runs:first,hasMore:true,nextCursor:4}).nextCursor,4)
+ assert.equal(greetingRunPage(page({...run(1),totalElapsedMs:9})),null)
 })

@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useCallback,useEffect,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
@@ -24,7 +25,24 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const [editing,setEditing]=useState(null)
  const [busy,setBusy]=useState(false)
  const [notice,setNotice]=useState('')
- const [editingProfile,setEditingProfile]=useState(false)
+ const [section,setSection]=useState('')
+ const editingProfile=section==='my-page-name'
+ useEffect(()=>{
+  const readSection=()=>setSection(window.location.hash.slice(1))
+  readSection()
+  window.addEventListener('hashchange',readSection)
+  return ()=>window.removeEventListener('hashchange',readSection)
+ },[])
+ useEffect(()=>{
+  if(status!=='ready'||!section)return
+  const frame=requestAnimationFrame(()=>{
+   const target=document.getElementById(section)
+   if(!target||!target.closest('[data-universal-my-page]'))return
+   target.focus({preventScroll:true})
+   target.scrollIntoView({block:editingProfile?'center':'start'})
+  })
+  return ()=>cancelAnimationFrame(frame)
+ },[status,section,editingProfile])
  const load=useCallback(async()=>{
    try{
      const next=await appFetch('my-page')
@@ -98,15 +116,17 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
   {(status==='guest'||status==='error')?<section className={css.card} data-my-page-public-fallback={status}>
     {status==='error'?<><p className={css.error}>{t.error}</p><button className={css.secondary} type="button" onClick={()=>void load()}>{t.retry}</button></>:<><p>{t.guest}</p>
     <button className={css.button} type="button" disabled={busy} onClick={()=>void google()} data-my-page-google>{t.login}</button></>}
-    <div className={css.actions}><Link className={css.secondary} href={locale==='es'?'/es/app/portrait?discover=programs':'/'+cabinetLocale+'/app/portrait'} prefetch={false} data-my-page-discover>{({en:'Explore programs and tests',ru:'Посмотреть программы и тесты',es:'Explorar programas y tests'})[locale]||'Explore programs and tests'}</Link>
+    <div className={css.actions}>
+    <Link className={css.secondary} href={'/'+locale+'/my-coach/programs'} prefetch={false} data-my-page-course-catalog>{({en:'Explore courses',ru:'Посмотреть курсы',es:'Ver cursos'})[locale]||'Explore courses'}</Link>
+    <Link className={css.secondary} href={locale==='es'?'/es/app/portrait?discover=programs':'/'+cabinetLocale+'/app/portrait'} prefetch={false} data-my-page-discover>{({en:'My space and tests',ru:'Моё пространство и тесты',es:'Mi espacio y pruebas'})[locale]||'My space and tests'}</Link>
     <Link className={css.secondary} href={'/'+locale+'/holistic-support/mandala'} prefetch={false} data-my-page-my-video>MyVideo</Link></div></section>:null}
   {notice?<p role="status" className={notice===t.saved?css.notice:css.error}>{notice}</p>:null}
   {status==='ready'&&data?<>
-   <ProfilePersonalSummary locale={locale} profile={profile} data={data} busy={busy}
-       onEdit={()=>{setEditingProfile(true);requestAnimationFrame(()=>document.getElementById('my-page-name')?.scrollIntoView({block:'center'}))}}
+   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section}
+       onEdit={()=>{window.location.hash='my-page-name'}}
        onAddVideo={video=>void perform({action:'addVideo',videoId:video.id,title:video.theme+' · '+video.duration_seconds+'s'})}/>
-   {ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}
-   <p data-my-page-media-library style={{margin:'12px 0'}}>
+   {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={'memory:'+data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}
+   <p hidden={section!=='my-resources'} data-my-page-media-library style={{margin:'12px 0'}}>
      <Link href={'/'+locale+'/app/videos?tab=avatars'} className={css.secondary} prefetch={false}>
        {locale==='ru'?'Мои материалы · AI-аватары, видео, фотографии':
          locale==='es'?'Mis materiales · Avatares IA, vídeos, fotos':
@@ -130,18 +150,18 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
       value={profile.bio} onChange={e=>setProfile({...profile,bio:e.target.value})}/>
     <div className={css.actions}>
      <button type="button" className={css.button} disabled={busy||profile.displayName.trim().length<2||profile.handle.length<3}
-       onClick={()=>void perform({action:'saveProfile',handle:profile.handle,displayName:profile.displayName,bio:profile.bio},{onSuccess:()=>setEditingProfile(false)})}>{t.saveProfile}</button>
+       onClick={()=>void perform({action:'saveProfile',handle:profile.handle,displayName:profile.displayName,bio:profile.bio},{onSuccess:()=>{window.location.hash='my-profile'}})}>{t.saveProfile}</button>
      {page?<button type="button" className={page.is_published?css.secondary:css.button} disabled={busy}
        onClick={()=>void perform({action:'setPublished',published:!page.is_published})}>{page.is_published?t.unpublish:t.publishPage}</button>:null}
     </div><p className={css.small}>{t.privacy}</p>
    </section>
    </>:null}
-   <section className={css.card} data-my-page-anti-stress-practices>
-    <h2>{({ru:'Антистресс · практики',en:'Anti-Stress · Practices',es:'Antiestrés · Prácticas'})[locale]}</h2>
+   <section hidden={section!=='my-resources'} className={css.card} data-my-page-anti-stress-practices>
+    <h2>{coachCourseTitle('anti-stress',locale)}</h2>
     <p>{({ru:'Три дня самостоятельных упражнений в личном Daybook.',en:'Three days of self-guided exercises in your private Daybook.',es:'Tres días de ejercicios autónomos en tu diario privado.'})[locale]}</p>
     <Link className={css.button} href={'/'+locale+'/app/daybook?program=anti-stress'} prefetch={false}>{({ru:'Открыть практики',en:'Open practices',es:'Abrir prácticas'})[locale]}</Link>
    </section>
-   <section className={css.card} aria-label={t.feed} data-my-page-private-feed>
+   <section hidden={section!=='my-journal'&&section!=='my-page-entry'} className={css.card} aria-label={t.feed} data-my-page-private-feed>
     <h2>{t.feed}</h2>
     <p className={css.small}>{t.feedPrivacy}</p>
     <label className={css.label} htmlFor="my-page-entry">{t.postType}</label>
@@ -152,7 +172,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     {postNotice?<p role="status" className={postNotice===t.posted?css.notice:css.error}>{postNotice}</p>:null}
     <div className={css.feed}>{!posts.length?<p className={css.empty}>{t.noPosts}</p>:posts.map(renderItem)}</div>
    </section>
-   {otherItems.length?<section className={css.card} aria-label={t.otherFeed}>
+   {section==='my-resources'&&otherItems.length?<section className={css.card} aria-label={t.otherFeed}>
     <h2>{t.otherFeed}</h2><div className={css.feed}>{otherItems.map(renderItem)}</div>
    </section>:null}
   </>:null}

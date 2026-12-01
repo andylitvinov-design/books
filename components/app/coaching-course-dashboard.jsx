@@ -1,4 +1,5 @@
 'use client'
+import {coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import {useEffect,useId,useRef,useState} from 'react'
 import Link from 'next/link'
 import {ArrowLeft,ArrowRight,BarChart3,CheckCircle2,ChevronDown,ChevronRight,Clock3,ClipboardCheck,FileText,Flower2,Layers,MessageCircle,Video} from 'lucide-react'
@@ -65,11 +66,11 @@ export default function CoachingCourseDashboard({locale='en',program,title,sessi
  return <div className={css.frame} data-coaching-course-dashboard={program} data-coaching-course-active={ready?true:undefined}>
   <div className={css.layout}>
    <header className={css.topbar}>
-    {panel?<button type="button" onClick={()=>{setPanel(null);setStartAfterChoice(false)}} disabled={locked&&panel==='practice'}><ArrowLeft size={19}/>{t.close}</button>:<Link href={backHref||root+'/coaching/'+program} prefetch={false} onClick={onLeave}><ArrowLeft size={19}/>{v.back}</Link>}
+    {panel?<button type="button" onClick={()=>{setPanel(null);setStartAfterChoice(false)}} disabled={locked&&panel==='practice'}><ArrowLeft size={19}/>{t.close}</button>:<Link href={backHref||coachCourseDetailsHref(lang,program)} prefetch={false} onClick={onLeave}><ArrowLeft size={19}/>{v.back}</Link>}
     {!panel&&(!selfGuided||resources)&&<button type="button" className={css.tools} aria-label={t.resources} title={t.resources} onClick={()=>open('resources')} disabled={locked}><Layers size={19}/></button>}
     <button type="button" className={css.help} aria-label={t.help} aria-haspopup="dialog" data-daybook-inline-help onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={18}/>iHelp</button>
    </header>
-   <div className={css.cover}><span> {program==='clarity'?'CLARITY':program==='goal'?'MY GOAL':title} · DAYBOOK</span><h1>{title}</h1><p>{sessions.length} {t.sessions} · {program==='clarity'||selfGuided?t.free:t.course}</p>{!panel&&<div className={css.coverProgress}><progress max={total} value={aggregateKnown?done:undefined} aria-label={t.practiceProgress}/><small>{t.practiceProgress}</small></div>}</div>
+   <div className={css.cover}><span>Daybook</span><h1>{title}</h1><p>{sessions.length} {t.sessions} · {program==='clarity'||selfGuided?t.free:t.course}</p>{!panel&&<div className={css.coverProgress}><progress max={total} value={aggregateKnown?done:undefined} aria-label={t.practiceProgress}/><small>{t.practiceProgress}</small></div>}</div>
    {!panel&&<nav ref={rail} className={css.tabs} data-coaching-session-tabs={sessions.length} aria-label={t.sessions}>
     {sessions.map(([name],i)=>{const n=practiceCounts[i],verified=loaded&&n!=null;return <button key={i} type="button" aria-pressed={selected===i+1} disabled={locked} onClick={()=>onSelect(i+1)} title={name}><strong>{t.session} {i+1}</strong><span className={css.tabTitle}>{name}</span><small>{verified&&n.done===n.total&&n.total>0?<CheckCircle2 size={13}/>:null}{verified?n.done+'/'+n.total:'—'}</small></button>})}
    </nav>}

@@ -48,7 +48,7 @@ test('pre-start journey is wired to the approved coach Play screen and native Ge
   page.indexOf('!sessionHasStarted&&<MyCoachInlineProfile'))
  assert.match(page,/courseSessionId=\{selectedCourseId\}/)
  assert.match(client,/courseSessionId:r\.courseSessionId/)
- assert.match(server,/coachCourseLiveInstruction\(courseSessionId,locale\)/)
+ assert.match(server,/coachCourseLiveInstruction\(courseSessionId,locale,courseScenarioVersion,value\.dialogueRelease\)/)
  assert.match(server,/normalizeCoachCourseSessionId\(body\.courseSessionId\)/)
  assert.match(view,/aria-pressed=\{entry\.id===item\.id\}/)
  assert.match(view,/data-coach-course-journey/)

@@ -35,7 +35,8 @@ test('four localized public program routes have exact complete outlines and sepa
 })
 test('home program controls open public detail pages, composer and real Daybook entry are retained',()=>{
  const home=read('components/home-dialogue-entry.tsx')
- assert.ok(home.includes('router.push("/"+locale+"/programs/"+art.id)'))
+ assert.ok(home.includes('coachCourseDetailsHref(locale, program.id)'))
+ assert.match(home,/<Link href=\{program.href\}/)
  assert.match(home,/stageHomeAliHandoff\(window\.sessionStorage/)
  const ui=read('components/public-program-overview.jsx')
  assert.match(ui,/p\.rows\.map/)

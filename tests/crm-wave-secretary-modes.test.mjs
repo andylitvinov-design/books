@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {SECRETARY_MODES,SECRETARY_PSYCHOLOGIST_COPY,
   v3PsychologistStart,secretaryDepthPlan,secretaryModeInstruction,
   secretaryPsychologistSummaryInstruction} from '../lib/assist/secretary-modes.mjs';
+import {telegramPsychologistWaveOffer,confirmTelegramWave} from '../lib/crm/telegram-wave-recovery.mjs';
 import {v3Context,v3StartLocale} from '../lib/crm/telegram-ai-diagnostic-v3.mjs';
 import {v3ModelMessages} from '../lib/crm/telegram-ai-diagnostic-v3-model.mjs';
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -70,7 +71,20 @@ test('production handler requires explicit start and reuses consent/STOP/CRM gat
  assert.match(service,/psychStart=v3PsychologistStart\(raw\)/);
  assert.match(service,/mode:SECRETARY_MODES\.PSYCHOLOGIST/);
  assert.match(service,/mode:prior\.ctx\.mode/);
- assert.match(service,/ctx\.mode===SECRETARY_MODES\.PSYCHOLOGIST\?SECRETARY_PSYCHOLOGIST_COPY\[lang\]\.first/);
+ const consent=service.slice(service.indexOf('if(!agrees||!purposeReady)'),service.indexOf('// "Start booking"'));
+ assert.match(consent,/wavePsychologist\?telegramPsychologistWaveOffer\(ctx,lang,at,nonce\)/);
+ assert.doesNotMatch(consent,/SECRETARY_PSYCHOLOGIST_COPY\[lang\]\.first/);
+ const now=1700000000000,protocolId='10000000-0000-4000-8000-000000000001';
+ for(const locale of ['ru','en','es']){
+   const context=v3Context({mode:SECRETARY_MODES.PSYCHOLOGIST,turns:[],intakeStage:'situation'});
+   const {offer,text}=telegramPsychologistWaveOffer(context,locale,now,'deadbeef');
+   assert.ok(!text.includes(SECRETARY_PSYCHOLOGIST_COPY[locale].first));
+   const waiting=v3Context({...context,waveOffer:offer});
+   assert.equal(confirmTelegramWave(waiting,'/wave_start_badc0ded',locale,now,protocolId),null);
+   const started=confirmTelegramWave(waiting,'/wave_start_deadbeef',locale,now,protocolId);
+   assert.equal(started.text,SECRETARY_PSYCHOLOGIST_COPY[locale].first);
+   assert.equal(started.context.waveJourney.protocolId,protocolId);
+ }
  assert.match(service,/ctx\.mode===FREE_DIAGNOSTIC_MODE\?v3ButtonsFor\(lang,'free_interview',0\):\[\]/);
  assert.match(service,/ai_review_consent_at=now\(\)/);
  assert.match(service,/if\(stop\)/);

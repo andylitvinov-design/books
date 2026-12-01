@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.HH_PLAYWRIGHT_PACKAGE || "playwright");
 const { expect } = require((process.env.HH_PLAYWRIGHT_PACKAGE || "playwright") + "/test");
 import assert from "node:assert/strict";
+import { COACH_COURSE_IDS, coachCourseDetailsHref, coachCourseTitle } from "../lib/coaching/course-catalog.mjs";
 import { inferAssistPreferences } from "../lib/assist/service-match.mjs";
 import { rankAssistProducts } from "../lib/assist/product-recommendations.mjs";
 import { rankDiscoveryVideos } from "../lib/video-discovery/ranker.mjs";
@@ -154,6 +155,56 @@ try {
     assert.equal(page.url(),previousUrl,"Closing help must preserve the page");
   }
 
+  async function checkPersonalShamanicPages(page, locale) {
+    const landing = "/" + locale + "/shamanica";
+    const shelves = page.locator("[data-shamanica-cabinet-shelves]");
+    const serviceQuestions = [
+      ["guidance", {ru:"С чего начать, если я выбираю между двумя проектами?", en:"Where do I start when choosing between two projects?", es:"¿Por dónde empiezo si debo elegir entre dos proyectos?"}],
+      ["rituals", {ru:"Какой предмет поможет мне помнить о моём творческом проекте?", en:"How could an object remind me of my creative project?", es:"¿Cómo podría un objeto recordarme mi proyecto creativo?"}],
+      ["remedies", {ru:"Как подготовить вопрос о волнении перед выступлением?", en:"How can I prepare a question about feeling nervous before a talk?", es:"¿Cómo preparo una pregunta sobre mis nervios antes de una charla?"}],
+      ["mysteries", {ru:"С какого образа начать, чтобы исследовать тему перемен?", en:"Which image could help me explore a life change?", es:"¿Con qué imagen puedo explorar un cambio en mi vida?"}],
+    ];
+    for (const [service, questions] of serviceQuestions) {
+      const path = landing + "/" + service;
+      const card = shelves.locator('a[href="' + path + '"]');
+      await expect(card).toBeVisible();
+      await card.click();
+      await expect(page).toHaveURL(origin + path);
+      const question = page.locator("textarea[data-shamanic-question]");
+      const form = page.locator("form").filter({has:question});
+      const submit = form.locator('button[type="submit"]');
+      const hint = page.locator("[data-shamanic-hint]");
+      await expect(hint).toBeHidden();
+      await question.fill(questions[locale]);
+      await submit.click();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText(/\S/);
+      await page.locator("[data-shamanic-example]").first().click();
+      await expect(question).not.toHaveValue(questions[locale]);
+      await expect(question).toHaveValue(/\S/);
+      await expect(hint).toBeHidden();
+      await submit.click();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText(/\S/);
+      await assertViewport(page, path);
+      if (locale === "ru") {
+        await page.screenshot({path: output + "/shamanica-" + service + "-ru-390.png"});
+      }
+      await page.goBack({waitUntil:"domcontentloaded"});
+      await expect(page).toHaveURL(origin + landing);
+      await expect(card).toBeVisible();
+    }
+
+    for (const id of ["energy", "academy"]) {
+      await shelves.locator('[data-shamanica-service="' + id + '"]').click();
+      const panel = shelves.locator('[data-shamanica-subcategories="' + id + '"]');
+      await expect(panel).toBeVisible();
+      await expect(panel.locator("a[data-shamanica-subcategory]").first()).toBeVisible();
+      await panel.getByRole("button").click();
+      await expect(panel).toBeHidden();
+    }
+  }
+
  // Shamanica Business currently has six expandable service shelves beneath
  // the hero and quiz. Reject stale first-screen-only card assertions: verify
  // the real six photo-backed categories, their working second level, and
@@ -285,6 +336,12 @@ try {
       const main = page.locator("main[data-support-programs-only]");
       const programs = main.locator("[data-support-program-screen]");
       const dashboard = programs.locator("[data-profile-space-dashboard]");
+      const catalogLinks = programs.locator("[data-profile-course-catalog] a");
+      await expect(catalogLinks).toHaveCount(COACH_COURSE_IDS.length);
+      for (const [index, id] of COACH_COURSE_IDS.entries()) {
+        await expect(catalogLinks.nth(index)).toHaveText(coachCourseTitle(id, locale));
+        await expect(catalogLinks.nth(index)).toHaveAttribute("href", coachCourseDetailsHref(locale, id));
+      }
       await visible(programs.locator("[data-goal-profile-tabs]"));
       await expect(dashboard).toHaveAttribute("data-profile-space-section", "clarity");
       await assertScenicGutter(page, programs, width, locale + "/support-express");
@@ -448,7 +505,8 @@ try {
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(3);
     await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toHaveAttribute("aria-pressed","true");
-    if(locale==="en")await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toContainText("Express");
+    const consultationLabel = {en:"Personal support",ru:"Персональная поддержка",es:"Apoyo personal"}[locale];
+    await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toHaveText(consultationLabel);
     await expect(programScreen.locator('[data-goal-profile-tab="goals"]')).toBeVisible();
     await expect(programScreen.locator('[data-goal-profile-tab="business"]')).toBeVisible();
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
@@ -1828,6 +1886,7 @@ try {
       await assertDarkScenicCanvas(page, locale + "/shamanic");
       await assertScenicGutter(page, page.locator('main[data-shamanica-mobile] section[aria-labelledby="shamanica-hero-title"]'), 390, locale + "/shamanic");
       await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
+      await checkPersonalShamanicPages(page, locale);
     }finally{await page.close();}
   }
   // Reuse this existing browser run for the three My Reiki program variants.

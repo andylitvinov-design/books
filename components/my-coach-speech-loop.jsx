@@ -8,8 +8,9 @@ import {appendSpokenAnswer} from '@/lib/personal-coaching/speech-text.js'
 import {startCoachRecordedTurn,coachRecordedSupported} from '@/lib/personal-coaching/coach-recorded-turn.mjs'
 import {coachVoiceFragmentNeedsReview,coachDraftWithoutUncertainSpeech} from '@/lib/personal-coaching/coach-voice-turn-quality.mjs'
 import {coachBasicListeningMode,createCoachBasicEndpointPolicy,coachBasicBackchannel} from '@/lib/personal-coaching/coach-basic-dialogue-policy.mjs'
-import {isCoachBargeEcho} from '@/lib/personal-coaching/coach-barge-in.mjs'
-import {chooseDictationLanguage,coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,coachSpokenTurnLocale,readDictationResults,detectedSpeechLocale,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '@/lib/personal-coaching/my-coach-dictation.mjs'
+import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
+import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
+import {chooseDictationLanguage,coachSpeechLanguageMemory,coachSpeechNeedsLanguageReview,coachSpokenTurnLocale,readDictationResults,finishCoachDictation,detectedSpeechLocale,ios27NeedsSpeechRecovery,hasCoachSpokenAnswer} from '@/lib/personal-coaching/my-coach-dictation.mjs'
 import {setCoachIos27AudioSession,refreshCoachIos27PlaybackRoute,setCoachIos27DuplexRoute} from '@/lib/personal-coaching/coach-ios-audio-route.mjs'
 import {startCoachingMp3Playback,primeCoachingAudioGesture,unlockCoachingAudioContext,shouldUseCoachingWebAudio} from '@/lib/personal-coaching/streamed-mp3-playback.mjs'
 import {coachSpokenText} from '@/lib/coaching/coach-spoken-text.mjs'
@@ -21,7 +22,7 @@ const words={
   en:{start:'Talk by voice',stop:'Stop voice',retryMic:'Retry microphone',listening:'Listening…',thinking:'Coach is thinking…',speaking:'Speaking…',
     network:'Browser speech service is offline. Your words remain editable below.',noMicrophone:'No microphone detected by Safari.',captureRetry:'Restoring microphone…',captureFailed:'Safari could not activate the microphone. Check site microphone access, then tap Mic to retry.',language:'Browser speech does not support this language. Choose EN or RU.',
     unsupported:'Voice recognition is unavailable in this browser. Try opening this page in Safari, or type your message.',blocked:'Microphone denied. Check Safari/browser permissions.',
-    short:'I did not catch that. Tap the microphone to try again.',review:'Voice saved as a draft. Review and send it below.',restart:'Tap the microphone for the next turn.',
+    clarifySpeech:'Please repeat that phrase or type it below.',short:'I did not catch that. Tap the microphone to try again.',review:'Voice saved as a draft. Review and send it below.',restart:'Tap the microphone for the next turn.',
     failed:'Coach could not answer. The microphone is listening again; keep talking or edit your text.',
     privacy:'Microphone audio may be processed by your browser’s speech-recognition provider. We do not store recordings. Press Stop at any time.',
     fallback:'Natural coach voice is unavailable right now. The microphone remains active; keep talking or type.',bargeManual:'Auto interrupt off · tap Mic',tapToHear:'Tap to hear the coach',preparing:'Preparing voice…',
@@ -30,7 +31,7 @@ const words={
     network:'Распознавание браузера недоступно. Ваши слова остаются в поле ответа.',noMicrophone:'Safari не обнаружил микрофон.',captureRetry:'Восстанавливаю микрофон…',captureFailed:'Браузер не смог включить микрофон. Проверьте доступ к микрофону для сайта и нажмите микрофон ещё раз.',language:'Браузер не поддерживает этот язык. Выберите RU или EN.',
     unsupported:'Голосовой ввод недоступен в этом браузере. Попробуйте открыть страницу в Safari или написать сообщение.',
     blocked:'Доступ к микрофону запрещён. Разрешите его в Safari или настройках браузера.',
-    short:'Не удалось разобрать фразу. Нажмите микрофон ещё раз.',review:'Слова сохранены в поле ввода. Проверьте и отправьте.',restart:'Нажмите микрофон для следующей реплики.',
+    clarifySpeech:'Повторите фразу или введите её в поле ответа.',short:'Не удалось разобрать фразу. Нажмите микрофон ещё раз.',review:'Слова сохранены в поле ввода. Проверьте и отправьте.',restart:'Нажмите микрофон для следующей реплики.',
     failed:'Коуч пока не смог ответить. Микрофон снова слушает; продолжайте говорить или исправьте текст.',
     privacy:'Браузер может передавать аудио поставщику распознавания речи. Мы не сохраняем записи. Разговор можно остановить в любой момент.',
     fallback:'Качественный голос коуча сейчас недоступен. Микрофон продолжает слушать; можно говорить или писать.',bargeManual:'Перебить: нажмите микрофон',tapToHear:'Нажмите, чтобы услышать коуча',preparing:'Готовлю голос…',
@@ -39,14 +40,14 @@ const words={
     network:'El reconocimiento del navegador no está disponible. El texto dictado sigue abajo.',noMicrophone:'Safari no detectó ningún micrófono.',captureRetry:'Restaurando micrófono…',captureFailed:'Safari no pudo activar el micrófono. Revisa los permisos del sitio y vuelve a tocar el micrófono.',language:'El navegador no reconoce este idioma. Elige EN o RU.',
     unsupported:'El reconocimiento de voz no está disponible aquí. Prueba abrir la página en Safari o escribe tu mensaje.',
     blocked:'Micrófono bloqueado. Actívalo en Safari o en los ajustes del navegador.',
-    short:'No entendí la frase. Toca el micrófono otra vez.',review:'Palabras guardadas en el borrador. Revisa y envía abajo.',restart:'Toca el micrófono para continuar.',
+    clarifySpeech:'Repite la frase o escríbela abajo.',short:'No entendí la frase. Toca el micrófono otra vez.',review:'Palabras guardadas en el borrador. Revisa y envía abajo.',restart:'Toca el micrófono para continuar.',
     failed:'El coach no pudo responder. El micrófono vuelve a escuchar; sigue hablando o edita el texto.',
     privacy:'El navegador puede enviar audio al proveedor de reconocimiento. No almacenamos grabaciones. Detén la conversación cuando quieras.',
     fallback:'La voz natural del coach no está disponible. El micrófono sigue activo; puedes hablar o escribir.',bargeManual:'Pulsa Mic para interrumpir',tapToHear:'Toca para escuchar al coach',preparing:'Preparando voz…',
     iosCue:'Sí.',iosPreparing:'Restableciendo el reconocimiento del iPhone…',iosAwaitSpeech:'Micrófono iniciado; esperando tu voz…',iosSilent:'Safari en iPhone dejó de entregar voz. Puedes escribir o cerrar completamente Safari y volver a abrirlo para restablecer el audio.',iosCueFailed:'Safari no pudo restablecer el reconocimiento. Escribe o reinicia Safari antes de volver a tocar el micrófono.',iosAwaitEnd:'Texto listo. Esperando el final de Safari…',audioHearing:'Voz detectada…',audioTranscribing:'Transcribiendo tu voz…',audioQuiet:'Micrófono activo · esperando tu voz.',audioNoSignal:'Sin señal de audio. Reintenta con Mic o escribe.',deviceFallback:'Voz temporal del dispositivo: voz natural no disponible.',audioUnavailable:'El reconocimiento está temporalmente no disponible. Puedes escribir.',sttCooling:'Cuota gratuita agotada. Reintentaré en un minuto; puedes escribir.',sttQuotaStopped:'Cuota aún agotada. Reintenta con Mic más tarde o escribe.',sttRecovering:'Restableciendo el reconocimiento… Repite lo último.',sttSignIn:'Inicia sesión de nuevo para recuperar el reconocimiento.'},
 }
 
-const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speechLocale='auto',initialDraft='',privateResume=false,enabled=false,canStart=true,cloudAvailable=false,cloudAgreed=false,cloudProvider=null,voiceName=null,personaId='mira',voicePace='balanced',basicMode=true,introduction='',outputMuted=false,onSessionStart,onTurn,onCancelTurn,onCoachInterrupted,onVoiceStateChange,onVoiceLevel,onMicLevel,onRequestConsent,onTranscript,onDraft},ref){
+const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speechLocale='auto',initialDraft='',privateResume=false,enabled=false,canStart=true,cloudAvailable=false,cloudAgreed=false,cloudProvider=null,voiceName=null,personaId='mira',voicePace='balanced',basicMode=true,introduction='',openingScope,outputMuted=false,onSessionStart,onTurn,onCancelTurn,onCoachInterrupted,onVoiceStateChange,onVoiceLevel,onMicLevel,onRequestConsent,onTranscript,onDraft},ref){
   const lang=words[locale]?locale:'en',t=words[lang]
   const [phase,setPhase]=useState('idle')
   const [notice,setNotice]=useState('')
@@ -232,7 +233,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
   function stopVoice({pause=false}={}){
     const cancelTurn=['thinking','loading'].includes(phaseRef.current)||Boolean(earlySpeechRef.current)
     if(['speaking','loading'].includes(phaseRef.current))interruptedRef.current?.(lastSpokenCoachRef.current)
-    if(['starting','listening'].includes(phaseRef.current)&&hasCoachSpokenAnswer(heardRef.current)){
+    if(['starting','listening'].includes(phaseRef.current)&&hasCoachSpokenAnswer(heardRef.current)&&!captionNeedsRepeat(heardRef.current)){
       draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,heardRef.current.trim(),MY_COACH_PROTOCOL_MAX_TURN_CHARS))
       setNotice(t.review)
     }else setNotice('')
@@ -376,15 +377,18 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
           recordedTurnRef.current=null
           sttRecoveryRef.current={generation:-1,retries:0}
           if(interrupted&&isCoachBargeEcho(value,lastSpokenCoachRef.current)){
-            // A false interruption must not create a duplicate model request.
             startListening();setNotice(t.listening);return
+          }
+          if(duringOutput&&isCoachPlaybackPhrase(value,lastSpokenCoachRef.current)){
+            // The client can explicitly submit an intentional repetition.
+            holdRecognizedDraft(value);return
           }
           if(!hasCoachSpokenAnswer(value)){startListening();return}
           if(details?.limited||deliveryRef.current.basicMode&&coachBasicBackchannel(value,{duringOutput,questionPending})){
             holdRecognizedDraft(value);return
           }
           heardRef.current=value
-          transcriptRef.current?.(value)
+          transcriptRef.current?.(captionNeedsRepeat(value)?'':value)
           void deliver(appendSpokenAnswer(draftAtStartRef.current,value,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
         },
         onFailure:code=>{
@@ -675,7 +679,17 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     },delay)
   }
 
+  function captionNeedsRepeat(value){
+    return suspectSpokenLanguage(value,recognizedLanguageRef.current.slice(0,2))
+  }
+  function requestSpeechRepeat(){
+    heardRef.current=''
+    transcriptRef.current?.('')
+    startListening()
+    setNotice(t.clarifySpeech)
+  }
   function holdRecognizedDraft(value){
+    if(captionNeedsRepeat(value)){requestSpeechRepeat();return}
     const candidate=appendSpokenAnswer(draftAtStartRef.current,value,MY_COACH_PROTOCOL_MAX_TURN_CHARS)
     // Never silently append an unchanged unverified fragment or backchannel
     // to a later substantive turn. Explicit typed review/send still works.
@@ -734,7 +748,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
             if(!hasCoachSpokenAnswer(value)){startListening();return}
             if(details?.limited){holdRecognizedDraft(value);return}
             heardRef.current=value
-            transcriptRef.current?.(value)
+            transcriptRef.current?.(captionNeedsRepeat(value)?'':value)
             void deliver(appendSpokenAnswer(draftAtStartRef.current,value,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
           },
           onFailure:code=>{
@@ -793,7 +807,10 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     recognition.continuous=false
     recognition.interimResults=true
     recognition.maxAlternatives=1
-    let finished=''
+    let dictation=null
+    const finishRecognition=()=>finishCoachDictation(dictation,
+      final=>void deliver(appendSpokenAnswer(draftAtStartRef.current,final,MY_COACH_PROTOCOL_MAX_TURN_CHARS)),
+      holdRecognizedDraft)
     // On WebKit 321436 even onstart/onerror/onend may never fire.
     // Reset this timer on onstart and onresult; never show an endless fake mic.
     const armSilentWatchdog=delay=>{
@@ -822,17 +839,11 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
       if(recognitionRef.current!==recognition||!activeRef.current)return
         if(phaseRef.current==='starting')changePhase('listening')
       if(iosResultTimerRef.current){clearTimeout(iosResultTimerRef.current);iosResultTimerRef.current=null}
-      const {final,interim,visible}=readDictationResults(event.results,MY_COACH_PROTOCOL_MAX_TURN_CHARS)
+      dictation=readDictationResults(event.results,MY_COACH_PROTOCOL_MAX_TURN_CHARS)
+      const {interim,visible}=dictation
       heardRef.current=visible
-      transcriptRef.current?.(visible)
-      // Safari interim words are editable even without a later final event.
-      // Interim words stay in the transcript, never duplicated in the composer.
-      if(final){
-        // Preserve interim words following a final segment in the same Safari event.
-        finished=visible
-        // iOS 27 Safari can become deaf after an explicit stop(). Let this
-        // continuous=false recognizer finish naturally after its final result.
-      }
+      if(captionNeedsRepeat(visible))transcriptRef.current?.('')
+      else transcriptRef.current?.(visible)
       // iOS 27 WebKit #321436: a recognized session must end naturally.
       // After a long silence, keep the text editable; NEVER abort a recognizer
       // that has heard words or subsequent sessions can become permanently deaf.
@@ -840,7 +851,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
         iosResultTimerRef.current=setTimeout(()=>{
           if(recognitionRef.current!==recognition||!activeRef.current)return
           const heard=heardRef.current.trim()
-          if(hasCoachSpokenAnswer(heard)){
+          if(hasCoachSpokenAnswer(heard)&&!captionNeedsRepeat(heard)){
             draftRef.current?.(appendSpokenAnswer(draftAtStartRef.current,heard,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
             transcriptRef.current?.('') // One visible copy in the editable Text field
           }
@@ -866,8 +877,8 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
             recognitionRef.current=null
             recognition.onresult=null;recognition.onend=null;recognition.onerror=null
             try{recognition.abort()}catch{}
-            void deliver(appendSpokenAnswer(draftAtStartRef.current,heard,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
-          },final?500:1900)
+            finishRecognition()
+          },interim?1900:500)
         }
       }
     }
@@ -878,7 +889,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
         recognitionRef.current=null
         recognition.onresult=null;recognition.onend=null;recognition.onerror=null
         if(settleTimerRef.current)clearTimeout(settleTimerRef.current)
-        void deliver(appendSpokenAnswer(draftAtStartRef.current,heard,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
+        finishRecognition()
         return
       }
       if(event.error==='audio-capture'){
@@ -917,18 +928,10 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
       if(recognitionRef.current!==recognition)return
       recognitionRef.current=null
       if(!activeRef.current)return
-        if(hasCoachSpokenAnswer(finished))void deliver(appendSpokenAnswer(draftAtStartRef.current,finished,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
-      else{
-        const recovered=heardRef.current.trim()
-        if(hasCoachSpokenAnswer(recovered)){
-          // Safari sometimes ends after interim words without a final event.
-          // A natural recognizer end commits that one turn; Stop/error never do.
-          void deliver(appendSpokenAnswer(draftAtStartRef.current,recovered,MY_COACH_PROTOCOL_MAX_TURN_CHARS))
-        }else{
-          transcriptRef.current?.('')
-          heardRef.current=''
-          restartSilentRecognitionAfterEnd()
-        }
+      if(!finishRecognition()){
+        transcriptRef.current?.('')
+        heardRef.current=''
+        restartSilentRecognitionAfterEnd()
       }
     }
     const startRecognition=()=>{
@@ -1008,6 +1011,7 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
     // Review suspicious ASR before it can change the next language hint or
     // become a coaching goal. Keep the draft editable, with no extra API call.
     const spoken=heardRef.current||text
+    if(captionNeedsRepeat(spoken)){requestSpeechRepeat();return}
     const languageContext={selection:selectionAtRecognitionRef.current,recognizedLanguage:recognizedLanguageRef.current,fallback:lang}
     if(coachVoiceFragmentNeedsReview(spoken)||coachSpeechNeedsLanguageReview(spoken,languageContext)){
       const candidate=String(text||'').trim()
@@ -1240,11 +1244,11 @@ const MyCoachSpeechLoop=forwardRef(function MyCoachSpeechLoop({locale='en',speec
       return
     }
     if(result.mode==='intro'){
-      if(String(result.reply||'')!==coachSessionOpeningLine(personaId,lang)){
+      if(String(result.reply||'')!==coachSessionOpeningLine(personaId,lang,'',openingScope)){
         if(!playDeviceFallback(true)){afterSpeech();setNotice(t.fallback)}
         return
       }
-      const url=coachSessionOpeningAudioPath(personaId,lang)
+      const url=coachSessionOpeningAudioPath(personaId,lang,openingScope)
       if(!url){showTextOnly();return}
       const controller=new AbortController()
       introControllerRef.current=controller

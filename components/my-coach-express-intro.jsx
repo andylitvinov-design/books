@@ -4,10 +4,7 @@ import {MessageCircle} from 'lucide-react'
 import {expressCopy} from '@/lib/coaching/coach-express-intro.mjs'
 import styles from './my-coach-express-intro.module.css'
 
-// Caller must pass true only after the dedicated server grant is ready.
-// No demo or course fallback is permitted.
-export function CoachExpressButton({locale,available=false,busy=false,onStart}){
-  if(!available||typeof onStart!=='function')return null
+export function CoachExpressButton({locale,busy=false,onStart}){
   return <button type="button" className={styles.badge} disabled={busy} onClick={onStart} data-coach-express-start>
     <MessageCircle size={17} aria-hidden="true"/>{expressCopy(locale).button}
   </button>
