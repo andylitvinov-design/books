@@ -78,7 +78,15 @@ test('homework answers are saved separately, scoped to the exact report and fiel
  assert.match(read('components/my-coach-live-dialogue.jsx'),/clarityOpeningReady&&clarityVoiceActive&&speechRef\.current\?\.isConnected/)
  const panel=read('components/my-coach-live-dialogue.jsx')
  const tick=panel.slice(panel.indexOf('const clock=activeClockRef.current'),panel.indexOf('const timeUnverifiedText='))
- assert.match(tick,/if\(clarityCourseActive\)\{clock.setRunning\(window.performance.now\(\),false\);return\}/)
+ const boundGuard=tick.slice(0,tick.indexOf('const limit='))
+ assert.ok(boundGuard.includes('draftClockEligible'))
+ const applyGuard=new Function('activeClockRef','clarityCourseActive','draftClockEligible','window',boundGuard+'\nreturn "local"')
+ for(const [clarity,draft] of [[true,false],[false,true],[true,true],[false,false]]) {
+  const calls=[],clock={current:{setRunning:(...args)=>calls.push(args)}}
+  const result=applyGuard(clock,clarity,draft,{performance:{now:()=>37}})
+  assert.deepEqual(calls,clarity||draft?[[37,false]]:[])
+  assert.equal(result,clarity||draft?undefined:'local')
+ }
  assert.doesNotMatch(tick,/clarityTimeLimit\.current=true/)
  assert.match(panel,/if\(next.status==='time_limit'\)\{\s*clarityTimeLimit.current=true/)
  assert.match(panel,/const timedEnd=timeKnown&&restoredTime.status==='time_limit'&&restoredTime.elapsedSeconds===CLARITY_COURSE_SECONDS&&restoredTime.remainingSeconds===0/)

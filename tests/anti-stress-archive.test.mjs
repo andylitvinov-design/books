@@ -58,7 +58,14 @@ test('My Page reads exact owned therapy run without relying on catalog paginatio
  assert.match(store,/antiStressRunSummary\(await read\(db,actor,config,runId\)\)/)
  assert.match(ui,/data.run.id!==runId/)
  assert.match(ui,/runId!==null&&!uuid\(runId\)/)
- assert.match(cards,/tab=reports&antiStressRun=/)
+ assert.match(cards,/import \{courseView,COURSE_COPY as COPY\} from '\.\/my-page-course-view'/)
+ assert.match(cards,/const view=courseView\(c,lang,t\);if\(!view\)return null/)
+ const projection=read('components/app/my-page-course-view.js').replace(/^import [^\n]+\n/gm,'').replace(/^export /gm,'')
+ const courseView=new Function('coachCourseTitle','Flower2',projection+'\nreturn courseView')((id)=>id,Symbol('therapy'))
+ for(const locale of ['en','ru','es'])for(const id of ['00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000022','reserved/?&']) {
+  const view=courseView({kind:'therapy',id,day:2,done:120000,total:2700000},locale)
+  assert.equal(view.href,'/'+(locale==='es'?'en':locale)+'/app/my-coaching-plan?tab=reports&antiStressRun='+encodeURIComponent(id))
+ }
  assert.match(server,/antiStressStorageEnabled\(\)\?listAntiStressRuns/)
 })
 

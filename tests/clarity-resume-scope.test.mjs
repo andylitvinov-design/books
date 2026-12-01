@@ -53,7 +53,14 @@ test('each My Page Express card opens its own saved run and logical day',()=>{
  for(const card of [{kind:'clarity',id:'bad',day:1},{kind:'clarity',id:a,day:4},{kind:'legacy',id:a,day:1},{kind:'clarity',id:a,day:'2'},null])assert.equal(clarityMyPageRunHref('en',card),null)
  assert.equal(clarityMyPageRunHref('bad',{kind:'clarity',id:a,day:1}),null)
  const ui=readFileSync(new URL('../components/app/my-page-courses.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes('const href=clarityMyPageRunHref(locale,c)'))
+ const projection=readFileSync(new URL('../components/app/my-page-course-view.js',import.meta.url),'utf8').replace(/^import [^\n]+\n/gm,'').replace(/^export /gm,'')
+ const courseView=new Function('clarityMyPageRunHref','coachCourseTitle','MessageCircle',projection+'\nreturn courseView')(clarityMyPageRunHref,(id)=>id,Symbol('clarity'))
+ assert.match(ui,/import \{courseView,COURSE_COPY as COPY\} from '\.\/my-page-course-view'/)
+ for(const locale of ['en','ru','es'])for(const [id,day] of [[a,2],[b,null]]) {
+  const card={kind:'clarity',id,day,done:300000,total:3600000,ordinal:1}
+  assert.equal(courseView(card,locale).href,clarityMyPageRunHref(locale,card))
+ }
+ assert.equal(courseView({kind:'clarity',id:'bad',day:1},'en'),null)
  assert.ok(ui.includes('const view=courseView(c,lang,t);if(!view)return null'))
 })
 

@@ -5,7 +5,8 @@ import {readFile} from 'node:fs/promises'
 const source=await readFile(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
 const body=source.split('const request=native?(async()=>{')[1]?.split('})():directRecovery.current.prepare(scope)')[0]
 assert.ok(body,'native recovery branch must exist')
-const recover=new Function('prepareAcquaintanceRecovery','owner','options','canResume','return (async()=>{'+body+'})()')
+const recoverWithTraining=new Function('prepareAcquaintanceRecovery','owner','options','canResume','prepareTrainingPilot','return (async()=>{'+body+'})()')
+const recover=(prepare,owner,options,canResume,training=async()=>false)=>recoverWithTraining(prepare,owner,options,canResume,training)
 const canResume=p=>p.modes.includes('continue')&&Number.isInteger(p.remainingSeconds)&&p.remainingSeconds>0
 const voice={proof:'proof',modes:['start'],remainingSeconds:0,text:false}
 
@@ -38,4 +39,25 @@ test('native recovery choices do not expose questionnaire coverage or device voi
  assert.doesNotMatch(region,/CoachRecoveryActions|topicCoverage|device voice/)
  assert.match(region,/acquaintanceRecoveryChoices/)
  assert.match(region,/confirmFreshSession\(id\)/)
+})
+
+test('eligible training bypasses private acquaintance preparation',async()=>{
+ let privateCalls=0
+ const result=await recover(async()=>{privateCalls++;return voice},'actor',{},canResume,async()=>true)
+ assert.deepEqual(result,{training:true})
+ assert.equal(privateCalls,0)
+})
+test('explicit private text and continuation never switch to training',async()=>{
+ let trainingCalls=0
+ const training=async()=>{trainingCalls++;return true}
+ await recover(async()=>({...voice,text:true}),'actor',{textOnly:true},canResume,training)
+ await recover(async()=>({modes:['continue'],remainingSeconds:60}),'actor',{requireContinue:true},canResume,training)
+ assert.equal(trainingCalls,0)
+})
+test('training uses isolated fixture playback and progress rather than private session start',()=>{
+ const section=source.split("freshRecovery.status==='training'&&freshRecovery.native")[1].split("freshRecovery.status==='ready'&&freshRecovery.native")[0]
+ assert.match(section,/AcquaintanceFreePilot/)
+ assert.match(section,/onPreview=\{setTrainingPreview\}/)
+ assert.match(section,/MyCoachSessionStateCard/)
+ assert.doesNotMatch(section,/prepareAcquaintanceSession|startSession|getUserMedia|setTurns|setAcquaintanceSnapshot/)
 })

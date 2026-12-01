@@ -4,7 +4,7 @@ import {createRequestAuth} from '@/lib/app/session'
 import {consumeRate, consumeRateBatch} from '@/lib/app/database'
 import {practitionerEmailAllowed} from '@/lib/app/practitioner-access.js'
 import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live.js'
-import {acquaintanceFreePilotHandler} from '@/lib/app/acquaintance-free-pilot-route.mjs'
+import {acquaintanceFreePilotHandler, acquaintanceFreePilotAvailabilityHandler} from '@/lib/app/acquaintance-free-pilot-route.mjs'
 import {googleFreeProjectReaderForRequest} from '@/lib/coaching/gemini-free-project-read-token.mjs'
 import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import {runAcquaintanceFreePilot} from '@/lib/coaching/acquaintance-free-pilot.mjs'
@@ -15,10 +15,17 @@ export const revalidate = 0
 export const preferredRegion = 'yul1'
 export const maxDuration = 200
 
+const enabled=() => process.env.HH_COACH_ACQUAINTANCE_ENABLED !== 'false' && process.env.HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED === 'true'
+
+export const GET = acquaintanceFreePilotAvailabilityHandler({
+  getConfig:getAppConfig, auth:createRequestAuth, owner:practitionerEmailAllowed,
+  country:acquaintanceCountry, enabled, json:NextResponse.json.bind(NextResponse),
+})
+
 export const POST = acquaintanceFreePilotHandler({
   getConfig:getAppConfig, sameOrigin:requireSameOrigin, auth:createRequestAuth,
   owner:practitionerEmailAllowed, country:acquaintanceCountry,
-  enabled:() => process.env.HH_COACH_ACQUAINTANCE_ENABLED !== 'false' && process.env.HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED === 'true',
+  enabled,
   token:request => googleFreeProjectReaderForRequest(request),
   // The DB window starts on admission. Duplicate clicks, tabs and reloads
   // cannot open another synthetic session within its full server deadline.

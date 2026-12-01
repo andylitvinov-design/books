@@ -517,12 +517,18 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(slot,/greetingStarted&&/)
  assert.match(slot,/launchIntent.kind==='completed'\?\(launchIntent.runId\?<Link/)
  assert.match(slot,/<ClarityStartLink locale=\{lang\} coachId=\{personaId\}/)
- assert.match(slot,/data-coach-greeting-live-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
+ // Read actual opening button tags: JSX arrow functions also contain ">".
+ // Attribute order and unrelated duration/identity attributes are immaterial.
+ const buttons=slot.match(/<button\b(?:\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|'[^']*'|[^{}"'<>])*>/g)||[]
+ const primary=buttons.filter(tag=>/\sdata-coach-greeting-live-start(?:\s|>)/.test(tag))
+ assert.equal(primary.length,1)
+ assert.match(primary[0],/\bdisabled=\{primaryDisabled\}/)
+ assert.match(primary[0],/\bonClick=\{event=>choosePrimarySession\(event\.nativeEvent\.isTrusted\)\}/)
  assert.match(gate,/if\(entry.kind==='resume'&&onResumeSession\)/)
  assert.match(gate,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+setGreetingStarted\(true\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
- assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,liveConsent:options\?\.startVoice===true&&readyForLive\}\)/)
+ assert.match(gate,/const started=onStart\?\.\(\{kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options\?\.startVoice===true,\s*liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic\}\)/)
  assert.match(gate,/if\(started===false\|\|started==='pending'\)\{\s*chosen.current=false/)
  assert.match(slot,/href=\{'\/'\+lang\+'\/app\/daybook\?program=clarity&courseRunId='/)
  assert.match(gate,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*setPhase\('complete'\)/)

@@ -424,7 +424,7 @@ test('existing voice panel routes Clarity through the trusted relay and binds th
  assert.match(voice,/if\(r\.claritySelection\)return !r\.ended&&!r\.paused&&r\.clarityRelay\?\.sendAudio/)
  assert.match(page,/projectClarityPanelClock\(\{previous:relayClockRef\.current,selection,owner,ack\}\)/)
  assert.match(page,/relayClockRef\.current=next;protocolIdRef\.current=next\.protocolId/)
- assert.match(page,/if\(clarityCourseActive\)\{clock\.setRunning/)
+ assert.match(page,/if\(clarityCourseActive\|\|draftClockEligible\)\{clock\.setRunning\(window.performance.now\(\),false\);return\}/)
  assert.match(page,/if\(clarityCourseDay\(selectedCourseId\)&&!restoredDraft&&\(!relayClockRef\.current/)
  assert.match(page,/next\.status==='time_limit'/)
  assert.match(page,/finishCourseSegment\(choice==='switch'\)/)
