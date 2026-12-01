@@ -427,7 +427,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [authRequired,setAuthRequired]=useState(false)
-  const [readiness,setReadiness]=useState({status:'checking',reason:''})
+  const [readiness,setReadiness]=useState({status:'unavailable',reason:''})
   const [paused,setPaused]=useState(false)
   const [voiceState,setVoiceState]=useState({phase:'idle',beat:0})
   const [outputMuted,setOutputMuted]=useState(false)
@@ -633,14 +633,18 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       }).catch(()=>{})
     return()=>controller.abort()
   },[protocolOwnerReady,greetingAccepted])
+  // Clarity uses its own Live transport. Acquaintance uses Live or its
+  // first-party text protocol. Neither entry needs the general text provider.
+  const prepareTextModel=greetingAccepted&&!acquaintanceEntry&&!clarityCourseDay(selectedCourseId)
   useEffect(()=>{
-    // This probe sends only a synthetic OK to the free-only ZDR gateway.
-    // The client's message and history remain untouched until consent + Send.
+    if(!prepareTextModel)return
+    setReadiness({status:'checking',reason:''})
     const controller=new AbortController()
     fetch('/api/app/my-coach/probe',{
       method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
       headers:{'Content-Type':'application/json'},body:'{}',
     }).then(async response=>{
+      if(controller.signal.aborted)return null
       if(response.status===401){setAuthRequired(true);return null}
       const result=await response.json().catch(()=>null)
       if(!response.ok||result?.schema!=='HH_COACHING_BRAIN_PROBE_V1')throw Error('PROBE_FAILED')
@@ -659,7 +663,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       }
     })
     return ()=>controller.abort()
-  },[])
+  },[prepareTextModel])
   // Config probe is metadata-only; an initial network/auth error can be
   // retried from Basic → Pro rather than permanently hiding a valid Free tier.
   useEffect(()=>{
@@ -688,7 +692,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
   useEffect(()=>{
     // Availability is metadata only. No coach/client text reaches the TTS vendor
     // until the customer separately checks the natural-voice consent box.
-    if(authRequired||readiness.status==='checking'){
+    if(!greetingAccepted||authRequired||readiness.status==='checking'){
       setCloudAvailable(false);setCloudAgreed(false);setCloudProvider(null);return
     }
     const controller=new AbortController()
@@ -701,7 +705,7 @@ export default function MyCoachLiveDialogue({locale='en',personaId='mira',settin
       }
     }).catch(()=>{if(!controller.signal.aborted)setCloudAvailable(false)})
     return ()=>controller.abort()
-  },[authRequired,readiness.status])
+  },[greetingAccepted,authRequired,readiness.status])
   const name=persona?localCoachText(persona.name,conversationLang):t.coach
   // A restored historical utterance must never be renamed to the newly selected coach.
   const turnCoachName=turn=>{
