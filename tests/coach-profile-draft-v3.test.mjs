@@ -65,18 +65,18 @@ test('inner course uses a separate track; no consent or legacy overwrite',()=>{
 test('route preserves owner authentication, origin, rate, CAS and hides private ledger',()=>{
  const route=readFileSync(new URL('../app/api/app/my-coach/draft/route.js',import.meta.url),'utf8')
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
- for(const marker of ['auth.verified()','requireSameOrigin(request,config)','x-hh-account-id','HH_MY_COACH_PROFILE_V3_ENABLED','my-coach-profile-step','stepCoachProfileDraft(config,actor,input)'])assert.ok(route.includes(marker),marker)
- for(const marker of ['pg_advisory_xact_lock','row.revision!==input.revision','state=\'active\' and revision=$5','coachProfileDraftActiveV3(old))throw conflict()','issueCoachProfileArchiveProof(config,actor,step.serverLedger)','const {profileDirectorV3,courseGate,draftCourseReview,...visible}=value','selected.map(item=>publicDraft(item))'])assert.ok(store.includes(marker),marker)
+ for(const marker of ['auth.verified()','requireSameOrigin(request,config)','x-hh-account-id','HH_MY_COACH_PROFILE_V3_ENABLED','my-coach-profile-step','stepCoachProfileDraft(config,actor,input,{headers:request.headers})'])assert.ok(route.includes(marker),marker)
+ for(const marker of ['pg_advisory_xact_lock','row.revision!==input.revision','state=\'active\' and revision=$5','coachProfileDraftActiveV3(old))throw conflict()','issueCoachProfileArchiveProof(config,actor,step.serverLedger)','const {profileDirectorV3,courseGate,draftCourseReview,recoveryDecision,entryRecoverySessionId,traversalHistory,...visible}=value','selected.map(item=>publicDraft(item))'])assert.ok(store.includes(marker),marker)
 })
 
 
 test('public draft projection strips both private Director ledgers and exposes only explicit step projections',()=>{
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const projection=store.slice(store.indexOf('function publicDraft('),store.indexOf('export async function saveCoachDraft'))
- assert.match(projection,/const \{profileDirectorV3,courseGate,draftCourseReview,\.\.\.visible\}=value/)
+ assert.match(projection,/const \{profileDirectorV3,courseGate,draftCourseReview,recoveryDecision,entryRecoverySessionId,traversalHistory,\.\.\.visible\}=value/)
  assert.match(projection,/includeProfile&&profileDirectorV3\?\{profileStep:coachProfileDraftViewV3\(value\)\}/)
  assert.match(projection,/includeProfile&&courseGate\?\{courseGateStep:coachCourseGateView\(value\)\}/)
- assert.match(projection,/const savedReview=courseGate\?null:draftCourseReview\|\|deriveCoachDraftReview\(value\.protocol,value\.courseSessionId\)/)
+ assert.match(projection,/const savedReview=courseGate\?null:draftCourseReview\|\|deriveCoachDraftReview\(value\.protocol,value\.courseSessionId,value\.traversal\)/)
  assert.match(projection,/courseGateArchive:\{review:courseGate\.review\|\|null,scenarioVersion:courseGate\.scenarioVersion\|\|null\}/)
  assert.doesNotMatch(projection,/\.\.\.(?:profileDirectorV3|courseGate|draftCourseReview|value)\b/)
 })
@@ -112,7 +112,7 @@ test('new private profile entry is capability gated and never starts a voice pro
  const route=readFileSync(new URL('../app/api/app/my-coach/draft/route.js',import.meta.url),'utf8')
  assert.match(ui,/if\(!accountId\|\|!protocolOwnerReady\|\|intent\?\.accountId!==accountId/)
  assert.match(ui,/privateProfileEnabled=\{protocolOwnerReady&&profileV3Enabled\}/)
- assert.match(ui,/if\(privateProfile&&\(!profileV3Enabled\|\|!coachProfileTrackForCourse\(id\)\)\)return false/)
+ assert.match(ui,/if\(privateProfile&&\(!profileV3Enabled\|\|(?:!protocolOwnerRef\.current\|\|)?!coachProfileTrackForCourse\(id\)\)\)return false/)
  assert.match(ui,/if\(privateProfile\)\{toggleComposer\(\);return true\}/)
  assert.match(ui,/if\(freshPrivateProfile\)forceLocal=true/)
  assert.match(ui,/deferProfileToPrivateDirector:freshPrivateProfile/)

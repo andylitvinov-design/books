@@ -226,7 +226,7 @@ test('context never uses assistant text or duplicates recent entries and has no 
   assert.match(ui,/providerHistory=coachProviderHistory\(conversationTurns\)/)
   assert.match(ui,/providerWindow=coachTurnWindow\(providerHistory\.filter\(row=>row\.content\.length<=1200\),10\)/)
   assert.match(ui,/sessionContext:coachEphemeralContext\(providerHistory,providerWindow,responseLocale,message\)/)
-  assert.match(ui,/conversationTurns=coachAudibleTurns\(turnsRef\.current\)/)
+  assert.match(ui,/conversationTurns=coachAudibleTurns\(turnsRef\.current\.slice\(traversalStart\)\)/)
   const send=ui.slice(ui.indexOf('async function sendMessage'),ui.indexOf('function endWithProtocol'))
   assert.equal((send.match(/commitCompletedClientTurn\(requestId,message,/g)||[]).length,9)
  const recall=send.slice(send.indexOf('if(coachExplicitRecall(message)&&!coachingBrainSafety'),send.indexOf('// Confirm preferred-name changes'))

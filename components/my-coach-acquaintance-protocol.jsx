@@ -24,11 +24,12 @@ export default function AcquaintanceProtocol({protocol,locale,activeStage,review
  const [chosen,setChosen]=useState(null)
  const sectionId=useId()
  if(!protocol?.stages?.length)return null
- const scenario=acquaintanceScenario(locale),t=words[locale]
+ const scenario=acquaintanceScenario(locale,protocol.scenarioVersion),t=words[locale]
  const stages=protocol.stages.map(stage=>{
   const definition=scenario.stages.find(item=>item.id===stage.id)
   const answers=(protocol.answers||[]).filter(row=>row.stageId===stage.id)
-  const questions=scenario.questions.filter(q=>definition?.fields.includes(q.field)||stage.questionIds.includes(q.id)||answers.some(row=>row.questionId===q.id))
+  const questions=scenario.questions.filter(q=>stage.questionIds.includes(q.id)||answers.some(row=>row.questionId===q.id)||
+   (!q.topicId&&definition?.fields.includes(q.field)))
   const evidence=stage.id==='review'?(reviewed&&protocol.answers?.some(row=>row.status==='confirmed_by_client')?'confirmed':'empty'):stageEvidence(questions.filter(q=>stage.questionIds.includes(q.id)||answers.some(row=>row.questionId===q.id)),answers)
   return {...stage,title:definition?.title||stage.id,answers,questions,evidence}
  })

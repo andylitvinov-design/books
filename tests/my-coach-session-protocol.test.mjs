@@ -1,5 +1,6 @@
 import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
 import './clarity-scenario-releases.test.mjs'
+import {COACH_COURSE_FIELD_REVIEW_VERSION} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import './coach-acquaintance.test.mjs'
 import './coach-acquaintance-reaction.test.mjs'
 import './coach-acquaintance-live-wiring.test.mjs'
@@ -291,7 +292,7 @@ test('Summary preserves pending last utterance, lets user exit and sends method 
   assert.match(ui,/unanswered:true/)
   assert.match(ui,/if\(protocolOpen\|\|ratingOpen\)return/)
   assert.match(ui,/turn\.unanswered===true/)
-  assert.match(ui,/methodId:visibleMethodId/)
+  assert.match(ui,/methodId:locked\?\.methodId\|\|restoredMethod\.current\|\|visibleMethodId/)
 })
 
 test('live coach logo returns to localized Holistic House home; Back keeps coach selector',()=>{
@@ -727,13 +728,14 @@ test('protocol validation gate: ambiguous confirmation, interrupted echo, exact 
  go('reopen','goal',{turnId:'t5',explicitCorrection:true,coachId:'caesar'});assert.equal(s.accepted.goal,undefined);assert.equal(s.accepted.rating.value,0);assert.equal(coachProtocolGateNext(s).fieldId,'goal')
 })
 
-import {coachCourseGateTransition,coachCourseGateView,coachCourseGateRetry,coachCourseGateArchiveMatches} from '../lib/coaching/coach-course-gate-draft.mjs'
+import {coachCourseGateTransition,coachCourseGateView,coachCourseGateRetry,coachCourseGateArchiveMatches,coachCourseGateRecallTarget} from '../lib/coaching/coach-course-gate-draft.mjs'
 test('server thematic draft adapter binds typed prompts, retains reviewed quote and rejects stale/foreign actions',()=>{
  const protocol={...sample(),courseSessionId:'goal_result',turnLayout:'chronological'}
  assert.equal(typeof coachCourseGateTransition,'function')
  const g=createCoachProtocolGate({sessionId:protocol.id,courseSessionId:'goal_result',fields:[{id:'baseline',kind:'text'}]})
  const previous={protocol,revision:1,courseSessionId:'goal_result',courseGate:{gate:g,prompt:null,review:null,paused:false}}
  assert.equal(coachCourseGateView(previous).completed,false)
+ assert.equal(coachCourseGateView(previous).canRecall,false)
  assert.equal(coachCourseGateArchiveMatches(previous,{...protocol,courseFieldReview:{events:[]}}),false)
  assert.equal(coachCourseGateRetry(previous,{revision:0}),false)
  assert.throws(()=>coachCourseGateTransition(previous,{action:'course-gate-answer',id:protocol.id,revision:1,consent:true,requestId:'bad',promptId:'other',content:'да'},new Date().toISOString()))
@@ -759,10 +761,25 @@ test('all eight coaches and three languages: real opening, server-issued field, 
   let view=step('course-gate-start'),first=view.prompt.fieldId
   const answer=content=>step('course-gate-answer',{promptId:view.prompt.id,content})
   assert.equal(view.acceptedCount,0)
+  assert.equal(view.canRecall,true)
+  const target=coachCourseGateRecallTarget(value,view.prompt.id)
+  assert.equal(target.courseSessionId,course)
+  assert.equal(target.fieldId,first)
+  assert.equal(target.startedAt,value.protocol.startedAt)
+  assert.equal(target.schemaVersion,'hh-coach-course-report-v1')
+  assert.equal(target.reviewVersion,value.courseGate.review?.version||COACH_COURSE_FIELD_REVIEW_VERSION)
+  assert.equal(target.protocolId,value.protocol.id)
+  assert.equal(coachCourseGateRecallTarget(value,'stale'),null)
+  assert.equal(coachCourseGateRecallTarget({...value,courseGate:{...value.courseGate,recallSchemaVersion:undefined}},view.prompt.id),null)
+  assert.equal(coachCourseGateRecallTarget({...value,courseGate:{...value.courseGate,paused:true}},view.prompt.id),null)
+  assert.equal(coachCourseGateRecallTarget({...value,courseSessionId:'goal_plan'},view.prompt.id),null)
+  assert.equal(coachCourseGateRecallTarget({...value,protocol:{...value.protocol,courseScenarioVersion:'other-scenario'}},view.prompt.id),null)
   const offTopic={ru:'Это ответ на другой вопрос',en:'This is an answer to another question',es:'Esta es la respuesta a otra pregunta'}[locale]
   view=answer(offTopic);assert.equal(view.prompt.fieldId,first);assert.equal(view.prompt.kind,'answer');assert.equal(view.acceptedCount,0);assert.equal(view.review,null)
   assert.throws(()=>coachCourseGateTransition(value,request('course-gate-answer',{promptId:'stale',content:f.yes}),'2026-11-26T18:12:00.000Z'))
   view=answer(f.answer);assert.equal(view.prompt.kind,'confirm');assert.equal(view.review,null)
+  assert.equal(view.canRecall,false)
+  assert.equal(coachCourseGateRecallTarget(value,view.prompt.id),null)
   view=answer(f.ambiguous);assert.equal(view.prompt.fieldId,first);assert.equal(view.prompt.kind,'answer');assert.equal(view.acceptedCount,0)
   view=answer(f.answer);view=answer(f.yes)
   assert.notEqual(view.prompt.fieldId,first);assert.equal(view.acceptedCount,1);assert.equal(view.review.events[0].quote,f.answer)
@@ -1127,7 +1144,7 @@ test('final protocol unlocks only before a request is prepared; ambiguous POST r
  const snapshot={id:'protocol-1',turns:['original']}
  let locked=false,saving=false,saved=false,flushCount=0,postCount=0,ready=false,failPost=true,body,revision=7
  const refs={protocolSaveInFlightRef:ref(false),profileV3BusyRef:ref(false),profileV3FaultRef:ref(false),courseGateBusyRef:ref(false),courseGateAttemptRef:ref(false),protocolOwnerRef:ref('owner'),protocolSaveSnapshotRef:ref(null),restoredProfileProof:ref(null),protocolIdRef:ref('protocol-1'),protocolSaveRequestRef:ref(null),autoSaveRef:ref(true),profileV3Ref:ref(null),courseGateRef:ref(null),turnsRef:ref([]),autoSaveQueueRef:ref({flush:async()=>{flushCount++;return ready?revision:null},stop(){}})}
- const env={...refs,protocolSaving:false,protocolSaved:false,autoSaveStatus:'active',lang:'en',currentProtocol:()=>({...snapshot}),setProtocolSaveLocked:v=>{locked=v},setProtocolSaving:v=>{saving=v},setProtocolError(){},protocolCopy:{en:{error:'error'}},queuePrivateDraft:()=>true,fetch:async(_url,options)=>{postCount++;if(body)assert.equal(options.body,body);else body=options.body;if(failPost)throw Error('lost response');return {ok:true,status:200,json:async()=>({saved:true,id:snapshot.id})}},setAutoSaveEnabled(){},setProfileV3(){},setProfileV3CanStart(){},setCourseGate(){},setProtocolSaved:v=>{saved=v},setProtocolEditing(){}}
+ const env={...refs,protocolMemoryRevisionRef:ref(undefined),protocolMemorySelected:true,memorySettingsRevision:3,setProtocolMemoryResult(){},protocolSaving:false,protocolSaved:false,autoSaveStatus:'active',lang:'en',currentProtocol:()=>({...snapshot}),setProtocolSaveLocked:v=>{locked=v},setProtocolSaving:v=>{saving=v},setProtocolError(){},protocolCopy:{en:{error:'error'}},queuePrivateDraft:()=>true,fetch:async(_url,options)=>{postCount++;if(body)assert.equal(options.body,body);else body=options.body;if(failPost)throw Error('lost response');return {ok:true,status:200,json:async()=>({saved:true,id:snapshot.id})}},setAutoSaveEnabled(){},setProfileV3(){},setProfileV3CanStart(){},setCourseGate(){},setProtocolSaved:v=>{saved=v},setProtocolEditing(){}}
  const execute=new Function(...Object.keys(env),save+'\nreturn saveProtocol()')
  assert.equal(await execute(...Object.values(env)),false)
  assert.equal(locked,false);assert.equal(saving,false);assert.equal(refs.protocolSaveSnapshotRef.current,null);assert.equal(postCount,0)
@@ -1225,3 +1242,70 @@ for(const {id:personaId} of recoveryPersonas)for(const locale of recoveryLocales
   assert.equal(qaRecoveryDuration(before,mutate(x=>{delete x.durationSeconds})),false)
  })
 }
+
+test('one thematic answer queues distinct volunteered topics and each still needs its own confirmation',()=>{
+ const locale='en',personaId='mira',course='life_direction',version=thematicScenarioVersion(course)
+ const openingTurns=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
+ const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({turns:openingTurns,locale,personaId}))
+ const schema=coachCourseProtocolSchema(course,locale,{scenarioVersion:version})
+ const byId=id=>schema.checkpoints.find(row=>row.id===id)
+ const wishes='I hope to find a calmer job',direction='I want to explore a move into teaching'
+ const compound='I work long days; '+byId('wishes').label+': '+wishes+'; '+byId('direction').label+': '+direction
+ let value={courseSessionId:course,revision:1,protocol:{...sample(),personaId,locale,courseSessionId:course,
+  courseScenarioVersion:version,turnLayout:'chronological',opening,
+  turns:openingTurns.map(content=>({role:'user',content}))}}
+ const step=(action,extra={})=>{
+  const input={action,id:value.protocol.id,revision:value.revision,consent:true,
+    requestId:'00000000-0000-4000-8000-'+String(value.revision).padStart(12,'0'),...extra}
+  const result=coachCourseGateTransition(value,input,'2026-11-26T18:12:00.000Z')
+  value={...value,...result,revision:value.revision+1}
+  return coachCourseGateView(value)
+ }
+ let view=step('course-gate-start')
+ const answer=content=>step('course-gate-answer',{promptId:view.prompt.id,content})
+ view=answer(compound)
+ assert.equal(view.acceptedCount,0)
+ view=answer('yes')
+ assert.equal(view.prompt.fieldId,'wishes')
+ assert.equal(view.volunteeredAnswer.quote,wishes)
+ assert.equal(value.protocol.turns[view.volunteeredAnswer.sourceTurnIndex].content,compound)
+ assert.equal(view.acceptedCount,1)
+ view=answer(wishes)
+ assert.equal(view.prompt.kind,'confirm')
+ assert.equal(view.acceptedCount,1)
+ view=answer('yes')
+ assert.equal(view.acceptedCount,2)
+ assert.equal(view.prompt.fieldId,'direction')
+ assert.equal(view.volunteeredAnswer.quote,direction)
+})
+
+test('volunteered topic parsing keeps literal multilingual clauses and discards conflicts',async()=>{
+ const {checkpointVolunteeredAnswers}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ for(const [locale,id,quote] of [['ru','direction','Хочу перейти в преподавание'],['es','direction','Quiero explorar un empleo en docencia']]){
+  const fields=coachCourseProtocolSchema('life_direction',locale).checkpoints
+  const label=fields.find(row=>row.id===id).label
+  assert.deepEqual(checkpointVolunteeredAnswers(fields,label+': '+quote),[{fieldId:id,quote}])
+  assert.deepEqual(checkpointVolunteeredAnswers(fields,label+': '+quote+'; '+label+': Different direction'),[])
+ }
+ const business=coachCourseProtocolSchema('business_strategy','en').checkpoints
+ assert.deepEqual(checkpointVolunteeredAnswers(business,'We have two clients. Strategic options: Add a service. Goal and success criteria: Reach four clients.'),[
+  {fieldId:'strategic_options',quote:'Add a service.'},{fieldId:'goal_success',quote:'Reach four clients.'},
+ ])
+})
+
+test('private checkpoint recall leaves the existing checkpoint write quota available',()=>{
+ const route=readFileSync(new URL('../app/api/app/my-coach/draft/route.js',import.meta.url),'utf8')
+ assert.match(route,/op:'my-coach-course-memory-recall'[^\n]+20,3600/)
+ assert.match(route,/op:'my-coach-course-gate'[^\n]+120,3600/)
+})
+
+test('authenticated draft continuation can render before greeting playback',()=>{
+ const greeting=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const dialogue=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ assert.match(greeting,/\{resumeControl&&<div ref=\{resumePanel\} className=\{styles\.resumeBelow\}>\{resumeControl\}/)
+ assert.match(dialogue,/resumeControl=\{protocolOwnerReady&&/)
+ const greetingGate=greeting.indexOf('{greetingStarted?<>')
+ const resume=greeting.indexOf('{resumeControl&&<div ref={resumePanel}')
+ const start=greeting.indexOf('data-coach-greeting-start',greetingGate)
+ assert.ok(resume>=0&&resume<greetingGate&&start>greetingGate,'saved draft is available before the gated greeting start')
+})

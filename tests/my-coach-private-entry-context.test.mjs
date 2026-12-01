@@ -1,3 +1,4 @@
+import {coachPrivateMemoryRecipient} from '../lib/coaching/coach-staged-memory.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -58,7 +59,7 @@ function simulateGreetingReads(){
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const start=ui.indexOf('  useEffect(()=>{\n    let active=true\n    const controller=new AbortController()')
   const nextEffect=ui.indexOf('\n  useEffect(',start+12)
-  const pending=[],timers=new Set(),states=[],ready=[]
+  const pending=[],timers=new Set(),states=[],ready=[],recoveryResets=[]
   const owner={current:null}
   let cleanup
   runInNewContext(ui.slice(start,nextEffect),{
@@ -67,6 +68,7 @@ function simulateGreetingReads(){
     setTimeout:callback=>{timers.add(callback);return callback},
     clearTimeout:callback=>timers.delete(callback),
     turnsRef:{current:[]},protocolStartedRef:{current:null},protocolOwnerRef:owner,
+    directRecovery:{current:{reset:()=>recoveryResets.push(owner.current)}},
     namePreferenceVersion:{current:null},
     setGreetingIdentity:value=>states.push(value),
     setProtocolOwnerReady:value=>ready.push(value),
@@ -75,7 +77,7 @@ function simulateGreetingReads(){
       pending.push({path,accountId,signal,resolve,reject})
     }),
   })
-  return {pending,timers,states,ready,owner,cleanup}
+  return {pending,timers,states,ready,owner,cleanup,recoveryResets}
 }
 
 const ownerId='10000000-0000-4000-8000-000000000001'
@@ -110,6 +112,7 @@ test('greeting memory stops on account mismatch or unmount',async()=>{
   assert.equal(changed.pending.length,2)
   assert.equal(changed.owner.current,null)
   assert.deepEqual(changed.ready,[true,false])
+  assert.deepEqual(changed.recoveryResets,[null,ownerId])
   assert.equal(changed.states.at(-1).name,'')
   const closed=simulateGreetingReads()
   closed.cleanup()
@@ -119,15 +122,15 @@ test('greeting memory stops on account mismatch or unmount',async()=>{
   assert.equal(closed.states.length,0)
 })
 
-test('entry consent explicitly binds the ticket to Gemini Free and discards a withdrawn request',async()=>{
+test('entry consent binds the approved provider, blocks Gemini Free, and discards a withdrawn request',async()=>{
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const start=ui.indexOf('  async function approveEntryMemory(')
   const end=ui.indexOf('\n  }',start)+4
   let finish
   const requests=[],states=[],owner='synthetic-owner'
-  const approve=runInNewContext(ui.slice(start,end)+'\napproveEntryMemory',{
+  const makeApprove=provider=>runInNewContext(ui.slice(start,end)+'\napproveEntryMemory',{
     AbortController,setTimeout,clearTimeout,
-    entryMemoryRequest:{current:null},protocolOwnerRef:{current:owner},memoryProvider:'gemini_free',entryContextTopic:'',contextSession:null,
+    entryMemoryRequest:{current:null},protocolOwnerRef:{current:owner},memoryProvider:provider,coachPrivateMemoryRecipient,entryContextTopic:'',contextSession:null,
     setContextPaused:()=>{},
     setEntryMemoryGrant:value=>states.push(value),
     appFetch:(path,body,method,opts)=>{
@@ -135,13 +138,16 @@ test('entry consent explicitly binds the ticket to Gemini Free and discards a wi
       return new Promise(resolve=>{finish=resolve})
     },
   })
+  await makeApprove('gemini_free')(true)
+  assert.equal(requests.length,0)
+  const approve=makeApprove('groq')
   const enabling=approve(true)
   await approve(false)
   finish({schema:'hh-my-coach-staged-memory-v1',stage:'identity',stageToken:'synthetic'})
   await enabling
   assert.equal(states.at(-1),null)
   assert.deepEqual(requests,[{path:'my-coach/staged-memory',method:'POST',accountId:owner,
-    body:{stage:'identity',provider:'gemini_free',entry:true,consent:{
+    body:{stage:'identity',provider:'groq',entry:true,consent:{
       sessionAccepted:true,priorSessions:true,providerSharing:true,
     }},
   }])
