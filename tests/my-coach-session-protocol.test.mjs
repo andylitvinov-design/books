@@ -1,3 +1,4 @@
+import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
 import './clarity-scenario-releases.test.mjs'
 import './coach-acquaintance.test.mjs'
 import './coach-acquaintance-reaction.test.mjs'
@@ -38,6 +39,23 @@ const sample=()=>({
     {role:'assistant',content:'Как вы могли бы об этом попросить?',mode:'offline'},
   ],
 })
+test('archived Clarity protocol and transcript review preserve the selected release after a timing update',()=>{
+ const prior='clarity-20261129-contact'
+ for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']){
+  const old=resolveClarityDialogueRelease(courseSessionId,prior)
+  const current=resolveClarityDialogueRelease(courseSessionId)
+  for(const release of [old,current]){
+   const courseFieldReview={courseSessionId,version:release.reviewVersion+'-transcript',events:[]}
+   const protocol={...sample(),courseSessionId,dialogueRelease:release.id,courseScenarioVersion:release.scenarioVersion,courseFieldReview}
+   const archive=normalizeMyCoachProtocol(protocol)
+   assert.equal(archive.dialogueRelease,release.id)
+   assert.equal(archive.courseScenarioVersion,release.scenarioVersion)
+   assert.deepEqual(archive.courseFieldReview,courseFieldReview)
+   assert.throws(()=>normalizeMyCoachProtocol({...protocol,dialogueRelease:release.id===prior?current.id:prior}),/CLARITY_PROTOCOL_VERSION_INVALID/)
+  }
+ }
+})
+
 test('protocol captures every completed visible user/coach exchange in order',()=>{
   const result=normalizeMyCoachProtocol(sample())
   assert.equal(result.turns.length,4)
