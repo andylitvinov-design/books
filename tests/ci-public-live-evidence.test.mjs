@@ -11,7 +11,7 @@ test('reject old, desktop, runtime-error and invalid numeric results', () => { f
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { microProbe, main } from '../scripts/ci-public-live-evidence.mjs';
+import { microProbe, main, psiAllowance } from '../scripts/ci-public-live-evidence.mjs';
 const fakeCurl = (calls, override = {}) => (cmd, args) => {
   assert.equal(cmd, 'curl');
   assert.ok(!args.includes('-L') && !args.includes('--location'));
@@ -87,8 +87,58 @@ test('existing cloud audit shares the safe HTTP transport, with no extra HTTP pa
     assert.equal(receipt.entries.filter(x => x.method === 'curl' && x.status === 'MEASURED').length, 8);
     assert.ok(receipt.entries.filter(x => x.method === 'curl').every(x => x.dnsMs === 10 && x.tlsReadyMs === 60));
     assert.equal(heavy.filter(x => x === 'lighthouse').length, 6);
-    assert.equal(heavy.filter(x => x === 'psi').length, 1);
+    assert.equal(heavy.filter(x => x === 'psi').length, 0);
+    assert.equal(receipt.psiAdmission, 'HOLD_FREE_QUOTA_UNVERIFIED');
+    assert.ok(receipt.entries.filter(x => x.method === 'psi').every(x => x.reason === 'PSI_FREE_QUOTA_UNVERIFIED'));
+
     assert.equal(receipt.status, 'INCOMPLETE_PENDING_IDENTITY');
     assert.equal(result, undefined);
   } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+const freshAdmission = (n = 6) => ({ schema: 'HH_PSI_FREE_ADMISSION_V1', freeConfirmed: true,
+  maxRequests: n, checkedAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 60000).toISOString() });
+test('PSI rejects missing, expired, future or unbounded admission', () => {
+  const t = Date.now();
+  for (const a of [null, {}, { ...freshAdmission(), freeConfirmed: false }, freshAdmission(7), freshAdmission(0),
+    { ...freshAdmission(), expiresAt: new Date(t - 1).toISOString() },
+    { ...freshAdmission(), checkedAt: new Date(t + 60000).toISOString() },
+    { ...freshAdmission(), expiresAt: new Date(t + 3600000).toISOString() }]) assert.equal(psiAllowance(a, t), 0);
+  assert.equal(psiAllowance(freshAdmission(2), t + 10), 2);
+});
+for (const [status, limit, expected, reason] of [[429, 6, 1, 'PSI_QUOTA_OR_ACCESS_BLOCKED'], [500, 2, 2, 'PSI_ADMITTED_BUDGET_EXHAUSTED']]) {
+  test('PSI bounded trusted admission: HTTP ' + status, () => {
+    const out = mkdtempSync(join(tmpdir(), 'hh-psi-test-'));
+    try {
+      let requests = 0;
+      const curl = fakeCurl([]);
+      main(out, { psiAdmission: freshAdmission(limit), spawn: (cmd, args) => {
+        if (cmd === 'npx') return { status: 1 };
+        if (args.at(-1).startsWith('https://www.googleapis.com/')) { requests++; return { status: 0, stdout: String(status) }; }
+        return curl(cmd, args);
+      } });
+      const receipt = JSON.parse(readFileSync(join(out, 'summary.json')));
+      assert.equal(requests, expected);
+      assert.equal(receipt.psiAdmission, 'TRUSTED_CALLER_LIMITED');
+      assert.equal(receipt.entries.filter(x => x.method === 'psi').at(-1).reason, reason);
+      assert.equal(receipt.status, 'INCOMPLETE_PENDING_IDENTITY');
+    } finally { rmSync(out, { recursive: true, force: true }); }
+  });
+}
+
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const installer = fileURLToPath(new URL('../ops/hh-cloud-worker/install.sh', import.meta.url));
+test('micro installer default dry-run is offline and rejects unauthorized mutations', () => {
+  const dry = spawnSync('bash', [installer], { encoding: 'utf8' });
+  assert.ok([0, 3].includes(dry.status), dry.stderr);
+  assert.match(dry.stdout, /DRY_RUN_ONLY: no changes, no network, no start/);
+  assert.match(dry.stdout, /source_sha256=[a-f0-9]{64}/);
+  assert.match(dry.stdout, /unit_sha256=[a-f0-9]{64}/);
+  for (const mode of ['--install', '--uninstall']) {
+    const rejected = spawnSync('bash', [installer, mode], { encoding: 'utf8' });
+    assert.equal(rejected.status, 1);
+    assert.match(rejected.stderr, /HOLD_OWNER_OR_FREE_ENTITLEMENT_UNVERIFIED/);
+  }
+  assert.equal(spawnSync('bash', ['-n', installer]).status, 0);
 });
