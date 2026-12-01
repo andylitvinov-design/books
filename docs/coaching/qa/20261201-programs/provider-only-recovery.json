@@ -1,10 +1,10 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
-  "createdAt": "2026-12-01 18:40:58 UTC",
-  "status": "COHERENT_TEST_REPAIR_AND_BOUNDED_EDITOR_DIAGNOSTIC_PREPARED_NATIVE_REQUIRED_NOT_LIVE",
+  "createdAt": "2026-12-01 19:11:15 UTC",
+  "status": "EXPLICIT_FRESHNESS_GATE_RECONCILIATION_PREPARED_NATIVE_REQUIRED_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
-  "frozenRemoteHead": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
-  "protectedBase": "0f4c0620d36649750e1ba496027823d4b111d319",
+  "frozenRemoteHead": "ded34e8424127fce58a8cb5105bcf11775911598",
+  "protectedBase": "552eebd59af7ba187a01c21f42697832166e95be",
   "authority": {
     "issue": "https://github.com/andylitvinov-design/books/issues/5708",
     "updatedAt": "2026-12-01T14:18:51Z",
@@ -1734,357 +1734,441 @@
     }
   ],
   "protectedPreservation": {
-    "protectedCommit": "0f4c0620d36649750e1ba496027823d4b111d319",
-    "protectedTree": "4555c4719f8e1fa94a098e24659937ac24787979",
-    "previousPublishedCheckpoint": "b8416753309aa3822c8a9921cb14374b40bf7d15",
-    "previousPreparedCheckpoint": "fee7d6cd92d4513fb8847a795a3cd59957d4883c",
+    "protectedCommit": "552eebd59af7ba187a01c21f42697832166e95be",
+    "protectedTree": "45f4f425c81c5849d860b2de96c20980ab7ffea3",
+    "previousPublishedCheckpoint": "ded34e8424127fce58a8cb5105bcf11775911598",
+    "previousReceipt": "f31ecbc4fc1bd40199de5ba66d9e634e46f58651",
     "previousProtectedPreservation": {
-      "protectedCommit": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
-      "protectedTree": "be874ef0dca7f5cc40dc78267e842cefdb6b444e",
+      "protectedCommit": "0f4c0620d36649750e1ba496027823d4b111d319",
+      "protectedTree": "4555c4719f8e1fa94a098e24659937ac24787979",
       "previousPublishedCheckpoint": "b8416753309aa3822c8a9921cb14374b40bf7d15",
-      "previousReceipt": "5e5079a3a2c7e1bbfd39a700dd0b643557b069f2",
+      "previousPreparedCheckpoint": "fee7d6cd92d4513fb8847a795a3cd59957d4883c",
       "previousProtectedPreservation": {
-        "protectedCommit": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
-        "protectedTree": "f4089c2cd1b9b78976d696f7f5f6c6eed9663201",
-        "delta": 36,
-        "equal": 28,
-        "composed": [
-          {
-            "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
-            "protected": {
-              "sha": "9d6959816be7094c184712c65b4e658a29c733bf",
-              "mode": "100644"
+        "protectedCommit": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
+        "protectedTree": "be874ef0dca7f5cc40dc78267e842cefdb6b444e",
+        "previousPublishedCheckpoint": "b8416753309aa3822c8a9921cb14374b40bf7d15",
+        "previousReceipt": "5e5079a3a2c7e1bbfd39a700dd0b643557b069f2",
+        "previousProtectedPreservation": {
+          "protectedCommit": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+          "protectedTree": "f4089c2cd1b9b78976d696f7f5f6c6eed9663201",
+          "delta": 36,
+          "equal": 28,
+          "composed": [
+            {
+              "path": "components/app/my-coach-acquaintance-free-pilot.jsx",
+              "protected": {
+                "sha": "9d6959816be7094c184712c65b4e658a29c733bf",
+                "mode": "100644"
+              },
+              "candidate": {
+                "sha": "5324486908488fbb4882ae976ffd1d3d95be9da6",
+                "mode": "100644"
+              }
             },
-            "candidate": {
-              "sha": "5324486908488fbb4882ae976ffd1d3d95be9da6",
-              "mode": "100644"
+            {
+              "path": "components/my-coach-live-dialogue.jsx",
+              "protected": {
+                "sha": "fd0bce242b6bd35bb8c23213887325b0c2ccce16",
+                "mode": "100644"
+              },
+              "candidate": {
+                "sha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
+                "mode": "100644"
+              }
+            },
+            {
+              "path": "tests/coach-reaction-director.test.mjs",
+              "protected": {
+                "sha": "7d9ced3ebc358684ddb8e4c0e6c7dc69812e88b5",
+                "mode": "100644"
+              },
+              "candidate": {
+                "sha": "4602f045723a3f8d400ed4886616287bc9b4c150",
+                "mode": "100644"
+              }
+            },
+            {
+              "path": "tests/coach-session-recovery.test.mjs",
+              "protected": {
+                "sha": "4819a0acbe56417771ffbcae3d382f8ccffd1f78",
+                "mode": "100644"
+              },
+              "candidate": {
+                "sha": "9edf2c36b2001a484e441c0d77bdd38c9f78a91a",
+                "mode": "100644"
+              }
+            },
+            {
+              "path": "tests/my-coach-entry-recovery-shell.test.mjs",
+              "protected": {
+                "sha": "ebf73bc753114be136925448eb6adb2e63919987",
+                "mode": "100644"
+              },
+              "candidate": {
+                "sha": "9f8230029d44b8e9ea6c0390d7163afd3c75c2b5",
+                "mode": "100644"
+              }
+            },
+            {
+              "path": "tests/my-coach-gemini-live-failures.test.mjs",
+              "protected": {
+                "sha": "9a83a24e511c82ffda250252dcc4cc0a0aab464b",
+                "mode": "100644"
+              },
+              "candidate": {
+                "sha": "4831dd979e22560ceb8ff5b755a3d5d3718422f2",
+                "mode": "100644"
+              }
+            },
+            {
+              "path": "tests/my-coach-personas.test.mjs",
+              "protected": {
+                "sha": "a9aedba7c23e00d46dab54a33fbd63de7e52eedf",
+                "mode": "100644"
+              },
+              "candidate": {
+                "sha": "c97a60902445ad4f1a5b64fef57938109b7d9167",
+                "mode": "100644"
+              }
+            },
+            {
+              "path": "tests/my-coach-training-portrait.test.mjs",
+              "protected": {
+                "sha": "dada70bd6c4d4589023192160120595f48abeb65",
+                "mode": "100644"
+              },
+              "candidate": {
+                "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f",
+                "mode": "100644"
+              }
             }
+          ],
+          "deleted": []
+        },
+        "incrementalFrom": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+        "incrementalPaths": [
+          {
+            "path": "app/[locale]/business/page.module.css",
+            "before": null,
+            "sourceBefore": null,
+            "after": "d04e5e08a062163b72306d8a62641bcea3322a8c",
+            "mode": "100644",
+            "nonoverlap": true
           },
           {
-            "path": "components/my-coach-live-dialogue.jsx",
-            "protected": {
-              "sha": "fd0bce242b6bd35bb8c23213887325b0c2ccce16",
-              "mode": "100644"
-            },
-            "candidate": {
-              "sha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
-              "mode": "100644"
-            }
+            "path": "app/[locale]/business/page.tsx",
+            "before": null,
+            "sourceBefore": null,
+            "after": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+            "mode": "100644",
+            "nonoverlap": true
           },
           {
-            "path": "tests/coach-reaction-director.test.mjs",
-            "protected": {
-              "sha": "7d9ced3ebc358684ddb8e4c0e6c7dc69812e88b5",
-              "mode": "100644"
-            },
-            "candidate": {
-              "sha": "4602f045723a3f8d400ed4886616287bc9b4c150",
-              "mode": "100644"
-            }
+            "path": "app/unified-mobile-dock.css",
+            "before": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
+            "sourceBefore": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
+            "after": "1c42c45e1ec88cdbdfd065005bcac5869b996915",
+            "mode": "100644",
+            "nonoverlap": true
           },
           {
-            "path": "tests/coach-session-recovery.test.mjs",
-            "protected": {
-              "sha": "4819a0acbe56417771ffbcae3d382f8ccffd1f78",
-              "mode": "100644"
-            },
-            "candidate": {
-              "sha": "9edf2c36b2001a484e441c0d77bdd38c9f78a91a",
-              "mode": "100644"
-            }
+            "path": "components/app/profile-space-dashboard.jsx",
+            "before": "00f5e9936fe3757d266752ffa882764eb11288ff",
+            "sourceBefore": "00f5e9936fe3757d266752ffa882764eb11288ff",
+            "after": "febeea4200dfa3dee6f370a2a933743ce06a3b01",
+            "mode": "100644",
+            "nonoverlap": true
           },
           {
-            "path": "tests/my-coach-entry-recovery-shell.test.mjs",
-            "protected": {
-              "sha": "ebf73bc753114be136925448eb6adb2e63919987",
-              "mode": "100644"
-            },
-            "candidate": {
-              "sha": "9f8230029d44b8e9ea6c0390d7163afd3c75c2b5",
-              "mode": "100644"
-            }
+            "path": "components/app/profile-space-dashboard.module.css",
+            "before": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
+            "sourceBefore": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
+            "after": "bbfdf2c986067f20c65d5356e8997681165fa3e6",
+            "mode": "100644",
+            "nonoverlap": true
           },
           {
-            "path": "tests/my-coach-gemini-live-failures.test.mjs",
-            "protected": {
-              "sha": "9a83a24e511c82ffda250252dcc4cc0a0aab464b",
-              "mode": "100644"
-            },
-            "candidate": {
-              "sha": "4831dd979e22560ceb8ff5b755a3d5d3718422f2",
-              "mode": "100644"
-            }
+            "path": "components/services-assist-quiz.tsx",
+            "before": "48ecaec422910ca5e55122d2c13a569e204c5651",
+            "sourceBefore": "48ecaec422910ca5e55122d2c13a569e204c5651",
+            "after": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+            "mode": "100644",
+            "nonoverlap": true
           },
           {
-            "path": "tests/my-coach-personas.test.mjs",
-            "protected": {
-              "sha": "a9aedba7c23e00d46dab54a33fbd63de7e52eedf",
-              "mode": "100644"
-            },
-            "candidate": {
-              "sha": "c97a60902445ad4f1a5b64fef57938109b7d9167",
-              "mode": "100644"
-            }
+            "path": "components/unified-mobile-dock.tsx",
+            "before": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
+            "sourceBefore": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
+            "after": "7f00b3b54cb9a8a5d0f40def20e06a222ee4bb26",
+            "mode": "100644",
+            "nonoverlap": true
           },
           {
-            "path": "tests/my-coach-training-portrait.test.mjs",
-            "protected": {
-              "sha": "dada70bd6c4d4589023192160120595f48abeb65",
-              "mode": "100644"
-            },
-            "candidate": {
-              "sha": "9890b0528beda941ae99cef5c3f5d6b09e7d3e1f",
-              "mode": "100644"
-            }
+            "path": "lib/unified-mobile-dock.d.mts",
+            "before": "8df6e2d498defdab099ae98e4726672706c7cb6c",
+            "sourceBefore": "8df6e2d498defdab099ae98e4726672706c7cb6c",
+            "after": "28678e6919b2fb255691475caae1468cad67a6e4",
+            "mode": "100644",
+            "nonoverlap": true
+          },
+          {
+            "path": "lib/unified-mobile-dock.mjs",
+            "before": "4f079abe827fa23de9e81d98557a725a944d3eb4",
+            "sourceBefore": "4f079abe827fa23de9e81d98557a725a944d3eb4",
+            "after": "c63178ec68fd3b95d6162ca2132e129a3a757e98",
+            "mode": "100644",
+            "nonoverlap": true
+          },
+          {
+            "path": "scripts/verify-holistic-master-browser.mjs",
+            "before": "1d362657089ba475073c6449936d3bc13874c8eb",
+            "sourceBefore": "1d362657089ba475073c6449936d3bc13874c8eb",
+            "after": "9f96cd6940830b665b4bb88cd14cebc91d484d2d",
+            "mode": "100644",
+            "nonoverlap": true
+          },
+          {
+            "path": "scripts/verify-home-consultation-first-screen.mjs",
+            "before": "389cf2982de9a3a07651640beef62e7359f81d65",
+            "sourceBefore": "389cf2982de9a3a07651640beef62e7359f81d65",
+            "after": "aaaae6bfd7469289078122c6893e268845b0c726",
+            "mode": "100644",
+            "nonoverlap": true
+          },
+          {
+            "path": "scripts/verify-public-services-production.mjs",
+            "before": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
+            "sourceBefore": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
+            "after": "67748b1f30947e09a0d926d32d88cd37a59f772b",
+            "mode": "100644",
+            "nonoverlap": true
+          },
+          {
+            "path": "scripts/verify-unified-six-dock-browser.mjs",
+            "before": "76b320c61d35a6344b5562415971f9d7e3c005d9",
+            "sourceBefore": "76b320c61d35a6344b5562415971f9d7e3c005d9",
+            "after": "bf407db21bf6f0a1cb26d9aca86d27dc619f8850",
+            "mode": "100644",
+            "nonoverlap": true
+          },
+          {
+            "path": "tests/unified-six-dock.test.mjs",
+            "before": "0b5db296e315bae4def1ac813582784e9b593a0e",
+            "sourceBefore": "0b5db296e315bae4def1ac813582784e9b593a0e",
+            "after": "c04f5874dacb65a22a9a0c8978b9d8f11940fc60",
+            "mode": "100644",
+            "nonoverlap": true
           }
         ],
-        "deleted": []
+        "exactNonoverlapping": true,
+        "hostRepairDoesNotRemoveProtectedTrainingPortrait": true
       },
-      "incrementalFrom": "dea9d2bf3b5e2cec3cac1b19e56dd9499a1c3d56",
+      "incrementalFrom": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
       "incrementalPaths": [
         {
-          "path": "app/[locale]/business/page.module.css",
-          "before": null,
-          "sourceBefore": null,
-          "after": "d04e5e08a062163b72306d8a62641bcea3322a8c",
+          "path": "app/[locale]/shamanica/page.tsx",
+          "baseSha": "2162f50919fe34723b879ad3d72479c0fa1f8072",
+          "sha": "3da15cf3528dafb839247592843b6108f3bfdffb",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
-          "path": "app/[locale]/business/page.tsx",
-          "before": null,
-          "sourceBefore": null,
-          "after": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+          "path": "components/reiki-programs.tsx",
+          "baseSha": "83a11d9816cdb5842d8cbe6f80f8dc77e6c569ef",
+          "sha": "ff4580dd4dff318a0d9d3f3f6c4a4564270d5b9b",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
-          "path": "app/unified-mobile-dock.css",
-          "before": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
-          "sourceBefore": "5abb4d8e42f7490b960b68e7bf0addcf90dbcdc8",
-          "after": "1c42c45e1ec88cdbdfd065005bcac5869b996915",
+          "path": "components/reiki-service-sections.tsx",
+          "baseSha": "76cd0b7dd5bec8fbee84ce6b4fc664b7d8d19a09",
+          "sha": "520c5961555c71f6abe731eee1a9719f145a20ef",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
-          "path": "components/app/profile-space-dashboard.jsx",
-          "before": "00f5e9936fe3757d266752ffa882764eb11288ff",
-          "sourceBefore": "00f5e9936fe3757d266752ffa882764eb11288ff",
-          "after": "febeea4200dfa3dee6f370a2a933743ce06a3b01",
+          "path": "components/shamanic-main-navigation.tsx",
+          "baseSha": null,
+          "sha": "3380fb1b11a6c78467cb21b735e6d845943cd865",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
-          "path": "components/app/profile-space-dashboard.module.css",
-          "before": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
-          "sourceBefore": "884027a0afb23ec8c6d6aceaeb27e2cc037a5e9e",
-          "after": "bbfdf2c986067f20c65d5356e8997681165fa3e6",
+          "path": "components/shamanica-mobile.module.css",
+          "baseSha": "dd0335388366575896b116708767b33cf5dbcf45",
+          "sha": "6bffd5cf476fc412b84309ab65fe627e40ac26c1",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
-          "path": "components/services-assist-quiz.tsx",
-          "before": "48ecaec422910ca5e55122d2c13a569e204c5651",
-          "sourceBefore": "48ecaec422910ca5e55122d2c13a569e204c5651",
-          "after": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+          "path": "components/shamanica-mobile.tsx",
+          "baseSha": "f9a365c953ff363886d6678187b517569a09d7d1",
+          "sha": "8cd9aa0d71c1443a00a85bf72eeb325e8d1a5068",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
           "path": "components/unified-mobile-dock.tsx",
-          "before": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
-          "sourceBefore": "8c91dc1f0359ade069b0f8c85f60c9bc1521192b",
-          "after": "7f00b3b54cb9a8a5d0f40def20e06a222ee4bb26",
+          "baseSha": "7f00b3b54cb9a8a5d0f40def20e06a222ee4bb26",
+          "sha": "8138a4f1f899d68f5de5bfee88352a1382ee4f3c",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
-          "path": "lib/unified-mobile-dock.d.mts",
-          "before": "8df6e2d498defdab099ae98e4726672706c7cb6c",
-          "sourceBefore": "8df6e2d498defdab099ae98e4726672706c7cb6c",
-          "after": "28678e6919b2fb255691475caae1468cad67a6e4",
+          "path": "lib/reiki-navigation.ts",
+          "baseSha": null,
+          "sha": "228754b3648f4b3af3da30f9892b2fb69e8705fb",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
           "path": "lib/unified-mobile-dock.mjs",
-          "before": "4f079abe827fa23de9e81d98557a725a944d3eb4",
-          "sourceBefore": "4f079abe827fa23de9e81d98557a725a944d3eb4",
-          "after": "c63178ec68fd3b95d6162ca2132e129a3a757e98",
+          "baseSha": "c63178ec68fd3b95d6162ca2132e129a3a757e98",
+          "sha": "2ceeba84fc3fe9d56277ba463809498e5bf62415",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
           "path": "scripts/verify-holistic-master-browser.mjs",
-          "before": "1d362657089ba475073c6449936d3bc13874c8eb",
-          "sourceBefore": "1d362657089ba475073c6449936d3bc13874c8eb",
-          "after": "9f96cd6940830b665b4bb88cd14cebc91d484d2d",
+          "baseSha": "9f96cd6940830b665b4bb88cd14cebc91d484d2d",
+          "sha": "59171197606e0e34398653c5ba175d5ad82f7d27",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
           "path": "scripts/verify-home-consultation-first-screen.mjs",
-          "before": "389cf2982de9a3a07651640beef62e7359f81d65",
-          "sourceBefore": "389cf2982de9a3a07651640beef62e7359f81d65",
-          "after": "aaaae6bfd7469289078122c6893e268845b0c726",
+          "baseSha": "aaaae6bfd7469289078122c6893e268845b0c726",
+          "sha": "d3e40eca2d01f830137bafd2f488a0694ea412a5",
           "mode": "100644",
-          "nonoverlap": true
-        },
-        {
-          "path": "scripts/verify-public-services-production.mjs",
-          "before": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
-          "sourceBefore": "793ed610ee2a0afe2c72da4d9ab12168bb47ea92",
-          "after": "67748b1f30947e09a0d926d32d88cd37a59f772b",
-          "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         },
         {
           "path": "scripts/verify-unified-six-dock-browser.mjs",
-          "before": "76b320c61d35a6344b5562415971f9d7e3c005d9",
-          "sourceBefore": "76b320c61d35a6344b5562415971f9d7e3c005d9",
-          "after": "bf407db21bf6f0a1cb26d9aca86d27dc619f8850",
+          "baseSha": "bf407db21bf6f0a1cb26d9aca86d27dc619f8850",
+          "sha": "36e7e5013f409dee5b733ec1c1620ed436e6cdd3",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
+        },
+        {
+          "path": "tests/holistic-house-home-streaming.test.mjs",
+          "baseSha": "cd66ee26db0737303f0e04c83226a3730f69a9eb",
+          "sha": "1c9fe92e9376332d6d2f36aa2a434ab7ffb5f582",
+          "mode": "100644",
+          "type": "blob"
+        },
+        {
+          "path": "tests/home-carousel-first-screen-cta.test.mjs",
+          "baseSha": "11ae53c62f0823a09fc919ac1347a2bffbc52c5f",
+          "sha": "1336bcd4e7a453a9efe865f7b701975f6b4550ef",
+          "mode": "100644",
+          "type": "blob"
+        },
+        {
+          "path": "tests/shamanica-mobile.test.mjs",
+          "baseSha": "291185e5540e51bc6add1f4baaeadee077895cb4",
+          "sha": "d7d20cd2b1b18e6df08008d1e545bf80c9e95552",
+          "mode": "100644",
+          "type": "blob"
+        },
+        {
+          "path": "tests/shamanica-unified-hd.test.mjs",
+          "baseSha": "d4197a18c02eb9c420a1f7d40cdc71941aba5cdd",
+          "sha": "ead6d8feca581db9dbe8ba140112e30e25a42aa3",
+          "mode": "100644",
+          "type": "blob"
         },
         {
           "path": "tests/unified-six-dock.test.mjs",
-          "before": "0b5db296e315bae4def1ac813582784e9b593a0e",
-          "sourceBefore": "0b5db296e315bae4def1ac813582784e9b593a0e",
-          "after": "c04f5874dacb65a22a9a0c8978b9d8f11940fc60",
+          "baseSha": "c04f5874dacb65a22a9a0c8978b9d8f11940fc60",
+          "sha": "d5ecf31bd607a24f62e166fed52f1d7a876f31c2",
           "mode": "100644",
-          "nonoverlap": true
+          "type": "blob"
         }
       ],
       "exactNonoverlapping": true,
-      "hostRepairDoesNotRemoveProtectedTrainingPortrait": true
+      "preservedPreviousPaths": 8,
+      "supersededPreviousPathsByActualProtectedCommit": 6,
+      "hostRepairDoesNotRemoveProtectedTrainingPortrait": true,
+      "note": "All seventeen #6048 paths had exact unchanged 8ffe bases in fee7; copied exact protected SHAs/modes. This includes six legitimately updated paths from the prior fourteen #6049 paths."
     },
-    "incrementalFrom": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
+    "incrementalFrom": "0f4c0620d36649750e1ba496027823d4b111d319",
     "incrementalPaths": [
       {
-        "path": "app/[locale]/shamanica/page.tsx",
-        "baseSha": "2162f50919fe34723b879ad3d72479c0fa1f8072",
-        "sha": "3da15cf3528dafb839247592843b6108f3bfdffb",
+        "path": "app/[locale]/business/page.module.css",
+        "sha": "29a51576baa8742a5d3468c6aee66ff2f0203518",
         "mode": "100644",
-        "type": "blob"
+        "type": "blob",
+        "baseSha": "d04e5e08a062163b72306d8a62641bcea3322a8c",
+        "sourceBefore": "d04e5e08a062163b72306d8a62641bcea3322a8c",
+        "nonoverlap": true
       },
       {
-        "path": "components/reiki-programs.tsx",
-        "baseSha": "83a11d9816cdb5842d8cbe6f80f8dc77e6c569ef",
-        "sha": "ff4580dd4dff318a0d9d3f3f6c4a4564270d5b9b",
+        "path": "app/[locale]/business/page.tsx",
+        "sha": "dd0f00146ac8aa6771f5aeffe9dfffa4dd93c3a0",
         "mode": "100644",
-        "type": "blob"
+        "type": "blob",
+        "baseSha": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+        "sourceBefore": "c323284ed3adbecb4c1d533b06dbfffe3a255dc2",
+        "nonoverlap": true
       },
       {
-        "path": "components/reiki-service-sections.tsx",
-        "baseSha": "76cd0b7dd5bec8fbee84ce6b4fc664b7d8d19a09",
-        "sha": "520c5961555c71f6abe731eee1a9719f145a20ef",
+        "path": "app/public-wide-layout.css",
+        "sha": "10a0400abff7351d63b73e0befc2974849f3be3c",
         "mode": "100644",
-        "type": "blob"
+        "type": "blob",
+        "baseSha": "d1216a7627648cf2a57ce4a350b3bfb45bcf5d06",
+        "sourceBefore": "d1216a7627648cf2a57ce4a350b3bfb45bcf5d06",
+        "nonoverlap": true
       },
       {
-        "path": "components/shamanic-main-navigation.tsx",
-        "baseSha": null,
-        "sha": "3380fb1b11a6c78467cb21b735e6d845943cd865",
+        "path": "components/services-assist-quiz.tsx",
+        "sha": "e893e5892de904b8809bcd1daa341a3e33e3be98",
         "mode": "100644",
-        "type": "blob"
+        "type": "blob",
+        "baseSha": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+        "sourceBefore": "4cbff0e3f2c15420de5d684e956abde1376eb771",
+        "nonoverlap": true
       },
       {
-        "path": "components/shamanica-mobile.module.css",
-        "baseSha": "dd0335388366575896b116708767b33cf5dbcf45",
-        "sha": "6bffd5cf476fc412b84309ab65fe627e40ac26c1",
+        "path": "components/sitewide-antistress-banner.tsx",
+        "sha": "7cf1adddffa61e04081b0494028001a03501c7fb",
         "mode": "100644",
-        "type": "blob"
+        "type": "blob",
+        "baseSha": "c2204615fe9da41c71b4c27eee294c0173db8b03",
+        "sourceBefore": "c2204615fe9da41c71b4c27eee294c0173db8b03",
+        "nonoverlap": true
       },
       {
-        "path": "components/shamanica-mobile.tsx",
-        "baseSha": "f9a365c953ff363886d6678187b517569a09d7d1",
-        "sha": "8cd9aa0d71c1443a00a85bf72eeb325e8d1a5068",
+        "path": "components/sitewide-ihelp.module.css",
+        "sha": "6dd0aea947837cf599a096ddd8150dd9f7cefc25",
         "mode": "100644",
-        "type": "blob"
+        "type": "blob",
+        "baseSha": "994d4c05347d28ae8e0a858300120992252c37e4",
+        "sourceBefore": "994d4c05347d28ae8e0a858300120992252c37e4",
+        "nonoverlap": true
       },
       {
-        "path": "components/unified-mobile-dock.tsx",
-        "baseSha": "7f00b3b54cb9a8a5d0f40def20e06a222ee4bb26",
-        "sha": "8138a4f1f899d68f5de5bfee88352a1382ee4f3c",
+        "path": "components/sitewide-ihelp.tsx",
+        "sha": "8748fa8b56891749358ac04f0db8ea446196f36e",
         "mode": "100644",
-        "type": "blob"
+        "type": "blob",
+        "baseSha": "5ba2a865ec716bbff4eb5eb2b143103c8bb81123",
+        "sourceBefore": "5ba2a865ec716bbff4eb5eb2b143103c8bb81123",
+        "nonoverlap": true
       },
       {
-        "path": "lib/reiki-navigation.ts",
-        "baseSha": null,
-        "sha": "228754b3648f4b3af3da30f9892b2fb69e8705fb",
+        "path": "scripts/verify-public-services-production.mjs",
+        "sha": "ab747fa78eb6f7ecbb249af94c76504e8670f18e",
         "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "lib/unified-mobile-dock.mjs",
-        "baseSha": "c63178ec68fd3b95d6162ca2132e129a3a757e98",
-        "sha": "2ceeba84fc3fe9d56277ba463809498e5bf62415",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "scripts/verify-holistic-master-browser.mjs",
-        "baseSha": "9f96cd6940830b665b4bb88cd14cebc91d484d2d",
-        "sha": "59171197606e0e34398653c5ba175d5ad82f7d27",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "scripts/verify-home-consultation-first-screen.mjs",
-        "baseSha": "aaaae6bfd7469289078122c6893e268845b0c726",
-        "sha": "d3e40eca2d01f830137bafd2f488a0694ea412a5",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "scripts/verify-unified-six-dock-browser.mjs",
-        "baseSha": "bf407db21bf6f0a1cb26d9aca86d27dc619f8850",
-        "sha": "36e7e5013f409dee5b733ec1c1620ed436e6cdd3",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/holistic-house-home-streaming.test.mjs",
-        "baseSha": "cd66ee26db0737303f0e04c83226a3730f69a9eb",
-        "sha": "1c9fe92e9376332d6d2f36aa2a434ab7ffb5f582",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/home-carousel-first-screen-cta.test.mjs",
-        "baseSha": "11ae53c62f0823a09fc919ac1347a2bffbc52c5f",
-        "sha": "1336bcd4e7a453a9efe865f7b701975f6b4550ef",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/shamanica-mobile.test.mjs",
-        "baseSha": "291185e5540e51bc6add1f4baaeadee077895cb4",
-        "sha": "d7d20cd2b1b18e6df08008d1e545bf80c9e95552",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/shamanica-unified-hd.test.mjs",
-        "baseSha": "d4197a18c02eb9c420a1f7d40cdc71941aba5cdd",
-        "sha": "ead6d8feca581db9dbe8ba140112e30e25a42aa3",
-        "mode": "100644",
-        "type": "blob"
-      },
-      {
-        "path": "tests/unified-six-dock.test.mjs",
-        "baseSha": "c04f5874dacb65a22a9a0c8978b9d8f11940fc60",
-        "sha": "d5ecf31bd607a24f62e166fed52f1d7a876f31c2",
-        "mode": "100644",
-        "type": "blob"
+        "type": "blob",
+        "baseSha": "67748b1f30947e09a0d926d32d88cd37a59f772b",
+        "sourceBefore": "67748b1f30947e09a0d926d32d88cd37a59f772b",
+        "nonoverlap": true
       }
     ],
     "exactNonoverlapping": true,
-    "preservedPreviousPaths": 8,
-    "supersededPreviousPathsByActualProtectedCommit": 6,
-    "hostRepairDoesNotRemoveProtectedTrainingPortrait": true,
-    "note": "All seventeen #6048 paths had exact unchanged 8ffe bases in fee7; copied exact protected SHAs/modes. This includes six legitimately updated paths from the prior fourteen #6049 paths."
+    "exactProtectedBytes": true,
+    "reason": "The actual required hh-merge-check failed on PRODUCTION_BASE_CHANGED after all24 specialist workflows completed successfully. Current protected policy rejects the complete advance for this sensitive mixed PR even with mergeable=true; this is an explicitly required freshness reconciliation, not a cosmetic base refresh or a retry."
   },
   "seed": {
     "manifestBlob": "8e9349e537bb9bccfd2fd3c701b824216752eac5",
@@ -2437,559 +2521,102 @@
       "passed": 6
     },
     "finalNative": {
-      "status": "PENDING_ON_THIS_COHERENT_TEST_AND_DIAGNOSTIC_REPAIR",
-      "previousHead": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+      "status": "PENDING_ON_RECONCILED_552_BASE",
+      "previousHead": "ded34e8424127fce58a8cb5105bcf11775911598",
+      "testedBase": "0f4c0620d36649750e1ba496027823d4b111d319",
+      "testedMerge": "c7f2b819a051b232e324f188e096b015b4f25b8f",
+      "testedTree": "db759b0f7fbd8a89aeb2102cd05150e792191a1f",
       "previousChecks": {
-        "recordedAt": "2026-12-01 18:31:23 UTC",
         "total": 42,
+        "success": 36,
+        "failure": 1,
         "skipped": 5,
-        "failure": 7,
-        "success": 30,
         "active": 0,
         "allTerminal": true
       },
-      "core": {
-        "run": 46711510857,
-        "job": 142871971015,
-        "sourcePreflight": {
-          "result": "PASS",
-          "changedPaths": 282,
-          "syntaxChecks": 247,
-          "typescript": "PASS"
-        },
-        "lint": "PASS",
-        "release": {
-          "tests": 1779,
-          "pass": 1777,
-          "fail": 2,
-          "skipped": 0,
-          "failedTests": [
-            "tests/my-coach-session-progress.test.mjs:108",
-            "tests/my-coach-compact-profile.test.mjs:86"
-          ]
-        },
-        "nextBuild": "NOT_REACHED_PREBUILD_FAILURE",
-        "designGuard": "SKIPPED",
-        "artifact": "No files uploaded"
-      },
-      "ia": {
-        "run": 46711511090,
-        "job": 142872774106,
-        "security": {
-          "tests": 194,
-          "pass": 194,
-          "fail": 0
-        },
-        "application": {
-          "tests": 1253,
-          "pass": 1252,
-          "fail": 1,
-          "failedTest": "tests/clarity-day-one-scenario.test.mjs:348",
-          "failedAssertionLine": 366
-        },
-        "browser": "SKIPPED",
-        "cause": "Exact previous stagePosition prefix is obsolete after accepted canonical Acquaintance projection priority."
-      },
-      "database": {
-        "workflowRun": 46711511095,
-        "job": 142872339987,
-        "url": "https://github.com/andylitvinov-design/books/actions/runs/46711511095/job/142872339987",
-        "conclusion": "FAILURE",
-        "testedMerge": {
-          "sha": "160c3c430657179c1c4ebd16fce45dd9c1edd24a",
-          "parents": [
-            "0f4c0620d36649750e1ba496027823d4b111d319",
-            "49d35d106cee9703f89cbab76145bf8408dbb0e2"
-          ],
-          "tree": "4ec1f6db8bfa6058915f475e11dd46bf6529abae"
-        },
-        "runtime": {
-          "node": "22.23.5",
-          "postgres": "17.12",
-          "psql": "psql (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg26.04+5)"
-        },
-        "stages": [
-          {
-            "name": "Main application SQL/RLS/repositories",
-            "result": "PASS",
-            "tests": 81,
-            "pass": 81,
-            "fail": 0,
-            "skip": 0,
-            "at": "2026-12-01T18:12:59.0033412Z"
-          },
-          {
-            "name": "Anti-Stress owner export",
-            "result": "PASS",
-            "tests": 1,
-            "pass": 1,
-            "at": "2026-12-01T18:12:59.3819451Z"
-          },
-          {
-            "name": "Therapy credential/private-Free exclusion",
-            "result": "PASS",
-            "tests": 1,
-            "pass": 1,
-            "at": "2026-12-01T18:13:00.3233451Z"
-          },
-          {
-            "name": "Protocol registry",
-            "result": "PASS",
-            "tests": 1,
-            "pass": 1,
-            "at": "2026-12-01T18:13:01.5203218Z"
-          },
-          {
-            "name": "Pinned encrypted archive",
-            "result": "PASS",
-            "tests": 1,
-            "pass": 1,
-            "at": "2026-12-01T18:13:02.7279103Z"
-          },
-          {
-            "name": "Canonical Memory",
-            "result": "PASS",
-            "tests": 33,
-            "pass": 33,
-            "fail": 0,
-            "skip": 0,
-            "at": "2026-12-01T18:13:14.0189025Z",
-            "includes": [
-              "Mini180 actual encrypted writer56assertions",
-              "exhausted Free allowance/private Express/text separation with strict4FORCE and real Personal service start/answer/read/delete/account cascade",
-              "verified Free Acquaintance/Mini cross-entry owner race, actual SQL, receipt and ambiguous holds",
-              "Clarity420/780 owner S00 recovery",
-              "generic server clock65assertions",
-              "all24 acquaintance child tests, including formerly not reached public-authored/Free editorial/no-third-party/v5/owner-edit/no-approved-voice cases",
-              "Wave checkpoint"
-            ]
-          },
-          {
-            "name": "Standalone registered allowance SQL",
-            "result": "PASS",
-            "doBlocks": 17,
-            "at": "2026-12-01T18:13:15.3022328Z",
-            "marker": {
-              "database": "hh_coaching_allowance_test",
-              "psql": "psql (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg26.04+5)",
-              "fixtureSha256": "d2989ebdcbab953924f5867f7a23bcf179dcff65179175ee87deea249ce4e596",
-              "boundStorageSha256": "7a58b088a8f41868c490281fa9b67c050ebc2fcd1140adac55ec3e02c502cfea",
-              "allowanceSha256": "2349e224a1def6f1c002f55466954797273b90c07ed6c2aba4050b85186108d6"
-            }
-          },
-          {
-            "name": "Daybook",
-            "result": "PASS",
-            "tests": 64,
-            "pass": 64,
-            "fail": 0,
-            "skip": 0,
-            "suites": [
-              8,
-              9,
-              8,
-              10,
-              9,
-              9,
-              11
-            ],
-            "completedAt": "2026-12-01T18:13:20.9003914Z"
-          },
-          {
-            "name": "Personal isolation runner guards",
-            "result": "PASS",
-            "tests": 14,
-            "pass": 14,
-            "fail": 0,
-            "skip": 0,
-            "at": "2026-12-01T18:13:21.0808743Z"
-          },
-          {
-            "name": "Standalone Personal RLS",
-            "result": "FAIL",
-            "tests": 1,
-            "pass": 0,
-            "fail": 1,
-            "skip": 0,
-            "at": "2026-12-01T18:13:22.1521186Z",
-            "failure": "tests/personal-coaching-rls-isolated.integration.mjs:328 assert.ok(Date.parse(metered.expiresAt)<=metered.allowanceExpiresAtMs)",
-            "reachedBeforeFailure": "Initial FORCE first-apply/nonempty-replay metadata equality, owner/cross-owner CRUD, inactive isolation, real Personal S00/revision/concurrency and legacy independent day/credential checks reached and passed.",
-            "notReached": "Later legacy direct-window owner/cascade checks, Goal proposed storage and Registry/Emotion subfixture remained after this failing assertion; not declared PASS.",
-            "runner": "COACHING_RLS_TEST_NOT_EXECUTED is the runner's generic child-failure guard; the trace proves the child DID execute and failed an assertion."
-          },
-          {
-            "name": "Exact eight-row v2 registry proposal/publication",
-            "result": "SKIPPED",
-            "reason": "Prior standalone Personal step failed."
-          }
-        ],
-        "supersedes": "Earlier b841 canonical24/27FAIL and unknown local Memory/allowance EXIT1 are resolved for these now actually passing canonical/allowance stages only. Whole Database and downstream8-row acceptance remain open. The unread old local EXIT1 cause is not retroactively attributed."
-      },
-      "focused": {
-        "workflow": "HH Personal Coaching Session",
-        "runId": 46711511009,
-        "jobId": 142871975053,
-        "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
-        "attempt": 1,
-        "conclusion": "failure",
-        "failedStep": "Verify private GROW model, old programme pause and course discovery",
-        "earlyGroups": [
-          {
-            "tests": 433,
-            "pass": 433,
-            "fail": 0
-          },
-          {
-            "tests": 7,
-            "pass": 7,
-            "fail": 0
-          },
-          {
-            "tests": 51,
-            "pass": 51,
-            "fail": 0
-          },
-          {
-            "tests": 22,
-            "pass": 22,
-            "fail": 0
-          }
-        ],
-        "lastGroup": {
-          "tests": 438,
-          "pass": 436,
-          "fail": 2,
-          "skipped": 0
-        },
-        "rootCause": "Two imported executions of the same outdated source assertion in tests/my-coach-session-progress.test.mjs:108 expect Clarity before generic and omit the accepted acquaintance projection. Runtime uses Acquaintance -> Clarity -> generic, avoiding the proven authored-v5 generic adapter crash.",
-        "excerpt": [
-          "not ok 53 - Mobile progress shares one active stage projection and is still server-evidence-driven",
-          "location: tests/my-coach-session-progress.test.mjs:108:1",
-          "The input did not match /const stagePosition=approvedClarity\\?\\.position\\|\\|groupedSessionPosition\\(openingPosition,detailPosition/",
-          "not ok 279 - Mobile progress shares one active stage projection and is still server-evidence-driven",
-          "# tests 438",
-          "# pass 436",
-          "# fail 2",
-          "# skipped 0"
-        ],
-        "laterFocusedSteps": "relay, eslint, tsc and build were skipped after failure; no acceptance claim for them"
-      },
-      "voice": {
-        "suite": "tests/coaching-live-voice.test.mjs",
-        "blob": "623304b11dbde90253fbf9009f96f408db4a91d8",
-        "actualNamedCallbacks": 33,
-        "pass": 33,
-        "fail": 0,
-        "eachObservedOnce": true,
-        "unchangedTypescriptParserCallbacks": "Both previously portable-pending parser callbacks actually PASS in this native log.",
-        "names": [
-          {
-            "name": "voice release requires explicit live voice and existing Brain approval with no new provider key",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "voice input rejects missing consent, different IDs, injected fields, overlong text and forged roles",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "language selector is authoritative for ambiguous text; Cyrillic and Spanish accents auto-detect",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "voice feeds reviewed Coaching Brain method selector, not a second model or prompt",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "provider policy remains zero-price free-only, no collecting providers and no fallback escalation",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "Brain mode is always disclosed; safety is terminal and offline is not called AI",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "private voice route is account-bound and reuses the pre-existing Brain zero-cost + crisis gates",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "mic permission is only for signed-in coaching routes and voice conversation remounts on session change or Restart",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "mobile controls include explicit mic/pause/manual interrupt, language, text fallback and safety stop",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "voice JSX and server route parse as ES2022 without introducing a duplicate session runner",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "My Coach persona dialogue keeps consented Free Live, text, owner and model-readiness boundaries",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "My Coach host, legacy speech component and microphone configuration parse as ES2022",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "selected persona opens immersive My Coach session with real avatar, stages and consented voice",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "My Coach displays live voice in the transcript without recording/uploading a media file",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "approved live-session visual hierarchy keeps a real voice pipeline, readable transcript and functional mobile controls",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "standalone Fish expiry and consent remain enforced while My Coach dynamic speech is disabled",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "iOS 27 Safari automatically restarts a silent recognizer and settles real phrases",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "Safari MP3 autoplay denial is recoverable on one tap without another synthesis",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "Gemini WAV never enters WebCodecs MP3 on iPhone, even when fast voice is enabled",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "My Coach uses archive-only greeting replay while standalone speech keeps clean transcription and tap recovery",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "iOS Safari settles final speech once and keeps interim-only speech editable",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "a silent iPhone recognizer retries automatically without stopping to record a file",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "My Coach archive replay animates only after actual playback and cannot synthesize a private reply",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "quality-first coach never offers the old robotic wizard/device voice",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "My Coach preserves complete text replies and replays only its exact authored opening",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "iPhone buffered MP3 animates from decoded actual waveform without another service call",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "one iPhone Play primes the MP3 audio element and blocked cloud speech never requires Replay",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "one Play unlocks Web Audio and speaks the fetched MP3 after asynchronous synthesis",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "Web Audio unlock is used only for WebKit phones; desktop retains streaming MP3",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "Gemini Live is the default and Basic/Pro returns to a two-way Free stream with visible Play consent",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "iOS 27 output routing yields the receiver to the speaker, restores mic, and leaves other browsers untouched",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "Safari iOS 27 silent output recovers by asynchronous ambient to playback cycle without cloud retries",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "AI coach never claims to run on unverified OpenAI GPT-4",
-            "pass": 1,
-            "fail": 0
-          }
-        ]
-      },
-      "readinessNamedCallbacks": {
-        "job": 142871971015,
-        "run": 46711510857,
-        "scope": "Named readiness-related callbacks within prebuild release suite; overall suite1777/1779FAIL and browser not run",
-        "results": [
-          {
-            "name": "existing configured owner training is discoverable without claiming proof or contacting Google",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "readiness rejects absent or aliased Free keys and unsupported models using actual provider configuration",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "readiness requires existing project identity and structurally valid request workload identity",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "actor rollout region and shared allowance gates cannot be replaced by client hints",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "configured model is reported truthfully and no proof object is cached or serialized",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "both actual metadata branches expose only the isolated training capability and keep private/direct audio closed",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "only authorized enabled regional training is discoverable",
-            "pass": 0,
-            "fail": 0
-          },
-          {
-            "name": "structural configuration is required even after owner rollout and region checks pass",
-            "pass": 0,
-            "fail": 0
-          },
-          {
-            "name": "identity is rechecked after async authentication before evaluating training readiness",
-            "pass": 0,
-            "fail": 0
-          },
-          {
-            "name": "private runtime stays disabled even with every flag; payload helpers remain testable",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "separate consent, same quota and cancellation; no runtime fallback",
-            "pass": 1,
-            "fail": 0
-          },
-          {
-            "name": "dedicated engine capability route preserves exact URL, authentication, rate and default-off provider",
-            "pass": 1,
-            "fail": 0
-          }
-        ]
-      },
-      "videoBrowser": {
-        "job": 142871973023,
-        "result": "FAIL_IN_PREBUILD",
-        "tests": 1779,
-        "passed": 1777,
-        "failed": 2,
-        "skipped": 0,
-        "cause": "Same progress and compact-profile stage-prefix expectations; actual browser not reached.",
-        "sourceReceipt": "79120041e1a2f8db37788a2318d639536af6f416"
-      },
-      "videoEditor": {
-        "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
-        "run_id": 46711511012,
-        "job_id": 142871972286,
-        "conclusion": "failure",
-        "verified_prior_progress": [
-          "5/5 preliminary tests passed",
-          "16 EN and 14 RU real owner publication scenarios passed",
-          "Authenticated mobile no-overflow check passed",
-          "Draft publication isolation passed"
-        ],
-        "failure": {
-          "source_line": 337,
-          "inside_save_line": 226,
-          "phase": "Editor A publish after second tab has opened, before stale writer B action",
-          "expected_notice": "Video published to the selected page.",
-          "actual_notice": "Could not save. Your changes remain in the form; please try again.",
-          "timeout_ms": 30000
-        },
-        "cause": "UNKNOWN. Diagnostic-only source records bounded action/Redis evidence while preserving every original action and assertion. This failure is not waived or attributed to transient infrastructure.",
-        "dev_log_tail": {
-          "last_admin_post_status": 200,
-          "last_admin_post_elapsed_ms": 4186,
-          "correlation": "Last /admin/videos POST in retained tail; not independently correlated to A action.",
-          "earlier_aborted": "Appeared beside public-translate 502 before subsequent successful publication scenarios; not evidence of A's cause."
-        },
-        "artifact": {
-          "id": 15521577499,
-          "files": 3,
-          "size_bytes": 2093845,
-          "sha256": "b30035fb1a5a072f8f579759dfe370f10413db2d6a256b87f4832461919295c3",
-          "downloaded": true,
-          "extracted": false,
-          "limitations": "No usable execution environment; full admin-dev.log was not extracted. No signed download URL or private payload stored in this receipt."
-        },
-        "result": "FAILURE",
-        "diagnosticCarrier": "386968194bd548a12ebe0245964ff3c0ce955295",
-        "newNative": "PENDING"
-      },
-      "publicServices": {
-        "run": 46711511014,
-        "job": 142871971937,
+      "priorCore": {
+        "run": 46717931555,
+        "job": 142895059511,
         "result": "SUCCESS",
-        "completedAt": "2026-12-01T18:30:43Z",
-        "nextProductionBuild": {
-          "result": "PASS",
-          "seconds": 450,
-          "source": "Root actual log review; separate from Core skipped build"
+        "releasePass": 1782,
+        "releaseFail": 0,
+        "staticPages": 839,
+        "sourcePreflight": {
+          "paths": 288,
+          "syntax": 248,
+          "fullTypes": "PASS"
         },
-        "browser": {
-          "cases": 14,
-          "passed": 14
-        },
-        "durationSeconds": 1048,
-        "artifact": {
-          "id": 15521429383,
-          "files": 163,
-          "bytes": 35941306,
-          "sha256": "805f535061638ae8f821d9be828914aa2de54c27273b5e4b95bc9c817f1b129a"
-        },
-        "limitation": "This independent public build/browser PASS does not waive Core/IA/Video Editor/standalone Personal failures or establish production LIVE acceptance."
+        "designGuard": "PASS actual original browser and visual matrices",
+        "newAvailabilityGetCases": 3,
+        "receipt": "8b4d59245ead2e34647b500328d207dccd5d8fe5"
       },
-      "limitations": "Canonical Memory, original17-block allowance SQL, Daybook and voice passes are stage-specific. Public Services separately passed a production build and14 browser cases. Core build/Design Guard and IA browser were skipped after prebuild test failures; standalone Personal and genuine Video Editor remained failed; downstream8-row Database stage was skipped. All corrected tests and the diagnostic verifier require actual new native acceptance before protected merge or LIVE."
+      "priorIA": {
+        "run": 46717931010,
+        "job": 142896143942,
+        "result": "SUCCESS",
+        "staticPages": 839,
+        "security": 194,
+        "application": 1253,
+        "domain": 1127,
+        "release": 1782,
+        "chromiumAndWebkit": "PASS",
+        "receipt": "98249f5f45f2b6165bf68af2a6471cacc5e7eb04"
+      },
+      "priorDatabase": {
+        "run": 46717931554,
+        "job": 142896973373,
+        "result": "SUCCESS",
+        "main": 81,
+        "canonicalMemory": 33,
+        "standaloneAllowanceDoBlocks": 17,
+        "daybook": 64,
+        "runnerGuards": 14,
+        "standalonePersonal": "PASS full lifecycle/FORCE/late suffix",
+        "assessmentProposal": "PASS all11 real database checks for exact8rows",
+        "receipt": "4a984c077f4dec5d7e9183935ed2583e839ba540"
+      },
+      "priorFocusedVideo": {
+        "focusedRun": 46717931109,
+        "focusedJob": 142895058107,
+        "focusedPassExecutions": 1383,
+        "focusedResult": "SUCCESS",
+        "videoRun": 46717931147,
+        "editorJob": 142895057758,
+        "editorResult": "SUCCESS",
+        "editorGroups": 12,
+        "websiteJob": 142895058457,
+        "websiteResult": "SUCCESS",
+        "websiteGroups": 10,
+        "actualIndependentBuildPages": 839,
+        "receipt": "01127af16920291713fa8fc9469f88c7d4648d5e",
+        "oldEditorFailureCause": "UNKNOWN; actual new pass does not retroactively attribute earlier failure."
+      },
+      "priorPublicServices": {
+        "run": 46717931169,
+        "job": 142895057684,
+        "result": "SUCCESS",
+        "buildSeconds": 438,
+        "browserGroups": 14,
+        "durationSeconds": 1028,
+        "artifactId": 15524624642,
+        "artifactBytes": 36063436,
+        "source": "Root actual full log read"
+      },
+      "requiredAggregate": {
+        "run": 46717931555,
+        "job": 142899832856,
+        "result": "FAILURE",
+        "allApplicableSpecialistWorkflows": 24,
+        "executed": 24,
+        "reused": 0,
+        "failedSpecialistWorkflows": 0,
+        "reason": "BASE_ADVANCED: PR_HEAD_BASE_OR_RELEASE_STATE_CHANGED:PRODUCTION_BASE_CHANGED",
+        "observedBase": "552eebd59af7ba187a01c21f42697832166e95be",
+        "liveMergeabilityAtFailure": null,
+        "subsequentMergeability": true,
+        "acceptance": "NOT_WAIVED"
+      },
+      "currentCandidateNative": "All ordinary applicable exact-HEAD and current-base gates remain mandatory. Prior ded34 successes are evidence at the tested0f4 merge, not proof of the new552 composite or production LIVE."
     },
     "actualEarlierNative": {
       "release": {
@@ -4648,23 +4275,131 @@
         "runtimeChanged": false
       },
       "native": "PENDING: original real save and revision assertions must succeed. Diagnostic completion does not change pass/fail, await streams, add Redis/API calls, or imply a runtime fix."
+    },
+    "precedingNativeAssessment": {
+      "manifestBlob": "f31ecbc4fc1bd40199de5ba66d9e634e46f58651",
+      "publishedHead": "ded34e8424127fce58a8cb5105bcf11775911598",
+      "note": "Historical earlier failures and repair-specific pending records remain available in that immutable manifest. The actual ded34 evidence below supersedes pending status for ded34 only."
+    },
+    "baseReconciliation": {
+      "currentProtectedPolicy": {
+        "path": "lib/ci/production-base-impact.mjs",
+        "sha": "63d38af67bb560c0fc52cfd89367a95f28f17322",
+        "unchangedFromDed": true
+      },
+      "currentNativePolicy": {
+        "path": "scripts/ci-pr-base-freshness.cjs",
+        "ref": "d15a4201b5785b2fa2bc92dd942dfc4ccb40eca7"
+      },
+      "compare": {
+        "from": "0f4c0620d36649750e1ba496027823d4b111d319",
+        "to": "552eebd59af7ba187a01c21f42697832166e95be",
+        "ahead": 1,
+        "behind": 0,
+        "complete": true,
+        "files": 8
+      },
+      "candidatePaths": 287,
+      "packageChanges": 0,
+      "overlap": [],
+      "actualPurePredicateResults": {
+        "safeTrustedPolicyAdvance": false,
+        "safeDocumentationAdvance": false,
+        "safeIndependentPublicMediaAdvance": false,
+        "safeIndependentCiMaintenanceAdvance": false,
+        "verifiedIndependentPublicRasterAdvance": false,
+        "safeIndependentPublicPresentationAdvance": false,
+        "safeDisjointPublicSourceAdvance": false,
+        "safeIndependentQaAdvance": false,
+        "safeIndependentDomainTestAdvance": false,
+        "safeComposedIndependentAdvance": false,
+        "safeScopedDisjointProductionAdvance": false,
+        "safeIndependentRouterPolicyAdvance": false,
+        "safeDetachedCiSourceAdvance": false,
+        "safeStandaloneVideoAfterSpecialistScopeAdvance": false,
+        "safeMixedProtectedAdvance": false,
+        "safeIsolatedFeatureAdvance": false,
+        "safeUnrelatedPublicLeafAdvance": false,
+        "safeIndependentPublicReadinessAdvance": false,
+        "safeIndependentMixedCandidateAdvance": false,
+        "safeDetachedBenchmarkAdvance": false,
+        "safeAdditiveProtectedProductAdvance": false,
+        "safeIndependentOwnerHarnessAdvance": false,
+        "safeNonOverlappingProductAdvance": false
+      },
+      "rejectedCandidateReleaseControlPaths": [
+        "scripts/ci-client-memory-rls.mjs",
+        "scripts/ci-coaching-free-allowance.mjs",
+        "tests/ci-workflow-globs.test.mjs"
+      ],
+      "decision": "All actual protected pure predicates were executed and reject. Reading the unchanged native assessBaseFreshness branches implies SENSITIVE_COMPARE_UNSAFE even with mergeable=true; this is source reasoning, not a native audit execution. Do not retry unchanged required aggregate or alter policy.",
+      "protectedSource": [
+        {
+          "path": "app/[locale]/business/page.module.css",
+          "sha": "29a51576baa8742a5d3468c6aee66ff2f0203518",
+          "hash": "29a51576baa8742a5d3468c6aee66ff2f0203518",
+          "parse": "Not JS/TS"
+        },
+        {
+          "path": "app/[locale]/business/page.tsx",
+          "sha": "dd0f00146ac8aa6771f5aeffe9dfffa4dd93c3a0",
+          "hash": "dd0f00146ac8aa6771f5aeffe9dfffa4dd93c3a0",
+          "parse": "PASS"
+        },
+        {
+          "path": "app/public-wide-layout.css",
+          "sha": "10a0400abff7351d63b73e0befc2974849f3be3c",
+          "hash": "10a0400abff7351d63b73e0befc2974849f3be3c",
+          "parse": "Not JS/TS"
+        },
+        {
+          "path": "components/services-assist-quiz.tsx",
+          "sha": "e893e5892de904b8809bcd1daa341a3e33e3be98",
+          "hash": "e893e5892de904b8809bcd1daa341a3e33e3be98",
+          "parse": "PASS"
+        },
+        {
+          "path": "components/sitewide-antistress-banner.tsx",
+          "sha": "7cf1adddffa61e04081b0494028001a03501c7fb",
+          "hash": "7cf1adddffa61e04081b0494028001a03501c7fb",
+          "parse": "PASS"
+        },
+        {
+          "path": "components/sitewide-ihelp.module.css",
+          "sha": "6dd0aea947837cf599a096ddd8150dd9f7cefc25",
+          "hash": "6dd0aea947837cf599a096ddd8150dd9f7cefc25",
+          "parse": "Not JS/TS"
+        },
+        {
+          "path": "components/sitewide-ihelp.tsx",
+          "sha": "8748fa8b56891749358ac04f0db8ea446196f36e",
+          "hash": "8748fa8b56891749358ac04f0db8ea446196f36e",
+          "parse": "PASS"
+        },
+        {
+          "path": "scripts/verify-public-services-production.mjs",
+          "sha": "ab747fa78eb6f7ecbb249af94c76504e8670f18e",
+          "hash": "ab747fa78eb6f7ecbb249af94c76504e8670f18e",
+          "parse": "PASS"
+        }
+      ],
+      "sourceScope": "Exactly8 protected blobs plus this operative manifest; no hand-written application edit, no test changes, no workflow or control change, no SQL or seed change.",
+      "localNative": "Execution environment unavailable. Five exact protected JS/TS sources parsed with trusted Babel7.26.4; this is syntax-only, not full TypeScript, build or browser acceptance.",
+      "rootAuthorization": "Root authorized one bounded reconciliation after the actual terminal required freshness failure; final independent whole-tree readback and fresh lease/ref/comments gates still required before one nonforced CAS."
     }
   },
   "openWork": [
     {
-      "reason": "Publish the one reviewed coherent repair after fresh source/protected/lease/comments checks; current49d42 checks are all terminal."
+      "reason": "Root independently reviews this exact9-path reconciliation/full mapping; then one nonforced CAS under the same fresh source lease after complete terminal/check/hold readback."
     },
     {
-      "reason": "Actual new Core/focused/IA tests and original production build/Design Guard/browser gates must pass; newly wired3-case availability coverage must actually execute."
+      "reason": "Actual new current-base Core/specialist/required hh-merge-check must pass; prior ded34 native successes are preserved with their tested0f4 provenance."
     },
     {
-      "reason": "Actual standalone Personal owner/private-boundary suffix and previously skipped exact8-row database stage must pass; prior canonical33/33 and17-block SQL successes do not waive these."
+      "reason": "After complete native success and fresh review/owner-hold audit, explicitly release this same source lease and retire only the resolved bot routing marker through root's existing normal merge path."
     },
     {
-      "reason": "Genuine Video Editor A save must pass. Root cause remains unknown; bounded diagnostic metadata will provide evidence if the failure repeats without changing assertions or timeouts."
-    },
-    {
-      "reason": "After complete native success, finish/release the same source lease and resolve only the proven bot routing marker; normal audited protected merge, root single-operator5 migrations/seed/config, ordinary batch publisher and authenticated LIVE acceptance remain required."
+      "reason": "Normal protected merge, root's single-operator five pending migrations/seed/config, ordinary publisher and real authenticated functional LIVE acceptance remain required."
     }
   ],
   "operations": {
@@ -4684,41 +4419,44 @@
       "protectedAndCandidateEqual": true
     },
     "previousNativeHeadChecks": {
-      "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+      "head": "ded34e8424127fce58a8cb5105bcf11775911598",
       "total": 42,
       "counts": {
-        "skipped": 5,
-        "failure": 7,
-        "success": 30
+        "success": 36,
+        "failure": 1,
+        "skipped": 5
       },
       "active": 0,
       "allTerminal": true,
-      "recordedAt": "2026-12-01 18:31:23 UTC"
+      "reason": "Only required aggregate base-freshness failure"
     },
-    "environment": "Execution runtime unavailable; no final native commands or provider actions executed.",
-    "scope": "Detached coherent repair: five existing test modules plus one bounded diagnostic-only existing verifier and QA receipts. No app runtime, SQL, authored seed, workflow/control, provider, flag or production change.",
+    "environment": "Local execution runtime unavailable; prior actual ded34 native evidence complete. Reconciled composite requires ordinary mandatory CI.",
+    "scope": "One required freshness reconciliation: exactly8 already-protected552 blobs plus manifest. No source redesign or extra application/test/CI/control/SQL/seed changes.",
     "routingRepairManual": true,
     "previousPublication": {
-      "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
-      "at": "2026-12-01 18:09:39 UTC",
+      "head": "ded34e8424127fce58a8cb5105bcf11775911598",
+      "at": "2026-12-01 18:42:35 UTC",
       "updates": 1,
-      "receipt": "fd0fe8105a4c42511905df9a815de384db657b84"
+      "receipt": "c7d3bac14ec1cd15d825c10433725f768c4b8a14"
     },
     "currentSourceFrozen": true
   },
-  "sourceCheckpoint": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+  "sourceCheckpoint": "ded34e8424127fce58a8cb5105bcf11775911598",
   "publicationPlan": {
     "existingPr": 6026,
-    "oneNonForcedCasFrom": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
-    "preparedParent": "6e996b60228d2476e1f586540493a9121d6edeca",
-    "protectedBase": "0f4c0620d36649750e1ba496027823d4b111d319",
-    "protectedAncestor": "0f4c0620d36649750e1ba496027823d4b111d319",
+    "oneNonForcedCasFrom": "ded34e8424127fce58a8cb5105bcf11775911598",
+    "parents": [
+      "ded34e8424127fce58a8cb5105bcf11775911598",
+      "552eebd59af7ba187a01c21f42697832166e95be"
+    ],
+    "protectedBase": "552eebd59af7ba187a01c21f42697832166e95be",
+    "protectedAncestor": "552eebd59af7ba187a01c21f42697832166e95be",
     "protectedBranch": "codex/public-book-library",
     "noWorkflowDispatch": true,
-    "coordinationHold": false,
     "rootReadbackRequired": true,
-    "routingRepairManual": "Retain existing bot routing marker while native failures are unresolved; release same source lease only after finished source/native verification and fresh no-owner-hold audit.",
-    "unresolvedNativeFailure": "The genuine Video Editor A save failure is not attributed or waived. Same already-necessary corrected native wave preserves the real assertions and adds bounded observation-only diagnostics; all required gates must become green before merge."
+    "coordinationHold": false,
+    "routingRepairManual": "Retain proven bot routing marker until actual new required gate success, fresh holds audit and explicit source-lease release.",
+    "reason": "Required base-freshness gate failed after all application specialists passed; exact current protected8path merge, no policy bypass or unchanged retry."
   },
   "transportCoverage": {
     "baseReceiptCommit": "c7d8ecfe215eab59314b593f07247fa8231eba45",
@@ -4779,8 +4517,19 @@
       "postProofAndAllowanceUnchanged": true
     },
     "readinessPeerReceipt": "27575da032a2c976be96e11a34a8a978b99b2ef6",
-    "testOnlyRepairParent": "49d35d106cee9703f89cbab76145bf8408dbb0e2"
+    "testOnlyRepairParent": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+    "baseReconciliation": {
+      "from": "0f4c0620d36649750e1ba496027823d4b111d319",
+      "to": "552eebd59af7ba187a01c21f42697832166e95be",
+      "scope": "Exact8 already-protected public Business/chrome/verifier paths. MyCoach provider proof/admission/ledger/runtime bytes unchanged from ded34.",
+      "priorGraph": {
+        "serverRoots": 522,
+        "sourceBodies": 1574,
+        "internalEdges": 4994
+      },
+      "nativeTransfer": false
+    }
   },
-  "previousCompositeCheckpoint": "6e996b60228d2476e1f586540493a9121d6edeca",
-  "sourceInventoryScope": "All changed blob paths against exact protected 0f4, except this self-referential receipt. Complete final path/SHA/mode mapping is issued separately after tree creation."
+  "previousCompositeCheckpoint": "ded34e8424127fce58a8cb5105bcf11775911598",
+  "sourceInventoryScope": "All changed blob paths against exact protected552eebd59af7ba187a01c21f42697832166e95be, except this self-referential manifest. Full path/SHA/mode mapping is issued separately after tree creation."
 }
