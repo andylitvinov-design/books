@@ -4,7 +4,7 @@ import {EventEmitter} from 'node:events'
 import {createAntiStressRun,advanceAntiStressRun} from '../lib/coaching/anti-stress-runs.mjs'
 import {normalizeAntiStressRelayEntry,resolveAntiStressRelaySelection,attachAntiStressRelayEntry} from '../lib/coaching/anti-stress-relay-entry.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
-const owner=id(100),sessionId='anti_stress_ground',body={personaId:'mira',locale:'en',courseSessionId:sessionId,consent:true,voiceConsent:true,trainingUseConsent:true},base=1795100000000
+const owner=id(100),sessionId='anti_stress_ground',body={personaId:'mira',locale:'en',courseSessionId:sessionId,consent:true,voiceConsent:true,trainingUseConsent:false},base=1795100000000
 const wire=(overrides={})=>JSON.stringify({type:'hh_anti_stress_enter',accountId:owner,runId:null,sessionId,body,...overrides})
 const entitlement=({owner,runId,existingRun})=>({accountId:owner,courseRunId:runId,programId:'anti-stress-three-session',verified:true,access:existingRun?.access||'free'})
 function fixture(){
@@ -16,7 +16,7 @@ function fixture(){
 }
 test('Therapy initial frame cannot supply entitlement, protocol, clock, another owner or program',()=>{
  assert.equal(normalizeAntiStressRelayEntry(wire(),owner).sessionId,sessionId)
- for(const bad of [{accountId:id(99)},{protocolId:id(2)},{entitlement:{verified:true}},{elapsedMs:100},{sessionId:'clarity_day_1'},{sessionId:'anti_stress_calm'},{body:{...body,trainingUseConsent:false}},{body:{...body,programType:'therapy'}},{body:{...body,entitlement:true}}])assert.throws(()=>normalizeAntiStressRelayEntry(wire(bad),owner),/INVALID/)
+ for(const bad of [{accountId:id(99)},{protocolId:id(2)},{entitlement:{verified:true}},{elapsedMs:100},{sessionId:'clarity_day_1'},{sessionId:'anti_stress_calm'},{body:{...body,trainingUseConsent:true}},{body:{...body,programType:'therapy'}},{body:{...body,entitlement:true}}])assert.throws(()=>normalizeAntiStressRelayEntry(wire(bad),owner),/INVALID/)
 })
 test('selection resolves only exact persisted current day and trusted access decision',async()=>{
  const {run,active}=fixture()
@@ -68,14 +68,15 @@ test('Therapy browser transport uses exact run, session and server visit, never 
  assert.equal(control.snapshot().canSendAudio,false)
  assert.equal(control.receive(JSON.stringify({serverContent:{turnComplete:true}})).playAudio,false)
  assert.equal(control.receive(JSON.stringify({...frame,status:'paused'})).elapsedMs,5000)
- let socket,closed=[],clocks=[],played=[]
+ const sockets=[],closed=[],clocks=[],played=[]
  class BrowserSocket{
-  constructor(url){this.url=url;this.readyState=0;this.bufferedAmount=0;this.sent=[];socket=this}
+  constructor(url){this.url=url;this.readyState=0;this.bufferedAmount=0;this.sent=[];sockets.push(this)}
   send(raw){this.sent.push(JSON.parse(raw))}
   close(){this.readyState=3;this.onclose?.()}
   receive(value){this.onmessage({data:JSON.stringify(value)})}
  }
  const h=connectAntiStressBrowserRelay({selection,explicitPlay:true,isForeground:()=>true,onClock:x=>{clocks.push(x);return true},onProvider:x=>played.push(x),onClosed:x=>closed.push(x),origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket,schedule:()=>1,cancel:()=>{}})
+ const [socket]=sockets
  assert.equal(socket.url,'wss://holistichouse.vercel.app/api/app/anti-stress/live-relay')
  socket.readyState=1;socket.onopen();socket.receive(selected);socket.receive(ready)
  const audio={realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}}
@@ -164,16 +165,17 @@ test('Therapy carries one scoped material selection without note text or unrelat
 
 test('AntiStress browser relay stops capture after missing trusted clock observations, not a fake completion',async()=>{
  const {connectAntiStressBrowserRelay}=await import('../lib/coaching/anti-stress-relay-client.mjs')
- let socket;const tasks=new Map(),closed=[];let seq=0
+ const sockets=[],tasks=new Map(),closed=[];let seq=0
  class BrowserSocket{
-  constructor(){socket=this;this.readyState=0;this.bufferedAmount=0;this.sent=[]}
+  constructor(){sockets.push(this);this.readyState=0;this.bufferedAmount=0;this.sent=[]}
   send(raw){this.sent.push(JSON.parse(raw))}
   close(){this.readyState=3;this.onclose?.()}
   receive(value){this.onmessage({data:JSON.stringify(value)})}
  }
  const accountId='00000000-0000-4000-8000-000000000100',runId='00000000-0000-4000-8000-000000000101',protocolId='00000000-0000-4000-8000-000000000102',visitId='00000000-0000-4000-8000-000000000103'
- const selection={accountId,runId,protocolId,sessionId:'anti_stress_ground',body:{courseSessionId:'anti_stress_ground',personaId:'mira',consent:true,voiceConsent:true,trainingUseConsent:true}}
+ const selection={accountId,runId,protocolId,sessionId:'anti_stress_ground',body:{courseSessionId:'anti_stress_ground',personaId:'mira',consent:true,voiceConsent:true,trainingUseConsent:false}}
  const h=connectAntiStressBrowserRelay({selection,explicitPlay:true,isForeground:()=>true,onClock:()=>true,onProvider:()=>{},onClosed:x=>closed.push(x),origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket,schedule:(fn,ms)=>{tasks.set(++seq,{fn,ms});return seq},cancel:k=>tasks.delete(k)})
+ const [socket]=sockets
  const initial=tasks.get(seq)
  socket.readyState=1;socket.onopen()
  socket.receive({type:'hh_anti_stress_selection',runId,protocolId,sessionId:'anti_stress_ground',day:1})

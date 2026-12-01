@@ -1,3 +1,4 @@
+import './clarity-scenario-releases.test.mjs'
 import './coach-acquaintance.test.mjs'
 import './coach-acquaintance-reaction.test.mjs'
 import './coach-acquaintance-live-wiring.test.mjs'
@@ -15,6 +16,7 @@ import {geminiLiveThematicCheckpointGuidance} from '../lib/coaching/gemini-live-
 import {normalizeMyCoachDraft} from '../lib/personal-coaching/protocol-draft.mjs'
 import {COACH_COURSE_SESSIONS,COACH_PROGRAM_SESSIONS,coachCourseLiveInstruction} from '../lib/coaching/coach-course-journey.mjs'
 import test from 'node:test'
+import './coach-session-contract.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {coachProtocolControlUtterance,COACH_PROTOCOL_VERIFICATION_INSTRUCTION} from '../lib/coaching/coach-protocol-relevance.mjs'
@@ -1015,6 +1017,7 @@ test('consented legacy draft reconstructs only exact confirmed fields after the 
   assert.equal(deriveCoachDraftReview({...protocol,turns:turns.map((t,i)=>i===turns.length-2?{...t,interrupted:true}:t)},course),null)
   assert.equal(deriveCoachDraftReview({...protocol,opening:{...protocol.opening,name:'Different name'}},course),null)
   assert.equal(deriveCoachDraftReview(protocol,'goal_plan'),null)
+  assert.equal(deriveCoachDraftReview({...protocol,dialogueRelease:'clarity-20261129-contact'},course),null)
  }
 })
 
@@ -1090,7 +1093,7 @@ test('final archive retry reuses the acknowledged revision after a lost response
 test('course protocol panel renders the actual grouped checkpoints, not a competing generic GROW summary',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const card=readFileSync(new URL('../components/my-coach-session-state-card.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes("courseProtocol={coreMode==='course'}"))
+ assert.ok(ui.includes("courseProtocol:coreMode==='course'"))
  assert.ok(ui.includes('groups={stagePosition.rows.filter(row=>row.coreChildren.length>0)'))
  assert.ok(card.includes('{!courseProtocol&&<section className={styles.informationSection}'))
  assert.ok(card.includes('{courseProtocol?<details><summary>{captureT.title}'))

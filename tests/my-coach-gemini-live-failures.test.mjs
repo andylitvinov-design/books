@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {clarityCourseDay} from '../lib/coaching/clarity-course.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
 import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry.mjs'
 import {
@@ -191,6 +192,7 @@ test('user-visible token failure stays in the existing voice request and a 429 r
       'GEMINI_LIVE_PROVIDER_OUTAGE'],
   ]){
     const token=runInNewContext(fn+'\ngetToken',{
+      clarityCourseDay,
       fetch:async(url,options)=>{
         assert.equal(url,'/api/app/my-coach/live-token')
         assert.equal(options.method,'POST')

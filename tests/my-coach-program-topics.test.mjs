@@ -78,6 +78,6 @@ test('Goal session selection survives coach selection, OAuth return and matching
  assert.match(live,/<MyCoachGreetingGate goalTopic=\{goalTopic\}/)
  assert.match(gate,/const readyTopic=goalTopic\?\.id\|\|restoredTopic/)
  assert.match(gate,/chooseSession\(mainTopic,undefined,mainEntry\)/)
- assert.match(live,/if\(goalTopic&&id!==goalTopic.id\)return/)
+ assert.match(live,/if\(\(clarityDay\|\|initialGoalCourseId\)&&id!==\(clarityCourseId\(clarityDay\)\|\|initialGoalCourseId\)\)return/)
  assert.match(live,/if\(goalTopic&&item.courseSessionId!==goalTopic.id\)return false/)
 })

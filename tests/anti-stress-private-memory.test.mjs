@@ -100,6 +100,12 @@ test('provider memory shares only one fresh explicitly selected reference, never
  const ok=value=>({status:'fulfilled',value})
  const m=assembleOwnerCrossModeMemory({identity:ok({preferredName:'Mary'}),coaching:ok(c),therapy:ok(t)})
  const choices=crossModeShareOptions(m,owner,current)
+ assert.ok(t.fields.length>0)
+ assert.deepEqual(choices.map(x=>x.mode),['coaching','coaching','coaching'])
+ const {createHash}=await import('node:crypto')
+ const oldField=t.fields[0]
+ const oldFingerprint=createHash('sha256').update(JSON.stringify(['hh-memory-share-v1','gemini_live_free',owner,current,'therapy',t.protocolId,t.reviewedAt,oldField.fieldId,oldField.value])).digest('hex')
+ assert.equal(resolveCrossModeShare(m,owner,current,{provider:'gemini_live_free',consent:true,fingerprint:oldFingerprint}),null)
  const x=choices.find(v=>v.field==='topic')
  const selection={provider:'gemini_live_free',consent:true,fingerprint:x.fingerprint}
  const note=resolveCrossModeShare(m,owner,current,selection)
