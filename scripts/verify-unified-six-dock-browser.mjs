@@ -945,12 +945,24 @@ try{
  // transcript and verify the composer/region language changes without navigation.
  await page.goto(origin+"/en/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
  await chat.locator('[data-hh-ai-landing]').waitFor({state:"visible",timeout:30000});
+ // Explicit guest entry is part of the existing recovery contract, not an implicit start.
+ const confirmGuestWaveStart=async()=>{
+   const recovery=chat.locator('[data-hh-wave-recovery]');
+   await expect(recovery).toBeVisible();
+   const start=recovery.getByRole('button',{name:'Начать без истории',exact:true});
+   await expect(start).toHaveCount(1);
+   await expect(start).toBeEnabled();
+   await start.click();
+   await expect(recovery).toHaveCount(0);
+ };
  const bilingualInput=chat.locator("textarea");
  const bilingualLog=chat.locator('[role="log"]');
  await bilingualInput.fill("Хочу денег");
  await chat.locator('button[type="submit"]').click();
  await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview]')?.getAttribute("lang")==="ru",null,{timeout:15000});
  await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview] textarea')?.getAttribute("aria-label")==="Что сейчас для вас важно?",null,{timeout:10000});
+ await expect(bilingualLog.locator('[data-hh-chat-turn="user"]')).toHaveCount(0);
+ await confirmGuestWaveStart();
  await page.waitForFunction(()=>[...document.querySelectorAll('[data-hh-agent-preview] [data-hh-chat-turn="user"]')]
    .some(node=>node.textContent?.includes("Хочу денег")),null,{timeout:10000});
  // The exact owner screenshot phrase must open the real menu, not just appear in the transcript.
@@ -994,10 +1006,11 @@ try{
  };
  // Owner screenshot regression, on this isolated guest WebKit session only.
  const assistantReplies=log.locator('[data-hh-ai-assistant-message], [data-hh-chat-turn="assistant"]');
- const sendDialogue=async(text)=>{
+ const sendDialogue=async(text,confirmStart=false)=>{
    const before=await assistantReplies.count();
    await chat.locator('[data-hh-ai-chat-composer] textarea').fill(text);
    await chat.locator('[data-hh-ai-chat-composer] button[type="submit"]').click();
+   if(confirmStart)await confirmGuestWaveStart();
    await expect.poll(()=>assistantReplies.count()).toBeGreaterThan(before);
  };
  for(const path of ["therapy","consultation","goal"]){
@@ -1008,6 +1021,7 @@ try{
    if(await legacyMenu.evaluate(node=>!node.open)) await legacyMenu.locator(':scope > summary').click();
    await expect(pathChoice).toBeVisible();
    await pathChoice.click();
+   await confirmGuestWaveStart();
    if(path==="goal")await expect(chat.locator('[data-hh-wave-goal-menu]')).toBeVisible();
    else{
      await expect(assistantReplies.last()).toContainText(path==="therapy"?"выслушать":"разберёмся");
@@ -1020,10 +1034,11 @@ try{
  await expect(entryMenu).toBeVisible();
  assert.deepEqual(await entryMenu.locator('[data-hh-wave-journey]').allTextContents(),journeyLabels);
  await entryMenu.locator('[data-hh-wave-journey="consultation"]').click();
+ await confirmGuestWaveStart();
  await expect(assistantReplies.last()).toContainText("разберёмся");
  for(let step=1;step<=7;step++){
    await resetViaMore();
-   await sendDialogue(step%2===1?"Хочу денег":"Дай денег");
+   await sendDialogue(step%2===1?"Хочу денег":"Дай денег",true);
    const menu=chat.locator('[data-hh-wave-goal-menu]');
    await expect(menu).toBeVisible();
    await expect(menu.locator('[data-hh-wave-goal-step]')).toHaveCount(7);
@@ -1036,7 +1051,7 @@ try{
    await expect(choice).toBeDisabled();
  }
  await resetViaMore();
- await sendDialogue("Хочу денег");
+ await sendDialogue("Хочу денег",true);
  await sendDialogue("Да");
  await expect(assistantReplies.last()).toContainText("Понять, что происходит, и выбрать цель");
  await sendDialogue("Доход");
