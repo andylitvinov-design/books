@@ -56,6 +56,7 @@ jobs:
           ready=false
           for attempt in {1..45}; do
             if curl -fsS -o /dev/null http://127.0.0.1:3399/robots.txt; then ready=true; break; fi
+            printf 'Static pilot readiness attempt %s\n' "$attempt"
             sleep 1
           done
           [[ "$ready" == true ]]
