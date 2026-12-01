@@ -59,6 +59,28 @@ if(!isolated){
       await db.query('insert into app.accounts(id,status,onboarding_state) values ($1,$3,$3),($2,$3,$3)',[A,B,'active'])
       const migration=await readFile(new URL('../supabase/migrations/20261023183700_hh_personal_coaching_sessions.sql',import.meta.url),'utf8')
       await db.query(migration)
+
+      // Apply the additive protection separately from the immutable historical
+      // CREATE. Its only catalog effect is FORCE; policies, grants and rows
+      // must remain exact on both the first apply and a nonempty replay.
+      const personalSnapshot=async()=>({
+        relation:(await db.query(`select relowner::regrole::text as owner,relacl::text as acl,
+          relrowsecurity,relforcerowsecurity from pg_class
+          where oid='app_private.personal_coaching_sessions'::regclass`)).rows[0],
+        policies:(await db.query(`select policyname,permissive,roles,cmd,qual,with_check
+          from pg_policies where schemaname='app_private' and tablename='personal_coaching_sessions'
+          order by policyname`)).rows,
+        rows:(await db.query('select * from app_private.personal_coaching_sessions order by account_id')).rows,
+      })
+      const beforeForce=await personalSnapshot()
+      assert.equal(beforeForce.relation.relrowsecurity,true)
+      assert.equal(beforeForce.relation.relforcerowsecurity,false)
+      assert.equal(beforeForce.policies.length,4)
+      const forceMigration=await readFile(new URL('../supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql',import.meta.url),'utf8')
+      await db.query(forceMigration)
+      assert.deepEqual(await personalSnapshot(),{
+        ...beforeForce,relation:{...beforeForce.relation,relforcerowsecurity:true},
+      },'FORCE changes no owner, ACL, policies or rows')
       const as=async(actor,fn)=>{
         await db.query('begin')
         try {
@@ -80,6 +102,10 @@ if(!isolated){
       assert.equal((await as(B,c=>c.query('select account_id from app_private.personal_coaching_sessions'))).rows[0].account_id,B)
       assert.equal((await as(A,c=>c.query('update app_private.personal_coaching_sessions set payload_ciphertext=$2 where account_id=$1',[A,'c'.repeat(80)]))).rowCount,1)
       assert.equal((await as(A,c=>c.query('delete from app_private.personal_coaching_sessions where account_id=$1',[A]))).rowCount,1)
+      const beforeForceReplay=await personalSnapshot()
+      assert.equal(beforeForceReplay.rows.length,1)
+      await db.query(forceMigration)
+      assert.deepEqual(await personalSnapshot(),beforeForceReplay,'FORCE replay preserves nonempty stored rows and policy metadata')
       await db.query("update app.accounts set status='inactive' where id=$1",[B])
       assert.equal((await as(B,c=>c.query('select account_id from app_private.personal_coaching_sessions'))).rowCount,0)
       assert.equal((await as(B,c=>c.query('delete from app_private.personal_coaching_sessions where account_id=$1',[B]))).rowCount,0)

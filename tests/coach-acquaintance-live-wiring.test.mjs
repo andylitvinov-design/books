@@ -1,3 +1,4 @@
+import './coach-acquaintance-render.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'

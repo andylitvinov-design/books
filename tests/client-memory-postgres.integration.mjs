@@ -155,6 +155,7 @@ if(!isolated){
       }
       await db.query(await readFile(new URL('../supabase/migrations/20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261023183700_hh_personal_coaching_sessions.sql',import.meta.url),'utf8'))
+      await db.query(await readFile(new URL('../supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261125144854_hh_my_coach_private_protocol_drafts_20261125.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261120190000_hh_context_cloud_grants.sql',import.meta.url),'utf8'))
       await db.query(await readFile(new URL('../supabase/migrations/20261123023514_hh_daybook_coach_excerpt_consent_20261123.sql',import.meta.url),'utf8'))

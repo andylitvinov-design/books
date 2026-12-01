@@ -5,7 +5,7 @@ import {transaction,closeDatabase} from '../../lib/app/database.js'
 import {takeExpressConnection,activateExpressConnection,releaseExpressConnection} from '../../lib/app/coach-express-relay-session.js'
 import {expressClaimStatus} from '../../lib/app/coach-express-claims.js'
 import {readTrustedFreeCoachingAllowance,runTrustedFreeCoachingRequest} from '../../lib/app/coaching-free-day-quota.js'
-import {savePersonalCoaching} from '../../lib/app/personal-coaching.js'
+import {readPersonalCoaching,savePersonalCoaching} from '../../lib/app/personal-coaching.js'
 import {myCoachGenerativeTurn,personalCoachingBrainTurn} from '../../lib/app/coaching-brain.js'
 import {preparePersonalCoachRecovery,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '../../lib/coaching/coach-session-recovery.mjs'
 
@@ -122,13 +122,99 @@ export async function verifyCoachFreeLiveExclusions(db,url){
   assert.equal((await readTrustedFreeCoachingAllowance(config,owner)).remainingSeconds,0)
   assert.deepEqual(await ledger(other),[])
 
-  const role=(await transaction(config,other,tx=>tx.query('select current_user as role,rolsuper,rolbypassrls from pg_roles where rolname=current_user'))).rows[0]
-  assert.deepEqual(role,{role:'hh_app_backend',rolsuper:false,rolbypassrls:false})
+  const role=(await transaction(config,other,tx=>tx.query('select current_user as role,rolsuper,rolbypassrls,rolcanlogin from pg_roles where rolname=current_user'))).rows[0]
+  assert.deepEqual(role,{role:'hh_app_backend',rolsuper:false,rolbypassrls:false,rolcanlogin:false})
   for(const table of ['coach_express_claims','coach_express_relay_sessions','coaching_free_allowance_leases','personal_coaching_sessions']){
    assert.equal((await transaction(config,other,tx=>tx.query('select 1 from app_private.'+table+' where account_id=$1',[owner.id]))).rowCount,0,table+' owner isolation')
    const meta=(await db.query('select relrowsecurity,relforcerowsecurity from pg_class where oid=$1::regclass',['app_private.'+table])).rows[0]
-   assert.equal(meta.relrowsecurity&&meta.relforcerowsecurity,true,table+' forced RLS')
+   assert.equal(meta.relrowsecurity,true,table+' RLS enabled')
+   assert.equal(meta.relforcerowsecurity,true,table+' forced RLS')
   }
+  // The additive FORCE migration retains the original owner policies and
+  // grants. The actual service remains a non-owner, non-bypass backend;
+  // privileged DBA bypass is not an application authorization mechanism.
+  const personalMeta=(await db.query(`select c.relowner::regrole::text as owner,
+   pg_has_role('hh_app_backend',c.relowner,'MEMBER') as backend_is_owner_member,
+   exists(select 1 from aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) acl
+    where acl.grantee=0) as public_grants,
+   has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE') as anon_grants,
+   has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE') as authenticated_grants
+   from pg_class c where c.oid='app_private.personal_coaching_sessions'::regclass`)).rows[0]
+  assert.notEqual(personalMeta.owner,role.role,'backend is not the Personal Coaching table owner')
+  assert.equal(personalMeta.backend_is_owner_member,false,'backend cannot inherit the table-owner bypass')
+  assert.equal(personalMeta.public_grants,false)
+  assert.equal(personalMeta.anon_grants,false)
+  assert.equal(personalMeta.authenticated_grants,false)
+  const personalRows=async actor=>(await db.query('select * from app_private.personal_coaching_sessions where account_id=$1',[actor.id])).rows
+  const personalBefore=await personalRows(owner)
+  assert.equal(personalBefore.length,1)
+  const deniedUpdate=await transaction(config,other,tx=>tx.query(
+   'update app_private.personal_coaching_sessions set revision=revision+1 where account_id=$1',[owner.id]))
+  assert.equal(deniedUpdate.rowCount,0,'another owner cannot update the encrypted personal protocol')
+  const deniedDelete=await transaction(config,other,tx=>tx.query(
+   'delete from app_private.personal_coaching_sessions where account_id=$1',[owner.id]))
+  assert.equal(deniedDelete.rowCount,0,'another owner cannot delete the encrypted personal protocol')
+  const unowned=await make()
+  assert.deepEqual(await personalRows(unowned),[])
+  await assert.rejects(()=>transaction(config,other,tx=>tx.query(
+   'insert into app_private.personal_coaching_sessions(account_id,payload_ciphertext,revision) values($1,$2,1)',
+   [unowned.id,encrypted])),{code:'42501'})
+  assert.deepEqual(await personalRows(unowned),[],'owner INSERT policy rejects a valid encrypted row bound to somebody else')
+  assert.deepEqual(await personalRows(owner),personalBefore,'denied reads and writes preserve ciphertext, revision and timestamps')
+
+  // Prove encrypted owner CRUD through the existing service under FORCE, not
+  // a fabricated ciphertext or a table-owner connection. Each operation uses
+  // transaction(config,actor), the normal backend role and the owner's JWT.
+  const ownContext={key:config.encryptionKey,actor:unowned}
+  const ownInitial=await readPersonalCoaching(config,unowned)
+  assert.deepEqual(ownInitial,{course:null,revision:0,updatedAt:null})
+  const ownSelection=preparePersonalCoachRecovery({current:ownInitial.course?.current??null,revision:ownInitial.revision},ownContext)
+  await assert.rejects(()=>savePersonalCoaching(config,unowned,{action:'start',revision:0},
+   {requestRecovery:{}}),{code:'COACH_RECOVERY_REQUIRED'})
+  assert.deepEqual(await personalRows(unowned),[],'failed S00 does not insert an owner row')
+  const created=await savePersonalCoaching(config,unowned,{action:'start',revision:0},
+   {requestRecovery:{challenge:ownSelection.challenge}})
+  assert.equal(created.revision,1)
+  assert.equal(created.course.current.status,'active')
+  assert.equal(typeof created.recoveryProof,'string')
+  const readCreated=await readPersonalCoaching(config,unowned)
+  assert.deepEqual(readCreated.course,created.course)
+  assert.equal(readCreated.revision,created.revision)
+  const answerText='Synthetic owner-only encrypted note'
+  const answered=await savePersonalCoaching(config,unowned,{
+   action:'answer',revision:created.revision,questionId:'topic',answer:answerText,
+  },{requestRecovery:{proof:created.recoveryProof}})
+  assert.equal(answered.revision,created.revision+1)
+  assert.equal(answered.course.current.id,created.course.current.id)
+  assert.equal(answered.course.current.answers.topic,answerText)
+  const readAnswered=await readPersonalCoaching(config,unowned)
+  assert.deepEqual(readAnswered.course,answered.course)
+  assert.equal(readAnswered.revision,answered.revision)
+  const ownRows=await personalRows(unowned)
+  assert.equal(ownRows.length,1)
+  assert.equal(ownRows[0].revision,answered.revision)
+  assert.equal(ownRows[0].payload_ciphertext.includes(answerText),false)
+  assert.equal(ownRows[0].payload_ciphertext.includes(created.course.current.id),false)
+  assert.equal((await readPersonalCoaching(config,other)).course,null)
+  await assert.rejects(()=>savePersonalCoaching(config,unowned,{
+   action:'delete',revision:answered.revision,confirmed:false,
+  }),{code:'PERSONAL_COACH_CONFIRMATION_REQUIRED'})
+  assert.deepEqual(await personalRows(unowned),ownRows,'unconfirmed delete preserves encrypted owner state')
+  const deleted=await savePersonalCoaching(config,unowned,{
+   action:'delete',revision:answered.revision,confirmed:true,
+  })
+  assert.deepEqual(deleted,{course:null,revision:0,updatedAt:null,deleted:true})
+  assert.deepEqual(await personalRows(unowned),[])
+  assert.deepEqual(await readPersonalCoaching(config,unowned),{course:null,revision:0,updatedAt:null})
+  const cascadeSelection=preparePersonalCoachRecovery({current:null,revision:0},ownContext)
+  await savePersonalCoaching(config,unowned,{action:'start',revision:0},
+   {requestRecovery:{challenge:cascadeSelection.challenge}})
+  assert.equal((await personalRows(unowned)).length,1)
+  assert.equal((await db.query('delete from app.accounts where id=$1',[unowned.id])).rowCount,1)
+  assert.deepEqual(await personalRows(unowned),[],'account deletion cascades through FORCE to its encrypted personal row')
+  assert.deepEqual(await personalRows(owner),personalBefore,'owner CRUD leaves the other owner unchanged')
+  assert.deepEqual(await ledger(unowned),[],'Personal Coaching CRUD never enters the Free audio ledger')
+  assert.deepEqual(await ledger(owner),before,'owner isolation checks cannot debit the independent Free audio allowance')
  }finally{
   await closeDatabase()
   for(const owner of owners){await db.query('delete from auth.users where id=$1',[owner.id]);await db.query('delete from app.accounts where id=$1',[owner.id])}

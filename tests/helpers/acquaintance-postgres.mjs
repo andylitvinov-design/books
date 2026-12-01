@@ -1040,14 +1040,18 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
   })
   // The first owner uses disclosed, per-encounter permission for native voice; the second has global settings.
   await grant(second, 0, allow)
-  // The live production configuration has free Live enabled and private/spend approval disabled.
+  // Stale Free env flags alone do not prove an admitted authored-question voice.
+  // This read has no project credential reader and must preserve first-party text only.
   const unpaid = {...env, HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'false', HH_MY_COACH_GEMINI_SPEND_APPROVED:'false',
     HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',
     HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_COACHING_BRAIN_ENABLED:'true',HH_COACHING_LIVE_VOICE_ENABLED:'true',HH_COACHING_LIVE_VOICE_APPROVED:'true', HH_GEMINI_FREE_API_KEY:'AIza'+'unpaid'.repeat(7)}
   const gated = await encounter.readMyCoachAcquaintance(config, first, unpaid,'CA')
   assert.equal(gated.available,true)
-  assert.equal(gated.voiceMode,'public_prompts')
+  assert.equal(gated.voiceMode,'unavailable')
   assert.equal(gated.privateVoiceAvailable,false)
+  assert.equal(gated.publicQuestionVoiceAvailable,false)
+  assert.equal(gated.speechAvailable,false)
+  assert.equal(gated.unavailableReason,'gemini_voice_unavailable')
   await assert.rejects(encounter.startMyCoachAcquaintance(config, first, { action:'start', personaId:'mira', locale:'en',
     operationId:randomUUID(), reuseProfile:true, accepted:true, privateSave:true, policyVersion }, unpaid))
   assert.equal((await read(first)).encounter,null)
@@ -1131,7 +1135,11 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.notEqual(next.encounter.protocol.currentQuestion.questionId,q.questionId)
     assert.equal((await encounter.turnMyCoachAcquaintance(config,owner,request,noProvider)).encounter.revision,next.encounter.revision)
     const resumed=await encounter.readMyCoachAcquaintance(config,owner,gatedEnv,'CA')
-    assert.equal(resumed.voiceMode,'public_prompts')
+    assert.equal(resumed.voiceMode,'unavailable')
+    assert.equal(resumed.publicQuestionVoiceAvailable,false)
+    assert.equal(resumed.privateVoiceAvailable,false)
+    assert.equal(resumed.speechAvailable,false)
+    assert.equal(authoredCalls,1,'owner metadata reads do not render another public question')
     assert.equal(resumed.encounter.id,started.encounter.id)
     assert.equal(resumed.encounter.deadlineAt,started.encounter.deadlineAt)
     const question=await encounter.openMyCoachAcquaintanceVoice(config,owner,{...audioBody,operationId:randomUUID(),revision:next.encounter.revision},{...authored,env:gatedEnv})
@@ -1151,9 +1159,9 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     const publicEnv={...unpaid,HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_ID:'synthetic-not-billed',
       HH_MY_COACH_ANTI_STRESS_MINI_GOOGLE_PROJECT_NUMBER:'123456789'}
     const project='projects/123456789'
-    let billed=false,providers=0
+    let billed=false,providers=0,credentialReads=0
     const access=[], renderedBefore=voicedLines.length
-    const options={env:publicEnv,country:'CA',reserveModelCall:async()=>{},getAccessToken:async()=>'fake-test-token',
+    const options={env:publicEnv,country:'CA',reserveModelCall:async()=>{},getAccessToken:async()=>{credentialReads++;return 'fake-test-token'},
       fetcher:async url=>{
         const u=new URL(url)
         access.push(u.hostname)
@@ -1173,6 +1181,19 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
       operationId:randomUUID(),recoveryProof:recovery.proof,recoveryMode:recovery.modes[0]},options)
     assert.equal(started.publicQuestionVoiceAvailable,true)
     assert.equal(started.encounter.transport,'first_party_text')
+    const metadata=await encounter.readMyCoachAcquaintance(config,owner,publicEnv,'CA',options.getAccessToken)
+    assert.equal(metadata.available,true)
+    assert.equal(metadata.voiceMode,'public_prompts')
+    assert.equal(metadata.publicQuestionVoiceAvailable,true)
+    assert.equal(metadata.speechAvailable,true)
+    assert.equal(metadata.privateVoiceAvailable,false)
+    assert.equal(metadata.encounter.id,started.encounter.id)
+    assert.equal(metadata.encounter.revision,started.encounter.revision)
+    assert.equal(metadata.encounter.deadlineAt,started.encounter.deadlineAt)
+    assert.deepEqual(metadata.encounter.turns,started.encounter.turns,'public-question metadata does not add an owner turn')
+    assert.equal(credentialReads,0,'metadata does not request project credentials')
+    assert.equal(access.length,0,'metadata does not request project or billing proof over the network')
+    assert.equal(providers,0,'metadata does not open a provider')
     const state=started.encounter
     const operation={action:'speak-question',operationId:randomUUID(),encounterId:state.id,
       revision:state.revision,questionId:state.protocol.currentQuestion.questionId}
