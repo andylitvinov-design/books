@@ -54,3 +54,17 @@ test('reject unexpected scripts, missing nonce, traversal, unsafe CSP and wrong 
  await assert.rejects(securePublicSnapshot({...input,html:doc(validScripts).replace('lang="en"','lang="ru"')}));
  await assert.rejects(securePublicSnapshot({...input,html:doc(validScripts),csp:policy.replace("'strict-dynamic'","'unsafe-inline'")}));
 });
+
+test('webpack script preload carries the same verified integrity as its script',async()=>{
+ const preload='<link rel="preload" as="script" fetchPriority="low" nonce="'+nonce+'" href="/_next/static/chunks/example.js?dpl=fixture"/>';
+ const result=await securePublicSnapshot({...input,html:doc(preload+validScripts)});
+ const integrity=sha(bytes);
+ assert.ok(result.html.includes('href="/_next/static/chunks/example.js?dpl=fixture" integrity="'+integrity+'"/>'));
+ assert.ok(result.html.includes('src="/_next/static/chunks/example.js?dpl=fixture" nonce="'+nonce+'" integrity="'+integrity+'">'));
+ assert.ok(result.csp.includes("'"+integrity+"'"));
+ for(const bad of [
+  preload.replace('example.js','unknown.js'),
+  preload.replace('nonce="'+nonce+'"','nonce="wrong"'),
+  preload.replace('/>',' integrity="sha256-wrong"/>'),
+ ]) await assert.rejects(securePublicSnapshot({...input,html:doc(bad+validScripts)}));
+});
