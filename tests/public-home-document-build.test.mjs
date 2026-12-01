@@ -121,7 +121,7 @@ test('deferred stylesheet hints preserve exact href, precedence and original att
   }
 });
 
-function deferredFixture(globals = {}, posters = []) {
+function deferredFixture(globals = {}, posters = [], initialReadyState = 'loading') {
   const events = {}, frames = [], timers = new Map(), requests = [];
   let decoded, removed = false, count = 0;
   const links = [null, 'screen'].map(media => ({
@@ -138,7 +138,7 @@ function deferredFixture(globals = {}, posters = []) {
   }));
   const portrait = {decode: () => new Promise(resolve => { decoded = resolve; })};
   const document = {
-    readyState: 'loading',
+    readyState: initialReadyState,
     adoptedStyleSheets: [],
     querySelectorAll: selector => selector.startsWith('link[') ? links : posters,
     querySelector(selector) {
@@ -166,23 +166,46 @@ function deferredFixture(globals = {}, posters = []) {
     }};
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
-test('keeps one print-priority request per sheet and restores the cascade after portrait decode and two frames', async () => {
+test('observes the original sheets at DOM ready without waiting for portrait decode or another frame', async () => {
   const f = deferredFixture();
+  assert.equal(f.links[0].handlers.load, undefined, 'Do not take a partial stylesheet inventory before DOM readiness');
   f.document.readyState = 'interactive'; f.events.DOMContentLoaded();
   assert.deepEqual(f.requests, []);
-  f.decode(); await flush();
-  f.frames.shift()(); f.frames.shift()();
-  assert.deepEqual(f.requests, []);
-  f.tick(0);
-  assert.deepEqual(f.requests, []);
-  assert.equal(f.links[0].media, 'print');
+  assert.equal(typeof f.links[0].handlers.load, 'function');
+  assert.equal(f.frames.length, 0, 'An available complete cascade must not depend on a paint callback');
   f.links[0].fire('load'); await flush();
-  assert.equal(f.links[0].media, 'print');
+  assert.equal(f.links[0].media, 'print', 'Preserve the atomic cascade until all original sheets are ready');
   f.links[1].fire('load'); await flush();
   assert.equal(f.links[0].media, null); assert.equal(f.links[1].media, 'screen');
   assert.equal(f.removed(), true);
   f.events.scroll(); assert.deepEqual(f.requests, []);
 });
+test('already loaded sheets take over at DOM ready even when the portrait never decodes', async () => {
+  const f = deferredFixture();
+  for (const link of f.links) link.sheet = {cssRules: [{}]};
+  f.document.readyState = 'interactive'; f.events.DOMContentLoaded();
+  await flush();
+  assert.equal(f.links[0].media, null); assert.equal(f.links[1].media, 'screen');
+  assert.equal(f.frames.length, 0);
+  assert.equal(f.removed(), true);
+});
+test('early loading interaction does not strand the stylesheet inventory and late installation remains idempotent', async () => {
+  const loading = deferredFixture();
+  loading.events.pointerdown();
+  assert.equal(loading.links[0].handlers.load, undefined);
+  loading.document.readyState = 'interactive'; loading.events.DOMContentLoaded();
+  loading.links[0].fire('load'); loading.links[1].fire('load'); await flush();
+  assert.equal(loading.removed(), true);
+  const late = deferredFixture({}, [], 'complete');
+  assert.equal(late.events.DOMContentLoaded, undefined);
+  const listener = late.links[0].handlers.load;
+  assert.equal(typeof listener, 'function');
+  late.events.pointerdown();
+  assert.equal(late.links[0].handlers.load, listener, 'Interaction cannot replace the pending sheet observers');
+  late.links[0].fire('load'); late.links[1].fire('load'); await flush();
+  assert.equal(late.removed(), true);
+});
+
 test('early interaction enables CSS and stylesheet errors keep the critical fallback', async () => {
   const f = deferredFixture();
   f.document.readyState = 'interactive'; f.events.DOMContentLoaded(); f.events.pointerdown();
@@ -200,9 +223,9 @@ test('a sheet whose error event has already fired keeps the critical fallback', 
   assert.equal(f.links[1].media, 'screen');
   assert.equal(f.removed(), false);
 });
-test('bounded fallback restores complete CSS even without portrait decode', () => {
+test('bounded stylesheet fallback restores media without waiting for a portrait or paint frame', () => {
   const f = deferredFixture();
-  f.document.readyState = 'interactive'; f.events.DOMContentLoaded(); f.tick(1200);
+  f.document.readyState = 'interactive'; f.events.DOMContentLoaded();
   assert.deepEqual(f.requests, []); f.tick(2500);
   assert.equal(f.links[0].media, null); assert.equal(f.links[1].media, 'screen');
   assert.equal(f.removed(), false);

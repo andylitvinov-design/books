@@ -60,14 +60,30 @@ async function sample(stage, locale, pass) {
   await cdp.send('Network.emulateNetworkConditions', {offline: false, latency: 150, downloadThroughput: 200 * 1024, uploadThroughput: 90 * 1024, connectionType: 'cellular4g'});
   await cdp.send('Emulation.setCPUThrottlingRate', {rate: 4});
   await page.addInitScript(() => {
-    window.__hhPerf = {lcp: null, cls: 0, csp: []};
+    window.__hhPerf = {lcp: null, cls: 0, csp: [], lcpEntries: [], longTasks: []};
     new PerformanceObserver(list => {
-      for (const e of list.getEntries()) window.__hhPerf.lcp = {ms: e.startTime, url: e.url, element: e.element?.tagName || null};
+      for (const e of list.getEntries()) {
+        window.__hhPerf.lcp = {ms: e.startTime, url: e.url, element: e.element?.tagName || null};
+        if (window.__hhPerf.lcpEntries.length < 20) window.__hhPerf.lcpEntries.push({
+          ...window.__hhPerf.lcp, loadTime: e.loadTime, renderTime: e.renderTime, size: e.size,
+          criticalStylePresent: Boolean(document.querySelector('style[data-home-critical-css]')),
+          pendingPrintStyles: document.querySelectorAll('link[data-home-full-style][media="print"]').length,
+        });
+      }
     }).observe({type:'largest-contentful-paint', buffered:true});
     new PerformanceObserver(list => {
       for (const e of list.getEntries()) if (!e.hadRecentInput) window.__hhPerf.cls += e.value;
     }).observe({type:'layout-shift', buffered:true});
     addEventListener('securitypolicyviolation', e => window.__hhPerf.csp.push({directive:e.violatedDirective, blocked:e.blockedURI}));
+    // Read-only timing evidence on the existing page; no request interception,
+    // extra navigation, DOM/style mutation or altered acceptance threshold.
+    if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) if (window.__hhPerf.longTasks.length < 40) {
+          window.__hhPerf.longTasks.push({startTime: entry.startTime, duration: entry.duration});
+        }
+      }).observe({type: 'longtask', buffered: true});
+    }
   });
   const prefix = 'browser-' + stage + '-' + locale + '-' + pass;
   let documentResponse;
@@ -122,7 +138,15 @@ async function sample(stage, locale, pass) {
       const ctaVisible = Boolean(r?.width && r?.height && cta.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)));
       return {...window.__hhPerf, path:location.pathname, brokenVisibleImages, ctaVisible,
         loadMs: nav?.loadEventEnd || null, fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,
-        portrait:document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img')?.getAttribute('src')};
+        portrait:document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img')?.getAttribute('src'),
+        navigation: nav ? {responseEnd: nav.responseEnd, domInteractive: nav.domInteractive,
+          domContentLoadedEventStart: nav.domContentLoadedEventStart, loadEventEnd: nav.loadEventEnd} : null,
+        resources: performance.getEntriesByType('resource').filter(entry =>
+          ['img', 'css', 'link', 'script'].includes(entry.initiatorType)).slice(0, 100).map(entry => ({
+          name: entry.name, initiatorType: entry.initiatorType, startTime: entry.startTime,
+          responseStart: entry.responseStart, responseEnd: entry.responseEnd,
+          transferSize: entry.transferSize, encodedBodySize: entry.encodedBodySize,
+        }))};
     });
     assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.nextHopProtocol), 'h2');
     // Keep the natural screenshot as evidence. Then apply exactly the same

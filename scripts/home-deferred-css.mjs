@@ -65,12 +65,9 @@ export function restoreHomeStyles(preparePosters) {
   try { resumePosters = preparePosters?.(); } catch {}
 
   let started = false;
-  let fallback;
-  const afterPaint = callback => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(callback, 0)));
   function start() {
     if (started || document.readyState === 'loading') return;
     started = true;
-    clearTimeout(fallback);
     // Keep the original link/href/data-precedence nodes in place so React's
     // stylesheet resource lookup and the original cascade are preserved.
     const links = [...document.querySelectorAll('link[data-home-full-style]')];
@@ -109,18 +106,14 @@ export function restoreHomeStyles(preparePosters) {
       try { resumePosters?.(complete); } catch {}
     });
   }
-  function ready() {
-    // The fallback also covers a slow/broken image and background tabs.
-    fallback = setTimeout(start, 1200);
-    const portrait = document.querySelector('[data-my-coach-hero] [data-coach-motion-context="hero"] img');
-    if (portrait && typeof portrait.decode === 'function') {
-      portrait.decode().then(() => afterPaint(start), () => afterPaint(start));
-    } else afterPaint(start);
-  }
+  // The complete cascade is independent of image decoding and paint frames.
+  // Once the DOM is present, observe its original sheets immediately; already
+  // loaded sheets can take over before the hero's first paint. The critical
+  // fallback still owns the page until every sheet succeeds.
   for (const type of ['pointerdown', 'keydown', 'touchstart', 'scroll']) {
     addEventListener(type, start, {once: true, passive: true, capture: true});
   }
-  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', ready, {once: true});
-  else ready();
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start, {once: true});
+  else start();
 }
 export const restoreStyles = '(' + restoreHomeStyles.toString() + ')(' + prepareCatalogPosters.toString() + ');';
