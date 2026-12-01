@@ -38,7 +38,7 @@ export async function GET(request){
   // A concurrent promotion is read as the reviewed archive, not a vanished draft.
   try{reviewed=await readMyCoachProtocol(config,actor,id)}catch(error){if(error.code!=='MY_COACH_PROTOCOL_NOT_FOUND')throw error}
   const result=reviewed?clarityProtocolView(reviewed,day):draft?clarityDraftLog(draft.protocol,day,draft.updatedAt):null
-  const sessionProtocol=reviewed?claritySessionProtocol(reviewed,day,locale):draft?claritySessionProtocol(draft.protocol,day,locale,{draftReview:draft.review,scenarioVersion:draft.scenarioVersion,updatedAt:draft.updatedAt}):null
+  const sessionProtocol=reviewed?claritySessionProtocol(reviewed,day,locale):draft?claritySessionProtocol(draft.protocol,day,locale,{draftReview:draft.review,scenarioVersion:draft.scenarioVersion,updatedAt:draft.updatedAt,template:draft.template||draft.protocol.template}):null
   if(!result||!sessionProtocol)throw new AppError('MY_COACH_PROTOCOL_NOT_FOUND',404)
   return auth.apply(NextResponse.json({protocol:result,sessionProtocol},{headers:PRIVATE_HEADERS}))
  }catch(error){

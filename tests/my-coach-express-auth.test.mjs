@@ -23,7 +23,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(greeting,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+setGreetingStarted\(true\)/)
  assert.match(authorization,/if\(courseRunId\|\|goalTopic\|\|clarityDay\|\|program!=='clarity'\)return/)
  assert.match(authorization,/clarityCourseDay\(action.id\)\)router.replace\(clarityCoachHref/)
- assert.match(greeting,/launchIntent=coachGreetingIntent\(\{program,goalTopic,clarityDay,courseRunId,restoredTopic,accountSaving,lookup:courseLookup\}\)/)
+ assert.match(greeting,/launchIntent=coachGreetingIntent\(\{program,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic,accountSaving,lookup:courseLookup\}\)/)
  assert.match(greeting,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{choosePrimarySession\}/)
  assert.match(greeting,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*audio\?\.ended.*setPhase\('complete'\)/)
  assert.equal((greeting.match(/setPhase\('complete'\)/g)||[]).length,1)

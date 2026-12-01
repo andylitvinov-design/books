@@ -1,0 +1,19 @@
+.form,
+.form fieldset {
+  min-inline-size: 0;
+}
+
+.form fieldset {
+  margin-inline: 0;
+  overflow-wrap: anywhere;
+}
+
+.form blockquote {
+  margin-inline: 0;
+}
+
+.form select,
+.form textarea {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+}

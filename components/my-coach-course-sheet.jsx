@@ -12,6 +12,7 @@ import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 import {clarityMyPageRunHref} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {greetingRunPage} from '@/lib/coaching/greeting-course-runs.mjs'
 import {coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
+import CoachingDailyAllowance from './coaching-daily-allowance'
 import {CourseCartButton} from './commerce/course-cart-button'
 import covers from './my-coach-program-comparison.module.css'
 import styles from './my-coach-course-sheet.module.css'
@@ -79,7 +80,7 @@ function CourseCatalog({programs,lang,personaId}){
       {offer&&<CourseCartButton sku={offer.id} locale={lang}/>}<Link href={coachCourseLaunchHref(lang,course.id,personaId)} prefetch={false}>{t.details}<ChevronRight size={16}/></Link></div></article>
   })}</section>
 }
-export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,onClose,canMeet,onMeet,onTopics}){
+export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,allowance,onClose,canMeet,onMeet,onTopics}){
   const ref=useRef(null),t=words[lang],{programs}=getVisibleCoachPrograms(lang),sessions=mode==='sessions'
   useEffect(()=>{ref.current?.showModal()},[])
   const portrait={harry:'harry-soft-still.webp',genie:'genie-calm-loop-poster.webp',caesar:'caesar-emblem.svg'}[personaId]||personaId+'-still.webp'
@@ -88,6 +89,7 @@ export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,o
     if(event.target!==event.currentTarget)return
     const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)ref.current.close()
   }}><header className={styles.header}><h2 id={'coach-sheet-'+mode}>{sessions?t.sessions:t.courses}</h2><button type="button" aria-label={t.close} onClick={()=>ref.current.close()}><X size={22}/></button></header>
+    <CoachingDailyAllowance value={allowance}/>
     {sessions?<div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+portrait} width="60" height="68" alt=""/><div><strong>{name}</strong><button type="button" disabled={!canMeet} onClick={onMeet}>{coachCourseTitle('acquaintance',lang)}<ChevronRight size={16}/></button></div></div>:<CourseCatalog programs={programs} lang={lang} personaId={personaId}/>}
     <RunHistory key={accountId||'guest'} accountId={accountId} course={programs.find(course=>course.id==='clarity')} completed={!sessions} lang={lang} personaId={personaId}/>
     {sessions&&onTopics&&<button type="button" className={styles.topics} onClick={onTopics}>{t.topics}<ChevronRight size={16}/></button>}

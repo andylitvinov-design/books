@@ -77,6 +77,16 @@ test('personal meditation is based on explicitly confirmed tried resource only',
   assert.deepEqual(m.sourceFieldIds,['resource_selected'])
   assert.deepEqual(m.gateEvidenceIds,['verified-practice_consent','verified-practice_status','verified-resource_kind','verified-resource_response','verified-meditation_consent'])
  }
+ const version='hh-anti-stress-v2-s1-ground-2.0'
+ const pinned=base.map(item=>({...item,scenarioVersion:version}))
+ for(const language of ['en','ru','es']){
+  const guide=antiStressResult(id,pinned,language,{version}).meditation
+  assert.equal(guide.body.match(/30/g)?.length,4)
+  assert.match(guide.body,/quiet shore/)
+  assert.deepEqual(guide.gateEvidenceIds,antiStressResult(id,base,language).meditation.gateEvidenceIds)
+  const withoutReuse=pinned.filter(r=>r.fieldId!=='meditation_consent')
+  assert.equal(antiStressResult(id,withoutReuse,language,{version}).meditation.body,null)
+ }
  assert.equal(antiStressResult(id,base.filter(x=>x.fieldId!=='meditation_consent')).meditation.body,null)
  assert.equal(antiStressResult(id,base.map(r=>r.fieldId==='resource_selected'?{...r,origin:'owner_batch_review',value:'new shore'}:r)).meditation.body,null)
  for(const [field,value] of [['resource_response','uncomfortable'],['practice_status','stopped'],['practice_consent','declined'],['meditation_consent','declined']]){

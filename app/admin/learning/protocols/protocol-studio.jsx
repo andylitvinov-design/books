@@ -19,23 +19,27 @@ function TemplatePreview({template,locale}){
     </li>)}</ul></div>)
 }
 function SavedVersions({record,locale}){
-  const [version,setVersion]=useState(''),[snapshot,setSnapshot]=useState(null),[error,setError]=useState('')
+  const [selection,setSelection]=useState(''),[snapshot,setSnapshot]=useState(null),[error,setError]=useState('')
   useEffect(()=>{
     const c=new AbortController()
     setSnapshot(null);setError('')
-    if(version){
-      const {sessionId,releaseId}=record.published
+    if(selection){
+      const {sessionId}=record.published
+      const [releaseId,version]=JSON.parse(selection)
       api(endpoint+'?'+new URLSearchParams({sessionId,releaseId,version}),{signal:c.signal})
         .then(result=>{if(!c.signal.aborted)setSnapshot(result.template)})
         .catch(e=>{if(!c.signal.aborted)setError(e.message)})
     }
     return ()=>c.abort()
-  },[record,version])
+  },[record,selection])
   return <details><summary>Browse published versions</summary>
-    <label>Read version <select value={version} onChange={e=>setVersion(e.target.value)}>
-      <option value="">Choose a version</option>{record.versions.map(item=><option key={item.version}>{item.version}</option>)}
+    <label>Read version <select value={selection} onChange={e=>setSelection(e.target.value)}>
+      <option value="">Choose a version</option>{record.versions.map(({release_id,version})=>{
+        const key=JSON.stringify([release_id,version])
+        return <option key={key} value={key}>{release_id ? release_id+' · ' : ''}{version}</option>
+      })}
     </select></label>{error&&<p role="alert">{error}</p>}
-    {snapshot?.templateVersion===version&&<TemplatePreview template={snapshot} locale={locale}/>}
+    {snapshot&&JSON.stringify([snapshot.releaseId,snapshot.templateVersion])===selection&&<TemplatePreview template={snapshot} locale={locale}/>}
   </details>
 }
 

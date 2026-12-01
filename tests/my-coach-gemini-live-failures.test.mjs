@@ -182,6 +182,7 @@ test('user-visible token failure stays in the existing voice request and a 429 r
   for(const [response,expected] of [
     [{status:429,ok:false},'GEMINI_LIVE_LIMIT'],
     [{status:401,ok:false},'GEMINI_LIVE_LOGIN'],
+    [{status:409,ok:false,json:async()=>({error:'COACHING_FREE_DAILY_LIMIT'})},'GEMINI_LIVE_DAILY_ALLOWANCE'],
     [{status:503,ok:false,json:async()=>({error:'MY_COACH_GEMINI_LIVE_AUTH_FAILURE'})},
       'GEMINI_LIVE_PROVIDER_ACCESS'],
     [{status:503,ok:false,json:async()=>({error:'MY_COACH_GEMINI_LIVE_SETUP_REJECTED'})},
@@ -207,14 +208,14 @@ test('user-visible token failure stays in the existing voice request and a 429 r
 test('a stalled credential request releases Play and a later tap can connect',async()=>{
   const source=load('components/my-coach-gemini-live.jsx')
   const body=source.slice(source.indexOf('  async function begin(r,microphone)'),source.indexOf('  function startSession()'))
-  let deadline,attempts=0,connections=0
+  let deadline,localSessionMs,attempts=0,connections=0
   const notices=[],runtime={current:null},starting={current:false}
   const begin=runInNewContext(body+'\nbegin',{
-    navigator:{},runtime,starting,MAX_SESSION_MS:1200000,
+    navigator:{},runtime,starting,GEMINI_DIRECT_SESSION_MAX_MS:1200000,
     activateCoachIos27LiveDuplex(){},watchMicrophone(){},installCapture:async()=>{},
-    setTimeout(callback,ms){if(ms===30000)deadline=callback;return ms},clearTimeout(){},
+    setTimeout(callback,ms){if(ms===30000)deadline=callback;else localSessionMs=ms;return ms},clearTimeout(){},
     getToken(r){
-      if(++attempts>1)return Promise.resolve({})
+      if(++attempts>1)return Promise.resolve({expiresAt:new Date(Date.now()+23000).toISOString(),allowanceLimited:true})
       return new Promise((_,reject)=>r.abort.signal.addEventListener('abort',()=>reject(Error('GEMINI_LIVE_TOKEN_NETWORK')),{once:true}))
     },
     notify:value=>notices.push(value),errorNotice:error=>error.message,
@@ -237,6 +238,7 @@ test('a stalled credential request releases Play and a later tap can connect',as
   await tap()
   assert.equal(connections,1)
   assert.equal(attempts,2)
+  assert.ok(localSessionMs>0&&localSessionMs<=23000)
 })
 
 test('a stalled method registration releases its shared promise for an explicit retry',async()=>{
@@ -353,7 +355,7 @@ test('free first-party video greeting gates Live Play, not charge on preview',()
   assert.doesNotMatch(marker,/setItem\([^)]*(?:transcript|providerToken|sessionText)/)
   assert.doesNotMatch(gate,/my-coach\/live-token|issueGeminiFreeLiveToken|speechRef|getUserMedia|XP.*deduct/)
   assert.match(dialogue,/data-coach-greeting-stage=\{greetingAccepted\?'session':'introduction'\}/)
-  assert.match(dialogue,/!greetingAccepted&&<MyCoachGreetingGate/)
+  assert.match(dialogue,/!greetingAccepted&&\!\(businessRunId&&resumeList\?\.owner===protocolOwnerRef\.current&&resumeList\?\.businessCompleted\)&&<MyCoachGreetingGate/)
   assert.match(dialogue,/speechRef\.current\?\.startSession\?\.\(\)/)
   assert.match(dialogue,/greetingAccepted\?styles\.sessionScroll:styles\.sessionScrollAwaitingGreeting/)
   assert.match(gateCss,/min-height:calc\(100dvh - 65px\)/)
@@ -503,7 +505,7 @@ test('greeting navigation cancels old audio before switching and never starts Li
  assert.ok(gate.includes('onTouchCancel')&&gate.includes('onTouchEnd')&&gate.includes('onClickCapture'))
  assert.ok(load('components/my-coach-greeting-gate.module.css').includes('touch-action:pan-y pinch-zoom'))
  const discovery=load('components/public-coaching-discovery.jsx')
- assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||'unbound')}"))
+ assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||businessCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||businessRunId||'unbound')}"))
  assert.ok(discovery.includes('clarityDay={personaSelection?.clarityDay}'))
 })
 
@@ -547,7 +549,7 @@ test('Clarity credential expiry pauses without claiming trusted time-limit compl
  const restored=ui.slice(ui.indexOf('  async function restorePrivateDraft('),ui.indexOf('  function ',ui.indexOf('  async function restorePrivateDraft(')+1))
  assert.match(restored,/if\(identity\?\.account\?\.id!==owner\)throw Error\('ACCOUNT_CHANGED'\)/)
  assert.match(restored,/const restored=result\?\.draft/)
- assert.match(restored,/result\.continuity\?\.mode!=='continue'/)
+ assert.match(restored,/result\.continuity\?\.mode!==selection/)
  assert.match(restored,/!coachDraftReceiptMatches\(item,restored,personaId,approvedHandoff,result\.continuity\)/)
  assert.match(restored,/const restoredTime=result\.clarityTime/)
  assert.match(restored,/const timeKnown=isClarity&&Number\.isInteger\(restoredTime\?\.elapsedSeconds\)[^\n]*remainingSeconds===CLARITY_COURSE_SECONDS-restoredTime\.elapsedSeconds/)

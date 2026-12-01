@@ -46,6 +46,21 @@ test('browser shares one S00 acknowledgment and clears it on a logical restart',
  assert.notEqual(first['X-HH-Coach-Session-ID'],second['X-HH-Coach-Session-ID'])
 })
 
+test('an account switch after a private preview requires a fresh account-scoped preparation',async t=>{
+ let account='first'
+ const headers=[]
+ t.mock.method(globalThis,'fetch',async(_url,request)=>{
+  headers.push(request.headers['X-HH-Account-ID'])
+  return {ok:true,json:async()=>({challenge:'prepared',mode:'start',preview:{kind:'none'}})}
+ })
+ const client=createCoachDirectRecoveryClient(()=>account),scope={personaId:'mira',courseSessionId:'introductory'}
+ await client.prepare(scope)
+ account='second'
+ await assert.rejects(client.confirm(scope),/COACH_RECOVERY_REQUIRED/)
+ await client.prepare(scope)
+ assert.deepEqual(headers,['first','second'])
+})
+
 test('interactive S00 displays the prepared context before minting transport authorization',async t=>{
  const calls=[]
  t.mock.method(globalThis,'fetch',async (_url,{body})=>{
@@ -101,19 +116,26 @@ test('a fresh recap change requires a new preparation before confirmation',()=>{
  const context={key:randomBytes(32),actor:{id:'owner-one',claims:{session_id:'login-one'}},now:1000000,preview,confirmed:true}
  const {challenge}=direct.prepareDirectCoachRecovery(scope,context)
  assert.throws(()=>direct.confirmDirectCoachRecovery(scope,challenge,{...context,preview:{kind:'unavailable'}}),/COACH_RECOVERY_REQUIRED/)
+ const prior={...context,preview:{kind:'none',consentRevision:1}}
+ const prepared=direct.prepareDirectCoachRecovery(scope,prior)
+ assert.throws(()=>direct.confirmDirectCoachRecovery(scope,prepared.challenge,{...prior,preview:{kind:'none',consentRevision:3}}),/COACH_RECOVERY_REQUIRED/)
  assert.equal(direct.requireDirectCoachRecovery(scope,direct.confirmDirectCoachRecovery(scope,challenge,context),context),true)
 })
 
 test('ordinary My Coach start waits for visible preparation and explicit acknowledgment',async()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- const functions=source.slice(source.indexOf('  async function prepareAcquaintanceRecovery('),source.indexOf('  async function prepareAcquaintanceSession('))+source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
+ const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[]
- const context={crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,businessRunId:null,clarityDay:null,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   resolveEntry:()=>({scenarioVersion:'course-v5'}),
   setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
-  directRecovery:{current:{prepare:async()=>({kind:'topic',value:'Earlier topic'}),confirm:async()=>{calls.push('confirmed')}}},
-  enterCoachingFromGreeting:(_id,options)=>{assert.equal(options.confirmedFresh,true);assert.equal(options.recoveryProtocolId,'allocated-protocol');calls.push('entered');return true},
+  directRecovery:{current:{prepare:async()=>({kind:'topic',value:'Earlier topic'}),confirm:async()=>{calls.push('confirmed')},template:scope=>({sessionId:scope.courseSessionId})}},
+  enterCoachingFromGreeting:(intent,options)=>{
+   assert.deepEqual({...intent},{accountId:owner,personaId:'mira',courseRunId:null,courseSessionId:'introductory',kind:'free-method'})
+   assert.equal(options.confirmedFresh,true);assert.equal(options.courseTemplate.sessionId,intent.courseSessionId)
+   assert.equal(options.recoveryProtocolId,'allocated-protocol');calls.push('entered');return true
+  },
  }
  runInNewContext(functions+'\nObject.assign(globalThis,{offerFreshSession,confirmFreshSession})',context)
  assert.equal(context.offerFreshSession('introductory'),false)
@@ -125,6 +147,30 @@ test('ordinary My Coach start waits for visible preparation and explicit acknowl
  assert.deepEqual(calls,['loading','ready','confirming','confirmed','entered','closed'])
 })
 
+test('Business S00 binds the exact purchased lesson during preparation and for each transport',async()=>{
+ const source=readFileSync(new URL('../app/api/app/[...path]/route.js',import.meta.url),'utf8')
+ const start=source.indexOf('    const directRecoveryContext=')
+ const end=source.indexOf("    if(joined==='my-coach/session')",start)
+ const lessonId='business_daybook_2',protocolId='00000000-0000-4000-8000-000000000497'
+ const calls=[]
+ const context={config:{encryptionKey:'synthetic'},actor:{id:'owner'},businessDaybookCoachSession:id=>id===lessonId,
+  requireUUID:id=>assert.ok(typeof id==='string'&&id.length===36),transaction:(_config,_actor,fn)=>fn('db'),
+  assertBusinessProtocolBinding:async(db,actor,p,lesson)=>{
+   assert.equal(db,'db');assert.equal(actor.id,'owner');assert.equal(lesson,lessonId)
+   if(p.id!==protocolId||p.courseScenarioVersion!=='course-v2')throw Error('BUSINESS_COURSE_PURCHASE_UNAVAILABLE')
+   calls.push(p.id)
+  },
+  readDirectCoachDraftDecision:async()=>({decision:'bound-draft'}),
+ }
+ const gate=runInNewContext(source.slice(start,end)+'\ndirectRecoveryContext',context)
+ const scope={courseSessionId:lessonId,courseScenarioVersion:'course-v2',protocolId}
+ assert.equal((await gate(scope)).decision,null)
+ assert.equal((await gate({...scope,mode:'continue',draftId:protocolId,protocolId:undefined},{includeMethodHistory:true})).decision,'bound-draft')
+ await assert.rejects(gate({...scope,protocolId:'00000000-0000-4000-8000-000000000499'}),/BUSINESS_COURSE_PURCHASE_UNAVAILABLE/)
+ await assert.rejects(gate({...scope,courseScenarioVersion:'stale-version'}),/BUSINESS_COURSE_PURCHASE_UNAVAILABLE/)
+ assert.deepEqual(calls,[protocolId,protocolId])
+})
+
 test('the method start endpoint requires S00 before allocating a fresh or resumed method session',async()=>{
  const source=readFileSync(new URL('../app/api/app/[...path]/route.js',import.meta.url),'utf8')
  const bodyStart=source.indexOf('      requireMethodOwner(body)\n      const {courseSessionId')
@@ -134,13 +180,13 @@ test('the method start endpoint requires S00 before allocating a fresh or resume
   requireMethodOwner:()=>{},request:{headers:{get:()=>mode}},AppError:Error,
   requireDirectRecovery:async (body,{methodHistory}={})=>{
    assert.equal(body.courseSessionId,'introductory')
-   assert.equal(Boolean(methodHistory),mode==='continue')
+   assert.equal(Boolean(methodHistory),['continue','restart'].includes(mode))
    if(!authorized)throw Error('COACH_RECOVERY_REQUIRED')
    return methodHistory?restored:true
   },
   startCoachMethodSession:(selection,{recoveredDraft})=>{
    assert.equal(selection.courseSessionId,undefined)
-   assert.equal(recoveredDraft,mode==='continue'?restored:null)
+   assert.equal(recoveredDraft,['continue','restart'].includes(mode)?restored:null)
    starts++
    return {methodId:'grow'}
   },
@@ -228,11 +274,11 @@ test('a fresh structured S00 grant is usable only for the exact allocated protoc
 
 test('My Page introduction intent refuses a preview for a finished or replaced meeting',async()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- const functions=source.slice(source.indexOf('  async function prepareAcquaintanceRecovery('),source.indexOf('  async function prepareAcquaintanceSession('))+source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
+ const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',states=[]
- const context={protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={courseRunId:null,protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,businessRunId:null,clarityDay:null,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},
-  personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_TEXT_POLICY_VERSION:'text-policy',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
+  personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
   setFreshRecovery:value=>{context.freshRecovery=value;states.push(value.status)},
   appFetch:async()=>({recovery:{proof:'expired-encounter-proof',modes:['continue','restart'],remainingSeconds:0}}),
   enterCoachingFromGreeting:()=>assert.fail('Navigation may prepare S00 but cannot start any encounter'),

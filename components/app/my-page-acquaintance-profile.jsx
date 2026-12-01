@@ -69,12 +69,12 @@ function Editor({accountId, lang}) {
   useEffect(()=>{
     const controller = new AbortController()
     setError(''); setData(null); setEdit(null); setDeleting(false); setRemoving(false)
-    appFetch(endpoint, undefined, 'GET', {accountId, signal:controller.signal}).then(view=>{
+    appFetch(endpoint+'?archiveLocale='+lang, undefined, 'GET', {accountId, signal:controller.signal}).then(view=>{
       if (!view?.memoryConsent || !Array.isArray(view.profile)) throw Error('INVALID_VIEW')
       if (!controller.signal.aborted) { setData(view); setConsent(view.memoryConsent) }
     }).catch(()=>{if (!controller.signal.aborted) setError('failed')})
     return ()=>controller.abort()
-  },[accountId, attempt])
+  },[accountId, attempt, lang])
 
   async function write(body) {
     if (!data || pending.current) return
@@ -160,7 +160,7 @@ function Editor({accountId, lang}) {
           const active=data.encounter?.id===row.id&&session?.phase!=='ended'&&session?.transport==='gemini_live_duplex'
           return <li key={row.id}>{name} · {new Date(row.startedAt).toLocaleString(lang)} · {row.reviewed?t.reviewed:t.draft}
             {origin&&<small> · {progress.startedWith} {origin}</small>}
-            {session?.protocol&&!active&&<AcquaintanceProtocol protocol={session.protocol} locale={lang} reviewed={session.reviewed} turns={session.turns}/>}
+            {session?.protocol&&!active&&<AcquaintanceProtocol protocol={session.protocol} archiveTemplate={session.archiveTemplate} locale={lang} reviewed={session.reviewed} turns={session.turns}/>}
           </li>
         })}
       </ul></details>}

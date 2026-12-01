@@ -78,6 +78,18 @@ test('selected greeting program survives Google return without accepting arbitra
  assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&greetingProgram=unknown','my-coach-action','en'),false)
 })
 
+test('a paid Business lesson keeps its exact order and lesson across Google sign-in', () => {
+ const run = '1bc542d2-c817-44c7-8894-3c6516002376'
+ for (const locale of ['en','ru','es']) {
+  const base = '/' + locale + '/coaching/sessions?coach=mira'
+  const path = base + '&businessCourse=business_daybook_8&businessRunId=' + run
+  assert.equal(pageAuthSuccessPath(path,'my-coach-action',locale),path+'&hh_resume=my-coach-action')
+  for (const invalid of [base+'&businessRunId='+run,path+'&businessRunId='+run,path+'&clarityDay=1',path+'&goalCourse=other',path.replace('daybook_8','daybook_9'),path.replace(run,'invalid')]) {
+   assert.equal(safePageAuthReturnPath(invalid,'my-coach-action',locale),false,invalid)
+  }
+ }
+})
+
 test('coach switch and sign-in carry a public topic only within its matching unbound program',()=>{
  const path='/ru/coaching/sessions?coach=mira&greetingProgram=clarity&greetingTopic=introductory'
  const b=browser(path),action={id:'introductory'}

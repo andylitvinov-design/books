@@ -370,3 +370,26 @@ test('finalization keeps the same protocol and one immutable revision across ret
  assert.deepEqual(entries.map(entry=>entry.answer),['Robin','Skipped'])
  assert.throws(()=>appendAntiStressObservation(run,sid,pid,done,{...binding,kind:'turn',atMs:900000,eventId:'late-turn'}),/CONFLICT/)
 })
+
+test('later Therapy sessions review separate literal facts from the pinned localized protocol',async()=>{
+ const {authoredProtocolTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
+ const {antiStressBatchReviewEcho,antiStressObservedBatch}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ const inventory=authoredProtocolTemplates()
+ for(const sessionId of ANTI_STRESS_SESSION_IDS.slice(1)){
+  const {template}=inventory.find(x=>x.current&&x.template.sessionId===sessionId)
+  for(const locale of ['en','ru','es']){
+   const scenarioVersion=template.schemaVersion
+   const fields=antiStressScenario(sessionId,locale,{version:scenarioVersion,template}).fields.filter(f=>f.kind==='text').slice(0,3)
+   const values={en:['I want a calm evening','There is time after lunch','Reading quietly helps me'],ru:['Мне нужен спокойный вечер','У меня есть время после обеда','Мне помогает тихое чтение'],es:['Quiero una tarde tranquila','Tengo tiempo después del almuerzo','Leer en silencio me ayuda']}[locale]
+   const scope={sessionId,scenarioVersion,courseRunId:id(10),protocolId:id(20),segmentId:id(30),connectionId:id(40),coachId:'mira',kind:'turn',proof:'server_observed_final_turn'}
+   const turn=(i,role,text)=>({...scope,role,text,turnId:'turn-'+i,atMs:i})
+   const turns=[turn(1,'coach',fields[0].question),turn(2,'client',values.join('; ')),
+    turn(3,'coach',antiStressBatchReviewEcho(fields.map((f,i)=>({label:f.label,quote:values[i]})),locale))]
+   const request={sessionId,scenarioVersion,locale,turns,template}
+   assert.deepEqual(antiStressObservedBatch(request)?.fields.map(f=>f.fieldId),fields.map(f=>f.id))
+   assert.equal(antiStressObservedBatch({...request,template:undefined}),null)
+   assert.equal(antiStressObservedBatch({...request,decision:true}),null)
+   assert.deepEqual(antiStressObservedBatch({...request,decision:true,turns:[...turns,turn(4,'client',{en:'Yes',ru:'Да',es:'Sí'}[locale])]})?.fields.map(f=>f.value),values)
+  }
+ }
+})

@@ -6,6 +6,7 @@ import PublicCoachingDiscovery from '@/components/public-coaching-discovery'
 import { getPublicCoachingCatalog } from '@/lib/coaching/public-coaching-catalog'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import { resolveCoachSelection } from '@/lib/coaching/persona-registry.mjs'
+import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import { goalTopicById } from '@/lib/coaching/coach-program-topics.mjs'
 import styles from './page.module.css'
 import { metadataBaseFor } from '@/data/site-metadata'
@@ -40,8 +41,12 @@ export default async function PublicCoachingPage({params,searchParams}){
  const continueAcquaintance=query?.acquaintance==='continue'
  if((query?.clarityDay!==undefined&&!day)||(query?.goalCourse!==undefined&&(!goalCourseId||day)))notFound()
  if(query?.courseRunId!==undefined&&(!day||!courseRunId||!selection))notFound()
- if(query?.acquaintance!==undefined&&(!continueAcquaintance||!selection||day||goalCourseId||courseRunId))notFound()
- if(selection&&!day&&!query?.goalCourse&&!courseRunId&&!continueAcquaintance){
+ const businessRunId=clarityResumeRunId(query?.businessRunId)
+ const businessCourseId=typeof query?.businessCourse==='string'&&businessDaybookCoachSession(query?.businessCourse)?.id
+ if(query?.businessRunId!==undefined&&(!businessRunId||!businessCourseId))notFound()
+ if(query?.businessCourse!==undefined&&(!businessRunId||!businessCourseId||!selection||day||courseRunId||goalCourseId||continueAcquaintance))notFound()
+ if(query?.acquaintance!==undefined&&(!continueAcquaintance||!selection||day||goalCourseId||courseRunId||businessCourseId))notFound()
+ if(selection&&!day&&!goalCourseId&&!courseRunId&&!businessCourseId&&!continueAcquaintance){
    const previous=query?.greetingProgram
    if(['love','health'].includes(previous))redirect(coachCourseLaunchHref(locale,previous,selection.personaId))
  }
@@ -56,6 +61,6 @@ export default async function PublicCoachingPage({params,searchParams}){
  }
  return <div className={styles.fullWidth} lang={locale} data-coaching-full-width>
    {!personaSelection&&<div className={styles.header}><PublicSiteHeader locale={locale}/></div>}
-   <PublicCoachingDiscovery locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId}/>
+   <PublicCoachingDiscovery locale={locale} catalog={catalog} personaSelection={personaSelection} goalCourseId={goalCourseId} businessCourseId={businessCourseId||null} businessRunId={businessRunId}/>
  </div>
 }

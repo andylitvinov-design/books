@@ -57,6 +57,8 @@ test('Six-step opening progress is visible before the existing methodology check
  assert.match(ui,/data-coach-stage-index=\{acquaintanceProgress\?acquaintanceStageIndex:visibleProgressStep\}/)
  assert.match(ui,/data-coach-stage-source=\{acquaintanceProgress\?'acquaintance-protocol':selectedCourseProtocol\?\(courseGate\?'saved-course-gate':'course-review-provisional'\):progressMode==='opening'\?/)
  assert.match(ui,/position=\{acquaintanceProgress\?acquaintanceStageIndex:visibleProgressStep\}/)
+ const renderer=readFileSync(new URL('../components/session-progress-rail.jsx',import.meta.url),'utf8')
+ assert.match(renderer,/aria-valuenow=\{position\}/)
  assert.match(ui,/sessionProgress:result\.sessionProgress/)
  assert.ok(ui.indexOf('data-coach-stage-index')>ui.indexOf('data-coach-inline-voice'))
  assert.ok(ui.indexOf('data-coach-stage-index')<ui.indexOf('className={styles.voicePrivacyDetails}'))

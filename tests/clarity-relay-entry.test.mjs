@@ -107,6 +107,21 @@ test('existing Clarity S00 keeps the pinned protocol and requires a current hand
  receipt='subsequent-decision'
  await assert.rejects(clarityRelayRecoveryProof({...handoff,recoveryProof:recovery.recoveryProof},{...approved,verify:true}),invalid)
 })
+test('replacing a same-coach decision invalidates old Play and bounds a restarted opening to the prior visit',async()=>{
+ const runId=id(30),protocolId=id(31),connectionId=id(36),segmentId=id(35)
+ const run=createClarityRun({id:runId,ordinal:1,access:'free',protocolIds:[protocolId,id(32),id(33)],createdAt:0})
+ const active=advanceClarityRun(run,{type:'begin',courseRunId:runId,expectedRevision:0,day:1,protocolId,segmentId,connectionId,coachId:'mira',atMs:0,
+  consent:{kind:'explicit_client_session_consent',decision:'start',protocolId,connectionId,coachId:'mira',atMs:0,turnId:'consent:1'}})
+ const input={runId,day:1,personaId:'mira',dialogueRelease:active.dialogueRelease,confirmed:true}
+ let handoff={request:'continue',restartAfterVisitId:null}
+ const context={actor:{id:owner,claims:{session_id:'my-login'}},key:Buffer.alloc(32,6),now:1000000,readRun:()=>active,readHandoff:()=>handoff}
+ const original=await clarityRelayRecoveryProof(input,context)
+ handoff={request:'new-restart',restartAfterVisitId:segmentId}
+ await assert.rejects(clarityRelayRecoveryProof({...input,recoveryProof:original.recoveryProof},{...context,verify:true}),invalid)
+ const prepared=await clarityRelayRecoveryProof(input,context)
+ const verified=await clarityRelayRecoveryProof({...input,recoveryProof:prepared.recoveryProof},{...context,verify:true})
+ assert.equal(verified.restartOpening,true)
+})
 test('initial listener attaches synchronously; one accepted frame opens relay once without exposing token',async()=>{
  const x=fixture({open:async ({selection})=>{assert.equal(selection.protocolId,id(2));return {close:async()=>{}}}})
  x.client.emit('message',Buffer.from(frame()));await x.relay.settled()
@@ -137,6 +152,28 @@ test('upgrade preserves same-origin auth and shared provider quota; direct token
 })
 
 
+test('shared Vercel deadline shortens the authenticated relay segment and an upgrade failure is private',async()=>{
+ const route=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
+ const run=new Function('Date','getDeadline','prepareClarityLiveUpgrade','getAppConfig','experimental_upgradeWebSocket','AppError','NextResponse','PRIVATE_HEADERS',
+  route.slice(route.indexOf('export const maxDuration')).replaceAll('export ','')+'\nreturn GET')
+ const now=2_000_000
+ const headers={'Cache-Control':'private, no-store'}
+ for(const [platformDuration,expected] of [[undefined,770000],[300000,270000],[900000,770000],[20000,-10000]]){
+  let deadline=null,upgrades=0
+  class SafeAppError extends Error{}
+  const GET=run({now:()=>now},()=>platformDuration===undefined?undefined:new Date(now+platformDuration),
+   async(_req,_config,options)=>{
+    deadline=options.segmentDeadlineMs
+    if(deadline<=now)throw new SafeAppError()
+    return {attach(){}}
+   },()=>({}),async()=>{upgrades++;throw Error('upstream handshake detail')},SafeAppError,
+   {json:(body,options)=>({body,...options})},headers)
+  const response=await GET({})
+  assert.equal(deadline,now+expected)
+  assert.equal(upgrades,expected>0?1:0)
+  if(upgrades)assert.deepEqual(response,{body:{error:'CLARITY_COURSE_UNAVAILABLE'},status:503,headers})
+ }
+})
 test('Vercel SDK route verifies identity before upgrade and attaches synchronously, with bounded segments',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const route=read('app/api/app/my-coach/live-relay/route.js'),upgrade=read('lib/app/clarity-live-upgrade.js')
@@ -147,12 +184,11 @@ test('Vercel SDK route verifies identity before upgrade and attaches synchronous
   assert.ok(lock.packages['node_modules/'+key].integrity)
  }
  assert.match(route,/export const maxDuration=800/)
- assert.match(route,/const segmentDeadlineMs=Date\.now\(\)\+770000/)
  assert.match(upgrade,/createProviderSocket,segmentDeadlineMs,selection/)
  const relay=read('lib/app/clarity-live-relay.js')
  assert.match(relay,/setup,segmentDeadlineMs,/)
  assert.match(relay,/segmentDeadlineMs<=Date\.now\(\)\+15000/)
- assert.ok(route.indexOf('await prepareClarityLiveUpgrade(')<route.indexOf('return experimental_upgradeWebSocket('))
+ assert.ok(route.indexOf('await prepareClarityLiveUpgrade(')<route.indexOf('await experimental_upgradeWebSocket('))
  assert.match(route,/experimental_upgradeWebSocket\(client=>\{[\s\S]*?prepared\.attach\(client\)/)
  assert.match(route,/perMessageDeflate:false,followRedirects:false/)
  assert.match(upgrade,/await consumeRate\(config,\{op:'clarity-live-upgrade',actor:actor\.id\},12,3600\)/)
@@ -293,7 +329,7 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  const runId=id(10),protocolId=id(11),wire=JSON.stringify
  let socket,visible=true,timerId=0
  const captureSocket=value=>{socket=value}
- const timers=new Map(),clocks=[],selectionFrames=[],played=[],drained=[],closed=[]
+ const timers=new Map(),clocks=[],selectionFrames=[],played=[],drained=[],closed=[],notices=[]
  class BrowserSocket {
   constructor(url){this.url=url;this.readyState=0;this.bufferedAmount=0;this.sent=[];captureSocket(this)}
   send(raw){this.sent.push(JSON.parse(raw))}
@@ -305,7 +341,7 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  const opts={selection:{accountId:owner,day:1,body,runId,protocolId,minimumElapsedMs:5000},explicitPlay:true,
   isForeground:()=>visible,origin:'https://holistichouse.vercel.app',WebSocketImpl:BrowserSocket,
   onSelection:x=>selectionFrames.push(x),onClock:x=>{clocks.push(x);return true},onProvider:x=>played.push(x),
-  onDrainingProvider:x=>drained.push(x),onClosed:x=>closed.push(x),
+  onDrainingProvider:x=>drained.push(x),onClosed:x=>closed.push(x),onAllowance:level=>notices.push(level),
   schedule:fn=>{timers.set(++timerId,fn);return timerId},cancel:id=>timers.delete(id),documentTarget:target,windowTarget:target}
  assert.throws(()=>connectClarityBrowserRelay({...opts,explicitPlay:false}),/INVALID/)
  assert.throws(()=>connectClarityBrowserRelay({...opts,origin:'https://holistichouse.vercel.app/elsewhere'}),/INVALID/)
@@ -324,6 +360,8 @@ test('browser WebSocket relay opens same-origin only and releases microphone aft
  assert.equal(h.sendAudio(audio),false)
  socket.receive(clock(5000,'active'))
  assert.equal(clocks[0].binding.protocolId,protocolId);assert.equal(h.sendAudio(audio),true)
+ socket.receive({type:'hh_coaching_allowance',level:'critical'});assert.deepEqual(notices,['critical'])
+ assert.equal(h.sendAudio(audio),true)
  assert.equal(h.sendAudio({type:'observe'}),false)
  assert.equal(h.sendAudio({clientContent:{turns:[]}}),false)
  assert.equal(h.sendAudio({realtimeInput:{audio:{data:'AAAA',mimeType:'audio/pcm;rate=16000'}}}),false)

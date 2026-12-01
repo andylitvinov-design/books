@@ -69,6 +69,12 @@ test('therapy mint is internal-only, locks scenario and gentle pacing, enforces 
  let failures=0
  await assert.rejects(mint(base+900000,lease(base+900000,600000,base+900000),{fetcher:async()=>{failures++;return {ok:false,status:503}}}),/PROVIDER_UNAVAILABLE/)
  assert.equal(failures,1)
+ const shortStart=base+900000
+ const metered={...lease(shortStart,32000,shortStart),allowanceExpiresAtMs:shortStart+32000}
+ await mint(shortStart+1000,metered)
+ assert.equal(last.expireTime,new Date(shortStart+32000).toISOString())
+ assert.equal(last.newSessionExpireTime,last.expireTime)
+ await assert.rejects(mint(shortStart,{...lease(shortStart,600000,shortStart),allowanceExpiresAtMs:metered.allowanceExpiresAtMs}),/LEASE_REJECTED/)
 })
 
 test('the Therapy relay rejects old provider-bound context before spending or reserving a window',()=>{

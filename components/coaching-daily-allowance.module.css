@@ -1,0 +1,14 @@
+.allowance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 12px;
+  font-size: .8125rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.notice { flex-basis: 100%; font-weight: 600; }

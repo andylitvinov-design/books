@@ -13,6 +13,8 @@ test('resume binds the inner protocol ID, course, author and exact private hando
  assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'mira',false,receipt),true)
  assert.equal(coachDraftReceiptMatches(item,draft,'mira',false,receipt),false)
  assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'mira',false,{...receipt,mode:'restart'}),false)
+ assert.equal(coachDraftReceiptMatches(item,draft,'max',false),false)
+ assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'max',false,receipt),false)
  for(const mismatch of [{id:'other'},{revision:3},{revision:5},{courseSessionId:'introductory'},
    {protocol:{...draft.protocol,id:'other'}},{protocol:{...draft.protocol,personaId:'max'}}])
    assert.equal(coachDraftReceiptMatches(item,{...draft,...mismatch},'mira',false),false)
@@ -21,6 +23,7 @@ test('resume binds the inner protocol ID, course, author and exact private hando
  assert.equal(coachDraftReceiptMatches(handoff,moved,'max',true),true)
  assert.equal(coachDraftReceiptMatches(handoff,moved,'max',false),false)
  assert.equal(coachDraftReceiptMatches(handoff,moved,'mira',true),false)
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'mira',true,receipt),true)
 })
 test('restored revision continues, never resets',async()=>{
  const calls=[];const queue=createCoachDraftQueue(async(revision,value)=>{calls.push(revision);return {id:value.protocol.id,revision,saved:true}},()=>{},8)
@@ -50,7 +53,7 @@ test('reviewed draft retains selected course and finalized tombstone cannot recr
  const writer=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
  assert.ok(archive.includes('courseSessionId:item.courseSessionId'))
  assert.ok(server.includes('protocol.courseSessionId!==old.courseSessionId'))
- assert.ok(writer.includes('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision)'))
+ assert.ok(writer.includes('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision,template,row,readBindings)'))
  assert.ok(server.includes('coachDraftReviewDecision(row,revision,Boolean(existing))'))
  assert.ok(server.includes("if(decision==='conflict')throw conflict()"))
  assert.match(writer,/if\(draft\?\.state==='finalized'&&!existing\)throw new AppError\('MY_COACH_PROTOCOL_CONFLICT',409\)/)
@@ -126,7 +129,7 @@ test('greeting list summary never returns a transcript or private profile',()=>{
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.ok(route.includes("view:params.get('view')"))
- assert.ok(store.includes("view==='summary'?selected.map(item=>coachDraftListSummary(item,clock,bindings.get(item.id.toLowerCase()))):selected"))
+ assert.ok(store.includes("view==='summary'?selected.map(item=>coachDraftListSummary(item,clock,bindings.get(item.id.toLowerCase()))):await Promise.all(selected"))
  // Normal resume remains persona-scoped; a course query is explicitly
  // constrained by both coach and course on the owner-scoped server page.
  assert.ok(ui.includes("new URLSearchParams({view:'summary',personaId,...(clarityDay?{courseSessionId:clarityCourseId(clarityDay)}:{}),...(courseRunId?{courseRunId}:{}),...(cursor||{})})"))
@@ -453,11 +456,11 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(live,/if\(frame\.setupComplete\)[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(live,/ack\.status==='active'[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]/)
- assert.match(ui,/openingPrior=\{restoredDraft\?null:openingPrior\}/)
- assert.match(ui,/clarityOpeningMemoryStageToken=\{restoredDraft\?'':liveEntryToken\}/)
- assert.match(ui,/const liveContextAccess=!acquaintanceEntry&&liveVoiceSelected&&!restoredDraft&&/)
+ const freeVoice=ui.slice(ui.indexOf('<MyCoachGeminiLive ref='),ui.indexOf('/>:<MyCoachSpeechLoop'))
+ assert.ok(freeVoice.includes('localRecoveryTurns='))
+ assert.doesNotMatch(freeVoice,/\b(?:openingPrior|clarityOpeningMemoryStageToken|liveContextAccess)=/)
  assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)
- assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(note\):geminiLiveStartMessage\(note\)/)
+ assert.match(live,/r\.continuing\?geminiLiveContinueMessage\(\):geminiLiveStartMessage\(\)/)
 })
 
 test('coach handoff selects an allowed active method while keeping the original protocol method',()=>{

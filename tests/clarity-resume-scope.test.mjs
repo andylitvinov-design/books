@@ -21,7 +21,7 @@ test('scope is owner-filtered before pagination, exact on resume and passed thro
  assert.ok(route.includes("courseRunId:params.get('courseRunId')"))
  assert.ok(ui.includes('item.courseRunId?{courseRunId:item.courseRunId}'))
  assert.ok(ui.includes("if(greetingIdentity.status==='loading'||entryMemoryGrant?.status==='loading')return"))
- assert.match(ui,/if\(courseRunId&&\(privateProfile\|\|resumeBusy\|\|resumeError\|\|resumeList\?\.owner!==protocolOwnerRef\.current\|\|resumeList\?\.cursor\|\|resumeList\?\.items.length!==0\|\|!validBoundClarityStart\(resumeList.boundStart,courseRunId,id\)\)\)return/)
+ assert.match(ui,/if\(courseRunId&&\(privateProfile\|\|resumeBusy\|\|resumeError\|\|resumeList\?\.owner!==accountId\|\|resumeList\.cursor\|\|resumeList\.items.length!==0\|\|!validBoundClarityStart\(resumeList.boundStart,courseRunId,id\)\)\)return/)
  assert.ok(read('components/app/clarity-run-catalog.jsx').includes("clarityCoachHref('/'+locale+'/my-coach',day.day,run.id)"))
 })
 
@@ -61,7 +61,7 @@ test('restored server-ended session opens results without restarting or silently
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const restore=ui.slice(ui.indexOf('async function restorePrivateDraft('),ui.indexOf('function beginRestoredConversation('))
  assert.ok(restore.includes('const restored=result?.draft'))
- assert.ok(restore.includes("if(!response.ok||result.continuity?.mode!=='continue'||!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff,result.continuity)||"))
+ assert.ok(restore.includes('if(!response.ok||!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff,result.continuity)||result.continuity?.mode!==selection||'))
  assert.ok(restore.includes('(result.courseRunId||null)!==(item.courseRunId||null)'))
  assert.match(restore,/if\(timedEnd\)\{\s*clarityTimeLimit\.current=true\s*setResumePending\(false\);setPaused\(true\)\s*setProtocolFinishedAt\(new Date\(\)\.toISOString\(\)\);setProtocolEditing\(false\);setProtocolOpen\(true\)/)
  assert.ok(restore.includes('if(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused)toggleComposer()'))
@@ -87,7 +87,8 @@ test('unreviewed checkpoints cannot assert trusted completion or homework and un
  assert.ok(save.includes('await readClarityCourseClockInTransaction(db,config,actor)'))
  assert.ok(save.includes("draft?.state!=='active'||!clarityClockTimedEnd(legacyClock,day,protocol.id.toLowerCase())"))
  assert.ok(save.indexOf("throw new AppError('CLARITY_SESSION_STILL_OPEN',409)",save.indexOf('const legacyClock='))<save.indexOf('await finalizeCoachDraft'))
- assert.ok(save.includes('if (existing && !sameSavedProtocol(existing, protocol))'))
+ assert.ok(save.includes('const comparison=existing&&!existing.templateVersion&&retryVersion&&template?.templateVersion===retryVersion?legacyRetry:protocol'))
+ assert.ok(save.includes("if (existing && !sameSavedProtocol(existing, comparison))throw new AppError('MY_COACH_PROTOCOL_CONFLICT', 409)"))
 })
 
 test('completed saved but unreviewed session returns to its exact original coach for report review',()=>{

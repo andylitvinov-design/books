@@ -15,7 +15,7 @@ import {
   GeminiLiveReplyWatchdog,geminiLiveCanResumeStalledReply,
   GeminiLivePcmResampler,geminiLiveAudioRms,geminiLivePcmMessage,base64ToPcmFloats,
   geminiLiveSetupMessage,geminiLiveSetupForToken,geminiLiveSocketUrl,
-  geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
+  geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
   readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,
 } from '../lib/coaching/gemini-live-transport.mjs'
 
@@ -29,7 +29,7 @@ const helpers=[
   section('function audioTranscription(','\n\n'),
   section('  function silence(r){','  function teardown(r){'),
   section('  function interrupt(){','  async function checkpoint('),
-  section('  function preserveUnconfirmedInput(','  // Deliver server-rechecked references'),
+  section('  function preserveUnconfirmedInput(','  function canSendSideband('),
   section('  function finishAudibleTurn(','  async function installCapture('),
   section('  function sendText(','  useImperativeHandle('),
 ].join('\n')
@@ -336,6 +336,19 @@ test('speech classified as a barge-in during playback needs review only if it ma
     assert.deepEqual(h.events.input,text==='No rush.'?[]:[text])
     assert.deepEqual(h.r.openingHistory,h.events.input)
   }
+})
+
+test('barge-in while a coach caption is missing stays outside the client protocol',()=>{
+ const checkpoints=[]
+ const h=session(48000,{checkpoint:(_r,text)=>checkpoints.push(text)})
+ h.receive({audio:[coachVoicePcm(2)]})
+ humanTurn(h)
+ h.receive({interrupted:true,input:'No rush.'})
+ h.receive({output:'Can I help?',audio:[pcm(.4)],turnComplete:true})
+ assert.deepEqual(h.events.input,[])
+ assert.deepEqual(h.events.drafts,['No rush.'])
+ assert.deepEqual(checkpoints,[])
+ assert.deepEqual(coachCapturedClientTurns(h.r.history),[])
 })
 
 test('a final arriving after a published coach reply remains an editable draft in its original session',()=>{
@@ -664,50 +677,25 @@ test('after an abrupt drop outside a checkpoint, a resumed connection surfaces t
   h.assertLive()
 })
 
-test('approved context precedes the first provider cue and early microphone audio',async()=>{
-  let resolve
-  const context=new Promise(r=>{resolve=r})
-  const h=session(48000,{loadApprovedContext:()=>context,
-    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
-    scheduleContextFreshnessCheck:()=>{}})
+test('a stale context grant cannot delay, duplicate or add private data to the first cue',()=>{
+  const h=session(48000,{geminiLiveStartMessage,geminiLiveContinueMessage,
+    loadApprovedContext:()=>assert.fail('Free Live cannot read private context')})
   h.r.introSent=false
   h.propsRef.current.liveContextAccess='signed-synthetic-grant'
+  h.r.pendingContext='CLIENT-APPROVED REFERENCE DATA (synthetic)'
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
-  h.capture(h.r,new Float32Array(1536).fill(.2))
-  assert.equal(h.sent.length,0)
-  const note='CLIENT-APPROVED REFERENCE DATA (synthetic)'
-  resolve({note,fingerprint:'a'.repeat(64)})
-  await settleResume()
-  assert.deepEqual(h.sent,[geminiLiveStartMessage(note)])
-  assert.equal(h.sent[0].clientContent.turns[0].parts[0].text,note)
-  assert.equal(h.sent[0].clientContent.turnComplete,true)
-  assert.equal(h.r.contextSentFingerprint,'a'.repeat(64))
-})
-
-test('changing the approved key while it loads discards the old context and opens neutrally',async()=>{
-  let resolve
-  const h=session(48000,{loadApprovedContext:()=>new Promise(r=>{resolve=r}),
-    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
-    scheduleContextFreshnessCheck:()=>assert.fail('discarded context has no freshness timer')})
-  h.r.introSent=false
-  h.propsRef.current.liveContextAccess='previous-grant'
-  h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
-  h.propsRef.current.liveContextAccess=''
-  resolve({note:'CLIENT-APPROVED REFERENCE DATA (revoked)',fingerprint:'a'.repeat(64)})
-  await settleResume()
   assert.deepEqual(h.sent,[geminiLiveStartMessage()])
 })
 
-test('an unavailable approved snapshot produces only a neutral first cue',async()=>{
-  const h=session(48000,{loadApprovedContext:async()=>undefined,
-    geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
-    scheduleContextFreshnessCheck:()=>assert.fail('no snapshot was sent')})
+test('a new Free transport resumes with a public cue even when legacy props contain private context',()=>{
+  const h=session(48000,{geminiLiveStartMessage,geminiLiveContinueMessage,
+    loadApprovedContext:()=>assert.fail('Free Live cannot read private context')})
   h.r.introSent=false
+  h.r.continuing=true
   h.propsRef.current.liveContextAccess='signed-synthetic-grant'
   h.handleAudio(h.r,JSON.stringify({setupComplete:{}}))
-  await settleResume()
-  assert.deepEqual(h.sent,[geminiLiveStartMessage()])
+  assert.deepEqual(h.sent,[geminiLiveContinueMessage()])
 })
 
 test('socket rollover drains a completed reply and resumes the original credential and handle',()=>{
@@ -1081,7 +1069,7 @@ test('a stalled permission prompt times out and its late stream is stopped',asyn
   assert.equal(h.r.history,h.history)
 })
 test('page lifecycle routes visibility and pagehide to pause, retaining explicit stop on unmount',()=>{
-  const lifecycle=section('  useEffect(()=>{\n    const onHidden=', '  useEffect(()=>{\n    const r=runtime.current')
+  const lifecycle=section('  useEffect(()=>{\n    const onHidden=', '  const nativeSelected=')
   assert.match(lifecycle,/visibilityState==='hidden'\)pauseSession\(\)/)
   assert.match(lifecycle,/onPageHide=event=>pauseSession\(\{disconnect:event\?\.persisted!==true\}\)/)
   assert.match(lifecycle,/removeEventListener\('pagehide',onPageHide\)[\s\S]*stop\(\)/)
