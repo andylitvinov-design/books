@@ -159,7 +159,7 @@ test('mobile catalog gives spare dynamic viewport height to the hero without res
   const latest = css.slice(css.indexOf('/* 2026-12-01: taller first-fold portrait'))
   assert.match(latest, /--coach-dock-clearance: 24px/)
   assert.match(latest, /min-height: calc\(100dvh - var\(--coach-header-budget\) - var\(--hh-unified-nav-height/)
-  assert.match(latest, /--coach-header-budget: 48px/)
+  assert.match(latest, /\(min-height: 621px\) and \(max-height: 780px\)/)
   assert.doesNotMatch(latest, /\.railPortrait|\.railCard|grid-auto-columns/)
   assert.match(css, /grid-template-rows: auto minmax\(min-content, 1fr\) auto auto auto/)
   assert.match(css, /\.landing \.railPortrait\s*\{[^}]*aspect-ratio: 1;/)
