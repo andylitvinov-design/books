@@ -914,14 +914,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       resolveEntry(selectedCourseId,freshPrivateProfile,{...sessionPin,...(selectedClarityTemplate?{template:selectedClarityTemplate}:{})})
   const acquaintanceText=acquaintanceSnapshot?.transport==='first_party_text'
   const acquaintanceTextChoice=Boolean(acquaintanceEntry?.text||acquaintanceText)
-  const questionVoice=acquaintanceTextChoice&&acquaintanceEntry?.publicQuestionVoiceAvailable===true
-  const freshGreeting=acquaintanceTextChoice&&!questionVoice&&!acquaintanceEntry?.restoreId&&!acquaintanceResult&&
+  // The private text host has no dynamic question-voice admission. A positive
+  // editorial capability must not suppress its separate recorded greeting.
+  const freshGreeting=acquaintanceTextChoice&&!acquaintanceEntry?.restoreId&&!acquaintanceResult&&
     !acquaintanceSnapshot?.turns?.some(turn=>turn.role==='user')
   const archivedGreeting=freshGreeting&&acquaintanceArchive?.entry===acquaintanceEntry&&
     acquaintanceArchive.locale===conversationLang&&acquaintanceArchive.personaId===personaId?acquaintanceArchive.path:null
-  const acquaintancePlayback=Boolean(questionVoice||archivedGreeting)
+  const acquaintancePlayback=Boolean(archivedGreeting)
   const questionLabels=acquaintanceVoiceCopy[conversationLang]
-  const acquaintancePlayLabel=questionVoice?questionLabels.question:acquaintanceSnapshot?questionLabels.replayGreeting:questionLabels.greeting
+  const acquaintancePlayLabel=acquaintanceSnapshot?questionLabels.replayGreeting:questionLabels.greeting
   useEffect(()=>{
     if(!freshGreeting||!acquaintanceEntry)return
     const controller=new AbortController()
@@ -956,7 +957,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     ru:'Разговор сохраняется в личном кабинете. В профиль коучинга попадут только сведения, которые вы подтвердите.',
     es:'La conversación se guarda en tu cuenta privada. Solo se añaden a tu perfil los datos que confirmes.',
   })[lang]
-  const acquaintancePlaybackNotice=[questionVoice?questionLabels.notice:archivedGreeting?questionLabels.archive:'',acquaintanceTextNotice].filter(Boolean).join(' ')
+  const acquaintancePlaybackNotice=[archivedGreeting?questionLabels.archive:'',acquaintanceTextNotice].filter(Boolean).join(' ')
   const courseUnavailable=['course-unavailable','acquaintance-unavailable'].includes(sessionContract.kind)
   const unavailableCourseText=({ru:'Не удалось открыть протокол этой сессии. Вернитесь к выбору сессий или откройте сохранённую сессию снова.',en:'This session protocol could not be opened. Return to session selection or reopen the saved session.',es:'No se pudo abrir el protocolo de esta sesión. Vuelve a la selección de sesiones o abre de nuevo la sesión guardada.'})[lang]
   const dialogueRelease=sessionContract.dialogueRelease??null
@@ -3605,6 +3606,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             <p>{({ru:'Вымышленный клиент. Тест не использует микрофон, личный профиль или историю.',en:'Fictional client. The test does not use your microphone, personal profile or history.',es:'Cliente ficticio. La prueba no usa tu micrófono, perfil personal ni historial.'})[lang]}</p>
             <AcquaintanceFreePilot key={'training:'+freshRecovery.owner+':'+personaId+':'+conversationLang}
               accountId={freshRecovery.owner} locale={conversationLang} personaId={personaId} muted={outputMuted} onPreview={setTrainingPreview}/>
+            <button type="button" data-coach-acquaintance-training-text
+              onClick={()=>offerFreshSession(freshRecovery.id,{...freshRecovery.options,textOnly:true})}>
+              {({ru:'Выбрать текстовый режим',en:'Choose text mode',es:'Elegir modo de texto'})[lang]}
+            </button>
             {trainingProgress&&<>
               <time role="timer">{Math.floor(trainingView.remaining/60)}:{String(trainingView.remaining%60).padStart(2,'0')}</time>
               <MyCoachSessionStateCard locale={conversationLang} contractKind="acquaintance" showLocalDraftNote={true}

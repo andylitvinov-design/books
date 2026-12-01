@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {findAcquaintanceGreeting} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
 import {readFile} from 'node:fs/promises'
+import {runInNewContext} from 'node:vm'
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8')
 test('the normal acquaintance Play selects recorded audio for this coach and locale without generating on a miss',async()=>{
@@ -26,6 +27,71 @@ test('the normal acquaintance Play selects recorded audio for this coach and loc
  const dialogue=await read('components/my-coach-live-dialogue.jsx')
  assert.match(dialogue,/<AcquaintanceQuestionVoice\b/)
  assert.match(dialogue,/nextQuestion\?\.\(result\.encounter\)/)
+})
+
+test('a configured editorial capability cannot suppress the available recorded greeting in the archive-only text host',async()=>{
+ const dialogue=await read('components/my-coach-live-dialogue.jsx')
+ const selection=dialogue.slice(dialogue.indexOf('  const acquaintanceTextChoice='),dialogue.indexOf('  useEffect(()=>{\n    if(!freshGreeting'))
+ assert.ok(selection.includes('const acquaintancePlayLabel='))
+ assert.match(dialogue,/<AcquaintanceQuestionVoice[\s\S]*?available=\{false\} archive=\{archivedGreeting\}/)
+ const entry={text:true,publicQuestionVoiceAvailable:true}
+ const labels={question:'dynamic question',greeting:'recording',replayGreeting:'replay recording'}
+ const archive={entry,locale:'en',personaId:'mira',path:'/api/coaching/intro/en/mira?v=8'}
+ function project(overrides={}){
+  return runInNewContext(selection+'\n;({freshGreeting,archivedGreeting,acquaintancePlayback,acquaintancePlayLabel})',{
+   acquaintanceEntry:entry,acquaintanceText:false,acquaintanceResult:null,acquaintanceSnapshot:null,
+   acquaintanceArchive:archive,conversationLang:'en',personaId:'mira',acquaintanceVoiceCopy:{en:labels,ru:labels},...overrides
+  })
+ }
+ const current=project()
+ assert.equal(current.freshGreeting,true)
+ assert.equal(current.archivedGreeting,archive.path)
+ assert.equal(current.acquaintancePlayback,true)
+ assert.equal(current.acquaintancePlayLabel,'recording')
+ assert.equal(project({acquaintanceSnapshot:{turns:[]}}).acquaintancePlayLabel,'replay recording')
+ for(const overrides of [
+  {acquaintanceArchive:null},{acquaintanceArchive:{...archive,entry:{...entry}}},
+  {conversationLang:'ru'},{personaId:'max'},{acquaintanceResult:'ended'},
+  {acquaintanceEntry:{...entry,restoreId:'old'}},{acquaintanceSnapshot:{turns:[{role:'user'}]}}
+ ]){
+  const result=project(overrides)
+  assert.equal(result.archivedGreeting,null)
+  assert.equal(result.acquaintancePlayback,false)
+ }
+})
+
+
+test('eligible synthetic training cannot block the independent private text introduction',async()=>{
+ const dialogue=await read('components/my-coach-live-dialogue.jsx')
+ const trainingStart=dialogue.indexOf("{freshRecovery.status==='training'&&freshRecovery.native")
+ const trainingEnd=dialogue.indexOf("{freshRecovery.status==='ready'&&freshRecovery.native",trainingStart)
+ assert.ok(trainingStart>=0&&trainingEnd>trainingStart)
+ const training=dialogue.slice(trainingStart,trainingEnd)
+ assert.match(training,/data-coach-acquaintance-training-text/)
+ const action=training.match(/data-coach-acquaintance-training-text\s+onClick=\{(\(\)=>offerFreshSession\(freshRecovery\.id,\{\.\.\.freshRecovery\.options,textOnly:true\}\))\}/)
+ assert.ok(action,'explicit text choice on the actual training panel')
+ const owner='synthetic-owner',calls=[],freshRecovery={id:'acquaintance',options:{intent:{accountId:owner}}}
+ const choose=runInNewContext(action[1],{freshRecovery,offerFreshSession:(id,options)=>calls.push({id,options})})
+ choose()
+ assert.equal(calls.length,1)
+ assert.equal(calls[0].id,'acquaintance')
+ assert.equal(calls[0].options.intent,freshRecovery.options.intent)
+ assert.equal(calls[0].options.textOnly,true)
+ const start=dialogue.indexOf('    const request=native?')
+ const end=dialogue.indexOf('    request.then(',start)
+ assert.ok(start>=0&&end>start)
+ const nativeRequest=new Function('native','options','owner','prepareTrainingPilot','prepareAcquaintanceRecovery','canResume','directRecovery','scope',dialogue.slice(start,end)+'\nreturn request')
+ const result=await nativeRequest(true,calls[0].options,owner,
+  ()=>assert.fail('text must not read or be blocked by Free Live readiness'),
+  async(account,text)=>{assert.equal(account,owner);assert.equal(text,true);return {modes:['start'],proof:'synthetic-text-proof'}},
+  ()=>assert.fail('a fresh choice does not require continuation'),null,null)
+ assert.equal(result.proof,'synthetic-text-proof')
+ assert.deepEqual(result.modes,['start'])
+ const pilot=await read('components/app/my-coach-acquaintance-free-pilot.jsx')
+ const cleanup=pilot.slice(pilot.indexOf('  useEffect(() => () => {'),pilot.indexOf('  async function start()'))
+ assert.match(cleanup,/active.current = null/)
+ assert.match(cleanup,/attempt\?\.controller\.abort\(\)/)
+ assert.match(cleanup,/attempt\?\.player\?\.stop\(\)/)
 })
 
 test('native acquaintance admission is dispatched by the standard session API before ordinary method authorization',async()=>{

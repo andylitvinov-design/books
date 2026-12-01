@@ -1,7 +1,7 @@
 {
   "schema": "HH_PROGRAMS_PROVIDER_ONLY_PREPUBLICATION_V1",
-  "createdAt": "2026-12-01 18:04:58 UTC",
-  "status": "COHERENT_RENDER_FORCE_RLS_AND_SYNTHETIC_FREE_READINESS_REPAIR_PREPARED_NOT_LIVE",
+  "createdAt": "2026-12-01 18:07:58 UTC",
+  "status": "COHERENT_RENDER_FORCE_RLS_SYNTHETIC_READINESS_AND_TEXT_CHOICE_REPAIR_PREPARED_NOT_LIVE",
   "branch": "codex/6010-my-ground-v2",
   "frozenRemoteHead": "b8416753309aa3822c8a9921cb14374b40bf7d15",
   "protectedBase": "0f4c0620d36649750e1ba496027823d4b111d319",
@@ -312,7 +312,7 @@
     },
     {
       "path": "components/my-coach-live-dialogue.jsx",
-      "sha": "db183c8fa232acc67d03e10911b5810279ea22ba",
+      "sha": "838cc9d94800dc525290d784a1012e4ed2796659",
       "mode": "100644",
       "type": "blob"
     },
@@ -1332,7 +1332,7 @@
     },
     {
       "path": "tests/coach-acquaintance-live-wiring.test.mjs",
-      "sha": "a129f30b817aa1f9a02c84189b96f893fae3baf2",
+      "sha": "98fbc42981bff8a435288641f0bb07059894485d",
       "mode": "100644",
       "type": "blob"
     },
@@ -2397,7 +2397,7 @@
         },
         {
           "path": "components/my-coach-live-dialogue.jsx",
-          "sha": "db183c8fa232acc67d03e10911b5810279ea22ba",
+          "sha": "838cc9d94800dc525290d784a1012e4ed2796659",
           "pass": true
         },
         {
@@ -2492,7 +2492,7 @@
         },
         {
           "path": "tests/coach-acquaintance-live-wiring.test.mjs",
-          "sha": "a129f30b817aa1f9a02c84189b96f893fae3baf2",
+          "sha": "98fbc42981bff8a435288641f0bb07059894485d",
           "pass": true
         },
         {
@@ -3248,7 +3248,7 @@
       {
         "path": "components/my-coach-live-dialogue.jsx",
         "baseSha": "dd3b507f08b8e256bf139324012da0a3bc9c7a10",
-        "sha": "db183c8fa232acc67d03e10911b5810279ea22ba",
+        "sha": "838cc9d94800dc525290d784a1012e4ed2796659",
         "mode": "100644",
         "type": "blob"
       },
@@ -3423,7 +3423,7 @@
       {
         "path": "tests/coach-acquaintance-live-wiring.test.mjs",
         "baseSha": "a789871b3ae6bbadadc2bdeb1f7305857130cb12",
-        "sha": "a129f30b817aa1f9a02c84189b96f893fae3baf2",
+        "sha": "98fbc42981bff8a435288641f0bb07059894485d",
         "mode": "100644",
         "type": "blob"
       },
@@ -3612,6 +3612,45 @@
         "change": "Exactly one mandatory side-effect import of the new readiness suite"
       },
       "native": "Not executed for these final bytes; ordinary mandatory CI required."
+    },
+    "explicitTextAndArchiveRepair": {
+      "comment": 7320360495,
+      "previousFinding": 7319734810,
+      "carrier": "c53245487178f90d5e1ba288c959c4fe4cd2307c",
+      "carrierParent": "fee7d6cd92d4513fb8847a795a3cd59957d4883c",
+      "files": [
+        {
+          "path": "components/my-coach-live-dialogue.jsx",
+          "baseSha": "db183c8fa232acc67d03e10911b5810279ea22ba",
+          "sha": "838cc9d94800dc525290d784a1012e4ed2796659"
+        },
+        {
+          "path": "tests/coach-acquaintance-live-wiring.test.mjs",
+          "baseSha": "a129f30b817aa1f9a02c84189b96f893fae3baf2",
+          "sha": "98fbc42981bff8a435288641f0bb07059894485d"
+        }
+      ],
+      "causes": [
+        "A successful structural training probe selects the training panel, whose child error/completion never exposes the existing ready/error text choice. Add one explicit localized text choice via the existing owner-bound offerFreshSession textOnly path; no automatic fallback.",
+        "The archive-only text host passes available=false to question voice but previously allowed an unrelated positive editorial capability to suppress the available authorized recording. Use only its existing exact entry/persona/locale archive selection."
+      ],
+      "preserved": {
+        "renderReusesAuthoritative": true,
+        "captionSafe": true,
+        "mandatoryRenderImport": true,
+        "privateQuestionVoiceFalse": true,
+        "noQuestionVoiceVariable": true
+      },
+      "sourceReview": {
+        "root": "Confirmed both actual reachable runtime causes and exact existing owner/textOnly/unmount cancellation/PCM-stop path; no provider or privacy gate widened.",
+        "programs": "Full two-path Git diff read, fee7 bases equal current ca77, full JSX/test parse passed, canonical render and single mandatory render import preserved."
+      },
+      "portableReportedByCarrier": {
+        "callbacks": 2,
+        "assertions": 36,
+        "scope": "Reported in authenticated comment7320360495; native Node/browser remains pending and Programs does not claim this as independently executed."
+      },
+      "native": "PENDING: both mandatory original browser journeys and complete native suites must pass."
     }
   },
   "openWork": [
@@ -3651,7 +3690,7 @@
       "verifiedAt": "2026-12-01 17:11 UTC"
     },
     "environment": "Execution runtime unavailable; no final native commands or provider actions executed.",
-    "scope": "One coherent substantive correction after terminal b841, including current protected 0f4 and new scoped training-readiness requirement",
+    "scope": "One coherent substantive correction after terminal b841: actual rendering, strict RLS, scoped training readiness, explicit independent text choice, current protected 0f4.",
     "routingRepairManual": true
   },
   "sourceCheckpoint": "b8416753309aa3822c8a9921cb14374b40bf7d15",
@@ -3663,9 +3702,9 @@
     "coordinationHold": false,
     "rootReadbackRequired": true,
     "routingRepairManual": "Retain native worker routing status until corrected native GREEN, lease completion and no owner hold; then remove only resolved routing label.",
-    "additionalParent": "0f4c0620d36649750e1ba496027823d4b111d319",
     "protectedBranch": "codex/public-book-library",
-    "preparedParent": "fee7d6cd92d4513fb8847a795a3cd59957d4883c"
+    "preparedParent": "ca77ff12d48139bb1d6da77a3d4ab4b1161784e1",
+    "protectedAncestor": "0f4c0620d36649750e1ba496027823d4b111d319"
   },
   "transportCoverage": {
     "baseReceiptCommit": "c7d8ecfe215eab59314b593f07247fa8231eba45",
@@ -3707,7 +3746,7 @@
       }
     ],
     "boundedRuntimeReview": "Two source bodies only; original12 route imports unchanged, config has no imports; no additional provider or ledger callers. Final full-tree hash reconciliation recorded separately after immutable commit creation.",
-    "thisRepair": "Readiness adds one server source root/node with seven existing internal dependencies and three literal route imports (+10 edges). It only projects structural configuration for existing synthetic training; POST, branded project proof, owner ledger and all other provider paths remain unchanged. Final whole-tree reconciliation is recorded separately.",
+    "thisRepair": "Readiness adds one server source root/node with seven existing internal dependencies and three literal route imports (+10 edges). It only projects structural configuration for existing synthetic training; POST, branded project proof, owner ledger and all other provider paths remain unchanged. Final whole-tree reconciliation is recorded separately. The final two-path UI/test correction changes no server source/import: explicit text selection and truthful archive-only greeting do not add provider or allowance admission.",
     "previousFinalBoundedReview": {
       "serverRoots": 521,
       "codeFiles": 1573,
@@ -3724,8 +3763,9 @@
       "reviewer": "memory_dialogue",
       "standaloneLegacyTokenClosed": true,
       "postProofAndAllowanceUnchanged": true
-    }
+    },
+    "readinessPeerReceipt": "27575da032a2c976be96e11a34a8a978b99b2ef6"
   },
-  "previousCompositeCheckpoint": "fee7d6cd92d4513fb8847a795a3cd59957d4883c",
+  "previousCompositeCheckpoint": "ca77ff12d48139bb1d6da77a3d4ab4b1161784e1",
   "sourceInventoryScope": "All changed blob paths against exact protected 0f4, except this self-referential receipt. Complete final path/SHA/mode mapping is issued separately after tree creation."
 }
