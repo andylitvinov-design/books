@@ -157,3 +157,25 @@ test("Approved Shamanic lounge is six correctly ordered, distinct photo buttons 
  assert.match(client,/shamanicaCategoryHref\(locale,/);
  assert.match(client,/data-shamanica-extras/);
 });
+
+
+test("Shamanic Main puts the sun first and shares exactly the seven My Reiki destinations",()=>{
+ const client=read("components/shamanica-mobile.tsx");
+ const nav=read("components/shamanic-main-navigation.tsx");
+ const routes=read("lib/reiki-navigation.ts");
+ const programs=read("components/reiki-programs.tsx");
+ const services=read("components/reiki-service-sections.tsx");
+ const css=read("components/shamanica-mobile.module.css");
+ assert.ok(client.includes('!business && !service ? <ShamanicMainNavigation locale={locale} />'));
+ assert.ok(client.includes('data-shamanic-business-link'));
+ assert.ok(nav.indexOf('data-shamanic-main-tab="main"')<nav.indexOf('{programs.map'));
+ assert.ok(nav.indexOf('{programs.map')<nav.indexOf('{services.map'));
+ assert.ok(nav.includes('<Sun aria-hidden="true" /><strong>Main</strong>'));
+ assert.deepEqual([...nav.matchAll(/id: "([^"]+)", label: "([^"]+)"/g)].map(m=>m.slice(1)),[["free","Free"],["master","Master"],["pro","Pro"],["ai-advice","AI Advice"],["readings","Readings"],["rituals","Rituals"],["artifacts","Artifacts"]]);
+ assert.ok(programs.includes('return reikiProgramHref(locale, program)'));
+ assert.ok(services.includes('return reikiSectionHref(locale, program, section)'));
+ assert.ok(nav.includes('reikiProgramHref(locale, id)')&&nav.includes('reikiSectionHref(locale, "free", id)'));
+ assert.ok(routes.includes('"/academy/principles-of-energywork"')&&routes.includes('"section=" + section'));
+ assert.ok(css.includes('SHAMANIC_MAIN_EIGHT_TABS_20261201'));
+ assert.ok(nav.includes('reikiStyles.tabs'));
+});

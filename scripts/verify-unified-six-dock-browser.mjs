@@ -1237,7 +1237,21 @@ try{
  assert.equal(personalPhotos.filter(src=>src.includes('shamanic-genie-cards-personal.webp')).length,2,
    "Energy and Academy retain their existing photos");
  results.push({journey:"Shamanic personal artifact hero, help and six photo entrances",folds:personalFolds,passed:true});
- await shamanicaHome.locator('nav[aria-label="Audience"] a[href="/ru/shamanica/business"]').click();
+ const mainNav=shamanicaHome.locator('[data-shamanic-main-navigation]');
+ await expect(mainNav).toBeVisible();
+ assert.deepEqual(await mainNav.locator('[data-shamanic-main-tab]').evaluateAll(nodes=>nodes.map(node=>node.dataset.shamanicMainTab)),
+   ['main','free','master','pro','ai-advice','readings','rituals','artifacts']);
+ await expect(mainNav.locator('[data-shamanic-main-tab="main"]')).toHaveAttribute('aria-current','page');
+ const reikiBase='/ru/academy/principles-of-energywork';
+ for(const [id,suffix] of [['free',''],['master','?program=master'],['pro','?program=pro'],['ai-advice','?section=ai-advice'],['readings','?section=readings'],['rituals','?section=rituals'],['artifacts','?section=artifacts']]){
+   await expect(mainNav.locator('[data-shamanic-main-tab="'+id+'"]')).toHaveAttribute('href',reikiBase+suffix);
+ }
+ await mainNav.locator('[data-shamanic-main-tab="readings"]').click();
+ await page.waitForURL(url=>url.pathname===reikiBase&&url.searchParams.get('section')==='readings',{timeout:45000});
+ await expect(page.locator('[data-reiki-service-panel="readings"]')).toBeVisible();
+ await page.goto(origin+'/ru/shamanica',{waitUntil:'domcontentloaded',timeout:75000});
+ await expect(shamanicaHome.locator('[data-shamanic-main-tab="main"]')).toBeVisible();
+ await shamanicaHome.locator('[data-shamanic-business-link]').click();
  await page.waitForURL(/\/ru\/shamanica\/business\/?$/,{timeout:45000});
  const businessCabinet=page.locator("[data-shamanica-business] [data-business-cabinet-shelves]");
  await businessCabinet.waitFor({state:"visible",timeout:30000});
