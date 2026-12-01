@@ -1,3 +1,7 @@
+import './anti-stress-therapy-course.test.mjs'
+import './anti-stress-runs.test.mjs'
+import './anti-stress-archive.test.mjs'
+import './anti-stress-gemini-mint.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {clarityScenarioVersion,clarityScenarioReviewVersion,clarityVersionedScenario,clarityScenarioGateFields,clarityScenarioReviewOf,clarityScenarioGuidance,clarityScenarioTimeGuidance,clarityMetricScore,clarityPracticeStatus} from '../lib/coaching/clarity-course-scenarios.mjs'
