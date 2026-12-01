@@ -72,7 +72,18 @@ export function microProbe(run, route) {
     return { url: j.url_effective, http: j.http_code, ttfbMs: j.time_starttransfer * 1000, totalMs: (j.time_total + (first?.j.time_total ?? 0)) * 1000, dnsMs: j.time_namelookup * 1000, tlsReadyMs: j.time_appconnect * 1000, timingScope: 'final-request; totalMs includes validated root redirect', bytes: j.size_download, redirects: first ? 1 : 0, responses: [...(first?.responses ?? []), ...responses] };
   } finally { rmSync(scratch, { recursive: true, force: true }); }
 }
-export function main(out = 'artifacts/hh-public-live-evidence', { httpOnly = false, spawn = spawnSync } = {}) {
+// The ordinary scheduled CLI has no PSI entitlement admission. A trusted caller
+// must independently verify the free allowance before supplying an admission.
+// A receipt's shape alone does not authenticate a provider account or grant access.
+export function psiAllowance(admission, now) {
+  if (!admission || admission.schema !== 'HH_PSI_FREE_ADMISSION_V1' || admission.freeConfirmed !== true ||
+      !Number.isSafeInteger(admission.maxRequests) || admission.maxRequests < 1 || admission.maxRequests > 6) return 0;
+  const checked = Date.parse(admission.checkedAt), expiry = Date.parse(admission.expiresAt);
+  if (!Number.isFinite(checked) || !Number.isFinite(expiry) || checked > now || now - checked > 900000 ||
+      expiry <= now || expiry > checked + 900000) return 0;
+  return admission.maxRequests;
+}
+export function main(out = 'artifacts/hh-public-live-evidence', { httpOnly = false, spawn = spawnSync, psiAdmission = null } = {}) {
   mkdirSync(out, { recursive: true });
   const started = Date.now(), deadline = started + (httpOnly ? 145000 : 390000);
   const evidence = { schema: 'HH_PUBLIC_LIVE_EVIDENCE_V1', startedAt: new Date(started).toISOString(), runId: process.env.GITHUB_RUN_ID ?? null, checkoutSourceSha: process.env.HH_AUDIT_SOURCE_SHA ?? null, servedIdentity: 'REQUIRES_AUTHENTICATED_ALIAS_HISTORY', entries: [] };
@@ -112,12 +123,17 @@ export function main(out = 'artifacts/hh-public-live-evidence', { httpOnly = fal
     assertOk(r, 'LIGHTHOUSE_FAILED');
     return { ...metric(JSON.parse(readFileSync(file, 'utf8')), route, started), report: file };
   });
-  let psiBlocked = false;
+  let psiBlocked = false, psiRequests = 0;
+  const psiBudget = psiAllowance(psiAdmission, Date.now());
+  evidence.psiAdmission = psiBudget ? 'TRUSTED_CALLER_LIMITED' : 'HOLD_FREE_QUOTA_UNVERIFIED';
   for (const pass of [1, 2]) for (const route of routes) record('psi', route, pass, () => {
     if (psiBlocked) throw Error('PSI_QUOTA_OR_ACCESS_BLOCKED');
+    if (!psiBudget || !psiAllowance(psiAdmission, Date.now())) throw Error('PSI_FREE_QUOTA_UNVERIFIED');
+    if (psiRequests >= psiBudget) throw Error('PSI_ADMITTED_BUDGET_EXHAUSTED');
+    psiRequests++;
     const file = join(out, tag('psi', route, pass) + '.json');
     const url = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?strategy=mobile&category=performance&url=' + encodeURIComponent(origin + route);
-    const r = run('curl', ['-sS', '--proto', '=https', '--max-time', '35', '-o', file, '-w', '%{http_code}', url], 36000);
+    const r = run('curl', ['-q', '-sS', '--noproxy', '*', '--proto', '=https', '--connect-timeout', '5', '--max-time', '35', '--max-filesize', '8388608', '-o', file, '-w', '%{http_code}', url], 36000);
     assertOk(r, 'PSI_NETWORK'); const status = Number(r.stdout);
     if ([401, 403, 429].includes(status)) psiBlocked = true;
     if (status !== 200) throw Error('PSI_HTTP_' + status);
