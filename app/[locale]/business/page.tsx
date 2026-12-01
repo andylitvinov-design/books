@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BriefcaseBusiness, Star } from "lucide-react";
+import { StandaloneBusinessProgram } from "@/components/app/profile-space-dashboard";
+import { ShamanicaBusinessContent } from "@/components/shamanica-business-content";
+import { PublicSiteHeader } from "@/components/public-site-header";
+import { SupportBrandBar } from "@/components/services-assist-quiz";
+import supportStyles from "@/components/services-assist-quiz.module.css";
+import { publicLocales, type PublicLocale } from "@/lib/public-locales";
+import { metadataBaseFor } from "@/data/site-metadata";
+import styles from "./page.module.css";
+
+const copy = {
+  en: { title: "Business Support", consulting: "Consulting", extra: "Extra Support", extraLead: "Additional tools and practical support for your business." },
+  ru: { title: "Поддержка бизнеса", consulting: "Консалтинг", extra: "Доп. поддержка", extraLead: "Дополнительные инструменты и форматы поддержки вашего бизнеса." },
+  es: { title: "Apoyo empresarial", consulting: "Consultoría", extra: "Apoyo adicional", extraLead: "Herramientas adicionales y apoyo práctico para tu negocio." },
+} as const;
+type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<{ tab?: string | string[] }> };
+function isLocale(value: string): value is PublicLocale { return value === "en" || value === "ru" || value === "es"; }
+export function generateStaticParams() { return publicLocales.map(locale => ({ locale })); }
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return { title: "Not found", robots: { index: false } };
+  return { metadataBase: metadataBaseFor(), title: copy[locale].title + " · Holistic House",
+    description: copy[locale].extraLead,
+    alternates: { canonical: "/" + locale + "/business", languages: { en: "/en/business", ru: "/ru/business", es: "/es/business", "x-default": "/en/business" } } };
+}
+export default async function BusinessPage({ params, searchParams }: Props) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  const query = await searchParams;
+  const extra = query?.tab === "extra-support";
+  const t = copy[locale], href = "/" + locale + "/business";
+  return <main className={styles.page} lang={locale} data-business-landing data-business-active-tab={extra ? "extra-support" : "consulting"}>
+    <PublicSiteHeader locale={locale} showAssessmentStrip={false} />
+    <div className={supportStyles.root + " " + supportStyles.programRoot + " " + styles.shell}>
+      <SupportBrandBar locale={locale} destination="business" extraSupport={extra} />
+      <div className={supportStyles.programScreen + " " + styles.paper} data-business-program-screen>
+      <nav className={styles.tabs} aria-label={t.title} data-business-top-tabs>
+        <Link href={href} data-business-tab="consulting" aria-current={!extra ? "page" : undefined} prefetch={false}><BriefcaseBusiness size={24} aria-hidden="true" />{t.consulting}</Link>
+        <Link href={href + "?tab=extra-support"} data-business-tab="extra-support" aria-current={extra ? "page" : undefined} prefetch={false}><Star size={24} aria-hidden="true" />{t.extra}</Link>
+      </nav>
+      {extra ? <section data-business-extra-support aria-label={t.extra}>
+        <header className={styles.extraHero}><h1>{t.extra}</h1><p>{t.extraLead}</p></header>
+        <ShamanicaBusinessContent locale={locale} />
+      </section> : <StandaloneBusinessProgram locale={locale} />}
+      </div>
+    </div>
+  </main>;
+}

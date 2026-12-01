@@ -138,11 +138,11 @@ try {
 
   // The approved inline help entry must open the existing consultant in place,
   // not the legacy support route or a second floating launcher.
-  async function checkInlineHelp(page, selector) {
+  async function checkInlineHelp(page, selector, { responsiveLauncher = false } = {}) {
     const trigger=page.locator(selector);
     const previousUrl=page.url();
     await expect(trigger).toBeVisible();
-    await expect(page.locator("[data-hh-ihelp-trigger]")).toHaveCount(0);
+    await expect(page.locator(responsiveLauncher ? "[data-hh-ihelp-trigger]:visible" : "[data-hh-ihelp-trigger]")).toHaveCount(0);
     await trigger.click();
     const dialog=page.locator("[data-hh-ihelp-dialog]");
     await expect(dialog).toBeVisible({timeout:30000});
@@ -422,11 +422,9 @@ try {
       const programs = main.locator("[data-support-program-screen]");
       const dashboard = programs.locator("[data-profile-space-dashboard]");
       const catalogLinks = programs.locator("[data-profile-course-catalog] a");
-      await expect(catalogLinks).toHaveCount(COACH_COURSE_IDS.length);
-      for (const [index, id] of COACH_COURSE_IDS.entries()) {
-        await expect(catalogLinks.nth(index)).toHaveText(coachCourseTitle(id, locale));
-        await expect(catalogLinks.nth(index)).toHaveAttribute("href", coachCourseDetailsHref(locale, id));
-      }
+      await expect(catalogLinks).toHaveCount(0);
+      await expect(programs.locator("[data-profile-course-catalog]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-profile-tab] strong")).toHaveText({en:["Express","My Goal","Extra Help"],ru:["Экспресс","Моя цель","Помощь"],es:["Exprés","Mi meta","Más ayuda"]}[locale]);
       await visible(programs.locator("[data-goal-profile-tabs]"));
       await expect(dashboard).toHaveAttribute("data-profile-space-section", "clarity");
       await assertScenicGutter(page, programs, width, locale + "/support-express");
@@ -444,12 +442,42 @@ try {
       await programs.locator('[data-goal-profile-tab="goals"]').click();
       await expect(dashboard).toHaveAttribute("data-profile-space-section", "goals");
       await assertScenicGutter(page, programs, width, locale + "/support-goal");
+      await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(3);
       await programs.locator('[data-goal-profile-tab="business"]').click();
-      await expect(dashboard).toHaveAttribute("data-profile-space-section", "business");
-      await assertScenicGutter(page, programs, width, locale + "/support-business");
-      const businessStage = programs.locator('[data-business-session="0"] button').first();
+      await expect(programs.locator("[data-profile-business]")).toBeVisible();
+      await page.locator('[data-unified-dock-item="business"]').click();
+      await page.waitForURL(url => url.pathname === "/" + locale + "/business");
+      const business = page.locator("[data-business-landing]");
+      await expect(business.locator("[data-profile-space-dashboard]")).toHaveAttribute("data-profile-space-section", "business");
+      await expect(business.locator("[data-business-top-tabs] a")).toHaveCount(2);
+      const businessPaper = business.locator("[data-business-program-screen]");
+      const businessBrand = business.locator("[data-hh-program-brand]");
+      await expect(page.locator("[data-sitewide-personal-review-banner]")).toHaveCount(0);
+      await expect(business.locator('[data-business-tab="consulting"]')).toHaveAttribute("aria-current", "page");
+      await expect(business.locator("[data-business-book-consultation]")).toHaveAttribute("href", "/" + locale + "/services/business-consulting#business-offers");
+      if (width <= 430) {
+        await expect(businessBrand).toBeVisible();
+        await expect(business.locator(".house-header--services")).toBeHidden();
+        await expect(page.locator("[data-hh-ihelp-trigger]:visible")).toHaveCount(0);
+        await expect(businessBrand.locator("[data-services-ihelp-trigger]")).toBeEnabled();
+        await assertScenicGutter(page, businessPaper, width, locale + "/business-consulting");
+        await assertDarkScenicCanvas(page, locale + "/business-consulting");
+        if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]", { responsiveLauncher: true });
+      }
+      await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
+      const businessStage = business.locator('[data-business-session="0"] button').first();
       await businessStage.click();
-      await expect(programs.locator('[data-business-session-screen="1"]')).toBeVisible();
+      await expect(business.locator('[data-business-session-screen="1"]')).toBeVisible();
+      await business.locator('[data-business-tab="extra-support"]').click();
+      await expect(business.locator("[data-business-cabinet-shelves]")).toBeVisible();
+      await expect(business.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current", "page");
+      if (width <= 430) {
+        await expect(businessBrand).toBeVisible();
+        await assertScenicGutter(page, businessPaper, width, locale + "/business-extra-support");
+        await expect(businessBrand.locator('a[lang="ru"]')).toHaveAttribute("href", "/ru/business?tab=extra-support");
+      }
+      await business.locator('[data-business-tab="consulting"]').click();
+      await expect(business.locator("[data-profile-business]")).toBeVisible();
       await assertNoDevIssueOverlay(page, locale + "/support-programs/" + width);
       await assertViewport(page, locale + "/support-programs/" + width);
       await page.close();
@@ -590,10 +618,10 @@ try {
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(3);
     await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toHaveAttribute("aria-pressed","true");
-    const consultationLabel = {en:"Personal support",ru:"Персональная поддержка",es:"Apoyo personal"}[locale];
+    const consultationLabel = {en:"Express",ru:"Экспресс",es:"Exprés"}[locale];
     await expect(programScreen.locator('[data-goal-profile-tab="clarity"]')).toHaveText(consultationLabel);
     await expect(programScreen.locator('[data-goal-profile-tab="goals"]')).toBeVisible();
-    await expect(programScreen.locator('[data-goal-profile-tab="business"]')).toBeVisible();
+    await expect(programScreen.locator('[data-goal-profile-tab="business"]')).toHaveText({en:"Extra Help",ru:"Помощь",es:"Más ayuda"}[locale]);
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
     await page.evaluate(()=>window.scrollTo(0,0));
     await expect(quiz.locator("[data-services-quiz-next]")).toBeEnabled();

@@ -13,6 +13,7 @@ import {whatsappEnquiryUrl,telegramEnquiryUrlFromWhatsApp} from "@/lib/whatsapp-
 import { shamanicLandingSlides } from "@/lib/shamanic-landing-slides";
 import { ShamanicServiceSlide } from "./shamanic-service-slide";
 import { ShamanicaBusinessContent } from "./shamanica-business-content";
+import { ShamanicMainNavigation } from "./shamanic-main-navigation";
 
 type Goal="energy"|"relationships"|"money"|"growth";
 type Method="remedies"|"artifacts"|"energy"|"rituals"|"learning";
@@ -151,7 +152,7 @@ export function ShamanicaHeader({locale, business = false, service}: {
  const t = copy[locale];
  return <>
    <header className={styles.header}>
-    <Link className={styles.brand} href={locale==="en"?"/":"/"+locale} prefetch={false}><Leaf size={33} strokeWidth={1.8} aria-hidden="true"/><span>Holistic House{<small className={styles.brandSub}>{locale==="ru"?"ШАМАНИК":"SHAMANIC"}</small>}</span></Link>
+    <Link className={styles.brand} href={locale==="en"?"/":"/"+locale} prefetch={false}><Leaf size={33} strokeWidth={1.8} aria-hidden="true"/><span>Holistic House{<small className={styles.brandSub}>{locale==="ru"?"АКАДЕМИЯ":locale==="es"?"ACADEMIA":"ACADEMY"}</small>}</span></Link>
     <div className={styles.tools}>
      <label className={styles.lang}>
       <span className={styles.srOnly}>Language</span>
@@ -171,11 +172,11 @@ export function ShamanicaHeader({locale, business = false, service}: {
      </details>
     </div>
    </header>
-   <nav className={styles.audiences} aria-label="Audience">
+   {!business && !service ? <ShamanicMainNavigation locale={locale} /> : <nav className={styles.audiences} aria-label="Audience">
     <Link className={!business?styles.audienceActive:undefined} aria-current={!business?"page":undefined} href={"/"+locale+"/shamanica"}><Heart size={18}/>{t.self}</Link>
     <Link className={business?styles.audienceActive:undefined} aria-current={business?"page":undefined} href={"/"+locale+"/shamanica/business"}><BriefcaseBusiness size={18}/>{t.work}</Link>
     <button type="button" aria-label={t.help} onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp"))}><Sparkles size={18}/>{t.help}</button>
-   </nav>
+   </nav>}
  </>;
 }
 
@@ -294,6 +295,9 @@ export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;au
        <Link key={id} href={shamanicServiceHref(locale, id)} prefetch={false}>
         {title[locale]}<ArrowRight size={16} aria-hidden="true" />
        </Link>)}
+      <Link href={"/"+locale+"/shamanica/business"} prefetch={false} data-shamanic-business-link>
+       <BriefcaseBusiness size={16} aria-hidden="true"/>{t.work}<ArrowRight size={16} aria-hidden="true"/>
+      </Link>
      </nav>
    </section>
    <details className={styles.toolsDrawer} data-shamanica-extras>

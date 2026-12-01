@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, GraduationCap, Sparkles } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
+import { reikiProgramHref, type ReikiProgramId } from "@/lib/reiki-navigation";
 import curriculum from "@/data/academy/yggdrasil-curriculum.json";
 import { yggdrasilModuleLandings } from "@/data/academy/yggdrasil-module-map";
 import styles from "./principles-of-energywork.module.css";
@@ -9,7 +10,7 @@ import { ReikiProModuleScreens, reikiProModuleId } from "./reiki-pro-module-scre
 import masterStyles from "./reiki-master-levels.module.css";
 import { basicStepDescriptions, basicAttunementName } from "@/data/academy/yggdrasil-basic-level-copy";
 
-export type ReikiProgram = "free" | "master" | "pro";
+export type ReikiProgram = ReikiProgramId;
 
 export function resolveReikiProgram(raw?: string | string[]): ReikiProgram {
   return raw === "master" || raw === "pro" ? raw : "free";
@@ -58,7 +59,7 @@ const content = {
 } as const;
 
 function programPath(locale: PublicLocale, program: ReikiProgram) {
-  return "/" + locale + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program);
+  return reikiProgramHref(locale, program);
 }
 
 export function ReikiProgramNavigation({ locale, active }: { locale: PublicLocale; active: ReikiProgram | undefined }) {

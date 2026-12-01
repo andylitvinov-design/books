@@ -97,7 +97,7 @@ test("retained consultation links and My Coach first screen remain independently
  assert.match(browser,/coachCourseEntryHref\(locale,id\)/);
  assert.match(entry,/data-home-intent-option=\{program\.id\}/);
  assert.match(entry,/<Link href=\{program\.href\}/);
- // The approved seven-slot dock now uses My Reiki; MyVideo lives in Profile.
- assert.match(browser,/"mytube","reiki","coach","ai","services","practice","profile"/);
+ // The approved seven-slot dock uses Business and Academy; Support precedes AI and My Coach follows AI.
+ assert.match(browser,/"mytube","business","services","ai","coach","practice","profile"/);
  assert.doesNotMatch(browser,/data-home-quick-booking|data-home-quick-cta/);
 });

@@ -1,0 +1,18 @@
+/* Match the existing Support program shell; keep desktop navigation and the real Business routes. */
+.page{min-height:100dvh;background:linear-gradient(160deg,#fffaf0,#fff0d6 65%,#f6ead6);color:#123e32;box-sizing:border-box;padding-bottom:calc(118px + env(safe-area-inset-bottom));}
+.shell .paper{min-width:0;box-sizing:border-box;padding:8px 0 12px;border-radius:23px;background:#fff7e5;}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:5px 0 8px;}
+.tabs a{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;gap:6px;padding:6px 4px;box-sizing:border-box;border:1.5px solid #efd19d;border-radius:999px;background:linear-gradient(140deg,#fff8e6,#f8daaa);color:#133c29;text-align:center;text-decoration:none;font:700 clamp(13px,3.7vw,18px)/1.1 Georgia,serif;overflow-wrap:anywhere;box-shadow:0 3px 9px #0c100b66;}
+.tabs a svg{flex:none;width:clamp(17px,4.6vw,22px);height:clamp(17px,4.6vw,22px);}
+.tabs a[aria-current="page"]{color:#fff5d9;border-color:#fbe5ae;background:linear-gradient(130deg,#00845c,#00402e);box-shadow:0 0 0 1px #e7c169,0 3px 9px #18100877;}
+.extraHero{padding:24px 16px;margin-bottom:12px;border:1px solid #d6b17a;border-radius:20px;color:#fff4da;background:linear-gradient(90deg,#173b31ee,#173b3180),url("/images/holistic-house/books-library.webp") center/cover;}
+.extraHero h1{margin:0 0 8px;font:700 clamp(28px,8vw,44px)/1.05 Georgia,serif;color:inherit;}
+.extraHero p{margin:0;max-width:38ch;font:600 16px/1.35 system-ui,sans-serif;color:inherit;}
+.page a:focus-visible{outline:3px solid #138663;outline-offset:2px;}
+@media(max-width:760px){
+ .page{background:#20140c;}
+ .page > :global(.house-header--services){display:none!important;}
+ .shell .paper{width:100%;margin-inline:0;}
+}
+@media(max-width:354px){.tabs a{gap:3px;padding-inline:3px;}}
+@media(min-width:700px){.tabs a{min-height:55px;}}

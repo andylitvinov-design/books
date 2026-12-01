@@ -21,7 +21,7 @@ test("Shamanic uses high-definition first-party illustrations instead of tiny pr
  for(const name of ["shamanic-cards-personal-hd.avif","shamanic-lounge-hd.avif"])assert.ok(css.includes(name));
  assert.ok(business.includes("shamanic-cards-business-hd.avif"));
 });
-test("Both routes use a SINGLE compact lounge and the same audience switch",()=>{
+test("Both routes use a SINGLE compact lounge; Main has eight shared links and business remains available",()=>{
  const p=source("components/shamanica-mobile.tsx");
  const b=source("components/shamanica-business-content.tsx");
  const css=source("components/shamanica-mobile.module.css");
