@@ -5,6 +5,7 @@
 // Never pull sensitive production values into chat or logs. No private vault changes.
 import {createHash,createHmac} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
+import {pathToFileURL} from 'node:url'
 import {coachVideoPilotAssets,COACH_VIDEO_CACHE_CONTROL} from '../lib/coaching/coach-video-sources.mjs'
 
 const BUCKET='holistichouse-media'
@@ -81,16 +82,16 @@ async function verify(asset,body){
   assert(hash(await bounded(full,asset.size))===asset.sha256,'readback SHA differs')
  }finally{await full.body?.cancel().catch(()=>{})}
 }
-async function main(){
- const args=process.argv.slice(2)
+export function productionPilotUploadAllowed(env=process.env,now=Date.now()){
+ const until=Date.parse(env.HH_COACH_R2_UPLOAD_UNTIL||'')
+ return env.VERCEL==='1'&&env.VERCEL_ENV==='production'&&env.VERCEL_GIT_COMMIT_REF==='codex/public-book-library'&&Number.isFinite(now)&&Number.isFinite(until)&&until>now&&until-now<=24*60*60*1000
+}
+async function main(args){
  const build=args.length===1&&args[0]==='--production-build'
  const apply=build||(args.length===1&&args[0]==='--apply')
  assert(!args.length||apply,'usage: no arguments (dry run), --apply, or --production-build')
- if(build){
-  const now=Date.now(),until=Date.parse(process.env.HH_COACH_R2_UPLOAD_UNTIL||'')
-  if(process.env.VERCEL!=='1'||process.env.VERCEL_ENV!=='production'||process.env.VERCEL_GIT_COMMIT_REF!=='codex/public-book-library'||!Number.isFinite(until)||until<=now||until-now>24*60*60*1000){
-   console.log('COACH_R2_PILOT_UPLOAD_SKIPPED: no fresh authorized production-build window');return
-  }
+ if(build&&!productionPilotUploadAllowed()){
+  console.log('COACH_R2_PILOT_UPLOAD_SKIPPED: no fresh authorized production-build window');return
  }
  const assets=coachVideoPilotAssets()
  assert(assets.length===2&&new Set(assets.map(a=>a.id)).size===2,'pilot must contain exactly two distinct approved assets')
@@ -116,4 +117,12 @@ async function main(){
  }
  console.log('PILOT TEST OBJECTS VERIFIED. Production flag remains unchanged; custom HTTPS hostname required.')
 }
-main().catch(e=>{console.error('COACH_R2_PILOT_UPLOAD_HOLD:',e.message);if(!process.argv.includes('--production-build'))process.exitCode=1})
+export async function runCoachVideoPilotUpload(args=[]){
+ try{await main(args);return true}
+ catch(e){console.error('COACH_R2_PILOT_UPLOAD_HOLD:',e.message);return false}
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
+ const args=process.argv.slice(2)
+ if(!(await runCoachVideoPilotUpload(args))&&!args.includes('--production-build'))process.exitCode=1
+}
+

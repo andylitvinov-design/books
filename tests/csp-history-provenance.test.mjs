@@ -4,10 +4,11 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
 import { CSP_PREHYDRATION_SCRIPT } from '../lib/csp-prehydration.js';
+import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching/coach-video-sources.mjs';
 
 const source = readFileSync(new URL('../components/csp-navigation-boundary.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { fileName: 'csp-navigation-boundary.tsx', compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, cspClass = 'public-video' } = {}) {
+function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, cspClass = 'public-video', pilotOrigin = '' } = {}) {
   const listeners = new Map(), navigationListeners = new Map(), documentListeners = new Map();
   const replacements = [], assignments = [], effects = [];
   let url = new URL(path, 'https://example.test');
@@ -24,7 +25,7 @@ function fixture({ key = 'home-entry', path = '/', navigationAvailable = true, c
   class Element { closest() { return this; } }
   runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document });
   const ownsCurrentEntry = window.__hhOwnsHistoryEntry;
-  const modules = { react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false } };
+  const modules = { react: { useEffect(fn) { effects.push(fn); }, useRef(value) { return { current: value }; } }, 'next/navigation': { usePathname: () => path }, '@/lib/native/client': { isNativePsiAlchemy: () => false }, '@/lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin(pilotOrigin ? 'true' : '', pilotOrigin) } };
   const exports = {};
   runInNewContext(compiled, { exports, window, document, URL, Element, require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
   exports.CspNavigationBoundary();
@@ -282,4 +283,16 @@ test('outgoing hydration cannot rewrite a foreign entry while its real URL is be
   f.emit('pagehide');
   assert.equal(f.navigate('replace', stale).defaultPrevented, false, 'A restored document has no stale pending replacement');
   f.assertNextUnchanged();
+});
+
+
+test('enabled coach CDN crosses only the approved document policy boundary',()=>{
+ const pilotOrigin='https://media.example.com';
+ const normal=fixture({pilotOrigin});
+ assert.equal(normal.click('/en/my-coach').defaultPrevented,true);
+ assert.deepEqual(normal.assignments,['https://example.test/en/my-coach']);
+ const coach=fixture({path:'/en/my-coach',cspClass:'public-coach-r2',pilotOrigin});
+ assert.equal(coach.click('/en/my-coach/programs/anti-stress').defaultPrevented,false);
+ assert.equal(coach.click('/en/about').defaultPrevented,true);
+ assert.deepEqual(coach.assignments,['https://example.test/en/about']);
 });
