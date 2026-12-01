@@ -58,7 +58,7 @@ function simulateGreetingReads(){
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const start=ui.indexOf('  useEffect(()=>{\n    let active=true\n    const controller=new AbortController()')
   const nextEffect=ui.indexOf('\n  useEffect(',start+12)
-  const pending=[],timers=new Set(),states=[],ready=[]
+  const pending=[],timers=new Set(),states=[],ready=[],recoveryResets=[]
   const owner={current:null}
   let cleanup
   runInNewContext(ui.slice(start,nextEffect),{
@@ -67,6 +67,7 @@ function simulateGreetingReads(){
     setTimeout:callback=>{timers.add(callback);return callback},
     clearTimeout:callback=>timers.delete(callback),
     turnsRef:{current:[]},protocolStartedRef:{current:null},protocolOwnerRef:owner,
+    directRecovery:{current:{reset:()=>recoveryResets.push(owner.current)}},
     namePreferenceVersion:{current:null},
     setGreetingIdentity:value=>states.push(value),
     setProtocolOwnerReady:value=>ready.push(value),
@@ -75,7 +76,7 @@ function simulateGreetingReads(){
       pending.push({path,accountId,signal,resolve,reject})
     }),
   })
-  return {pending,timers,states,ready,owner,cleanup}
+  return {pending,timers,states,ready,owner,cleanup,recoveryResets}
 }
 
 const ownerId='10000000-0000-4000-8000-000000000001'
@@ -110,6 +111,7 @@ test('greeting memory stops on account mismatch or unmount',async()=>{
   assert.equal(changed.pending.length,2)
   assert.equal(changed.owner.current,null)
   assert.deepEqual(changed.ready,[true,false])
+  assert.deepEqual(changed.recoveryResets,[null,ownerId])
   assert.equal(changed.states.at(-1).name,'')
   const closed=simulateGreetingReads()
   closed.cleanup()

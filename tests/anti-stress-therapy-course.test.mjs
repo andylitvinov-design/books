@@ -174,3 +174,32 @@ test('pinned My Ground rows preserve stable IDs and accept only same-version evi
  assert.equal(antiStressDirective(id,context).stage,'need')
  assert.equal(antiStressDirective(id,{...context,elapsedSeconds:660,practiceConsent:'declined'}).action,'respect-skip')
 })
+
+test('a published Therapy template controls the question shown, spoken and matched to a reviewed turn',async()=>{
+ const {MY_GROUND_TEMPLATE_VERSION}=await import('../lib/coaching/anti-stress-course.mjs')
+ const {antiStressExactObservedReview,antiStressReviewEcho}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ const locale='ru',version=MY_GROUND_TEMPLATE_VERSION
+ const source=antiStressScenario(id,locale,{version})
+ const localized=value=>({en:value,ru:value,es:value})
+ const template={sessionId:id,templateVersion:'pilot-editor-2',schemaVersion:version,releaseId:'',
+  programType:'therapy',durationSeconds:900,minuteDots:15,title:localized(source.title),skill:localized(source.skill),
+  practice:localized(source.practice),stages:source.stages.map(stage=>({...stage,label:localized(stage.label)})),
+  fields:source.fields.map(field=>({...field,stageId:field.stage,label:localized(field.label),question:localized(field.question)}))}
+ const edited='Каким именем вы предпочитаете представляться?'
+ template.fields[0].question.ru=edited
+ const scenario=antiStressScenario(id,locale,{version,template})
+ assert.equal(scenario.templateVersion,'pilot-editor-2')
+ assert.equal(scenario.fields[0].question,edited)
+ assert.ok(antiStressLiveInstruction(id,locale,{version,template}).includes(edited))
+ assert.equal(antiStressProtocolRows(id,[],locale,{version,template})[0].question,edited)
+ const projection=antiStressProgressProjection({selection:{sessionId:id,runId:null,protocolId:null,template},locale})
+ assert.equal(projection.groups[0].children[0].question,edited)
+ assert.equal(antiStressProgressProjection({selection:{sessionId:id,runId:null,protocolId:null,expectedTemplateVersion:'other',template},locale}),null)
+ assert.equal(antiStressScenario(ANTI_STRESS_SESSION_IDS[1],locale,{version,template}),null)
+ const answer='Имя для обращения — Робин'
+ const turns=[['coach',edited],['client',answer],['coach',antiStressReviewEcho(answer,locale)],['client','Да']].map(([role,text],i)=>({
+  role,text,kind:'turn',proof:'server_observed_final_turn',turnId:'turn-'+i,atMs:i,courseRunId:'run',protocolId:'protocol',
+  segmentId:'segment',connectionId:'connection',coachId:'mira',sessionId:id,scenarioVersion:version}))
+ assert.equal(antiStressExactObservedReview({sessionId:id,locale,scenarioVersion:version,template,turns}).fieldId,'name')
+ assert.equal(antiStressExactObservedReview({sessionId:id,locale,scenarioVersion:version,turns}),null)
+})

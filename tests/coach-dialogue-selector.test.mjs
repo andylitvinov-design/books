@@ -4,7 +4,7 @@ import {COACH_METHOD_QUESTION_VARIANTS,methodQuestionVariants}
  from '../lib/coaching/coach-method-question-variants.mjs'
 import {COACH_PERSONA_SPEECH_VARIANTS,personaSpeechCue}
  from '../lib/coaching/coach-persona-speech-variants.mjs'
-import {selectCoachDialogueVariant,coachDialogueBankGuidance}
+import {selectCoachDialogueVariant,coachDialogueBankGuidance,coachSemanticQuestionCandidates}
  from '../lib/coaching/coach-dialogue-selector.mjs'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
 import {coachSessionDirective} from '../lib/coaching/coach-session-director.mjs'
@@ -151,4 +151,19 @@ test('all persona speech acts and locales contain no unsolicited session-exit cu
   assert.ok(cue,id+'/'+lang+'/'+act)
   assert.doesNotMatch(cue,exit,id+'/'+lang+'/'+act)
  }
+})
+
+test('a covered topic cannot return as a fallback when its companion topic is still open',()=>{
+ const step=directive('grow','reality',{stage:'reality',locale:'en',readiness:{missing:['constraintsReviewed']}})
+ const available=methodQuestionVariants('grow','reality','en')
+ const constraintQuestions=available.filter(row=>row.target==='constraintsReviewed')
+ assert.ok(constraintQuestions.length>0)
+ assert.ok(available.some(row=>row.target==='keyFactsCaptured'))
+ const current={locale:'en',message:'That is what happened at work yesterday.',turns:[]}
+ const fresh=coachSemanticQuestionCandidates(current,step,policy())
+ assert.ok(fresh.questions.length>0)
+ assert.ok(fresh.questions.every(row=>row.target==='constraintsReviewed'))
+ const repeated={...current,turns:constraintQuestions.map(row=>({role:'assistant',content:row.text}))}
+ assert.equal(selectCoachDialogueVariant(repeated,step,policy()).question,null)
+ assert.deepEqual(coachSemanticQuestionCandidates(repeated,step,policy()).questions,[])
 })

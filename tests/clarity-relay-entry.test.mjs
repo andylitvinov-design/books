@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFileSync} from 'node:fs'
-import {normalizeClarityRelayEntry,resolveClarityRelaySelection,attachClarityRelayEntry} from '../lib/coaching/clarity-relay-entry.mjs'
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
+import {normalizeClarityRelayEntry,resolveClarityRelaySelection,attachClarityRelayEntry,clarityRelayRecoveryProof} from '../lib/coaching/clarity-relay-entry.mjs'
 import {createClarityRun,advanceClarityRun} from '../lib/coaching/clarity-course-runs.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const owner=id(100),body={courseSessionId:'clarity_day_1',personaId:'mira',locale:'ru',consent:true,voiceConsent:true,trainingUseConsent:true}
@@ -17,26 +18,95 @@ test('relay entry accepts only owner-bound selection, not caller protocol, payme
 test('server allocates immutable new identity and reads only the selected existing run',async()=>{
  let seq=1,reads=0
  const candidate=await resolveClarityRelaySelection(normalizeClarityRelayEntry(frame(),owner),{uuid:()=>id(seq++),readRun:()=>{reads++;throw Error('unexpected')}})
- assert.deepEqual(candidate,{runId:id(1),day:1,protocolId:id(2),firstProtocolIds:[id(2),id(3),id(4)]});assert.equal(reads,0)
+ assert.deepEqual(candidate,{runId:id(1),day:1,protocolId:id(2),firstProtocolIds:[id(2),id(3),id(4)],dialogueRelease:ACTIVE_CLARITY_DIALOGUE_RELEASE});assert.equal(reads,0)
  const run=createClarityRun({id:id(10),ordinal:1,access:'free',protocolIds:[id(11),id(12),id(13)],createdAt:0})
  const request=normalizeClarityRelayEntry(frame({runId:run.id}),owner)
- assert.deepEqual(await resolveClarityRelaySelection(request,{uuid:()=>{throw Error('unexpected')},readRun:async x=>{assert.equal(x,run.id);return run}}),{runId:run.id,day:1,protocolId:id(11),firstProtocolIds:null})
+ assert.deepEqual(await resolveClarityRelaySelection(request,{uuid:()=>{throw Error('unexpected')},readRun:async x=>{assert.equal(x,run.id);return run}}),{runId:run.id,day:1,protocolId:id(11),firstProtocolIds:null,dialogueRelease:run.dialogueRelease})
  await assert.rejects(resolveClarityRelaySelection({...request,day:2},{readRun:async()=>run}),invalid)
  await assert.rejects(resolveClarityRelaySelection({...request,runId:id(20)},{readRun:async()=>run}),invalid)
  const active=advanceClarityRun(run,{type:'begin',courseRunId:run.id,expectedRevision:0,day:1,protocolId:id(11),segmentId:id(14),connectionId:id(15),coachId:'mira',atMs:0,consent:{kind:'explicit_client_session_consent',decision:'start',protocolId:id(11),connectionId:id(15),coachId:'mira',atMs:0,turnId:'t:1'}})
  await assert.rejects(resolveClarityRelaySelection(request,{readRun:async()=>active}),invalid)
+})
+test('relay checks an explicit dialogue release against the actual course before reserving provider time',async()=>{
+ const run=createClarityRun({id:id(40),ordinal:1,access:'free',protocolIds:[id(41),id(42),id(43)],createdAt:0})
+ const request=(runId,dialogueRelease)=>normalizeClarityRelayEntry(frame({runId,body:{...body,dialogueRelease}}),owner)
+ const historical={...run,dialogueRelease:'clarity-20261128-topic'},legacy={...run}
+ delete legacy.dialogueRelease
+ let n=50
+ const allocate={uuid:()=>id(n++),readRun:()=>assert.fail()}
+ assert.ok(await resolveClarityRelaySelection(request(null,ACTIVE_CLARITY_DIALOGUE_RELEASE),allocate))
+ await assert.rejects(resolveClarityRelaySelection(request(null,null),allocate),invalid)
+ const different=ACTIVE_CLARITY_DIALOGUE_RELEASE===historical.dialogueRelease?'clarity-20261128-contact':ACTIVE_CLARITY_DIALOGUE_RELEASE
+ await assert.rejects(resolveClarityRelaySelection(request(run.id,different),{readRun:async()=>historical}),invalid)
+ assert.ok(await resolveClarityRelaySelection(request(run.id,historical.dialogueRelease),{readRun:async()=>historical}))
+ assert.equal((await resolveClarityRelaySelection(request(run.id,null),{readRun:async()=>legacy})).dialogueRelease,null)
+ assert.equal((await resolveClarityRelaySelection(request(run.id,undefined),{readRun:async()=>historical})).dialogueRelease,historical.dialogueRelease)
+ await assert.rejects(resolveClarityRelaySelection(request(run.id,ACTIVE_CLARITY_DIALOGUE_RELEASE),{readRun:async()=>legacy}),invalid)
 })
 class Socket extends EventEmitter{
  constructor(){super();this.readyState=1;this.sent=[]}
  send(text){this.sent.push(JSON.parse(text))}
  close(){if(this.readyState===3)return;this.readyState=3;this.emit('close')}
 }
-function fixture({prepareBody=async b=>({body:b,session:null}),open=async()=>({close:async()=>{}})}={}){
+function fixture({prepareBody=async b=>({body:b,session:null}),authorizeRecovery=async()=>{},open=async()=>({close:async()=>{}})}={}){
  const client=new Socket();let seq=1,opens=0,timer=null
  const relay=attachClarityRelayEntry(client,{owner,uuid:()=>id(seq++),readRun:()=>{throw Error('unexpected')},
-  prepareBody,open:async v=>{opens++;return open(v)},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
+  authorizeRecovery,prepareBody,open:async v=>{opens++;return open(v)},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
  return {client,relay,expire:()=>timer?.(),get opens(){return opens}}
 }
+test('relay never opens or exposes selection when S00 confirmation is rejected',async()=>{
+ let requested
+ const x=fixture({authorizeRecovery:async entry=>{requested=entry;throw Error('S00 required')}})
+ x.client.emit('message',frame())
+ await x.relay.settled()
+ assert.equal(requested?.runId,null)
+ assert.equal(x.opens,0)
+ assert.deepEqual(x.client.sent,[{type:'hh_clarity_unavailable'}])
+})
+test('relay consumes the S00 proof before forwarding the existing provider body',async()=>{
+ const observed=[]
+ const x=fixture({authorizeRecovery:async entry=>{observed.push('recovery');assert.equal(entry.body.recoveryProof,'proof')},
+  open:async ({body:opening})=>{observed.push('open');assert.deepEqual(opening,body);return {close:async()=>{}}}})
+ x.client.emit('message',frame({body:{...body,recoveryProof:'proof'}}))
+ await x.relay.settled()
+ assert.deepEqual(observed,['recovery','open'])
+})
+test('fresh Clarity S00 requires an explicit choice and signs the account, login, coach and release',async()=>{
+ const input={runId:null,day:1,personaId:'mira',dialogueRelease:ACTIVE_CLARITY_DIALOGUE_RELEASE}
+ const context={actor:{id:owner,claims:{session_id:'login-1'}},key:Buffer.alloc(32,4),now:1000000,
+  readRun:()=>assert.fail(),readHandoff:()=>assert.fail()}
+ await assert.rejects(clarityRelayRecoveryProof(input,context),invalid)
+ const recovery=await clarityRelayRecoveryProof({...input,confirmed:true},context)
+ assert.equal(recovery.mode,'start')
+ assert.equal(recovery.protocolId,null)
+ const proof={...input,recoveryProof:recovery.recoveryProof}
+ await clarityRelayRecoveryProof(proof,{...context,verify:true})
+ await assert.rejects(clarityRelayRecoveryProof({...proof,personaId:'max'},{...context,verify:true}),invalid)
+ await assert.rejects(clarityRelayRecoveryProof({...proof,dialogueRelease:null},{...context,verify:true}),invalid)
+ for(const actor of [{id:id(101),claims:{session_id:'login-1'}},{id:owner,claims:{session_id:'login-2'}}])
+  await assert.rejects(clarityRelayRecoveryProof(proof,{...context,actor,verify:true}),invalid)
+})
+test('existing Clarity S00 keeps the pinned protocol and requires a current handoff receipt for a different coach',async()=>{
+ const runId=id(20),protocolId=id(21),connectionId=id(26)
+ const run=createClarityRun({id:runId,ordinal:1,access:'free',protocolIds:[protocolId,id(22),id(23)],createdAt:0})
+ const active=advanceClarityRun(run,{type:'begin',courseRunId:runId,expectedRevision:0,day:1,protocolId,
+  segmentId:id(25),connectionId,coachId:'mira',atMs:0,
+  consent:{kind:'explicit_client_session_consent',decision:'start',protocolId,connectionId,coachId:'mira',atMs:0,turnId:'t:1'}})
+ const input={runId,day:1,personaId:'mira',dialogueRelease:active.dialogueRelease,confirmed:true}
+ const context={actor:{id:owner,claims:{session_id:'login-1'}},key:Buffer.alloc(32,9),now:1000000,
+  readRun:async requested=>{assert.equal(requested,runId);return active},readHandoff:async()=>null}
+ const resumed=await clarityRelayRecoveryProof(input,context)
+ assert.equal(resumed.protocolId,protocolId)
+ assert.equal(resumed.mode,'continue')
+ const handoff={...input,personaId:'max'}
+ await assert.rejects(clarityRelayRecoveryProof(handoff,context),invalid)
+ let receipt='approved-original'
+ const approved={...context,readHandoff:async (id,coach)=>{assert.equal(id,protocolId);assert.equal(coach,'max');return receipt}}
+ const recovery=await clarityRelayRecoveryProof(handoff,approved)
+ await clarityRelayRecoveryProof({...handoff,recoveryProof:recovery.recoveryProof},{...approved,verify:true})
+ receipt='subsequent-decision'
+ await assert.rejects(clarityRelayRecoveryProof({...handoff,recoveryProof:recovery.recoveryProof},{...approved,verify:true}),invalid)
+})
 test('initial listener attaches synchronously; one accepted frame opens relay once without exposing token',async()=>{
  const x=fixture({open:async ({selection})=>{assert.equal(selection.protocolId,id(2));return {close:async()=>{}}}})
  x.client.emit('message',Buffer.from(frame()));await x.relay.settled()

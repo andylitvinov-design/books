@@ -1,4 +1,3 @@
-import {geolocation} from '@vercel/functions'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {clarityCourseEnabled,clarityReserve,clarityConfirm,clarityRelease} from '@/lib/app/clarity-course-access.js'
 import {reserveOrdinaryGeminiLiveWindow} from '@/lib/app/clarity-course-runs.js'
@@ -25,15 +24,19 @@ import { readDevelopmentGoals, saveDevelopmentGoals } from '@/lib/app/developmen
 import { readLearningJourney } from '@/lib/app/learning-journey-repository'
 import { listLabReports, saveLabReport, deleteLabReport } from '@/lib/app/lab-reports'
 import { readBusinessCoaching, saveBusinessCoaching } from '@/lib/app/business-coaching'
-import { readPersonalCoaching, savePersonalCoaching, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries } from '@/lib/app/personal-coaching'
+import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPreview, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
+import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import { exportOwnedAntiStressRuns } from '@/lib/app/anti-stress-runs'
-import {readMyCoachAcquaintance,startMyCoachAcquaintance,openMyCoachAcquaintanceVoice,turnMyCoachAcquaintance,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
+import {acquaintanceCountry} from '@/lib/app/my-coach-acquaintance-live'
+import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
 import {withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
+import {directCoachRecoveryScope,prepareDirectCoachRecovery,confirmDirectCoachRecovery,requireDirectCoachRecovery} from '@/lib/coaching/coach-session-recovery.mjs'
+import {readDirectCoachDraftDecision} from '@/lib/app/my-coach-protocol-drafts'
 import {geminiCoachTtsConfig} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {geminiFreeLiveConfig,geminiFreeLiveUnavailableReason,normalizeGeminiFreeLiveStart,issueGeminiFreeLiveToken,geminiFreeLiveCheckpoint} from '@/lib/coaching/gemini-live-free.mjs'
 import { readCoachingReportDraft } from '@/lib/app/coaching-report-v2'
@@ -278,20 +281,6 @@ async function disableVerifiedTelegramBusinessSync(config,actor){
    [actor.id])
   return result.rowCount
  })
-}
-
-// Vercel overwrites this geolocation metadata at ingress. Outside that
-// environment the public-audio region is unknown and the local protocol still works.
-function acquaintanceCountry(request) {
-  return process.env.VERCEL==='1'?geolocation(request).country:null
-}
-
-async function acquaintanceModelLimits(config, actor) {
-  return consumeRateBatch(config, [
-    {bucket:{op:'my-coach-acquaintance-gemini-live-actor-minute',actor:actor.id},limit:4,seconds:60},
-    {bucket:{op:'my-coach-acquaintance-gemini-live-actor-day',actor:actor.id},limit:12,seconds:86400},
-    {bucket:{op:'my-coach-acquaintance-gemini-live-global-day'},limit:90,seconds:86400},
-  ])
 }
 
 async function handle(request, { params }) {
@@ -1192,13 +1181,82 @@ async function handle(request, { params }) {
       try{return prepareCoachMethodTurn(body,coachMethodContext())}
       catch(error){throw methodError(error)}
     }
+    const directRecoveryContext=async scope=>({key:config.encryptionKey,actor,
+      decision:scope.draftId?await readDirectCoachDraftDecision(config,actor,scope):null})
+    const requireDirectRecovery=async (body,{methodHistory=false,methodSession=null}={})=>{
+      const scope=directCoachRecoveryScope(request.headers,body)
+      try{
+        if(methodHistory&&scope.mode==='continue'){
+          const recovered=await readDirectCoachDraftDecision(config,actor,scope,{includeMethodHistory:true})
+          requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),
+            {key:config.encryptionKey,actor,decision:recovered.decision})
+          return recovered
+        }
+        const binding=await directRecoveryContext(scope)
+        if(methodSession&&methodSession.recoveryDecision!==(scope.mode==='continue'?binding.decision:undefined))
+          throw Error('COACH_RECOVERY_REQUIRED')
+        return requireDirectCoachRecovery(scope,request.headers.get('x-hh-coach-recovery'),binding)
+      }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
+    }
     if(joined==='my-coach/session'){
       if(method==='DELETE')return withCoachMethodCookie(json({ended:true}),null)
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,512)
+      if(['prepare-recovery','confirm-recovery'].includes(body?.action)){
+        const preparing=body.action==='prepare-recovery'
+        onlyKeys(body,['action','sessionId','personaId','courseSessionId','courseScenarioVersion','draftId','protocolId','mode',
+          ...(preparing?[]:['confirmed','challenge'])])
+        await consumeRate(config,{op:preparing?'my-coach-direct-recovery-prepare':'my-coach-direct-recovery',actor:actor.id},24,3600)
+        try{
+          const binding=await directRecoveryContext(body)
+          if(body.courseSessionId&&!body.draftId){
+            // First-party, permission-filtered recap. Never add this result to provider messages.
+            const identity=await readMyCoachGreetingIdentity(config,actor,{includeContext:true}).catch(()=>null)
+            binding.preview=identity?.entryMemoryEnabled&&identity.entryContext?
+              {...identity.entryContext,hasPreviousProtocol:identity.hasPreviousProtocol===true}:
+              {kind:'unavailable',hasPreviousProtocol:false}
+          }
+          if(preparing)return json(prepareDirectCoachRecovery(body,binding))
+          const recoveryProof=confirmDirectCoachRecovery(body,body.challenge,{...binding,confirmed:body.confirmed===true})
+          return json({sessionId:body.sessionId,recoveryProof})
+        }catch{throw new AppError('COACH_RECOVERY_REQUIRED',409)}
+      }
+      if(body?.entryKind==='acquaintance'){
+        if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+        if(body.action==='prepare'||body.action==='prepare-text'){
+          onlyKeys(body,['entryKind','action','personaId','locale','reuseProfile','policyVersion'])
+          await consumeRate(config,{op:'my-coach-session-recovery',actor:actor.id},24,3600)
+          const {entryKind,...selection}=body
+          return json(await prepareMyCoachAcquaintance(config,actor,selection,process.env,acquaintanceCountry(request),{native:body.action==='prepare',text:body.action==='prepare-text'}))
+        }
+        if(body.action==='finish'||body.action==='finish-text'){
+          onlyKeys(body,['entryKind','action','encounterId','personaId','locale'])
+          const {encounterId,personaId,locale}=body
+          return json(await finishMyCoachAcquaintanceSession(config,actor,{encounterId,personaId,locale},{text:body.action==='finish-text'}))
+        }
+        if(body.action==='start-text'){
+          onlyKeys(body,['entryKind','action','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','recoveryProof','recoveryMode'])
+          const {entryKind,methodSessionId,...selection}=body
+          await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
+          const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId})
+          return json({...started,entryKind,serverTime:Date.now()})
+        }
+        onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName','recoveryProof','recoveryMode'])
+        const {entryKind,methodSessionId,...selection}=body
+        await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
+        const started=await startMyCoachAcquaintanceSession(config,actor,{...selection,action:'start',operationId:methodSessionId},
+          {country:acquaintanceCountry(request)})
+        return json({...started,started:true,entryKind,targetSeconds:COACH_ACQUAINTANCE_TARGET_SECONDS,serverTime:Date.now()})
+      }
       requireMethodOwner(body)
+      const {courseSessionId,courseScenarioVersion,...methodSelection}=body
+      if(typeof courseSessionId!=='string'||!courseSessionId)throw new AppError('COACH_RECOVERY_REQUIRED',409)
+      const continuing=request.headers.get('x-hh-coach-recovery-mode')==='continue'
+      const recovery=await requireDirectRecovery({personaId:methodSelection.personaId,courseSessionId,courseScenarioVersion},
+        {methodHistory:continuing})
+      const recoveredDraft=continuing?recovery:null
       let state
-      try{state=startCoachMethodSession(body,coachMethodContext())}
+      try{state=startCoachMethodSession(methodSelection,{...coachMethodContext(),recoveredDraft})}
       catch(error){throw methodError(error)}
       await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
       return withCoachMethodCookie(json({started:true,methodId:state.methodId,targetSeconds:1200,
@@ -1212,7 +1270,8 @@ async function handle(request, { params }) {
       if(clarityCourseDay(streamBody?.courseSessionId))throw new AppError('CLARITY_COURSE_AUDIO_ONLY',409)
       const prepared=prepareMethodTurn(streamBody)
       const stream=await myCoachGenerativeStreamTurn(prepared.body,
-        {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress})
+        {signal:request.signal,reserveModelCall:reserveCoachingFreeCall,config,actor,methodAuthority:prepared.progress,
+          requireRecovery:()=>requireDirectRecovery(streamBody,{methodSession:prepared.progress?.session})})
       const response=auth.apply(new NextResponse(stream,{status:200,headers:{
         ...PRIVATE_HEADERS,
         'Content-Type':'text/event-stream; charset=utf-8',
@@ -1229,15 +1288,7 @@ async function handle(request, { params }) {
       if (method !== 'POST') throw new AppError('NOT_FOUND',404)
       const liveBody=await readBody(request,2048)
       if(liveBody?.purpose==='acquaintance'){
-        if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
-        onlyKeys(liveBody,['purpose','encounterId','revision','operationId'])
-        const {encounterId,revision,operationId}=liveBody
-        // A private timed protocol uses the course player's server-owned transport.
-        // The account-bound operation opens the authorized PCM stream without a free browser bearer.
-        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
-        return json(await openMyCoachAcquaintanceVoice(config,actor,{action:'voice_open',encounterId,revision,operationId},{
-          country:acquaintanceCountry(request),signal:request.signal,reserveModelCall:()=>acquaintanceModelLimits(config,actor),
-        }))
+        throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       }
       const vendor=geminiFreeLiveConfig(process.env)
       if (!vendor) throw new AppError('MY_COACH_GEMINI_LIVE_DISABLED',503)
@@ -1245,6 +1296,7 @@ async function handle(request, { params }) {
       let selected
       try{selected=prepareCoachMethodRequest(liveBody,coachMethodContext())}
       catch(error){throw methodError(error)}
+      await requireDirectRecovery(liveBody,{methodSession:selected.session})
       let start
       try{start=normalizeGeminiFreeLiveStart(selected.body,{methodSession:selected.session})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
@@ -1303,6 +1355,7 @@ async function handle(request, { params }) {
       let selected
       try{selected=prepareCoachMethodRequest(checkpointBody,coachMethodContext())}
       catch(error){throw methodError(error)}
+      await requireDirectRecovery(checkpointBody,{methodSession:selected.session})
       let progress
       try{progress=geminiFreeLiveCheckpoint(selected.body,{methodSession:selected.session})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
@@ -1326,7 +1379,7 @@ async function handle(request, { params }) {
       if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
       if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request)))
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
-      const body=await readBody(request,860000)
+      const body=await readBody(request,16384)
       if(body?.action==='consent'){
         const consentInput={operationId:body.operationId,expectedRevision:body.expectedRevision,values:body.values}
         return json(await updateClientMemoryConsent(config,actor,consentInput))
@@ -1334,17 +1387,13 @@ async function handle(request, { params }) {
       if(body?.action==='delete')return json(await deleteMyCoachAcquaintance(config,actor,body))
       if(body?.action==='editProfile')return json(await editMyCoachAcquaintanceProfile(config,actor,body))
       if(body?.action==='review'||body?.action==='confirm')return json(await reviewMyCoachAcquaintance(config,actor,body))
-      if(process.env.HH_COACH_ACQUAINTANCE_ENABLED==='false')throw new AppError('MY_COACH_ACQUAINTANCE_UNAVAILABLE',503)
-      if(body?.action==='start'){
-        await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
-        return json(await startMyCoachAcquaintance(config,actor,body,process.env,acquaintanceCountry(request)))
+      if(body?.action==='text-turn'){
+        onlyKeys(body,['action','encounterId','operationId','revision','message','answerTo'])
+        await consumeRate(config,{op:'my-coach-acquaintance-text',actor:actor.id},40,3600)
+        const result=await turnMyCoachAcquaintance(config,actor,body,{text:true})
+        return json({...result,serverTime:Date.now()})
       }
-      if(body?.action==='turn'||body?.action==='voice_open'){
-        await consumeRate(config,{op:'my-coach-generative-turn',actor:actor.id},40,3600)
-        const reserveAcquaintanceGeminiLiveCall=()=>acquaintanceModelLimits(config,actor)
-        const respond=body.action==='voice_open'?openMyCoachAcquaintanceVoice:turnMyCoachAcquaintance
-        return json(await respond(config,actor,body,{country:acquaintanceCountry(request),signal:request.signal,reserveModelCall:reserveAcquaintanceGeminiLiveCall}))
-      }
+      if(['start','turn','voice_open'].includes(body?.action))throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)
     }
     if (joined === 'my-coach/turn') {
@@ -1364,7 +1413,7 @@ async function handle(request, { params }) {
       const prepared=prepareMethodTurn(body)
       const result=await myCoachGenerativeTurn(prepared.body,
         {signal:request.signal,reserveModelCall:geminiMode?reserveGeminiCall:reserveCoachingFreeCall,
-          config,actor,methodAuthority:prepared.progress})
+          config,actor,methodAuthority:prepared.progress,requireRecovery:()=>requireDirectRecovery(body,{methodSession:prepared.progress?.session})})
       const response=json(result)
       return prepared.progress?withCoachMethodCookie(response,prepared.progress.session):response
     }
@@ -1390,13 +1439,20 @@ async function handle(request, { params }) {
       if (method !== 'POST') throw new AppError('NOT_FOUND', 404)
       await consumeRate(config, {op:'coaching-brain-turn', actor:actor.id}, 40, 3600)
       return json(await personalCoachingBrainTurn(config,actor,
-        await readBody(request,16384),{signal:request.signal,reserveModelCall:reserveCoachingFreeCall}))
+        await readBody(request,16384),{signal:request.signal,reserveModelCall:reserveCoachingFreeCall,
+          recoveryProof:request.headers.get('x-hh-coach-recovery')}))
     }
     if (joined === 'personal-coaching') {
       if (request.headers.get('x-hh-account-id') !== actor.id) throw new AppError('ACCOUNT_CHANGED', 409)
-      if (method === 'GET') return json(await readPersonalCoaching(config, actor))
-      if (method === 'POST') return json(await savePersonalCoaching(config, actor, await readBody(request, 8192)))
-      throw new AppError('NOT_FOUND', 404)
+      let result
+      if (method === 'GET') result=await readPersonalCoaching(config,actor)
+      else if (method === 'POST'){
+        result=await savePersonalCoaching(config,actor,await readBody(request,8192),{requestRecovery:{
+          proof:request.headers.get('x-hh-coach-recovery'),
+          challenge:request.headers.get('x-hh-coach-recovery-challenge'),
+        }})
+      }else throw new AppError('NOT_FOUND',404)
+      return json({...result,recovery:personalCoachingRecoveryPreview(config,actor,result)})
     }
     if (joined === 'personal-coaching-report') {
       if (request.headers.get('x-hh-account-id') !== actor.id) throw new AppError('ACCOUNT_CHANGED', 409)

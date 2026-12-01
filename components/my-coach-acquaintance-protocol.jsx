@@ -2,6 +2,7 @@
 
 import {useId,useState} from 'react'
 import {acquaintanceScenario} from '@/lib/coaching/coach-acquaintance.mjs'
+import SessionProgressRail from './session-progress-rail'
 import styles from './my-coach-acquaintance.module.css'
 
 const words={
@@ -24,33 +25,28 @@ export default function AcquaintanceProtocol({protocol,locale,activeStage,review
  const [chosen,setChosen]=useState(null)
  const sectionId=useId()
  if(!protocol?.stages?.length)return null
- const scenario=acquaintanceScenario(locale),t=words[locale]
+ const scenario=acquaintanceScenario(locale,protocol.scenarioVersion),t=words[locale]
  const stages=protocol.stages.map(stage=>{
   const definition=scenario.stages.find(item=>item.id===stage.id)
   const answers=(protocol.answers||[]).filter(row=>row.stageId===stage.id)
-  const questions=scenario.questions.filter(q=>definition?.fields.includes(q.field)||stage.questionIds.includes(q.id)||answers.some(row=>row.questionId===q.id))
+  const questions=scenario.questions.filter(q=>stage.questionIds.includes(q.id)||answers.some(row=>row.questionId===q.id)||
+   (!q.topicId&&definition?.fields.includes(q.field)))
   const evidence=stage.id==='review'?(reviewed&&protocol.answers?.some(row=>row.status==='confirmed_by_client')?'confirmed':'empty'):stageEvidence(questions.filter(q=>stage.questionIds.includes(q.id)||answers.some(row=>row.questionId===q.id)),answers)
-  return {...stage,title:definition?.title||stage.id,answers,questions,evidence}
+  return {...stage,label:definition?.title||stage.id,answers,questions,evidence,status:evidence,
+   tone:evidence==='confirmed'?'green':['pending','partial'].includes(evidence)?'yellow':'gray',active:stage.id===activeStage}
  })
  const current=protocol.currentQuestion
  const question=['awaiting_answer','needs_clarification'].includes(current?.status)?scenario.questions.find(row=>row.id===current.questionId):null
  const shown=stages.find(stage=>stage.id===(chosen??activeStage))
- const symbol={empty:'○',pending:'◐',partial:'◐',confirmed:'✓',skipped:'–'}
  const evidenceLabel=key=>key==='partial'?t.pending:t[key]
  return <section className={styles.protocol} data-acquaintance-session-protocol>
   <h3>{title}</h3>
   {question&&!reviewed&&activeStage!=='review'&&<p><strong>{t.issued}</strong> · {question.question}</p>}
-  <div className={styles.stages}>
-   {stages.map((stage,index)=><button key={stage.id} type="button" className={styles.stage}
-    data-evidence={stage.evidence} aria-expanded={shown?.id===stage.id} aria-controls={sectionId}
-    aria-current={stage.id===activeStage?'step':undefined}
-    aria-label={[stage.title,evidenceLabel(stage.evidence),stage.id===activeStage?t.current:null].filter(Boolean).join(', ')}
-    onClick={()=>setChosen(shown?.id===stage.id?'':stage.id)}>
-    <span aria-hidden="true">{index+1} {symbol[stage.evidence]}</span><span>{stage.title}</span>
-   </button>)}
-  </div>
+  <SessionProgressRail className={styles.stages} buttonClassName={styles.stage} stages={stages}
+   locale={locale} label={title||scenario.title} selectedId={shown?.id} controls={sectionId}
+   onSelect={id=>setChosen(shown?.id===id?'':id)}/>
   <div id={sectionId} hidden={!shown} className={styles.detail}>
-   {shown&&<><strong>{shown.title}</strong>
+   {shown&&<><strong>{shown.label}</strong>
     {shown.id==='review'?<p>{t.review} · {evidenceLabel(shown.evidence)}</p>:!shown.questions.length?<p>{t.empty}</p>:
      <dl>{shown.questions.map(question=><div key={question.id}>
       <dt>{question.question}</dt>

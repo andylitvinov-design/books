@@ -134,7 +134,7 @@ test('backend keeps saved reflections and approved plans owner encrypted and opt
     assert.ok(src.includes(literal),literal)
   assert.match(src,/onlyKeys\(input,\['action','revision','questionId','followupKey','note','turnId'\]\)/)
   assert.match(api,/await auth\.verified\(\)/)
-  assert.match(api,/savePersonalCoaching\(config, actor, await readBody\(request, 8192\)\)/)
+  assert.match(api,/savePersonalCoaching\(config,\s*actor,\s*await readBody\(request,\s*8192\),\{requestRecovery:/)
   assert.doesNotMatch(src,/process\.env\.GEMINI|\bfetch\(/)
 })
 

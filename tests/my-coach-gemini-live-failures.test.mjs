@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {clarityCourseDay} from '../lib/coaching/clarity-course.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '../lib/coaching/coach-greeting-swipe.mjs'
 import {PUBLIC_COACH_RAIL_IDS} from '../lib/coaching/persona-registry.mjs'
 import {
@@ -191,6 +192,7 @@ test('user-visible token failure stays in the existing voice request and a 429 r
       'GEMINI_LIVE_PROVIDER_OUTAGE'],
   ]){
     const token=runInNewContext(fn+'\ngetToken',{
+      clarityCourseDay,
       fetch:async(url,options)=>{
         assert.equal(url,'/api/app/my-coach/live-token')
         assert.equal(options.method,'POST')
@@ -243,7 +245,9 @@ test('a stalled method registration releases its shared promise for an explicit 
   let expire,requests=0
   const methodSession={accountId:'account',methodId:'grow',methodSessionId:'session'}
   const register=runInNewContext(body+'\nensureCoachMethodSession',{
-    AbortController,methodSession,methodHandshake:{current:null},personaId:'merlin',
+    AbortController,methodSession,methodHandshake:{current:null},directRecoveryOrigin:{current:null},personaId:'merlin',
+    selectedCourseId:'introductory',conversationalScenarioVersion:null,
+    directRecovery:{current:{headers:async()=>({'X-HH-Coach-Recovery':'confirmed'})}},
     setTimeout(callback){expire=callback;return 1},clearTimeout(){},
     fetch(_url,{signal}){
       if(++requests>1)return Promise.resolve({ok:true,json:async()=>({...methodSession,started:true})})
@@ -251,6 +255,7 @@ test('a stalled method registration releases its shared promise for an explicit 
     },
   })
   const first=register(),duplicate=register()
+  await new Promise(resolve=>setImmediate(resolve))
   assert.equal(requests,1)
   expire()
   assert.deepEqual(await Promise.all([first,duplicate]),[false,false])
@@ -498,7 +503,7 @@ test('greeting navigation cancels old audio before switching and never starts Li
  assert.ok(gate.includes('onTouchCancel')&&gate.includes('onTouchEnd')&&gate.includes('onClickCapture'))
  assert.ok(load('components/my-coach-greeting-gate.module.css').includes('touch-action:pan-y pinch-zoom'))
  const discovery=load('components/public-coaching-discovery.jsx')
- assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||'general')+':'+(personaSelection?.courseRunId||'unbound')}"))
+ assert.ok(discovery.includes("MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||'unbound')}"))
  assert.ok(discovery.includes('clarityDay={personaSelection?.clarityDay}'))
 })
 
@@ -513,7 +518,7 @@ test('approved cinematic greeting retains course and controls before, during and
  assert.match(gate,/if\(mainEntry.kind==='new'\)\{chooseSession\(mainTopic,undefined,mainEntry\);return\}/)
  assert.match(gate,/onStart:\(\)=>\{if\(audioRun.current===generation\)\{setGreetingStarted\(true\)/)
  assert.match(gate,/setGreetingStarted\(false\);setPhase\('preview'\)/)
- assert.match(gate,/player.current=null\s+onStart\?\.\(id,options\)/)
+ assert.match(gate,/player.current=null\s+if\(onStart\?\.\(id,options\)===false\)\{\s+chosen.current=false/)
  assert.match(slot,/href=\{'\/'\+lang\+'\/app\/daybook\?program=clarity&courseRunId='/)
  assert.match(gate,/onEnd:\(\)=>\{if\(audioRun.current===generation\).*setPhase\('complete'\)/)
  assert.match(gate,/function fail\(\).*setPhase\('preview'\)/)
@@ -575,4 +580,24 @@ test('disabled Clarity entry cannot consume quota and retired grants stay off wi
  assert.equal(clarityCourseEnabled(),true)
  await assert.rejects(()=>clarityReserve({}, {}, 'clarity_day_1'),/CLARITY_COURSE_UNAVAILABLE/)
  assert.equal(writes,0)
+})
+
+test('continued method registration waits for the same S00 authorization used by dialogue',async()=>{
+  const source=load('components/my-coach-live-dialogue.jsx')
+  const implementation=source.slice(source.indexOf('  async function ensureCoachMethodSession()'),source.indexOf('  async function rateCoachAnswer('))
+  const methodSession={accountId:'account',methodId:'tgrow',methodSessionId:'method'}
+  let suppliedScope,request
+  const register=runInNewContext(implementation+'\nensureCoachMethodSession',{
+    AbortController,methodSession,methodHandshake:{current:null},personaId:'max',setTimeout,clearTimeout,
+    selectedCourseId:'introductory',conversationalScenarioVersion:'scenario',
+    directRecoveryOrigin:{current:{draftId:'draft',mode:'continue'}},
+    directRecovery:{current:{async headers(scope){suppliedScope=scope;return {'X-HH-Coach-Recovery':'proof'}}}},
+    async fetch(_url,options){request=options;return {ok:true,json:async()=>({...methodSession,started:true})}},
+  })
+  assert.equal(await register(),true)
+  assert.equal(suppliedScope.draftId,'draft')
+  assert.equal(suppliedScope.mode,'continue')
+  assert.equal(suppliedScope.courseSessionId,'introductory')
+  assert.equal(JSON.parse(request.body).courseScenarioVersion,'scenario')
+  assert.equal(request.headers['X-HH-Coach-Recovery'],'proof')
 })

@@ -25,7 +25,7 @@ export default function AntiStressMemoryPanel({accountId,exclude=null,locale='en
    if(exclude)q.set('exclude',exclude)
    const value=await appFetch('anti-stress/session?'+q,undefined,'GET',{accountId,signal:c.signal})
    if(c.signal.aborted||scope.current!==key)return
-   setState({key,data:crossModeMemoryDisplay(value,exclude),shareOptions:Array.isArray(value.shareOptions)?value.shareOptions.filter(x=>['coaching','therapy'].includes(x.mode)&&typeof x.value==='string'&&x.value.length<=300&&/^[a-f0-9]{64}$/.test(x.fingerprint||'')).slice(0,10):[]})
+   setState({key,data:crossModeMemoryDisplay(value,exclude),shareOptions:Array.isArray(value.shareOptions)?value.shareOptions.filter(x=>x.mode==='coaching'&&typeof x.value==='string'&&x.value.length<=300&&/^[a-f0-9]{64}$/.test(x.fingerprint||'')).slice(0,10):[]})
   }catch{if(!c.signal.aborted&&scope.current===key)setState({key,error:true})}
   finally{if(pending.current===c)pending.current=null}
  }

@@ -1,3 +1,4 @@
+import './clarity-scenario-releases.test.mjs'
 import './coach-acquaintance.test.mjs'
 import './coach-acquaintance-reaction.test.mjs'
 import './coach-acquaintance-live-wiring.test.mjs'
@@ -15,6 +16,7 @@ import {geminiLiveThematicCheckpointGuidance} from '../lib/coaching/gemini-live-
 import {normalizeMyCoachDraft} from '../lib/personal-coaching/protocol-draft.mjs'
 import {COACH_COURSE_SESSIONS,COACH_PROGRAM_SESSIONS,coachCourseLiveInstruction} from '../lib/coaching/coach-course-journey.mjs'
 import test from 'node:test'
+import './coach-session-contract.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {coachProtocolControlUtterance,COACH_PROTOCOL_VERIFICATION_INSTRUCTION} from '../lib/coaching/coach-protocol-relevance.mjs'
@@ -271,7 +273,7 @@ test('Summary preserves pending last utterance, lets user exit and sends method 
   assert.match(ui,/unanswered:true/)
   assert.match(ui,/if\(protocolOpen\|\|ratingOpen\)return/)
   assert.match(ui,/turn\.unanswered===true/)
-  assert.match(ui,/methodId:visibleMethodId/)
+  assert.match(ui,/methodId:locked\?\.methodId\|\|restoredMethod\.current\|\|visibleMethodId/)
 })
 
 test('live coach logo returns to localized Holistic House home; Back keeps coach selector',()=>{
@@ -1015,6 +1017,7 @@ test('consented legacy draft reconstructs only exact confirmed fields after the 
   assert.equal(deriveCoachDraftReview({...protocol,turns:turns.map((t,i)=>i===turns.length-2?{...t,interrupted:true}:t)},course),null)
   assert.equal(deriveCoachDraftReview({...protocol,opening:{...protocol.opening,name:'Different name'}},course),null)
   assert.equal(deriveCoachDraftReview(protocol,'goal_plan'),null)
+  assert.equal(deriveCoachDraftReview({...protocol,dialogueRelease:'clarity-20261129-contact'},course),null)
  }
 })
 
@@ -1090,7 +1093,7 @@ test('final archive retry reuses the acknowledged revision after a lost response
 test('course protocol panel renders the actual grouped checkpoints, not a competing generic GROW summary',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const card=readFileSync(new URL('../components/my-coach-session-state-card.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes("courseProtocol={coreMode==='course'}"))
+ assert.ok(ui.includes("courseProtocol:coreMode==='course'"))
  assert.ok(ui.includes('groups={stagePosition.rows.filter(row=>row.coreChildren.length>0)'))
  assert.ok(card.includes('{!courseProtocol&&<section className={styles.informationSection}'))
  assert.ok(card.includes('{courseProtocol?<details><summary>{captureT.title}'))
@@ -1203,3 +1206,53 @@ for(const {id:personaId} of recoveryPersonas)for(const locale of recoveryLocales
   assert.equal(qaRecoveryDuration(before,mutate(x=>{delete x.durationSeconds})),false)
  })
 }
+
+test('one thematic answer queues distinct volunteered topics and each still needs its own confirmation',()=>{
+ const locale='en',personaId='mira',course='life_direction',version=thematicScenarioVersion(course)
+ const openingTurns=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
+ const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({turns:openingTurns,locale,personaId}))
+ const schema=coachCourseProtocolSchema(course,locale,{scenarioVersion:version})
+ const byId=id=>schema.checkpoints.find(row=>row.id===id)
+ const wishes='I hope to find a calmer job',direction='I want to explore a move into teaching'
+ const compound='I work long days; '+byId('wishes').label+': '+wishes+'; '+byId('direction').label+': '+direction
+ let value={courseSessionId:course,revision:1,protocol:{...sample(),personaId,locale,courseSessionId:course,
+  courseScenarioVersion:version,turnLayout:'chronological',opening,
+  turns:openingTurns.map(content=>({role:'user',content}))}}
+ const step=(action,extra={})=>{
+  const input={action,id:value.protocol.id,revision:value.revision,consent:true,
+    requestId:'00000000-0000-4000-8000-'+String(value.revision).padStart(12,'0'),...extra}
+  const result=coachCourseGateTransition(value,input,'2026-11-26T18:12:00.000Z')
+  value={...value,...result,revision:value.revision+1}
+  return coachCourseGateView(value)
+ }
+ let view=step('course-gate-start')
+ const answer=content=>step('course-gate-answer',{promptId:view.prompt.id,content})
+ view=answer(compound)
+ assert.equal(view.acceptedCount,0)
+ view=answer('yes')
+ assert.equal(view.prompt.fieldId,'wishes')
+ assert.equal(view.volunteeredAnswer.quote,wishes)
+ assert.equal(value.protocol.turns[view.volunteeredAnswer.sourceTurnIndex].content,compound)
+ assert.equal(view.acceptedCount,1)
+ view=answer(wishes)
+ assert.equal(view.prompt.kind,'confirm')
+ assert.equal(view.acceptedCount,1)
+ view=answer('yes')
+ assert.equal(view.acceptedCount,2)
+ assert.equal(view.prompt.fieldId,'direction')
+ assert.equal(view.volunteeredAnswer.quote,direction)
+})
+
+test('volunteered topic parsing keeps literal multilingual clauses and discards conflicts',async()=>{
+ const {checkpointVolunteeredAnswers}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ for(const [locale,id,quote] of [['ru','direction','Хочу перейти в преподавание'],['es','direction','Quiero explorar un empleo en docencia']]){
+  const fields=coachCourseProtocolSchema('life_direction',locale).checkpoints
+  const label=fields.find(row=>row.id===id).label
+  assert.deepEqual(checkpointVolunteeredAnswers(fields,label+': '+quote),[{fieldId:id,quote}])
+  assert.deepEqual(checkpointVolunteeredAnswers(fields,label+': '+quote+'; '+label+': Different direction'),[])
+ }
+ const business=coachCourseProtocolSchema('business_strategy','en').checkpoints
+ assert.deepEqual(checkpointVolunteeredAnswers(business,'We have two clients. Strategic options: Add a service. Goal and success criteria: Reach four clients.'),[
+  {fieldId:'strategic_options',quote:'Add a service.'},{fieldId:'goal_success',quote:'Reach four clients.'},
+ ])
+})

@@ -1875,12 +1875,8 @@
    transcript, actions and bottom nav are siblings. Hide EVERY direct session
    sibling except the header and the stand-alone greeting, not just the hero.
    Keep the components mounted (for iOS synchronous AudioContext on Start). */
-.root[data-coach-greeting-stage="introduction"] > :not(.sessionTopbar):not([data-my-coach-greeting-gate]):not([data-my-coach-acquaintance]){
+.root[data-coach-greeting-stage="introduction"] > :not(.sessionTopbar):not([data-my-coach-greeting-gate]){
   display:none!important;
-}
-.root[data-coach-greeting-stage="introduction"] > [data-my-coach-acquaintance]{
-  display:grid!important;flex:1 1 auto;min-height:0;min-width:0;width:min(100%,680px);
-  box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;align-content:start;
 }
 .root[data-coach-greeting-stage="introduction"] > [data-my-coach-greeting-gate]{
   display:block!important;flex:1 1 auto;min-height:0;position:relative;z-index:1;
@@ -2194,6 +2190,7 @@
 
 /* One solid color per stage; active outline never changes evidence color. */
 .sessionProgressSummary .sessionProgressSegments span[data-group-progress]{background:#e7e3dc}
+.sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-stage-tone="blue-gray"]{background:#8596a7}
 .sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-stage-tone=yellow]{background:#dcb877}
 .sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-stage-tone=green]{background:#32846b}
 .sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-current=true]{outline:1px solid #8b8b83;outline-offset:2px}

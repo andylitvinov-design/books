@@ -19,3 +19,5 @@
 .detail dd {margin:3px 0 0 8px}
 .progress {display:grid;gap:4px}
 .progress progress {width:100%;accent-color:var(--hh-light-primary,#067a67)}
+
+.stage[data-stage-tone="blue-gray"]{background:#d7dfe6;color:#304352;border-color:#8799a7}

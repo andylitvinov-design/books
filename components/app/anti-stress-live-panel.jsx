@@ -6,7 +6,7 @@ import {coachReturningSalutation} from '@/lib/coaching/coach-private-recall.mjs'
 import MyCoachGeminiLive from '../my-coach-gemini-live'
 import {projectAntiStressPanelClock} from '@/lib/coaching/anti-stress-relay-client.mjs'
 import {PUBLIC_COACH_PERSONAS,localCoachText} from '@/lib/coaching/persona-registry.mjs'
-import {ANTI_STRESS_COURSE,MY_GROUND_TEMPLATE_VERSION} from '@/lib/coaching/anti-stress-course.mjs'
+import {ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import {antiStressProgressProjection} from '@/lib/coaching/anti-stress-progress.mjs'
 import AntiStressProgress from './anti-stress-progress'
 const copy={
@@ -14,7 +14,7 @@ const copy={
  ru:{title:'Терапия · Живая сессия',coach:'Выберите коуча',notice:'Play передаёт голос через приватное соединение Google Gemini Live для этой сессии. Поддержка саморегуляции с ИИ, не медицинская помощь. Для каждой практики нужно отдельное согласие.',stop:'Завершить голосовое соединение',refresh:'Обновить сохранённую сессию',unverified:'Остановка не подтверждена. Обновите сохранённую сессию перед продолжением.',done:'Время сессии завершено. Проверьте результаты.',captions:'Текущий разговор (только на этом экране)',time:'Подтверждённое активное время'},
  es:{title:'Terapia · Sesión en directo',coach:'Elegir coach',notice:'Play envía tu voz por una conexión privada de Google Gemini Live para esta sesión. Apoyo de autorregulación con IA, no atención clínica. Cada práctica requiere permiso separado.',stop:'Cerrar conexión de voz',refresh:'Actualizar sesión guardada',unverified:'Cierre sin verificar. Actualiza la sesión guardada antes de continuar.',done:'Tiempo de sesión completado. Revisa los resultados.',captions:'Conversación actual (solo en esta pantalla)',time:'Tiempo activo verificado'}
 }
-const firstDay=Object.freeze({day:1,sessionId:ANTI_STRESS_COURSE.sessions[0].id,protocolId:null,scenarioVersion:MY_GROUND_TEMPLATE_VERSION,status:'not_started',elapsedMs:0})
+const firstDay=Object.freeze({day:1,sessionId:ANTI_STRESS_COURSE.sessions[0].id,protocolId:null,status:'not_started',elapsedMs:0})
 export default function AntiStressLivePanel({accountId,locale='en',run,day=firstDay,onRefresh}){
  const lang=copy[locale]?locale:'en',t=copy[lang],speech=useRef(null),clockRef=useRef(null)
  const noticeId=useId()
@@ -48,6 +48,20 @@ export default function AntiStressLivePanel({accountId,locale='en',run,day=first
  const minimumReview=useRef({scope:protocolScope,revision:0})
  if(minimumReview.current.scope!==protocolScope)minimumReview.current={scope:protocolScope,revision:0}
  const clockStatus=clock?.status||day.status
+ const [preview,setPreview]=useState(null)
+ useEffect(()=>{
+  if(runId)return
+  const controller=new AbortController()
+  appFetch('anti-stress/session?view=template',undefined,'GET',{accountId,signal:controller.signal}).then(({template})=>{
+   if(controller.signal.aborted)return
+   if(template?.sessionId!==day.sessionId||!template.templateVersion||
+      !antiStressProgressProjection({selection:{runId:null,protocolId:null,sessionId:day.sessionId,template},locale:lang}))throw Error('TEMPLATE_BINDING')
+   setPreview({scope:protocolScope,template})
+  }).catch(()=>{if(!controller.signal.aborted)setPreview({scope:protocolScope,error:true})})
+  return ()=>controller.abort()
+ },[accountId,runId,day.sessionId,lang,protocolScope,protocolRefresh])
+ const savedProtocol=protocolRead?.scope===protocolScope?protocolRead.data:null
+ const template=runId?savedProtocol?.protocol?.template:preview?.scope===protocolScope?preview.template:null
  useEffect(()=>{
   if(!runId||!protocolId)return
   const c=new AbortController(),selection={runId,protocolId,sessionId:day.sessionId,scenarioVersion:day.scenarioVersion}
@@ -61,9 +75,9 @@ export default function AntiStressLivePanel({accountId,locale='en',run,day=first
   return()=>c.abort()
  },[accountId,runId,protocolId,day.sessionId,lang,protocolScope,day.scenarioVersion,clockStatus,protocolRefresh])
  const completed=clock?.status==='time_limit'||day.status==='time_limit'
- const canStart=Boolean(identity.status==='ready'&&voiceName&&!fault&&!completed&&!stopping&&
+ const canStart=Boolean(template&&!protocolRead?.stale&&identity.status==='ready'&&voiceName&&!fault&&!completed&&!stopping&&
   (run?run.access==='free'&&run.currentDay===day.day&&['not_started','paused'].includes(day.status):!clock))
- const selection={accountId,runId:run?.id??null,protocolId:day.protocolId,sessionId:day.sessionId,scenarioVersion:day.scenarioVersion,personaId:coach,minimumElapsedMs:run?elapsed:0,storageConsent}
+ const selection={accountId,...(template?{expectedTemplateVersion:template.templateVersion,scenarioVersion:template.schemaVersion}:{}),runId:run?.id??null,protocolId:day.protocolId,sessionId:day.sessionId,personaId:coach,minimumElapsedMs:run?elapsed:0,storageConsent}
  function onClosed(receipt){
   if(!receipt.terminalVerified&&receipt.status!=='not_started'){setFault(true);return}
   if(!run&&receipt.terminalVerified&&receipt.binding?.runId===clockRef.current?.runId&&receipt.binding?.protocolId===clockRef.current?.protocolId)onRefresh()
@@ -98,7 +112,8 @@ export default function AntiStressLivePanel({accountId,locale='en',run,day=first
   {identity.status==='unavailable'&&<p role="alert">{({ru:'Не удалось проверить профиль. Обновите сохранённую сессию.',en:'Could not verify your profile. Refresh the saved session.',es:'No se pudo verificar tu perfil. Actualiza la sesión guardada.'})[lang]}</p>}
   <label><input type="checkbox" checked={storageConsent} disabled={stopping||!['idle','paused'].includes(phase)} onChange={e=>setStorageConsent(e.target.checked)}/>{({ru:'Сохранить распознанные завершённые реплики этой части разговора в моём приватном Daybook. При продолжении передать коучу только статусы ранее проверенных полей этой сессии. Незавершённые реплики могут не сохраниться.',en:'Save recognized completed turns from this connection in my private Daybook. On resume, share only the status of previously reviewed fields in this session with the coach. Incomplete turns may not be saved.',es:'Guardar los turnos completos reconocidos de esta conexión en mi Daybook privado. Al reanudar, compartir con el coach solo el estado de los campos revisados de esta sesión. Los turnos incompletos podrían no guardarse.'})[lang]}</label>
   <label>{t.coach} <select value={coach} disabled={stopping||completed||fault||(!run&&!!clock)} onChange={e=>void changeCoach(e.target.value)}>{PUBLIC_COACH_PERSONAS.map(p=><option key={p.id} value={p.id}>{localCoachText(p.name,lang)}</option>)}</select></label>
-  <AntiStressProgress selection={{...selection,runId,protocolId}} locale={lang} elapsedMs={elapsed} data={protocolRead?.scope===protocolScope?protocolRead.data:null} stale={protocolRead?.scope===protocolScope&&protocolRead.stale}/><span>{Math.floor(elapsed/60000)}:{String(Math.floor(elapsed/1000)%60).padStart(2,'0')} / 15:00</span>
+  {(preview?.scope===protocolScope&&preview.error||protocolRead?.scope===protocolScope&&protocolRead.stale)&&<p role="alert">{({en:'Could not verify the session template.',ru:'Не удалось проверить шаблон сессии.',es:'No se pudo verificar la plantilla de sesión.'})[lang]} <button type="button" onClick={()=>setProtocolRefresh(n=>n+1)}>{t.refresh}</button></p>}
+  {template?<AntiStressProgress selection={{...selection,runId,protocolId,template}} locale={lang} elapsedMs={elapsed} data={protocolRead?.scope===protocolScope?protocolRead.data:null} stale={protocolRead?.scope===protocolScope&&protocolRead.stale}/>:<p role="status">{({en:'Loading session checkpoints…',ru:'Загрузка пунктов сессии…',es:'Cargando los puntos de la sesión…'})[lang]}</p>}<span>{Math.floor(elapsed/60000)}:{String(Math.floor(elapsed/1000)%60).padStart(2,'0')} / 15:00</span>
   {completed?<p role="status">{t.done}</p>:<MyCoachGeminiLive ref={speech} locale={lang} personaId={coach} courseSessionId={day.sessionId} playNoticeId={noticeId} voiceName={voiceName||''} privateGreetingText={privateSalutation} therapyRelaySelection={selection} onTherapyRelayClock={onClock} onTherapyRelayClosed={onClosed}
     enabled={canStart||(!run&&!fault&&Boolean(clock))} canStart={canStart} elapsedSeconds={Math.floor(elapsed/1000)}
     onVoiceStateChange={v=>setPhase(v.phase)} onInputInterim={setInput} onOutputInterim={setOutput}
