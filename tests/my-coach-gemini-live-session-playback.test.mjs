@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {setImmediate as settleResume,setTimeout as nextTimer} from 'node:timers/promises'
 import {runInNewContext} from 'node:vm'
 import {coachCapturedClientTurns,coachEvidenceMarks,openingCapturedAnswers} from '../lib/coaching/coach-session-stage-view.mjs'
+import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
 import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 import * as duplex from '../lib/personal-coaching/coach-ios-live-duplex.mjs'
@@ -15,7 +16,7 @@ import {
   GeminiLivePcmResampler,geminiLiveAudioRms,geminiLivePcmMessage,base64ToPcmFloats,
   geminiLiveSetupMessage,geminiLiveSetupForToken,geminiLiveSocketUrl,
   geminiLiveContextMessage,geminiLiveTextMessage,geminiLiveStartMessage,geminiLiveContinueMessage,
-  readGeminiLiveServerMessage,appendGeminiLiveTranscript,
+  readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,
 } from '../lib/coaching/gemini-live-transport.mjs'
 
 const component=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
@@ -119,7 +120,7 @@ function session(sampleRate=48000,environment={}){
   }}
   const methods=runInNewContext(limits+'\n'+helpers+'\n'+playerFactory+
     '\n({handleAudio,capture,sendText,preserveUnconfirmedInput,flushPendingAudio,discardAudioTurn,interrupt,makePlayer,handleAudioContextState,watch:()=>watchLiveAudioSession(runtime.current)})',{
-    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,...privateRecall,
+    GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,suspectSpokenLanguage,...privateRecall,
     geminiLiveAudioRms,geminiLivePcmMessage,geminiLiveTextMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
     propsRef,runtime,
@@ -127,7 +128,7 @@ function session(sampleRate=48000,environment={}){
     notify:notice=>events.notices.push(notice),
     setNotice:notice=>events.notices.push(notice),
     setAudioNeedsGesture:value=>events.gestures.push(value),
-    t:{failure:'unavailable',audioRoute:'paused',audioUnavailable:'device unavailable',playbackInterrupted:'reply interrupted',reconnecting:'reconnecting',
+    t:{clarifySpeech:'repeat phrase',failure:'unavailable',audioRoute:'paused',audioUnavailable:'device unavailable',playbackInterrupted:'reply interrupted',reconnecting:'reconnecting',
       resumedEarlier:'resumed from previous checkpoint',noReplyAudio:'missing audio'},
     checkpoint:()=>{},flushSideband:()=>{},
     stop:()=>{stops++;r.ended=true;track.stop();socket.close();r.player?.stop()},
@@ -138,11 +139,11 @@ function session(sampleRate=48000,environment={}){
     ...duplex,...environment,
   },{timeout:1000})
   methods.makePlayer(r,clock.context)
-  function receive({audio=[],output,input,inputFinished,interim,turnComplete=false,interrupted=false}={}){
+  function receive({audio=[],output,input,inputFinished,inputLanguage,inputStart,inputEnd,interim,turnComplete=false,interrupted=false}={}){
     methods.handleAudio(r,JSON.stringify({serverContent:{
       modelTurn:{parts:audio.map(data=>({inlineData:{mimeType:'audio/pcm;rate=24000',data}}))},
       ...(output?{outputTranscription:{text:output}}:{}),
-      ...(input?{inputTranscription:{text:input,finished:inputFinished}}:{}),
+      ...(input?{inputTranscription:{text:input,finished:inputFinished,languageCode:inputLanguage,startOffset:inputStart,endOffset:inputEnd}}:{}),
       ...(interim?{interimInputTranscription:{text:interim}}:{}),turnComplete,interrupted,
     }}))
   }
@@ -280,8 +281,47 @@ test('actual mic speech authorizes only one committed caption, even if the clien
   assert.deepEqual(checkpoints,['No rush.'])
   assert.deepEqual(h.r.history.map(turn=>turn.role),['assistant','user','assistant'])
   const captured=openingCapturedAnswers(h.r.history,turns=>coachOpeningProgress({turns,locale:'en'}))
-  assert.equal(captured.invitation,'No rush.')
-  assert.deepEqual(coachEvidenceMarks({quote:captured.invitation,status:'pending'}),{recorded:true,verified:false})
+  assert.equal(captured.invitation,undefined)
+  assert.deepEqual(coachEvidenceMarks({quote:captured.invitation,status:'pending'}),{recorded:false,verified:false})
+})
+
+test('a suspect caption cannot reach the Director or invitation, and the next genuine mic turn remains available',()=>{
+  for(const [locale,foreign,providerLanguage,valid] of [
+    ['ru','Eu não estou pronto.',undefined,'Да, я готов.'],
+    ['en','Aún no estoy listo.','es-ES','Yes, I am ready.'],
+    ['es','Eu não estou pronto.','pt-BR','Sí, quiero empezar.'],
+  ]){
+    const checkpoints=[]
+    const h=session(48000,{checkpoint:(_r,text)=>checkpoints.push(text)})
+    h.r.locale=locale
+    humanTurn(h)
+    h.receive({input:foreign,inputLanguage:providerLanguage,inputFinished:true,turnComplete:true})
+    h.receive({input:foreign,inputLanguage:providerLanguage,turnComplete:true})
+    assert.deepEqual(h.events.input,[])
+    assert.deepEqual(checkpoints,[])
+    assert.deepEqual(h.events.drafts,[])
+    assert.deepEqual(h.events.notices.slice(-1),['repeat phrase'])
+    assert.deepEqual(h.r.openingHistory,[])
+    humanTurn(h)
+    h.receive({input:valid,inputFinished:true,turnComplete:true})
+    assert.deepEqual(checkpoints,[valid])
+    assert.deepEqual(h.r.openingHistory,[valid])
+  }
+})
+
+test('reordered and repeated timed captions keep their microphone turn and preserve repeated words',()=>{
+  const h=session()
+  h.r.locale='ru'
+  humanTurn(h)
+  for(const [input,start,end] of [['очень',1,2],['Я',0,1],['очень',2,3],['очень',1,2],['устал.',3,4]]){
+    h.receive({input,inputStart:start+'s',inputEnd:end+'s',inputFinished:true})
+  }
+  h.receive({turnComplete:true})
+  assert.deepEqual(h.events.input,['Я очень очень устал.'])
+  humanTurn(h)
+  h.receive({input:'Устаревший ответ.',inputStart:'1s',inputEnd:'2s'})
+  h.receive({input:'Моя цель — Project Atlas.',inputStart:'6s',inputEnd:'8s',inputLanguage:'en-US',turnComplete:true})
+  assert.deepEqual(h.events.input,['Я очень очень устал.','Моя цель — Project Atlas.'])
 })
 
 test('speech classified as a barge-in during playback needs review only if it matches the coach',()=>{

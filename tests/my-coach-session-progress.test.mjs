@@ -55,7 +55,7 @@ test('Six-step opening progress is visible before the existing methodology check
  const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
  const server=readFileSync(new URL('../lib/app/coaching-brain.js',import.meta.url),'utf8')
  assert.match(ui,/data-coach-stage-index=\{acquaintanceProgress\?acquaintanceStageIndex:visibleProgressStep\}/)
- assert.match(ui,/data-coach-stage-source=\{acquaintanceProgress\?'acquaintance-protocol':progressMode==='opening'\?/)
+ assert.match(ui,/data-coach-stage-source=\{acquaintanceProgress\?'acquaintance-protocol':selectedCourseProtocol\?\(courseGate\?'saved-course-gate':'course-review-provisional'\):progressMode==='opening'\?/)
  assert.match(ui,/aria-valuenow=\{acquaintanceProgress\?acquaintanceStageIndex:visibleProgressStep\}/)
  assert.match(ui,/sessionProgress:result\.sessionProgress/)
  assert.ok(ui.indexOf('data-coach-stage-index')>ui.indexOf('data-coach-inline-voice'))

@@ -81,7 +81,7 @@ test('approved profile has separate large cards, localized 100 XP price and a cl
   assert.match(css,/@media\(max-width:355px\)/)
 })
 
-test('public coach profile is inline before Play; only real session shows stage lamps',()=>{
+test('public coach profile precedes progress; selected courses show authored stages before voice',()=>{
   const live=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const compact=readFileSync(new URL('../components/my-coach-compact-profile.jsx',import.meta.url),'utf8')
   const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
@@ -89,8 +89,8 @@ test('public coach profile is inline before Play; only real session shows stage 
   assert.match(live,/const sessionHasStarted=sessionClockStarted\|\|voiceState\.phase!=='idle'\|\|turns\.length>0/)
   assert.match(live,/data-coach-prestart-profile=\{sessionHasStarted\?'false':'true'\}/)
   const inline=live.indexOf('{!acquaintanceEntry&&!sessionHasStarted&&<MyCoachInlineProfile')
-  const lamps=live.indexOf('{(acquaintanceProgress||(sessionHasStarted&&!courseUnavailable))&&<details className={styles.sessionProgress}')
-  assert.ok(inline>0&&lamps>inline,'inline profile before director-confirmed progress')
+  const lamps=live.indexOf('{(acquaintanceProgress||(greetingAccepted&&selectedCourseProtocol)||(sessionHasStarted&&!courseUnavailable))&&<details className={styles.sessionProgress}')
+  assert.ok(inline>0&&lamps>inline,'inline profile before the authored course rail or active dialogue progress')
   assert.match(live,/const stagePosition=approvedClarity\?\.position\|\|groupedSessionPosition\(openingPosition,detailPosition/)
   assert.match(live,/methodStagePosition\(stageIds,stageChecklistTitles,\s*Math\.max\(0,Math\.min\(stageIds\.length-1,visibleStageIndex\)\),progressValid,/)
   assert.match(live,/data-group-progress/)
