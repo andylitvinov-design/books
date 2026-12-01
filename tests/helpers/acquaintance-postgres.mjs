@@ -5,6 +5,9 @@ import { EventEmitter } from 'node:events'
 import { closeDatabase } from '../../lib/app/database.js'
 import { updateClientMemoryConsent } from '../../lib/app/client-memory-store.js'
 import * as encounter from '../../lib/app/my-coach-acquaintance.js'
+import {readSavedMyCoachMini,writeTrustedMyCoachMini} from '../../lib/app/personal-coaching.js'
+import {antiStressMiniScenario} from '../../lib/coaching/anti-stress-course.mjs'
+import {antiStressReviewEcho} from '../../lib/coaching/anti-stress-observed-review.mjs'
 import { PUBLIC_COACH_PERSONA_IDS } from '../../lib/coaching/persona-registry.mjs'
 
 // Called only by the existing empty, disposable client-memory PostgreSQL fixture.
@@ -42,8 +45,160 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.equal(connections, 0)
   }
   const allow = { memory_enabled: true, sensitive_enabled: true, third_party_inference_enabled: true }
+  await t.test('Mini uses encrypted owner storage across reconnect and consent revocation', async child => {
+    const owner=actor(),other=actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active'),($2,'active','active')",[owner.id,other.id])
+    const identity={runId:randomUUID(),protocolId:randomUUID()}
+    const storageConsent={memory_enabled:true,sensitive_enabled:true}
+    const start={...identity,action:'start',locale:'en',personaId:'mira',consent:'explicit_client_session_consent'}
+    await assert.rejects(()=>writeTrustedMyCoachMini(config,owner,start),{status:403})
+    await grant(owner,0,storageConsent);await grant(other,0,storageConsent)
+    await assert.rejects(()=>writeTrustedMyCoachMini(config,owner,{...start,consent:'synthetic_trial_only'}),{status:409})
+    let at=Date.now()
+    child.mock.method(Date,'now',()=>at)
+    let view=await writeTrustedMyCoachMini(config,owner,start)
+    const deadline=view.deadlineAt
+    const write=async (action,fields={})=>{
+      view=await writeTrustedMyCoachMini(config,owner,{...identity,action,expectedRevision:view.revision,...fields})
+      return view
+    }
+    await write('connect',{connectionId:'postgres-first'})
+    at+=22000
+    const question=antiStressMiniScenario('en').fields.find(field=>field.id==='stress_before').question
+    for(const [index,text] of [question,'6',antiStressReviewEcho('6'),'Yes'].entries()){
+      await write('turn',{connectionId:'postgres-first',turnId:'synthetic-turn-'+index,role:index%2?'client':'coach',
+        proof:'server_observed_final_turn',text})
+      at+=100
+    }
+    await write('disconnect',{connectionId:'postgres-first'})
+    await closeDatabase()
+    at+=30000
+    assert.equal((await readSavedMyCoachMini(config,owner,identity)).deadlineAt,deadline)
+    assert.equal(await readSavedMyCoachMini(config,other,identity),null)
+    await write('connect',{connectionId:'postgres-second'})
+    assert.equal(view.progress.remainingMs,deadline-at)
+    await assert.rejects(()=>write('disconnect',{connectionId:'postgres-first'}),{status:409})
+    await write('close')
+    const saved=await readSavedMyCoachMini(config,owner,identity)
+    assert.equal(saved.daybook.result.stress.before,6)
+    assert.equal(saved.progress.activeStage,null)
+    const {rows}=await admin.query('select payload_ciphertext from app_private.personal_coaching_sessions where account_id=$1',[owner.id])
+    assert.equal(rows.length,1)
+    assert.doesNotMatch(rows[0].payload_ciphertext,/synthetic-turn|myCoachMiniCiphertexts/)
+    await grant(owner,1,{memory_enabled:false})
+    assert.equal(await readSavedMyCoachMini(config,owner,identity),null)
+    await grant(owner,2,storageConsent)
+    assert.equal(await readSavedMyCoachMini(config,owner,identity),null,'a new consent revision cannot reopen the old session')
+  })
   const read = owner => encounter.readMyCoachAcquaintance(config, owner, env)
   const policyVersion = encounter.myCoachAcquaintanceAvailability(env).policy.version
+  await t.test('first-party text persists and resumes without provider access or third-party consent',async()=>{
+    const owner=actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')", [owner.id])
+    await grant(owner,0,{memory_enabled:true,sensitive_enabled:true,third_party_inference_enabled:false})
+    const start={action:'start-text',personaId:'max',locale:'en',operationId:randomUUID(),reuseProfile:true,accepted:true,privateSave:true,
+      policyVersion:'hh-acquaintance-first-party-v1'}
+    const opened=(await encounter.startMyCoachAcquaintanceText(config,owner,start)).encounter
+    assert.equal(opened.transport,'first_party_text')
+    assert.match(opened.turns[0].content,/Max/i)
+    const request={action:'text-turn',encounterId:opened.id,revision:opened.revision,operationId:randomUUID(),
+      answerTo:opened.protocol.currentQuestion.questionId,message:'Call me Nina.'}
+    const options={text:true,env:{},reserveModelCall:()=>assert.fail('used model quota'),
+      connectGemini:()=>assert.fail('sent first-party text to a provider')}
+    await assert.rejects(encounter.turnMyCoachAcquaintance(config,second,request,options),{status:409})
+    const result=await encounter.turnMyCoachAcquaintance(config,owner,request,options)
+    const retry=await encounter.turnMyCoachAcquaintance(config,owner,request,options)
+    assert.equal(retry.already,true)
+    assert.equal(result.encounter.candidates.some(row=>row.field==='preferred_name'&&row.value==='Nina'),true)
+    const resumed=(await encounter.startMyCoachAcquaintanceText(config,owner,{...start,operationId:randomUUID()})).encounter
+    assert.equal(resumed.id,opened.id)
+    assert.equal(resumed.deadlineAt,opened.deadlineAt)
+    assert.deepEqual(resumed.turns,result.encounter.turns)
+    assert.deepEqual(resumed.protocol,result.encounter.protocol)
+    assert.equal((await read(owner)).profile.length,0)
+    const closed=await encounter.finishMyCoachAcquaintanceSession(config,owner,{encounterId:opened.id,personaId:'max',locale:'en'},{text:true})
+    const saved=await encounter.reviewMyCoachAcquaintance(config,owner,{action:'review',encounterId:opened.id,
+      revision:closed.encounter.revision,profileRevision:closed.profileRevision,approvedFields:['preferred_name'],shareApproved:true})
+    assert.equal(saved.profile.find(row=>row.id==='preferred_name')?.value,'Nina')
+  })
+  await t.test('native encounter resumes the same private protocol and rejects old audio routes', async () => {
+    const owner=actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')", [owner.id])
+    const start={action:'start',personaId:'mira',locale:'es',operationId:randomUUID(),reuseProfile:true,accepted:true,privateSave:true,policyVersion}
+    const {startMyCoachAcquaintanceSession,authorizeMyCoachAcquaintanceSession}=encounter
+    assert.equal(typeof startMyCoachAcquaintanceSession,'function')
+    await assert.rejects(startMyCoachAcquaintanceSession(config,owner,start,{env:{},country:'CA'}),{status:503})
+    await assert.rejects(startMyCoachAcquaintanceSession(config,owner,start,{env,country:null}),{status:503})
+    const first=await startMyCoachAcquaintanceSession(config,owner,start,{env,country:'CA'})
+    const resumed=await startMyCoachAcquaintanceSession(config,owner,{...start,operationId:randomUUID()},{env,country:'CA'})
+    assert.equal(first.encounter.id,resumed.encounter.id)
+    assert.equal(first.encounter.deadlineAt,resumed.encounter.deadlineAt)
+    assert.deepEqual(resumed.encounter.turns,[])
+    const binding={encounterId:first.encounter.id,personaId:'mira',locale:'es'}
+    const authorized=await authorizeMyCoachAcquaintanceSession(config,owner,binding,{env,country:'CA'})
+    assert.equal(authorized.deadlineAt,first.encounter.deadlineAt)
+    assert.equal(authorized.setup.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Erinome')
+    await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,{...binding,personaId:'max'},{env,country:'CA'}),{status:409})
+    await assert.rejects(authorizeMyCoachAcquaintanceSession(config,second,binding,{env,country:'CA'}),{status:409})
+    await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,binding,{env,country:'CA',now:()=>first.encounter.deadlineAt}),{status:409})
+    const firstConnection={...binding,connectionId:randomUUID()},newConnection={...binding,connectionId:randomUUID()}
+    await encounter.reserveMyCoachAcquaintanceConnection(config,owner,firstConnection)
+    await authorizeMyCoachAcquaintanceSession(config,owner,firstConnection,{env,country:'CA'})
+    await encounter.reserveMyCoachAcquaintanceConnection(config,owner,newConnection)
+    await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,firstConnection,{env,country:'CA'}),{status:409})
+    await encounter.releaseMyCoachAcquaintanceConnection(config,owner,firstConnection)
+    await authorizeMyCoachAcquaintanceSession(config,owner,newConnection,{env,country:'CA'})
+    await encounter.releaseMyCoachAcquaintanceConnection(config,owner,newConnection)
+    const legacy={action:'voice_open',encounterId:binding.encounterId,revision:first.encounter.revision,operationId:randomUUID()}
+    const mocks={env,country:'CA',reserveModelCall:()=>assert.fail('legacy voice quota reserved')}
+    await assert.rejects(encounter.openMyCoachAcquaintanceVoice(config,owner,legacy,mocks),{status:409})
+    const entry={...binding,operationId:randomUUID(),revision:0,input:'I care about getting enough sleep.',output:'What would make that easier?',
+      proposals:[{field:'priorities',evidenceQuote:'getting enough sleep',normalizedValue:'getting enough sleep'},
+        {field:'occupation',evidenceQuote:'astronaut',normalizedValue:'astronaut'}]}
+    const {recordMyCoachAcquaintanceLiveTurn,finishMyCoachAcquaintanceSession}=encounter
+    assert.equal(typeof recordMyCoachAcquaintanceLiveTurn,'function')
+    const turn=await recordMyCoachAcquaintanceLiveTurn(config,owner,entry)
+    const repeated=await recordMyCoachAcquaintanceLiveTurn(config,owner,entry)
+    assert.equal(turn.encounter.revision,1)
+    assert.equal(repeated.encounter.revision,1)
+    assert.deepEqual(turn.encounter.turns.map(row=>[row.role,row.content]),[['user',entry.input],['assistant',entry.output]])
+    assert.deepEqual(turn.encounter.candidates.map(row=>row.field),['priorities'])
+    assert.equal(turn.profile.length,0)
+    await assert.rejects(recordMyCoachAcquaintanceLiveTurn(config,owner,{...entry,output:'different'}),{status:409})
+    await assert.rejects(recordMyCoachAcquaintanceLiveTurn(config,owner,{...entry,operationId:randomUUID(),revision:1},
+      {now:()=>first.encounter.deadlineAt}),{status:409})
+    const ended=await finishMyCoachAcquaintanceSession(config,owner,binding,{now:()=>first.encounter.deadlineAt+12})
+    assert.equal(ended.encounter.phase,'ended')
+    assert.equal(ended.encounters[0].endedAt,first.encounter.deadlineAt)
+    const reviewed=await encounter.reviewMyCoachAcquaintance(config,owner,{action:'review',encounterId:binding.encounterId,
+      revision:ended.encounter.revision,profileRevision:ended.profileRevision,approvedFields:['priorities'],shareApproved:true})
+    assert.equal(reviewed.profile[0].value,'getting enough sleep')
+    assert.equal(reviewed.encounters[0].endedAt,first.encounter.deadlineAt)
+    await grant(owner,0,{memory_enabled:false})
+    await assert.rejects(authorizeMyCoachAcquaintanceSession(config,owner,binding,{env,country:'CA'}),{status:403})
+  })
+  await t.test('a detached voice session continues in text with the same clock, turns and draft facts',async()=>{
+    const owner=actor()
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')", [owner.id])
+    const start={action:'start',personaId:'mira',locale:'en',operationId:randomUUID(),reuseProfile:true,accepted:true,privateSave:true,policyVersion}
+    const {encounter:opened}=await encounter.startMyCoachAcquaintanceSession(config,owner,start,{env,country:'CA'})
+    const binding={encounterId:opened.id,personaId:'mira',locale:'en',connectionId:randomUUID()}
+    await encounter.reserveMyCoachAcquaintanceConnection(config,owner,binding)
+    const {encounter:voice}=await encounter.recordMyCoachAcquaintanceLiveTurn(config,owner,{...binding,operationId:randomUUID(),revision:opened.revision,
+      input:'I want more time for painting.',output:'What does painting give you?',
+      proposals:[{field:'priorities',evidenceQuote:'more time for painting',normalizedValue:'more time for painting'}]})
+    assert.equal(voice.protocol.activeStageId,'priorities')
+    const text={...start,action:'start-text',policyVersion:'hh-acquaintance-first-party-v1'}
+    await assert.rejects(encounter.startMyCoachAcquaintanceText(config,owner,text),{status:409})
+    await encounter.releaseMyCoachAcquaintanceConnection(config,owner,binding)
+    const {encounter:switched}=await encounter.startMyCoachAcquaintanceText(config,owner,text)
+    assert.equal(switched.id,voice.id)
+    assert.equal(switched.deadlineAt,voice.deadlineAt)
+    assert.equal(switched.transport,'first_party_text')
+    assert.deepEqual(switched.turns.slice(0,voice.turns.length),voice.turns)
+    assert.deepEqual(switched.candidates,voice.candidates)
+    await assert.rejects(encounter.authorizeMyCoachAcquaintanceSession(config,owner,binding,{env,country:'CA'}),{status:409})
+  })
   function launch(owner, personaId, locale = 'en', operationId = randomUUID(), reuseProfile = true) {
     return encounter.startMyCoachAcquaintance(config, owner, { action: 'start', personaId, locale, operationId, reuseProfile, accepted: true, privateSave: true, policyVersion }, env)
   }

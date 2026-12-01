@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
 import './coach-audio-profiles.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -13,7 +14,7 @@ import {GEMINI_LIVE_WEBSOCKET,GEMINI_LIVE_INPUT_RATE,GEMINI_LIVE_OUTPUT_RATE,
  geminiLiveSetupMessage,geminiLivePcmMessage,geminiLiveTextMessage,geminiLiveStartMessage,
  geminiLiveContextMessage,geminiLiveDirectorMessage,
  base64ToPcmFloats,bytesToBase64,readGeminiLiveServerMessage,
- appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
+ assembleGeminiInputCaption,appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
 import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,coachVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {coachLiveMemoryNote,coachLiveApprovedAxes} from '../lib/coaching/coach-live-memory-note.mjs'
 import {COACH_CONTEXT_TOPIC_KEYS} from '../lib/coaching/coach-staged-memory.mjs'
@@ -135,6 +136,16 @@ test('Director never confuses spoken model output with client-agreed stage progr
  assert.throws(()=>geminiFreeLiveCheckpoint({...checkpoint,message:''}))
  assert.throws(()=>geminiFreeLiveCheckpoint({...checkpoint,message:'Хочу разобраться',voiceConsent:false}))
 })
+test('token constraints and the actual Gemini input recognizer share the session locale',()=>{
+ for(const [locale,bcp47] of Object.entries({ru:'ru-RU',en:'en-US',es:'es-ES'})){
+  const input=normalizeGeminiFreeLiveStart({...start,locale})
+  const locked=geminiFreeLiveSetup(input)
+  const socket=geminiLiveSetupMessage(GEMINI_FREE_LIVE_MODEL,input.voiceName,locale).setup
+  assert.deepEqual(locked.inputAudioTranscription,{languageCodes:[bcp47]})
+  assert.deepEqual(socket.inputAudioTranscription,locked.inputAudioTranscription)
+  assert.equal(socket.generationConfig.speechConfig.languageCode,undefined)
+ }
+})
 test('direct constrained WebSocket and genuine 16 kHz little-endian audio frames',()=>{
  assert.match(GEMINI_LIVE_WEBSOCKET,/^wss:\/\/generativelanguage.googleapis.com\/ws\//)
  const ws=geminiLiveSocketUrl('auth_tokens/test-token')
@@ -223,7 +234,7 @@ test('discarded speaker frames cannot repopulate captions or create a completed 
   player:{playing:false,append:value=>{pcm.push(value);return true}}}
  const wrapper=runInNewContext(src+'\nhandleAudio',{
   readGeminiLiveServerMessage:frame=>frame,phaseChange:()=>{},deliverReviewedMemory:()=>{},
-  appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
+  suspectSpokenLanguage,assembleGeminiInputCaption,appendGeminiLiveTranscript,MAX_INPUT_CAPTION_DELAY_MS:8000,
   queueLivePart:(_r,value)=>{pcm.push(value);return 'queued'},
   finishAudibleTurn:state=>{
     if(!state.player.playing&&state.outputText){final.push(state.outputText);state.outputText=''}
@@ -936,4 +947,30 @@ test('Gemini Live has one compact Director-led coaching hierarchy and practical 
  assert.match(liveSource,/Never announce traffic-light colors/)
  assert.match(liveSource,/client-led topic change may require a fresh agreement/)
  assert.match(liveSource,/no model invocation, second fee, DB transcript/)
+})
+
+test('Clarity release controls the actual locked setup, spoken line, follow-up policy and fixed audio together', async()=>{
+ const {clarityDialogueScope}=await import('../lib/coaching/clarity-dialogue-scope.mjs')
+ const {coachSessionOpeningLine}=await import('../lib/coaching/coach-opening-protocol.mjs')
+ const {coachSessionOpeningAudioPath}=await import('../lib/personal-coaching/direct-coach-intro-audio.mjs')
+ const {coachGreetingObjectKey}=await import('../lib/coaching/coach-greeting-mp3-store.mjs')
+ for(const day of [1,2,3]){
+  const courseSessionId='clarity_day_'+day
+  for(const [dialogueRelease,topic,version] of [
+   ['clarity-20261128-contact',false,'v8'],['clarity-20261128-topic',true,'v9'],['clarity-20261129-contact',false,'v8'],[null,true,'v9']
+  ]){
+   const normalized=normalizeGeminiFreeLiveStart({...start,locale:'en',courseSessionId,dialogueRelease})
+   const prompt=geminiFreeLiveSetup(normalized).systemInstruction.parts[0].text
+   const scope=clarityDialogueScope(courseSessionId,dialogueRelease)
+   const line=coachSessionOpeningLine('mira','en','',scope)
+   assert.ok(prompt.includes(line))
+   assert.equal(prompt.includes('If ready, tell me your topic.'),topic)
+   assert.equal(line.includes('If ready, tell me your topic.'),topic)
+   assert.equal(coachSessionOpeningAudioPath('mira','en',scope),'/api/coaching/intro/en/mira?v='+version.slice(1))
+   assert.equal(coachGreetingObjectKey('mira','en',version),version+'/en/mira.mp3')
+  }
+ }
+ assert.throws(()=>normalizeGeminiFreeLiveStart({...start,courseSessionId:'clarity_day_2',dialogueRelease:'missing'}))
+ assert.throws(()=>normalizeGeminiFreeLiveStart({...start,courseSessionId:'life_direction',dialogueRelease:'clarity-20261129-contact'}))
+ assert.equal(coachSessionOpeningAudioPath('mira','en',{courseSessionId:'life_direction',openingPolicy:'contact-first'}),'/api/coaching/intro/en/mira?v=7')
 })

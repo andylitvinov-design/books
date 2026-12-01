@@ -127,7 +127,7 @@ function ReadOnlyCheckbox({checked}){
  */
 export default function MyCoachSessionStateCard({
   locale='en',turns=[],progress=null,stageLabel='',
-  opening=null,profile=null,openingPosition,profilePosition,stagePosition,progressMode,stageGroups=[],courseProtocol=false,compactOpening=false
+  opening=null,profile=null,openingPosition,profilePosition,stagePosition,progressMode,stageGroups=[],contractKind,compactOpening=false,scenarioFields=null
 }){
   const language=copy[locale]?locale:'en'
   const t=copy[language]
@@ -139,7 +139,8 @@ export default function MyCoachSessionStateCard({
   const OpeningTitle=compactOpening?'summary':'h3'
   const groupFor=(id,kind)=>stageGroups.find(g=>kind==='opening'?g.kind==='opening'&&g.children.some(r=>r.id===id):g.coreChildren?.some(r=>r.id===id))
   const review=profile?.version===COACH_PROFILE_REVIEW_VERSION
-  const fields=[
+  const standardInformation=contractKind==='profile'||contractKind==='free-method'
+  const fields=contractKind==='acquaintance'?(scenarioFields||[]).map(row=>({...row,Icon:FileText,mentioned:Boolean(row.value),fieldStatus:row.status,value:<QuoteValue value={row.value} unknown={t.unknown}/> })):standardInformation?[
     {id:'topic',label:t.topic,Icon:Target,mentioned:!!card.workingTopicQuote,
       value:<QuoteValue value={card.workingTopicQuote} unknown={t.unknown}/>},
     {id:'outcome',label:t.outcome,Icon:Flag,mentioned:!!card.desiredOutcomeQuote,
@@ -154,10 +155,10 @@ export default function MyCoachSessionStateCard({
       value:card.selectedMethodId?<span className={styles.method}>{methodTitles[card.selectedMethodId]}</span>:<span className={styles.unknown}>{t.methodUnknown}</span>},
     {id:'stage',label:t.stage,Icon:Milestone,mentioned:card.stageVerifiedByDirector,
       value:card.stageVerifiedByDirector?<span className={styles.stage}>{stageLabel}</span>:<span className={styles.unknown}>{t.stageProvisional}{stageLabel?' · '+stageLabel:''}</span>}
-  ]
-  return <div className={styles.body} data-coach-session-state-card>
+  ]:[]
+  return <div className={styles.body} data-coach-session-state-card data-coach-contract-kind={contractKind}>
     <p className={styles.intro}><BookOpenCheck size={16} aria-hidden="true"/>{t.subtitle}</p>
-    {courseProtocol?<details><summary>{captureT.title} ({captured.length})</summary><CapturedStatements items={captured} t={captureT}/></details>:<CapturedStatements items={captured} t={captureT}/>}
+    {contractKind==='course-ready'?<details><summary>{captureT.title} ({captured.length})</summary><CapturedStatements items={captured} t={captureT}/></details>:<CapturedStatements items={captured} t={captureT}/>}
     {opening&&<OpeningBlock className={styles.stageSection} data-coach-opening-checklist
       aria-label={language==='ru'?'Начало сессии':language==='es'?'Inicio de sesión':'Session opening'}>
       <OpeningTitle className={styles.sectionTitle}><CheckCircle2 size={18} aria-hidden="true"/>
@@ -225,8 +226,8 @@ export default function MyCoachSessionStateCard({
         </Link></p>
       </div>}
     </section>}
-    {(progressMode==='method'||progressMode==='profile-v3')&&<section className={styles.stageSection} aria-label={t.stages}>
-      <h3 className={styles.sectionTitle}><CheckCircle2 size={18} aria-hidden="true"/>{t.stages}</h3>
+    {(progressMode==='method'||progressMode==='profile-v3'||scenarioFields)&&<section className={styles.stageSection} aria-label={scenarioFields?stageLabel:t.stages}>
+      <h3 className={styles.sectionTitle}><CheckCircle2 size={18} aria-hidden="true"/>{scenarioFields?stageLabel:t.stages}</h3>
       <ol className={styles.stageList} data-coach-stage-checklist>
         {stagePosition.rows.map(({id,label,status,active,recorded,value},index)=>{
           const done=status==='done'
@@ -241,12 +242,12 @@ export default function MyCoachSessionStateCard({
         })}
       </ol>
     </section>}
-    {!courseProtocol&&<section className={styles.informationSection} aria-label={t.information}>
+    {(standardInformation||contractKind==='acquaintance')&&<section className={styles.informationSection} aria-label={t.information}>
       <h3 className={styles.sectionTitle}><BookOpenCheck size={18} aria-hidden="true"/>{t.information}</h3>
       <dl className={styles.fieldList}>
-        {fields.map(({id,label,Icon,mentioned,value})=>{
+        {fields.map(({id,label,Icon,mentioned,value,fieldStatus})=>{
           const authoritative=id==='method'||id==='stage'
-          const factStatus=authoritative?(mentioned?'confirmed':'not_explored'):card.factStatus[id]
+          const factStatus=fieldStatus??(authoritative?(mentioned?'confirmed':'not_explored'):card.factStatus[id])
           const checked=factStatus==='confirmed'
           return <div key={id} className={styles.fieldRow}
             data-client-evidence={mentioned?'mentioned':'missing'} data-fact-status={factStatus} data-dual-evidence-field={!authoritative||undefined}>
@@ -260,7 +261,9 @@ export default function MyCoachSessionStateCard({
         </div>})}
       </dl>
     </section>}
-    <p className={styles.note}><BookOpenCheck size={15} aria-hidden="true"/>{t.notice}</p>
-    <p className={styles.note}><ShieldCheck size={15} aria-hidden="true"/>{t.privacy}</p>
+    {!scenarioFields&&<>
+      <p className={styles.note}><BookOpenCheck size={15} aria-hidden="true"/>{t.notice}</p>
+      <p className={styles.note}><ShieldCheck size={15} aria-hidden="true"/>{t.privacy}</p>
+    </>}
   </div>
 }

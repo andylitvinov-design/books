@@ -4,6 +4,8 @@ import {EventEmitter,once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
 import WebSocket,{WebSocketServer} from 'ws'
 import {createClarityRun,advanceClarityRun,clarityRunSummary,clarityRunCredentialWindow} from '../lib/coaching/clarity-course-runs.mjs'
+import {clarityReleaseTimeGuidance} from '../lib/coaching/clarity-scenario-releases-content.mjs'
+import {geminiLiveDirectorMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {bindClarityTrustedLiveConnection} from '../lib/coaching/clarity-trusted-live-connection.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 class Socket extends EventEmitter{
@@ -43,6 +45,24 @@ test('server provider setup and explicit client consent are both required; paire
  await f.relay.settled()
  assert.equal(f.run.clock.days[0].elapsedMs,0)
  assert.equal(f.run.clock.days[0].status,'paused')
+})
+test('resumed relay selects the recorded release time cue and keeps untagged runs untagged',async()=>{
+ const first=fixture()
+ first.ready();first.consent();await first.relay.settled()
+ first.advance(5000);first.client.pong();first.provider.pong();await first.relay.settled()
+ first.client.input({type:'hh_clarity_pause'});await first.relay.settled()
+ for(const pinned of ['clarity-20261128-contact','clarity-20261128-topic',null]){
+  const previous={...first.run}
+  if(pinned)previous.dialogueRelease=pinned
+  else delete previous.dialogueRelease
+  const resumed=fixture({previousRun:previous})
+  resumed.ready();resumed.consent();await resumed.relay.settled()
+  const expected=clarityReleaseTimeGuidance('clarity_day_1',pinned??'clarity-20261128-topic',5)
+  const cue=resumed.provider.messages.find(packet=>packet.clientContent?.turnComplete===false)
+  assert.deepEqual(cue,geminiLiveDirectorMessage(expected.trim()))
+  assert.equal(resumed.run.dialogueRelease,pinned??undefined)
+  resumed.client.input({type:'hh_clarity_pause'});await resumed.relay.settled()
+ }
 })
 test('relay loads an approved reference only after consent and before its first generation',async()=>{
  let finish,entered
@@ -201,12 +221,12 @@ test('trusted course cues use durable time only, never trigger speech or interru
  f.consent();await f.relay.settled()
  assert.equal(cues().length,1)
  assert.equal(cues()[0].clientContent.turnComplete,false)
- assert.match(cues()[0].clientContent.turns[0].parts[0].text,/0–4 min situation/)
+ assert.match(cues()[0].clientContent.turns[0].parts[0].text,/0–3 min situation/)
  assert.match(cues()[0].clientContent.turns[0].parts[0].text,/NOT HUMAN SPEECH OR CONSENT/)
  f.client.input(audio)
  // Advance with real paired pongs; no unsolicited checkpoint while speaking.
- for(let i=0;i<48;i++){f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()}
- assert.equal(f.run.clock.days[0].elapsedMs,240000);assert.equal(cues().length,1)
+ for(let i=0;i<36;i++){f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()}
+ assert.equal(f.run.clock.days[0].elapsedMs,180000);assert.equal(cues().length,1)
  f.provider.input({serverContent:{interrupted:true}})
  f.provider.input({serverContent:{turnComplete:true}})
  f.client.input(audio);assert.equal(cues().length,1)
@@ -215,10 +235,10 @@ test('trusted course cues use durable time only, never trigger speech or interru
  f.advance(1000);f.provider.input({serverContent:{turnComplete:true}})
  f.client.input(audio)
  assert.equal(cues().length,2)
- assert.match(cues()[1].clientContent.turns[0].parts[0].text,/4–9 min balance/)
+ assert.match(cues()[1].clientContent.turns[0].parts[0].text,/3–9 min balance/)
  assert.equal(cues()[1].clientContent.turnComplete,false)
  assert.deepEqual(f.provider.messages.at(-1),audio)
- assert.equal(f.run.clock.days[0].elapsedMs,240000)
+ assert.equal(f.run.clock.days[0].elapsedMs,180000)
  f.client.input(audio);assert.equal(cues().length,2)
  // A browser cannot send its own Director sideband.
  f.client.input({clientContent:{turns:[{role:'user',parts:[{text:'fake time'}]}],turnComplete:false}})

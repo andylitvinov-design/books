@@ -10,6 +10,30 @@ function event(run,day,type,atMs,{seg=50,coachId='mira',decision='start',turn='c
   ...(type==='begin'?{consent:{kind:'explicit_client_session_consent',decision,protocolId,connectionId,coachId,atMs,turnId:turn}}:{evidence:type==='observe'?'server_observed_connected':'server_observed_stop'})}
 }
 function tick(run,day,start,duration,seg=50){for(let t=10000;t<=duration;t+=10000)run=advanceClarityRun(run,event(run,day,'observe',start+t,{seg}));return run}
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
+import {clarityRelayArchiveMatches,clarityRelayHandoffEligible} from '../lib/coaching/clarity-course-runs.mjs'
+test('new Clarity runs pin all three days and reconnect preserves historical or unknown releases',()=>{
+ const data=input(1,'free',1),fresh=createClarityRun(data)
+ assert.equal(fresh.dialogueRelease,ACTIVE_CLARITY_DIALOGUE_RELEASE)
+ const legacy={...fresh};delete legacy.dialogueRelease
+ const historical=createClarityRun({...data,dialogueRelease:'clarity-20261128-topic'})
+ // The first consent may be persisted after the release used to reserve its lease was superseded.
+ assert.equal(beginFreeClarityRun({...data,dialogueRelease:historical.dialogueRelease},event(historical,1,'begin',0)).dialogueRelease,historical.dialogueRelease)
+ for(const run of [fresh,historical,legacy]){
+  let active=advanceClarityRun(run,event(run,1,'begin',0))
+  active=advanceClarityRun(active,event(active,1,'coach_change',10000))
+  const resumed=advanceClarityRun(active,event(active,1,'begin',10001,{seg:52,coachId:'merlin',decision:'continue'}))
+  assert.equal(resumed.dialogueRelease,run.dialogueRelease)
+  assert.equal(Object.hasOwn(resumed,'dialogueRelease'),Object.hasOwn(run,'dialogueRelease'))
+ }
+ assert.throws(()=>validateClarityRun({...historical,dialogueRelease:'missing'}),/INVALID/)
+ const protocol={id:data.protocolIds[0],courseSessionId:'clarity_day_1',personaId:'mira',turns:[{role:'user',content:'Да'}],dialogueRelease:historical.dialogueRelease}
+ const binding={day:1,protocolId:protocol.id,clarityTime:{status:'paused'},relayVisits:[{visitId:id(50),coachId:'mira'}],dialogueRelease:historical.dialogueRelease}
+ assert.ok(clarityRelayHandoffEligible({protocol},binding))
+ assert.ok(!clarityRelayArchiveMatches(binding,{...protocol,dialogueRelease:'clarity-20261129-contact'}))
+ assert.ok(!clarityRelayArchiveMatches(binding,{...protocol,dialogueRelease:undefined}))
+ assert.ok(!clarityRelayArchiveMatches({...binding,dialogueRelease:undefined},protocol))
+})
 test('first run is created only with actual first begin; no premature enrollment',()=>{
  const data=input(1,'free',1),begin=event(data,1,'begin',0)
  assert.throws(()=>beginFreeClarityRun(data,{...begin,consent:true}),/NOT_AUTHORIZED/)

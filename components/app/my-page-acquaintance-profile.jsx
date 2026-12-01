@@ -4,7 +4,9 @@ import {useEffect, useRef, useState} from 'react'
 import {ChevronRight, MessagesSquare} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {acquaintanceScenario} from '@/lib/coaching/coach-acquaintance.mjs'
-import {getCoachPersona} from '@/lib/coaching/persona-registry.mjs'
+import {getCoachPersona,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
+import MyPageAcquaintanceReview from './my-page-acquaintance-review'
+import AcquaintanceProtocol from '../my-coach-acquaintance-protocol'
 import styles from './my-page-client-profile.module.css'
 
 const endpoint = 'my-coach/acquaintance'
@@ -97,6 +99,8 @@ function Editor({accountId, lang}) {
     {notice && <p role="status">{t[notice]}</p>}
     {!data && !error && <p role="status">{t.loading}</p>}
     {data && <>
+      {data.encounter?.transport==='gemini_live_duplex'&&data.encounter.phase==='ended'&&!data.encounter.reviewed&&
+        <MyPageAcquaintanceReview accountId={accountId} encounterId={data.encounter.id} locale={lang} onReviewed={()=>setAttempt(n=>n+1)}/>}
       {data.updatedAt && <p>{t.updated} · <time dateTime={new Date(data.updatedAt).toISOString()}>{new Date(data.updatedAt).toLocaleString(lang)}</time></p>}
       {!fields.size && <p>{t.empty}</p>}
       {data.ownerProfileEditable && missing.length>0 && (adding ?
@@ -127,7 +131,14 @@ function Editor({accountId, lang}) {
         </div>)}
       </fieldset>)}
       {data.encounters?.length>0 && <details><summary>{t.history} ({data.encounters.length})</summary><ul>
-        {data.encounters.map(row=><li key={row.id}>{getCoachPersona(row.personaId)?.name?.[lang] || row.personaId} · {new Date(row.startedAt).toLocaleString(lang)} · {row.reviewed?t.reviewed:t.draft}</li>)}
+        {data.encounters.map(row=>{
+          const session=data.encounter?.id===row.id?data.encounter:data.sessions?.find(item=>item.id===row.id)
+          const name=getCoachPersona(row.personaId)?.name?.[lang]||row.personaId
+          const active=data.encounter?.id===row.id&&session?.phase!=='ended'&&session?.transport==='gemini_live_duplex'
+          return <li key={row.id}>{active?<a href={coachSessionHref(row.locale,row.personaId)}>{name}</a>:name} · {new Date(row.startedAt).toLocaleString(lang)} · {row.reviewed?t.reviewed:t.draft}
+            {session?.protocol&&!active&&<AcquaintanceProtocol protocol={session.protocol} locale={lang} reviewed={session.reviewed} turns={session.turns}/>}
+          </li>
+        })}
       </ul></details>}
       <details><summary>{t.permissions}</summary>
       {data.ownerProfileEditable && <p>{t.manual}</p>}
