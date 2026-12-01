@@ -569,6 +569,10 @@ if(!isolated){
           await assert.rejects(()=>db.query('select * from app_private.client_ai_memory_items'))
         }finally{await db.query('rollback')}
       }
+      await t.test('Clarity 420/780 restores the pinned encrypted transcript and pending question in a fresh owner session',async()=>{
+        const {verifyClarityRecovery}=await import('./helpers/clarity-recovery-postgres.mjs')
+        await verifyClarityRecovery(db,url,A,B)
+      })
       await t.test('three coaches share one confirmed protocol across reconnect, consent withdrawal and deletion', async child => {
         const {verifyAcquaintance}=await import('./helpers/acquaintance-postgres.mjs')
         await verifyAcquaintance(child,db,url)

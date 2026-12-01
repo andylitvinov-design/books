@@ -42,6 +42,35 @@ export async function verifyAcquaintance(t, admin, databaseUrl) {
     assert.match(response,/"mode":"safety"/)
     assert.equal(checks,2)
   })
+  await t.test('a consent change invalidates a prepared draft choice, its acknowledged retry and transport access',async t=>{
+    const priorFlag=process.env.HH_CLIENT_MEMORY_ENABLED
+    process.env.HH_CLIENT_MEMORY_ENABLED='true'
+    t.after(()=>{if(priorFlag===undefined)delete process.env.HH_CLIENT_MEMORY_ENABLED;else process.env.HH_CLIENT_MEMORY_ENABLED=priorFlag})
+    const id=randomUUID(),accountId=randomUUID(),owner={id:accountId,claims:{sub:accountId,session_id:randomUUID()}}
+    await admin.query("insert into app.accounts(id,status,onboarding_state) values ($1,'active','active')",[accountId])
+    const courseSessionId='introductory'
+    const protocol={id,courseSessionId,personaId:'mira',locale:'en',startedAt:'2026-11-25T12:00:00.000Z',
+      completedAt:'2026-11-25T12:01:00.000Z',durationSeconds:60,turns:[{role:'user',content:'A synthetic goal'},{role:'assistant',content:'What matters most?'}]}
+    await saveCoachDraft(config,owner,{consent:true,revision:1,value:{courseSessionId,protocol}})
+    const input={id,revision:1,coachId:'max'}
+    const prepare=async()=> (await resumeCoachDraft(config,owner,{...input,action:'prepare-resume'})).recovery
+    const choose=proof=>resumeCoachDraft(config,owner,{...input,action:'resume',confirmed:true,recoveryMode:'continue',recoveryProof:proof})
+    const consent=(expectedRevision,enabled)=>updateClientMemoryConsent(config,owner,{operationId:randomUUID(),expectedRevision,values:{memory_enabled:enabled}})
+    const initial=await prepare()
+    assert.equal(initial.consentRevision,0)
+    await consent(0,true)
+    await assert.rejects(choose(initial.proof),{status:409})
+    const optedIn=await prepare()
+    assert.equal(optedIn.consentRevision,1)
+    await choose(optedIn.proof)
+    const scope={draftId:id,mode:'continue',personaId:'max',courseSessionId}
+    assert.ok(await readDirectCoachDraftDecision(config,owner,scope))
+    await consent(1,false)
+    await assert.rejects(choose(optedIn.proof),{status:409})
+    await assert.rejects(readDirectCoachDraftDecision(config,owner,scope),{status:409})
+    const fresh=await resumeCoachDraft(config,owner,{...input,revision:2,action:'prepare-resume'})
+    assert.equal(fresh.recovery.consentRevision,2)
+  })
   await t.test('ordinary draft S00 authorizes only the chosen owner, draft revision and coach',async()=>{
     const owner={...first,claims:{...first.claims,session_id:randomUUID()}}
     const id=randomUUID(), courseSessionId='introductory'
