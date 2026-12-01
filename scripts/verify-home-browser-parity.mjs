@@ -13,6 +13,28 @@ await mkdir(out, { recursive: true });
 const browser = await chromium.launch({executablePath: process.env.CHROME_PATH, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage']});
 const reports = [], pairs = [];
 const pause = ms => new Promise(r => setTimeout(r, ms));
+// Keep the original natural captures and strict comparison. Only the first
+// failed EN pair is repeated in logs, so its existing artifact can be inspected
+// when an executor cannot unpack the ZIP. Never synthesize or redraw these PNGs.
+function emitNaturalMismatchEvidence(locale, pass, before, after) {
+  if (locale !== 'en' || pass !== 1 ||
+      (before.natural && after.natural && before.natural.equals(after.natural))) return;
+  console.log(JSON.stringify({schema: 'HH_HOME_NATURAL_MISMATCH_V1', locale, pass,
+    before: before.report, after: after.report}));
+  for (const [stage, sample] of [['before', before], ['after', after]]) {
+    const png = sample.natural;
+    if (!png) continue;
+    assert.ok(Buffer.isBuffer(png), 'Natural screenshot must be the original PNG buffer');
+    const base64 = png.toString('base64');
+    const count = Math.ceil(base64.length / 24000);
+    for (let index = 0; index < count; index++) {
+      console.log(JSON.stringify({schema: 'HH_HOME_NATURAL_PNG_CHUNK_V1', locale, pass,
+        stage, encoding: 'base64', mimeType: 'image/png', byteLength: png.length,
+        index, count, base64: base64.slice(index * 24000, (index + 1) * 24000)}));
+    }
+  }
+}
+
 async function sample(stage, locale, pass) {
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 1, ignoreHTTPSErrors: true, isMobile: true, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce', locale: locale === 'en' ? 'en-US' : locale});
   const page = await ctx.newPage();
@@ -329,6 +351,7 @@ try {
     // difference remains a failure requiring review, never silently ignored.
     const identical=Boolean(before.image && after.image && before.image.equals(after.image));
     const naturalIdentical=Boolean(before.natural && after.natural && before.natural.equals(after.natural));
+    if (!naturalIdentical) emitNaturalMismatchEvidence(locale,pass,before,after);
     const clean=[before.report,after.report].every(r=>!r.error && r.errors.length===0 && r.csp.length===0 && Number.isFinite(r.lcp?.ms));
     const visualReady = [before.report,after.report].every(r => r.ctaVisible && r.brokenVisibleImages?.length === 0);
     const localTargets=clean && after.report.lcp.ms < 2500 && after.report.cls < 0.1;

@@ -1006,10 +1006,36 @@ try{
  };
  // Owner screenshot regression, on this isolated guest WebKit session only.
  const assistantReplies=log.locator('[data-hh-ai-assistant-message], [data-hh-chat-turn="assistant"]');
+ const acceptGuestConversationStart=async()=>{
+   const recovery=chat.locator('[data-hh-wave-recovery]');
+   await expect(recovery).toBeVisible({timeout:15000});
+   // These isolated guests have no private history. Exercise the required
+   // visible S00 decision instead of bypassing it or sending the draft twice.
+   const start=recovery.getByRole("button",{name:"Начать без истории",exact:true});
+   await expect(start).toHaveCount(1);
+   await start.click();
+   await expect(recovery).toBeHidden();
+ };
  const sendDialogue=async(text)=>{
    const before=await assistantReplies.count();
    await chat.locator('[data-hh-ai-chat-composer] textarea').fill(text);
+   await page.waitForFunction(expected=>{
+     const input=document.querySelector('[data-hh-agent-preview] [data-hh-ai-chat-composer] textarea');
+     return input?.value===expected&&input.closest("form")?.getAttribute("data-hh-chat-has-draft")==="true";
+   },text,{timeout:10000});
    await chat.locator('[data-hh-ai-chat-composer] button[type="submit"]').click();
+   await page.waitForFunction(previous=>{
+     const root=document.querySelector('[data-hh-agent-preview]');
+     const recovery=root?.querySelector('[data-hh-wave-recovery]');
+     const replies=root?.querySelector('[role="log"]')?.querySelectorAll(
+       '[data-hh-ai-assistant-message], [data-hh-chat-turn="assistant"]');
+     return !!recovery?.getClientRects().length||(replies?.length||0)>previous;
+   },before,{timeout:15000});
+   if(await chat.locator('[data-hh-wave-recovery]').isVisible()){
+     assert.equal(await assistantReplies.count(),before,
+       "a new goal waits for the explicit S00 decision before an assistant reply");
+     await acceptGuestConversationStart();
+   }
    await expect.poll(()=>assistantReplies.count()).toBeGreaterThan(before);
  };
  for(const path of ["therapy","consultation","goal"]){
@@ -1019,7 +1045,12 @@ try{
    await expect(legacyMenu).toHaveCount(1);
    if(await legacyMenu.evaluate(node=>!node.open)) await legacyMenu.locator(':scope > summary').click();
    await expect(pathChoice).toBeVisible();
+   const beforePath=await assistantReplies.count();
    await pathChoice.click();
+   await expect(chat.locator('[data-hh-wave-recovery]')).toBeVisible();
+   assert.equal(await assistantReplies.count(),beforePath,
+     path+" remains behind the explicit S00 choice");
+   await acceptGuestConversationStart();
    if(path==="goal")await expect(chat.locator('[data-hh-wave-goal-menu]')).toBeVisible();
    else{
      await expect(assistantReplies.last()).toContainText(path==="therapy"?"выслушать":"разберёмся");
@@ -1032,6 +1063,7 @@ try{
  await expect(entryMenu).toBeVisible();
  assert.deepEqual(await entryMenu.locator('[data-hh-wave-journey]').allTextContents(),journeyLabels);
  await entryMenu.locator('[data-hh-wave-journey="consultation"]').click();
+ await acceptGuestConversationStart();
  await expect(assistantReplies.last()).toContainText("разберёмся");
  for(let step=1;step<=7;step++){
    await resetViaMore();

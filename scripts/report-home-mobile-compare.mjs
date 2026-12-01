@@ -68,9 +68,41 @@ export function summarizePair(before, after) {
   return result;
 }
 
+// Failure evidence comes only from the existing EN candidate run. Preserve
+// full relevant audit details; one resource record per line keeps logs readable.
+function emitLighthouseFailureEvidence(lhr) {
+  const scope = {locale: 'en', stage: 'after', run: 1};
+  const audits = lhr.audits ?? {};
+  const ids = Object.keys(audits).filter(id =>
+    id === 'largest-contentful-paint' || id === 'largest-contentful-paint-element' ||
+    id.includes('lcp') || id.startsWith('render-blocking-'));
+  console.log(JSON.stringify({schema: 'HH_HOME_LH_FAILURE_V1', ...scope,
+    requestedUrl: lhr.requestedUrl, version: lhr.lighthouseVersion, auditIds: ids}));
+  for (const id of ids) {
+    const payload = JSON.stringify(audits[id]);
+    const count = Math.ceil(payload.length / 24000);
+    for (let index = 0; index < count; index++) {
+      console.log(JSON.stringify({schema: 'HH_HOME_LH_AUDIT_CHUNK_V1', ...scope,
+        auditId: id, encoding: 'json-fragments', index, count,
+        payload: payload.slice(index * 24000, (index + 1) * 24000)}));
+    }
+  }
+  const types = new Set(['Document', 'Stylesheet', 'Image', 'Script']);
+  const keys = ['url', 'resourceType', 'protocol', 'startTime', 'endTime',
+    'networkRequestTime', 'networkEndTime', 'responseReceivedTime', 'transferSize',
+    'resourceSize', 'statusCode', 'mimeType', 'priority', 'isLinkPreload',
+    'renderBlocking', 'isLoadFailure'];
+  for (const item of audits['network-requests']?.details?.items ?? []) {
+    if (!types.has(item.resourceType)) continue;
+    const request = Object.fromEntries(keys.filter(key => Object.hasOwn(item, key)).map(key => [key, item[key]]));
+    console.log(JSON.stringify({schema: 'HH_HOME_LH_NETWORK_V1', ...scope, request}));
+  }
+}
+
 async function main() {
   const directory = process.argv[2] ?? "artifacts/home-perf";
   const pages = {};
+  let enCandidateRunOne = null;
   const requireH2 = process.env.HH_HOME_AUDIT_TRANSPORT === "h2";
   const transport = requireH2 ? "HTTPS/HTTP2" : "HTTP/1.1";
   for (const locale of locales) {
@@ -82,6 +114,7 @@ async function main() {
           const request = lhr.audits["network-requests"]?.details?.items?.find(x => x.resourceType === "Document" && x.url === lhr.requestedUrl);
           assert.equal(request?.protocol, "h2", "Expected actual HTTP2 document connection");
         }
+        if (locale === "en" && stage === "after" && run === 1) enCandidateRunOne = lhr;
         return summarizeLighthouse(lhr);
       });
     }
@@ -113,6 +146,7 @@ async function main() {
   const missed = Object.entries(pages).flatMap(([locale, {summary}]) =>
     Object.entries(summary.mobileTargets).filter(([, passed]) => !passed)
       .map(([metric]) => locale + ": " + metric));
+  if (missed.length && enCandidateRunOne) emitLighthouseFailureEvidence(enCandidateRunOne);
   assert.equal(missed.length, 0, "Mobile targets missed: " + missed.join(", "));
 }
 
