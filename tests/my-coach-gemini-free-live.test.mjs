@@ -946,3 +946,16 @@ test('continued Live setup receives the restored method position without the pri
  assert.equal(instruction.includes(hidden),false)
  assert.equal(instruction.includes(saved.recoveryDecision),false)
 })
+
+
+test('ordinary fresh session does not silently reopen an archived draft at either recovery boundary',async()=>{
+ const {shouldAutoResumeFreshCoachIntent}=await import('../lib/coach-course-session-progress.mjs')
+ const ordinary={kind:'free-method',courseSessionId:'introductory',courseRunId:null}
+ assert.equal(shouldAutoResumeFreshCoachIntent(ordinary),false)
+ for(const intent of [null,{}, {...ordinary,courseRunId:'bound-run'}, {...ordinary,kind:'profile'}, {...ordinary,kind:'course'}, {...ordinary,kind:'acquaintance'}, {...ordinary,courseSessionId:'clarity_day_1'}])assert.equal(shouldAutoResumeFreshCoachIntent(intent),true)
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ assert.match(source,/if\(saved&&shouldAutoResumeFreshCoachIntent\(intent\)\)\{void restorePrivateDraft\(saved\);return false\}/)
+ assert.match(source,/if\(saved&&shouldAutoResumeFreshCoachIntent\(prepared\.intent\)\)\{await restorePrivateDraft\(saved\);return\}/)
+ assert.match(source,/onClick=\{\(\)=>void restorePrivateDraft\(item\)\}/)
+ assert.match(source,/await directRecovery\.current\.confirm\(prepared\.scope\)/)
+})

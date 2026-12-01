@@ -4,7 +4,7 @@ import {clarityCourseId,clarityCourseDay,clarityReturnHref,clarityCoachHref,clar
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
-import {validBoundClarityStart} from '@/lib/coach-course-session-progress.mjs'
+import {validBoundClarityStart,shouldAutoResumeFreshCoachIntent} from '@/lib/coach-course-session-progress.mjs'
 import {coachPrivateMemoryRecipient} from '@/lib/coaching/coach-staged-memory.mjs'
 import MyCoachContext from '@/components/app/my-coach-context'
 import AcquaintanceFreePilot from '@/components/app/my-coach-acquaintance-free-pilot'
@@ -3120,7 +3120,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
        resumeList?.owner!==owner||businessBinding?.runId!==businessRunId||businessBinding.courseSessionId!==id||
        resumeList.businessCompleted||!isMyCoachProtocolId(businessBinding.protocolId)))return false
     const saved=resumeList?.owner===owner?resumeList.items.find(item=>item.courseSessionId===id&&canResumeWithSelectedCoach(item)):null
-    if(saved){void restorePrivateDraft(saved);return false}
+    if(saved&&shouldAutoResumeFreshCoachIntent(intent)){void restorePrivateDraft(saved);return false}
     const native=id===COACH_ACQUAINTANCE_ID
     if(businessBinding&&resumeList.items.length)return false
     const version=businessBinding?.courseScenarioVersion??(native?null:resolveEntry(id,options.privateProfile,{}).scenarioVersion)
@@ -3162,7 +3162,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       return
     }
     const saved=resumeList?.owner===prepared.owner?resumeList.items.find(item=>item.courseSessionId===prepared.id&&canResumeWithSelectedCoach(item)):null
-    if(saved){await restorePrivateDraft(saved);return}
+    if(saved&&shouldAutoResumeFreshCoachIntent(prepared.intent)){await restorePrivateDraft(saved);return}
     freshRecoveryAttempt.current=prepared
     setFreshRecovery({...prepared,status:'confirming'})
     try{
