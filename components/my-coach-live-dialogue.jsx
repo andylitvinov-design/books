@@ -370,6 +370,50 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const startFreshVoiceRef=useRef(null)
   const [selectedMethod,setSelectedMethod]=useState(()=>methodPreference&&resolveCoachMethodId(personaId,methodPreference)||'')
   const [methodSession,setMethodSession]=useState(null)
+  const [emotionRelease,setEmotionRelease]=useState(null)
+  const [emotionDecision,setEmotionDecision]=useState(null)
+  const [emotionSuspended,setEmotionSuspended]=useState(false)
+  const emotionReleaseRef=useRef(null)
+  const emotionMethodScope=useRef(null)
+  emotionMethodScope.current={personaId,sessionId:methodSession?.methodSessionId||null,accountId:methodSession?.accountId||null}
+  // Visual state is local to this accepted visit. Never add it to turns,
+  // protocol drafts, shared memory, Daybook or provider messages.
+  function applyEmotionResponse(result,{initial=false,sessionId=null,entry=null}={}){
+    // A delayed accepted handshake still has the old render's closure. Fence
+    // its optional visuals against the current visit before pinning or pausing.
+    const scope=emotionMethodScope.current
+    if(scope?.personaId!==personaId)return
+    if(entry){
+      if(currentAcquaintanceEntry.current!==entry||protocolOwnerRef.current!==entry.accountId)return
+    }else{
+      const receivedSession=sessionId||result?.emotionState?.sessionId||emotionReleaseRef.current?.sessionId
+      if(currentAcquaintanceEntry.current||!methodSession||scope.sessionId!==methodSession.methodSessionId||
+         scope.accountId!==methodSession.accountId||!scope.sessionId||scope.sessionId!==receivedSession||
+         scope.accountId!==protocolOwnerRef.current)return
+    }
+    const previous=emotionReleaseRef.current
+    const candidate=result?.emotionVideo
+    if(initial&&candidate?.personaId===personaId&&candidate.sessionId===sessionId&&
+       candidate.status==='published'&&candidate.enabled===true){
+      if(!previous||previous.sessionId!==candidate.sessionId){
+        emotionReleaseRef.current=candidate;setEmotionRelease(candidate);setEmotionDecision(null);setEmotionSuspended(false)
+      }else if(previous.releaseId!==candidate.releaseId||previous.revision!==candidate.revision){
+        setEmotionSuspended(true);return
+      }
+    }
+    const pinned=emotionReleaseRef.current
+    const state=result?.emotionState
+    if(!pinned)return
+    if(!state?.enabled||state.sessionId!==pinned.sessionId||state.releaseId!==pinned.releaseId){
+      setEmotionSuspended(true);return
+    }
+    if(state.decision?.personaId!==personaId||state.decision.sessionId!==pinned.sessionId)return
+    setEmotionDecision(old=>!old||state.decision.sequence>old.sequence?state.decision:old)
+    if(!previous||previous===pinned)setEmotionSuspended(false)
+  }
+  useEffect(()=>{
+    emotionReleaseRef.current=null;setEmotionRelease(null);setEmotionDecision(null);setEmotionSuspended(false)
+  },[personaId,methodSession?.methodSessionId,methodSession?.accountId])
   const methodHandshake=useRef(null)
   const directRecovery=useRef(null)
   const directRecoveryOrigin=useRef(null)
@@ -696,7 +740,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           return
         }
         owner=id
-        if(protocolOwnerRef.current!==id)directRecovery.current.reset()
+        if(protocolOwnerRef.current!==id){
+          directRecovery.current.reset()
+          emotionReleaseRef.current=null;setEmotionRelease(null);setEmotionDecision(null);setEmotionSuspended(false)
+        }
         protocolOwnerRef.current=id
         setProtocolOwnerReady(true)
         const value=await readEntry(signal=>appFetch('my-coach/protocol?view=greeting-identity&includeContext=true',undefined,'GET',{accountId:id,signal}))
@@ -709,6 +756,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         if(error.status===401||error.status===409){
           directRecovery.current.reset()
           protocolOwnerRef.current=null
+          emotionReleaseRef.current=null;setEmotionRelease(null);setEmotionDecision(null);setEmotionSuspended(false)
           setProtocolOwnerReady(false)
           setGreetingIdentity({status:'ready',name:''})
         }else setGreetingIdentity({status:'unavailable',owner,name:''})
@@ -954,6 +1002,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
        !['first_party_text','gemini_live_duplex'].includes(encounter.transport)||
        !Number.isSafeInteger(encounter.revision)||!Number.isSafeInteger(encounter.deadlineAt)||
        (expectedId&&encounter.id!==expectedId)||(current&&(current.id!==encounter.id||current.revision>encounter.revision)))return false
+    applyEmotionResponse(result,{initial:Boolean(result.emotionVideo),sessionId:encounter.id,entry})
     acquaintanceSnapshotRef.current=encounter;setAcquaintanceSnapshot(encounter)
     if(Number.isSafeInteger(result.serverTime))acquaintanceVoiceEnd.current=performance.now()+encounter.deadlineAt-result.serverTime-35000
     acquaintanceEncounterRef.current={encounterId:encounter.id,personaId,locale:conversationLang}
@@ -1114,7 +1163,10 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
         body:JSON.stringify({personaId,methodId:methodSession.methodId,methodSessionId:methodSession.methodSessionId,...course}),
       })
       const data=await response.json().catch(()=>null)
-      return response.ok&&data?.started===true&&data.methodId===methodSession.methodId&&data.methodSessionId===methodSession.methodSessionId
+      const accepted=response.ok&&data?.started===true&&data.methodId===methodSession.methodId&&data.methodSessionId===methodSession.methodSessionId
+      if(accepted&&protocolOwnerRef.current===methodSession.accountId&&methodHandshake.current?.id===methodSession.methodSessionId)
+        applyEmotionResponse(data,{initial:true,sessionId:methodSession.methodSessionId})
+      return accepted
     })().catch(()=>false).finally(()=>clearTimeout(deadline))
     methodHandshake.current={id:methodSession.methodSessionId,promise}
     const ok=await promise
@@ -2373,6 +2425,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             typeof result.inference?.model==='string'&&result.inference.model.length<=128
             ?result.inference:null,
       }))return null
+      applyEmotionResponse(result)
       setDraft('')
       setSpeechPreview('')
       commitGoalTurn()
@@ -3208,13 +3261,16 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     ['thinking','speaking'].includes(motionPhase)?
       (inFlightClientRef.current?.message||[...turns].reverse().find(turn=>turn.role==='user')?.content||''):''
   const reactionReplyScene=selectCoachVisualScene({phase:motionPhase,text:reactionReplyText,stage:reactionStage})
-  const reactionIntent=coachReactionIntent({
+  const observedReactionIntent=coachReactionIntent({
     phase:voiceState.phase==='loading'?'loading':motionPhase,micActive:reactionActivity.micActive,
     clientText:reactionClientText,coachText:reactionReplyText,coachScene:reactionReplyScene,stage:reactionStage,
     paused:paused||voicePaused,opening:!restoredDraft&&(!introComplete||(!turns.length&&!inFlightClientRef.current)),
     closing:reactionStage==='closing'||reactionStage==='farewell'||coachExplicitFarewell(reactionClientText),
     turnKey:turns.filter(turn=>turn.role==='user').length+(inFlightClientRef.current?1:0)
   })
+  const reactionIntent={...observedReactionIntent,
+    ...(emotionRelease?{emotionDecision}:{}),
+    ...(emotionRelease&&emotionSuspended?{kind:'hold',reason:'emotion-release-disabled'}:{})}
   const visualScene=reactionIntent.scene
   const speakerLabel=outputMuted?({ru:'Включить звук коуча',en:'Unmute coach audio',es:'Activar sonido del coach'})[lang]:({ru:'Выключить звук коуча',en:'Mute coach audio',es:'Silenciar al coach'})[lang]
   const hangupLabel=({ru:'Завершить диалог',en:'End conversation',es:'Finalizar conversación'})[lang]
@@ -3411,7 +3467,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       <div className={styles.sessionPortrait} data-persona={personaId}
         data-coach-motion-video={['mira','max','sofia','alex','merlin','harry','genie'].includes(personaId)?'true':undefined}
         role="img" aria-label={name}>
-        <MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} />
+        <MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={emotionRelease} />
       </div>
       <div className={styles.sessionHeroShade} aria-hidden="true"/>
       <button type="button" className={styles.heroViewToggle} data-coach-view-toggle
@@ -3612,6 +3668,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
             onOutputFinal={(text,details)=>appendLiveTranscript('assistant',text,{interrupted:details?.interrupted===true,requestedSavedContext:details?.requestedSavedContext===true})}
             onInterrupted={()=>{setStreamingPreview('');setPlaybackNotice('')}}
             onDirectorProgress={setLiveDirectorProgress}
+            onEmotionProgress={applyEmotionResponse}
             onNotice={setPlaybackNotice}
           />:<MyCoachSpeechLoop ref={speechRef} privateResume={privateResumeVoice} openingScope={openingScope} outputMuted={outputMuted} locale={conversationLang} speechLocale={conversationLang} initialDraft={draft}
             introduction={introduction} onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}

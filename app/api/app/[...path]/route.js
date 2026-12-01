@@ -34,6 +34,7 @@ import {updateClientMemoryConsent} from '@/lib/app/client-memory-store'
 import {personalCoachingBrainTurn,personalCoachingBrainProbe,myCoachGenerativeTurn,myCoachGenerativeStreamTurn,myCoachGenerativeProbe} from '@/lib/app/coaching-brain'
 import {readPublishedCoachGraph,withPublishedCoachGraph} from '@/lib/app/coach-personality-graph'
 import {withCoachLifeCheckpoint} from '@/lib/app/coach-life-registry'
+import {withSessionEmotion} from '@/lib/app/coach-emotion-studio'
 import {geminiCoachTextConfig} from '@/lib/coaching/gemini-coach-text.mjs'
 import {COACH_SESSION_COOKIE,COACH_SESSION_TTL_SECONDS,sealCoachSession} from '@/lib/coaching/session-authority.mjs'
 import {startCoachMethodSession,prepareCoachMethodTurn,prepareCoachMethodRequest} from '@/lib/coaching/method-session-transport.mjs'
@@ -1257,14 +1258,16 @@ async function handle(request, { params }) {
           const {entryKind,methodSessionId,...selection}=body
           await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
           const started=await startMyCoachAcquaintanceText(config,actor,{...selection,operationId:methodSessionId},{country:acquaintanceCountry(request),getAccessToken:googleFreeProjectReaderForRequest(request)})
-          return json({...started,entryKind,serverTime:Date.now()})
+          return json(await withSessionEmotion(config,actor,{...started,entryKind,serverTime:Date.now()},
+            {session:started.encounter,entryKind,includeMedia:true}))
         }
         onlyKeys(body,['entryKind','personaId','locale','methodSessionId','accepted','privateSave','reuseProfile','policyVersion','settings','voiceName','recoveryProof','recoveryMode'])
         const {entryKind,methodSessionId,...selection}=body
         await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
         const started=await startMyCoachAcquaintanceSession(config,actor,{...selection,action:'start',operationId:methodSessionId},
           {country:acquaintanceCountry(request)})
-        return json({...started,started:true,entryKind,targetSeconds:COACH_ACQUAINTANCE_TARGET_SECONDS,serverTime:Date.now()})
+        return json(await withSessionEmotion(config,actor,{...started,started:true,entryKind,targetSeconds:COACH_ACQUAINTANCE_TARGET_SECONDS,serverTime:Date.now()},
+          {session:started.encounter,entryKind,includeMedia:true}))
       }
       requireMethodOwner(body)
       const {courseSessionId,courseScenarioVersion,...methodSelection}=body
@@ -1277,8 +1280,9 @@ async function handle(request, { params }) {
       try{state=startCoachMethodSession(methodSelection,{...coachMethodContext(),recoveredDraft})}
       catch(error){throw methodError(error)}
       await consumeRate(config,{op:'my-coach-session-start',actor:actor.id},12,3600)
-      return withCoachMethodCookie(json({started:true,methodId:state.methodId,targetSeconds:1200,
-        ...(state.clientSessionId?{methodSessionId:state.clientSessionId}:{})}),state)
+      return withCoachMethodCookie(json(await withSessionEmotion(config,actor,{started:true,methodId:state.methodId,targetSeconds:1200,
+        ...(state.clientSessionId?{methodSessionId:state.clientSessionId}:{})},
+        {session:state,input:{courseSessionId},includeMedia:true})),state)
     }
     // Signed-in dialogue; no client transcript is stored by the authority.
     if (joined === 'my-coach/stream') {
@@ -1387,6 +1391,7 @@ async function handle(request, { params }) {
       try{progress=geminiFreeLiveCheckpoint(selected.body,{methodSession:selected.session,personalityGraph:await readPublishedCoachGraph(config,actor,selected.body.personaId)})}
       catch{throw new AppError('MY_COACH_GEMINI_LIVE_INVALID',400)}
       progress=await withCoachLifeCheckpoint(config,actor,progress,selected.body)
+      progress=await withSessionEmotion(config,actor,progress,{session:progress.__methodSession||selected.session,input:selected.body})
       const {__methodSession,...clientProgress}=progress
       const response=json(clientProgress)
       return __methodSession?withCoachMethodCookie(response,__methodSession):response
@@ -1406,7 +1411,10 @@ async function handle(request, { params }) {
     }
     if(joined==='my-coach/acquaintance'){
       if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
-      if(method==='GET')return json(await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request),googleFreeProjectReaderForRequest(request)))
+      if(method==='GET'){
+        const result=await readMyCoachAcquaintance(config,actor,process.env,acquaintanceCountry(request),googleFreeProjectReaderForRequest(request))
+        return json(await withSessionEmotion(config,actor,result,{session:result.encounter,entryKind:'acquaintance',includeMedia:true}))
+      }
       if(method!=='POST')throw new AppError('NOT_FOUND',404)
       const body=await readBody(request,16384)
       if(body?.action==='consent'){
@@ -1425,7 +1433,8 @@ async function handle(request, { params }) {
         onlyKeys(body,['action','encounterId','operationId','revision','message','answerTo'])
         await consumeRate(config,{op:'my-coach-acquaintance-text',actor:actor.id},40,3600)
         const result=await turnMyCoachAcquaintance(config,actor,body,{text:true})
-        return json({...result,serverTime:Date.now()})
+        return json(await withSessionEmotion(config,actor,{...result,serverTime:Date.now()},
+          {session:result.encounter,input:body,entryKind:'acquaintance'}))
       }
       if(['start','turn','voice_open'].includes(body?.action))throw new AppError('MY_COACH_ACQUAINTANCE_RELAY_REQUIRED',409)
       throw new AppError('MY_COACH_ACQUAINTANCE_INVALID',400)

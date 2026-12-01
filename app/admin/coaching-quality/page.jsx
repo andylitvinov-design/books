@@ -3,6 +3,7 @@ import {redirect} from 'next/navigation'
 import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {practitionerEmailAllowed} from '@/lib/app/practitioner-access'
 import AntiStressMiniProbe from '@/components/app/anti-stress-mini-probe'
+import CoachEmotionStudio from '@/components/coach-emotion-studio'
 import {getAppConfig} from '@/lib/app/config'
 import {closeDatabase} from '@/lib/app/database'
 import {readOwnerMyCoachQa} from '@/lib/app/my-coach-qa-store'
@@ -48,6 +49,7 @@ export default async function CoachQualityMonitorPage(){
     </p>:null}
     {process.env.HH_MY_COACH_ANTI_STRESS_MINI_SYNTHETIC_ENABLED==='true'&&practitionerEmailAllowed(actor)&&
       <section className={styles.section}><h2>Anti-Stress Mini</h2><AntiStressMiniProbe accountId={actor.id}/></section>}
+    <CoachEmotionStudio/>
     <section className={styles.section}>
       <h2>Статистика по коучам</h2>
       {!snapshot?.cohorts?.length?<p className={styles.empty}>

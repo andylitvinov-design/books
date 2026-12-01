@@ -247,6 +247,7 @@ test('a stalled method registration releases its shared promise for an explicit 
   const methodSession={accountId:'account',methodId:'grow',methodSessionId:'session'}
   const register=runInNewContext(body+'\nensureCoachMethodSession',{
     AbortController,methodSession,methodHandshake:{current:null},directRecoveryOrigin:{current:null},personaId:'merlin',
+    protocolOwnerRef:{current:'account'},applyEmotionResponse:(result,options)=>{assert.equal(result.started,true);assert.equal(options.sessionId,methodSession.methodSessionId)},
     selectedCourseId:'introductory',conversationalScenarioVersion:null,
     directRecovery:{current:{headers:async()=>({'X-HH-Coach-Recovery':'confirmed'})}},
     setTimeout(callback){expire=callback;return 1},clearTimeout(){},
@@ -591,6 +592,7 @@ test('continued method registration waits for the same S00 authorization used by
   let suppliedScope,request
   const register=runInNewContext(implementation+'\nensureCoachMethodSession',{
     AbortController,methodSession,methodHandshake:{current:null},personaId:'max',setTimeout,clearTimeout,
+    protocolOwnerRef:{current:'account'},applyEmotionResponse:(result,options)=>{assert.equal(result.started,true);assert.equal(options.sessionId,methodSession.methodSessionId)},
     selectedCourseId:'introductory',conversationalScenarioVersion:'scenario',
     directRecoveryOrigin:{current:{draftId:'draft',mode:'continue'}},
     directRecovery:{current:{async headers(scope){suppliedScope=scope;return {'X-HH-Coach-Recovery':'proof'}}}},

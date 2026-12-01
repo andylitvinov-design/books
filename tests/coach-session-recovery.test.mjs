@@ -186,8 +186,11 @@ test('the method start endpoint requires S00 before allocating a fresh or resume
   },
   coachMethodContext:()=>({}),methodError:error=>error,consumeRate:async()=>{},config:{},actor:{id:'owner'},
   json:data=>data,withCoachMethodCookie:response=>response,
+  withSessionEmotion:async(_config,_actor,result,{session,input,includeMedia})=>{
+   assert.equal(starts,projections+1);assert.equal(session.methodId,'grow');assert.equal(input.courseSessionId,'introductory');assert.equal(includeMedia,true);projections++;return result
+  },
  })
- let mode=null,authorized=false,starts=0
+ let mode=null,authorized=false,starts=0,projections=0
  const restored={decision:'saved-choice'}
  const method={personaId:'mira',methodId:'grow'}
  const scoped={...method,courseSessionId:'introductory',courseScenarioVersion:'course-v5'}
@@ -200,7 +203,7 @@ test('the method start endpoint requires S00 before allocating a fresh or resume
  assert.equal((await run(scoped)).started,true)
  mode='continue'
  assert.equal((await run(scoped)).started,true)
- assert.equal(starts,3)
+ assert.equal(starts,3);assert.equal(projections,3)
 })
 
 test('the browser method handshake reuses the selected S00 scope on a fresh start',async()=>{
@@ -211,6 +214,9 @@ test('the browser method handshake reuses the selected S00 scope on a fresh star
  const run=runInNewContext(fn+'\nensureCoachMethodSession',{
   methodSession:{methodSessionId:'method-session',methodId:'grow',accountId:'owner'},
   methodHandshake:{current:null},directRecoveryOrigin:{current:{protocolId:'selected-protocol'}},
+  protocolOwnerRef:{current:'owner'},applyEmotionResponse:(result,options)=>{
+   assert.equal(result.started,true);assert.equal(options.initial,true);assert.equal(options.sessionId,'method-session');seen.push('visual')
+  },
   personaId:scope.personaId,selectedCourseId:scope.courseSessionId,conversationalScenarioVersion:scope.courseScenarioVersion,
   directRecovery:{current:{headers:async value=>{
    assert.deepEqual({...value},scope);seen.push('recovery')
@@ -224,7 +230,7 @@ test('the browser method handshake reuses the selected S00 scope on a fresh star
   },
  })
  assert.equal(await run(),true)
- assert.deepEqual(seen,['recovery','start'])
+ assert.deepEqual(seen,['recovery','start','visual'])
 })
 
 test('Personal Coaching S00 binds a choice to the saved protocol and current browser login',()=>{

@@ -456,6 +456,8 @@ if(!isolated){
           const permissions=(await db.query("select has_table_privilege('anon',$1,'SELECT') as anon_read,has_table_privilege('authenticated',$1,'SELECT') as authenticated_read,has_table_privilege('hh_app_backend',$1,'INSERT') as app_write",[target])).rows[0]
           assert.deepEqual(permissions,{anon_read:false,authenticated_read:false,app_write:false})
         }
+        const {verifyCoachEmotionPostgres}=await import('./helpers/coach-emotion-postgres.mjs')
+        await verifyCoachEmotionPostgres({db,as,config,actor:actorA})
       }finally{await closeDatabase()}
     }finally{await db.end()}
   })

@@ -129,7 +129,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   locale='en',personaId='mira',settings={},courseSessionId='life_direction',courseScenarioVersion=null,dialogueRelease=null,voiceName='Puck',enabled=false,playNoticeId='hh-coach-voice-play-notice',
   canStart=true,elapsedSeconds=0,contactElapsedSeconds=0,outputMuted=false,onSessionStart,onVoiceStateChange,
   onMicLevel,onInputInterim,onInputFinal,onOutputInterim,onOutputFinal,
-  onInterrupted,onDirectorProgress,onOpeningProgress,onNotice,
+  onInterrupted,onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,
   nativeAcquaintance=null,contextRevision=0,
   restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,
@@ -148,7 +148,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   propsRef.current={locale:lang,personaId,settings,courseSessionId,courseScenarioVersion,dialogueRelease,voiceName,enabled,canStart,
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
-    onDirectorProgress,onOpeningProgress,onNotice,nativeAcquaintance,
+    onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance,
     restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate,expressIntro,onExpressDeadline}
 
   const notify=text=>{
@@ -504,6 +504,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
          data.source==='director-client-evidence'&&
          data.sessionProgress?.source==='director-client-evidence'){
         p.onDirectorProgress?.(data.sessionProgress)
+        p.onEmotionProgress?.(data)
         if(data.openingProgress?.schema==='hh-coach-opening-v1-20261122')
           p.onOpeningProgress?.(data.openingProgress)
         // This is the NEXT-turn reviewed Director hint, never a replacement
