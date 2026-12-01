@@ -315,7 +315,11 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    detachAudio.current();player.current?.cancel?.()
    player.current=null
    const kind=options?.privateProfile?'profile':id===INTRODUCTORY_COACH_SESSION_ID?'free-method':'course'
-   if(onStart?.({kind,courseSessionId:id,accountId,personaId,courseRunId})===false){chosen.current=false;setPrimaryNotice(gateError)}
+   if(onStart?.({kind,courseSessionId:id,accountId,personaId,courseRunId})===false){
+     chosen.current=false
+     setAudioActive(false);setPhase('preview')
+     resumePanel.current?.scrollIntoView?.({block:'nearest'})
+   }
  }
  function choosePrimarySession(){
     if(!greetingStarted||chosen.current||switching.current||primaryDisabled)return
@@ -335,7 +339,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(chosen.current||switching.current)return
    chosen.current=true
    audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
-   if(onStart?.({kind:'acquaintance',courseSessionId:COACH_ACQUAINTANCE_ID,accountId,personaId,courseRunId:null})===false){chosen.current=false;setPrimaryNotice(gateError)}
+   if(onStart?.({kind:'acquaintance',courseSessionId:COACH_ACQUAINTANCE_ID,accountId,personaId,courseRunId:null})===false){
+     chosen.current=false
+     setAudioActive(false);setPhase('preview')
+   }
  }
  function openAcquaintance(){
    if(gate.busy||chosen.current||switching.current)return
@@ -405,7 +412,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
      <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
      <AntiStressMiniPreview locale={lang}/>
-     {greetingStarted&&resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
+     {resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
    </div>
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null}
      onClose={()=>{setSheetOpen(false);sheetTrigger.current?.focus()}}

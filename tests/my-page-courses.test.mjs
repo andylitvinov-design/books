@@ -173,3 +173,9 @@ test('My Courses recognizes the skills curriculum without relabelling independen
  const courses=summarizeMyPageCourses({growth:{courses:[base,preset]}})
  assert.deepEqual(courses.map(row=>row.courseId),['anti-stress-skills',null])
 })
+
+test('My Page keeps co-mounted profile forms distinct',()=>{
+ const profile=readFileSync(new URL('../components/app/profile-personal-summary.jsx',import.meta.url),'utf8')
+ assert.match(profile,/<MyPageClientProfile key=\{'client-profile:'\+\(accountId\|\|'guest'\)\}/)
+ assert.match(profile,/<MyPageAcquaintanceProfile key=\{'acquaintance-profile:'\+accountId\}/)
+})

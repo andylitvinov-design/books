@@ -110,7 +110,7 @@ test('private voice route is account-bound and reuses the pre-existing Brain zer
   assert.doesNotMatch(api,/OPENROUTER_API_KEY|HH_COACHING_LIVE_VOICE_MODEL|savePersonalCoaching|MediaRecorder|sendBeacon/)
 })
 
-test('mic permission is only for signed-in coaching routes and voice conversation remounts between sessions',()=>{
+test('mic permission is only for signed-in coaching routes and voice conversation remounts on session change or Restart',()=>{
   const config=source('next.config.ts')
   const page=source('components/app/personal-coaching.jsx')
   assert.match(config,/const privateCoachingVoiceSources = \["\/en\/app\/coaching", "\/ru\/app\/coaching", "\/es\/app\/coaching"\]/)
@@ -118,7 +118,8 @@ test('mic permission is only for signed-in coaching routes and voice conversatio
   assert.match(config,/microphone=\(\)/)
   assert.match(config,/microphone=\(self\)/)
   assert.match(page,/<CoachingBrainPanel/)
-  assert.match(page,/CoachingLiveVoice key=\{session\?\.id\}/)
+  assert.ok(page.includes("const traversalKey=session?.id?session.id+'/'+(session.traversalRevision??1):null"))
+  assert.match(page,/<CoachingLiveVoice key=\{traversalKey\}[^>]*sessionId=\{session\?\.id\}[^>]*recoveryProof=\{recoveryProof\}/)
   assert.match(page,/NEXT_PUBLIC_HH_COACHING_LIVE_VOICE_UI/)
 })
 

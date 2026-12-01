@@ -93,7 +93,7 @@ if(!isolated){
         await db.query(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'))
       }
       const {randomBytes}=await import('node:crypto')
-      const {savePersonalCoaching,readPersonalCoaching}=await import('../lib/app/personal-coaching.js')
+      const {savePersonalCoaching,readPersonalCoaching,personalCoachingRecoveryPreview}=await import('../lib/app/personal-coaching.js')
       const {loadSchemeQuestions}=await import('../lib/app/personal-coaching-catalog.js')
       const {closeDatabase}=await import('../lib/app/database.js')
       const config={databaseUrl:raw,test:true,encryptionKey:randomBytes(32),encryptionKeyId:'isolated-test-v1'}
@@ -102,6 +102,70 @@ if(!isolated){
         const scheme=await loadSchemeQuestions(db,'grow_overload_20_v1',{publishedOnly:true})
         assert.ok(scheme?.questions.length>1,'real migrated catalog must contain pilot questions')
         const start={action:'start',revision:0,schemeKey:'grow_overload_20_v1',clientQuestion:'I need to plan a calmer week',turnId:'90000000-0000-4000-8000-000000000001'}
+        {
+          const owner={id:B,claims:{sub:B,session_id:'coaching-login-b'}}
+          const otherLogin={...owner,claims:{...owner.claims,session_id:'other-login'}}
+          const read=()=>readPersonalCoaching(config,owner)
+          const save=(input,requestRecovery={})=>savePersonalCoaching(config,owner,input,{requestRecovery})
+          const prepare=async()=>personalCoachingRecoveryPreview(config,owner,await read())
+          await assert.rejects(()=>save(start),{code:'COACH_RECOVERY_REQUIRED'})
+          const initial=await save(start,await prepare())
+          assert.ok(initial.recoveryProof)
+          const active=initial.course.current
+          const {personalCoachingBrainTurn}=await import('../lib/app/coaching-brain.js')
+          const turn={sessionId:active.id,locale:'en',consent:true,message:'I want more time to rest',turns:[]}
+          const offline={env:{},fetcher:()=>assert.fail('No provider should be called')}
+          await assert.rejects(()=>personalCoachingBrainTurn(config,owner,turn,offline),{code:'COACH_RECOVERY_REQUIRED'})
+          const urgent=await personalCoachingBrainTurn(config,owner,{...turn,message:'I want to kill myself'},offline)
+          assert.equal(urgent.mode,'safety')
+          const reply=await personalCoachingBrainTurn(config,owner,turn,{...offline,recoveryProof:initial.recoveryProof})
+          assert.equal(reply.mode,'offline')
+          const first=scheme.questions[0]
+          const answer={action:'answer',revision:initial.revision,questionId:first.id,answer:'I want more time to rest',
+            turnId:'90000000-0000-4000-8000-000000000011'}
+          await assert.rejects(()=>save(answer),{code:'COACH_RECOVERY_REQUIRED'})
+          const marked=await save(answer,{proof:initial.recoveryProof})
+          const updated=await prepare()
+          assert.deepEqual(updated.preview.answeredIds,[first.id])
+          const decide={action:'continue',revision:marked.revision}
+          await assert.rejects(()=>savePersonalCoaching(config,otherLogin,decide,{requestRecovery:updated}),{code:'COACH_RECOVERY_REQUIRED'})
+          const continued=await save(decide,updated)
+          assert.equal(continued.course.current.id,active.id)
+          assert.deepEqual(continued.course.current.pendingFollowup,marked.course.current.pendingFollowup)
+          const paused=await save({action:'pause',revision:continued.revision,
+            turnId:'90000000-0000-4000-8000-000000000012'},{proof:continued.recoveryProof})
+          assert.equal(paused.course.current.status,'paused')
+          const resumed=await save({action:'continue',revision:paused.revision},await prepare())
+          assert.equal(resumed.course.current.id,active.id)
+          assert.equal(resumed.course.current.status,'active')
+          assert.deepEqual(resumed.course.current.pendingFollowup,marked.course.current.pendingFollowup)
+          await assert.rejects(()=>personalCoachingBrainTurn(config,owner,turn,
+            {...offline,recoveryProof:continued.recoveryProof}),{code:'COACH_RECOVERY_REQUIRED'})
+          const restart={action:'restart',revision:resumed.revision}
+          const restartChallenge=await prepare()
+          const startedOver=await save(restart,restartChallenge)
+          assert.equal(startedOver.course.current.id,active.id)
+          assert.equal(startedOver.course.current.startedAt,active.startedAt)
+          assert.equal(startedOver.course.current.traversalRevision,2)
+          assert.deepEqual(startedOver.course.current.answers,{})
+          assert.equal(startedOver.course.current.pendingFollowup,undefined)
+          assert.equal(startedOver.course.history.length,0)
+          const [prior]=startedOver.course.current.previousTraversals
+          assert.equal(prior.answers[first.id],answer.answer)
+          assert.deepEqual(prior.pendingFollowup,marked.course.current.pendingFollowup)
+          assert.equal(prior.traversalRevision,1)
+          await assert.rejects(()=>save({...answer,revision:startedOver.revision},{proof:resumed.recoveryProof}),{code:'COACH_RECOVERY_REQUIRED'})
+          const replay=await save(restart,restartChallenge)
+          assert.equal(replay.revision,startedOver.revision)
+          assert.deepEqual(replay.course.current,startedOver.course.current)
+          await assert.rejects(()=>savePersonalCoaching(config,otherLogin,restart,{requestRecovery:restartChallenge}),{code:'COACH_RECOVERY_REQUIRED'})
+          const another=await save({action:'restart',revision:startedOver.revision},await prepare())
+          assert.equal(another.course.current.id,active.id)
+          assert.deepEqual(another.course.current.previousTraversals.map(old=>old.traversalRevision),[2,1])
+          assert.ok(another.course.current.previousTraversals.every(old=>!old.previousTraversals))
+          await assert.rejects(()=>save(restart,restartChallenge),{code:'PERSONAL_COACH_REVISION_CONFLICT'})
+          await save({action:'delete',revision:another.revision,confirmed:true})
+        }
         const starts=await Promise.allSettled([savePersonalCoaching(config,actorA,start),savePersonalCoaching(config,actorA,start)])
         assert.ok(starts.some(result=>result.status==='fulfilled'))
         for(const result of starts.filter(result=>result.status==='rejected'))assert.equal(result.reason.code,'PERSONAL_COACH_REVISION_CONFLICT')

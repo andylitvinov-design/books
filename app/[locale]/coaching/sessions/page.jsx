@@ -38,13 +38,15 @@ export default async function PublicCoachingPage({params,searchParams}){
  const selection=resolveCoachSelection(query)
  const day=clarityDay(query?.clarityDay),courseRunId=clarityResumeRunId(query?.courseRunId)
  const goalCourseId=goalTopicById(query?.goalCourse)?.id??null
+ const continueAcquaintance=query?.acquaintance==='continue'
  if((query?.clarityDay!==undefined&&!day)||(query?.goalCourse!==undefined&&(!goalCourseId||day)))notFound()
  if(query?.courseRunId!==undefined&&(!day||!courseRunId||!selection))notFound()
- if(selection&&!day&&!query?.goalCourse&&!courseRunId&&query?.businessCourse===undefined&&query?.businessRunId===undefined){
+ if(query?.acquaintance!==undefined&&(!continueAcquaintance||!selection||day||goalCourseId||courseRunId||query?.businessCourse!==undefined||query?.businessRunId!==undefined))notFound()
+ if(selection&&!day&&!query?.goalCourse&&!courseRunId&&!continueAcquaintance&&query?.businessCourse===undefined&&query?.businessRunId===undefined){
    const previous=query?.greetingProgram
    if(['love','health'].includes(previous))redirect(coachCourseLaunchHref(locale,previous,selection.personaId))
  }
- const personaSelection=selection?{...selection,clarityDay:day,courseRunId}:null
+ const personaSelection=selection?{...selection,clarityDay:day,courseRunId,continueAcquaintance}:null
  const businessRunId=clarityResumeRunId(query?.businessRunId)
  const businessCourseId=typeof query?.businessCourse==='string'&&businessDaybookCoachSession(query?.businessCourse)?.id
  if(query?.businessRunId!==undefined&&(!businessRunId||!businessCourseId))notFound()

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {geminiLivePcmMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {connectClarityBrowserRelay} from '../lib/coaching/clarity-relay-client.mjs'
+import {ACQUAINTANCE_LIVE_FACT_TOOL,acquaintanceScenario} from '../lib/coaching/coach-acquaintance.mjs'
+import {ACQUAINTANCE_V5_SCENARIO_VERSION} from '../lib/coaching/acquaintance-v5-scenario.mjs'
 
 const {bindAcquaintanceLiveConnection,readAcquaintanceRelayEntry}=await import('../lib/coaching/acquaintance-live-connection.mjs')
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
@@ -24,11 +26,12 @@ test('entry is scoped to the authenticated owner, encounter, persona and locale'
   assert.throws(()=>readAcquaintanceRelayEntry(JSON.stringify({...entry,...extra}),owner))
 })
 
-function fixture(history=[]){
+function fixture(history=[],options={}){
  const client=new Socket(),provider=new Socket(),turns=[],ends=[]
  let revoked=false,at=2000
- const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}}}
- const relay=bindAcquaintanceLiveConnection({client,provider,binding,clock:()=>at,
+ const {selectQuestion,...overrides}=options
+ const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}},...overrides}
+ const relay=bindAcquaintanceLiveConnection({client,provider,binding,clock:()=>at,selectQuestion,
   authorize:async()=>{if(revoked)throw Error('CONSENT_REVOKED');return binding},
   recordTurn:async turn=>{turns.push(turn);return {encounter:{revision:turn.revision+1}}},
   finishEncounter:async()=>{ends.push(at)},
@@ -135,4 +138,170 @@ test('browser reuses the same relay, only opens the mic after the bound ACK, and
  socket.receive({type:'hh_acquaintance_ended',encounterId,reason:'stopped',revision:1})
  assert.deepEqual(controls.map(frame=>frame.status),['active','stopped'])
  assert.equal(closed[0].terminalVerified,true)
+})
+
+
+test('the receiving coach keeps the conversation open without claiming the earlier exchange',async()=>{
+ const f=fixture([],{continuing:true,coachHandoff:true,nextQuestion:{id:'Q01.1',question:'What should I call you?',pending:true}})
+ try{
+  f.provider.receive({setupComplete:{}});await settle()
+  const opening=f.provider.sent[1].clientContent.turns.at(-1).parts[0].text
+  assert.match(opening,/earlier part was with another AI coach/)
+  assert.match(opening,/without repeating its opening/)
+  assert.match(opening,/A question is already pending/)
+ }finally{await f.relay.close()}
+})
+
+test('v5 relay accepts a sparse fact batch beyond four while the legacy limit stays in force',async()=>{
+ const fields=[...new Set(acquaintanceScenario('en',ACQUAINTANCE_V5_SCENARIO_VERSION).questions.map(row=>row.field))]
+ assert.equal(fields.length,22)
+ const facts=fields.map(field=>({field,evidenceQuote:'synthetic',normalizedValue:'synthetic'}))
+ for(const [scenarioVersion,offered,allowed] of [
+  [ACQUAINTANCE_V5_SCENARIO_VERSION,facts,true],
+  [ACQUAINTANCE_V5_SCENARIO_VERSION,[...facts,facts[0]],false],
+  [undefined,facts.slice(0,5),false],
+ ]){
+  const f=fixture([],{scenarioVersion})
+  try{
+   f.provider.receive({setupComplete:{}});await settle()
+   f.client.receive(pcm)
+   f.provider.receive({serverContent:{inputTranscription:{text:'Synthetic spoken response.'}}})
+   f.provider.receive({toolCall:{functionCalls:[{id:'facts',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:offered}}]}})
+   f.provider.receive({serverContent:{outputTranscription:{text:'Thank you.'},turnComplete:true}})
+   await settle()
+   if(allowed)assert.deepEqual(f.turns[0]?.proposals,offered)
+   else assert.equal(f.turns.length,0)
+  }finally{await f.relay.close()}
+ }
+})
+
+test('v5 chooses the next question in the tool response after grounded input arrives',async()=>{
+ const observed=[]
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION,
+  selectQuestion:async turn=>{
+   observed.push(turn)
+   return {id:'Q03.1',question:'How do you prefer us to talk?',pending:false}
+  }})
+ const facts=[{field:'occupation',evidenceQuote:'I teach music',normalizedValue:'I teach music'}]
+ const answer=()=>f.provider.sent.find(frame=>frame.toolResponse)?.toolResponse.functionResponses[0].response
+ try{
+  f.provider.receive({setupComplete:{}});await settle()
+  f.provider.receive({toolCall:{functionCalls:[{id:'next',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts}}]}})
+  f.client.receive(pcm)
+  f.provider.receive({serverContent:{interimInputTranscription:{text:'partial speech'}}})
+  await settle()
+  assert.equal(answer(),undefined)
+  f.provider.receive({serverContent:{inputTranscription:{text:'I teach music.'}}})
+  await settle()
+  assert.deepEqual(observed.map(({input,proposals,revision})=>({input,proposals,revision})),[{input:'I teach music.',proposals:facts,revision:0}])
+  assert.deepEqual(answer(),{received:true,clientConfirmed:false,nextQuestion:'How do you prefer us to talk?'})
+  assert.equal(f.turns.length,0)
+  f.provider.receive({serverContent:{outputTranscription:{text:'How do you prefer us to talk?'},turnComplete:true}})
+  await settle()
+  assert.equal(f.turns.length,1)
+  assert.equal(f.provider.sent.filter(frame=>frame.clientContent).length,1)
+ }finally{await f.relay.close()}
+})
+
+test('an interrupted v5 tool cannot authorize a question from an obsolete turn',async()=>{
+ let finish,started=0
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION,
+  selectQuestion:()=>{started++;return new Promise(resolve=>{finish=resolve})}})
+ try{
+  f.provider.receive({setupComplete:{}});await settle()
+  f.client.receive(pcm)
+  f.provider.receive({serverContent:{inputTranscription:{text:'Some information.'}}})
+  f.provider.receive({toolCall:{functionCalls:[{id:'old',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:[]}}]}})
+  await settle()
+  assert.equal(started,1)
+  f.provider.receive({toolCallCancellation:{ids:['old']}})
+  f.provider.receive({serverContent:{interrupted:true,turnComplete:true}})
+  finish({id:'Q02.1',question:'Obsolete question?',pending:false})
+  await settle()
+  assert.equal(f.provider.sent.some(frame=>frame.toolResponse),false)
+ }finally{await f.relay.close()}
+})
+
+test('a v5 tool with no captured transcript yields no new question and keeps the relay open',async()=>{
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION,
+  selectQuestion:()=>assert.fail('missing transcript reached the selector')})
+ try{
+  f.provider.receive({setupComplete:{}});await settle()
+  f.provider.receive({toolCall:{functionCalls:[{id:'missing',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:[]}}]}})
+  await new Promise(resolve=>setTimeout(resolve,280))
+  assert.deepEqual(f.provider.sent.at(-1).toolResponse.functionResponses[0].response,{
+   received:true,clientConfirmed:false,nextQuestion:null,
+  })
+  assert.equal(f.client.readyState,1)
+ }finally{await f.relay.close()}
+})
+
+test('v5 pairs late committed speech and facts with the completed reply',async t=>{
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
+ t.after(()=>f.relay.close())
+ f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
+ const facts=[{field:'occupation',evidenceQuote:'I teach music',normalizedValue:'I teach music'}]
+ f.provider.receive({toolCall:{functionCalls:[{id:'late',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts}}]}})
+ const reply={outputTranscription:{text:'Thank you for telling me.'},turnComplete:true}
+ f.provider.receive({serverContent:reply})
+ await settle()
+ assert.deepEqual(f.client.sent.at(-1),{serverContent:reply})
+ assert.equal(f.turns.length,0)
+ f.provider.receive({serverContent:{interimInputTranscription:{text:'I teach'}}})
+ await settle()
+ assert.equal(f.turns.length,0)
+ f.provider.receive({serverContent:{inputTranscription:{text:'I teach music.',finished:true}}})
+ await settle()
+ assert.deepEqual(f.turns.map(({input,output,proposals,revision})=>({input,output,proposals,revision})),[
+  {input:'I teach music.',output:'Thank you for telling me.',proposals:facts,revision:0},
+ ])
+})
+
+test('v5 keeps an untranscribed reply separate when the next voice activity starts',async t=>{
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
+ t.after(()=>f.relay.close())
+ f.provider.receive({setupComplete:{}});await settle()
+ f.provider.receive({voiceActivity:{type:'ACTIVITY_START'}})
+ f.provider.receive({serverContent:{outputTranscription:{text:'First reply.'},turnComplete:true}})
+ await settle()
+ assert.equal(f.turns.length,0)
+ f.provider.receive({voiceActivity:{type:'ACTIVITY_START'}})
+ f.client.receive(pcm)
+ f.provider.receive({serverContent:{inputTranscription:{text:'Second answer.',finished:true}}})
+ f.provider.receive({serverContent:{outputTranscription:{text:'Second reply.'},turnComplete:true}})
+ await settle()
+ assert.deepEqual(f.turns.map(({input,output})=>[input,output]),[
+  ['','First reply.'],['Second answer.','Second reply.'],
+ ])
+})
+
+test('a delayed v5 stop is committed without the coach reply and ends the session',async t=>{
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
+ t.after(()=>f.relay.close())
+ f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
+ f.provider.receive({serverContent:{interimInputTranscription:{text:'Please'}}})
+ f.provider.receive({serverContent:{outputTranscription:{text:'Another question?'},turnComplete:true}})
+ f.provider.receive({serverContent:{inputTranscription:{text:'Please stop',finished:true}}})
+ await settle()
+ assert.deepEqual(f.turns.map(({input,output})=>[input,output]),[['Please stop','']])
+ assert.equal(f.client.sent.at(-1).reason,'stopped')
+})
+
+test('v5 saves only the coach reply when speech stays missing through the grace period or explicit Stop',async t=>{
+ for(const stop of [false,true]){
+  const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
+  t.after(()=>f.relay.close())
+  f.provider.receive({setupComplete:{}});await settle()
+  f.provider.receive({toolCall:{functionCalls:[{id:'no-transcript',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{
+   facts:[{field:'occupation',evidenceQuote:'I teach music',normalizedValue:'I teach music'}],
+  }}]}})
+  f.provider.receive({serverContent:{outputTranscription:{text:'Thank you.'},turnComplete:true}})
+  if(stop)f.client.receive({type:'hh_acquaintance_stop'})
+  else await new Promise(resolve=>setTimeout(resolve,280))
+  await settle()
+  assert.deepEqual(f.turns.map(({input,output,proposals})=>[input,output,proposals]),[['','Thank you.',[]]])
+  if(stop)assert.equal(f.client.sent.at(-1).reason,'stopped')
+ }
 })

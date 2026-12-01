@@ -7,6 +7,11 @@ on:
         type: boolean
         required: false
         default: false
+      memory_acceptance:
+        description: Run isolated My Memory owner export and erasure acceptance
+        type: boolean
+        required: false
+        default: false
   push:
     branches: ['codex/holistic-house-app-r1']
   pull_request:
@@ -14,6 +19,8 @@ on:
     branches: ['codex/public-book-library']
     paths:
       - 'scripts/helpers/isolated-browser-diagnostics.mjs'
+      - 'scripts/helpers/business-oauth-loopback-proxy.mjs'
+      - 'scripts/verify-my-memory-browser.mjs'
       - 'scripts/verify-account-status-filters.mjs'
       - 'scripts/verify-asrs6-pdf.mjs'
       - 'scripts/verify-asrs6.mjs'
@@ -64,7 +71,7 @@ jobs:
       fail-fast: false
       # Minimal blocking PR acceptance: one Chromium core with a synthetic database.
       # Four legacy browser/suite combinations remain available only on explicit manual QA.
-      matrix: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.business_acceptance && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"}]}' || github.event_name == 'workflow_dispatch' && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"},{"browser":"chromium","suite":"extended"},{"browser":"webkit","suite":"extended"}]}' || '{"include":[{"browser":"chromium","suite":"core"}]}') }}
+      matrix: ${{ fromJSON(github.event_name == 'workflow_dispatch' && (inputs.business_acceptance || inputs.memory_acceptance) && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"}]}' || github.event_name == 'workflow_dispatch' && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"},{"browser":"chromium","suite":"extended"},{"browser":"webkit","suite":"extended"}]}' || '{"include":[{"browser":"chromium","suite":"core"}]}') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -88,6 +95,9 @@ jobs:
       HH_APP_TEST_RUNTIME: isolated
       HH_COURSE_CHECKOUT_SCHEMA_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.business_acceptance && 'true' || 'false' }}
       HH_BILLING_TEST_APPLY_PROPOSALS: ${{ github.event_name == 'workflow_dispatch' && inputs.business_acceptance && 'synthetic-only' || 'off' }}
+      HH_PME_SYNTHETIC_BROWSER_FIXTURE: ${{ github.event_name == 'workflow_dispatch' && inputs.memory_acceptance && '1' || '0' }}
+      HH_CLIENT_MEMORY_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.memory_acceptance && 'true' || 'false' }}
+      HH_COACH_MEMORY_SELECTION_ENABLED: ${{ github.event_name == 'workflow_dispatch' && inputs.memory_acceptance && 'true' || 'false' }}
       HH_APP_ENABLED: 'true'
       HH_APP_SIGNUPS_ENABLED: 'true'
       HH_APP_GUEST_ENABLED: 'true'
@@ -123,6 +133,7 @@ jobs:
         run: |
           node --check scripts/verify-document-hydration.mjs
           node --check scripts/verify-app-r1.mjs
+          node --check scripts/verify-my-memory-browser.mjs
           node --check scripts/verify-compassion-assessments.mjs
           node --check scripts/verify-relationships-assessments.mjs
           node --test tests/ci-heavy-impact.test.mjs
@@ -150,8 +161,10 @@ jobs:
       - name: Browser journey with protocol double, never Google or production
         if: github.event_name != 'pull_request'
         run: |
-          if [[ "${{ inputs.business_acceptance }}" == 'true' && "$HH_TEST_SUITE" == 'core' ]]; then
+          if [[ "${{ inputs.memory_acceptance }}" == 'true' || "${{ inputs.business_acceptance }}" == 'true' ]]; then
             test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          fi
+          if [[ "${{ inputs.business_acceptance }}" == 'true' && "$HH_TEST_SUITE" == 'core' ]]; then
             node --conditions=react-server --test tests/business-course-db.integration.mjs
           fi
           mkdir -p artifacts/app-r1
@@ -166,7 +179,10 @@ jobs:
           if [[ "${{ inputs.business_acceptance }}" == 'true' && "$HH_TEST_SUITE" == 'core' ]]; then
             node scripts/verify-business-course-browser.mjs
           fi
-          if [[ "${{ inputs.business_acceptance }}" == 'true' ]]; then exit 0; fi
+          if [[ "${{ inputs.memory_acceptance }}" == 'true' ]]; then
+            node --conditions=react-server scripts/verify-my-memory-browser.mjs
+          fi
+          if [[ "${{ inputs.business_acceptance }}" == 'true' || "${{ inputs.memory_acceptance }}" == 'true' ]]; then exit 0; fi
           # Each suite has its own database, app, provider and unchanged quota windows.
           # Hydration also warms shared API routes; repeat it for each fresh app.
           case "$HH_TEST_SUITE" in

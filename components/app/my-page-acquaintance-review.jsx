@@ -13,8 +13,8 @@ const words={
 
 export default function MyPageAcquaintanceReview({accountId,encounterId,locale,onReviewed}){
  const t=words[locale]||words.en
- const questions=new Map(acquaintanceScenario(locale).questions.map(question=>[question.field,question.question]))
  const [data,setData]=useState(null),[checked,setChecked]=useState([]),[corrections,setCorrections]=useState({})
+ const questions=new Map(acquaintanceScenario(locale,data?.encounter?.scenarioVersion).questions.map(question=>[question.field,question.label||question.question]))
  const [attempt,setAttempt]=useState(0),[error,setError]=useState(false),[busy,setBusy]=useState(false),[result,setResult]=useState('')
  const request=useRef(null),operation=useRef(null)
  useEffect(()=>{
