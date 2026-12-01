@@ -611,10 +611,14 @@ test('public Director guidance waits for idle audio and private data cannot queu
 
 test('catalog session entries load a new document with the session voice policy',()=>{
  const catalog=load('components/my-coach-catalog.jsx')
- const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*href=\{(?:startHref|withCourse\(coachSessionHref\(lang, persona\.id, normalizeCoachSettings\(persona\.id\)\)\))\}[^<>]*>/g)]
+ const entryTags=[...catalog.matchAll(/<MyCoachExpressStart\b[^<>]*>/g)].map(([tag])=>tag)
  assert.equal(entryTags.length,5,'Mira or alternate hero Talk, plan, persona card and legacy Start use the shared auth gate')
- assert.ok(catalog.includes('const startHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))'))
- for(const [tag] of entryTags)assert.doesNotMatch(tag,/prefetch/)
+ assert.equal(entryTags.filter(tag=>tag.includes('href={startHref}')).length,3)
+ assert.equal(entryTags.filter(tag=>tag.includes('href={selectedHref}')).length,1)
+ assert.equal(entryTags.filter(tag=>tag.includes('href={introductoryCoachHref(withCourse(coachSessionHref(lang, persona.id, normalizeCoachSettings(persona.id))))}')).length,1)
+ assert.ok(catalog.includes('const selectedHref = withCourse(coachSessionHref(lang, selected.id, safeSettings, safeMethod))'))
+ assert.ok(catalog.includes('const startHref = introductoryCoachHref(selectedHref)'))
+ for(const tag of entryTags)assert.doesNotMatch(tag,/prefetch/)
  const gate=load('components/my-coach-express-start.jsx')
  assert.match(gate,/<a \{\.\.\.buttonProps\}[^>]*href=\{target\} onClick=\{start\}/)
  assert.match(gate,/event\.preventDefault\(\)/)
