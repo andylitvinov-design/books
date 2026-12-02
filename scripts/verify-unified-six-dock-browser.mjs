@@ -113,7 +113,7 @@ async function inspect(browserType,locale,width){
     id+" deeper taxonomy must not push videos down by default");
   assert.deepEqual(
     await page.locator("[data-mytube-format-tabs] button").evaluateAll(els=>els.map(el=>el.dataset.mytubeFormatMode)),
-    ["practices","courses","masters","videos"],id+" four approved MyTube content modes are visible");
+    ["all","practices","courses","videos","masters"],id+" five approved MyTube content modes are visible");
   const filterBounds=await moreFilters.boundingBox();
   assert.ok(filterBounds&&filterBounds.height>=44&&filterBounds.height<=60,
     id+" single slim accessible taxonomy bar");
@@ -187,20 +187,31 @@ async function inspect(browserType,locale,width){
     languageBounds.y<helpBounds.y+helpBounds.height&&
     languageBounds.y+languageBounds.height>helpBounds.y;
   assert.equal(overlapsHelp,false,id+" floating iHelp must not block original-language choices");
+  const languageSelect=quickLanguage.locator("select");
+  assert.equal(await languageSelect.inputValue(),locale,id+" original audio defaults to site language");
+  const searchToggle=page.locator("[data-mytube-search-toggle]");
+  const header=page.locator("[data-mytube-header]");
+  assert.equal(await header.locator("[data-mytube-language-control]").count(),1,id+" language in masthead");
+  assert.equal(await header.locator("[data-mytube-search-toggle]").count(),1,id+" search in masthead");
+  assert.equal(await header.locator("[data-mytube-filter-toggle]").count(),1,id+" settings in masthead");
+  assert.equal(await page.locator("[data-mytube-search]").isVisible(),false,id+" search collapsed");
   for(const value of ["ru","en","es","all"]){
-    const button=quickLanguage.locator('[data-mytube-audio-language="'+value+'"]');
-    await button.click();
-    assert.equal(await button.getAttribute("aria-pressed"),"true",id+" language "+value);
+    await languageSelect.selectOption(value);
+    assert.equal(await languageSelect.inputValue(),value,id+" language "+value);
+    if(value!=="all"){
+      await page.waitForFunction(language=>Array.from(document.querySelectorAll("[data-mytube-video-language]")).every(el=>el.getAttribute("data-mytube-video-language")===language),value,{timeout:15000});
+    }
   }
   if(browserType===webkit&&locale==="ru"&&width===390){
    await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
    await page.screenshot({path:folder+"/mytube-webkit-ru-390.png",fullPage:false});
   }
-  // Four mutually exclusive modes; no invented videos required for acceptance.
-  for(const mode of ["practices","courses","masters","videos"]){
+  // Five mutually exclusive modes; no invented videos required for acceptance.
+  for(const mode of ["all","practices","courses","videos","masters"]){
     const control=page.locator('[data-mytube-format-mode="'+mode+'"]');
     await control.click();
     assert.equal(await control.getAttribute("aria-pressed"),"true",id+" selected "+mode);
+    assert.equal(await languageSelect.inputValue(),"all",id+" language preserved across tabs");
     assert.equal(await page.locator('[data-mytube-course-navigation]').isVisible(),mode==="courses",
       id+" course-type navigation belongs only to Courses");
   }
@@ -249,6 +260,8 @@ async function inspect(browserType,locale,width){
   assert.equal(await moreFilters.getAttribute("aria-expanded"),"false",id+" advanced filters close");
   assert.equal(await refined.isVisible(),false,id+" advanced filters collapsed");
   assert.equal(await rail.isVisible(),true,id+" category row stays visible");
+  await searchToggle.click();
+  assert.equal(await page.locator("[data-mytube-search]").isVisible(),true,id+" search opens on demand");
   const cards=page.locator('[data-video-layout="mytube"] article');
   const publishedCount=await cards.count();
   // A local CI server without approved database content must show an honest
@@ -275,8 +288,9 @@ async function inspect(browserType,locale,width){
     await search.fill(title.slice(0,Math.min(6,title.length)));
     assert.ok(await cards.count()>=1,id+" search");
     await search.fill("");
-    const visual=await first.locator('[class*="visual"]').first().boundingBox();
-    assert.ok(visual&&Math.abs(visual.width/visual.height-16/9)<.23,id+" 16:9 poster");
+    const visual=await first.locator("[data-mytube-video-frame]").first().boundingBox();
+    assert.ok(visual&&Math.abs(visual.width/visual.height-16/9)<.015,id+" exact 16:9 poster");
+    assert.ok(visual&&Math.abs(visual.width-width)<=2&&Math.abs(visual.x)<=2,id+" mobile video edge to edge");
     assert.equal(await page.locator('iframe[src*="youtube-nocookie.com"]').count(),0,id+" no autoplay or pre-consent embed");
     await first.locator("button").first().click();
     await page.locator('iframe[src*="youtube-nocookie.com/embed/"]').first().waitFor({timeout:12000});

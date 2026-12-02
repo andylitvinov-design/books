@@ -1,7 +1,7 @@
 "use client";
 
-import {Bookmark, RotateCcw, Search, SlidersHorizontal, Sparkles} from "lucide-react";
-import {useEffect, useMemo, useState} from "react";
+import {ArrowLeft, BookOpen, Bookmark, Globe, Play, RotateCcw, Search, Settings, Sparkles} from "lucide-react";
+import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import Link from "next/link";
 import {rankDiscoveryVideos, VIDEO_GOALS} from "@/lib/video-discovery/ranker.mjs";
 import {VIDEO_LIFE_AREAS,VIDEO_CONTENT_TYPES,VIDEO_DIRECTIONS,VIDEO_TRADITIONS,lifeAreasForIntent} from "@/lib/video-discovery/taxonomy.mjs";
@@ -17,7 +17,7 @@ import {listMyTubePracticeCollections,matchesMyTubePracticeCollection} from "@/l
 import styles from "./video-discovery.module.css";
 
 type Order="for-you"|"series"|"newest";
-type MyTubeFormat="practices"|"courses"|"masters"|"videos";
+type MyTubeFormat="all"|"practices"|"courses"|"videos"|"masters";
 const STORAGE_KEY="hh-public-video-favorites-v1";
 const labels={
   ru:{
@@ -82,7 +82,7 @@ const labels={
   },
 } as const;
 const safeId=(x:unknown):x is string=>typeof x==="string"&&x.length>0&&x.length<=180;
-export function VideoDiscovery({locale,videos,variant="library",subtitle}:{locale:PublicLocale;videos:LibraryFeedItem[];variant?:"library"|"mytube";subtitle?:string}){
+export function VideoDiscovery({locale,videos,variant="library",subtitle,navigation,featured,featuredAudioLanguage}:{locale:PublicLocale;videos:LibraryFeedItem[];variant?:"library"|"mytube";subtitle?:string;navigation?:{back:string;library:string};featured?:ReactNode;featuredAudioLanguage?:LibraryFeedItem["audioLanguage"]}){
   const t=labels[locale];
   const [area,setArea]=useState("all");
   const [goal,setGoal]=useState("all");
@@ -95,12 +95,15 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle}:{local
   const [contentType,setContentType]=useState("all");
   const [direction,setDirection]=useState("all");
   const [tradition,setTradition]=useState("all");
-  const [language,setLanguage]=useState("all");
+  const [language,setLanguage]=useState<string>(variant==="mytube"?locale:"all");
   const [sort,setSort]=useState<Order>("for-you");
   const [savedOnly,setSavedOnly]=useState(false);
   const [savedIds,setSavedIds]=useState<string[]>([]);
   const [hiddenIds,setHiddenIds]=useState<string[]>([]);
   const [search,setSearch]=useState("");
+  const [searchOpen,setSearchOpen]=useState(false);
+  const searchInput=useRef<HTMLInputElement>(null);
+  useEffect(()=>{if(searchOpen)searchInput.current?.focus();},[searchOpen]);
   const [filtersOpen,setFiltersOpen]=useState(false);
   const [source,setSource]=useState("all");
   const [period,setPeriod]=useState("all");
@@ -160,6 +163,8 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle}:{local
       // Editorial format uses published video intent; unknown length is eligible.
       if(variant==="mytube"){
         if(!matchesMyTubeShelf(item,formatMode))return false;
+        // Filter before collection counts, not only at final ranking.
+        if(language!=="all"&&item.audioLanguage!==language)return false;
       }
       if(needle && ![item.title,item.description,item.sourceLabel||"",item.author||"",item.seriesTitle||"",item.topicTags?.join(" ")||""]
           .join(" ").toLocaleLowerCase(locale).includes(needle))return false;
@@ -251,7 +256,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle}:{local
       }
       return true;
     });
-  },[videos,search,source,period,durationRange,formatMode,variant,locale,mytubeCategoryId,mytubeSubcategoryId,mytubeTopicId,mytubeScenarioId,mytubeMotifId,mytubeStyleId]);
+  },[videos,search,source,period,durationRange,formatMode,variant,locale,language,mytubeCategoryId,mytubeSubcategoryId,mytubeTopicId,mytubeScenarioId,mytubeMotifId,mytubeStyleId]);
   const practiceCollections=useMemo(()=>formatMode==="practices"?
     listMyTubePracticeCollections(sourceVideos,locale):[],[sourceVideos,locale,formatMode]);
   const activePracticeCollection=practiceCollections.some(item=>item.id===practiceCollectionId)
@@ -291,7 +296,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle}:{local
   ].filter(Boolean).join(" › ")||t.mytubeAny;
   const index=VIDEO_GOALS.indexOf(goal);
   // Show third-party recommendations only after the complete owned MyTube feed.
-  const youtubeContinuation=variant==="mytube"&&!savedOnly&&source==="all"&&!search.trim()
+  const youtubeContinuation=variant==="mytube"&&formatMode!=="all"&&!savedOnly&&source==="all"&&!search.trim()
     ?<MyTubeYoutubeContinuation
       key={[formatMode,mytubeCategoryId,mytubeSubcategoryId,mytubeTopicId,activePracticeCollection,goal,language].join(":")}
       locale={locale} shelf={formatMode} category={mytubeCategoryId}
@@ -299,45 +304,59 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle}:{local
       excludedIds={videos.map(item=>item.youtubeId||"").filter(Boolean)}/>:null;
   return <div className={[styles.wrapper,variant==="mytube"&&styles.mytube].filter(Boolean).join(" ")} data-hh-video-discovery="v1" data-discovery-variant={variant}>
     {variant==="mytube"&&<>
-      <div className={styles.mytubeIntroBar}>
-        <p>{subtitle||t.lead}</p>
-        <div className={styles.mytubeLanguages} data-mytube-language-control
-          role="group" aria-label={t.original}>
-          {(["all","en","ru","es"] as const).map(value=><button key={value}
-            type="button" data-mytube-audio-language={value} aria-pressed={language===value}
-            onClick={()=>setLanguage(value)}>
-            {value==="all"?t.durationAll:value.toUpperCase()}
-          </button>)}
+      <header className={styles.mytubeHeader} data-mytube-header>
+        <Link className={styles.mytubeBack} href={"/"+locale+"/holistic-support/mandala"} prefetch={false}
+          aria-label={navigation?.back||"Video Studio"}><ArrowLeft size={22} aria-hidden="true"/></Link>
+        <div className={styles.mytubeBrand} aria-label="MyTube">
+          <span className={styles.mytubePlayMark}><Play size={16} fill="currentColor" aria-hidden="true"/></span>
+          <strong>MyTube</strong>
         </div>
-      </div>
-      <div className={styles.mytubeSearchRow} data-mytube-toolbar>
+        <div className={styles.mytubeHeaderControls} data-mytube-toolbar>
+          <label className={styles.mytubeLanguageSelect} data-mytube-language-control>
+            <Globe size={18} aria-hidden="true"/>
+            <span className={styles.visuallyHidden}>{t.original}</span>
+            <select value={language} onChange={event=>{setLanguage(event.target.value);setPracticeCollectionId("all");}}>
+              {(["all","en","ru","es"] as const).map(value=><option key={value} value={value}
+                data-mytube-audio-language={value}>{value==="all"?t.durationAll:value.toUpperCase()}</option>)}
+            </select>
+          </label>
+          <button type="button" className={styles.mytubeIconButton} data-mytube-search-toggle
+            aria-label={t.searchLabel} aria-expanded={searchOpen} aria-controls="mytube-search-panel"
+            onClick={()=>{if(searchOpen)setSearch("");setSearchOpen(value=>!value);}}>
+            <Search size={22} aria-hidden="true"/>
+          </button>
+          <button type="button" data-mytube-filter-toggle className={styles.compactMoreButton}
+            aria-label={t.advanced+" · "+activeMyTubePath}
+            aria-expanded={filtersOpen} aria-controls="mytube-refine-controls mytube-more-controls"
+            onClick={()=>setFiltersOpen(value=>!value)}>
+            <Settings size={21} aria-hidden="true"/>
+          </button>
+        </div>
+      </header>
+      <div className={styles.mytubeIntroBar}><p>{subtitle||t.lead}</p></div>
+      <div className={styles.mytubeSearchRow} id="mytube-search-panel" hidden={!searchOpen}>
         <label className={styles.topSearch}>
           <Search size={20} aria-hidden="true"/>
           <span className={styles.visuallyHidden}>{t.searchLabel}</span>
-          <input type="search" data-mytube-search maxLength={120} value={search}
+          <input ref={searchInput} type="search" data-mytube-search maxLength={120} value={search}
             placeholder={t.searchPlaceholder} onChange={event=>setSearch(event.target.value)}/>
           {search&&<button type="button" onClick={()=>setSearch("")} aria-label={t.resetFilters}>×</button>}
         </label>
-        <button type="button" data-mytube-filter-toggle className={styles.compactMoreButton}
-          aria-label={t.advanced+" · "+activeMyTubePath}
-          aria-expanded={filtersOpen} aria-controls="mytube-refine-controls mytube-more-controls"
-          onClick={()=>setFiltersOpen(value=>!value)}>
-          <SlidersHorizontal size={18} aria-hidden="true"/>
-        </button>
       </div>
+      {(language==="all"||featuredAudioLanguage===language)&&featured}
       <div className={styles.mytubeFormatTabs} data-mytube-format-tabs role="group"
         aria-label={t.formatTitle}>
-        {(["practices","courses","masters","videos"] as const).map(mode=><button type="button" key={mode}
+        {(["all","practices","courses","videos","masters"] as const).map(mode=><button type="button" key={mode}
           data-mytube-format-mode={mode} aria-pressed={formatMode===mode}
           onClick={()=>{setFormatMode(mode);setPracticeCollectionId("all");setMyTubeCategoryId("all");setMyTubeSubcategoryId("all");
             setMyTubeTopicId("all");setMyTubeScenarioId("all");setMyTubeMotifId("all");
             setMyTubeStyleId("all");setContentType("all");setDirection("all");setTradition("all");
             setDurationRange("all");
             // A filter from the previous shelf must not silently hide course episodes.
-            setGoal("all");setArea("all");setLanguage("all");setSource("all");setPeriod("all");
+            setGoal("all");setArea("all");setSource("all");setPeriod("all");
             setSearch("");setSavedOnly(false);setHiddenIds([]);
             setSort(mode==="courses"?"series":"for-you");}}>
-          {mode==="practices"?t.mytubePractices:mode==="courses"?t.mytubeCourses:mode==="masters"?t.mytubeMasters:t.mytubeVideos}
+          {mode==="all"?t.durationAll:mode==="practices"?t.mytubePractices:mode==="courses"?t.mytubeCourses:mode==="masters"?t.mytubeMasters:t.mytubeVideos}
         </button>)}
       </div>
       {formatMode==="practices"&&<>
@@ -482,6 +501,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle}:{local
       <div className={styles.moreControls} id={variant==="mytube"?"mytube-more-controls":undefined}
         hidden={variant==="mytube"&&!filtersOpen}>
       <div className={styles.controls}>
+        {variant==="mytube"&&navigation&&<Link className={styles.mytubeLibraryLink} href={"/"+locale+"/library?view=videos"} prefetch={false}><BookOpen size={16} aria-hidden="true"/>{navigation.library}</Link>}
         {variant!=="mytube"&&<label>{t.original}
           <select value={language} onChange={event=>setLanguage(event.target.value)}>
             <option value="all">{t.allAudio}</option><option value="ru">Русский</option>
@@ -554,7 +574,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle}:{local
       </div>}
       {variant==="mytube" && <button type="button" className={styles.clearFilters}
         onClick={()=>{setArea("all");setGoal("all");setMyTubeCategoryId("all");setMyTubeSubcategoryId("all");setMyTubeTopicId("all");setMyTubeScenarioId("all");setMyTubeMotifId("all");setMyTubeStyleId("all");setContentType("all");setDirection("all");
-          setTradition("all");setLanguage("all");setSource("all");setPeriod("all");
+          setTradition("all");setLanguage(locale);setSource("all");setPeriod("all");
           setDurationRange("all");setFormatMode("practices");setPracticeCollectionId("all");setSearch("");setSort("for-you");setSavedOnly(false);}}>
         <RotateCcw size={15} aria-hidden="true"/>{t.resetFilters}
       </button>}
@@ -564,7 +584,7 @@ export function VideoDiscovery({locale,videos,variant="library",subtitle}:{local
     {variant==="mytube"&&formatMode==="courses" ?
       <MyTubeCoursePlaylists locale={locale} items={ordered} savedVideoIds={savedIds} onToggleSaved={save} afterAllVisible={youtubeContinuation}/> : <>
     <div className={styles.results} aria-live="polite">
-      <span>{variant==="mytube"?(formatMode==="practices"?t.mytubePractices:formatMode==="courses"?t.mytubeCourses:formatMode==="masters"?t.mytubeMasters:t.mytubeVideos):area!=="all"?t.areas[VIDEO_LIFE_AREAS.indexOf(area)]:index>0?t.result+": "+t.goals[index]:t.allResult}</span><span data-mytube-result-count={variant==="mytube"?"true":undefined}>{ordered.length}</span>
+      <span>{variant==="mytube"?(formatMode==="all"?t.durationAll:formatMode==="practices"?t.mytubePractices:formatMode==="courses"?t.mytubeCourses:formatMode==="masters"?t.mytubeMasters:t.mytubeVideos):area!=="all"?t.areas[VIDEO_LIFE_AREAS.indexOf(area)]:index>0?t.result+": "+t.goals[index]:t.allResult}</span><span data-mytube-result-count={variant==="mytube"?"true":undefined}>{ordered.length}</span>
     </div>
     {ordered.length===0?<p className={styles.empty} data-mytube-empty={variant==="mytube"?"true":undefined}>
       {variant==="mytube"&&formatMode==="courses"?t.courseNone:
