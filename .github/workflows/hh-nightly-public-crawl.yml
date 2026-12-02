@@ -3,16 +3,17 @@ on:
   schedule:
     # GitHub schedules run only from the DEFAULT branch, so this lives there.
     # 07:15 UTC is 03:15 EDT / 02:15 EST in Toronto.
-    - cron: '15 7 * * *'
-    # 05:07 Toronto daily, DST-aware; off the busy top of the hour.
-    - cron: '7 5 * * *'
+    # Owner 2026-12-02: optional full-site crawl twice weekly, not every day.
+    - cron: '15 7 * * 1,4'
+    # Keep the original DAILY 05:07 Toronto performance receipt. Partition
+    # the existing schedule so delayed GitHub runs retain their intended lane.
+    # Full public design QA on Tue/Fri; performance only on the other days.
+    - cron: '7 5 * * 2,5'
       timezone: 'America/Toronto'
-  # One-time recovery: merging this workflow into the default branch must run
-  # the missed Design QA without waiting for GitHub's best-effort scheduler.
-  # Scoped to this workflow path; ordinary product merges never trigger it.
-  push:
-    branches: ['codex/bootstrap-books']
-    paths: ['.github/workflows/hh-nightly-public-crawl.yml']
+    - cron: '7 5 * * 0,1,3,4,6'
+      timezone: 'America/Toronto'
+  # Retire the one-time workflow-push Design QA bootstrap: scheduled runtime
+  # is proven. Workflow edits now receive the existing static PR contract.
   workflow_dispatch:
   pull_request:
     branches: ['codex/bootstrap-books']
@@ -20,6 +21,7 @@ on:
       - '.github/workflows/hh-nightly-public-crawl.yml'
       - 'scripts/ci-public-live-evidence.mjs'
       - 'tests/ci-public-live-evidence.test.mjs'
+      - 'tests/ci-design-qa-push-bootstrap.test.cjs'
       - 'ops/hh-cloud-worker/**'
 permissions:
   contents: read
@@ -28,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   audit:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '15 7 * * *' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '15 7 * * 1,4' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -74,8 +76,8 @@ jobs:
           retention-days: 14
 
   design-bible-public:
-    # Push bootstrap happens only on a review-approved workflow change.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * *' || github.event_name == 'push' }}
+    # Daily performance evidence is independent of the optional design sweep.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5' || github.event.schedule == '7 5 * * 0,1,3,4,6' }}
     permissions:
       contents: read
       issues: write
@@ -96,17 +98,19 @@ jobs:
         with:
           node-version: '22'
       - name: Install isolated Chromium/WebKit for PUBLIC design audit
+        if: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') }}
         run: |
           mkdir -p /tmp/hh-design-tools
           npm install --prefix /tmp/hh-design-tools --no-audit --no-fund playwright@1.63.0
           /tmp/hh-design-tools/node_modules/.bin/playwright install --with-deps chromium webkit
       - name: Read-only QA of approved Holistic Light mobile pages
         id: design_capture
+        if: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') }}
         run: |
           node scripts/holistic-light-design-qa.mjs --origin=https://holistichouse.vercel.app --out=artifacts/holistic-light-design-qa
       - name: Create or update one actionable Design QA issue
         id: handoff
-        if: ${{ always() && steps.source.outcome == 'success' }}
+        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') && steps.source.outcome == 'success' }}
         uses: actions/github-script@v7
         env:
           HH_AUDIT_SOURCE_SHA: ${{ steps.source.outputs.sha }}
@@ -138,7 +142,7 @@ jobs:
             ).write();
             if(outcome.criticalCases>0)core.setFailed('Unresolved critical Design QA finding: '+(outcome.url||'see audit artifacts'));
       - name: Summarize design defects without claiming full visual approval
-        if: always()
+        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') }}
         run: |
           node --input-type=module -e '
             import { readFileSync, existsSync, appendFileSync } from "node:fs";
@@ -153,7 +157,7 @@ jobs:
             appendFileSync(process.env.GITHUB_STEP_SUMMARY,out.join("\n")+"\n");
           '
       - name: Public-only screenshots and findings (3-day retention)
-        if: always()
+        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5') }}
         uses: actions/upload-artifact@v4
         with:
           name: hh-design-bible-daily-${{ github.run_id }}
@@ -210,17 +214,5 @@ jobs:
           printf '%s  %s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' "$archive" | sha256sum --check --status
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -shellcheck= .github/workflows/hh-nightly-public-crawl.yml
-      - name: Test public LIVE evidence parsing and fail-closed checks
-        run: node --test tests/ci-public-live-evidence.test.mjs
-      - name: Verify original nightly crawl plus daily Toronto issue handoff
-        run: |
-          node --input-type=module -e '
-            import fs from "node:fs";
-            import assert from "node:assert/strict";
-            const w=fs.readFileSync(".github/workflows/hh-nightly-public-crawl.yml","utf8");
-            for(const text of ["15 7 * * *","7 5 * * *","America/Toronto",
-              "scripts/holistic-light-design-qa.mjs","scripts/holistic-light-qa-handoff.mjs",
-              "issues: write","persist-credentials: false","hh-design-bible-daily"])
-              assert.ok(w.includes(text),text);
-            assert.match(w,/github\.event_name == .workflow_dispatch. \|\| github\.event\.schedule == .15 7/);
-          '
+      - name: Test public LIVE evidence and reduced optional audit cadence
+        run: node --test tests/ci-public-live-evidence.test.mjs tests/ci-design-qa-push-bootstrap.test.cjs
