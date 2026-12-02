@@ -331,3 +331,73 @@ test('expired Google admission at the actual socket boundary proves zero and nev
   onClosed:receipt=>{receipts.push(receipt);return true}}),/GEMINI_LIVE_UNAVAILABLE/)
  assert.deepEqual(receipts,[{elapsedMs:0,observedEndMs:1000}])
 })
+
+import {readAntiStressNativeEntry,antiStressNativeSetup,attachAntiStressNative,CLARITY_NATIVE_TOPICS} from '../lib/coaching/anti-stress-free-native.mjs'
+const nativeOwner='fixture-owner'
+const nativeEntry={type:'hh_anti_stress_native_enter',accountId:nativeOwner,personaId:'mira',locale:'en',courseSessionId:'anti_stress_mini',adult:true,nonpersonalOnly:true,voiceConsent:true}
+test('native owner selection rejects private context and locks nonclinical AUDIO setup',()=>{
+ const selected=readAntiStressNativeEntry(JSON.stringify(nativeEntry),nativeOwner)
+ assert.deepEqual(selected,{personaId:'mira',locale:'en',courseSessionId:'anti_stress_mini'})
+ for(const invalid of [{...nativeEntry,history:[]},{...nativeEntry,adult:false},{...nativeEntry,nonpersonalOnly:false},{...nativeEntry,accountId:'other'},{...nativeEntry,courseSessionId:'clarity_day_1'},{...nativeEntry,locale:'es'}])
+  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(invalid),nativeOwner))
+ const setup=antiStressNativeSetup(selected)
+ assert.equal(setup.model,'models/gemini-3.1-flash-live-preview')
+ assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
+ for(const key of ['inputAudioTranscription','outputAudioTranscription','sessionResumption','tools'])assert.equal(Object.hasOwn(setup,key),false)
+})
+test('native owner rehearsal forwards PCM only after project proof, allowance and provider acknowledgement',async()=>{
+ const socket=new EventEmitter(),client=new EventEmitter(),upstream=[],packets=[],receipts=[]
+ let time=100000,verified=false,reserved=false,admitted=false
+ client.readyState=1;client.send=s=>packets.push(JSON.parse(s));client.close=()=>{client.readyState=3}
+ socket.close=code=>socket.emit('close',code)
+ const controller=attachAntiStressNative(client,{owner:nativeOwner,deadlineAt:time+192000,now:()=>time,uuid:()=>nativeOwner,
+  verifyProject:async()=>{verified=true;return {model:'gemini-3.1-flash-live-preview',apiKey:'fixture'}},
+  reserve:async()=>{assert.equal(verified,true);reserved=true;return {startedAtMs:time,admissionExpiresAtMs:time+30000,expiresAtMs:time+192000,reservedSeconds:180}},
+  settle:async(_b,receipt)=>{receipts.push(receipt);return true},attempt:async()=>{},delivered:async()=>{admitted=true},
+  openProvider:()=>{assert.equal(reserved,true);return {socket,send:p=>upstream.push(p),close:()=>socket.emit('close',1006)}}
+ })
+ client.emit('message',JSON.stringify(nativeEntry));await controller.settled()
+ socket.emit('open');socket.emit('message',JSON.stringify({setupComplete:{}}));await controller.settled()
+ assert.equal(admitted,true);assert.equal(packets[0].type,'hh_anti_stress_native_ready')
+ const input={realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:pcm.toString('base64')}}}
+ client.emit('message',JSON.stringify(input));assert.deepEqual(upstream.at(-1),input)
+ socket.emit('message',JSON.stringify({serverContent:{...spoken(audio),inputTranscription:{text:'must not serialize'}}}))
+ assert.deepEqual(packets.at(-1),{type:'hh_anti_stress_native_audio',data:audio.toString('base64')})
+ socket.emit('message',JSON.stringify({serverContent:{interrupted:true}}))
+ assert.equal(packets.at(-1).type,'hh_anti_stress_native_interrupted')
+ time+=500;client.emit('message',JSON.stringify({type:'hh_anti_stress_native_stop'}))
+ await Promise.resolve();await Promise.resolve()
+ assert.deepEqual(receipts,[{elapsedMs:500,observedEndMs:100500}]);assert.equal(packets.at(-1).verified,true)
+})
+
+test('Clarity uses the shared native transport only for its three fictional topics and coaching VAD',()=>{
+ assert.deepEqual(CLARITY_NATIVE_TOPICS,['clarity_day_1','clarity_day_2','clarity_day_3'])
+ for(const courseSessionId of CLARITY_NATIVE_TOPICS){
+  const input={...nativeEntry,courseSessionId}
+  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(input),nativeOwner))
+  const selected=readAntiStressNativeEntry(JSON.stringify(input),nativeOwner,'clarity')
+  assert.equal(selected.courseSessionId,courseSessionId)
+  const wire=antiStressNativeSetup(selected,'clarity')
+  assert.equal(wire.model,'models/gemini-3.1-flash-live-preview')
+  assert.deepEqual(wire.generationConfig.responseModalities,['AUDIO'])
+  assert.equal(wire.realtimeInputConfig.automaticActivityDetection.silenceDurationMs,900)
+  assert.match(wire.systemInstruction.parts[0].text,/fictional/)
+  for(const key of ['inputAudioTranscription','outputAudioTranscription','sessionResumption','tools'])assert.equal(Object.hasOwn(wire,key),false)
+ }
+ for(const bad of [{...nativeEntry},{...nativeEntry,courseSessionId:'introductory'},{...nativeEntry,courseSessionId:'clarity_day_1',profile:{}}]){
+  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(bad),nativeOwner,'clarity'))
+ }
+ assert.throws(()=>antiStressNativeSetup({personaId:'mira',locale:'en',courseSessionId:'anti_stress_mini'},'clarity'))
+})
+test('native rehearsal project flags independently select Clarity and Anti-Stress',async()=>{
+ const {configuredCoachNativeFreeProject}=await import('../lib/coaching/gemini-unbilled-project.mjs')
+ const env={HH_GEMINI_FREE_API_KEY:'AIza'+'a'.repeat(35),HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true'}
+ assert.equal(configuredCoachNativeFreeProject(env,'CA','clarity'),null)
+ assert.equal(configuredCoachNativeFreeProject({...env,HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true'},'CA','clarity'),null)
+ const enabled={...env,HH_MY_COACH_CLARITY_PUBLIC_LIVE_ENABLED:'true'}
+ assert.equal(configuredCoachNativeFreeProject(enabled,'CA','clarity')?.model,'gemini-3.1-flash-live-preview')
+ assert.equal(configuredCoachNativeFreeProject(enabled,'CA','anti-stress'),null)
+ assert.equal(configuredCoachNativeFreeProject(enabled,'FR','clarity'),null)
+ assert.equal(configuredCoachNativeFreeProject({...enabled,HH_GEMINI_PAID_API_KEY:env.HH_GEMINI_FREE_API_KEY},'CA','clarity'),null)
+ assert.equal(configuredCoachNativeFreeProject(enabled,'CA','invalid'),null)
+})
