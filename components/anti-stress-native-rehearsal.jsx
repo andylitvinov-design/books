@@ -18,8 +18,8 @@ const acquaintanceWords=Object.freeze({
  ru:{...words.ru,title:'Знакомство · Gemini Live Free',notice:'Голосовая практика владельца, 18+, до 3 минут. Google получает звук микрофона и может использовать его для улучшения моделей. Обсуждайте общие методы коучинга и вымышленные примеры без имени, личных обстоятельств и конфиденциальных сведений. Личный профиль не создаётся.',topics:['Общее знакомство с коучем']}
 })
 const unavailableCopy={
- en:{feature_disabled:'Native rehearsal is not enabled yet.',allowance_unavailable:'The shared Free Live allowance is unavailable.',project_reader_unavailable:'Google Free project verification is not configured.',google_read_authorization_required:'The server has not verified the existing Google Free project. Voice remains closed; no paid fallback.',connection_check_failed:'Could not check the voice connection.'},
- ru:{feature_disabled:'Нативная голосовая репетиция пока не активирована.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',project_reader_unavailable:'Не настроена проверка бесплатного проекта Google.',google_read_authorization_required:'Сервер ещё не подтвердил существующий бесплатный проект Google. Голос не открыт, платной замены нет.',connection_check_failed:'Не удалось проверить голосовое соединение.'}
+ en:{feature_disabled:'The existing Free Gemini voice configuration is unavailable.',allowance_unavailable:'The shared Free Live allowance is unavailable.',connection_check_failed:'Could not check the voice connection.'},
+ ru:{feature_disabled:'Недоступна существующая конфигурация бесплатного голоса Gemini.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',connection_check_failed:'Не удалось проверить голосовое соединение.'}
 }
 export default function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null}){
  const t=(program==='clarity'?clarityWords:program==='acquaintance'?acquaintanceWords:words)[locale],active=useRef(null)
@@ -134,10 +134,11 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  }
  if(!capability||!t||!ids)return null
  const reason=unavailableCopy[locale]?.[capability.reason]
- if(!available&&!progress?.complete)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{locale==='ru'?'Проверить голос снова':'Check voice again'}</button>{capability.reason==='google_read_authorization_required'&&<a href="/api/app/my-coach/google-free-proof" target="_blank" rel="noopener noreferrer">{locale==='ru'?'Подключить Google (только чтение)':'Connect Google (read-only)'}</a>}</section>:null
+ if(!available&&!progress?.complete)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{locale==='ru'?'Проверить голос снова':'Check voice again'}</button></section>:null
  const running=['connecting','listening','speaking','settling'].includes(phase)
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}>
   <strong>{t.title}</strong><p>{t.notice}</p>
+  <p>{locale==='ru'?'Используется ключ, подтверждённый владельцем как Free Tier. Текущий биллинг автоматически не проверяется. Если тариф изменён, не начинайте разговор.':'Uses the owner-confirmed Free Tier key. Billing is not checked automatically. Do not start if the project tier has changed.'}</p>
   <select value={topic} disabled={running} onChange={e=>setTopic(e.target.value)} aria-label={t.title}>
    {ids.map((id,i)=><option key={id} value={id} disabled={Boolean(progress)&&id!==progress.activeSessionId}>{t.topics[i]}</option>)}
   </select>
