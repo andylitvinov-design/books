@@ -791,7 +791,13 @@
 }
 .courseDropdown li:last-child{border-bottom:0}
 .courseDropdown li[data-selected=true]{background:#e8ede2;border-radius:10px}
-.courseDropdown .courseThumb{width:48px;height:48px;min-height:48px;align-self:center;border-radius:9px}
+.courseDropdown .courseThumb{display:block;width:48px;height:48px;min-height:48px;align-self:center;border-radius:9px;background:#e7d6b7 center/cover no-repeat}
+.courseThumb[data-art=acquaintance]{background-image:url('/images/holistic-house/my-coach-motion/mira-still.webp')}
+.courseThumb[data-art=clarity]{background-image:url('/images/holistic-house/reiki-week-sunrise-approved.webp')}
+.courseThumb[data-art=goal]{background-image:url('/images/holistic-house/messenger-zen-stones.svg')}
+.courseThumb[data-art=anti-stress]{background-image:url('/images/holistic-house/reiki-approved-sunrise-v3.webp')}
+.courseThumb[data-art=anti-stress-skills]{background-image:url('/images/holistic-house/reiki-week-sunrise-approved.webp')}
+.courseThumb[data-art=self-discovery]{background-image:url('/images/holistic-house/magic-mirror-lotus.webp')}
 .courseText{display:grid;gap:3px;min-width:0}
 .courseText a{font:700 clamp(15px,3.8vw,19px)/1.16 Georgia,'Times New Roman',serif;color:#124532;text-decoration:none;overflow-wrap:anywhere}
 .coursePrice{font:600 11px/1.25 system-ui;color:#4d5f53;overflow-wrap:anywhere}
