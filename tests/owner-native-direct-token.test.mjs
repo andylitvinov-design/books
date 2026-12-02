@@ -146,3 +146,38 @@ test('actual upstream 503 is distinguished without reading provider body',async(
   e=>e.message==='NATIVE_TOKEN_PROVIDER_OUTAGE'&&e.providerStatus===503&&!e.definitive)
  assert.equal(reads,0)
 })
+
+test('owner Live mint accepts the same AQ authorization keys as the admission gate, for every session',async()=>{
+ const authProject={...project,apiKey:'AQ.'+'f'.repeat(50)}
+ for(const [program,courseSessionId,seconds] of samples){
+  const selection={personaId:'merlin',locale:'en',courseSessionId}
+  let called=0
+  const now=Date.now()
+  const token=await issueOwnerNativeDirectToken(authProject,selection,program,now+seconds*1000,{now,fetcher:async(url,options)=>{
+   called++
+   assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/auth_tokens')
+   assert.equal(options.headers['x-goog-api-key'],authProject.apiKey)
+   assert.ok(!options.body.includes(authProject.apiKey))
+   assert.equal(JSON.parse(options.body).uses,1)
+   return {ok:true,json:async()=>({name:credential})}
+  }})
+  assert.equal(called,1)
+  assert.equal(token.token,credential)
+  assert.equal(token.sessionSeconds,seconds)
+  assert.equal(token.courseSessionId,courseSessionId)
+  assert.ok(!JSON.stringify(token).includes(authProject.apiKey))
+ }
+})
+test('malformed keys never mint; neither permanent key format may escape as an ephemeral credential',async()=>{
+ const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'}
+ const now=Date.now()
+ let called=0
+ for(const apiKey of ['AQ.'+'f'.repeat(49),'AQ.'+'f'.repeat(51),'AIza-short','unknown']){
+  await assert.rejects(issueOwnerNativeDirectToken({...project,apiKey},selection,'anti-stress',now+170000,{now,fetcher:async()=>{called++;throw Error('unexpected')}}),
+   e=>e.message==='NATIVE_TOKEN_CONFIG'&&e.definitive===true&&e.providerStatus===null)
+ }
+ assert.equal(called,0)
+ for(const name of ['AQ.'+'g'.repeat(50),'AIza'+'g'.repeat(36)]){
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,fetcher:async()=>({ok:true,json:async()=>({name})})}),/NATIVE_TOKEN_INVALID/)
+ }
+})
