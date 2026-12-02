@@ -8,7 +8,7 @@ import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, ChevronDown, Check } from 'lucide-react'
+import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, Mic, ChevronDown, Check } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
@@ -16,7 +16,6 @@ import {
 import {getCoachStylePassport} from '@/lib/coaching/coach-style-passports.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
-import courseStyles from './my-coach-program-comparison.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import { HeaderCreditProfile } from './header-credit-profile'
@@ -452,7 +451,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <div id="my-coach-course-options" className={heroStyles.courseDropdown} hidden={!courseMenuOpen}>
             <ul aria-label={courseCopy.all}>
               {courseOptions.map(p => <li key={p.id} data-my-coach-course-option={p.id} data-selected={p.id === courseChoice}>
-                <span className={[courseStyles.art, heroStyles.courseThumb].join(' ')} data-art={p.id} aria-hidden="true"/>
+                <span className={heroStyles.courseThumb} data-art={p.id} aria-hidden="true"/>
                 <div className={heroStyles.courseText}>
                   <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
                     title={courseCopy.details} onClick={() => setCourseMenuOpen(false)}>{p.title}</Link>
