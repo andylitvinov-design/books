@@ -985,12 +985,12 @@ export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
 
 // Shared with the retired opt-in questionnaire so the visible header and
 // the actual program content stay identical to the approved mobile design.
-export function SupportBrandBar({ locale, destination = "services", extraSupport = false }: { locale: PublicLocale; destination?: "services" | "business"; extraSupport?: boolean }) {
+export function SupportBrandBar({ locale, destination = "services", extraSupport = false, businessAdvanced = false }: { locale: PublicLocale; destination?: "services" | "business"; extraSupport?: boolean; businessAdvanced?: boolean }) {
   const t = copy[locale];
   const v = supportVisualCopy[locale];
   const homeHref = locale === "en" ? "/" : "/" + locale;
   const pagePath = "/" + locale + "/" + destination;
-  const tabQuery = destination === "business" && extraSupport ? "?tab=extra-support" : "";
+  const tabQuery = destination === "business" ? (extraSupport ? "?tab=extra-support" : businessAdvanced ? "?tab=advanced" : "") : "";
   const helpReady = useSyncExternalStore(subscribeInlineHelp, () => inlineHelpReady(pagePath), () => false);
   return (
     <div className={styles.brandBar} data-hh-program-brand>

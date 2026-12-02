@@ -58,10 +58,11 @@ const businessCopy={
  ru:{title:"Дополнительная поддержка",eyebrow:"БИЗНЕС · ДОПОЛНИТЕЛЬНО",lead:"Дополнительная поддержка и практики для руководителей, команды и бизнес-целей.",choose:"Выберите вид поддержки"},
  es:{title:"Apoyo adicional",eyebrow:"NEGOCIOS · APOYO ADICIONAL",lead:"Apoyo adicional y prácticas de reflexión para líderes, equipos y objetivos empresariales.",choose:"Elige tu tipo de apoyo"}
 };
-export function ExtraHelpPanel({locale="en",variant="personal"}){
+export function ExtraHelpPanel({locale="en",variant="personal",onlyDirection=null}){
  const lang=copy[locale]?locale:"en",isBusiness=variant==="business";
  const t=isBusiness?{...copy[lang],...businessCopy[lang]}:copy[lang];
- const items=isBusiness?directions.map(d=>({...d,...businessContent[d.id]})):directions;
+ const allItems=isBusiness?directions.map(d=>({...d,...businessContent[d.id]})):directions;
+ const items=onlyDirection?allItems.filter(d=>d.id===onlyDirection):allItems;
  const [active,setActive]=useState(null);
  return <section className={styles.panel} data-extra-help data-extra-help-variant={isBusiness?"business":"personal"} aria-labelledby="extra-help-title">
   <nav className={styles.menu} data-extra-help-submenu aria-label={t.choose}>
@@ -81,7 +82,7 @@ export function ExtraHelpPanel({locale="en",variant="personal"}){
   <div className={styles.details} data-extra-help-details>
    {items.map(({id,Icon,image,path,material,...d},index)=>{
     const a=d[lang];return <article key={id} id={"extra-help-"+id} className={styles.detail} data-extra-help-detail={id} aria-labelledby={"extra-help-title-"+id}>
-     <div className={styles.detailPhoto} style={{backgroundImage:"url("+art+image+")"}}><span>{String(index+1).padStart(2,"0")} / 04</span></div>
+     <div className={styles.detailPhoto} style={{backgroundImage:"url("+art+image+")"}}><span>{String(index+1).padStart(2,"0")} / {String(items.length).padStart(2,"0")}</span></div>
      <div className={styles.detailBody}><p className={styles.kicker}><Icon size={19} aria-hidden="true"/>{a[0]}</p><h2 id={"extra-help-title-"+id}>{a[1]}</h2><p className={styles.description}>{a[3]}</p>
       <h3>{t.themes}</h3><ul>{a.slice(4,7).map(theme=><li key={theme}><Sparkles size={17} aria-hidden="true"/>{theme}</li>)}</ul>
       <Link href={"/"+lang+path} prefetch={false} className={styles.cta} data-extra-help-cta={id}>{a[7]}<ArrowRight size={19} aria-hidden="true"/></Link>
