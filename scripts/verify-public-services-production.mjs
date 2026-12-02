@@ -726,7 +726,10 @@ try {
       await page.waitForURL(url => url.pathname === "/" + locale + "/business");
       const business = page.locator("[data-business-landing]");
       await expect(business.locator("[data-profile-space-dashboard]")).toHaveAttribute("data-profile-space-section", "business");
-      await expect(business.locator("[data-business-top-tabs] a")).toHaveCount(2);
+      await expect(business.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Advanced","Pro"]);
+      await expect(business).toHaveAttribute("data-business-format","basic");
+      await expect(business.locator("[data-business-format-card]")).toHaveCount(3);
+      await expect(business.locator("[data-business-custom-path]")).toBeVisible();
       const businessPaper = business.locator("[data-business-program-screen]");
       const businessBrand = business.locator("[data-hh-program-brand]");
       await expect(page.locator("[data-sitewide-personal-review-banner]")).toHaveCount(0);
@@ -751,19 +754,16 @@ try {
       if (locale === "es") await expect(businessReviews).toContainText("Audio original en inglés");
       await page.evaluate(async () => { await document.fonts.ready; window.scrollTo({top:0,behavior:"instant"}); });
       const layout = await business.evaluate(root => {
-        const book = root.querySelector("[data-business-book-consultation]");
-        const pdf = root.querySelector("[data-business-report-pdf]");
-        const dock = document.querySelector("[data-hh-unified-dock]");
-        const cards = [...root.querySelectorAll("[data-business-topic]")].map(node => node.getBoundingClientRect());
-        const a = book.getBoundingClientRect(), b = pdf.getBoundingClientRect();
-        return { aTop:a.top,bTop:b.top,aRight:a.right,bLeft:b.left,bRight:b.right,bookFits:book.scrollWidth<=book.clientWidth+2,pdfFits:pdf.scrollWidth<=pdf.clientWidth+2,nowrap:[getComputedStyle(book).whiteSpace,getComputedStyle(pdf).whiteSpace],count:cards.length,grid:cards.length===4&&Math.abs(cards[0].top-cards[1].top)<=2&&Math.abs(cards[2].top-cards[3].top)<=2&&cards[1].left>cards[0].left,lastBottom:Math.max(...cards.map(card=>card.bottom)),dockTop:dock?.getBoundingClientRect().top,viewport:innerWidth };
+        const book=root.querySelector("[data-business-book-consultation]");
+        const pdf=root.querySelector("[data-business-report-pdf]");
+        const cards=[...root.querySelectorAll("[data-business-format-card]")].map(n=>n.getBoundingClientRect());
+        const topics=[...root.querySelectorAll("[data-business-topic]")].map(n=>n.getBoundingClientRect());
+        const a=book.getBoundingClientRect(),b=pdf.getBoundingClientRect();
+        return {bookFits:a.right<=innerWidth&&a.height>=44,pdfFits:b.right<=innerWidth&&b.height>=44,cardCount:cards.length,cardsFit:cards.every(c=>c.left>=0&&c.right<=innerWidth+1&&c.height>=44),vertical:cards.every((c,i)=>i===0||c.top>=cards[i-1].bottom),topicGrid:topics.length===4&&Math.abs(topics[0].top-topics[1].top)<=2&&Math.abs(topics[2].top-topics[3].top)<=2};
       });
-      assert.ok(Math.abs(layout.aTop-layout.bTop)<=2 && layout.aRight<=layout.bLeft && layout.bRight<=layout.viewport && layout.bookFits && layout.pdfFits && layout.nowrap.every(value=>value==="nowrap"), "Business booking and PDF must fit on the same line "+JSON.stringify(layout));
-      if (width<=430) {
-        assert.ok(layout.count===4 && layout.grid, "All four Business topics must form two rows "+JSON.stringify(layout));
-        if (width>=390) assert.ok(layout.lastBottom<=layout.dockTop, "Four Business topics must fit above the dock on a standard phone "+JSON.stringify(layout));
-        if (width===390) await page.screenshot({path:output+"/business-consulting-"+locale+"-390.png",fullPage:false});
-      }
+      assert.ok(layout.bookFits&&layout.pdfFits&&layout.cardCount===3&&layout.cardsFit&&layout.vertical,"Business hero, PDF and large vertical format cards must fit: "+JSON.stringify(layout));
+      if(width<=430)assert.ok(layout.topicGrid,"Keep Basic topics in two rows below the format overview");
+      if(width===390)await page.screenshot({path:output+"/business-basic-"+locale+"-390.png",fullPage:false});
       await expect(business.locator('[data-business-session]')).toHaveCount(8);
       const journey = business.locator('[data-business-detail-journey]');
       await expect(journey.locator('[data-business-day-detail]')).toHaveCount(8);
@@ -791,7 +791,20 @@ try {
       await business.locator('[data-business-session-more="1"]').click();
       await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
       if(width===390)for(let n=1;n<=8;n++)await journey.locator('[data-business-day-detail="'+n+'"]').screenshot({path:output+'/business-session-'+locale+'-'+n+'-390.png'});
+      await business.locator('[data-business-format-card="advanced"]').click();
+      await expect(business).toHaveAttribute("data-business-format","advanced");
+      await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
+      await expect(business.locator("[data-business-format-hero]")).toBeVisible();
+      await expect(business.locator("[data-business-advanced-support] [data-extra-help-detail]")).toHaveCount(1);
+      await expect(business.locator('[data-business-advanced-support] [data-extra-help-detail="homeopathy"]')).toBeVisible();
+      await expect(business.locator("[data-business-session]")).toHaveCount(0);
+      await expect(business.locator("[data-business-extra-support]")).toHaveCount(0);
+      if(width<=430)await expect(businessBrand.locator('a[lang="ru"]')).toHaveAttribute("href","/ru/business?tab=advanced");
+      await assertViewport(page,locale+"/business-advanced/"+width);
       await business.locator('[data-business-tab="extra-support"]').click();
+      await expect(business).toHaveAttribute("data-business-format","pro");
+      await expect(business.locator("[data-business-format-hero]")).toBeVisible();
+      await expect(business.locator("[data-business-session]")).toHaveCount(0);
       const businessExtra=business.locator('[data-business-extra-support] [data-extra-help-variant="business"]');
       await expect(businessExtra).toBeVisible();
       const directionIds=["energy","artifacts","homeopathy","constellations"];
