@@ -655,7 +655,15 @@ try{
  await expect(page.locator("[data-goal-profile-tab] strong")).toHaveText(["Экспресс","Моя цель","Помощь"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
  await page.locator('[data-goal-profile-tab="business"]').click();
- await expect(page.locator("[data-profile-business]")).toBeVisible();
+ await expect(page.locator('[data-goal-profile-tab="business"]')).toHaveAttribute("aria-pressed","true");
+ const personalExtra=page.locator('[data-extra-help][data-extra-help-variant="personal"]');
+ await expect(personalExtra).toBeVisible();
+ for(const selector of ["[data-extra-help-tab]","[data-extra-help-card]","[data-extra-help-detail]"]){
+   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","homeopathy","constellations"]);
+ }
+ await expect(page.locator("[data-profile-business]")).toHaveCount(0);
+ await personalExtra.locator('[data-extra-help-tab="energy"]').click();
+ await expect(personalExtra.locator('[data-extra-help-detail="energy"]')).toBeInViewport();
  await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
  await page.locator('[data-unified-dock-item="profile"]').click();
