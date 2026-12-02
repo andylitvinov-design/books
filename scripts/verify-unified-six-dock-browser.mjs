@@ -643,9 +643,9 @@ try{
  await expect(page.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-extra-support] [data-extra-help-detail]")).toHaveCount(4);
  const extraCatalogue=page.locator("[data-business-extra-support] [data-business-extra-catalogue]");
- await expect(extraCatalogue.locator("summary")).toBeVisible();
+ await expect(extraCatalogue.locator(":scope > summary")).toBeVisible();
  await expect(extraCatalogue.locator("[data-business-cabinet-shelves]")).toBeHidden();
- await extraCatalogue.locator("summary").click();
+ await extraCatalogue.locator(":scope > summary").click();
  await expect(extraCatalogue.locator("[data-business-cabinet-shelves]")).toBeVisible({timeout:30000});
  await page.locator('[data-business-tab="consulting"]').click();
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
