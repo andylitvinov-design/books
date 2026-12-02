@@ -216,21 +216,3 @@ test('registered course smoke stays on the same staff-only synthetic endpoint an
   }
   assert.equal(calls.length,3)
 })
-
-test('public practice rejects arbitrary input and emits a distinct practice receipt',async()=>{
- const {handler,calls}=harness({publicPracticeAllowed:v=>v.courseSessionId==='anti_stress_mini'&&v.commandId==='explain',
-  reservePractice:()=>calls.push('practice'),runPublicPractice:async(scope,options)=>{
-   calls.push(scope);options.onEvent({type:'clock',remainingMs:60000,dailyAllowance})
-   return {provider:'gemini_live_free',model:sampleReceipt.model,scope:'public_practice',
-    courseSessionId:scope.courseSessionId,commandId:scope.commandId,closed:true,outputBytes:4800,latencyMs:100,private:'sensitive'}
-  }})
- const input={...selection,courseSessionId:'anti_stress_mini',commandId:'explain'}
- const rows=(await (await handler(request(input))).text()).trim().split('\n').map(JSON.parse)
- assert.equal(rows.at(-1).receipt.scope,'public_practice')
- assert.equal(rows.at(-1).receipt.commandId,'explain')
- assert.equal(Object.hasOwn(rows.at(-1).receipt,'private'),false)
- assert.deepEqual(calls,['practice',{country:'CA',locale:'ru',personaId:'mira',courseSessionId:'anti_stress_mini',commandId:'explain'}])
- for(const bad of [{...input,commandId:'my private words'},{...input,pcm:'voice'},{...input,profile:{}},{...input,locale:'es'}])
-  assert.equal((await handler(request(bad))).status,400)
- assert.equal(calls.length,2)
-})

@@ -1,0 +1,110 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage} from '@/lib/coaching/gemini-live-transport.mjs'
+import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
+import styles from './my-coach-greeting-gate.module.css'
+const path='/api/app/my-coach/live-relay?mode=anti-stress-native'
+const words={
+ en:{title:'Anti-Stress · native Gemini Live Free',notice:'Owner rehearsal, 18+ only. Google receives microphone audio and may use it to improve its models. This is not anonymous or clinical care. Speak only nonpersonal, nonconfidential content; do not share client recordings or health information.',agree:'I am 18+ and will use only nonpersonal speech.',start:'Start live microphone',stop:'End',connecting:'Connecting…',listening:'Listening',speaking:'Speaking',ended:'Ended',error:'Live unavailable',topics:['Mini relaxation','Grounding','Calm','Resources']},
+ ru:{title:'Антистресс · Gemini Live Free Audio-to-Audio',notice:'Репетиция владельца, только 18+. Google получает звук микрофона и может использовать его для улучшения моделей. Это не анонимизация и не терапия. Говорите только неперсональные и неконфиденциальные фразы; не используйте записи клиентов и не сообщайте сведения о здоровье.',agree:'Мне 18+; буду говорить только неперсональные фразы.',start:'Начать живой разговор',stop:'Завершить',connecting:'Подключение…',listening:'Слушаю',speaking:'Коуч говорит',ended:'Завершено',error:'Живой голос недоступен',topics:['Мини-расслабление','Опора','Спокойствие','Ресурсы']}
+}
+const ids=['anti_stress_mini','anti_stress_ground','anti_stress_calm','anti_stress_resource']
+export default function AntiStressNativeRehearsal({accountId,personaId,locale}){
+ const t=words[locale],active=useRef(null)
+ const [available,setAvailable]=useState(false),[agree,setAgree]=useState(false),[topic,setTopic]=useState(ids[0]),[phase,setPhase]=useState('idle')
+ function clean(r){
+  if(!r)return
+  r.closed=true;r.ready=false;clearTimeout(r.timer)
+  if(r.socket){try{if(r.socket.readyState===1)r.socket.send(JSON.stringify({type:'hh_anti_stress_native_stop'}));r.socket.close()}catch{}}
+  if(r.node?.port)r.node.port.onmessage=null
+  if(r.node)r.node.onaudioprocess=null
+  for(const node of [r.node,r.source,r.sink])try{node?.disconnect()}catch{}
+  r.stream?.getTracks().forEach(track=>track.stop());r.player?.stop()
+  void r.context?.close().catch(()=>{});restoreCoachIos27LiveDuplex(navigator)
+ }
+ function stop(r,next='ended'){
+  if(active.current!==r)return
+  active.current=null;clean(r);setPhase(next)
+ }
+ useEffect(()=>{
+  setAvailable(false);setAgree(false);setPhase('idle')
+  if(!accountId||!t)return
+  const abort=new AbortController()
+  fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
+   .then(r=>r.ok?r.json():null).then(v=>{if(!abort.signal.aborted)setAvailable(v?.available===true&&v.model==='gemini-3.1-flash-live-preview')}).catch(()=>{})
+  return ()=>{abort.abort();const r=active.current;active.current=null;clean(r)}
+ },[accountId,personaId,locale,t])
+ async function start(){
+  if(!available||!agree||active.current)return
+  const r={ready:false,closed:false,context:null,stream:null,socket:null}
+  active.current=r;setPhase('connecting')
+  const current=()=>active.current===r&&!r.closed
+  try{
+   const Audio=window.AudioContext||window.webkitAudioContext
+   if(!Audio||!navigator.mediaDevices?.getUserMedia)throw Error()
+   prepareCoachIos27LiveDuplex(navigator)
+   r.context=new Audio({latencyHint:'interactive'})
+   const resumed=r.context.resume();void resumed.catch(()=>{})
+   r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+   if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}
+   await resumed;if(!current())return
+   activateCoachIos27LiveDuplex(navigator)
+   const resampler=new GeminiLivePcmResampler(r.context.sampleRate)
+   r.player=new GeminiLivePcmPlayer(r.context,{
+    onStart:()=>{if(current())setPhase('speaking')},onEnd:()=>{if(current()&&r.ready)setPhase('listening')},onError:()=>stop(r,'error')
+   })
+   const capture=chunk=>{
+    if(!current()||!r.ready||r.socket?.readyState!==1)return
+    try{
+     if(r.socket.bufferedAmount>200000)throw Error()
+     const pcm=resampler.push(chunk instanceof Float32Array?chunk:new Float32Array(chunk))
+     if(pcm.length)r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)))
+    }catch{stop(r,'error')}
+   }
+   if(r.context.audioWorklet?.addModule&&typeof window.AudioWorkletNode==='function'){
+    try{
+     await r.context.audioWorklet.addModule('/audio/my-coach-gemini-live-worklet.js')
+     if(!current())return
+     r.node=new window.AudioWorkletNode(r.context,'holistic-gemini-live-capture')
+     r.node.port.onmessage=e=>capture(e.data)
+    }catch{r.node=null}
+   }
+   if(!current())return
+   if(!r.node){
+    r.node=r.context.createScriptProcessor(2048,1,1)
+    r.node.onaudioprocess=e=>capture(new Float32Array(e.inputBuffer.getChannelData(0)))
+   }
+   r.sink=r.context.createGain();r.sink.gain.value=0;r.sink.connect(r.context.destination)
+   r.node.connect(r.sink);r.source=r.context.createMediaStreamSource(r.stream);r.source.connect(r.node)
+   const url=new URL(path,window.location.origin);url.protocol=url.protocol==='https:'?'wss:':'ws:'
+   r.socket=new WebSocket(url)
+   r.socket.onopen=()=>{if(current())r.socket.send(JSON.stringify({type:'hh_anti_stress_native_enter',accountId,personaId,locale,courseSessionId:topic,adult:true,nonpersonalOnly:true,voiceConsent:true}))}
+   r.socket.onmessage=e=>{
+    if(!current())return
+    try{
+     const packet=JSON.parse(e.data)
+     if(packet.type==='hh_anti_stress_native_ready'&&!r.ready&&Number.isSafeInteger(packet.remainingMs)&&packet.remainingMs>0&&packet.remainingMs<=180000){
+      r.ready=true;clearTimeout(r.timer);r.timer=setTimeout(()=>stop(r),packet.remainingMs);setPhase('listening')
+     }else if(packet.type==='hh_anti_stress_native_audio'&&r.ready){if(!r.player.append(packet.data))throw Error()}
+     else if(packet.type==='hh_anti_stress_native_interrupted'&&r.ready){r.player.stop();setPhase('listening')}
+     else if(packet.type==='hh_anti_stress_native_end')stop(r,packet.verified?'ended':'error')
+     else if(packet.type==='hh_anti_stress_native_error')stop(r,'error')
+     else throw Error()
+    }catch{stop(r,'error')}
+   }
+   r.socket.onerror=()=>stop(r,'error');r.socket.onclose=()=>stop(r,'error')
+   r.timer=setTimeout(()=>stop(r,'error'),30000)
+  }catch{stop(r,'error')}
+ }
+ if(!available||!t)return null
+ const running=['connecting','listening','speaking'].includes(phase)
+ return <section className={styles.nativeRehearsal} data-anti-stress-native-rehearsal>
+  <strong>{t.title}</strong><p>{t.notice}</p>
+  <select value={topic} disabled={running} onChange={e=>setTopic(e.target.value)} aria-label={t.title}>
+   {ids.map((id,i)=><option key={id} value={id}>{t.topics[i]}</option>)}
+  </select>
+  <label><input type="checkbox" checked={agree} disabled={running} onChange={e=>setAgree(e.target.checked)}/>{t.agree}</label>
+  <button type="button" disabled={!running&&!agree} onClick={()=>running?stop(active.current):void start()}>{running?t.stop:t.start}</button>
+  {phase!=='idle'&&<p role="status">{t[phase]}</p>}
+ </section>
+}

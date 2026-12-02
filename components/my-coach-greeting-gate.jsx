@@ -6,7 +6,7 @@ import {COACH_ACQUAINTANCE_ID,COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coa
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachCourseSheet from './my-coach-course-sheet'
 import AntiStressMiniPreview from './anti-stress-mini-preview'
-import MyCoachPublicLivePractice from './my-coach-public-live-practice'
+import AntiStressNativeRehearsal from './anti-stress-native-rehearsal'
 import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
 import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,Info,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,RotateCcw,Maximize,Minimize} from 'lucide-react'
@@ -572,7 +572,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
      <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
      <AntiStressMiniPreview locale={lang} previewRef={miniPreview}/>
-     {accountSaving&&accountId&&<MyCoachPublicLivePractice key={accountId+':'+personaId+':'+lang} accountId={accountId} personaId={personaId} locale={lang}/>}
+     {accountSaving&&accountId&&<AntiStressNativeRehearsal key={accountId+':'+personaId+':'+lang} accountId={accountId} personaId={personaId} locale={lang}/>}
      {resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
    </div>
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null} allowance={allowance}

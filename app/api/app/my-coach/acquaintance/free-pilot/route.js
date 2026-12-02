@@ -10,8 +10,7 @@ import {geminiLiveTokenQuota} from '@/lib/coaching/gemini-live-quota.mjs'
 import {createAcquaintanceFreeAllowance} from '@/lib/app/acquaintance-free-allowance.js'
 import {sharedFreeCoachingAllowanceEnabled} from '@/lib/app/coaching-free-day-quota.js'
 import {runAcquaintanceFreePilot} from '@/lib/coaching/acquaintance-free-pilot.mjs'
-import {isCourseFreeSmokeId,runCourseFreeSmoke,runCoursePublicPractice} from '@/lib/coaching/coach-course-free-smoke.mjs'
-import {publicLivePracticeSelection} from '@/lib/coaching/coach-public-live-catalog.mjs'
+import {isCourseFreeSmokeId,runCourseFreeSmoke} from '@/lib/coaching/coach-course-free-smoke.mjs'
 import {acquaintanceFreePilotReadiness} from '@/lib/app/acquaintance-free-pilot-readiness.js'
 
 export const runtime = 'nodejs'
@@ -38,8 +37,6 @@ export const POST = acquaintanceFreePilotHandler({
   reserve:(config, actor) => consumeRate(config, {op:'my-coach-acquaintance-free-pilot',actor:actor.id}, 1, 180),
   reserveAttempt:(config, actor) => consumeRateBatch(config, geminiLiveTokenQuota(actor.id,{ownerTrial:true}).attempts),
   createAllowance:createAcquaintanceFreeAllowance,
-  publicPracticeAllowed:publicLivePracticeSelection, runPublicPractice:runCoursePublicPractice,
-  reservePractice:(config, actor)=>consumeRate(config,{op:'my-coach-public-live-practice',actor:actor.id},3,60),
   run:runAcquaintanceFreePilot, courseSmokeAllowed:isCourseFreeSmokeId, runCourseSmoke:runCourseFreeSmoke,
   json:NextResponse.json.bind(NextResponse),
   response:(stream, init) => new NextResponse(stream, init),
