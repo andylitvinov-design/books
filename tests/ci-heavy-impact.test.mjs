@@ -218,7 +218,12 @@ test('App R1 workflow: sensitive changes retain unit + DB + browser, scope is fa
   assert.match(yaml, /if: needs\.impact\.outputs\.full_app == 'true'/);
   assert.match(yaml, /Independent native\/PWA contracts/);
   assert.match(yaml, /run: npm run test:app:db/);
-  assert.ok(yaml.includes("browser: ${{ fromJSON(needs.impact.outputs.banner == 'true' && '[\"chromium\",\"webkit\"]' || '[\"none\"]') }}"), 'Both browser engines remain when applicable');
+  const banner= yaml.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+  for (const engine of ['chromium','webkit']) {
+    assert.ok(banner.includes('run_engine '+engine+' & '+engine+'_pid=$!'), engine+' must execute when applicable');
+    assert.ok(banner.includes('wait "$'+engine+'_pid" ||'),engine+' failure must block');
+  }
+  assert.ok(banner.includes('exit "$status"'),'both actual browser exits determine the result');
 });
 
 test('Mandala PR retains units and runs full media browser only manually or for dedicated voice release branches', () => {
@@ -387,7 +392,11 @@ test('App R1 impact uses sparse checkout and one strictly routed no-op browser',
   assert.ok(yaml.includes('sparse-checkout: |\n            scripts'),
     'The exact synthetic-merge diff must avoid pulling full media blobs');
   assert.ok(yaml.includes('fetch-depth: 2'), 'Verified diff requires both merge parents');
-  assert.ok(yaml.includes("browser: ${{ fromJSON(needs.impact.outputs.banner == 'true' && '[\"chromium\",\"webkit\"]' || '[\"none\"]') }}"),
+  const banner=yaml.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+  assert.doesNotMatch(banner,/^    strategy:|matrix\.browser/m,'no duplicate matrix runner');
+  assert.ok(banner.includes("if: needs.impact.outputs.banner == 'true'"));
+  assert.ok(banner.includes("if: needs.impact.outputs.banner != 'true'"));
+  assert.ok(banner.includes('run_engine chromium &') && banner.includes('run_engine webkit &'),
     'Both browser engines run on actual scope; one no-op job otherwise');
   assert.ok(yaml.includes('run: test "$HH_ROUTED_SCOPE" = false'),
     'Missing routing results must fail closed, never claim a passing browser run');
