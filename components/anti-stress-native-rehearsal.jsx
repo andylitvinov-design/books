@@ -14,8 +14,8 @@ const clarityWords=Object.freeze({
  ru:{...words.ru,title:'Ясность цели · Gemini Live Free Audio-to-Audio',notice:'Репетиция владельца, 18+, до 3 минут. Google получает звук микрофона и может использовать его для улучшения моделей. Обсуждайте вымышленный пример постановки цели, а не свой профиль, реальные цели, историю или конфиденциальные сведения. Эта репетиция не записывается как пройденная сессия курса.',topics:['Познать себя (пример)','Понять себя и найти опору (пример)','Определить цель (пример)']}
 })
 const unavailableCopy={
- en:{feature_disabled:'Native rehearsal is not enabled yet.',allowance_unavailable:'The shared Free Live allowance is unavailable.',project_reader_unavailable:'Google Free project verification is not configured.'},
- ru:{feature_disabled:'Нативная голосовая репетиция пока не активирована.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',project_reader_unavailable:'Не настроена проверка бесплатного проекта Google.'}
+ en:{feature_disabled:'Native rehearsal is not enabled yet.',allowance_unavailable:'The shared Free Live allowance is unavailable.',project_reader_unavailable:'Google Free project verification is not configured.',google_read_authorization_required:'Authorize read-only Google Free verification, then reload this course.'},
+ ru:{feature_disabled:'Нативная голосовая репетиция пока не активирована.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',project_reader_unavailable:'Не настроена проверка бесплатного проекта Google.',google_read_authorization_required:'Разрешите проверку бесплатного проекта Google (только чтение), затем обновите курс.'}
 }
 export default function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null}){
  const t=(program==='clarity'?clarityWords:words)[locale],active=useRef(null)
@@ -111,7 +111,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  }
  if(!capability||!t||!ids)return null
  const reason=unavailableCopy[locale]?.[capability.reason]
- if(!available)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p></section>:null
+ if(!available)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p>{capability.reason==='google_read_authorization_required'&&<a href="/api/app/my-coach/google-free-proof" target="_blank" rel="noopener noreferrer">{locale==='ru'?'Подключить Google (только чтение)':'Connect Google (read-only)'}</a>}</section>:null
  const running=['connecting','listening','speaking'].includes(phase)
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}>
   <strong>{t.title}</strong><p>{t.notice}</p>
