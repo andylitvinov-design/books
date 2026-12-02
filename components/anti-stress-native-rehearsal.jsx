@@ -10,8 +10,8 @@ const words={
 }
 const topics=Object.freeze({'anti-stress':['anti_stress_mini','anti_stress_ground','anti_stress_calm','anti_stress_resource'],clarity:['clarity_day_1','clarity_day_2','clarity_day_3']})
 const clarityWords=Object.freeze({
- en:{...words.en,title:'Goal Clarity · native Gemini Live Free',notice:'Owner rehearsal, 18+ only, up to 3 minutes. Google receives microphone audio and may use it to improve its models. Discuss an imaginary example of goal-setting, not your personal profile, real goals, history or confidential information. This is not a recorded or completed course session.',topics:['Discover yourself (fictional)','Find direction and support (fictional)','Define a goal (fictional)']},
- ru:{...words.ru,title:'Ясность цели · Gemini Live Free Audio-to-Audio',notice:'Репетиция владельца, 18+, до 3 минут. Google получает звук микрофона и может использовать его для улучшения моделей. Обсуждайте вымышленный пример постановки цели, а не свой профиль, реальные цели, историю или конфиденциальные сведения. Эта репетиция не записывается как пройденная сессия курса.',topics:['Познать себя (пример)','Понять себя и найти опору (пример)','Определить цель (пример)']}
+ en:{...words.en,title:'Goal Clarity · native Gemini Live Free',notice:'Owner voice practice, 18+ only, three sessions of 20 minutes. Verified time is saved between connections. Google receives microphone audio and may use it to improve its models. Discuss an imaginary example of goal-setting, not your personal profile, real goals, history or confidential information. This records voice practice time, not personal coaching results.',topics:['Discover yourself (fictional)','Find direction and support (fictional)','Define a goal (fictional)']},
+ ru:{...words.ru,title:'Ясность цели · Gemini Live Free Audio-to-Audio',notice:'Голосовая практика владельца, 18+, три занятия по 20 минут. Подтверждённое время сохраняется при переподключении. Google получает звук микрофона и может использовать его для улучшения моделей. Обсуждайте вымышленный пример постановки цели, а не свой профиль, реальные цели, историю или конфиденциальные сведения. Сохраняется время голосовой практики, а не личные результаты коучинга.',topics:['Познать себя (пример)','Понять себя и найти опору (пример)','Определить цель (пример)']}
 })
 const unavailableCopy={
  en:{feature_disabled:'Native rehearsal is not enabled yet.',allowance_unavailable:'The shared Free Live allowance is unavailable.',project_reader_unavailable:'Google Free project verification is not configured.',google_read_authorization_required:'Authorize read-only Google Free verification, then reload this course.'},
@@ -21,7 +21,8 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  const t=(program==='clarity'?clarityWords:words)[locale],active=useRef(null)
  const ids=topics[program],path=paths[program]
  const [capability,setCapability]=useState(null),[agree,setAgree]=useState(false),[topic,setTopic]=useState(ids?.includes(initialTopic)?initialTopic:ids?.[0]),[phase,setPhase]=useState('idle')
- const available=capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'
+ const progress=program==='clarity'?capability?.clarityProgress:null
+ const available=capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'&&(program!=='clarity'||Boolean(progress?.activeSessionId))
  function clean(r){
   if(!r)return
   r.closed=true;r.ready=false;clearTimeout(r.timer)
@@ -42,11 +43,27 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
   if(!accountId||!t||!path||!ids?.length)return
   const abort=new AbortController()
   fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
-   .then(r=>r.ok?r.json():null).then(v=>{if(!abort.signal.aborted&&v?.reason!=='owner_required')setCapability(v)}).catch(()=>{})
+   .then(r=>r.ok?r.json():null).then(v=>{if(!abort.signal.aborted&&v?.reason!=='owner_required'){setCapability(v);if(v?.clarityProgress?.activeSessionId)setTopic(v.clarityProgress.activeSessionId)}}).catch(()=>{})
   return ()=>{abort.abort();const r=active.current;active.current=null;clean(r)}
  },[accountId,personaId,locale,program,t,path,ids])
+ // Re-read actual server settlements, never infer completion from local timers.
+ useEffect(()=>{
+  if(program!=='clarity'||!['ended','error'].includes(phase)||!accountId)return
+  const abort=new AbortController()
+  fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
+   .then(r=>r.ok?r.json():null).then(v=>{if(!abort.signal.aborted&&v){setCapability(v);if(v.clarityProgress?.activeSessionId)setTopic(v.clarityProgress.activeSessionId)}}).catch(()=>{})
+  return ()=>abort.abort()
+ },[phase,accountId,path,program])
+ function requestStop(r){
+  if(program!=='clarity'||r?.socket?.readyState!==1){stop(r);return}
+  if(r.stopping)return
+  r.stopping=true;r.ready=false;clearTimeout(r.timer)
+  r.stream?.getTracks().forEach(track=>track.stop());r.player?.stop()
+  try{r.socket.send(JSON.stringify({type:'hh_anti_stress_native_stop'}));setPhase('settling');r.timer=setTimeout(()=>stop(r,'error'),5000)}
+  catch{stop(r,'error')}
+ }
  async function start(){
-  if(!available||!agree||active.current||!ids?.includes(topic)||document.visibilityState==='hidden')return
+  if(!available||!agree||active.current||!ids?.includes(topic)||document.visibilityState==='hidden'||(program==='clarity'&&topic!==progress?.activeSessionId))return
   const r={ready:false,closed:false,context:null,stream:null,socket:null,visibilityHandler:null}
   active.current=r;setPhase('connecting')
   const current=()=>active.current===r&&!r.closed
@@ -96,8 +113,9 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
     if(!current())return
     try{
      const packet=JSON.parse(e.data)
-     if(packet.type==='hh_anti_stress_native_ready'&&!r.ready&&Number.isSafeInteger(packet.remainingMs)&&packet.remainingMs>0&&packet.remainingMs<=180000){
-      r.ready=true;clearTimeout(r.timer);r.timer=setTimeout(()=>stop(r),packet.remainingMs);setPhase('listening')
+     if(r.stopping&&['hh_anti_stress_native_audio','hh_anti_stress_native_interrupted'].includes(packet.type))return
+     if(packet.type==='hh_anti_stress_native_ready'&&!r.ready&&!r.stopping&&Number.isSafeInteger(packet.remainingMs)&&packet.remainingMs>0&&packet.remainingMs<=(program==='clarity'?600000:180000)){
+      r.ready=true;clearTimeout(r.timer);r.timer=setTimeout(()=>requestStop(r),packet.remainingMs);setPhase('listening')
      }else if(packet.type==='hh_anti_stress_native_audio'&&r.ready){if(!r.player.append(packet.data))throw Error()}
      else if(packet.type==='hh_anti_stress_native_interrupted'&&r.ready){r.player.stop();setPhase('listening')}
      else if(packet.type==='hh_anti_stress_native_end')stop(r,packet.verified?'ended':'error')
@@ -111,15 +129,17 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  }
  if(!capability||!t||!ids)return null
  const reason=unavailableCopy[locale]?.[capability.reason]
- if(!available)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p>{capability.reason==='google_read_authorization_required'&&<a href="/api/app/my-coach/google-free-proof" target="_blank" rel="noopener noreferrer">{locale==='ru'?'Подключить Google (только чтение)':'Connect Google (read-only)'}</a>}</section>:null
- const running=['connecting','listening','speaking'].includes(phase)
+ if(!available&&!progress?.complete)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p>{capability.reason==='google_read_authorization_required'&&<a href="/api/app/my-coach/google-free-proof" target="_blank" rel="noopener noreferrer">{locale==='ru'?'Подключить Google (только чтение)':'Connect Google (read-only)'}</a>}</section>:null
+ const running=['connecting','listening','speaking','settling'].includes(phase)
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}>
   <strong>{t.title}</strong><p>{t.notice}</p>
   <select value={topic} disabled={running} onChange={e=>setTopic(e.target.value)} aria-label={t.title}>
-   {ids.map((id,i)=><option key={id} value={id}>{t.topics[i]}</option>)}
+   {ids.map((id,i)=><option key={id} value={id} disabled={Boolean(progress)&&id!==progress.activeSessionId}>{t.topics[i]}</option>)}
   </select>
-  <label><input type="checkbox" checked={agree} disabled={running} onChange={e=>setAgree(e.target.checked)}/>{t.agree}</label>
-  <button type="button" disabled={!running&&!agree} onClick={()=>running?stop(active.current):void start()}>{running?t.stop:t.start}</button>
-  {phase!=='idle'&&<p role="status">{t[phase]}</p>}
+  {progress&&<div>{progress.sessions.map((session,i)=><p key={session.id}>{i+1}. {t.topics[i]} · {Math.floor(session.elapsedSeconds/60)}:{String(session.elapsedSeconds%60).padStart(2,'0')} / 20:00</p>)}</div>}
+  <label><input type="checkbox" checked={agree} disabled={running||progress?.complete} onChange={e=>setAgree(e.target.checked)}/>{t.agree}</label>
+  <button type="button" disabled={phase==='settling'||Boolean(progress?.complete)||(!running&&!agree)} onClick={()=>running?requestStop(active.current):void start()}>{running?t.stop:program==='clarity'&&progress?.sessions?.some(v=>v.id===topic&&v.elapsedSeconds>0)?(locale==='ru'?'Продолжить голосовое занятие':'Continue live voice session'):t.start}</button>
+  {progress?.complete&&<p role="status">{locale==='ru'?'60 минут голосовой практики завершены.':'60 minutes of voice practice complete.'}</p>}
+  {phase!=='idle'&&<p role="status">{phase==='settling'?(locale==='ru'?'Сохраняем подтверждённое время…':'Saving verified time…'):t[phase]}</p>}
  </section>
 }
