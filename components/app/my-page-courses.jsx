@@ -7,7 +7,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {combineMyPageCourses} from '@/lib/app/my-page-courses.mjs'
 import {CoursePurchaseHistory} from '../commerce/course-purchase-history'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
-import {guideGoalProgress} from '@/lib/app/daybook-guide.mjs'
+import {guideGoalV2Progress} from '@/lib/app/daybook-guide.mjs'
 import {courseView,COURSE_COPY as COPY} from './my-page-course-view'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
 import profileStyles from './profile-personal-summary.module.css'
@@ -77,7 +77,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
  const goalSnapshot=accountId&&goalState?.owner===accountId&&goalState.retry===retry&&goalState.lang===lang?goalState:null
  const snapshot=useMemo(()=>goalSnapshot?{...goalSnapshot,onRetry:()=>setRetry(n=>n+1)}:null,[goalSnapshot])
  const goalRows=useMemo(()=>goalList(goalSnapshot?.plan).map(goal=>{
-  const id=String(goal.id),progress=guideGoalProgress(goalSnapshot?.entries,id)
+  const id=String(goal.id),progress=guideGoalV2Progress(goalSnapshot?.entries,id)
   return {key:'goal:'+id,kind:'goal',id,title:goal.title,state:progress?.next===null?'completed':'active',percent:progress?.percent??null,progress}
  }),[goalSnapshot])
  const root='/'+(lang==='es'?'en':lang)+'/app', localRoot='/'+lang
@@ -136,7 +136,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
   {(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError)&&<div className={styles.notice} role="status">{t.partial} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></div>}
   {canExplore&&<div id="my-course-discovery" className={styles.discovery} hidden={rows.length>0&&!showAvailable}>
    <h3>{labels.explore}</h3>
-   <Link className={styles.secondary} href={localRoot+'/app/daybook?start=vector'} prefetch={false}>{labels.newGoal}<ArrowRight size={16}/></Link>
+   <Link className={styles.secondary} href={localRoot+'/app/daybook?start=vector&goalVersion=2'} prefetch={false}>{labels.newGoal}<ArrowRight size={16}/></Link>
    <div className={styles.list}>{available.map(item=>{
     const content=<><Link className={styles.resume} href={item.href} prefetch={false}>{item.action||labels.start}<ArrowRight size={18}/></Link>{item.details&&item.details!==item.href&&<Link className={styles.secondary} href={item.details} prefetch={false}>{labels.details}<ArrowRight size={16}/></Link>}</>
     return expand(item.key,item,null,'','',content,'available')
