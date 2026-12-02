@@ -230,8 +230,8 @@ async function verifyCompactPortrait(page, root, id) {
   }
   assert.ok(actual.action.y >= actual.hero.y && actual.action.bottom <= actual.hero.bottom + 1,
     id + ' conversation CTA must fit within the portrait')
-  assert.ok(actual.program.y >= actual.hero.bottom - 1 && actual.rail.y >= actual.program.bottom - 1,
-    id + ' portrait, program link and coach rail stay in order')
+  assert.ok(actual.program.bottom <= actual.hero.y + 1 && actual.rail.y >= actual.hero.bottom - 1,
+    id + ' course selector, portrait and coach rail stay in order')
   assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
     id + ' portrait media retains natural aspect ratio')
 
