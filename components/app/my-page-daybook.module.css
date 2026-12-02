@@ -1,0 +1,31 @@
+.root{display:grid;gap:9px;color:#322719}
+.root *{box-sizing:border-box;min-width:0}
+.hero{border:1px solid #e0c795;border-radius:17px;background:linear-gradient(90deg,#064b3ff5 0%,#064b3fc9 44%,#064b3f15 100%),url('/images/holistic-house/my-page-mountain-sunrise.webp') center/cover;min-height:180px;padding:13px 15px;color:#fff9e9}
+.heroContent{max-width:90%;display:grid;justify-items:start;gap:6px}
+.heroContent>span{color:#ffe0a1;font-size:14px;font-weight:750}
+.root .hero h2{color:#fff9e9;font:700 clamp(27px,7vw,39px)/1.08 Georgia,serif;margin:0;overflow-wrap:anywhere}
+.root .hero p{color:#fff9e9;margin:0;font-size:14px}
+.hero select{font:600 16px system-ui;width:100%;max-width:100%;min-height:44px;border:1px solid #d6b478;border-radius:10px;color:#173e30;background:#fff9ed;padding:7px}
+.primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:44px;padding:8px 13px;border-radius:999px;color:#302719;background:linear-gradient(120deg,#ffe78e,#ffc33d);border:1px solid #dfbb73;text-decoration:none;font:750 15px/1.2 system-ui}
+.secondary{background:#f9edcf;color:#07563e}
+.primary svg,.secondary svg{flex:none}
+.shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.shortcuts a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:76px;padding:7px 3px;text-align:center;font:700 clamp(12px,3.5vw,16px)/1.14 Georgia,serif;color:#07583f;border:1px solid #d9bb82;border-radius:13px;background:linear-gradient(130deg,#fff9ed,#f8e8cb);text-decoration:none;overflow-wrap:anywhere}
+.shortcuts a:nth-child(2){background:linear-gradient(130deg,#f0f8da,#d8eeb1)}
+.panel{padding:11px 10px;border:1px solid #d9bb82;border-radius:17px;background:linear-gradient(130deg,#fff9ed,#f9ead0);display:grid;gap:7px}
+.root .panel h2{display:flex;align-items:center;gap:8px;font:700 clamp(22px,5.6vw,29px)/1.15 Georgia,serif;margin:0 0 3px;color:#153e30}
+.panel h2 svg{flex:none;color:#07634a}
+.task{display:grid;grid-template-columns:74px minmax(0,1fr);gap:9px;align-items:start;border:1px solid #e5ce9f;border-radius:12px;background:#fff8e9;padding:8px}
+.task>span{height:72px;border-radius:9px;display:grid;place-items:center;background:#ded5b6 center/cover;color:#17664d}
+.exerciseArt{background-image:url('/images/holistic-house/reiki-week-sunrise-approved.webp')!important}
+.homeworkArt{background-image:url('/images/holistic-house/my-page-mountain-sunrise.webp')!important}
+.root .task h3{font:700 19px/1.12 Georgia,serif;color:#302719;margin:1px 0 4px;overflow-wrap:anywhere}
+.root .task p{font:400 14px/1.35 system-ui;color:#393b31;margin:0 0 6px;overflow-wrap:anywhere}
+.task :is(.primary,.secondary){font-size:14px;max-width:100%}
+.resources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.resources a{min-height:112px;display:flex;align-items:flex-end;justify-content:space-between;gap:5px;padding:10px;border-radius:12px;color:#fff9e9;border:1px solid #cfb17d;text-decoration:none;background:#184a34 center/cover}
+.resources strong{font:700 clamp(17px,4.5vw,22px)/1.15 Georgia,serif;text-shadow:0 1px 4px #152b18}
+.resources svg{flex:none}
+.resources .iching{background-image:linear-gradient(0deg,#14371eee,transparent 95%),url('/images/holistic-house/my-page-mountain-sunrise.webp')}
+.resources .energy{background-image:linear-gradient(0deg,#14371eee,transparent 95%),url('/images/holistic-house/reiki-week-lotus-approved.webp')}
+@media(max-width:355px){.task{grid-template-columns:55px minmax(0,1fr);gap:7px}.task>span{height:55px}.heroContent{max-width:100%}.shortcuts a{min-height:70px}}

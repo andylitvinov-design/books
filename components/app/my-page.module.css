@@ -134,3 +134,8 @@
   .page .myPageBrand button::before { content:''; position:absolute; inset:5px 0; border:1px solid #c8a66c; border-radius:999px; }
   .page[data-cabinet-theme="daybook"] .socialModes a { min-height:40px; padding-block:6px; }
 }
+
+/* Three equally sized cabinet tabs, without changing the site dock. */
+.page[data-cabinet-theme="daybook"] .socialModes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.page[data-cabinet-theme="daybook"] .socialModes a{min-height:44px;font:700 clamp(15px,4vw,22px)/1.2 Georgia,serif}
+.page [hidden]{display:none!important}

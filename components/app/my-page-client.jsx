@@ -6,6 +6,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import css from './my-page.module.css'
 import CoachingDailyAllowance,{useCoachingDailyAllowance} from '../coaching-daily-allowance'
 import ProfilePersonalSummary from './profile-personal-summary'
+import {myPageTab} from '@/lib/app/my-page-daybook.mjs'
 import CoachPersonalMemoryPanel from './coach-personal-memory-panel'
 
 const C={
@@ -29,6 +30,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const [notice,setNotice]=useState('')
  const [section,setSection]=useState('')
  const editingProfile=section==='my-page-name'
+ const daybookMode=myPageTab(section)==='daybook'
  useEffect(()=>{
   const readSection=()=>setSection(window.location.hash.slice(1))
   readSection()
@@ -38,6 +40,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  useEffect(()=>{
   if(status!=='ready'||!section)return
   const frame=requestAnimationFrame(()=>{
+   if(section==='daybook'||section==='profile'){window.scrollTo(0,0);return}
    const target=document.getElementById(section)
    if(!target||!target.closest('[data-universal-my-page]'))return
    target.focus({preventScroll:true})
@@ -110,9 +113,10 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
       </article>
  return <main className={css.page} data-universal-my-page data-cabinet-theme="daybook">
   <header className={css.myPageBrand}><Link href={'/'+locale} prefetch={false}><span aria-hidden="true">✦</span>Holistic House</Link><button type="button" data-my-page-inline-help onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))} aria-label="iHelp"><span aria-hidden="true">?</span> iHelp</button></header>
-  <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active="live" aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
-    <Link href={'/'+locale+'/my-page'} data-profile-mode="live" prefetch={false} aria-current="page">{locale==='ru'?'Моя страничка':locale==='es'?'Mi página':'My Page'}</Link>
-    <Link href={'/'+locale+'/practice'} data-profile-mode="work" prefetch={false}>{locale==='ru'?'Профиль мастера':locale==='es'?'Perfil profesional':'Practitioner profile'}</Link>
+  <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active={daybookMode?'daybook':'live'} aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
+    <a href="#daybook" data-profile-mode="daybook" aria-current={daybookMode?'page':undefined}>{({en:'Daybook',ru:'Дневник',es:'Agenda'})[locale]}</a>
+    <a href="#profile" data-profile-mode="live" aria-current={!daybookMode?'page':undefined}>{({en:'Profile',ru:'Профиль',es:'Perfil'})[locale]}</a>
+    <Link href={'/'+locale+'/practice'} data-profile-mode="work" prefetch={false}>{({en:'Work',ru:'Работа',es:'Trabajo'})[locale]}</Link>
    </nav>
   {status==='loading'?<p role="status">{t.loading}</p>:null}
   {(status==='guest'||status==='error')?<section className={css.card} data-my-page-public-fallback={status}>
@@ -124,8 +128,8 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     <Link className={css.secondary} href={'/'+locale+'/holistic-support/mandala'} prefetch={false} data-my-page-my-video>MyVideo</Link></div></section>:null}
   {notice?<p role="status" className={notice===t.saved?css.notice:css.error}>{notice}</p>:null}
   {status==='ready'&&data?<>
-   <CoachingDailyAllowance value={allowance}/>
-   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section}
+   <div hidden={daybookMode}><CoachingDailyAllowance value={allowance}/></div>
+   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section} daybookMode={daybookMode}
        onEdit={()=>{window.location.hash='my-page-name'}}
        onAddVideo={video=>void perform({action:'addVideo',videoId:video.id,title:video.theme+' · '+video.duration_seconds+'s'})}/>
    {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={'memory:'+data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}
