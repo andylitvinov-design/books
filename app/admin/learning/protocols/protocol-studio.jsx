@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from '../learning.module.css'
 import editor from './protocol-studio.module.css'
+import IntelligenceStudio from './intelligence-studio'
+import {isScope as isIntelligenceScope} from '@/lib/coaching/hh-coach-intelligence.mjs'
 import {isPublicMethodologyScope} from '@/lib/coaching/hh-public-methodology.mjs'
 const endpoint='/admin/api/learning/protocols'
 const languages=['en','ru','es']
@@ -73,6 +75,7 @@ export default function ProtocolStudio(){
   },[session,refresh])
   const template=record?.draft?.payload||record?.published
   const publicMethodology=isPublicMethodologyScope(template?.sessionId,template?.releaseId)
+  const intelligence=isIntelligenceScope(template?.sessionId,template?.releaseId)
   function input(collection,row,property){
     const key=[collection,row.id,property,locale].join('/')
     return <label key={property} style={{display:'grid',gap:4}}>{publicMethodology&&property==='question'?'Public methodology guidance':property}
@@ -102,7 +105,8 @@ export default function ProtocolStudio(){
     {heads?.length>0&&<label>Session and release <select disabled={busy} value={session} onChange={e=>setSession(e.target.value)}>
       {heads.map(h=><option key={JSON.stringify([h.session_id,h.release_id])} value={JSON.stringify([h.session_id,h.release_id])}>
         {h.session_id} {h.release_id}</option>)}</select></label>}
-    {template&&<>
+    {template&&intelligence&&<IntelligenceStudio key={record.head.revision+':'+(record.draft?.revision||0)} record={record} api={api} endpoint={endpoint} onRefresh={()=>setRefresh(n=>n+1)} onBusy={setBusy}/>}
+    {template&&!intelligence&&<>
       <p>Published <strong>{record.head.version}</strong> · Draft revision {record.draft?.revision||0}</p>
       <label>Content language <select value={locale} onChange={e=>setLocale(e.target.value)}>{languages.map(l=><option key={l}>{l}</option>)}</select></label>
       {publicMethodology&&<section><h2>Methodology Studio · public knowledge</h2><p>Only nonconfidential, nonclinical, publicly shareable fictional examples. No names, client data, private methods or medical advice. Published guidance can be sent to the unpaid Google service. Maximum 1000 characters per guidance and 160 per label, in all three languages.</p><label><input type="checkbox" checked={publicApproved} onChange={e=>setPublicApproved(e.target.checked)} disabled={busy}/> I approve this version for public sharing with Google Gemini.</label></section>}

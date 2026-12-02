@@ -54,6 +54,19 @@ test('isolated registry migration, exact reads, immutable pins, seed, publicatio
       assert.throws(()=>validateProtocolTemplate(draft),{code:'INVALID_PROTOCOL_TEMPLATE'})
     }
     await seedProtocolTemplates(db)
+    const intelligenceKey={sessionId:'hh_coach_intelligence',releaseId:'catalog-v1'}
+    const intelligenceSeed=await tx(false,c=>resolveProtocolTemplate(c,intelligenceKey))
+    assert.equal(intelligenceSeed.fields.length,199)
+    const quote=intelligenceSeed.fields.find(f=>f.id==='epictetus_enchiridion_1').intelligence
+    const retire={...quote,status:'retired',publicApproved:false}
+    const editIntelligence={...intelligenceKey,action:'save',expectedHeadRevision:1,expectedDraftRevision:0,entry:retire}
+    await assert.rejects(tx(false,c=>writeProtocolStudio(c,actor,editIntelligence)))
+    await tx(true,c=>writeProtocolStudio(c,actor,editIntelligence))
+    const publishIntelligence={...intelligenceKey,action:'publish',expectedHeadRevision:1,expectedDraftRevision:1}
+    await assert.rejects(tx(true,c=>writeProtocolStudio(c,actor,publishIntelligence)),{code:'PUBLIC_INTELLIGENCE_APPROVAL_REQUIRED'})
+    await tx(true,c=>writeProtocolStudio(c,actor,{...publishIntelligence,publicProviderApproved:true}))
+    assert.equal((await tx(false,c=>resolveProtocolTemplate(c,intelligenceKey))).fields.find(f=>f.id===quote.id).intelligence.status,'retired')
+    await tx(true,c=>writeProtocolStudio(c,actor,{...intelligenceKey,action:'rollback',expectedHeadRevision:2,expectedDraftRevision:0,version:intelligenceSeed.templateVersion,publicProviderApproved:true}))
     const methodKey={sessionId:'hh_public_methodology',releaseId:'free-public-v1'}
     const publicSeed=await tx(false,c=>resolveProtocolTemplate(c,methodKey))
     assert.equal(publicSeed.fields.length,8)
