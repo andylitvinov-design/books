@@ -59,7 +59,7 @@ const parseFixture=source=>{
  const node=(tagName,tag)=>({tagName,attrs:[...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>({name:m[1].toLowerCase(),value:m[2]})),sourceCodeLocation:loc(tag,source.indexOf(tag))});
  const hero={tagName:'div',attrs:[{name:'data-coach-motion-context',value:'hero'}],childNodes:[]};
  const img=node('img','<img src="/hero.webp" fetchpriority="high"/>');img.parentNode=hero;hero.childNodes.push(img);
- return {childNodes:[{tagName:'head',sourceCodeLocation:{endTag:{startOffset:source.indexOf('</head>')}},childNodes:[preload,a,b,imgPreload].map(t=>node('link',t))},hero]};
+ return {childNodes:[{tagName:'head',sourceCodeLocation:{endTag:{startOffset:source.indexOf('</head>')}},childNodes:[preload,a,b,imgPreload].filter(t=>source.includes(t)).map(t=>node('link',t))},hero]};
 };
 const args={html,csp:"default-src 'self'; script-src 'self' 'nonce-test123' 'strict-dynamic'",item:{page:'my-coach'},staticDir:'/tmp/.next/static',parse:parseFixture,serialize:()=>'',extract:async({href})=>href.endsWith('a.css')?'.x{color:blue}':'.x{color:green}'};
 test('only CSS delivery changes; inline order, original hero and CSP nonce preserved',async()=>{
@@ -75,4 +75,18 @@ test('only CSS delivery changes; inline order, original hero and CSP nonce prese
 test('missing CSS or weak source policy fails closed',async()=>{
  await assert.rejects(optimizePublicHomeCss({...args,extract:async()=>''}));
  await assert.rejects(optimizePublicHomeCss({...args,csp:"script-src 'self'"}));
+});
+
+
+test('adds exactly one early preload for the real hero when React omitted it',async()=>{
+ const out=await optimizePublicHomeCss({...args,html:html.replace(imgPreload,'')});
+ assert.equal((out.match(/<link rel="preload" as="image" href="\/hero\.webp" fetchpriority="high"\/>/g)||[]).length,1);
+ assert.ok(out.indexOf(imgPreload)<out.indexOf('data-hh-critical-css'));
+ assert.ok(out.includes(body));
+});
+test('missing or unexpected hero cannot publish a speculative preload',async()=>{
+ const missing=source=>{const doc=parseFixture(source);doc.childNodes.pop();return doc;};
+ const invalid=source=>{const doc=parseFixture(source);doc.childNodes[1].childNodes[0].attrs.find(x=>x.name==='src').value='//untrusted.example/hero.webp';return doc;};
+ await assert.rejects(optimizePublicHomeCss({...args,parse:missing}),/exactly one eager hero/);
+ await assert.rejects(optimizePublicHomeCss({...args,parse:invalid}),/unexpected hero image URL/);
 });
