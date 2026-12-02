@@ -697,7 +697,13 @@ test('owner-native relay opens without Cloud OAuth and retains owner, consent/al
  assert.doesNotMatch(source,/nativeGoogleOAuthReader|googleFreeProjectReaderForRequest|validGoogleProjectIdentity|authorizedCoachNativeFreeProject/)
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(panel,/google-free-proof|google_read_authorization_required|project_reader_unavailable/)
- assert.match(panel,/getUserMedia/)
+ assert.match(panel,/<MyCoachGeminiLive/)
+ assert.match(panel,/data-coach-live-transcript/)
+ const player=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ assert.match(player,/getUserMedia/)
+ assert.match(player,/new WebSocket\(geminiLiveSocketUrl\(token.token\)\)/)
+ assert.match(player,/\/api\/app\/my-coach\/native-live-token/)
+ assert.doesNotMatch(panel,/new WebSocket/)
  const load=new Function('process','requireSameOrigin','createRequestAuth','practitionerEmailAllowed','acquaintanceCountry','sharedFreeCoachingAllowanceEnabled','createAcquaintanceFreeAllowance','consumeRate','consumeRateBatch','AppError','configuredCoachNativeFreeProject','authorizeNativeOwnerDirectFreeProject','geminiLiveTokenQuota','openGeminiLiveUpstream','attachAntiStressNative','CLARITY_NATIVE_SEGMENT_SECONDS','readClarityNativeProgress','randomUUID',source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn prepareCoachNativeRehearsal')
  class ErrorStub extends Error{}
  const env={HH_GEMINI_FREE_API_KEY:'fixture-only'},config={},programs=['anti-stress','clarity','acquaintance'],model='gemini-3.1-flash-live-preview'
