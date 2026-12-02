@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from '../learning.module.css'
 import editor from './protocol-studio.module.css'
+import {isPublicMethodologyScope} from '@/lib/coaching/hh-public-methodology.mjs'
 const endpoint='/admin/api/learning/protocols'
 const languages=['en','ru','es']
 async function api(url,options={}){
@@ -47,7 +48,7 @@ export default function ProtocolStudio(){
   const [heads,setHeads]=useState(null),[session,setSession]=useState(''),[locale,setLocale]=useState('en')
   const [record,setRecord]=useState(null),[edits,setEdits]=useState({}),[preview,setPreview]=useState(null)
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0)
-  const [rollback,setRollback]=useState('')
+  const [rollback,setRollback]=useState(''),[publicApproved,setPublicApproved]=useState(false)
   const generation=useRef(0)
   useEffect(()=>{
     const c=new AbortController()
@@ -61,7 +62,7 @@ export default function ProtocolStudio(){
   useEffect(()=>{
     const c=new AbortController()
     const token=++generation.current
-    setRecord(null);setEdits({});setPreview(null);setError('');setRollback('')
+    setRecord(null);setEdits({});setPreview(null);setError('');setRollback('');setPublicApproved(false)
     if(session){
       const [sessionId,releaseId]=JSON.parse(session)
       api(endpoint+'?'+new URLSearchParams({sessionId,releaseId}),{signal:c.signal})
@@ -71,11 +72,12 @@ export default function ProtocolStudio(){
     return ()=>{c.abort();generation.current++}
   },[session,refresh])
   const template=record?.draft?.payload||record?.published
+  const publicMethodology=isPublicMethodologyScope(template?.sessionId,template?.releaseId)
   function input(collection,row,property){
     const key=[collection,row.id,property,locale].join('/')
-    return <label key={property} style={{display:'grid',gap:4}}>{property}
+    return <label key={property} style={{display:'grid',gap:4}}>{publicMethodology&&property==='question'?'Public methodology guidance':property}
       <textarea disabled={busy} maxLength={4096} value={edits[key]?.text??row[property][locale]}
-        onChange={e=>{setPreview(null);setEdits({...edits,[key]:{collection,id:row.id,property,locale,text:e.target.value}})}}/>
+        onChange={e=>{setPreview(null);setPublicApproved(false);setEdits({...edits,[key]:{collection,id:row.id,property,locale,text:e.target.value}})}}/>
     </label>
   }
   async function act(action){
@@ -86,9 +88,9 @@ export default function ProtocolStudio(){
       const [sessionId,releaseId]=JSON.parse(session)
       const data=await api(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({sessionId,releaseId,action,expectedHeadRevision:record.head.revision,
-          expectedDraftRevision:record.draft?.revision||0,edits:Object.values(edits),version:rollback})})
+          expectedDraftRevision:record.draft?.revision||0,edits:Object.values(edits),version:rollback,publicProviderApproved:publicMethodology&&publicApproved})})
       if(token!==generation.current)return
-      if(action==='preview')setPreview(data.preview)
+      if(action==='preview'){setPreview(data.preview);setPublicApproved(false)}
       else setRefresh(n=>n+1)
     }catch(e){if(token===generation.current)setError(e.message)}
     finally{if(token===generation.current)setBusy(false)}
@@ -103,6 +105,7 @@ export default function ProtocolStudio(){
     {template&&<>
       <p>Published <strong>{record.head.version}</strong> · Draft revision {record.draft?.revision||0}</p>
       <label>Content language <select value={locale} onChange={e=>setLocale(e.target.value)}>{languages.map(l=><option key={l}>{l}</option>)}</select></label>
+      {publicMethodology&&<section><h2>Methodology Studio · public knowledge</h2><p>Only nonconfidential, nonclinical, publicly shareable fictional examples. No names, client data, private methods or medical advice. Published guidance can be sent to the unpaid Google service. Maximum 1000 characters per guidance and 160 per label, in all three languages.</p><label><input type="checkbox" checked={publicApproved} onChange={e=>setPublicApproved(e.target.checked)} disabled={busy}/> I approve this version for public sharing with Google Gemini.</label></section>}
       {template.stages.map(stage=><details key={stage.id}><summary>{stage.label[locale]}</summary>
         {input('stages',stage,'label')}
         {template.fields.filter(f=>f.stageId===stage.id).map(field=><fieldset key={field.id}>
@@ -113,13 +116,13 @@ export default function ProtocolStudio(){
       <p><button disabled={busy||!Object.keys(edits).length} onClick={()=>act('save')}>Save draft</button>{' '}
         {record.draft&&<button disabled={busy} onClick={()=>act('discard')}>Discard saved draft</button>}{' '}
         <button disabled={busy} onClick={()=>act('preview')}>Validate and preview</button>{' '}
-        <button disabled={busy||!preview||!record.draft||!!Object.keys(edits).length} onClick={()=>act('publish')}>Publish saved draft</button></p>
+        <button disabled={busy||!preview||!record.draft||!!Object.keys(edits).length||(publicMethodology&&!publicApproved)} onClick={()=>act('publish')}>Publish saved draft</button></p>
       {preview&&<section><h2>Preview · {locale}</h2><TemplatePreview template={preview} locale={locale}/></section>}
       <SavedVersions key={template.sessionId+template.releaseId+record.head.revision} record={record} locale={locale}/>
       {record.audit.length>0&&<><h2>Publication history</h2><ol>{record.audit.map(a=><li key={a.revision}>{a.operation} · {a.version} · {a.created_at}</li>)}</ol>
-        <label>Restore version <select disabled={busy||!!record.draft} value={rollback} onChange={e=>setRollback(e.target.value)}>
+        <label>Restore version <select disabled={busy||!!record.draft} value={rollback} onChange={e=>{setRollback(e.target.value);setPublicApproved(false)}}>
           <option value="">Choose a version</option>{[...new Set(record.audit.map(a=>a.previous_version))].filter(v=>v!==record.head.version).map(v=><option key={v}>{v}</option>)}
-        </select></label>{' '}<button disabled={busy||!!record.draft||!rollback} onClick={()=>act('rollback')}>Restore selected version</button></>}
+        </select></label>{' '}<button disabled={busy||!!record.draft||!rollback||(publicMethodology&&!publicApproved)} onClick={()=>act('rollback')}>Restore selected version</button></>}
     </>}
   </section>
 }

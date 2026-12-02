@@ -54,6 +54,16 @@ test('isolated registry migration, exact reads, immutable pins, seed, publicatio
       assert.throws(()=>validateProtocolTemplate(draft),{code:'INVALID_PROTOCOL_TEMPLATE'})
     }
     await seedProtocolTemplates(db)
+    const methodKey={sessionId:'hh_public_methodology',releaseId:'free-public-v1'}
+    const publicSeed=await tx(false,c=>resolveProtocolTemplate(c,methodKey))
+    assert.equal(publicSeed.fields.length,8)
+    await tx(true,c=>writeProtocolStudio(c,actor,{...methodKey,action:'save',expectedHeadRevision:1,expectedDraftRevision:0,edits:[{collection:'fields',id:'values',property:'question',locale:'en',text:'A fictional public example about values.'}]}))
+    const methodPublish={...methodKey,action:'publish',expectedHeadRevision:1,expectedDraftRevision:1}
+    await assert.rejects(tx(true,c=>writeProtocolStudio(c,actor,methodPublish)),{code:'PUBLIC_METHODOLOGY_APPROVAL_REQUIRED'})
+    assert.equal((await tx(false,c=>resolveProtocolTemplate(c,methodKey))).templateVersion,publicSeed.templateVersion)
+    await tx(true,c=>writeProtocolStudio(c,actor,{...methodPublish,publicProviderApproved:true}))
+    assert.equal((await tx(false,c=>resolveProtocolTemplate(c,methodKey))).fields.find(f=>f.id==='values').question.en,'A fictional public example about values.')
+    await tx(true,c=>writeProtocolStudio(c,actor,{...methodKey,action:'rollback',expectedHeadRevision:2,expectedDraftRevision:0,version:publicSeed.templateVersion,publicProviderApproved:true}))
     for(const {template} of inventory){
       const actual=await tx(false,c=>resolveProtocolTemplate(c,template))
       assert.deepEqual(actual,template)
