@@ -26,7 +26,7 @@ test('stage click toggles an in-page region, only a single Start link navigates 
  assert.match(source,/aria-controls=\{'goal-stage-options-' \+ id\}/)
  assert.match(source,/hidden=\{!expanded\}/)
  assert.match(source,/data-goal-stage-start=\{index \+ 1\}/)
- assert.ok(source.includes('href={profileDaybookHref(root, goalId, index + 1)}'))
+ assert.ok(source.includes('href={goalV2DaybookHref(root, goalId, index + 1)}'))
  assert.doesNotMatch(source,/options\.map|goalOptionHref|data-goal-stage-option=/)
  assert.match(css,/\.stageOptions\[hidden\]\{display:none!important\}/)
  assert.doesNotMatch(source,/href=\{hrefFor\(href\)\}/)

@@ -10,7 +10,7 @@ import {safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 test('owner catalog keeps six distinct course identities in order, with the authored session counts', () => {
   assert.deepEqual(COACH_COURSE_IDS, ['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery'])
   assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseTitle(id,'ru')), [
-    'Знакомство','Ясность цели','Достижение цели (бизнес-коучинг)','Антистресс: опора','Антистресс: ключевые навыки','Путь к себе: Карта личности'
+    'Знакомство','Ясность цели','Моя цель — от видения к самореализации','Антистресс: опора','Антистресс: ключевые навыки','Путь к себе: Карта личности'
   ])
   assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseDefinition(id).sessionCount), [null,3,8,3,null,null])
   assert.deepEqual(CLARITY_COURSE_GROUP.title, coachCourseDefinition('clarity').title)
@@ -25,7 +25,7 @@ test('all localized details and launch destinations preserve course and selected
     const root = '/' + lang
     const entry = root + '/coaching/sessions?coach=sofia'
     assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseEntryHref(lang,id,'sofia')), [
-      entry+'&greetingProgram=acquaintance',entry+'&clarityDay=1',entry+'&goalCourse=goal_result',
+      entry+'&greetingProgram=acquaintance',entry+'&clarityDay=1',entry+'&goalCourse=goal_v2_1',
       root+'/app/daybook?program=anti-stress',root+'/courses/antistress',root+'/app/daybook/self-discovery'
     ])
     for (const id of COACH_COURSE_IDS) {
@@ -45,7 +45,7 @@ test('all localized details and launch destinations preserve course and selected
   }
   assert.equal(canonicalCoachCourseId('introductory'),null)
   assert.equal(canonicalCoachCourseId('business_strategy'),null)
-  assert.equal(coachCourseEntryHref('ru','goal','invalid'),'/ru/coaching/sessions?coach=mira&goalCourse=goal_result')
+  assert.equal(coachCourseEntryHref('ru','goal','invalid'),'/ru/coaching/sessions?coach=mira&goalCourse=goal_v2_1')
   assert.equal(coachCourseEntryHref('fr','goal'),null)
   assert.equal(coachCourseDetailsHref('ru','__proto__'),null)
 })
