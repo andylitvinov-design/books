@@ -316,6 +316,7 @@ function greetingRelaxFixture(overrides={}){
   querySelector:selector=>selector==='summary'?{focus:()=>events.push('focus')}:null}
  const scope={
   greetingStarted:true,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  nativeOwnerPending:false,openNativeVoice:()=>false,
   accountId:'owner-a',personaId:'samir',lang:'ru',relaxRequest:{current:null},miniPreview:{current:preview},
   actions:{miniUnavailable:'Mini voice is unavailable'},setRelaxBusy:value=>events.push(['busy',value]),
   setPrimaryNotice:value=>events.push(['notice',value]),audioRun:{current:0},
@@ -338,6 +339,15 @@ test('Mini action cannot bypass Play, pending entry, another action or a coach s
   assert.deepEqual(fixture.events,[])
   assert.equal(fixture.preview.open,false)
  }
+})
+test('Mini waits for owner status and prefers the native voice panel without contacting the private host',async()=>{
+ const pending=greetingRelaxFixture({nativeOwnerPending:true})
+ await pending.open(true)
+ assert.deepEqual(pending.calls,[]);assert.equal(pending.preview.open,false)
+ const requests=[],native=greetingRelaxFixture({openNativeVoice:(program,topic)=>{requests.push({program,topic});return true}})
+ await native.open(true)
+ assert.deepEqual(requests,[{program:'anti-stress',topic:ANTI_STRESS_MINI_SESSION_ID}])
+ assert.deepEqual(native.calls,[]);assert.equal(native.preview.open,false)
 })
 test('Mini passes the authored 180-second Therapy scope and explains an unavailable private host',async()=>{
  const fixture=greetingRelaxFixture()
