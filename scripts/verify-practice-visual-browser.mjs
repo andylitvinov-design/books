@@ -100,7 +100,10 @@ for(const browserType of [chromium,webkit]){
           assert.equal(await root.locator('[data-profile-mode="work"]').getAttribute('aria-current'),
             'page',label+' Work active')
           assert.equal(await root.locator('[data-profile-mode="live"]').getAttribute('href'),
-            '/'+(locale==='es'?'en':locale)+'/my-page',label+' reversible My Page')
+            '/'+locale+'/my-page#profile',label+' reversible Profile')
+          assert.equal(await root.locator('[data-profile-mode="daybook"]').getAttribute('href'),
+            '/'+locale+'/my-page#daybook',label+' reversible Daybook')
+          assert.equal(await root.locator('[data-profile-mode-switch] a').count(),3,label+' three cabinet tabs')
           assert.equal(await root.locator('[data-work-home-link]').getAttribute('href'),
             '/'+locale,label+' public Holistic House wordmark')
           assert.equal(await root.locator('[data-work-primary-grid] button').count(),4,
@@ -203,6 +206,78 @@ for(const browserType of [chromium,webkit]){
             await page.waitForURL(url=>url.pathname==='/'+targetLanguage+'/practice',{timeout:35000})
             assert.equal(await page.locator('[data-practice-showcase] [role="dialog"]:visible').count(),0,
               label+' guest language change does not require sign-in')
+          }
+          // Reuse the existing signed-in case for the personal cabinet.
+          if(item.session==='synthetic-signed'&&!item.ready){
+            const accountId='00000000-0000-4000-8000-000000000123',courseId='00000000-0000-4000-8000-000000000124',goalId='00000000-0000-4000-8000-000000000125',actionId='00000000-0000-4000-8000-000000000126'
+            await page.route('**/api/app/**',async route=>{
+              const url=new URL(route.request().url()),path=url.pathname
+              if(path==='/api/app/my-page')return reply(route,200,url.searchParams.get('view')==='courses'?{accountId,courses:[{key:'growth:'+courseId,kind:'growth',id:courseId,courseId:'anti-stress-skills',state:'active',done:1,total:14,percent:7}],partial:false}:{accountId,page:null,suggested:{name:'Synthetic Client',handle:'synthetic-client'},items:[],videos:[]})
+              if(path==='/api/app/clarity-course/runs')return reply(route,200,{runs:[],hasMore:false})
+              if(path==='/api/app/coaching-life-plan')return reply(route,200,{goals:[{id:goalId,title:'Synthetic goal',status:'active'}],actions:[{id:actionId,goalId,description:'Synthetic confirmed action',status:'active',clientConfirmedAt:'2026-12-02T12:00:00Z',sourceReportId:'synthetic-report'}]})
+              if(path==='/api/app/daybook-journal')return reply(route,200,{entries:[],nextCursor:null})
+              if(path==='/api/app/daybook-daily')return reply(route,200,{intention:{localDay:url.searchParams.get('day'),actionIds:[actionId]}})
+              if(path==='/api/app/my-coach/protocol')return reply(route,200,{protocols:[]})
+              if(path==='/api/app/my-coach/draft')return reply(route,200,{drafts:[]})
+              if(path==='/api/app/bootstrap')return reply(route,200,{...bootstrap,account:{...bootstrap.account,id:accountId}})
+              if(path==='/api/app/development-goals')return reply(route,200,{goals:{}})
+              return reply(route,401,{error:'SYNTHETIC_FIXTURE_ONLY'})
+            })
+            await page.goto(origin+'/'+locale+'/my-page#daybook',{waitUntil:'domcontentloaded',timeout:90000})
+            const hub=page.locator('[data-universal-my-page]'),daily=hub.locator('[data-my-page-daybook]')
+            await daily.waitFor({state:'visible',timeout:35000})
+            await daily.locator('[data-daybook-resume]').waitFor({state:'visible',timeout:35000})
+            const select=daily.locator('select')
+            if(await select.count())await select.selectOption('growth:'+courseId)
+            assert.match(await daily.locator('[data-daybook-resume]').getAttribute('href'),new RegExp('courseId='+courseId+'
+          report.push({label,ok:true,geometry:g,fixture:'synthetic, no real OAuth or provider'})
+        }catch(error){
+          await page.screenshot({path:out+'/failure-'+label+'.png',fullPage:false}).catch(()=>{})
+          throw new Error(label+': '+error.message,{cause:error})
+        }finally{await page.close()}
+      }
+    }
+  }finally{await browser.close()}
+}
+await writeFile(out+'/manifest.json',JSON.stringify({
+  kind:'synthetic Work visual and route acceptance; not real auth/DB or physical Safari E2E',
+  origin,cases:report,
+},null,2)+'\n')
+console.log('Work scenic dashboard, 4+6 actions and OAuth gate: '+report.length+' browser cases passed')
+))
+            await daily.locator('[data-daybook-task="homework"]').waitFor({state:'visible',timeout:35000})
+            assert.match(await daily.locator('[data-daybook-task="homework"] a').getAttribute('href'),new RegExp('goal='+goalId+'
+          report.push({label,ok:true,geometry:g,fixture:'synthetic, no real OAuth or provider'})
+        }catch(error){
+          await page.screenshot({path:out+'/failure-'+label+'.png',fullPage:false}).catch(()=>{})
+          throw new Error(label+': '+error.message,{cause:error})
+        }finally{await page.close()}
+      }
+    }
+  }finally{await browser.close()}
+}
+await writeFile(out+'/manifest.json',JSON.stringify({
+  kind:'synthetic Work visual and route acceptance; not real auth/DB or physical Safari E2E',
+  origin,cases:report,
+},null,2)+'\n')
+console.log('Work scenic dashboard, 4+6 actions and OAuth gate: '+report.length+' browser cases passed')
+))
+            assert.equal(await hub.locator('[data-profile-card="courses"]').isVisible(),false)
+            assert.equal(await hub.locator('[data-profile-mode-switch] a').count(),3)
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3))
+            await page.screenshot({path:out+'/daybook-'+label+'.png',fullPage:false})
+            await hub.locator('[data-profile-mode="live"]').click()
+            await hub.locator('[data-profile-card="courses"]').waitFor({state:'visible'})
+            assert.equal(await daily.isVisible(),false)
+            await page.screenshot({path:out+'/profile-'+label+'.png',fullPage:false})
+            await hub.locator('[data-profile-card="courses"]').click()
+            await hub.locator('[data-my-page-courses]').waitFor({state:'visible'})
+            await hub.locator('[data-my-page-course-key="growth:'+courseId+'"] button').first().click()
+            assert.equal(await hub.locator('[data-my-course-resume]:visible').count(),1)
+            await hub.locator('[data-profile-mode="daybook"]').click()
+            await daily.locator('[data-daybook-task="journal"] a').click()
+            await hub.locator('[data-my-page-private-feed] textarea').waitFor({state:'visible'})
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3))
           }
           assert.deepEqual(errors,[],label+' no browser runtime exceptions')
           report.push({label,ok:true,geometry:g,fixture:'synthetic, no real OAuth or provider'})

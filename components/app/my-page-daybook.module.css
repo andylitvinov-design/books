@@ -29,3 +29,7 @@
 .resources .iching{background-image:linear-gradient(0deg,#14371eee,transparent 95%),url('/images/holistic-house/my-page-mountain-sunrise.webp')}
 .resources .energy{background-image:linear-gradient(0deg,#14371eee,transparent 95%),url('/images/holistic-house/reiki-week-lotus-approved.webp')}
 @media(max-width:355px){.task{grid-template-columns:55px minmax(0,1fr);gap:7px}.task>span{height:55px}.heroContent{max-width:100%}.shortcuts a{min-height:70px}}
+
+.planHeading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.planHeading h2{flex:1}
+.planHeading a{display:grid;place-items:center;flex:none;min-width:44px;min-height:44px;border:1px solid #d9bb82;border-radius:12px;color:#07583f;background:#fff9ed}

@@ -168,14 +168,14 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     <p>{({ru:'Три дня самостоятельных упражнений в личном Daybook.',en:'Three days of self-guided exercises in your private Daybook.',es:'Tres días de ejercicios autónomos en tu diario privado.'})[locale]}</p>
     <Link className={css.button} href={'/'+locale+'/app/daybook?program=anti-stress'} prefetch={false}>{({ru:'Открыть практики',en:'Open practices',es:'Abrir prácticas'})[locale]}</Link>
    </section>
-   <section hidden={section!=='my-journal'&&section!=='my-page-entry'} className={css.card} aria-label={t.feed} data-my-page-private-feed>
-    <h2>{t.feed}</h2>
+   <section id="my-journal" tabIndex={-1} hidden={section!=='my-journal'&&section!=='my-page-entry'} className={css.card} aria-label={t.feed} data-my-page-private-feed>
+    <h2>{section==='my-page-entry'?({en:'Add goal to journal',ru:'Добавить цель в дневник',es:'Añadir meta al diario'})[locale]:t.feed}</h2>
     <p className={css.small}>{t.feedPrivacy}</p>
     <label className={css.label} htmlFor="my-page-entry">{t.postType}</label>
-    <textarea id="my-page-entry" className={css.area} maxLength={1200} rows={3} placeholder={t.write}
+    <textarea id="my-page-entry" className={css.area} maxLength={1200} rows={3} placeholder={section==='my-page-entry'?({en:'What goal do you want to work towards?',ru:'К какой цели вы хотите двигаться?',es:'¿Qué meta quieres alcanzar?'})[locale]:t.write}
       disabled={posting} value={entry} onChange={e=>setEntry(e.target.value)}/>
     <div className={css.actions}><button className={css.button} type="button" disabled={busy||posting||!entry.trim()||!data.accountId}
-       onClick={()=>void publishEntry()}>{posting?t.publishing:t.post}</button></div>
+       onClick={()=>void publishEntry()}>{posting?t.publishing:({en:'Save privately',ru:'Сохранить приватно',es:'Guardar en privado'})[locale]}</button></div>
     {postNotice?<p role="status" className={postNotice===t.posted?css.notice:css.error}>{postNotice}</p>:null}
     <div className={css.feed}>{!posts.length?<p className={css.empty}>{t.noPosts}</p>:posts.map(renderItem)}</div>
    </section>

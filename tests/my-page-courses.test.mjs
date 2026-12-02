@@ -100,7 +100,10 @@ test('therapy run progress uses only exact verified 45-minute course records',()
 test('approved compact My Page dashboard preserves owner-scoped data and real course disclosures',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
  const profile=read('components/app/profile-personal-summary.jsx'),courses=read('components/app/my-page-courses.jsx'),css=read('components/app/profile-personal-summary.module.css'),courseCss=read('components/app/my-page-courses.module.css'),client=read('components/app/my-page-client.jsx'),help=read('components/sitewide-ihelp.tsx')
- for(const marker of ['data-my-page-dashboard-grid','data-my-page-today','data-my-page-overall-progress','data-my-page-sessions','data-my-page-settings'])assert.ok(profile.includes(marker))
+ const daybook=read('components/app/my-page-daybook.jsx')
+ for(const marker of ['data-my-page-dashboard-grid','data-my-page-overall-progress','data-my-page-sessions','data-my-page-settings'])assert.ok(profile.includes(marker))
+ assert.ok(daybook.includes('data-my-page-today'))
+ assert.ok(profile.includes('<MyPageDaybook'))
  assert.ok(profile.includes("currentDaily?.intention?.actionIds"))
  assert.ok(profile.includes("daily?.owner===accountId"))
  assert.ok(profile.includes("courseSummary?.owner===accountId"))
@@ -109,8 +112,8 @@ test('approved compact My Page dashboard preserves owner-scoped data and real co
  assert.ok(courses.includes("complete&&eligible.length?Math.round(100*done/eligible.length):null"))
  assert.ok(courses.includes("hidden={!expanded}>{expanded&&content}"))
  assert.ok(courses.includes("data-course-art={art}"))
- assert.ok(css.includes(".shortcuts{grid-template-columns:repeat(5,minmax(0,1fr))"))
- assert.ok(css.includes(".dashboardGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"))
+ assert.ok(css.includes(".shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))"))
+ assert.ok(css.includes(".profileCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"))
  assert.ok(courseCss.includes('min-height:62px'))
  assert.ok(client.includes('data-my-page-inline-help'))
  assert.ok(help.includes('[data-my-page-inline-help]'))
@@ -151,18 +154,21 @@ test('private archive shows real start date and recorded duration for drafts and
  assert.ok(read('components/app/my-coaching-plan.jsx').includes('<CoachSessionArchiveHeader protocol={protocol} locale={lang} reviewed/>'))
 })
 
-test('private dashboard opens with identity, Today, owned courses and four working section links',()=>{
+test('Daybook and Profile share owned data and retain real profile disclosures',()=>{
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
  const view=read('components/app/profile-personal-summary.jsx')
  const client=read('components/app/my-page-client.jsx')
- const landmarks=['className={styles.hero}', 'data-my-page-today', '<MyPageCourses', 'data-my-page-dashboard-grid']
+ const daybook=read('components/app/my-page-daybook.jsx')
+ const landmarks=['<MyPageDaybook','className={styles.hero}','data-my-page-dashboard-grid','<MyPageCourses']
  const positions=landmarks.map(landmark=>view.indexOf(landmark))
  assert.ok(positions.every((offset,i)=>offset>=0&&(i===0||offset>positions[i-1])))
- for(const panel of ['my-profile','my-sessions','my-reports','my-settings']){
-  assert.ok(view.includes("'"+panel+"']"))
-  assert.ok(view.includes('id="'+panel+'"'))
- }
- assert.ok(view.includes("href={'#'+id}"))
+ for(const marker of ['my-courses','my-wellbeing','my-sessions','my-reports','my-resources','my-settings'])assert.ok(view.includes("'"+marker+"'"))
+ for(const panel of ['my-profile','my-sessions','my-reports','my-settings','my-resources'])assert.ok(view.includes('id="'+panel+'"'))
+ assert.ok(view.includes("hidden={daybookMode||section!=='my-courses'}"))
+ assert.ok(view.includes('hidden={daybookMode}'))
+ assert.ok(daybook.includes('data-daybook-resume'))
+ assert.ok(daybook.includes('data-daybook-task="journal"'))
+ assert.ok(client.includes('id="my-journal"'))
  assert.ok(client.includes("window.addEventListener('hashchange',readSection)"))
  assert.ok(client.includes("section==='my-page-name'"))
 })
