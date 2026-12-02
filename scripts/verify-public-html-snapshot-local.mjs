@@ -133,7 +133,9 @@ async function visibleStyleSignature(page){
  return page.evaluate(()=>{
   function style(el,pseudo){
    const css=getComputedStyle(el,pseudo);
-   return Array.from(css).map(k=>[k,css.getPropertyValue(k)]);
+   // CSSOM enumeration order, especially custom properties, may differ
+   // after the critical stylesheet is removed. Compare exact named values.
+   return Array.from(css).sort().map(k=>[k,css.getPropertyValue(k)]);
   }
   return [...document.body.querySelectorAll('*')].flatMap(el=>{
    const r=el.getBoundingClientRect();
@@ -250,7 +252,27 @@ async function compareCssDesign(browser,page,item,browserName){
   const styleBefore=await visibleStyleSignature(reference),styleAfter=await visibleStyleSignature(candidate);
   const stylesEqual=JSON.stringify(styleBefore)===JSON.stringify(styleAfter);
   console.log(JSON.stringify({path:item.path,browser:browserName,mode:'standardized-redraw',rawDifferentPixels:diff.differentPixels,stylesEqual,...redraw}));
-  if(!stylesEqual)visualFailures.push(item.path+' visible computed styles differ in '+browserName);
+  if(!stylesEqual){
+   // Keep the fail-closed exact style gate, and record the specific property
+   // or geometry differences instead of rerunning a blind boolean failure.
+   const differences=[];
+   for(let i=0;i<Math.max(styleBefore.length,styleAfter.length);i++){
+    const a=styleBefore[i],b=styleAfter[i];
+    if(!a||!b||a.tag!==b.tag||JSON.stringify(a.rect)!==JSON.stringify(b.rect)){
+     differences.push({index:i,kind:'geometry-or-element',before:a?{tag:a.tag,rect:a.rect}:null,after:b?{tag:b.tag,rect:b.rect}:null});
+     continue;
+    }
+    for(const part of ['css','before','after']){
+     const x=new Map(a[part]),y=new Map(b[part]);
+     for(const key of new Set([...x.keys(),...y.keys()])){
+      if(x.get(key)!==y.get(key))differences.push({index:i,tag:a.tag,part,property:key,before:x.get(key)??null,after:y.get(key)??null});
+     }
+    }
+   }
+   await writeFile(prefix+'-style-differences.json',JSON.stringify({beforeElements:styleBefore.length,afterElements:styleAfter.length,differences},null,2));
+   console.log(JSON.stringify({path:item.path,browser:browserName,check:'exact-computed-style-differences',count:differences.length,first:differences.slice(0,12)}));
+   visualFailures.push(item.path+' visible computed styles differ in '+browserName);
+  }
   if(redraw.differentPixels!==0)visualFailures.push(item.path+' exact redrawn static-poster screenshot differs in '+browserName+': '+redraw.differentPixels+' pixels');
  }finally{await referenceContext.close();await candidateContext.close();}
 }
