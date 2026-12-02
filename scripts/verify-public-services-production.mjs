@@ -769,7 +769,36 @@ try {
       await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
       if(width===390)for(let n=1;n<=8;n++)await journey.locator('[data-business-day-detail="'+n+'"]').screenshot({path:output+'/business-session-'+locale+'-'+n+'-390.png'});
       await business.locator('[data-business-tab="extra-support"]').click();
-      await expect(business.locator("[data-business-cabinet-shelves]")).toBeVisible();
+      const businessExtra=business.locator('[data-business-extra-support] [data-extra-help-variant="business"]');
+      await expect(businessExtra).toBeVisible();
+      const directionIds=["energy","artifacts","homeopathy","constellations"];
+      for(const selector of ["[data-extra-help-tab]","[data-extra-help-card]","[data-extra-help-detail]"]){
+        const nodes=businessExtra.locator(selector);
+        await expect(nodes).toHaveCount(4);
+        assert.deepEqual(await nodes.evaluateAll((els,attr)=>els.map(el=>el.getAttribute(attr)),selector.slice(1,-1)),directionIds);
+      }
+      await expect(businessExtra.locator("h1")).toHaveText({en:"Extra Support",ru:"Дополнительная поддержка",es:"Apoyo adicional"}[locale]);
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+      if(width===390)await page.screenshot({path:output+"/business-extra-overview-"+locale+"-390.png",fullPage:false});
+      for(const [index,id] of directionIds.entries()){
+        const tab=businessExtra.locator('[data-extra-help-tab="'+id+'"]');
+        const detail=businessExtra.locator('[data-extra-help-detail="'+id+'"]');
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-current","location");
+        await expect(detail).toBeInViewport();
+        await expect(detail.locator("li")).toHaveCount(3);
+        await expect(detail.locator("[data-extra-help-cta]")).toHaveAttribute("href","/"+locale+["/services/remote-energy-support","/holistic-support#talismans","/services/psychohomeopathy","/services/systemic-constellations"][index]);
+        if(width===390)await detail.screenshot({path:output+"/business-extra-"+id+"-"+locale+"-390.png"});
+        await detail.locator('a[href="#extra-help-overview"]').click();
+        await businessExtra.locator('[data-extra-help-card="'+id+'"]').click();
+        await expect(detail).toBeInViewport();
+        await detail.locator('a[href="#extra-help-overview"]').click();
+      }
+      const extraCatalogue=business.locator("[data-business-extra-catalogue]");
+      await expect(extraCatalogue.locator("[data-business-cabinet-shelves]")).toBeHidden();
+      await extraCatalogue.locator("summary").first().click();
+      await expect(extraCatalogue.locator("[data-business-cabinet-shelves]")).toBeVisible();
+      await extraCatalogue.locator("summary").first().click();
       await expect(business.locator("[data-business-testimonials]")).toHaveCount(0);
       await expect(business.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current", "page");
       if (width <= 430) {

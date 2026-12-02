@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BriefcaseBusiness, Star } from "lucide-react";
 import { StandaloneBusinessProgram } from "@/components/app/profile-space-dashboard";
 import { ShamanicaBusinessContent } from "@/components/shamanica-business-content";
+import { ExtraHelpPanel } from "@/components/app/extra-help-panel";
 import { archivedTestimonialPosterFor, testimonialVideos } from "@/components/personal-testimonials";
 import { SiteVideoPlayer } from "@/components/site-video-player";
 import { PublicSiteHeader } from "@/components/public-site-header";
@@ -64,8 +65,11 @@ export default async function BusinessPage({ params, searchParams }: Props) {
         <Link href={href + "?tab=extra-support"} data-business-tab="extra-support" aria-current={extra ? "page" : undefined} prefetch={false}><Star size={24} aria-hidden="true" />{t.extra}</Link>
       </nav>
       {extra ? <section data-business-extra-support aria-label={t.extra}>
-        <header className={styles.extraHero}><h1>{t.extra}</h1><p>{t.extraLead}</p></header>
-        <ShamanicaBusinessContent locale={locale} />
+        <ExtraHelpPanel locale={locale} variant="business" />
+        <details className={styles.extraCatalogue} data-business-extra-catalogue>
+          <summary>{locale==="ru"?"Все бизнес-услуги и подбор поддержки":locale==="es"?"Todos los servicios y opciones de apoyo":"All business tools & services"}</summary>
+          <ShamanicaBusinessContent locale={locale} />
+        </details>
       </section> : <><StandaloneBusinessProgram locale={locale} /><BusinessVideoTestimonials locale={locale} /></>}
       </div>
     </div>

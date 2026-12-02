@@ -35,3 +35,6 @@
 .notice{font-size:12px;line-height:1.4;color:#5c4937;margin:0 5px}
 .panel a:focus-visible{outline:3px solid #0a8d62;outline-offset:2px}
 @media(min-width:700px){.cardPhoto{height:115px}.hero{min-height:185px}.menu a{min-height:78px}.detailBody{padding:20px}}
+
+/* Same visual system as personal Extra Help, with the established business workspace photo. */
+.panel[data-extra-help-variant="business"] .hero{background-image:linear-gradient(90deg,#27190ef5,#281d13bc 52%,#25180c24),url("/images/holistic-house/books-library.webp")}
