@@ -30,7 +30,7 @@ test('public and guest goal brochures share eight independent screens; active ca
  assert.match(publicPage,/<GoalLandingBenefits locale=\{p.locale\}\/><GoalLandingSections locale=\{p.locale\}\/>/)
  assert.match(profile,/\{showLanding && <GoalLandingSections locale=\{lang\} showHeading=\{false\}\/>/)
  assert.match(profile,/data-goal-public-details/)
- assert.match(profile,/profileDaybookHref\(root, goalId, next.week, next.step\)/)
+ assert.match(profile,/goalV2DaybookHref\(root, goalId, next.week, next.step\)/)
  for(const id of [...STAGES.map(s=>s.id),'review'])assert.ok(css.includes('data-goal-art="'+id+'"'))
  for(const m of css.matchAll(/url\('\/(images\/[^']+)'\)/g))assert.ok(existsSync(new URL('../public/'+m[1],import.meta.url)),m[1])
 })

@@ -165,3 +165,11 @@ test('mobile catalog gives spare dynamic viewport height to the hero without res
   assert.match(css, /\.landing \.railPortrait\s*\{[^}]*aspect-ratio: 1;/)
   assert.match(motion, /data-coach-motion-context='hero'\] :is\(\.poster,\.video\)\{object-fit:cover/)
 })
+
+test('owner portrait reference prevents a landscape crop with mobile browser chrome', () => {
+  const css = read('components/my-coach-mira-landing.module.css')
+  const rule = css.slice(css.indexOf('/* Owner reference IMG_1966'))
+  assert.match(rule, /\(min-width: 356px\) and \(max-width: 540px\) and \(min-height: 621px\) and \(max-height: 780px\)/)
+  assert.match(rule, /\.landing:has\(> \.heroStage\) > \.heroStage\[data-my-coach-hero\]\s*\{[^}]*min-height: calc\(105vw - 20px\);[^}]*aspect-ratio: 20 \/ 21;/)
+  assert.doesNotMatch(rule, /\.railPortrait|\.railCard|grid-auto-columns|object-fit/)
+})

@@ -2,8 +2,28 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {createAntiStressRun,advanceAntiStressRun,antiStressRunSummary,antiStressRunCredentialWindow} from '../lib/coaching/anti-stress-runs.mjs'
+import {MY_GROUND_TEMPLATE_VERSION} from '../lib/coaching/anti-stress-course.mjs'
 import {bindAntiStressTrustedLiveConnection} from '../lib/coaching/anti-stress-trusted-live-connection.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+test('stalled provider close is terminated while durable stop is still pending', {timeout:5000}, async()=>{
+ let releaseStop
+ const stopPending=new Promise(resolve=>{releaseStop=resolve})
+ const f=fixture({beforePersist:async e=>{if(e.type==='pause')await stopPending}})
+ f.ready();f.consent();await f.relay.settled()
+ f.provider.close=()=>{f.provider.readyState=2}
+ let terminated=false
+ f.provider.terminate=()=>{terminated=true;f.provider.readyState=3;f.provider.emit('close',1006)}
+ try{
+  f.client.input({type:'hh_anti_stress_pause'})
+  assert.equal(f.provider.readyState,2)
+  await new Promise(resolve=>setTimeout(resolve,1650))
+  assert.equal(terminated,true)
+  assert.equal(f.client.readyState,1)
+  assert.equal(f.retired.length,0)
+ }finally{releaseStop();await f.relay.settled()}
+ assert.equal(f.client.messages.at(-1).status,'paused')
+ assert.equal(f.retired.length,0)
+})
 class Socket extends EventEmitter{
  constructor(){super();this.readyState=1;this.bufferedAmount=0;this.messages=[];this.pings=[]}
  send(value){this.messages.push(JSON.parse(value))}
@@ -12,14 +32,15 @@ class Socket extends EventEmitter{
  input(value){this.emit('message',JSON.stringify(value))}
  pong(){this.emit('pong',Buffer.from(this.pings.at(-1)))}
 }
-function fixture({beforePersist=async()=>{},segmentBudgetMs=null,previousRun=null,persistTurn=null,readReference=null}={}){
- const base=previousRun?previousRun.clock.lastEventAt+1000:1795100000000,client=new Socket(),provider=new Socket(),protocolId=id(2)
- let run=previousRun||createAntiStressRun({id:id(1),access:'free',protocolIds:[protocolId,id(3),id(4)],createdAt:base})
+function fixture({beforePersist=async()=>{},segmentBudgetMs=null,dailyBudgetMs=null,previousRun=null,persistTurn=null,readReference=null,readProgress=null,coachId='mira',provider=new Socket(),groundTemplateVersion}={}){
+ const base=previousRun?previousRun.clock.lastEventAt+1000:1795100000000,client=new Socket(),protocolId=id(2)
+ let run=previousRun||createAntiStressRun({id:id(1),access:'free',protocolIds:[protocolId,id(3),id(4)],createdAt:base,groundTemplateVersion})
  const previousCredentialExpiresAt=previousRun?base:null
  const lease={leaseId:previousRun?id(11):id(10),run,sessionId:'anti_stress_ground',protocolId,now:base,previousCredentialExpiresAt,
-  ...antiStressRunCredentialWindow(run,{sessionId:'anti_stress_ground',protocolId,now:base,previousCredentialExpiresAt})}
+  dailyAllowanceDeadlineAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs,
+  ...antiStressRunCredentialWindow(run,{sessionId:'anti_stress_ground',protocolId,now:base,previousCredentialExpiresAt,allowanceExpiresAtMs:dailyBudgetMs===null?null:base+dailyBudgetMs})}
  let now=base,seq=previousRun?200:20,tid=0;const timers=new Map(),events=[],retired=[]
- const relay=bindAntiStressTrustedLiveConnection({client,provider,lease,coachId:'mira',setup:{setup:{model:'synthetic'}},segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),persistTurn,readReference,
+ const relay=bindAntiStressTrustedLiveConnection({client,provider,lease,coachId,setup:{setup:{model:'synthetic'}},segmentDeadlineMs:segmentBudgetMs===null?null:base+segmentBudgetMs,clock:()=>now,uuid:()=>id(++seq),persistTurn,readReference,readProgress,
   schedule:(fn,ms)=>{timers.set(++tid,{fn,at:now+ms});return tid},cancel:key=>timers.delete(key),
   retireLease:async b=>{retired.push(b);return true},persist:async e=>{events.push(e);await beforePersist(e);run=advanceAntiStressRun(run,e);return antiStressRunSummary(run)}})
  function advance(ms,fireTimers=true){now+=ms;if(!fireTimers)return;for(const [key,t] of [...timers])if(t.at<=now){timers.delete(key);t.fn()}}
@@ -168,10 +189,22 @@ test('therapy opening follows committed consent and the delivered clock ACK; res
  assert.match(cues(f.provider)[0].clientContent.turns[0].parts[0].text,/separate explicit practice permission/)
  f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()
  f.client.input({type:'hh_anti_stress_change_coach'});await f.relay.settled()
- const g=fixture({previousRun:f.run});g.ready();assert.equal(g.client.messages.at(-1).decision,'continue')
+ let progressReads=0
+ const g=fixture({previousRun:f.run,coachId:'alex',readProgress:async()=>{
+  progressReads++
+  assert.equal(g.run.clock.days[0].status,'active')
+  return {resolvedFieldIds:['stress_before'],pendingFieldIds:['ground_anchor']}
+ }})
+ g.ready();assert.equal(progressReads,0);assert.equal(g.client.messages.at(-1).decision,'continue')
  g.consent();await g.relay.settled()
  assert.equal(g.run.clock.days[0].protocolId,id(2))
  assert.equal(g.run.clock.days[0].elapsedMs,5000)
+ assert.equal(progressReads,1)
+ const progress=g.provider.messages.find(m=>m.clientContent?.turnComplete===false)
+ assert.match(progress.clientContent.turns[0].parts[0].text,/stress_before/)
+ assert.match(progress.clientContent.turns[0].parts[0].text,/ground_anchor/)
+ assert.ok(g.provider.messages.indexOf(progress)<g.provider.messages.indexOf(cues(g.provider)[0]))
+ assert.equal(g.client.messages.find(m=>m.type==='hh_anti_stress_clock').coachId,'alex')
  assert.equal(cues(g.provider).length,1)
  assert.match(cues(g.provider)[0].clientContent.turns[0].parts[0].text,/THERAPY CONTINUATION EVENT/)
  assert.match(cues(g.provider)[0].clientContent.turns[0].parts[0].text,/Do not repeat the intake or claim to remember unavailable details/)
@@ -192,8 +225,32 @@ test('failed start receipt or backpressure stops therapy without granting unobse
  }
 })
 
+test('confirmed field IDs reach the private Director only at a safe speech boundary',async()=>{
+ const reviewedFieldIds=['name','context','initial_state']
+ const f=fixture({groundTemplateVersion:MY_GROUND_TEMPLATE_VERSION,persistTurn:async event=>({reviewRevision:4,protocolChanged:true,
+  reviewedFieldIds:event.role==='client'?[...reviewedFieldIds,'synthetic_private_text']:[]})})
+ f.ready();f.consent();await f.relay.settled()
+ f.provider.input({serverContent:{inputTranscription:{text:'Sensitive client answer'}}})
+ f.provider.input({serverContent:{outputTranscription:{text:'Acknowledged'},turnComplete:true}})
+ f.advance(5000);f.client.pong();f.provider.pong();await f.relay.settled()
+ assert.equal(f.client.messages.at(-1).reviewRevision,4)
+ assert.ok(f.provider.messages.every(message=>!JSON.stringify(message).includes('initial_state')))
+ const audio={realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}}
+ f.client.input(audio)
+ const director=f.provider.messages.at(-2).clientContent
+ assert.equal(director.turnComplete,false)
+ const text=director.turns[0].parts[0].text
+ for(const id of reviewedFieldIds)assert.ok(text.includes(id))
+ assert.ok(!text.includes('Sensitive client answer'))
+ assert.ok(!text.includes('synthetic_private_text'))
+ assert.deepEqual(f.provider.messages.at(-1),audio)
+})
+
 test('storage consent adapter saves complete upstream turns only inside durable clock observations',async()=>{
- const rows=[],f=fixture({persistTurn:async e=>rows.push(e)})
+ const rows=[],f=fixture({persistTurn:async e=>{
+  rows.push(e)
+  return {reviewRevision:rows.length+Number(e.role==='client'),protocolChanged:e.role==='client'}
+ }})
  f.ready();f.consent();await f.relay.settled()
  f.provider.input({serverContent:{interimInputTranscription:{text:'interim'}}})
  f.provider.input({serverContent:{inputTranscription:{text:'I feel tired'}}})
@@ -203,6 +260,7 @@ test('storage consent adapter saves complete upstream turns only inside durable 
  f.advance(5000);f.client.pong();await f.relay.settled();assert.equal(rows.length,0)
  f.provider.pong();await f.relay.settled()
  assert.equal(rows.length,2)
+ assert.equal(f.client.messages.at(-1).reviewRevision,2)
  assert.deepEqual(rows.map(r=>r.role),['client','coach'])
  assert.equal(rows[0].text,'I feel tired');assert.equal(rows[1].text,'I hear you')
  assert.equal(rows[0].protocolId,id(2));assert.equal(rows[1].coachId,'mira')
@@ -225,44 +283,50 @@ test('failed private log write stops the segment without claiming a reviewed res
  assert.equal(f.provider.readyState,3)
 })
 
-test('fresh reference is checked after committed consent but before audio and upstream disclosure',async()=>{
- let release,entered
- const pending=new Promise(r=>release=r),checking=new Promise(r=>entered=r)
- const f=fixture({readReference:async()=>{entered();return pending}})
- f.ready();f.consent();await checking
- assert.equal(f.events[0].type,'begin')
- assert.ok(!f.client.messages.some(m=>m.type==='hh_anti_stress_clock'))
- const audio={realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}}
- f.client.input(audio)
- assert.equal(f.provider.messages.length,1)
- release('CLIENT-APPROVED REFERENCE DATA (one selected reference). Work')
- await f.relay.settled()
- assert.equal(f.provider.messages.length,2)
- const first=f.provider.messages[1].clientContent
- assert.equal(first.turnComplete,true)
- assert.match(first.turns[0].parts[0].text,/one selected reference/)
- assert.equal(first.turns[0].parts.length,2)
- f.client.input(audio);assert.deepEqual(f.provider.messages.at(-1),audio)
- const g=fixture({readReference:async()=>{throw Error('stale')}})
- g.ready();g.consent();await g.relay.settled()
- assert.equal(g.provider.messages.length,1)
- assert.equal(g.run.clock.days[0].status,'paused')
- assert.equal(g.run.clock.days[0].elapsedMs,0)
+test('Therapy refuses raw reference access before reading, setup or disclosure',()=>{
+ const provider=new Socket()
+ let reads=0
+ assert.throws(()=>fixture({provider,readReference:()=>{reads++;return 'private note'}}),/ANTI_STRESS_CONTEXT_PROVIDER_MISMATCH/)
+ assert.equal(reads,0)
+ assert.deepEqual(provider.messages,[])
 })
-test('Therapy persists a pause even while the reference read has not returned',async()=>{
- let entered,release
- const checking=new Promise(resolve=>{entered=resolve})
- const pending=new Promise(resolve=>{release=resolve})
- const f=fixture({readReference:()=>{entered();return pending}})
- f.ready();f.consent();await checking
- f.client.input({type:'hh_anti_stress_pause'})
- await new Promise(resolve=>setImmediate(resolve))
- assert.deepEqual(f.events.map(e=>e.type),['begin','pause'])
- assert.equal(f.run.clock.days[0].status,'paused')
- assert.equal(f.run.clock.days[0].elapsedMs,0)
- release('CLIENT-APPROVED REFERENCE DATA (late synthetic source)')
- await f.relay.settled()
+
+async function pausedRun(){
+ const f=fixture()
+ f.ready();f.consent();await f.relay.settled()
+ f.client.input({type:'hh_anti_stress_pause'});await f.relay.settled()
+ return f.run
+}
+
+test('Therapy pauses a resumed visit if the progress reader returns IDs outside the pinned schema',async()=>{
+ const previousRun=await pausedRun()
+ const f=fixture({previousRun,readProgress:async()=>({resolvedFieldIds:['synthetic_private_text'],pendingFieldIds:[]})})
+ f.ready();f.consent();await f.relay.settled()
  assert.equal(f.provider.messages.length,1)
+ assert.equal(f.run.clock.days[0].status,'paused')
+ assert.equal(f.run.clock.days[0].elapsedMs,previousRun.clock.days[0].elapsedMs)
+})
+
+test('a pause or timeout during progress read stops the resumed visit before opening or audio',async()=>{
+ for(const reason of ['pause','timeout']){
+  const previousRun=await pausedRun()
+  let entered,release
+  const checking=new Promise(resolve=>{entered=resolve})
+  const pending=new Promise(resolve=>{release=resolve})
+  const f=fixture({previousRun,readProgress:()=>{entered();return pending}})
+  f.ready();f.consent();await checking
+  f.client.input({realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}})
+  assert.equal(f.provider.messages.length,1)
+  if(reason==='pause')f.client.input({type:'hh_anti_stress_pause'})
+  else f.advance(4500)
+  await f.relay.settled()
+  assert.equal(f.run.clock.days[0].status,'paused')
+  assert.equal(f.run.clock.days[0].elapsedMs,previousRun.clock.days[0].elapsedMs)
+  assert.deepEqual(f.events.map(e=>e.type),['begin',reason==='pause'?'pause':'disconnect'])
+  release({resolvedFieldIds:['stress_before'],pendingFieldIds:[]})
+  await f.relay.settled()
+  assert.equal(f.provider.messages.length,1)
+ }
 })
 
 test('therapy pause ACK waits for actual asynchronous provider closure and retirement',async()=>{
@@ -285,4 +349,22 @@ test('therapy pause ACK waits for actual asynchronous provider closure and retir
   assert.equal(f.client.messages.at(-1).elapsedMs,5000)
   assert.equal(f.client.readyState,3)
  }
+})
+
+test('therapy issues a concise daily closure cue once at a provider-confirmed boundary',async()=>{
+ const f=fixture({dailyBudgetMs:55000})
+ const audio={realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}}
+ f.ready();f.consent();await f.relay.settled()
+ const cues=()=>f.provider.messages.filter(packet=>packet.clientContent?.turnComplete===false)
+ f.client.input(audio)
+ assert.deepEqual(cues(),[])
+ f.provider.input({serverContent:{turnComplete:true}})
+ f.client.input(audio)
+ f.provider.input({serverContent:{turnComplete:true}})
+ f.client.input(audio)
+ assert.equal(cues().length,1)
+ assert.match(cues()[0].clientContent.turns[0].parts[0].text,/Open no new topic or practice/)
+ f.advance(55000);await f.relay.settled()
+ assert.deepEqual(f.client.messages.filter(packet=>packet.type==='hh_coaching_allowance').map(packet=>packet.level),['critical','empty'])
+ assert.equal(f.run.clock.days[0].status,'paused')
 })

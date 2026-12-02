@@ -16,3 +16,13 @@
 }
 @media(max-width:354px){.tabs a{gap:3px;padding-inline:3px;}}
 @media(min-width:700px){.tabs a{min-height:55px;}}
+
+/* Below the existing Consulting program, never inside the first-screen grid. */
+.reviews{min-width:0;margin:20px 7px 10px;padding:14px 10px;border:1px solid #e7c688;border-radius:20px;background:linear-gradient(145deg,#fff9eb,#f9ead0);color:#123e32}
+.reviews h2{margin:0 0 6px;text-align:center;color:#123e32;font:700 clamp(24px,6vw,34px)/1.12 Georgia,serif}
+.reviewAudio,.reviewNote{margin:0;text-align:center;font:500 14px/1.4 system-ui,sans-serif;color:#35574b}
+.reviewGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:14px 0}
+.reviewCard{min-width:0}
+.reviewCard :global(.site-video-player){border-radius:15px;overflow:hidden}
+.reviewCard :global(.site-video-poster-title){display:none}
+@media(min-width:761px){.reviews{padding:20px}.reviewGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {runAntiStressMiniSyntheticDuplex, runAntiStressMiniSyntheticLive, runAntiStressMiniSyntheticSession} from '../lib/coaching/anti-stress-mini-free-live.mjs'
 import {geminiFreeLiveConfig, normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
+import {consumeVerifiedAcquaintanceFreeProject} from '../lib/coaching/gemini-unbilled-project.mjs'
 
 const key = 'AIza' + 'fixture'.repeat(5)
 const env = {
@@ -21,7 +22,8 @@ test('native duplex sends only the bundled synthetic PCM and verifies final inpu
   options.connectGemini = () => {
     const socket = new EventEmitter()
     const receive = frame => queueMicrotask(() => socket.emit('message', JSON.stringify(frame)))
-    socket.terminate = () => {}
+    socket.terminate = () => queueMicrotask(()=>socket.emit('close',1006))
+    socket.close = code => queueMicrotask(()=>socket.emit('close',code))
     socket.send = raw => {
       const frame = JSON.parse(raw)
       frames.push(frame)
@@ -70,7 +72,8 @@ function harness({parent = project + '/locations/global', keyId = 'test-key', bi
     const socket = new EventEmitter()
     let words
     const receive = frame => queueMicrotask(() => socket.emit('message', JSON.stringify(frame)))
-    socket.terminate = () => {}
+    socket.terminate = () => queueMicrotask(()=>socket.emit('close',1006))
+    socket.close = code => queueMicrotask(()=>socket.emit('close',code))
     socket.send = body => {
       const frame = JSON.parse(body)
       onConnect?.(frame)
@@ -114,7 +117,16 @@ function harness({parent = project + '/locations/global', keyId = 'test-key', bi
     assert.equal(request.pathname, '/v1/' + billingName)
     return Response.json({name: billingName, projectId: 'synthetic-qa-0123', billingEnabled, billingAccountName})
   }
-  const options = {env, fetcher, connectGemini, getAccessToken: async () => 'synthetic-credentials'}
+  const options = {env, fetcher, connectGemini, getAccessToken: async () => 'synthetic-credentials',
+    reserveAttempt:async()=>{},
+    reserveConnection:async({project,protocolId,maxSeconds})=>{
+      assert.match(protocolId,/^[0-9a-f-]{36}$/)
+      const proof=consumeVerifiedAcquaintanceFreeProject(project)
+      assert.ok(proof);assert.ok(maxSeconds>0&&maxSeconds<=18)
+      return {expiresAtMs:Date.now()+(maxSeconds+12)*1000,admissionExpiresAtMs:proof.expiresAtMs,reservedSeconds:maxSeconds}
+    },
+    settleConnection:async(_binding,receipt)=>receipt!==null
+  }
   const trial = (override = {}) => runAntiStressMiniSyntheticLive(selection, {...options, ...override})
   return {trial, calls, options}
 }
@@ -168,7 +180,8 @@ test('a failed provider handshake makes one connection and never retries or choo
     calls.push('websocket')
     assert.equal(headers['x-goog-api-key'], key)
     const socket = new EventEmitter()
-    socket.terminate = () => {}
+    socket.terminate = () => queueMicrotask(()=>socket.emit('close',1006))
+    socket.close = code => queueMicrotask(()=>socket.emit('close',code))
     queueMicrotask(() => socket.emit('error', Error('provider rejected fixture')))
     return socket
   }}), /GEMINI_LIVE_UNAVAILABLE/)

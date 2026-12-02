@@ -17,7 +17,7 @@ class Socket extends EventEmitter {
  constructor(){super();this.readyState=1;this.bufferedAmount=0;this.sent=[]}
  send(raw){this.sent.push(JSON.parse(raw))}
  receive(value){this.emit('message',Buffer.from(JSON.stringify(value)))}
- close(){if(this.readyState===3)return;this.readyState=3;this.emit('close')}
+ close(code){if(this.readyState===3)return;this.readyState=3;this.emit('close',code)}
 }
 
 test('entry is scoped to the authenticated owner, encounter, persona and locale',()=>{
@@ -27,7 +27,7 @@ test('entry is scoped to the authenticated owner, encounter, persona and locale'
 })
 
 function fixture(history=[],options={}){
- const client=new Socket(),provider=new Socket(),turns=[],ends=[]
+ const client=new Socket(),provider=new Socket(),turns=[],ends=[],releases=[]
  let revoked=false,at=2000
  const {selectQuestion,...overrides}=options
  const binding={encounterId,locale:'en',deadlineAt:182000,revision:0,preferredName:'Maya',continuing:history.length>0,history,setup:{setup:{type:'synthetic'}},...overrides}
@@ -35,8 +35,9 @@ function fixture(history=[],options={}){
   authorize:async()=>{if(revoked)throw Error('CONSENT_REVOKED');return binding},
   recordTurn:async turn=>{turns.push(turn);return {encounter:{revision:turn.revision+1}}},
   finishEncounter:async()=>{ends.push(at)},
+  releaseConnection:async receipt=>{releases.push(receipt)},
  })
- return {client,provider,turns,ends,relay,revoke:()=>{revoked=true;at+=3000},advance:value=>{at=value}}
+ return {client,provider,turns,ends,releases,relay,revoke:()=>{revoked=true;at+=3000},advance:value=>{at=value}}
 }
 
 test('one native connection forwards PCM and streams Google audio while persisting committed transcripts',async()=>{
@@ -212,8 +213,8 @@ test('v5 chooses the next question in the tool response after grounded input arr
  const answer=()=>f.provider.sent.find(frame=>frame.toolResponse)?.toolResponse.functionResponses[0].response
  try{
   f.provider.receive({setupComplete:{}});await settle()
-  f.provider.receive({toolCall:{functionCalls:[{id:'next',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts}}]}})
   f.client.receive(pcm)
+  f.provider.receive({toolCall:{functionCalls:[{id:'next',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts}}]}})
   f.provider.receive({serverContent:{interimInputTranscription:{text:'partial speech'}}})
   await settle()
   assert.equal(answer(),undefined)
@@ -227,6 +228,23 @@ test('v5 chooses the next question in the tool response after grounded input arr
   assert.equal(f.turns.length,1)
   assert.equal(f.provider.sent.filter(frame=>frame.clientContent).length,1)
  }finally{await f.relay.close()}
+})
+
+test('v5 rechecks caption ownership before returning an asynchronous question',async t=>{
+ let finish
+ const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION,
+  selectQuestion:()=>new Promise(resolve=>{finish=resolve})})
+ t.after(()=>f.relay.close())
+ f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
+ f.provider.receive({serverContent:{inputTranscription:{text:'I teach music.',finished:true}}})
+ f.provider.receive({toolCall:{functionCalls:[{id:'delayed',name:ACQUAINTANCE_LIVE_FACT_TOOL,args:{facts:[]}}]}})
+ await settle()
+ assert.equal(typeof finish,'function')
+ f.advance(10001)
+ finish({id:'Q02.1',question:'Obsolete question?',pending:false})
+ await settle()
+ assert.equal(f.provider.sent.at(-1).toolResponse.functionResponses[0].response.nextQuestion,null)
 })
 
 test('an interrupted v5 tool cannot authorize a question from an obsolete turn',async()=>{
@@ -288,12 +306,13 @@ test('v5 keeps an untranscribed reply separate when the next voice activity star
  const f=fixture([],{scenarioVersion:ACQUAINTANCE_V5_SCENARIO_VERSION})
  t.after(()=>f.relay.close())
  f.provider.receive({setupComplete:{}});await settle()
+ f.client.receive(pcm)
  f.provider.receive({voiceActivity:{type:'ACTIVITY_START'}})
  f.provider.receive({serverContent:{outputTranscription:{text:'First reply.'},turnComplete:true}})
  await settle()
  assert.equal(f.turns.length,0)
- f.provider.receive({voiceActivity:{type:'ACTIVITY_START'}})
  f.client.receive(pcm)
+ f.provider.receive({voiceActivity:{type:'ACTIVITY_START'}})
  f.provider.receive({serverContent:{inputTranscription:{text:'Second answer.',finished:true}}})
  f.provider.receive({serverContent:{outputTranscription:{text:'Second reply.'},turnComplete:true}})
  await settle()
@@ -330,4 +349,26 @@ test('v5 saves only the coach reply when speech stays missing through the grace 
   assert.deepEqual(f.turns.map(({input,output,proposals})=>[input,output,proposals]),[['','Thank you.',[]]])
   if(stop)assert.equal(f.client.sent.at(-1).reason,'stopped')
  }
+})
+
+test('account quota stops the relay at its earlier deadline without changing encounter identity',async()=>{
+ const f=fixture([],{providerDeadlineAt:4000,dailyAllowanceDeadlineAtMs:4000})
+ f.provider.receive({setupComplete:{}});await settle()
+ assert.equal(f.client.sent[0].deadlineAt,182000)
+ f.advance(4000)
+ f.client.receive(pcm)
+ await f.relay.close()
+ assert.equal(f.provider.sent.some(frame=>frame.realtimeInput),false)
+ assert.equal(f.client.sent.at(-1).reason,'time_limit')
+ assert.deepEqual(f.client.sent.filter(packet=>packet.type==='hh_coaching_allowance').map(packet=>packet.level),['critical','empty'])
+ assert.deepEqual(f.releases,[{elapsedMs:2000}])
+})
+
+test('an abnormal close never refunds active allowance',async()=>{
+ const f=fixture([],{providerDeadlineAt:6000})
+ f.provider.receive({setupComplete:{}});await settle()
+ f.advance(3000)
+ f.provider.close(1006)
+ await f.relay.close()
+ assert.deepEqual(f.releases,[null])
 })

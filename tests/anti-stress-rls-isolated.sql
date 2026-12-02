@@ -14,6 +14,9 @@ create schema app_private;
 create function auth.uid() returns uuid language sql stable as
  $$ select nullif(current_setting('request.jwt.claims',true)::jsonb->>'sub','')::uuid $$;
 create table app.accounts(id uuid primary key,status text not null);
+create table app_private.my_coach_protocol_records(
+ account_id uuid not null,protocol_id uuid not null,primary key(account_id,protocol_id)
+);
 create function app_private.account_active() returns boolean language sql stable as
  $$ select exists(select 1 from app.accounts where id=auth.uid() and status='active') $$;
 grant usage on schema auth,app,app_private to hh_app_backend;
@@ -21,9 +24,22 @@ grant select on app.accounts to hh_app_backend;
 grant execute on function auth.uid(),app_private.account_active() to hh_app_backend;
 insert into app.accounts values
  ('10000000-0000-4000-8000-000000000001','active'),
- ('10000000-0000-4000-8000-000000000002','active');
-\ir ../docs/coaching/clarity-course-runs.proposal.sql
-\ir ../docs/coaching/anti-stress-runs.proposal.sql
+ ('10000000-0000-4000-8000-000000000002','active'),
+ ('10000000-0000-4000-8000-000000000003','active');
+\ir ../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql
+insert into app_private.clarity_live_credential_windows(account_id,lease_id,course_run_id,course_day,protocol_id,reserved_at_ms,possible_expires_at_ms)
+ values('10000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000003',1,'30000000-0000-4000-8000-000000000003',1000,1201000);
+\ir ../supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql
+do $$ begin
+ if not exists(select 1 from app_private.clarity_live_credential_windows where
+  lease_id='40000000-0000-4000-8000-000000000003' and program_kind='clarity' and possible_expires_at_ms=1201000) then
+  raise exception 'Migration altered the pre-existing Clarity lease';
+ end if;
+ begin
+  update app_private.clarity_live_credential_windows set possible_expires_at_ms=1201001;
+  raise exception 'Clarity credential over twenty minutes';
+ exception when check_violation then null; end;
+end $$;
 do $$ begin
  if exists(select 1 from pg_class where oid in ('app_private.anti_stress_runs'::regclass,'app_private.anti_stress_sessions'::regclass) and (not relrowsecurity or not relforcerowsecurity)) then raise exception 'RLS not forced'; end if;
  if has_table_privilege('authenticated','app_private.anti_stress_sessions','SELECT') or has_table_privilege('anon','app_private.anti_stress_runs','SELECT') then raise exception 'Public role has access'; end if;
@@ -111,7 +127,17 @@ do $$ begin
 end $$;
 reset role;
 delete from app.accounts where id='10000000-0000-4000-8000-000000000001';
-do $$ begin
- if exists(select 1 from app_private.anti_stress_runs) or exists(select 1 from app_private.anti_stress_sessions) or exists(select 1 from app_private.coaching_free_session_days) or exists(select 1 from app_private.clarity_live_credential_windows) then raise exception 'Account deletion did not cascade'; end if;
+do $$
+declare removed_owner constant uuid := '10000000-0000-4000-8000-000000000001';
+begin
+ if exists(select 1 from app_private.anti_stress_runs where account_id=removed_owner)
+  or exists(select 1 from app_private.anti_stress_sessions where account_id=removed_owner)
+  or exists(select 1 from app_private.coaching_free_session_days where account_id=removed_owner)
+  or exists(select 1 from app_private.clarity_live_credential_windows where account_id=removed_owner) then
+  raise exception 'Account deletion did not cascade';
+ end if;
+ if not exists(select 1 from app_private.clarity_live_credential_windows where lease_id='40000000-0000-4000-8000-000000000003') then
+  raise exception 'Account deletion affected another owner';
+ end if;
 end $$;
 select 'ANTI_STRESS_RLS_SYNTHETIC_PASS' as result;

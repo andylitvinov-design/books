@@ -14,10 +14,20 @@ function fakeLive(locale, overrides={}) {
   const options = {
     env:{HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED:'true'}, now:() => now,
     wait:async ms => {now += ms}, reserveAttempt:async () => {attempts++},
+    reserveConnection:async({maxSeconds})=>({expiresAtMs:now+(maxSeconds+12)*1000,admissionExpiresAtMs:now+30000,reservedSeconds:maxSeconds,remainingSeconds:2700-maxSeconds,
+      resetAt:'1970-01-02T00:00:00.000Z',timezone:'UTC'}),
+    settleConnection:async()=>true,
     verifyProject:async () => {verifications++; return {apiKey:'fixture',model:'gemini-3.1-flash-live-preview'}},
-    openSession:async ({setup,handle}) => {
+    openSession:async ({setup,handle,onClosed,onActive,deadlineAt,activeSeconds}) => {
       connections.push({setup,handle})
-      return {close:() => {closes++}, speak:async ({pcm,interrupt,onAudio,onInterrupted}) => {
+      let activeAt=null,finished=false,closure
+      const finish=()=>{
+        if(finished)return closure
+        finished=true;closes++
+        return closure=onClosed({elapsedMs:activeAt===null?0:now-activeAt,observedEndMs:now})
+      }
+      return {close:finish,finish,closed:finish,speak:async ({pcm,interrupt,onAudio,onInterrupted}) => {
+        if(activeAt===null){activeAt=now;onActive?.({startedAt:now,deadlineAt:Math.min(deadlineAt,now+activeSeconds*1000)})}
         const stage=ACQUAINTANCE_STAGES[index++]
         const sample=fixtures[locale][stage.id]
         const isBarge=stage.id==='support'
@@ -49,6 +59,11 @@ test('all eight coaches and three UI locales complete the six existing stages wi
     assert.equal(fixture.connections[1].handle,'test-resume')
     assert.deepEqual(fixture.counts(),{attempts:2,verifications:2,closes:2})
     assert.ok(fixture.connections[0].setup.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName)
+    const clocks=fixture.events.filter(e=>e.type==='clock')
+    assert.equal(clocks[0].dailyAllowance.active,false,'Setup cannot start the daily display meter')
+    assert.equal(clocks[1].dailyAllowance.active,true,'Only the first PCM activation starts its display')
+    assert.equal(clocks[0].dailyAllowance.remainingSeconds,2700,'Reservation hold is not an active debit')
+    assert.deepEqual(Object.keys(clocks[0].dailyAllowance).sort(),['active','busy','remainingSeconds','resetAt','timezone'])
     const turns=fixture.events.filter(e=>e.type==='turn')
     assert.deepEqual(turns.map(e=>e.stageId),ACQUAINTANCE_STAGES.map(s=>s.id))
     for (const {protocol,stageId} of turns) {
@@ -96,7 +111,7 @@ test('a resumed model must recall evidence from before the disconnect', async ()
   assert.deepEqual(fixture.counts(),{attempts:2,verifications:2,closes:2})
 })
 
-test('an unexpected disconnection resumes only the uncommitted turn under the same server deadline', async () => {
+test('a proven closed connection resumes only the uncommitted turn under the same server deadline', async () => {
   const fixture=fakeLive('en')
   const original=fixture.options.openSession
   let failed=false,turnCount=0
@@ -125,4 +140,102 @@ test('a successful speech transcript alone cannot create an introduction protoco
     assert.equal(fixture.events.filter(event => event.type==='turn').length,0)
     assert.equal(fixture.counts().attempts,1)
   }
+})
+
+test('missing ledger admission and an unclosed previous connection never open another upstream',async()=>{
+ const missing=fakeLive('en')
+ await assert.rejects(()=>runAcquaintanceFreePilot(selection,{...missing.options,reserveConnection:undefined}),/UNAVAILABLE/)
+ assert.equal(missing.connections.length,0)
+ const unknown=fakeLive('en')
+ unknown.options.settleConnection=async()=>false
+ await assert.rejects(()=>runAcquaintanceFreePilot(selection,unknown.options),/UNAVAILABLE/)
+ assert.equal(unknown.connections.length,1)
+ assert.equal(unknown.counts().verifications,1)
+})
+
+test('project verification precedes account reservation and every subsequent socket',async()=>{
+ const fixture=fakeLive('en'),order=[]
+ const verify=fixture.options.verifyProject,reserve=fixture.options.reserveConnection,open=fixture.options.openSession
+ fixture.options.verifyProject=async options=>{order.push('verify');return verify(options)}
+ fixture.options.reserveConnection=async options=>{order.push('reserve');assert.ok(options.protocolId);return reserve(options)}
+ fixture.options.openSession=async options=>{order.push('socket');return open(options)}
+ await runAcquaintanceFreePilot(selection,fixture.options)
+ assert.deepEqual(order,['verify','reserve','socket','verify','reserve','socket'])
+ const denied=fakeLive('en')
+ denied.options.verifyProject=async()=>{throw Error('ACQUAINTANCE_FREE_PROJECT_UNVERIFIED')}
+ denied.options.reserveConnection=()=>assert.fail('unverified project reserved daily minutes')
+ await assert.rejects(()=>runAcquaintanceFreePilot(selection,denied.options),/PROJECT_UNVERIFIED/)
+ assert.equal(denied.connections.length,0)
+})
+
+test('account exhaustion and a failed schema admission cannot open an unmetered Free socket',async()=>{
+ for(const code of ['COACHING_FREE_DAILY_LIMIT','COACHING_FREE_DAY_UNAVAILABLE']){
+  const fixture=fakeLive('en')
+  fixture.options.reserveConnection=async()=>{throw Error(code)}
+  await assert.rejects(()=>runAcquaintanceFreePilot(selection,fixture.options),{message:code})
+  assert.equal(fixture.connections.length,0)
+ }
+})
+
+import './acquaintance-free-allowance.test.mjs'
+
+
+test('a proof that expires after the reservation commits cannot construct an upstream',async()=>{
+ const fixture=fakeLive('en'),receipts=[]
+ const reserve=fixture.options.reserveConnection
+ fixture.options.reserveConnection=async options=>({...await reserve(options),admissionExpiresAtMs:fixture.options.now()-1})
+ fixture.options.settleConnection=async(_binding,receipt)=>{receipts.push(receipt);return true}
+ await assert.rejects(()=>runAcquaintanceFreePilot(selection,fixture.options),/PROJECT_UNVERIFIED/)
+ assert.equal(fixture.connections.length,0)
+ assert.deepEqual(receipts,[{elapsedMs:0,observedEndMs:fixture.options.now()}])
+})
+
+import {COURSE_FREE_SMOKE_IDS,buildCourseFreeSmokeSetup,runCourseFreeSmoke} from '../lib/coaching/coach-course-free-smoke.mjs'
+import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {antiStressMiniVoice} from '../lib/coaching/anti-stress-mini.mjs'
+
+test('course smoke uses registered scenarios and locked audio setup for all eight coaches and three languages',()=>{
+  assert.equal(COURSE_FREE_SMOKE_IDS.length,22)
+  for(const courseSessionId of COURSE_FREE_SMOKE_IDS)for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['en','ru','es']){
+    const {setup}=buildCourseFreeSmokeSetup({courseSessionId,personaId,locale,model:'gemini-3.1-flash-live-preview'})
+    assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
+    const voice=setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName
+    if(locale==='es'){
+      assert.equal(lockedCoachSessionVoice(personaId,locale),null)
+      assert.equal(voice,antiStressMiniVoice(personaId,locale,{synthetic:true}).voiceName)
+      assert.equal(antiStressMiniVoice(personaId,locale),null)
+    }else assert.equal(voice,lockedCoachSessionVoice(personaId,locale))
+    assert.match(setup.systemInstruction.parts[0].text,/TRAINING ONLY/)
+  }
+})
+test('course smoke reuses the same verified project, PCM transport, allowance and actual close receipt',async()=>{
+  const events=[]
+  let count=0,closed=0,verified=0,reserved=0
+  const selection={country:'CA',locale:'en',personaId:'mira',courseSessionId:'clarity_day_1'}
+  const now=()=>100000
+  const options={env:{HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED:'true'},now,reserveAttempt:async()=>{},
+    verifyProject:async()=>{verified++;return {apiKey:'fake',model:'gemini-3.1-flash-live-preview'}},
+    reserveConnection:async({maxSeconds})=>{reserved++;return {expiresAtMs:now()+132000,admissionExpiresAtMs:now()+30000,reservedSeconds:maxSeconds,remainingSeconds:2700-maxSeconds,resetAt:'1970-01-02T00:00:00.000Z',timezone:'UTC'}},
+    settleConnection:async()=>{closed++;return true},
+    openSession:async({onClosed,onActive,deadlineAt})=>{
+      const finish=()=>onClosed({elapsedMs:1000,observedEndMs:now()+1000})
+      return {finish,close:finish,speak:async({pcm,onAudio})=>{
+        if(count===0)onActive({deadlineAt})
+        const sample=fixtures.en[['continuity','direction'][count++]]
+        assert.deepEqual(pcm,gunzipSync(Buffer.from(sample.pcmGzip,'base64')))
+        const audio={data:Buffer.alloc(4800,16).toString('base64'),mimeType:'audio/pcm;rate=24000'}
+        onAudio(audio)
+        return {audio,inputTranscript:sample.phrase,outputTranscript:'Fictional sample response.',latencyMs:100}
+      }}
+    },onEvent:e=>events.push(e)}
+  const result=await runCourseFreeSmoke(selection,options)
+  assert.equal(result.scope,'synthetic_transport_only')
+  assert.equal(result.closed,true)
+  assert.equal(result.courseSessionId,'clarity_day_1')
+  assert.equal(result.turns.length,2)
+  assert.deepEqual([verified,reserved,count,closed],[1,1,2,1])
+  for(const bad of [{...selection,profile:{}},{...selection,pcm:'x'},{...selection,courseSessionId:'unknown'}, {...selection,country:'FR'}])
+    await assert.rejects(runCourseFreeSmoke(bad,options),/ACQUAINTANCE_FREE_UNAVAILABLE/)
+  assert.deepEqual([verified,reserved,count,closed],[1,1,2,1])
+  assert.deepEqual(events.filter(e=>e.type==='clock').map(e=>e.dailyAllowance.active),[false,true])
 })

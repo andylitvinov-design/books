@@ -254,7 +254,7 @@ export default function MyCoachSessionStateCard({
           <dt>
             <Icon className={styles.fieldIcon} size={19} aria-hidden="true"/>
             <span className={styles.fieldName}>{label}</span>
-            <span className={styles.fieldStatus}>{checked?t.confirmed:factStatus==='needs_confirmation'?t.mentioned:t.missing}</span>
+            <span className={styles.fieldStatus}>{checked?t.confirmed:factStatus==='skipped'?captureT.skipped:factStatus==='needs_confirmation'?t.mentioned:t.missing}</span>
             {authoritative?<ReadOnlyCheckbox checked={checked}/>:<EvidenceChecks row={{status:factStatus,recorded:mentioned}} locale={language}/>}
           </dt>
           <dd>{value}</dd>

@@ -1,3 +1,5 @@
+import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
+import {CLARITY_COURSE_SECONDS} from '../lib/coaching/clarity-course.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -296,4 +298,143 @@ test('default Clarity resolves only from its authenticated run card and keeps ex
  assert.deepEqual(coachGreetingIntent({...base,restoredTopic:'introductory'}),expected('introductory','free-method'))
  assert.equal(coachGreetingIntent({...base,program:'acquaintance'}).entryKind,'acquaintance')
  assert.deepEqual(coachGreetingIntent({...base,program:'anti-stress'}),{kind:'program'})
+})
+
+
+
+
+// #6027 executes the actual Mini handler with isolated host/DOM boundaries.
+// No browser permission, provider, private storage or synthetic relay is invoked.
+function greetingRelaxFixture(overrides={}){
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const start=greeting.indexOf(' function showMiniUnavailable(){')
+ const end=greeting.indexOf(' function openAcquaintance(',start)
+ assert.ok(start>0&&end>start)
+ const actual=greeting.slice(start,end)
+ const events=[],calls=[]
+ const preview={open:false,scrollIntoView:()=>events.push('scroll'),
+  querySelector:selector=>selector==='summary'?{focus:()=>events.push('focus')}:null}
+ const scope={
+  greetingStarted:true,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  accountId:'owner-a',personaId:'samir',lang:'ru',relaxRequest:{current:null},miniPreview:{current:preview},
+  actions:{miniUnavailable:'Mini voice is unavailable'},setRelaxBusy:value=>events.push(['busy',value]),
+  setPrimaryNotice:value=>events.push(['notice',value]),audioRun:{current:0},
+  detachAudio:{current:()=>events.push('detach')},player:{current:{cancel:()=>events.push('cancel')}},
+  setAudioActive:value=>events.push(['audio',value]),setPhase:value=>events.push(['phase',value]),
+  ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,
+  onRelaxStart:intent=>{calls.push(intent);return 'unavailable'},...overrides,
+ }
+ const open=Function(...Object.keys(scope),actual+'\nreturn openRelax')(...Object.values(scope))
+ return {open,scope,preview,events,calls}
+}
+test('Mini action cannot bypass Play, pending entry, another action or a coach switch',async()=>{
+ for(const blocked of [
+  {greetingStarted:false},{entryPending:true},{gate:{busy:true}},
+  {chosen:{current:true}},{switching:{current:true}},
+ ]){
+  const fixture=greetingRelaxFixture(blocked)
+  await fixture.open(true)
+  assert.deepEqual(fixture.calls,[])
+  assert.deepEqual(fixture.events,[])
+  assert.equal(fixture.preview.open,false)
+ }
+})
+test('Mini passes the authored 180-second Therapy scope and explains an unavailable private host',async()=>{
+ const fixture=greetingRelaxFixture()
+ await fixture.open(true)
+ assert.deepEqual(fixture.calls,[{
+  kind:'anti-stress-mini',courseSessionId:ANTI_STRESS_MINI_SESSION_ID,scenarioVersion:ANTI_STRESS_MINI_VERSION,
+  programType:'therapy',durationSeconds:ANTI_STRESS_MINI_SECONDS,
+  accountId:'owner-a',personaId:'samir',locale:'ru',startVoice:true,
+ }])
+ assert.equal(ANTI_STRESS_MINI_SECONDS,180)
+ assert.equal(fixture.preview.open,true)
+ assert.ok(fixture.events.some(event=>Array.isArray(event)&&event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+ assert.equal(fixture.scope.chosen.current,false)
+ assert.equal(fixture.scope.player.current,null)
+ assert.equal(fixture.scope.relaxRequest.current,null)
+ assert.deepEqual(fixture.events.filter(event=>Array.isArray(event)&&event[0]==='busy'),[['busy',true],['busy',false]])
+})
+test('Mini duplicate taps share one in-flight host admission and never convert pending S00 to voice',async()=>{
+ for(const result of ['pending',true]){
+  let finish;const calls=[]
+  const fixture=greetingRelaxFixture({onRelaxStart:intent=>{calls.push(intent);return new Promise(resolve=>{finish=resolve})}})
+  const first=fixture.open(true)
+  await fixture.open(true)
+  assert.equal(calls.length,1)
+  assert.equal(fixture.scope.chosen.current,true)
+  finish(result);await first
+  assert.equal(fixture.preview.open,false)
+  assert.equal(fixture.scope.chosen.current,result===true)
+  assert.equal(fixture.scope.relaxRequest.current,null)
+  assert.deepEqual(fixture.events.filter(event=>Array.isArray(event)&&event[0]==='notice'),[['notice','']])
+ }
+})
+test('absent, denied or failed Mini admission leaves an explicit outline and no captured voice',async()=>{
+ for(const callback of [undefined,()=>false,()=>{throw Error('UNAVAILABLE')}]){
+  const fixture=greetingRelaxFixture({onRelaxStart:callback})
+  await fixture.open()
+  assert.equal(fixture.preview.open,true)
+  assert.equal(fixture.scope.chosen.current,false)
+  assert.equal(fixture.scope.relaxRequest.current,null)
+ }
+ const fixture=greetingRelaxFixture()
+ await fixture.open()
+ assert.equal(fixture.calls[0].startVoice,false)
+})
+test('a late Mini result cannot reopen an outline or alter a new owner after request invalidation',async()=>{
+ for(const rejected of [false,true]){
+  let resolve,reject
+  const fixture=greetingRelaxFixture({onRelaxStart:()=>new Promise((yes,no)=>{resolve=yes;reject=no})})
+  const pending=fixture.open(true)
+  fixture.scope.relaxRequest.current=null
+  fixture.scope.chosen.current=false
+  const before=fixture.events.slice()
+  if(rejected)reject(Error('OLD_OWNER'));else resolve('unavailable')
+  await pending
+  assert.deepEqual(fixture.events,before)
+  assert.equal(fixture.preview.open,false)
+  assert.equal(fixture.scope.chosen.current,false)
+ }
+})
+test('the three greeting actions keep distinct time, consent and selected-course contracts',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const visible=greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices}>')
+ const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
+ const relax=greeting.indexOf('data-coach-greeting-relax',visible)
+ const main=greeting.indexOf('data-coach-greeting-live-start',visible)
+ assert.ok(visible>0&&chat>visible&&relax>chat&&main>relax)
+ assert.match(greeting,/data-coach-greeting-action-seconds=\{COACH_ACQUAINTANCE_TARGET_SECONDS\}/)
+ assert.match(greeting,/data-coach-greeting-action-mode="therapy"/)
+ assert.match(greeting,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)
+ assert.match(greeting,/onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
+ const acquaintance=greeting.slice(greeting.indexOf(' function launchAcquaintance('),greeting.indexOf(' function showMiniUnavailable('))
+ assert.match(acquaintance,/coachCourseEntryHref\(lang,'acquaintance',personaId\)/)
+ assert.doesNotMatch(acquaintance,/liveConsent:|express-token|express_intro|acquaintance=start/)
+ const mini=greeting.slice(greeting.indexOf(' function showMiniUnavailable('),greeting.indexOf(' function openAcquaintance('))
+ assert.doesNotMatch(mini,/getUserMedia|AudioContext|appFetch|fetch\(|onStart\?\.|ANTI_STRESS_SESSION_SECONDS|free-live/)
+ const duration=greeting.slice(greeting.indexOf(' const sessionSeconds='),greeting.indexOf(' const publicExpressCoach='))
+ assert.ok(duration.startsWith(' const sessionSeconds=')&&duration.includes('const durationLabel='))
+ const project=Function('businessLesson','businessDaybookCoachBlueprint','freshIntroduction','sessionProgram',
+  'CLARITY_COURSE_SECONDS','ANTI_STRESS_SESSION_SECONDS','mainEntry','selectedTopic','clarityCourseDay','actions','clockText','primaryLabel','lang',
+  duration+'\nreturn {sessionSeconds,remainingSeconds}')
+ const run=(overrides={})=>project(overrides.businessLesson??null,()=>({durationSeconds:1200}),
+  overrides.freshIntroduction??false,overrides.program??'clarity',CLARITY_COURSE_SECONDS,ANTI_STRESS_SESSION_SECONDS,
+  overrides.entry??{kind:'new'},'clarity_day_1',id=>id==='clarity_day_1'?1:0,{minutes:String,remaining:String},String,'selected session','en')
+ assert.deepEqual(run(),{sessionSeconds:1200,remainingSeconds:null})
+ assert.equal(run({program:'anti-stress'}).sessionSeconds,900)
+ assert.equal(run({program:'goal'}).sessionSeconds,null)
+ assert.equal(run({businessLesson:{id:'business_step_1'}}).sessionSeconds,1200)
+ assert.equal(run({freshIntroduction:true}).sessionSeconds,null)
+ const entry={kind:'resume',item:{courseSessionId:'clarity_day_1',courseRunId:'bound-run',
+  clarityTime:{elapsedSeconds:300,remainingSeconds:900}}}
+ assert.equal(run({entry}).remainingSeconds,900)
+ for(const item of [
+  {...entry.item,courseSessionId:'clarity_day_2'},
+  {...entry.item,courseRunId:null},
+  {...entry.item,clarityTime:{elapsedSeconds:300,remainingSeconds:901}},
+  {...entry.item,clarityTime:{elapsedSeconds:-1,remainingSeconds:1201}},
+ ]){
+  assert.equal(run({entry:{kind:'resume',item}}).remainingSeconds,null)
+ }
 })

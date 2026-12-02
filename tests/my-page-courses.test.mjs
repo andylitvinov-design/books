@@ -22,10 +22,10 @@ test('My Page is the private course hub; real goal selection and saved lesson ro
  const courses=read('components/app/my-page-courses.jsx'),goal=read('components/app/profile-goal-console.jsx'),dashboard=read('components/app/profile-space-dashboard.jsx'),dock=read('lib/unified-mobile-dock.mjs')
  assert.ok(courses.includes('aria-expanded={expanded} aria-controls={region}'))
  assert.ok(courses.includes('hidden={!expanded}>{expanded&&content}'))
- assert.ok(courses.includes('guideGoalProgress(goalSnapshot?.entries,id)'))
+ assert.ok(courses.includes('guideGoalV2Progress(goalSnapshot?.entries,id)'))
  assert.ok(courses.includes('selectedGoalId={c.id} cabinetSnapshot={snapshot}'))
  assert.ok(goal.includes('goals.find(goal => String(goal.id) === selectedGoalId)'))
- assert.ok(goal.includes('profileDaybookHref(root, goalId, next.week, next.step)'))
+ assert.ok(goal.includes('goalV2DaybookHref(root, goalId, next.week, next.step)'))
  assert.ok(dashboard.includes('if (accountId && !embeddedSection) return <Link'))
  assert.ok(dock.includes('case "profile": return prefix+"/my-page";'))
  assert.ok(courses.includes("data-my-page-courses"))
@@ -67,11 +67,12 @@ test('Self Discovery catalogue coverage is ongoing, private and based on actual 
 
 test('Self Discovery is an independent expandable cabinet course and shows measured catalogue coverage',()=>{
  const source=readFileSync(new URL('../components/app/my-page-courses.jsx',import.meta.url),'utf8')
- assert.ok(source.includes("case 'self-discovery':"))
+ const view=readFileSync(new URL('../components/app/my-page-course-view.js',import.meta.url),'utf8')
+ assert.ok(view.includes("case 'self-discovery':"))
  assert.ok(source.includes("COACH_COURSE_IDS.map(id=>"))
  assert.ok(source.includes("coachCourseEntryHref(lang,id)"))
  assert.ok(source.includes('Test catalogue coverage'))
- assert.ok(source.includes("href:root+'/app/daybook/self-discovery?theme=all&view=results'"))
+ assert.ok(view.includes("href:root+'/app/daybook/self-discovery?theme=all&view=results'"))
  assert.ok(source.includes('return expand(c.key,view,c.percent,status,label,content,c.kind)'))
 })
 
@@ -169,6 +170,13 @@ test('private dashboard opens with identity, Today, owned courses and four worki
 test('archive groups keep historical topics separate from the current three- and eight-session courses',()=>{
  const title=id=>savedCoachCourseTitle(savedCoachCourseGroup(id),'ru')
  assert.equal(title('goal_result'),'Достижение цели (бизнес-коучинг)')
+ assert.equal(title('goal_v2_1'),'Моя цель — от видения к самореализации')
+ assert.equal(savedCoachCourseGroup('goal_result'),'goal')
+ assert.equal(savedCoachCourseGroup('goal_v2_8'),'goal_v2')
+ const sessions=['goal_result','goal_v2_1','goal_v2_2'].map((courseSessionId,i)=>({id:'p'+i,courseSessionId,completedAt:'2026-12-01',provenance:'client_reviewed_dialogue'}))
+ assert.deepEqual(summarizeMyPageCourses({protocols:{protocols:sessions}}).map(({group,done,percent})=>({group,done,percent})),[{group:'goal',done:1,percent:null},{group:'goal_v2',done:2,percent:null}])
+ const view=readFileSync(new URL('../components/app/my-page-course-view.js',import.meta.url),'utf8')
+ assert.ok(view.includes("goalV2DaybookHref(root+'/app',c.id,c.progress.next.week,c.progress.next.step)"))
  assert.equal(title('clarity_day_3'),'Ясность цели')
  assert.equal(title('anti_stress_ground'),'Антистресс: опора')
  assert.match(title('clarity_support'),/архивные темы/)
@@ -187,4 +195,70 @@ test('My Page keeps co-mounted profile forms distinct',()=>{
  const profile=readFileSync(new URL('../components/app/profile-personal-summary.jsx',import.meta.url),'utf8')
  assert.match(profile,/<MyPageClientProfile key=\{'client-profile:'\+\(accountId\|\|'guest'\)\}/)
  assert.match(profile,/<MyPageAcquaintanceProfile key=\{'acquaintance-profile:'\+accountId\}/)
+})
+
+import {readGreetingCourseHistory} from '../lib/coaching/greeting-course-runs.mjs'
+
+test('greeting preserves independent authenticated enrollments, units and history across sources',async()=>{
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const owner=id(500),sessionIds=['anti_stress_ground','anti_stress_calm','anti_stress_resource']
+ const days=sessionIds.map((sessionId,i)=>({day:i+1,sessionId,protocolId:id(30+i),elapsedMs:i?0:300000,status:i?'not_started':'paused',context:'private'}))
+ const therapy={id:id(10),programId:'anti-stress-three-session',programType:'therapy',status:'in_progress',totalElapsedMs:300000,days}
+ const [card]=summarizeAntiStressRuns([therapy])
+ assert.equal(card.percent,11)
+ assert.deepEqual(card.days.map(d=>[d.protocolId,d.targetMs]),days.map(d=>[d.protocolId,900000]))
+ assert.ok(!JSON.stringify(card).includes('private'))
+ const others=['growth','reiki','business','self-discovery'].map(kind=>({kind,key:kind,state:'active'}))
+ const saved={accountId:owner,courses:[card,card,...others,{kind:'legacy',key:'legacy',state:'saved'},{kind:'growth',key:'archived',state:'closed'}],
+   coursePurchases:[{id:id(60),status:'paid'}],therapyNextCursor:id(9),therapyPresentation:{title:{en:'Inner Balance'}},partial:true,courseHistoryIncomplete:false}
+ const clarityDays=days.map((d,i)=>({...d,protocolId:id(40+i),remainingMs:1200000-d.elapsedMs}))
+ const run={id:id(4),access:'free',ordinal:1,status:'in_progress',totalElapsedMs:300000,currentDay:1,days:clarityDays}
+ const results={'clarity-course/runs':{runs:[run],nextCursor:null,hasMore:false},'my-page?view=enrollments':saved,
+   ['anti-stress/session?view=catalog&before='+id(9)]:{runs:[{...therapy,id:id(8)}],nextCursor:null}}
+ const calls=[]
+ const read=async(path,body,method,options)=>{
+   calls.push(path);assert.equal(body,undefined);assert.equal(method,'GET');assert.equal(options.accountId,owner)
+   return results[path]
+ }
+ const first=await readGreetingCourseHistory(read,owner)
+ assert.deepEqual(first.cards.map(c=>[c.id,c.percent,c.targetMs]),[[id(4),8,3600000]])
+ assert.deepEqual(first.owned.map(c=>c.key),[card.key,...others.map(c=>c.key)])
+ assert.equal(first.incomplete,false)
+ const next=await readGreetingCourseHistory(read,owner,undefined,first)
+ assert.deepEqual(next.owned.map(c=>c.key),[card.key,...others.map(c=>c.key),'therapy:'+id(8)])
+ assert.equal(next.therapyCursor,null)
+ assert.deepEqual(next.therapyPresentation,saved.therapyPresentation)
+ assert.equal(calls.length,3)
+ const mismatch=async path=>path==='my-page?view=enrollments'?{...saved,accountId:id(501)}:results[path]
+ await assert.rejects(readGreetingCourseHistory(mismatch,owner),{message:'ACCOUNT_CHANGED'})
+ const unavailable=async path=>{if(path==='clarity-course/runs')throw Object.assign(Error(),{status:503});return results[path]}
+ const partial=await readGreetingCourseHistory(unavailable,owner)
+ assert.equal(partial.cards.length,0);assert.equal(partial.owned.length,5);assert.equal(partial.incomplete,true)
+ const revoked=async()=>{throw Object.assign(Error('SIGN_IN_REQUIRED'),{status:401})}
+ await assert.rejects(readGreetingCourseHistory(revoked,owner,undefined,first),{message:'SIGN_IN_REQUIRED'})
+ const repeat=await readGreetingCourseHistory(async()=>({runs:[{...therapy,id:id(9)}],nextCursor:id(9)}),owner,undefined,first)
+ assert.equal(repeat.incomplete,true);assert.equal(repeat.owned.length,first.owned.length);assert.equal(repeat.therapyCursor,id(9))
+})
+
+test('Business history paginates exact paid runs without conflating the 90-day workbook',async()=>{
+ const owner='00000000-0000-4000-8000-000000000099'
+ const before='00000000-0000-4000-8000-000000000002'
+ const id='00000000-0000-4000-8000-000000000001'
+ const workbook={kind:'business',state:'active',key:'business'}
+ const course={kind:'business-coaching',state:'active',key:'business-coaching:'+id,id,day:3,done:1,total:8,percent:12}
+ const calls=[]
+ const load=async(path,body,method,{accountId})=>{
+  calls.push(path);assert.equal(method,'GET');assert.equal(accountId,owner)
+  if(path==='clarity-course/runs')return {runs:[],nextCursor:null,hasMore:false}
+  if(path==='my-page?view=enrollments')return {accountId,courses:[workbook],businessNextCursor:before}
+  if(path==='my-page?view=enrollments&beforeBusiness='+before)return {accountId,courses:[course],businessNextCursor:null}
+  throw Error('unexpected path')
+ }
+ const first=await readGreetingCourseHistory(load,owner)
+ assert.deepEqual(first.owned,[workbook])
+ const last=await readGreetingCourseHistory(load,owner,undefined,first)
+ assert.deepEqual(last.owned,[workbook,course]);assert.equal(last.businessCursor,null);assert.equal(last.incomplete,false)
+ assert.equal(calls.length,3)
+ const repeated=await readGreetingCourseHistory(async()=>({accountId:owner,courses:[course],businessNextCursor:before}),owner,undefined,first)
+ assert.equal(repeated.incomplete,true);assert.deepEqual(repeated.owned,[workbook]);assert.equal(repeated.businessCursor,before)
 })

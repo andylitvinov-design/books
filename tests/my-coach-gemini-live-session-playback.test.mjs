@@ -1433,37 +1433,52 @@ test('private archive read never blocks microphone, playback or next voice turn'
  }
 })
 
-test('course relay recovery uses the selected transport and its own authorization',async()=>{
+test('the first verified course clock ACK waits for the right speaker without forwarding UI state',async()=>{
+  const {courseRelayRecoveryFields}=await import('../lib/coaching/clarity-relay-recovery-client.mjs')
+  const {createClarityRelayClient}=await import('../lib/coaching/clarity-relay-client.mjs')
+  const {createAntiStressRelayClient}=await import('../lib/coaching/anti-stress-relay-client.mjs')
   const connect=section('  async function connectCourseRelay(r){','  function stopAcquaintanceMedia(')
-  async function run(therapyMode,matches=true){
-    const selection={accountId:'owner',runId:'run',protocolId:'protocol',day:1}
-    const runtime={current:{therapyMode,claritySelection:selection,abort:new AbortController(),
-      personaId:'mira',locale:'en',dialogueRelease:'release',voiceName:'Puck',
-      courseSessionId:therapyMode?'anti_stress_ground':'clarity_day_1'}}
-    let prepares=0,relay=null
-    const open=kind=>settings=>{relay={kind,body:settings.selection.body};return {}}
+  const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+  for(const [therapy,waiting,phase] of [[false,true,'listening'],[false,false,'thinking'],[true,false,'thinking']]){
+    const courseSessionId=therapy?'anti_stress_ground':'clarity_day_1'
+    const selection={accountId:id(1),runId:id(2),protocolId:id(3),day:1,sessionId:courseSessionId,expectedTemplateVersion:'edition-7'}
+    const run={therapyMode:therapy,claritySelection:selection,courseSessionId,personaId:'mira',locale:'en',dialogueRelease:'fixed',abort:new AbortController()}
+    const phases=[],acknowledged=[]
+    let starts=0,prepares=0
+    const fetchRecovery=async (_path,request)=>{
+      prepares++
+      assert.equal(JSON.parse(request.body).expectedTemplateVersion,'edition-7')
+      return {ok:true,json:async()=>({protocolId:id(3),recoveryProof:'bound-proof',awaitClientTurn:waiting})}
+    }
     const start=runInNewContext(connect+'\nconnectCourseRelay',{
-      runtime,
-      fetch:async (url,request)=>{
-        prepares++
-        assert.equal(url,'/api/app/my-coach/draft')
-        assert.equal(JSON.parse(request.body).action,'clarity-recovery')
-        return {ok:true,json:async()=>({protocolId:matches?'protocol':'other',recoveryProof:'bound-proof'})}
+      runtime:{current:run},phaseChange:value=>phases.push(value),
+      propsRef:{current:{onSessionStart:()=>starts++,
+        [therapy?'onTherapyRelayClock':'onClarityRelayClock'](ack){acknowledged.push(ack.status);return true}}},
+      courseRelayRecoveryFields:options=>courseRelayRecoveryFields(options,fetchRecovery),
+      [therapy?'connectAntiStressBrowserRelay':'connectClarityBrowserRelay']:({selection,onClock})=>{
+        const transport=therapy?createAntiStressRelayClient(selection):createClarityRelayClient(selection)
+        const entry=JSON.parse(transport.entry),prefix=therapy?'hh_anti_stress_':'hh_clarity_'
+        assert.deepEqual(Object.keys(entry.body).sort(),['personaId','locale','courseSessionId','consent','voiceConsent','trainingUseConsent',
+          ...(therapy?[]:['dialogueRelease','recoveryProof','expectedTemplateVersion'])].sort())
+        assert.equal(entry.body.trainingUseConsent,!therapy)
+        assert.equal(therapy?entry.expectedTemplateVersion:entry.body.expectedTemplateVersion,'edition-7')
+        if(!therapy)assert.equal(entry.body.recoveryProof,'bound-proof')
+        const receive=(type,fields)=>transport.receive(JSON.stringify({type:prefix+type,...fields}))
+        receive('selection',{runId:id(2),day:1,protocolId:id(3),...(therapy?{sessionId:courseSessionId}:{})})
+        receive('ready',{decision:'continue'})
+        transport.consent({foreground:true,explicitPlay:true})
+        for(const elapsedMs of [5000,6000]){
+          const ack=receive('clock',{day:1,elapsedMs,status:'active',visitId:id(4),coachId:'mira'})
+          assert.equal(onClock(ack),true)
+        }
+        return transport
       },
-      connectAntiStressBrowserRelay:open('therapy'),connectClarityBrowserRelay:open('clarity'),
     })
-    if(!matches)await assert.rejects(start(runtime.current),/GEMINI_LIVE_UNAVAILABLE/)
-    else await start(runtime.current)
-    return {prepares,relay}
+    await start(run)
+    assert.equal(prepares,therapy?0:1)
+    assert.deepEqual(acknowledged,['active','active'])
+    assert.equal(starts,1)
+    assert.deepEqual(phases,[phase])
+    assert.equal(run.ready,true)
   }
-  const therapy=await run(true)
-  assert.equal(therapy.prepares,0)
-  assert.equal(therapy.relay.kind,'therapy')
-  assert.equal(therapy.relay.body.trainingUseConsent,false)
-  assert.equal(therapy.relay.body.recoveryProof,undefined)
-  const clarity=await run(false)
-  assert.equal(clarity.prepares,1)
-  assert.equal(clarity.relay.kind,'clarity')
-  assert.equal(clarity.relay.body.recoveryProof,'bound-proof')
-  assert.equal((await run(false,false)).relay,null)
 })

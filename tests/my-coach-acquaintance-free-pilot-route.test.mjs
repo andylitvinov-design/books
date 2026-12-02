@@ -9,6 +9,8 @@ import {ACQUAINTANCE_STAGES} from '../lib/coaching/coach-acquaintance.mjs'
 const sampleReceipt = {provider:'gemini_live_free', model:'gemini-3.1-flash-live-preview', resumed:true,
   stages:ACQUAINTANCE_STAGES.map(stage => ({stageId:stage.id, inputVerified:true, outputBytes:7200, latencyMs:150, interrupted:stage.id==='support', handle:'sensitive'}))}
 const actor = {id:'59439730-ace0-4ebb-810b-adf044b58262'}
+const dailyAllowance={remainingSeconds:2700,resetAt:'2026-12-02T00:00:00.000Z',timezone:'UTC',busy:true,active:false}
+const publicAllowance={accountId:actor.id,available:true,...dailyAllowance}
 const selection = {locale:'ru', personaId:'mira', syntheticAudioConsent:true}
 const request = (body = selection, accountId = actor.id) => new Request('https://example.test/pilot', {
   method:'POST', headers:{'Content-Type':'application/json','X-HH-Account-ID':accountId}, body:JSON.stringify(body),
@@ -21,11 +23,13 @@ function harness(overrides = {}) {
     getConfig:() => config, sameOrigin:() => {}, auth:() => ({verified:async () => actor,apply:response => response}),
     owner:() => true, enabled:() => true, country:() => 'CA', token:() => () => 'test-credential',
     reserve:() => calls.push('session'), reserveAttempt:() => calls.push('attempt'),
+    createAllowance:()=>({reserveConnection:async()=>{},settleConnection:async()=>true}),
     json:Response.json.bind(Response), response:(body,options) => new Response(body,options),
     run:async (scope, opts) => {
       calls.push(scope)
       assert.ok(opts.deadlineAt <= Date.now() + 180000)
       await opts.reserveAttempt()
+      opts.onEvent({type:'clock',remainingMs:175000,dailyAllowance})
       opts.onEvent({type:'stage',stageId:'contact',apiKey:'sensitive',resumeHandle:'sensitive'})
       opts.onEvent({type:'turn',stageId:'contact',inputTranscript:'Тест',outputTranscript:'Привет'})
       return {...sampleReceipt,apiKey:'sensitive'}
@@ -82,8 +86,8 @@ test('quota failures before admission and after streaming do not create a paid o
   assert.deepEqual(rejected.calls,[])
   const {handler} = harness({reserveAttempt:limited})
   const body = (await (await handler(request())).text()).trim().split('\n').map(JSON.parse)
-  assert.deepEqual(body.map(p => p.type), ['started','error'])
-  assert.equal(body[1].code, 'RATE_LIMITED')
+  assert.deepEqual(body.map(p => p.type), ['error'])
+  assert.equal(body[0].code, 'RATE_LIMITED')
 })
 
 test('client cancellation aborts the in-flight provider check',async () => {
@@ -136,4 +140,79 @@ test('invalid receipt cannot mark a session as complete',async () => {
   const {handler} = harness({run:async () => ({...sampleReceipt,stages:[]})})
   const packets = (await (await handler(request())).text()).trim().split('\n').map(JSON.parse)
   assert.deepEqual(packets.at(-1),{type:'error',code:'ACQUAINTANCE_FREE_UNAVAILABLE'})
+})
+
+test('allowance configuration is mandatory and a daily exhausted/busy result remains distinct safe feedback',async()=>{
+ const absent=harness({createAllowance:undefined})
+ assert.equal((await absent.handler(request())).status,503)
+ assert.deepEqual(absent.calls,[])
+ for(const code of ['COACHING_FREE_DAILY_LIMIT','COACHING_FREE_DAILY_BUSY']){
+  const fixture=harness({run:async()=>{throw new AppError(code,409)}})
+  const packets=(await (await fixture.handler(request())).text()).trim().split('\n').map(JSON.parse)
+  assert.deepEqual(packets,[{type:'error',code}])
+ }
+})
+
+test('only a server clock from admitted audio starts the display and reconnect updates preserve the bounded wire contract',async()=>{
+ const fixture=harness({run:async(_scope,options)=>{
+  options.onEvent({type:'clock',remainingMs:20000,apiKey:'sensitive',dailyAllowance:{...dailyAllowance,accountId:'client-override',operationId:'sensitive'}})
+  options.onEvent({type:'clock',remainingMs:15000,operationId:'private',dailyAllowance:{...dailyAllowance,active:true}})
+  return sampleReceipt
+ }})
+ const packets=(await (await fixture.handler(request())).text()).trim().split('\n').map(JSON.parse)
+ assert.deepEqual(packets.slice(0,2),[{type:'started',remainingMs:20000,dailyAllowance:publicAllowance},{type:'clock',remainingMs:15000,dailyAllowance:{...publicAllowance,active:true}}])
+ assert.equal(packets.at(-1).type,'complete')
+ const unadmitted=harness({run:async()=>sampleReceipt})
+ assert.deepEqual((await (await unadmitted.handler(request())).text()).trim().split('\n').map(JSON.parse),
+  [{type:'error',code:'ACQUAINTANCE_FREE_UNAVAILABLE'}])
+})
+
+test('completed Free pilot publishes only its verified owner settlement snapshot',async()=>{
+ const settled={accountId:actor.id,available:true,remainingSeconds:2699,resetAt:dailyAllowance.resetAt,timezone:'UTC',busy:false}
+ const fixture=harness({createAllowance:()=>({reserveConnection:async()=>{},settleConnection:async()=>true,snapshot:()=>settled})})
+ const packets=(await (await fixture.handler(request())).text()).trim().split('\n').map(JSON.parse)
+ assert.deepEqual(packets.at(-1).dailyAllowance,{...settled,active:false})
+ for(const denied of [null,{...settled,accountId:'other-owner'},{...settled,busy:true}]){
+  const unavailable=harness({createAllowance:()=>({reserveConnection:async()=>{},settleConnection:async()=>true,snapshot:()=>denied})})
+  const rows=(await (await unavailable.handler(request())).text()).trim().split('\n').map(JSON.parse)
+  assert.equal(rows.some(row=>row.type==='complete'),false)
+  assert.equal(rows.at(-1).type,'error')
+ }
+})
+
+test('malformed daily balance cannot reach the browser as an authoritative clock',async()=>{
+ for(const invalid of [null,{...dailyAllowance,active:undefined},{...dailyAllowance,remainingSeconds:2701},
+  {...dailyAllowance,resetAt:'not-a-date'},{...dailyAllowance,timezone:'Invalid/Region'}]){
+  const fixture=harness({run:async(_scope,options)=>{
+   options.onEvent({type:'clock',remainingMs:180000,dailyAllowance:invalid})
+   return sampleReceipt
+  }})
+  const packets=(await (await fixture.handler(request())).text()).trim().split('\n').map(JSON.parse)
+  assert.deepEqual(packets,[{type:'error',code:'ACQUAINTANCE_FREE_UNAVAILABLE'}])
+ }
+})
+
+test('registered course smoke stays on the same staff-only synthetic endpoint and redacts the receipt',async()=>{
+  const courseSessionId='clarity_day_1'
+  const {handler,calls}=harness({courseSmokeAllowed:id=>id===courseSessionId,
+    runCourseSmoke:async(scope,opts)=>{
+      calls.push(scope)
+      await opts.reserveAttempt()
+      opts.onEvent({type:'clock',remainingMs:110000,dailyAllowance})
+      return {provider:'gemini_live_free',model:sampleReceipt.model,courseSessionId,scope:'synthetic_transport_only',closed:true,
+        turns:['first','second'].map(stageId=>({stageId,inputVerified:true,outputVerified:true,latencyMs:100,outputBytes:4800,handle:'sensitive'}))}
+    }})
+  const response=await handler(request({...selection,courseSessionId}))
+  assert.equal(response.status,200)
+  const raw=await response.text()
+  assert.doesNotMatch(raw,/sensitive|handle/)
+  const packets=raw.trim().split('\n').map(JSON.parse)
+  assert.equal(packets.at(-1).receipt.scope,'synthetic_transport_only')
+  assert.equal(packets.at(-1).receipt.courseSessionId,courseSessionId)
+  assert.deepEqual(calls,['session',{country:'CA',locale:'ru',personaId:'mira',courseSessionId},'attempt'])
+  for(const bad of [{...selection,courseSessionId:'unknown'},{...selection,courseSessionId,pcm:'private'},{...selection,courseSessionId,profile:{}},{...selection,courseSessionId,model:'paid'}]){
+    const rejected=await handler(request(bad))
+    assert.equal(rejected.status,400)
+  }
+  assert.equal(calls.length,3)
 })

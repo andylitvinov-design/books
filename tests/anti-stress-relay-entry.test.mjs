@@ -2,10 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {createAntiStressRun,advanceAntiStressRun} from '../lib/coaching/anti-stress-runs.mjs'
-import {normalizeAntiStressRelayEntry,resolveAntiStressRelaySelection,attachAntiStressRelayEntry} from '../lib/coaching/anti-stress-relay-entry.mjs'
+import {normalizeAntiStressRelayEntry,resolveAntiStressRelaySelection,attachAntiStressRelayEntry,resolveAntiStressFreeAccess} from '../lib/coaching/anti-stress-relay-entry.mjs'
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const owner=id(100),sessionId='anti_stress_ground',body={personaId:'mira',locale:'en',courseSessionId:sessionId,consent:true,voiceConsent:true,trainingUseConsent:false},base=1795100000000
-const wire=(overrides={})=>JSON.stringify({type:'hh_anti_stress_enter',accountId:owner,runId:null,sessionId,body,...overrides})
+const recoveryFixture=(runId=null)=>({request:{runId,candidateRunId:runId??id(20),protocolIds:runId?[id(2),id(3),id(4)]:[id(21),id(22),id(23)],
+ sessionId,personaId:'mira',locale:'en',templateVersion:'test',storageConsent:false},snapshot:[0,0,null,null,null,'not_started',0],mode:'start',proof:'test-proof'})
+const wire=(overrides={})=>JSON.stringify({type:'hh_anti_stress_enter',accountId:owner,runId:null,sessionId,body,recovery:recoveryFixture(overrides.runId??null),...overrides})
+// The socket unit fixture injects the server authorization boundary. Actual
+// HMAC, login, consent, replay and stale-state rejection are tested separately.
+const authorizeRecovery=async entry=>({runId:entry.recovery.request.candidateRunId,
+ protocolIds:entry.recovery.request.protocolIds,existingRun:entry.runId?fixture().run:null,
+ verifyLocked:async()=>{},applyLocked:async(_db,run)=>run})
 const entitlement=({owner,runId,existingRun})=>({accountId:owner,courseRunId:runId,programId:'anti-stress-three-session',verified:true,access:existingRun?.access||'free'})
 function fixture(){
  let run=createAntiStressRun({id:id(1),protocolIds:[id(2),id(3),id(4)],createdAt:base,access:'free'})
@@ -33,10 +40,24 @@ test('selection resolves only exact persisted current day and trusted access dec
  for(const wrong of [{verified:false},{accountId:id(99)},{courseRunId:id(99)},{programId:'clarity'},{access:'paid'}])await assert.rejects(resolveAntiStressRelaySelection(existing,{...args,resolveEntitlement:v=>({...entitlement(v),...wrong})}),/INVALID/)
  await assert.rejects(resolveAntiStressRelaySelection(existing,{...args,resolveEntitlement:async()=>null}),/INVALID/)
 })
+test('the approved free offer starts only on day one and cannot convert an existing paid run',async()=>{
+ const {run}=fixture()
+ let n=20
+ const args={owner,readRun:async()=>run,uuid:()=>id(++n),resolveEntitlement:resolveAntiStressFreeAccess}
+ const first=await resolveAntiStressRelaySelection(normalizeAntiStressRelayEntry(wire(),owner),args)
+ assert.deepEqual(first.entitlement,{accountId:owner,courseRunId:first.runId,programId:'anti-stress-three-session',verified:true,access:'free'})
+ assert.equal(first.firstProtocolIds.length,3)
+ const next=await resolveAntiStressRelaySelection(normalizeAntiStressRelayEntry(wire({runId:run.id}),owner),args)
+ assert.equal(next.entitlement.access,'free')
+ assert.equal(resolveAntiStressFreeAccess({owner,runId:run.id,sessionId:'anti_stress_calm',existingRun:null}),null)
+ assert.equal(resolveAntiStressFreeAccess({owner:null,runId:run.id,sessionId,existingRun:null}),null)
+ assert.equal(resolveAntiStressFreeAccess({owner,runId:run.id,sessionId,existingRun:{...run,access:'paid'}}),null)
+ assert.equal(resolveAntiStressFreeAccess({owner,runId:id(99),sessionId,existingRun:run}),null)
+})
 class Socket extends EventEmitter{constructor(){super();this.readyState=1;this.messages=[]}send(raw){this.messages.push(JSON.parse(raw))}close(){if(this.readyState===3)return;this.readyState=3;this.emit('close')}input(raw){this.emit('message',raw)}}
 test('entry attaches synchronously and does not mint while entitlement is pending or rejected',async()=>{
  const {run}=fixture();let release;const blocked=new Promise(r=>release=r),socket=new Socket();let opens=0,n=40
- const args={owner,readRun:async()=>run,uuid:()=>id(++n),resolveEntitlement:async v=>{await blocked;return entitlement(v)},prepareBody:async b=>({body:b,session:null}),open:async()=>{opens++;return {close:async()=>{}}},schedule:()=>1,cancel:()=>{}}
+ const args={owner,authorizeRecovery,readRun:async()=>run,uuid:()=>id(++n),resolveEntitlement:async v=>{await blocked;return entitlement(v)},prepareBody:async b=>({body:b,session:null}),open:async()=>{opens++;return {close:async()=>{}}},schedule:()=>1,cancel:()=>{}}
  const h=attachAntiStressRelayEntry(socket,args);socket.input(wire({runId:run.id}));socket.input(wire());release();await h.settled()
  assert.equal(opens,0);assert.equal(socket.readyState,3);assert.equal(socket.messages[0].type,'hh_anti_stress_unavailable')
  const s=new Socket(),g=attachAntiStressRelayEntry(s,{...args,resolveEntitlement:entitlement});s.input(wire({runId:run.id}));await g.settled()
@@ -63,6 +84,9 @@ test('Therapy browser transport uses exact run, session and server visit, never 
  assert.throws(()=>control.receive(JSON.stringify({...frame,visitId:undefined})),/INVALID/)
  assert.equal(control.receive(JSON.stringify(frame)).visitId,id(11))
  assert.equal(control.snapshot().canSendAudio,true)
+ assert.equal(control.receive(JSON.stringify({...frame,reviewRevision:4})).reviewRevision,4)
+ assert.throws(()=>control.receive(JSON.stringify({...frame,reviewRevision:3})),/INVALID/)
+ assert.throws(()=>control.receive(JSON.stringify({...frame,reviewRevision:4,visitId:id(12)})),/INVALID/)
  assert.throws(()=>control.receive(JSON.stringify({...frame,elapsedMs:4999})),/INVALID/)
  assert.equal(JSON.parse(control.changeCoach()).type,'hh_anti_stress_change_coach')
  assert.equal(control.snapshot().canSendAudio,false)
@@ -142,7 +166,7 @@ test('Therapy initialization timeout rejects stalled authorization and disposes 
  let release,entered
  const wait=new Promise(r=>release=r),enteredOpen=new Promise(r=>entered=r)
  const s=new Socket();let timer,closes=0,n=50
- const h=attachAntiStressRelayEntry(s,{owner,readRun:async()=>fixture().run,uuid:()=>id(++n),resolveEntitlement:entitlement,prepareBody:async b=>({body:b,session:null}),open:async()=>{entered();await wait;return {close:async()=>{closes++}}},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
+ const h=attachAntiStressRelayEntry(s,{owner,authorizeRecovery,readRun:async()=>fixture().run,uuid:()=>id(++n),resolveEntitlement:entitlement,prepareBody:async b=>({body:b,session:null}),open:async()=>{entered();await wait;return {close:async()=>{closes++}}},schedule:fn=>{timer=fn;return 1},cancel:()=>{timer=null}})
  s.input(wire());await enteredOpen;timer();release();await h.settled()
  assert.equal(s.readyState,3);assert.equal(closes,1);assert.equal(s.messages.at(-1).type,'hh_anti_stress_unavailable')
 })
@@ -192,4 +216,78 @@ test('AntiStress browser relay stops capture after missing trusted clock observa
  assert.equal(closed[0].status,'unverified');assert.equal(closed[0].elapsedMs,5000)
  assert.equal(closed[0].binding.protocolId,protocolId)
  assert.equal(h.sendAudio({realtimeInput:{audio:{data:'AAAAAA==',mimeType:'audio/pcm;rate=16000'}}}),false)
+})
+
+test('first My Ground start adopts only an authenticated durable zero-time run receipt',async()=>{
+ const {createAntiStressRelayClient,projectAntiStressPanelClock}=await import('../lib/coaching/anti-stress-relay-client.mjs')
+ const selection={accountId:owner,runId:null,protocolId:null,sessionId,personaId:'mira',minimumElapsedMs:0}
+ const binding={runId:id(1),protocolId:id(2),sessionId,day:1}
+ const active={kind:'clock',binding,status:'active',elapsedMs:0,visitId:id(11),coachId:'mira'}
+ const project=(ack,previous=null)=>projectAntiStressPanelClock({selection,owner,ack,previous})
+ assert.equal(project({kind:'selection',binding}),null)
+ assert.equal(project({...active,elapsedMs:1}),null)
+ assert.equal(project({...active,status:'paused'}),null)
+ const control=createAntiStressRelayClient({...selection,body})
+ const frame=v=>control.receive(JSON.stringify(v))
+ frame({type:'hh_anti_stress_selection',...binding})
+ frame({type:'hh_anti_stress_ready',decision:'start'})
+ control.consent({foreground:true,explicitPlay:true})
+ control.pause()
+ const tick={type:'hh_anti_stress_clock',day:1,status:'active',elapsedMs:0,visitId:id(11),coachId:'mira'}
+ assert.throws(()=>frame({...tick,elapsedMs:1}),/INVALID/)
+ const racing=project(frame(tick))
+ assert.equal(racing.status,'pausing')
+ assert.equal(project(frame({...tick,status:'paused'}),racing).runId,id(1))
+ const started=project(active)
+ assert.equal(started.runId,id(1))
+ assert.equal(started.protocolId,id(2))
+ assert.equal(project({...active,elapsedMs:5000},started).elapsedMs,5000)
+ assert.equal(project({...active,elapsedMs:5000,binding:{...binding,runId:id(5)}},started),null)
+ assert.equal(project({...active,status:'paused',elapsedMs:5000},started).status,'paused')
+})
+
+test('cabinet first entry displays the pinned therapy template and does not request Clarity recovery',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const {antiStressProgressProjection}=await import('../lib/coaching/anti-stress-progress.mjs')
+ const {MY_GROUND_TEMPLATE_VERSION}=await import('../lib/coaching/anti-stress-course.mjs')
+ const preview=antiStressProgressProjection({selection:{runId:null,protocolId:null,sessionId,scenarioVersion:MY_GROUND_TEMPLATE_VERSION}})
+ assert.equal(preview.available,false)
+ assert.equal(preview.groups.length,6)
+ assert.ok(preview.groups[0].children.some(f=>f.fieldId==='name'))
+ const archive=readFileSync(new URL('../components/app/anti-stress-archive.jsx',import.meta.url),'utf8')
+ const voice=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
+ assert.match(archive,/<AntiStressLivePanel[^>]+run=\{null\}/)
+ assert.match(voice,/trainingUseConsent:!r\.therapyMode/)
+ assert.doesNotMatch(voice,/action:'clarity-recovery'/)
+})
+
+test('private Therapy enters without a Clarity proof and Clarity requires its exact protocol',async()=>{
+ const {courseRelayRecoveryFields}=await import('../lib/coaching/clarity-relay-recovery-client.mjs')
+ const args={selection:{accountId:id(1),runId:id(2),day:1,protocolId:id(3)},personaId:'mira',dialogueRelease:'fixed'}
+ let requests=0
+ const fetcher=async (path,init)=>{
+  requests++
+  assert.equal(path,'/api/app/my-coach/draft')
+  assert.equal(init.headers['X-HH-Account-ID'],id(1))
+  assert.equal(JSON.parse(init.body).runId,id(2))
+  return {ok:true,json:async()=>({recoveryProof:'s00-proof',protocolId:id(3)})}
+ }
+ assert.deepEqual(await courseRelayRecoveryFields({...args,therapyMode:true},fetcher),{})
+ assert.equal(requests,0)
+ assert.deepEqual(await courseRelayRecoveryFields({...args,therapyMode:false},fetcher),{recoveryProof:'s00-proof',dialogueRelease:'fixed'})
+ await assert.rejects(courseRelayRecoveryFields({...args,selection:{...args.selection,protocolId:id(9)}},fetcher),/UNAVAILABLE/)
+})
+
+test('missing or rejected S00 closes the private entry before method, entitlement or provider work',async()=>{
+ const socket=new Socket(),calls=[]
+ const options={owner,readRun:async()=>{calls.push('read');return fixture().run},uuid:()=>id(99),
+  resolveEntitlement:async()=>{calls.push('entitlement');return null},
+  prepareBody:async()=>{calls.push('prepare');return {}},open:async()=>{calls.push('provider');return {}},
+  schedule:()=>1,cancel:()=>{}}
+ assert.throws(()=>attachAntiStressRelayEntry(socket,options),/INVALID/)
+ const controller=attachAntiStressRelayEntry(socket,{...options,authorizeRecovery:async()=>{calls.push('s00');throw Error('COACH_RECOVERY_REQUIRED')}})
+ socket.input(wire());await controller.settled()
+ assert.deepEqual(calls,['s00'])
+ assert.equal(socket.readyState,3)
+ assert.equal(socket.messages[0].type,'hh_anti_stress_unavailable')
 })

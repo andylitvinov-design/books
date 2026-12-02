@@ -8,7 +8,7 @@ const workflow = (name) => readFileSync(new URL('../.github/workflows/' + name, 
 test('shared coaching audio suite retains therapy source, archive and database coverage', () => {
   const source=workflow('hh-coach-audio-contract.yml');
   const trigger=parsePrTrigger(source,'hh-coach-audio-contract.yml');
-  for(const path of ['lib/coaching/anti-stress-runs.mjs','lib/app/anti-stress-runs.js','app/api/app/anti-stress/session/route.js','components/app/anti-stress-archive.jsx','tests/anti-stress-export.test.mjs','tests/anti-stress-rls-isolated.sql','docs/coaching/anti-stress-runs.proposal.sql','lib/coaching/coach-audio-profiles.mjs'])
+  for(const path of ['lib/coaching/anti-stress-runs.mjs','lib/app/anti-stress-runs.js','app/api/app/anti-stress/session/route.js','components/app/anti-stress-archive.jsx','tests/anti-stress-export.test.mjs','tests/anti-stress-rls-isolated.sql','supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql','supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql','lib/coaching/coach-audio-profiles.mjs','lib/coaching/logical-course-clock-engine.mjs'])
     assert.equal(matchesTrigger(trigger,[path]),true,path);
   for(const suite of ['anti-stress-export.test.mjs','anti-stress-relay-entry.test.mjs','anti-stress-private-memory.test.mjs','anti-stress-therapy-course.test.mjs','anti-stress-runs.test.mjs','anti-stress-archive.test.mjs','anti-stress-gemini-mint.test.mjs','anti-stress-trusted-live-connection.test.mjs','clarity-course-clock.test.mjs','my-page-courses.test.mjs','coach-audio-profiles.test.mjs','my-coach-gemini-live-session-playback.test.mjs','anti-stress-rls-isolated.sql'])
     assert.ok(source.includes(suite),suite);

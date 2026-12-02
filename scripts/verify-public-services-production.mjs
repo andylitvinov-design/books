@@ -43,6 +43,179 @@ if (shard === "all" && process.env.HH_PUBLIC_SERVICES_PARALLEL === "1") {
 const localesFor = (locales, offset = 0) => shard === "all"
   ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
 const includesShard = id => shard === "all" || shard === id;
+
+// Passive evidence for the existing native Shamanica journey. This observer
+// never patches History/Navigation APIs or delays any successful interaction.
+const shamanicHistoryTraceKey = "__hhPublicShamanicaHistoryTraceV1";
+function installShamanicHistoryTrace({ expectedOrigin, key }) {
+  try {
+    if (window.top !== window || window.location.origin !== expectedOrigin) return;
+    const cap = 96;
+    const events = [];
+    let storageBlocked = false;
+    const eventTypes = new Set(["init", "DOMContentLoaded", "load", "pageshow", "pagehide", "popstate", "hashchange", "navigate", "currententrychange"]);
+    const navigationTypes = new Set(["push", "replace", "traverse", "reload"]);
+    const readyStates = new Set(["loading", "interactive", "complete"]);
+    const publicPath = /^\/(?:en|ru|es)\/(?:shamanica(?:\/(?:results|remedies|guidance|rituals|mysteries))?|holistic-support|services(?:\/[a-z0-9-]+)?)$/;
+    const publicHash = /^#(?:taoist-advice|homeopath-advice|live-reading|shamanic-artifacts|shamanic-artifact-list|dao-guidance|spiritual-tao|talismans)$/;
+    const token = value => typeof value === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(value) ? value : null;
+    const address = value => {
+      try {
+        const url = new URL(value, expectedOrigin);
+        if (url.origin !== expectedOrigin || !publicPath.test(url.pathname)) return null;
+        return { path: url.pathname, hash: publicHash.test(url.hash) ? url.hash : "" };
+      } catch { return null; }
+    };
+    const cleanAddress = value => value && typeof value.path === "string" &&
+      value.path.length <= 160 && publicPath.test(value.path)
+      ? { path: value.path, hash: typeof value.hash === "string" && publicHash.test(value.hash) ? value.hash : "" } : null;
+    const cleanStack = value => {
+      if (!Array.isArray(value)) return [];
+      const frames = [];
+      for (const frame of value.slice(0, 6)) {
+        if (!frame || typeof frame.asset !== "string" ||
+            !/^\/_next\/static\/[a-zA-Z0-9_./-]+\.js$/.test(frame.asset) ||
+            frame.asset.length > 180 || frame.asset.includes("/../") || frame.asset.includes("/./") ||
+            !Number.isSafeInteger(frame.line) || frame.line < 1 ||
+            !Number.isSafeInteger(frame.column) || frame.column < 1) continue;
+        frames.push({
+          name: typeof frame.name === "string" && /^[a-zA-Z_$][a-zA-Z0-9_.$<>]{0,79}$/.test(frame.name) ? frame.name : "anonymous",
+          asset: frame.asset, line: Math.min(frame.line, 10000000), column: Math.min(frame.column, 10000000),
+        });
+      }
+      return JSON.stringify(frames).length <= 1500 ? frames : [];
+    };
+    const initiatorStack = () => {
+      try {
+        const frames = [];
+        for (const line of String(new Error("HH_SHAMANICA_HISTORY_REPLACE").stack || "").slice(0, 4096).split("\n").slice(1, 13)) {
+          const match = line.match(/^\s*at (?:(.*?) \()?((?:https?):\/\/[^\s()]+):(\d+):(\d+)\)?$/);
+          if (!match) continue;
+          const url = new URL(match[2]);
+          if (url.origin !== expectedOrigin || url.search || url.hash) continue;
+          frames.push({ name: match[1] || "anonymous", asset: url.pathname, line: Number(match[3]), column: Number(match[4]) });
+        }
+        return cleanStack(frames);
+      } catch { return []; }
+    };
+    const clean = event => {
+      if (!event || !eventTypes.has(event.type) || !token(event.document)) return null;
+      const entry = {
+        type: event.type, document: token(event.document),
+        atMs: Number.isFinite(event.atMs) && event.atMs >= 0 ? Math.min(Math.round(event.atMs), 86400000) : 0,
+        address: cleanAddress(event.address),
+        key: token(event.key),
+        readyState: readyStates.has(event.readyState) ? event.readyState : null,
+        routerPatched: event.routerPatched === true,
+        stateNA: event.stateNA === true,
+        owned: typeof event.owned === "boolean" ? event.owned : null,
+      };
+      for (const field of ["persisted", "cancelable", "defaultPrevented", "sourceElement", "sameDocument", "hashChange", "eventStateNA"]) {
+        if (typeof event[field] === "boolean") entry[field] = event[field];
+      }
+      if (navigationTypes.has(event.navigationType)) entry.navigationType = event.navigationType;
+      for (const field of ["destination", "from", "oldAddress", "newAddress"]) {
+        if (Object.hasOwn(event, field)) entry[field] = cleanAddress(event[field]);
+      }
+      if (Object.hasOwn(event, "destinationKey")) entry.destinationKey = token(event.destinationKey);
+      if (Object.hasOwn(event, "fromKey")) entry.fromKey = token(event.fromKey);
+      if (event.type === "navigate" && event.navigationType === "replace" && event.sourceElement === false) entry.initiatorStack = cleanStack(event.initiatorStack);
+      return entry;
+    };
+    const restoreEvents = () => {
+      try {
+        const previous = sessionStorage.getItem(key);
+        if (previous && previous.length <= 65536) {
+          const parsed = JSON.parse(previous);
+          if (Array.isArray(parsed)) {
+            const restored = parsed.slice(-cap).map(clean).filter(Boolean);
+            events.splice(0, events.length, ...restored);
+          }
+        }
+      } catch { storageBlocked = true; }
+    };
+    restoreEvents();
+    const documentToken = "d" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+    const read = () => ({
+      version: 1, storageBlocked,
+      events: events.slice(-cap).map(clean).filter(Boolean),
+    });
+    // Only this diagnostic namespace is added; browser/application APIs remain intact.
+    window[key] = { read };
+    const record = (type, extra = {}) => {
+      try {
+        let owned = null;
+        try {
+          const value = window.__hhOwnsHistoryEntry?.();
+          if (typeof value === "boolean") owned = value;
+        } catch {}
+        const event = clean({
+          type, document: documentToken, atMs: performance.now(),
+          address: address(window.location.href),
+          key: window.navigation?.currentEntry?.key ?? null,
+          readyState: document.readyState,
+          routerPatched: Function.prototype.toString.call(history.pushState).includes("__NA"),
+          stateNA: history.state?.__NA === true,
+          owned, ...extra,
+        });
+        if (!event) return;
+        events.push(event);
+        if (events.length > cap) events.splice(0, events.length - cap);
+        try { sessionStorage.setItem(key, JSON.stringify(events)); }
+        catch { storageBlocked = true; }
+      } catch {}
+    };
+    document.addEventListener("DOMContentLoaded", () => record("DOMContentLoaded"), { once: true });
+    window.addEventListener("load", () => record("load"), { once: true });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) restoreEvents();
+      record("pageshow", { persisted: event.persisted });
+    }, true);
+    window.addEventListener("pagehide", event => record("pagehide", { persisted: event.persisted }), true);
+    window.addEventListener("popstate", event => record("popstate", { eventStateNA: event.state?.__NA === true }), true);
+    window.addEventListener("hashchange", event => record("hashchange", {
+      oldAddress: address(event.oldURL), newAddress: address(event.newURL),
+    }), true);
+    window.navigation?.addEventListener("navigate", event => record("navigate", {
+      navigationType: event.navigationType,
+      destination: address(event.destination?.url),
+      destinationKey: event.destination?.key,
+      sameDocument: event.destination?.sameDocument,
+      hashChange: event.hashChange,
+      cancelable: event.cancelable,
+      defaultPrevented: event.defaultPrevented,
+      sourceElement: Boolean(event.sourceElement),
+      initiatorStack: event.navigationType === "replace" && !event.sourceElement ? initiatorStack() : [],
+    }));
+    window.navigation?.addEventListener("currententrychange", event => record("currententrychange", {
+      navigationType: event.navigationType,
+      from: address(event.from?.url), fromKey: event.from?.key,
+    }));
+    record("init");
+  } catch {}
+}
+
+async function captureShamanicHistoryFailure(page, locale) {
+  let timer;
+  try {
+    const trace = await Promise.race([
+      page.evaluate(key => window[key]?.read?.() ?? null, shamanicHistoryTraceKey).catch(() => null),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000); }),
+    ]);
+    const report = {
+      schema: "HH_PUBLIC_SHAMANICA_HISTORY_FAILURE_V1",
+      locale: ["en", "ru", "es"].includes(locale) ? locale : "unknown",
+      trace,
+    };
+    console.error("HH_SHAMANICA_HISTORY_FAILURE " + JSON.stringify(report));
+    await writeFile(output + "/shamanica-history-failure-" + report.locale + ".json", JSON.stringify(report, null, 2));
+  } catch {
+    // Diagnostic availability never changes the original failing assertion.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const output = "artifacts/public-services-production" + (shard === "all" ? "" : "/shard-" + shard);
 await mkdir(output, { recursive: true });
 
@@ -249,6 +422,31 @@ try {
         const result = advice.locator('[data-ideas-result="dao"]');
         await expect(question).toBeVisible();
         await expect(result).toHaveCount(0);
+        const nav = page.locator("[data-shamanic-main-navigation]");
+        await expect(nav.locator("a")).toHaveCount(8);
+        for (const width of [320, 354, 390, 430]) {
+          await page.setViewportSize({width, height:844});
+          await assertViewport(page, path + "/landing-" + width);
+          const layout = await nav.evaluate(node => {
+            const panel = document.querySelector("[data-taoist-advice]");
+            const links = [...node.querySelectorAll("a")];
+            return { navBottom:node.getBoundingClientRect().bottom, panelTop:panel.getBoundingClientRect().top,
+              rows:[...node.querySelectorAll("nav")].map(row=>row.querySelectorAll("a").length),
+              clipped:links.some(link=>link.scrollWidth>link.clientWidth+1 || link.querySelector("strong").scrollWidth>link.querySelector("strong").clientWidth+1) };
+          });
+          assert.deepEqual(layout.rows,[4,4]);
+          assert.ok(layout.navBottom<=layout.panelTop+1,"Taoist tabs must be above the reading panel");
+          assert.equal(layout.clipped,false,"Taoist navigation text must not clip at "+width);
+          if (width===390) await page.screenshot({path:output+"/shamanica-guidance-landing-"+locale+"-390.png"});
+        }
+        await page.setViewportSize({width:390,height:844});
+        const more = advice.locator('button[aria-controls="tao-more-questions"]');
+        await more.click();
+        await expect(advice.locator("#tao-more-questions button")).toHaveCount(3);
+        await advice.locator("#tao-more-questions button").first().click();
+        await expect(question).toHaveValue(/\S/);
+        await more.click();
+        await expect(advice.locator("#tao-more-questions")).toBeHidden();
         await question.fill(questions[locale]);
         await advice.locator('form button[type="submit"]').click();
         await expect(result).toBeVisible();
@@ -483,7 +681,24 @@ try {
       await assertScenicGutter(page, programs, width, locale + "/support-goal");
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(3);
       await programs.locator('[data-goal-profile-tab="business"]').click();
-      await expect(programs.locator("[data-profile-business]")).toBeVisible();
+      const extra=programs.locator("[data-extra-help]");
+      await expect(extra).toBeVisible();
+      await expect(programs.locator("[data-profile-business]")).toHaveCount(0);
+      await expect(extra.locator("[data-extra-help-submenu] a")).toHaveCount(4);
+      await expect(extra.locator("[data-extra-help-card]")).toHaveCount(4);
+      await expect(extra.locator("[data-extra-help-detail]")).toHaveCount(4);
+      for(const id of ["energy","artifacts","homeopathy","constellations"]){
+        const tab=extra.locator('[data-extra-help-tab="'+id+'"]');
+        const detail=extra.locator('[data-extra-help-detail="'+id+'"]');
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-current","location");
+        await expect(detail).toBeVisible();
+        await expect(detail.locator("[data-extra-help-cta]")).toHaveCount(1);
+        if(width===390)await page.screenshot({path:output+"/support-extra-"+id+"-"+locale+"-390.png",fullPage:false});
+        await detail.locator('a[href="#extra-help-overview"]').click();
+      }
+      await assertScenicGutter(page, programs, width, locale + "/support-extra-help");
+      if(width===390)await page.screenshot({path:output+"/support-extra-overview-"+locale+"-390.png",fullPage:false});
       await page.locator('[data-unified-dock-item="business"]').click();
       await page.waitForURL(url => url.pathname === "/" + locale + "/business");
       const business = page.locator("[data-business-landing]");
@@ -504,11 +719,58 @@ try {
         if (width === 390) await checkInlineHelp(page, "[data-services-ihelp-trigger]", { responsiveLauncher: true });
       }
       await expect(business.locator("[data-business-report-pdf]")).toBeVisible();
-      const businessStage = business.locator('[data-business-session="0"] button').first();
-      await businessStage.click();
-      await expect(business.locator('[data-business-session-screen="1"]')).toBeVisible();
+      const businessReviews = business.locator("[data-business-testimonials]");
+      await expect(businessReviews.locator("[data-business-testimonial]")).toHaveCount(6);
+      assert.equal(new Set(await businessReviews.locator("[data-business-testimonial]").evaluateAll(nodes => nodes.map(node => node.dataset.businessTestimonial))).size, 6);
+      assert.ok(await businessReviews.locator("[data-business-testimonial]").evaluateAll((nodes, language) => nodes.every(node => node.dataset.audioLanguage === language), locale === "ru" ? "ru" : "en"), "Business testimonials must preserve original audio");
+      await expect(businessReviews.locator("iframe")).toHaveCount(0);
+      assert.ok(await businessReviews.evaluate(node => Boolean(document.querySelector("[data-profile-business]").compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)), "Testimonials belong below the complete Business program");
+      if (locale === "es") await expect(businessReviews).toContainText("Audio original en inglés");
+      await page.evaluate(async () => { await document.fonts.ready; window.scrollTo({top:0,behavior:"instant"}); });
+      const layout = await business.evaluate(root => {
+        const book = root.querySelector("[data-business-book-consultation]");
+        const pdf = root.querySelector("[data-business-report-pdf]");
+        const dock = document.querySelector("[data-hh-unified-dock]");
+        const cards = [...root.querySelectorAll("[data-business-topic]")].map(node => node.getBoundingClientRect());
+        const a = book.getBoundingClientRect(), b = pdf.getBoundingClientRect();
+        return { aTop:a.top,bTop:b.top,aRight:a.right,bLeft:b.left,bRight:b.right,bookFits:book.scrollWidth<=book.clientWidth+2,pdfFits:pdf.scrollWidth<=pdf.clientWidth+2,nowrap:[getComputedStyle(book).whiteSpace,getComputedStyle(pdf).whiteSpace],count:cards.length,grid:cards.length===4&&Math.abs(cards[0].top-cards[1].top)<=2&&Math.abs(cards[2].top-cards[3].top)<=2&&cards[1].left>cards[0].left,lastBottom:Math.max(...cards.map(card=>card.bottom)),dockTop:dock?.getBoundingClientRect().top,viewport:innerWidth };
+      });
+      assert.ok(Math.abs(layout.aTop-layout.bTop)<=2 && layout.aRight<=layout.bLeft && layout.bRight<=layout.viewport && layout.bookFits && layout.pdfFits && layout.nowrap.every(value=>value==="nowrap"), "Business booking and PDF must fit on the same line "+JSON.stringify(layout));
+      if (width<=430) {
+        assert.ok(layout.count===4 && layout.grid, "All four Business topics must form two rows "+JSON.stringify(layout));
+        if (width>=390) assert.ok(layout.lastBottom<=layout.dockTop, "Four Business topics must fit above the dock on a standard phone "+JSON.stringify(layout));
+        if (width===390) await page.screenshot({path:output+"/business-consulting-"+locale+"-390.png",fullPage:false});
+      }
+      await expect(business.locator('[data-business-session]')).toHaveCount(8);
+      const journey = business.locator('[data-business-detail-journey]');
+      await expect(journey.locator('[data-business-day-detail]')).toHaveCount(8);
+      for(let n=1;n<=8;n++){
+        const card=business.locator('[data-business-session="'+(n-1)+'"]');
+        const toggle=card.locator('button[aria-expanded]').first();
+        const essence=card.locator('[data-business-session-essence="'+n+'"]');
+        const detail=journey.locator('[data-business-day-detail="'+n+'"]');
+        await expect(toggle).toHaveAttribute('aria-expanded','false');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded','true');
+        await expect(essence).toBeVisible();
+        assert.ok((await essence.innerText()).trim().length>45);
+        await expect(card.locator('img')).toHaveCount(0);
+        await expect(card.locator('[data-business-session-more="'+n+'"]')).toHaveAttribute('href','#business-day-detail-'+n);
+        await expect(detail.locator('[data-business-day-block]')).toHaveCount(4);
+        await expect(detail).toBeVisible();
+        assert.equal(await detail.locator('h3').innerText(),await toggle.locator('strong').innerText());
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded','false');
+        await expect(essence).toHaveCount(0);
+      }
+      assert.ok(await journey.evaluate(node=>Boolean(document.querySelector('[data-business-session="7"]').compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)));
+      await business.locator('[data-business-session="0"] button').first().click();
+      await business.locator('[data-business-session-more="1"]').click();
+      await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
+      if(width===390)for(let n=1;n<=8;n++)await journey.locator('[data-business-day-detail="'+n+'"]').screenshot({path:output+'/business-session-'+locale+'-'+n+'-390.png'});
       await business.locator('[data-business-tab="extra-support"]').click();
       await expect(business.locator("[data-business-cabinet-shelves]")).toBeVisible();
+      await expect(business.locator("[data-business-testimonials]")).toHaveCount(0);
       await expect(business.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current", "page");
       if (width <= 430) {
         await expect(businessBrand).toBeVisible();
@@ -2033,12 +2295,16 @@ try {
   }
   for(const locale of localesFor(["ru","en","es"], 1)){
     const page=await createPage(390);
+    await page.addInitScript(installShamanicHistoryTrace, { expectedOrigin: origin, key: shamanicHistoryTraceKey }).catch(() => {});
     try{
       await page.goto(origin+"/"+locale+"/shamanica",{waitUntil:"domcontentloaded"});
       await assertDarkScenicCanvas(page, locale + "/shamanic");
       await assertScenicGutter(page, page.locator('main[data-shamanica-mobile] section[aria-labelledby="shamanica-hero-title"]'), 390, locale + "/shamanic");
       await checkInlineHelp(page,"[data-shamanica-ihelp-trigger]");
       await checkPersonalShamanicPages(page, locale);
+    }catch(error){
+      try { await captureShamanicHistoryFailure(page, locale); } catch {}
+      throw error;
     }finally{await page.close();}
   }
   // Reuse this existing browser run for the three My Reiki program variants.

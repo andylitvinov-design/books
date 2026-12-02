@@ -180,3 +180,16 @@ test("Shamanic Main puts the sun first and shares exactly the seven My Reiki des
  assert.ok(css.includes('SHAMANIC_MAIN_EIGHT_TABS_20261201'));
  assert.ok(nav.includes('reikiStyles.tabs'));
 });
+
+
+test("Personal Shamanic native fragment links activate only after hydration",()=>{
+ const client=read("components/shamanica-mobile.tsx");
+ assert.ok(client.includes("const fragmentServerSnapshot = () => false;"));
+ assert.ok(client.includes("const fragmentClientSnapshot = () => true;"));
+ assert.ok(client.includes("useSyncExternalStore(subscribeFragmentHydration, fragmentClientSnapshot, fragmentServerSnapshot)"));
+ assert.ok(client.includes('<a href="#shamanic-artifact-list" inert={!fragmentNavigationReady} data-shamanic-explore-artifacts>'));
+ assert.ok(client.includes('<a key={slide.id} href={"#" + slide.id} inert={!fragmentNavigationReady} className={styles.serviceCard} data-shamanica-service={slide.shelf}>'));
+ assert.equal((client.match(/inert=\{!fragmentNavigationReady\}/g)||[]).length,2);
+ assert.ok(client.includes('<a href="#business-artifact-list" data-shamanic-explore-artifacts>'));
+ assert.doesNotMatch(client,/history\.(?:pushState|replaceState)\s*\(/);
+});

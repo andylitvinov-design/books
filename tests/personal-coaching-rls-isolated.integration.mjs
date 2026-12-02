@@ -43,7 +43,7 @@ if(!isolated){
         create schema auth; create schema app; create schema app_private;
         create function auth.uid() returns uuid language sql stable as
           $$ select nullif(current_setting('request.jwt.claims',true)::jsonb->>'sub','')::uuid $$;
-        create table app.accounts(id uuid primary key,status text not null,onboarding_state text not null,display_name text);
+        create table app.accounts(id uuid primary key,status text not null,onboarding_state text not null,display_name text,timezone text not null default 'UTC');
         create function app_private.account_active() returns boolean language sql stable as
           $$ select exists(select 1 from app.accounts where id=auth.uid() and status='active' and onboarding_state='active') $$;
         grant usage on schema auth,app,app_private to hh_app_backend;
@@ -59,6 +59,28 @@ if(!isolated){
       await db.query('insert into app.accounts(id,status,onboarding_state) values ($1,$3,$3),($2,$3,$3)',[A,B,'active'])
       const migration=await readFile(new URL('../supabase/migrations/20261023183700_hh_personal_coaching_sessions.sql',import.meta.url),'utf8')
       await db.query(migration)
+
+      // Apply the additive protection separately from the immutable historical
+      // CREATE. Its only catalog effect is FORCE; policies, grants and rows
+      // must remain exact on both the first apply and a nonempty replay.
+      const personalSnapshot=async()=>({
+        relation:(await db.query(`select relowner::regrole::text as owner,relacl::text as acl,
+          relrowsecurity,relforcerowsecurity from pg_class
+          where oid='app_private.personal_coaching_sessions'::regclass`)).rows[0],
+        policies:(await db.query(`select policyname,permissive,roles,cmd,qual,with_check
+          from pg_policies where schemaname='app_private' and tablename='personal_coaching_sessions'
+          order by policyname`)).rows,
+        rows:(await db.query('select * from app_private.personal_coaching_sessions order by account_id')).rows,
+      })
+      const beforeForce=await personalSnapshot()
+      assert.equal(beforeForce.relation.relrowsecurity,true)
+      assert.equal(beforeForce.relation.relforcerowsecurity,false)
+      assert.equal(beforeForce.policies.length,4)
+      const forceMigration=await readFile(new URL('../supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql',import.meta.url),'utf8')
+      await db.query(forceMigration)
+      assert.deepEqual(await personalSnapshot(),{
+        ...beforeForce,relation:{...beforeForce.relation,relforcerowsecurity:true},
+      },'FORCE changes no owner, ACL, policies or rows')
       const as=async(actor,fn)=>{
         await db.query('begin')
         try {
@@ -80,6 +102,10 @@ if(!isolated){
       assert.equal((await as(B,c=>c.query('select account_id from app_private.personal_coaching_sessions'))).rows[0].account_id,B)
       assert.equal((await as(A,c=>c.query('update app_private.personal_coaching_sessions set payload_ciphertext=$2 where account_id=$1',[A,'c'.repeat(80)]))).rowCount,1)
       assert.equal((await as(A,c=>c.query('delete from app_private.personal_coaching_sessions where account_id=$1',[A]))).rowCount,1)
+      const beforeForceReplay=await personalSnapshot()
+      assert.equal(beforeForceReplay.rows.length,1)
+      await db.query(forceMigration)
+      assert.deepEqual(await personalSnapshot(),beforeForceReplay,'FORCE replay preserves nonempty stored rows and policy metadata')
       await db.query("update app.accounts set status='inactive' where id=$1",[B])
       assert.equal((await as(B,c=>c.query('select account_id from app_private.personal_coaching_sessions'))).rowCount,0)
       assert.equal((await as(B,c=>c.query('delete from app_private.personal_coaching_sessions where account_id=$1',[B]))).rowCount,0)
@@ -260,7 +286,7 @@ if(!isolated){
         await claim(actorA,nextDate,p3)
         // Real owner-lock + durable reservation race; no token mint, time
         // credit or enrollment. Synthetic candidates deliberately precede consent.
-        const {reserveClarityCredentialInTransaction,retireClarityCredentialInTransaction}=await import('../lib/app/clarity-course-runs.js')
+        const {reserveClarityCredentialInTransaction,retireClarityCredentialInTransaction,reserveOrdinaryGeminiWindowInTransaction}=await import('../lib/app/clarity-course-runs.js')
         const {createClarityRun}=await import('../lib/coaching/clarity-course-runs.mjs')
         const candidate=(n)=>createClarityRun({id:'60000000-0000-4000-8000-00000000000'+n,ordinal:1,access:'free',createdAt:0,protocolIds:[p1,p2,p3]})
         const reserve=(actor,run)=>transaction(config,actor,c=>reserveClarityCredentialInTransaction(c,actor,run,{day:1,protocolId:p1}))
@@ -294,6 +320,79 @@ if(!isolated){
         assert.equal(await retire(actorA,{...binding,protocolId:p2}),false)
         assert.equal(await retire(actorA,binding),true)
         assert.equal(await retire(actorA,binding),true)
+        await db.query(await readFile(new URL('../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql',import.meta.url),'utf8'))
+        // Unverified/private credentials retain their own windows and owner
+        // exclusion. A stale option cannot turn them into Gemini Live Free.
+        const E='10000000-0000-4000-8000-000000000005'
+        const F='10000000-0000-4000-8000-000000000006'
+        await db.query('insert into app.accounts(id,status,onboarding_state,timezone) values ($1,$3,$3,$4),($2,$3,$3,$4)',[E,F,'active','UTC'])
+        await db.query(`insert into app_private.coaching_free_allowance_leases
+          (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
+          values ($1,$2,$2,(now() at time zone 'UTC')::date,now()-interval '2701 seconds',now()-interval '1 second',2700,2700)`,[F,p3])
+        const allowanceRows=owner=>as(owner,c=>c.query('select * from app_private.coaching_free_allowance_leases order by operation_id')).then(result=>result.rows)
+        const withoutFreeLedger=(actor,work)=>transaction(config,actor,c=>work({
+          query(sql,values){
+            assert.doesNotMatch(String(sql?.text??sql),/coaching_free_allowance/i,
+              'private credential storage cannot read or mutate the Free Live ledger')
+            return c.query(sql,values)
+          },
+        }))
+        for(const owner of [E,F]){
+          const actor={id:owner,claims:{sub:owner}}
+          const beforeAllowance=await allowanceRows(owner)
+          assert.equal(beforeAllowance.length,owner===E?0:1)
+          if(owner===F)assert.equal(beforeAllowance[0].verified_seconds,2700)
+          const beforeBalance=(await as(owner,c=>c.query('select remaining_seconds,busy from app_private.read_coaching_free_allowance()'))).rows[0]
+          assert.deepEqual(beforeBalance,{remaining_seconds:owner===E?2700:0,busy:false})
+          const privateRace=await Promise.allSettled([7,8].map(n=>withoutFreeLedger(actor,c=>
+            reserveClarityCredentialInTransaction(c,actor,candidate(n),{day:1,protocolId:p1,sharedAllowance:true}))))
+          assert.equal(privateRace.filter(result=>result.status==='fulfilled').length,1)
+          assert.equal(privateRace.find(result=>result.status==='rejected').reason.code,'CLARITY_CREDENTIAL_BUSY')
+          const privateLease=privateRace.find(result=>result.status==='fulfilled').value
+          assert.equal(Date.parse(privateLease.expiresAt)-privateLease.now,1200000)
+          assert.equal(Date.parse(privateLease.newSessionExpireTime)-privateLease.now,45000)
+          assert.equal(privateLease.dailyAllowanceDeadlineAtMs,null)
+          assert.equal(Object.hasOwn(privateLease,'allowanceExpiresAtMs'),false)
+          const storedPrivate=(await as(owner,c=>c.query('select lease_id,possible_expires_at_ms,provider_closed_at_ms from '+leases))).rows[0]
+          assert.equal(storedPrivate.lease_id,privateLease.leaseId)
+          assert.equal(Number(storedPrivate.possible_expires_at_ms),Date.parse(privateLease.expiresAt))
+          assert.equal(storedPrivate.provider_closed_at_ms,null)
+          await assert.rejects(()=>withoutFreeLedger(actor,c=>reserveOrdinaryGeminiWindowInTransaction(c,actor)),
+            {code:'CLARITY_CREDENTIAL_BUSY'})
+
+          // An arbitrary protocol UUID supplies no provider proof: reject it
+          // before even taking an owner lock, for empty and exhausted balances.
+          let unverifiedQueries=0
+          await assert.rejects(()=>reserveOrdinaryGeminiWindowInTransaction({
+            query(){unverifiedQueries++;assert.fail('unverified Free admission reached SQL')},
+          },actor,{allowanceProtocolId:p2}),{code:'MY_COACH_GEMINI_LIVE_ELIGIBLE_ENTRY_REQUIRED',status:503})
+          assert.equal(unverifiedQueries,0)
+          assert.equal((await as(owner,c=>c.query('select * from app_private.coaching_direct_live_windows'))).rowCount,0)
+
+          const privateBinding={leaseId:privateLease.leaseId,courseRunId:privateLease.run.id,day:1,protocolId:p1,sharedAllowance:true}
+          const retirePrivate=()=>withoutFreeLedger(actor,c=>retireClarityCredentialInTransaction(c,actor,config,privateBinding))
+          assert.equal(await retirePrivate(),true)
+          const retiredPrivate=(await as(owner,c=>c.query('select * from '+leases))).rows
+          assert.notEqual(retiredPrivate[0].provider_closed_at_ms,null)
+          const closedAt=Number(retiredPrivate[0].provider_closed_at_ms)
+          assert.ok(Number.isSafeInteger(closedAt)&&closedAt>=privateLease.now&&closedAt<=Date.parse(privateLease.expiresAt))
+          assert.equal(await retirePrivate(),true)
+          assert.deepEqual((await as(owner,c=>c.query('select * from '+leases))).rows,retiredPrivate,'normal-close replay never changes the credential again')
+
+          // The existing unmetered direct-window tracker remains independent:
+          // no provider is called, no Free deadline is borrowed, and Clarity
+          // cannot overlap its full original 21-minute possible credential.
+          const directAt=await withoutFreeLedger(actor,c=>reserveOrdinaryGeminiWindowInTransaction(c,actor))
+          assert.ok(Number.isSafeInteger(directAt))
+          const directWindow=(await as(owner,c=>c.query('select possible_expires_at_ms from app_private.coaching_direct_live_windows'))).rows[0]
+          assert.equal(Number(directWindow.possible_expires_at_ms),directAt+21*60*1000)
+          await assert.rejects(()=>withoutFreeLedger(actor,c=>
+            reserveClarityCredentialInTransaction(c,actor,candidate(8),{day:1,protocolId:p1,sharedAllowance:true})),
+            {code:'CLARITY_CREDENTIAL_BUSY'})
+          assert.deepEqual(await allowanceRows(owner),beforeAllowance,'reserve, denied admission, close/replay and direct tracking preserve every Free ledger byte')
+          assert.deepEqual((await as(owner,c=>c.query('select remaining_seconds,busy from app_private.read_coaching_free_allowance()'))).rows[0],beforeBalance,'private credential fences never change Free remaining minutes or busy state')
+        }
+        assert.equal((await as(A,c=>c.query('select operation_id from app_private.coaching_free_allowance_leases'))).rowCount,0)
         const earlyReplacement=await reserve(actorA,candidate(3))
         assert.notEqual(earlyReplacement.leaseId,lease.leaseId)
         assert.equal(await retire(actorA,binding),false)
@@ -317,7 +416,6 @@ if(!isolated){
           assert.deepEqual(privileges,{anon_read:false,authenticated_read:false,authenticated_write:false})
         }
         // Cross-transport exclusion uses the same account lock in both directions.
-        const {reserveOrdinaryGeminiWindowInTransaction}=await import('../lib/app/clarity-course-runs.js')
         const directTable='app_private.coaching_direct_live_windows'
         const D='10000000-0000-4000-8000-000000000004'
         const actorD={id:D,claims:{sub:D}}

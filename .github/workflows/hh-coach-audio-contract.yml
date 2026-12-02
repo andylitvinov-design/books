@@ -15,7 +15,9 @@ on:
       - 'lib/coaching/anti-stress-*.mjs'
       - 'lib/coaching/coach-program-mode.mjs'
       - 'lib/coaching/logical-course-clock-engine.mjs'
+      - 'lib/coaching/coach-relay-provider-close.mjs'
       - 'lib/coaching/clarity-course-clock.mjs'
+      - 'lib/coaching/logical-course-clock-engine.mjs'
       - 'lib/coaching/coach-session-stage-view.mjs'
       - 'lib/app/anti-stress-runs.js'
       - 'lib/app/anti-stress-live-relay.js'
@@ -29,8 +31,11 @@ on:
       - 'components/anti-stress-result*'
       - 'tests/anti-stress-*.test.mjs'
       - 'tests/anti-stress-export-postgres.integration.mjs'
+      - 'tests/clarity-published-protocol.test.mjs'
+      - 'tests/course-batch-review.test.mjs'
       - 'tests/anti-stress-rls-isolated.sql'
-      - 'docs/coaching/anti-stress-runs.proposal.sql'
+      - 'supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql'
+      - 'supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql'
       - 'tests/ci-workflow-globs.test.mjs'
       - '.github/workflows/hh-coach-audio-contract.yml'
 permissions:
@@ -54,12 +59,13 @@ jobs:
       - name: Verify therapy domain, clock, consent and private archive contracts
         run: |
           node --check lib/app/anti-stress-runs.js
+          node --check lib/app/anti-stress-session-recovery.js
           node --check lib/app/anti-stress-private-memory.js
           node --check lib/app/anti-stress-live-upgrade.js
           node --check app/api/app/anti-stress/live-relay/route.js
           node --check app/api/app/anti-stress/session/route.js
-          node --test tests/anti-stress-export.test.mjs tests/anti-stress-relay-entry.test.mjs tests/anti-stress-private-memory.test.mjs tests/anti-stress-therapy-course.test.mjs tests/anti-stress-runs.test.mjs tests/anti-stress-archive.test.mjs tests/anti-stress-gemini-mint.test.mjs tests/anti-stress-trusted-live-connection.test.mjs tests/clarity-course-clock.test.mjs tests/my-page-courses.test.mjs
-      - name: Rehearse exact proposed therapy SQL on disposable PostgreSQL
+          node --test tests/anti-stress-export.test.mjs tests/anti-stress-recovery.test.mjs tests/anti-stress-relay-entry.test.mjs tests/anti-stress-private-memory.test.mjs tests/anti-stress-therapy-course.test.mjs tests/anti-stress-runs.test.mjs tests/anti-stress-archive.test.mjs tests/anti-stress-gemini-mint.test.mjs tests/anti-stress-trusted-live-connection.test.mjs tests/clarity-course-clock.test.mjs tests/clarity-published-protocol.test.mjs tests/course-batch-review.test.mjs tests/my-page-courses.test.mjs
+      - name: Rehearse therapy production migrations on disposable PostgreSQL
         shell: bash
         run: |
           set -euo pipefail

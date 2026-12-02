@@ -77,7 +77,18 @@ test('personal meditation is based on explicitly confirmed tried resource only',
   assert.deepEqual(m.sourceFieldIds,['resource_selected'])
   assert.deepEqual(m.gateEvidenceIds,['verified-practice_consent','verified-practice_status','verified-resource_kind','verified-resource_response','verified-meditation_consent'])
  }
+ const version='hh-anti-stress-v2-s1-ground-2.0'
+ const pinned=base.map(item=>({...item,scenarioVersion:version}))
+ for(const language of ['en','ru','es']){
+  const guide=antiStressResult(id,pinned,language,{version}).meditation
+  assert.equal(guide.body.match(/30/g)?.length,4)
+  assert.match(guide.body,/quiet shore/)
+  assert.deepEqual(guide.gateEvidenceIds,antiStressResult(id,base,language).meditation.gateEvidenceIds)
+  const withoutReuse=pinned.filter(r=>r.fieldId!=='meditation_consent')
+  assert.equal(antiStressResult(id,withoutReuse,language,{version}).meditation.body,null)
+ }
  assert.equal(antiStressResult(id,base.filter(x=>x.fieldId!=='meditation_consent')).meditation.body,null)
+ assert.equal(antiStressResult(id,base.map(r=>r.fieldId==='resource_selected'?{...r,origin:'owner_batch_review',value:'new shore'}:r)).meditation.body,null)
  for(const [field,value] of [['resource_response','uncomfortable'],['practice_status','stopped'],['practice_consent','declined'],['meditation_consent','declined']]){
   assert.equal(antiStressResult(id,base.map(r=>r.fieldId===field?{...r,value}:r)).meditation.body,null)
  }
@@ -132,4 +143,73 @@ test('therapy contact is confirmed by exact bound server start, not elapsed minu
   const forged={...data,protocol:{...data.protocol,binding:{...binding,time:null}}};assert.equal(antiStressProgressProjection({selection,locale,data:forged,elapsedMs:900000}).groups[0].tone,'gray');
   assert.equal(antiStressProgressProjection({selection,locale,elapsedMs:900000}).groups[0].tone,'gray');
  }
+})
+
+test('My Ground v2.0 resolves its six localized stages and authored topics by pinned version',()=>{
+ const version='hh-anti-stress-v2-s1-ground-2.0'
+ const topics=[
+  ['name','context','initial_state'],
+  ['stress_source','triggers','body_signals','emotions','life_impact','stress_before'],
+  ['need','desired_state','personal_meaning','therapy_focus'],
+  ['resource_place','sensory_details','resource_symbol','body_anchor','resource_phrase','boundaries'],
+  ['practice_selected','practice_consent','practice_experience','practice_response'],
+  ['stress_after','insight','meditation','home_practice','next_focus']
+ ]
+ for(const locale of ['en','ru','es']){
+  const scenario=antiStressScenario(id,locale,{version})
+  assert.equal(scenario.version,version)
+  assert.equal(scenario.minuteDots,15)
+  assert.deepEqual(scenario.stages.map(s=>[s.from,s.to]),[[0,120],[120,300],[300,420],[420,660],[660,780],[780,900]])
+  assert.deepEqual(scenario.stages.map(s=>[...scenario.fields,...scenario.artifacts].filter(f=>f.stage===s.id&&f.topicId).sort((a,b)=>a.order-b.order).map(f=>f.topicId)),topics)
+  assert.equal(scenario.artifacts[0].id,'meditation')
+  assert.equal(scenario.artifacts[0].confirmationFieldId,'meditation_consent')
+  assert.ok(scenario.fields.every(f=>f.label&&f.question&&scenario.stages.some(s=>s.id===f.stage)))
+  assert.equal(new Set(scenario.fields.map(f=>f.id)).size,scenario.fields.length)
+ }
+ assert.equal(antiStressScenario(id).version,'hh-anti-stress-v2-s1')
+ assert.equal(antiStressScenario(id,'en',{version:'unknown'}),null)
+ assert.equal(antiStressScenario(ANTI_STRESS_SESSION_IDS[1],'en',{version}),null)
+})
+
+test('pinned My Ground rows preserve stable IDs and accept only same-version evidence',()=>{
+ const version='hh-anti-stress-v2-s1-ground-2.0'
+ const ledger=[row('stress_before',7),row('support_need','enough quiet to rest',{scenarioVersion:version})]
+ const rows=antiStressProtocolRows(id,ledger,'en',{version})
+ assert.equal(rows.find(r=>r.fieldId==='stress_before').status,'not_explored')
+ assert.equal(rows.find(r=>r.fieldId==='support_need').value,'enough quiet to rest')
+ assert.equal(rows.find(r=>r.fieldId==='ground_anchor').stage,'resources')
+ assert.equal(rows.some(r=>r.fieldId==='meditation'),false)
+ assert.match(antiStressLiveInstruction(id,'en',{version}),/My Resources 7–11/)
+ const context={scenarioVersion:version,safetyState:'clear',sessionConsent:'accepted',connected:true,elapsedSeconds:360}
+ assert.equal(antiStressDirective(id,context).stage,'need')
+ assert.equal(antiStressDirective(id,{...context,elapsedSeconds:660,practiceConsent:'declined'}).action,'respect-skip')
+})
+
+test('a published Therapy template controls the question shown, spoken and matched to a reviewed turn',async()=>{
+ const {MY_GROUND_TEMPLATE_VERSION}=await import('../lib/coaching/anti-stress-course.mjs')
+ const {antiStressExactObservedReview,antiStressReviewEcho}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ const locale='ru',version=MY_GROUND_TEMPLATE_VERSION
+ const source=antiStressScenario(id,locale,{version})
+ const localized=value=>({en:value,ru:value,es:value})
+ const template={sessionId:id,templateVersion:'pilot-editor-2',schemaVersion:version,releaseId:'',
+  programType:'therapy',durationSeconds:900,minuteDots:15,title:localized(source.title),skill:localized(source.skill),
+  practice:localized(source.practice),stages:source.stages.map(stage=>({...stage,label:localized(stage.label)})),
+  fields:source.fields.map(field=>({...field,stageId:field.stage,label:localized(field.label),question:localized(field.question)}))}
+ const edited='Каким именем вы предпочитаете представляться?'
+ template.fields[0].question.ru=edited
+ const scenario=antiStressScenario(id,locale,{version,template})
+ assert.equal(scenario.templateVersion,'pilot-editor-2')
+ assert.equal(scenario.fields[0].question,edited)
+ assert.ok(antiStressLiveInstruction(id,locale,{version,template}).includes(edited))
+ assert.equal(antiStressProtocolRows(id,[],locale,{version,template})[0].question,edited)
+ const projection=antiStressProgressProjection({selection:{sessionId:id,runId:null,protocolId:null,template},locale})
+ assert.equal(projection.groups[0].children[0].question,edited)
+ assert.equal(antiStressProgressProjection({selection:{sessionId:id,runId:null,protocolId:null,expectedTemplateVersion:'other',template},locale}),null)
+ assert.equal(antiStressScenario(ANTI_STRESS_SESSION_IDS[1],locale,{version,template}),null)
+ const answer='Имя для обращения — Робин'
+ const turns=[['coach',edited],['client',answer],['coach',antiStressReviewEcho(answer,locale)],['client','Да']].map(([role,text],i)=>({
+  role,text,kind:'turn',proof:'server_observed_final_turn',turnId:'turn-'+i,atMs:i,courseRunId:'run',protocolId:'protocol',
+  segmentId:'segment',connectionId:'connection',coachId:'mira',sessionId:id,scenarioVersion:version}))
+ assert.equal(antiStressExactObservedReview({sessionId:id,locale,scenarioVersion:version,template,turns}).fieldId,'name')
+ assert.equal(antiStressExactObservedReview({sessionId:id,locale,scenarioVersion:version,turns}),null)
 })
