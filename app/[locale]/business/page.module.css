@@ -26,3 +26,7 @@
 .reviewCard :global(.site-video-player){border-radius:15px;overflow:hidden}
 .reviewCard :global(.site-video-poster-title){display:none}
 @media(min-width:761px){.reviews{padding:20px}.reviewGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.extraCatalogue{margin:8px 0 4px;border:1px solid #dfbd82;border-radius:16px;background:#fff9eb;padding:10px;color:#103e30;min-width:0}
+.extraCatalogue>summary{cursor:pointer;min-height:44px;padding:8px 5px;font:700 16px/1.3 Georgia,serif}
+.extraCatalogue>summary:focus-visible{outline:3px solid #138663;outline-offset:2px}
