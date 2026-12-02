@@ -115,3 +115,33 @@ test('sanitize read errors and discard a result if authorization is aborted mid-
   await assert.rejects(authorizedAcquaintanceFreeProject(cancelled), /ACQUAINTANCE_FREE_PROJECT_UNVERIFIED/)
   assert.equal(requests.length, 1)
 })
+
+
+test('owner-native direct entry uses only the old Free API key and never impersonates Cloud billing proof',async()=>{
+ const {authorizeNativeOwnerDirectFreeProject,consumeNativeOwnerDirectAdmission,isVerifiedAcquaintanceFreeProject,consumeVerifiedAcquaintanceFreeProject}=await import('../lib/coaching/gemini-unbilled-project.mjs')
+ const owner='fixture-owner',directEnv={HH_GEMINI_FREE_API_KEY:fixtureKey,HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true',HH_MY_COACH_CLARITY_PUBLIC_LIVE_ENABLED:'true',HH_MY_COACH_ACQUAINTANCE_NATIVE_LIVE_ENABLED:'true'}
+ for(const program of ['anti-stress','clarity','acquaintance']){
+  const input={env:directEnv,country:'CA',program,owner}
+  const receipt=authorizeNativeOwnerDirectFreeProject(input)
+  assert.deepEqual(receipt,{apiKey:fixtureKey,model:GEMINI_FREE_LIVE_MODEL})
+  assert.ok(Object.isFrozen(receipt))
+  assert.equal(isVerifiedAcquaintanceFreeProject(receipt),false)
+  assert.equal(consumeVerifiedAcquaintanceFreeProject(receipt),false)
+  assert.equal(consumeNativeOwnerDirectAdmission({...receipt},{owner,program}),false)
+  assert.equal(consumeNativeOwnerDirectAdmission(receipt,{owner:'another-owner',program}),false)
+  assert.equal(consumeNativeOwnerDirectAdmission(receipt,{owner,program:'other'}),false)
+  assert.ok(consumeNativeOwnerDirectAdmission(receipt,{owner,program}))
+  assert.equal(consumeNativeOwnerDirectAdmission(receipt,{owner,program}),false)
+  for(const patch of [{country:'FR'},{country:''},{owner:''},{program:'other'},{signal:AbortSignal.abort()},{env:{...directEnv,HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'false'}},{env:{...directEnv,HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'false'}},{env:{...directEnv,HH_GEMINI_PAID_API_KEY:fixtureKey}},{env:{...directEnv,HH_GEMINI_API_KEY:fixtureKey}}])
+   assert.throws(()=>authorizeNativeOwnerDirectFreeProject({...input,...patch}),/ANTI_STRESS_NATIVE_UNAVAILABLE/)
+ }
+ const original=Date.now
+ try{
+  let now=original();Date.now=()=>now
+  const input={env:directEnv,country:'CA',program:'clarity',owner}
+  const stale=authorizeNativeOwnerDirectFreeProject(input);now+=30001
+  assert.equal(consumeNativeOwnerDirectAdmission(stale,{owner,program:'clarity'}),false)
+ }finally{Date.now=original}
+ const {options}=setup(),strict=await authorizedAcquaintanceFreeProject(options)
+ assert.equal(consumeNativeOwnerDirectAdmission(strict,{owner,program:'clarity'}),false)
+})

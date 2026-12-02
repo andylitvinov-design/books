@@ -34,7 +34,7 @@ export default function AntiStressMiniPreview({locale,previewRef,nativeVoiceEntr
       <span className={styles.miniCopy}>
         <strong>{scenario.title}</strong>
         <span>{scenario.durationSeconds / 60} {t.minutes} · {t.free}</span>
-        <span>{nativeVoiceEntry?({ru:'Gemini Live — проверка при запуске',en:'Gemini Live — verified on start',es:'Gemini Live — comprobación al iniciar'})[locale]||t.availability:t.availability}</span>
+        {!nativeVoiceEntry&&<span>{t.availability}</span>}
       </span>
       <ChevronDown size={20} aria-hidden="true"/>
     </summary>
