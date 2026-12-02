@@ -123,13 +123,20 @@ test('CI-only App R1 policy and new routing tests skip obsolete unrelated app an
   ]) assert.deepEqual(decideHeavyImpact('app-r1', source), strict);
 });
 
-test('App Browser keeps one core Chromium PR job and makes full old matrix manual', () => {
+test('App Browser runs source contracts and final receipt in one PR runner; full browser matrix remains non-PR', () => {
   const yaml = read('hh-app-browser.yml');
   assert.match(yaml, /workflow_dispatch:/);
   assert.match(yaml, /matrix: \$\{\{ fromJSON\(github\.event_name == 'workflow_dispatch'/);
   assert.match(yaml, /"browser":"chromium","suite":"core"/);
   assert.match(yaml, /"browser":"webkit","suite":"extended"/);
-  assert.match(yaml, /browser-journey-complete/);
+  assert.match(yaml, /  browser:\n[\s\S]*?    if: github\.event_name != 'pull_request'/);
+  const [matrix, receipt] = yaml.split('  browser-journey-complete:\n');
+  assert.ok(receipt);
+  assert.ok(!matrix.includes('Fast App R1 browser-source contracts on PR'));
+  assert.match(receipt, /runs-on: ubuntu-slim/);
+  for (const command of ['node --check scripts/verify-document-hydration.mjs', 'node --check scripts/verify-app-r1.mjs', 'node --check scripts/verify-my-memory-browser.mjs', 'node --check scripts/verify-compassion-assessments.mjs', 'node --check scripts/verify-relationships-assessments.mjs', 'node --test tests/ci-heavy-impact.test.mjs']) assert.ok(receipt.includes(command), command);
+  assert.ok(receipt.includes('run: test "$MATRIX_RESULT" = skipped'));
+  assert.ok(receipt.includes('run: test "$MATRIX_RESULT" = success'));
   assert.match(yaml, /verify-app-r1/);
   assert.match(yaml, /Initialize empty synthetic database/);
   assert.match(yaml, /- run: npm ci --no-audit --no-fund\n\s+if: github.event_name != 'pull_request'/,
