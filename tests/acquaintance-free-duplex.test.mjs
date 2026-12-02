@@ -335,14 +335,14 @@ test('expired Google admission at the actual socket boundary proves zero and nev
 test('public practice sends fixed catalogue text and meters only audible output',async()=>{
  const policy={setup:{...setup.setup,tools:[]}}
  const active=[]
- const {session,frames,emit}=harness({policy,metering:{onActive:a=>active.push(a)},normalClose:'automatic'})
+ const {session,frames,emit}=harness({policy,metering:{onActive:a=>active.push(a),onClosed:receipt=>Boolean(receipt)},normalClose:'automatic'})
  const live=await session
  try{
   for(const invalid of [{courseSessionId:'clarity_day_1',commandId:'private words'},
     {courseSessionId:'clarity_day_1',commandId:'explain',profile:{}},{courseSessionId:'unknown',commandId:'explain'}])
    await assert.rejects(live.speak({publicCommand:invalid}),/GEMINI_LIVE_PUBLIC_COMMAND_INVALID/)
   assert.equal(frames.length,1)
-  await assert.rejects(live.speak({publicCommand:{courseSessionId:'clarity_day_1',commandId:'explain'},pcm}),/GEMINI_LIVE_PUBLIC_COMMAND_INVALID/)
+  await assert.rejects(live.speak({publicCommand:{courseSessionId:'anti_stress_mini',commandId:'explain'},pcm}),/GEMINI_LIVE_PUBLIC_COMMAND_INVALID/)
   const reply=live.speak({publicCommand:{courseSessionId:'anti_stress_mini',commandId:'explain'}})
   assert.equal(active.length,0)
   assert.match(frames.at(-1).realtimeInput.text,/general exercise/)

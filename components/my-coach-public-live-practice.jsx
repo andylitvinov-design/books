@@ -1,51 +1,83 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {PUBLIC_LIVE_PRACTICES,PUBLIC_LIVE_COMMANDS} from '@/lib/coaching/coach-public-live-catalog.mjs'
+import {localRelaxationMicAvailable,startLocalRelaxationMic} from '@/lib/coaching/anti-stress-local-mic.mjs'
 import {GeminiLivePcmPlayer} from '@/lib/coaching/gemini-live-transport.mjs'
 import {supportsPrivateGeminiLiveModel} from '@/lib/coaching/gemini-live-provider.mjs'
 import styles from './my-coach-greeting-gate.module.css'
+
 const copy={
- en:{title:'Free voice practice · no personal data',notice:'Choose a public instruction. Google receives only the selected general topic and instruction, not your microphone, profile or history. Replies are generated live. This is not a personal course session or therapy.',course:'Practice',stop:'Stop',busy:'Coach is responding…',error:'Free voice unavailable',ready:'Choose another instruction'},
- ru:{title:'Бесплатная голосовая практика · без личных данных',notice:'Выберите готовую общую реплику. Google получает только тему и общую инструкцию, не ваш микрофон, профиль или историю. Ответ генерируется вживую. Это не личная сессия курса и не терапия.',course:'Практика',stop:'Остановить',busy:'Коуч отвечает…',error:'Бесплатный голос недоступен',ready:'Выберите следующую реплику'}
+ en:{title:'Anti-Stress · private microphone practice',notice:'Speak a general request about the exercise. Your device recognizes it locally and sends only a general instruction code to our server. Gemini Live generates the spoken answer. This is a limited, nonclinical practice, not an unrestricted personal conversation. No microphone recording, transcript, profile or history reaches Google.',course:'Practice',start:'Start voice practice',stop:'End practice',listening:'Listening locally…',busy:'Coach is responding…',error:'Free voice unavailable',unmatched:'Ask about the exercise in general terms, or say stop.',unsupported:'On-device speech recognition is not available. This microphone mode does not use cloud recognition.',checking:'Checking local microphone support…',ended:'Practice ended'},
+ ru:{title:'Антистресс · приватный микрофон',notice:'Скажите общий вопрос об упражнении. Устройство распознаёт его локально и отправляет нашему серверу только код общей инструкции. Gemini Live генерирует голосовой ответ. Это ограниченная неклиническая практика, не свободная личная беседа. Запись микрофона, транскрипция, профиль и история не передаются Google.',course:'Практика',start:'Начать голосовую практику',stop:'Завершить',listening:'Слушаю локально…',busy:'Коуч отвечает…',error:'Бесплатный голос недоступен',unmatched:'Задайте общий вопрос об упражнении или скажите «стоп».',unsupported:'Локальное распознавание речи недоступно. Этот режим не использует облачное распознавание.',checking:'Проверяем локальный микрофон…',ended:'Практика завершена'}
 }
+const providerPath='/api/app/my-coach/acquaintance/free-pilot'
+
 export default function MyCoachPublicLivePractice({accountId,personaId,locale}){
- const [available,setAvailable]=useState(false),[selected,setSelected]=useState('clarity_day_1')
+ const [available,setAvailable]=useState(false),[localMic,setLocalMic]=useState('checking')
+ const [selected,setSelected]=useState('anti_stress_mini')
  const [status,setStatus]=useState('idle'),[caption,setCaption]=useState('')
  const attemptRef=useRef(null)
  const labels=copy[locale]
+ const release=attempt=>{
+  if(!attempt)return
+  clearTimeout(attempt.deadline);clearTimeout(attempt.rearm)
+  attempt.controller.abort()
+  attempt.stopMic?.();attempt.player?.stop()
+  void attempt.context?.close().catch(()=>{})
+ }
  useEffect(()=>{
-   setAvailable(false);setStatus('idle');setCaption('')
+   setAvailable(false);setLocalMic('checking');setStatus('idle');setCaption('')
    if(!accountId||!labels)return
    const controller=new AbortController()
-   fetch('/api/app/my-coach/acquaintance/free-pilot',{credentials:'same-origin',cache:'no-store',
+   fetch(providerPath,{credentials:'same-origin',cache:'no-store',
      headers:{'X-HH-Account-ID':accountId},signal:controller.signal}).then(r=>r.ok?r.json():null)
      .then(value=>{if(!controller.signal.aborted)setAvailable(value?.available===true&&supportsPrivateGeminiLiveModel(value.model))})
      .catch(()=>{})
-   return ()=>{controller.abort();const a=attemptRef.current;attemptRef.current=null;a?.controller.abort();a?.player?.stop()}
+   void localRelaxationMicAvailable(locale,window).then(ok=>{if(!controller.signal.aborted)setLocalMic(ok?'ready':'unsupported')})
+   return ()=>{controller.abort();const a=attemptRef.current;attemptRef.current=null;release(a)}
  },[accountId,personaId,locale,labels])
- async function start(commandId){
-   if(!available||!accountId||attemptRef.current)return
-   const controller=new AbortController(),attempt={controller,player:null}
-   attemptRef.current=attempt
-   const current=()=>attemptRef.current===attempt&&!controller.signal.aborted
-   let context,reader,drain,timer,received=0,receipt=false,turn=false,stage=false,started=false
+ function current(attempt){return attemptRef.current===attempt&&!attempt.controller.signal.aborted}
+ function end(attempt,next='ended'){
+  if(attemptRef.current!==attempt)return
+  attemptRef.current=null;release(attempt);setStatus(next)
+ }
+ function arm(attempt,unmatched=false){
+  if(!current(attempt))return
+  setStatus(unmatched?'unmatched':'listening')
+  try{
+   attempt.stopMic=startLocalRelaxationMic(locale,{
+    environment:window,onError:()=>end(attempt,'error'),
+    onIntent:id=>{
+     attempt.stopMic=null
+     if(!current(attempt))return
+     if(id==='stop'){end(attempt);return}
+     if(!PUBLIC_LIVE_COMMANDS.some(x=>x.id===id)){
+       // Silence/unmatched speech never produces a network request.
+       attempt.rearm=setTimeout(()=>arm(attempt,true),500);return
+     }
+     void reply(attempt,id)
+    }
+   })
+  }catch{end(attempt,'error')}
+ }
+ async function reply(attempt,commandId){
+   if(!current(attempt))return
+   const {controller,context,courseSessionId}=attempt
+   let reader,drain,timer,received=0,receipt=false,turn=false,stage=false,started=false
    try{
      setStatus('busy');setCaption('')
-     const Audio=window.AudioContext||window.webkitAudioContext
-     if(!Audio)throw Error('AUDIO_UNAVAILABLE')
-     context=new Audio();await context.resume()
-     if(!current())return
-     const player=new GeminiLivePcmPlayer(context,{onEnd:()=>{if(!player.playing)drain?.()},onError:()=>controller.abort()})
+     const player=new GeminiLivePcmPlayer(context,{onEnd:()=>{if(!player.playing)drain?.()},onError:()=>end(attempt,'error')})
      attempt.player=player
-     const response=await fetch('/api/app/my-coach/acquaintance/free-pilot',{method:'POST',credentials:'same-origin',cache:'no-store',
+     // The microphone adapter exposes only a static editorial ID.
+     const response=await fetch(providerPath,{method:'POST',credentials:'same-origin',cache:'no-store',
        signal:controller.signal,headers:{'Content-Type':'application/json','X-HH-Account-ID':accountId},
-       body:JSON.stringify({locale,personaId,courseSessionId:selected,commandId,syntheticAudioConsent:true})})
+       body:JSON.stringify({locale,personaId,courseSessionId,commandId,syntheticAudioConsent:true})})
      if(!response.ok||!response.body)throw Error('UNAVAILABLE')
      reader=response.body.getReader()
      const decoder=new TextDecoder();let pending=''
      for(;;){
        const packet=await reader.read()
-       if(!current())return
+       if(!current(attempt))return
        if(packet.done)break
        pending+=decoder.decode(packet.value,{stream:true})
        if(pending.length>2000000)throw Error('INVALID_STREAM')
@@ -66,31 +98,41 @@ export default function MyCoachPublicLivePractice({accountId,personaId,locale}){
            turn=true;setCaption(e.outputTranscript);continue
          }
          const r=e.receipt
-         if(e.type==='complete'&&turn&&r?.scope==='public_practice'&&r.closed===true&&r.courseSessionId===selected&&r.commandId===commandId&&
+         if(e.type==='complete'&&turn&&r?.scope==='public_practice'&&r.closed===true&&r.courseSessionId===courseSessionId&&r.commandId===commandId&&
            supportsPrivateGeminiLiveModel(r.model)&&r.outputBytes===received){receipt=true;continue}
          throw Error('INVALID_STREAM')
        }
      }
      if(!receipt||pending.trim())throw Error('INCOMPLETE')
      if(player.playing)await new Promise((resolve,reject)=>{drain=resolve;timer=setTimeout(()=>reject(Error('AUDIO_TIMEOUT')),61000);controller.signal.addEventListener('abort',resolve,{once:true})})
-     if(current())setStatus('ready')
-   }catch{if(current())setStatus('error')}
-   finally{
-     clearTimeout(timer);controller.abort();await reader?.cancel().catch(()=>{})
-     attempt.player?.stop();await context?.close().catch(()=>{})
-     if(attemptRef.current===attempt){attemptRef.current=null;setStatus(s=>s==='busy'?'error':s)}
-   }
+     if(current(attempt)){player.stop();attempt.player=null;arm(attempt)}
+   }catch{if(current(attempt))end(attempt,'error')}
+   finally{clearTimeout(timer);await reader?.cancel().catch(()=>{})}
  }
- function stop(){const a=attemptRef.current;attemptRef.current=null;a?.controller.abort();a?.player?.stop();setStatus('idle')}
+ async function begin(){
+  if(!available||localMic!=='ready'||!accountId||attemptRef.current)return
+  const attempt={controller:new AbortController(),courseSessionId:selected,context:null,stopMic:null,player:null}
+  attemptRef.current=attempt;setCaption('')
+  try{
+   const Audio=window.AudioContext||window.webkitAudioContext
+   if(!Audio)throw Error('AUDIO_UNAVAILABLE')
+   // Unlock the same audio context directly from the explicit Start gesture.
+   attempt.context=new Audio()
+   await attempt.context.resume()
+   if(!current(attempt))return
+   attempt.deadline=setTimeout(()=>end(attempt),180000)
+   arm(attempt)
+  }catch{end(attempt,'error')}
+ }
  if(!available||!labels)return null
+ const running=['listening','busy','unmatched'].includes(status)
  return <section data-coach-public-live-practice className={styles.publicLivePractice}>
    <h2>{labels.title}</h2><p>{labels.notice}</p>
-   <label>{labels.course}<select value={selected} disabled={status==='busy'} onChange={e=>{setSelected(e.target.value);setCaption('');setStatus('idle')}}>
+   <label>{labels.course}<select value={selected} disabled={running} onChange={e=>{setSelected(e.target.value);setCaption('');setStatus('idle')}}>
      {PUBLIC_LIVE_PRACTICES.map(item=><option key={item.id} value={item.id}>{item.title[locale]}</option>)}
    </select></label>
-   <div className={styles.publicLiveCommands}>{PUBLIC_LIVE_COMMANDS.map(command=><button type="button" key={command.id}
-     disabled={status==='busy'} onClick={()=>void start(command.id)}>{command.label[locale]}</button>)}</div>
-   {status==='busy'&&<button type="button" onClick={stop}>{labels.stop}</button>}
+   <button type="button" disabled={!running&&localMic!=='ready'} onClick={()=>running?end(attemptRef.current):void begin()}>{running?labels.stop:labels.start}</button>
+   {localMic!=='ready'&&<p role="status">{labels[localMic]}</p>}
    {status!=='idle'&&<p role="status">{labels[status]}</p>}
    {caption&&<p aria-live="polite">{caption}</p>}
  </section>
