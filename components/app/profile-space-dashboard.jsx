@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
+import { ExtraHelpPanel } from './extra-help-panel'
 import { BUSINESS_SYLLABUS, businessReportPdf, businessSessionScreenshot } from '@/lib/app/business-daybook.mjs'
 import { BUSINESS_CONSULTING_SESSIONS, BUSINESS_CONSULTING_LABELS } from '@/lib/app/business-consulting-overview.mjs'
 import {
@@ -307,7 +308,8 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         <Icon size={23} aria-hidden="true"/><strong>{title}</strong>
       </button>)}
     </nav>}
-    {section === 'business' && <section className={styles.businessProgram} aria-label={b.title} data-profile-business>
+    {section === 'business' && supportLanding && <ExtraHelpPanel locale={selected} />}
+    {section === 'business' && !supportLanding && <section className={styles.businessProgram} aria-label={b.title} data-profile-business>
       <header className={styles.businessHero}>
         <p className={styles.businessEyebrow}><BriefcaseBusiness size={19} aria-hidden="true"/>{b.label}</p>
         <h1>{businessStandalone ? {en:'Business Consulting',ru:'Бизнес-консалтинг',es:'Consultoría empresarial'}[selected] : b.title}</h1>
@@ -454,7 +456,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     <Link className={styles.profileInsight} href={'/' + selected + '/practice'} prefetch={false} data-profile-space-work><UserRound size={23} aria-hidden="true" />{t.work}<ArrowRight size={19} aria-hidden="true" /></Link>
       </details>}
     </section>}
-    {section === 'business' && <Link href={root+'/daybook/business'} className={styles.profileInsight} prefetch={false} data-business-daybook-link>
+    {section === 'business' && !supportLanding && <Link href={root+'/daybook/business'} className={styles.profileInsight} prefetch={false} data-business-daybook-link>
       <BriefcaseBusiness size={23} aria-hidden="true"/>{{en:'Open Business Daybook',ru:'Открыть бизнес-дайбук',es:'Abrir diario empresarial'}[selected]}<ArrowRight size={19} aria-hidden="true"/>
     </Link>}
     {!embeddedSection && !homeDiscovery && <Link href={'/' + selected + '/holistic-support/mandala'} prefetch={false} className={styles.myVideoCard} data-profile-my-video>
