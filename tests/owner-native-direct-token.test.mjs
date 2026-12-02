@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
+import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
 import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 const project={apiKey:'AIza'+ 'f'.repeat(36),model:'gemini-3.1-flash-live-preview'}
@@ -55,15 +55,15 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
 })
 test('provider refusal is classified; ambiguous errors never authorize a refund or retry',async()=>{
  const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'}
- for(const [status,code] of [[400,'NATIVE_TOKEN_SETUP'],[403,'NATIVE_TOKEN_AUTH'],[404,'NATIVE_TOKEN_MODEL'],[429,'NATIVE_TOKEN_QUOTA'],[503,'NATIVE_TOKEN_UNAVAILABLE']]){
+ for(const [status,code] of [[400,'NATIVE_TOKEN_SETUP'],[403,'NATIVE_TOKEN_AUTH'],[404,'NATIVE_TOKEN_MODEL'],[429,'NATIVE_TOKEN_QUOTA'],[503,'NATIVE_TOKEN_PROVIDER_OUTAGE'],[502,'NATIVE_TOKEN_PROVIDER_OUTAGE']]){
   let calls=0
-  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>{calls++;return {status,ok:false}}}),error=>error.message===code&&Boolean(error.definitive)===(status<500))
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>{calls++;return {status,ok:false}}}),error=>error.message===code&&Boolean(error.definitive)===(status<500)&&error.providerStatus===status)
   assert.equal(calls,1)
  }
  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>{throw Error('network')}}),error=>error.message==='NATIVE_TOKEN_NETWORK'&&!error.definitive)
  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>({ok:true,json:async()=>({name:project.apiKey})})}),/NATIVE_TOKEN_INVALID/)
  let calls=0
- await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+181000,{fetcher:async()=>{calls++}}),/NATIVE_TOKEN_UNAVAILABLE/)
+ await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+181000,{fetcher:async()=>{calls++}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
  assert.equal(calls,0)
 })
 test('invalid topic-program pairing fails before any provider call; longer lesson does not expand Mini',async()=>{
@@ -71,10 +71,10 @@ test('invalid topic-program pairing fails before any provider call; longer lesso
  const now=Date.now(),fetcher=async()=>{calls++;throw Error('unexpected')}
  for(const [program,courseSessionId] of [['anti-stress','clarity_day_1'],['anti-stress',undefined],['clarity','anti_stress_ground'],['acquaintance','anti_stress_mini'],['unknown','anti_stress_ground']]){
   assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId))
-  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},program,now+150000,{now,fetcher}),/NATIVE_TOKEN_UNAVAILABLE/)
+  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},program,now+150000,{now,fetcher}),/NATIVE_TOKEN_SELECTION/)
  }
  for(const courseSessionId of ['anti_stress_ground','anti_stress_calm','anti_stress_resource']){
-  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},'anti-stress',now+901000,{now,fetcher}),/NATIVE_TOKEN_UNAVAILABLE/)
+  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},'anti-stress',now+901000,{now,fetcher}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
  }
  assert.equal(calls,0)
 })
@@ -102,4 +102,114 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
  assert.match(source,/reserveTrustedFreeCoachingTime\(db,operationId,protocolId,maxSeconds/)
  assert.match(panel,/if\(!current\(\)\|\|!r.ready/)
  assert.doesNotMatch(panel,/localStorage|sessionStorage|live-checkpoint|hh_anti_stress_native_ready|new WebSocket\(url\)/)
+})
+
+test('hosted allowance migration preserves owner identity without exposing auth schema',()=>{
+ const old=readFileSync(new URL('../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql',import.meta.url),'utf8')
+ const repaired=readFileSync(new URL('../supabase/migrations/20261202221931_hh_coaching_allowance_hosted_jwt_identity.sql',import.meta.url),'utf8')
+ const original=[...old.matchAll(/create function app_private\.(\w+)\([\s\S]*?\$\$;/g)].map(m=>m[0]).filter(s=>s.includes('auth.uid()'))
+ assert.equal(original.length,5)
+ const identity="(coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub'))::uuid)"
+ assert.equal(repaired.split('create or replace function').length-1,5)
+ for(const body of original)assert.ok(repaired.includes(body.replace('create function','create or replace function').replaceAll('auth.uid()',identity)))
+ assert.doesNotMatch(repaired.replace(/^\s*--.*$/gm,''),/auth\.uid\(\)|security\s+definer|grant\s|revoke\s|alter\s+table/i)
+})
+test('single native call view reuses the established transcript and live dock controls',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ for(const marker of ['data-coach-call-dock','data-coach-dock-video','data-coach-dock-speaker','data-coach-native-hangup','dialogue.transcriptCoach','dialogue.transcriptUser','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
+ assert.match(gate,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
+ assert.match(gate,/\{!selectedNative&&<>/)
+ assert.doesNotMatch(gate,/!selectedNative&&accountSaving&&accountId&&\['clarity','anti-stress'\]/)
+})
+
+test('local refusal is specific and never calls Google',async()=>{
+ const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'},now=Date.now()
+ let calls=0
+ const fetcher=async()=>{calls++;throw Error('unexpected provider')}
+ const aborted=new AbortController();aborted.abort()
+ for(const [p,s,deadline,signal,code] of [
+  [{...project,model:'invalid'},selection,now+170000,undefined,'NATIVE_TOKEN_CONFIG'],
+  [project,selection,NaN,undefined,'NATIVE_TOKEN_WINDOW'],
+  [project,selection,now+1000,undefined,'NATIVE_TOKEN_WINDOW_EXPIRED'],
+  [project,selection,now+180001,undefined,'NATIVE_TOKEN_WINDOW_OVER_MAX'],
+  [project,selection,now+170000,aborted.signal,'NATIVE_TOKEN_ABORTED_BEFORE_MINT'],
+  [project,{...selection,locale:'invalid'},now+170000,undefined,'NATIVE_TOKEN_LOCAL_SETUP']
+ ])await assert.rejects(issueOwnerNativeDirectToken(p,s,'anti-stress',deadline,{now,signal,fetcher}),e=>e.message===code&&e.definitive===true&&e.providerStatus===null)
+ assert.equal(calls,0)
+})
+test('actual upstream 503 is distinguished without reading provider body',async()=>{
+ const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'},now=Date.now()
+ let reads=0
+ await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,
+  fetcher:async()=>({ok:false,status:503,json:async()=>{reads++;return {error:{message:'not for logs'}}}})}),
+  e=>e.message==='NATIVE_TOKEN_PROVIDER_OUTAGE'&&e.providerStatus===503&&!e.definitive)
+ assert.equal(reads,0)
+})
+
+test('owner Live mint accepts the same AQ authorization keys as the admission gate, for every session',async()=>{
+ const authProject={...project,apiKey:'AQ.'+'f'.repeat(50)}
+ for(const [program,courseSessionId,seconds] of samples){
+  const selection={personaId:'merlin',locale:'en',courseSessionId}
+  let called=0
+  const now=Date.now()
+  const token=await issueOwnerNativeDirectToken(authProject,selection,program,now+seconds*1000,{now,fetcher:async(url,options)=>{
+   called++
+   assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/auth_tokens')
+   assert.equal(options.headers['x-goog-api-key'],authProject.apiKey)
+   assert.ok(!options.body.includes(authProject.apiKey))
+   assert.equal(JSON.parse(options.body).uses,1)
+   return {ok:true,json:async()=>({name:credential})}
+  }})
+  assert.equal(called,1)
+  assert.equal(token.token,credential)
+  assert.equal(token.sessionSeconds,seconds)
+  assert.equal(token.courseSessionId,courseSessionId)
+  assert.ok(!JSON.stringify(token).includes(authProject.apiKey))
+ }
+})
+test('malformed keys never mint; neither permanent key format may escape as an ephemeral credential',async()=>{
+ const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'}
+ const now=Date.now()
+ let called=0
+ for(const apiKey of ['AQ.'+'f'.repeat(49),'AQ.'+'f'.repeat(51),'AIza-short','unknown']){
+  await assert.rejects(issueOwnerNativeDirectToken({...project,apiKey},selection,'anti-stress',now+170000,{now,fetcher:async()=>{called++;throw Error('unexpected')}}),
+   e=>e.message==='NATIVE_TOKEN_CONFIG'&&e.definitive===true&&e.providerStatus===null)
+ }
+ assert.equal(called,0)
+ for(const name of ['AQ.'+'g'.repeat(50),'AIza'+'g'.repeat(36)]){
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,fetcher:async()=>({ok:true,json:async()=>({name})})}),/NATIVE_TOKEN_INVALID/)
+ }
+})
+
+test('server deadline uses the smaller of durable expiry and actual granted duration despite clock skew',async()=>{
+ const now=Date.now()
+ for(const [program,courseSessionId,maxSeconds] of samples){
+  const selection={personaId:'merlin',locale:'en',courseSessionId}
+  for(const reservedSeconds of [maxSeconds,Math.min(60,maxSeconds)]){
+   for(const skew of [-5000,-100,0,100,5000]){
+    const grant={expiresAtMs:now+reservedSeconds*1000+skew,reservedSeconds}
+    const mintExpiry=ownerNativeMintDeadline(grant,maxSeconds,now)
+    assert.equal(mintExpiry,Math.min(grant.expiresAtMs,now+reservedSeconds*1000))
+    assert.ok(mintExpiry<=grant.expiresAtMs)
+    assert.ok(mintExpiry-now<=reservedSeconds*1000)
+    const token=await issueOwnerNativeDirectToken(project,selection,program,mintExpiry,{now,fetcher:async(url,options)=>{
+     assert.equal(Date.parse(JSON.parse(options.body).expireTime),mintExpiry)
+     return {ok:true,json:async()=>({name:credential})}
+    }})
+    assert.equal(token.expiresAtMs,mintExpiry)
+    assert.equal(grant.expiresAtMs,now+reservedSeconds*1000+skew)
+   }
+  }
+ }
+})
+test('invalid or already expired reservation never becomes a fresh token window',()=>{
+ const now=Date.now()
+ for(const grant of [{expiresAtMs:now+60000,reservedSeconds:0},{expiresAtMs:now+60000,reservedSeconds:181},{expiresAtMs:NaN,reservedSeconds:60},{expiresAtMs:now+1000,reservedSeconds:60},null]){
+  assert.throws(()=>ownerNativeMintDeadline(grant,180,now),/NATIVE_TOKEN_WINDOW/)
+ }
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
+ assert.ok(server.includes('now:mintNow,signal:AbortSignal.any'))
+ assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
