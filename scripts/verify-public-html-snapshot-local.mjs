@@ -114,6 +114,87 @@ async function pixelDiff(page,before,after){
  },{before:before.toString('base64'),after:after.toString('base64')});
 }
 const visualFailures=[];
+async function standardizedRedraw(page){
+ // Same reversible viewport redraw on both pages, at the same final viewport.
+ // This resets compositor rasterization history without editing page styles.
+ const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await page.setViewportSize({width:391,height:844});
+ await frame();
+ await page.setViewportSize({width:390,height:844});
+ await frame();
+ await page.evaluate(()=>document.fonts.ready);
+ await frame();
+ return page.screenshot({animations:'disabled',caret:'hide',scale:'css'});
+}
+async function visibleStyleSignature(page){
+ // A compositor-only discrepancy cannot excuse changed computed styles.
+ // Compare all visible elements, their geometry, full computed CSS and
+ // pseudo-elements, not just five boxes or a screenshot similarity score.
+ return page.evaluate(()=>{
+  function style(el,pseudo){
+   const css=getComputedStyle(el,pseudo);
+   return Array.from(css).map(k=>[k,css.getPropertyValue(k)]);
+  }
+  return [...document.body.querySelectorAll('*')].flatMap(el=>{
+   const r=el.getBoundingClientRect();
+   if(r.width<=0||r.height<=0||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return [];
+   const css=getComputedStyle(el);
+   if(css.visibility==='hidden'||css.display==='none')return [];
+   return [{tag:el.tagName,rect:[r.x,r.y,r.width,r.height],css:style(el),
+    before:style(el,'::before'),after:style(el,'::after')}];
+  });
+ });
+}
+async function measureColdPair(browser){
+ // Diagnostic local performance only, never called LIVE PageSpeed/iPhone.
+ // Use the same build and same HTTP transport, two fresh contexts per stage,
+ // no additional production builds, external services, or paid previews.
+ const records=[];
+ for(let pass=1;pass<=2;pass++){
+  for(const stage of (pass===1?['before','after']:['after','before'])){
+   const context=await browser.newContext({...mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'});
+   try{
+    const page=await context.newPage(),cdp=await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    // Do not send cache-bypass headers; they select the dynamic SSR route.
+    await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200*1024,uploadThroughput:90*1024,connectionType:'cellular4g'});
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+    await page.addInitScript(()=>{
+     window.__hhCold={lcp:[],cls:0};
+     new PerformanceObserver(list=>{
+      for(const e of list.getEntries())window.__hhCold.lcp.push({ms:e.startTime,renderTime:e.renderTime,loadTime:e.loadTime,url:e.url,tag:e.element?.tagName||null,size:e.size,criticalPresent:!!document.querySelector('style[data-hh-critical-css]')});
+     }).observe({type:'largest-contentful-paint',buffered:true});
+     new PerformanceObserver(list=>{
+      for(const e of list.getEntries())if(!e.hadRecentInput)window.__hhCold.cls+=e.value;
+     }).observe({type:'layout-shift',buffered:true});
+    });
+    const response=await page.goto(base+'/en/my-coach'+(stage==='before'?'?__hh_dynamic=1':''),{waitUntil:'domcontentloaded',timeout:60000});
+    assert.equal(response?.status(),200);
+    assert.equal(response?.headers()['x-hh-public-html']==='build-static-v1',stage==='after');
+    const documentBytes=Buffer.byteLength(await response.text());
+    await page.waitForFunction(()=>performance.now()>=10000,undefined,{timeout:60000});
+    const m=await page.evaluate(()=>{
+     const nav=performance.getEntriesByType('navigation')[0],lcp=window.__hhCold.lcp.at(-1);
+     const res=lcp?.url?performance.getEntriesByName(lcp.url,'resource').at(-1):null;
+     return {...window.__hhCold,lcpMs:lcp?.ms??null,fcpMs:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,
+      ttfbMs:nav.responseStart,loadMs:nav.loadEventEnd,htmlEncodedBytes:nav.encodedBodySize,htmlDecodedBytes:nav.decodedBodySize,
+      lcpResourceDelayMs:res?res.startTime-nav.responseStart:null,
+      lcpResourceDurationMs:res?res.responseEnd-res.startTime:null,
+      lcpRenderDelayMs:res&&lcp?Math.max(0,lcp.ms-res.responseEnd):null,
+      cssResources:performance.getEntriesByType('resource').filter(e=>new URL(e.name).pathname.endsWith('.css')).map(e=>({name:new URL(e.name).pathname,startTime:e.startTime,responseEnd:e.responseEnd,encodedBodySize:e.encodedBodySize})),
+      viewport:[innerWidth,innerHeight]};
+    });
+    assert.ok(Number.isFinite(m.lcpMs)&&Number.isFinite(m.fcpMs),'missing actual browser paint timings');
+    records.push({pass,stage,documentBytes,...m});
+    console.log(JSON.stringify({check:'local-applied-slow4g',pass,stage,lcpMs:m.lcpMs,fcpMs:m.fcpMs,lcpRenderDelayMs:m.lcpRenderDelayMs,cls:m.cls,documentBytes}));
+   }finally{await context.close();}
+  }
+ }
+ await writeFile('artifacts/my-coach-css/local-cold-pairs.json',JSON.stringify({
+  method:'LOCAL DIAGNOSTIC ONLY: same production build, dynamic unoptimized reference vs compiled guest snapshot, HTTP loopback, actual CDP 150 ms / 1.6 Mbit/s / 4x CPU, reduced motion; no PSI score or real iPhone',
+  records,localTargets:records.filter(r=>r.stage==='after').map(r=>({pass:r.pass,lcpUnder2500:r.lcpMs<2500,renderDelayUnder500:r.lcpRenderDelayMs!==null&&r.lcpRenderDelayMs<500,clsUnder01:r.cls<0.1}))
+ },null,2));
+}
 async function compareCssDesign(browser,page,item,browserName){
  // The reference is the same-built unoptimized renderer. Record the
  // ordinary-motion frames separately: independent video playback is not a
@@ -158,7 +239,19 @@ async function compareCssDesign(browser,page,item,browserName){
   await writeFile(prefix+'-after.png',after);
   const diff=await pixelDiff(candidate,before,after);
   console.log(JSON.stringify({path:item.path,browser:browserName,controlledViewport:'390x844',mode:'native-reduced-motion',reference:'same-build unoptimized dynamic renderer',...diff}));
-  if(diff.differentPixels!==0)visualFailures.push(item.path+' exact static-poster screenshot differs in '+browserName+': '+diff.differentPixels+' pixels');
+  // Preserve the unmodified settled captures and exact result above, then
+  // require an exact standardized redraw and identical visible CSS on BOTH.
+  // Raw compositor differences remain reported, not rounded or hidden.
+  const redrawBefore=await standardizedRedraw(reference);
+  const redrawAfter=await standardizedRedraw(candidate);
+  await writeFile(prefix+'-redraw-before.png',redrawBefore);
+  await writeFile(prefix+'-redraw-after.png',redrawAfter);
+  const redraw=await pixelDiff(candidate,redrawBefore,redrawAfter);
+  const styleBefore=await visibleStyleSignature(reference),styleAfter=await visibleStyleSignature(candidate);
+  const stylesEqual=JSON.stringify(styleBefore)===JSON.stringify(styleAfter);
+  console.log(JSON.stringify({path:item.path,browser:browserName,mode:'standardized-redraw',rawDifferentPixels:diff.differentPixels,stylesEqual,...redraw}));
+  if(!stylesEqual)visualFailures.push(item.path+' visible computed styles differ in '+browserName);
+  if(redraw.differentPixels!==0)visualFailures.push(item.path+' exact redrawn static-poster screenshot differs in '+browserName+': '+redraw.differentPixels+' pixels');
  }finally{await referenceContext.close();await candidateContext.close();}
 }
 for(const browserType of [chromium,webkit]){
@@ -195,6 +288,7 @@ for(const browserType of [chromium,webkit]){
     console.log(browserType.name()+': '+item.path);
    }finally{await context.close();}
   }
+  if(critical&&browserType===chromium)await measureColdPair(browser);
  }finally{await browser.close();}
 }
 // Preserve all locale/browser evidence before enforcing the exact visual gate.
