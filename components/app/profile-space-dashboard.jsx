@@ -6,6 +6,7 @@ import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
 import { BUSINESS_SYLLABUS, businessReportPdf, businessSessionScreenshot } from '@/lib/app/business-daybook.mjs'
+import { BUSINESS_CONSULTING_SESSIONS, BUSINESS_CONSULTING_LABELS } from '@/lib/app/business-consulting-overview.mjs'
 import {
   ArrowRight, BarChart3, BookOpen, Brain, CalendarDays,
   Heart, Leaf, Settings2, Sparkles, Target, UserRound, Compass, ChevronDown, BriefcaseBusiness, Film,
@@ -239,6 +240,8 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const [businessStage, setBusinessStage] = useState(null)
   const [businessContactOpen, setBusinessContactOpen] = useState(false)
   const bp = BUSINESS_PROGRAM_COPY[selected]
+  const consultingSessions = BUSINESS_CONSULTING_SESSIONS[selected]
+  const consultingLabels = BUSINESS_CONSULTING_LABELS[selected]
   const businessIcons = [Compass, BriefcaseBusiness, UserRound, BarChart3, Settings2, Target, Sparkles, CalendarDays]
   function requestBusinessSession() {
     setBusinessContactOpen(true)
@@ -326,23 +329,50 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       <p className={styles.businessHint}>{b.hint}</p>
       <div className={styles.businessSessions}>{b.sessions.map(([title,detail,practices],index)=>{
         const Icon=businessIcons[index], expanded=businessStage===index
+        const overview=businessStandalone?consultingSessions[index]:null
         return <div key={index} className={styles.businessSessionGroup}>
-          {(index===0||index===4)&&<h3 className={styles.businessPhase}>{bp.phases[index===0?0:1]}</h3>}
+          {(index===0||index===4)&&<h3 className={styles.businessPhase}>{(businessStandalone?consultingLabels.phases:bp.phases)[index===0?0:1]}</h3>}
           <article className={styles.businessSession} data-business-session={index} id={'business-session-'+index}>
           <button type="button" className={styles.businessStep} aria-expanded={expanded} aria-controls={'business-content-'+index} onClick={()=>openBusinessStage(expanded?null:index)}>
             <span className={styles.businessNumber}>{index+1}</span><Icon size={23} aria-hidden="true"/>
-            <span className={styles.businessStepCopy}><strong>{title}</strong><small>{detail}</small></span><ChevronDown size={19} aria-hidden="true"/>
+            <span className={styles.businessStepCopy}><strong>{overview?.title||title}</strong><small>{overview?.short||detail}</small></span><ChevronDown size={19} aria-hidden="true"/>
           </button>
           <div className={styles.businessInstruction} id={'business-content-'+index} hidden={!expanded}>
             {expanded&&<div className={styles.businessSessionScreen} data-business-session-screen={index+1}>
+              {overview?<>
+                <p className={styles.businessEssence} data-business-session-essence={index+1}><strong>{consultingLabels.essence}.</strong> {overview.essence}</p>
+                <a href={'#business-day-detail-'+(index+1)} data-business-session-more={index+1}>{consultingLabels.more}<ArrowRight size={18} aria-hidden="true"/></a>
+              </>:<>
               {bp.previewLanguage&&<p>{bp.previewLanguage}</p>}
               <Image src={businessSessionScreenshot(selected,index+1)} alt={bp.preview+' '+(index+1)+': '+title} width={780} height={1387} unoptimized loading="lazy"/>
               <div className={styles.businessScreenText}>{practices.map(([name,description])=><p key={name}><strong>{name}.</strong> {description}</p>)}</div>
               <button type="button" className={styles.businessSessionBook} onClick={requestBusinessSession}>{b.next}<ArrowRight size={18} aria-hidden="true"/></button>
+              </>}
             </div>}
           </div>
         </article></div>
       })}</div>
+      {businessStandalone&&<section className={styles.businessDetailJourney} aria-label={consultingLabels.heading} data-business-detail-journey>
+        <h2 className={styles.businessHeading}>{consultingLabels.heading}</h2>
+        {consultingSessions.map((session,index)=>{
+          const Icon=businessIcons[index]
+          return <article key={index} id={'business-day-detail-'+(index+1)} className={styles.businessDetailScreen} data-business-day-detail={index+1} aria-labelledby={'business-day-title-'+(index+1)}>
+            <header className={styles.businessDetailHero}>
+              <span className={styles.businessDetailKicker}>{consultingLabels.session} {String(index+1).padStart(2,'0')} / 08</span>
+              <span className={styles.businessDetailPhase}>{consultingLabels.phases[index<4?0:1]}</span>
+              <Icon size={30} aria-hidden="true"/>
+              <h3 id={'business-day-title-'+(index+1)}>{session.title}</h3>
+            </header>
+            {(index===3||index===7)&&<p className={styles.businessCheckpoint}>{consultingLabels.checkpoint[index===3?0:1]}</p>}
+            {['focus','decisions','week','quality'].map(field=><section key={field} className={styles.businessDetailBlock} data-business-day-block={field}>
+              <h4>{consultingLabels[field]}</h4><ul>{session[field].map((line,n)=><li key={n}>{line}</li>)}</ul>
+            </section>)}
+            <div className={styles.businessDetailDocument}><strong>{consultingLabels.document}</strong><span>{session.document}</span></div>
+            <button type="button" className={styles.businessSessionBook} onClick={requestBusinessSession}>{b.next}<ArrowRight size={18} aria-hidden="true"/></button>
+          </article>
+        })}
+        <p className={styles.businessDetailNote}>{consultingLabels.note}</p>
+      </section>}
       <ProfileProgramRequest locale={selected} program="business" open={businessContactOpen} onOpenChange={setBusinessContactOpen} request={bp.request} option={b.program} showTrigger={false}/>
       <Link href={'/' + selected + (businessStandalone ? '/business?tab=extra-support' : '/shamanica/business')} className={styles.profileInsight} prefetch={false}>
         <Compass size={23} aria-hidden="true"/>{b.tools}<ArrowRight size={19} aria-hidden="true"/>

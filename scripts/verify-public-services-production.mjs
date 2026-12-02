@@ -724,9 +724,33 @@ try {
         if (width>=390) assert.ok(layout.lastBottom<=layout.dockTop, "Four Business topics must fit above the dock on a standard phone "+JSON.stringify(layout));
         if (width===390) await page.screenshot({path:output+"/business-consulting-"+locale+"-390.png",fullPage:false});
       }
-      const businessStage = business.locator('[data-business-session="0"] button').first();
-      await businessStage.click();
-      await expect(business.locator('[data-business-session-screen="1"]')).toBeVisible();
+      await expect(business.locator('[data-business-session]')).toHaveCount(8);
+      const journey = business.locator('[data-business-detail-journey]');
+      await expect(journey.locator('[data-business-day-detail]')).toHaveCount(8);
+      for(let n=1;n<=8;n++){
+        const card=business.locator('[data-business-session="'+(n-1)+'"]');
+        const toggle=card.locator('button[aria-expanded]').first();
+        const essence=card.locator('[data-business-session-essence="'+n+'"]');
+        const detail=journey.locator('[data-business-day-detail="'+n+'"]');
+        await expect(toggle).toHaveAttribute('aria-expanded','false');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded','true');
+        await expect(essence).toBeVisible();
+        assert.ok((await essence.innerText()).trim().length>45);
+        await expect(card.locator('img')).toHaveCount(0);
+        await expect(card.locator('[data-business-session-more="'+n+'"]')).toHaveAttribute('href','#business-day-detail-'+n);
+        await expect(detail.locator('[data-business-day-block]')).toHaveCount(4);
+        await expect(detail).toBeVisible();
+        assert.equal(await detail.locator('h3').innerText(),await toggle.locator('strong').innerText());
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded','false');
+        await expect(essence).toHaveCount(0);
+      }
+      assert.ok(await journey.evaluate(node=>Boolean(document.querySelector('[data-business-session="7"]').compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)));
+      await business.locator('[data-business-session="0"] button').first().click();
+      await business.locator('[data-business-session-more="1"]').click();
+      await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
+      if(width===390)for(let n=1;n<=8;n++)await journey.locator('[data-business-day-detail="'+n+'"]').screenshot({path:output+'/business-session-'+locale+'-'+n+'-390.png'});
       await business.locator('[data-business-tab="extra-support"]').click();
       await expect(business.locator("[data-business-cabinet-shelves]")).toBeVisible();
       await expect(business.locator("[data-business-testimonials]")).toHaveCount(0);
