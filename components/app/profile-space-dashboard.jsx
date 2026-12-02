@@ -8,10 +8,11 @@ import ProfileProgramRequest from './profile-program-request'
 import { ExtraHelpPanel } from './extra-help-panel'
 import dynamic from 'next/dynamic'
 import { BUSINESS_SYLLABUS, businessReportPdf, businessSessionScreenshot } from '@/lib/app/business-daybook.mjs'
-import { BUSINESS_CONSULTING_SESSIONS, BUSINESS_CONSULTING_LABELS } from '@/lib/app/business-consulting-overview.mjs'
+import { BUSINESS_CONSULTING_SESSIONS, BUSINESS_CONSULTING_LABELS, BUSINESS_SLIDE_PHOTOS, BUSINESS_SLIDE_LABELS, BUSINESS_SLIDE_COPY } from '@/lib/app/business-consulting-overview.mjs'
 import {
   ArrowRight, BarChart3, BookOpen, Brain, CalendarDays,
   Heart, Leaf, Settings2, Sparkles, Target, UserRound, Compass, ChevronDown, BriefcaseBusiness, Film,
+  ArrowLeft, CalendarCheck, CheckCircle2, FileText,
 } from 'lucide-react'
 import styles from './profile-space-dashboard.module.css'
 import { ProfileSpaceFocus } from './profile-space-focus'
@@ -276,6 +277,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const bp = BUSINESS_PROGRAM_COPY[selected]
   const consultingSessions = BUSINESS_CONSULTING_SESSIONS[selected]
   const consultingLabels = BUSINESS_CONSULTING_LABELS[selected]
+  const slideLabels = BUSINESS_SLIDE_LABELS[selected]
   const businessIcons = [Compass, BriefcaseBusiness, UserRound, BarChart3, Settings2, Target, Sparkles, CalendarDays]
   function requestBusinessSession() {
     setBusinessContactOpen(true)
@@ -371,7 +373,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
           <ArrowRight size={16} aria-hidden="true"/>
         </button>
       )}</div>
-      <h2 className={styles.businessHeading}>{b.program}</h2>
+      <h2 className={styles.businessHeading} id={businessStandalone?"business-session-list":undefined}>{b.program}</h2>
       <p className={styles.businessHint}>{b.hint}</p>
       <div className={styles.businessSessions}>{b.sessions.map(([title,detail,practices],index)=>{
         const Icon=businessIcons[index], expanded=businessStage===index
@@ -399,22 +401,45 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         </article></div>
       })}</div>
       {businessStandalone&&<section className={styles.businessDetailJourney} aria-label={consultingLabels.heading} data-business-detail-journey>
-        <h2 className={styles.businessHeading}>{consultingLabels.heading}</h2>
+        <h2 className={styles.businessHeading}>{slideLabels.heading}</h2>
         {consultingSessions.map((session,index)=>{
           const Icon=businessIcons[index]
-          return <article key={index} id={'business-day-detail-'+(index+1)} className={styles.businessDetailScreen} data-business-day-detail={index+1} aria-labelledby={'business-day-title-'+(index+1)}>
-            <header className={styles.businessDetailHero}>
-              <span className={styles.businessDetailKicker}>{consultingLabels.session} {String(index+1).padStart(2,'0')} / 08</span>
-              <span className={styles.businessDetailPhase}>{consultingLabels.phases[index<4?0:1]}</span>
-              <Icon size={30} aria-hidden="true"/>
-              <h3 id={'business-day-title-'+(index+1)}>{session.title}</h3>
+          const [focus,decisions,actions,outcome]=BUSINESS_SLIDE_COPY[selected][index]
+          const number=index+1
+          return <article key={index} id={'business-day-detail-'+number} className={styles.businessDetailScreen} data-business-day-detail={number} aria-labelledby={'business-day-title-'+number}>
+            <header className={styles.businessDetailHero} data-business-detail-hero={number}>
+              <Image src={'/images/holistic-house/'+BUSINESS_SLIDE_PHOTOS[index]} alt="" fill unoptimized loading="lazy" sizes="(max-width: 700px) 100vw, 650px" className={styles.businessDetailPhoto}/>
+              <div className={styles.businessDetailHeroCopy}>
+                <span className={styles.businessDetailKicker}>{consultingLabels.session} {String(number).padStart(2,'0')} / 08</span>
+                <h3 id={'business-day-title-'+number}>{session.title}</h3>
+                <span className={styles.businessDetailPhase}>{consultingLabels.phases[index<4?0:1]}</span>
+              </div>
+              <Icon size={27} aria-hidden="true" className={styles.businessDetailHeroIcon}/>
             </header>
             {(index===3||index===7)&&<p className={styles.businessCheckpoint}>{consultingLabels.checkpoint[index===3?0:1]}</p>}
-            {['focus','decisions','week','quality'].map(field=><section key={field} className={styles.businessDetailBlock} data-business-day-block={field}>
-              <h4>{consultingLabels[field]}</h4><ul>{session[field].map((line,n)=><li key={n}>{line}</li>)}</ul>
-            </section>)}
-            <div className={styles.businessDetailDocument}><strong>{consultingLabels.document}</strong><span>{session.document}</span></div>
-            <button type="button" className={styles.businessSessionBook} onClick={requestBusinessSession}>{b.next}<ArrowRight size={18} aria-hidden="true"/></button>
+            <section className={styles.businessDetailBlock} data-business-day-block="focus">
+              <span className={styles.businessDetailIcon}><Target aria-hidden="true"/></span>
+              <div className={styles.businessDetailText}><h4>{consultingLabels.focus}</h4><p>{focus}</p></div>
+            </section>
+            <section className={styles.businessDetailBlock} data-business-day-block="decisions">
+              <span className={styles.businessDetailIcon}><BarChart3 aria-hidden="true"/></span>
+              <div className={styles.businessDetailText}><h4>{consultingLabels.decisions}</h4><p>{decisions}</p></div>
+            </section>
+            <section className={styles.businessDetailBlock} data-business-day-block="week">
+              <span className={styles.businessDetailIcon}><CalendarCheck aria-hidden="true"/></span>
+              <div className={styles.businessDetailText}><h4>{slideLabels.weekly}</h4><ul>{actions.map(action=><li key={action}><CheckCircle2 size={17} aria-hidden="true"/><span>{action}</span></li>)}</ul></div>
+              <div className={styles.businessDetailOutcome} data-business-day-outcome><strong>{slideLabels.outcome}</strong><p>{outcome}</p></div>
+            </section>
+            <div className={styles.businessDetailDocument}>
+              <span className={styles.businessDetailIcon}><FileText aria-hidden="true"/></span>
+              <div><strong>{consultingLabels.document}</strong><span>{session.document}</span></div>
+              <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" data-business-session-pdf>{slideLabels.pdf}</a>
+            </div>
+            <nav className={styles.businessDetailNav} data-business-detail-nav aria-label={consultingLabels.session+' '+number+' / 8'}>
+              <a href={index>0?'#business-day-detail-'+index:'#business-session-list'} data-business-session-prev><ArrowLeft size={16} aria-hidden="true"/>{index>0?slideLabels.previous:slideLabels.all}</a>
+              <div className={styles.businessDetailProgress} aria-label={number+' / 8'}><strong>{number} / 8</strong><div aria-hidden="true">{consultingSessions.map((_,i)=><span key={i} data-current={i===index}/>)}</div></div>
+              {index<7?<a href={'#business-day-detail-'+(number+1)} data-business-session-next>{slideLabels.next}<ArrowRight size={16} aria-hidden="true"/></a>:<button type="button" data-business-session-final onClick={requestBusinessSession}>{slideLabels.request}<ArrowRight size={16} aria-hidden="true"/></button>}
+            </nav>
           </article>
         })}
         <p className={styles.businessDetailNote}>{consultingLabels.note}</p>
