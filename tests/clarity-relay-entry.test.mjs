@@ -641,13 +641,13 @@ test('returning client starts fresh Clarity with server-allocated protocol, with
  assert.equal(ref.current,localId)
 })
 
-test('native rehearsal capability and both modes retain a single authenticated WebSocket upgrade',async()=>{
+test('native rehearsal capability and all three modes retain a single authenticated WebSocket upgrade',async()=>{
  const source=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
  const run=new Function('Date','getDeadline','prepareClarityLiveUpgrade','prepareCoachNativeRehearsal','getAppConfig','experimental_upgradeWebSocket','AppError','NextResponse','PRIVATE_HEADERS','URL',
   source.slice(source.indexOf('export const maxDuration')).replaceAll('export ','')+'\nreturn GET')
  const now=2_000_000,headers={'Cache-Control':'private, no-store'}
  class SafeAppError extends Error{}
- for(const mode of ['clarity','anti-stress'])for(const upgrade of [false,true]){
+ for(const mode of ['clarity','anti-stress','acquaintance'])for(const upgrade of [false,true]){
   const calls=[]
   const GET=run({now:()=>now},()=>new Date(now+300000),async()=>assert.fail('wrong private entry'),
    async(_request,_config,options)=>{
@@ -659,4 +659,34 @@ test('native rehearsal capability and both modes retain a single authenticated W
   assert.deepEqual(calls,upgrade?[['auth',mode,now+270000,true],['upgrade'],['attach','socket']]:[['auth',mode,now+270000,false]])
   assert.deepEqual(response,upgrade?'upgraded':{body:{available:true},headers})
  }
+})
+
+
+test('owner greeting actions enter the actual native microphone panel before any dormant private or text route',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length))
+ const factory=new Function('owner','pending',[
+  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,greetingStarted=true,entryPending=false,primaryDisabled=pending;",
+  "const accountSaving=true,accountId='test-account',personaId='mira',lang='ru',selectedTopic='clarity_day_1',launchIntent={kind:'session'},mainEntry={kind:'new'},clarityPreparationFailed=false;",
+  "const chosen={current:false},switching={current:false},audioRun={current:0},detachAudio={current:()=>{}},player={current:null},topicDialog={current:null},relaxRequest={current:null},gate={busy:false,begin:()=>calls.push('login')};",
+  "const setAudioActive=()=>{},setPhase=()=>{},setPrimaryNotice=()=>{},setSheetOpen=()=>{},setRelaxBusy=()=>{},setNativeRequest=request=>calls.push(request),chooseSession=()=>calls.push('legacy-clarity');",
+  "const enterOrNavigateAcquaintance=()=>calls.push('legacy-acquaintance'),onRelaxStart=async()=>{calls.push('legacy-mini');return true},showMiniUnavailable=()=>calls.push('unavailable');",
+  "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
+  section('function openNativeVoice(','function chooseSession('),
+  section('function choosePrimarySession(','function chooseExpress('),
+  section('async function openRelax(',' return <div className={styles.screen}'),
+  "return {calls,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
+ ].join('\n'))
+ for(const [owner,pending] of [[true,false],[false,true],[false,false]]){
+  const expected=owner?['clarity','anti-stress','acquaintance']:pending?[]:['legacy-clarity','legacy-mini','legacy-acquaintance']
+  const primary=factory(owner,pending),mini=factory(owner,pending),meet=factory(owner,pending)
+  primary.primary(true);await mini.mini(true);meet.meet(true)
+  const calls=[...primary.calls,...mini.calls,...meet.calls].map(x=>typeof x==='string'?x:x.program)
+  assert.deepEqual(calls,expected)
+ }
+ assert.match(source,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
+ assert.match(source,/nativeVoiceEntry=\{Boolean\(nativeOwner\)\}/)
+ const engines=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
+ assert.match(engines,/native_free_owner:practitionerEmailAllowed\(actor\)/)
+ assert.match(engines,/gemini_live_free:false/)
 })

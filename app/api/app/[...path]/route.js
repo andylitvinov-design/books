@@ -1484,6 +1484,7 @@ async function handle(request, { params }) {
         gemini_tts_free:false,
         gemini_tts_paid:false,
         gemini_live_free:false,
+        native_free_owner:practitionerEmailAllowed(actor),
         gemini_live_free_training:acquaintanceFreePilotReadiness(request,config,actor),
         clarity_live_ready:Boolean(clarityLiveRelayConfig()),
         gemini_live_reason:'eligible_training_entry_required',
