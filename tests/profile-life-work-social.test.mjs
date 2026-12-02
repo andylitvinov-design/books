@@ -13,8 +13,12 @@ const professionalCss=read('components/practice-social-profile.module.css')
 
 test('My Page is a personal social page, not a counter-first settings form',()=>{
  assert.match(page,/data-profile-mode-switch/)
- assert.match(page,/Моя страничка/)
- assert.match(page,/Профиль мастера/)
+ assert.match(page,/data-profile-mode="daybook"/)
+ assert.match(page,/data-profile-mode="live"/)
+ assert.match(page,/data-profile-mode="work"/)
+ assert.match(page,/en:'Daybook',ru:'Дневник'/)
+ assert.match(page,/en:'Profile',ru:'Профиль'/)
+ assert.match(page,/en:'Work',ru:'Работа'/)
  assert.match(page,/<ProfilePersonalSummary/)
  assert.match(page,/\{editingProfile\?<>/)
  assert.doesNotMatch(page,/aria-label=\{t\.stats\}/)
@@ -48,8 +52,11 @@ test('Private MP4 video URLs are obtained on click from owner-scoped personal vi
 })
 
 test('Professional mode shows approved video and published services, not invented services',()=>{
- assert.match(work,/life:'Моя страничка',work:'Профиль мастера'/)
- assert.match(work,/lifeLocale\+'\/my-page'/)
+ assert.match(work,/data-profile-mode="daybook"/)
+ assert.match(work,/data-profile-mode="live"/)
+ assert.match(work,/data-profile-mode="work"/)
+ assert.ok(work.includes("lifeLocale+'/my-page#daybook'"))
+ assert.ok(work.includes("lifeLocale+'/my-page#profile'"))
  assert.match(work,/\{children\}/)
  assert.match(practice,/<PracticeSocialProfile/)
  assert.match(professional,/if\(!signedIn\)return null/)

@@ -3,7 +3,7 @@
 import {useState} from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import {ArrowRight,BookOpen,BriefcaseBusiness,ChevronDown,ClipboardList,FileText,Heart,Leaf,Play,ScrollText,Users} from 'lucide-react'
+import {ArrowRight,BookOpen,ChevronDown,ClipboardList,FileText,Leaf,Play,ScrollText,Users} from 'lucide-react'
 import {SiteNavigation} from './site-navigation'
 import {ProfilePresentationPlayer} from './app/profile-presentation-player'
 import {profilePresentationForLocale} from '@/lib/profile-presentation.mjs'
@@ -48,7 +48,7 @@ const CARDS=[
 export default function PracticeWorkProfileIntro({locale,onAction,activeCount,requestCount,children}){
   const language=['ru','es'].includes(locale)?locale:'en'
   const t=COPY[language]
-  const lifeLocale=language==='es'?'en':language
+  const lifeLocale=language
   const hasServices=/^[0-9]+$/.test(String(activeCount))
   const hasRequests=/^[0-9]+$/.test(String(requestCount))&&Number(requestCount)>0
   return <section className={styles.hub} data-profile-hub-tabs data-profile-work-hub data-profile-active="today">
@@ -76,11 +76,11 @@ export default function PracticeWorkProfileIntro({locale,onAction,activeCount,re
 
     <nav className={styles.modes} data-profile-mode-switch data-profile-mode-active="work"
       aria-label={language==='ru'?'Режим профиля':language==='es'?'Modo de perfil':'Profile mode'}>
-      <Link href={'/'+lifeLocale+'/my-page'} prefetch={false} data-profile-mode="live"
-        className={styles.mode}><Heart size={24} aria-hidden="true"/>{t.life}</Link>
+      <Link href={'/'+lifeLocale+'/my-page#daybook'} prefetch={false} data-profile-mode="daybook" className={styles.mode}>{({en:'Daybook',ru:'Дневник',es:'Agenda'})[language]}</Link>
+      <Link href={'/'+lifeLocale+'/my-page#profile'} prefetch={false} data-profile-mode="live" className={styles.mode}>{({en:'Profile',ru:'Профиль',es:'Perfil'})[language]}</Link>
       <Link href={'/'+language+'/practice'} prefetch={false} data-profile-mode="work"
         className={styles.mode+' '+styles.activeMode} aria-current="page">
-        <BriefcaseBusiness size={24} aria-hidden="true"/>{t.work}
+        {({en:'Work',ru:'Работа',es:'Trabajo'})[language]}
       </Link>
     </nav>
 
