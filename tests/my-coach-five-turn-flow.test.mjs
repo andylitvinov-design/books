@@ -718,7 +718,7 @@ test('unavailable course voice shows the authored replay only before a fresh rep
  }
  assert.match(ui,/:canReplayCourseOpening\?<div [^>]*data-coach-course-opening-replay/)
  assert.match(ui,/:courseVoiceUnavailable\?<span data-coach-course-text-only>[\s\S]*?<\/span>:liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
- assert.match(ui,/:<span data-coach-free-live-unavailable role="status">\{courseVoiceOffline\}<\/span>/)
+ assert.match(ui,/:<span data-coach-free-live-unavailable role="status" aria-label=\{courseVoiceOffline\}>\{\(\{ru:'Нет связи',en:'Offline',es:'Sin conexión'\}\)\[lang\]\}<\/span>/)
  assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b/)
  assert.match(ui,/:courseVoiceUnavailable\?courseVoiceOffline:restoredDraft&&liveVoiceSelected/)
  assert.match(ui,/!replaying&&\(liveVoiceSelected&&liveVoiceReady\)&&\(\(!introComplete/)

@@ -48,7 +48,7 @@ function setup(options={}){
    const token=googleFreeProjectReaderForRequest(actual,actualEnv)
    return typeof token==='function'?()=>{calls.token++;throw Error('GET must not exchange an identity token')}:null},
   mayRenderPublicGeminiAudio,{env},denyNetwork,{fetch:denyNetwork})
- return {env,config,calls,request,readiness,capability:()=>readiness(request,config,actor)}
+ return {env,config,calls,request,readiness,staff:options.staff!==false,capability:()=>readiness(request,config,actor)}
 }
 function assertPublic(result,fixture){
  assert.deepEqual(Object.keys(result).sort(),['available','model','reason'])
@@ -69,18 +69,18 @@ async function engines(which,fixture){
   const end=dispatcher.indexOf("    if(joined==='my-coach/free-allowance'",start)
   assert.ok(start>=0&&end>start)
   const run=new Function('joined','method','request','config','actor','AppError','json','geminiCoachTextConfig',
-   'clarityLiveRelayConfig','acquaintanceFreePilotReadiness','process',dispatcher.slice(start,end))
-  return run('my-coach/engines','GET',request,config,actor,AppError,value=>value,()=>null,()=>null,readiness,{env})
+   'clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','process',dispatcher.slice(start,end))
+  return run('my-coach/engines','GET',request,config,actor,AppError,value=>value,()=>null,()=>null,readiness,actual=>{assert.equal(actual,actor);return fixture.staff},{env})
  }
  const route=read('app/api/app/my-coach/engines/route.js')
  const actual=route.replace(/^import[^\n]*\n/gm,'').replace(/^export const /gm,'const ')
   .replace(/^export \{handle as GET,handle as HEAD,handle as POST\}\s*$/m,'return handle')
  const handle=new Function('NextResponse','getAppConfig','requireSameOrigin','requestOrigin','createRequestAuth','consumeRate',
-  'PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfig','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','process',actual)(
+  'PRIVATE_HEADERS','safeError','AppError','geminiCoachTextConfig','clarityLiveRelayConfig','acquaintanceFreePilotReadiness','practitionerEmailAllowed','process',actual)(
   {json:(value,{status=200,headers}={})=>({body:value,status,headers})},()=>config,()=>{},()=>{},
   ()=>({verified:async()=>actor,apply:value=>value}),async()=>{},
   {'Cache-Control':'private, no-store'},error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),AppError,
-  ()=>null,()=>null,readiness,{env})
+  ()=>null,()=>null,readiness,actual=>{assert.equal(actual,actor);return fixture.staff},{env})
  const response=await handle(request)
  assert.equal(response.status,200)
  assert.match(response.headers['Cache-Control'],/private, no-store/)
@@ -151,6 +151,7 @@ test('both actual metadata branches expose only the isolated training capability
    const fixture=setup(options),expected=fixture.capability(),output=await engines(which,fixture)
    assert.equal(output.schema,'HH_MY_COACH_ENGINES_V1')
    assert.equal(output.gemini_live_free,false);assert.equal(output.live,false)
+   assert.equal(output.native_free_owner,fixture.staff)
    assert.equal(output.gemini_tts_free,false);assert.equal(output.gemini_tts_paid,false)
    assert.equal(output.gemini_live_reason,'eligible_training_entry_required')
    assert.deepEqual(output.gemini_live_free_training,expected)
