@@ -690,3 +690,37 @@ test('owner greeting actions enter the actual native microphone panel before any
  assert.match(engines,/native_free_owner:practitionerEmailAllowed\(actor\)/)
  assert.match(engines,/gemini_live_free:false/)
 })
+
+
+test('owner-native relay opens without Cloud OAuth and retains owner, consent/allowance and real provider admission',async()=>{
+ const source=readFileSync(new URL('../lib/app/anti-stress-native-upgrade.js',import.meta.url),'utf8')
+ assert.doesNotMatch(source,/nativeGoogleOAuthReader|googleFreeProjectReaderForRequest|validGoogleProjectIdentity|authorizedCoachNativeFreeProject/)
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/google-free-proof|google_read_authorization_required|project_reader_unavailable/)
+ assert.match(panel,/getUserMedia/)
+ const load=new Function('process','requireSameOrigin','createRequestAuth','practitionerEmailAllowed','acquaintanceCountry','sharedFreeCoachingAllowanceEnabled','createAcquaintanceFreeAllowance','consumeRate','consumeRateBatch','AppError','configuredCoachNativeFreeProject','authorizeNativeOwnerDirectFreeProject','geminiLiveTokenQuota','openGeminiLiveUpstream','attachAntiStressNative','CLARITY_NATIVE_SEGMENT_SECONDS','readClarityNativeProgress','randomUUID',source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn prepareCoachNativeRehearsal')
+ class ErrorStub extends Error{}
+ const env={HH_GEMINI_FREE_API_KEY:'fixture-only'},config={},programs=['anti-stress','clarity','acquaintance'],model='gemini-3.1-flash-live-preview'
+ for(const program of programs){
+  for(const ownerAllowed of [true,false]){
+   let admitted=0,reserved=0,provider=0,attached=null
+   const actor={id:'fixture-owner',claims:{sub:'fixture-owner'}}
+   const prepare=load({env},()=>{},()=>({verified:async()=>actor}),()=>ownerAllowed,()=> 'CA',()=>true,
+    (_config,actual,options)=>{assert.equal(actual,actor);assert.deepEqual(options,{nativeClarity:program==='clarity',nativeProgram:program});return {reserveConnection:()=>{reserved++},settleConnection:()=>{}}},
+    async()=>{},async()=>{},ErrorStub,()=>({model}),
+    input=>{assert.deepEqual({owner:input.owner,program:input.program,country:input.country,env:input.env},{owner:actor.id,program,country:'CA',env});admitted++;return {model,apiKey:'fixture-only'}},
+    ()=>({attempts:[],successful:[]}),()=>{provider++},(_client,options)=>{attached=options},600,async()=>({activeSessionId:'clarity_day_1'}),()=> 'fixture-uuid')
+   const request={headers:{get:key=>key==='upgrade'?'websocket':null}}
+   const readiness=await prepare(request,config,{program})
+   assert.equal(readiness.capability.available,ownerAllowed)
+   assert.equal(admitted,0);assert.equal(reserved,0);assert.equal(provider,0)
+   if(!ownerAllowed){await assert.rejects(prepare(request,config,{program,upgrade:true,segmentDeadlineMs:Date.now()+60000}),/ANTI_STRESS_NATIVE_UNAVAILABLE/);continue}
+   assert.equal(readiness.capability.reason,'configured_pending_provider')
+   const prepared=await prepare(request,config,{program,upgrade:true,segmentDeadlineMs:Date.now()+60000})
+   prepared.attach('socket');assert.ok(attached)
+   assert.equal(admitted,0);assert.equal(reserved,0);assert.equal(provider,0)
+   assert.equal((await attached.verifyProject({signal:new AbortController().signal})).apiKey,'fixture-only')
+   assert.equal(admitted,1);assert.equal(provider,0)
+  }
+ }
+})
