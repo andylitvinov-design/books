@@ -57,13 +57,13 @@ test('provider refusal is classified; ambiguous errors never authorize a refund 
  const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'}
  for(const [status,code] of [[400,'NATIVE_TOKEN_SETUP'],[403,'NATIVE_TOKEN_AUTH'],[404,'NATIVE_TOKEN_MODEL'],[429,'NATIVE_TOKEN_QUOTA'],[503,'NATIVE_TOKEN_PROVIDER_OUTAGE'],[502,'NATIVE_TOKEN_PROVIDER_OUTAGE']]){
   let calls=0
-  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>{calls++;return {status,ok:false}}}),error=>error.message===code&&Boolean(error.definitive)===(status<500))
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>{calls++;return {status,ok:false}}}),error=>error.message===code&&Boolean(error.definitive)===(status<500)&&error.providerStatus===status)
   assert.equal(calls,1)
  }
  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>{throw Error('network')}}),error=>error.message==='NATIVE_TOKEN_NETWORK'&&!error.definitive)
  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>({ok:true,json:async()=>({name:project.apiKey})})}),/NATIVE_TOKEN_INVALID/)
  let calls=0
- await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+181000,{fetcher:async()=>{calls++}}),/NATIVE_TOKEN_UNAVAILABLE/)
+ await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+181000,{fetcher:async()=>{calls++}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
  assert.equal(calls,0)
 })
 test('invalid topic-program pairing fails before any provider call; longer lesson does not expand Mini',async()=>{
@@ -71,10 +71,10 @@ test('invalid topic-program pairing fails before any provider call; longer lesso
  const now=Date.now(),fetcher=async()=>{calls++;throw Error('unexpected')}
  for(const [program,courseSessionId] of [['anti-stress','clarity_day_1'],['anti-stress',undefined],['clarity','anti_stress_ground'],['acquaintance','anti_stress_mini'],['unknown','anti_stress_ground']]){
   assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId))
-  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},program,now+150000,{now,fetcher}),/NATIVE_TOKEN_UNAVAILABLE/)
+  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},program,now+150000,{now,fetcher}),/NATIVE_TOKEN_SELECTION/)
  }
  for(const courseSessionId of ['anti_stress_ground','anti_stress_calm','anti_stress_resource']){
-  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},'anti-stress',now+901000,{now,fetcher}),/NATIVE_TOKEN_UNAVAILABLE/)
+  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},'anti-stress',now+901000,{now,fetcher}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
  }
  assert.equal(calls,0)
 })
@@ -107,18 +107,42 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
 test('hosted allowance migration preserves owner identity without exposing auth schema',()=>{
  const old=readFileSync(new URL('../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql',import.meta.url),'utf8')
  const repaired=readFileSync(new URL('../supabase/migrations/20261202221931_hh_coaching_allowance_hosted_jwt_identity.sql',import.meta.url),'utf8')
- const original=[...old.matchAll(/create function app_private\\.(\\w+)\\([\\s\\S]*?\\$\\$;/g)].map(m=>m[0]).filter(s=>s.includes('auth.uid()'))
+ const original=[...old.matchAll(/create function app_private\.(\w+)\([\s\S]*?\$\$;/g)].map(m=>m[0]).filter(s=>s.includes('auth.uid()'))
  assert.equal(original.length,5)
  const identity="(coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub'))::uuid)"
  assert.equal(repaired.split('create or replace function').length-1,5)
  for(const body of original)assert.ok(repaired.includes(body.replace('create function','create or replace function').replaceAll('auth.uid()',identity)))
- assert.doesNotMatch(repaired.replace(/^\\s*--.*$/gm,''),/auth\\.uid\\(\\)|security\\s+definer|grant\\s|revoke\\s|alter\\s+table/i)
+ assert.doesNotMatch(repaired.replace(/^\s*--.*$/gm,''),/auth\.uid\(\)|security\s+definer|grant\s|revoke\s|alter\s+table/i)
 })
 test('single native call view reuses the established transcript and live dock controls',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  for(const marker of ['data-coach-call-dock','data-coach-dock-video','data-coach-dock-speaker','data-coach-native-hangup','dialogue.transcriptCoach','dialogue.transcriptUser','r.micMuted','track.enabled=!r.micMuted','r.player?.setMuted(r.outputMuted)'])assert.ok(panel.includes(marker),marker)
- assert.match(gate,/selectedNative&&<div ref=\\{nativePanel\\} data-coach-native-entry-panel>/)
- assert.match(gate,/\\{!selectedNative&&<>/)
- assert.doesNotMatch(gate,/!selectedNative&&accountSaving&&accountId&&\\['clarity','anti-stress'\\]/)
+ assert.match(gate,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
+ assert.match(gate,/\{!selectedNative&&<>/)
+ assert.doesNotMatch(gate,/!selectedNative&&accountSaving&&accountId&&\['clarity','anti-stress'\]/)
+})
+
+test('local refusal is specific and never calls Google',async()=>{
+ const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'},now=Date.now()
+ let calls=0
+ const fetcher=async()=>{calls++;throw Error('unexpected provider')}
+ const aborted=new AbortController();aborted.abort()
+ for(const [p,s,deadline,signal,code] of [
+  [{...project,model:'invalid'},selection,now+170000,undefined,'NATIVE_TOKEN_CONFIG'],
+  [project,selection,NaN,undefined,'NATIVE_TOKEN_WINDOW'],
+  [project,selection,now+1000,undefined,'NATIVE_TOKEN_WINDOW_EXPIRED'],
+  [project,selection,now+180001,undefined,'NATIVE_TOKEN_WINDOW_OVER_MAX'],
+  [project,selection,now+170000,aborted.signal,'NATIVE_TOKEN_ABORTED_BEFORE_MINT'],
+  [project,{...selection,locale:'invalid'},now+170000,undefined,'NATIVE_TOKEN_LOCAL_SETUP']
+ ])await assert.rejects(issueOwnerNativeDirectToken(p,s,'anti-stress',deadline,{now,signal,fetcher}),e=>e.message===code&&e.definitive===true&&e.providerStatus===null)
+ assert.equal(calls,0)
+})
+test('actual upstream 503 is distinguished without reading provider body',async()=>{
+ const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'},now=Date.now()
+ let reads=0
+ await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,
+  fetcher:async()=>({ok:false,status:503,json:async()=>{reads++;return {error:{message:'not for logs'}}}})}),
+  e=>e.message==='NATIVE_TOKEN_PROVIDER_OUTAGE'&&e.providerStatus===503&&!e.definitive)
+ assert.equal(reads,0)
 })
