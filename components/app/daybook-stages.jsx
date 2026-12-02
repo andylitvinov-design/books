@@ -8,7 +8,8 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {stageRecords,stageReadable} from '@/lib/app/daybook-stages.mjs'
-import {GUIDE_WEEKS,getGuideTask,guideTag,guideText,guideRecords,parseGuideEntry,guideProgress,guideGoalProgress} from '@/lib/app/daybook-guide.mjs'
+import {GOAL_V2_WEEKS} from '@/lib/coaching/my-goal-v2.mjs'
+import {GUIDE_WEEKS,getGuideTask,guideTag,guideText,guideRecords,parseGuideEntry,guideProgress,guideGoalProgress,guideGoalV2Progress} from '@/lib/app/daybook-guide.mjs'
 import DaybookGoalContext from './daybook-goal-context'
 import DaybookCoachLink from './daybook-coach-link'
 import css from './daybook-stages.module.css'
@@ -46,7 +47,7 @@ function sameWindowNavigation(event,anchor){
 function keepsDaybookMounted(anchor){
  try{
   const destination=new URL(anchor.href,window.location.href)
-  return destination.origin===window.location.origin&&destination.pathname===window.location.pathname
+  return destination.origin===window.location.origin&&destination.pathname===window.location.pathname&&destination.searchParams.get('goalVersion')===new URL(window.location.href).searchParams.get('goalVersion')
  }catch{return false}
 }
 function revealSelection(rail){
@@ -57,12 +58,14 @@ function revealSelection(rail){
  if(inner.left<outer.left)rail.scrollLeft-=outer.left-inner.left+4
  else if(inner.right>outer.right)rail.scrollLeft+=inner.right-outer.right+4
 }
-export default function DaybookStages({accountId,locale='en',stageNumber=1,onStage,entries=[],hasMore,loadingAll,loadError,onLoadAll,onSaved,onSessionLost,onReload,onTab,ready,initialGoalId=null,initialLevel=1,initialStep=1,entryRequest=null,onPositionChange,onLockChange,children}){
- const lang=Object.hasOwn(copy,locale)?locale:'en',c=copy[lang],root='/'+lang
- const review=Number(stageNumber)===8,week=GUIDE_WEEKS[bounded(stageNumber,7)-1],weekId=review?'review':week.id
- const [goalId,setGoalId]=useState(initialGoalId),[level,setLevel]=useState(bounded(initialLevel,4)),[stepNumber,setStepNumber]=useState(bounded(initialStep,7))
+export default function DaybookStages({accountId,locale='en',stageNumber=1,onStage,entries=[],hasMore,loadingAll,loadError,onLoadAll,onSaved,onSessionLost,onReload,onTab,ready,initialGoalId=null,initialLevel=1,initialStep=1,entryRequest=null,onPositionChange,onLockChange,children,goalVersion=1}){
+ const lang=Object.hasOwn(copy,locale)?locale:'en',root='/'+lang,v2=goalVersion===2,guideWeeks=v2?GOAL_V2_WEEKS:GUIDE_WEEKS,maxSteps=v2?3:7
+ const sessionCopy={en:{week:'Session',weeks:'Coaching sessions',steps:'Session practices',progress:'Practice progress',nextWeek:'Next session',allDone:'All three practices are saved and complete.'},ru:{week:'Сессия',weeks:'Сессии коучинга',steps:'Практики сессии',progress:'Прогресс практик',nextWeek:'Следующая сессия',allDone:'Все три практики сохранены и выполнены.'},es:{week:'Sesión',weeks:'Sesiones de coaching',steps:'Prácticas de la sesión',progress:'Progreso de prácticas',nextWeek:'Siguiente sesión',allDone:'Las tres prácticas están guardadas y completadas.'}}
+ const c=v2?{...copy[lang],...sessionCopy[lang]}:copy[lang]
+ const review=!v2&&Number(stageNumber)===8,week=guideWeeks[bounded(stageNumber,guideWeeks.length)-1],weekId=review?'review':week.id
+ const [goalId,setGoalId]=useState(initialGoalId),[level,setLevel]=useState(bounded(initialLevel,4)),[stepNumber,setStepNumber]=useState(bounded(initialStep,maxSteps))
  const [expanded,setExpanded]=useState(false)
- const p=presentation[lang]
+ const p=v2?{...presentation[lang],practices:({en:'3 session practices',ru:'3 практики сессии',es:'3 prácticas de la sesión'})[lang],all:({en:'Practice progress',ru:'Прогресс практик',es:'Progreso de prácticas'})[lang]}:presentation[lang]
  const [drafts,setDrafts]=useState({}),[statuses,setStatuses]=useState({}),[pending,setPending]=useState(null)
  const effectiveLevel=review?1:level,stepId=review?'summary':effectiveLevel===1?week.steps[stepNumber-1].id:'preparation'
  const task=getGuideTask(weekId,effectiveLevel,stepId),key=JSON.stringify([goalId,weekId,effectiveLevel,stepId])
@@ -73,9 +76,9 @@ export default function DaybookStages({accountId,locale='en',stageNumber=1,onSta
  const workbookRef=useRef(null),weeksRail=useRef(null),taskRef=useRef(null),routeIntent=useRef({goalId:initialGoalId,level:initialLevel,step:initialStep}),lastEntryRequest=useRef(null)
  const locked=!!pending||inFlight.current,pendingStatus=pending?statuses[pendingKey.current]:''
  const progress=guideProgress(entries,goalId,week.id),completed=loaded&&!dirty&&existing?.completed===true
- const programme=loaded?guideGoalProgress(entries,goalId):null
+ const programme=loaded?(v2?guideGoalV2Progress:guideGoalProgress)(entries,goalId):null
  const nextStep=week.steps.findIndex(item=>parseGuideEntry(guideRecords(entries,goalId,week.id,1,item.id)[0])?.completed!==true)+1
- const LevelIcon=levelIcons[effectiveLevel-1],legacy=review?[]:stageRecords(entries,goalId,week.id)
+ const LevelIcon=levelIcons[effectiveLevel-1],legacy=review||v2?[]:stageRecords(entries,goalId,week.id)
  const requiredReady=task.fields.filter(field=>field.required).every(field=>typeof answers[field.id]==='string'&&answers[field.id].trim())
  const tapPractice=effectiveLevel===1?goalTapPractice(weekId,stepId,lang):null
  const hasAnswers=Object.values(answers).some(value=>typeof value==='string'&&value.trim())
@@ -90,13 +93,13 @@ export default function DaybookStages({accountId,locale='en',stageNumber=1,onSta
   const prior=routeIntent.current
   if(prior.goalId!==initialGoalId)setGoalId(initialGoalId)
   if(prior.level!==initialLevel)setLevel(bounded(initialLevel,4))
-  if(prior.step!==initialStep){setStepNumber(bounded(initialStep,7));setExpanded(true)}
+  if(prior.step!==initialStep){setStepNumber(bounded(initialStep,maxSteps));setExpanded(true)}
   routeIntent.current={goalId:initialGoalId,level:initialLevel,step:initialStep}
  },[initialGoalId,initialLevel,initialStep,locked])
  useEffect(()=>{
   if(locked||!entryRequest||lastEntryRequest.current===entryRequest)return
   lastEntryRequest.current=entryRequest
-  setExpanded(true);setGoalId(entryRequest.goalId??null);setLevel(bounded(entryRequest.level,4));setStepNumber(bounded(entryRequest.step,7))
+  setExpanded(true);setGoalId(entryRequest.goalId??null);setLevel(bounded(entryRequest.level,4));setStepNumber(bounded(entryRequest.step,maxSteps))
  },[entryRequest,locked])
  useEffect(()=>{onLockChange?.(locked);return()=>onLockChange?.(false)},[locked,onLockChange])
  useEffect(()=>{revealSelection(weeksRail.current)},[stageNumber])
@@ -126,7 +129,7 @@ export default function DaybookStages({accountId,locale='en',stageNumber=1,onSta
  function navigate(n){if(locked||!ready)return;setStepNumber(1);onStage(n)}
  function chooseLevel(n){if(locked||!ready)return;setLevel(n);if(n!==1)setExpanded(true);position({level:n})}
  function chooseStep(n){if(locked||!ready)return;setLevel(1);setExpanded(true);setStepNumber(n);position({level:1,step:n})}
- function resume(){if(locked||!ready)return;if(!nextStep){navigate(week.number===7?8:week.number+1);return}chooseStep(nextStep);requestAnimationFrame(()=>taskRef.current?.scrollIntoView({block:'nearest'}))}
+ function resume(){if(locked||!ready)return;if(!nextStep){if(week.number<8)navigate(week.number+1);return}chooseStep(nextStep);requestAnimationFrame(()=>taskRef.current?.scrollIntoView({block:'nearest'}))}
  function chooseGoal(id){if(locked||!ready)return;setGoalId(id);position({goalId:id})}
  function leave(event){if(!sameWindowNavigation(event,event.currentTarget))return true;if(locked||!ready||(hasDrafts&&!keepsDaybookMounted(event.currentTarget)&&!window.confirm(c.discard))){event.preventDefault();return false}return true}
  function openTab(tab){if(locked||!ready)return;onTab(tab)}
@@ -160,9 +163,10 @@ export default function DaybookStages({accountId,locale='en',stageNumber=1,onSta
  }
  function resourceLink(name){return routes[name]?<Link key={name} href={root+routes[name]} prefetch={false} onClick={leave}><BookOpen size={18} aria-hidden="true"/><span>{c[name]}</span><ArrowRight size={17} aria-hidden="true"/></Link>:<button type="button" key={name} disabled={locked||!ready} onClick={()=>openTab(name)}><BookOpen size={18} aria-hidden="true"/><span>{c[name]}</span><ArrowRight size={17} aria-hidden="true"/></button>}
  const taskPanel=<div className={css.taskPanel}><section ref={taskRef} className={css.sheet} data-guide-task aria-labelledby="daybook-task-title">
-   <div className={css.taskMeta}><span>{review?c.reviewTag:effectiveLevel===1?`${c.step} ${stepNumber} ${c.of} 7`:c.preparation}</span>{completed&&<span className={css.done}><CheckCircle2 size={16} aria-hidden="true"/>{review?c.summaryDone:c.completed}</span>}{dirty&&<span>{c.draft}</span>}</div>
+   <div className={css.taskMeta}><span>{review?c.reviewTag:effectiveLevel===1?`${c.step} ${stepNumber} ${c.of} ${maxSteps}`:c.preparation}</span>{completed&&<span className={css.done}><CheckCircle2 size={16} aria-hidden="true"/>{review?c.summaryDone:c.completed}</span>}{dirty&&<span>{c.draft}</span>}</div>
    {!review&&effectiveLevel===1&&<button type="button" className={css.collapse} disabled={locked||!ready} onClick={()=>setExpanded(false)}>{p.collapse}<ChevronDown size={16} aria-hidden="true"/></button>}
    <h3 id="daybook-task-title">{task.title[lang]}</h3><p className={css.description}>{task.description[lang]}</p>{effectiveLevel>1&&<p className={css.hint}>{c.preparationHint}</p>}
+   {v2&&week.number===8&&stepId==='p1'&&goalId&&loaded&&<div className={css.hint}><strong>{({en:'Your saved starting point',ru:'Ваша сохранённая точка отсчёта',es:'Tu punto de partida guardado'})[lang]}</strong><p style={{whiteSpace:'pre-wrap'}}>{parseGuideEntry(guideRecords(entries,goalId,'g2_1',1,'p3')[0])?.answers?.answer||({en:'No starting reflection saved',ru:'Исходная рефлексия не сохранена',es:'No hay reflexión inicial guardada'})[lang]}</p></div>}
    {tapPractice&&!answers[tapPractice.fieldId]&&<GoalTapPractice key={accountId+':'+key+':'+lang} practice={tapPractice} locale={lang} disabled={!ready||!loaded||locked} onApply={value=>{if(!answers[tapPractice.fieldId])change(tapPractice.fieldId,value)}}/>}
    <div className={css.fields}>{task.fields.map(field=><label key={field.id} className={css.field}><span>{field.label[lang]}{field.required?<span className={css.requiredMark} aria-hidden="true">{'\u00a0*'}</span>:<small> · {c.optional}</small>}</span>{field.type==='rating'?<select aria-required={field.required} disabled={!ready||!loaded||locked} value={answers[field.id]??''} onChange={event=>change(field.id,event.target.value)}><option value="">{c.noRating}</option>{Array.from({length:11},(_,n)=><option key={n} value={String(n)}>{n} / 10</option>)}</select>:<textarea rows={3} maxLength={1200} aria-required={field.required} disabled={!ready||!loaded||locked} value={answers[field.id]||''} onChange={event=>change(field.id,event.target.value)}/>}</label>)}</div>
    {effectiveLevel===1&&task.fields.some(field=>field.required)&&<p className={css.hint}>{c.required}</p>}
@@ -171,42 +175,42 @@ export default function DaybookStages({accountId,locale='en',stageNumber=1,onSta
    {effectiveLevel===2&&current&&!dirty&&<div className={css.coachHandoff}><DaybookCoachLink accountId={accountId} locale={lang} kind="journal" itemId={current.id} revision={current.revision} disabled={locked||!ready} onSessionLost={onSessionLost}/></div>}
   </section>
   {task.resources?.length>0&&<details className={css.resources}><summary><BookOpen size={18} aria-hidden="true"/>{c.tools}</summary><div className={css.links}>{task.resources.map(resourceLink)}</div></details>}</div>
- const sessionRows=[...GUIDE_WEEKS.map(w=>[w.title[lang],w.subtitle[lang]]),[c.review,c.reviewIntro]]
- const sessionCounts=[...GUIDE_WEEKS.map(w=>{const n=guideProgress(entries,goalId,w.id);return {done:n.completed,total:n.total}}),{done:parseGuideEntry(guideRecords(entries,goalId,'review',1,'summary')[0])?.completed===true?1:0,total:1}]
+ const sessionRows=[...guideWeeks.map(w=>[w.title[lang],w.subtitle[lang]]),...(!v2?[[c.review,c.reviewIntro]]:[])]
+ const sessionCounts=[...guideWeeks.map(w=>{const n=guideProgress(entries,goalId,w.id);return {done:n.completed,total:n.total}}),...(!v2?[{done:parseGuideEntry(guideRecords(entries,goalId,'review',1,'summary')[0])?.completed===true?1:0,total:1}]:[])]
  return <div ref={workbookRef}>
- <CoachingCourseDashboard accountId={accountId} locale={lang} program="goal" title={coachCourseTitle('goal',lang)} sessions={sessionRows} selected={review?8:week.number} onSelect={navigate} practiceCounts={sessionCounts} loaded={loaded} ready={ready} locked={locked} initialPanel={entryRequest||expanded?'practice':null} onLeave={leave}
-  results={ready&&goalId?<DaybookWeekReports key={accountId+':'+goalId} locale={lang} accountId={accountId} program="goal" week={review?8:week.number} goalId={goalId} showEmpty/>:null}
-  resources={<>{children}<button type="button" disabled={locked||!ready} onClick={()=>onTab('goals')}>{c.goals}</button><Link href={root+'/app/portrait'} prefetch={false} onClick={leave}>{c.title}</Link></>}>
+ <CoachingCourseDashboard goalVersion={goalVersion} accountId={accountId} locale={lang} program="goal" title={coachCourseTitle('goal',lang)} sessions={sessionRows} selected={review?8:week.number} onSelect={navigate} practiceCounts={sessionCounts} loaded={loaded} ready={ready} locked={locked} initialPanel={entryRequest||expanded?'practice':null} onLeave={leave}
+  results={!v2&&ready&&goalId?<DaybookWeekReports key={accountId+':'+goalId} locale={lang} accountId={accountId} program="goal" week={review?8:week.number} goalId={goalId} showEmpty/>:null}
+  resources={<>{!v2&&children}<button type="button" disabled={locked||!ready} onClick={()=>onTab('goals')}>{c.goals}</button><Link href={root+'/app/portrait'} prefetch={false} onClick={leave}>{c.title}</Link></>}>
  <div className={css.workbook} data-daybook-guide data-guide-active-week={review?8:week.number} data-guide-layout="weekly-practices">
   <header className={css.hero}><span className={css.eyebrow}><NotebookPen size={17} aria-hidden="true"/>{c.eyebrow}</span><h1>{c.title}</h1><p>{c.intro}</p></header>
   <div className={css.goalBar}>
-   <div><DaybookGoalContext compact active={ready} accountId={accountId} locale={lang} selectedId={goalId} disabled={locked||!ready} onChange={chooseGoal} onSessionLost={onSessionLost}/><p className={css.goalHint}>{review?c.reviewTag:c.week+' '+week.number+' '+c.of+' 7'}</p>{!goalId&&<p className={css.goalHint}>{c.goalHint}</p>}</div>
+   <div><DaybookGoalContext compact active={ready} accountId={accountId} locale={lang} selectedId={goalId} disabled={locked||!ready} onChange={chooseGoal} onSessionLost={onSessionLost}/><p className={css.goalHint}>{review?c.reviewTag:c.week+' '+week.number+' '+c.of+' '+(v2?8:7)}</p>{!goalId&&<p className={css.goalHint}>{c.goalHint}</p>}</div>
    <div className={css.goalRing} role="img" aria-label={p.all+': '+(programme?programme.percent+'%':'—')}><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="#e7cfa3" strokeWidth="7"/>{programme?.percent>0&&<circle cx="32" cy="32" r="26" fill="none" stroke="#087652" strokeWidth="7" strokeLinecap="round" pathLength="100" strokeDasharray={programme.percent+' 100'} transform="rotate(-90 32 32)"/>}</svg><strong>{programme?programme.percent+'%':'—'}</strong></div>
   </div>
   <h2 className={css.programTitle}>{p.program}</h2>
   <div className={css.weekCard}>
    <div className={css.weeks} role="group" aria-label={c.weeks} ref={weeksRail} data-guide-weeks>
-    {GUIDE_WEEKS.map(item=>{const count=loaded?guideProgress(entries,goalId,item.id).completed:0;return <button type="button" className={css.weekButton} key={item.id} data-guide-week={item.number} aria-pressed={!review&&week.id===item.id} aria-label={c.week+' '+item.number+': '+item.title[lang]} disabled={locked||!ready} onClick={()=>navigate(item.number)}><span>{c.week}<b>{item.number}</b></span><small>{count===7?<Check size={17} aria-hidden="true"/>:loaded?count+' / 7':'—'}</small></button>})}
+    {guideWeeks.map(item=>{const count=loaded?guideProgress(entries,goalId,item.id).completed:0;return <button type="button" className={css.weekButton} key={item.id} data-guide-week={item.number} aria-pressed={!review&&week.id===item.id} aria-label={c.week+' '+item.number+': '+item.title[lang]} disabled={locked||!ready} onClick={()=>navigate(item.number)}><span>{c.week}<b>{item.number}</b></span><small>{count===maxSteps?<Check size={17} aria-hidden="true"/>:loaded?count+' / '+maxSteps:'—'}</small></button>})}
    </div>
-   <div className={css.timeline} aria-hidden="true">{GUIDE_WEEKS.map(item=><span key={item.id} data-done={loaded&&guideProgress(entries,goalId,item.id).completed===7} data-active={!review&&item.id===week.id}/>)}</div>
+   <div className={css.timeline} aria-hidden="true">{guideWeeks.map(item=><span key={item.id} data-done={loaded&&guideProgress(entries,goalId,item.id).completed===maxSteps} data-active={!review&&item.id===week.id}/>)}</div>
   </div>
   {hasMore&&<aside className={css.notice} role="status"><p>{loadError?c.loadFailed:c.unknown}</p><button type="button" disabled={!ready||loadingAll||locked} onClick={onLoadAll}>{loadingAll?c.loading:c.load}</button></aside>}
   <div className={css.weekCanvas}>
-   <div className={css.weekHeading}><div><h2>{review?c.review:c.week+' '+week.number+' — '+week.title[lang]}</h2><p>{review?c.reviewIntro:week.subtitle[lang]}</p></div>{!review&&<div className={css.progress} data-guide-progress data-completed={loaded?progress.completed:undefined} data-total="7"><span>{c.progress}<strong>{loaded?progress.completed+' / 7':'—'}</strong></span><progress max={7} value={loaded?progress.completed:0} aria-label={c.progress}/></div>}</div>
+   <div className={css.weekHeading}><div><h2>{review?c.review:c.week+' '+week.number+' — '+week.title[lang]}</h2><p>{review?c.reviewIntro:week.subtitle[lang]}</p></div>{!review&&<div className={css.progress} data-guide-progress data-completed={loaded?progress.completed:undefined} data-total={maxSteps}><span>{c.progress}<strong>{loaded?progress.completed+' / '+maxSteps:'—'}</strong></span><progress max={maxSteps} value={loaded?progress.completed:0} aria-label={c.progress}/></div>}</div>
    {!review&&<div data-guide-levels role="group" aria-label={c.levels} className={css.premiumGroup}>
     <div className={css.premiumCaption}>{p.premium}</div>
     {premiumOrder.map(n=>{const Icon=levelIcons[n-1];return <button type="button" key={n} className={css.premiumRow} data-guide-level={n} aria-pressed={effectiveLevel===n} disabled={locked||!ready} onClick={()=>chooseLevel(n)}><span className={css.premiumIcon}><Icon size={22} aria-hidden="true"/></span><span className={css.premiumText}><strong>{p.names[n]}</strong><small>{p.descs[n]}</small></span><span className={css.xp}>{premiumPrices[n]} XP</span><ChevronRight size={16} aria-hidden="true"/></button>})}
-    <button type="button" className={css.practiceHeading} data-guide-level="1" aria-pressed={effectiveLevel===1} disabled={locked||!ready} onClick={()=>chooseLevel(1)}><BookOpen size={20} aria-hidden="true"/><strong>{p.practices}</strong><span>{loaded?progress.completed+' / 7':'—'}</span><ChevronDown size={19} aria-hidden="true"/></button>
+    <button type="button" className={css.practiceHeading} data-guide-level="1" aria-pressed={effectiveLevel===1} disabled={locked||!ready} onClick={()=>chooseLevel(1)}><BookOpen size={20} aria-hidden="true"/><strong>{p.practices}</strong><span>{loaded?progress.completed+' / '+maxSteps:'—'}</span><ChevronDown size={19} aria-hidden="true"/></button>
    </div>}
    {!review&&effectiveLevel>1&&<div className={css.premiumDetail}><div className={css.offerHeading}><span className={css.offerIcon}><LevelIcon size={23} aria-hidden="true"/></span><div><h3>{p.names[effectiveLevel]}</h3><span className={css.price}>{premiumPrices[effectiveLevel]} XP</span></div></div><p className={css.hint}>{c.priceHint}</p><Link className={css.offerAction} href={root+(effectiveLevel===2?'/my-coach':effectiveLevel===4?'/app/portrait?space=sessions':'/services/catalog')} prefetch={false} onClick={leave}>{effectiveLevel===2?c.coach:effectiveLevel===4?c.human:p.details}<ArrowRight size={19} aria-hidden="true"/></Link>{taskPanel}</div>}
    {review?taskPanel:<div className={css.practiceList} role="group" aria-label={c.steps} data-guide-steps>
     {week.steps.map((item,index)=>{const record=loaded?parseGuideEntry(guideRecords(entries,goalId,week.id,1,item.id)[0]):null;const selected=effectiveLevel===1&&stepNumber===index+1;const opened=selected&&expanded;return <div className={css.practiceItem} key={item.id} data-current={loaded&&nextStep===index+1}><button type="button" className={css.practiceRow} data-guide-step={item.id} aria-pressed={selected} aria-expanded={opened} aria-label={c.step+' '+(index+1)+': '+item.title[lang]+(record?.completed?' · '+c.completed:'')} disabled={locked||!ready} onClick={()=>chooseStep(index+1)}><span className={css.practicePhoto} data-photo={index}><span>{index+1}</span></span><span className={css.practiceText}><strong>{item.title[lang]}</strong><small>{item.description[lang]}</small></span><span className={css.practiceStatus}>{record?.completed?<><CheckCircle2 size={22} aria-hidden="true"/><small>{c.completed}</small></>:<><ChevronDown size={20} aria-hidden="true"/><small>{p.open}</small></>}</span></button>{opened&&taskPanel}</div>})}
    </div>}
-   {!review&&<button type="button" className={css.resume} disabled={locked||!ready||!loaded} onClick={resume}>{nextStep?p.next+' — '+c.step+' '+nextStep:week.number===7?c.review:c.nextWeek}<ArrowRight size={20} aria-hidden="true"/></button>}
+   {!review&&(!v2||nextStep||week.number<8)&&<button type="button" className={css.resume} disabled={locked||!ready||!loaded} onClick={resume}>{nextStep?p.next+' — '+c.step+' '+nextStep:!v2&&week.number===7?c.review:c.nextWeek}<ArrowRight size={20} aria-hidden="true"/></button>}
   </div>
    {legacy.length>0&&<details className={css.legacy}><summary>{c.legacy}</summary><p className={css.hint}>{c.legacyHint}</p>{legacy.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time><p>{stageReadable(entry,lang)}</p></article>)}</details>}
-  {loaded&&!review&&effectiveLevel===1&&progress.completed===7&&<p className={css.finished}><CheckCircle2 size={20} aria-hidden="true"/>{c.allDone}</p>}
-  <button type="button" className={css.reviewLink} disabled={locked||!ready} onClick={()=>navigate(review?7:8)}>{review?<ArrowLeft size={18} aria-hidden="true"/>:<Flag size={18} aria-hidden="true"/>}{review?c.backToWeeks:c.review}{!review&&<ArrowRight size={17} aria-hidden="true"/>}</button>
+  {loaded&&!review&&effectiveLevel===1&&progress.completed===maxSteps&&<p className={css.finished}><CheckCircle2 size={20} aria-hidden="true"/>{c.allDone}</p>}
+  {!v2&&<button type="button" className={css.reviewLink} disabled={locked||!ready} onClick={()=>navigate(review?7:8)}>{review?<ArrowLeft size={18} aria-hidden="true"/>:<Flag size={18} aria-hidden="true"/>}{review?c.backToWeeks:c.review}{!review&&<ArrowRight size={17} aria-hidden="true"/>}</button>}
  </div>
  </CoachingCourseDashboard>
  </div>
