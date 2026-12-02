@@ -8,6 +8,7 @@ import type { ReikiProgram } from "./reiki-programs";
 import styles from "./reiki-service-sections.module.css";
 import { ReadingsPanel } from "./readings-panel";
 import { ArtifactsPanel } from "./artifacts-panel";
+import { RitualsPanel } from "./rituals-panel";
 
 export type ReikiSection = ReikiSectionId;
 
@@ -33,7 +34,7 @@ const guidance = personalSubcategories.guidance;
 const artifacts = personalSubcategories.rituals;
 const artwork = (id: "guidance" | "rituals" | "mysteries") => shelfCatalog.find(item => item.id === id)!.image;
 
-const panels: Record<ReikiSection, Panel> = {
+const panels: Record<Exclude<ReikiSection, "rituals">, Panel> = {
   "ai-advice": {
     title: { en: "AI Advice", ru: "ИИ-советник", es: "Orientación con IA" },
     lead: { en: "Explore a question, reflect on your intentions and find a next step in your practice.", ru: "Исследуйте свой вопрос, проясните намерение и найдите следующий шаг в практике.", es: "Explora una pregunta, reflexiona sobre tus intenciones y encuentra el siguiente paso en tu práctica." },
@@ -54,17 +55,6 @@ const panels: Record<ReikiSection, Panel> = {
       { ...guidance[2], image: artwork("mysteries") },
     ],
     notice: { en: "Symbolic readings are for reflection. The practitioner confirms the appointment and format separately.", ru: "Символические чтения предназначены для размышления. Мастер отдельно подтверждает время и формат.", es: "Las lecturas simbólicas sirven para reflexionar. El especialista confirma la cita y el formato por separado." },
-  },
-  rituals: {
-    title: { en: "Rituals", ru: "Ритуалы", es: "Rituales" },
-    lead: { en: "Discover symbolic practices for focus, personal reflection and your chosen intention.", ru: "Познакомьтесь с символическими практиками для внимания, размышления и работы с намерением.", es: "Descubre prácticas simbólicas para la atención, la reflexión y tu intención." },
-    image: artwork("rituals"),
-    options: [
-      { ...artifacts[0], image: "/images/holistic-house/mandala-gold-reference.webp" },
-      { title: { en: "Explore ritual practices", ru: "Исследовать ритуальные практики", es: "Explorar prácticas rituales" }, path: "shamanica/rituals", image: "/images/holistic-house/hero-olive-incense.webp" },
-      { title: { en: "Mysteries & initiations", ru: "Мистерии и инициации", es: "Misterios e iniciaciones" }, path: "academy/mysteries/initiations", image: artwork("mysteries") },
-    ],
-    notice: { en: "Participation is voluntary. These are educational and symbolic practices, not guaranteed outcomes or automatic initiations.", ru: "Участие добровольное. Это образовательные и символические практики, без гарантий результата или автоматической инициации.", es: "La participación es voluntaria. Son prácticas educativas y simbólicas, sin resultados garantizados ni iniciación automática." },
   },
   artifacts: {
     title: { en: "Artifacts", ru: "Артефакты", es: "Artefactos" },
@@ -89,7 +79,7 @@ const ui = {
 export function ReikiServiceNavigation({ locale, program, active }: { locale: PublicLocale; program: ReikiProgram; active?: ReikiSection }) {
   return <nav className={styles.tabs} aria-label={ui[locale].nav} data-my-reiki-service-tabs>
     {tabs.map(({ id, label, Icon }) => <Link key={id} href={reikiServiceHref(locale, program, id)} prefetch={false} aria-current={active === id ? "page" : undefined} data-reiki-service-tab={id}>
-      <Icon aria-hidden="true" /><strong>{(active === "readings" || active === "artifacts") && id === "ai-advice" ? "AI Taoist Advice" : label}</strong>
+      <Icon aria-hidden="true" /><strong>{(active === "readings" || active === "artifacts" || active === "rituals") && id === "ai-advice" ? "AI Taoist Advice" : label}</strong>
     </Link>)}
   </nav>;
 }
@@ -97,6 +87,7 @@ export function ReikiServiceNavigation({ locale, program, active }: { locale: Pu
 export function ReikiServicePanel({ locale, section }: { locale: PublicLocale; section: ReikiSection }) {
   if (section === "readings") return <ReadingsPanel locale={locale} />;
   if (section === "artifacts") return <ArtifactsPanel locale={locale} />;
+  if (section === "rituals") return <RitualsPanel locale={locale} />;
   const panel = panels[section];
   const t = ui[locale];
   return <section className={styles.panel} data-reiki-service-panel={section} aria-labelledby="reiki-service-title">
