@@ -44,3 +44,27 @@ test('a provisioned server-only read grant is refreshed without a browser consen
  now+=3600000;scope+=' https://www.googleapis.com/auth/cloud-platform';await assert.rejects(read({}),/MINI_FREE_PROJECT_UNVERIFIED/)
  now+=3600000;scope=scopes.join(' ');ok=false;await assert.rejects(read({}),/MINI_FREE_PROJECT_UNVERIFIED/)
 })
+
+
+test('OAuth diagnostics use fixed localized HTML, not provider content',async()=>{
+ const {nativeGoogleProofView}=await import('../lib/coaching/gemini-native-owner-oauth.mjs')
+ const raw='provider_token=<script>secret</script>',invalid=nativeGoogleProofView(raw,'ru-RU')
+ assert.equal(invalid.reason,'verification_failed')
+ assert.equal(invalid.status,403)
+ assert.match(invalid.html,/<html lang="ru">/)
+ assert.ok(!invalid.html.includes(raw)&&!invalid.html.includes('secret'))
+ assert.match(invalid.html,/href="\/ru\/my-coach"/)
+ assert.equal(nativeGoogleProofView('verified').status,200)
+ assert.match(nativeGoogleProofView('start_from_site').html,/href="\/api\/app\/my-coach\/google-free-proof"/)
+})
+test('Google verification diagnostics fail closed at the exact stage',async()=>{
+ const {inspectUnbilledGoogleKeyProject}=await import('../lib/coaching/google-unbilled-project.mjs')
+ for(const [host,expected] of [['apikeys.googleapis.com','key_lookup_denied'],['cloudresourcemanager.googleapis.com','project_read_denied'],['cloudbilling.googleapis.com','billing_read_denied']]){
+  const original=opts()
+  const result=await inspectUnbilledGoogleKeyProject({...original,fetcher:async(url,init)=>new URL(url).hostname===host?{ok:false,json:async()=>{throw Error('must not read error body')}}:original.fetcher(url,init)})
+  assert.deepEqual(result,{number:null,reason:expected})
+ }
+ assert.deepEqual(await inspectUnbilledGoogleKeyProject(opts({'cloudbilling.googleapis.com':{billingEnabled:true}})),{number:null,reason:'billing_not_free'})
+ assert.deepEqual(await inspectUnbilledGoogleKeyProject(opts({'cloudresourcemanager.googleapis.com':{state:'DELETE_REQUESTED'}})),{number:null,reason:'project_identity_mismatch'})
+ assert.deepEqual(await inspectUnbilledGoogleKeyProject(opts()),{number,reason:'verified'})
+})
