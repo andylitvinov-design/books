@@ -58,6 +58,7 @@ const businessCopy={
  ru:{title:"Дополнительная поддержка",eyebrow:"БИЗНЕС · ДОПОЛНИТЕЛЬНО",lead:"Дополнительная поддержка и практики для руководителей, команды и бизнес-целей.",choose:"Выберите вид поддержки"},
  es:{title:"Apoyo adicional",eyebrow:"NEGOCIOS · APOYO ADICIONAL",lead:"Apoyo adicional y prácticas de reflexión para líderes, equipos y objetivos empresariales.",choose:"Elige tu tipo de apoyo"}
 };
+/** @param {{locale?: string, variant?: 'personal'|'business', onlyDirection?: 'energy'|'artifacts'|'homeopathy'|'constellations'|null}} props */
 export function ExtraHelpPanel({locale="en",variant="personal",onlyDirection=null}){
  const lang=copy[locale]?locale:"en",isBusiness=variant==="business";
  const t=isBusiness?{...copy[lang],...businessCopy[lang]}:copy[lang];
