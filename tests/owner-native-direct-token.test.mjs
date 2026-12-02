@@ -2,15 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
-import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiLiveSocketUrl,readGeminiLiveServerMessage} from '../lib/coaching/gemini-live-transport.mjs'
+import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 const project={apiKey:'AIza'+ 'f'.repeat(36),model:'gemini-3.1-flash-live-preview'}
 const credential='auth_tokens/fixture-only-token'
-const samples=[['anti-stress','anti_stress_mini',180],['acquaintance','acquaintance_public',180],['clarity','clarity_day_1',1200],['clarity','clarity_day_2',1200],['clarity','clarity_day_3',1200]]
+const samples=[['anti-stress','anti_stress_mini',180],['anti-stress','anti_stress_ground',900],['anti-stress','anti_stress_calm',900],['anti-stress','anti_stress_resource',900],['acquaintance','acquaintance_public',180],['clarity','clarity_day_1',1200],['clarity','clarity_day_2',1200],['clarity','clarity_day_3',1200]]
 for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini '+program+' '+courseSessionId+' locks the November transport and actual expiry',async()=>{
  const entry={type:'hh_anti_stress_native_enter',accountId:'owner',personaId:'merlin',locale:'en',courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true}
  const selection=readAntiStressNativeEntry(JSON.stringify(entry),'owner',program)
  const now=Date.now();let called=0
+ const resumable=seconds>180
  const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher:async(url,options)=>{
   called++
   assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/auth_tokens')
@@ -28,19 +29,26 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
   assert.ok(!JSON.stringify(body).includes(project.apiKey))
   assert.ok(body.fieldMask.includes('systemInstruction'))
   assert.ok(body.fieldMask.includes('tools'))
-  assert.equal(Boolean(setup.sessionResumption),program==='clarity')
+  assert.equal(Boolean(setup.sessionResumption),resumable)
+  assert.equal(Boolean(setup.contextWindowCompression),resumable)
+  assert.equal(body.fieldMask.includes('sessionResumption'),!resumable)
+  if(program==='anti-stress')assert.match(setup.systemInstruction.parts[0].text,/Authored public rehearsal roadmap/)
   return {ok:true,json:async()=>({name:credential})}
  }})
  assert.equal(called,1)
  assert.equal(token.token,credential)
+ assert.equal(token.courseSessionId,courseSessionId)
+ assert.equal(token.sessionSeconds,seconds)
  assert.ok(!JSON.stringify(token).includes(project.apiKey))
  assert.match(geminiLiveSocketUrl(token.token),/BidiGenerateContentConstrained\?access_token=/)
- const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program)
+ const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,courseSessionId)
  assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
  assert.deepEqual(setup.inputAudioTranscription,{})
  assert.deepEqual(setup.outputAudioTranscription,{})
- assert.equal(geminiOwnerPracticeWindow(program),seconds)
- if(program==='clarity')assert.deepEqual(geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,'fixture-resume').setup.sessionResumption,{handle:'fixture-resume'})
+ assert.equal(geminiOwnerPracticeWindow(program,courseSessionId),seconds)
+ assert.equal(geminiOwnerPracticeCanResume(program,courseSessionId),resumable)
+ if(resumable)assert.deepEqual(geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,courseSessionId,'fixture-resume').setup.sessionResumption,{handle:'fixture-resume'})
+ else assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,courseSessionId,'fixture-resume'))
  for(const key of ['adult','nonpersonalOnly','voiceConsent'])assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,[key]:false}),'owner',program))
  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,accountId:'other'}),'owner',program))
  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,history:['private']}),'owner',program))
@@ -56,6 +64,18 @@ test('provider refusal is classified; ambiguous errors never authorize a refund 
  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+160000,{fetcher:async()=>({ok:true,json:async()=>({name:project.apiKey})})}),/NATIVE_TOKEN_INVALID/)
  let calls=0
  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',Date.now()+181000,{fetcher:async()=>{calls++}}),/NATIVE_TOKEN_UNAVAILABLE/)
+ assert.equal(calls,0)
+})
+test('invalid topic-program pairing fails before any provider call; longer lesson does not expand Mini',async()=>{
+ let calls=0
+ const now=Date.now(),fetcher=async()=>{calls++;throw Error('unexpected')}
+ for(const [program,courseSessionId] of [['anti-stress','clarity_day_1'],['anti-stress',undefined],['clarity','anti_stress_ground'],['acquaintance','anti_stress_mini'],['unknown','anti_stress_ground']]){
+  assert.throws(()=>geminiOwnerPracticeWindow(program,courseSessionId))
+  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},program,now+150000,{now,fetcher}),/NATIVE_TOKEN_UNAVAILABLE/)
+ }
+ for(const courseSessionId of ['anti_stress_ground','anti_stress_calm','anti_stress_resource']){
+  await assert.rejects(issueOwnerNativeDirectToken(project,{personaId:'merlin',locale:'en',courseSessionId},'anti-stress',now+901000,{now,fetcher}),/NATIVE_TOKEN_UNAVAILABLE/)
+ }
  assert.equal(calls,0)
 })
 test('direct socket retains actual binary audio and transcript parsing',()=>{
@@ -75,6 +95,11 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
  assert.match(panel,/getUserMedia/)
  assert.match(panel,/data-coach-live-transcript/)
  assert.match(panel,/MyCoachMotionMedia/)
+ assert.match(panel,/mini\?miniTopics:topics\[program\]/)
+ assert.match(panel,/ids.length>1&&<select/)
+ assert.match(panel,/token.courseSessionId!==r.courseSessionId/)
+ assert.match(source,/geminiOwnerPracticeWindow\(program,selection.courseSessionId\)/)
+ assert.match(source,/reserveTrustedFreeCoachingTime\(db,operationId,protocolId,maxSeconds/)
  assert.match(panel,/if\(!current\(\)\|\|!r.ready/)
  assert.doesNotMatch(panel,/localStorage|sessionStorage|live-checkpoint|hh_anti_stress_native_ready|new WebSocket\(url\)/)
 })

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './owner-native-direct-token.test.mjs'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFileSync} from 'node:fs'
