@@ -66,11 +66,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 && (github.event.action == 'synchronize' || github.event.action == 'converted_to_draft') }}
 jobs:
   browser:
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    # Full isolated browser acceptance was already non-PR only. Do not
+    # allocate its matrix runner for PRs that run only source contracts.
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
-      # Minimal blocking PR acceptance: one Chromium core with a synthetic database.
-      # Four legacy browser/suite combinations remain available only on explicit manual QA.
+      # Full manual Chromium/WebKit acceptance and dedicated App R1 pushes.
+      # All original full-QA matrix combinations remain unchanged.
       matrix: ${{ fromJSON(github.event_name == 'workflow_dispatch' && (inputs.business_acceptance || inputs.memory_acceptance) && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"}]}' || github.event_name == 'workflow_dispatch' && '{"include":[{"browser":"chromium","suite":"core"},{"browser":"webkit","suite":"core"},{"browser":"chromium","suite":"extended"},{"browser":"webkit","suite":"extended"}]}' || '{"include":[{"browser":"chromium","suite":"core"}]}') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -115,30 +117,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - name: Verify live PR readiness before costly CI
-        if: github.event_name == 'pull_request'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/ci-pr-readiness.mjs
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
       # PR source-only fast lane uses Node built-ins; locked install remains for full QA.
       - run: npm ci --no-audit --no-fund
         if: github.event_name != 'pull_request'
-      # Temporary backlog fast lane: PRs keep real source/CI contracts; the
-      # synthetic PostgreSQL + Chromium/WebKit journeys run on manual dispatch
-      # or the existing dedicated App R1 branch push, not every PR commit.
-      - name: Fast App R1 browser-source contracts on PR
-        if: github.event_name == 'pull_request'
-        run: |
-          node --check scripts/verify-document-hydration.mjs
-          node --check scripts/verify-app-r1.mjs
-          node --check scripts/verify-my-memory-browser.mjs
-          node --check scripts/verify-compassion-assessments.mjs
-          node --check scripts/verify-relationships-assessments.mjs
-          node --test tests/ci-heavy-impact.test.mjs
-          echo 'Temporary CI fast lane: full App R1 browser/database journey deferred to explicit manual QA; separate App R1 DB/unit, Core and specialist security checks remain.' >> "$GITHUB_STEP_SUMMARY"
-
       - name: Restore production-owned Playwright browsers (read-only)
         if: github.event_name != 'pull_request'
         uses: actions/cache/restore@v4
@@ -214,14 +197,42 @@ jobs:
           retention-days: 7
   browser-journey-complete:
     name: browser-journey-complete
-    # The matrix dependency aggregates all four Chromium/WebKit x core/extended jobs.
-    # A single fail-closed summary avoids two redundant runner allocations.
+    # One executed lightweight PR job, not a matrix runner followed by a
+    # separate five-second summary runner. Preserve the existing check name.
+    # Manual/push acceptance still aggregates the complete browser matrix.
     needs: browser
     if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-slim
-    timeout-minutes: 2
+    timeout-minutes: 8
     steps:
+      - name: Require PR source-only routing, never accept failed or cancelled matrix
+        if: github.event_name == 'pull_request'
+        env:
+          MATRIX_RESULT: ${{ needs.browser.result }}
+        run: test "$MATRIX_RESULT" = skipped
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with: {persist-credentials: false}
+      - name: Verify live PR readiness before costly CI
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci-pr-readiness.mjs
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request'
+        with: {node-version: 22}
+      - name: Fast App R1 browser-source contracts on PR
+        if: github.event_name == 'pull_request'
+        run: |
+          node --check scripts/verify-document-hydration.mjs
+          node --check scripts/verify-app-r1.mjs
+          node --check scripts/verify-my-memory-browser.mjs
+          node --check scripts/verify-compassion-assessments.mjs
+          node --check scripts/verify-relationships-assessments.mjs
+          node --test tests/ci-heavy-impact.test.mjs
+          echo 'Temporary CI fast lane: full App R1 browser/database journey deferred to explicit manual QA; separate App R1 DB/unit, Core and specialist security checks remain.' >> "$GITHUB_STEP_SUMMARY"
       - name: Require every browser and suite
+        if: github.event_name != 'pull_request'
         env:
           MATRIX_RESULT: ${{ needs.browser.result }}
         run: test "$MATRIX_RESULT" = success
