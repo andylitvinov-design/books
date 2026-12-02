@@ -3,18 +3,29 @@ import {useEffect,useRef,useState} from 'react'
 import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
 import styles from './my-coach-greeting-gate.module.css'
-const path='/api/app/my-coach/live-relay?mode=anti-stress-native'
+const paths=Object.freeze({'anti-stress':'/api/app/my-coach/live-relay?mode=anti-stress-native',clarity:'/api/app/my-coach/live-relay?mode=clarity-native'})
 const words={
  en:{title:'Anti-Stress · native Gemini Live Free',notice:'Owner rehearsal, 18+ only. Google receives microphone audio and may use it to improve its models. This is not anonymous or clinical care. Speak only nonpersonal, nonconfidential content; do not share client recordings or health information.',agree:'I am 18+ and will use only nonpersonal speech.',start:'Start live microphone',stop:'End',connecting:'Connecting…',listening:'Listening',speaking:'Speaking',ended:'Ended',error:'Live unavailable',topics:['Mini relaxation','Grounding','Calm','Resources']},
  ru:{title:'Антистресс · Gemini Live Free Audio-to-Audio',notice:'Репетиция владельца, только 18+. Google получает звук микрофона и может использовать его для улучшения моделей. Это не анонимизация и не терапия. Говорите только неперсональные и неконфиденциальные фразы; не используйте записи клиентов и не сообщайте сведения о здоровье.',agree:'Мне 18+; буду говорить только неперсональные фразы.',start:'Начать живой разговор',stop:'Завершить',connecting:'Подключение…',listening:'Слушаю',speaking:'Коуч говорит',ended:'Завершено',error:'Живой голос недоступен',topics:['Мини-расслабление','Опора','Спокойствие','Ресурсы']}
 }
-const ids=['anti_stress_mini','anti_stress_ground','anti_stress_calm','anti_stress_resource']
-export default function AntiStressNativeRehearsal({accountId,personaId,locale}){
- const t=words[locale],active=useRef(null)
- const [available,setAvailable]=useState(false),[agree,setAgree]=useState(false),[topic,setTopic]=useState(ids[0]),[phase,setPhase]=useState('idle')
+const topics=Object.freeze({'anti-stress':['anti_stress_mini','anti_stress_ground','anti_stress_calm','anti_stress_resource'],clarity:['clarity_day_1','clarity_day_2','clarity_day_3']})
+const clarityWords=Object.freeze({
+ en:{...words.en,title:'Goal Clarity · native Gemini Live Free',notice:'Owner rehearsal, 18+ only, up to 3 minutes. Google receives microphone audio and may use it to improve its models. Discuss an imaginary example of goal-setting, not your personal profile, real goals, history or confidential information. This is not a recorded or completed course session.',topics:['Discover yourself (fictional)','Find direction and support (fictional)','Define a goal (fictional)']},
+ ru:{...words.ru,title:'Ясность цели · Gemini Live Free Audio-to-Audio',notice:'Репетиция владельца, 18+, до 3 минут. Google получает звук микрофона и может использовать его для улучшения моделей. Обсуждайте вымышленный пример постановки цели, а не свой профиль, реальные цели, историю или конфиденциальные сведения. Эта репетиция не записывается как пройденная сессия курса.',topics:['Познать себя (пример)','Понять себя и найти опору (пример)','Определить цель (пример)']}
+})
+const unavailableCopy={
+ en:{feature_disabled:'Native rehearsal is not enabled yet.',allowance_unavailable:'The shared Free Live allowance is unavailable.',project_reader_unavailable:'Google Free project verification is not configured.'},
+ ru:{feature_disabled:'Нативная голосовая репетиция пока не активирована.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',project_reader_unavailable:'Не настроена проверка бесплатного проекта Google.'}
+}
+export default function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null}){
+ const t=(program==='clarity'?clarityWords:words)[locale],active=useRef(null)
+ const ids=topics[program],path=paths[program]
+ const [capability,setCapability]=useState(null),[agree,setAgree]=useState(false),[topic,setTopic]=useState(ids?.includes(initialTopic)?initialTopic:ids?.[0]),[phase,setPhase]=useState('idle')
+ const available=capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'
  function clean(r){
   if(!r)return
   r.closed=true;r.ready=false;clearTimeout(r.timer)
+  if(r.visibilityHandler)document.removeEventListener('visibilitychange',r.visibilityHandler)
   if(r.socket){try{if(r.socket.readyState===1)r.socket.send(JSON.stringify({type:'hh_anti_stress_native_stop'}));r.socket.close()}catch{}}
   if(r.node?.port)r.node.port.onmessage=null
   if(r.node)r.node.onaudioprocess=null
@@ -27,18 +38,20 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale}){
   active.current=null;clean(r);setPhase(next)
  }
  useEffect(()=>{
-  setAvailable(false);setAgree(false);setPhase('idle')
-  if(!accountId||!t)return
+  setCapability(null);setAgree(false);setPhase('idle')
+  if(!accountId||!t||!path||!ids?.length)return
   const abort=new AbortController()
   fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
-   .then(r=>r.ok?r.json():null).then(v=>{if(!abort.signal.aborted)setAvailable(v?.available===true&&v.model==='gemini-3.1-flash-live-preview')}).catch(()=>{})
+   .then(r=>r.ok?r.json():null).then(v=>{if(!abort.signal.aborted&&v?.reason!=='owner_required')setCapability(v)}).catch(()=>{})
   return ()=>{abort.abort();const r=active.current;active.current=null;clean(r)}
- },[accountId,personaId,locale,t])
+ },[accountId,personaId,locale,program,t,path,ids])
  async function start(){
-  if(!available||!agree||active.current)return
-  const r={ready:false,closed:false,context:null,stream:null,socket:null}
+  if(!available||!agree||active.current||!ids?.includes(topic)||document.visibilityState==='hidden')return
+  const r={ready:false,closed:false,context:null,stream:null,socket:null,visibilityHandler:null}
   active.current=r;setPhase('connecting')
   const current=()=>active.current===r&&!r.closed
+  r.visibilityHandler=()=>{if(document.visibilityState==='hidden')stop(r)}
+  document.addEventListener('visibilitychange',r.visibilityHandler)
   try{
    const Audio=window.AudioContext||window.webkitAudioContext
    if(!Audio||!navigator.mediaDevices?.getUserMedia)throw Error()
@@ -96,9 +109,11 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale}){
    r.timer=setTimeout(()=>stop(r,'error'),30000)
   }catch{stop(r,'error')}
  }
- if(!available||!t)return null
+ if(!capability||!t||!ids)return null
+ const reason=unavailableCopy[locale]?.[capability.reason]
+ if(!available)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p></section>:null
  const running=['connecting','listening','speaking'].includes(phase)
- return <section className={styles.nativeRehearsal} data-anti-stress-native-rehearsal>
+ return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}>
   <strong>{t.title}</strong><p>{t.notice}</p>
   <select value={topic} disabled={running} onChange={e=>setTopic(e.target.value)} aria-label={t.title}>
    {ids.map((id,i)=><option key={id} value={id}>{t.topics[i]}</option>)}

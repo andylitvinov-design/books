@@ -572,7 +572,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
      <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
      <AntiStressMiniPreview locale={lang} previewRef={miniPreview}/>
-     {accountSaving&&accountId&&<AntiStressNativeRehearsal key={accountId+':'+personaId+':'+lang} accountId={accountId} personaId={personaId} locale={lang}/>}
+     {accountSaving&&accountId&&['clarity','anti-stress'].includes(program)&&<AntiStressNativeRehearsal key={accountId+':'+personaId+':'+lang+':'+program+':'+(selectedTopic||'')} accountId={accountId} personaId={personaId} locale={lang} program={program} initialTopic={selectedTopic}/>}
      {resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
    </div>
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null} allowance={allowance}

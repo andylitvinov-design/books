@@ -5,7 +5,7 @@ import {getAppConfig} from '@/lib/app/config'
 import {PRIVATE_HEADERS} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {prepareClarityLiveUpgrade} from '@/lib/app/clarity-live-upgrade.js'
-import {prepareAntiStressNative} from '@/lib/app/anti-stress-native-upgrade.js'
+import {prepareCoachNativeRehearsal} from '@/lib/app/anti-stress-native-upgrade.js'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -23,18 +23,16 @@ export async function GET(request){
   const routeDeadlineMs=Date.now()+maxDuration*1000
   const segmentDeadlineMs=Math.min(routeDeadlineMs,getDeadline()?.getTime()??routeDeadlineMs)-30000
   // Verify origin, deployment veto and the signed-in owner before upgrading.
-  if(new URL(request.url).search==='?mode=anti-stress-native'){
-   const upgrade=request.headers.get('upgrade')?.toLowerCase()==='websocket'
-   const prepared=await prepareAntiStressNative(request,getAppConfig(),{segmentDeadlineMs,upgrade})
-   if(!upgrade)return prepared.auth.apply(NextResponse.json(prepared.capability,{headers:PRIVATE_HEADERS}))
-   return await experimental_upgradeWebSocket(client=>{
-    try{prepared.attach(client)}catch{try{client.close(1008,'entry rejected')}catch{}}
-   })
-  }
-  const prepared=await prepareClarityLiveUpgrade(request,getAppConfig(),{
+  // Both the existing private entry and explicit nonpersonal rehearsal modes
+  // authenticate before the one WebSocket upgrade.
+  const search=typeof request.url==='string'?new URL(request.url).search:''
+  const nativeProgram=search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':null
+  const upgrade=nativeProgram?request.headers.get('upgrade')?.toLowerCase()==='websocket':true
+  const prepared=!nativeProgram?await prepareClarityLiveUpgrade(request,getAppConfig(),{
    segmentDeadlineMs,
    createProviderSocket:(url,headers)=>new WebSocket(url,{headers,handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
-  })
+  }):await prepareCoachNativeRehearsal(request,getAppConfig(),{program:nativeProgram,segmentDeadlineMs,upgrade})
+  if(nativeProgram&&!upgrade)return prepared.auth.apply(NextResponse.json(prepared.capability,{headers:PRIVATE_HEADERS}))
   return await experimental_upgradeWebSocket(client=>{
    // Install the first-frame listener synchronously inside the upgrade callback.
    try{prepared.attach(client)}catch{try{client.close(1008,'entry rejected')}catch{}}

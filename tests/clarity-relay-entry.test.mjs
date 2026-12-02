@@ -640,3 +640,23 @@ test('returning client starts fresh Clarity with server-allocated protocol, with
  apply('introductory',day,true,{hasPreviousProtocol:true},ref,{randomUUID:()=>localId})
  assert.equal(ref.current,localId)
 })
+
+test('native rehearsal capability and both modes retain a single authenticated WebSocket upgrade',async()=>{
+ const source=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
+ const run=new Function('Date','getDeadline','prepareClarityLiveUpgrade','prepareCoachNativeRehearsal','getAppConfig','experimental_upgradeWebSocket','AppError','NextResponse','PRIVATE_HEADERS','URL',
+  source.slice(source.indexOf('export const maxDuration')).replaceAll('export ','')+'\nreturn GET')
+ const now=2_000_000,headers={'Cache-Control':'private, no-store'}
+ class SafeAppError extends Error{}
+ for(const mode of ['clarity','anti-stress'])for(const upgrade of [false,true]){
+  const calls=[]
+  const GET=run({now:()=>now},()=>new Date(now+300000),async()=>assert.fail('wrong private entry'),
+   async(_request,_config,options)=>{
+    calls.push(['auth',options.program,options.segmentDeadlineMs,options.upgrade])
+    return {auth:{apply:value=>value},capability:{available:true},attach:client=>calls.push(['attach',client])}
+   },()=>({}),async attach=>{calls.push(['upgrade']);attach('socket');return 'upgraded'},SafeAppError,
+   {json:(body,options)=>({body,...options})},headers,URL)
+  const response=await GET({url:'https://example.test/api/app/my-coach/live-relay?mode='+mode+'-native',headers:{get:()=>upgrade?'websocket':null}})
+  assert.deepEqual(calls,upgrade?[['auth',mode,now+270000,true],['upgrade'],['attach','socket']]:[['auth',mode,now+270000,false]])
+  assert.deepEqual(response,upgrade?'upgraded':{body:{available:true},headers})
+ }
+})
