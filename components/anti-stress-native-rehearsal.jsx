@@ -33,7 +33,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  const [phase,setPhase]=useState('idle'),[turns,setTurns]=useState([]),[input,setInput]=useState(''),[output,setOutput]=useState('')
  const voice=lockedCoachSessionVoice(personaId,locale)
  const available=capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'&&Boolean(voice)
- const active=phase!=='idle'&&phase!=='paused',running=phase!=='idle'
+ const running=phase!=='idle'
  const ru=locale==='ru'
  useEffect(()=>{
   setCapability(null);setAgree(false);setPhase('idle');setTurns([]);setInput('');setOutput('')

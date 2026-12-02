@@ -674,7 +674,7 @@ test('owner greeting actions enter the actual native microphone panel before any
   "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
   section('function openNativeVoice(','function chooseSession('),
   section('function choosePrimarySession(','function chooseExpress('),
-  section('async function openRelax(',' return <div className={styles.screen}'),
+  section('async function openRelax(',' if(selectedNative)return <div className={styles.screen}'),
   "return {calls,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
  ].join('\n'))
  for(const [owner,pending] of [[true,false],[false,true],[false,false]]){

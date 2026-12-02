@@ -558,7 +558,8 @@ test('approved cinematic greeting retains course and controls before, during and
 test('Clarity credential expiry pauses without claiming trusted time-limit completion',()=>{
  const live=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- assert.match(live,/if\(r\.paused\|\|clarityCourseDay\(r\.courseSessionId\)\)/)
+ assert.match(live,/if\(!r\.ownerPractice&&\(r\.paused\|\|clarityCourseDay\(r\.courseSessionId\)\)\)/)
+ assert.match(live,/if\(r\.expressIntro\|\|r\.ownerPractice\)return/)
  assert.doesNotMatch(live,/onTimeLimit/)
  // A local credential expiry cannot claim completion. Only an exact owner-bound
  // server clock readback or validated relay clock receipt can complete the course.

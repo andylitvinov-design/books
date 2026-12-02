@@ -82,5 +82,5 @@ test('exact outgoing provider JSON and browser socket agree for each approved RU
   if(mode==='coaching')assert.ok(!setup.systemInstruction.parts[0].text.includes(coachVocalDelivery(id,locale,voice,'therapy')));
  }
  const ui=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes('geminiLiveSetupForToken(token,r)'));assert.ok(ui.includes('[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,nativeSelected]'));assert.ok(ui.includes('data-coach-audio-profile-mode={runtime.current?.ready?'))
+ assert.ok(ui.includes('geminiLiveSetupForToken(token,r)'));assert.ok(ui.includes('[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,nativeSelected,ownerPractice?.accountId,ownerPractice?.program]'));assert.match(ui,/r\.ownerPractice\?\.accountId!==ownerPractice\?\.accountId\|\|r\.ownerPractice\?\.program!==ownerPractice\?\.program/);assert.ok(ui.includes('data-coach-audio-profile-mode={runtime.current?.ready?'))
 })
