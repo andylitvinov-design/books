@@ -25,7 +25,7 @@ function timeLabel(seconds) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-export default function AntiStressMiniPreview({locale,previewRef}) {
+export default function AntiStressMiniPreview({locale,previewRef,nativeVoiceEntry=false}) {
   const t = copy[locale] ?? copy.en
   const scenario = antiStressMiniScenario(locale)
   return <details ref={previewRef} id={previewRef?'coach-anti-stress-mini-preview':undefined} className={styles.miniPreview} data-anti-stress-mini-preview>
@@ -34,7 +34,7 @@ export default function AntiStressMiniPreview({locale,previewRef}) {
       <span className={styles.miniCopy}>
         <strong>{scenario.title}</strong>
         <span>{scenario.durationSeconds / 60} {t.minutes} · {t.free}</span>
-        <span>{t.availability}</span>
+        {!nativeVoiceEntry&&<span>{t.availability}</span>}
       </span>
       <ChevronDown size={20} aria-hidden="true"/>
     </summary>

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import './owner-native-direct-token.test.mjs'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFileSync} from 'node:fs'
@@ -641,13 +642,13 @@ test('returning client starts fresh Clarity with server-allocated protocol, with
  assert.equal(ref.current,localId)
 })
 
-test('native rehearsal capability and both modes retain a single authenticated WebSocket upgrade',async()=>{
+test('native rehearsal capability and all three modes retain a single authenticated WebSocket upgrade',async()=>{
  const source=readFileSync(new URL('../app/api/app/my-coach/live-relay/route.js',import.meta.url),'utf8')
  const run=new Function('Date','getDeadline','prepareClarityLiveUpgrade','prepareCoachNativeRehearsal','getAppConfig','experimental_upgradeWebSocket','AppError','NextResponse','PRIVATE_HEADERS','URL',
   source.slice(source.indexOf('export const maxDuration')).replaceAll('export ','')+'\nreturn GET')
  const now=2_000_000,headers={'Cache-Control':'private, no-store'}
  class SafeAppError extends Error{}
- for(const mode of ['clarity','anti-stress'])for(const upgrade of [false,true]){
+ for(const mode of ['clarity','anti-stress','acquaintance'])for(const upgrade of [false,true]){
   const calls=[]
   const GET=run({now:()=>now},()=>new Date(now+300000),async()=>assert.fail('wrong private entry'),
    async(_request,_config,options)=>{
@@ -658,5 +659,69 @@ test('native rehearsal capability and both modes retain a single authenticated W
   const response=await GET({url:'https://example.test/api/app/my-coach/live-relay?mode='+mode+'-native',headers:{get:()=>upgrade?'websocket':null}})
   assert.deepEqual(calls,upgrade?[['auth',mode,now+270000,true],['upgrade'],['attach','socket']]:[['auth',mode,now+270000,false]])
   assert.deepEqual(response,upgrade?'upgraded':{body:{available:true},headers})
+ }
+})
+
+
+test('owner greeting actions enter the actual native microphone panel before any dormant private or text route',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length))
+ const factory=new Function('owner','pending',[
+  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,greetingStarted=true,entryPending=false,primaryDisabled=pending;",
+  "const accountSaving=true,accountId='test-account',personaId='mira',lang='ru',selectedTopic='clarity_day_1',launchIntent={kind:'session'},mainEntry={kind:'new'},clarityPreparationFailed=false;",
+  "const chosen={current:false},switching={current:false},audioRun={current:0},detachAudio={current:()=>{}},player={current:null},topicDialog={current:null},relaxRequest={current:null},gate={busy:false,begin:()=>calls.push('login')};",
+  "const setAudioActive=()=>{},setPhase=()=>{},setPrimaryNotice=()=>{},setSheetOpen=()=>{},setRelaxBusy=()=>{},setNativeRequest=request=>calls.push(request),chooseSession=()=>calls.push('legacy-clarity');",
+  "const enterOrNavigateAcquaintance=()=>calls.push('legacy-acquaintance'),onRelaxStart=async()=>{calls.push('legacy-mini');return true},showMiniUnavailable=()=>calls.push('unavailable');",
+  "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
+  section('function openNativeVoice(','function chooseSession('),
+  section('function choosePrimarySession(','function chooseExpress('),
+  section('async function openRelax(',' return <div className={styles.screen}'),
+  "return {calls,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
+ ].join('\n'))
+ for(const [owner,pending] of [[true,false],[false,true],[false,false]]){
+  const expected=owner?['clarity','anti-stress','acquaintance']:pending?[]:['legacy-clarity','legacy-mini','legacy-acquaintance']
+  const primary=factory(owner,pending),mini=factory(owner,pending),meet=factory(owner,pending)
+  primary.primary(true);await mini.mini(true);meet.meet(true)
+  const calls=[...primary.calls,...mini.calls,...meet.calls].map(x=>typeof x==='string'?x:x.program)
+  assert.deepEqual(calls,expected)
+ }
+ assert.match(source,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
+ assert.match(source,/nativeVoiceEntry=\{Boolean\(nativeOwner\)\}/)
+ const engines=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
+ assert.match(engines,/native_free_owner:practitionerEmailAllowed\(actor\)/)
+ assert.match(engines,/gemini_live_free:false/)
+})
+
+
+test('owner-native relay opens without Cloud OAuth and retains owner, consent/allowance and real provider admission',async()=>{
+ const source=readFileSync(new URL('../lib/app/anti-stress-native-upgrade.js',import.meta.url),'utf8')
+ assert.doesNotMatch(source,/nativeGoogleOAuthReader|googleFreeProjectReaderForRequest|validGoogleProjectIdentity|authorizedCoachNativeFreeProject/)
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/google-free-proof|google_read_authorization_required|project_reader_unavailable/)
+ assert.match(panel,/getUserMedia/)
+ const load=new Function('process','requireSameOrigin','createRequestAuth','practitionerEmailAllowed','acquaintanceCountry','sharedFreeCoachingAllowanceEnabled','createAcquaintanceFreeAllowance','consumeRate','consumeRateBatch','AppError','configuredCoachNativeFreeProject','authorizeNativeOwnerDirectFreeProject','geminiLiveTokenQuota','openGeminiLiveUpstream','attachAntiStressNative','CLARITY_NATIVE_SEGMENT_SECONDS','readClarityNativeProgress','randomUUID',source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn prepareCoachNativeRehearsal')
+ class ErrorStub extends Error{}
+ const env={HH_GEMINI_FREE_API_KEY:'fixture-only'},config={},programs=['anti-stress','clarity','acquaintance'],model='gemini-3.1-flash-live-preview'
+ for(const program of programs){
+  for(const ownerAllowed of [true,false]){
+   let admitted=0,reserved=0,provider=0,attached=null
+   const actor={id:'fixture-owner',claims:{sub:'fixture-owner'}}
+   const prepare=load({env},()=>{},()=>({verified:async()=>actor}),()=>ownerAllowed,()=> 'CA',()=>true,
+    (_config,actual,options)=>{assert.equal(actual,actor);assert.deepEqual(options,{nativeClarity:program==='clarity',nativeProgram:program});return {reserveConnection:()=>{reserved++},settleConnection:()=>{}}},
+    async()=>{},async()=>{},ErrorStub,()=>({model}),
+    input=>{assert.deepEqual({owner:input.owner,program:input.program,country:input.country,env:input.env},{owner:actor.id,program,country:'CA',env});admitted++;return {model,apiKey:'fixture-only'}},
+    ()=>({attempts:[],successful:[]}),()=>{provider++},(_client,options)=>{attached=options},600,async()=>({activeSessionId:'clarity_day_1'}),()=> 'fixture-uuid')
+   const request={headers:{get:key=>key==='upgrade'?'websocket':null}}
+   const readiness=await prepare(request,config,{program})
+   assert.equal(readiness.capability.available,ownerAllowed)
+   assert.equal(admitted,0);assert.equal(reserved,0);assert.equal(provider,0)
+   if(!ownerAllowed){await assert.rejects(prepare(request,config,{program,upgrade:true,segmentDeadlineMs:Date.now()+60000}),/ANTI_STRESS_NATIVE_UNAVAILABLE/);continue}
+   assert.equal(readiness.capability.reason,'configured_pending_provider')
+   const prepared=await prepare(request,config,{program,upgrade:true,segmentDeadlineMs:Date.now()+60000})
+   prepared.attach('socket');assert.ok(attached)
+   assert.equal(admitted,0);assert.equal(reserved,0);assert.equal(provider,0)
+   assert.equal((await attached.verifyProject({signal:new AbortController().signal})).apiKey,'fixture-only')
+   assert.equal(admitted,1);assert.equal(provider,0)
+  }
  }
 })

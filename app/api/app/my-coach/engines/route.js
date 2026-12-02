@@ -1,3 +1,4 @@
+import {practitionerEmailAllowed} from '@/lib/app/practitioner-access.js'
 import {acquaintanceFreePilotReadiness} from '@/lib/app/acquaintance-free-pilot-readiness.js'
 // Dedicated metadata-only My Coach route. The literal URL is unchanged;
 // Next's exact route takes precedence over the old app catch-all.
@@ -34,6 +35,7 @@ async function handle(request){
         gemini_tts_free:false,
         gemini_tts_paid:false,
         gemini_live_free:false,
+        native_free_owner:practitionerEmailAllowed(actor),
         gemini_live_free_training:acquaintanceFreePilotReadiness(request,config,actor),
         clarity_live_ready:Boolean(clarityLiveRelayConfig()),
         gemini_live_reason:'eligible_training_entry_required',

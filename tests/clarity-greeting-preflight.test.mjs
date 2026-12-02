@@ -163,7 +163,7 @@ function cardPreparation(overrides={}){
  const start=source.indexOf(' const needsClarityPreparation='),end=source.indexOf(' const liveNotice=',start)
  assert.ok(start>0&&end>start)
  const effects=[],calls=[]
- const values={mainEntry:{kind:'new'},accountSaving:true,selectedTopic:'clarity_day_1',
+ const values={mainEntry:{kind:'new'},nativeClarityEntry:false,accountSaving:true,selectedTopic:'clarity_day_1',
   clarityCourseDay:id=>/^clarity_day_[123]$/.test(id)?Number(id.at(-1)):null,
   clarityDay:null,courseRunId:null,clarityPreparation:null,onPrepareClaritySession:(...args)=>calls.push(args),
   useRef:value=>({current:value}),useEffect:effect=>effects.push(effect),entryPending:false,resumeBusy:false,
@@ -187,6 +187,9 @@ test('only a fresh unbound Clarity main waits; saved resume, completion and othe
  }
  const ready=cardPreparation({clarityPreparation:{sessionId:'clarity_day_1',status:'ready'}})
  assert.equal(ready.result.readyForLive,true);assert.deepEqual(ready.calls,[['clarity_day_1']])
+ const nativeReady=cardPreparation({nativeClarityEntry:true,clarityPreparation:{sessionId:'clarity_day_1',status:'ready'}})
+ assert.equal(nativeReady.result.readyForLive,false,'native owner entry must never activate the private voice path')
+ assert.equal(nativeReady.result.clarityPreparationPending,false)
  assert.equal(cardPreparation({clarityPreparation:{sessionId:'clarity_day_2',status:'ready'}}).result.readyForLive,false)
  assert.equal(cardPreparation({clarityPreparation:{sessionId:'clarity_day_1',status:'error'}}).result.clarityPreparationFailed,true)
  for(const pending of [{entryPending:true},{resumeBusy:true},{resumeLookupReady:false}])
