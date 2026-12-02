@@ -8,15 +8,15 @@ import {requiresRealMediaWebKit} from "../lib/ci/merge-check-light.mjs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("one seven-button dock includes Services and My Coach on existing destinations",()=>{
- assert.deepEqual(UNIFIED_DOCK_IDS,["mytube","business","services","ai","coach","practice","profile"]);
+ assert.deepEqual(UNIFIED_DOCK_IDS,["mytube","coach","practice","ai","business","services","profile"]);
  for(const locale of ["en","ru","es"]){
   assert.deepEqual(UNIFIED_DOCK_IDS.map(id=>unifiedMobileDockHref(locale,id)),[
    "/"+locale+"/mytube",
-   "/"+locale+"/business",
-   "/"+locale+"/services",
-   "/"+locale+"/app/messages?section=ai",
    "/"+locale+"/my-coach",
    "/"+locale+"/shamanica",
+   "/"+locale+"/app/messages?section=ai",
+   "/"+locale+"/business",
+   "/"+locale+"/services",
    "/"+locale+"/my-page"
   ]);
   for(const id of UNIFIED_DOCK_IDS)assert.ok(unifiedMobileDockHref(locale,id));
