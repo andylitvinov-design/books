@@ -5,7 +5,7 @@ import {programContinuation,programFromContinuation,programDaybookPath,programOn
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 test('all fixed program destinations survive Google and onboarding in every locale',()=>{
  for(const lang of ['en','ru','es']){
-  for(const [program,suffix] of [['clarity','?program=clarity'],['goal','?start=vector'],['business','/business'],['self-discovery','/self-discovery'],['anti-stress','?program=anti-stress']]){
+  for(const [program,suffix] of [['clarity','?program=clarity'],['goal','?start=vector&goalVersion=2'],['business','/business'],['self-discovery','/self-discovery'],['anti-stress','?program=anti-stress']]){
    assert.equal(programFromContinuation(programContinuation(program)),program)
    assert.equal(programDaybookPath(lang,program),'/'+lang+'/app/daybook'+suffix)
    assert.match(programOnboardingPath(lang,program),new RegExp('(clarityLocale|programLocale)='+lang+'$'))
@@ -13,7 +13,7 @@ test('all fixed program destinations survive Google and onboarding in every loca
  }
  assert.equal(programFromContinuation('//attacker.example'),null)
  assert.throws(()=>programDaybookPath('en','__proto__'))
- assert.equal(programDaybookPath('//attacker.example','goal'),'/en/app/daybook?start=vector')
+ assert.equal(programDaybookPath('//attacker.example','goal'),'/en/app/daybook?start=vector&goalVersion=2')
 })
 test('program capture and signed-out program retries use the fixed continuation',()=>{
  const auth=read('app/api/app/[...path]/route.js'),workspace=read('components/app/app-workspace.jsx')

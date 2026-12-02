@@ -1,4 +1,5 @@
 'use client'
+import {GOAL_V2_GROUP} from '@/lib/coaching/my-goal-v2.mjs'
 import {coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import {useEffect,useId,useRef,useState} from 'react'
 import Link from 'next/link'
@@ -15,16 +16,16 @@ const copy={
 }
 const standardCopy={en:{back:'My course',coach:'Your AI coach',start:n=>'Start session '+n,materials:'Your materials',materialHint:'Results · Protocol',practiceHint:'A simple exercise to reinforce your insights',homeworkHint:'A small step for real change',minutes:'20-minute coaching session'},ru:{back:'Мой курс',coach:'Ваш ИИ-коуч',start:n=>'Начать сессию '+n,materials:'Ваши материалы',materialHint:'Итоги · Протокол',practiceHint:'Упражнение для закрепления результата',homeworkHint:'Небольшой шаг к переменам',minutes:'20-минутная коучинг-сессия'},es:{back:'Mi curso',coach:'Tu coach de IA',start:n=>'Iniciar sesión '+n,materials:'Tus materiales',materialHint:'Resultados · Protocolo',practiceHint:'Un ejercicio para afianzar lo aprendido',homeworkHint:'Un pequeño paso hacia el cambio',minutes:'Sesión de coaching de 20 minutos'}}
 const portrait=id=>'/images/holistic-house/my-coach-motion/'+(id==='harry'?'harry-soft-still.webp':id==='genie'?'genie-natural-opening-v2.webp':id==='caesar'?'caesar-emblem.svg':id+'-still.webp')
-export function dashboardSessionHref(locale,program,number,id){
+export function dashboardSessionHref(locale,program,number,id,goalVersion=1){
  const href=coachSessionHref(locale,id)
  if(!href)return null
  if(program==='clarity'&&Number.isInteger(number)&&number>=1&&number<=3)return href+'&clarityDay='+number
- const topic=program==='goal'?COACH_PROGRAM_GROUPS.find(group=>group.id==='goal')?.sessions[number-1]:null
+ const topic=program==='goal'?(goalVersion===2?GOAL_V2_GROUP:COACH_PROGRAM_GROUPS.find(group=>group.id==='goal'))?.sessions[number-1]:null
  return topic?href+'&goalCourse='+encodeURIComponent(topic.id):href
 }
 const courseUnavailable={ru:'Коучинг-сессии курса пока недоступны. Самостоятельные практики открыты.',en:'Course coaching sessions are not available yet. Independent practices are open.',es:'Las sesiones de coaching aún no están disponibles. Las prácticas autónomas están abiertas.'}
 const preferenceKey=(accountId,program)=>typeof accountId==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)&&['clarity','goal'].includes(program)?'hh-daybook-coach-v1:'+accountId+':'+program:null
-export default function CoachingCourseDashboard({locale='en',program,title,sessions,selected,onSelect,practiceCounts,loaded=true,ready=true,locked=false,initialPanel=null,practiceOnlyReflection=false,practiceFlow=null,results,children,resources,onLeave,accountId,sessionAvailable=program==='goal',sessionStatus,homework,homeworkStatus,protocol,selfGuided=false,backHref=null}){
+export default function CoachingCourseDashboard({locale='en',program,title,sessions,selected,onSelect,practiceCounts,loaded=true,ready=true,locked=false,initialPanel=null,practiceOnlyReflection=false,practiceFlow=null,results,children,resources,onLeave,accountId,sessionAvailable=program==='goal',sessionStatus,homework,homeworkStatus,protocol,selfGuided=false,backHref=null,goalVersion=1}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
  const v=standardCopy[lang]
  const [materialsOpen,setMaterialsOpen]=useState(false),materialsId=useId()
@@ -53,7 +54,7 @@ export default function CoachingCourseDashboard({locale='en',program,title,sessi
  const completed=known&&count.total>0&&count.done===count.total
  const state=!known?t.unknown:completed?(practiceOnlyReflection?t.reflection:t.done):count.done?t.inProgress:t.notStarted
  const root='/'+lang
- const sessionHref=sessionAvailable&&coach?dashboardSessionHref(lang,program,selected,coach.id):null
+ const sessionHref=sessionAvailable&&coach?dashboardSessionHref(lang,program,selected,coach.id,goalVersion):null
  const panelTitle=panel==='coach'?t.choose:panel==='homework'?t.homework:panel==='practice'?t.practice:panel==='results'?t.results:panel==='protocol'?t.protocol:t.resources
  const open=p=>{if(!locked||p==='practice'){setStartAfterChoice(false);setPanel(p)}}
  function pick(id){
