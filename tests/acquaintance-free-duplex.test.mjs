@@ -477,7 +477,8 @@ test('native voice relay returns attributed knowledge and keeps streaming audio'
   assert.equal(quote.text,'Одни вещи находятся в нашей власти, другие — нет.')
   socket.emit('message',JSON.stringify({serverContent:{turnComplete:true}}))
   socket.emit('message',JSON.stringify({toolCall:{functionCalls:[{...call,id:'quote-2'}]}}))
-  assert.deepEqual(upstream.at(-1).toolResponse.functionResponses[0].response,{available:false})
+  const nextQuote=upstream.at(-1).toolResponse.functionResponses[0].response
+  assert.ok(!nextQuote.available||nextQuote.item.id!==quote.id)
   const input={realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:pcm.toString('base64')}}}
   client.emit('message',JSON.stringify(input));assert.deepEqual(upstream.at(-1),input)
   socket.emit('message',JSON.stringify({serverContent:spoken(audio)}))

@@ -57,7 +57,8 @@ test('isolated registry migration, exact reads, immutable pins, seed, publicatio
     const intelligenceKey={sessionId:'hh_coach_intelligence',releaseId:'catalog-v1'}
     await assert.rejects(tx(false,c=>resolveProtocolTemplate(c,intelligenceKey)),{code:'PROTOCOL_TEMPLATE_MISSING'})
     const intelligenceSeed=await tx(false,c=>resolveProtocolTemplate(c,{...intelligenceKey,allowIntelligence:true}))
-    assert.equal(intelligenceSeed.fields.length,199)
+    assert.equal(intelligenceSeed.fields.length,210)
+    assert.equal(intelligenceSeed.fields.filter(f=>f.intelligence.publicApproved).length,12)
     const quote=intelligenceSeed.fields.find(f=>f.id==='epictetus_enchiridion_1').intelligence
     const retire={...quote,status:'retired',publicApproved:false}
     const editIntelligence={...intelligenceKey,action:'save',expectedHeadRevision:1,expectedDraftRevision:0,entry:retire}
