@@ -73,7 +73,7 @@ function getStatus(step, value, t) {
   if (value === 100) return t.done
   return t.ready
 }
-export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null }) {
+export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null }) {
   const lang = Object.hasOwn(COPY, locale) ? locale : 'en'
   const t = COPY[lang]
   const landing = LANDING[lang]
@@ -116,13 +116,15 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const goalHref = lessonHref || goalV2DaybookHref(root, goalId)
   const ready = !view.loading && !view.error
   const showLanding = ready && !selected
+  const showGoalCourse = !showLanding || !supportFormat || supportFormat==='basic'
   const startHref = root + '/daybook?start=vector&goalVersion=2'
   return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)}>
     {showLanding && <header className={css.programHero} data-goal-program-landing data-profile-space-scenic>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{landing.label}</p>
       <h1>{coachCourseTitle('goal',lang)}</h1><p className={css.programIntro}>{landing.intro}</p>
-      <ProfileProgramRequest locale={lang} program="goal"/>
+      <ProfileProgramRequest locale={lang} program="goal" option={supportFormat ? coachCourseTitle('goal',lang)+' · '+supportFormat[0].toUpperCase()+supportFormat.slice(1) : undefined}/>
     </header>}
+    {showLanding && supportFormat && formatCards}
     {!selectedGoalId && goals.length > 1 && <div className={css.goalStrip} aria-label={t.goals}>
       <h2 className={css.stripTitle}><Target size={18} aria-hidden="true" />{t.goals} ({goals.length})</h2>
       {goals.map(goal => {
@@ -157,15 +159,15 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
           <Link href={coachCourseDetailsHref(lang,'goal')} prefetch={false} data-goal-public-details><Info size={20} aria-hidden="true"/>{landing.details}</Link>
         </div>
       </>}
-    {showLanding && <section className={css.benefits} aria-label={landing.benefits}>
+    {showLanding && showGoalCourse && <section className={css.benefits} aria-label={landing.benefits}>
       <h2>{landing.benefits}</h2>
       <div className={css.benefitGrid}>{landing.items.map(([title,detail],index)=><div key={title} className={css.benefit}>
         <span className={css.benefitPhoto} data-benefit-photo={index} aria-hidden="true"/>
         <span><strong>{title}</strong><small>{detail}</small></span>
       </div>)}</div>
     </section>}
-    {showLanding && <div className={css.activeUtilities}><Link href={startHref} prefetch={false} data-goal-vector-entry><Plus size={20} aria-hidden="true"/>{t.add}</Link></div>}
-    <div id="goal-program-stages" className={css.programStages}>
+    {showLanding && showGoalCourse && <div className={css.activeUtilities}><Link href={startHref} prefetch={false} data-goal-vector-entry><Plus size={20} aria-hidden="true"/>{t.add}</Link></div>}
+    {showGoalCourse && <div id="goal-program-stages" className={css.programStages}>
     <h2 className={css.stepsTitle}>{t.plan}</h2>
     <p className={css.programSubtitle}>{landing.subtitle}</p>
     <div className={css.steps}>
@@ -198,7 +200,8 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     </div>
     {selected && <p className={css.disclaimer}>{t.noStages} <Link href={profileDaybookHref(root,goalId)} prefetch={false}>{({en:'Open earlier workbook',ru:'Открыть прежний дневник',es:'Abrir diario anterior'})[lang]}</Link></p>}
     {selected && children && <div className={css.focusDetails}>{children}</div>}
-    </div>
-    {showLanding && <GoalLandingSections locale={lang} showHeading={false}/> }
+    </div>}
+    {showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false}/> }
+    {showLanding && !showGoalCourse && <div data-goal-format-slides={supportFormat}>{supportSlides}</div>}
   </section>
 }
