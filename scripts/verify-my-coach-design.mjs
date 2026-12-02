@@ -203,6 +203,7 @@ async function verifyCompactPortrait(page, root, id) {
     return {
       hero: rect(hero), rail: rect(rail), action: rect(action), program: rect(program),
       cards, width: innerWidth, height: innerHeight,
+      actionHit: action.contains(document.elementFromPoint(action.getBoundingClientRect().x + action.getBoundingClientRect().width / 2, action.getBoundingClientRect().y + action.getBoundingClientRect().height / 2)),
       mediaFit: [...hero.querySelectorAll('[data-coach-motion-context="hero"] :is(img,video)')]
         .map(element => getComputedStyle(element).objectFit),
       unobstructed: firstSix.every((button, i) => {
@@ -216,7 +217,17 @@ async function verifyCompactPortrait(page, root, id) {
   assert.equal(actual.cards.length, 6, id + ' six coach choices')
   assert.ok(actual.cards.every(card => card.x >= -1 && card.right <= actual.width + 1),
     id + ' all six coach choices fit across the screen')
-  assert.ok(actual.unobstructed, id + ' dock must not cover any of the six coach choices')
+  assert.ok(actual.hero.height >= actual.hero.width * 1.02,
+    id + ' approved tall portrait must not collapse into a landscape crop')
+  assert.ok(actual.actionHit, id + ' the conversation CTA must be tappable on the first screen')
+  // Browser controls can reduce the available height; preserve the portrait
+  // and prove that the whole six-tile row is reachable above the fixed dock.
+  if (!actual.unobstructed) {
+    await root.locator('[data-my-coach-rail]').evaluate(row =>
+      row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
+    assert.ok((await measure()).unobstructed, id + ' all six choices must be tappable after scrolling')
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  }
   assert.ok(actual.action.y >= actual.hero.y && actual.action.bottom <= actual.hero.bottom + 1,
     id + ' conversation CTA must fit within the portrait')
   assert.ok(actual.program.y >= actual.hero.bottom - 1 && actual.rail.y >= actual.program.bottom - 1,
@@ -230,6 +241,7 @@ async function verifyCompactPortrait(page, root, id) {
     #my-coach-top:has(> [data-my-coach-hero]) {
       min-height: calc(100svh - 54px - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - 30px) !important;
     }
+    #my-coach-top > [data-my-coach-hero] { min-height: min-content !important; aspect-ratio: auto !important; }
     #my-coach-top > div:has(> #my-coach-heading), #my-coach-top > div:has(#my-coach-heading) { padding-bottom: 5px !important; }
     #my-coach-top > [data-my-coach-program-panel] { margin-top: 6px !important; }
     #my-coach-top > div:has(> a[href="#all-coaches"]) { margin-block: 6px 4px !important; }
