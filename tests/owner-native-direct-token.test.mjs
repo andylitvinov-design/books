@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
+import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
 import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 const project={apiKey:'AIza'+ 'f'.repeat(36),model:'gemini-3.1-flash-live-preview'}
@@ -180,4 +180,36 @@ test('malformed keys never mint; neither permanent key format may escape as an e
  for(const name of ['AQ.'+'g'.repeat(50),'AIza'+'g'.repeat(36)]){
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,fetcher:async()=>({ok:true,json:async()=>({name})})}),/NATIVE_TOKEN_INVALID/)
  }
+})
+
+test('server deadline uses the smaller of durable expiry and actual granted duration despite clock skew',async()=>{
+ const now=Date.now()
+ for(const [program,courseSessionId,maxSeconds] of samples){
+  const selection={personaId:'merlin',locale:'en',courseSessionId}
+  for(const reservedSeconds of [maxSeconds,Math.min(60,maxSeconds)]){
+   for(const skew of [-5000,-100,0,100,5000]){
+    const grant={expiresAtMs:now+reservedSeconds*1000+skew,reservedSeconds}
+    const mintExpiry=ownerNativeMintDeadline(grant,maxSeconds,now)
+    assert.equal(mintExpiry,Math.min(grant.expiresAtMs,now+reservedSeconds*1000))
+    assert.ok(mintExpiry<=grant.expiresAtMs)
+    assert.ok(mintExpiry-now<=reservedSeconds*1000)
+    const token=await issueOwnerNativeDirectToken(project,selection,program,mintExpiry,{now,fetcher:async(url,options)=>{
+     assert.equal(Date.parse(JSON.parse(options.body).expireTime),mintExpiry)
+     return {ok:true,json:async()=>({name:credential})}
+    }})
+    assert.equal(token.expiresAtMs,mintExpiry)
+    assert.equal(grant.expiresAtMs,now+reservedSeconds*1000+skew)
+   }
+  }
+ }
+})
+test('invalid or already expired reservation never becomes a fresh token window',()=>{
+ const now=Date.now()
+ for(const grant of [{expiresAtMs:now+60000,reservedSeconds:0},{expiresAtMs:now+60000,reservedSeconds:181},{expiresAtMs:NaN,reservedSeconds:60},{expiresAtMs:now+1000,reservedSeconds:60},null]){
+  assert.throws(()=>ownerNativeMintDeadline(grant,180,now),/NATIVE_TOKEN_WINDOW/)
+ }
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
+ assert.ok(server.includes('now:mintNow,signal:AbortSignal.any'))
+ assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
