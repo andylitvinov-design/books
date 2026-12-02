@@ -190,6 +190,9 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const selectedCard=card&&selectedTopic===clarityCourseId(card.progress.session)?card:null
  const freshIntroduction=launchIntent.entryKind==='free-method'
  const mainEntry=launchIntent.kind==='session'?resolvePrimaryCoachEntry({...entryInput(selectedTopic),freshIntroduction},selectedCard):null
+ // Only a fresh unbound entry is a native rehearsal. Saved sessions, catalog
+ // retries and private preparations keep their own existing action.
+ const nativeClarityEntry=Boolean(nativeOwner&&!businessRunId&&!goalTopic&&!courseRunId&&sessionProgram==='clarity'&&launchIntent.kind==='session'&&mainEntry?.kind==='new')
  const needsClarityPreparation=mainEntry?.kind==='new'&&accountSaving&&Boolean(clarityCourseDay(selectedTopic))&&!clarityDay&&!courseRunId
  const selectedClarityPreparation=clarityPreparation?.sessionId===selectedTopic?clarityPreparation:null
  const clarityPreparationPending=needsClarityPreparation&&!['ready','error'].includes(selectedClarityPreparation?.status)
@@ -199,7 +202,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    if(!accountSaving||entryPending||resumeBusy||!resumeLookupReady)return
    void prepareClarityRef.current?.(needsClarityPreparation?selectedTopic:null)
  },[needsClarityPreparation,selectedTopic,accountSaving,accountId,personaId,lang,entryPending,resumeBusy,resumeLookupReady])
- const readyForLive=mainEntry?.kind==='new'&&accountSaving&&!clarityPreparationPending&&!clarityPreparationFailed&&Boolean(clarityCourseDay(selectedTopic)&&clarityLiveReady)
+ const readyForLive=!nativeClarityEntry&&mainEntry?.kind==='new'&&accountSaving&&!clarityPreparationPending&&!clarityPreparationFailed&&Boolean(clarityCourseDay(selectedTopic)&&clarityLiveReady)
  const liveNotice=({
    en:'Starting voice consents to sending your voice and transcripts to Google Gemini through an eligible private connection. Microphone permission is required. Google Free may use inputs to improve models and is limited to isolated training, not personal sessions. You can choose text.',
    ru:'Запуская голос, вы соглашаетесь передавать голос и расшифровки Google Gemini через доступное приватное подключение. Требуется разрешение на микрофон. Google Free может использовать данные для улучшения моделей и допускается только для изолированной тренировки, не личных сессий. Можно выбрать текст.',
@@ -210,8 +213,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const startLabel=({en:'Start session',ru:'Начать сессию',es:'Iniciar sesión'})[lang]
  const retryLabel=({en:'Retry session lookup',ru:'Повторить поиск сессии',es:'Reintentar búsqueda de sesión'})[lang]
  const checkingLabel=({en:'Checking session…',ru:'Проверяем сессию…',es:'Comprobando sesión…'})[lang]
- const checkingSession=clarityPreparationPending||launchIntent.kind==='lookup'&&launchIntent.status==='loading'||mainEntry?.kind==='lookup'&&resumeBusy
- const needsLookup=clarityPreparationFailed||launchIntent.kind==='lookup'||mainEntry?.kind==='lookup'
+ const checkingSession=(!nativeClarityEntry&&clarityPreparationPending)||launchIntent.kind==='lookup'&&launchIntent.status==='loading'||mainEntry?.kind==='lookup'&&resumeBusy
+ const needsLookup=(!nativeClarityEntry&&clarityPreparationFailed)||launchIntent.kind==='lookup'||mainEntry?.kind==='lookup'
  const actionLabel=checkingSession?checkingLabel:needsLookup?retryLabel:mainEntry?.kind==='resume'?ui.resume:
    mainEntry?.kind==='choose'?({en:'Choose saved session',ru:'Выбрать сохранённую сессию',es:'Elegir sesión guardada'})[lang]:
    mainEntry?.kind==='route'?({en:'Open session',ru:'Открыть сессию',es:'Abrir sesión'})[lang]:actions.start
@@ -266,7 +269,6 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    else if(action.id===INTRODUCTORY_COACH_SESSION_ID)setReadyTopic(action.id)
    else if(clarityCourseDay(action.id))router.replace(clarityCoachHref(coachSessionHref(action.locale||lang,personaId),clarityCourseDay(action.id)))
  }})
- const nativeClarityEntry=Boolean(nativeOwner&&!businessRunId&&!goalTopic&&!courseRunId&&sessionProgram==='clarity')
  const primaryDisabled=entryPending||gate.busy||relaxBusy||(nativeOwnerPending&&sessionProgram==='clarity'&&!courseRunId&&!goalTopic&&!businessRunId)||(!nativeClarityEntry&&checkingSession)||Boolean(courseRunId&&!accountSaving)
  useEffect(()=>{
    if(!acquaintanceRequest)return
@@ -541,13 +543,13 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          <CoachingDailyAllowance value={allowance}/>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
            {greetingStarted&&<div className={styles.entryChoices}>
-           <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
+           <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
              <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.chat}</strong><small>{actions.minutes(COACH_ACQUAINTANCE_TARGET_SECONDS/60)}</small></span>
            </button>
            <button type="button" className={`${styles.meetAction} ${styles.relaxAction}`} data-coach-greeting-relax
              data-coach-greeting-action-session={ANTI_STRESS_MINI_SESSION_ID} data-coach-greeting-action-version={ANTI_STRESS_MINI_VERSION}
              data-coach-greeting-action-seconds={ANTI_STRESS_MINI_SECONDS} data-coach-greeting-action-mode="therapy"
-             disabled={entryPending||gate.busy||relaxBusy} aria-busy={relaxBusy} aria-controls="coach-anti-stress-mini-preview" onClick={event=>void openRelax(event.nativeEvent.isTrusted)}>
+             disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-controls="coach-anti-stress-mini-preview" onClick={event=>void openRelax(event.nativeEvent.isTrusted)}>
              <Flower2 size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.relax}</strong><small>{actions.minutes(ANTI_STRESS_MINI_SECONDS/60)}</small></span>
            </button>
            {launchIntent.kind==='completed'?(launchIntent.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(launchIntent.runId)} className={styles.mainAction} prefetch={false}>
