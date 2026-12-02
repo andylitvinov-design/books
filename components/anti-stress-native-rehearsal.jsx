@@ -134,7 +134,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  }
  if(!capability||!t||!ids)return null
  const reason=unavailableCopy[locale]?.[capability.reason]
- if(!available&&!progress?.complete)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{locale==='ru'?'Проверить голос снова':'Check voice again'}</button>{capability.reason==='google_read_authorization_required'&&<a href="/api/app/my-coach/google-free-proof" target="_blank" rel="noopener noreferrer">{locale==='ru'?'Подключить Google (только чтение)':'Connect Google (read-only)'}</a>}</section>:null
+ if(!available&&!progress?.complete)return reason?<section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{t.title}</strong><p role="status">{reason}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{locale==='ru'?'Проверить голос снова':'Check voice again'}</button>{['google_read_authorization_required','project_reader_unavailable'].includes(capability.reason)&&<a href="/api/app/my-coach/google-free-proof?check=key" target="_blank" rel="noopener noreferrer">{locale==='ru'?'Проверить ключ Gemini':'Check Gemini key'}</a>}</section>:null
  const running=['connecting','listening','speaking','settling'].includes(phase)
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}>
   <strong>{t.title}</strong><p>{t.notice}</p>

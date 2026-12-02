@@ -68,3 +68,29 @@ test('Google verification diagnostics fail closed at the exact stage',async()=>{
  assert.deepEqual(await inspectUnbilledGoogleKeyProject(opts({'cloudresourcemanager.googleapis.com':{state:'DELETE_REQUESTED'}})),{number:null,reason:'project_identity_mismatch'})
  assert.deepEqual(await inspectUnbilledGoogleKeyProject(opts()),{number,reason:'verified'})
 })
+
+
+test('Gemini key metadata probe is direct, non-generating, sanitized and cannot grant billing proof',async()=>{
+ const {probeNativeGeminiKey,nativeGoogleProofView}=await import('../lib/coaching/gemini-native-owner-oauth.mjs')
+ const key='AQ.'+'a'.repeat(50),model='gemini-3.1-flash-live-preview'
+ let calls=0
+ const opts={apiKey:key,model,signal:new AbortController().signal,fetcher:async(url,init)=>{
+  calls++
+  assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/models/'+model)
+  assert.equal(init.method,'GET');assert.equal(init.body,undefined);assert.deepEqual(init.headers,{'x-goog-api-key':key})
+  assert.equal(init.cache,'no-store');assert.equal(init.redirect,'error')
+  return Response.json({name:'models/'+model,description:key})
+ }}
+ assert.equal(await probeNativeGeminiKey(opts),'key_metadata_ok')
+ assert.equal(calls,1)
+ assert.equal(await probeNativeGeminiKey({...opts,apiKey:'invalid'}),'key_configuration')
+ assert.equal(await probeNativeGeminiKey({...opts,model:'../other'}),'key_configuration')
+ assert.equal(await probeNativeGeminiKey({...opts,signal:AbortSignal.abort()}),'key_metadata_unavailable')
+ assert.equal(calls,1)
+ for(const [status,reason] of [[400,'key_metadata_denied'],[401,'key_metadata_denied'],[403,'key_metadata_denied'],[404,'key_metadata_model_missing'],[402,'key_metadata_payment_required'],[429,'key_metadata_rate_limited'],[503,'key_metadata_unavailable']])
+  assert.equal(await probeNativeGeminiKey({...opts,fetcher:async()=>({ok:false,status,json:async()=>{throw Error('error body must not be read')}})}),reason)
+ assert.equal(await probeNativeGeminiKey({...opts,fetcher:async()=>Response.json({name:'models/other'})}),'key_metadata_unavailable')
+ const page=nativeGoogleProofView('key_metadata_ok','ru')
+ assert.equal(page.status,200);assert.equal(page.ok,false);assert.ok(page.html.includes('не подтверждает Free Tier'));assert.ok(!page.html.includes(key))
+ assert.match(nativeGoogleProofView('start_key_check').html,/google-free-proof\?check=key/)
+})
