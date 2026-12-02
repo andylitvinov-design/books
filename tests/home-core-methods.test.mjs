@@ -12,11 +12,12 @@ const es = read("app/es/page.tsx");
 test("the three source-backed approaches remain accessible after optional discovery, not on first paint", () => {
   const feature=read("components/home-featured-workspace.tsx");
   const catalog=read("components/home-expanded-catalog.tsx");
-  assert.match(enRu,/<HomeDialogueEntry locale=/);
-  assert.match(enRu,/<HomeDeferredSections locale=/);
-  assert.doesNotMatch(enRu,/<HomeFeaturedWorkspace|<HomeCoreMethods/);
-  assert.ok(enRu.indexOf("<HomeDialogueEntry")<enRu.indexOf("<HomeDeferredSections"));
-  assert.match(es,/redirect\("\/es\/my-coach"\)/);
+  for(const home of [enRu,es]){
+    assert.match(home,/<HomeDialogueEntry locale=/);
+    assert.match(home,/<HomeDeferredSections locale=/);
+    assert.doesNotMatch(home,/<HomeFeaturedWorkspace|<HomeCoreMethods/);
+    assert.ok(home.indexOf("<HomeDialogueEntry")<home.indexOf("<HomeDeferredSections"));
+  }
   assert.match(catalog,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
   for(const stage of ["coaching","alchemy","energy"])
     assert.ok(feature.includes('"'+stage+'": {'),"Missing stage: "+stage);

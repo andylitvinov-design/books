@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { verifyMyCoachEntry } from '../scripts/helpers/verify-my-coach-entry.mjs';
 import { builtInSiteVideoRecords } from '../lib/site-videos/defaults.js';
 
 const player = readFileSync(new URL('../components/site-video-player.tsx', import.meta.url), 'utf8');
@@ -46,10 +45,10 @@ test('posters keep the video title visible over the shared warm treatment', () =
   assert.match(videoCss, /\.site-video-poster-title::before \{ content: attr\(data-title\); \}/);
   assert.match(videoCss, /rgba\(54, 37, 28, \.62\)/);
 });
-test('page-video browser verification switches through the actual My Coach native language chooser', () => {
+test('page-video browser verification opens the compact language menu before selecting Russian', () => {
+  assert.match(pageVideoVerifier, /site-language-menu-trigger/);
   assert.match(pageVideoVerifier, /await chooseRussianHome\(page\)/);
-  assert.match(pageVideoVerifier, /language\.selectOption\('ru'\)/);
-  assert.match(pageVideoVerifier, /verifyMyCoachEntry\(page, expect, origin \+ '\/ru\/my-coach', 'ru'\)/);
+  assert.match(pageVideoVerifier, /menu\.locator\('a\[lang="ru"\]'\)/);
 });
 test('compact defaults are limited to these eight published renders, not About or editor replacements', () => {
   const block = player.split('const minimalPageVideoIds = new Set([')[1].split(']);')[0];
@@ -88,24 +87,23 @@ async function run(script,{live=true,present=false,badIframe=false,hydrationRead
    };
  }
  const page={
-   url:()=> (live?'https://holistichouse.vercel.app':'http://127.0.0.1:3100')+(coachHome?'/'+(home.startsWith('/ru')?'ru':home.startsWith('/es')?'es':'en')+'/my-coach?full=1':home),
+   url:()=> 'https://holistichouse.vercel.app'+(coachHome?(home.startsWith('/ru')?'/ru/my-coach':'/en/my-coach'):home),
    locator:s=>loc(s),
    waitForLoadState:async state=>{assert.equal(state,'load')},
    // Synthetic browser oracle: never evaluate browser globals in Node.
    evaluate:async()=>hydrationReady,
  };
  const expect=l=>({
-   toHaveURL:async target=>{if(typeof target==='function')assert.ok(target(new URL(page.url())));else assert.equal(page.url(),target)},
-   toHaveText:async text=>{assert.ok(coachHome);assert.equal(text,'My Coach')},
+   toHaveURL:async predicate=>assert.ok(predicate(new URL(page.url()))),
    toBeVisible:async()=>assert.ok(coachHome),
    toHaveCount:async n=>{
-     const actual=l.full.includes('home-intro')?0:l.full.includes('iframe')?0:l.full.includes(' video')?0:
+     const actual=l.full.includes('home-intro')?0:l.full.includes('iframe')?0:
        l.full.includes('home-presentation')?(present?1:0):1;
      assert.equal(actual,n);
    },
    toHaveAttribute:async (name,value)=>{
      if(name==='lang'){
-       assert.ok(coachHome);assert.equal(value,home.startsWith('/ru')?'ru':home.startsWith('/es')?'es':'en');
+       assert.ok(coachHome);assert.equal(value,home.startsWith('/ru')?'ru':'en');
      } else if(name==='aria-current'){
        assert.ok(coachHome);assert.equal(value,'page');
      } else if(name==='aria-busy'){
@@ -127,15 +125,15 @@ async function run(script,{live=true,present=false,badIframe=false,hydrationRead
      hydrated=actual;
    },
  });
- const fn=new AsyncFunction('page','expect','origin','live','results','engine','pageErrors','assert','navigate','pass','console','skippedResults','verifyMyCoachEntry',source.slice(start,end));
- await fn(page,expect,live?'https://holistichouse.vercel.app':'http://127.0.0.1:3100',live,results,'synthetic',[],assert,async path=>{home=path},label=>results.push(`PASS: ${label}`),{log(){}},skippedResults,verifyMyCoachEntry);
+ const fn=new AsyncFunction('page','expect','origin','live','results','engine','pageErrors','assert','navigate','pass','console','skippedResults',source.slice(start,end));
+ await fn(page,expect,live?'https://holistichouse.vercel.app':'http://127.0.0.1:3100',live,results,'synthetic',[],assert,async path=>{home=path},label=>results.push(`PASS: ${label}`),{log(){}},skippedResults);
  if (!pageScript) {
    assert.ok(!results.some(item => typeof item === 'string' && item.startsWith('SKIPPED:')), 'Skipped groups must not count as verified');
    assert.match(source, /passed: results, skipped: skippedResults/);
  }
  return [...results, ...skippedResults];
 }
-for(const script of ['verify-site-video-browser.mjs']) {
+for(const script of ['verify-page-video-release.mjs','verify-site-video-browser.mjs']) {
  test(`${script}: absent live slot must not claim RU verified`,async()=>{const r=await run(script);if(typeof r[0]==='object'){assert.equal(r[0].approvedRussianPresentation,null);assert.equal(r[0].russianPresentationStatus,'skipped-live-slot-absent')}else{assert.ok(r.some(x=>x.startsWith('SKIPPED:')));assert.ok(!r.some(x=>x.startsWith('PASS:')&&/RU presentation/.test(x)))}});
  test(`${script}: present slot reports only after click and exact iframe assertion`,async()=>{const r=await run(script,{present:true});assert.ok(r.some(x=>typeof x==='object'?x.approvedRussianPresentation===true:/PASS:.*RU presentation.*(?:verified|checked)/.test(x)))});
  test(`${script}: absent local slot remains failure`,async()=>{await assert.rejects(run(script,{live:false}))});
@@ -150,12 +148,12 @@ test('synthetic site-video reporter cannot pass before actual React hydration',a
 
 test('new My Coach home reports exact aliases without claiming legacy video playback',async()=>{
  const r=await run('verify-site-video-browser.mjs',{live:false,coachHome:true});
- assert.ok(r.some(x=>/PASS:.*EN\/RU\/ES aliases open My Coach/.test(x)));
+ assert.ok(r.some(x=>/PASS:.*EN\/RU aliases open My Coach/.test(x)));
  assert.ok(!r.some(x=>/PASS:.*RU presentation click-to-iframe verified/.test(x)));
 });
 test('new My Coach live aliases use the same strict catalog contract',async()=>{
  const r=await run('verify-site-video-browser.mjs',{coachHome:true});
- assert.ok(r.some(x=>/PASS:.*EN\/RU\/ES aliases open My Coach/.test(x)));
+ assert.ok(r.some(x=>/PASS:.*EN\/RU aliases open My Coach/.test(x)));
 });
 
 
@@ -166,27 +164,3 @@ test('practitioner video byline preserves its real destination without automatic
   assert.ok(link[0].includes('href={`/${locale}/masters/${video.practitionerSlug}#practitioner-videos`}'));
   assert.match(player, /\{video\.practitionerName\}/);
 });
-
-// My Coach replaced the archived home-presentation slots at the site entry.
-async function checkCoachEntry(fault) {
-  const destination='https://example.test/ru/my-coach?full=1'
-  const locator=selector=>({selector,locator})
-  const page={...locator('page')}
-  const expect=subject=>({
-    async toHaveURL(url){assert.equal(fault==='origin'?'https://elsewhere.test/':destination,url)},
-    async toHaveAttribute(name,value){assert.equal(name,'lang'); assert.equal(fault==='locale'?'en':'ru',value)},
-    async toHaveText(text){assert.equal(text,'My Coach')},
-    async toBeVisible(){assert.notEqual(subject.selector,fault)},
-    async toHaveCount(expected){
-      const media=subject.selector.includes(' video')||subject.selector.includes('data-video-slot')
-      const count=subject.selector===fault?(media?1:2):(media?0:1)
-      assert.equal(count,expected)
-    },
-  })
-  await verifyMyCoachEntry(page,expect,destination,'ru')
-}
-test('site-video gate accepts the canonical localized poster before selection',async()=>checkCoachEntry())
-for(const fault of ['origin','locale','h1','[data-my-coach-hero-start]','[data-my-coach-hero] video',
-  '[data-video-slot="home-intro"], [data-video-slot="home-presentation"]']){
-  test('site-video gate rejects incorrect My Coach '+fault,async()=>assert.rejects(checkCoachEntry(fault)))
-}

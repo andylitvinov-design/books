@@ -326,6 +326,7 @@ export default function CoachingLiveVoice({locale='en',sessionId,accountId,recov
         headers:{
           'Content-Type':'application/json',
           ...(accountId?{'x-hh-account-id':accountId}:{}),
+          ...(recoveryProof?{'x-hh-coach-recovery':recoveryProof}:{}),
         },
         body:JSON.stringify({sessionId,locale:replyLocale,text:reply,
           voiceConsent:true,cloudVoiceConsent:true}),

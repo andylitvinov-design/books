@@ -21,7 +21,6 @@ if (production) {
 }
 
 await import('./prepare-samir-motion-mp4.mjs')
-await import('./prepare-coach-directory-posters.mjs')
 
 // Optional verified static reactions; no new generation or FFmpeg.
 const {prepareCoachV8}=await import('./prepare-coach-reaction-v8.mjs')

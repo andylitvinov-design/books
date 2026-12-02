@@ -23,10 +23,10 @@ const progressWords={
  ru:{unknown:'Прогресс сессии недоступен',known:(n,p)=>'Сессия '+n+': '+p+'% от 20 минут',complete:'Время курса пройдено',resume:'Продолжить сессию {session} · {name}'},
  es:{unknown:'Progreso de sesión no disponible',known:(n,p)=>'Sesión '+n+': '+p+'% de 20 minutos',complete:'Tiempo del curso completado',resume:'Continuar sesión {session} con {name}'}
 }
-function useCourseSessionProgress(courseId,count,available,sessionMayBePresent){
+function useCourseSessionProgress(courseId,count,available){
  const [value,setValue]=useState(null)
  useEffect(()=>{
-  if(courseId!=='clarity'||!available||!sessionMayBePresent){setValue(null);return}
+  if(courseId!=='clarity'||!available)return
   let stopped=false,controller
   async function load(){
    controller?.abort()
@@ -45,7 +45,7 @@ function useCourseSessionProgress(courseId,count,available,sessionMayBePresent){
   document.addEventListener('visibilitychange',visibility)
   window.addEventListener('pageshow',restore)
   return()=>{stopped=true;controller?.abort();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pageshow',restore)}
- },[courseId,count,available,sessionMayBePresent])
+ },[courseId,count,available])
  return value
 }
 function SessionProgressRing({progress,lang}){
@@ -59,13 +59,13 @@ function SessionProgressRing({progress,lang}){
   <span>S{progress?.session??'—'}</span><strong>{progress?progress.percent+'%':'—'}</strong>
  </div>
 }
-export default function MyCoachCourseLaunch({launch,initialCoach='mira',sessionMayBePresent=false}){
+export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
  const {lang,course,copy,intro}=launch
  const paidOffer=coachCourseOffer(course.id,lang)
  const [selectedId,setSelectedId]=useState(()=>normalizeLaunchCoach(initialCoach))
  const [all,setAll]=useState(false)
  const stage=useRef(null),directoryTrigger=useRef(null)
- const progress=useCourseSessionProgress(course.id,course.count,course.available,sessionMayBePresent)
+ const progress=useCourseSessionProgress(course.id,course.count,course.available)
  const selected=getCoachPersona(selectedId)
  const name=localCoachText(selected.name,lang)
  const courseEntry=coachCourseEntryHref(lang,course.id,selected.id)

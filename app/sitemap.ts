@@ -5,7 +5,7 @@ import type { PublicLocale } from "@/lib/public-locales";
 import { getPrioritySitemapEntries } from '@/data/seo-priority-paths';
 import { PUBLIC_EVENTS } from '@/data/public-events';
 import { TOPIC_JOURNEYS } from '@/lib/assessments/topic-journeys';
-import { getHomepageSitemapEntries, metadataBaseFor } from '@/data/site-metadata';
+import { metadataBaseFor } from '@/data/site-metadata';
 import { getAttunementRouteParams } from '@/data/remedy-attunements';
 import { getAppConfig } from '@/lib/app/config';
 import { createPractitionerRepository } from '@/lib/practitioners/repository';
@@ -66,10 +66,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .map(event => '/' + locale + '/events/' + encodeURIComponent(event.id)));
   const poemPaths = ["/ru/homeopathy/attunements", "/en/homeopathy/attunements",
     ...getAttunementRouteParams().map(({locale,slug}) => `/${locale}/homeopathy/attunements/${slug}`)];
-  const publicPaths = [...poemPaths, ...(['en','ru','es'] as const).map(locale => '/' + locale + '/events'), ...verifiedEventPages, ...topicJourneys, ...personalityProfileUrls, ...addedVisitorJourneys, ...(['en','ru','es'] as const).map(locale => '/' + locale + '/holistic-support'), '/en/toronto', '/ru/toronto', '/es/toronto', '/en/courses/antistress', '/ru/courses/antistress', '/es/courses/antistress', '/en/courses/methodology', '/ru/courses/methodology', '/es/courses/methodology', '/en/explore/relationships', '/ru/explore/relationships', '/en/books', '/ru/books', '/en/library', '/ru/library', '/es/library', '/en/library/distance-homeopathy', '/ru/library/distance-homeopathy', '/es/library/distance-homeopathy', '/en/wu-xing', '/ru/wu-xing', '/es/wu-xing', '/es/about', '/es/services', '/es/books', '/es/homeopathy', '/es/homeopathy/remedies', ...spanishRemedyPaths,  ...coreServiceUrls, ...(['en','ru','es'] as const).flatMap(locale => [`/${locale}/services/business-consulting`, ...['psychohomeopathy', 'imagery-therapy', 'systemic-constellations'].map(slug => `/${locale}/services/${slug}`)]), ...academyPaths];
+  const publicPaths = [...poemPaths, ...(['en','ru','es'] as const).map(locale => '/' + locale + '/events'), ...verifiedEventPages, ...topicJourneys, ...personalityProfileUrls, ...addedVisitorJourneys, ...(['en','ru','es'] as const).map(locale => '/' + locale + '/holistic-support'), '/en/toronto', '/ru/toronto', '/es/toronto', '/en/courses/antistress', '/ru/courses/antistress', '/es/courses/antistress', '/en/courses/methodology', '/ru/courses/methodology', '/es/courses/methodology', '/en/explore/relationships', '/ru/explore/relationships', '/en/books', '/ru/books', '/en/library', '/ru/library', '/es/library', '/en/library/distance-homeopathy', '/ru/library/distance-homeopathy', '/es/library/distance-homeopathy', '/en/wu-xing', '/ru/wu-xing', '/es/wu-xing', '/es', '/es/about', '/es/services', '/es/books', '/es/homeopathy', '/es/homeopathy/remedies', ...spanishRemedyPaths,  ...coreServiceUrls, ...(['en','ru','es'] as const).flatMap(locale => [`/${locale}/services/business-consulting`, ...['psychohomeopathy', 'imagery-therapy', 'systemic-constellations'].map(slug => `/${locale}/services/${slug}`)]), ...academyPaths];
   const entries: MetadataRoute.Sitemap = publicPaths.map(path => ({
     url: base + path, changeFrequency: path.includes('/explore/') ? 'weekly' : 'monthly',
-    priority: 0.6,
+    priority: path === '/es' ? 0.8 : 0.6,
     ...(path.includes('/explore/') ? { lastModified: new Date('2026-10-18T00:00:00.000Z') } : {}),
   }));
   const network: MetadataRoute.Sitemap = [];
@@ -100,7 +100,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
   });
   const priorityEntries = getPrioritySitemapEntries(base);
-  const homes = getHomepageSitemapEntries(base);
+  const homepageLanguages = { en: base + '/', ru: base + '/ru', es: base + '/es', 'x-default': base + '/' };
+  const homes: MetadataRoute.Sitemap = (['en', 'ru', 'es'] as const).map(locale => ({
+    url: homepageLanguages[locale], changeFrequency: 'weekly', priority: locale === 'es' ? 0.8 : 1,
+    alternates: { languages: homepageLanguages },
+  }));
   // No redirecting URLs in sitemap: exclude known legacy service aliases too.
   const knownServiceRedirects = new Set([
     '/en/services/psychohomeopathy',

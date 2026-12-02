@@ -89,8 +89,8 @@ test('header Back checkpoints consented draft without opening the Insight review
 test('Insight foregrounds the normalized overview and collapses the transcript', () => {
   const source=read('components/my-coach-live-dialogue.jsx')
   // The result preview and PDF projection share the same immutable reviewed snapshot.
-  assert.match(source,/insightResult=protocolSaveSnapshotRef\.current\|\|currentProtocol\(\)\s*\n\s*insightOverview=myCoachProtocolPdfOptions\(insightResult,\{locale:conversationLang\}\)\.protocolOverview/)
-  assert.match(source,/const contract=coachStoredCourseContract\(insightResult,conversationLang\)/)
+  assert.match(source,/insightResult=protocolSaveSnapshotRef\.current\|\|currentProtocol\(\)\s*\n\s*insightOverview=myCoachProtocolPdfOptions\(insightResult,\{locale:conversationLang,template:sessionContract\.template\|\|selectedClarityTemplate\}\)\.protocolOverview/)
+  assert.match(source,/const contract=coachStoredCourseContract\(insightResult,conversationLang,sessionContract\.template\|\|selectedClarityTemplate\)/)
   assert.match(source,/insightRows=coachCourseProtocolRows\(contract\.courseSessionId,insightResult\.turns,compatibleReview,conversationLang,contract\)/)
   assert.match(source,/insightProfile=coachSavedProfileV3\(insightResult,conversationLang\)/)
   const view=source.slice(source.indexOf('data-my-coach-protocol>'))
@@ -139,6 +139,6 @@ test('My Coach prioritizes its first visible poster without eagerly loading the 
  const media=read('components/my-coach-motion-media.jsx')
  assert.match(catalog, /<MyCoachMotionMedia[^>]*context="hero"/)
  assert.ok(media.includes("loading={context==='hero'||context==='greeting'?'eager':'lazy'}"))
- assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':context==='card'?'low':undefined}"))
+ assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':undefined}"))
  assert.ok(media.includes('preload="metadata"'))
 })

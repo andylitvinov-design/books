@@ -21,7 +21,7 @@ import "./holistic-light-tokens.css";
 import "./holistic-house-home.css";
 import "./site-videos.css";
 import "./unified-mobile-dock.css";
-import "./reader-shared.css";
+import "./reader-responsive.css";
 import "./ia-v2.css";
 import "./sitewide-capture.css";
 import "./public-wide-layout.css";

@@ -1,8 +1,8 @@
-import {Target,Flame,ClipboardList,Leaf,ShieldCheck,Compass,Rocket,Sunrise} from 'lucide-react'
+import {Target,Flame,ClipboardList,Leaf,ShieldCheck,Compass,Rocket,Gem} from 'lucide-react'
 import {getGoalLanding} from '@/lib/goal-landing.mjs'
 import styles from './goal-landing-sections.module.css'
 
-const icons=[Target,Flame,ClipboardList,Leaf,ShieldCheck,Compass,Rocket,Sunrise]
+const icons=[Target,Leaf,ShieldCheck,ClipboardList,Flame,Compass,Gem,Rocket]
 export function GoalLandingBenefits({locale='en'}){
  const t=getGoalLanding(locale)
  return <section className={styles.benefits} data-goal-landing-benefits aria-label={t.benefits}>

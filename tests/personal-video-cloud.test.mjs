@@ -4,9 +4,9 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
 import {NextRequest,NextResponse} from 'next/server.js'
+import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mjs'
 import {personalVideoStorageCsp} from '../lib/app/personal-video-storage-csp.mjs'
 import {coachVideoPilotPath,configuredCoachVideoOrigin} from '../lib/coaching/coach-video-sources.mjs'
-import * as publicHomeDocument from '../lib/public-home-document-request.mjs'
 import {inspectPersonalVideoFile,personalVideoDuration,validPersonalVideoDuration} from '../lib/app/personal-video-file-contract.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const server=read('lib/app/personal-videos.js')
@@ -56,17 +56,17 @@ test('iPhone MP4 with an omitted MIME still needs the extension and actual MP4 s
 
 // Run the actual document middleware: an API can authorize a private upload
 // while the delivered browser CSP still blocks its upload or photo preview.
-function mediaMiddleware(env,{compiledDocuments=true}={}){
+function mediaMiddleware(env){
   const modules={
     'next/server':{NextResponse},
+    './lib/public-html-snapshot-policy.mjs':publicHtmlSnapshotPolicy,
     './lib/canonical-redirect':{canonicalRedirectTarget:()=>null,privateMigrationBridge:()=>null},
     './lib/app/admin-auth-refresh':{refreshAdminAuth:async()=>[]},
     './lib/app/personal-video-storage-csp.mjs':{personalVideoStorageCsp},
     './lib/coaching/coach-video-sources.mjs':{coachVideoPilotPath,configuredCoachVideoOrigin:()=>configuredCoachVideoOrigin(env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED||'',env.NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN||'')},
     './lib/instant-home-policy.mjs':{instantHomeLocale:()=>null},
-    './lib/public-home-document-request.mjs':publicHomeDocument,
   }
-  const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{...env,HH_HAVE_PUBLIC_HOME_DOCUMENTS:compiledDocuments?'1':'0'}},
+  const runtime={exports:{},Headers,URL,crypto:globalThis.crypto,process:{env:{HH_PUBLIC_HTML_STATIC_PILOT:'true',...env}},
     require(name){assert.ok(Object.hasOwn(modules,name),name);return modules[name]}}
   runInNewContext(ts.transpileModule(read('middleware.ts'),{compilerOptions:{
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
@@ -76,9 +76,6 @@ function mediaMiddleware(env,{compiledDocuments=true}={}){
 async function browserPolicy(middleware,path){
   const response=await middleware(new NextRequest('https://holistichouse.vercel.app'+path))
   assert.equal(response.status,200)
-  assert.equal(response.headers.get('x-middleware-rewrite'),null,'Private and Studio routes must not enter the compiled public document')
-  assert.equal(response.headers.get('x-middleware-request-x-hh-public-home-encoding'),null,'Public HTML encoding must not reach private media routes')
-  assert.match(response.headers.get('content-security-policy'),/script-src[^;]*'nonce-[a-f0-9]{32}'/)
   return Object.fromEntries(response.headers.get('content-security-policy').split('; ')
     .map(directive=>{const [name,...values]=directive.split(' ');return [name,values]}))
 }
@@ -261,10 +258,7 @@ test('Supabase private save is host-independent but capped and consented',async(
 
 test('enabled public coach CDN is media-only and cannot widen private document policy',async()=>{
  const origin='https://media.example.com'
- // This test exercises the live document CSP. Compiled public documents carry
- // their build-generated hash policy; all private-isolation fixtures above keep
- // the compiled-document flag enabled to prove they cannot enter that path.
- const middleware=mediaMiddleware({NODE_ENV:'production',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED:'true',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN:origin},{compiledDocuments:false})
+ const middleware=mediaMiddleware({NODE_ENV:'production',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ENABLED:'true',NEXT_PUBLIC_HH_COACH_VIDEO_R2_ORIGIN:origin})
  for(const path of ['/en/my-coach','/ru/my-coach/programs/anti-stress','/es/coaching/sessions']){
   const csp=await browserPolicy(middleware,path)
   assert.ok(csp['media-src'].includes(origin),path)

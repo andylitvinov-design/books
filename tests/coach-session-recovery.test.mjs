@@ -127,15 +127,19 @@ test('ordinary My Coach starts a new encounter despite saved drafts and waits fo
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',calls=[],trainingResets=[],dismissals=[]
  const prior={id:'old-protocol',courseSessionId:'introductory',personaId:'mira'}
- const context={businessRunId:null,courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={businessRunId:null,courseRunId:null,entryKindFor:()=>'free-method',crypto:{randomUUID:()=> 'allocated-protocol'},protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,clarityDay:null,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:{owner,item:prior},resumeList:{owner,items:[prior]},personaId:'mira',COACH_ACQUAINTANCE_ID:'acquaintance',
   canResumeWithSelectedCoach:()=>true,restorePrivateDraft:()=>assert.fail('explicit new conversation must not restore an archived draft'),
   setDraftRecovery:value=>{context.draftRecovery=value;dismissals.push(value)},
   resolveEntry:()=>({scenarioVersion:'course-v5'}),
   setTrainingPreview:value=>trainingResets.push(value),
   setFreshRecovery:value=>{context.freshRecovery=value;calls.push(value?.status||'closed')},
-  directRecovery:{current:{prepare:async()=>({kind:'topic',value:'Earlier topic'}),confirm:async()=>{calls.push('confirmed')}}},
-  enterCoachingFromGreeting:(_id,options)=>{assert.equal(options.confirmedFresh,true);assert.equal(options.recoveryProtocolId,'allocated-protocol');calls.push('entered');return true},
+  directRecovery:{current:{prepare:async()=>({kind:'topic',value:'Earlier topic'}),confirm:async()=>{calls.push('confirmed')},template:scope=>({sessionId:scope.courseSessionId})}},
+  enterCoachingFromGreeting:(intent,options)=>{
+   assert.deepEqual({...intent},{accountId:owner,personaId:'mira',courseRunId:null,courseSessionId:'introductory',kind:'free-method'})
+   assert.equal(options.confirmedFresh,true);assert.equal(options.courseTemplate.sessionId,intent.courseSessionId)
+   assert.equal(options.recoveryProtocolId,'allocated-protocol');calls.push('entered');return true
+  },
  }
  runInNewContext(functions+'\nObject.assign(globalThis,{offerFreshSession,confirmFreshSession})',context)
  assert.equal(context.offerFreshSession('introductory'),false)
@@ -152,12 +156,35 @@ test('ordinary My Coach starts a new encounter despite saved drafts and waits fo
  assert.deepEqual(calls,['loading','ready','confirming','confirmed','entered','closed'])
 })
 
+test('Business S00 binds the exact purchased lesson during preparation and for each transport',async()=>{
+ const source=readFileSync(new URL('../app/api/app/[...path]/route.js',import.meta.url),'utf8')
+ const start=source.indexOf('    const directRecoveryContext=')
+ const end=source.indexOf("    if(joined==='my-coach/session')",start)
+ const lessonId='business_daybook_2',protocolId='00000000-0000-4000-8000-000000000497'
+ const calls=[]
+ const context={config:{encryptionKey:'synthetic'},actor:{id:'owner'},businessDaybookCoachSession:id=>id===lessonId,
+  requireUUID:id=>assert.ok(typeof id==='string'&&id.length===36),transaction:(_config,_actor,fn)=>fn('db'),
+  assertBusinessProtocolBinding:async(db,actor,p,lesson)=>{
+   assert.equal(db,'db');assert.equal(actor.id,'owner');assert.equal(lesson,lessonId)
+   if(p.id!==protocolId||p.courseScenarioVersion!=='course-v2')throw Error('BUSINESS_COURSE_PURCHASE_UNAVAILABLE')
+   calls.push(p.id)
+  },
+  readDirectCoachDraftDecision:async()=>({decision:'bound-draft'}),
+ }
+ const gate=runInNewContext(source.slice(start,end)+'\ndirectRecoveryContext',context)
+ const scope={courseSessionId:lessonId,courseScenarioVersion:'course-v2',protocolId}
+ assert.equal((await gate(scope)).decision,null)
+ assert.equal((await gate({...scope,mode:'continue',draftId:protocolId,protocolId:undefined},{includeMethodHistory:true})).decision,'bound-draft')
+ await assert.rejects(gate({...scope,protocolId:'00000000-0000-4000-8000-000000000499'}),/BUSINESS_COURSE_PURCHASE_UNAVAILABLE/)
+ await assert.rejects(gate({...scope,courseScenarioVersion:'stale-version'}),/BUSINESS_COURSE_PURCHASE_UNAVAILABLE/)
+ assert.deepEqual(calls,[protocolId,protocolId])
+})
 test('fresh paid Business S00 uses the server lesson identity and refuses a stale or mismatched purchase',async()=>{
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',id='business_daybook_3',protocolId='123e4567-e89b-42d3-a456-426614174333',scopes=[],trainingResets=[]
  const businessBinding={runId:'paid-repeat',courseSessionId:id,protocolId,courseScenarioVersion:'sold-version'}
- const context={courseRunId:null,businessRunId:businessBinding.runId,initialBusinessCourseId:id,entryKindFor:()=>'course',
+ const context={clarityCourseId:()=>null,clarityDay:null,goalTopic:null,courseRunId:null,businessRunId:businessBinding.runId,initialBusinessCourseId:id,entryKindFor:()=>'course',
   protocolOwnerRef:{current:owner},personaId:'mira',clarityCourseDay:()=>false,
   resumeBusy:false,resumeError:false,resumeList:{owner,items:[],businessCompleted:false,businessBinding},
   isMyCoachProtocolId:value=>value===protocolId,freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},
@@ -287,7 +314,7 @@ test('My Page introduction intent refuses a preview for a finished or replaced m
  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const functions=source.slice(source.indexOf('  function offerFreshSession('),source.indexOf('  function enterCoachingFromGreeting('))
  const owner='active-owner',states=[],trainingResets=[]
- const context={businessRunId:null,courseRunId:null,protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,draftMountedRef:{current:true},
+ const context={courseRunId:null,protocolOwnerRef:{current:owner},clarityCourseDay:()=>false,clarityCourseId:()=>null,initialBusinessCourseId:null,goalTopic:null,businessRunId:null,clarityDay:null,draftMountedRef:{current:true},
   freshRecoveryAttempt:{current:null},resumeInFlight:{current:false},draftRecovery:null,resumeList:{owner,items:[]},
   personaId:'mira',conversationLang:'es',COACH_ACQUAINTANCE_ID:'acquaintance',ACQUAINTANCE_PRIVATE_POLICY_VERSION:'policy',
   setFreshRecovery:value=>{context.freshRecovery=value;states.push(value.status)},
@@ -303,4 +330,61 @@ test('My Page introduction intent refuses a preview for a finished or replaced m
  await new Promise(resolve=>setImmediate(resolve))
  assert.deepEqual(states,['loading','error'])
  assert.deepEqual(trainingResets,[null])
+})
+
+test('native introduction S00 waits for current owner context and keeps rejected proof only in the current panel',async()=>{
+ const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const begin=source.indexOf('  function nativeRecoveryReady('),end=source.indexOf('  async function acceptRelaxIntent(',begin)
+ assert.ok(begin>=0&&end>begin)
+ const functions=source.slice(begin,end)
+ const owner='active-owner',intent={kind:'acquaintance',courseSessionId:'acquaintance',accountId:owner,personaId:'mira',courseRunId:null}
+ const prepared={owner,status:'ready',native:true,intent,preview:{proof:'isolated-first-visit',modes:['start'],text:true}}
+ const updates=[],entries=[]
+ let accept=false,onEnter=()=>{}
+ const context={protocolOwnerRef:{current:owner},freshRecoveryAttempt:{current:null},freshRecovery:prepared,
+  protocolOwnerReady:true,greetingIdentity:{status:'ready'},entryMemoryGrant:null,draftMountedRef:{current:true},
+  setFreshRecovery:value=>{
+   const next=typeof value==='function'?value(context.freshRecovery):value
+   if(next!==context.freshRecovery)updates.push(next)
+   context.freshRecovery=next
+  },
+  enterCoachingFromGreeting:(selection,options)=>{
+   assert.equal(selection,intent);assert.equal(options.nativeRecovery.proof,prepared.preview.proof)
+   assert.equal(options.nativeRecovery.mode,'start');entries.push(selection);onEnter();return accept
+  },
+  flushSync:apply=>apply(),speechRef:{current:{startSession:()=>assert.fail('Text selection must not open the microphone')}},
+ }
+ runInNewContext(functions+'\nObject.assign(globalThis,{nativeRecoveryReady,confirmFreshSession})',context)
+ for(const patch of [{protocolOwnerReady:false},{greetingIdentity:{status:'loading'}},{entryMemoryGrant:{status:'loading'}}]){
+  const old=Object.fromEntries(Object.keys(patch).map(key=>[key,context[key]]))
+  Object.assign(context,patch)
+  assert.equal(context.nativeRecoveryReady(),false)
+  await context.confirmFreshSession('start',true)
+  assert.equal(entries.length,0);assert.equal(updates.length,0)
+  Object.assign(context,old)
+ }
+ assert.equal(context.nativeRecoveryReady(),true)
+ await context.confirmFreshSession('restart',true)
+ context.protocolOwnerRef.current='different-owner'
+ await context.confirmFreshSession('start',true)
+ context.protocolOwnerRef.current=owner
+ assert.equal(entries.length,0);assert.equal(updates.length,0)
+ await context.confirmFreshSession('start',true)
+ assert.equal(entries.length,1);assert.equal(updates.length,1)
+ assert.equal(updates[0].status,'error');assert.equal(updates[0].voiceError,null)
+ assert.equal(updates[0].preview,prepared.preview);assert.equal(prepared.status,'ready')
+ for(const superseded of [null,{owner,status:'ready',preview:{proof:'new-proof'}}]){
+  context.freshRecovery=prepared;onEnter=()=>{context.freshRecovery=superseded}
+  await context.confirmFreshSession('start',true)
+  assert.equal(context.freshRecovery,superseded)
+  assert.equal(updates.length,1,'A rejected stale callback must not revive a cleared or newer S00')
+ }
+ context.freshRecovery=prepared;onEnter=()=>{};context.draftMountedRef.current=false
+ await context.confirmFreshSession('start',true)
+ assert.equal(updates.length,1)
+ context.draftMountedRef.current=true;accept=true
+ await context.confirmFreshSession('start',true)
+ assert.equal(context.freshRecovery,null);assert.equal(updates.length,2)
+ assert.equal(updates[1],null)
+ assert.match(source,/disabled=\{!nativeRecoveryReady\(\)\} onClick=\{event=>void confirmFreshSession\(id,event\.nativeEvent\?\.isTrusted===true\)\}/)
 })

@@ -928,7 +928,7 @@ test('only exact owner-approved Home film PR #2758 uses verified Home+Site Video
     'generic new Homepage runtime file still requires full E2E');
   const home=workflow('home-locale-switch.yml');
   const video=workflow('site-video-browser.yml');
-  assert.ok(home.includes('node scripts/verify-my-coach-locale-switch.mjs'));
+  assert.ok(home.includes('node scripts/verify-home-locale-switch.mjs'));
   assert.ok(video.includes('node scripts/verify-site-video-browser.mjs'));
   assert.match(home,/pull_request:/);
   assert.match(video,/pull_request:/);

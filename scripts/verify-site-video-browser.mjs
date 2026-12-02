@@ -7,7 +7,6 @@ import { createServer } from 'node:https'
 import { mkdirSync, readFileSync, writeFileSync, createWriteStream } from 'node:fs'
 import { promisify } from 'node:util'
 import {classifyIsolatedVideoRedisCommand} from './helpers/isolate-video-redis-command.mjs'
-import {verifyMyCoachEntry} from './helpers/verify-my-coach-entry.mjs'
 import { chromium, expect } from '@playwright/test'
 import { verifyAboutTestimonials } from './verify-about-testimonials-browser.mjs'
 import {assertMessengerOnlyCapture} from './helpers/messenger-only-contract.mjs'
@@ -175,13 +174,12 @@ try {
   }
   let russianPresentationVerified = false
   let coachHomeVerified = 0
-  for (const home of ['/?full=1', '/ru?full=1', '/es?full=1']) {
+  for (const home of ['/?full=1', '/ru?full=1']) {
     await navigate(home)
-    const locale = home.startsWith('/ru') ? 'ru' : home.startsWith('/es') ? 'es' : 'en'
+    const locale = home.startsWith('/ru') ? 'ru' : 'en'
     const canonical = '/' + locale + '/my-coach'
     if (!live || new URL(page.url()).pathname === canonical) {
       // Candidate and updated production must expose the actual catalog, never the retired video/composer.
-      await verifyMyCoachEntry(page, expect, origin + canonical + '?full=1', locale)
       await expect(page).toHaveURL(url => url.pathname === canonical)
       const catalog = page.locator('[data-my-coach-catalog]')
       await expect(catalog).toHaveCount(1)
@@ -233,8 +231,8 @@ try {
     // the lower catalogue, never before Ali's main composer is interactive.
   }
   pass(`${live ? 'Production' : 'Local'}: withdrawn intros hidden; EN publication gate checked`)
-  if (coachHomeVerified === 3) {
-    pass(`${live ? 'Production' : 'Local'}: EN/RU/ES aliases open My Coach; retired Home video and composer absent`)
+  if (coachHomeVerified === 2) {
+    pass(`${live ? 'Production' : 'Local'}: EN/RU aliases open My Coach; retired Home video and composer absent`)
   } else if (russianPresentationVerified) {
     pass(`${live ? 'Production' : 'Local'}: approved RU presentation click-to-iframe verified`)
   } else {

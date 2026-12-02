@@ -140,24 +140,3 @@ test('Samir uses three first-party MP4 reactions without lip-sync or inference',
  assert.ok(approved.includes(Buffer.from('avc1')))
  assert.equal(approved.includes(Buffer.from('soun')),false)
 })
-
-test('public catalog has eager hero poster and does not mount motion before a coach tap',()=>{
- const player=source('components/my-coach-motion-media.jsx')
- const catalog=source('components/my-coach-catalog.jsx')
- assert.match(catalog,/motionRequestedId, setMotionRequestedId\] = useState\(null\)/)
- assert.match(catalog,/context="hero" allowMotion=\{motionRequestedId === selected.id\}/)
- assert.match(catalog,/pilotActivated=\{motionRequestedId === selected.id\}/)
- assert.doesNotMatch(catalog,/activatedCoachId|setActivatedCoachId/)
- assert.match(player,/allowMotion=true,pilotActivated=true/)
- assert.match(player,/pilotActivated=\{pilotActivated\}/)
- assert.match(catalog,/context="card" allowMotion=\{false\}/)
- assert.match(catalog,/setMotionRequestedId\(id\)/)
- assert.match(player,/const shouldPlay=allowMotion&&supported/)
- const loading = player.match(/loading=\{([^}]+)\}/)?.[1]
- assert.ok(loading)
- const imageLoading = new Function('context', 'return (' + loading + ')')
- assert.deepEqual(['hero', 'greeting', 'card', 'session'].map(imageLoading), ['eager', 'eager', 'lazy', 'lazy'])
- assert.match(player,/fetchPriority=\{context==='hero'/)
- // The actual session/presentation defaults remain untouched.
- assert.match(player,/presentationLoop=false,allowMotion=true/)
-})

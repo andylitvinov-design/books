@@ -985,13 +985,15 @@ export function ServicesAssistQuiz({ locale }: { locale: PublicLocale }) {
 
 // Shared with the retired opt-in questionnaire so the visible header and
 // the actual program content stay identical to the approved mobile design.
-function SupportBrandBar({ locale }: { locale: PublicLocale }) {
+export function SupportBrandBar({ locale, destination = "services", extraSupport = false, businessAdvanced = false }: { locale: PublicLocale; destination?: "services" | "business"; extraSupport?: boolean; businessAdvanced?: boolean }) {
   const t = copy[locale];
   const v = supportVisualCopy[locale];
   const homeHref = locale === "en" ? "/" : "/" + locale;
-  const helpReady = useSyncExternalStore(subscribeInlineHelp, () => inlineHelpReady("/" + locale + "/services"), () => false);
+  const pagePath = "/" + locale + "/" + destination;
+  const tabQuery = destination === "business" ? (extraSupport ? "?tab=extra-support" : businessAdvanced ? "?tab=advanced" : "") : "";
+  const helpReady = useSyncExternalStore(subscribeInlineHelp, () => inlineHelpReady(pagePath), () => false);
   return (
-    <div className={styles.brandBar}>
+    <div className={styles.brandBar} data-hh-program-brand>
       <Link href={homeHref} prefetch={false} className={styles.brand} aria-label="Holistic House">
         <span className={styles.brandEmblem}><Sparkles size={24} aria-hidden="true" /></span>
         <span><strong>Holistic House</strong></span>
@@ -1000,7 +1002,7 @@ function SupportBrandBar({ locale }: { locale: PublicLocale }) {
         <details className={styles.languageMenu}>
           <summary aria-label="Language"><span>{locale.toUpperCase()}</span><ChevronDown size={16} aria-hidden="true" /></summary>
           <div className={styles.languageOptions}>{publicLocales.map(lang =>
-            <Link href={"/" + lang + "/services"} prefetch={false} key={lang} lang={lang}
+            <Link href={"/" + lang + "/" + destination + tabQuery} prefetch={false} key={lang} lang={lang}
               aria-current={lang === locale ? "page" : undefined}>{lang.toUpperCase()}</Link>)}</div>
         </details>
         <button type="button" className={styles.help} data-services-ihelp-trigger aria-haspopup="dialog" disabled={!helpReady}
@@ -1017,7 +1019,7 @@ function SupportProgramScreen({ locale }: { locale: PublicLocale }) {
   return (
     <section id="support-programs" className={styles.programScreen} data-support-program-screen
       aria-label={locale==="ru"?"Программы поддержки":locale==="es"?"Programas de apoyo":"Support programs"}>
-      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} />
+      <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} />
     </section>
   );
 }

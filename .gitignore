@@ -40,8 +40,5 @@ assets/documents/report-coast-cover.jpg
 *.jks
 *.keystore
 
-# Build-bound anonymous React documents packaged with their strict script policy.
-/.home-documents/
-
-# Directory thumbnails are generated from the approved full-resolution posters.
-/public/images/holistic-house/my-coach-motion/directory-320/
+# Build-only public HTML snapshots (never commit generated documents).
+/assets/public-html-snapshots/

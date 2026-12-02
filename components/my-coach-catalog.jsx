@@ -1,17 +1,17 @@
 'use client'
-import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/goal-coach-href.mjs'
-import {clarityCoachHref} from '@/lib/coaching/clarity-resume-scope.mjs'
+import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
+import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { StaticPortrait } from '@/components/static-portrait'
+import Image from 'next/image'
 import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
-} from '@/lib/coaching/persona-catalog.mjs'
-import {getCoachCatalogStyle} from '@/lib/coaching/coach-catalog-styles.mjs'
+} from '@/lib/coaching/persona-registry.mjs'
+import {getCoachStylePassport} from '@/lib/coaching/coach-style-passports.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
@@ -275,7 +275,7 @@ const visualTopics = [
 const FAVORITES_KEY = 'hh-my-coach-favorites-v1'
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en', publicCreditState, clarityDay = null, courseRunId = null, goalCourseId = null }) {
+export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
@@ -294,9 +294,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
   const [favorites, setFavorites] = useState([])
   const [favoritesReady, setFavoritesReady] = useState(false)
   const [selectedId, setSelectedId] = useState('mira')
-  // Cold catalog visits show the approved poster, never fetch reaction videos.
-  // Only a deliberate persona selection may start decorative hero motion.
-  const [motionRequestedId, setMotionRequestedId] = useState(null)
+  const [activatedCoach,setActivatedCoach]=useState(null)
   const [selectedMethod,setSelectedMethod]=useState('')
   const [expandedId, setExpandedId] = useState(null)
   const [directoryMode, setDirectoryMode] = useState('all')
@@ -323,7 +321,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
     const haystack = [
       persona.id, persona.name[lang], persona.role[lang], persona.description[lang],
       persona.suitable[lang], categories[persona.topic],
-      ...['archetype','style','workStyle'].map(key=>localCoachText(getCoachCatalogStyle(persona.id)?.[key],lang)),
+      ...['archetype','style','workStyle'].map(key=>localCoachText(getCoachStylePassport(persona.id)?.[key],lang)),
       ...persona.related.map(id => categories[id]), ...persona.methods,
     ].join(' ')
     return normalizeSearch(haystack).includes(normalizeSearch(search))
@@ -336,7 +334,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
   const displayedCoaches = visibleList
   const coachModes = directoryMode === 'all' || directoryMode === 'ai' || directoryMode === 'human'
   const selected = getCoachPersona(selectedId) || PUBLIC_COACH_PERSONAS[0]
-  const selectedPassport = getCoachCatalogStyle(selected.id)
+  const selectedPassport = getCoachStylePassport(selected.id)
   const safeSettings = normalizeCoachSettings(selected.id, settings)
   const updateSettings = (field, value) => setSettings(previous =>
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))
@@ -353,7 +351,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
     pagePath: '/' + lang + '/services/imagery-therapy',
   })
   const choose = (id) => {
-    setMotionRequestedId(id)
+    setActivatedCoach(id)
     setExpandedId(open => open === id ? null : id)
     if (id !== selectedId) {
       setSelectedId(id)
@@ -384,7 +382,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
               if (nativeHelp instanceof HTMLElement) nativeHelp.click()
               else window.location.assign('/' + lang + '/contact')
             }}><span aria-hidden="true">ⓘ</span> iHelp</button>
-          <HeaderCreditProfile locale={lang} publicCreditState={publicCreditState} />
+          <HeaderCreditProfile locale={lang} />
         </nav>
       </header>
 
@@ -407,7 +405,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
         {directoryMode !== 'human' && <>
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
-            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" allowMotion={motionRequestedId === selected.id} pilotActivated={motionRequestedId === selected.id} />
+            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} />
           </div>
           <div className={heroStyles.stageGreeting}>
             <h2>{selectedName}</h2>
@@ -443,7 +441,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
               : `/images/holistic-house/my-coach-motion/${id}-still.webp`
             return <button type="button" key={id} className={heroStyles.railCard}
               aria-pressed={selected.id === id}
-              onClick={() => { setMotionRequestedId(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
+              onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
               <span className={heroStyles.railPortrait} data-persona={id} data-genie-roster-photo={id==='genie'?'webp':undefined} aria-hidden="true">
                 <picture>
                   <source media="(prefers-reduced-motion: reduce)" type={id==='caesar'?'image/svg+xml':'image/webp'}
@@ -455,7 +453,6 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
                     width={288}
                     height={320}
                     loading="lazy"
-                    fetchPriority="low"
                     decoding="async"
                   />
                 </picture>
@@ -473,14 +470,14 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
           <MyCoachExpressStart locale={lang} className="" href={selectedHref}><Leaf size={27} aria-hidden="true" /><strong>{hw.plan}</strong></MyCoachExpressStart>
         </div>
       )}
-      <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" data-my-coach-deferred aria-label={hw.browse}>
+      <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" aria-label={hw.browse}>
         <a href="#my-coach-top" className={heroStyles.directoryBack} aria-label={hw.back}>‹</a>
         <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro}</p></div>
       </section>
 
 
       {(directoryMode === 'all' || directoryMode === 'ai') && (
-        <div className={styles.controlTop} data-my-coach-deferred>
+        <div className={styles.controlTop}>
           <label className={styles.search}>
             <Search size={20} aria-hidden="true" />
             <span className={styles.srOnly}>{t.search}</span>
@@ -495,7 +492,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
           </button>
         </div>
       )}
-      <div className={styles.coachKindSwitch} data-my-coach-deferred role="group" aria-label={h.chooser} data-my-coach-kind-switch>
+      <div className={styles.coachKindSwitch} role="group" aria-label={h.chooser} data-my-coach-kind-switch>
         <button type="button" className={directoryMode === 'all' ? styles.coachKindActive : styles.coachKind}
           data-my-coach-mode="all" aria-pressed={directoryMode === 'all'}
           onClick={() => { setDirectoryMode('all'); setHumanContactOpen(false) }}>
@@ -522,7 +519,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
           <TaoSageIcon/><span>{h.tao}</span>
         </button>
       </div>
-      {coachModes && <section className={styles.discover} data-my-coach-deferred aria-label={t.topics} hidden={directoryMode === 'human'}>
+      {coachModes && <section className={styles.discover} aria-label={t.topics} hidden={directoryMode === 'human'}>
 
         <div className={[styles.visualTopics, styles.compactTopics].join(' ')}
           role="group" aria-label={d.topicsLabel}>
@@ -594,7 +591,7 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
             return <article key={persona.id} className={isSelected ? styles.cardSelected : styles.card}
               data-my-coach-card={persona.id}>
               <div className={styles.cardPortrait} data-persona={persona.id} aria-hidden="true">
-                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" allowMotion={false} />
+                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" />
                 <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
               </div>
               <div className={styles.cardBody}>
@@ -729,12 +726,12 @@ export default function MyCoachCatalog({ locale = 'en', publicCreditState, clari
       </section>}
 
       {coachModes && <section className={styles.humanDirectory} hidden={directoryMode === 'ai'} aria-label={h.real}
-        data-my-coach-real-people data-my-coach-deferred data-my-coach-combined={directoryMode === 'all' ? 'true' : undefined}>
+        data-my-coach-real-people data-my-coach-combined={directoryMode === 'all' ? 'true' : undefined}>
         {directoryMode === 'all' && <h2 className={styles.humanSectionHeading}>{h.real}</h2>}
         <div className={styles.cardGrid}>
           <article className={styles.cardSelected} data-my-coach-human-card="andrey-litvinov">
             <div className={styles.humanPortrait}>
-              <StaticPortrait src="/images/holistic-house/andy-about.png" width={320} height={380}
+              <Image src="/images/holistic-house/andy-about.png" width={320} height={380}
                 alt={h.name} sizes="(max-width: 540px) 100px, 136px" />
             </div>
             <div className={styles.cardBody}>

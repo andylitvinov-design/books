@@ -4,6 +4,12 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - 'scripts/measure-hh-public-ttfb.mjs'
+      - 'lib/public-html-snapshot-*.mjs'
+      - 'scripts/build-public-html-snapshots.mjs'
+      - 'scripts/verify-public-html-snapshot-local.mjs'
+      - 'scripts/verify-public-html-cache.mjs'
+      - 'app/internal-public-html/**'
+      - 'tests/public-html-snapshot.test.mjs'
       - 'scripts/hh-public-html-metrics.mjs'
       - 'tests/hh-public-html-metrics.test.mjs'
       - 'components/personal-testimonials.tsx'
@@ -40,15 +46,7 @@ on:
       - 'tests/home-css-isolation.test.mjs'
       - 'scripts/measure-home-css-network.mjs'
       - 'scripts/report-home-mobile-compare.mjs'
-      - 'scripts/report-my-coach-mobile.mjs'
       - 'tests/home-mobile-compare.test.mjs'
-      - 'scripts/verify-home-browser-parity.mjs'
-      - 'scripts/home-audit-http2-proxy.mjs'
-      - 'scripts/build-public-home-documents.mjs'
-      - 'scripts/home-deferred-css.mjs'
-      - 'tests/public-home-document-build.test.mjs'
-      - 'tests/public-home-document-delivery.test.mjs'
-      - '.github/workflows/hh-public-performance-audit.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -66,6 +64,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -73,20 +72,31 @@ jobs:
         run: node --test tests/home-css-isolation.test.mjs tests/home-mobile-compare.test.mjs
       - name: Validate targeted safety and booking contracts
         run: node --test tests/holistic-house-image-quota.test.mjs tests/hh-public-html-metrics.test.mjs tests/holistic-house-speed-and-cta.test.mjs tests/holistic-house-home-streaming.test.mjs tests/home-carousel-first-screen-cta.test.mjs tests/home-rsc-on-demand.test.mjs tests/public-consultation-cta-design.test.mjs tests/consultation-capture-choice.test.mjs tests/personal-testimonials.test.mjs
+      - name: Classify public HTML snapshot changes on exact PR merge checkout
+        id: snapshot_scope
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' && github.event.pull_request.head.repo.full_name == github.repository }}
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD^2)" == "$EXPECTED_HEAD" ]] || { echo 'Unexpected PR merge checkout' >&2; exit 1; }
+          changed="$(git diff --name-only HEAD^1 HEAD -- 'lib/public-html-snapshot-*.mjs' 'scripts/build-public-html-snapshots.mjs' 'scripts/verify-public-html-snapshot-local.mjs' 'scripts/verify-public-html-cache.mjs' 'app/internal-public-html/**' 'tests/public-html-snapshot.test.mjs')"
+          if [[ -n "$changed" ]]; then echo 'changed=true' >> "$GITHUB_OUTPUT"; else echo 'changed=false' >> "$GITHUB_OUTPUT"; fi
+      - name: Public allowlist and CSP unit tests
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        run: node --test tests/public-html-snapshot.test.mjs
       - name: Stage checksum-verified FFmpeg before npm lifecycle
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
+        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
         uses: ./.github/actions/ci-ffmpeg-static
       - name: Install exact lockfile dependencies
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
+        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
         run: npm ci --no-audit --no-fund
       - name: Materialize checksum-verified FFmpeg after npm install
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
+        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
         uses: ./.github/actions/ci-ffmpeg-static
         with:
           stage: materialize
-      - name: Validate compiled anonymous home delivery and strict CSP contract
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
-        run: node --test tests/public-home-document-build.test.mjs tests/public-home-document-delivery.test.mjs
       - name: Check full production build of Draft performance PR
         if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
         run: |
@@ -107,45 +117,25 @@ jobs:
             sleep 1
           done
           node scripts/measure-home-css-network.mjs http://127.0.0.1:3399 | tee /tmp/hh-home-css-metrics.json
-          HH_PUBLIC_HOME_TEST_ORIGIN=http://127.0.0.1:3399 node --test tests/public-home-document-delivery.test.mjs
           { echo '## Homepage network first paint (uncompressed)'; echo '```json'; cat /tmp/hh-home-css-metrics.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Build exact protected PR BASE in isolated local worktree for fair Lighthouse comparison
         if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
         timeout-minutes: 16
         shell: bash
         env:
-          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
           set -euo pipefail
-          # The event payload can retain the old stacked base after a retarget.
-          # Use the first parent of the exact checkout merge commit instead.
-          mapfile -t parents < <(git cat-file -p HEAD | sed -n 's/^parent //p')
-          [[ "${#parents[@]}" -eq 2 ]] || { echo 'Expected checked-out PR merge commit'; exit 1; }
-          PR_BASE_SHA="${parents[0]}"
           [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          if [[ "$EVENT_BASE_SHA" != "$PR_BASE_SHA" ]]; then
-            echo "::warning::Event base $EVENT_BASE_SHA differs from actual checkout parent $PR_BASE_SHA"
-          fi
-          printf 'Actual baseline %s; candidate merge %s; PR head %s\n' "$PR_BASE_SHA" "$(git rev-parse HEAD)" "${parents[1]}"
-          mkdir -p artifacts/home-perf
-          printf '{"baseline":"%s","candidateMerge":"%s","candidateHead":"%s","eventBase":"%s"}\n' "$PR_BASE_SHA" "$(git rev-parse HEAD)" "${parents[1]}" "$EVENT_BASE_SHA" > artifacts/home-perf/source-shas.json
           git fetch --no-tags --depth=1 origin "$PR_BASE_SHA"
           baseline_dir="$RUNNER_TEMP/hh-home-baseline"
           git worktree add --detach "$baseline_dir" "$PR_BASE_SHA"
-          # Share node_modules only for identical lockfiles. Otherwise install
-          # BASE's own dependency tree from the existing npm cache offline.
-          # The FFmpeg binary remains the exact checksum-verified CI binary.
-          if cmp -s package-lock.json "$baseline_dir/package-lock.json"; then
-            ln -s "$GITHUB_WORKSPACE/node_modules" "$baseline_dir/node_modules"
-          else
-            binary="$GITHUB_WORKSPACE/node_modules/ffmpeg-static/ffmpeg"
-            echo "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99  $binary" | sha256sum --check --status
-            (cd "$baseline_dir" && FFMPEG_BIN="$binary" npm ci --offline --no-audit --no-fund)
-            [[ "$(node -p "require('$baseline_dir/node_modules/ffmpeg-static/package.json').version")" == '5.3.0' ]]
-            install -m 755 "$binary" "$baseline_dir/node_modules/ffmpeg-static/ffmpeg"
-            echo "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99  $baseline_dir/node_modules/ffmpeg-static/ffmpeg" | sha256sum --check --status
-          fi
+          # Reuse EXACT same pinned dependencies, no extra package installs,
+          # env secrets, Vercel builds or external publishing. Fail closed if
+          # baseline lockfile differs.
+          cmp package-lock.json "$baseline_dir/package-lock.json"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$baseline_dir/node_modules"
           (cd "$baseline_dir" && npm run build)
       - name: Compare protected BASE vs current PR on same local transport (mobile Lighthouse 13.6)
         if: ${{ github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):') }}
@@ -156,16 +146,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts/home-perf
-          # Same production-mode builds, runner, TLS/HTTP2 transport and Chrome.
-          # This removes HTTP/1.1 connection scheduling as a local-only confound.
+          # Both versions are now Next production builds on the SAME runner,
+          # same http/1.1, same uncompressed response headers, same Chrome.
+          # The previous LIVE-CDN-vs-local comparison mixed HTTP/2 and HTTP/1.1.
           baseline_dir="$RUNNER_TEMP/hh-home-baseline"
           [[ -d "$baseline_dir/.next" ]] || { echo 'Exact BASE build missing'; exit 1; }
           PORT=3398 HOSTNAME=127.0.0.1 npm start --prefix "$baseline_dir" >/tmp/hh-home-base-server.log 2>&1 &
           baseline_pid=$!
           PORT=3399 HOSTNAME=127.0.0.1 npm start >/tmp/hh-home-lh-server.log 2>&1 &
           app_pid=$!
-          proxy_pid=''
-          trap 'kill "$app_pid" "$baseline_pid" ${proxy_pid:+"$proxy_pid"} 2>/dev/null || true' EXIT
+          trap 'kill "$app_pid" "$baseline_pid" 2>/dev/null || true' EXIT
           for target in 3398 3399; do
             ready=false
             for attempt in {1..35}; do
@@ -177,19 +167,6 @@ jobs:
               tail -60 /tmp/hh-home-base-server.log /tmp/hh-home-lh-server.log
               exit 1
             fi
-          done
-          tls_dir="$(mktemp -d)"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
-            -addext 'subjectAltName=IP:127.0.0.1' -keyout "$tls_dir/key.pem" -out "$tls_dir/cert.pem" >/dev/null 2>&1
-          node scripts/home-audit-http2-proxy.mjs "$tls_dir/key.pem" "$tls_dir/cert.pem" >/tmp/hh-home-h2.log 2>&1 &
-          proxy_pid=$!
-          for target in 3498 3499; do
-            ready=false
-            for attempt in {1..20}; do
-              if [[ "$(curl -kfsS --http2 -o /dev/null -w '%{http_version}' "https://127.0.0.1:$target/")" == 2 ]]; then ready=true; break; fi
-              sleep 1
-            done
-            if [[ "$ready" != true ]]; then cat /tmp/hh-home-h2.log; exit 1; fi
           done
           # Github's system Chrome can exit before chrome-launcher discovers the
           # dynamic debugging port. Validate CDP up front, before 12 audit runs.
@@ -229,34 +206,58 @@ jobs:
           "$CHROME_PATH" --version
           for pass in 1 2; do
             for lang in en ru es; do
-              path="/$lang/my-coach"
+              path="/"
+              if [[ "$lang" != en ]]; then path="/$lang"; fi
               for candidate in before after; do
-                origin="https://127.0.0.1:3498"
-                if [[ "$candidate" == after ]]; then origin="https://127.0.0.1:3499"; fi
+                origin="http://127.0.0.1:3398"
+                if [[ "$candidate" == after ]]; then origin="http://127.0.0.1:3399"; fi
                 echo "Lighthouse 13.6: $candidate $lang pass=$pass (mobile simulated slow 4G)"
                 timeout 135s npx --yes lighthouse@13.6.0 "$origin$path" \
-                  --quiet --port=9222 --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu --ignore-certificate-errors" \
+                  --quiet --port=9222 --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu" \
                   --only-categories=performance --throttling-method=simulate \
                   --output=json --output-path="artifacts/home-perf/$candidate-$lang-$pass.json"
               done
             done
           done
-          # Save both independent gate results even if simulated targets are missed.
-          lighthouse_status=0
-          HH_HOME_AUDIT_TRANSPORT=h2 node scripts/report-home-mobile-compare.mjs artifacts/home-perf || lighthouse_status=$?
-          # Separate applied network/CPU throttling, not a replacement for PSI.
-          npm install --prefix "$RUNNER_TEMP/hh-home-browser" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.63.0
-          HH_PLAYWRIGHT_MODULE="$RUNNER_TEMP/hh-home-browser/node_modules/playwright/index.mjs" \
-            node scripts/verify-home-browser-parity.mjs artifacts/home-perf
-          exit "$lighthouse_status"
+          node scripts/report-home-mobile-compare.mjs artifacts/home-perf
       - name: Save matched slow-4G evidence for first-screen release review
         if: always() && github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')
         uses: actions/upload-artifact@v4
         with:
           name: hh-home-lighthouse-${{ github.run_id }}
-          path: artifacts/home-perf/
+          path: artifacts/home-perf/*.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Actual Next production build and public document generation
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        env:
+          HH_PUBLIC_HTML_STATIC_PILOT: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs
+      - name: Install pinned Chromium and WebKit
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hh-static-browser" --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.63.0
+          "$RUNNER_TEMP/hh-static-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Verify local production document routing, isolation and hydration
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        env:
+          HH_PUBLIC_HTML_STATIC_PILOT: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+          HH_SNAPSHOT_PLAYWRIGHT: ${{ runner.temp }}/hh-static-browser/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          PORT=3399 HOSTNAME=127.0.0.1 npm start >/tmp/hh-static-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in {1..45}; do
+            if curl -fsS -o /dev/null http://127.0.0.1:3399/robots.txt; then ready=true; break; fi
+            printf 'Static pilot readiness attempt %s\n' "$attempt"
+            sleep 1
+          done
+          [[ "$ready" == true ]]
+          node scripts/verify-public-html-snapshot-local.mjs
       - name: Measure public TTFB and HTML/RSC size (no login, no private routes)
         # PR runs validate source only; the live production alias is not that PR.
         # Explicit manual audits check actual hourly LIVE rather than the stale alias after merge.

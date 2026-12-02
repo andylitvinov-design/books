@@ -1,0 +1,53 @@
+.root{--green:#064b39;--cream:#fff7e6;--gold:#d9ba83;color:#282018;background:var(--cream);border:1px solid var(--gold);border-radius:24px;padding:9px 9px 22px;margin:12px 0 18px;min-width:0;font-family:system-ui,sans-serif;overflow-wrap:anywhere}.root *{box-sizing:border-box}.root button,.root summary{cursor:pointer;font:inherit}.root button:focus-visible,.root summary:focus-visible,.root a:focus-visible{outline:3px solid #b57715;outline-offset:3px}.hero,.resultHero{border-radius:19px;padding:20px 15px;color:#fff8e8;background:linear-gradient(90deg,#211a13dd,#211a1344),url('/images/holistic-house/ideas-pine-sharp.avif') center/cover no-repeat}.hero h1,.resultHero h1{font:700 clamp(32px,8vw,48px)/1.04 Georgia,serif;margin:8px 0 12px;max-width:14ch;color:inherit}.hero p{font-size:16px;line-height:1.4;max-width:25ch;margin:0 0 20px}.hero small,.insight small{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.07em}.actions{display:flex;gap:8px;margin:12px 0;align-items:flex-start}.actions>*{flex:1;min-width:0}.gold,.green,.outline,.how summary,.back{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 10px;border-radius:999px;min-height:46px;border:1px solid var(--gold);font-weight:750!important;line-height:1.18!important;text-align:center}.gold{background:linear-gradient(110deg,#ffdf70,#ffb300);color:#291b0b}.green,.circle{background:var(--green);color:#fff9eb}.outline,.how summary{background:var(--cream);color:var(--green)}.how p{padding:10px;background:var(--cream);color:#282018;border-radius:12px;font-size:14px}.how summary{list-style:none}.heading{font:700 clamp(23px,5.6vw,32px)/1.15 Georgia,serif;color:var(--green);text-align:center;margin:18px 2px 12px;display:flex;align-items:center;justify-content:center;gap:6px}.features,.examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.features>div{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:7px;padding:12px 6px;border:1px solid var(--gold);border-radius:15px;color:var(--green);background:linear-gradient(130deg,#fff9ef,#f7e5c3);font-size:14px;font-weight:750;min-height:80px}.features svg{width:28px;height:28px}.form{display:flex;align-items:center;gap:5px;background:#fffcf5;border:1px solid var(--gold);padding:7px;border-radius:24px;margin-top:15px}.form textarea{font:inherit;font-size:16px;flex:1;min-width:0;resize:vertical;background:transparent;color:#282018;border:0;padding:8px}.attach,.circle{border:0;border-radius:50%;width:40px;height:40px;flex:none;display:grid;place-items:center}.attach{background:transparent;color:#765227}.srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.examples button{min-height:110px;border:1px solid var(--gold);border-radius:15px;color:white;font-size:14px;font-weight:750;background:linear-gradient(0deg,#20180ddf,transparent),url('/images/holistic-house/reiki-practitioner-sunrise.webp') center/cover;display:flex;align-items:end;padding:9px;text-align:left}.examples button:nth-child(2){background-image:linear-gradient(0deg,#20180ddf,transparent),url('/images/dao-stages/dao-river-original.jpg')}.examples button:nth-child(3){background-image:linear-gradient(0deg,#20180ddf,transparent),url('/images/holistic-house/hero-olive-incense.webp')}.note{font-size:13px;line-height:1.45;color:#675641;margin:14px 6px 0}.resultHero{padding:16px}.resultHero h1{max-width:100%;margin:12px 0 0}.back{background:#fff8e8;color:var(--green);min-height:40px}.quotes{display:grid;gap:8px}.quotes article,.insight,.next{border:1px solid var(--gold);border-radius:16px;padding:13px;background:linear-gradient(105deg,#fff8e7 45%,#fff1d5a0),url('/images/holistic-house/ideas-pine-reference.webp') right center/cover}.quotes article>p{font:700 clamp(18px,4.5vw,24px)/1.3 Georgia,serif;margin:0 0 7px}.quotes details{font-size:12px;color:#6c4f32}.quotes details p{margin:4px 0}.quotes a{color:var(--green)}.insight{display:grid;grid-template-columns:minmax(0,1fr) 85px;gap:10px;margin:12px 0;color:var(--green)}.insight h2{font:700 clamp(25px,6.3vw,36px)/1.12 Georgia,serif;margin:7px 0}.insight p{font-size:16px;line-height:1.4;color:#282018;margin:5px 0}.insight .green{grid-column:1/-1;justify-self:start}.glyph{align-self:center;padding:12px;border:1px solid var(--gold);border-radius:50%;background:#fff7e6}.glyph svg{width:100%;height:auto}.points article{display:flex;align-items:start;gap:12px;padding:13px 5px;border-bottom:1px solid #e4d1af}.points article>svg{flex:none;color:#875822;width:36px;height:36px;padding:5px;background:#f8e8c9;border-radius:9px}.points h3,.next h3,.prose h3{font:700 21px/1.2 Georgia,serif;margin:0 0 5px;color:var(--green)}.points p,.next p,.prose p{font-size:17px;line-height:1.48;margin:0 0 8px}.next{margin-top:12px}.prose{padding:16px 7px}.detail:focus{outline:none}@media(max-width:360px){.root{padding:7px}.hero{padding:15px 10px}.features>div,.examples button{font-size:13px}.gold,.green,.outline,.how summary{font-size:14px!important}.insight{grid-template-columns:minmax(0,1fr) 70px}}
+/* 2026-12-01 owner reference: compact scenic first screen, not the oversized
+   initial implementation. Results retain their own existing reading layouts. */
+.root{order:2;margin:0 0 12px;padding:8px 8px 12px;border-radius:24px;overflow-wrap:normal}
+.hero{padding:12px 12px 9px;border-radius:17px;background-image:linear-gradient(90deg,#211a13dc 0%,#211a1378 47%,#211a130a 85%),linear-gradient(0deg,#211a13b0,transparent 50%),url('/images/holistic-house/ideas-pine-sharp.avif');background-position:center,right center,center;background-size:cover}
+.hero small{display:flex;align-items:center;gap:7px;font-size:11px;line-height:1.2;letter-spacing:.05em;color:#fff8e8}
+.hexIcon{display:inline-grid;flex:none;gap:2px;width:22px;align-content:center;vertical-align:middle}
+.hexIcon i{display:block;height:2px;border-radius:1px;background:currentColor}
+.hexIcon i:nth-child(2n){background:linear-gradient(90deg,currentColor 43%,transparent 43% 57%,currentColor 57%)}
+.hero h1{font-size:clamp(30px,8.6vw,46px);line-height:.99;max-width:12ch;margin:7px 0 7px;letter-spacing:-.025em}
+.hero:lang(en) h1{max-width:9ch}
+.hero p{font-size:clamp(14px,3.6vw,17px);line-height:1.32;max-width:27ch;margin:0 0 12px}
+.hero .actions{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);align-items:start;gap:6px;margin:0}
+.hero .gold,.hero .how summary{font:700 clamp(13px,3.7vw,18px)/1.15 Georgia,serif!important;min-height:44px;padding:7px 5px;gap:5px;box-shadow:0 2px 7px #20160d33}
+.hero .gold svg,.hero .how svg{flex:none}
+.hero .how summary::-webkit-details-marker{display:none}
+.hero .how p{max-width:none;margin:5px 0 0;line-height:1.4;font-size:13px}
+.hero + .heading{font-size:clamp(20px,5.6vw,29px);margin:12px 0 10px;gap:6px;white-space:normal}
+.hero + .heading::before,.hero + .heading::after{content:"";height:1px;flex:1;min-width:5px;background:linear-gradient(90deg,transparent,#b58d52)}
+.hero + .heading::after{transform:rotate(180deg)}
+.features,.examples{gap:6px}
+.features>div{min-height:76px;padding:6px 3px;gap:4px;border-radius:14px;font-size:clamp(11.5px,3.35vw,15px);line-height:1.16;box-shadow:0 2px 5px #a27b4120}
+.features>div>svg{width:27px;height:27px;flex:none}
+.features .hexIcon{width:29px;gap:3px}
+.features .hexIcon i{height:3px}
+.yinIcon{font:400 34px/.85 Georgia,serif}
+.form{margin-top:11px;gap:3px;padding:3px 5px;border-radius:999px;min-height:49px;box-shadow:0 2px 7px #8c623726}
+.form .questionSparkle{color:#99622e;width:21px;height:21px;flex:none;margin-left:3px}
+.form textarea{height:42px;min-height:42px;line-height:1.25;resize:none;padding:9px 3px;font-size:16px;border-radius:12px}
+.form .attach,.form .circle{width:44px;height:44px}
+.popularHeader{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:12px 0 8px}
+.popularHeader .heading{flex:1;justify-content:flex-start;text-align:left;font-size:clamp(17px,4.55vw,25px);line-height:1.12;margin:0;gap:5px}
+.popularHeader .hexIcon{width:18px}
+.seeAll{flex:none;display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;border:1px solid var(--gold);background:#fff8e8;color:var(--green);border-radius:999px;padding:5px 9px;font:700 13px/1.1 Georgia,serif!important}
+.seeAll svg{flex:none}
+.examples button{min-height:89px;padding:6px;gap:4px;align-items:flex-end;font-size:clamp(11.5px,3.25vw,15px);line-height:1.2;font-weight:650;border-radius:14px;background-image:linear-gradient(0deg,#20180ded 0%,#20180d40 55%,transparent 100%),url('/images/holistic-house/reiki-practitioner-sunrise.webp')}
+.examples button svg{flex:none;width:19px;height:19px;margin-bottom:2px}
+.moreQuestions{display:grid;gap:5px;margin:8px 0}
+.moreQuestions button{min-height:44px;text-align:left;color:var(--green);border:1px solid var(--gold);border-radius:12px;background:#fff9ef;padding:8px 10px}
+.privacy{margin-top:10px;color:#675641;font-size:12px}
+.privacy summary{padding:7px 4px;min-height:44px;display:flex;align-items:center;gap:5px}
+.privacy .note{margin:4px 4px 0}
+@media(max-width:354px){
+ .root{padding:6px}
+ .hero{padding:10px 8px 8px}
+ .hero h1{font-size:30px}
+ .hero .actions{gap:4px}
+ .hero .gold,.hero .how summary{font-size:12.5px!important}
+ .form .questionSparkle{display:none}
+ .examples button{gap:3px;padding:5px;font-size:11.5px}
+ .examples button svg{width:15px;height:15px}
+ .seeAll{padding:5px 6px;font-size:12px!important}
+}

@@ -9,14 +9,15 @@ test("Home ships only Ali first; seven-offer catalog remains explicitly deferred
  const expanded=read("components/home-expanded-catalog.tsx");
  const deferred=read("components/home-deferred-sections.tsx");
  const content=read("components/home-deferred-content.tsx");
- const source=read("components/holistic-house-home.tsx");
- assert.match(source,/<HomeDialogueEntry locale=/);
- assert.match(source,/<HomeDeferredSections locale=/);
- assert.ok(source.indexOf("<HomeDialogueEntry")<source.indexOf("<HomeDeferredSections"));
- assert.doesNotMatch(source,/<HomeFeaturedWorkspace|<HomeMoreDisclosure|<HomeSectionCarousel|<PersonalTestimonials/);
- assert.doesNotMatch(source,/<HomeFreeDiagnosisBanner|<HomepageTopicJourneys|<HomePersonalSpaceCard|<HomeCoreMethods|<HomeMasterPath|service-home-hero/);
- assert.doesNotMatch(source,/<ServicesSolutions|<HomeExploreSections|<TestSelectionCourseBanner/);
- assert.match(read("app/es/page.tsx"),/redirect\("\/es\/my-coach"\)/);
+ for(const page of ["components/holistic-house-home.tsx","app/es/page.tsx"]){
+  const source=read(page);
+  assert.match(source,/<HomeDialogueEntry locale=/);
+  assert.match(source,/<HomeDeferredSections locale=/);
+  assert.ok(source.indexOf("<HomeDialogueEntry")<source.indexOf("<HomeDeferredSections"));
+  assert.doesNotMatch(source,/<HomeFeaturedWorkspace|<HomeMoreDisclosure|<HomeSectionCarousel|<PersonalTestimonials/);
+  assert.doesNotMatch(source,/<HomeFreeDiagnosisBanner|<HomepageTopicJourneys|<HomePersonalSpaceCard|<HomeCoreMethods|<HomeMasterPath|service-home-hero/);
+  assert.doesNotMatch(source,/<ServicesSolutions|<HomeExploreSections|<TestSelectionCourseBanner/);
+ }
  assert.match(deferred,/IntersectionObserver/);
  assert.match(deferred,/const HomeDeferredContent = lazy\(/);
  assert.match(deferred,/visible\?<Suspense fallback=\{null\}>/);
@@ -57,6 +58,5 @@ test("filter chips link existing localized routes with compact, accessible styli
     assert.ok(css.includes(style));
   assert.match(read("components/home-expanded-catalog.tsx"),/<HomepageContactCta locale=\{locale\}\s*\/>/);
   assert.doesNotMatch(read("components/holistic-house-home.tsx"),/<HomepageContactCta/);
-  assert.match(read("app/es/page.tsx"), /redirect\("\/es\/my-coach"\)/);
-  assert.match(read("components/my-coach-catalog.jsx"), /data-my-coach-hero-start=\{selected.id\}/);
+  assert.match(read("app/es/page.tsx"), /<PublicConsultationCta locale="es" \/>/);
 });

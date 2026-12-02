@@ -11,12 +11,12 @@ const styles = read("components/home-master-path.module.css");
 test("Master is the final immersion stage, not a repeated footer promotion", () => {
   const feature = read("components/home-featured-workspace.tsx");
   const expanded=read("components/home-expanded-catalog.tsx");
-  assert.match(home,/<HomeDialogueEntry locale=/);
-  assert.match(home,/<HomeDeferredSections locale=/);
-  assert.doesNotMatch(home,/<HomeFeaturedWorkspace|<HomeMasterPath\\b/);
-  assert.ok(home.indexOf("<HomeDialogueEntry")<home.indexOf("<footer"));
-  assert.match(spanish,/redirect\("\/es\/my-coach"\)/);
-
+  for(const page of [home,spanish]){
+    assert.match(page,/<HomeDialogueEntry locale=/);
+    assert.match(page,/<HomeDeferredSections locale=/);
+    assert.doesNotMatch(page,/<HomeFeaturedWorkspace|<HomeMasterPath\b/);
+    assert.ok(page.indexOf("<HomeDialogueEntry")<page.indexOf("<footer"));
+  }
   assert.equal((expanded.match(/<HomeFeaturedWorkspace\b/g)||[]).length,1);
   assert.match(expanded,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
   assert.match(feature, /"courses",\s*"personality",\s*"situation",\s*"coaching",\s*"alchemy",\s*"energy",\s*"master"/);

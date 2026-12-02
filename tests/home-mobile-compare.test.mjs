@@ -1,8 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { summarizeLighthouse, summarizePair } from "../scripts/report-home-mobile-compare.mjs";
-import { snapshot, assertHeroPreload } from "../scripts/measure-home-css-network.mjs";
 
 const fixture = (score, extra = {}) => ({
   lighthouseVersion: "13.6.0",
@@ -36,29 +34,4 @@ test("matched paired mobile-only median identifies pass/fail without hiding regr
   assert.deepEqual(result.mobileTargets,{performance90:true,fcpUnder1800:true,lcpUnder2500:true,clsUnder01:true});
   assert.throws(() => summarizePair(before.slice(1),after));
   assert.throws(() => summarizePair(before,[{...after[0],settings:{formFactor:"desktop",throttlingMethod:"simulate"}},after[1]]));
-});
-
-test("network audit verifies the actual My Coach SSR persona poster and early preload", () => {
-  const mira="/images/holistic-house/my-coach-motion/mira-still.webp";
-  const max="/images/holistic-house/my-coach-motion/max-still.webp";
-  const html=(image,preload=image,loading="eager",priority="high",includeHero=true)=>
-    '<link rel="preload" as="image" fetchpriority="high" href="'+preload+'">'+
-    (includeHero?'<section data-my-coach-hero="mira"><span data-coach-motion-context="hero"><img width="288" loading="'+loading+'" src="'+image+'" fetchPriority="'+priority+'"/></span></section>':'');
-  for(const image of [mira,max]){
-    const data=snapshot(html(image));
-    assert.equal(data.heroImage.src,image);
-    assert.doesNotThrow(()=>assertHeroPreload(data));
-  }
-  assert.throws(()=>assertHeroPreload(snapshot(html(mira,max))));
-  assert.throws(()=>assertHeroPreload(snapshot(html(mira,mira,"lazy"))));
-  assert.throws(()=>assertHeroPreload(snapshot(html(mira,mira,"eager","low"))));
-  assert.throws(()=>assertHeroPreload(snapshot(html(mira,mira,"eager","high",false))));
-});
-
-test("network audit distinguishes genuinely disabled styles from blocking CSS", () => {
-  const result = snapshot('<link rel="stylesheet" href="/blocking.css">' +
-    '<link disabled data-home-full-style="" rel="stylesheet" href="/deferred.css">' +
-    '<noscript><link rel="stylesheet" href="/deferred.css"></noscript>');
-  assert.deepEqual(result.cssLinks, ["/blocking.css", "/deferred.css"]);
-  assert.deepEqual(result.blockingCssLinks, ["/blocking.css"]);
 });

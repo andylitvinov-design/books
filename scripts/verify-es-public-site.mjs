@@ -1,10 +1,8 @@
-// Canonical hreflang destinations belong to the public My Coach catalog.
+// The reviewed public home contract is English at / and Russian at /ru.
 async function assertSpanishHomeAlternates(page) {
   for (const [language, href] of [
-    ['en', 'https://holistichouse.vercel.app/en/my-coach'],
-    ['ru', 'https://holistichouse.vercel.app/ru/my-coach'],
-    ['es', 'https://holistichouse.vercel.app/es/my-coach'],
-    ['x-default', 'https://holistichouse.vercel.app/en/my-coach'],
+    ['en', 'https://holistichouse.vercel.app'],
+    ['ru', 'https://holistichouse.vercel.app/ru'],
   ]) {
     const alternate = page.locator(`link[rel="alternate"][hreflang="${language}"]`);
     await expect(alternate).toHaveCount(1);
@@ -67,17 +65,15 @@ async function assertSpanishNavigation(page, path) {
     ...compact.map(item => item.href),
     '/es/shop', '/es/cart', '/es/install',
     ...more.map(item => item.href),
-    '/es/holistic-support/mobile', '/es/temple-insights', '/es/my-coach',
-    '/es/services', '/es/masters', '/es/about',
+    '/es/temple-insights', '/es/services', '/es/about',
   ];
   for (const required of [
     '/es', '/es/services/free-situation-review', '/es/academy',
-    '/en/app/portrait', '/es/services/alchemy-of-soul',
+    '/es/personality-profiles', '/es/services/alchemy-of-soul',
     '/es/pro', '/es/holistic-support', '/es/shop', '/es/cart',
     '/es/install', '/es/explore/energy', '/es/explore/love',
     '/es/explore/business', '/es/library', '/es/events',
-    '/es/holistic-support/mobile', '/es/temple-insights', '/es/my-coach',
-    '/es/services', '/es/masters', '/es/about',
+    '/es/temple-insights', '/es/services', '/es/about',
   ]) assert.ok(destinations.includes(required), 'Missing required Spanish public menu destination: ' + required);
   const menu = navigation.locator('details.site-main-menu');
   const trigger = menu.locator('summary');
@@ -149,8 +145,6 @@ async function assertSpanishCourseCatalog(page, response) {
 // Production-parity HTTPS browser checks. Never read real private records,
 // submit production forms, send messages, or mutate publication data.
 import assert from 'node:assert/strict';
-import { verifyMyCoachEntry } from './helpers/verify-my-coach-entry.mjs';
-import { PUBLIC_COACH_RAIL_IDS } from '../lib/coaching/persona-registry.mjs';
 import { createPublicDiagnostics, installPublicLifecycle } from './es-public-diagnostics.mjs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:https';
@@ -248,14 +242,6 @@ try {
           if (!await menu.evaluate(element => element.open)) await click(page.locator('.site-language-menu-trigger'));
         }
         async function chooseLanguage(language) {
-          if (/^\/(en|ru|es)\/my-coach$/.test(new URL(page.url()).pathname)) {
-            const selector = page.locator('[data-my-coach-catalog] header select');
-            await expect(selector).toHaveCount(1);
-            await expect.poll(()=>selector.evaluate(el=>Object.keys(el).some(key=>key.startsWith('__reactProps$')))).toBe(true);
-            await selector.selectOption(language);
-            await expect(page).toHaveURL(origin+'/'+language+'/my-coach');
-            return;
-          }
           await openLanguageMenu();
           await click(page.locator(`.site-language-switch a[lang="${language}"]`));
         }
@@ -265,13 +251,8 @@ try {
           for (let i=0;;i++) { response=await navigate(path); if(response.status()===200 && await page.locator('main[lang="es"]').count())break; assert.ok(live && i<35,path+' missing'); await pause(5000); }
           assert.ok(/<html lang="es"/.test(await response.text()),'Spanish server-rendered document language: '+path);
           await expect(page.locator('html')).toHaveAttribute('lang','es');
-          if(path==='/es'){
-            await verifyMyCoachEntry(page,expect,origin+'/es/my-coach','es');
-            await expect(page.locator('[data-my-coach-catalog] header select')).toHaveValue('es');
-          }else{
-            await expect(page.locator('.site-language-switch a[lang="es"]')).toHaveAttribute('aria-current','true');
-            await assertSpanishNavigation(page, path);
-          }
+          await expect(page.locator('.site-language-switch a[lang="es"]')).toHaveAttribute('aria-current','true');
+          await assertSpanishNavigation(page, path);
           if (['/es/courses', '/es/academy/free-ai-courses'].includes(path)) await assertSpanishCourseCatalog(page, response);
           // Original RU testimonials are intentionally audible and labelled RU.
           // Exclude only their source-language cards, not Spanish headings,
@@ -293,9 +274,12 @@ try {
           if(path==='/es') {
             await assertSpanishHomeAlternates(page);
             if(width===390) {
-              const rail=page.locator('[data-my-coach-rail]');
-              assert.deepEqual(await rail.locator('button [data-persona]').evaluateAll(cards=>cards.map(card=>card.dataset.persona)),PUBLIC_COACH_RAIL_IDS);
-              await expect(page.locator('[data-my-coach-program-details]')).toHaveAttribute('href','/es/my-coach/programs');
+              // The reviewed ES home uses a responsive topic chooser.
+              // Assert both real interactive destinations and two-column geometry.
+              const topics = page.locator('[data-home-topic-filters] nav[aria-label="Explora por tema"]');
+              await expect(topics).toHaveCount(1);
+              await expect(topics.locator('a[data-home-topic-filter]')).toHaveCount(4);
+              await expect(topics).toHaveCSS('grid-template-columns', /^\d+(?:\.\d+)?px \d+(?:\.\d+)?px$/);
             }
           }
           if(path==='/es/client') {
@@ -406,13 +390,13 @@ try {
         await chooseLanguage('es');
         await expect(page).toHaveURL(/\/es\/homeopathy\/remedies\/aconitum$/);
         await expect.poll(async()=> (await context.cookies(origin)).find(cookie=>cookie.name==='holistic_house_public_locale')?.value).toBe('es');
-        await navigate('/'); await expect(page).toHaveURL(origin+'/en/my-coach');
+        await navigate('/'); await expect(page).toHaveURL(origin+'/');
         await expect(page.locator('html')).toHaveAttribute('lang','en');
-        await chooseLanguage('es'); await expect(page).toHaveURL(origin+'/es/my-coach');
+        await chooseLanguage('es'); await expect(page).toHaveURL(origin+'/es');
         await chooseLanguage('en');
-        await expect(page).toHaveURL(origin+'/en/my-coach');
+        await expect(page).toHaveURL(origin+'/');
         await expect(page.locator('html')).toHaveAttribute('lang','en');
-        await chooseLanguage('es'); await expect(page).toHaveURL(origin+'/es/my-coach');
+        await chooseLanguage('es'); await expect(page).toHaveURL(origin+'/es');
         if(!live){
           await navigate('/es/client');
           await click(page.getByRole('button',{name:/Entrar al área de clientes/}));
@@ -420,7 +404,7 @@ try {
           assert.ok(page.url().endsWith('/es/client'));
         }
         assert.deepEqual(errors,[]);
-        results.push({engine,width,routes:routes.length,transport:'HTTPS',publicNavigation:'Energy/Love/Business, full catalog in More, canonical My Coach entry; Enter/Tab/Escape',search:'single matching remedy + ES detail',languageSwitch:'same remedy EN/ES + saved preference + explicit canonical home',clientEntryLanguageSwitch:'ES to EN to RU to ES, public entry forms only',unselectedClientRequests:unselectedClientRequests.length,homeAlternates:'exact EN, RU, ES and x-default My Coach URLs',courses:'legacy redirect and direct canonical growth catalog, exact Stress Relief enrollment and public detail/methodology links',overflow:false,pageErrors:0});
+        results.push({engine,width,routes:routes.length,transport:'HTTPS',publicNavigation:'Energy/Love/Business, full catalog in More, My Space dialog on Home; Enter/Tab/Escape',search:'single matching remedy + ES detail',languageSwitch:'same remedy EN/ES + saved preference + explicit canonical home',clientEntryLanguageSwitch:'ES to EN to RU to ES, public entry forms only',unselectedClientRequests:unselectedClientRequests.length,homeAlternates:'exact English root and Russian /ru URLs',courses:'legacy redirect and direct canonical growth catalog, exact Stress Relief enrollment and public detail/methodology links',overflow:false,pageErrors:0});
         console.log(`PASS: ${live?'live':'local'} Spanish public site ${engine} ${width}`);
         await context.close();
       }
@@ -434,11 +418,7 @@ try {
   }));
   const xml=await(await fetch(auditOrigin+'/sitemap.xml')).text();
   const sitemapUrls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  for(const path of routes.filter(path=>!['/es','/es/client','/es/courses'].includes(path)))assert.ok(sitemapUrls.includes('https://holistichouse.vercel.app'+path),path);
-  for (const locale of ['en','ru','es']) {
-    assert.equal(sitemapUrls.filter(href => new URL(href).pathname === '/' + locale + '/my-coach').length, 1, locale + ' canonical home');
-  }
-  assert.ok(!sitemapUrls.some(href => ['/', '/en', '/ru', '/es'].includes(new URL(href).pathname)), 'Redirected home aliases must not be indexed');
+  for(const path of routes.filter(path=>!['/es/client','/es/courses'].includes(path)))assert.ok(sitemapUrls.includes('https://holistichouse.vercel.app'+path),path);
   assert.ok(!sitemapUrls.some(href => new URL(href).pathname === '/es/courses'), 'Legacy course redirect must not be indexed');
   for(const slug of slugs)assert.ok(xml.includes('/es/homeopathy/remedies/'+slug),slug);
   assert.ok(!xml.includes('/es/client'));

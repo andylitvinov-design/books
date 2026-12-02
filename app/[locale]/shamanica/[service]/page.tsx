@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { isPublicLocale } from "@/data/academy/catalog";
 import { metadataBaseFor } from "@/data/site-metadata";
 import { ShamanicaHeader } from "@/components/shamanica-mobile";
+import { IdeasDiscovery } from "@/components/ideas-discovery";
 import { ShamanicQuestion } from "@/components/shamanic-question";
 import shell from "@/components/shamanica-mobile.module.css";
 import styles from "@/components/shamanic-service.module.css";
@@ -25,7 +26,7 @@ async function resolvePage(params: Props["params"]) {
   if (!isPublicLocale(locale) || !isShamanicServiceId(service)) notFound();
   const card = shelfCatalog.find(item => item.id === service);
   if (!card) notFound();
-  const title = service === "remedies"
+  const title = service === "guidance" ? ({en:"AI Taoist Advice",ru:"Даосская подсказка ИИ",es:"Consejo taoísta IA"}[locale]) : service === "remedies"
     ? shamanicLandingSlides.find(slide => slide.shelf === service)?.copy[locale].title ?? card.title[locale]
     : card.title[locale];
   return { locale, service, card, title, copy: getShamanicServiceCopy(service, locale) };
@@ -49,6 +50,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ShamanicServicePage({ params }: Props) {
   const { locale, service, card, title, copy } = await resolvePage(params);
+  if (service === "guidance") return <main lang={locale} className={shell.page} data-shamanica-mobile data-shamanica-audience="self" data-taoist-guidance-page><div className={shell.container}><ShamanicaHeader locale={locale} service={service}/><IdeasDiscovery locale={locale} variant="taoist-advice"/></div></main>;
   const t = labels[locale];
   const allOptions = service === "mysteries"
     ? "/" + locale + "/academy/mysteries"

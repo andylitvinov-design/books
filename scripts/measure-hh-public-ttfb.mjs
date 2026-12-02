@@ -25,8 +25,9 @@ const median = values => {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 
-// Measure the canonical My Coach documents served for each locale.
-for (const suffix of ['/en/my-coach', '/ru/my-coach', '/es/my-coach']) {
+// Measure each public entry, including the exact approved same-origin My Coach redirect.
+// Keep legacy production measurable until the batched release is live; reject other redirects.
+for (const suffix of ['/', '/ru', '/es']) {
   const url = new URL(suffix, base);
   const measurements = [];
   for (let i = 0; i < samples; i++) {

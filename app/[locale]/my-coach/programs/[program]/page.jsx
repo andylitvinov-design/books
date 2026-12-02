@@ -1,5 +1,4 @@
 import {notFound,permanentRedirect} from 'next/navigation'
-import {cookies} from 'next/headers'
 import {metadataBaseFor} from '@/data/site-metadata'
 import {COACH_LAUNCH_IDS,COACH_COMPARISON_LOCALES} from '@/lib/coach-program-comparison.mjs'
 import {getCoachCourseLaunch,normalizeLaunchCoach,coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
@@ -19,9 +18,5 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  if(!launch)notFound()
  const query=await searchParams
  if(launch.course.id!==program)permanentRedirect(coachCourseLaunchHref(locale,launch.course.id,query?.coach))
- // A presence hint only avoids anonymous private requests. The existing
- // bootstrap still verifies the account before any progress can be read.
- const sessionMayBePresent=launch.course.id==='clarity'&&(await cookies()).getAll()
-  .some(({name,value})=>/^hh-app-auth(?:\.\d+)?$/.test(name)&&Boolean(value))
- return <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)} sessionMayBePresent={sessionMayBePresent}/>
+ return <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)}/>
 }

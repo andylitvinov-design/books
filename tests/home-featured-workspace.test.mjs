@@ -24,14 +24,16 @@ test("seven ordered stages with unique media and one visible journey in EN/RU/ES
   assert.match(component, /<h2 id=\{"hh-home-" \+ id \+ "-title"\}>/);
   const expanded=read("components/home-expanded-catalog.tsx");
   const deferred=read("components/home-deferred-sections.tsx");
-  const home=read("components/holistic-house-home.tsx");
-  assert.match(home,/<HomeDialogueEntry locale=/);
-  assert.match(home,/<HomeDeferredSections locale=/);
-  assert.ok(home.indexOf("<HomeDialogueEntry")<home.indexOf("<HomeDeferredSections"),
-    "the retained homepage component keeps interactive paint before the catalogue");
-  assert.doesNotMatch(home,/<HomeSectionCarousel|<HomeMoreDisclosure|<HomeFeaturedWorkspace/);
-  assert.match(read("app/es/page.tsx"),/redirect\("\/es\/my-coach"\)/);
-
+  for(const page of ["components/holistic-house-home.tsx","app/es/page.tsx"]){
+    const home=read(page);
+    assert.match(home,/<HomeDialogueEntry locale=/);
+    assert.match(home,/<HomeDeferredSections locale=/);
+    assert.ok(home.indexOf("<HomeDialogueEntry")<home.indexOf("<HomeDeferredSections"),
+      page+" first interactive paint must precede the catalogue");
+    assert.doesNotMatch(home,/<HomeSectionCarousel|<HomeMoreDisclosure|<HomeFeaturedWorkspace/);
+    for(const removed of ["HomeFreeDiagnosisBanner","HomePersonalSpaceCard","HomepageTopicJourneys","HomeMasterPath","HomeCoreMethods"])
+      assert.ok(!home.includes("<"+removed),page+" repeats "+removed);
+  }
   assert.match(deferred,/IntersectionObserver/);
   assert.match(expanded,/<HomeSectionCarousel locale=\{locale\}\s*\/>/);
   assert.match(expanded,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);

@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, createWriteStream } from 'node:fs';
-import {verifyMyCoachEntry} from './helpers/verify-my-coach-entry.mjs';
 import { chromium, webkit, expect } from '@playwright/test';
 
 const live = process.argv.includes('--live');
@@ -12,11 +11,11 @@ const label = live ? 'live' : 'local';
 const evidence = '/tmp/site-video-evidence';
 mkdirSync(evidence, { recursive: true });
 const cases = [
-  ['/en/services?assist=quiz', 'services-intro', 'en', '48105a2f2228e7cb3a67391e97acaf8b', 'services-en-v2', 29.1],
-  ['/en/services?assist=quiz', 'method-hypnotherapy', 'en', '8c1634ce904434a91931429b6a7eefe1', 'hypnotherapy-en-v1', 46.73],
-  ['/en/services?assist=quiz', 'method-constellations', 'en', '7c6b243f048b9c0581ae29619a4a89fc', 'constellations-en-v1', 47.67],
+  ['/en/services', 'services-intro', 'en', '48105a2f2228e7cb3a67391e97acaf8b', 'services-en-v2', 29.1],
+  ['/en/services', 'method-hypnotherapy', 'en', '8c1634ce904434a91931429b6a7eefe1', 'hypnotherapy-en-v1', 46.73],
+  ['/en/services', 'method-constellations', 'en', '7c6b243f048b9c0581ae29619a4a89fc', 'constellations-en-v1', 47.67],
   ['/en/homeopathy', 'homeopathy-intro', 'en', '34df311e461509433b45929908a9097a', 'homeopathy-en-v2', 30.72],
-  ['/ru/services?assist=quiz', 'services-intro', 'ru', '79c2845577865979cd95ac40a08fc01a', 'services-ru-v1', 33.44],
+  ['/ru/services', 'services-intro', 'ru', '79c2845577865979cd95ac40a08fc01a', 'services-ru-v1', 33.44],
   ['/ru/homeopathy', 'homeopathy-intro', 'ru', '0f984780d06948b1e78166e6e553e4e9', 'homeopathy-ru-v1', 31.92],
 ];
 const approvedYouTubeMirrors = new Map([
@@ -49,11 +48,14 @@ if (!live) {
 }
 
 async function chooseRussianHome(page) {
-  const language = page.locator('[data-my-coach-catalog] header select');
-  await expect(language).toHaveCount(1);
-  await expect(language).toHaveValue('en');
-  await language.selectOption('ru');
-  await expect(page).toHaveURL(origin + '/ru/my-coach');
+  const menu = page.locator('.site-language-menu');
+  await expect(menu).toHaveCount(1);
+  await menu.locator('.site-language-menu-trigger').click();
+  const russianLink = menu.locator('a[lang="ru"]');
+  await expect(russianLink).toHaveCount(1);
+  await expect(russianLink).toHaveAttribute('href', '/ru');
+  await russianLink.click();
+  await expect(page).toHaveURL(origin + '/ru');
 }
 
 async function exercise(engine, browserType) {
@@ -78,8 +80,8 @@ async function exercise(engine, browserType) {
     const scriptPattern = '**/_next/static/**/*.js*';
     await page.route(scriptPattern, async route => { await gate; await route.continue(); });
     try {
-      await page.goto(`${origin}/en/homeopathy`, { waitUntil: 'commit', timeout: 60000 });
-      const cold = page.locator('[data-video-slot="homeopathy-intro"][data-video-locale="en"]');
+      await page.goto(`${origin}/en/services`, { waitUntil: 'commit', timeout: 60000 });
+      const cold = page.locator('[data-video-slot="services-intro"][data-video-locale="en"]');
       const play = cold.locator('button.site-video-play');
       await expect(play).toBeVisible({ timeout: 20000 });
       await expect(play).toBeDisabled();
@@ -87,7 +89,7 @@ async function exercise(engine, browserType) {
       release();
       await expect(play).toBeEnabled({ timeout: 30000 });
       await play.click();
-      await expect(cold.locator('iframe')).toHaveAttribute('src', expectedPublicEmbed('34df311e461509433b45929908a9097a'));
+      await expect(cold.locator('iframe')).toHaveAttribute('src', expectedPublicEmbed(cases[0][3]));
       results.push({ engine, test: 'cold first click after hydration', passed: true });
     } finally { release(); await page.unroute(scriptPattern); }
 
@@ -97,20 +99,15 @@ async function exercise(engine, browserType) {
         const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 60000 });
         assert.equal(response.status(), 200);
         await page.evaluate(() => document.fonts.ready);
-        if (path.includes('/services?')) {
-          const section = slot === 'services-intro' ? 'about' : 'mytube';
-          const panel = page.locator(`[data-services-unified-panel="${section}"]`);
-          await expect(panel).toHaveCount(1);
-          const toggle = panel.locator(`:scope > button[data-support-uniform-preview][aria-controls="services-unified-${section}"]`);
-          await expect(toggle).toHaveCount(1);
-          await expect.poll(() => toggle.evaluate(button => Object.keys(button).some(key => key.startsWith('__reactProps$')))).toBe(true);
-          if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
-          await expect(panel).toHaveAttribute('data-expanded', 'true');
-          if (section === 'mytube') {
-            const disclosure = panel.locator('details[data-services-methods]');
-            await expect(disclosure).toHaveCount(1);
-            if (await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').click();
-            await expect.poll(() => disclosure.evaluate(details => details.open)).toBe(true);
+        if (path.endsWith('/services')) {
+          // Services intentionally exposes published videos by default.
+          // Only toggle older deployments that still start collapsed.
+          const disclosure = page.locator('#method-videos');
+          if (await disclosure.count()) {
+            if (await disclosure.getAttribute('open') === null) {
+              await page.locator('#method-videos > summary').click();
+            }
+            await expect(disclosure).toHaveAttribute('open', '');
           }
         }
         const block = page.locator(`[data-video-slot="${slot}"][data-video-locale="${locale}"]`);
@@ -175,12 +172,31 @@ async function exercise(engine, browserType) {
       }
     }
     await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
-    await verifyMyCoachEntry(page, expect, origin + '/en/my-coach', 'en');
-    await page.waitForFunction(()=>Object.keys(document.querySelector('[data-my-coach-catalog] header select')||{}).some(key=>key.startsWith('__reactProps$')));
+    // Retired short AI intros remain hidden even after approving the new film.
+    await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0);
+    const englishPresentation = page.locator('[data-video-slot="home-presentation"]');
+    if (await englishPresentation.count()) {
+      await expect(englishPresentation).toHaveAttribute('data-video-locale', 'en');
+      await expect(englishPresentation.locator('iframe')).toHaveCount(0);
+    }
     await chooseRussianHome(page);
-    await verifyMyCoachEntry(page, expect, origin + '/ru/my-coach', 'ru');
+    await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0);
+    const approvedRussian = page.locator('[data-video-slot="home-presentation"][data-video-locale="ru"]');
+    let russianPresentationVerified = false;
+    // Production-domain sweeps may run before this PR is actually on LIVE.
+    if (new URL(origin).hostname !== 'holistichouse.vercel.app' || await approvedRussian.count()) {
+      await expect(approvedRussian).toHaveCount(1);
+      await expect(approvedRussian.locator('iframe')).toHaveCount(0);
+      const play = approvedRussian.locator('button.site-video-play');
+      await expect(play).toBeEnabled({ timeout: 30000 });
+      await play.click();
+      await expect(approvedRussian.locator('iframe')).toHaveAttribute(
+        'src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/G0Db6yOCMto\?/, { timeout: 10000 });
+      russianPresentationVerified = true;
+    }
+    await expect(page.locator('[data-personal-testimonials="home"]')).toHaveCount(1);
     assert.deepEqual(pageErrors, [], 'Unexpected page JavaScript errors');
-    results.push({engine, canonicalCoachLocales:['en','ru'], retiredHomeSlotsAbsent:true});
+    results.push({ engine, retiredHomeIntroHidden: true, approvedRussianPresentation: russianPresentationVerified ? true : null, russianPresentationStatus: russianPresentationVerified ? "verified-click-to-iframe" : "skipped-live-slot-absent", pageJavaScriptErrors: pageErrors });
   } catch (error) {
     const geometry = await page.evaluate(() => ({ viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth, offenders: [...document.querySelectorAll('body *')].map(el => ({ tag: el.tagName, className: String(el.className).slice(0,120), rect: el.getBoundingClientRect().toJSON() })).filter(item => item.rect.width > 1 && (item.rect.right > innerWidth + 2 || item.rect.left < -2)).slice(0,25) })).catch(() => null);
     await page.screenshot({ path: `${evidence}/${label}-six-videos-failed-${engine}.png`, fullPage: true }).catch(() => {});

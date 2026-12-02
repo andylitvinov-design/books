@@ -7,16 +7,23 @@ import {coachDraftReceiptMatches} from '../lib/personal-coaching/protocol-draft.
 test('resume binds the inner protocol ID, course, author and exact private handoff revision before hydration',()=>{
  const id='abcd1234-abcd-4321-8123-abcdef123456'
  const item={id,revision:4,courseSessionId:'clarity_day_1',personaId:'mira'}
- const draft={...item,revision:5,protocol:{id:id.toUpperCase(),personaId:'mira'}}
+ const draft={...item,protocol:{id:id.toUpperCase(),personaId:'mira'}}
  assert.equal(coachDraftReceiptMatches(item,draft,'mira',false),true)
- for(const mismatch of [{id:'other'},{revision:3},{revision:4},{revision:6},{courseSessionId:'introductory'},
+ const receipt={mode:'continue',chosenAt:'2026-11-30T12:00:00.000Z'}
+ assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'mira',false,receipt),true)
+ assert.equal(coachDraftReceiptMatches(item,draft,'mira',false,receipt),false)
+ assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'mira',false,{...receipt,mode:'restart'}),false)
+ assert.equal(coachDraftReceiptMatches(item,draft,'max',false),false)
+ assert.equal(coachDraftReceiptMatches(item,{...draft,revision:5},'max',false,receipt),false)
+ for(const mismatch of [{id:'other'},{revision:3},{revision:5},{courseSessionId:'introductory'},
    {protocol:{...draft.protocol,id:'other'}},{protocol:{...draft.protocol,personaId:'max'}}])
    assert.equal(coachDraftReceiptMatches(item,{...draft,...mismatch},'mira',false),false)
  const handoff={...item,courseSessionId:'introductory',privateHandoff:true,activeCoachId:'mira'}
  const moved={...draft,courseSessionId:handoff.courseSessionId,revision:5}
  assert.equal(coachDraftReceiptMatches(handoff,moved,'max',true),true)
  assert.equal(coachDraftReceiptMatches(handoff,moved,'max',false),false)
- assert.equal(coachDraftReceiptMatches(handoff,moved,'mira',true),true)
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'mira',true),false)
+ assert.equal(coachDraftReceiptMatches(handoff,moved,'mira',true,receipt),true)
 })
 test('restored revision continues, never resets',async()=>{
  const calls=[];const queue=createCoachDraftQueue(async(revision,value)=>{calls.push(revision);return {id:value.protocol.id,revision,saved:true}},()=>{},8)
@@ -46,7 +53,7 @@ test('reviewed draft retains selected course and finalized tombstone cannot recr
  const writer=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
  assert.ok(archive.includes('courseSessionId:item.courseSessionId'))
  assert.ok(server.includes('protocol.courseSessionId!==old.courseSessionId'))
- assert.ok(writer.includes('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision,readBindings)'))
+ assert.ok(writer.includes('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision,template,row,readBindings)'))
  assert.ok(server.includes('coachDraftReviewDecision(row,revision,Boolean(existing))'))
  assert.ok(server.includes("if(decision==='conflict')throw conflict()"))
  assert.match(writer,/if\(draft\?\.state==='finalized'&&!existing\)throw new AppError\('MY_COACH_PROTOCOL_CONFLICT',409\)/)
@@ -122,7 +129,7 @@ test('greeting list summary never returns a transcript or private profile',()=>{
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.ok(route.includes("view:params.get('view')"))
- assert.ok(store.includes("view==='summary'?selected.map(item=>coachDraftListSummary(item,clock,bindings.get(item.id.toLowerCase()))):selected"))
+ assert.ok(store.includes("view==='summary'?selected.map(item=>coachDraftListSummary(item,clock,bindings.get(item.id.toLowerCase()))):await Promise.all(selected"))
  // Normal resume remains persona-scoped; a course query is explicitly
  // constrained by both coach and course on the owner-scoped server page.
  assert.ok(ui.includes("new URLSearchParams({view:'summary',personaId,...(clarityDay?{courseSessionId:clarityCourseId(clarityDay)}:{}),...(courseRunId?{courseRunId}:{}),...(cursor||{})})"))
@@ -190,7 +197,8 @@ test('Clarity resume does not promote a browser duration into verified minutes',
  const store=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
  assert.match(store,/clarityClockResumeTime\(clock,day,value\.protocol\.id\)/)
  assert.match(ui,/data-clarity-resume-time/)
- assert.match(ui,/clarityTimeUnknown\?timeUnverifiedText/)
+ assert.match(ui,/sessionTimeUnknown=clarityTimeUnknown\|\|draftClockEligible/)
+ assert.match(ui,/sessionTimeUnknown\?timeUnverifiedText/)
 })
 
 
@@ -271,7 +279,7 @@ test('a bound but unstarted course cannot inherit the legacy clock',()=>{
  assert.equal(result.clarityTime,undefined)
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  assert.ok(ui.includes('(result.courseRunId||null)!==(item.courseRunId||null)'))
- assert.ok(ui.includes('!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff)'))
+ assert.ok(ui.includes('!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff,result.continuity)'))
 })
 
 
@@ -345,17 +353,18 @@ test('thematic non-Clarity gates hand off through the existing server continuati
  assert.equal(coachCourseHandoffEligible('life_direction',{gate:{courseSessionId:'life_direction'},paused:true}),false)
 })
 
-test('a verified ordinary draft can continue through the voice loop without restarting or cloud synthesis',()=>{
+test('a verified ordinary draft retains text history without an automatic non-Free voice loop',()=>{
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const voice=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
- assert.match(ui,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered\.privateProfileV3Requested\)/)
+ assert.match(ui,/const ordinaryVoice=Boolean\(approvedHandoff&&item\.privateHandoff&&!isClarity&&!thematic&&!structured&&!recovered\.privateProfileV3Requested&&\s*!p\.profileCheckin&&!coachProfileArchiveEnvelope\(p\)&&!boundary\?\.profileTrack\)/)
  assert.match(ui,/setRestoredPrivateVoice\(ordinaryVoice\)/)
  assert.match(ui,/privateTextOnly&&!privateResumeVoice\?<span data-coach-private-text-resume/)
- assert.match(ui,/<MyCoachSpeechLoop ref=\{speechRef\} privateResume=\{privateResumeVoice\}/)
- assert.match(ui,/canStart=\{\(!resumePending\|\|reviewVoiceStart\)&&!courseGateRequired/)
+ assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b/)
+ assert.match(ui,/data-coach-free-live-unavailable role="status"/)
+ assert.match(ui,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
  assert.match(ui,/if\(privateTextOnly&&voiceTurn&&!privateResumeVoice\)return null/)
  assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
- assert.match(ui,/onSessionStart=\{\(\)=>\{setCloudAgreed\(true\);captureBasicIntroduction\(\)\}\}/)
+ assert.match(ui,/if\(restoredDraft\)forceLocal=true/)
  assert.match(voice,/function beginVoiceBargeMonitor\(generation\)\{[^]*?if\(privateResume\)return/)
  assert.match(voice,/if\(privateResume\)return startPrivateResume\(\)/)
  assert.match(voice,/if\(privateResume\)\{startPrivateResume\(\);return\}/)
@@ -435,12 +444,12 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  const canStart=ui.match(/enabled=\{liveVoiceReady\} canStart=\{([^}]+)\}/)[1]
  const inputs={acquaintanceEntry:null,resumePending:true,protocolOwnerReady:true,privateResumeVoice:true,restoredRelay:false,
   earlyExit:null,protocolOpen:false,protocolSaved:false,protocolSaveLocked:false,clarityTimeLimit:{current:false},
-  paused:true,nameCorrectionRef:{current:null},courseUnavailable:false,gateConflict:false,courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
+  paused:true,nameCorrectionRef:{current:null},courseUnavailable:false,gateConflict:false,visibleClarityBatch:null,courseGateRequired:false,busy:false,coachProfileOpen:false,replaying:false,liveVoiceReady:true}
  const play=overrides=>{const data={...inputs,...overrides};return Function(...Object.keys(data),controls+';return '+canStart)(...Object.values(data))}
  assert.equal(play({}),true)
  assert.equal(play({privateResumeVoice:false,restoredRelay:true}),true)
  for(const guard of [{protocolOwnerReady:false},{resumePending:false},{privateResumeVoice:false},{protocolOpen:true},{protocolSaved:true},
-  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseUnavailable:true},{gateConflict:true},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
+  {protocolSaveLocked:true},{earlyExit:{}},{clarityTimeLimit:{current:true}},{courseUnavailable:true},{gateConflict:true},{visibleClarityBatch:{}},{courseGateRequired:true},{busy:true},{coachProfileOpen:true},{liveVoiceReady:false}])
   assert.equal(play(guard),false,JSON.stringify(guard))
  const restore=ui.slice(ui.indexOf('  async function restorePrivateDraft('),ui.indexOf('  function beginRestoredConversation('))
  assert.doesNotMatch(restore,/startSession\?\.|getUserMedia|live-token/)
@@ -449,7 +458,7 @@ test('Play can confirm an owner-bound voice resume while the timer waits for a r
  assert.match(live,/if\(frame\.setupComplete\)[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(live,/ack\.status==='active'[\s\S]*?propsRef\.current\.onSessionStart\?\.\(\)/)
  assert.match(ui,/localRecoveryTurns=\{restoredDraft\?\[\]/)
- const freeVoice=ui.slice(ui.indexOf('<MyCoachGeminiLive ref='),ui.indexOf('/>:<MyCoachSpeechLoop'))
+ const freeVoice=ui.slice(ui.indexOf('<MyCoachGeminiLive ref='),ui.indexOf('/>:<span data-coach-free-live-unavailable'))
  assert.ok(freeVoice.includes('localRecoveryTurns='))
  assert.doesNotMatch(freeVoice,/\b(?:openingPrior|clarityOpeningMemoryStageToken|liveContextAccess)=/)
  assert.match(live,/continuing:p\.restoredConversation\|\|recovery\.continuing/)

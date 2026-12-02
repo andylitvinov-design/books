@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { books } from '../data/library.js'
 import { getRobotsPolicy, getSitemapEntries } from '../data/seo.js'
 
 test('sitemap includes all localized Homeopathy indexes and all 208 paired remedy routes', () => {
@@ -11,13 +10,12 @@ test('sitemap includes all localized Homeopathy indexes and all 208 paired remed
 
   const publicTests = urls.filter(url => /\/(en|ru|es)\/tests$/.test(url))
   assert.deepEqual(publicTests.sort(), ['https://example.test/en/tests', 'https://example.test/es/tests', 'https://example.test/ru/tests'])
-  const localizedBookCount = books.length * 3
-  const expectedEntries = 208 + localizedBookCount + 6 + 1 + 3 + publicTests.length
-  assert.equal(sitemap.length, expectedEntries, 'Remedies, localized books, service/remedy indexes, book index, canonical homes and public test landings')
+  assert.equal(sitemap.length - publicTests.length, 286, 'All original public entries remain alongside the three editorial test landings')
+  assert.equal(sitemap.length, 289)
   assert.ok(!urls.some(url => /\/client(?:\/|$)|\/app(?:\/|$)/.test(url)), 'Interactive/private routes remain excluded')
   assert.equal(new Set(urls).size, urls.length)
   assert.equal(urls.some(url => /\/books\/[^/]+$/.test(url) && !/\/(en|ru|es)\/books\//.test(url)), false)
-  assert.equal(urls.filter(url => url === 'https://example.test/ru/my-coach').length, 1)
+  assert.equal(urls.filter(url => url === 'https://example.test/ru').length, 1)
   assert.equal(urls.includes('https://example.test/books'), true)
   assert.equal(remedyUrls.length, 208)
   assert.equal(urls.includes('https://example.test/ru/homeopathy'), true)

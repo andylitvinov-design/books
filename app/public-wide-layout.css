@@ -107,7 +107,9 @@
   html:has(main[data-shamanica-mobile]),
   body:has(main[data-shamanica-mobile]),
   html:has(main[data-reiki-practitioner-landing], main[data-my-reiki-module-landing]),
-  body:has(main[data-reiki-practitioner-landing], main[data-my-reiki-module-landing]) {
+  body:has(main[data-reiki-practitioner-landing], main[data-my-reiki-module-landing]),
+  html:has(main[data-business-landing]),
+  body:has(main[data-business-landing]) {
     background-color: #21160d;
   }
 

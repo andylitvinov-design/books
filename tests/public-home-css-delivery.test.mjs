@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss} from '../lib/public-home-css-delivery.mjs';
+
+function loc(tag,offset=0) {
+  const attrs={};
+  for(const m of tag.matchAll(/([\w-]+)="([^"]*)"/g)) attrs[m[1].toLowerCase()]={startOffset:offset+m.index};
+  return {startOffset:offset,endOffset:offset+tag.length,attrs};
+}
+test('keeps href and precedence and original media; lowers request priority',()=>{
+ const t='<link rel="stylesheet" href="/_next/static/css/a.css?dpl=abc" media="screen" fetchPriority="high" data-precedence="next"/>';
+ const out=deferredTag(t,loc(t,100));
+ assert.match(out,/media="print" fetchpriority="low"/);
+ assert.match(out,/data-hh-original-media="screen"/);
+ assert.match(out,/data-hh-original-fetchPriority="high"/);
+ assert.match(out,/href="\/_next\/static\/css\/a.css\?dpl=abc"/);
+ assert.match(out,/data-precedence="next"/);
+});
+test('rebase relative fonts/images, preserve absolute URLs, fail closed on import',()=>{
+ const css='@font-face{src:url(../media/x.woff2)} .a{background:url("../media/a.webp?v=1#x")} .b{background:url(/images/keep.webp)}';
+ const out=rebaseCssUrls(css,'/_next/static/css/a.css?dpl=abc');
+ assert.match(out,/url\("\/_next\/static\/media\/x.woff2"\)/);
+ assert.match(out,/url\("\/_next\/static\/media\/a.webp\?v=1#x"\)/);
+ assert.match(out,/url\(\/images\/keep.webp\)/);
+ assert.throws(()=>rebaseCssUrls('@import "foo.css"','/_next/static/css/a.css'));
+ assert.throws(()=>rebaseCssUrls(css,'https://evil.example/a.css'));
+});
+function loader({loaded=false,failed=false,original=null}={}) {
+ const nodes=[{media:'print',removed:false,events:{},sheet:loaded?{cssRules:[1]}:null,
+  getAttribute:n=>n==='data-hh-original-media'?original:null,
+  setAttribute(n,v){this[n]=v},removeAttribute(n){delete this[n]},addEventListener(n,f){this.events[n]=f}}];
+ const style={removed:false,remove(){this.removed=true}};let timeout;const events={};
+ vm.runInNewContext(restoreScript,{document:{querySelectorAll:q=>q.startsWith('link')?nodes:[style]},
+   setTimeout:f=>{timeout=f;return 1},clearTimeout:()=>{},addEventListener:(n,f)=>{events[n]=f}});
+ if(failed)nodes[0].events.error();
+ return {node:nodes[0],style,events,timeout:()=>timeout()};
+}
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('all full sheets loaded: restore media and remove duplicate critical rules',async()=>{
+ const x=loader({loaded:true,original:'screen'});await flush();assert.equal(x.node.media,'screen');assert.equal(x.style.removed,true);
+});
+test('pending sheet is not render blocking; interaction restores it immediately',async()=>{
+ const x=loader();assert.equal(x.node.media,'print');x.events.pointerdown();assert.equal(x.node.media,undefined);assert.equal(x.style.removed,false);x.node.events.load();await flush();assert.equal(x.style.removed,true);
+});
+test('failure and timeout retain critical fallback',async()=>{
+ const x=loader({failed:true});await flush();assert.equal(x.node.media,undefined);assert.equal(x.style.removed,false);
+ const y=loader();y.timeout();assert.equal(y.node.media,undefined);assert.equal(y.style.removed,false);
+});
+// Fixture parser only models these known literal tags; real parse5/Beasties
+// and the actual Next markup must be tested in full build before merge.
+const a='<link rel="stylesheet" href="/_next/static/css/a.css" data-precedence="next"/>';
+const b='<link rel="stylesheet" href="/_next/static/css/b.css" media="screen"/>';
+const preload='<link rel="preload" as="style" href="/_next/static/css/a.css"/>';
+const imgPreload='<link rel="preload" as="image" href="/hero.webp" fetchpriority="high"/>';
+const body='<main data-my-coach-page><div data-coach-motion-context="hero"><img src="/hero.webp" fetchpriority="high"/></div><h1>My Coach</h1></main>';
+const html='<!DOCTYPE html><html lang="en"><head>'+preload+a+'<style>.x{color:red}</style>'+b+imgPreload+'</head><body>'+body+'</body></html>';
+const parseFixture=source=>{
+ const node=(tagName,tag)=>({tagName,attrs:[...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>({name:m[1].toLowerCase(),value:m[2]})),sourceCodeLocation:loc(tag,source.indexOf(tag))});
+ const hero={tagName:'div',attrs:[{name:'data-coach-motion-context',value:'hero'}],childNodes:[]};
+ const img=node('img','<img src="/hero.webp" fetchpriority="high"/>');img.parentNode=hero;hero.childNodes.push(img);
+ return {childNodes:[{tagName:'head',sourceCodeLocation:{endTag:{startOffset:source.indexOf('</head>')}},childNodes:[preload,a,b,imgPreload].map(t=>node('link',t))},hero]};
+};
+const args={html,csp:"default-src 'self'; script-src 'self' 'nonce-test123' 'strict-dynamic'",item:{page:'my-coach'},staticDir:'/tmp/.next/static',parse:parseFixture,serialize:()=>'',extract:async({href})=>href.endsWith('a.css')?'.x{color:blue}':'.x{color:green}'};
+test('only CSS delivery changes; inline order, original hero and CSP nonce preserved',async()=>{
+ const out=await optimizePublicHomeCss(args);
+ assert.ok(out.includes(body));assert.equal((out.match(/data-hh-full-css=""/g)||[]).length,2);
+ assert.ok(!out.includes(preload));assert.ok(out.indexOf(imgPreload)<out.indexOf('data-hh-critical-css'));
+ assert.ok(out.indexOf('.x{color:blue}')<out.indexOf('.x{color:red}'));
+ assert.ok(out.indexOf('.x{color:red}')<out.indexOf('.x{color:green}'));
+ assert.ok(out.includes('<noscript>'+a+'</noscript>'));assert.ok(out.includes('<noscript>'+b+'</noscript>'));
+ assert.ok(out.includes('<script nonce="test123">'+restoreScript+'</script>'));
+ assert.equal(await optimizePublicHomeCss({...args,item:{page:'services'}}),html);
+});
+test('missing CSS or weak source policy fails closed',async()=>{
+ await assert.rejects(optimizePublicHomeCss({...args,extract:async()=>''}));
+ await assert.rejects(optimizePublicHomeCss({...args,csp:"script-src 'self'"}));
+});

@@ -96,8 +96,7 @@ test('consultation UI exposes a compact potency / granules / times-per-day dose 
 
 test('consultation UI derives report type from per-item Homeopathy or Bach choices without a manual report selector', async () => {
   const source = await readFile('components/consultation-form.jsx', 'utf8')
-  assert.match(source, /<input type="hidden" name="recommendationType" value=\{reportType\}/)
-  assert.doesNotMatch(source, /<select[^>]*name="recommendationType"/)
+  assert.doesNotMatch(source, /name="recommendationType"/)
   assert.match(source, /function detectedType\(items\)/)
   assert.match(source, /consultation-item-type/)
   assert.match(source, /labels\.reportMixed/)
@@ -120,23 +119,17 @@ test('mixed rows serialize explicit Homeopathy and Bach item types without dose 
 })
 
 
-test('compact consultation keeps the global note open and confines clinical details to each remedy', async () => {
+test('consultation entry restores compact auto-parser and open Note field while removing redundant Additional details UI', async () => {
   const source = await readFile('components/consultation-form.jsx', 'utf8')
   assert.match(source, /ConsultationTextImport/)
   assert.match(source, /className="consultation-note consultation-legacy-instructions"/)
   assert.match(source, /name="generalInstructions"/)
   assert.doesNotMatch(source, /labels\.additional/)
-  assert.match(source, /<details className="consultation-advanced-remedy">[\s\S]*?consultationClinicalFields\.map[\s\S]*?<\/details>/)
+  assert.doesNotMatch(source, /consultationClinicalFields/)
 })
 
 test('compact consultation screen targets remedies on the first mobile viewport', async () => {
-  const [css, globalCss, form] = await Promise.all([
-    readFile('components/consultation-entry-layout.css', 'utf8'),
-    readFile('app/globals.css', 'utf8'),
-    readFile('components/consultation-form.jsx', 'utf8'),
-  ])
-  assert.doesNotMatch(globalCss, /\.consultation-text-import textarea\s*\{/)
-  assert.match(form, /import '\.\/consultation-entry-layout\.css'/)
+  const css = await readFile('app/globals.css', 'utf8')
   assert.match(css, /Compact consultation entry \+ auto parser/)
   assert.match(css, /\.consultation-new-shell \.prescription-admin-description\s*\{\s*display: none/)
   assert.match(css, /\.consultation-form--compact[\s\S]*gap: 11px/)

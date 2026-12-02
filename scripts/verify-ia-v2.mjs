@@ -1,5 +1,4 @@
 import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
-import {verifyMyCoachEntry} from './helpers/verify-my-coach-entry.mjs'
 // Write-capable acceptance harness: loopback + isolated CI Redis DB 15 ONLY.
 // There is deliberately no --live flag, production URL, seed route or real credential.
 import assert from 'node:assert/strict'
@@ -289,19 +288,7 @@ async function verifyPublicHeaderMatrix(page, engine, locales = ['en', 'ru', 'es
         // responsive widths, real interactions, accessibility and lower dock.
         if(surface==='home'){
           const catalog=await verifyMyCoachHome(page,locale)
-          const canonical=new URL('/'+locale+'/my-coach',origin)
-          if(new URL(path,origin).searchParams.has('full'))canonical.searchParams.set('full','1')
-          await verifyMyCoachEntry(page,expect,canonical.href,locale)
           const header=catalog.locator('header')
-          const language=header.getByRole('combobox')
-          await expect(language).toHaveValue(locale)
-          await expect(language.locator('option')).toHaveText(['EN','RU','ES'])
-          await language.focus()
-          await expect(language).toBeFocused()
-          await language.press('Tab')
-          await expect(header.getByRole('button',{name:'iHelp',exact:true})).toBeFocused()
-          await expect(header.getByRole('link',{name:'Holistic House'})).toBeVisible()
-          await expect(catalog.locator('[data-my-coach-hero-start]')).toBeEnabled()
           await expect(header.locator('select')).toBeVisible()
           await expect(header.getByRole('button',{name:'iHelp',exact:true})).toBeVisible()
           await header.screenshot({path:evidence+'/header-'+engine+'-'+locale+'-home-'+width+'.png'})

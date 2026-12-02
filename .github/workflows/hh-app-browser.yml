@@ -161,6 +161,10 @@ jobs:
       - name: Browser journey with protocol double, never Google or production
         if: github.event_name != 'pull_request'
         run: |
+          if [[ "${{ inputs.memory_acceptance }}" == 'true' && "${{ inputs.business_acceptance }}" == 'true' ]]; then
+            echo 'My Memory and My Business require separate isolated acceptance runs.' >&2
+            exit 1
+          fi
           if [[ "${{ inputs.memory_acceptance }}" == 'true' || "${{ inputs.business_acceptance }}" == 'true' ]]; then
             test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           fi

@@ -29,8 +29,6 @@ on:
       - 'tests/home-locale-menu-state.test.mjs'
       - 'app/page.tsx'
       - 'scripts/verify-home-locale-switch.mjs'
-      - 'scripts/verify-my-coach-locale-switch.mjs'
-      - 'scripts/helpers/verify-my-coach-entry.mjs'
   push:
     branches: ['codex/public-book-library']
     paths:
@@ -59,8 +57,6 @@ on:
       - 'tests/home-locale-menu-state.test.mjs'
       - 'app/page.tsx'
       - 'scripts/verify-home-locale-switch.mjs'
-      - 'scripts/verify-my-coach-locale-switch.mjs'
-      - 'scripts/helpers/verify-my-coach-entry.mjs'
       - '.github/workflows/home-locale-switch.yml'
 permissions:
   contents: read
@@ -130,12 +126,12 @@ jobs:
           npm install --prefix /tmp/locale-browser-tools --no-package-lock --ignore-scripts @playwright/test@1.63.0
           ln -s /tmp/locale-browser-tools/node_modules/@playwright node_modules/@playwright
           /tmp/locale-browser-tools/node_modules/.bin/playwright install --with-deps chromium webkit
-      - name: First coach selection survives a delayed language switch
+      - name: Delayed navigation cannot discard the first play click
         if: github.event_name != 'pull_request'
-        run: node scripts/verify-my-coach-locale-switch.mjs
+        run: node scripts/verify-home-locale-switch.mjs
       - name: Repeat read-only on Production
         if: github.event_name == 'push'
-        run: node scripts/verify-my-coach-locale-switch.mjs --live
+        run: node scripts/verify-home-locale-switch.mjs --live
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name != 'pull_request'
         with:

@@ -81,3 +81,5 @@
 .protocolGroupBar{height:6px;border-radius:99px;background:#e7e3dc}
 .protocolGroupBar[data-stage-tone=yellow]{background:#dcb877}
 .protocolGroupBar[data-stage-tone=green]{background:#32846b}
+
+.fieldRow[data-fact-status='skipped'] .fieldStatus{color:#475b70;background:#edf1f5}

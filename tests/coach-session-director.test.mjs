@@ -174,9 +174,18 @@ test('The large photo, avatar style and low-distraction closure remain in the si
   assert.match(ui,/data-coach-session-started=\{sessionClockStarted\?'true':'false'\}/)
   assert.match(ui,/data-coach-showcase=\{introComplete\?'false':'true'\}/)
   assert.match(ui,/if\(voiceState.phase==='listening'\)setIntroComplete\(true\)/)
-  assert.match(ui,/onSessionStart=\{\(\)=>\{setCloudAgreed\(true\);captureBasicIntroduction\(\)\}\}/)
+  const start=ui.match(/onSessionStart=\{\(\)=>\{([^]*?)\}\}/)
+  assert.ok(start,'the admitted Live transport must report its verified start')
+  assert.doesNotMatch(start[1],/setCloudAgreed|captureBasicIntroduction/)
+  for(const reviewVoiceStart of [false,true]){
+    const calls=[]
+    const setters=['setResumePending','setPaused','setLastSpeechReviewModel','setGeminiLiveConsent','setSessionClockStarted','setIntroComplete']
+    new Function('reviewVoiceStart',...setters,start[1])(reviewVoiceStart,...setters.map(name=>value=>calls.push([name,value])))
+    assert.deepEqual(calls,[...(reviewVoiceStart?[['setResumePending',false],['setPaused',false]]:[]),
+      ['setLastSpeechReviewModel',''],['setGeminiLiveConsent',true],['setSessionClockStarted',true],['setIntroComplete',true]])
+  }
   assert.match(ui,/if\(voiceState.phase==='loading'\|\|voiceState.phase==='listening'\)setSessionClockStarted\(true\)/)
-  assert.match(ui,/elapsedSeconds:sessionClockStarted\?Math\.floor\(activeClockRef\.current\.sample\(window\.performance\.now\(\)\)\):0/
+  assert.match(ui,/elapsedSeconds:draftClockEligible\?logicalTime\?\.elapsedSeconds\?\?undefined:sessionClockStarted\?Math\.floor\(activeClockRef\.current\.sample\(window\.performance\.now\(\)\)\):0/
   ) 
   assert.match(ui,/sessionClockStarted&&openingProgress\.completed&&!openingProgress\.declined&&!resumePending&&document\.visibilityState==='visible'&&!paused&&!voicePaused&&!voicePauseRef\.current/) 
   assert.match(ui,/function freezeActiveClock\(\)\{\s*const seconds=activeClockRef\.current\.setRunning\(window\.performance\.now\(\),false\)/)

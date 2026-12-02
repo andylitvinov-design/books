@@ -338,7 +338,7 @@ test('release audit preserves all four browser lanes while isolating CI process 
 });
 
 
-test('release re-audit follows My Page and private guest Cabinet with explicit CSP transitions', () => {
+test('release re-audit follows current My Space Today guest Profile and explicit CSP transitions', () => {
   const source = read('scripts/verify-release-reaudit.mjs');
   const navigation = read('lib/unified-mobile-dock.mjs');
   const route = read('app/[locale]/app/portrait/page.jsx');

@@ -1,3 +1,4 @@
+import {readTrustedFreeCoachingAllowance} from '../../lib/app/coaching-free-day-quota.js'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
@@ -115,6 +116,36 @@ export async function verifyClarityGreetingReads(t,config,owner,other){
     const draftPage=await listCoachDrafts(config,owner,scope)
     assert.deepEqual(draftPage.boundStart,{courseRunId:run.id,day:2,protocolId:run.protocolIds[1]})
     assert.deepEqual(draftPage.drafts,[])
+    const leaseId=randomUUID()
+    await assert.rejects(()=>reserveClarityRunCredential(config,owner,{runId:run.id,day:2,protocolId:run.protocolIds[1]}),{code:'CLARITY_RUN_UNAVAILABLE'})
+    await migration('20261130161515_hh_coaching_shared_free_allowance.sql')
+    assert.deepEqual((await listCoachDrafts(config,owner,scope)).boundStart,draftPage.boundStart)
+    const allowance=await readTrustedFreeCoachingAllowance(config,owner)
+    assert.equal(allowance.remainingSeconds,2700)
+    await db.query(`insert into app_private.coaching_free_allowance_leases
+      (account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
+      values ($1,$2,$3,(now() at time zone $4)::date,now(),now()+interval '45 minutes',2700,2700)`,[owner.id,leaseId,run.protocolIds[1],allowance.timezone])
+    try{
+      assert.equal((await readTrustedFreeCoachingAllowance(config,owner)).remainingSeconds,0)
+      const readState=async()=>({
+        leases:(await db.query('select * from app_private.coaching_free_allowance_leases where account_id=$1 order by operation_id',[owner.id])).rows,
+        counts:(await db.query(`select
+          (select count(*) from app_private.clarity_course_runs where account_id=$1) as runs,
+          (select count(*) from app_private.clarity_course_run_sessions where account_id=$1) as sessions,
+          (select count(*) from app_private.my_coach_protocol_drafts where account_id=$1) as drafts,
+          (select count(*) from app_private.my_coach_protocol_records where account_id=$1) as archives`,[owner.id])).rows,
+      })
+      const beforeRead=await readState()
+      const exhausted=await listCoachDrafts(config,owner,scope)
+      // Reuse the existing owner catalog at Free exhaustion. This read grants
+      // neither a Gemini Free connection nor the separately gated private relay.
+      assert.deepEqual(exhausted.boundStart,draftPage.boundStart,'Gemini Free exhaustion cannot hide an owner-bound private/text entry')
+      assert.deepEqual(exhausted.drafts,[])
+      assert.deepEqual(await get('?id='+run.id),exact)
+      assert.equal((await readTrustedFreeCoachingAllowance(config,owner)).remainingSeconds,0)
+      await assert.rejects(()=>reserveClarityRunCredential(config,owner,{runId:run.id,day:2,protocolId:run.protocolIds[1]}),{code:'CLARITY_RUN_UNAVAILABLE'})
+      assert.deepEqual(await readState(),beforeRead,'Catalog reads and denied private admission must not mutate allowance or create owner records')
+    }finally{await db.query('delete from app_private.coaching_free_allowance_leases where account_id=$1 and operation_id=$2',[owner.id,leaseId])}
     await assert.rejects(()=>listCoachDrafts(config,other,scope),{status:404})
     assert.doesNotMatch(JSON.stringify(listed.body),/Synthetic private conversation|segments|consentTurnId|ciphertext/)
     assert.deepEqual((await get('',otherCookie,other.id)).body,empty.body)

@@ -53,7 +53,14 @@ test('each My Page Express card opens its own saved run and logical day',()=>{
  for(const card of [{kind:'clarity',id:'bad',day:1},{kind:'clarity',id:a,day:4},{kind:'legacy',id:a,day:1},{kind:'clarity',id:a,day:'2'},null])assert.equal(clarityMyPageRunHref('en',card),null)
  assert.equal(clarityMyPageRunHref('bad',{kind:'clarity',id:a,day:1}),null)
  const ui=readFileSync(new URL('../components/app/my-page-courses.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes('const href=clarityMyPageRunHref(locale,c)'))
+ const projection=readFileSync(new URL('../components/app/my-page-course-view.js',import.meta.url),'utf8').replace(/^import [^\n]+\n/gm,'').replace(/^export /gm,'')
+ const courseView=new Function('clarityMyPageRunHref','coachCourseTitle','MessageCircle',projection+'\nreturn courseView')(clarityMyPageRunHref,(id)=>id,Symbol('clarity'))
+ assert.match(ui,/import \{courseView,COURSE_COPY as COPY\} from '\.\/my-page-course-view'/)
+ for(const locale of ['en','ru','es'])for(const [id,day] of [[a,2],[b,null]]) {
+  const card={kind:'clarity',id,day,done:300000,total:3600000,ordinal:1}
+  assert.equal(courseView(card,locale).href,clarityMyPageRunHref(locale,card))
+ }
+ assert.equal(courseView({kind:'clarity',id:'bad',day:1},'en'),null)
  assert.ok(ui.includes('const view=courseView(c,lang,t);if(!view)return null'))
 })
 
@@ -61,7 +68,7 @@ test('restored server-ended session opens results without restarting or silently
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
  const restore=ui.slice(ui.indexOf('async function restorePrivateDraft('),ui.indexOf('function beginRestoredConversation('))
  assert.ok(restore.includes('const restored=result?.draft'))
- assert.ok(restore.includes('if(!response.ok||!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff)||'))
+ assert.ok(restore.includes('if(!response.ok||!coachDraftReceiptMatches(item,restored,personaId,approvedHandoff,result.continuity)||result.continuity?.mode!==selection||'))
  assert.ok(restore.includes('(result.courseRunId||null)!==(item.courseRunId||null)'))
  assert.match(restore,/if\(timedEnd\)\{\s*clarityTimeLimit\.current=true\s*setResumePending\(false\);setPaused\(true\)\s*setProtocolFinishedAt\(new Date\(\)\.toISOString\(\)\);setProtocolEditing\(false\);setProtocolOpen\(true\)/)
  assert.ok(restore.includes('if(!timedEnd&&thematic?.step.crossCoach&&!thematic.step.paused)toggleComposer()'))
@@ -87,7 +94,8 @@ test('unreviewed checkpoints cannot assert trusted completion or homework and un
  assert.ok(save.includes('await readClarityCourseClockInTransaction(db,config,actor)'))
  assert.ok(save.includes("draft?.state!=='active'||!clarityClockTimedEnd(legacyClock,day,protocol.id.toLowerCase())"))
  assert.ok(save.indexOf("throw new AppError('CLARITY_SESSION_STILL_OPEN',409)",save.indexOf('const legacyClock='))<save.indexOf('await finalizeCoachDraft'))
- assert.ok(save.includes('if (existing && !sameSavedProtocol(existing, protocol))'))
+ assert.ok(save.includes('const comparison=existing&&!existing.templateVersion&&retryVersion&&template?.templateVersion===retryVersion?legacyRetry:protocol'))
+ assert.ok(save.includes("if (existing && !sameSavedProtocol(existing, comparison))throw new AppError('MY_COACH_PROTOCOL_CONFLICT', 409)"))
 })
 
 test('completed saved but unreviewed session returns to its exact original coach for report review',()=>{

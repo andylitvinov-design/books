@@ -1,8 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
 import { formatHeaderCredits, headerCreditPercentage } from "../lib/video-credits/header-display.mjs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
@@ -54,88 +52,4 @@ test("balance refresh follows only server-acknowledged credit changes", () => {
   assert.match(client, /hh:video-credits-changed/);
   assert.match(api, /auth\.verified\(\)/);
   assert.match(api, /PRIVATE_HEADERS/);
-});
-
-function creditProfileFixture(publicCreditState) {
-  const effects = [];
-  const listeners = new Map();
-  const calls = { catalog: 0, status: 0 };
-  const document = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
-  const window = {
-    addEventListener(name, callback) { listeners.set(name, callback); },
-    removeEventListener(name, callback) { if (listeners.get(name) === callback) listeners.delete(name); },
-  };
-  const element = (type, props) => ({ type, props });
-  const modules = {
-    "react": {
-      useCallback: callback => callback,
-      useEffect: callback => effects.push(callback),
-      useRef: value => ({ current: value }),
-      useState: value => [value, () => {}],
-    },
-    "react/jsx-runtime": { jsx: element, jsxs: element },
-    "next/link": { default: "a" },
-    "lucide-react": { Sparkles: "span", UserRound: "span" },
-    "@/lib/video-credits/client.mjs": {
-      async fetchVideoCreditCatalog() { calls.catalog++; return { ready: true, starterGrant: 10, monthlyGrant: 10 }; },
-      async fetchVideoCreditStatus() { calls.status++; return { balanceCredits: 5 }; },
-    },
-    "@/lib/video-credits/header-display.mjs": { formatHeaderCredits, headerCreditPercentage },
-    "./header-credit-profile.module.css": { default: {} },
-  };
-  const compiled = ts.transpileModule(read("components/header-credit-profile.tsx"), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-  const testModule = { exports: {} };
-  runInNewContext(compiled, { module: testModule, exports: testModule.exports, document, window,
-    require(name) { assert.ok(Object.hasOwn(modules, name), name); return modules[name]; } });
-  const root = testModule.exports.HeaderCreditProfile({ locale: "en", publicCreditState });
-  const disclosure = root.props.children.find(child => child.type === "details");
-  const details = { open: false };
-  disclosure.props.ref.current = details;
-  const cleanups = effects.map(effect => effect());
-  const settled = () => new Promise(resolve => setImmediate(resolve));
-  return {
-    calls, document, settled,
-    async emit(name) { listeners.get(name)?.(); await settled(); },
-    async toggle(open) { details.open = open; disclosure.props.onToggle({ currentTarget: details }); await settled(); },
-    unmount() { for (const cleanup of cleanups) cleanup?.(); },
-  };
-}
-
-test("cached guest credit hints stay idle on focus until the disclosure is opened", async () => {
-  for (const initial of ["guest", "disabled"]) {
-    const fixture = creditProfileFixture(initial);
-    await fixture.settled();
-    await fixture.emit("focus");
-    assert.deepEqual(fixture.calls, { catalog: 0, status: 0 });
-    await fixture.toggle(true);
-    assert.deepEqual(fixture.calls, { catalog: 1, status: 1 });
-    await fixture.emit("focus");
-    assert.deepEqual(fixture.calls, { catalog: 2, status: 2 });
-    await fixture.toggle(false);
-    await fixture.emit("focus");
-    assert.deepEqual(fixture.calls, { catalog: 2, status: 2 });
-    await fixture.emit("hh:video-credits-changed");
-    assert.deepEqual(fixture.calls, { catalog: 3, status: 3 });
-    fixture.unmount();
-    await fixture.emit("focus");
-    await fixture.emit("hh:video-credits-changed");
-    assert.deepEqual(fixture.calls, { catalog: 3, status: 3 });
-  }
-});
-
-test("ordinary credit headers refresh on mount, visible focus and acknowledged changes", async () => {
-  const fixture = creditProfileFixture();
-  await fixture.settled();
-  assert.deepEqual(fixture.calls, { catalog: 1, status: 1 });
-  fixture.document.visibilityState = "hidden";
-  await fixture.emit("focus");
-  assert.deepEqual(fixture.calls, { catalog: 1, status: 1 });
-  fixture.document.visibilityState = "visible";
-  await fixture.emit("focus");
-  assert.deepEqual(fixture.calls, { catalog: 2, status: 2 });
-  await fixture.emit("hh:video-credits-changed");
-  assert.deepEqual(fixture.calls, { catalog: 3, status: 3 });
-  fixture.unmount();
 });

@@ -99,3 +99,18 @@ test('the owner-only archive has no Google Free sharing control or provider rece
  assert.doesNotMatch(route,/ownerCrossModeShareOptions|shareOptions/)
  assert.doesNotMatch(panel,/gemini_live_free|shareFingerprint/)
 })
+
+test('Clarity Free leaves the owner archive in its first-party panel and rejects historical provider grants',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+ const ui=read('components/my-coach-live-dialogue.jsx'),panel=read('components/app/anti-stress-memory-panel.jsx')
+ const relay=read('lib/app/clarity-live-relay.js'),ctrl=read('lib/coaching/clarity-trusted-live-connection.mjs')
+ assert.ok(ui.includes('<AntiStressMemoryPanel'))
+ assert.doesNotMatch(ui,/crossModeChoice|memorySelection:crossModeChoice/)
+ assert.doesNotMatch(panel,/onShare|data-clarity-cross-mode-share|gemini_live_free/)
+ assert.ok(panel.includes('crossModeMemoryDisplay(value,exclude)'))
+ const deny=relay.indexOf("if(memorySelection)throw new AppError('ANTI_STRESS_CONTEXT_PROVIDER_MISMATCH',409)")
+ assert.ok(deny>=0&&deny<relay.indexOf('await reserveClarityRunCredential('))
+ assert.doesNotMatch(relay,/readApprovedCrossModeReference/)
+ assert.doesNotMatch(ctrl,/sendProvider\(reference\)/)
+})

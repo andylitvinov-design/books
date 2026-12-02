@@ -22,8 +22,7 @@ test("Andy portrait uses already-built responsive static variants on all audited
   assert.match(player, /<StaticPortrait className="site-video-poster" src="\/images\/holistic-house\/andy-about\.png"/);
   assert.equal((home.match(/<StaticPortrait\b/g) || []).length, 1);
   const spanish = read("app/es/page.tsx");
-  assert.equal((spanish.match(/<StaticPortrait\b/g) || []).length, 0, "Spanish root redirects to My Coach");
-  assert.match(spanish, /redirect\("\/es\/my-coach"\)/);
+  assert.equal((spanish.match(/<StaticPortrait\b/g) || []).length, 1, "Spanish About keeps one verified photo");
   assert.match(serviceHero, /\{ kind: "business", image: "\/images\/holistic-house\/andy-about\.png"/);
   assert.match(serviceHero, /slide\.image === "\/images\/holistic-house\/andy-about\.png" \? \(/);
   assert.match(serviceHero, /<StaticPortrait src=(?:\{slide\.image\}|"\/images\/holistic-house\/andy-about\.png")/);

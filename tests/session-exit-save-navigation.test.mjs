@@ -96,12 +96,10 @@ test('homepage language remains on chosen first-party route after Google save',(
   assert.equal(consumeSessionSaveTarget(id,'ru',origin,store),null)
   const config=read('next.config.ts')
   assert.equal(config.includes('{ source: "/ru", destination: "/?lang=ru", permanent: true }'),false)
-  const root=read('app/page.tsx');
-  assert.ok(root.includes('const locale = requested === "ru" || requested === "es" ? requested : "en"'));
-  assert.ok(root.includes('redirect(`/${locale}/my-coach'));
-  assert.ok(root.includes('for (const [key, raw] of Object.entries(params))'));
-  assert.ok(read('app/[locale]/page.tsx').includes('redirect("/ru/my-coach")'));
-  assert.ok(read('app/es/page.tsx').includes('redirect("/es/my-coach")'));
+  assert.match(read('app/page.tsx'), /requested === "ru" \|\| requested === "es"/)
+  assert.ok(read('app/page.tsx').includes('redirect(`/${requested}${requestedFull === "1" ? "?full=1" : ""}`)'),
+    'language redirect preserves selected locale and explicit full React mode')
+  assert.match(read('app/[locale]/page.tsx'), /locale="ru"/)
   assert.equal(safeSessionExitTarget('/ru',origin,current),'/ru')
 })
 

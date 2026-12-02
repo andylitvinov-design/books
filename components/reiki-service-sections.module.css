@@ -65,3 +65,6 @@
   .tabs svg { width: 15px; height: 15px; }
 }
 @media (min-width: 700px) { .tabs { gap: 6px; } .tabs a { min-height: 48px; gap: 7px; } .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The longer label is confined to the selected Readings navigation. */
+.tabs:has([data-reiki-service-tab="readings"][aria-current="page"]) strong, .tabs:has([data-reiki-service-tab="artifacts"][aria-current="page"]) strong { white-space: normal; text-align: center; }

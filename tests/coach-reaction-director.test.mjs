@@ -185,14 +185,16 @@ test('enabled V4 groups have all byte-verified first-party media and anchors, no
   for(const [id,b] of selected.entries)verify(reactionV4File(id),b.sha256,b.size)
  }
 })
-test('canonical session wires both voice engines to the same local director, without changing voice ownership',()=>{
+test('canonical session wires the sole admitted Live engine to the local director without another voice owner',()=>{
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
  const session=read('components/my-coach-live-dialogue.jsx')
  const motion=read('components/my-coach-motion-media.jsx')
  const player=read('components/coach-reaction-director-media.jsx')
- assert.equal((session.match(/reactionActivity\.observe\(level\)/g)||[]).length,2)
+ assert.equal((session.match(/reactionActivity\.observe\(level\)/g)||[]).length,1)
+ assert.match(session,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
+ assert.doesNotMatch(session,/<MyCoachSpeechLoop\b|import MyCoachSpeechLoop/)
  assert.ok(session.includes('reactionIntent={reactionIntent}'))
- assert.equal((session.match(/onVoiceStateChange=\{handleVoiceStateChange\}/g)||[]).length,2)
+ assert.equal((session.match(/onVoiceStateChange=\{handleVoiceStateChange\}/g)||[]).length,1)
  assert.match(session,/function handleVoiceStateChange\(next\)\{[\s\S]*?setVoiceState\(next\)/)
  assert.match(session,/function handleVoiceStateChange\(next\)\{[\s\S]*?freezeActiveClock\(\)/)
  assert.ok(session.includes('turnKey:turns.filter(turn=>turn.role==='))

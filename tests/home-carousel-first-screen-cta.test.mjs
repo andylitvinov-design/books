@@ -5,20 +5,18 @@ import test from "node:test";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
 
-test("all Home locale entry points redirect to My Coach; legacy discovery stays outside the first screen",()=>{
+test("all Home locales begin with Ali and defer the six-slide carousel and seven-stage catalog",()=>{
  const home=read("components/holistic-house-home.tsx"),es=read("app/es/page.tsx");
  const carousel=read("components/home-section-carousel.tsx");
  const expanded=read("components/home-expanded-catalog.tsx");
  const deferred=read("components/home-deferred-sections.tsx");
- const root=read("app/page.tsx"),ru=read("app/[locale]/page.tsx");
- assert.match(root,/redirect\(/);
- assert.match(root,/\/my-coach/);
- assert.match(ru,/redirect\("\/ru\/my-coach"\)/);
- assert.match(es,/redirect\("\/es\/my-coach"\)/);
- assert.match(read("components/my-coach-catalog.jsx"),/<h1 id="my-coach-heading">My Coach<\/h1>/);
- assert.doesNotMatch(root,/HolisticHouseHome|HomeDialogueEntry/);
- assert.doesNotMatch(es,/<HomeDialogueEntry|<HomeSectionCarousel/);
-
+ for(const page of [home,es]){
+  assert.match(page,/<HomeDialogueEntry locale=/);
+  assert.match(page,/<HomeDeferredSections locale=/);
+  assert.ok(page.indexOf("<HomeDialogueEntry")<page.indexOf("<HomeDeferredSections"));
+  assert.doesNotMatch(page,/<HomeSectionCarousel|<HomeFeaturedWorkspace|<HomeMoreDisclosure/);
+  assert.doesNotMatch(page,/<HomeFreeDiagnosisBanner|<HomepageTopicJourneys|<HomePersonalSpaceCard/);
+ }
  assert.match(deferred,/IntersectionObserver/);
  assert.match(expanded,/<HomeSectionCarousel locale=\{locale\}\s*\/>/);
  assert.match(expanded,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
@@ -93,16 +91,13 @@ test("retained consultation links and My Coach first screen remain independently
  assert.match(entry,/data-home-intent-form/);
  assert.match(entry,/data-home-send-to-ali/);
  assert.match(browser,/verifyMyCoachHome/);
- assert.match(browser,/verifyMyCoachEntry\(page,expect/);
- assert.match(browser,/data-my-coach-hero-start/);
- assert.match(browser,/PUBLIC_COACH_RAIL_IDS/);
  assert.match(read("scripts/verify-my-coach-home-entry.mjs"),/data-my-coach-catalog/);
  assert.match(browser,/homeProgramIds=\[\.\.\.COACH_COURSE_IDS,"reiki"\]/);
  assert.match(browser,/await page\.goto\(origin\+detailHref\(locale,id\)/);
  assert.match(browser,/coachCourseEntryHref\(locale,id\)/);
  assert.match(entry,/data-home-intent-option=\{program\.id\}/);
  assert.match(entry,/<Link href=\{program\.href\}/);
- // The approved seven-slot dock now uses My Reiki; MyVideo lives in Profile.
- assert.match(browser,/"mytube","reiki","coach","ai","services","practice","profile"/);
+ // The approved seven-slot dock uses Business and Academy; Support precedes AI and My Coach follows AI.
+ assert.match(browser,/"mytube","business","services","ai","coach","practice","profile"/);
  assert.doesNotMatch(browser,/data-home-quick-booking|data-home-quick-cta/);
 });

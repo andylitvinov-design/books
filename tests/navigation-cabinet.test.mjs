@@ -2,17 +2,6 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-function assertAdminHeaderInitialLocale(source) {
-  const defaultLocale = source.match(/export function PrescriptionAdminHeader\(\{[^}]*initialLocale = ('[^']+')/)
-  const initializer = source.match(/const \[locale, setLocale\] = useState\(([^\n]+)\)/)
-  assert.ok(defaultLocale, 'Header must retain its explicit initial-locale default')
-  assert.ok(initializer, 'Header locale must have a single inspected initializer')
-  const initial = new Function('provided', `const { initialLocale = ${defaultLocale[1]} } = provided; return (${initializer[1]});`)
-  assert.equal(initial({}), 'en', 'No supplied preference defaults to English')
-  assert.equal(initial({ initialLocale: 'ru' }), 'ru', 'Explicit Russian is retained')
-  for (const initialLocale of ['en', 'es', '', null]) assert.equal(initial({ initialLocale }), 'en')
-}
-
 test('locale counterpart paths preserve the current localized route', async () => {
   const { localePath, readUiLocale } = await import('../lib/ui-locale.js')
 
@@ -67,21 +56,41 @@ test('Courses menu opens the full Academy; enrolled My Courses remains in the pe
   assert.match(ownedCourses, /title: 'Мои курсы'/)
 })
 
-test('the root and localized routes preserve locale while opening My Coach', async () => {
-  const [page, russianPage, metadata] = await Promise.all([
+test('the umbrella homepage can render Russian and English chrome and copy', async () => {
+  const [home, page, russianPage, metadata] = await Promise.all([
+    readFile('components/holistic-house-home.tsx', 'utf8'),
     readFile('app/page.tsx', 'utf8'),
     readFile('app/[locale]/page.tsx', 'utf8'),
     readFile('lib/home-seo.ts', 'utf8'),
-  ]);
-  assert.ok(page.includes('requested === "ru" || requested === "es"'));
-  assert.ok(page.includes('const locale = requested'));
-  assert.ok(page.includes('redirect(') && page.includes('/my-coach'));
-  assert.ok(page.includes('key === "lang"'));
-  assert.ok(russianPage.includes('redirect("/ru/my-coach")'));
-  assert.ok(metadata.includes("Personal Sessions in Toronto & Online | Holistic House"));
-  assert.ok(metadata.includes("Личные консультации в Торонто и онлайн | Holistic House"));
-  assert.ok(metadata.includes('languages: { en: "/", ru: "/ru", es: "/es", "x-default": "/" }'));
-});
+  ])
+
+  assert.match(home, /восстановление · практика · поддержка/)
+  assert.match(home, /healing · practice · guidance/)
+  const explore = await readFile('components/home-explore-sections.tsx', 'utf8')
+  const more = await readFile("components/home-more-disclosure.tsx", "utf8")
+  assert.match(home, /<HomeDialogueEntry locale=\{locale\} \/>/)
+  const deferred = await readFile('components/home-deferred-sections.tsx','utf8')
+  const expanded = await readFile('components/home-expanded-catalog.tsx','utf8')
+  assert.match(deferred, /IntersectionObserver/)
+  assert.match(expanded, /<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/)
+  assert.doesNotMatch(home, /<HomeFeaturedWorkspace|<HomeMoreDisclosure/)
+  assert.match(more, /data-home-topic-filters/)
+  assert.match(more, /data-home-topic-filter="temple"/)
+  assert.match(explore, /Выберите свой следующий шаг/)
+  assert.match(explore, /Find your next step/)
+  assert.match(explore, /Академия и курсы/)
+  assert.match(explore, /Academy & courses/)
+  assert.match(page, /locale="en"/)
+  assert.match(page, /requested === "ru" \|\| requested === "es"/)
+  // Language-only redirects remain canonical; the opt-in full React experience survives /ru.
+  assert.match(page, /requestedFull === "1"/)
+  assert.match(page, /redirect\(/)
+  assert.match(russianPage, /locale="ru"/)
+  assert.match(russianPage, /locale !== "ru"\) notFound\(\)/)
+  assert.match(metadata, /Personal Sessions in Toronto & Online \| Holistic House/)
+  assert.match(metadata, /Личные консультации в Торонто и онлайн \| Holistic House/)
+  assert.match(metadata, /languages: \{ en: "\/", ru: "\/ru", es: "\/es", "x-default": "\/" \}/)
+})
 
 test('mobile navigation keeps seven usable shared destinations and reserves space for forms', async () => {
   const [mobile, styles] = await Promise.all([
@@ -270,29 +279,64 @@ test('compact language menu and cabinet next-step remain available after IA inte
   assert.match(esPublicVerifier, /site-language-menu-trigger/)
 })
 
-test('My Coach is the public site entry while private Profile navigation is unchanged', async () => {
-  const [nav, header, hub, spanishHome, workspace, root] = await Promise.all([
+test('My Space Home has compact real navigation while other site headers retain Cabinet and mobile Books', async () => {
+  const [nav, home, header, styles, hub, spanishHome, workspace] = await Promise.all([
     readFile('components/site-navigation.tsx', 'utf8'),
+    readFile('components/holistic-house-home.tsx', 'utf8'),
     readFile('components/public-site-header.tsx', 'utf8'),
+    readFile('app/holistic-house-home.css', 'utf8'),
     readFile('components/app/profile-hub-tabs.jsx', 'utf8'),
     readFile('app/es/page.tsx', 'utf8'),
     readFile('components/app/app-workspace.jsx', 'utf8'),
-    readFile('app/page.tsx', 'utf8'),
-  ]);
-  assert.ok(root.includes('redirect(') && root.includes('/my-coach'));
-  assert.ok(spanishHome.includes('redirect("/es/my-coach")'));
-  assert.ok(hub.includes("<SiteNavigation locale={selected} compact />"));
-  assert.ok(nav.includes("<SiteSearch locale={activeLocale} pathname={pathname} />"));
-  assert.match(nav, /<details className="site-main-menu"/);
-  assert.ok(workspace.includes("target.closest('[data-profile-chrome-navigation]')"));
-  assert.ok(header.includes("<SiteNavigation locale={locale}"));
-  assert.ok(nav.includes("['energy', 'love', 'business'].includes(item.id)"));
-  assert.match(nav, /site-nav-free-entry/);
-  assert.match(nav, /site-nav-about-entry/);
-  const space = await readFile('components/home-personal-space.tsx', 'utf8');
-  assert.ok(nav.includes("HomePersonalSpaceNavEntry locale={activeLocale}"));
-  assert.match(space, /className="site-cabinet-entry"/);
-  assert.match(space, /data-nav-item="cabinet"/);
-  assert.match(space, /aria-haspopup="dialog"/);
-  for (const localeCopy of ['My Space', 'Моё пространство', 'Mi espacio']) assert.ok(space.includes(localeCopy));
-});
+  ])
+
+  // The owner removed only the legacy marketing header from Home.
+  // Home starts with the lightweight Ali entry; the real signed-in Profile
+  // retains its full private account navigation.
+  assert.match(home, /<HomeDialogueEntry locale=\{locale\} \/>/)
+  assert.doesNotMatch(home, /<SiteNavigation locale=\{locale\}/)
+  assert.doesNotMatch(home, /className="house-header house-header--services"/)
+  assert.match(spanishHome, /<HomeDialogueEntry locale="es" \/>/)
+  assert.doesNotMatch(spanishHome, /<PublicSiteHeader locale="es" \/>/)
+  assert.match(hub, /<SiteNavigation locale=\{selected\} compact \/>/)
+  assert.match(nav, /<SiteSearch locale=\{activeLocale\} pathname=\{pathname\} \/>/)
+  assert.match(nav, /<details className="site-main-menu"/)
+  assert.match(workspace, /target\.closest\('\[data-profile-chrome-navigation\]'\)/)
+  assert.match(header, /<SiteNavigation locale=\{locale\}/)
+  assert.match(nav, /\['energy', 'love', 'business'\]\.includes\(item\.id\)/)
+  assert.match(nav, /site-nav-free-entry/)
+  assert.match(nav, /site-nav-about-entry/)
+  const space = await readFile('components/home-personal-space.tsx', 'utf8')
+  assert.match(nav, /HomePersonalSpaceNavEntry locale=\{activeLocale\}/)
+  assert.match(space, /className="site-cabinet-entry"/)
+  assert.match(space, /data-nav-item="cabinet"/)
+  assert.match(space, /aria-haspopup="dialog"/)
+  for (const localeCopy of ['My Space', 'Моё пространство', 'Mi espacio']) assert.ok(space.includes(localeCopy))
+  assert.match(styles, /\.house-header--services \.site-navigation > \.site-cabinet-entry/)
+  assert.match(styles, /\.house-header--services \.site-navigation > a \{ display: none; \}/)
+  assert.match(styles, /\.house-header--services \.site-cabinet-entry__compact/)
+  assert.match(styles, /@media \(max-width: 374px\)/)
+})
+
+function assertAdminHeaderInitialLocale(source) {
+  const defaultLocale = source.match(/export function PrescriptionAdminHeader\(\{[^}]*initialLocale = ('[^']+')/)
+  const initializer = source.match(/const \[locale, setLocale\] = useState\(([^\n]+)\)/)
+  assert.ok(defaultLocale, 'Header must retain its explicit initial-locale default')
+  assert.ok(initializer, 'Header locale must have a single inspected initializer')
+  const initial = new Function('provided', `const { initialLocale = ${defaultLocale[1]} } = provided; return (${initializer[1]});`)
+  assert.equal(initial({}), 'en', 'No supplied preference defaults to English')
+  assert.equal(initial({ initialLocale: 'ru' }), 'ru', 'Explicit Russian is retained')
+  for (const initialLocale of ['en', 'es', '', null]) assert.equal(initial({ initialLocale }), 'en')
+}
+
+test('practitioner locale initializer rejects wrong default and ignored explicit preference', async () => {
+  const source = await readFile('components/prescription-admin-header.jsx', 'utf8')
+  for (const changed of [
+    source.replace("initialLocale = 'en'", "initialLocale = 'ru'"),
+    source.replace("useState(initialLocale === 'ru' ? 'ru' : 'en')", "useState('en')"),
+    source.replace("useState(initialLocale === 'ru' ? 'ru' : 'en')", "useState('ru')"),
+  ]) {
+    assert.notEqual(changed, source)
+    assert.throws(() => assertAdminHeaderInitialLocale(changed))
+  }
+})

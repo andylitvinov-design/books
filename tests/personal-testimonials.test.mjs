@@ -109,10 +109,8 @@ test("videos use existing lazy click-to-play player and mobile layout; links are
 
 test("video browser verification keeps the retired home intro hidden while preserving testimonials", () => {
   const verifier = read("scripts", "verify-site-video-browser.mjs");
-  const entry = read("scripts", "helpers", "verify-my-coach-entry.mjs");
-  assert.ok(verifier.includes("await verifyMyCoachEntry(page, expect,"));
-  assert.match(entry, /\[data-video-slot="home-intro"\][^\n]*\.toHaveCount\(0\)/);
-  assert.ok(verifier.includes("await verifyAboutTestimonials(origin)"));
+  assert.match(verifier, /\[data-video-slot="home-intro"\]/);
+  assert.doesNotMatch(verifier, /page\.locator\('\[data-video-slot="home-intro"\] \.site-video-play'\)\.click\(\)/);
   assert.match(read("components", "personal-testimonials.tsx"), /data-testimonial-video-id/);
 });
 

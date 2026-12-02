@@ -4,29 +4,38 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../scripts/verify-page-video-release.mjs', import.meta.url), 'utf8');
 const helper = source.slice(source.indexOf('async function chooseRussianHome('), source.indexOf('async function exercise('));
-async function run({ count=1, initial='en', destination='/ru/my-coach', blocked=false }={}) {
-  const origin='https://example.test';
-  let url=origin+'/en/my-coach';
-  const language={async selectOption(locale){assert.equal(locale,'ru'); if(!blocked)url=origin+destination}};
-  const page={locator(selector){assert.equal(selector,'[data-my-coach-catalog] header select');return language}};
-  const expect=actual=>({
-    async toHaveCount(expected){assert.equal(actual,language);assert.equal(count,expected)},
-    async toHaveValue(expected){assert.equal(actual,language);assert.equal(initial,expected)},
-    async toHaveURL(expected){assert.equal(actual,page);assert.equal(url,expected)},
+assert.ok(helper.includes('toHaveCount(1)'));
+async function run({ menus = 1, links = 1, href = '/ru', destination = '/ru', blocked = false } = {}) {
+  const origin = 'https://example.test';
+  let url = origin + '/', opened = false, clicked = false;
+  const link = { kind: 'link', count: links, async click() { assert.ok(opened); clicked = true; if (!blocked) url = origin + destination; } };
+  const menu = { kind: 'menu', count: menus, locator(selector) {
+    if (selector === '.site-language-menu-trigger') return { async click() { opened = true; } };
+    assert.equal(selector, 'a[lang="ru"]'); return link;
+  } };
+  const page = { locator(selector) { assert.equal(selector, '.site-language-menu'); return menu; } };
+  const expect = actual => ({
+    async toHaveCount(expected) { assert.equal(actual.count, expected); },
+    async toHaveAttribute(name, expected) { assert.equal(actual, link); assert.equal(name, 'href'); assert.equal(href, expected); },
+    async toHaveURL(expected) { assert.equal(actual, page); assert.equal(url, expected); },
   });
-  await new Function('expect','origin',helper+'; return chooseRussianHome;')(expect,origin)(page);
+  await new Function('expect', 'origin', `${helper}; return chooseRussianHome;`)(expect, origin)(page);
+  assert.equal(clicked, true);
 }
-test('video verifier switches the unique English catalog selector to the canonical Russian My Coach URL',async()=>run());
-for (const [name,values] of Object.entries({
-  'missing selector':{count:0}, 'duplicate selector':{count:2}, 'unexpected source locale':{initial:'es'},
-  'old home URL':{destination:'/ru'}, 'wrong locale':{destination:'/es/my-coach'}, 'blocked switch':{blocked:true},
-})) test('video locale verifier rejects '+name,async()=>assert.rejects(run(values)));
-
-test('all six current published page videos retain cold hydration, runtime, geometry and complete playback checks',()=>{
-  assert.match(source,/await expect\(play\)\.toBeDisabled\(\)/);
-  assert.match(source,/await expect\(play\)\.toBeEnabled\(/);
-  assert.match(source,/assert\.deepEqual\(pageErrors, \[\], 'Unexpected page JavaScript errors'\)/);
-  assert.match(source,/Responsive 16:9/);
-  assert.match(source,/results\.filter\(item => item\.compact\)\.length, 24/);
-  assert.match(source,/results\.filter\(item => item\.fullPlayback\)\.length, 12/);
+test('actual video verifier switches through a unique canonical Russian home anchor', async () => { await run(); });
+for (const [name, input] of Object.entries({
+  'missing menu': { menus: 0 }, 'duplicate menu': { menus: 2 },
+  'missing link': { links: 0 }, 'duplicate link': { links: 2 },
+  'legacy query href': { href: '/?lang=ru' }, 'wrong language href': { href: '/es' },
+  'wrong destination': { destination: '/es' }, 'legacy query destination': { destination: '/?lang=ru' },
+  'blocked click': { blocked: true },
+})) test(`actual video locale helper rejects ${name}`, async () => { await assert.rejects(run(input)); });
+test('video identity, reset, hydration, geometry and runtime-error assertions remain intact', () => {
+  assert.match(source, /await expect\(russian\.locator\('iframe'\)\)\.toHaveCount\(0\)/);
+  assert.match(source, /await russian\.locator\('\.site-video-play'\)\.click\(\)/);
+  assert.match(source, /cases\[5\]\[3\]/);
+  assert.match(source, /assert\.deepEqual\(pageErrors, \[\], 'Unexpected page JavaScript errors'\)/);
+  assert.match(source, /await expect\(play\)\.toBeDisabled\(\)/);
+  assert.match(source, /Responsive 16:9/);
+  assert.match(source, /results\.filter\(item => item\.compact\)\.length, 32/);
 });

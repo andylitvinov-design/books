@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {expect} from '@playwright/test'
 import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario-releases.mjs'
 import {clarityReleaseScenario} from '../../lib/coaching/clarity-scenario-releases-content.mjs'
+import {ACQUAINTANCE_TEXT_POLICY_VERSION} from '../../lib/coaching/coach-acquaintance.mjs'
 
 // This fixture uses the same migrations and owner policy as the deployed route.
 // Keep it local to the browser suite so the DB suite can exercise missing-schema behavior.
@@ -52,19 +53,31 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.deepEqual((await catalog.json()).runs,[])
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
   const slot=gate.locator('[data-coach-greeting-cta-slot]')
-  const session=slot.getByRole('button',{name:/^Start session/i})
-  const meet=slot.getByRole('button',{name:'Get to know me',exact:true})
+  const session=slot.locator('[data-coach-greeting-live-start]')
+  const meet=slot.locator('[data-coach-greeting-acquaintance]')
+  const relax=slot.locator('[data-coach-greeting-relax]')
   await expect(gate.locator('[data-coach-greeting-course]')).toHaveAttribute('data-coach-greeting-course','clarity')
   await expect(session).toHaveCount(0)
   await expect(meet).toHaveCount(0)
+  await expect(relax).toHaveCount(0)
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(meet).toBeEnabled()
+  await expect(relax).toBeEnabled()
   await expect(session).toBeEnabled()
+  await expect(meet).toHaveAccessibleName(/Let[’']s chat.*3 min/)
+  await expect(relax).toHaveAccessibleName(/Relax.*3 min/)
+  await expect(session).toHaveAccessibleName(/Start coaching session.*20 min/)
+  await expect(meet).toHaveAttribute('data-coach-greeting-action-seconds','180')
+  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','180')
+  await expect(session).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
+  await coachPage.evaluate(()=>{window.__hhClarityGreetingDocument='owner-main-entry'})
   await session.click()
   const rail=coachPage.locator('[data-coach-progress-accordion]')
   const release=resolveClarityDialogueRelease('clarity_day_1')
   const scenario=clarityReleaseScenario('clarity_day_1',release.id,'en')
   await expect(rail).toBeVisible({timeout:15000})
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityGreetingDocument),'owner-main-entry',
+    'One prepared main tap must reach the session in the same document, without a second greeting or a restored gesture')
   await expect(rail).toHaveAttribute('data-coach-contract-kind','course-ready')
   await expect(rail).toHaveAttribute('data-coach-course-session-id','clarity_day_1')
   await expect(rail).toHaveAttribute('data-coach-dialogue-release',release.id)
@@ -76,15 +89,24 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(rail.locator('[data-coach-minute-ruler]')).toHaveAttribute('aria-valuenow','0')
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
-  // The separate entry must reach the canonical owner-bound recovery check.
-  // Give this isolated branch a first-visit receipt without opening a provider.
-  const preparations=[]
+  // Ineligible live voice must stay unavailable. An explicit text choice then
+  // reaches the same owner-bound S00; no private voice fixture may relabel it Free.
+  const preparations=[],trainingChecks=[]
+  await coachPage.route('**/api/app/my-coach/acquaintance/free-pilot',route=>{
+   const request=route.request()
+   if(request.method()!=='GET')return route.fallback()
+   assert.equal(request.headers()['x-hh-account-id'],ownerId)
+   trainingChecks.push(request.method())
+   return route.fulfill({json:{available:false,reason:'eligible_training_entry_required'}})
+  })
   await coachPage.route('**/api/app/my-coach/session',route=>{
    const request=route.request(),body=request.postDataJSON()
-   if(request.method()!=='POST'||body.entryKind!=='acquaintance'||body.action!=='prepare')return route.fallback()
+   if(request.method()!=='POST'||body.entryKind!=='acquaintance'||body.action!=='prepare-text')return route.fallback()
    assert.equal(request.headers()['x-hh-account-id'],ownerId)
    assert.equal(body.personaId,'merlin')
    assert.equal(body.locale,'en')
+   assert.equal(body.policyVersion,ACQUAINTANCE_TEXT_POLICY_VERSION)
+   assert.equal(body.reuseProfile,true)
    preparations.push(body.action)
    return route.fulfill({json:{recovery:{proof:'isolated-first-visit',modes:['start'],facts:[]}}})
   })
@@ -92,13 +114,22 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(meet).toBeEnabled()
   await meet.click()
-  const confirm=coachPage.locator('[data-coach-fresh-s00]').getByRole('button',{name:'Start introduction',exact:true})
-  await expect(confirm).toBeVisible()
-  assert.deepEqual(preparations,['prepare'])
+  const s00=coachPage.locator('[data-coach-fresh-s00]')
+  await expect(s00.getByRole('alert')).toBeVisible()
+  const chooseText=s00.getByRole('button',{name:'Choose text mode',exact:true})
+  await expect(chooseText).toBeVisible()
+  assert.deepEqual(trainingChecks,['GET'])
+  assert.deepEqual(preparations,[],'Voice intent must not initialize a text or private-voice encounter')
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  await chooseText.click()
+  const confirm=s00.getByRole('button',{name:'Start introduction',exact:true})
+  await expect(confirm).toBeEnabled()
+  assert.deepEqual(preparations,['prepare-text'])
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   await confirm.click()
   await expect(coachPage.locator('[data-coach-session-kind="acquaintance"]')).toBeVisible()
   await expect(gate).toHaveCount(0)
+  await expect(coachPage.getByRole('button',{name:'Start in text',exact:true})).toBeVisible()
   assert.equal(new URL(coachPage.url()).searchParams.get('greetingProgram'),'acquaintance')
   assert.equal(new URL(coachPage.url()).searchParams.has('clarityDay'),false)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)

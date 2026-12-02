@@ -1,3 +1,6 @@
+import './coach-draft-clock.test.mjs'
+import './coach-profile-intake.test.mjs'
+import './coach-profile-review.test.mjs'
 import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
 import './clarity-scenario-releases.test.mjs'
 import {COACH_COURSE_FIELD_REVIEW_VERSION} from '../lib/coaching/coach-course-protocol-schema.mjs'
@@ -421,7 +424,7 @@ test('introductory protocol uses seven canonical report blocks without fabricati
 })
 test('saved protocol displays the shared normalized PDF overview',()=>{
  const ui=readFileSync(new URL('../components/app/my-coaching-plan.jsx',import.meta.url),'utf8')
- assert.match(ui,/myCoachProtocolPdfOptions\(protocol,\{locale\}\)\.protocolOverview/)
+ assert.match(ui,/myCoachProtocolPdfOptions\(protocol,\{locale,template:protocol\.template\}\)\.protocolOverview/)
  assert.match(ui,/data-coach-saved-protocol-overview/)
 })
 
@@ -617,7 +620,43 @@ test('chronological checkpoint and reviewed report preserve prior unanswered utt
  const legacy=sample();legacy.turns[0].unanswered=true
  assert.throws(()=>normalizeMyCoachProtocol(legacy),/MY_COACH_PROTOCOL_INVALID/)
  const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- assert.ok(ui.includes("row.role==='user'&&(row.unanswered===true||index===rows.length-1)?{unanswered:true}"))
+ const {clarityCourseBatchPending,clarityCourseBatchReceipt,courseBatchCopy}=await import('../lib/coaching/course-batch-review.mjs')
+ const {authoredProtocolTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
+ const {runInNewContext}=await import('node:vm')
+ const template=authoredProtocolTemplates().find(row=>row.current&&row.template.sessionId==='clarity_day_1').template
+ const ref=current=>({current}),scope={coachId:'mira',visitId:'visit-1'}
+ let offered
+ // Invoke the actual panel checkpoint. The writer captures its candidate snapshot
+ // so historical unanswered flags and the terminal owner receipt can be compared.
+ const context={clarityBatchRef:ref(null),courseGateRef:ref(null),courseGateAttemptRef:ref(null),courseGateBusyRef:ref(false),
+   profileV3BusyRef:ref(false),profileV3FaultRef:ref(null),profileV3Ref:ref(null),protocolOwnerRef:ref('owner'),autoSaveRef:ref(true),
+   protocolSaved:false,clarityCourseDay:()=>1,selectedCourseId:template.sessionId,restoredDraft:false,relayClockRef:ref({accountId:'owner'}),
+   protocolIdRef:ref('archive'),protocolStartedRef:ref('2026-01-01T00:00:00Z'),coachOpeningProtocolSnapshot:()=>({}),
+   coachOpeningProgress:()=>({}),traversalStart:0,conversationLang:'en',openingEvidencePersonaId:'mira',localOpeningScope:{},
+   confirmedNameRef:ref(null),selectedClarityTemplate:template,clarityCourseBatchReceipt,freshPrivateProfile:false,
+   normalizeMyCoachDraft:value=>value,protocolOriginPersonaRef:ref('mira'),restoredMethod:ref('test'),
+   restoredProfileProof:ref(null),persistedScenarioVersion:template.schemaVersion,dialogueRelease:template.releaseId,
+   activeClockRef:ref({sample:()=>0}),window:{performance:{now:()=>0}},speechAmendmentsRef:ref([]),coachTranscriptQualityFields,
+   sessionContract:{template},restoredProfileCheckin:ref(null),profileReviewProgress:null,profileProgress:null,
+   autoSaveQueueRef:ref({offer:value=>{offered=value.protocol.turns}})}
+ const checkpoint=runInNewContext(ui.slice(ui.indexOf('  function queuePrivateDraft('),ui.indexOf('  function retainPendingClient('))+';queuePrivateDraft',context)
+ const fields=['situation','feelings','impact'].map(id=>template.fields.find(f=>f.id===id))
+ const quotes=['I see changes in my schedule','I feel calmer with time','I need time to prepare']
+ const source=[...obj.turns,{...scope,role:'assistant',authorPersonaId:'mira',content:fields[0].question.en},
+   {...scope,role:'user',content:fields.map((f,i)=>f.label.en+': '+quotes[i]).join('; ')}]
+ assert.equal(checkpoint(source),true)
+ assert.equal(offered[0].unanswered,true)
+ assert.equal(offered.at(-1).unanswered,true)
+ const batch=clarityCourseBatchPending(template,source,'en',null)
+ const echo={...scope,role:'assistant',authorPersonaId:'mira',mode:'offline',content:batch.text}
+ const approval={...scope,role:'user',content:courseBatchCopy('en').accept}
+ for(const [ending,expected] of [[approval,undefined],[{...approval,content:'Yes'},true],
+   [{...approval,visitId:'different'},true],[{...approval,unanswered:true},true]]){
+   assert.equal(checkpoint([...source,echo,ending]),true)
+   assert.equal(offered[0].unanswered,true)
+   assert.equal(offered[source.length-1].unanswered,undefined)
+   assert.equal(offered.at(-1).unanswered,expected)
+ }
  assert.ok(ui.includes("row.role==='user'&&row.unanswered===true?{unanswered:true}"))
 })
 
@@ -1174,11 +1213,42 @@ test('expanded session gate pins its exact version through review, coach handoff
   const step=(action,extra={})=>{const input={action,id:value.protocol.id,revision:value.revision,consent:true,requestId:'00000000-0000-4000-8000-'+String(++n).padStart(12,'0'),...extra};const next=coachCourseGateTransition(value,input,'2026-11-28T18:12:00.000Z');value={...value,...next,revision:value.revision+1};const view=coachCourseGateView(value);assert.ok(coachExpandedGateReadbackMatches(course,locale,value.protocol.turns,view));return view}
   let view=step('course-gate-start');assert.equal(view.scenarioVersion,version);assert.equal(view.total,schema.checkpoints.length);assert.equal(view.prompt.fieldId,schema.checkpoints[0].id)
   view=step('course-gate-answer',{promptId:view.prompt.id,content:f.answer});assert.equal(view.prompt.kind,'confirm');view=step('course-gate-answer',{promptId:view.prompt.id,content:f.yes});assert.equal(view.acceptedCount,1);const first=view.review.events[0],pending=view.prompt.fieldId
+  // Existing encrypted drafts have only the question ID from their prior delivery.
+  const originalQuestion=view.prompt.questionId
+  delete value.courseGate.prompt.pendingQuestionId
   view=step('course-gate-continue',{coachId:'max',resumeConfirmed:true});assert.equal(view.activeCoachId,'max');assert.equal(view.prompt.fieldId,pending);assert.deepEqual(view.review.events[0],first);assert.equal(view.scenarioVersion,version)
+  assert.equal(view.prompt.pendingQuestionId,originalQuestion)
+  assert.notEqual(view.prompt.questionId,originalQuestion)
   assert.ok(coachCourseGateArchiveMatches(value,{...value.protocol,courseFieldReview:view.review}));assert.equal(coachCourseGateArchiveMatches(value,{...value.protocol,courseSessionId:'introductory',courseFieldReview:view.review}),false)
   assert.equal(coachExpandedGateReadbackMatches(course,locale,value.protocol.turns,{...view,scenarioVersion:null}),false);assert.equal(coachExpandedGateReadbackMatches(course,locale,value.protocol.turns,{...view,total:view.total+1}),false)
   assert.equal(coachExpandedGateReadbackMatches(course,locale,value.protocol.turns,{...view,prompt:{...view.prompt,fieldId:'forged'}}),false)
  }
+})
+
+test('a published edition drives the first gate, literal echo and receipt readback',async()=>{
+ const {authoredProtocolTemplates}=await import('../lib/coaching/protocol-template-seed.mjs')
+ const template=authoredProtocolTemplates().find(row=>row.current&&row.template.sessionId==='life_direction').template
+ const course=template.sessionId,version=template.schemaVersion,personaId='mira',locale='en'
+ const history=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
+ const seededQuestion=template.fields[0].question.en
+ template.fields[0].question.en='What part of your work would you like to talk about today?'
+ const opening=coachOpeningProgress({turns:history,locale,personaId})
+ let value={courseSessionId:course,revision:1,protocol:{...sample(),personaId,locale,courseSessionId:course,courseScenarioVersion:version,
+  turnLayout:'chronological',opening:coachOpeningProtocolSnapshot(opening),turns:history.map(content=>({role:'user',content}))}}
+ const step=(action,extra={})=>{
+  const next=coachCourseGateTransition(value,{action,id:value.protocol.id,revision:value.revision,consent:true,
+    requestId:'00000000-0000-4000-8000-'+String(value.revision).padStart(12,'0'),...extra},'2026-11-28T18:12:00.000Z',template)
+  value={...value,...next,revision:value.revision+1}
+  return coachCourseGateView(value,template)
+ }
+ let view=step('course-gate-start')
+ assert.equal(view.prompt.text,template.fields[0].question.en)
+ view=step('course-gate-answer',{promptId:view.prompt.id,content:'work'})
+ view=step('course-gate-answer',{promptId:view.prompt.id,content:'yes'})
+ assert.equal(view.review.events[0].quote,'work')
+ assert.ok(coachExpandedGateReadbackMatches(course,locale,value.protocol.turns,view,template))
+ template.fields[0].question.en=seededQuestion
+ assert.equal(coachExpandedGateReadbackMatches(course,locale,value.protocol.turns,view,template),false)
 })
 
 import {THEMATIC_TRANSCRIPT_REVIEW_VERSION} from '../lib/coaching/session-blueprint.mjs'

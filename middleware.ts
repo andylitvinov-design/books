@@ -1,3 +1,4 @@
+import { snapshotCandidate, SNAPSHOT_PREFIX, SNAPSHOT_REWRITE } from './lib/public-html-snapshot-policy.mjs'
 import { coachVideoPilotPath, configuredCoachVideoOrigin } from './lib/coaching/coach-video-sources.mjs'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
@@ -5,7 +6,6 @@ import { canonicalRedirectTarget, privateMigrationBridge } from './lib/canonical
 import { refreshAdminAuth } from './lib/app/admin-auth-refresh'
 import { personalVideoStorageCsp } from './lib/app/personal-video-storage-csp.mjs'
 import { instantHomeLocale } from './lib/instant-home-policy.mjs'
-import { publicHomeDocumentLocale, publicHomeEncoding } from './lib/public-home-document-request.mjs'
 
 // Separate static-only CSP. Never weaken Next's nonce policy on private/API/RSC.
 const INSTANT_PUBLIC_HOME_CSP = [
@@ -31,22 +31,22 @@ function privatePath(pathname: string) {
 export async function middleware(request: NextRequest) {
   const redirectTarget = canonicalRedirectTarget(request.url, request.method)
   if (redirectTarget) return NextResponse.redirect(redirectTarget, 308)
-  // Public site root now opens the existing My Coach page. Locale roots are
-  // permanent aliases; course/query variants are preserved and therefore
-  // bypass the shared HTML cache at the destination.
-  const rootLocale = request.nextUrl.pathname === "/ru" ? "ru"
-    : request.nextUrl.pathname === "/es" ? "es"
-    : request.nextUrl.pathname === "/en" ? "en"
-    : request.nextUrl.pathname === "/" ? "en" : null
-  if (rootLocale && ["GET", "HEAD"].includes(request.method)) {
-    const requested = request.nextUrl.searchParams.get("lang")
-    const locale = ["/", "/en"].includes(request.nextUrl.pathname) &&
-      (requested === "ru" || requested === "es") ? requested : rootLocale
-    // Keep routing inside Next. An absolute rewrite can send TLS back to a
-    // plaintext origin when a CDN terminates HTTPS in front of the server.
-    const headers = new Headers(request.headers)
-    headers.set('x-hh-home-entry-locale', locale)
-    return NextResponse.next({ request: { headers } })
+  // Build-generated public HTML only. All query, RSC, authenticated and
+  // private paths keep their existing per-request nonce and server rendering.
+  if (request.nextUrl.pathname.startsWith(SNAPSHOT_PREFIX)) {
+    if (process.env.HH_PUBLIC_HTML_STATIC_PILOT === 'true' && request.headers.get(SNAPSHOT_REWRITE) === '1') return NextResponse.next()
+    return new NextResponse(null,{status:404,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'}})
+  }
+  const publicSnapshot = snapshotCandidate({
+    pathname:request.nextUrl.pathname,method:request.method,headers:request.headers,
+    search:request.nextUrl.search,enabled:process.env.HH_PUBLIC_HTML_STATIC_PILOT === 'true',
+  })
+  if (publicSnapshot) {
+    const snapshotHeaders = new Headers(request.headers)
+    snapshotHeaders.set(SNAPSHOT_REWRITE,'1')
+    return NextResponse.rewrite(new URL(SNAPSHOT_PREFIX+publicSnapshot.locale+'/'+publicSnapshot.page,request.url),{
+      request:{headers:snapshotHeaders},
+    })
   }
   // Rewrites can traverse middleware again at their internal static document.
   // Exempt these two public files only; every private route keeps strict CSP.
@@ -91,23 +91,6 @@ export async function middleware(request: NextRequest) {
     response.headers.set('Referrer-Policy','strict-origin-when-cross-origin')
     return response
   }
-  // Relative beforeFiles rewrites reach this route after middleware. An
-  // external request cannot select a representation or bypass its canonical URL.
-  if (/^\/hh-(?:public-document|home-entry)(?:\/|$)/.test(request.nextUrl.pathname)) {
-    return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })
-  }
-  if (process.env.HH_HAVE_PUBLIC_HOME_DOCUMENTS === '1' && publicHomeDocumentLocale({
-    pathname: request.nextUrl.pathname, method: request.method,
-    search: request.nextUrl.search, headers: request.headers,
-  })) {
-    const encoding = publicHomeEncoding(request.headers.get('accept-encoding'))
-    if (!encoding) return new NextResponse(null, { status: 406, headers: {
-      'Cache-Control': 'private, no-store', Vary: 'Accept-Encoding',
-    } })
-    const candidateHeaders = new Headers(request.headers)
-    candidateHeaders.set('x-hh-public-home-encoding', encoding)
-    return NextResponse.next({ request: { headers: candidateHeaders } })
-  }
   // Plain My Practice entry is the new, public practitioner dashboard. Do this
   // before streaming the old Account layout: an in-page redirect can return
   // HTTP 200 + delayed meta refresh and reveal the old personal login on iOS.
@@ -142,8 +125,6 @@ export async function middleware(request: NextRequest) {
   } })
   const authCookieChanges = await refreshAdminAuth(request)
   const requestHeaders = new Headers(request.headers)
-  requestHeaders.delete('x-hh-public-home-encoding')
-  requestHeaders.delete('x-hh-home-entry-locale')
   // Derive the public document language only from the URL. Private locale gates
   // and all security headers below remain unchanged.
   const pathname = request.nextUrl.pathname
@@ -406,11 +387,6 @@ export async function middleware(request: NextRequest) {
     : NextResponse.next({ request: { headers: requestHeaders } })
   for (const { name, value, options } of authCookieChanges) response.cookies.set(name, value, options)
   response.headers.set('Content-Security-Policy', csp)
-  // Canonical Home requests rejected by the guest-document gate must never
-  // share nonce-bound HTML or Flight data. Keep ordinary Home SEO unchanged.
-  if (['/', '/ru', '/es'].includes(pathname)) {
-    response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate')
-  }
   if (privatePath(request.nextUrl.pathname) || authCookieChanges.length) {
     response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate')
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')

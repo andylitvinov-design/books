@@ -11,11 +11,11 @@ if(!["localhost","127.0.0.1"].includes(url.hostname)||
 const folder="artifacts/unified-six-dock";
 mkdirSync(folder,{recursive:true});
 const results=[];
-const ids=["mytube","reiki","coach","ai","services","practice","profile"];
+const ids=["mytube","business","services","ai","coach","practice","profile"];
 const labels={
-  en:["MyTube","My Reiki","My Coach","AI/Chat","Support","Shamanic","Profile"],
-  ru:["MyTube","My Reiki","Мой коуч","ИИ/Чат","Поддержка","Шаманик","Профиль"],
-  es:["MyTube","My Reiki","Mi coach","IA/Chat","Apoyo","Shamanic","Perfil"],
+  en:["MyTube","Business","Support","AI/Chat","My Coach","Academy","Profile"],
+  ru:["MyTube","Бизнес","Поддержка","ИИ/Чат","Мой коуч","Академия","Профиль"],
+  es:["MyTube","Negocios","Apoyo","IA/Chat","Mi coach","Academia","Perfil"],
 };
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
@@ -294,7 +294,8 @@ async function inspect(browserType,locale,width){
     const prefix="/"+locale;
     const routeCases=[
       ["practice",prefix+"/shamanica","practice"],
-      ["reiki",prefix+"/academy/principles-of-energywork","reiki"],
+      ["business",prefix+"/business","business"],
+      ["reiki-legacy",prefix+"/academy/principles-of-energywork","practice"],
       ["video-profile",prefix+"/holistic-support/mandala","profile"],
       ["ai",prefix+"/app/messages?section=ai","ai"],
       ["coach",prefix+"/my-coach","coach"],
@@ -581,14 +582,14 @@ async function inspect(browserType,locale,width){
     // The root dock is server-rendered; wait until React owns the click
     // before testing same-document navigation (no pre-hydration hard link).
     await page.waitForFunction(()=>{
-      const link=document.querySelector('[data-unified-dock-item="reiki"]');
+      const link=document.querySelector('[data-unified-dock-item="business"]');
       return link && Object.keys(link).some(key=>key.startsWith("__reactProps$"));
     },null,{timeout:15000});
     const initialDocument=await page.evaluate(()=>performance.timeOrigin);
     let popups=0;
     page.on("popup",()=>{popups++});
     for(const [tab,path] of [
-      ["reiki","/ru/academy/principles-of-energywork"],
+      ["business","/ru/business"],
       ["mytube","/ru/mytube"],
       ["coach","/ru/my-coach"],
       ["services","/ru/services"],
@@ -600,7 +601,7 @@ async function inspect(browserType,locale,width){
         tab+" standalone public navigation must stay in the same document");
     }
     assert.equal(popups,0,"standalone public tabs must not open another page");
-    results.push({journey:"Simulated iOS standalone Practice → My Reiki → MyTube → My Coach → Services → Practice",sameDocument:true});
+    results.push({journey:"Simulated iOS standalone Practice → Business → MyTube → My Coach → Services → Practice",sameDocument:true});
   }
  }finally{
   // WebKit may dispose a context as part of a crash/teardown race after the
@@ -626,9 +627,44 @@ try{
  await page.goto(origin+"/ru/mytube",{waitUntil:"domcontentloaded",timeout:75000});
  const dock=page.locator("[data-hh-unified-dock]");
  await dock.waitFor({state:"visible"});
- await dock.locator('[data-unified-dock-item="reiki"]').click();
- await page.waitForURL(/\/ru\/academy\/principles-of-energywork\/?$/,{timeout:45000});
- await expect(page.locator('[data-unified-dock-item="reiki"]')).toHaveAttribute("aria-current","page");
+ await dock.locator('[data-unified-dock-item="business"]').click();
+ await page.waitForURL(/\/ru\/business\/?$/,{timeout:45000});
+ await expect(page.locator('[data-unified-dock-item="business"]')).toHaveAttribute("aria-current","page");
+ await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
+ await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
+ await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
+ await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Advanced","Pro"]);
+ await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
+ await page.locator('[data-business-format-tab="advanced"]').click();
+ await expect(page.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
+ await expect(page.locator('[data-business-advanced-support] [data-extra-help-detail="homeopathy"]')).toBeVisible();
+ await page.locator('[data-business-tab="extra-support"]').click();
+ await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","pro");
+ await expect(page.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current","page");
+ await expect(page.locator("[data-business-extra-support] [data-extra-help-detail]")).toHaveCount(4);
+ const extraCatalogue=page.locator("[data-business-extra-support] [data-business-extra-catalogue]");
+ await expect(extraCatalogue.locator(":scope > summary")).toBeVisible();
+ await expect(extraCatalogue.locator("[data-business-cabinet-shelves]")).toBeHidden();
+ await extraCatalogue.locator(":scope > summary").click();
+ await expect(extraCatalogue.locator("[data-business-cabinet-shelves]")).toBeVisible({timeout:30000});
+ await page.locator('[data-business-tab="consulting"]').click();
+ await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
+ await expect(page.locator("[data-profile-business]")).toBeVisible();
+ await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
+ assert.deepEqual(await page.locator("[data-goal-profile-tab]").evaluateAll(nodes=>nodes.map(node=>node.dataset.goalProfileTab)),["clarity","goals","business"]);
+ await expect(page.locator("[data-goal-profile-tab] strong")).toHaveText(["Экспресс","Моя цель","Помощь"]);
+ await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
+ await page.locator('[data-goal-profile-tab="business"]').click();
+ await expect(page.locator('[data-goal-profile-tab="business"]')).toHaveAttribute("aria-pressed","true");
+ const personalExtra=page.locator('[data-extra-help][data-extra-help-variant="personal"]');
+ await expect(personalExtra).toBeVisible();
+ for(const selector of ["[data-extra-help-tab]","[data-extra-help-card]","[data-extra-help-detail]"]){
+   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","homeopathy","constellations"]);
+ }
+ await expect(page.locator("[data-profile-business]")).toHaveCount(0);
+ await personalExtra.locator('[data-extra-help-tab="energy"]').click();
+ await expect(personalExtra.locator('[data-extra-help-detail="energy"]')).toBeInViewport();
+ await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
  await page.locator('[data-unified-dock-item="profile"]').click();
  await page.waitForURL(/\/ru\/my-page\/?$/,{timeout:45000});
@@ -639,7 +675,7 @@ try{
  await page.waitForURL(/\/ru\/holistic-support\/mandala\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="profile"]')).toHaveAttribute("aria-current","page");
  assert.equal(await page.locator('dialog[data-profile-auth-dialog]:visible').count(),0);
- results.push({journey:"MyTube → My Reiki landing → Profile → original MyVideo Studio",passed:true});
+ results.push({journey:"MyTube → Business Basic/Advanced/Pro → Support three tabs → legacy Reiki → Profile → MyVideo",passed:true});
  await page.locator("[data-hh-unified-dock]").waitFor({state:"visible"});
  const videoHeader=page.locator("[data-video-hypno-scroll-start]");
  await videoHeader.waitFor({state:"visible",timeout:45000});
@@ -928,52 +964,35 @@ try{
  // transcript and verify the composer/region language changes without navigation.
  await page.goto(origin+"/en/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
  await chat.locator('[data-hh-ai-landing]').waitFor({state:"visible",timeout:30000});
+ // Explicit guest entry is part of the existing recovery contract, not an implicit start.
+ const confirmGuestWaveStart=async()=>{
+   const recovery=chat.locator('[data-hh-wave-recovery]');
+   await expect(recovery).toBeVisible();
+   const start=recovery.getByRole('button',{name:'Начать без истории',exact:true});
+   await expect(start).toHaveCount(1);
+   await expect(start).toBeEnabled();
+   await start.click();
+   await expect(recovery).toHaveCount(0);
+ };
  const bilingualInput=chat.locator("textarea");
  const bilingualLog=chat.locator('[role="log"]');
- // The visible landing can still be SSR-only. This existing compact-composer
- // effect runs after React owns the controlled input and its submit handler.
- await page.waitForFunction(()=>{
-   const input=document.querySelector('[data-hh-agent-preview] textarea');
-   return !!input&&Number.parseFloat(input.style.height)>0;
- },null,{timeout:30000});
- const submitBilingualTurn=async(text,language,ariaLabel,expectedTurns)=>{
-   await bilingualInput.fill(text);
-   await page.waitForFunction(expected=>{
-     const input=document.querySelector('[data-hh-agent-preview] textarea');
-     return input?.value===expected&&
-       input.closest("form")?.getAttribute("data-hh-chat-has-draft")==="true";
-   },text,{timeout:10000});
-   await chat.locator('button[type="submit"]').click();
-   await page.waitForFunction(expected=>
-     document.querySelector('[data-hh-agent-preview]')?.getAttribute("lang")===expected,
-   language,{timeout:15000});
-   // A goal entry keeps the first draft until the real guest S00 choice.
-   // Accept that choice only when its actual panel is shown; never resubmit.
-   await page.waitForFunction(expected=>{
-     const root=document.querySelector('[data-hh-agent-preview]');
-     const recovery=root?.querySelector('[data-hh-wave-recovery]');
-     return !!recovery?.getClientRects().length||
-       [...(root?.querySelectorAll('[data-hh-chat-turn="user"]')||[])]
-         .some(node=>node.textContent?.includes(expected));
-   },text,{timeout:15000});
-   const recovery=chat.locator('[data-hh-wave-recovery]');
-   if(await recovery.isVisible()){
-     await recovery.getByRole("button",{
-       name:language==="ru"?"Начать без истории":"Start without history",exact:true
-     }).click();
-   }
-   await expect(recovery).toBeHidden();
-   await expect(bilingualInput).toHaveAttribute("aria-label",ariaLabel);
-   await expect(bilingualLog.locator('[data-hh-chat-turn="user"]')).toHaveCount(expectedTurns);
-   await expect(bilingualLog.locator('[data-hh-chat-turn="user"]').last()).toContainText(text);
- };
- await submitBilingualTurn("Хочу денег","ru","Что сейчас для вас важно?",1);
+ await bilingualInput.fill("Хочу денег");
+ await chat.locator('button[type="submit"]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview]')?.getAttribute("lang")==="ru",null,{timeout:15000});
+ await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview] textarea')?.getAttribute("aria-label")==="Что сейчас для вас важно?",null,{timeout:10000});
+ await expect(bilingualLog.locator('[data-hh-chat-turn="user"]')).toHaveCount(0);
+ await confirmGuestWaveStart();
+ await page.waitForFunction(()=>[...document.querySelectorAll('[data-hh-agent-preview] [data-hh-chat-turn="user"]')]
+   .some(node=>node.textContent?.includes("Хочу денег")),null,{timeout:10000});
  // The exact owner screenshot phrase must open the real menu, not just appear in the transcript.
  const moneyWishMenu=chat.locator('[data-hh-wave-goal-menu]');
  await expect(moneyWishMenu).toBeVisible();
  await expect(moneyWishMenu.locator('[data-hh-wave-goal-step]')).toHaveCount(7);
  await expect(moneyWishMenu.locator('[data-hh-wave-goal-closing]')).toHaveText("Можем начать с 1 пункта.");
- await submitBilingualTurn("I want to discuss my income","en","What's on your mind?",2);
+ await bilingualInput.fill("I want to discuss my income");
+ await chat.locator('button[type="submit"]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview]')?.getAttribute("lang")==="en",null,{timeout:15000});
+ await page.waitForFunction(()=>document.querySelector('[data-hh-agent-preview] textarea')?.getAttribute("aria-label")==="What's on your mind?",null,{timeout:10000});
  assert.equal(new URL(page.url()).pathname,"/en/app/messages",
    "switching dialogue language does not navigate away from the original route");
  const retainedTurns=await bilingualLog.locator('[data-hh-chat-turn="user"]').allTextContents();
@@ -1006,36 +1025,11 @@ try{
  };
  // Owner screenshot regression, on this isolated guest WebKit session only.
  const assistantReplies=log.locator('[data-hh-ai-assistant-message], [data-hh-chat-turn="assistant"]');
- const acceptGuestConversationStart=async()=>{
-   const recovery=chat.locator('[data-hh-wave-recovery]');
-   await expect(recovery).toBeVisible({timeout:15000});
-   // These isolated guests have no private history. Exercise the required
-   // visible S00 decision instead of bypassing it or sending the draft twice.
-   const start=recovery.getByRole("button",{name:"Начать без истории",exact:true});
-   await expect(start).toHaveCount(1);
-   await start.click();
-   await expect(recovery).toBeHidden();
- };
- const sendDialogue=async(text)=>{
+ const sendDialogue=async(text,confirmStart=false)=>{
    const before=await assistantReplies.count();
    await chat.locator('[data-hh-ai-chat-composer] textarea').fill(text);
-   await page.waitForFunction(expected=>{
-     const input=document.querySelector('[data-hh-agent-preview] [data-hh-ai-chat-composer] textarea');
-     return input?.value===expected&&input.closest("form")?.getAttribute("data-hh-chat-has-draft")==="true";
-   },text,{timeout:10000});
    await chat.locator('[data-hh-ai-chat-composer] button[type="submit"]').click();
-   await page.waitForFunction(previous=>{
-     const root=document.querySelector('[data-hh-agent-preview]');
-     const recovery=root?.querySelector('[data-hh-wave-recovery]');
-     const replies=root?.querySelector('[role="log"]')?.querySelectorAll(
-       '[data-hh-ai-assistant-message], [data-hh-chat-turn="assistant"]');
-     return !!recovery?.getClientRects().length||(replies?.length||0)>previous;
-   },before,{timeout:15000});
-   if(await chat.locator('[data-hh-wave-recovery]').isVisible()){
-     assert.equal(await assistantReplies.count(),before,
-       "a new goal waits for the explicit S00 decision before an assistant reply");
-     await acceptGuestConversationStart();
-   }
+   if(confirmStart)await confirmGuestWaveStart();
    await expect.poll(()=>assistantReplies.count()).toBeGreaterThan(before);
  };
  for(const path of ["therapy","consultation","goal"]){
@@ -1045,12 +1039,8 @@ try{
    await expect(legacyMenu).toHaveCount(1);
    if(await legacyMenu.evaluate(node=>!node.open)) await legacyMenu.locator(':scope > summary').click();
    await expect(pathChoice).toBeVisible();
-   const beforePath=await assistantReplies.count();
    await pathChoice.click();
-   await expect(chat.locator('[data-hh-wave-recovery]')).toBeVisible();
-   assert.equal(await assistantReplies.count(),beforePath,
-     path+" remains behind the explicit S00 choice");
-   await acceptGuestConversationStart();
+   await confirmGuestWaveStart();
    if(path==="goal")await expect(chat.locator('[data-hh-wave-goal-menu]')).toBeVisible();
    else{
      await expect(assistantReplies.last()).toContainText(path==="therapy"?"выслушать":"разберёмся");
@@ -1063,11 +1053,11 @@ try{
  await expect(entryMenu).toBeVisible();
  assert.deepEqual(await entryMenu.locator('[data-hh-wave-journey]').allTextContents(),journeyLabels);
  await entryMenu.locator('[data-hh-wave-journey="consultation"]').click();
- await acceptGuestConversationStart();
+ await confirmGuestWaveStart();
  await expect(assistantReplies.last()).toContainText("разберёмся");
  for(let step=1;step<=7;step++){
    await resetViaMore();
-   await sendDialogue(step%2===1?"Хочу денег":"Дай денег");
+   await sendDialogue(step%2===1?"Хочу денег":"Дай денег",true);
    const menu=chat.locator('[data-hh-wave-goal-menu]');
    await expect(menu).toBeVisible();
    await expect(menu.locator('[data-hh-wave-goal-step]')).toHaveCount(7);
@@ -1080,7 +1070,7 @@ try{
    await expect(choice).toBeDisabled();
  }
  await resetViaMore();
- await sendDialogue("Хочу денег");
+ await sendDialogue("Хочу денег",true);
  await sendDialogue("Да");
  await expect(assistantReplies.last()).toContainText("Понять, что происходит, и выбрать цель");
  await sendDialogue("Доход");
@@ -1298,7 +1288,21 @@ try{
  assert.equal(personalPhotos.filter(src=>src.includes('shamanic-genie-cards-personal.webp')).length,2,
    "Energy and Academy retain their existing photos");
  results.push({journey:"Shamanic personal artifact hero, help and six photo entrances",folds:personalFolds,passed:true});
- await shamanicaHome.locator('nav[aria-label="Audience"] a[href="/ru/shamanica/business"]').click();
+ const mainNav=shamanicaHome.locator('[data-shamanic-main-navigation]');
+ await expect(mainNav).toBeVisible();
+ assert.deepEqual(await mainNav.locator('[data-shamanic-main-tab]').evaluateAll(nodes=>nodes.map(node=>node.dataset.shamanicMainTab)),
+   ['main','free','master','pro','ai-advice','readings','rituals','artifacts']);
+ await expect(mainNav.locator('[data-shamanic-main-tab="main"]')).toHaveAttribute('aria-current','page');
+ const reikiBase='/ru/academy/principles-of-energywork';
+ for(const [id,suffix] of [['free',''],['master','?program=master'],['pro','?program=pro'],['ai-advice','?section=ai-advice'],['readings','?section=readings'],['rituals','?section=rituals'],['artifacts','?section=artifacts']]){
+   await expect(mainNav.locator('[data-shamanic-main-tab="'+id+'"]')).toHaveAttribute('href',id === "ai-advice" ? "/ru/shamanica/guidance" : reikiBase+suffix);
+ }
+ await mainNav.locator('[data-shamanic-main-tab="readings"]').click();
+ await page.waitForURL(url=>url.pathname===reikiBase&&url.searchParams.get('section')==='readings',{timeout:45000});
+ await expect(page.locator('[data-reiki-service-panel="readings"]')).toBeVisible();
+ await page.goto(origin+'/ru/shamanica',{waitUntil:'domcontentloaded',timeout:75000});
+ await expect(shamanicaHome.locator('[data-shamanic-main-tab="main"]')).toBeVisible();
+ await shamanicaHome.locator('[data-shamanic-business-link]').click();
  await page.waitForURL(/\/ru\/shamanica\/business\/?$/,{timeout:45000});
  const businessCabinet=page.locator("[data-shamanica-business] [data-business-cabinet-shelves]");
  await businessCabinet.waitFor({state:"visible",timeout:30000});
@@ -1418,11 +1422,18 @@ try{
  await expect(guidanceEntrance).toHaveAttribute("href","/ru/shamanica/guidance");
  await guidanceEntrance.click();
  await expect(page).toHaveURL(origin+"/ru/shamanica/guidance");
- await expect(page.locator("textarea[data-shamanic-question]")).toBeVisible();
- for(const path of ["/ru/holistic-support#dao-guidance","/ru/services/spiritual-reading#spiritual-tao","/ru/services/spiritual-reading#spiritual-tarot"]){
-   await expect(page.locator('main a[href="'+path+'"]').first()).toBeVisible();
- }
- await page.locator('[data-shamanic-detail="guidance"] a[href="/ru/shamanica"]').click();
+ const tao=page.locator('[data-taoist-advice]');
+ await expect(tao.locator("textarea")).toBeVisible();
+ await expect(page.locator('[data-shamanic-main-tab="ai-advice"]')).toHaveAttribute("aria-current","page");
+ await tao.locator("textarea").fill("Как выбрать направление в работе?");
+ await tao.locator('form button[type="submit"]').click();
+ await expect(tao.locator('[data-ideas-aphorism-id]')).toHaveCount(3);
+ await expect(tao.locator('[data-ideas-dao]')).toBeVisible();
+ await tao.locator('[data-ideas-dao] button').click();
+ await expect(tao.locator('[data-ideas-dao-expanded]')).toBeVisible();
+ await expect(tao.locator('[data-ideas-dao-meaning] article')).toHaveCount(3);
+ await expect(tao.locator('[data-ideas-dao-reading] h3')).toBeVisible();
+ await page.locator('[data-shamanic-main-tab="main"]').click();
  await expect(page).toHaveURL(origin+"/ru/shamanica");
  await expect(guidanceEntrance).toBeVisible();
  await shamanicaHome.locator('[data-shamanica-service="energy"]').click();

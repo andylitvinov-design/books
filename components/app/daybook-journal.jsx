@@ -23,6 +23,7 @@ import clarityStyles from './clarity-program.module.css'
 import {programOnboardingPath} from '@/lib/app/program-daybook-entry.mjs'
 import { clarityOnboardingPath } from '@/lib/app/clarity-program.mjs'
 import {stageReadable,parseStageEntry} from '@/lib/app/daybook-stages.mjs'
+import {goalV2Week} from '@/lib/coaching/my-goal-v2.mjs'
 import {GUIDE_WEEKS,guideReadable,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
 const AntiStressDaybook=dynamic(()=>import('./anti-stress-daybook'))
 const DaybookPersonalGoals=dynamic(()=>import('./daybook-personal-goals'))
@@ -49,9 +50,9 @@ export default function DaybookJournal({locale,...serverRoute}){
  const searchParams=useSearchParams()
  const clarityMode=searchParams ? searchParams.get('program')==='clarity' : serverRoute.initialProgram==='clarity'
  const antiStressMode=searchParams ? searchParams.get('program')==='anti-stress' : serverRoute.initialProgram==='anti-stress'
- const {autoStartVector=false,initialTab='stages',initialStage=1,initialLevel=1,initialStep=1,initialGoalId=null}=searchParams?daybookRouteOptions(Object.fromEntries(searchParams.entries())):serverRoute
+ const {autoStartVector=false,initialTab='stages',initialStage=1,initialLevel=1,initialStep=1,initialGoalId=null,goalVersion=1}=searchParams?daybookRouteOptions(Object.fromEntries(searchParams.entries())):serverRoute
  const c=copy[locale],root='/'+locale+'/app'
- const vectorDone=useCallback(()=>replaceDaybookURL(root+'/daybook?tab=goals'),[root])
+ const vectorDone=useCallback(()=>replaceDaybookURL(root+'/daybook?tab=goals'+(goalVersion===2?'&goalVersion=2':'')),[root,goalVersion])
  const [account,setAccount]=useState(null),[entries,setEntries]=useState([]),[next,setNext]=useState(null)
  const [phase,setPhase]=useState('loading'),[tab,setTab]=useState(autoStartVector?'goals':initialTab),[draft,setDraft]=useState(null),[status,setStatus]=useState(''),[query,setQuery]=useState(''),[busy,setBusy]=useState(false)
  const [stageNumber,setStageNumber]=useState(initialStage)
@@ -179,8 +180,10 @@ export default function DaybookJournal({locale,...serverRoute}){
  const visible=entries.filter(entry=>(tab!=='today'||entry.localDay===today)&&(!query||[guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text,...entry.tags].join(' ').toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale))))
  function entryHref(entry){
   const guide=parseGuideEntry(entry),legacy=parseStageEntry(entry)
-  const week=GUIDE_WEEKS.find(item=>item.id===(guide?.week||legacy?.stage))
+  const versionedWeek=goalV2Week(guide?.week)
+  const week=versionedWeek||GUIDE_WEEKS.find(item=>item.id===(guide?.week||legacy?.stage))
   const q=new URLSearchParams({tab:'stages',stage:String(guide?.week==='review'?8:week?.number||1)})
+  if(versionedWeek)q.set('goalVersion','2')
   if(guide){q.set('level',String(guide.level));q.set('step',String(Math.max(1,(week?.steps.findIndex(item=>item.id===guide.step)??0)+1)))}
   if(entry.goalId)q.set('goal',entry.goalId)
   return root+'/daybook?'+q.toString()
@@ -242,6 +245,6 @@ export default function DaybookJournal({locale,...serverRoute}){
     {next&&<button disabled={busy} onClick={()=>void more()}>{c.more}</button>}
    </>}
   </>}
-  {account&&<div className={styles.guide} hidden={phase!=='ready'||tab!=='stages'}><DaybookStages key={account} accountId={account} locale={locale} stageNumber={stageNumber} initialLevel={initialLevel} initialStep={initialStep} initialGoalId={initialGoalId} entryRequest={guideEntryRequest} onStage={selectStage} onPositionChange={selectPosition} entries={entries} hasMore={!!next} loadingAll={busy} loadError={['failed','large'].includes(exportStatus)} onLoadAll={()=>void collect(false)} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}} onSessionLost={sessionLost} onReload={()=>void load()} onTab={selectTab} onLockChange={setGuideLocked} ready={phase==='ready'&&tab==='stages'}>{account&&phase==='ready'&&tab==='stages'&&<GoalJourneyPlanner key={'journey:'+account} accountId={account} locale={locale} today={today} entries={entries} hasMore={!!next} loadingAll={busy} loadError={['failed','large'].includes(exportStatus)} onLoadAll={()=>void collect(false)} disabled={guideLocked} onTab={selectTab} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/>}</DaybookStages></div>}
+  {account&&<div className={styles.guide} hidden={phase!=='ready'||tab!=='stages'}><DaybookStages key={account+':'+goalVersion} goalVersion={goalVersion} accountId={account} locale={locale} stageNumber={stageNumber} initialLevel={initialLevel} initialStep={initialStep} initialGoalId={initialGoalId} entryRequest={guideEntryRequest} onStage={selectStage} onPositionChange={selectPosition} entries={entries} hasMore={!!next} loadingAll={busy} loadError={['failed','large'].includes(exportStatus)} onLoadAll={()=>void collect(false)} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}} onSessionLost={sessionLost} onReload={()=>void load()} onTab={selectTab} onLockChange={setGuideLocked} ready={phase==='ready'&&tab==='stages'}>{account&&phase==='ready'&&tab==='stages'&&<GoalJourneyPlanner key={'journey:'+account} accountId={account} locale={locale} today={today} entries={entries} hasMore={!!next} loadingAll={busy} loadError={['failed','large'].includes(exportStatus)} onLoadAll={()=>void collect(false)} disabled={guideLocked} onTab={selectTab} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/>}</DaybookStages></div>}
  </main>
 }

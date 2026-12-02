@@ -16,13 +16,3 @@ export function canonicalPublicOrigin(value = canonicalSiteUrl) {
 export function metadataBaseFor(siteUrl = canonicalSiteUrl) {
   return canonicalPublicOrigin(siteUrl)
 }
-
-export function getHomepageSitemapEntries(baseUrl) {
-  const locales = ['en', 'ru', 'es']
-  const languages = Object.fromEntries(locales.map(locale => [locale, new URL('/' + locale + '/my-coach', baseUrl).href]))
-  languages['x-default'] = languages.en
-  return locales.map(locale => ({
-    url: languages[locale], changeFrequency: 'weekly', priority: locale === 'es' ? 0.8 : 1,
-    alternates: { languages },
-  }))
-}

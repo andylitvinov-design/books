@@ -1,5 +1,4 @@
 import { verifyMyCoachHome } from './verify-my-coach-home-entry.mjs';
-import { verifyMyCoachEntry } from './helpers/verify-my-coach-entry.mjs';
 import { verifyHistoryProvenance } from './csp-history-provenance-probe.mjs';
 import { catalogStatsDiagnosticSource, attachCatalogStatsResponseDiagnostic } from './catalog-stats-request-diagnostics.mjs';
 import { decodeReadyPoster, isTransientYouTubePosterTimeout } from './public-poster-readiness.mjs';
@@ -21,30 +20,11 @@ mkdirSync(evidence, { recursive: true });
 const results = [];
 const media = new Set();
 const routes = [
-  ['/en/my-coach', 'en'], ['/ru/my-coach', 'ru'], ['/es/my-coach', 'es'],
+  ['/?lang=en', 'en'], ['/?lang=ru', 'ru'], ['/es', 'es'],
   ...['about', 'services', 'services?assist=quiz', 'homeopathy', 'books', 'client'].flatMap(section => ['en', 'ru', 'es'].map(locale => [`/${locale}/${section}`, locale])),
   ['/books/maya-tradition', 'en'], ['/books/maya-tradition?lang=ru', 'ru'],
 ];
 const volumes = ['maya-egregor-gods', 'maya-calendar', 'maya-exorcism', 'maya-mysteries'];
-
-// Check actual loaded CSS, including nested media rules, rather than inferring
-// route isolation from filenames or successful source compilation.
-async function hasScopedStyle(page, selector) {
-  return page.evaluate(wanted => {
-    const normalize = value => value.replace(/\s*>\s*/g, ' > ').replace(/\s+/g, ' ').trim();
-    const visit = rules => [...rules].some(rule => {
-      if (typeof rule.selectorText === 'string' &&
-          rule.selectorText.split(',').some(part => normalize(part) === normalize(wanted))) return true;
-      return rule.cssRules ? visit(rule.cssRules) : false;
-    });
-    return [...document.styleSheets].some(sheet => {
-      try { return visit(sheet.cssRules); } catch { return false; }
-    });
-  }, selector);
-}
-const scopedReaderRule = '.reader-shell .reader-layout > *';
-const scopedCabinetRule = '.cabinet-landing-shell .hh-test-mode-grid';
-
 async function check(name, detail, fn) {
   try { const extra = await fn(); results.push({ name, ...detail, ok: true, ...extra }); return true; }
   catch (error) { results.push({ name, ...detail, ok: false, error: String(error.message).slice(0, 1800) }); return false; }
@@ -260,8 +240,13 @@ async function exercise(engine, browserType, width) {
     // A previously reached Playwright networkidle state can precede hydration's
     // queued Next prefetches. Observe their actual completion after hydration,
     // including requests triggered by poster scrolling, before replacing a page.
-    await expect.poll(() => page.evaluate(() => history.pushState.toString().includes('__NA')),
-      { timeout: 15000 }).toBe(true);
+    if (await page.locator('body[data-fast-home]').count()) {
+      await expect.poll(() => page.evaluate(() => document.documentElement.dataset.homeInteractive === 'true'),
+        { timeout: 15000 }).toBe(true);
+    } else {
+      await expect.poll(() => page.evaluate(() => history.pushState.toString().includes('__NA')),
+        { timeout: 15000 }).toBe(true);
+    }
     let frameTimer = null;
     try {
       // WebKit may stall requestAnimationFrame on a background or suspended page.
@@ -343,26 +328,6 @@ async function exercise(engine, browserType, width) {
         assert.equal(response.status(), 200);
         await page.locator('main').first().waitFor();
         await settlePublicDocument('before-assertions');
-        // The approved Home must not receive these private/reader route styles.
-        if (/^\/(?:en|ru|es)\/my-coach$/.test(path)) {
-          assert.equal(await hasScopedStyle(page, scopedReaderRule), false, 'Home must not load reader-specific CSS');
-          assert.equal(await hasScopedStyle(page, scopedCabinetRule), false, 'Home must not load Cabinet-specific CSS');
-        }
-        if (path === '/en/client' || path === '/ru/client') {
-          await expect(page.locator('main.cabinet-landing-shell')).toBeVisible();
-          assert.equal(await hasScopedStyle(page, scopedCabinetRule), true, 'Cabinet route retains its actual stylesheet');
-          assert.equal(await hasScopedStyle(page, scopedReaderRule), false, 'Cabinet must not load reader-specific CSS');
-          // Exercise a genuine, local-only topic toggle in the current test picker.
-          // The old mood/Stress widget was moved into signed-in My Tests.
-          const topic = page.locator('[data-prelogin-test-picker] section[aria-labelledby="hh-simple-topic-title"] [role="group"] button[aria-pressed]').first();
-          await expect(topic).toBeVisible();
-          const initial = await topic.getAttribute('aria-pressed');
-          assert.ok(initial === 'true' || initial === 'false');
-          await topic.click();
-          await expect(topic).toHaveAttribute('aria-pressed', initial === 'true' ? 'false' : 'true');
-          await topic.click();
-          await expect(topic).toHaveAttribute('aria-pressed', initial);
-        }
         if (path.endsWith('/services')) {
           // The owner-approved default Support entry has only the program screen.
           await expect(page.locator('main[data-support-programs-only] [data-support-program-screen] [data-profile-space-dashboard]')).toBeVisible();
@@ -501,7 +466,6 @@ async function exercise(engine, browserType, width) {
           const destination = '/' + locale + '/services?consultation=1#consultation';
           await bookingPage.goto(origin + home, { waitUntil: 'domcontentloaded', timeout: 35000 });
           await verifyMyCoachHome(bookingPage, locale);
-          await verifyMyCoachEntry(bookingPage, expect, origin + '/' + locale + '/my-coach', locale);
           const support = bookingPage.locator('[data-hh-unified-dock] [data-unified-dock-item="services"]');
           await expect(support).toHaveAttribute('href', '/' + locale + '/services');
           if (await support.isVisible()) {
@@ -815,8 +779,6 @@ async function exercise(engine, browserType, width) {
           await expect(courseCatalog).toHaveAttribute('href', '/en/my-coach/programs');
           const discover = cspPage.locator('[data-my-page-discover]');
           await expect(discover).toHaveAttribute('href', '/en/app/portrait');
-          await expect(cspPage.locator('[data-my-page-anti-stress-practices], [data-my-page-media-library]')).toHaveCount(0);
-          await cspPage.evaluate(() => { window.__cspDocumentProbe = 'my-page-before-private-profile'; });
           await discover.click();
           await expect(cspPage).toHaveURL(origin + '/en/app/portrait');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'private');
@@ -988,7 +950,7 @@ async function exercise(engine, browserType, width) {
           await waitForDocument();
           // This marker observes existing URL/CSP assertions, without waiting.
           await cspPage.evaluate(() => {
-            const allowed = ['/en/my-coach', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/academy/reiki/tantra-reiki'];
+            const allowed = ['/', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/academy/reiki/tantra-reiki'];
             if (!['127.0.0.1', 'localhost'].includes(location.hostname) || !allowed.includes(location.pathname) || location.search || location.hash) return;
             const key = '__cspRequestTelemetry';
             try {
@@ -1082,8 +1044,6 @@ async function exercise(engine, browserType, width) {
             const response = await page.goto(origin + readerPath, { waitUntil: 'domcontentloaded', timeout: 35000 });
             assert.equal(response.status(), 200);
             await page.locator('.reader-article').waitFor({ state: 'visible', timeout: 20000 });
-            await expect.poll(() => hasScopedStyle(page, scopedReaderRule)).toBe(true);
-            assert.equal(await hasScopedStyle(page, scopedCabinetRule), false, 'Book reader must not load Cabinet CSS');
             const language = await page.evaluate(() => ({ htmlLang: document.documentElement.lang, mainLang: document.querySelector('main')?.lang }));
             assert.equal(language.htmlLang, locale, 'Reader document language');
             assert.equal(language.mainLang, locale, 'Reader main language');

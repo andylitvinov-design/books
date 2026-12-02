@@ -34,18 +34,13 @@ test("short-lived public video snapshot cache never includes drafts or request-s
 test("homepage keeps one free-first journey and the original consented final enquiry", () => {
   const home = read("components/holistic-house-home.tsx");
   const spanish = read("app/es/page.tsx");
-  const coachPage = read("app/[locale]/my-coach/page.jsx");
-  const coachCatalog = read("components/my-coach-catalog.jsx");
   const stage = read("components/home-featured-workspace.tsx");
   const wrapper = read("components/homepage-contact-cta.tsx");
   const freeCapture = read("components/homepage-free-capture.tsx");
   assert.match(home,/<HomeDialogueEntry locale=\{locale\}\s*\/>/);
+  assert.match(spanish,/<HomeDialogueEntry locale="es"\s*\/>/);
   assert.match(home,/<HomeDeferredSections locale=\{locale\}\s*\/>/);
-  assert.match(spanish,/redirect\("\/es\/my-coach"\)/);
-  assert.match(coachPage,/<MyCoachCatalog locale=\{locale\}/);
-  assert.match(coachCatalog,/<h1 id="my-coach-heading">My Coach<\/h1>/);
-  assert.match(coachCatalog,/data-my-coach-hero-start=\{selected.id\}/);
-  assert.match(coachCatalog,/MyCoachExpressStart/);
+  assert.match(spanish,/<HomeDeferredSections locale="es"\s*\/>/);
   const expanded=read("components/home-expanded-catalog.tsx");
   assert.match(expanded,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
   assert.match(expanded,/<HomepageContactCta locale=\{locale\}\s*\/>/);
@@ -60,7 +55,7 @@ test("homepage keeps one free-first journey and the original consented final enq
   assert.doesNotMatch(home,/<HomeFeaturedWorkspace|<HomepageContactCta/);
   assert.doesNotMatch(spanish,/<HomeFeaturedWorkspace/);
   assert.ok(expanded.indexOf("<HomeFeaturedWorkspace")<expanded.indexOf("<HomepageContactCta"));
-  assert.match(spanish,/redirect\("\/es\/my-coach"\)/);
+  assert.match(spanish,/<PublicConsultationCta locale="es"\s*\/>/);
   assert.doesNotMatch(home, /<HomeFreeDiagnosisBanner|service-home-hero/);
 });
 
@@ -119,9 +114,7 @@ test("visible H1, privacy, and free/paid distinction agree in EN/RU/ES", () => {
   const es = read("app/es/page.tsx");
   const stage = read("components/home-featured-workspace.tsx");
   const css = read("components/home-featured-workspace.module.css");
-  const myCoach = read("components/my-coach-catalog.jsx");
-  assert.match(myCoach, /<h1 id="my-coach-heading">My Coach<\/h1>/);
-  assert.equal((myCoach.match(/<h1\b/g)||[]).length,1);
+  assert.match(stage, /<h1 id="hh-home-features-title">/);
   assert.match(stage, /<h2 id=\{"hh-home-" \+ id \+ "-title"\}>/);
   for (const heading of ["Explore your path at Holistic House","Ваш путь в Holistic House","Tu camino en Holistic House"])
     assert.ok(stage.includes(heading));
@@ -130,5 +123,5 @@ test("visible H1, privacy, and free/paid distinction agree in EN/RU/ES", () => {
   assert.match(stage, /This is a request for a written response, not a call/);
   assert.match(css, /\.offerPrimary \{[\s\S]*?background: #742c42/);
   assert.doesNotMatch(home, /force-static|s-maxage/);
-  assert.match(es, /redirect\("\/es\/my-coach"\)/);
+  assert.match(es, /<PublicConsultationCta locale="es" \/>/);
 });
