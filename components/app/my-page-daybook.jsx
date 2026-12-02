@@ -1,7 +1,7 @@
 'use client'
 import {useState} from 'react'
 import Link from 'next/link'
-import {ArrowRight,BookOpen,Headphones,Leaf,NotebookPen,GraduationCap,Target,CalendarDays from 'lucide-react'
+import {ArrowRight,BookOpen,Headphones,Leaf,NotebookPen,GraduationCap,Target,CalendarDays} from 'lucide-react'
 import {pendingDaybookActions,daybookActionHref} from '@/lib/app/my-page-daybook.mjs'
 import styles from './my-page-daybook.module.css'
 const COPY={

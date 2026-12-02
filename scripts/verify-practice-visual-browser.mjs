@@ -229,39 +229,9 @@ for(const browserType of [chromium,webkit]){
             await daily.locator('[data-daybook-resume]').waitFor({state:'visible',timeout:35000})
             const select=daily.locator('select')
             if(await select.count())await select.selectOption('growth:'+courseId)
-            assert.match(await daily.locator('[data-daybook-resume]').getAttribute('href'),new RegExp('courseId='+courseId+'
-          report.push({label,ok:true,geometry:g,fixture:'synthetic, no real OAuth or provider'})
-        }catch(error){
-          await page.screenshot({path:out+'/failure-'+label+'.png',fullPage:false}).catch(()=>{})
-          throw new Error(label+': '+error.message,{cause:error})
-        }finally{await page.close()}
-      }
-    }
-  }finally{await browser.close()}
-}
-await writeFile(out+'/manifest.json',JSON.stringify({
-  kind:'synthetic Work visual and route acceptance; not real auth/DB or physical Safari E2E',
-  origin,cases:report,
-},null,2)+'\n')
-console.log('Work scenic dashboard, 4+6 actions and OAuth gate: '+report.length+' browser cases passed')
-))
+            assert.ok((await daily.locator('[data-daybook-resume]').getAttribute('href')).endsWith('courseId='+courseId),label+' exact resume route')
             await daily.locator('[data-daybook-task="homework"]').waitFor({state:'visible',timeout:35000})
-            assert.match(await daily.locator('[data-daybook-task="homework"] a').getAttribute('href'),new RegExp('goal='+goalId+'
-          report.push({label,ok:true,geometry:g,fixture:'synthetic, no real OAuth or provider'})
-        }catch(error){
-          await page.screenshot({path:out+'/failure-'+label+'.png',fullPage:false}).catch(()=>{})
-          throw new Error(label+': '+error.message,{cause:error})
-        }finally{await page.close()}
-      }
-    }
-  }finally{await browser.close()}
-}
-await writeFile(out+'/manifest.json',JSON.stringify({
-  kind:'synthetic Work visual and route acceptance; not real auth/DB or physical Safari E2E',
-  origin,cases:report,
-},null,2)+'\n')
-console.log('Work scenic dashboard, 4+6 actions and OAuth gate: '+report.length+' browser cases passed')
-))
+            assert.ok((await daily.locator('[data-daybook-task="homework"] a').getAttribute('href')).endsWith('goal='+goalId),label+' exact homework route')
             assert.equal(await hub.locator('[data-profile-card="courses"]').isVisible(),false)
             assert.equal(await hub.locator('[data-profile-mode-switch] a').count(),3)
             assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3))
