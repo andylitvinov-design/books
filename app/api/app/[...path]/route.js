@@ -30,6 +30,7 @@ import {businessDaybookCoachSession} from '@/lib/coaching/business-daybook-coach
 import { readPersonalCoaching, savePersonalCoaching, personalCoachingRecoveryPreview, readTraditionCoaching, saveTraditionCoaching, readTraditionCoachingSummaries,readMyCoachGreetingIdentity } from '@/lib/app/personal-coaching'
 import {readMyCoachAcquaintance,prepareMyCoachAcquaintance,startMyCoachAcquaintanceSession,startMyCoachAcquaintanceText,speakMyCoachAcquaintanceQuestion,turnMyCoachAcquaintance,finishMyCoachAcquaintanceSession,reviewMyCoachAcquaintance,editMyCoachAcquaintanceProfile,deleteMyCoachAcquaintance} from '@/lib/app/my-coach-acquaintance'
 import {acquaintanceCountry,acquaintanceModelLimits,nativeAcquaintanceAvailable} from '@/lib/app/my-coach-acquaintance-live'
+import {completeNativeGoogleOAuth} from '@/lib/app/gemini-native-owner-oauth.js'
 import {googleFreeProjectReaderForRequest} from '@/lib/coaching/gemini-free-project-read-token.mjs'
 import {COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import { exportOwnedAntiStressRuns } from '@/lib/app/anti-stress-runs'
@@ -416,6 +417,7 @@ async function handle(request, { params }) {
       return response
     }
     if (joined === 'auth/callback' && method === 'GET') {
+      if(new URL(request.url).searchParams.has('nativeGoogleProof'))return completeNativeGoogleOAuth(request,config,auth)
       const url = new URL(request.url),
         locale = url.searchParams.get('locale') === 'ru' ? 'ru' : url.searchParams.get('locale') === 'es' && ['enquiry','coaching-intake','practice-preview','direct-messages','video-studio','cabinet','course','tests','my-tests','my-courses','business','my-coach-mira','my-coach-action','clarity-daybook','goal-daybook','business-daybook','self-discovery-daybook','anti-stress-daybook'].includes(url.searchParams.get('continue')) ? 'es' : 'en',
         code = url.searchParams.get('code'),
