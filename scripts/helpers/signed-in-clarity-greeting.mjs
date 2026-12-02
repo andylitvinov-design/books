@@ -46,7 +46,11 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    return route.continue()
   })
   const catalogResponse=coachPage.waitForResponse(response=>new URL(response.url()).pathname==='/api/app/clarity-course/runs'&&response.request().method()==='GET',{timeout:60000})
+  const enginesResponse=coachPage.waitForResponse(response=>new URL(response.url()).pathname==='/api/app/my-coach/engines'&&response.request().method()==='GET',{timeout:60000})
   await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin',{waitUntil:'domcontentloaded',timeout:90000})
+  const engines=await enginesResponse
+  assert.equal(engines.status(),200,'Real authenticated capability route must succeed')
+  assert.equal((await engines.json()).native_free_owner,true,'Real isolated allowlisted owner must receive the owner capability')
   const catalog=await catalogResponse
   assert.equal(await catalog.request().headerValue('x-hh-account-id'),ownerId)
   assert.equal(catalog.status(),200,'The real signed-in owner catalog must work with transport writes disabled')
@@ -70,6 +74,42 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(meet).toHaveAttribute('data-coach-greeting-action-seconds','180')
   await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','180')
   await expect(session).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
+  // The actual allowlisted owner now receives the native entry for all three
+  // greeting actions. Isolated CI has no eligible provider configuration.
+  // Verify the real server denial, not a mocked success or a text fallback.
+  const nativePanel=coachPage.locator('[data-coach-native-entry-panel]')
+  const originalUrl=coachPage.url()
+  const originalDocument=await coachPage.evaluate(()=>performance.timeOrigin)
+  for(const [button,program] of [[session,'clarity'],[relax,'anti-stress'],[meet,'acquaintance']]){
+   await button.click()
+   const rehearsal=nativePanel.locator('[data-coach-native-rehearsal="'+program+'"]')
+   await expect(rehearsal).toBeVisible({timeout:15000})
+   await expect(rehearsal.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+   await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
+   await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount(0)
+   await expect(coachPage.locator('[data-coach-progress-accordion],[data-coach-fresh-s00],[data-coach-mini-live]')).toHaveCount(0)
+   assert.equal(coachPage.url(),originalUrl)
+   assert.equal(await coachPage.evaluate(()=>performance.timeOrigin),originalDocument)
+   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+   assert.deepEqual(unexpectedVoice,[])
+   await nativePanel.getByRole('button',{name:'Back to session selection',exact:true}).click()
+   await expect(nativePanel).toHaveCount(0)
+  }
+  assert.equal((await db.query('select 1 from app_private.clarity_course_runs where account_id=$1',[ownerId])).rowCount,0)
+
+  // Retain the original private-client regression assertions below. Only the
+  // presentation flag is overridden in this isolated browser; the verified
+  // owner session, real catalog, real DB and all write/voice guards stay intact.
+  await coachPage.route('**/api/app/my-coach/engines',async route=>{
+   const response=await route.fetch()
+   assert.equal(response.status(),200)
+   const data=await response.json()
+   assert.equal(data.native_free_owner,true)
+   return route.fulfill({response,json:{...data,native_free_owner:false}})
+  })
+  await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin',{waitUntil:'domcontentloaded',timeout:90000})
+  await gate.locator('[data-coach-greeting-play]').click()
+  await expect(session).toBeEnabled()
   await coachPage.evaluate(()=>{window.__hhClarityGreetingDocument='owner-main-entry'})
   await session.click()
   const rail=coachPage.locator('[data-coach-progress-accordion]')

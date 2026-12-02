@@ -26,7 +26,7 @@ export async function GET(request){
   // Both the existing private entry and explicit nonpersonal rehearsal modes
   // authenticate before the one WebSocket upgrade.
   const search=typeof request.url==='string'?new URL(request.url).search:''
-  const nativeProgram=search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':null
+  const nativeProgram=search==='?mode=anti-stress-native'?'anti-stress':search==='?mode=clarity-native'?'clarity':search==='?mode=acquaintance-native'?'acquaintance':null
   const upgrade=nativeProgram?request.headers.get('upgrade')?.toLowerCase()==='websocket':true
   const prepared=!nativeProgram?await prepareClarityLiveUpgrade(request,getAppConfig(),{
    segmentDeadlineMs,

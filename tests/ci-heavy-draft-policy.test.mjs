@@ -357,6 +357,9 @@ test('wave 4: App, OPORA and public-services Draft gates preserve full Ready acc
         assert.ok(jobs.includes('needs.impact.result ==') && jobs.includes('needs.impact.outputs.' + output + ' =='),
           name + '/' + job + ' must require successful scope and strict route');
       }
+    } else if (name === 'hh-app-browser.yml') {
+      assert.match(jobs, /  browser:\n[\s\S]*?    if: github\.event_name != 'pull_request'/);
+      assert.ok(jobs.split('  browser-journey-complete:\n')[1]?.includes('Fast App R1 browser-source contracts on PR'));
     } else {
       for (const job of jobNames) assert.ok(jobs.includes('  ' + job + ':\n' + gate + '\n'),
         name + '/' + job + ' must run when ready and retain non-PR events');
@@ -781,6 +784,13 @@ test('existing heavy jobs preflight before dependency install; core release gate
     for (const block of jobBlocks) {
       const install = block.indexOf('      - run: npm ci');
       if (install === -1) continue;
+      if (name === 'hh-app-browser.yml' && block.startsWith('browser:\n')) {
+        assert.match(block, /    if: github\.event_name != 'pull_request'/);
+        const receipt = jobText.split('  browser-journey-complete:\n')[1];
+        assert.ok(receipt.indexOf('run: node scripts/ci-pr-readiness.mjs') >= 0);
+        assert.ok(receipt.indexOf('run: node scripts/ci-pr-readiness.mjs') < receipt.indexOf('Fast App R1 browser-source contracts on PR'));
+        continue;
+      }
       const preflight = block.indexOf('run: node scripts/ci-pr-readiness.mjs');
       assert.ok(preflight >= 0 && preflight < install, name + ' costly job starts before preflight');
     }

@@ -628,26 +628,28 @@ test('Free Live capability discovery waits for owner and recovers a transient fa
  const block=source.slice(source.indexOf('  // Read capabilities only after account bootstrap.'),source.indexOf('  useEffect(()=>{if(transcriptRef.current)'))
  assert.match(block,/\},\[protocolOwnerReady,greetingIdentityAttempt\]\)/)
  async function run({ready=true,results=[],manual=false,started=false,turns=[],ownerChanged=false}={}){
-  let calls=0,selected=[],capabilities=[],auth=[],notices=[]
+  let calls=0,selected=[],capabilities=[],auth=[],notices=[],nativeOwner=[]
   let owner={current:'owner'}
   let resolveDone
   const done=new Promise(resolve=>{resolveDone=resolve})
   class Controller{constructor(){this.signal={aborted:false}}abort(){this.signal.aborted=true}}
   const effect=block.replace('void check()','void check().finally(resolveDone)')
-  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','setGeminiCapabilities','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','setTimeout','clearTimeout','resolveDone',effect)
+  const invoke=new Function('useEffect','protocolOwnerReady','greetingIdentityAttempt','protocolOwnerRef','engineManuallySelectedRef','protocolStartedRef','turnsRef','readGeminiEngineStatus','setGeminiCapabilities','setNativeOwnerStatus','setAuthRequired','setCoachEngine','setPlaybackNotice','clarityDay','lang','AbortController','setTimeout','clearTimeout','resolveDone',effect)
   let cleanup
   invoke(fn=>{cleanup=fn();if(!cleanup)resolveDone()},ready,0,owner,{current:manual},{current:started?'started':null},{current:turns},async()=>{
    calls++
    if(ownerChanged)owner.current='other'
    return results.shift()||{kind:'unavailable'}
-  },x=>capabilities.push(x),x=>auth.push(x),x=>selected.push(x),x=>notices.push(x),null,'en',Controller,()=>1,()=>{},resolveDone)
+  },x=>capabilities.push(x),x=>nativeOwner.push(x),x=>auth.push(x),x=>selected.push(x),x=>notices.push(x),null,'en',Controller,()=>1,()=>{},resolveDone)
   await done;cleanup?.()
-  return {calls,selected,capabilities,auth,notices}
+  return {calls,selected,capabilities,auth,notices,nativeOwner}
  }
- const live={kind:'ok',capabilities:{gemini_live_free:true}}
+ const live={kind:'ok',capabilities:{gemini_live_free:true,native_free_owner:true}}
  assert.equal((await run({ready:false})).calls,0)
  const recovered=await run({results:[{kind:'unavailable'},live]})
  assert.equal(recovered.calls,2);assert.deepEqual(recovered.selected,['gemini_live_free']);assert.deepEqual(recovered.auth,[false])
+ assert.deepEqual(recovered.nativeOwner,[{accountId:'owner',allowed:true}])
+ assert.deepEqual((await run({ownerChanged:true,results:[live]})).nativeOwner,[])
  for(const options of [{manual:true},{started:true},{turns:[{}]},{ownerChanged:true}]){
   const result=await run({...options,results:[live]});assert.deepEqual(result.selected,[])
  }

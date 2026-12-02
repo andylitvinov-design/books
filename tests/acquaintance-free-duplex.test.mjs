@@ -400,4 +400,23 @@ test('native rehearsal project flags independently select Clarity and Anti-Stres
  assert.equal(configuredCoachNativeFreeProject(enabled,'FR','clarity'),null)
  assert.equal(configuredCoachNativeFreeProject({...enabled,HH_GEMINI_PAID_API_KEY:env.HH_GEMINI_FREE_API_KEY},'CA','clarity'),null)
  assert.equal(configuredCoachNativeFreeProject(enabled,'CA','invalid'),null)
+ assert.equal(configuredCoachNativeFreeProject(enabled,'CA','acquaintance'),null)
+ const acquaintance={...env,HH_MY_COACH_ACQUAINTANCE_NATIVE_LIVE_ENABLED:'true'}
+ assert.equal(configuredCoachNativeFreeProject(acquaintance,'CA','acquaintance')?.model,'gemini-3.1-flash-live-preview')
+ assert.equal(configuredCoachNativeFreeProject(acquaintance,'CA','clarity'),null)
+ assert.equal(configuredCoachNativeFreeProject(acquaintance,'FR','acquaintance'),null)
+})
+
+
+test('native acquaintance is a separate nonpersonal audio practice, not a private encounter',()=>{
+ const entry={...nativeEntry,courseSessionId:'acquaintance_public'}
+ const selection=readAntiStressNativeEntry(JSON.stringify(entry),nativeOwner,'acquaintance')
+ assert.equal(selection.courseSessionId,'acquaintance_public')
+ const setup=antiStressNativeSetup(selection,'acquaintance')
+ assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
+ assert.match(setup.systemInstruction.parts[0].text,/nonpersonal/)
+ for(const key of ['inputAudioTranscription','outputAudioTranscription','sessionResumption','tools'])assert.equal(Object.hasOwn(setup,key),false)
+ for(const wrong of [{...entry,courseSessionId:'acquaintance'},{...entry,courseSessionId:'clarity_day_1'},{...entry,nonpersonalOnly:false},{...entry,profile:{}}])assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(wrong),nativeOwner,'acquaintance'))
+ assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(entry),nativeOwner,'clarity'))
+ assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(entry),nativeOwner,'anti-stress'))
 })

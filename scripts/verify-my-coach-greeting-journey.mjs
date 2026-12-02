@@ -124,8 +124,10 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         }
       }
       if (request.method()==='POST' && ['/api/app/clarity-course/runs','/api/app/my-coach/session'].includes(url.pathname)) starts.push(url.pathname)
-      if(url.pathname==='/api/app/my-coach/engines'&&routeLocale!==locale){
-        return route.fulfill({json:{schema:'HH_MY_COACH_ENGINES_V1',clarity_live_ready:false,gemini_tts_free:true}})
+      if(url.pathname==='/api/app/my-coach/engines'){
+        // This journey exercises the ordinary private client, not the
+        // separately tested owner-only native rehearsal.
+        return route.fulfill({json:{schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,clarity_live_ready:false,gemini_tts_free:routeLocale!==locale}})
       }
       if (url.pathname==='/api/app/bootstrap') {
         return route.fulfill({json:{account:{id:account,onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]}})
@@ -376,7 +378,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       // path stays disabled. Deny the synthetic mic before any external I/O.
       savedView=null
       await page.route('**/api/app/my-coach/engines',route=>route.fulfill({json:{
-        schema:'HH_MY_COACH_ENGINES_V1',gemini_live_free:false,clarity_live_ready:true,
+        schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,gemini_live_free:false,clarity_live_ready:true,
       }}))
       await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
       await gate.locator('[data-coach-greeting-play]').click()
