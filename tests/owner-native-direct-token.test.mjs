@@ -103,3 +103,18 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
  assert.match(panel,/if\(!current\(\)\|\|!r.ready/)
  assert.doesNotMatch(panel,/localStorage|sessionStorage|live-checkpoint|hh_anti_stress_native_ready|new WebSocket\(url\)/)
 })
+
+test('owner call reuses existing dialogue transcript and live controls without restoring the dormant private lane',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.match(panel,/import dialogue from '.\/my-coach-live-dialogue.module.css'/)
+ assert.match(panel,/data-coach-call-dock/)
+ assert.match(panel,/r.stream.getAudioTracks\(\)/)
+ assert.match(panel,/player\?\.setMuted\(mutedRef.current\)/)
+ assert.match(panel,/r.micMuted\)return/)
+ assert.match(panel,/role="log"/)
+ assert.match(panel,/dialogue.transcriptUser/)
+ assert.match(gate,/if\(selectedNative\)return <div/)
+ assert.match(css,/nativePracticePortrait :global\(\[data-coach-motion-context='session'\]\)\{position:absolute;inset:0!important/)
+})

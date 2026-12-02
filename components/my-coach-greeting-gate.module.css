@@ -176,9 +176,26 @@
 
 /* Restore a compact portrait-first voice call with a local-only transcript. */
 .nativePracticePortrait{position:relative;overflow:hidden;border-radius:16px;min-height:220px;height:clamp(220px,40svh,430px);background:#06291f}
-.nativePracticePortrait>span{position:absolute;inset:0;width:100%;height:100%;max-width:none}
-.nativePracticePortrait :is(img,video){object-fit:cover;object-position:50% 24%}
+.nativePracticePortrait :global([data-coach-motion-context='session']){position:absolute;inset:0!important;width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:inherit}
+.nativePracticePortrait :global([data-coach-motion-context='session']) :is(img,video){object-fit:cover;object-position:50% 24%}
 .nativeRehearsal .nativePracticeConsent{font-size:12px;line-height:1.4;font-weight:400}
 .nativePracticeTranscript{min-width:0;border:1px solid #d7e6da;background:#fffdf9;border-radius:15px;padding:10px;display:grid;gap:7px}
 .nativePracticeFeed{max-height:180px;overflow-y:auto;overflow-wrap:anywhere;display:grid;gap:7px;min-height:52px}
 .nativePracticeTranscript small{font-size:11px;font-weight:400}
+
+/* Existing dialogue controls and transcript, scoped to the owner-native call. */
+.nativeRehearsal[data-owner-native-call]{background:#fffcf5;border:0;padding:8px;gap:8px;max-width:640px;margin-inline:auto}
+.nativeCallHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#174e42;font-size:15px}.nativeCallHeading small{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}
+.nativeCallDock{display:grid;grid-template-columns:44px minmax(64px,1fr) 44px 44px;align-items:center;gap:10px;min-height:82px;padding:5px 10px;border-radius:22px;background:linear-gradient(145deg,#153c35,#092c27)}
+.nativeCallDock button.nativeRoundControl,.nativeCallDock button.nativeHangup{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid #fff6;color:white;background:#31564e}
+.nativeCallDock button.nativeHangup{background:#dc3f49;border-color:#ffb8b2}
+.nativeCallDock :global([data-my-coach-voice]>button){width:64px;height:64px;min-width:64px;min-height:64px}
+.nativeCallConsent{font-size:11px;line-height:1.35;color:#4d675c;padding:0 4px}.nativeCallConsent input{margin-top:2px}
+.nativeCallStatus{text-align:center;overflow-wrap:anywhere;font-size:12px;color:#285747}
+.nativeRehearsal[data-owner-native-call] .nativePracticeFeed{min-height:70px;max-height:min(26dvh,290px);gap:8px}.nativePracticeFeed p{font-size:14px;line-height:1.4}
+.nativeLocalNotice,.nativePrivacy{color:#647b6e;font-size:11px;line-height:1.4}
+.nativePrivacy summary{cursor:pointer;padding:3px 0}
+.nativeBack{margin:6px 10px;min-height:44px;border:0;background:transparent;color:#174e42;font:600 14px system-ui;text-align:left}
+.nativeLoading{animation:hh-native-spin 1s linear infinite}@keyframes hh-native-spin{to{transform:rotate(360deg)}}
+@media(max-width:355px){.nativeCallDock{gap:5px;padding-inline:6px}.nativeCallHeading{font-size:13px}.nativeCallHeading small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.nativeLoading{animation:none}}
