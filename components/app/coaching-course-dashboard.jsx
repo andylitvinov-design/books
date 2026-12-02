@@ -1,5 +1,5 @@
-import {GOAL_V2_GROUP} from '@/lib/coaching/my-goal-v2.mjs'
 'use client'
+import {GOAL_V2_GROUP} from '@/lib/coaching/my-goal-v2.mjs'
 import {coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import {useEffect,useId,useRef,useState} from 'react'
 import Link from 'next/link'
