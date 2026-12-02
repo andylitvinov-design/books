@@ -239,3 +239,23 @@ test('course smoke reuses the same verified project, PCM transport, allowance an
   assert.deepEqual([verified,reserved,count,closed],[1,1,2,1])
   assert.deepEqual(events.filter(e=>e.type==='clock').map(e=>e.dailyAllowance.active),[false,true])
 })
+
+import {PUBLIC_LIVE_PRACTICES,PUBLIC_LIVE_COMMANDS,publicLiveCommandText} from '../lib/coaching/coach-public-live-catalog.mjs'
+import {runCoursePublicPractice} from '../lib/coaching/coach-course-free-smoke.mjs'
+test('public practice has seven topics and rejects arbitrary extra content',()=>{
+ assert.equal(PUBLIC_LIVE_PRACTICES.length,7)
+ for(const practice of PUBLIC_LIVE_PRACTICES)for(const command of PUBLIC_LIVE_COMMANDS){
+  const text=publicLiveCommandText({courseSessionId:practice.id,commandId:command.id})
+  assert.ok(text.includes(practice.prompt))
+ }
+ for(const bad of [{courseSessionId:'clarity_day_1',commandId:'secret'}, {courseSessionId:'clarity_day_1',commandId:'next',memory:'secret'}])
+  assert.equal(publicLiveCommandText(bad),null)
+})
+test('private fields and unapproved Spanish voices fail before any provider attempt',async()=>{
+ let calls=0
+ const options={env:{HH_MY_COACH_ACQUAINTANCE_FREE_PILOT_ENABLED:'true'},reserveAttempt:async()=>calls++,reserveConnection:async()=>{},settleConnection:async()=>{}}
+ const value={country:'CA',locale:'en',personaId:'mira',courseSessionId:'clarity_day_1',commandId:'next'}
+ for(const bad of [{...value,memory:'private'},{...value,commandId:'secret'},{...value,locale:'es'}])
+  await assert.rejects(runCoursePublicPractice(bad,options),/ACQUAINTANCE_FREE_UNAVAILABLE/)
+ assert.equal(calls,0)
+})

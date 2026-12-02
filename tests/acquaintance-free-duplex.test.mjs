@@ -331,3 +331,27 @@ test('expired Google admission at the actual socket boundary proves zero and nev
   onClosed:receipt=>{receipts.push(receipt);return true}}),/GEMINI_LIVE_UNAVAILABLE/)
  assert.deepEqual(receipts,[{elapsedMs:0,observedEndMs:1000}])
 })
+
+test('public practice sends fixed catalogue text and meters only audible output',async()=>{
+ const policy={setup:{...setup.setup,tools:[]}}
+ const active=[]
+ const {session,frames,emit}=harness({policy,metering:{onActive:a=>active.push(a)},normalClose:'automatic'})
+ const live=await session
+ try{
+  for(const invalid of [{courseSessionId:'clarity_day_1',commandId:'private words'},
+    {courseSessionId:'clarity_day_1',commandId:'explain',profile:{}},{courseSessionId:'unknown',commandId:'explain'}])
+   await assert.rejects(live.speak({publicCommand:invalid}),/GEMINI_LIVE_PUBLIC_COMMAND_INVALID/)
+  assert.equal(frames.length,1)
+  await assert.rejects(live.speak({publicCommand:{courseSessionId:'clarity_day_1',commandId:'explain'},pcm}),/GEMINI_LIVE_PUBLIC_COMMAND_INVALID/)
+  const reply=live.speak({publicCommand:{courseSessionId:'anti_stress_mini',commandId:'explain'}})
+  assert.equal(active.length,0)
+  assert.match(frames.at(-1).realtimeInput.text,/general exercise/)
+  assert.equal(frames.some(f=>f.realtimeInput?.audio),false)
+  emit({serverContent:{...spoken(audio,'Notice the chair if comfortable.'),turnComplete:true}})
+  const result=await reply
+  assert.equal(active.length,1)
+  assert.equal(result.inputTranscript,'')
+  assert.equal(result.outputTranscript,'Notice the chair if comfortable.')
+  assert.equal(await live.finish(),true)
+ }finally{live.close()}
+})
