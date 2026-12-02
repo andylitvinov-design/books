@@ -681,7 +681,24 @@ try {
       await assertScenicGutter(page, programs, width, locale + "/support-goal");
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(3);
       await programs.locator('[data-goal-profile-tab="business"]').click();
-      await expect(programs.locator("[data-profile-business]")).toBeVisible();
+      const extra=programs.locator("[data-extra-help]");
+      await expect(extra).toBeVisible();
+      await expect(programs.locator("[data-profile-business]")).toHaveCount(0);
+      await expect(extra.locator("[data-extra-help-submenu] a")).toHaveCount(4);
+      await expect(extra.locator("[data-extra-help-card]")).toHaveCount(4);
+      await expect(extra.locator("[data-extra-help-detail]")).toHaveCount(4);
+      for(const id of ["energy","artifacts","homeopathy","constellations"]){
+        const tab=extra.locator('[data-extra-help-tab="'+id+'"]');
+        const detail=extra.locator('[data-extra-help-detail="'+id+'"]');
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-current","location");
+        await expect(detail).toBeVisible();
+        await expect(detail.locator("[data-extra-help-cta]")).toHaveCount(1);
+        if(width===390)await page.screenshot({path:output+"/support-extra-"+id+"-"+locale+"-390.png",fullPage:false});
+        await detail.locator('a[href="#extra-help-overview"]').click();
+      }
+      await assertScenicGutter(page, programs, width, locale + "/support-extra-help");
+      if(width===390)await page.screenshot({path:output+"/support-extra-overview-"+locale+"-390.png",fullPage:false});
       await page.locator('[data-unified-dock-item="business"]').click();
       await page.waitForURL(url => url.pathname === "/" + locale + "/business");
       const business = page.locator("[data-business-landing]");
