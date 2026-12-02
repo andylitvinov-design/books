@@ -23,3 +23,24 @@ test('read-only scopes and expiring owner/session bound authorization',()=>{
  const nonce='a'.repeat(43),state={owner:actor.id,session:'session',nonce,time:now}
  assert.ok(challengeMatches(state,nonce,actor,now));assert.equal(challengeMatches(state,'b'.repeat(43),actor,now),false);assert.equal(challengeMatches(state,nonce,actor,now+600001),false)
 })
+
+
+test('a provisioned server-only read grant is refreshed without a browser consent loop',async()=>{
+ const {nativeGoogleRenewableConfig,createNativeGoogleRenewableReader}=await import('../lib/coaching/gemini-native-owner-oauth.mjs')
+ const row={clientId:'test-client-id-12345.apps.googleusercontent.com',clientSecret:'fixture-only-secret',refreshToken:'fixture-only-refresh-token',projectId:id,projectNumber:number}
+ const credentials=nativeGoogleRenewableConfig(JSON.stringify(row),id)
+ assert.ok(credentials)
+ for(const bad of [{...row,projectId:'different-project'},{...row,projectNumber:'bad'},{...row,refreshToken:'tiny'},{...row,clientId:'not-a-client'},{...row,token:'unexpected'}])
+  assert.equal(nativeGoogleRenewableConfig(JSON.stringify(bad),id),null)
+ let calls=0,now=1234567890000,scope=scopes.join(' '),ok=true
+ const read=createNativeGoogleRenewableReader(credentials,{now:()=>now,fetcher:async(url,init)=>{
+  assert.equal(url,'https://oauth2.googleapis.com/token');assert.equal(init.method,'POST');assert.equal(init.redirect,'error');assert.equal(init.cache,'no-store')
+  assert.equal(init.body.get('grant_type'),'refresh_token');assert.equal(init.body.get('scope'),scopes.join(' '));calls++
+  return {ok,json:async()=>({access_token:'fixture-only-access-token-'+calls,token_type:'Bearer',scope,expires_in:3600})}
+ }})
+ assert.equal(await read({}),'fixture-only-access-token-1')
+ assert.equal(await read({}),'fixture-only-access-token-1');assert.equal(calls,1)
+ now+=3600000;assert.equal(await read({}),'fixture-only-access-token-2');assert.equal(calls,2)
+ now+=3600000;scope+=' https://www.googleapis.com/auth/cloud-platform';await assert.rejects(read({}),/MINI_FREE_PROJECT_UNVERIFIED/)
+ now+=3600000;scope=scopes.join(' ');ok=false;await assert.rejects(read({}),/MINI_FREE_PROJECT_UNVERIFIED/)
+})
