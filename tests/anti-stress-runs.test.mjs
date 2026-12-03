@@ -201,6 +201,11 @@ test('Therapy review requires exact question, client answer, exact echo and expl
  assert.equal(review.fieldId,'resource_selected');assert.equal(review.value,'Тихий сад');assert.equal(review.confirmationTurnId,'turn-4')
  for(const rows of [t.slice(0,3),[...t.slice(0,2),row(3,'coach',antiStressReviewEcho('Море','ru')),t[3]],[...t.slice(0,3),row(4,'client','Возможно')],[...t.slice(0,3),{...t[3],segmentId:'other'}],[row(1,'coach','Какой образ?'),...t.slice(1)]])
   assert.equal(antiStressExactObservedReview({sessionId:scenario.sessionId,turns:rows,locale:'ru'}),null)
+ // Even exact echo and assent cannot turn a speech-control utterance into a fact.
+ for(const answer of ['Повторите пожалуйста','Покажите протокол','Какой образ?','Моя мама сказала тихий сад','«Тихий сад»']){
+  const rows=[row(1,'coach',field.question),row(2,'client',answer),row(3,'coach',antiStressReviewEcho(answer,'ru')),row(4,'client','Да')]
+  assert.equal(antiStressExactObservedReview({sessionId:scenario.sessionId,turns:rows,locale:'ru'}),null,answer)
+ }
  const permission=scenario.fields.find(f=>f.id==='practice_consent')
  const build=answer=>[row(1,'coach',permission.question),row(2,'client',answer),row(3,'coach',antiStressReviewEcho(answer,'ru')),row(4,'client','Да')]
  assert.equal(antiStressExactObservedReview({sessionId:scenario.sessionId,turns:build('Да'),locale:'ru'}),null)
