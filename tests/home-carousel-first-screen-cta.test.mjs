@@ -97,7 +97,7 @@ test("retained consultation links and My Coach first screen remain independently
  assert.match(browser,/coachCourseEntryHref\(locale,id\)/);
  assert.match(entry,/data-home-intent-option=\{program\.id\}/);
  assert.match(entry,/<Link href=\{program\.href\}/);
- // The approved seven-slot dock uses Business and Academy; Support precedes AI and My Coach follows AI.
- assert.match(browser,/"mytube","business","services","ai","coach","practice","profile"/);
+ // The approved seven-slot dock uses Business and Academy; My Coach and Practice precede AI; Business and Support follow AI.
+ assert.match(browser,/"mytube","coach","practice","ai","business","services","profile"/);
  assert.doesNotMatch(browser,/data-home-quick-booking|data-home-quick-cta/);
 });

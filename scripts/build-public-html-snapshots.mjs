@@ -7,6 +7,7 @@ import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {PUBLIC_DOCUMENTS,snapshotFileName,SNAPSHOT_SOURCE} from '../lib/public-html-snapshot-policy.mjs';
 import {securePublicSnapshot} from '../lib/public-html-snapshot-build.mjs';
+import {optimizePublicHomeCss,extractCriticalSheet} from '../lib/public-home-css-delivery.mjs';
 
 const dir=resolve('assets/public-html-snapshots');
 if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
@@ -41,8 +42,17 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
           headers:{accept:'text/html',[SNAPSHOT_SOURCE]:'1'}});
         if(response.status!==200 || response.headers.has('set-cookie') ||
            !/^text\/html\b/i.test(response.headers.get('content-type')||'')) throw Error('invalid public render: '+item.path);
-        const snapshot=await securePublicSnapshot({html:await response.text(),csp:response.headers.get('content-security-policy')||'',
-          item,staticDir:resolve('.next/static')});
+        const csp=response.headers.get('content-security-policy')||'';
+        const staticDir=resolve('.next/static');
+        let html=await response.text();
+        if(item.page==='my-coach') {
+          const [{parse,serialize},{default:Beasties}]=await Promise.all([
+            import('parse5'),import('beasties')
+          ]);
+          html=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
+            extract:args=>extractCriticalSheet({...args,Beasties})});
+        }
+        const snapshot=await securePublicSnapshot({html,csp,item,staticDir});
         snapshots.push([resolve(dir,snapshotFileName(item)),snapshot]);
       }
       for(const [file,snapshot] of snapshots){
