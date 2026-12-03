@@ -545,10 +545,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        </div>
        <fieldset className={styles.overlay} disabled={!playerReady} aria-label={label}>
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
-         <CoachingDailyAllowance value={allowance}/>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
            {greetingStarted&&<div className={styles.entryChoices} data-coach-greeting-main-actions>
-           {nativeOwner&&<p className={styles.entryVoiceNotice} id="hh-greeting-native-voice">{nativeVoiceStartNotice(lang)}</p>}
            <div className={styles.quickStack} data-coach-greeting-quick-stack>
            <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
              <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.chat}</strong></span>
@@ -570,7 +568,14 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
              <GraduationCap size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong data-coach-greeting-course-start>{actionLabel}</strong><small>{sessionMinutes!==null?durationLabel:primaryLabel}</small>{!businessLesson&&displayProgress&&<CourseProgress progress={displayProgress} lang={lang}/>}
              {(!displayProgress||businessLesson)&&!freshIntroduction&&<CourseProgress progress={null} lang={lang}/>}</span><ChevronRight size={23} aria-hidden="true"/>
            </button>}
-           {readyForLive&&!nativeClarityEntry&&<p className={styles.entryVoiceNotice} id="hh-greeting-course-voice">{liveNotice}</p>}
+           {nativeOwner&&<details className={styles.entryVoiceNotice} id="hh-greeting-native-voice">
+             <summary>{({ru:'18+ · Выбор голоса — согласие на передачу аудио Google Gemini Free (возможно обучение моделей). Без личных данных.',en:'18+ · Choosing voice consents to sending audio to Google Gemini Free, possibly for model training. No personal data.',es:'18+ · Elegir voz implica aceptar el envío de audio a Google Gemini Free, posiblemente para entrenamiento. Sin datos personales.'})[lang]}</summary>
+             <p>{nativeVoiceStartNotice(lang)}</p>
+           </details>}
+           {readyForLive&&!nativeClarityEntry&&<details className={styles.entryVoiceNotice} id="hh-greeting-course-voice">
+             <summary>{({ru:'Выбор голоса — согласие на передачу голоса и расшифровок Google Gemini. Условия.',en:'Choosing voice consents to sending audio and transcripts to Google Gemini. Terms.',es:'Elegir voz implica aceptar el envío de audio y transcripciones a Google Gemini. Condiciones.'})[lang]}</summary>
+             <p>{liveNotice}</p>
+           </details>}
            </div>}
            {acquaintanceRequest&&!entryPending&&!accountId&&<p className={styles.mediaError} role="alert">{gateError}</p>}
            {primaryNotice&&<p role="status" data-coach-greeting-mini-unavailable={primaryNotice===actions.miniUnavailable?true:undefined} className={styles.mediaError}>{primaryNotice}</p>}
@@ -599,6 +604,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          {error&&<p className={styles.mediaError} role="status">{error}</p>}
        </fieldset>
      </div>
+     {allowance&&<div className={styles.allowanceBelow} data-coach-greeting-allowance-below><CoachingDailyAllowance value={allowance}/></div>}
      {nativeOwnerPending&&<p role="status">{({ru:'Проверяем доступ к голосу.',en:'Checking live voice access.',es:'Comprobando el acceso a la voz.'})[lang]} <button type="button" onClick={()=>onRetryGreetingIdentity?.()}>{({ru:'Проверить снова',en:'Check again',es:'Comprobar de nuevo'})[lang]}</button></p>}
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
      <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving&&!selectedNative&&!nativeOwner?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
