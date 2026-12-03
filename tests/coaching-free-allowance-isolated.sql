@@ -19,7 +19,7 @@ create schema app_private;
 create function auth.uid() returns uuid language sql stable as
  $$ select nullif(current_setting('request.jwt.claims',true)::jsonb->>'sub','')::uuid $$;
 create table app.accounts(id uuid primary key, status text not null, timezone text not null);
-create function app_private.account_active() returns boolean language sql stable as
+create function app_private.account_active() returns boolean language sql stable security definer set search_path='' as
  $$ select exists(select 1 from app.accounts where id=auth.uid() and status='active') $$;
 grant usage on schema auth,app,app_private to hh_app_backend;
 grant select,update on app.accounts to hh_app_backend;
@@ -34,6 +34,13 @@ insert into app.accounts values
  ('10000000-0000-4000-8000-000000000005','active','UTC');
 \ir ../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql
 \i :migration
+\ir ../supabase/migrations/20261202221931_hh_coaching_allowance_hosted_jwt_identity.sql
+-- Hosted custom roles cannot resolve auth.uid() directly. Policies and the
+-- verified account helper retain their exact owner checks.
+revoke usage on schema auth from hh_app_backend;
+do $$ begin
+ if has_schema_privilege('hh_app_backend','auth','USAGE') then raise exception 'Hosted schema boundary not reproduced'; end if;
+end $$;
 
 set role hh_app_backend;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001"}',false);
