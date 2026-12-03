@@ -29,7 +29,8 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
   assert.ok(!JSON.stringify(body).includes(project.apiKey))
   assert.ok(body.fieldMask.includes('systemInstruction'))
   assert.ok(body.fieldMask.includes('tools'))
-  assert.equal(Boolean(setup.sessionResumption),resumable)
+  assert.equal(Object.hasOwn(setup,'sessionResumption'),false)
+  assert.ok(Object.keys(setup).every(field=>body.fieldMask.split(',').includes(field)), 'token setup must not contain fields outside its field mask')
   assert.equal(Boolean(setup.contextWindowCompression),resumable)
   assert.equal(body.fieldMask.includes('sessionResumption'),!resumable)
   if(program==='anti-stress')assert.match(setup.systemInstruction.parts[0].text,/Authored public rehearsal roadmap/)
@@ -45,6 +46,8 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
  assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
  assert.deepEqual(setup.inputAudioTranscription,{})
  assert.deepEqual(setup.outputAudioTranscription,{})
+ assert.equal(Object.hasOwn(setup,'sessionResumption'),resumable)
+ if(resumable)assert.deepEqual(setup.sessionResumption,{})
  assert.equal(geminiOwnerPracticeWindow(program,courseSessionId),seconds)
  assert.equal(geminiOwnerPracticeCanResume(program,courseSessionId),resumable)
  if(resumable)assert.deepEqual(geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,courseSessionId,'fixture-resume').setup.sessionResumption,{handle:'fixture-resume'})
@@ -212,4 +215,41 @@ test('invalid or already expired reservation never becomes a fresh token window'
  assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
  assert.ok(server.includes('now:mintNow,signal:AbortSignal.any'))
  assert.ok(server.includes('retireRejected(config,actor,grant)'))
+})
+
+test('Google field-mask contract rejects unlocked token setup; every actual session request now satisfies it',async()=>{
+ const now=Date.now()
+ for(const [program,courseSessionId,seconds] of samples){
+  const selection={personaId:'mira',locale:'en',courseSessionId}
+  let calls=0
+  const token=await issueOwnerNativeDirectToken({...project,apiKey:'AQ.'+'f'.repeat(50)},selection,program,now+seconds*1000,{now,fetcher:async(url,options)=>{
+   calls++
+   const body=JSON.parse(options.body),setup=body.bidiGenerateContentSetup
+   const locked=new Set(body.fieldMask.split(','))
+   const uncovered=Object.keys(setup).filter(k=>!locked.has(k))
+   if(uncovered.length)return {ok:false,status:400,json:async()=>({error:{message:'BidiGenerateContentSetup contains fields that are not specified in field_mask'}})}
+   for(const field of ['model','generationConfig','systemInstruction','tools','inputAudioTranscription','outputAudioTranscription','realtimeInputConfig','contextWindowCompression','proactivity','historyConfig','labels'])assert.ok(locked.has(field),field)
+   assert.equal(locked.has('sessionResumption'),seconds===180)
+   assert.ok(!Object.hasOwn(setup,'sessionResumption'))
+   assert.deepEqual(setup.tools,[])
+   return {ok:true,json:async()=>({name:credential})}
+  }})
+  assert.equal(calls,1)
+  const socket=geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,courseSessionId)
+  assert.equal(Object.hasOwn(socket.setup,'sessionResumption'),seconds>180)
+  assert.equal(Boolean(socket.setup.contextWindowCompression),seconds>180)
+  assert.equal(token.expiresAtMs,now+seconds*1000)
+ }
+})
+test('provider bad-request diagnostics retain only reviewed enums, never raw text or token',async()=>{
+ const selection={personaId:'mira',locale:'en',courseSessionId:'clarity_day_1'},now=Date.now()
+ for(const [message,expected] of [
+  ['BidiGenerateContentSetup contains fields that are not specified in field_mask','MASK_FIELD_MISMATCH'],
+  ['field_mask is invalid for BidiGenerateContentSetup','MASK_INVALID'],
+  ['API key not valid. Please pass a valid API key.','KEY_INVALID'],
+  ['Unreviewed provider payload auth_tokens/fixture-private-credential','SETUP_OTHER']
+ ]){
+  await assert.rejects(issueOwnerNativeDirectToken(project,selection,'clarity',now+1200000,{now,fetcher:async()=>({ok:false,status:400,json:async()=>({error:{message}})})}),
+    e=>e.message==='NATIVE_TOKEN_SETUP'&&e.definitive===true&&e.providerStatus===400&&e.setupReason===expected&&!JSON.stringify(e).includes(message))
+ }
 })
