@@ -11,6 +11,7 @@ import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import SessionProgressRail from './session-progress-rail'
 import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
+import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -50,7 +51,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale):null,[t,ids,program,topic,locale])
  function clean(r){
   if(!r)return
-  r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary()
+  r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary();r.practicePacer?.reset()
   clearTimeout(r.timer);clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler)document.removeEventListener('visibilitychange',r.visibilityHandler)
   try{r.socket?.close(1000,'practice ended')}catch{}
@@ -70,7 +71,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function toggleMic(){
   const r=active.current
   if(!r?.ready||r.closed)return
-  r.micMuted=!r.micMuted
+  r.micMuted=!r.micMuted;r.practicePacer?.reset()
   r.stream?.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
   if(r.micMuted){
    waveRef.current?.style.setProperty('--coach-mic-level','0')
@@ -81,7 +82,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function toggleSpeaker(){
   const r=active.current
   if(!r||r.closed)return
-  r.outputMuted=!r.outputMuted;r.player?.setMuted(r.outputMuted);setOutputMuted(r.outputMuted)
+  r.outputMuted=!r.outputMuted;r.practicePacer?.reset();r.player?.setMuted(r.outputMuted);setOutputMuted(r.outputMuted)
  }
  useLayoutEffect(()=>{
   setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true)
@@ -102,7 +103,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function reconnect(r){
   if(!r.canResume||!r.resumeHandle||r.reconnects>=2||r.expiresAtMs-Date.now()<5000){stop(r,'error','provider');return}
-  r.reconnects++;r.ready=false;r.player?.stop();r.protocolCapture?.resetBoundary()
+  r.reconnects++;r.ready=false;r.practicePacer?.reset();r.player?.stop();r.protocolCapture?.resetBoundary()
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
   clearTimeout(r.setupTimer);setPhase('reconnecting')
@@ -137,6 +138,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!r.started){r.started=true;r.connectedAt=performance.now();setElapsed(0);socket.send(JSON.stringify(geminiLiveStartMessage()))}
     }
     if(!r.ready)return
+    if(packet.audio.length)r.practicePacer?.noteAudio()
+    r.practicePacer?.observe(value.serverContent,Date.now(),Math.max(0,Math.floor((performance.now()-r.connectedAt)/1000)))
     const sample=r.protocolCapture?.observe(value.serverContent,Date.now())
     if(sample)setSampleProtocol(sample)
     setMatchedStageId(r.protocolCapture?.stageId()||null)
@@ -166,6 +169,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const r={courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false}
   // Keep only a local fictional candidate projection, never a provider proof.
   r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,selectedTopic,locale))
+  if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale)
   active.current=r;setTopic(selectedTopic);setElapsed(0);setMatchedStageId(null);setSampleProtocol(r.protocolCapture.snapshot());setPhase('connecting');setNotice('');setTurns([]);setDrafts({user:'',assistant:''});setRemaining(null)
   const current=()=>active.current===r&&!r.closed
   r.visibilityHandler=()=>{if(document.visibilityState==='hidden')stop(r)}
@@ -188,7 +192,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    activateCoachIos27LiveDuplex(navigator)
    const resampler=new GeminiLivePcmResampler(r.context.sampleRate)
    r.player=new GeminiLivePcmPlayer(r.context,{
-    onStart:()=>{if(current())setPhase('speaking')},onEnd:()=>{if(current()&&r.ready)setPhase('listening')},onError:()=>stop(r,'error','playback')
+    onStart:()=>{if(current()){r.practicePacer?.playbackStart();setPhase('speaking')}},onEnd:()=>{if(current()&&r.ready){r.practicePacer?.playbackEnd(Date.now());setPhase('listening')}},onError:()=>stop(r,'error','playback')
    })
    r.player.setMuted(r.outputMuted)
    const capture=chunk=>{
@@ -197,7 +201,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     try{
      if(r.socket.bufferedAmount>200000)throw Error()
      const samples=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
-     waveRef.current?.style.setProperty('--coach-mic-level',String(Math.min(1,geminiLiveAudioRms(samples)*5)))
+     const level=geminiLiveAudioRms(samples)
+     if(level>0.012)r.practicePacer?.cancelActive()
+     waveRef.current?.style.setProperty('--coach-mic-level',String(Math.min(1,level*5)))
      const pcm=resampler.push(samples)
      if(pcm.length)r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)))
     }catch{stop(r,'error','buffer')}
@@ -234,7 +240,17 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    geminiLiveSocketUrl(token.token)
    geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,r.courseSessionId)
    r.token=token;r.expiresAtMs=token.expiresAtMs
-   const tick=()=>{if(current()){setRemaining(Math.max(0,Math.ceil((r.expiresAtMs-Date.now())/1000)));if(r.connectedAt!==undefined)setElapsed(Math.min(token.sessionSeconds,Math.max(0,Math.floor((performance.now()-r.connectedAt)/1000))))}}
+   const tick=()=>{if(current()){
+    const now=Date.now();setRemaining(Math.max(0,Math.ceil((r.expiresAtMs-now)/1000)))
+    if(r.connectedAt!==undefined){
+     const passed=Math.min(token.sessionSeconds,Math.max(0,Math.floor((performance.now()-r.connectedAt)/1000)))
+     setElapsed(passed)
+     if(r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&r.expiresAtMs-now>10000){
+      const cue=r.practicePacer?.nextCue(now,passed)
+      if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.socket.send(JSON.stringify(cue))}catch{stop(r,'error','buffer')}
+     }else r.practicePacer?.reset()
+    }
+   }}
    tick();r.interval=setInterval(tick,1000)
    r.timer=setTimeout(()=>stop(r),Math.max(1,r.expiresAtMs-now))
    connect(r)
@@ -246,7 +262,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const previous=progress?.sessions?.some(s=>s.elapsedSeconds>0)
  const seconds=geminiOwnerPracticeWindow(program,topic)
  const minuteRuler=coachMinuteRuler(elapsed,seconds)
- const stageRail=nativeRehearsalStageRail(spec,sampleProtocol,matchedStageId)
+ const stageRail=nativeRehearsalStageRail(spec,sampleProtocol,matchedStageId,program==='anti-stress'?elapsed:null)
  const sessionName=mini||program==='acquaintance'?title:t.topics[program]?.[ids.indexOf(topic)]||title
  const protocolLabel=(ru?'Учебный протокол':'Practice protocol')+' · '+stageRail.recorded+'/'+spec.fields.length
  const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
@@ -298,7 +314,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </summary>
    <div className={styles.nativeProgressDetails}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
-    <small>{ru?'Контур — начальный или последний распознанный этап; жёлтый — ответы учебного примера, ожидающие проверки. Это не подтверждение прохождения курса.':'Outline: initial or last matched stage; yellow: example answers awaiting review. Not verified course completion.'}</small>
+    <small>{ru?'Контур — этап по таймеру для Антистресса, иначе начальный или последний распознанный этап; жёлтый — ответы учебного примера, ожидающие проверки. Это не подтверждение прохождения курса.':'Outline: timed Anti-Stress stage or initial/last matched stage for other formats; yellow: example answers awaiting review. Not verified course completion.'}</small>
     <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={running}/>
    </div>
   </details>
