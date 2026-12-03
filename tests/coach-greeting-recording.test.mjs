@@ -217,7 +217,7 @@ test('v4 records all seven exact English coach voices, leaves historical bytes i
     assert.deepEqual(Buffer.from(await (await h.GET(request)).arrayBuffer()),Buffer.from(await first.arrayBuffer()))
     assert.equal(h.syntheses.length,before)
     assert.deepEqual(h.objects.get('v2/en/'+id+'.mp3'),original)
-    assert.equal(coachIntroAudioPath(id,'ru'),'/api/coaching/intro/ru/'+id+'?v='+(id==='harry'?6:id==='genie'?3:['alex','max'].includes(id)?4:2))
+    assert.equal(coachIntroAudioPath(id,'ru'),'/api/coaching/intro/ru/'+id+'?v='+(id==='merlin'?10:id==='harry'?6:id==='genie'?3:['alex','max'].includes(id)?4:2))
     assert.equal(coachIntroAudioPath(id,'es'),'/api/coaching/intro/es/'+id+'?v='+(id==='harry'?6:2))
   }
   assert.equal(h.syntheses.length,7)
@@ -266,7 +266,8 @@ test('short in-session audio is cached separately, uses the approved voice and n
   const h=harness()
   for(const id of COACH_OPENING_PUBLIC_IDS)for(const locale of ['ru','en']){
     const path=coachSessionOpeningAudioPath(id,locale)
-    assert.equal(path,'/api/coaching/intro/'+locale+'/'+id+'?v=7')
+    const version=id==='merlin'&&locale==='ru'?11:7
+    assert.equal(path,'/api/coaching/intro/'+locale+'/'+id+'?v='+version)
     const request=new Request('https://holistichouse.vercel.app'+path)
     const line=coachSessionOpeningLine(id,locale)
     assert.ok(line.length<110)
@@ -277,7 +278,7 @@ test('short in-session audio is cached separately, uses the approved voice and n
     const bytes=Buffer.from(await first.arrayBuffer())
     assert.equal(h.syntheses.at(-1).text,line)
     assert.equal(h.syntheses.at(-1).voiceName,approvedGeminiVoice(id,locale))
-    assert.ok(h.objects.has('v7/'+locale+'/'+id+'.mp3'))
+    assert.ok(h.objects.has('v'+version+'/'+locale+'/'+id+'.mp3'))
     const count=h.syntheses.length
     assert.deepEqual(Buffer.from(await (await h.GET(request)).arrayBuffer()),bytes)
     assert.equal(h.syntheses.length,count)
@@ -367,20 +368,20 @@ test('archive-only reads accept either query order and keep the exact coach, lan
 
 test('a fresh Clarity opening uses its approved public track in eligible regions and serves the same archive everywhere',async()=>{
  const h=harness({env:{...free,VERCEL:'1'}})
- const req=(locale,country,query='?v=8')=>new Request('https://holistichouse.vercel.app/api/coaching/intro/'+locale+'/merlin'+query,
+ const req=(locale,country,query=locale==='ru'?'?v=12':'?v=8')=>new Request('https://holistichouse.vercel.app/api/coaching/intro/'+locale+'/merlin'+query,
    {headers:country?{'x-vercel-ip-country':country}:{}})
  for(const region of ['GB','DE',null]){
    assert.equal((await h.GET(req('ru',region))).status,503)
    assert.equal(h.rates.length,0)
  }
  assert.equal((await h.GET(req('es','US'))).status,503)
- assert.equal((await h.GET(req('ru','US','?v=8&archive=1'))).status,404)
+ assert.equal((await h.GET(req('ru','US','?v=12&archive=1'))).status,404)
  assert.equal(h.syntheses.length,0)
  assert.equal((await h.GET(req('ru','CA'))).status,200)
  assert.equal(h.syntheses.length,1)
  assert.equal(h.syntheses[0].text,coachOpeningRecordingLine('merlin','ru','contact-first'))
  assert.equal(h.syntheses[0].voiceName,approvedGeminiVoice('merlin','ru'))
- assert.equal((await h.GET(req('ru','GB','?v=8&archive=1'))).status,200)
+ assert.equal((await h.GET(req('ru','GB','?v=12&archive=1'))).status,200)
  assert.equal(h.syntheses.length,1)
  assert.equal(h.fishCalls,0)
 })
@@ -408,4 +409,26 @@ test('missing short recording can speak its exact public line with a local voice
    assert.deepEqual(urls,[path+'&archive=1',path+'&archive=1'])
    assert.deepEqual(events,voices.includes(local)?['device','end']:['unavailable'])
  }
+})
+
+
+test('Russian Merlin greeting and all three opening revisions use Algieba without overwriting old recordings',async()=>{
+ const h=harness({env:{...free,VERCEL:'1'}})
+ const req=(version,locale='ru',id='merlin')=>new Request('https://holistichouse.vercel.app/api/coaching/intro/'+locale+'/'+id+'?v='+version,{headers:{'x-vercel-ip-country':'CA'}})
+ assert.equal((await h.GET(req(2))).status,200)
+ assert.equal(h.syntheses.at(-1).voiceName,'Sadaltager')
+ const original=h.objects.get('v2/ru/merlin.mp3')
+ for(const version of [10,11,12,13]){
+   const first=await h.GET(req(version));assert.equal(first.status,200)
+   assert.equal(h.syntheses.at(-1).voiceName,'Algieba')
+   assert.ok(h.objects.has('v'+version+'/ru/merlin.mp3'))
+   const count=h.syntheses.length
+   const replay=await h.GET(req(version));assert.equal(replay.status,200)
+   assert.deepEqual(Buffer.from(await first.arrayBuffer()),Buffer.from(await replay.arrayBuffer()))
+   assert.equal(h.syntheses.length,count)
+   assert.equal((await h.GET(req(version,'en'))).status,400)
+   assert.equal((await h.GET(req(version,'ru','mira'))).status,400)
+ }
+ assert.deepEqual(h.objects.get('v2/ru/merlin.mp3'),original)
+ assert.equal(h.fishCalls,0)
 })
