@@ -24,7 +24,7 @@ function RelaxationComparison({comparison,lang,partial}){
   <h2>{t.title}</h2><p>{t.pairs}: <strong>{!comparison.complete&&partial+' '}{comparison.paired}/7</strong></p>
   <p className={styles.comparisonNote}>{t.note}</p>
   <ol className={styles.comparisonRows}>{comparison.rows.map(row=><li key={row.lesson.id} data-express-relax-summary-coach={row.lesson.coachId}>
-   <div className={styles.comparisonHeading}><strong>{localCoachText(getCoachPersona(row.lesson.coachId).shortName,lang)} · {row.lesson.title[lang]}</strong>{row.localDay&&<time dateTime={row.localDay}>{row.localDay}</time>}</div>
+   <div className={styles.comparisonHeading}><strong>{localCoachText(getCoachPersona(row.lesson.coachId).name,lang)} · {row.lesson.title[lang]}</strong>{row.localDay&&<time dateTime={row.localDay}>{row.localDay}</time>}</div>
    <div className={styles.comparisonGrid}>
     <ComparisonRating label={t.before} value={row.before} missing={t.missing}/>
     <ComparisonRating label={t.after} value={row.after} missing={t.missing}/>
