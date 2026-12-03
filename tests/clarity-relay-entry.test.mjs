@@ -745,3 +745,17 @@ test('one trusted tap unlocks audio but denied native readiness never requests m
  assert.ok(unlock>=0&&admission>unlock&&denial>admission&&mic>denial)
  assert.ok(start.includes('if(!current())return'))
 })
+
+test('native voice rail is visible independent of the collapsible protocol body',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.match(panel,/<section className=\{styles\.nativeSessionProgress\} data-native-session-progress/)
+ assert.match(panel,/aria-expanded=\{protocolOpen\} aria-controls="native-live-protocol"/)
+ assert.match(panel,/onClick=\{\(\)=>setProtocolOpen\(v=>!v\)\}/)
+ assert.match(panel,/id="native-live-protocol" className=\{styles\.nativeProgressDetails\} hidden=\{!protocolOpen\}/)
+ assert.ok(panel.indexOf('data-coach-minute-ruler')<panel.indexOf('hidden={!protocolOpen}'))
+ assert.ok(panel.indexOf('hidden={!protocolOpen}')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(css,/\.nativeSessionProgress\{display:block/)
+ assert.match(css,/\.nativeProgressDetails\[hidden\]\{display:none\}/)
+ assert.match(css,/\.nativeProgressDetails:not\(\[hidden\]\)\{display:grid/)
+})
