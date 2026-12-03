@@ -533,3 +533,19 @@ test('explicit local tension ratings normalize words and share one verified Rela
  assert.equal(writes[1].id,id);assert.equal(writes[1].revision,1);assert.match(writes[1].text,/Напряжение после: 0\/10/);assert.deepEqual(queue.status().savedTension,{before:7,after:0})
  assert.ok(!writes[1].tags.includes('express-relax-reviewed'));queue.close()
 })
+
+
+test('saved Relax rating summaries read only same-attempt canonical scores and reject missing or ambiguous values',async()=>{
+ const {readRelaxTensionNote}=await import('../lib/coaching/relax-tension-rating.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira'})
+  const snapshot=createNativeRehearsalCapture('fixture',spec).snapshot()
+  const draft=nativeRehearsalJournalDraft({...snapshot,tension:{before:8,after:0}},{timezone:'America/Toronto',localDay:'2026-12-03'})
+  assert.deepEqual(readRelaxTensionNote(draft),{before:8,after:0})
+  const partial=nativeRehearsalJournalDraft({...snapshot,tension:{before:8,after:null}},{timezone:'America/Toronto',localDay:'2026-12-03'})
+  assert.deepEqual(readRelaxTensionNote(partial),{before:8,after:null})
+  assert.equal(readRelaxTensionNote({...draft,tags:[]}),null)
+  assert.equal(readRelaxTensionNote({...draft,text:draft.text+'\n\n'+(locale==='ru'?'Напряжение до: ':'Tension before: ')+'3/10'}).before,null)
+ }
+})

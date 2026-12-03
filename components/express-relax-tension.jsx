@@ -13,7 +13,7 @@ const copy={
 }
 const empty={state:'idle',revision:0,tension:{before:null,after:null},savedTension:{before:null,after:null}}
 export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished}){
- const t=copy[spec.locale]||copy.en,controller=useRef(null)
+ const t=copy[spec.locale]||copy.en,controller=useRef(null),resultRef=useRef(null)
  const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''})
  const id=snapshot?.id
  useEffect(()=>{
@@ -28,6 +28,7 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   const unsubscribe=item.subscribe(setState)
   return ()=>{unsubscribe();if(controller.current===item)controller.current=null}
  },[id,accountId,spec])
+ useEffect(()=>{if(finished&&resultRef.current)resultRef.current.scrollIntoView({block:'nearest'})},[finished])
  const submit=(when,value)=>{
   if((when==='before'?!beforeOpen:!afterOpen)||!validTensionRating(value)||!controller.current)return
   if(controller.current.setTension(snapshot,when,value))setInput(old=>({...old,[when]:''}))
@@ -44,7 +45,7 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   </div>
  }
  if(!id||!accountId)return null
- return <section className={styles.card} data-express-relax-tension>
+ return <section ref={resultRef} className={styles.card} data-express-relax-tension data-relax-session-finished={finished?'true':'false'}>
   <h3>{finished?t.result:t.title}</h3><p>{t.private}</p>
   <AntiStressTensionSummary before={state.tension.before} after={state.tension.after} locale={spec.locale}/>
   {(beforeOpen||afterOpen)&&<p>{t.hint}</p>}
