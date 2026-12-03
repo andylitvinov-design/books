@@ -139,3 +139,12 @@
 .page[data-cabinet-theme="daybook"] .socialModes{grid-template-columns:repeat(3,minmax(0,1fr))}
 .page[data-cabinet-theme="daybook"] .socialModes a{min-height:44px;font:700 clamp(15px,4vw,22px)/1.2 Georgia,serif}
 .page [hidden]{display:none!important}
+
+/* Only the Daybook tab transitions from the dark shared masthead to a warm
+   cream canvas. Profile and Work deliberately retain their existing colors. */
+.page[data-cabinet-theme="daybook"][data-my-page-view="daybook"] {
+  background:linear-gradient(180deg,#262615 0,#332c17 82px,#c4a46e 205px,#f4e3bc 355px,#f8ebd1 100%);
+}
+.page[data-cabinet-theme="daybook"][data-my-page-view="daybook"] .socialModes a[aria-current="page"] {
+  border-color:#f2da9d;box-shadow:0 0 0 1px #f2da9d66,0 2px 8px #dfbf7366;
+}
