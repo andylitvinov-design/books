@@ -304,3 +304,32 @@ test('native voice reuses one minute dot per authored budget, independently of s
   assert.deepEqual(coachMinuteRuler(seconds,seconds),{total:seconds/60,completed:seconds/60})
  }
 })
+
+test('native rehearsal binds a single final authored question after natural reflection, not stale or ambiguous captions',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const [program,sessionId] of [['anti-stress','anti_stress_mini'],['clarity','clarity_day_1'],['acquaintance','acquaintance_public']]){
+  const spec=nativeRehearsalProtocolSpec(program,sessionId,locale)
+  const field=spec.fields.find(f=>f.kind==='text'&&f.question.endsWith('?'))
+  assert.ok(field)
+  const reflection=locale==='ru'?'Понятно. ':'I understand. '
+  const answer=locale==='ru'?'Тихий сад':'A quiet garden'
+  assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
+  assert.equal(matchNativeRehearsalQuestion(spec,reflection+field.question)?.id,field.id)
+  assert.equal(matchNativeRehearsalQuestion(spec,'Another question? '+field.question),null)
+  assert.equal(matchNativeRehearsalQuestion(spec,field.question+' What else?'),null)
+  assert.equal(matchNativeRehearsalQuestion(spec,'"Example." '+field.question),null)
+  const capture=createNativeRehearsalCapture('fixture',spec)
+  const ask=()=>capture.observe({outputTranscription:{text:reflection+field.question},turnComplete:true},1)
+  const reply=text=>capture.observe({inputTranscription:{text},turnComplete:true},2)
+  ask();assert.equal(reply(answer).rows[0].value,answer)
+  ask();capture.observe({turnComplete:true},2)
+  assert.equal(reply('Unrelated example'),null)
+  assert.equal(capture.snapshot().rows[0].value,answer)
+  ask();capture.observe({inputTranscription:{text:'x'.repeat(8001)},turnComplete:true},2)
+  assert.equal(reply('Unrelated example'),null)
+  assert.equal(capture.snapshot().rows[0].value,answer)
+  ask();capture.observe({interrupted:true,turnComplete:true},2)
+  assert.equal(reply('Unrelated example'),null)
+  ask();capture.resetBoundary();assert.equal(reply('Unrelated example'),null)
+ }
+})
