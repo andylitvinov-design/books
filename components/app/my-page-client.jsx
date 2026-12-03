@@ -20,8 +20,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const cabinetLocale=locale==='es'?'en':locale
  const [status,setStatus]=useState('loading')
  const [data,setData]=useState(null)
- const allowance=useCoachingDailyAllowance(status==='ready'?data?.accountId:null,locale)
- const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
+  const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
  const [entry,setEntry]=useState('')
  const [postNotice,setPostNotice]=useState('')
  const [posting,setPosting]=useState(false)
@@ -29,6 +28,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const [busy,setBusy]=useState(false)
  const [notice,setNotice]=useState('')
  const [section,setSection]=useState('')
+ const allowance=useCoachingDailyAllowance(status==='ready'&&section==='my-settings'?data?.accountId:null,locale)
  const editingProfile=section==='my-page-name'
  const daybookMode=myPageTab(section)==='daybook'
  useEffect(()=>{
@@ -111,7 +111,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
          onClick={()=>void perform({action:'deleteItem',itemId:item.id})}>{t.remove}</button>
        </div>
       </article>
- return <main className={css.page} data-universal-my-page data-cabinet-theme="daybook">
+ return <main className={css.page} data-universal-my-page data-cabinet-theme="daybook" data-my-page-view={daybookMode?'daybook':'profile'}>
   <header className={css.myPageBrand}><Link href={'/'+locale} prefetch={false}><span aria-hidden="true">✦</span>Holistic House</Link><button type="button" data-my-page-inline-help onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))} aria-label="iHelp"><span aria-hidden="true">?</span> iHelp</button></header>
   <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active={daybookMode?'daybook':'live'} aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
     <a href="#daybook" data-profile-mode="daybook" aria-current={daybookMode?'page':undefined}>{({en:'Daybook',ru:'Дневник',es:'Agenda'})[locale]}</a>
@@ -128,8 +128,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     <Link className={css.secondary} href={'/'+locale+'/holistic-support/mandala'} prefetch={false} data-my-page-my-video>MyVideo</Link></div></section>:null}
   {notice?<p role="status" className={notice===t.saved?css.notice:css.error}>{notice}</p>:null}
   {status==='ready'&&data?<>
-   <div hidden={daybookMode}><CoachingDailyAllowance value={allowance}/></div>
-   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section} daybookMode={daybookMode}
+   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section} daybookMode={daybookMode} settingsExtra={allowance?<CoachingDailyAllowance value={allowance}/>:null}
        onEdit={()=>{window.location.hash='my-page-name'}}
        onAddVideo={video=>void perform({action:'addVideo',videoId:video.id,title:video.theme+' · '+video.duration_seconds+'s'})}/>
    {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={'memory:'+data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}

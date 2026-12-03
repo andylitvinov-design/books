@@ -381,3 +381,54 @@ test('native practice pacing requires exact permission, real completed output an
  p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(35000,780),null)
  p.reset();offer();p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,541);assert.equal(p.nextCue(50000,588),null)
 })
+
+
+test('Relax Chat opens naturally in the selected language and keeps sample protocol separate from the real check-in',async()=>{
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const {nativeRehearsalProtocolSpec,matchNativeRehearsalQuestion,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en']){
+  const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
+  const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
+  const greeting=locale==='ru'?'Здравствуйте! Как вы сейчас — хочется немного отдохнуть, расслабиться или собраться?':'Hello! How are you doing right now — would you like to rest, relax, or feel a little more grounded?'
+  const focus=locale==='ru'?'Чего вам сейчас больше хотелось бы от этой короткой паузы?':'What would you most like from this short pause?'
+  assert.ok(instruction.includes(greeting));assert.ok(instruction.includes(focus))
+  assert.match(instruction,/wait for a real answer/);assert.match(instruction,/clarify once/)
+  assert.match(instruction,/Do not start a sample unless explicitly requested/)
+  assert.match(instruction,/Never solicit real personal details/)
+  assert.match(instruction,/no practice on silence or refusal/)
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale)
+  assert.equal(spec.voicePlan.durationSeconds,180);assert.equal(spec.stages.length,6)
+  assert.ok(spec.fields.every(f=>!/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+  assert.equal(matchNativeRehearsalQuestion(spec,greeting),null);assert.equal(matchNativeRehearsalQuestion(spec,focus),null)
+  const capture=createNativeRehearsalCapture('fixture',spec)
+  for(const question of [greeting,focus]){
+   capture.observe({outputTranscription:{text:question},turnComplete:true},1)
+   assert.equal(capture.observe({inputTranscription:{text:locale==='ru'?'Хочется отдохнуть':'I would like to rest'},turnComplete:true},2),null)
+  }
+  assert.equal(capture.snapshot().rows.length,0)
+  const field=spec.fields[0];assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
+  const other=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale)
+  assert.ok(other.fields.every(f=>/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+ }
+})
+
+
+test('explicitly reviewed fictional answers autosave serially to the same Daybook record with exact retry',async()=>{
+ const {createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {nativeRehearsalProtocolSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en'),id='00000000-0000-4000-8000-000000000101'
+ const [a,b]=spec.fields.filter(field=>field.kind==='text'),one={fieldId:a.id,label:a.label,value:'A quiet garden',status:'candidate'},two={fieldId:b.id,label:b.label,value:'A neutral example',status:'candidate'}
+ const snapshot={id,program:spec.program,courseSessionId:spec.courseSessionId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId,rows:[one,two]}
+ const writes=[];let fail=true
+ const queue=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-03',save:async draft=>{writes.push(draft);if(fail){fail=false;throw Error('lost ACK')}return {id,revision:draft.revision+1}}})
+ assert.equal(queue.approve({...snapshot,id:'different'},a.id,one.value,one.status),false)
+ assert.equal(queue.approve(snapshot,a.id,'different',one.status),false)
+ assert.equal(queue.approve({...snapshot,rows:[{...one,value:'test@example.com'}]},a.id,'test@example.com',one.status),false)
+ assert.equal(queue.approve({...snapshot,rows:[{...one,value:'Maybe'}]},a.id,'Maybe',one.status),false)
+ assert.equal(queue.approve(snapshot,a.id,one.value,one.status),true)
+ assert.equal(await queue.flush(),false);assert.equal(queue.status().state,'error');assert.equal(writes.length,1)
+ assert.equal(queue.approve(snapshot,b.id,two.value,two.status),true)
+ assert.equal(await queue.flush(),true);assert.deepEqual(writes[0],writes[1]);assert.equal(writes[2].revision,1);assert.equal(queue.status().revision,2)
+ assert.ok(!writes[0].text.includes(two.value));assert.ok(writes[2].text.includes(one.value)&&writes[2].text.includes(two.value))
+ assert.equal(queue.status().saved.length,2);queue.close();assert.equal(queue.approve(snapshot,a.id,one.value,one.status),false)
+})

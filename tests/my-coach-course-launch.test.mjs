@@ -110,10 +110,10 @@ test('archive-only query accepts the exact version and archive flag in either or
  const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
  assert.ok(match,'The archive-only branch validates the complete raw query')
  const re=new RegExp(match[1])
- for(const v of [2,3,4,5,6,7,8,9]){
+ for(const v of [2,3,4,5,6,7,8,9,10,11,12,13]){
   for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
  }
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=10','?v=4&archive=2',
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=14','?v=4&archive=2',
   '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
   '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34'])assert.equal(re.test(bad),false,bad)
 })
@@ -462,4 +462,22 @@ test('compact acquaintance and Relax stack alongside the coaching session in one
  ]){
   assert.equal(run({entry:{kind:'resume',item}}).remainingSeconds,null)
  }
+})
+
+test('greeting portrait leaves identity and action row unobstructed without dropping consent or allowance',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const name=greeting.indexOf('<div className={styles.coachName}>')
+ const stack=greeting.indexOf('<div className={styles.quickStack}',name)
+ const main=greeting.indexOf('data-coach-greeting-live-start',stack)
+ const nativeNotice=greeting.indexOf('id="hh-greeting-native-voice"',main)
+ const privateNotice=greeting.indexOf('id="hh-greeting-course-voice"',main)
+ const fieldsetEnd=greeting.indexOf('</fieldset>',main)
+ const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
+ assert.ok(name>=0&&stack>name&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
+ assert.doesNotMatch(greeting.slice(name,stack),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
+ assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-course-voice">[\s\S]*?<summary>[\s\S]*?\{liveNotice\}/)
+ assert.equal((greeting.match(/<CoachingDailyAllowance /g)||[]).length,1)
+ assert.match(greeting.slice(allowance),/<CoachingDailyAllowance value=\{allowance\}/)
+ assert.match(greeting.slice(stack,main),/aria-describedby=\{nativeOwner\?'hh-greeting-native-voice'/)
 })

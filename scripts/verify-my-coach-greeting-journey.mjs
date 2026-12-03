@@ -235,7 +235,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     const entryDocumentTime=await page.evaluate(()=>performance.timeOrigin)
     const expectSessionAudio=!explicit && (locale!=='en' || routeLocale!==locale)
-    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v=8&archive=1'
+    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v='+(locale==='ru'?12:8)+'&archive=1'
     const shortRequest=expectSessionAudio?page.waitForRequest(request=>{
       const url=new URL(request.url())
       return url.pathname+url.search===shortAudio && request.method()==='GET'
@@ -387,7 +387,11 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await gate.locator('[data-coach-greeting-play]').click()
       await gate.locator('#hh-greeting-course-voice').waitFor()
       assert.equal(await primary.getAttribute('aria-describedby'),'hh-greeting-course-voice')
-      assert.match(await gate.locator('#hh-greeting-course-voice').innerText(),/Google Free may use inputs/)
+      const voiceTerms=gate.locator('#hh-greeting-course-voice')
+      assert.equal(await voiceTerms.getAttribute('open'),null,'Terms remain collapsed by default')
+      await voiceTerms.locator('summary').click()
+      assert.match(await voiceTerms.innerText(),/Google Free may use inputs/)
+      await voiceTerms.locator('summary').click()
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
       await primary.click()
       await page.waitForFunction(()=>window.__hhCaptureAttempts===1)

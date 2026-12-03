@@ -13,7 +13,7 @@ const expected = {
   max: ['Alnilam','Charon'],
   sofia: ['Vindemiatrix','Gacrux'],
   alex: ['Enceladus','Orus'],
-  merlin: ['Sadaltager','Algenib'],
+  merlin: ['Algieba','Algenib'],
   harry: ['Achird','Orus'],
   genie: ['Puck','Achird'],
   caesar: ['Algenib','Alnilam'],

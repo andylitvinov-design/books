@@ -15,7 +15,7 @@ import {GEMINI_LIVE_WEBSOCKET,GEMINI_LIVE_INPUT_RATE,GEMINI_LIVE_OUTPUT_RATE,
  geminiLiveContextMessage,geminiLiveDirectorMessage,
  base64ToPcmFloats,bytesToBase64,readGeminiLiveServerMessage,
  assembleGeminiInputCaption,appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
-import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,coachVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,MERLIN_RU_VOCAL_DELIVERY,coachVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {coachLiveMemoryNote,coachLiveApprovedAxes} from '../lib/coaching/coach-live-memory-note.mjs'
 import {COACH_CONTEXT_TOPIC_KEYS} from '../lib/coaching/coach-staged-memory.mjs'
 
@@ -692,10 +692,10 @@ test('self-saved owner profile scores require specific Gemini Live axes opt-in',
 })
 
 test('Merlin Live retains the recorded RU/EN voice identity and calm speaking direction',()=>{
-  for(const [locale,voice] of [['ru','Sadaltager'],['en','Algenib']]){
+  for(const [locale,voice] of [['ru','Algieba'],['en','Algenib']]){
     const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale,voiceName:'Gacrux'}))
     assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,voice)
-    assert.ok(setup.systemInstruction.parts[0].text.includes(MERLIN_VOCAL_DELIVERY))
+    assert.ok(setup.systemInstruction.parts[0].text.includes(locale==='ru'?MERLIN_RU_VOCAL_DELIVERY:MERLIN_VOCAL_DELIVERY))
     assert.match(setup.systemInstruction.parts[0].text,/Never repeat your name, biography/)
   }
 })
