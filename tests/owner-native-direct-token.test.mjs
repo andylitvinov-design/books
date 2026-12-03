@@ -253,3 +253,37 @@ test('provider bad-request diagnostics retain only reviewed enums, never raw tex
     e=>e.message==='NATIVE_TOKEN_SETUP'&&e.definitive===true&&e.providerStatus===400&&e.setupReason===expected&&!JSON.stringify(e).includes(message))
  }
 })
+
+test('immersive owner call keeps both real waves inside the portrait and the existing protocol rail below',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ const hero=panel.slice(panel.indexOf('data-native-hero-expanded='),panel.indexOf('data-native-session-progress'))
+ assert.match(hero,/ref=\{waveRef\} data-coach-call-dock/)
+ assert.match(hero,/data-coach-live-wave/)
+ assert.match(hero,/data-coach-wave-side="right"/)
+ assert.match(hero,/data-native-hero-back/)
+ assert.match(hero,/data-native-hero-expand/)
+ assert.match(css,/nativeCallDock\{position:absolute;z-index:3;inset:auto 8px 8px/)
+ assert.match(css,/--coach-mic-level:inherit/)
+ assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(panel,/setMatchedStageId\(r\.protocolCapture\?\.stageId\(\)\|\|null\)/)
+})
+
+
+test('native dialogue keeps the actual chat and reveals all protocol fields with one accordion',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/localCoachText\(persona\?\.(role|approach|description)/)
+ assert.match(panel,/spec=\{spec\} snapshot=\{sampleProtocol\}/)
+ assert.doesNotMatch(protocol,/<details|<summary/)
+ assert.match(protocol,/spec\.stages\.map/)
+ assert.match(protocol,/spec\.fields\.filter/)
+ assert.match(protocol,/data-native-field-status/)
+ assert.match(protocol,/if\(running\|\|!snapshot/)
+ assert.doesNotMatch(panel,/if\(capability&&!available&&!running\)return/)
+ assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(panel,/turns\.map/)
+ assert.match(panel,/drafts\.user/)
+ assert.match(panel,/drafts\.assistant/)
+ assert.match(panel,/role="log"/)
+})
