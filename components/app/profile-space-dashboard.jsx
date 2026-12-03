@@ -147,16 +147,17 @@ const EXPRESS_PARTS = {
   }
 }
 
-function ExpressProgramOverview({locale,copy}) {
+function ExpressProgramOverview({locale,copy,onlyPart=null}) {
   const t = EXPRESS_PARTS[locale]
-  return <section className={styles.expressOverview} data-express-overview aria-label={copy.program}>
+  return <section className={styles.expressOverview} data-express-overview aria-label={onlyPart?t.items.find(part=>part.key===onlyPart)?.title:copy.program}>
     {t.items.map((part,index) => {
+      if(onlyPart && part.key!==onlyPart)return null
       const Icon = [BarChart3,Leaf,BriefcaseBusiness][index]
       return <article key={part.key} className={styles.expressScreen} data-express-part={part.key}
         id={'express-'+part.key} aria-labelledby={'express-title-'+part.key}>
         <div className={styles.expressArtwork} data-express-art={part.key} aria-hidden="true"/>
         <div className={styles.expressBody}>
-          <div className={styles.expressEyebrow}><span>{index+1}</span>{t.step} {index+1} / 3</div>
+          {!onlyPart && <div className={styles.expressEyebrow}><span>{index+1}</span>{t.step} {index+1} / 3</div>}
           <h2 id={'express-title-'+part.key}><Icon size={28} aria-hidden="true"/>{part.title}</h2>
           <p className={styles.expressSubtitle}>{part.subtitle}</p>
           <p className={styles.expressIntro}>{part.intro}</p>
@@ -170,7 +171,7 @@ function ExpressProgramOverview({locale,copy}) {
         </div>
       </article>
     })}
-    <p className={styles.expressTerms}>{t.terms}</p>
+    {(!onlyPart || onlyPart==='diagnostics') && <p className={styles.expressTerms}>{t.terms}</p>}
   </section>
 }
 
@@ -234,17 +235,17 @@ const businessTopicSessions=[0,1,3,7]
 
 const GOAL_FORMATS = [
   {id:'basic', title:'Basic', Icon:Leaf, art:'my-page-mountain-sunrise.webp',
-    en:['8 Sessions — Goal Program','A path to clarity, action and progress.'],
-    ru:['8 сессий — программа к цели','Ясность, план действий и движение к цели.'],
-    es:['8 sesiones — programa de metas','Claridad, acción y progreso.']},
+    en:['8 Sessions — Goal Program','Situation review, clarity, action and progress.'],
+    ru:['8 сессий — программа к цели','Анализ ситуации, ясность, план и движение к цели.'],
+    es:['8 sesiones — programa de metas','Revisión de la situación, claridad, acción y progreso.']},
   {id:'advanced', title:'Advanced', Icon:Heart, art:'magic-mirror-lotus.webp',
-    en:['Coaching + Inner Resources Activation','Goal coaching and optional psychic homeopathy.'],
-    ru:['Коучинг + активация внутренних ресурсов','Коучинг к цели и опциональная психогомеопатия.'],
-    es:['Coaching + activación de recursos internos','Coaching de metas y psicohomeopatía opcional.']},
+    en:['Coaching + Inner Resources','Goal coaching and optional complementary psycho-homeopathy.'],
+    ru:['Коучинг + внутренние ресурсы','Коучинг к цели и психогомеопатия по желанию.'],
+    es:['Coaching + recursos internos','Coaching de metas y psico-homeopatía complementaria opcional.']},
   {id:'pro', title:'Pro', Icon:Sparkles, art:'homepage-constellations.svg',
-    en:['Archetypal Support','Goal coaching and archetypal, systemic reflection.'],
-    ru:['Архетипическая поддержка','Коучинг к цели, архетипы и системная работа.'],
-    es:['Apoyo arquetípico','Coaching de metas y reflexión sistémica y arquetípica.']},
+    en:['Archetypal & Personal Support','Constellations, energy practices and symbolic artifacts.'],
+    ru:['Архетипическая и личная поддержка','Расстановки, энергопрактики и символические артефакты.'],
+    es:['Apoyo arquetípico y personal','Constelaciones, prácticas energéticas y artefactos simbólicos.']},
 ]
 const GOAL_FORMAT_LABEL = {en:'Choose your format',ru:'Выберите формат',es:'Elige tu formato'}
 
@@ -267,7 +268,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]
   const [localSection, setSection] = useState('clarity')
   const [goalFormat,setGoalFormat] = useState('basic')
-  const section = embeddedSection || localSection
+  const section = embeddedSection || (supportLanding?'goals':localSection)
   const [openedStage, setOpenedStage] = useState(null)
   const [selectedNeed, setSelectedNeed] = useState(null)
   const c = CLARITY[selected]
@@ -327,8 +328,9 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     if (index !== null) requestAnimationFrame(()=>document.getElementById('clarity-stage-'+index)?.scrollIntoView({block:'nearest',behavior:'smooth'}))
   }
 
-  const goalFormatsActive = supportLanding && section==='goals' && !embeddedSection
-  const supportNavigation = !embeddedSection && <nav className={styles.profileTabs} aria-label={navigation.label} data-goal-profile-tabs data-profile-mode-switch data-support-personal-tabs={supportLanding || undefined}>
+  const goalFormatsActive = supportLanding && !embeddedSection
+  const currentFormat = GOAL_FORMATS.find(item=>item.id===goalFormat)
+  const supportNavigation = !embeddedSection && !supportLanding && <nav className={styles.profileTabs} aria-label={navigation.label} data-goal-profile-tabs data-profile-mode-switch>
     {tabs.map(({ id, title, icon: Icon }) => <button key={id} type="button"
       className={section === id ? styles.profileTabActive : styles.profileTab}
       onClick={() => {if(id==='goals' && section!=='goals')setGoalFormat('basic');setSection(id)}} aria-pressed={section === id} data-goal-profile-tab={id}>
@@ -338,7 +340,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
 
   // Signed-in course management lives only in My Page. Guest discovery remains available.
   if (accountId && !embeddedSection) return <Link href={profile+'#my-courses'} className={styles.profileInsight} prefetch={false} data-profile-my-page-courses-entry><BookOpen size={23} aria-hidden="true"/>{t.courses}<ArrowRight size={19} aria-hidden="true"/></Link>
-  return <div className={styles.dashboard} data-profile-space-dashboard data-profile-space-section={section} data-business-standalone={businessStandalone || undefined} data-my-page-embedded-program={embeddedSection || undefined}>
+  return <div className={styles.dashboard} data-profile-space-dashboard data-profile-space-section={section} data-support-format={goalFormatsActive?goalFormat:undefined} data-business-standalone={businessStandalone || undefined} data-my-page-embedded-program={embeddedSection || undefined}>
     {!embeddedSection && !supportLanding && <nav className={styles.courseCatalog} aria-label={catalogLabel} data-profile-course-catalog>
       <h2>{catalogLabel}</h2>
       {COACH_COURSE_IDS.map(id=><Link href={coachCourseDetailsHref(selected,id)} key={id} prefetch={false}>
@@ -351,7 +353,6 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         aria-pressed={goalFormat===id} className={goalFormat===id?styles.profileTabActive:styles.profileTab}
         onClick={()=>setGoalFormat(id)}><Icon size={23} aria-hidden="true"/><strong>{title}</strong></button>)}
     </nav>}
-    {section === 'business' && supportLanding && <ExtraHelpPanel locale={selected} />}
     {section === 'business' && !supportLanding && <section className={styles.businessProgram} aria-label={b.title} data-profile-business>
       <header className={styles.businessHero} data-business-format-hero={businessFormat||undefined}>
         <p className={styles.businessEyebrow}><BriefcaseBusiness size={19} aria-hidden="true"/>{b.label}</p>
@@ -452,8 +453,21 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     </section>}
     {section === 'goals' && <ProfileGoalConsole locale={selected} root={root} accountId={accountId}
       supportFormat={goalFormatsActive?goalFormat:null}
-      formatCards={goalFormatsActive?<><GoalFormatCards locale={selected} format={goalFormat} onChange={setGoalFormat}/>{supportNavigation}</>:null}
-      supportSlides={goalFormatsActive && goalFormat==='advanced'?<AlchemyHomeopathySlides locale={selected}/>:goalFormatsActive && goalFormat==='pro'?<ExtraHelpPanel locale={selected}/>:null}>
+      supportIntro={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][1]:null}
+      formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={setGoalFormat}/>:null}
+      supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>
+        <ExpressProgramOverview locale={selected} copy={c} onlyPart="diagnostics"/>
+        <ClarityStartLink locale={selected} className={styles.clarityPersonal}>
+          <span className={styles.clarityGuidancePhoto} aria-hidden="true"/><span><strong>{coachCourseTitle('clarity',selected)}</strong><small>{c.personalHint}</small></span><span className={styles.clarityPlanButton}>{c.planButton}<ArrowRight size={18} aria-hidden="true"/></span>
+        </ClarityStartLink>
+      </>:goalFormat==='advanced'?<>
+        <AlchemyHomeopathySlides locale={selected}/>
+        <ExpressProgramOverview locale={selected} copy={c} onlyPart="homeopathy"/>
+        <Link className={styles.profileInsight} href={'/'+selected+'/services/psychohomeopathy'} prefetch={false}><Leaf size={23} aria-hidden="true"/>{{en:'Explore psycho-homeopathy consultation',ru:'Консультация по психогомеопатии',es:'Consulta de psico-homeopatía'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>
+      </>:<>
+        <ExtraHelpPanel locale={selected} proMode/>
+        <ExpressProgramOverview locale={selected} copy={c} onlyPart="constellations"/>
+      </>}>
       <ProfileSpaceFocus locale={selected} root={root} accountId={accountId} />
     </ProfileGoalConsole>}
     {section === 'clarity' && <section className={styles.clarity} aria-label={c.tab} data-profile-clarity-support>
