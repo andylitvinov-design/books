@@ -54,3 +54,40 @@
 .otherTask a{display:flex;align-items:center;gap:4px;min-height:44px;text-decoration:none;color:#07583f;font-weight:700}
 @media(max-width:355px){.heroTitle{grid-template-columns:28px minmax(0,1fr);gap:5px}.heroTitle>svg{width:28px}.heroTitle>div{padding-left:6px}.resources a{padding:5px 3px;min-height:100px}.resources a>span{width:17px;height:17px}.resources strong{font-size:12px}.count{font-size:10px;padding:4px}}
 @media(min-width:700px){.hero{padding:18px 22px;gap:12px}.root{gap:12px}.panel{padding:12px}.task{padding:7px;gap:12px}.task>span:first-child{height:55px}.resources a{min-height:160px;aspect-ratio:2/1}.resources strong{font-size:21px}.resources a>span{width:28px;height:28px}}
+
+/* Compact 8-session navigator approved 03 Dec; each number changes both
+   the real coaching topic and the three original journal-backed practices. */
+.root .hero .courseSubtitle{font:600 clamp(12px,3.5vw,17px)/1.18 system-ui;color:#fff8e3;margin:3px 0 0;overflow-wrap:anywhere}
+.sessionPanel{display:grid;gap:2px;padding:6px 7px 3px;background:linear-gradient(130deg,#fff9ed,#f8e6c7);border:1px solid #e4cb95;border-radius:16px;box-shadow:0 2px 7px #87602b21}
+.sessionHeader{display:grid;grid-template-columns:36px minmax(0,1fr) 36px 76px;align-items:center;gap:4px}
+.sessionArrow{display:grid;place-items:center;width:100%;min-height:44px;padding:0;border-radius:999px;background:#fff5df;border:1px solid #dfc18c;color:#07543e;cursor:pointer}
+.sessionArrow:disabled{opacity:.4;cursor:default}
+.sessionHeading{text-align:center;display:grid;gap:2px;color:#164831}
+.sessionHeading strong{font:700 clamp(17px,4.4vw,26px)/1.05 Georgia,serif}
+.sessionHeading>span{font:700 clamp(13px,3.45vw,17px)/1.1 Georgia,serif;color:#302719;overflow-wrap:anywhere}
+.sessionPicker{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;padding:3px;border:1px solid #e2c58d;border-radius:999px;background:#fff6e2;color:#15432c}
+.sessionPicker>span{display:flex;align-items:center;justify-content:center;gap:2px;font:700 12px/1.1 Georgia,serif;text-align:center}
+.sessionPicker>span svg{flex:none}
+.sessionPicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.sessionPicker:focus-within,.sessionDot:focus-visible,.sessionArrow:focus-visible{outline:2px solid #086247;outline-offset:2px}
+.sessionRail{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));position:relative;isolation:isolate}
+.sessionRail::before{content:'';position:absolute;top:15px;left:6.25%;right:6.25%;height:2px;background:#cfb781;z-index:-1}
+.sessionDot{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;min-height:44px;padding:3px 0 1px;background:transparent;border:0;border-radius:8px;color:#5e4e36;font:700 13px/1.1 system-ui;cursor:pointer}
+.dotMark{display:grid;place-items:center;width:24px;height:24px;border:2px solid #cbb281;border-radius:50%;background:#fff8e7;color:white;box-sizing:border-box}
+.sessionDot[data-practices-complete="true"]{color:#087044}
+.sessionDot[data-practices-complete="true"] .dotMark{background:#08794c;border-color:#08794c}
+.sessionDot[aria-pressed="true"]{color:#382d18}
+.sessionDot[aria-pressed="true"] .dotMark{border-color:#a66b08;background:#ffc440;box-shadow:inset 0 0 0 3px #fff5d5,0 0 0 1px #e9aa23}
+.sessionDot[aria-pressed="true"][data-practices-complete="true"] .dotMark{background:#08794c}
+.root>.heroActions{margin:0 1px;gap:7px}
+.practiceSession{font:500 12px/1.1 system-ui;color:#64543b;white-space:nowrap}
+.planHeading h2{flex-wrap:wrap;row-gap:1px}
+.task[data-goal-practice]{grid-template-columns:clamp(50px,17vw,80px) minmax(0,1fr) 23px 15px;gap:5px;min-height:54px}
+.task[data-goal-practice]>span:first-child{height:45px}
+.task[data-goal-practice] .exerciseArt{background-image:url('/images/holistic-house/my-page-course-stones.webp')}
+.taskCopy .practiceHint{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.practiceCheck{display:grid;place-items:center;color:#087b42;flex:none}
+.practiceCheck>span{width:19px;height:19px;border:1.6px solid #b19c70;border-radius:50%}
+.task[data-goal-practice][data-practice-complete="true"]{border-color:#c5d7a0}
+@media(max-width:355px){.sessionHeader{grid-template-columns:31px minmax(0,1fr) 31px 65px;gap:3px}.sessionPicker>span{font-size:11px}.sessionHeading strong{font-size:16px}.sessionHeading>span{font-size:12px}.dotMark{width:22px;height:22px}.sessionRail::before{top:14px}.task[data-goal-practice]{gap:4px;grid-template-columns:47px minmax(0,1fr) 20px 12px}.practiceCheck>svg{width:20px;height:20px}}
+@media(min-width:700px){.sessionPanel{padding:10px 13px 6px}.sessionHeader{grid-template-columns:44px minmax(0,1fr) 44px 120px;gap:8px}.sessionPicker>span{font-size:15px}.sessionDot{font-size:15px}.task[data-goal-practice]>span:first-child{height:52px}}

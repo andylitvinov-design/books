@@ -7,12 +7,10 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {combineMyPageCourses} from '@/lib/app/my-page-courses.mjs'
 import {CoursePurchaseHistory} from '../commerce/course-purchase-history'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
-import {guideGoalV2Progress,guideRecords,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
-import {GOAL_V2_WEEKS} from '@/lib/coaching/my-goal-v2.mjs'
-import {goalV2DaybookHref} from '@/lib/profile/profile-daybook-route.mjs'
+import {guideGoalV2Progress} from '@/lib/app/daybook-guide.mjs'
 import {courseView,COURSE_COPY as COPY} from './my-page-course-view'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
-import {daybookCourseChoices} from '@/lib/app/my-page-daybook.mjs'
+import {daybookCourseChoices,daybookGoalSessions} from '@/lib/app/my-page-daybook.mjs'
 import profileStyles from './profile-personal-summary.module.css'
 import styles from './my-page-courses.module.css'
 
@@ -90,11 +88,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
   const eligible=rows.filter(c=>!['legacy'].includes(c.kind)&&c.state!=='closed')
   const done=eligible.filter(c=>c.state==='completed').length
   const complete=Boolean(current&&!current.partial&&goalSnapshot&&!goalSnapshot.error&&!goalSnapshot.entriesError&&goalSnapshot.entries!==null)
-  onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,done,total:eligible.length,ready:Boolean(current&&goalSnapshot),partial:Boolean(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError),active:complete?eligible.filter(c=>c.state==='active').length:null,goals:goalRows.map(g=>({id:g.id,title:g.title})),choices:daybookCourseChoices(rows,c=>courseView(c,lang,t),{locale:lang,goalCourseTitle:coachCourseTitle('goal',lang),goalPracticesFor:c=>{
-   const week=GOAL_V2_WEEKS.find(w=>w.number===c.progress?.next?.week)
-   if(!week||!Array.isArray(goalSnapshot?.entries))return []
-   return week.steps.flatMap((step,i)=>parseGuideEntry(guideRecords(goalSnapshot.entries,c.id,week.id,1,step.id)[0])?.completed===true?[]:[{key:week.id+':'+step.id,title:step.title[lang],href:goalV2DaybookHref(localRoot+'/app',c.id,week.number,i+1),minutes:null}])
-  }}),percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
+  onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,done,total:eligible.length,ready:Boolean(current&&goalSnapshot),partial:Boolean(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError),active:complete?eligible.filter(c=>c.state==='active').length:null,goals:goalRows.map(g=>({id:g.id,title:g.title})),choices:daybookCourseChoices(rows,c=>courseView(c,lang,t),{locale:lang,goalCourseTitle:coachCourseTitle('goal',lang),goalSessionsFor:c=>daybookGoalSessions(c.id,lang,goalSnapshot?.entries)}),percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
  },[accountId,rows,current,goalSnapshot,goalRows,onSummary,lang,t])
  const [showAvailable,setShowAvailable]=useState(false)
  const canExplore=Boolean(current&&goalSnapshot&&!goalSnapshot.error)
