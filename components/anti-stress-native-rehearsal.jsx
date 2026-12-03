@@ -1,7 +1,7 @@
 'use client'
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2} from 'lucide-react'
-import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript} from '@/lib/coaching/gemini-live-transport.mjs'
+import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
@@ -13,6 +13,7 @@ import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
+import {canResumeNativePractice} from '@/lib/coaching/native-practice-resume.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -102,6 +103,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!r.tokenRequestStarted){stop(r);return}
   if(r.parked&&!r.resuming)return
   r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
+  clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   if(r.started&&r.pausedAt===undefined)r.pausedAt=performance.now()
   releaseCapture(r);r.practicePacer?.reset();r.player?.stop();r.inputGate.reset(performance.now())
   if(r.started&&r.ready&&r.socket?.readyState===1){
@@ -141,6 +143,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    if(r.pausedAt!==undefined){r.pausedMs=(r.pausedMs||0)+performance.now()-r.pausedAt;delete r.pausedAt}
    r.parked=false;r.practicePacer?.reset()
    publish(r,{phase:r.ready?'listening':'connecting',notice:''})
+   if(r.token&&(!r.socket||r.socket.readyState>1)){
+    if(!r.socketAttempted&&!r.started&&Date.now()<r.token.connectUntilMs)connect(r)
+    else reconnect(r)
+   }
    greet(r)
   }catch{
    stream?.getTracks().forEach(track=>track.stop())
@@ -185,16 +191,20 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   publish(r,{turns:[...r.presentation.turns,{role,text:value}].slice(-40)})
  }
  function reconnect(r){
-  if(!r.canResume||!r.resumeHandle||r.reconnects>=2||r.expiresAtMs-Date.now()<5000){stop(r,'error','provider');return}
-  r.reconnects++;r.ready=false;r.practicePacer?.reset();r.player?.stop();r.inputGate.reset(performance.now());r.protocolCapture?.resetBoundary();r.input='';r.interim='';r.output='';publish(r,{drafts:{user:'',assistant:''}})
+  if(!canResumeNativePractice(r)){stop(r,'error','provider');return}
+  r.ready=false;r.practicePacer?.reset();r.player?.stop();r.inputGate.reset(performance.now());r.protocolCapture?.resetBoundary();r.input='';r.interim='';r.output='';publish(r,{drafts:{user:'',assistant:''}})
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
-  clearTimeout(r.setupTimer);if(!r.parked)publish(r,{phase:'reconnecting'})
-  r.reconnectTimer=setTimeout(()=>{if(nativeWindow===r&&!r.closed)connect(r,true)},350)
+  clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
+  if(r.parked)return // reconnect only after a new trusted owner resume gesture
+  r.reconnects++;publish(r,{phase:'reconnecting'})
+  r.reconnectTimer=setTimeout(()=>{if(nativeWindow===r&&!r.closed&&!r.parked)connect(r,true)},350)
  }
  function connect(r,resume=false){
-  if(active.current!==r||r.closed)return
+  if(nativeWindow!==r||r.closed||r.parked||!r.view)return
   if(Date.now()>=r.expiresAtMs){stop(r);return}
+  if(resume?(!r.resumeHandle||!r.token):r.socketAttempted||Date.now()>=r.token.connectUntilMs){stop(r,'error','provider');return}
+  r.socketAttempted=true
   let socket
   try{socket=new WebSocket(geminiLiveSocketUrl(r.token.token));socket.binaryType='arraybuffer'}
   catch{stop(r,'error','socket');return}
@@ -202,7 +212,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
   socket.onopen=()=>{
    if(!current())return
-   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,locale,program,r.courseSessionId,resume?r.resumeHandle:null)))}
+   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null)))}
    catch{stop(r,'error','setup')}
   }
   socket.onmessage=e=>{
@@ -212,7 +222,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(typeof raw!=='string'||raw.length>600000)throw Error()
     const value=JSON.parse(raw)
     if(value.error||value.toolCall){stop(r,'error','provider');return}
-    const packet=readGeminiLiveServerMessage(raw)
+    if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale)
+    const packet=readGeminiLiveServerMessage(JSON.stringify(value))
     if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
     if(packet.setupComplete){
      if(r.ready)throw Error()
@@ -241,7 +252,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   socket.onclose=e=>{
    if(!current())return
    if(Date.now()>=r.expiresAtMs-1000){stop(r);return}
-   if(r.started&&r.canResume&&r.resumeHandle&&![1008,1011].includes(e.code)){reconnect(r);return}
+   if(r.started&&r.canResume&&r.resumeHandle&&e.code!==1008){reconnect(r);return}
    stop(r,'error',r.ready?'provider':'socket')
   }
   clearTimeout(r.setupTimer);r.setupTimer=setTimeout(()=>{if(current()&&!r.ready)stop(r,'error','setup')},15000)
@@ -258,7 +269,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(capability?.available===false)return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
-  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false}}
+  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false}}
   // Keep only a local fictional candidate projection, never a provider proof.
   r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,selectedTopic,locale))
   if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale)
@@ -328,7 +339,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_NETWORK';r.tokenRequestStarted=true
    const response=await fetch('/api/app/my-coach/native-live-token'+query,{
     method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId,personaId,locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
+    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
    })
    const token=await response.json().catch(()=>null)
    if(!current())return
@@ -340,7 +351,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       !Number.isSafeInteger(token.expiresAtMs)||token.expiresAtMs<=now||token.expiresAtMs-now>token.sessionSeconds*1000||
       !Number.isSafeInteger(token.connectUntilMs)||token.connectUntilMs<=now||token.connectUntilMs>=token.expiresAtMs)throw Error()
    geminiLiveSocketUrl(token.token)
-   geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,r.courseSessionId)
+   geminiOwnerPracticeSetup(token.model,token.voiceName,r.locale,r.program,r.courseSessionId)
    r.token=token;r.expiresAtMs=token.expiresAtMs
    const tick=()=>{if(current()){
     const now=Date.now();publish(r,{remaining:Math.max(0,Math.ceil((r.expiresAtMs-now)/1000))})

@@ -105,7 +105,7 @@ function createSession({speechLocale='ru',personaId='mira',cloudProvider='gemini
     coachSpokenText:text=>({text}),
     coachSessionOpeningAudioPath,coachSessionOpeningLine,lockedCoachSessionVoice,
     startDirectCoachIntroAudio:(_path,{onStart,onEnd})=>{
-      assert.equal(_path,'/api/coaching/intro/ru/'+personaId+'?v=7','only the short session opening, never the full presentation')
+      assert.equal(_path,'/api/coaching/intro/ru/'+personaId+(personaId==='merlin'?'?v=11':'?v=7'),'only the approved short session opening, never the full presentation')
       intros++
       queueMicrotask(()=>{onStart?.();onEnd?.()})
       return {cancel(){}}
