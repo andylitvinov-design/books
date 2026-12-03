@@ -7,12 +7,12 @@ import {COACH_PROGRAM_GROUPS} from '../lib/coaching/coach-program-topics.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 
-test('six localized courses share the real session syllabus and keep planned prices out of checkout',()=>{
+test('seven localized courses share the real session syllabus and keep planned prices out of checkout',()=>{
  assert.equal(COACH_PROGRAM_PREVIEW_PRICE_EUR,19.9)
  for(const lang of COACH_COMPARISON_LOCALES){
   const {copy,programs}=getCoachProgramComparison(lang)
-  assert.deepEqual(programs.map(p=>p.id),['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery'])
-  assert.deepEqual(programs.map(p=>p.count),[null,3,8,3,null,null])
+  assert.deepEqual(programs.map(p=>p.id),['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery','express-relax'])
+  assert.deepEqual(programs.map(p=>p.count),[null,3,8,3,null,null,7])
   assert.deepEqual(programs[1].rows.map(p=>p.title),CLARITY_SYLLABUS[lang].map(row=>row[0]))
   assert.deepEqual(programs[2].rows.map(p=>p.title),COACH_PROGRAM_GROUPS.find(g=>g.id==='goal').sessions.map(row=>row.title[lang]))
   assert.equal(programs[1].price,copy.free)

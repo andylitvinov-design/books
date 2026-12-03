@@ -1,0 +1,7 @@
+.root{max-width:780px;margin:auto;padding:16px 16px calc(100px + env(safe-area-inset-bottom));color:#fff9ed;background:#18392f;min-height:100vh;box-sizing:border-box}
+.root *{box-sizing:border-box;min-width:0}.back{color:#f1d798;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline}
+.hero{border:1px solid #d7c18a66;border-radius:18px;padding:18px;background:linear-gradient(130deg,#164c40,#254a39)}
+.hero h1{font:700 clamp(30px,7vw,46px)/1.1 Georgia,serif;margin:0;color:#fff9ed}.hero p{font-size:17px;margin:8px 0}.hero strong{color:#ffe1a1;font-size:19px}
+.note{font-size:14px;line-height:1.45;color:#ebeadb;margin:12px 0}
+.lessons{padding:0;list-style:none;display:grid;gap:10px}.lesson{display:grid;grid-template-columns:72px 1fr;gap:13px;align-items:center;background:#f9f1df;color:#213c32;border:1px solid #ddc58c;border-radius:15px;padding:12px}
+.lesson img{width:72px;height:84px;object-fit:cover;border-radius:9px}.detail small{font-size:13px;color:#3e6152}.detail h2{font-size:20px;margin:4px 0;line-height:1.18;color:#17382d}.detail p{font-size:15px;line-height:1.35;margin:5px 0}.action{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:24px;padding:8px 13px;background:#254e3f;color:#fff9e9;font-weight:700;text-decoration:none}.action:focus-visible,.back:focus-visible{outline:3px solid #d9a72a;outline-offset:3px}

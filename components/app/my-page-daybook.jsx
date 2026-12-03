@@ -30,6 +30,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
    <Link href={root+'/my-coach'} prefetch={false}><Headphones size={24}/>{t.coach}</Link>
    <a href="#my-daybook-resources"><Leaf size={24}/>{t.tools}</a>
   </nav>
+  <Link className={styles.secondary} href={root+'/my-coach/programs/express-relax'} prefetch={false} data-daybook-express-relax>Express Relax · 7 × 3 {locale==='ru'?'мин':'min'} <ArrowRight size={17}/></Link>
   <section className={styles.panel} aria-label={t.plan}>
    <div className={styles.planHeading}><h2><Leaf size={24}/>{t.plan}</h2><Link href={root+'/app/daybook?tab=today'} prefetch={false} data-daybook-calendar aria-label={({en:'Open dated daily plan',ru:'Открыть план по датам',es:'Abrir plan por fecha'})[locale]}><CalendarDays size={23}/></Link></div>
    {(loading||unavailable)&&<p role="status">{loading?t.loading:t.unavailable}</p>}
