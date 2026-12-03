@@ -36,7 +36,6 @@ on:
       - 'tests/anti-stress-rls-isolated.sql'
       - 'supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql'
       - 'supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql'
-      - 'tests/ci-workflow-globs.test.mjs'
       - '.github/workflows/hh-coach-audio-contract.yml'
 permissions:
   contents: read
