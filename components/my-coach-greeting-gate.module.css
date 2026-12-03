@@ -211,3 +211,6 @@
 .nativeCallStatus{text-align:center;font:650 13px/1.4 system-ui;min-height:18px;overflow-wrap:anywhere}.nativeCallConsent{font-size:12px;padding:8px 10px;border:1px solid #d7e4d8;border-radius:12px;background:#fffdf9}.nativeCallConsent label{margin-top:7px}.nativeLocalNotice{display:block;margin-top:7px;color:#62786f;font:400 11px/1.35 system-ui}.nativeRehearsal[data-coach-call-dock-restored] .nativePracticeFeed{max-height:clamp(115px,25dvh,300px);min-height:85px}
 @media(max-width:355px){.nativeCallDock{grid-template-columns:44px minmax(0,1fr) 62px minmax(0,.4fr) 44px 44px;gap:2px;padding:6px}.nativeCallDock .nativeCallMic{width:60px;height:60px}.nativeCallTitle{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.nativeWave i{transition:none}}
+
+/* Real local elapsed time and captured fictional fields, independent of course credit. */
+.nativeProgressDetails{display:grid;gap:8px;min-width:0;padding:10px 12px;color:#174e42;font:500 13px/1.35 system-ui}.nativeProgressDetails>div{display:flex;justify-content:space-between;gap:8px}.nativeProgressDetails>div>span{font-variant-numeric:tabular-nums}.nativeProgressDetails ol{margin:0;padding-inline-start:22px}.nativeProgressDetails li{padding:3px 0}.nativeProgressDetails li small{margin-inline-start:8px}.nativeProgressDetails>small{font-size:11px;color:#526e62}
