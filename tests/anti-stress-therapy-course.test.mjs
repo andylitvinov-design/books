@@ -487,3 +487,31 @@ test('reviewed Relax choices autosave only the canonical answer and preserve the
   assert.equal(controller.status().state,'saved');controller.close()
  }
 })
+
+test('Express Relax uses seven coach-specific closed protocols and persists only reviewed diary choices',async()=>{
+ const {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ for(const locale of ['ru','en']){
+  const questions=new Set(),entries=[]
+  for(const lesson of EXPRESS_RELAX_LESSONS){
+   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId})
+   assert.equal(spec.coachId,lesson.coachId);assert.equal(spec.fields.length,6)
+   questions.add(spec.fields[2].question)
+   assert.ok(antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text.includes(spec.fields[2].question))
+   const capture=createNativeRehearsalCapture('fixture-'+lesson.coachId,spec);let at=100
+   for(const field of spec.fields){capture.observe({outputTranscription:{text:field.question},turnComplete:true},at++);assert.ok(capture.observe({inputTranscription:{text:field.options[0].value},turnComplete:true},at++))}
+   const snapshot=capture.snapshot();assert.equal(snapshot.coachId,lesson.coachId)
+   const draft=nativeRehearsalJournalDraft(snapshot,{timezone:'America/Toronto',localDay:'2026-12-03'})
+   assert.ok(draft.tags.includes(lesson.id));assert.ok(draft.tags.includes('express-relax-reviewed'))
+   entries.push({...draft,revision:1,updatedAt:'2026-12-03T12:00:00Z'})
+   const partial=nativeRehearsalJournalDraft({...snapshot,rows:snapshot.rows.filter(row=>row.fieldId!=='practice_feedback')},{timezone:'America/Toronto',localDay:'2026-12-03'})
+   assert.ok(!partial.tags.includes('express-relax-reviewed'))
+   assert.throws(()=>nativeRehearsalJournalDraft({...snapshot,rows:[{...snapshot.rows[2],value:'private free text'}]},{timezone:'America/Toronto',localDay:'2026-12-03'}))
+  }
+  assert.equal(questions.size,7)
+  assert.equal(expressRelaxJournalProgress([...entries,entries[0]],{complete:true}).count,7)
+  assert.equal(expressRelaxJournalProgress(entries.slice(0,3)).count,3)
+  assert.equal(expressRelaxJournalProgress(entries.slice(0,3)).complete,false)
+ }
+})

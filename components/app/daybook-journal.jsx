@@ -25,6 +25,7 @@ import { clarityOnboardingPath } from '@/lib/app/clarity-program.mjs'
 import {stageReadable,parseStageEntry} from '@/lib/app/daybook-stages.mjs'
 import {goalV2Week} from '@/lib/coaching/my-goal-v2.mjs'
 import {GUIDE_WEEKS,guideReadable,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
+const ExpressRelaxDaybook=dynamic(()=>import('./express-relax-daybook'))
 const AntiStressDaybook=dynamic(()=>import('./anti-stress-daybook'))
 const DaybookPersonalGoals=dynamic(()=>import('./daybook-personal-goals'))
 const DaybookToday=dynamic(()=>import('./daybook-today'))
@@ -49,6 +50,7 @@ function replaceDaybookURL(url){window.history.replaceState(null,'',url)}
 export default function DaybookJournal({locale,...serverRoute}){
  const searchParams=useSearchParams()
  const clarityMode=searchParams ? searchParams.get('program')==='clarity' : serverRoute.initialProgram==='clarity'
+ const expressRelaxMode=searchParams?searchParams.get('program')==='express-relax':serverRoute.initialProgram==='express-relax'
  const antiStressMode=searchParams ? searchParams.get('program')==='anti-stress' : serverRoute.initialProgram==='anti-stress'
  const {autoStartVector=false,initialTab='stages',initialStage=1,initialLevel=1,initialStep=1,initialGoalId=null,goalVersion=1}=searchParams?daybookRouteOptions(Object.fromEntries(searchParams.entries())):serverRoute
  const c=copy[locale],root='/'+locale+'/app'
@@ -99,7 +101,7 @@ export default function DaybookJournal({locale,...serverRoute}){
    if(token!==epoch.current)return
    owner.current=id;saver.current=createJournalSaver(appFetch,id);setAccount(id);setEntries(result.entries);setNext(result.nextCursor);setPhase('ready')
   }catch(error){if(token===epoch.current)setPhase(error.status===401?'signed-out':'error')}
- },[wipe,clarityMode,antiStressMode,locale,autoStartVector])
+ },[wipe,clarityMode,antiStressMode,expressRelaxMode,locale,autoStartVector])
  useEffect(()=>{
   void load()
   let channel
@@ -204,6 +206,9 @@ export default function DaybookJournal({locale,...serverRoute}){
    <header className={styles.masthead}><Link className={styles.brand} href={'/'+locale+'/my-page'}><Sparkles size={25}/><span>Holistic House</span></Link><SiteNavigation locale={locale} compact/></header>
    <section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<ProgramStartLink locale={locale} program="anti-stress">{c.login}</ProgramStartLink>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>
   </>}
+ </main>
+ if(expressRelaxMode)return <main className={styles.page} data-daybook-view="express-relax" data-cabinet-theme="daybook" data-daybook-page>
+  {phase==='ready'&&account?<ExpressRelaxDaybook key={account} locale={locale} entries={entries} hasMore={!!next} busy={busy} onMore={()=>void more()} error={status==='error'}/>:<section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<Link href={root+'/portrait'}>{c.login}</Link>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>}
  </main>
  if(clarityMode)return <main className={phase==='ready'&&account?clarityStyles.coursePage:styles.page} data-daybook-view="clarity" data-cabinet-theme="daybook" data-daybook-page data-clarity-golden={phase==='ready'&&account?true:undefined}>
   {!(phase==='ready'&&account)&&<header className={styles.masthead}><Link className={styles.brand} href={root+'/portrait'}><Sparkles size={25} aria-hidden="true"/><span>Holistic House</span></Link><SiteNavigation locale={locale} compact/></header>}

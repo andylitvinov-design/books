@@ -141,7 +141,8 @@ test('greeting course metadata is real and course selection wraps without changi
  assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Ясность цели')
  assert.equal(courseLaunchNeighbor('clarity',-1),'acquaintance')
  assert.equal(courseLaunchNeighbor('clarity',1),'goal')
- assert.equal(courseLaunchNeighbor('self-discovery',1),'acquaintance')
+ assert.equal(courseLaunchNeighbor('self-discovery',1),'express-relax')
+ assert.equal(courseLaunchNeighbor('express-relax',1),'acquaintance')
 })
 
 test('old personal review ribbon is excluded from program launch and greeting routes in all locales',()=>{

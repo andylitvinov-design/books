@@ -5,9 +5,9 @@ import styles from './express-relax.module.css'
 
 const courseCoachPortrait=id=>'/images/holistic-house/my-coach-motion/'+(id==='harry'?'harry-soft-still.webp':id==='genie'?'genie-natural-opening-v2.webp':id+'-still.webp')
 const copy={
- en:{back:'My Coach',title:'Express Relax',subtitle:'Seven coaches. Seven different ways to relax.',minutes:'min',open:'Open coach',note:'Choose a coach, then Relax Chat. Live voice uses the existing access and consent rules; private course credit is not yet available. Repeat any practice you like.',archive:'My saved sessions'},
- ru:{back:'Мой коуч',title:'Экспресс-релакс',subtitle:'Семь коучей. Семь разных способов расслабиться.',minutes:'мин',open:'Открыть коуча',note:'Выберите коуча, затем «Релакс-чат». Голос доступен по действующим правилам доступа и согласия; зачёт личного курса пока недоступен. Можно повторять любимые практики.',archive:'Мои сохранённые сессии'},
- es:{back:'Mi coach',title:'Relajación exprés',subtitle:'Siete coaches. Siete formas diferentes de relajarte.',minutes:'min',open:'Abrir coach',note:'Elige un coach y después Chat de relajación. La voz sigue las reglas de acceso y consentimiento existentes; el progreso del curso privado aún no está disponible. Repite cualquier práctica.',archive:'Mis sesiones guardadas'}
+ en:{back:'My Coach',title:'Express Relax',subtitle:'Seven coaches. Seven different ways to relax.',minutes:'min',open:'Open coach',note:'Choose a coach, then Relax Chat. Live voice uses the existing access and consent rules; reviewed neutral choices can be saved in your private Daybook. Repeat any practice you like.',archive:'My relaxation notes & progress'},
+ ru:{back:'Мой коуч',title:'Экспресс-релакс',subtitle:'Семь коучей. Семь разных способов расслабиться.',minutes:'мин',open:'Открыть коуча',note:'Выберите коуча, затем «Релакс-чат». Голос доступен по действующим правилам доступа и согласия; подтверждённые нейтральные ответы можно сохранить в личном дневнике. Можно повторять любимые практики.',archive:'Мои записи и прогресс релакса'},
+ es:{back:'Mi coach',title:'Relajación exprés',subtitle:'Siete coaches. Siete formas diferentes de relajarte.',minutes:'min',open:'Abrir coach',note:'Elige un coach y después Chat de relajación. La voz sigue las reglas de acceso y consentimiento existentes; las opciones neutrales revisadas se pueden guardar en tu diario privado. Repite cualquier práctica.',archive:'Mis notas y progreso'}
 }
 export default function ExpressRelaxCourse({locale='en'}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
@@ -22,6 +22,6 @@ export default function ExpressRelaxCourse({locale='en'}){
       <div className={styles.detail}><small>{String(i+1).padStart(2,'0')} · {localCoachText(persona.name,lang)} · 3 {t.minutes}</small><h2>{row.title[lang]}</h2><p>{row.description[lang]}</p><Link prefetch={false} href={coachSessionHref(lang,row.coachId)} className={styles.action}>{t.open} <span aria-hidden="true">→</span></Link></div>
     </li>
   })}</ol>
-  <Link href={'/'+lang+'/app/my-coaching-plan?tab=reports'} prefetch={false} className={styles.back}>{t.archive}</Link>
+  <Link href={'/'+lang+'/app/daybook?program=express-relax'} prefetch={false} className={styles.back}>{t.archive}</Link>
  </main>
 }
