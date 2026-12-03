@@ -19,6 +19,15 @@ const origin = process.env.HH_PUBLIC_QA_ORIGIN || 'http://127.0.0.1:3100'
 const output = resolve(process.env.HH_DESIGN_ARTIFACTS || 'artifacts/my-coach-design')
 const capture = process.argv.includes('--capture')
 const mutation = process.argv.includes('--prove-regression')
+// Record every rendered locale instead of stopping at the first outdated
+// visual reference. The gate still fails on any mismatch or behavioral error;
+// these artifacts are evidence for review, never automatically approved baselines.
+const failures = []
+function recordFailure(id, error) {
+  const detail = error instanceof Error ? error.message : String(error)
+  failures.push(id + ': ' + detail)
+  console.error(id + ' FAIL: ' + detail)
+}
 assert.ok(origin === live || /^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(origin))
 assert.ok(!(capture && (mutation || process.env.CI)), 'CI and mutation checks cannot generate baseline candidates')
 if (origin === live) {
@@ -99,6 +108,12 @@ try {
           animations: 'disabled', caret: 'hide', path, style: mask + extraStyle,
         })
         await screenshot(actual)
+        // Keep unnormalized screenshots of both real menu states for review.
+        try {
+          await captureOpenCourseMenu(page, root, locale, () => screenshot(resolve(output, id + '-menu-open.png')))
+        } catch (error) {
+          recordFailure(id + ' course selector', error)
+        }
         if (compact) {
           await verifyCompactPortrait(page, root, id)
           console.log(id + ' compact portrait geometry PASS')
@@ -130,9 +145,8 @@ try {
           'The design fixture must fit the viewport')
         const normalized = id + '-fixture.png'
         const image = await screenshot(resolve(output, normalized))
-        if (capture) {
-          await writeFile(resolve(output, id + '.json'), JSON.stringify(style, null, 2) + '\n')
-        } else {
+        await writeFile(resolve(output, id + '.json'), JSON.stringify(style, null, 2) + '\n')
+        if (!capture) {
           const reference = await readFile(new URL(normalized, baseline))
           assert.deepEqual(style, manifest.styles[id], id + ' design tokens')
           await compare(page, reference, image, id)
@@ -143,6 +157,8 @@ try {
           }
         }
         console.log(id + ' PASS')
+      } catch (error) {
+        recordFailure(locale + '-' + viewport.width + 'x' + viewport.height, error)
       } finally {
         await context.close()
       }
@@ -150,6 +166,44 @@ try {
   }
 } finally {
   await browser.close()
+}
+assert.equal(failures.length, 0, 'My Coach Design Guard: ' + failures.join(' | '))
+
+async function captureOpenCourseMenu(page, root, locale, screenshot) {
+  const trigger = root.locator('[data-my-coach-program-details]')
+  const hero = root.locator('[data-my-coach-hero]')
+  const menu = root.locator('#my-coach-course-options')
+  const before = await hero.boundingBox()
+  assert.ok(before, 'Visible portrait before opening course menu')
+  try {
+    await trigger.click()
+    await menu.waitFor({state:'visible'})
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
+    await screenshot()
+    const entries = menu.locator('[data-my-coach-course-option]')
+    const ids = ['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery']
+    assert.deepEqual(await entries.evaluateAll(rows => rows.map(row => row.dataset.myCoachCourseOption)), ids)
+    for (const id of ids) {
+      const row = menu.locator('[data-my-coach-course-option="' + id + '"]')
+      assert.equal(await row.getByRole('link').getAttribute('href'), '/' + locale + '/my-coach/programs/' + id)
+      assert.equal(await row.locator('[data-my-coach-course-choose="' + id + '"]').count(), 1)
+      const copy = await row.innerText()
+      assert.match(copy, /€|EUR|Free|Gratis|Бесплатно|Price pending|Цена уточняется|Precio pendiente/)
+    }
+    const after = await hero.boundingBox()
+    const overlay = await menu.boundingBox()
+    assert.ok(after && overlay && ['x','y','width','height'].every(key => Math.abs(before[key]-after[key]) < 2),
+      'Opening the menu must not move or resize the portrait')
+    assert.ok(overlay.width >= after.width - 4 && overlay.y < after.y + after.height &&
+      overlay.y + overlay.height > after.y, 'Full-width menu must overlay the portrait')
+    await page.keyboard.press('Escape')
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
+    assert.ok(await trigger.evaluate(node => node === document.activeElement), 'Escape restores keyboard focus')
+  } finally {
+    if (await trigger.getAttribute('aria-expanded') === 'true') await page.keyboard.press('Escape')
+    await trigger.blur()
+    await page.evaluate(() => window.scrollTo(0, 0))
+  }
 }
 
 async function compare(page, reference, candidate, id) {
@@ -230,8 +284,8 @@ async function verifyCompactPortrait(page, root, id) {
   }
   assert.ok(actual.action.y >= actual.hero.y && actual.action.bottom <= actual.hero.bottom + 1,
     id + ' conversation CTA must fit within the portrait')
-  assert.ok(actual.program.y >= actual.hero.bottom - 1 && actual.rail.y >= actual.program.bottom - 1,
-    id + ' portrait, program link and coach rail stay in order')
+  assert.ok(actual.program.bottom <= actual.hero.y + 1 && actual.rail.y >= actual.hero.bottom - 1,
+    id + ' course selector, portrait and coach rail stay in order')
   assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
     id + ' portrait media retains natural aspect ratio')
 
