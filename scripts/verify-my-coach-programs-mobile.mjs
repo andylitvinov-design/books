@@ -91,16 +91,16 @@ for(const engine of [chromium,webkit]){
     assert.ok(await page.locator('[data-my-coach-real-people]').isVisible())
     assert.equal(await page.locator('[data-my-coach-free-course]').count(),0)
     const programs=page.locator('[data-my-coach-program-details]')
-    assert.equal(await programs.innerText(),({en:'All programs available',ru:'Все доступные программы',es:'Todos los programas disponibles'})[lang])
-    assert.equal(await programs.getAttribute('href'),'/'+lang+'/my-coach/programs')
+    assert.equal(await programs.innerText(),({en:'All courses',ru:'Все курсы',es:'Todos los cursos'})[lang])
+    assert.equal(await programs.getAttribute('aria-expanded'),'false')
     assert.ok(await page.locator('[data-my-coach-hero]').evaluate(hero=>{
-     const b=hero.nextElementSibling?.querySelector('[data-my-coach-program-details]')
+     const b=hero.previousElementSibling?.querySelector('[data-my-coach-program-details]')
      const talk=hero.querySelector('[data-my-coach-hero-start]')
      const media=hero.querySelector('[data-coach-motion-context="hero"]')
      if(!b||!talk||!media)return false
      const h=hero.getBoundingClientRect(),y=b.getBoundingClientRect(),t=talk.getBoundingClientRect(),m=media.getBoundingClientRect()
-     return getComputedStyle(b).flexDirection==='row'&&y.height>=44&&y.height<=60&&y.width>y.height*2&&t.bottom<h.bottom-5&&y.top>=h.bottom&&y.bottom<=document.querySelector('[data-my-coach-rail]').getBoundingClientRect().top&&m.width>=h.width-3&&m.height>=h.height-3
-    }), 'single compact horizontal programs action outside and below full-width hero')
+     return getComputedStyle(b).flexDirection==='row'&&y.height>=44&&y.height<=60&&y.width>y.height*2&&t.bottom<h.bottom-5&&y.bottom<=h.top+1&&y.bottom<=document.querySelector('[data-my-coach-rail]').getBoundingClientRect().top&&m.width>=h.width-3&&m.height>=h.height-3
+    }), 'single compact horizontal programs action above full-width hero')
     const measureFold=()=>page.evaluate(()=>{
      const rail=document.querySelector('[data-my-coach-rail]')
      const dock=document.querySelector('[data-hh-unified-dock]')
@@ -134,10 +134,27 @@ for(const engine of [chromium,webkit]){
     await verifyCoachPicker(page,lang)
     const selectedCoach=await page.locator('[data-my-coach-hero]').getAttribute('data-my-coach-hero')
     const coachQuery=selectedCoach==='mira'?'':'?coach='+selectedCoach
-    await page.locator('[data-my-coach-program-details]').click()
-    await page.waitForURL('**/'+lang+'/my-coach/programs'+coachQuery)
-    const cards=page.locator('[data-coach-comparison-program]')
+    await page.evaluate(()=>window.scrollTo(0,0))
+    const hero=page.locator('[data-my-coach-hero]')
+    const before=await hero.boundingBox()
+    await programs.click()
+    const options=page.locator('[data-my-coach-course-option]')
     const courseIds=['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery']
+    assert.deepEqual(await options.evaluateAll(entries=>entries.map(entry=>entry.dataset.myCoachCourseOption)),courseIds)
+    assert.equal(await programs.getAttribute('aria-expanded'),'true')
+    const after=await hero.boundingBox()
+    assert.ok(['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'opening does not shift or resize portrait')
+    const overlay=await page.locator('#my-coach-course-options').boundingBox()
+    assert.ok(overlay.y<after.y+after.height&&overlay.y+overlay.height>after.y&&overlay.width>=after.width-4,'menu overlays the full portrait width')
+    await page.locator('[data-my-coach-course-choose="clarity"]').click()
+    assert.equal(await programs.getAttribute('aria-expanded'),'false')
+    assert.ok((await programs.innerText()).includes(({en:'Goal Clarity',ru:'Ясность цели',es:'Claridad de la meta'})[lang]))
+    await programs.click()
+    assert.equal(await page.locator('[data-my-coach-course-choose="clarity"]').getAttribute('aria-pressed'),'true')
+    await page.keyboard.press('Escape')
+    assert.equal(await programs.getAttribute('aria-expanded'),'false')
+    await page.goto(origin+'/'+lang+'/my-coach/programs'+coachQuery,{waitUntil:'domcontentloaded'})
+    const cards=page.locator('[data-coach-comparison-program]')
     assert.deepEqual(await cards.evaluateAll(entries=>entries.map(entry=>entry.dataset.coachComparisonProgram)),courseIds)
     for(const id of courseIds){
      const link=cards.locator('[data-coach-comparison-launch="'+id+'"]')

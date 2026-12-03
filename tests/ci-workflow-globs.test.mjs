@@ -13,6 +13,22 @@ test('shared coaching audio suite retains therapy source, archive and database c
   for(const suite of ['anti-stress-export.test.mjs','anti-stress-relay-entry.test.mjs','anti-stress-private-memory.test.mjs','anti-stress-therapy-course.test.mjs','anti-stress-runs.test.mjs','anti-stress-archive.test.mjs','anti-stress-gemini-mint.test.mjs','anti-stress-trusted-live-connection.test.mjs','clarity-course-clock.test.mjs','my-page-courses.test.mjs','coach-audio-profiles.test.mjs','my-coach-gemini-live-session-playback.test.mjs','anti-stress-rls-isolated.sql'])
     assert.ok(source.includes(suite),suite);
   assert.match(source,/ANTI_STRESS_RLS_SYNTHETIC_PASS/);
+  const policyPath='tests/ci-workflow-globs.test.mjs';
+  const target='codex/public-book-library';
+  const ownPath='.github/workflows/hh-coach-audio-contract.yml';
+  // Core executes this exact shared routing contract on every CI-policy diff.
+  // Do not allocate a separate audio/therapy/Postgres job for the contract alone.
+  assert.equal(matchesTrigger(trigger,[policyPath],target),false);
+  assert.equal(matchesTrigger(trigger,[ownPath],target),true);
+  for(const owned of ['lib/coaching/gemini-live-transport.mjs',
+    'app/api/app/anti-stress/session/route.js','tests/anti-stress-rls-isolated.sql',
+    'supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql']){
+    assert.equal(matchesTrigger(trigger,[owned,policyPath],target),true,owned);
+  }
+  const core=workflow('hh-pr-core-release.yml');
+  assert.ok(matchesTrigger(parsePrTrigger(core),[policyPath],target));
+  assert.ok(core.includes('node --test tests/ci-workflow-globs.test.mjs'));
+  assert.match(core,/tests\/ci-\*/);
 });
 
 test('My Progress retains required production push and targeted PR source checks', () => {

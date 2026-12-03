@@ -2,11 +2,13 @@
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic } from 'lucide-react'
+import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, ChevronDown, Check } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
@@ -273,6 +275,13 @@ const visualTopics = [
 ]
 
 const FAVORITES_KEY = 'hh-my-coach-favorites-v1'
+const courseSelectorCopy = {
+  en: {all:'All courses',current:'My course',choose:'Choose',chosen:'Selected',unknown:'Price pending',planned:'Planned price',details:'Open course'},
+  ru: {all:'Все курсы',current:'Мой курс',choose:'Выбрать',chosen:'Выбран',unknown:'Цена уточняется',planned:'Плановая цена',details:'Открыть курс'},
+  es: {all:'Todos los cursos',current:'Mi curso',choose:'Elegir',chosen:'Elegido',unknown:'Precio pendiente',planned:'Precio previsto',details:'Abrir curso'},
+}
+const COURSE_PREFERENCE_KEY = 'hh-my-coach-course-choice-v1'
+
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
 export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null }) {
@@ -282,6 +291,34 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const d = designCopy[lang]
   const hw = miraCopy[lang]
   const programs = programLandingCopy[lang]
+  const courseCopy = courseSelectorCopy[lang]
+  const courseOptions = useMemo(() => getVisibleCoachPrograms(lang).programs, [lang])
+  const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : null)
+  const [courseMenuOpen, setCourseMenuOpen] = useState(false)
+  const courseMenuRef = useRef(null)
+  const courseTriggerRef = useRef(null)
+  useEffect(() => {
+    if (goalCourseId || clarityDay) return
+    try {
+      const saved = window.sessionStorage.getItem(COURSE_PREFERENCE_KEY)
+      if (courseOptions.some(p => p.id === saved)) setCourseChoice(saved)
+    } catch { /* Browser preference only, never enrollment. */ }
+  }, [goalCourseId, clarityDay, courseOptions])
+  useEffect(() => {
+    if (!courseMenuOpen) return
+    const outside = event => { if (!courseMenuRef.current?.contains(event.target)) setCourseMenuOpen(false) }
+    const escape = event => { if (event.key === 'Escape') { setCourseMenuOpen(false); courseTriggerRef.current?.focus() } }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
+  }, [courseMenuOpen])
+  const selectedCourse = courseOptions.find(p => p.id === courseChoice)
+  const chooseCourse = id => {
+    setCourseChoice(id)
+    setCourseMenuOpen(false)
+    try { window.sessionStorage.setItem(COURSE_PREFERENCE_KEY, id) } catch { /* Choice remains in memory. */ }
+    courseTriggerRef.current?.focus()
+  }
   const h = humanCopy[lang]
   const extra = discoveryExtras[lang]
   const [search, setSearch] = useState('')
@@ -394,7 +431,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               {Object.entries(landingCoachKinds[lang]).map(([mode, label]) => (
                 <button type="button" key={mode} className={heroStyles.landingKindButton}
                   data-my-coach-landing-mode={mode} aria-pressed={directoryMode === mode}
-                  onClick={() => { setDirectoryMode(mode); setHumanContactOpen(false) }}>
+                  onClick={() => { setDirectoryMode(mode); setHumanContactOpen(false); setCourseMenuOpen(false) }}>
                   <span>{label}</span>
                 </button>
               ))}
@@ -403,6 +440,31 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           {directoryMode === 'human' && <p className={heroStyles.tagline}>{h.intro}</p>}
         </div>
         {directoryMode !== 'human' && <>
+        <div className={heroStyles.programPanel} data-my-coach-program-panel ref={courseMenuRef}>
+          <button type="button" ref={courseTriggerRef} className={heroStyles.programDetails}
+            data-my-coach-program-details aria-expanded={courseMenuOpen} aria-controls="my-coach-course-options"
+            onClick={() => setCourseMenuOpen(open => !open)}>
+            <Target size={20} aria-hidden="true"/>
+            <span>{selectedCourse ? courseCopy.current + ': ' + selectedCourse.title.split(' — ')[0] : courseCopy.all}</span>
+            <ChevronDown size={18} aria-hidden="true"/>
+          </button>
+          <div id="my-coach-course-options" className={heroStyles.courseDropdown} hidden={!courseMenuOpen}>
+            <ul aria-label={courseCopy.all}>
+              {courseOptions.map(p => <li key={p.id} data-my-coach-course-option={p.id} data-selected={p.id === courseChoice}>
+                <span className={heroStyles.courseThumb} data-art={p.id} aria-hidden="true"/>
+                <div className={heroStyles.courseText}>
+                  <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+                    title={courseCopy.details} onClick={() => setCourseMenuOpen(false)}>{p.title}</Link>
+                  <span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>
+                </div>
+                <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
+                  aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
+                  {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{p.id === courseChoice ? courseCopy.chosen : courseCopy.choose}
+                </button>
+              </li>)}
+            </ul>
+          </div>
+        </div>
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
             <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} />
@@ -419,13 +481,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   data-my-coach-hero-start={selected.id}><Mic size={19} aria-hidden="true" /> {hw.talk} {selectedName} <ArrowRight size={17} aria-hidden="true" /></MyCoachExpressStart>}
           </div>
         </div>
-          <div className={heroStyles.programPanel} data-my-coach-program-panel>
-            <div className={heroStyles.programActions}>
-              <Link href={'/' + lang + '/my-coach/programs' + (selected.id==='mira'?'':'?coach='+selected.id)} prefetch={false} className={heroStyles.programDetails} data-my-coach-program-details>
-                <ClipboardCheck size={16} aria-hidden="true"/><span>{programs.details}</span><ArrowRight size={15} aria-hidden="true"/>
-              </Link>
-            </div>
-          </div>
+
         <div className={heroStyles.coachRailHeading}>
           <h2>{hw.choose}</h2>
           <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>

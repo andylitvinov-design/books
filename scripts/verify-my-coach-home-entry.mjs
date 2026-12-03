@@ -16,7 +16,7 @@ export async function verifyMyCoachHome(page,locale,{checkPortraits=false}={}){
  const rail=root.locator('[data-my-coach-rail]')
  await rail.waitFor({state:'visible'})
  if(checkPortraits) await verifyRailPortraits(page,rail)
- assert.equal(await root.locator('[data-my-coach-program-details]').getAttribute('href'),target+'/programs')
+ assert.equal(await root.locator('[data-my-coach-program-details]').getAttribute('aria-expanded'),'false')
  assert.equal(await page.locator('[data-home-dialogue-entry], [data-home-program-entrance], [data-home-intent-form], [data-home-featured-workspace]').count(),0)
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'My Coach home must not overflow')
  return root
