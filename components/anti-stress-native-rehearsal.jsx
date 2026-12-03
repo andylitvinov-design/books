@@ -1,7 +1,7 @@
 'use client'
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2} from 'lucide-react'
-import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript} from '@/lib/coaching/gemini-live-transport.mjs'
+import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
@@ -202,7 +202,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
   socket.onopen=()=>{
    if(!current())return
-   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,locale,program,r.courseSessionId,resume?r.resumeHandle:null)))}
+   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null)))}
    catch{stop(r,'error','setup')}
   }
   socket.onmessage=e=>{
@@ -212,7 +212,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(typeof raw!=='string'||raw.length>600000)throw Error()
     const value=JSON.parse(raw)
     if(value.error||value.toolCall){stop(r,'error','provider');return}
-    const packet=readGeminiLiveServerMessage(raw)
+    if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale)
+    const packet=readGeminiLiveServerMessage(JSON.stringify(value))
     if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
     if(packet.setupComplete){
      if(r.ready)throw Error()
@@ -328,7 +329,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_NETWORK';r.tokenRequestStarted=true
    const response=await fetch('/api/app/my-coach/native-live-token'+query,{
     method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId,personaId,locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
+    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
    })
    const token=await response.json().catch(()=>null)
    if(!current())return
@@ -340,7 +341,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       !Number.isSafeInteger(token.expiresAtMs)||token.expiresAtMs<=now||token.expiresAtMs-now>token.sessionSeconds*1000||
       !Number.isSafeInteger(token.connectUntilMs)||token.connectUntilMs<=now||token.connectUntilMs>=token.expiresAtMs)throw Error()
    geminiLiveSocketUrl(token.token)
-   geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,r.courseSessionId)
+   geminiOwnerPracticeSetup(token.model,token.voiceName,r.locale,r.program,r.courseSessionId)
    r.token=token;r.expiresAtMs=token.expiresAtMs
    const tick=()=>{if(current()){
     const now=Date.now();publish(r,{remaining:Math.max(0,Math.ceil((r.expiresAtMs-now)/1000))})
