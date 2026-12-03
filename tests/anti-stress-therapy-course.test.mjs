@@ -354,7 +354,12 @@ test('guided native voice uses four independent runtime windows without rewritin
   assert.equal(rail.rows[rail.position-1].id,practice.id)
   assert.ok(rail.rows.every(r=>r.confirmed===0&&r.tone==='gray'))
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:sessionId},'anti-stress').systemInstruction.parts[0].text
-  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale)))
+  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale,'merlin')))
+  if(sessionId==='anti_stress_mini'){
+   assert.notEqual(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale,'mira'))
+   assert.match(prompt,/quiet-observation/)
+   assert.match(prompt,/MANDATORY RELAX CHAT TURN ORDER/)
+  }else assert.equal(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale))
   assert.match(prompt,/not a description/);assert.match(prompt,/no practice on silence or refusal/)
  }
 })
