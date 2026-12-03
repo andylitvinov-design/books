@@ -812,6 +812,110 @@ export function isDependencyFreePublicTest(path, source) {
   return imports > 0;
 }
 
+export function verifiedDockOrderOnly(rows, readSource) {
+  // A filename allowlist alone cannot prove a shared-navigation change is safe.
+  // Accept exactly the existing five files and ONLY the same seven-item
+  // permutation, including independent test-oracle updates. Every other byte
+  // (routes, active state, permissions, CSS, browser assertions) must be equal.
+  const paths=[
+    'lib/unified-mobile-dock.mjs',
+    'scripts/verify-holistic-master-browser.mjs',
+    'scripts/verify-home-consultation-first-screen.mjs',
+    'scripts/verify-unified-six-dock-browser.mjs',
+    'tests/unified-six-dock.test.mjs',
+  ];
+  if (!Array.isArray(rows) || rows.length!==paths.length*2 ||
+      typeof readSource!=='function') return false;
+  const seen=new Set();
+  for(let i=0;i<rows.length;i+=2){
+    if(rows[i]!=='M'||!paths.includes(rows[i+1])||seen.has(rows[i+1]))return false;
+    seen.add(rows[i+1]);
+  }
+  try {
+    const old=new Map(paths.map(p=>[p,readSource('base',p)]));
+    const next=new Map(paths.map(p=>[p,readSource('candidate',p)]));
+    if([...old.values(),...next.values()].some(s=>typeof s!=='string'||!s||s.length>500000))return false;
+    const orderOf=s=>{
+      const m=[...s.matchAll(/^export const UNIFIED_DOCK_IDS=Object\.freeze\((\[[^\r\n]+\])\);$/gm)];
+      if(m.length!==1)throw Error('DOCK_ORDER_DECLARATION');
+      return JSON.parse(m[0][1]);
+    };
+    const ids=['mytube','business','services','ai','coach','practice','profile'];
+    const valid=a=>Array.isArray(a)&&a.length===7&&new Set(a).size===7&&
+      a.every(id=>ids.includes(id))&&a[0]==='mytube'&&a[3]==='ai'&&a[6]==='profile';
+    const a=orderOf(old.get(paths[0])),z=orderOf(next.get(paths[0]));
+    if(!valid(a)||!valid(z))return false;
+    const A=JSON.stringify(a),Z=JSON.stringify(z);
+    if(A===Z)return false;
+    const replace=(s,x,y)=>{
+      if(s.split(x).length!==2)throw Error('AMBIGUOUS_DOCK_ORACLE');
+      return s.replace(x,()=>y);
+    };
+    const exact=(path,x,y)=>replace(old.get(path),x,y)===next.get(path);
+    if(!exact(paths[0],`export const UNIFIED_DOCK_IDS=Object.freeze(${A});`,
+       `export const UNIFIED_DOCK_IDS=Object.freeze(${Z});`))return false;
+    let master=replace(old.get(paths[1]),`assert.deepEqual(dockIds,${A},`,`assert.deepEqual(dockIds,${Z},`);
+    if(master!==next.get(paths[1])){
+      // Only the two already-reviewed explanatory comment variants may change.
+      const comments=new Map([
+        [5,"// Production's approved sixth dock item is Shamanica, not retired Study."],
+        [2,"// The approved third dock item is Academy (existing Shamanica route), not retired Study."],
+      ]);
+      const c1=comments.get(a.indexOf('practice')),c2=comments.get(z.indexOf('practice'));
+      if(!c1||!c2||c1===c2||replace(master,c1,c2)!==next.get(paths[1]))return false;
+    }
+    if(!exact(paths[2],`${A},name+": seven dock targets");`,`${Z},name+": seven dock targets");`))return false;
+    let browser=replace(old.get(paths[3]),`const ids=${A};`,`const ids=${Z};`);
+    const labels={
+      en:['MyTube','Business','Support','AI/Chat','My Coach','Academy','Profile'],
+      ru:['MyTube','Бизнес','Поддержка','ИИ/Чат','Мой коуч','Академия','Профиль'],
+      es:['MyTube','Negocios','Apoyo','IA/Chat','Mi coach','Academia','Perfil'],
+    };
+    for(const locale of Object.keys(labels)){
+      const labelOrder=order=>JSON.stringify(order.map(id=>labels[locale][ids.indexOf(id)]));
+      browser=replace(browser,`  ${locale}:${labelOrder(a)},`,`  ${locale}:${labelOrder(z)},`);
+    }
+    if(browser!==next.get(paths[3]))return false;
+    const routes={mytube:'mytube',business:'business',services:'services',
+      ai:'app/messages?section=ai',coach:'my-coach',practice:'shamanica',profile:'my-page'};
+    const hrefBlock=order=>'  assert.deepEqual(UNIFIED_DOCK_IDS.map(id=>unifiedMobileDockHref(locale,id)),[\n'+
+      order.map(id=>'   "/"+locale+"/'+routes[id]+'"').join(',\n')+'\n  ]);';
+    let unit=replace(old.get(paths[4]),`assert.deepEqual(UNIFIED_DOCK_IDS,${A});`,`assert.deepEqual(UNIFIED_DOCK_IDS,${Z});`);
+    unit=replace(unit,hrefBlock(a),hrefBlock(z));
+    return unit===next.get(paths[4]);
+  } catch {return false;}
+}
+
+// Keep the independent whole-dock Library browser owner plus the real
+// Public Services navigation/booking smoke. Never narrow on a mixed diff,
+// a direct HEAD checkout, missing ancestry or a changed owner definition.
+function planVerifiedDockOrder(rows, readSource) {
+  if(!verifiedDockOrderOnly(rows,readSource))return null;
+  try {
+    const libraryPath='.github/workflows/library-public-feed.yml';
+    const publicPath='.github/workflows/hh-public-services-production.yml';
+    const library=readSource('base',libraryPath);
+    const services=readSource('base',publicPath);
+    if(library!==readSource('candidate',libraryPath)||
+       services!==readSource('candidate',publicPath)||
+       !library.includes('node scripts/verify-unified-six-dock-browser.mjs ||')||
+       !/run: node --conditions=react-server --test [^\r\n]*tests\/unified-six-dock\.test\.mjs/.test(library)||
+       !library.includes('await engine.launch(')||
+       !library.includes('run: npm run build -- --no-lint')||
+       /continue-on-error:\s*true/.test(library))return null;
+    const libraryTrigger=parsePrTrigger(library,libraryPath);
+    const publicTrigger=parsePrTrigger(services,publicPath);
+    if(!['lib/unified-mobile-dock.mjs','scripts/verify-unified-six-dock-browser.mjs',
+      'tests/unified-six-dock.test.mjs'].every(p=>matchesTrigger(libraryTrigger,[p],'codex/public-book-library'))||
+      !matchesTrigger(publicTrigger,['scripts/verify-home-consultation-first-screen.mjs'],'codex/public-book-library'))return null;
+    const selected=['verify-public-services-production.mjs','verify-holistic-master-browser.mjs',
+      'verify-home-consultation-first-screen.mjs'];
+    if(!selected.every(name=>services.includes('run_case "'+name+'" node scripts/'+name+' || failed=1')))return null;
+    return {mode:'focused',reason:'PROTECTED_DOCK_ORDER_ONLY',build:true,browser:true,metrics:false,
+      cases:PUBLIC_BROWSER_CASES.filter(name=>selected.includes(name)).join(',')};
+  } catch {return null;}
+}
+
 export function planPublicServicesEvent(env = process.env, git = execFileSync) {
   if (env.GITHUB_EVENT_NAME !== 'pull_request') return full('MANUAL_OR_NON_PR_EVENT');
   const base = env.HH_PUBLIC_BASE_SHA;
@@ -857,6 +961,16 @@ export function planPublicServicesEvent(env = process.env, git = execFileSync) {
     const rows = raw.toString('utf8').split('\0');
     if (rows.pop() !== '' || !rows.length || rows.length % 2 !== 0)
       return full('MALFORMED_GIT_NAME_STATUS');
+    // Require the authenticated, immutable synthetic merge tuple emitted by
+    // the existing ancestry step. Unverified or mixed candidates keep ALL cases.
+    if(checkout!==head && env.GITHUB_BASE_REF==='codex/public-book-library' &&
+       env.GITHUB_SHA===checkout && env.HH_PUBLIC_VERIFIED_EVENT_BASE===base &&
+       env.HH_PUBLIC_VERIFIED_TESTED_BASE===diffBase &&
+       env.HH_PUBLIC_VERIFIED_HEAD===head && env.HH_PUBLIC_VERIFIED_MERGE===checkout){
+      const dockPlan=planVerifiedDockOrder(rows,(side,path)=>String(git('git',
+        ['show',(side==='base'?diffBase:checkout)+':'+path],options)));
+      if(dockPlan)return dockPlan;
+    }
     if (env.GITHUB_REF === 'refs/pull/2483/merge') {
       if (reviewedMeditationRail2483(env,rows))
         return {mode:'contracts',reason:'EXACT_PR_2483_OWNED_MOBILE_MEDITATION_BROWSER',
