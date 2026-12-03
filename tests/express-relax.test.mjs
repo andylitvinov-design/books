@@ -30,5 +30,25 @@ test('native Relax Chat receives its assigned practice and keeps its nonpersonal
   assert.ok(instruction.includes('SESSION LANGUAGE LOCK'))
  }
  const other=antiStressNativeSetup({personaId:'caesar',locale:'en',courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
- assert.doesNotMatch(other,/hh-express-relax-v1/)
+ assert.doesNotMatch(other,/hh-express-relax-v[12]/)
+})
+
+import {expressRelaxPrivateTemplates} from '../lib/coaching/express-relax-private-template.mjs'
+import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
+ const order=['mira','harry','sofia','alex','merlin','genie','max']
+ assert.deepEqual(EXPRESS_RELAX_LESSONS.map(x=>x.coachId),order)
+ assert.equal(expressRelaxLesson('harry').title.en,'My Strength')
+ assert.equal(expressRelaxLesson('max').title.en,'My Next Step')
+ const templates=expressRelaxPrivateTemplates()
+ assert.equal(templates.length,7)
+ assert.equal(new Set(templates.map(t=>t.templateVersion)).size,7)
+ for(const t of templates){
+  const lesson=expressRelaxLesson(t.coachId)
+  assert.equal(t.sessionId,lesson.id);assert.equal(t.durationSeconds,180)
+  assert.deepEqual(t.stages.map(s=>[s.from,s.to]),[[0,15],[15,45],[45,60],[60,150],[150,170],[170,180]])
+  for(const id of ['target_label','stress_before','stress_after','practice_consent',...lesson.fields])assert.ok(t.fields.some(f=>f.id===id),id)
+  assert.ok(t.fields.every(f=>['en','ru','es'].every(l=>f.question[l]&&f.label[l])))
+ }
+ for(const locale of ['en','ru'])assert.equal(new Set(order.map(personaId=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId}).version)).size,7)
 })
