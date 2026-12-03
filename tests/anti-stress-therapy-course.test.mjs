@@ -333,3 +333,51 @@ test('native rehearsal binds a single final authored question after natural refl
   ask();capture.resetBoundary();assert.equal(reply('Unrelated example'),null)
  }
 })
+
+
+test('guided native voice uses four independent runtime windows without rewriting protocol editions',async()=>{
+ const {antiStressGuidedVoicePlan,antiStressGuidedVoiceStage,antiStressGuidedVoiceInstruction}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const {antiStressMiniScenario,MY_GROUND_TEMPLATE_VERSION}=await import('../lib/coaching/anti-stress-course.mjs')
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const {nativeRehearsalProtocolSpec,nativeRehearsalStageRail}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['en','ru'])for(const sessionId of ['anti_stress_mini',...ANTI_STRESS_SESSION_IDS]){
+  const scenario=sessionId==='anti_stress_mini'?antiStressMiniScenario(locale):antiStressScenario(sessionId,locale,{version:sessionId===ANTI_STRESS_SESSION_IDS[0]?MY_GROUND_TEMPLATE_VERSION:undefined})
+  const original=JSON.stringify(scenario),plan=antiStressGuidedVoicePlan(scenario),practice=plan.stages.find(s=>s.id===plan.practiceStage)
+  assert.equal(JSON.stringify(scenario),original)
+  assert.equal(plan.stages.length,6);assert.equal(plan.stages[0].from,0);assert.equal(plan.stages.at(-1).to,scenario.durationSeconds)
+  assert.ok(plan.stages.every((s,i)=>s.to>s.from&&(i===0||s.from===plan.stages[i-1].to)))
+  assert.equal(practice.to-practice.from,sessionId==='anti_stress_mini'?45:240)
+  assert.equal(antiStressGuidedVoiceStage(plan,practice.from),practice.id)
+  assert.equal(antiStressGuidedVoiceStage(plan,practice.to),plan.stages[plan.stages.indexOf(practice)+1].id)
+  const spec=nativeRehearsalProtocolSpec('anti-stress',sessionId,locale)
+  const rail=nativeRehearsalStageRail(spec,null,null,practice.from)
+  assert.equal(rail.rows[rail.position-1].id,practice.id)
+  assert.ok(rail.rows.every(r=>r.confirmed===0&&r.tone==='gray'))
+  const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:sessionId},'anti-stress').systemInstruction.parts[0].text
+  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale)))
+  assert.match(prompt,/not a description/);assert.match(prompt,/no practice on silence or refusal/)
+ }
+})
+test('native practice pacing requires exact permission, real completed output and playback, and cancels on speech',async()=>{
+ const {createAntiStressGuidedVoicePacer}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const p=createAntiStressGuidedVoicePacer('anti_stress_ground','en')
+ const invite='Would you like me to guide this general practice now?'
+ const offer=()=>{p.noteAudio();p.playbackStart();p.observe({outputTranscription:{text:invite},turnComplete:true},1000,540);p.playbackEnd(1500)}
+ const accept=(answer='Yes')=>{
+  p.observe({inputTranscription:{text:answer}},2000,541)
+  p.noteAudio();p.playbackStart()
+  p.observe({outputTranscription:{text:'Notice the chair.'},turnComplete:true},3000,542)
+ }
+ assert.equal(p.nextCue(30000,550),null)
+ offer();accept('No');p.playbackEnd(5000);assert.equal(p.nextCue(35000,574),null)
+ p.reset();offer();accept();assert.equal(p.nextCue(35000,574),null)
+ p.playbackEnd(5000);assert.equal(p.nextCue(30000,569),null)
+ const cue=p.nextCue(31000,570);assert.match(cue.realtimeInput.text,/NOT HUMAN SPEECH OR CONSENT/)
+ assert.equal(p.nextCue(32000,571),null)
+ p.noteAudio();p.playbackStart();p.observe({outputTranscription:{text:'Stay with the chair.'},turnComplete:true},33000,572);p.playbackEnd(35000)
+ p.cancelActive();assert.equal(p.nextCue(65000,604),null)
+ p.reset();offer();accept();p.playbackEnd(5000)
+ p.observe({interrupted:true},6000,545);assert.equal(p.nextCue(35000,574),null)
+ p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(35000,780),null)
+ p.reset();offer();p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,541);assert.equal(p.nextCue(50000,588),null)
+})

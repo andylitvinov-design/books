@@ -83,7 +83,7 @@ test('mobile coach thumbnails preserve their photo proportions and the Mira CTA 
 })
 
 
-test('approved My Coach landing prioritizes the portrait, talk and a single programs link', () => {
+test('approved My Coach landing prioritizes the portrait, talk and a single course selector', () => {
   const jsx = read('components/my-coach-catalog.jsx')
   const css = read('components/my-coach-mira-landing.module.css')
   const hero = jsx.slice(jsx.indexOf('className={heroStyles.heroStage}'), jsx.indexOf('className={heroStyles.coachRailHeading}'))
@@ -92,11 +92,11 @@ test('approved My Coach landing prioritizes the portrait, talk and a single prog
   assert.doesNotMatch(hero, /hw\.hello|stageTopics|liveLabel/)
   assert.doesNotMatch(hero, /data-my-coach-free-course|coachCourseLaunchHref/)
   assert.doesNotMatch(jsx, /Start Free Program|Program Details & Options/)
-  for (const label of ['All programs available','Все доступные программы','Todos los programas disponibles'])
+  for (const label of ['All courses','Все курсы','Todos los cursos'])
     assert.ok(jsx.includes(label), label)
-  assert.match(hero, /data-my-coach-program-details/)
-  assert.ok(hero.includes("'/my-coach/programs'"))
-  assert.ok(hero.indexOf('className={heroStyles.stageActions}') < hero.indexOf('data-my-coach-program-panel'))
+  assert.match(jsx, /data-my-coach-program-details aria-expanded=\{courseMenuOpen\}/)
+  assert.match(jsx, /getVisibleCoachPrograms\(lang\)\.programs/)
+  assert.ok(jsx.indexOf('data-my-coach-program-panel') < jsx.indexOf('className={heroStyles.heroStage}'))
   assert.match(css, /\.heroStage\[data-my-coach-hero\] \.heroPortrait\{[^}]*width:100%!important;aspect-ratio:auto;[^}]*background-size:cover!important/)
   assert.match(css, /\.heroStage\[data-my-coach-hero\] \.stageGreeting\{[\s\S]*?background:none/)
   assert.match(css, /\.programPanel\{/)
@@ -117,7 +117,7 @@ test('compact landing filters share the real directory and keep language and hel
   assert.match(jsx, /es: \{ all: 'Todos', ai: 'IA', human: 'Humano' \}/)
   assert.ok(jsx.indexOf('className={heroStyles.localePill}') < jsx.indexOf('className={heroStyles.titleRow}'))
   assert.ok(jsx.indexOf('className={heroStyles.helpPill}') < jsx.indexOf('className={heroStyles.titleRow}'))
-  assert.match(jsx, /directoryMode !== 'human' && <>\s*<div className=\{heroStyles.heroStage\}/)
+  assert.match(jsx, /directoryMode !== 'human' && <>\s*<div className=\{heroStyles.programPanel\}/)
   assert.match(jsx, /hidden=\{directoryMode === 'human'\}/)
   assert.match(jsx, /hidden=\{directoryMode === 'ai'\}/)
   assert.match(css, /\.titleRow\{\s*display:flex;align-items:center;justify-content:space-between/)
@@ -140,12 +140,12 @@ test('compact landing filters share the real directory and keep language and hel
  assert.match(motion,/\.media\[data-coach-motion-context='hero'\] :is\(\.poster,\.video\)\{object-fit:cover;object-position:60% 22%\}/)
  })
 
-test('approved catalog uses a tall media card, no AI tagline or play icon, and an external programs link',()=>{
+test('approved catalog uses a tall media card, no AI tagline or play icon, and an external course selector',()=>{
  const jsx=read('components/my-coach-catalog.jsx')
  const css=read('components/my-coach-mira-landing.module.css')
  assert.doesNotMatch(jsx,/hw\.tagline/)
  assert.match(jsx,/\{directoryMode === 'human' && <p className=\{heroStyles\.tagline\}>\{h\.intro\}<\/p>\}/)
- assert.match(jsx,/<\/MyCoachExpressStart>\}\s*<\/div>\s*<\/div>\s*<div className=\{heroStyles\.programPanel\}/)
+ assert.match(jsx, /<\/MyCoachExpressStart>\}\s*<\/div>\s*<\/div>\s*<div className=\{heroStyles\.coachRailHeading\}/)
  const rail = jsx.slice(jsx.indexOf('data-my-coach-rail role='), jsx.indexOf('className={heroStyles.benefitTiles}'))
  assert.match(rail, /localCoachText\(persona\.shortName \?\? persona\.name, lang\)/)
  assert.doesNotMatch(rail, /persona\.role|<small>/)
@@ -156,20 +156,30 @@ test('approved catalog uses a tall media card, no AI tagline or play icon, and a
 test('mobile catalog gives spare dynamic viewport height to the hero without resizing the six coach tiles', () => {
   const css = read('components/my-coach-mira-landing.module.css')
   const motion = read('components/my-coach-motion-media.module.css')
-  const latest = css.slice(css.indexOf('/* 2026-12-01: taller first-fold portrait'))
+  const latest = css.slice(css.indexOf('/* 2026-12-01: taller first-fold portrait'), css.indexOf('/* 2026-12-02: approved full-width'))
   assert.match(latest, /--coach-dock-clearance: 24px/)
   assert.match(latest, /min-height: calc\(100dvh - var\(--coach-header-budget\) - var\(--hh-unified-nav-height/)
   assert.match(latest, /\(min-height: 621px\) and \(max-height: 780px\)/)
   assert.doesNotMatch(latest, /\.railPortrait|\.railCard|grid-auto-columns/)
-  assert.match(css, /grid-template-rows: auto minmax\(min-content, 1fr\) auto auto auto/)
+  assert.match(css, /grid-template-rows: auto auto minmax\(min-content, 1fr\) auto auto/)
   assert.match(css, /\.landing \.railPortrait\s*\{[^}]*aspect-ratio: 1;/)
   assert.match(motion, /data-coach-motion-context='hero'\] :is\(\.poster,\.video\)\{object-fit:cover/)
 })
 
 test('owner portrait reference prevents a landscape crop with mobile browser chrome', () => {
   const css = read('components/my-coach-mira-landing.module.css')
-  const rule = css.slice(css.indexOf('/* Owner reference IMG_1966'))
+  const rule = css.slice(css.indexOf('/* Owner reference IMG_1966'), css.indexOf('/* 2026-12-02: approved full-width'))
   assert.match(rule, /\(min-width: 356px\) and \(max-width: 540px\) and \(min-height: 621px\) and \(max-height: 780px\)/)
   assert.match(rule, /\.landing:has\(> \.heroStage\) > \.heroStage\[data-my-coach-hero\]\s*\{[^}]*min-height: calc\(105vw - 20px\);[^}]*aspect-ratio: 20 \/ 21;/)
   assert.doesNotMatch(rule, /\.railPortrait|\.railCard|grid-auto-columns|object-fit/)
+})
+
+test('course dropdown selects only real catalog entries without moving the hero or granting access',()=>{
+ const jsx=read('components/my-coach-catalog.jsx')
+ const css=read('components/my-coach-mira-landing.module.css')
+ assert.match(jsx,/courseOptions\.map\(p =>/)
+ assert.match(jsx,/data-my-coach-course-choose=\{p.id\}/)
+ assert.match(jsx,/setCourseChoice\(id\)\s*setCourseMenuOpen\(false\)/)
+ assert.match(jsx,/p.price \? \(p.available \? p.price : courseCopy.planned/)
+ assert.match(css,/\.courseDropdown:not\(\[hidden\]\)\{\s*position:absolute/)
 })
