@@ -1,9 +1,9 @@
 import Link from 'next/link'
 import {EXPRESS_RELAX_LESSONS,EXPRESS_RELAX_DURATION_SECONDS} from '@/lib/coaching/express-relax.mjs'
 import {getCoachPersona,localCoachText,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
-import {courseCoachPortrait} from './my-coach-course-directory'
 import styles from './express-relax.module.css'
 
+const courseCoachPortrait=id=>'/images/holistic-house/my-coach-motion/'+(id==='harry'?'harry-soft-still.webp':id==='genie'?'genie-natural-opening-v2.webp':id+'-still.webp')
 const copy={
  en:{back:'My Coach',title:'Express Relax',subtitle:'Seven coaches. Seven different ways to relax.',minutes:'min',open:'Open coach',note:'Choose a coach, then Relax Chat. Live voice uses the existing access and consent rules; private course credit is not yet available. Repeat any practice you like.',archive:'My saved sessions'},
  ru:{back:'Мой коуч',title:'Экспресс-релакс',subtitle:'Семь коучей. Семь разных способов расслабиться.',minutes:'мин',open:'Открыть коуча',note:'Выберите коуча, затем «Релакс-чат». Голос доступен по действующим правилам доступа и согласия; зачёт личного курса пока недоступен. Можно повторять любимые практики.',archive:'Мои сохранённые сессии'},

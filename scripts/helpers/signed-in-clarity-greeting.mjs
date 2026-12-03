@@ -91,7 +91,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    // No verified course, automatic text fallback, or example save on denial.
    const progress=rehearsal.locator('[data-native-session-progress]')
    await expect(progress).toBeVisible()
-   await expect(progress).toHaveAttribute('data-coach-stage-source','native-example-provisional')
+   await expect(progress).toHaveAttribute('data-coach-stage-source',program==='anti-stress'?'native-relax-observed':'native-example-provisional')
    await expect(progress).toHaveAttribute('data-coach-stage-index','1')
    const minutes=progress.locator('[data-coach-minute-ruler]')
    await expect(minutes).toHaveAttribute('aria-valuenow','0')
