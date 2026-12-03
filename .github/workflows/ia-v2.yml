@@ -67,6 +67,17 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+          # The preflight uses built-in Node modules and reads only these source files.
+          # Exact two-parent git history stays intact; do not download the full media tree.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/verify-ia-v2.mjs
+            /scripts/ia-v2-loopback-proxy.mjs
+            /scripts/ia-public-navigation-diagnostics.mjs
+            /scripts/ci-pr-readiness.mjs
+            /tests/ia-v2-loopback-proxy.test.mjs
+            /tests/ia-public-navigation-diagnostics.test.mjs
+            /app/holistic-house-home.css
       - uses: actions/setup-node@v4
         with:
           node-version: 22
