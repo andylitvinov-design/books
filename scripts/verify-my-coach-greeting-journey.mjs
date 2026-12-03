@@ -235,7 +235,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     const entryDocumentTime=await page.evaluate(()=>performance.timeOrigin)
     const expectSessionAudio=!explicit && (locale!=='en' || routeLocale!==locale)
-    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v=8&archive=1'
+    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v='+(locale==='ru'?12:8)+'&archive=1'
     const shortRequest=expectSessionAudio?page.waitForRequest(request=>{
       const url=new URL(request.url())
       return url.pathname+url.search===shortAudio && request.method()==='GET'
