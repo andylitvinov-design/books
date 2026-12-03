@@ -245,3 +245,43 @@ test('public native voice uses the selected course protocol roadmap without priv
  assert.throws(()=>nativeRehearsalProtocolRoadmap({stages:[{id:'one'}],fields:[{id:'x',stage:'missing'}]}))
  assert.throws(()=>nativeRehearsalProtocolRoadmap({stages:[{id:'one'}],fields:[{id:'x',stage:'one'},{id:'x',stage:'one'}]}))
 })
+
+test('all eight Free rehearsal formats capture only exact completed fictional example answers',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalCaptureInstruction,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const id='00000000-0000-4000-8000-000000000101'
+ for(const locale of ['ru','en'])for(const [program,courseSessionId] of [['acquaintance','acquaintance_public'],['anti-stress','anti_stress_mini'],...ANTI_STRESS_SESSION_IDS.map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])]){
+  const spec=nativeRehearsalProtocolSpec(program,courseSessionId,locale)
+  const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
+  const capture=createNativeRehearsalCapture(id,spec)
+  const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(spec)))
+  assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
+  assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
+  assert.equal(capture.observe({inputTranscription:{text:answer}},2),null)
+  const shot=capture.observe({turnComplete:true},3)
+  assert.equal(shot.rows.length,1);assert.equal(shot.rows[0].value,answer)
+  assert.equal(shot.rows[0].status,'candidate')
+  const note=nativeRehearsalJournalDraft(shot,{timezone:'America/Toronto',localDay:'2026-12-02'})
+  assert.equal(note.goalId,null);assert.deepEqual(note.tags,['native-practice','fictional',courseSessionId])
+  assert.ok(note.text.includes(answer));assert.ok(note.text.includes(courseSessionId));assert.ok(!note.text.includes('confirmed'))
+  assert.throws(()=>nativeRehearsalJournalDraft(shot,{exclude:[field.id]}))
+  capture.observe({outputTranscription:{text:field.question},turnComplete:true},4)
+  capture.resetBoundary()
+  assert.equal(capture.observe({inputTranscription:{text:'Unrelated example'},turnComplete:true},5),null)
+  assert.equal(capture.snapshot().rows[0].value,answer)
+ }
+})
+test('rehearsal capture rejects interruptions, personal-looking identifiers, bare affirmations and invalid ratings',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','en'),capture=createNativeRehearsalCapture('fixture',spec)
+ const field=spec.fields.find(f=>f.kind==='rating'),textField=spec.fields.find(f=>f.kind==='text')
+ const ask=f=>capture.observe({outputTranscription:{text:f.question},turnComplete:true},1)
+ for(const [f,a] of [[field,'11'],[field,'Yes'],[textField,'test@example.com'],[textField,'Repeat'],[textField,'What?']]){
+  ask(f);assert.equal(capture.observe({inputTranscription:{text:a},turnComplete:true},2),null)
+ }
+ ask(textField);assert.equal(capture.observe({inputTranscription:{text:'unfinished'},interrupted:true,turnComplete:true},2),null)
+ assert.equal(capture.snapshot().rows.length,0)
+ ask(textField);assert.equal(capture.observe({inputTranscription:{text:'Skip'},turnComplete:true},3).rows[0].status,'skipped')
+ assert.throws(()=>nativeRehearsalProtocolSpec('clarity','anti_stress_mini','en'))
+})
