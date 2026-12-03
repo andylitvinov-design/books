@@ -166,11 +166,16 @@ test('Twelve operational coaching personalities differ in actual intervention, n
   }
 })
 
-test('The large photo, avatar style and low-distraction closure remain in the single iPhone screen',()=>{
+test('The large photo, coach identity and low-distraction closure remain in the single iPhone screen',()=>{
   const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
   const ui=read('components/my-coach-live-dialogue.jsx')
   const css=read('components/my-coach-live-dialogue.module.css')
-  assert.match(ui,/data-coach-avatar-style=\{personaId\}/)
+  // Owner-approved call design: name and portrait, no descriptive style chip.
+  assert.match(ui,/className=\{styles.sessionPortrait\} data-persona=\{personaId\}/)
+  assert.match(ui,/<h1>\{name\}<\/h1>/)
+  assert.doesNotMatch(ui,/data-coach-avatar-style=\{personaId\}/)
+  const hero=ui.slice(ui.indexOf('<div className={styles.sessionHeroCopy}>'),ui.indexOf('<div className={styles.sessionAvatar}>'))
+  assert.doesNotMatch(hero,/persona\?\.(role|approach|description)|coachStyleChip/)
   assert.match(ui,/data-coach-session-started=\{sessionClockStarted\?'true':'false'\}/)
   assert.match(ui,/data-coach-showcase=\{introComplete\?'false':'true'\}/)
   assert.match(ui,/if\(voiceState.phase==='listening'\)setIntroComplete\(true\)/)
@@ -196,7 +201,6 @@ test('The large photo, avatar style and low-distraction closure remain in the si
   assert.doesNotMatch(ui,/setTimeout\(\(\)=>.*(?:window\.location|onClose|endSession)/)
   assert.match(css,/data-coach-showcase='true'/)
   assert.match(css,/clamp\(230px,42dvh,355px\)/)
-  assert.match(css,/coachStyleChip/)
   assert.match(css,/sessionTimeboxNotice/)
 })
 

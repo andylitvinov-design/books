@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {AppError} from '../lib/assessments/contracts.js'
 import {isMyCoachProtocolId} from '../lib/personal-coaching/protocol-archive.mjs'
-import {authorizedAcquaintanceFreeProject,isVerifiedAcquaintanceFreeProject,consumeVerifiedAcquaintanceFreeProject} from '../lib/coaching/gemini-unbilled-project.mjs'
+import {authorizedAcquaintanceFreeProject,isVerifiedAcquaintanceFreeProject,consumeVerifiedAcquaintanceFreeProject,authorizeNativeOwnerDirectFreeProject,consumeNativeOwnerDirectAdmission} from '../lib/coaching/gemini-unbilled-project.mjs'
 
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 const loadSourceModule=(path,names,deps)=>new Function(...Object.keys(deps),source(path)
@@ -60,7 +60,7 @@ function fixture({remaining=2700,onReserve,reservationSnapshot={}}={}){
   ['sharedFreeCoachingAllowanceEnabled','reserveTrustedFreeCoachingTime','settleTrustedFreeCoachingTime'],
   {AppError,isMyCoachProtocolId,transaction,COACHING_FREE_DAILY_SECONDS:2700,process:{env:{}}})
  const adapter=loadSourceModule('lib/app/acquaintance-free-allowance.js',['createAcquaintanceFreeAllowance'],{
-  randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,transaction,...quota,process:{env:{}}})
+  randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,consumeNativeOwnerDirectAdmission,transaction,...quota,process:{env:{}}})
  const config={test:true},env={HH_COACH_SHARED_FREE_ALLOWANCE_ENABLED:'true'}
  return {calls,leases,actor,config,env,adapter,lane:adapter.createAcquaintanceFreeAllowance(config,actor,{env}),
   now:()=>time,move:value=>{time=value},remaining:()=>remaining,rollbacks:()=>rollbacks}
@@ -207,4 +207,24 @@ test('missing allowance schema fails before a connection can be admitted',async(
  assert.equal(f.leases.size,0)
  assert.equal(f.remaining(),2700)
  assert.equal(f.lane.snapshot(),null)
+})
+
+
+test('direct owner-native admission reserves the existing daily allowance without Cloud and cannot cross lanes',async()=>{
+ const f=fixture(),owner=f.actor.id,program='anti-stress'
+ const env={...f.env,HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(35),HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true'}
+ const direct=()=>authorizeNativeOwnerDirectFreeProject({env,country:'CA',program,owner})
+ const lane=f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:program})
+ const protocolId=randomUUID()
+ await assert.rejects(f.lane.reserveConnection({project:direct(),protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+ await assert.rejects(lane.reserveConnection({project:await project(),protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+ await assert.rejects(lane.reserveConnection({project:{...direct()},protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+ await assert.rejects(lane.reserveConnection({project:authorizeNativeOwnerDirectFreeProject({env,country:'CA',program,owner:'another-owner'}),protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+ assert.equal(f.calls.length,0)
+ const receipt=direct(),binding=await lane.reserveConnection({project:receipt,protocolId,maxSeconds:180})
+ assert.equal(binding.reservedSeconds,180);assert.equal(f.remaining(),2520)
+ await lane.settleConnection(binding,{elapsedMs:1000,observedEndMs:f.now()+1000})
+ assert.equal(f.remaining(),2699)
+ await assert.rejects(lane.reserveConnection({project:receipt,protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
+ assert.throws(()=>f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:'clarity',nativeClarity:false}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
 })

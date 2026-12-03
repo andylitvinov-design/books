@@ -11,7 +11,9 @@ import { saveCoachDraft, listCoachDrafts, resumeCoachDraft, readDirectCoachDraft
 import { saveMyCoachProtocol, listMyCoachProtocols, readMyCoachProtocol, deleteMyCoachProtocol } from '../lib/app/personal-coaching.js'
 import { prepareDirectCoachRecovery, confirmDirectCoachRecovery } from '../lib/coaching/coach-session-recovery.mjs'
 import { coachOpeningProgress, coachOpeningProtocolSnapshot } from '../lib/coaching/coach-opening-protocol.mjs'
-import { coachCourseProtocolRows } from '../lib/coaching/coach-course-protocol-schema.mjs'
+import { coachCourseProtocolRows, coachCourseProtocolSchema } from '../lib/coaching/coach-course-protocol-schema.mjs'
+import { checkpointConfirmation } from '../lib/coaching/coach-course-question-binding.mjs'
+import { createAntiStressObservedTranscript } from '../lib/coaching/anti-stress-observed-transcript.mjs'
 import { courseStagePosition } from '../lib/coaching/coach-session-stage-view.mjs'
 import { pendingCourseBatchRows } from '../lib/coaching/course-batch-review.mjs'
 import { myCoachProtocolPdfOptions } from '../lib/personal-coaching/session-protocol.mjs'
@@ -88,6 +90,72 @@ test('owner-bound immutable edition survives draft CAS, double finalize, Cabinet
   await assert.rejects(readMyCoachProtocol(config,other,id),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
   await deleteMyCoachProtocol(config,owner,{id,confirmed:true})
   await assert.rejects(saveMyCoachProtocol(config,owner,reviewed),{code:'MY_COACH_DRAFT_CONFLICT'})
+
+  // Synthetic completed provider captions; actual encrypted PostgreSQL
+  // checkpoint, review, promotion and cabinet readback. No live provider.
+  {
+   const voiceId=randomUUID(),voiceCourse='life_direction'
+   const voiceTemplate=await transaction(config,owner,c=>bindCourseProtocolTemplate(c,owner,{protocolId:voiceId,courseSessionId:voiceCourse,create:true}))
+   const schema=coachCourseProtocolSchema(voiceCourse,'en',{scenarioVersion:voiceTemplate.schemaVersion,template:voiceTemplate})
+   const q=schema.checkpoints.find(f=>f.id==='situation').question
+   const q2=schema.checkpoints.find(f=>f.id==='wishes').question
+   const answer='I am looking for stable income'
+   const opening=['Yes','My name is Anna','New topic','I want to work on a goal','Calm','Yes']
+   const openingSnapshot=coachOpeningProtocolSnapshot(coachOpeningProgress({turns:opening,locale:'en',personaId:'mira'}))
+   assert.equal(openingSnapshot.completed,true)
+   const observed=createAntiStressObservedTranscript(),turns=[]
+   let tick=0
+   const caption=(role,text)=>{
+    const key=role==='user'?'inputTranscription':'outputTranscription'
+    assert.deepEqual(observed.observe({[key]:{text}},++tick),[])
+    const final=observed.observe({turnComplete:true},++tick)
+    assert.equal(final.length,1)
+    turns.push({role:final[0].role==='client'?'user':'assistant',content:final[0].text})
+   }
+   for(const word of opening){caption('user',word);caption('assistant','Next')}
+   caption('assistant',q);caption('user',answer);caption('assistant',checkpointConfirmation(q,answer,'en'))
+   const snapshot=()=>({...protocol,id:voiceId,courseSessionId:voiceCourse,courseScenarioVersion:voiceTemplate.schemaVersion,
+    templateVersion:voiceTemplate.templateVersion,opening:openingSnapshot,turns:turns.map(turn=>({...turn}))})
+   const save=(revision,p=snapshot())=>saveCoachDraft(config,owner,{consent:true,revision,value:{courseSessionId:voiceCourse,protocol:p}})
+   const read=async()=>(await listCoachDrafts(config,owner)).drafts.find(item=>item.id===voiceId)
+   assert.equal((await save(1)).revision,1)
+   assert.equal((await read()).draftCourseReview?.events.length??0,0)
+   caption('user','Yes');caption('assistant',q2)
+   assert.equal((await save(2)).revision,2)
+   const acknowledged=await read()
+   assert.equal(acknowledged.draftCourseReview.events.length,1)
+   assert.equal(acknowledged.draftCourseReview.events[0].quote,answer)
+   assert.equal(acknowledged.draftCourseReview.events[0].fieldId,'situation')
+   const {opening:omittedOpening,...bad}=snapshot()
+   assert.ok(omittedOpening)
+   await assert.rejects(save(3,bad),{code:'MY_COACH_DRAFT_CONFLICT'})
+   assert.equal((await read()).revision,2)
+   assert.deepEqual((await read()).draftCourseReview,acknowledged.draftCourseReview)
+   caption('user','Repeat');caption('assistant',checkpointConfirmation(q2,'Repeat','en'))
+   caption('user','Yes');caption('assistant','Next')
+   assert.equal((await save(3)).revision,3)
+   const before=await read()
+   assert.deepEqual(before.draftCourseReview,acknowledged.draftCourseReview)
+   const encrypted=(await db.query('select payload_ciphertext from app_private.my_coach_protocol_drafts where account_id=$1 and protocol_id=$2',[ownerId,voiceId])).rows[0]
+   assert.ok(encrypted.payload_ciphertext&&!encrypted.payload_ciphertext.includes(answer))
+   const request={consent:true,draftRevision:3,protocol:snapshot()}
+   const result=await Promise.all([saveMyCoachProtocol(config,owner,request),saveMyCoachProtocol(config,owner,request)])
+   assert.deepEqual(result.map(x=>x.alreadySaved).sort(),[false,true])
+   const record=await readMyCoachProtocol(config,owner,voiceId)
+   assert.deepEqual(record.courseFieldReview,before.draftCourseReview)
+   const cabinet=(await listMyCoachProtocols(config,owner)).protocols.find(item=>item.id===voiceId)
+   assert.deepEqual(cabinet,record)
+   const rows=coachCourseProtocolRows(voiceCourse,record.turns,record.courseFieldReview,'en',{scenarioVersion:record.courseScenarioVersion,template:record.template})
+   assert.equal(rows.find(f=>f.id==='situation').status,'confirmed')
+   assert.equal(rows.find(f=>f.id==='situation').quote,answer)
+   assert.equal(rows.find(f=>f.id==='wishes').status,'not_explored')
+   assert.ok(JSON.stringify(myCoachProtocolPdfOptions(record,{locale:'en',template:record.template})).includes(answer))
+   assert.equal((await listCoachDrafts(config,other)).drafts.some(item=>item.id===voiceId),false)
+   assert.equal((await listMyCoachProtocols(config,other)).protocols.some(item=>item.id===voiceId),false)
+   await assert.rejects(readMyCoachProtocol(config,other,voiceId),{code:'MY_COACH_PROTOCOL_NOT_FOUND'})
+   await deleteMyCoachProtocol(config,owner,{id:voiceId,confirmed:true})
+  }
+
   const batchId=randomUUID(),session=randomUUID(),course='life_direction'
   const batchOwner={...owner,claims:{...owner.claims,session_id:randomUUID()}}
   const template=await transaction(config,batchOwner,c=>bindCourseProtocolTemplate(c,batchOwner,{protocolId:batchId,courseSessionId:course,create:true}))

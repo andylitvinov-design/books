@@ -1206,28 +1206,49 @@
  .dashboard[data-business-standalone] button.businessTopic{grid-template-columns:minmax(25px,23%) minmax(0,1fr);gap:0 4px}
 }
 
-/* Public Business Consulting: compact accordion + eight separate readable mobile screens. */
+/* Public Business Consulting: eight photo-led mobile presentation screens. */
 .dashboard[data-business-standalone] .businessStep[aria-expanded="true"]>svg:last-child{transform:rotate(180deg)}
 .dashboard[data-business-standalone] .businessEssence{margin:0!important;font:500 15px/1.45 system-ui,sans-serif;color:#123e30!important}
-.dashboard .businessDetailJourney{display:grid;gap:16px;min-width:0;margin:14px 0 4px}
-.dashboard .businessDetailScreen{display:flex;flex-direction:column;gap:8px;box-sizing:border-box;min-width:0;min-height:min(680px,calc(100svh - 100px));scroll-margin-top:88px;padding:10px;border:1px solid #e7c688;border-radius:22px;background:#fff9eb;color:#123e30;box-shadow:0 5px 14px #76522219}
-.dashboard .businessDetailHero{position:relative;display:grid;gap:4px;padding:14px 46px 14px 12px;border-radius:14px;background:linear-gradient(120deg,#154d3b,#286b50);color:#fff6df;overflow-wrap:anywhere}
-.dashboard .businessDetailKicker{font:750 12px/1.3 system-ui,sans-serif;letter-spacing:.05em;color:#f5d996}
-.dashboard .businessDetailPhase{font:650 12px/1.3 system-ui,sans-serif;color:#fdf1d7}
-.dashboard .businessDetailHero h3{margin:2px 0 0!important;font:700 clamp(21px,5.6vw,32px)/1.14 Georgia,serif!important;color:#fff6df!important}
-.dashboard .businessDetailHero>svg{position:absolute;right:10px;top:15px;color:#f5d996}
+.dashboard .businessDetailJourney{display:grid;gap:18px;min-width:0;margin:14px 0 4px}
+.dashboard .businessDetailScreen{display:flex;flex-direction:column;gap:9px;box-sizing:border-box;min-width:0;min-height:0;scroll-margin-top:16px;padding:7px;border:1px solid #e1c38d;border-radius:22px;background:linear-gradient(150deg,#fff9eb,#fffcf5);color:#123e30;box-shadow:0 4px 12px #76522220}
+.dashboard .businessDetailHero{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:clamp(154px,37vw,245px);overflow:hidden;box-sizing:border-box;padding:15px 12px;border:1px solid #dec18c;border-radius:18px;background:#243c29;color:#fff8e5;overflow-wrap:anywhere}
+.dashboard .businessDetailPhoto{object-fit:cover;object-position:center 45%;z-index:-2}
+.dashboard .businessDetailHero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#20170ff0 0%,#251e10c4 42%,#251e105c 75%,#251e1030 100%);pointer-events:none}
+.dashboard .businessDetailHeroCopy{display:grid;gap:6px;max-width:83%;min-width:0}
+.dashboard .businessDetailKicker{font:800 12px/1.3 system-ui,sans-serif;letter-spacing:.06em;color:#fff0ce;text-transform:uppercase}
+.dashboard .businessDetailPhase{font:600 15px/1.25 system-ui,sans-serif;color:#fff6e4}
+.dashboard .businessDetailHero h3{margin:0!important;font:700 clamp(27px,7.4vw,43px)/1.06 Georgia,serif!important;color:#fff8e5!important;overflow-wrap:anywhere}
+.dashboard .businessDetailHeroIcon{position:absolute;right:10px;top:12px;color:#f9dfa2}
 .dashboard .businessCheckpoint{margin:0!important;padding:6px 9px;border-radius:9px;background:#f4e3bf;color:#75511b!important;font:700 13px/1.3 system-ui,sans-serif}
-.dashboard .businessDetailBlock{min-width:0;padding:9px 11px;border:1px solid #ead7b2;border-radius:12px;background:#fffcf6;overflow-wrap:anywhere}
-.dashboard .businessDetailBlock h4{margin:0 0 5px!important;color:#075b43!important;font:750 13px/1.3 system-ui,sans-serif;text-transform:uppercase}
-.dashboard .businessDetailBlock ul{margin:0!important;padding-inline-start:19px!important;display:grid;gap:4px;font:500 15px/1.4 system-ui,sans-serif;color:#123e30}
-.dashboard .businessDetailBlock[data-business-day-block="decisions"]{background:#173f32;border-color:#173f32;color:#fff6df}
-.dashboard .businessDetailBlock[data-business-day-block="decisions"] :is(h4,ul){color:#fff6df!important}
-.dashboard .businessDetailBlock[data-business-day-block="week"]{background:#edf4e7;border-color:#d2e0ca}
-.dashboard .businessDetailDocument{display:grid;gap:3px;padding:9px 11px;border:1px solid #d7be83;border-radius:12px;background:#f8e8c8;font:600 15px/1.4 system-ui,sans-serif;color:#123e30}
-.dashboard .businessDetailDocument strong{font-size:12px;color:#075b43;text-transform:uppercase}
-.dashboard .businessDetailScreen>.businessSessionBook{margin-top:auto}
+.dashboard .businessDetailBlock{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px 10px;align-items:start;min-width:0;padding:10px;border:1px solid #e5cda0;border-radius:16px;background:#fffcf6;overflow-wrap:anywhere}
+.dashboard .businessDetailIcon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#fff2c2,#f8df95);color:#07513b;box-shadow:0 2px 4px #71572518}
+.dashboard .businessDetailIcon svg{width:27px;height:27px;flex:none}
+.dashboard .businessDetailText{min-width:0}
+.dashboard .businessDetailBlock h4{margin:0 0 4px!important;color:#09513d!important;font:800 14px/1.2 system-ui,sans-serif!important;text-transform:uppercase;overflow-wrap:anywhere}
+.dashboard .businessDetailBlock p{margin:0!important;color:#143c2e!important;font:650 18px/1.25 system-ui,sans-serif!important}
+.dashboard .businessDetailBlock ul{list-style:none!important;margin:0!important;padding:0!important;display:grid;gap:6px;font:500 16px/1.3 system-ui,sans-serif;color:#123e30}
+.dashboard .businessDetailBlock li{display:flex;gap:6px;align-items:flex-start;min-width:0}
+.dashboard .businessDetailBlock li svg{color:#076646;flex:none;margin-top:2px}
+.dashboard .businessDetailBlock[data-business-day-block="week"]{background:#eef4e7;border-color:#cfdcc5}
+.dashboard .businessDetailOutcome{grid-column:1/-1;display:grid;gap:4px;padding:10px 12px;border:1px solid #e6c57c;border-radius:13px;background:linear-gradient(135deg,#fff3c8,#f8df92);color:#123e30}
+.dashboard .businessDetailOutcome strong{font:800 16px/1.2 system-ui,sans-serif;color:#07513b}
+.dashboard .businessDetailOutcome p{font:650 17px/1.3 system-ui,sans-serif!important}
+.dashboard .businessDetailDocument{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px;border:1px solid #dfc48d;border-radius:16px;background:#faeac7;color:#123e30;overflow-wrap:anywhere}
+.dashboard .businessDetailDocument>div{display:grid;gap:4px;min-width:0}
+.dashboard .businessDetailDocument strong{font:800 12px/1.2 system-ui,sans-serif;color:#075b43;text-transform:uppercase}
+.dashboard .businessDetailDocument>div>span{font:700 17px/1.25 system-ui,sans-serif}
+.dashboard .businessDetailDocument a{display:flex;align-items:center;justify-content:center;min-height:44px;max-width:103px;padding:7px 9px;box-sizing:border-box;border:1px solid #e0be75;border-radius:999px;background:linear-gradient(140deg,#fff3b4,#ffdc65);color:#29210d!important;text-align:center;text-decoration:none;font:700 14px/1.2 system-ui,sans-serif}
+.dashboard .businessDetailNav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;padding:5px 0 2px;min-width:0}
+.dashboard .businessDetailNav :is(a,button){display:flex;justify-content:center;align-items:center;gap:4px;min-height:46px;min-width:0;padding:6px 5px;border:1px solid #e0c58f;border-radius:999px;background:#fff0d2;color:#134430!important;text-align:center;text-decoration:none;font:700 14px/1.2 system-ui,sans-serif!important;overflow-wrap:anywhere;box-sizing:border-box}
+.dashboard .businessDetailNav :is(a,button) svg{flex:none}
+.dashboard .businessDetailNav :is([data-business-session-next],[data-business-session-final]){background:linear-gradient(135deg,#fff3a2,#ffc220);color:#2c220c!important}
+.dashboard .businessDetailProgress{display:grid;gap:5px;justify-items:center;align-self:center;color:#064934;font:800 16px/1.2 system-ui,sans-serif}
+.dashboard .businessDetailProgress>div{display:flex;gap:3px}
+.dashboard .businessDetailProgress>div>span{width:6px;height:6px;background:#e8d4a7;border-radius:50%}
+.dashboard .businessDetailProgress>div>span[data-current="true"]{background:#07593f}
 .dashboard .businessDetailNote{font:500 13px/1.4 system-ui,sans-serif;color:#244a3e!important;margin:0 4px!important}
-@media(min-width:700px){.dashboard .businessDetailScreen{width:100%;max-width:650px;justify-self:center;padding:18px}.dashboard .businessDetailBlock ul{font-size:16px}}
+@media(max-width:374px){.dashboard .businessDetailScreen{padding:6px;gap:8px}.dashboard .businessDetailBlock{grid-template-columns:34px minmax(0,1fr);padding:8px;gap:7px}.dashboard .businessDetailIcon{width:34px;height:34px}.dashboard .businessDetailIcon svg{width:23px;height:23px}.dashboard .businessDetailDocument{grid-template-columns:34px minmax(0,1fr);padding:8px}.dashboard .businessDetailDocument a{grid-column:2;justify-self:start;max-width:none}.dashboard .businessDetailNav{gap:3px}.dashboard .businessDetailNav :is(a,button){font-size:13px!important}.dashboard .businessDetailNav :is(a,button) svg{width:13px}.dashboard .businessDetailHeroCopy{max-width:88%}}
+@media(min-width:700px){.dashboard .businessDetailScreen{width:100%;max-width:650px;justify-self:center;padding:12px;gap:12px}.dashboard .businessDetailHero{min-height:240px;padding:24px}.dashboard .businessDetailBlock p{font-size:20px!important}.dashboard .businessDetailBlock ul{font-size:18px}.dashboard .businessDetailDocument a{max-width:none}.dashboard .businessDetailNav :is(a,button){font-size:16px!important}}
 
 /* My Goal: approved three-format mobile screen, using existing site artwork. */
 .dashboard[data-profile-space-section="goals"] [data-goal-format-tabs] button{min-height:48px;padding:7px 5px}

@@ -213,3 +213,123 @@ test('a published Therapy template controls the question shown, spoken and match
  assert.equal(antiStressExactObservedReview({sessionId:id,locale,scenarioVersion:version,template,turns}).fieldId,'name')
  assert.equal(antiStressExactObservedReview({sessionId:id,locale,scenarioVersion:version,turns}),null)
 })
+
+test('public native voice uses the selected course protocol roadmap without private data or persistence claims',async()=>{
+ const {antiStressNativeSetup,nativeRehearsalProtocolRoadmap}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const {resolveClarityDialogueRelease}=await import('../lib/coaching/clarity-scenario-releases.mjs')
+ const {clarityReleaseScenario}=await import('../lib/coaching/clarity-scenario-releases-content.mjs')
+ const {antiStressMiniScenario,MY_GROUND_TEMPLATE_VERSION}=await import('../lib/coaching/anti-stress-course.mjs')
+ for(const locale of ['en','ru']){
+  for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']){
+   const release=resolveClarityDialogueRelease(courseSessionId)
+   const scenario=clarityReleaseScenario(courseSessionId,release.id,locale)
+   const instruction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},'clarity').systemInstruction.parts[0].text
+   assert.ok(instruction.includes(release.id))
+   assert.ok(instruction.includes(scenario.version))
+   assert.ok(instruction.includes(nativeRehearsalProtocolRoadmap(scenario)))
+   assert.match(instruction,/fictional examples only/)
+   assert.match(instruction,/Never.*personal/)
+   assert.match(instruction,/claim a protocol has been saved/)
+  }
+  for(const courseSessionId of ['anti_stress_mini',...ANTI_STRESS_SESSION_IDS]){
+   const scenario=courseSessionId==='anti_stress_mini'?antiStressMiniScenario(locale):antiStressScenario(courseSessionId,locale,{version:courseSessionId===ANTI_STRESS_SESSION_IDS[0]?MY_GROUND_TEMPLATE_VERSION:undefined})
+   const instruction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},'anti-stress').systemInstruction.parts[0].text
+   assert.ok(instruction.includes(nativeRehearsalProtocolRoadmap(scenario)))
+   assert.match(instruction,/fictional examples only/)
+  }
+  const introduction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:'acquaintance_public'},'acquaintance').systemInstruction.parts[0].text
+  assert.match(introduction,/No personal profile questions or saved result/)
+ }
+ const dayOne=clarityReleaseScenario('clarity_day_1',resolveClarityDialogueRelease('clarity_day_1').id,'ru')
+ assert.match(nativeRehearsalProtocolRoadmap(dayOne),/balance: [^|]*balance_review/)
+ assert.throws(()=>nativeRehearsalProtocolRoadmap({stages:[{id:'one'}],fields:[{id:'x',stage:'missing'}]}))
+ assert.throws(()=>nativeRehearsalProtocolRoadmap({stages:[{id:'one'}],fields:[{id:'x',stage:'one'},{id:'x',stage:'one'}]}))
+})
+
+test('all eight Free rehearsal formats capture only exact completed fictional example answers',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalCaptureInstruction,nativeRehearsalJournalDraft,nativeRehearsalStageRail}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const id='00000000-0000-4000-8000-000000000101'
+ for(const locale of ['ru','en'])for(const [program,courseSessionId] of [['acquaintance','acquaintance_public'],['anti-stress','anti_stress_mini'],...ANTI_STRESS_SESSION_IDS.map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])]){
+  const spec=nativeRehearsalProtocolSpec(program,courseSessionId,locale)
+  assert.ok(spec.stages.length>0);assert.ok(spec.fields.every(f=>spec.stages.some(s=>s.id===f.stage)))
+  if(program==='clarity')assert.equal(spec.stages.length,6)
+  const initialRail=nativeRehearsalStageRail(spec,null)
+  assert.equal(initialRail.position,1);assert.equal(initialRail.recorded,0);assert.ok(initialRail.rows.every(row=>row.tone==='gray'&&row.confirmed===0))
+  const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
+  const capture=createNativeRehearsalCapture(id,spec)
+  const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(spec)))
+  assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
+  assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
+  assert.equal(capture.stageId(),field.stage)
+  assert.equal(capture.observe({inputTranscription:{text:answer}},2),null)
+  const shot=capture.observe({turnComplete:true},3)
+  assert.equal(shot.rows.length,1);assert.equal(shot.rows[0].value,answer)
+  assert.equal(shot.rows[0].status,'candidate')
+  const rail=nativeRehearsalStageRail(spec,shot,capture.stageId())
+  assert.equal(rail.recorded,1);assert.equal(rail.rows[rail.position-1].id,field.stage)
+  assert.equal(rail.rows[rail.position-1].tone,'yellow');assert.ok(rail.rows.every(row=>row.confirmed===0&&row.tone!=='green'))
+  assert.equal(nativeRehearsalStageRail(spec,{...shot,courseSessionId:'different'}).recorded,0)
+  const note=nativeRehearsalJournalDraft(shot,{timezone:'America/Toronto',localDay:'2026-12-02'})
+  assert.equal(note.goalId,null);assert.deepEqual(note.tags,['native-practice','fictional',courseSessionId])
+  assert.ok(note.text.includes(answer));assert.ok(note.text.includes(courseSessionId));assert.ok(!note.text.includes('confirmed'))
+  assert.throws(()=>nativeRehearsalJournalDraft(shot,{exclude:[field.id]}))
+  capture.observe({outputTranscription:{text:field.question},turnComplete:true},4)
+  capture.resetBoundary()
+  assert.equal(capture.observe({inputTranscription:{text:'Unrelated example'},turnComplete:true},5),null)
+  assert.equal(capture.snapshot().rows[0].value,answer)
+ }
+})
+test('rehearsal capture rejects interruptions, personal-looking identifiers, bare affirmations and invalid ratings',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','en'),capture=createNativeRehearsalCapture('fixture',spec)
+ const field=spec.fields.find(f=>f.kind==='rating'),textField=spec.fields.find(f=>f.kind==='text')
+ const ask=f=>capture.observe({outputTranscription:{text:f.question},turnComplete:true},1)
+ for(const [f,a] of [[field,'11'],[field,'Yes'],[textField,'test@example.com'],[textField,'Repeat'],[textField,'What?']]){
+  ask(f);assert.equal(capture.observe({inputTranscription:{text:a},turnComplete:true},2),null)
+ }
+ ask(textField);assert.equal(capture.observe({inputTranscription:{text:'unfinished'},interrupted:true,turnComplete:true},2),null)
+ assert.equal(capture.snapshot().rows.length,0)
+ ask(textField);assert.equal(capture.observe({inputTranscription:{text:'Skip'},turnComplete:true},3).rows[0].status,'skipped')
+ assert.throws(()=>nativeRehearsalProtocolSpec('clarity','anti_stress_mini','en'))
+})
+
+
+test('native voice reuses one minute dot per authored budget, independently of stage evidence',async()=>{
+ const {coachMinuteRuler}=await import('../lib/coaching/session-timebox.mjs')
+ for(const seconds of [180,900,1200]){
+  assert.deepEqual(coachMinuteRuler(0,seconds),{total:seconds/60,completed:0})
+  assert.deepEqual(coachMinuteRuler(119,seconds),{total:seconds/60,completed:1})
+  assert.deepEqual(coachMinuteRuler(seconds,seconds),{total:seconds/60,completed:seconds/60})
+ }
+})
+
+test('native rehearsal binds a single final authored question after natural reflection, not stale or ambiguous captions',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const [program,sessionId] of [['anti-stress','anti_stress_mini'],['clarity','clarity_day_1'],['acquaintance','acquaintance_public']]){
+  const spec=nativeRehearsalProtocolSpec(program,sessionId,locale)
+  const field=spec.fields.find(f=>f.kind==='text'&&f.question.endsWith('?'))
+  assert.ok(field)
+  const reflection=locale==='ru'?'Понятно. ':'I understand. '
+  const answer=locale==='ru'?'Тихий сад':'A quiet garden'
+  assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
+  assert.equal(matchNativeRehearsalQuestion(spec,reflection+field.question)?.id,field.id)
+  assert.equal(matchNativeRehearsalQuestion(spec,'Another question? '+field.question),null)
+  assert.equal(matchNativeRehearsalQuestion(spec,field.question+' What else?'),null)
+  assert.equal(matchNativeRehearsalQuestion(spec,'"Example." '+field.question),null)
+  const capture=createNativeRehearsalCapture('fixture',spec)
+  const ask=()=>capture.observe({outputTranscription:{text:reflection+field.question},turnComplete:true},1)
+  const reply=text=>capture.observe({inputTranscription:{text},turnComplete:true},2)
+  ask();assert.equal(reply(answer).rows[0].value,answer)
+  ask();capture.observe({turnComplete:true},2)
+  assert.equal(reply('Unrelated example'),null)
+  assert.equal(capture.snapshot().rows[0].value,answer)
+  ask();capture.observe({inputTranscription:{text:'x'.repeat(8001)},turnComplete:true},2)
+  assert.equal(reply('Unrelated example'),null)
+  assert.equal(capture.snapshot().rows[0].value,answer)
+  ask();capture.observe({interrupted:true,turnComplete:true},2)
+  assert.equal(reply('Unrelated example'),null)
+  ask();capture.resetBoundary();assert.equal(reply('Unrelated example'),null)
+ }
+})
