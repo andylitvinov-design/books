@@ -468,6 +468,33 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       assert.equal(await gate.locator('#hh-greeting-course-voice').count(),0)
       assert.deepEqual(starts,[])
     }
+    if(locale==='en'&&routeLocale==='en'&&!explicit){
+      await page.route('**/api/app/my-coach/engines',route=>route.fulfill({json:{schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:true,gemini_live_free:false,clarity_live_ready:false}}))
+      await page.route('**/api/app/my-coach/live-relay?mode=anti-stress-native',route=>route.fulfill({json:{available:true,model:'gemini-3.1-flash-live-preview'}}))
+      let nativeMints=0
+      await page.route('**/api/app/my-coach/native-live-token*',route=>{nativeMints++;return route.fulfill({status:403,json:{error:'fixture_denied'}})})
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      await page.locator('[data-native-format-disclosure]').waitFor({timeout:20000})
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      await page.locator('[data-coach-greeting-relax]').click()
+      const native=page.locator('[data-native-immersive-call]')
+      await native.waitFor({timeout:15000})
+      await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
+      assert.notEqual(await page.evaluate(()=>window.__hhMicGesture),false)
+      assert.equal(await native.locator('input[type=checkbox]').count(),0)
+      assert.equal(nativeMints,0,'denied microphone must not mint a provider token')
+      for(const width of [320,354,390,430]){
+        await page.setViewportSize({width,height:844})
+        const g=await native.evaluate(el=>{
+          const rect=selector=>el.querySelector(selector).getBoundingClientRect().toJSON()
+          return {hero:rect('[data-coach-video-visible]'),dock:rect('[data-coach-call-dock]'),wave:rect('[data-coach-live-wave]'),rail:rect('[data-native-session-plan]'),chat:rect('[data-coach-live-transcript]'),width:document.documentElement.clientWidth}
+        })
+        assert.ok(g.hero.height>=390&&g.dock.top>=g.hero.top&&g.dock.bottom<=g.hero.bottom+1)
+        assert.ok(g.wave.top>=g.dock.top&&g.wave.bottom<=g.dock.bottom+1)
+        assert.ok(g.rail.top>=g.hero.bottom-1&&g.chat.top>=g.rail.bottom-1)
+        assert.ok(g.hero.left>=0&&g.hero.right<=g.width+1)
+      }
+    }
     return tuple
   } catch(error) {
     // Preserve the actual failed synthetic document before context cleanup.

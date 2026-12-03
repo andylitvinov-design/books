@@ -253,3 +253,19 @@ test('provider bad-request diagnostics retain only reviewed enums, never raw tex
     e=>e.message==='NATIVE_TOKEN_SETUP'&&e.definitive===true&&e.providerStatus===400&&e.setupReason===expected&&!JSON.stringify(e).includes(message))
  }
 })
+
+test('immersive call requires disclosed trusted gesture, retains actual dock and transcript',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/type="checkbox"|setAgree|\[agree,/)
+ assert.match(panel,/if\(trusted!==true\|\|!accountId/)
+ assert.match(panel,/getUserMedia[\s\S]*const verified=await readiness[\s\S]*native-live-token/)
+ assert.match(panel,/voiceConsent:true/)
+ assert.match(gate,/flushSync\(\(\)=>setNativeRequest\(request\)\)\s*nativeCallRef.current\?\.start\(true\)/)
+ assert.match(gate,/data-native-format-disclosure>\{nativeVoiceStartNotice\(lang\)\}/)
+ assert.match(panel,/nativePracticePortrait[\s\S]*data-coach-call-dock[\s\S]*nativeStageRail[\s\S]*data-coach-live-transcript/)
+ assert.match(css,/nativeCallDock\{position:absolute;z-index:3;inset:auto 8px 8px/)
+ assert.match(panel,/Roadmap, not verified progress/)
+ assert.doesNotMatch(panel,/Draft saved in your profile|Черновик сохранён в профиле/)
+})

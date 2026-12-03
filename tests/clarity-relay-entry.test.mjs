@@ -666,11 +666,11 @@ test('native rehearsal capability and all three modes retain a single authentica
 test('owner greeting actions enter the actual native microphone panel before any dormant private or text route',async()=>{
  const source=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length))
- const factory=new Function('owner','pending',[
-  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,greetingStarted=true,entryPending=false,primaryDisabled=pending;",
+ const factory=new Function('owner','pending','greetingStarted',[
+  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,entryPending=false,primaryDisabled=pending;",
   "const accountSaving=true,accountId='test-account',personaId='mira',lang='ru',selectedTopic='clarity_day_1',launchIntent={kind:'session'},mainEntry={kind:'new'},clarityPreparationFailed=false;",
   "const chosen={current:false},switching={current:false},audioRun={current:0},detachAudio={current:()=>{}},player={current:null},topicDialog={current:null},relaxRequest={current:null},gate={busy:false,begin:()=>calls.push('login')};",
-  "const setAudioActive=()=>{},setPhase=()=>{},setPrimaryNotice=()=>{},setSheetOpen=()=>{},setRelaxBusy=()=>{},setNativeRequest=request=>calls.push(request),chooseSession=()=>calls.push('legacy-clarity');",
+  "const setAudioActive=()=>{},setPhase=()=>{},setPrimaryNotice=()=>{},setSheetOpen=()=>{},setRelaxBusy=()=>{},setNativeRequest=request=>calls.push(request),chooseSession=()=>calls.push('legacy-clarity'); const flushSync=fn=>fn(),nativeCallRef={current:{start:trusted=>{if(trusted!==true)throw Error('untrusted');calls.push('mic-start')}}};",
   "const enterOrNavigateAcquaintance=()=>calls.push('legacy-acquaintance'),onRelaxStart=async()=>{calls.push('legacy-mini');return true},showMiniUnavailable=()=>calls.push('unavailable');",
   "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
   section('function openNativeVoice(','function chooseSession('),
@@ -678,10 +678,10 @@ test('owner greeting actions enter the actual native microphone panel before any
   section('async function openRelax(',' return <div className={styles.screen}'),
   "return {calls,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
  ].join('\n'))
- for(const [owner,pending] of [[true,false],[false,true],[false,false]]){
-  const expected=owner?['clarity','anti-stress','acquaintance']:pending?[]:['legacy-clarity','legacy-mini','legacy-acquaintance']
-  const primary=factory(owner,pending),mini=factory(owner,pending),meet=factory(owner,pending)
-  primary.primary(true);await mini.mini(true);meet.meet(true)
+ for(const [owner,pending] of [[true,false],[false,true],[false,false]])for(const intro of [false,true])for(const trusted of [false,true]){
+  const expected=owner?['clarity','anti-stress','acquaintance'].flatMap(p=>trusted?[p,'mic-start']:[p]):pending?[]:intro?['legacy-clarity','legacy-mini','legacy-acquaintance']:['legacy-acquaintance']
+  const primary=factory(owner,pending,intro),mini=factory(owner,pending,intro),meet=factory(owner,pending,intro)
+  primary.primary(trusted);await mini.mini(trusted);meet.meet(trusted)
   const calls=[...primary.calls,...mini.calls,...meet.calls].map(x=>typeof x==='string'?x:x.program)
   assert.deepEqual(calls,expected)
  }
