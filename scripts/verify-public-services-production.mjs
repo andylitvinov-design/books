@@ -732,12 +732,15 @@ try {
       await expect(business.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Pro","Extra"]);
       await expect(business).toHaveAttribute("data-business-format","basic");
       await expect(business.locator("[data-business-format-card]")).toHaveCount(3);
-      await expect(business.locator("[data-business-custom-path]")).toBeVisible();
+      await expect(business.locator("[data-business-custom-path]")).toHaveCount(0);
+      await expect(business.locator("[data-business-topic]")).toHaveCount(0);
       const businessPaper = business.locator("[data-business-program-screen]");
       const businessBrand = business.locator("[data-hh-program-brand]");
       await expect(page.locator("[data-sitewide-personal-review-banner]")).toHaveCount(0);
       await expect(business.locator('[data-business-tab="consulting"]')).toHaveAttribute("aria-current", "page");
-      await expect(business.locator("[data-business-book-consultation]")).toHaveAttribute("href", "/" + locale + "/services/business-consulting#business-offers");
+      await expect(business.locator("button[data-business-book-consultation]")).toBeEnabled();
+      await expect(business.locator("[data-business-format-hero] [data-business-report-pdf]")).toHaveAttribute("download", "");
+      await expect(business.locator("[data-business-report-pdf]")).toHaveAttribute("href", "/reports/business-program/"+(locale==="ru"?"ru":"en")+".pdf");
       if (width <= 430) {
         await expect(businessBrand).toBeVisible();
         await expect(business.locator(".house-header--services")).toBeHidden();
@@ -760,12 +763,16 @@ try {
         const book=root.querySelector("[data-business-book-consultation]");
         const pdf=root.querySelector("[data-business-report-pdf]");
         const cards=[...root.querySelectorAll("[data-business-format-card]")].map(n=>n.getBoundingClientRect());
-        const topics=[...root.querySelectorAll("[data-business-topic]")].map(n=>n.getBoundingClientRect());
         const a=book.getBoundingClientRect(),b=pdf.getBoundingClientRect();
-        return {bookFits:a.right<=innerWidth&&a.height>=44,pdfFits:b.right<=innerWidth&&b.height>=44,cardCount:cards.length,cardsFit:cards.every(c=>c.left>=0&&c.right<=innerWidth+1&&c.height>=44),vertical:cards.every((c,i)=>i===0||c.top>=cards[i-1].bottom),topicGrid:topics.length===4&&Math.abs(topics[0].top-topics[1].top)<=2&&Math.abs(topics[2].top-topics[3].top)<=2};
+        return {bookFits:a.right<=innerWidth&&a.height>=44,pdfFits:b.right<=innerWidth&&b.height>=44,cardCount:cards.length,cardsFit:cards.every(c=>c.left>=0&&c.right<=innerWidth+1&&c.height>=44),vertical:cards.every((c,i)=>i===0||c.top>=cards[i-1].bottom),ctaRow:Math.abs(a.top-b.top)<=2&&a.right<=b.left+1&&a.width>b.width};
       });
       assert.ok(layout.bookFits&&layout.pdfFits&&layout.cardCount===3&&layout.cardsFit&&layout.vertical,"Business hero, PDF and large vertical format cards must fit: "+JSON.stringify(layout));
-      if(width<=430)assert.ok(layout.topicGrid,"Keep Basic topics in two rows below the format overview");
+      assert.ok(layout.ctaRow,"Basic hero must have a wider request button on the left and PDF on the right");
+      await business.locator("button[data-business-book-consultation]").click();
+      const contact=business.locator("#business-contact-options");
+      await expect(contact.locator('[data-messenger-only-channel="whatsapp"]')).toBeVisible();
+      await expect(contact.locator('[data-messenger-only-channel="telegram"]')).toBeVisible();
+      await expect(business.locator("button[data-business-book-consultation]")).toHaveAttribute("aria-expanded","true");
       if(width===390)await page.screenshot({path:output+"/business-basic-"+locale+"-390.png",fullPage:false});
       await expect(business.locator('[data-business-session]')).toHaveCount(8);
       const journey = business.locator('[data-business-detail-journey]');

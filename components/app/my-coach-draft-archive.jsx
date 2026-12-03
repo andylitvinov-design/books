@@ -46,7 +46,7 @@ function DraftRow({item,t,lang,onAction,busy}){
   <button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>{if(window.confirm(t.ask))onAction(item,null)}}>{t.discard}</button>
  </article>
 }
-export default function MyCoachDraftArchive({accountId,locale='en',onReviewed}){
+export default function MyCoachDraftArchive({accountId,locale='en',onReviewed,courseSessionId=null}){
  const lang=copy[locale]?locale:'en',t=copy[lang],ownerRef=useRef(accountId)
  ownerRef.current=accountId
  const [state,setState]=useState({owner:null,items:[],cursor:null}),[error,setError]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('')
@@ -87,7 +87,7 @@ export default function MyCoachDraftArchive({accountId,locale='en',onReviewed}){
   }catch{if(isCurrent())setError(true)}
   finally{if(isCurrent())setBusy(false)}
  }
- const items=state.owner===accountId?state.items:[]
+ const items=state.owner===accountId?state.items.filter(item=>!courseSessionId||item.courseSessionId===courseSessionId):[]
  return <section data-my-coach-draft-archive>
   <h2>{t.title}</h2>{notice&&<p role="status">{notice}</p>}
   {error&&<p role="alert">{t.error} <button type="button" disabled={busy} onClick={()=>load()}>{({ru:'Обновить архив',en:'Refresh archive',es:'Actualizar archivo'})[lang]}</button></p>}
