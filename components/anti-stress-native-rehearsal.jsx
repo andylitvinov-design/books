@@ -25,7 +25,7 @@ const safeError=(t,code)=>t.errors[code]||t.errors.NATIVE_TOKEN_UNAVAILABLE
 const clock=seconds=>Math.floor(Math.max(0,seconds)/60)+':'+String(Math.max(0,seconds)%60).padStart(2,'0')
 
 // A single bounded voice window is kept in memory across client navigation.
- // Do not persist credentials or start recording away from the call screen.
+// Do not persist credentials or start recording away from the call screen.
 let nativeWindow=null
 const matchesWindow=(r,accountId,personaId,locale,program,topic)=>r&&!r.closed&&r.accountId===accountId&&r.personaId===personaId&&r.locale===locale&&r.program===program&&(!topic||r.courseSessionId===topic)
 function publish(r,patch){
@@ -33,6 +33,7 @@ function publish(r,patch){
  for(const [key,value] of Object.entries(patch))r.view?.setters[key]?.(value)
 }
 function attachView(r,view){
+ if(r.view&&r.view!==view&&r.view.active.current===r)r.view.active.current=null
  r.view=view;view.active.current=r
  view.setTopic(r.courseSessionId)
  publish(r,r.presentation)
@@ -125,6 +126,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{
    prepareCoachIos27LiveDuplex(navigator)
    const audioReady=r.context.resume();void audioReady.catch(()=>{})
+   // Recheck first-party owner admission without minting any new credential.
+   const verified=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:r.abort.signal}).then(response=>response.ok?response.json():null)
+   if(!current())return
+   if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
    stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(!current()){stream.getTracks().forEach(track=>track.stop());return}
    await audioReady
@@ -138,7 +143,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    greet(r)
   }catch{
    stream?.getTracks().forEach(track=>track.stop())
-   if(current()){releaseCapture(r);r.parked=true;void r.context?.suspend?.().catch(()=>{});restoreCoachIos27LiveDuplex(navigator);publish(r,{phase:'paused',notice:safeError(t,'mic')})}
+   if(current()){r.resuming=true;park(r);publish(r,{phase:'paused',notice:safeError(t,'mic')})}
   }finally{if(current())r.resuming=false}
  }
  function toggleMic(){
@@ -283,7 +288,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    })
    r.player.setMuted(r.outputMuted)
    const capture=chunk=>{
-    if(!current()||r.parked||!r.ready||r.micMuted||r.socket?.readyState!==1)return
+    if(!current()||!r.ready||r.parked||r.micMuted||r.socket?.readyState!==1)return
     if(Date.now()>=r.expiresAtMs){stop(r);return}
     try{
      if(r.socket.bufferedAmount>200000)throw Error()
@@ -401,7 +406,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <div className={styles.nativeProgressDetails}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
     <small>{ru?'Контур — этап по таймеру для Антистресса, иначе начальный или последний распознанный этап; жёлтый — ответы учебного примера, ожидающие проверки. Это не подтверждение прохождения курса.':'Outline: timed Anti-Stress stage or initial/last matched stage for other formats; yellow: example answers awaiting review. Not verified course completion.'}</small>
-    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={running}/>
+    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
    </div>
   </details>
   {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
