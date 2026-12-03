@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BarChart3, BriefcaseBusiness, Star } from "lucide-react";
 import { StandaloneBusinessProgram } from "@/components/app/profile-space-dashboard";
-import { ShamanicaBusinessContent } from "@/components/shamanica-business-content";
+import { BusinessArtifactSlides } from "@/components/business-artifact-slides";
 import { ExtraHelpPanel } from "@/components/app/extra-help-panel";
 import { archivedTestimonialPosterFor, testimonialVideos } from "@/components/personal-testimonials";
 import { SiteVideoPlayer } from "@/components/site-video-player";
@@ -24,8 +24,8 @@ const formats = [
     en:["8-session business program","Structure your direction, priorities and action plan."],ru:["8 сессий бизнес-программы","Направление, приоритеты и план действий."],es:["Programa empresarial de 8 sesiones","Define tu rumbo, prioridades y plan de acción."]},
   {id:"advanced", title:"Advanced", Icon:BarChart3, tab:"advanced", query:"?tab=advanced", image:"course-focus-mountain-boy.webp",
     en:["Consulting + deeper support","Business coaching, inner resources activation and optional psycho-homeopathy."],ru:["Консалтинг + углублённая поддержка","Бизнес-коучинг, активация внутренних ресурсов и опциональная психогомеопатия."],es:["Consultoría + apoyo adicional","Coaching empresarial, activación de recursos internos y psicohomeopatía opcional."]},
-  {id:"pro", title:"Pro", Icon:Star, tab:"extra-support", query:"?tab=extra-support", image:"reiki-week-world-tree-approved.webp",
-    en:["Archetypal support","Business consulting with constellations and archetypal reflection."],ru:["Архетипическая поддержка","Бизнес-консалтинг, расстановки и архетипическая работа."],es:["Apoyo arquetípico","Consultoría empresarial, constelaciones y reflexión arquetípica."]},
+  {id:"pro", title:"Extra", Icon:Star, tab:"extra-support", query:"?tab=extra-support", image:"tao-fu-balance.webp",
+    en:["Artifacts for business","Four traditions for growth, goals, obstacles and business connections."],ru:["Артефакты для бизнеса","Четыре традиции: развитие, цели, препятствия и деловые связи."],es:["Artefactos para negocios","Cuatro tradiciones: crecimiento, objetivos, obstáculos y contactos comerciales."]},
 ] as const;
 type BusinessFormat = typeof formats[number]["id"];
 const formatCopy = {
@@ -82,7 +82,7 @@ export default async function BusinessPage({ params, searchParams }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const query = await searchParams;
-  const format: BusinessFormat = query?.tab === "advanced" ? "advanced" : query?.tab === "extra-support" || query?.tab === "pro" ? "pro" : "basic";
+  const format: BusinessFormat = query?.tab === "advanced" ? "advanced" : query?.tab === "extra-support" || query?.tab === "extra" || query?.tab === "pro" ? "pro" : "basic";
   const extra = format === "pro";
   const ft = formatCopy[locale];
   const t = copy[locale], href = "/" + locale + "/business";
@@ -95,14 +95,10 @@ export default async function BusinessPage({ params, searchParams }: Props) {
         {formats.map(({id,title,Icon,tab,query})=><Link key={id} href={href+query} data-business-tab={tab} data-business-format-tab={id} aria-current={format===id?"page":undefined} prefetch={false}><Icon size={24} aria-hidden="true"/>{title}</Link>)}
       </nav>
       <StandaloneBusinessProgram locale={locale} businessFormat={format}
-        formatTitle={ft.title} formatIntro={ft.intro} formatRequest={ft.request}
-        businessOverview={<BusinessFormatOverview locale={locale} format={format}/>}
+        formatTitle={extra?formats[2][locale][0]:ft.title} formatIntro={extra?formats[2][locale][1]:ft.intro} formatRequest={ft.request}
+        businessOverview={extra?null:<BusinessFormatOverview locale={locale} format={format}/>}
         businessSupplement={format==="advanced"?<section data-business-advanced-support aria-label={formats[1][locale][0]}><ExtraHelpPanel locale={locale} variant="business" onlyDirection="homeopathy"/></section>:extra?<section data-business-extra-support aria-label={t.extra}>
-          <ExtraHelpPanel locale={locale} variant="business" />
-          <details className={styles.extraCatalogue} data-business-extra-catalogue>
-            <summary>{locale==="ru"?"Все бизнес-услуги и подбор поддержки":locale==="es"?"Todos los servicios y opciones de apoyo":"All business tools & services"}</summary>
-            <ShamanicaBusinessContent locale={locale} />
-          </details>
+          <BusinessArtifactSlides locale={locale} />
         </section>:null}/>
       {format==="basic" && <BusinessVideoTestimonials locale={locale}/>}
       </div>

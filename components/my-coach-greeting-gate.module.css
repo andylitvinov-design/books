@@ -239,3 +239,14 @@
 .nativeRehearsal[data-native-immersive-call] .nativeCallSide{background:#244b4380}.nativeRehearsal[data-native-immersive-call] .nativeCallMic{width:60px;height:60px;justify-self:center}
 .nativeRehearsal[data-native-immersive-call] .nativeCallStatus{grid-column:1/-1;grid-row:2;color:#fff;font-size:12px;line-height:1.2;min-height:15px;text-shadow:0 1px 4px #0008}
 @media(max-width:355px){.nativeRehearsal[data-native-immersive-call] .nativeCallDock{grid-template-columns:44px minmax(0,1fr) 54px minmax(0,1fr) 44px 44px;padding-inline:5px;column-gap:2px}.nativeRehearsal[data-native-immersive-call] .nativeCallMic{width:54px;height:54px}.nativeHeroTop{gap:3px;inset:8px 7px auto}.nativeHeroCopy{left:12px;width:44%}}
+
+/* Native voice must not inherit the legacy private details visibility rules.
+   Keep the six-stage rail and minute dots in normal flow, even while closed. */
+.nativeRehearsal[data-native-immersive-call] .nativeSessionProgress{display:block;box-sizing:border-box;width:100%;min-width:0;flex:none;margin:0;border:1px solid #d9e4d9;border-radius:18px;background:#fffdf9;color:#174e42}
+.nativeRehearsal[data-native-immersive-call] .nativeProgressToggle{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;min-width:0;min-height:52px;padding:8px 12px;border:0;border-radius:18px;background:transparent;text-align:left;cursor:pointer}
+.nativeProgressToggle[aria-expanded='true']{border-bottom:1px solid #e3e9df!important;border-radius:18px 18px 0 0!important}
+.nativeProgressToggle[aria-expanded='true']>svg{transform:rotate(180deg)}
+.nativeProgressToggle:focus-visible{outline:2px solid #168467;outline-offset:-3px}
+.nativeSessionProgress .nativeProgressDetails[hidden]{display:none}
+.nativeSessionProgress .nativeProgressDetails:not([hidden]){display:grid;overflow-wrap:anywhere}
+@media(max-width:355px){.nativeRehearsal[data-native-immersive-call] .nativeProgressToggle{padding-inline:8px;gap:5px}}
