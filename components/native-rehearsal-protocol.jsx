@@ -11,7 +11,9 @@ const copy={
  en:{title:'Practice protocol',empty:'No precisely matched example answers yet.',notice:'Review these fictional answers and remove any personal details. Daybook keeps only the selected fields, not audio or the full dialogue.',remove:'Remove',skipped:'Skipped',save:'Save example to Daybook',saving:'Saving…',saved:'Practice example saved to Daybook.',error:'Save not confirmed. Retry the same request.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',noFields:'No example protocol fields in this stage.'}
 }
 export default function NativeRehearsalProtocol({spec,snapshot,accountId,running}){
- const t=copy[spec.locale],saver=useRef(null),request=useRef(null),mounted=useRef(false)
+ const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
+ const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Проверьте их перед сохранением в Daybook. Личные сведения и весь разговор не сохраняются.':'Only neutral exercise choices appear here. Review them before saving to Daybook. Personal information and the full conversation are not saved.',save:ru?'Сохранить в Daybook':'Save to Daybook',saved:ru?'Выбор практики сохранён в Daybook.':'Exercise choices saved to Daybook.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale]
+ const saver=useRef(null),request=useRef(null),mounted=useRef(false)
  const [excluded,setExcluded]=useState([]),[status,setStatus]=useState('idle')
  useEffect(()=>{
   mounted.current=true;saver.current=createJournalSaver(appFetch,accountId)

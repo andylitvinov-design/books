@@ -259,7 +259,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
   const capture=createNativeRehearsalCapture(id,spec)
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
-  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(spec)))
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true}):spec)))
   assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
   assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
   assert.equal(capture.stageId(),field.stage)
@@ -390,7 +390,7 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
   const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
   const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
   const greeting=locale==='ru'?'Здравствуйте! Как вы сейчас — хочется немного отдохнуть, расслабиться или собраться?':'Hello! How are you doing right now — would you like to rest, relax, or feel a little more grounded?'
-  const focus=locale==='ru'?'Чего вам сейчас больше хотелось бы от этой короткой паузы?':'What would you most like from this short pause?'
+  const focus=locale==='ru'?'Чего вам сейчас больше хотелось бы от этой короткой паузы: тишины, спокойствия или ощущения опоры?':'What would you most like from this short pause: quiet, calm, or a sense of support?'
   assert.ok(instruction.includes(greeting));assert.ok(instruction.includes(focus))
   assert.match(instruction,/wait for a real answer/);assert.match(instruction,/clarify once/)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
@@ -409,5 +409,37 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
   const field=spec.fields[0];assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
   const other=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale)
   assert.ok(other.fields.every(f=>/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+ }
+})
+
+
+test('Relax Chat requires ordered actual neutral answers before automatic meditation pacing',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalStageRail,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createAntiStressGuidedVoicePacer}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true}),c=createNativeRehearsalCapture('fixture',spec),f=spec.fields
+  let at=1000
+  const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++)
+  const reply=s=>c.observe({inputTranscription:{text:s},turnComplete:true},at++)
+  assert.equal(f.length,6);assert.equal(c.stageId(),'contact')
+  ask(3);assert.equal(c.canPractice(),false);assert.equal(reply(f[3].options[0].value),null);assert.equal(c.snapshot().rows.length,0)
+  ask(3);assert.match(c.nextCorrection().realtimeInput.text,/NOT HUMAN SPEECH OR CONSENT/);assert.equal(c.nextCorrection(),null)
+  ask(0);assert.equal(reply('test@example.com'),null)
+  ask(0);assert.ok(reply(f[0].options[0].value));ask(2);assert.equal(reply(f[2].options[0].value),null)
+  assert.equal(nativeRehearsalStageRail(spec,c.snapshot(),c.stageId(),145).position,2)
+  ask(1);assert.ok(reply(f[1].options[0].value));ask(2);assert.ok(reply(f[2].options[0].value));ask(3);assert.equal(c.canPractice(),false)
+  const pacer=createAntiStressGuidedVoicePacer('anti_stress_mini',locale,{canStart:()=>c.canPractice()})
+  pacer.noteAudio();pacer.playbackStart();pacer.observe({outputTranscription:{text:f[3].question},turnComplete:true},10000,105);pacer.playbackEnd(11000)
+  reply(f[3].options[0].value);assert.equal(c.canPractice(),true)
+  pacer.observe({inputTranscription:{text:f[3].options[0].value},turnComplete:true},12000,107)
+  pacer.noteAudio();pacer.playbackStart();pacer.observe({outputTranscription:{text:'Cue'},turnComplete:true},13000,108);pacer.playbackEnd(14000)
+  assert.ok(pacer.nextCue(29000,124))
+  ask(4);assert.ok(reply(f[4].options[0].value));ask(5);assert.ok(reply(f[5].options[0].value));assert.equal(c.snapshot().rows.length,6);assert.equal(c.canPractice(),false)
+  const note=nativeRehearsalJournalDraft(c.snapshot(),{timezone:'America/Toronto',localDay:'2026-12-03'})
+  assert.deepEqual(note.tags,['native-practice','relax-preferences','anti_stress_mini']);assert.ok(!note.text.includes('test@example.com'))
+  assert.throws(()=>nativeRehearsalJournalDraft({...c.snapshot(),rows:[{...c.snapshot().rows[0],value:'test@example.com'}]},{timezone:'America/Toronto',localDay:'2026-12-03'}))
+  const blocked=createAntiStressGuidedVoicePacer('anti_stress_mini',locale,{canStart:()=>false})
+  blocked.noteAudio();blocked.observe({outputTranscription:{text:f[3].question},turnComplete:true},1000,105);blocked.observe({inputTranscription:{text:f[3].options[0].value},turnComplete:true},2000,106);blocked.noteAudio();blocked.observe({outputTranscription:{text:'Cue'},turnComplete:true},3000,107);blocked.playbackEnd(5000)
+  assert.equal(blocked.nextCue(25000,128),null)
  }
 })
