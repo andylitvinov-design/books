@@ -10,10 +10,12 @@ const DATABASE='hh_coaching_allowance_test'
 const FIXTURE='../tests/coaching-free-allowance-isolated.sql'
 const BOUND_STORAGE='../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql'
 const ALLOWANCE='../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql'
+const HOSTED_IDENTITY='../supabase/migrations/20261202221931_hh_coaching_allowance_hosted_jwt_identity.sql'
 const META=[
  '\\set ON_ERROR_STOP on',
  '\\ir '+BOUND_STORAGE,
  '\\i :migration',
+ '\\ir '+HOSTED_IDENTITY,
 ]
 
 export function coachingFreeAllowanceCiUrls(env=process.env){
@@ -45,7 +47,7 @@ export async function runCoachingFreeAllowanceFixture({
  // This existing protected guard accepts one exact CI URI; query overrides,
  // alternate credentials, host, scheme, database and production flags fail.
  const urls=coachingFreeAllowanceCiUrls(env)
- const paths=[FIXTURE,BOUND_STORAGE,ALLOWANCE].map(path=>fileURLToPath(new URL(path,import.meta.url)))
+ const paths=[FIXTURE,BOUND_STORAGE,ALLOWANCE,HOSTED_IDENTITY].map(path=>fileURLToPath(new URL(path,import.meta.url)))
  const contents=await Promise.all(paths.map(path=>read(path,'utf8')))
  verifyFreeAllowanceFixture(contents[0])
  // libpq must not inherit PGHOSTADDR, PGSERVICE, PGPASSFILE or PGOPTIONS.
@@ -83,7 +85,7 @@ export async function runCoachingFreeAllowanceFixture({
   if(result.status!==0)throw new Error('COACHING_ALLOWANCE_SQL_FAILED: '+String(result.status))
   const digest=source=>createHash('sha256').update(source,'utf8').digest('hex')
   receipt={database:DATABASE,psql:String(version.stdout).trim(),
-   fixtureSha256:digest(contents[0]),boundStorageSha256:digest(contents[1]),allowanceSha256:digest(contents[2])}
+   fixtureSha256:digest(contents[0]),boundStorageSha256:digest(contents[1]),allowanceSha256:digest(contents[2]),hostedIdentitySha256:digest(contents[3])}
  }catch(error){errors.push(error)}
  finally{
   // Never drop a preexisting database, including when setup or psql fails.

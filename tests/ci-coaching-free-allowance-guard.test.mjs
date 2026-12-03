@@ -12,6 +12,7 @@ const valid={CI:'true',GITHUB_ACTIONS:'true',NODE_ENV:'test',HH_APP_TEST_RUNTIME
 const fixture=readFileSync(new URL('./coaching-free-allowance-isolated.sql',import.meta.url),'utf8')
 const bound=readFileSync(new URL('../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql',import.meta.url),'utf8')
 const allowance=readFileSync(new URL('../supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql',import.meta.url),'utf8')
+const hostedIdentity=readFileSync(new URL('../supabase/migrations/20261202221931_hh_coaching_allowance_hosted_jwt_identity.sql',import.meta.url),'utf8')
 
 function setup(options={}){
  const calls=[]
@@ -38,6 +39,7 @@ function setup(options={}){
   if(path.endsWith('/coaching-free-allowance-isolated.sql'))return options.fixture??fixture
   if(path.endsWith('/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql'))return bound
   if(path.endsWith('/20261130161515_hh_coaching_shared_free_allowance.sql'))return allowance
+  if(path.endsWith('/20261202221931_hh_coaching_allowance_hosted_jwt_identity.sql'))return hostedIdentity
   throw new Error('Unexpected fixture read')
  }
  const run=changes=>runCoachingFreeAllowanceFixture({
@@ -70,11 +72,12 @@ test('an invalid runner environment is rejected before file, binary or database 
  }
 })
 
-test('the original SQL fixture keeps exactly its three reviewed psql commands',async()=>{
+test('the SQL fixture keeps exactly its four reviewed psql commands',async()=>{
  assert.deepEqual(verifyFreeAllowanceFixture(fixture).metacommands,[
   '\\set ON_ERROR_STOP on',
   '\\ir ../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql',
   '\\i :migration',
+  '\\ir ../supabase/migrations/20261202221931_hh_coaching_allowance_hosted_jwt_identity.sql',
  ])
  for(const changed of [
   fixture+'\n\\! arbitrary-command\n',
@@ -132,6 +135,7 @@ test('the exact psql fixture runs once with fixed connection and sanitized libpq
  assert.equal(result.fixtureSha256,createHash('sha256').update(fixture,'utf8').digest('hex'))
  assert.equal(result.boundStorageSha256,createHash('sha256').update(bound,'utf8').digest('hex'))
  assert.equal(result.allowanceSha256,createHash('sha256').update(allowance,'utf8').digest('hex'))
+ assert.equal(result.hostedIdentitySha256,createHash('sha256').update(hostedIdentity,'utf8').digest('hex'))
  assert.match(f.calls.at(-1).message,/^COACHING_ALLOWANCE_SQL_OK /)
 })
 
