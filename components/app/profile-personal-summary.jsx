@@ -97,7 +97,7 @@ export default function ProfilePersonalSummary({locale='en',profile={},data={},o
   finally{setLoadingVideo('')}
  }
  return <div className={styles.root} data-profile-personal-social data-private-profile-only>
-   <div hidden={!daybookMode}><MyPageDaybook locale={language} summary={summary} actions={todayActions} loading={!currentDaily||!summary?.ready} unavailable={Boolean(currentDaily?.failed||summary?.planFailed||summary?.partial)}/></div>
+   <div hidden={!daybookMode}><MyPageDaybook active={daybookMode} locale={language} summary={summary} actions={todayActions} loading={!currentDaily||!summary?.ready} unavailable={Boolean(currentDaily?.failed||summary?.planFailed||summary?.partial)}/></div>
    <section hidden={daybookMode} className={styles.hero} aria-label={t.about}>
     <div className={styles.intro}>
      <div className={styles.cover} aria-hidden="true"/>

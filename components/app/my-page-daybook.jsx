@@ -1,13 +1,14 @@
 'use client'
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import Link from 'next/link'
-import {ArrowRight,BookOpen,Headphones,Leaf,Flower2,GraduationCap,CalendarDays,ChevronDown} from 'lucide-react'
-import {pendingDaybookActions,daybookActionHref} from '@/lib/app/my-page-daybook.mjs'
+import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronRight,Clock,Play} from 'lucide-react'
+import {appFetch} from '@/lib/app/client-fetch'
+import {pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice} from '@/lib/app/my-page-daybook.mjs'
 import styles from './my-page-daybook.module.css'
 const COPY={
- en:{current:'Current course',choose:'Choose a course',continue:'Continue session',open:'Explore courses',info:'Course Info',journal:'Journal',coach:'My Coach',tools:'Tools',plan:'Plan for Today',exercise:'Course exercise',doExercise:'Do exercise',homework:'Homework from session',task:'Open task',goal:'Add goal to journal',goalHint:'Write your next goal in your private journal.',openJournal:'Open journal',resources:'Additional Resources',iching:'I Ching Hint',energy:'Energy Support',loading:'Loading your plan…',unavailable:'Some saved tasks are unavailable.',select:'Selected course',switchCourse:'Switch course',noExercise:'No separate exercise is available yet.',noHomework:'No confirmed assignment for today.',openPlan:'Open plan'},
- ru:{current:'Текущий курс',choose:'Выберите курс',continue:'Продолжить сессию',open:'Выбрать курс',info:'О курсе',journal:'Дневник',coach:'Мой коуч',tools:'Ресурсы',plan:'План на сегодня',exercise:'Упражнение курса',doExercise:'Пройти упражнение',homework:'Задание после сессии',task:'Открыть задачу',goal:'Добавить цель в дневник',goalHint:'Запишите следующую цель в личном дневнике.',openJournal:'Открыть дневник',resources:'Дополнительные ресурсы',iching:'Подсказка Ицзин',energy:'Энергоподдержка',loading:'Загружаем план…',unavailable:'Часть сохранённых задач недоступна.',select:'Выбранный курс',switchCourse:'Выбрать курс',noExercise:'Отдельное упражнение пока недоступно.',noHomework:'На сегодня нет подтверждённого задания.',openPlan:'Открыть план'},
- es:{current:'Curso actual',choose:'Elige un curso',continue:'Continuar sesión',open:'Explorar cursos',info:'Mi curso',journal:'Diario',coach:'Mi coach',tools:'Recursos',plan:'Plan de hoy',exercise:'Ejercicio del curso',doExercise:'Hacer ejercicio',homework:'Tarea de la sesión',task:'Abrir tarea',goal:'Añadir meta al diario',goalHint:'Escribe tu siguiente meta en el diario privado.',openJournal:'Abrir diario',resources:'Recursos adicionales',iching:'Consejo I Ching',energy:'Apoyo energético',loading:'Cargando tu plan…',unavailable:'Algunas tareas guardadas no están disponibles.',select:'Curso seleccionado',switchCourse:'Cambiar curso',noExercise:'Aún no hay un ejercicio independiente.',noHomework:'No hay una tarea confirmada para hoy.',openPlan:'Abrir plan'}
+ en:{current:'Current course',none:'No course selected',select:'Switch active course',start:'Start New Session',practiceStart:'Start Practice',open:'Open Course',saved:'Saved Sessions',choose:'Choose New Course',goal:'Selected goal',chooseGoal:'Choose a goal',plan:'Today’s Practice',exercise:'Exercise',exercises:'exercises',loading:'Loading your practice…',unavailable:'Your practice could not be loaded.',empty:'No pending course practice for today.',courseTasks:'Course activities',resources:'Resources',dao:'Daoist Divination',video:'Video Meditations',energy:'Order Energy Support',min:'min',homework:'Homework from session',action:'Today’s action',journal:'My Journal',journalGoal:'Add goal to journal',extra:'My other actions',all:'All courses'},
+ ru:{current:'Текущий курс',none:'Курс не выбран',select:'Сменить активный курс',start:'Новая сессия',practiceStart:'Начать практику',open:'Открыть курс',saved:'Мои сессии',choose:'Выбрать новый курс',goal:'Выбранная цель',chooseGoal:'Выбрать цель',plan:'Практики на сегодня',exercise:'Упражнение',exercises:'упр.',loading:'Загружаем практики…',unavailable:'Не удалось загрузить практики.',empty:'На сегодня нет незавершённых практик курса.',courseTasks:'Задания курса',resources:'Ресурсы',dao:'Даосское гадание',video:'Видео медитации',energy:'Заказать энергоподдержку',min:'мин',homework:'Задание после сессии',action:'Задача на сегодня',journal:'Мой дневник',journalGoal:'Добавить цель в дневник',extra:'Другие задачи',all:'Все курсы'},
+ es:{current:'Curso actual',none:'Sin curso seleccionado',select:'Cambiar curso activo',start:'Nueva sesión',practiceStart:'Iniciar práctica',open:'Abrir curso',saved:'Sesiones guardadas',choose:'Elegir nuevo curso',goal:'Meta elegida',chooseGoal:'Elegir meta',plan:'Práctica de hoy',exercise:'Ejercicio',exercises:'ejercicios',loading:'Cargando prácticas…',unavailable:'No se pudieron cargar las prácticas.',empty:'No hay prácticas pendientes del curso hoy.',courseTasks:'Actividades del curso',resources:'Recursos',dao:'Adivinación taoísta',video:'Vídeos de meditación',energy:'Solicitar apoyo energético',min:'min',homework:'Tarea de la sesión',action:'Acción de hoy',journal:'Mi diario',journalGoal:'Añadir meta al diario',extra:'Otras acciones',all:'Todos los cursos'}
 }
 // Decorative Bagua mark: the eight distinct trigrams around a yin-yang.
 function BaguaMark(){
@@ -21,49 +22,71 @@ function BaguaMark(){
   <circle cx="50" cy="40" r="3" fill="#173426"/><circle cx="50" cy="60" r="3" fill="#edc77d"/>
  </svg>
 }
-export default function MyPageDaybook({locale='en',summary,actions,loading,unavailable}){
- const t=COPY[locale]||COPY.en
+export default function MyPageDaybook({locale='en',summary,actions,loading,unavailable,active=true}){
+ const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang]
  const [selected,setSelected]=useState('')
+ const [selectedGoal,setSelectedGoal]=useState('')
+ const [daily,setDaily]=useState(null)
  const choices=summary?.choices||[]
  const course=choices.find(c=>c.key===selected)||choices[0]||null
+ const goals=summary?.goals||[]
+ const goal=goals.find(g=>g.id===(course?.goalId||selectedGoal))||(goals.length===1?goals[0]:null)
  const pending=pendingDaybookActions(actions)
- const appRoot='/'+(locale==='es'?'en':locale)+'/app'
- const root='/'+locale
+ const appRoot='/'+(lang==='es'?'en':lang)+'/app',root='/'+lang
+ const owner=summary?.owner||null,courseKey=course?.key||null,growthId=course?.kind==='growth'?course.id:null
+ useEffect(()=>{
+  if(!active||!owner||!growthId)return
+  const controller=new AbortController()
+  const scope={owner,courseKey,lang}
+  appFetch('course/today?locale='+encodeURIComponent(lang==='es'?'en':lang)+'&courseId='+encodeURIComponent(growthId),undefined,'GET',{accountId:owner,signal:controller.signal})
+   .then(value=>{if(!controller.signal.aborted)setDaily({...scope,value,failed:value?.courseId!==growthId||Boolean(value?.error)})})
+   .catch(()=>{if(!controller.signal.aborted)setDaily({...scope,failed:true})})
+  return ()=>controller.abort()
+ },[active,owner,courseKey,growthId,lang])
+ const snapshot=daily?.owner===owner&&daily?.courseKey===courseKey&&daily?.lang===lang?daily:null
+ const waiting=loading||Boolean(growthId&&!snapshot)
+ const failed=unavailable||Boolean(growthId&&snapshot?.failed)
+ const growthPractice=growthId&&snapshot&&!snapshot.failed?daybookTodayGrowthPractice(snapshot.value,course):null
+ const exercises=growthId?(growthPractice?[growthPractice]:[]):course?.practices||[]
+ const visible=exercises.slice(0,3)
+ const minutes=visible.length&&visible.every(p=>Number.isFinite(p.minutes)&&p.minutes>0)?visible.reduce((sum,p)=>sum+p.minutes,0):null
+ const sessionHref=course?.sessionHref||course?.href
+ const sessionLabel=course?.sessionKind==='live'?t.start:course?.sessionKind==='practice'?t.practiceStart:course?.sessionKind==='archive'?t.saved:t.open
+ const chooseHref=root+'/my-coach/programs'
  return <div className={styles.root} data-my-page-daybook>
   <section className={styles.hero} data-my-page-today data-my-page-personal-guidance>
-   <div className={styles.heroContent}>
-    <div className={styles.heroTitle}><Flower2 size={38} aria-hidden="true"/><div>
-     {choices.length>1?<label className={styles.coursePicker}><span aria-hidden="true">{t.current}<ChevronDown size={15}/></span><select aria-label={t.select+' · '+t.switchCourse} value={course?.key||''} onChange={e=>setSelected(e.target.value)}>{choices.map(c=><option key={c.key} value={c.key}>{c.title}</option>)}</select></label>:<span className={styles.eyebrow}>{t.current}</span>}
-     <h2 data-daybook-course-title>{course?.title||(!loading?t.choose:t.loading)}</h2>
-     {course?.detail&&<p>{course.detail}</p>}
-    </div></div>
-    {course?<Link className={styles.primary} data-daybook-resume href={course.href} prefetch={false}>{t.continue}<ArrowRight size={19} aria-hidden="true"/></Link>:!loading&&<a className={styles.primary} href="#my-courses">{t.open}<ArrowRight size={19} aria-hidden="true"/></a>}
+   <div className={styles.heroTitle}><Flower2 size={35} aria-hidden="true"/><div>
+    {choices.length>1?<label className={styles.coursePicker}><span aria-hidden="true">{t.current}<ChevronDown size={15}/></span><select aria-label={t.select} value={course?.key||''} onChange={e=>setSelected(e.target.value)}>{choices.map(c=><option key={c.key} value={c.key}>{c.title}</option>)}</select></label>:<span className={styles.eyebrow}>{t.current}</span>}
+    <h2 data-daybook-course-title>{course?.title||(!loading?t.none:t.loading)}</h2>
+   </div></div>
+   <div className={styles.goal} data-daybook-goal><Target size={23} aria-hidden="true"/><div><span className={styles.goalLabel}>{t.goal}</span>
+    {course?.goalId&&goal?<Link href={appRoot+'/my-coaching-plan?goal='+encodeURIComponent(goal.id)} prefetch={false}>{goal.title}</Link>:goals.length>1?<label className={styles.goalPicker}><select aria-label={t.goal} value={goal?.id||''} onChange={e=>setSelectedGoal(e.target.value)}><option value="">{t.chooseGoal}</option>{goals.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select><ChevronDown size={16} aria-hidden="true"/></label>:goal?<Link href={appRoot+'/my-coaching-plan?goal='+encodeURIComponent(goal.id)} prefetch={false}>{goal.title}</Link>:<Link href={appRoot+'/my-coaching-plan'} prefetch={false}>{t.chooseGoal}<ChevronRight size={16}/></Link>}
+   </div></div>
+   <div className={styles.heroActions}>
+    {sessionHref?<Link className={styles.primary} data-daybook-resume data-daybook-session-kind={course?.sessionKind||'course'} href={sessionHref} prefetch={false}>{sessionLabel}<ArrowRight size={17} aria-hidden="true"/></Link>:<Link className={styles.primary} href={chooseHref} prefetch={false}>{t.all}<ArrowRight size={17} aria-hidden="true"/></Link>}
+    <Link className={styles.secondary} data-daybook-choose-course href={chooseHref} prefetch={false}>{t.choose}</Link>
    </div>
   </section>
-  <nav className={styles.shortcuts} data-daybook-shortcuts aria-label={t.tools}>
-   <a href="#my-courses"><GraduationCap size={24}/>{t.info}</a>
-   <a href="#my-journal"><BookOpen size={24}/>{t.journal}</a>
-   <Link href={root+'/my-coach'} prefetch={false}><Headphones size={24}/>{t.coach}</Link>
-   <a href="#my-daybook-resources"><Leaf size={24}/>{t.tools}</a>
-  </nav>
-  <section className={styles.panel} aria-label={t.plan}>
-   <div className={styles.planHeading}><h2><Leaf size={24}/>{t.plan}</h2><Link href={root+'/app/daybook?tab=today'} prefetch={false} data-daybook-calendar aria-label={({en:'Open dated daily plan',ru:'Открыть план по датам',es:'Abrir plan por fecha'})[locale]}><CalendarDays size={23}/></Link></div>
-   {(loading||unavailable)&&<p role="status">{loading?t.loading:t.unavailable}</p>}
-   {course?.exerciseHref?<article data-daybook-task="exercise" className={styles.task}>
-    <span className={styles.exerciseArt} aria-hidden="true"/><div className={styles.taskCopy}><h3>{t.exercise}</h3><p>{course.title}{course.detail?' · '+course.detail:''}</p></div><Link className={styles.primary} href={course.exerciseHref} prefetch={false}>{t.doExercise}<ArrowRight size={15} aria-hidden="true"/></Link>
-   </article>:!loading&&!unavailable&&<article data-daybook-task-empty="exercise" className={styles.task}><span className={styles.exerciseArt} aria-hidden="true"/><div className={styles.taskCopy}><h3>{t.exercise}</h3><p>{t.noExercise}</p></div><a className={styles.secondary} href="#my-courses">{t.info}<ArrowRight size={15} aria-hidden="true"/></a></article>}
-   {pending.map(a=><article data-daybook-task="homework" className={styles.task} key={a.id}>
-    <span className={styles.homeworkArt} aria-hidden="true"/><div className={styles.taskCopy}><h3>{a.sourceReportId?t.homework:({en:'Today’s action',ru:'Задача на сегодня',es:'Acción de hoy'})[locale]}</h3><p>{a.description}</p></div><Link className={styles.taskGreen} href={daybookActionHref(appRoot,a)} prefetch={false}>{t.task}<ArrowRight size={15} aria-hidden="true"/></Link>
-   </article>)}
-   {!pending.length&&!loading&&!unavailable&&<article data-daybook-task-empty="homework" className={styles.task}><span className={styles.homeworkArt} aria-hidden="true"/><div className={styles.taskCopy}><h3>{t.homework}</h3><p>{t.noHomework}</p></div><Link className={styles.taskGreen} href={appRoot+'/my-coaching-plan'} prefetch={false}>{t.openPlan}<ArrowRight size={15} aria-hidden="true"/></Link></article>}
-   <article data-daybook-task="journal" className={styles.task}><span className={styles.journalArt} aria-hidden="true"/><div className={styles.taskCopy}><h3>{t.goal}</h3><p>{t.goalHint}</p></div><a className={styles.secondary} href="#my-page-entry">{t.openJournal}<ArrowRight size={15} aria-hidden="true"/></a></article>
+  <section className={styles.panel} aria-label={t.plan} data-daybook-practice>
+   <div className={styles.planHeading}><h2><Leaf size={23} aria-hidden="true"/>{t.plan}</h2>{!waiting&&visible.length>0&&<span className={styles.count}>{visible.length} {t.exercises}{minutes?' · '+minutes+' '+t.min:''}</span>}</div>
+   {waiting?<p role="status">{t.loading}</p>:failed&&!visible.length?<p role="status">{t.unavailable}</p>:!visible.length?<p>{t.empty}</p>:null}
+   {visible.map((p,i)=><Link key={p.key} data-daybook-task="exercise" className={styles.task} href={p.href} prefetch={false}>
+    <span className={[styles.exerciseArt,styles.homeworkArt,styles.journalArt][i%3]} aria-hidden="true"/><span className={styles.taskCopy}><strong>{p.title}</strong>{p.minutes>0&&<small><Clock size={13} aria-hidden="true"/>{p.minutes} {t.min}</small>}</span><ChevronRight size={19} aria-hidden="true"/>
+   </Link>)}
+   {exercises.length>3&&course?.exerciseHref&&<Link className={styles.more} href={course.exerciseHref} prefetch={false}>{t.courseTasks}<ChevronRight size={16}/></Link>}
   </section>
   <section className={styles.panel} id="my-daybook-resources" tabIndex={-1}>
-   <h2><Flower2 size={26} aria-hidden="true"/>{t.resources}</h2>
+   <h2><Flower2 size={23} aria-hidden="true"/>{t.resources}</h2>
    <div className={styles.resources} data-daybook-resources>
-    <Link className={styles.iching} href={root+'/temple-insights#insights'} prefetch={false}><BaguaMark/><strong>{t.iching}</strong><span><ArrowRight size={16} aria-hidden="true"/></span></Link>
-    <Link className={styles.energy} href={root+'/services/remote-energy-support'} prefetch={false}><strong>{t.energy}</strong><span><ArrowRight size={16} aria-hidden="true"/></span></Link>
+    <Link className={styles.iching} data-daybook-resource="dao" href={root+'/shamanica/guidance'} prefetch={false}><BaguaMark/><strong>{t.dao}</strong><span><ArrowRight size={14} aria-hidden="true"/></span></Link>
+    <Link className={styles.video} data-daybook-resource="video" href={root+'/meditations'} prefetch={false}><i className={styles.play}><Play size={21} aria-hidden="true"/></i><strong>{t.video}</strong><span><ArrowRight size={14} aria-hidden="true"/></span></Link>
+    <Link className={styles.energy} data-daybook-resource="energy" href={root+'/services/remote-energy-support'} prefetch={false}><strong>{t.energy}</strong><span><ArrowRight size={14} aria-hidden="true"/></span></Link>
    </div>
+  </section>
+  <section className={styles.panel} data-daybook-extra>
+   <h2>{t.extra}</h2>
+   {pending.map(a=><Link className={styles.otherTask} data-daybook-task="homework" key={a.id} href={daybookActionHref(appRoot,a)} prefetch={false}><span><strong>{a.sourceReportId?t.homework:t.action}</strong><small>{a.description}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>)}
+   <div data-daybook-task="journal" className={styles.otherTask}><a href="#my-journal">{t.journal}</a><a href="#my-page-entry">{t.journalGoal}<ArrowRight size={15}/></a></div>
   </section>
  </div>
 }

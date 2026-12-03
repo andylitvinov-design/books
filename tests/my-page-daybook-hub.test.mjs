@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {myPageTab,daybookCourseChoices,pendingDaybookActions,daybookActionHref} from '../lib/app/my-page-daybook.mjs'
+import {myPageTab,daybookCourseChoices,pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice} from '../lib/app/my-page-daybook.mjs'
 test('Daybook is the default; existing profile deep links still work',()=>{
  for(const key of ['', 'daybook','my-journal','my-page-entry','my-daybook-resources'])assert.equal(myPageTab(key),'daybook')
  for(const key of ['profile','my-courses','my-profile','my-settings','my-sessions','my-reports'])assert.equal(myPageTab(key),'live')
@@ -20,4 +20,12 @@ test('Homework opens its own verified goal without copying any private text to t
  const goalId='00000000-0000-4000-8000-000000000001'
  assert.equal(daybookActionHref('/en/app',{goalId,description:'PRIVATE'}),'/en/app/my-coaching-plan?goal='+goalId)
  assert.equal(daybookActionHref('/en/app',{goalId:'PRIVATE'}),'/en/app/my-coaching-plan')
+})
+
+test('Daybook uses the actual owner-selected current lesson, never mockup examples or completed sessions',()=>{
+ const c={kind:'growth',id:'course-1',sessionHref:'/en/app/course?courseId=course-1&practice=today'}
+ const v={courseId:c.id,cycle:{status:'active'},lesson:{id:'lesson-1',title:'Actual title',durationMinutes:7},currentSession:null}
+ assert.deepEqual(daybookTodayGrowthPractice(v,c),{key:'lesson-1',title:'Actual title',href:c.sessionHref,minutes:7})
+ for(const value of [{...v,courseId:'other'},{...v,readOnly:true},{...v,requiresTarget:true},{...v,currentSession:{}},{...v,cycle:{status:'paused'}}])assert.equal(daybookTodayGrowthPractice(value,c),null)
+ assert.equal(daybookTodayGrowthPractice({...v,lesson:{...v.lesson,durationMinutes:undefined}},c).minutes,null)
 })
