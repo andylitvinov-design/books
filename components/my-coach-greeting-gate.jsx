@@ -108,8 +108,8 @@ const screenWords={
  es:{video:'Curso de coaching',previousCoach:'Coach anterior',nextCoach:'Coach siguiente',previousCourse:'Curso anterior',nextCourse:'Curso siguiente',course:'Curso',start:'Empezar curso',resume:'Continuar sesión',done:'Abrir Mi diario',progress:p=>p+'% completado',sessions:'Sesiones',courses:'Cursos',replay:'Repetir bienvenida',play:'Reproducir bienvenida',pause:'Pausar bienvenida',mute:'Silenciar bienvenida',unmute:'Activar sonido',seek:'Posición de bienvenida',expand:'Ampliar video',collapse:'Cerrar vista ampliada',error:'La bienvenida grabada no está disponible. Inténtalo de nuevo.',planned:'Precio previsto'}
 }
 const greetingActions={
- en:{chat:'Get to know me',relax:'Relax chat',start:'Coaching session',minutes:n=>n+' min',remaining:t=>t+' remaining',unknown:'Progress unavailable',miniUnavailable:'Relax voice is in closed testing. You can review the 3-minute session outline below.'},
- ru:{chat:'Знакомство',relax:'Релакс-чат',start:'Коучинг-сессия',minutes:n=>n+' мин',remaining:t=>'Осталось '+t,unknown:'Прогресс недоступен',miniUnavailable:'Голосовой релакс пока в закрытом тестировании. Ниже можно посмотреть план 3-минутной сессии.'},
+ en:{chat:'Meet me',relax:'Relax chat',start:'Coaching session',minutes:n=>n+' min',remaining:t=>t+' remaining',unknown:'Progress unavailable',miniUnavailable:'Relax voice is in closed testing. You can review the 3-minute session outline below.'},
+ ru:{chat:'Знакомство',relax:'Релакс-чат',start:'Коучинг сессия',minutes:n=>n+' мин',remaining:t=>'Осталось '+t,unknown:'Прогресс недоступен',miniUnavailable:'Голосовой релакс пока в закрытом тестировании. Ниже можно посмотреть план 3-минутной сессии.'},
  es:{chat:'Conóceme',relax:'Chat de relajación',start:'Sesión de coaching',minutes:n=>n+' min',remaining:t=>t+' restantes',unknown:'Progreso no disponible',miniUnavailable:'La voz de relajación está en prueba cerrada. Puedes consultar el plan de la sesión de 3 minutos.'}
 }
 function clockText(seconds){
@@ -545,12 +545,17 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          <CoachingDailyAllowance value={allowance}/>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
            {greetingStarted&&<div className={styles.entryChoices} data-coach-greeting-main-actions>
+           <div className={styles.quickStack} data-coach-greeting-quick-stack>
+           <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
+             <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.chat}</strong></span>
+           </button>
            <button type="button" className={`${styles.meetAction} ${styles.relaxAction}`} data-coach-greeting-relax
              data-coach-greeting-action-session={ANTI_STRESS_MINI_SESSION_ID} data-coach-greeting-action-version={ANTI_STRESS_MINI_VERSION}
              data-coach-greeting-action-seconds={ANTI_STRESS_MINI_SECONDS} data-coach-greeting-action-mode="therapy"
              disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-controls="coach-anti-stress-mini-preview" onClick={event=>void openRelax(event.nativeEvent.isTrusted)}>
-             <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.relax}</strong><small>{actions.minutes(ANTI_STRESS_MINI_SECONDS/60)}</small></span>
+             <Flower2 size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.relax}</strong><small>{actions.minutes(ANTI_STRESS_MINI_SECONDS/60)}</small></span>
            </button>
+           </div>
            {launchIntent.kind==='completed'?(launchIntent.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(launchIntent.runId)} className={styles.mainAction} prefetch={false}>
              <BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
            </Link>:<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>{ui.done}</ClarityStartLink>):
@@ -593,9 +598,6 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {nativeOwnerPending&&<p role="status">{({ru:'Проверяем доступ к голосу.',en:'Checking live voice access.',es:'Comprobando el acceso a la voz.'})[lang]} <button type="button" onClick={()=>onRetryGreetingIdentity?.()}>{({ru:'Проверить снова',en:'Check again',es:'Comprobar de nuevo'})[lang]}</button></p>}
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
      <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving&&!selectedNative?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
-     {greetingStarted&&<div className={styles.secondaryPractice} data-coach-greeting-secondary-practice><button type="button" className={styles.meetAction} data-coach-greeting-acquaintance data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
-             <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.chat}</strong><small>{actions.minutes(COACH_ACQUAINTANCE_TARGET_SECONDS/60)}</small></span>
-           </button></div>}
      <AntiStressMiniPreview locale={lang} previewRef={miniPreview} nativeVoiceEntry={Boolean(nativeOwner)}/>
      {nativeOwner&&program==='anti-stress'&&<button type="button" className={styles.nativeCallEntry} onClick={()=>openNativeVoice('anti-stress',null)}>{({ru:'Inner Balance · голосовая практика 3 × 15 мин',en:'Inner Balance · live voice practice 3 × 15 min',es:'Inner Balance · práctica de voz 3 × 15 min'})[lang]}</button>}
      {resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
