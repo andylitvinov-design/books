@@ -12,7 +12,8 @@ const copy={
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[]}
 export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
- const t=copy[spec.locale],controller=useRef(null)
+ const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
+ const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Нажатие «Подтвердить ответ» сохраняет выбранный ответ в личном Daybook. Личные сведения и весь разговор не сохраняются.':'Only neutral exercise choices appear here. Confirming an answer saves that choice to your private Daybook. Personal information and the full conversation are not saved.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saved:ru?'Проверенные варианты сохранены в Daybook.':'Reviewed exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
  const [excluded,setExcluded]=useState([]),[status,setStatus]=useState(empty)
  const sessionId=snapshot?.id
  useEffect(()=>{
