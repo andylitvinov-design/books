@@ -19,7 +19,6 @@ import dynamic from 'next/dynamic'
 const AntiStressMiniLive=dynamic(()=>import('./anti-stress-mini-live'),{ssr:false})
 import {ArrowLeft,ChevronDown,ArrowRight,Heart,Home,Keyboard,Leaf,Languages,LockKeyhole,MessageCircle,Pencil,Send,ShieldCheck,Sparkles,Target,UserRound,Video,Volume2,Play,LoaderCircle,Zap,Download,Printer,FileText,Maximize2,Minimize2,Pause,PhoneOff,VolumeX,Plus} from 'lucide-react'
 import {getCoachPersona,localCoachText,coachStagePrompt,resolveCoachMethodId,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
-import {getCoachPresentation} from '@/lib/coaching/persona-presentations.mjs'
 import {coachTimeboxState,coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {acquaintanceDialogueProgress,ACQUAINTANCE_COPY,ACQUAINTANCE_TEXT_POLICY_VERSION,ACQUAINTANCE_LIVE_NOTICE,ACQUAINTANCE_PRIVATE_POLICY_VERSION,COACH_ACQUAINTANCE_ID,COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {createCoachActiveClock} from '@/lib/coaching/coach-active-clock.mjs'
