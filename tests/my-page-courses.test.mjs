@@ -270,6 +270,7 @@ test('Business history paginates exact paid runs without conflating the 90-day w
 })
 
 test('Profile landing follows the photo-first mockup without hiding the real private panels or fabricating identity',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
  const profile=read('components/app/profile-personal-summary.jsx'),client=read('components/app/my-page-client.jsx'),css=read('components/app/profile-personal-summary.module.css'),route=read('app/api/app/my-page/route.js')
  const hero=profile.slice(profile.indexOf('data-profile-hero'),profile.indexOf('data-my-page-dashboard-grid'))
  assert.match(hero,/data-has-photo/)
