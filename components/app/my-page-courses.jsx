@@ -10,7 +10,7 @@ import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {guideGoalV2Progress} from '@/lib/app/daybook-guide.mjs'
 import {courseView,COURSE_COPY as COPY} from './my-page-course-view'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
-import {daybookCourseChoices} from '@/lib/app/my-page-daybook.mjs'
+import {daybookCourseChoices,daybookGoalSessions} from '@/lib/app/my-page-daybook.mjs'
 import profileStyles from './profile-personal-summary.module.css'
 import styles from './my-page-courses.module.css'
 
@@ -88,7 +88,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
   const eligible=rows.filter(c=>!['legacy'].includes(c.kind)&&c.state!=='closed')
   const done=eligible.filter(c=>c.state==='completed').length
   const complete=Boolean(current&&!current.partial&&goalSnapshot&&!goalSnapshot.error&&!goalSnapshot.entriesError&&goalSnapshot.entries!==null)
-  onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,goalCount:goalSnapshot&&!goalSnapshot.error?goalRows.length:null,done,total:eligible.length,ready:Boolean(current&&goalSnapshot),partial:Boolean(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError),active:complete?eligible.filter(c=>c.state==='active').length:null,choices:daybookCourseChoices(rows,c=>courseView(c,lang,t)),percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
+  onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,goalCount:goalSnapshot&&!goalSnapshot.error?goalRows.length:null,done,total:eligible.length,ready:Boolean(current&&goalSnapshot),partial:Boolean(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError),active:complete?eligible.filter(c=>c.state==='active').length:null,goals:goalRows.map(g=>({id:g.id,title:g.title})),choices:daybookCourseChoices(rows,c=>courseView(c,lang,t),{locale:lang,goalCourseTitle:coachCourseTitle('goal',lang),goalSessionsFor:c=>daybookGoalSessions(c.id,lang,goalSnapshot?.entries)}),percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
  },[accountId,rows,current,goalSnapshot,goalRows,onSummary,lang,t])
  const [showAvailable,setShowAvailable]=useState(false)
  const canExplore=Boolean(current&&goalSnapshot&&!goalSnapshot.error)
