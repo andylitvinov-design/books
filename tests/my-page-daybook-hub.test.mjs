@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {myPageTab,daybookCourseChoices,pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookGoalSessions,daybookSelectedSession} from '../lib/app/my-page-daybook.mjs'
+import {myPageTab,daybookCourseChoices,pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookGoalSessions,daybookSelectedSession,daybookGoalProtocolTopic} from '../lib/app/my-page-daybook.mjs'
 test('Daybook is the default; existing profile deep links still work',()=>{
  for(const key of ['', 'daybook','my-journal','my-page-entry','my-daybook-resources'])assert.equal(myPageTab(key),'daybook')
  for(const key of ['profile','my-courses','my-profile','my-settings','my-sessions','my-reports'])assert.equal(myPageTab(key),'live')
@@ -68,4 +68,9 @@ test('A fully practised goal can be reopened without asserting voice completion'
  assert.deepEqual(choices.map(c=>c.key),['active-growth','done-goal'])
  assert.equal(choices[1].defaultSession,8)
  assert.equal(daybookSelectedSession(choices[1],1).number,1)
+})
+
+test('Previous protocol topic is strictly bounded',()=>{
+ for(let n=1;n<=8;n++)assert.equal(daybookGoalProtocolTopic(String(n)),'goal_v2_'+n)
+ for(const v of [null,'0','9','01','goal_v2_1','1&goal=secret',1])assert.equal(daybookGoalProtocolTopic(v),null)
 })

@@ -20,8 +20,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const cabinetLocale=locale==='es'?'en':locale
  const [status,setStatus]=useState('loading')
  const [data,setData]=useState(null)
- const allowance=useCoachingDailyAllowance(status==='ready'?data?.accountId:null,locale)
- const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
+  const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
  const [entry,setEntry]=useState('')
  const [postNotice,setPostNotice]=useState('')
  const [posting,setPosting]=useState(false)
@@ -29,6 +28,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
  const [busy,setBusy]=useState(false)
  const [notice,setNotice]=useState('')
  const [section,setSection]=useState('')
+ const allowance=useCoachingDailyAllowance(status==='ready'&&section==='my-settings'?data?.accountId:null,locale)
  const editingProfile=section==='my-page-name'
  const daybookMode=myPageTab(section)==='daybook'
  useEffect(()=>{
@@ -128,8 +128,7 @@ export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerM
     <Link className={css.secondary} href={'/'+locale+'/holistic-support/mandala'} prefetch={false} data-my-page-my-video>MyVideo</Link></div></section>:null}
   {notice?<p role="status" className={notice===t.saved?css.notice:css.error}>{notice}</p>:null}
   {status==='ready'&&data?<>
-   <div hidden={daybookMode}><CoachingDailyAllowance value={allowance}/></div>
-   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section} daybookMode={daybookMode}
+   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section} daybookMode={daybookMode} settingsExtra={allowance?<CoachingDailyAllowance value={allowance}/>:null}
        onEdit={()=>{window.location.hash='my-page-name'}}
        onAddVideo={video=>void perform({action:'addVideo',videoId:video.id,title:video.theme+' · '+video.duration_seconds+'s'})}/>
    {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={'memory:'+data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}

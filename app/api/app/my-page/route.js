@@ -19,11 +19,11 @@ async function handle(request){
   if(request.method==='POST')requireSameOrigin(request,config)
   else requestOrigin(request,config)
   auth=createRequestAuth(request,config)
-  const actor=await auth.verified()
+  const query=new URL(request.url).searchParams
+  const actor=await auth.verified({includeProfilePhoto:request.method==='GET'&&!query.has('view')})
   if(request.headers.has('x-hh-account-id')&&request.headers.get('x-hh-account-id')!==actor.id)
     throw new AppError('ACCOUNT_CHANGED',403)
   await consumeRate(config,{op:'my-page-'+request.method,accountId:actor.id},request.method==='POST'?15:60,60)
-  const query=new URL(request.url).searchParams
   if(request.method==='GET'&&query.has('view')){
     const view=query.get('view')
     if(request.headers.get('x-hh-account-id')!==actor.id)throw new AppError('INVALID_QUERY',400)
@@ -38,7 +38,7 @@ async function handle(request){
     return auth.apply(NextResponse.json(await readMyPageCourses(config,actor,{enrollmentsOnly:view==='enrollments'}),{headers:PRIVATE_HEADERS}))
   }
   const data=request.method==='GET'
-    ?{...await getMyPage(config,actor),accountId:actor.id}
+    ?{...await getMyPage(config,actor),accountId:actor.id,profilePhotoUrl:actor.profilePhotoUrl??null}
     :await changeMyPage(config,actor,await readBody(request,2600))
   return auth.apply(NextResponse.json(data,{headers:PRIVATE_HEADERS}))
  }catch(error){
