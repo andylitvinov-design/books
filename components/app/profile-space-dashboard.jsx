@@ -6,6 +6,7 @@ import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
 import { ExtraHelpPanel } from './extra-help-panel'
+import { personalServiceCopy, personalServiceImages, servicePageShared } from '@/data/personal-service-pages'
 import dynamic from 'next/dynamic'
 import { BUSINESS_SYLLABUS, businessReportPdf, businessSessionScreenshot } from '@/lib/app/business-daybook.mjs'
 import { BUSINESS_CONSULTING_SESSIONS, BUSINESS_CONSULTING_LABELS, BUSINESS_SLIDE_PHOTOS, BUSINESS_SLIDE_LABELS, BUSINESS_SLIDE_COPY } from '@/lib/app/business-consulting-overview.mjs'
@@ -233,21 +234,51 @@ const BUSINESS_PROGRAM_COPY={
 }
 const businessTopicSessions=[0,1,3,7]
 
+// Keep stable internal identifiers for existing navigation and tests; labels are service categories, not tiers.
 const GOAL_FORMATS = [
-  {id:'basic', title:'Basic', Icon:Leaf, art:'my-page-mountain-sunrise.webp',
+  {id:'basic', title:{en:'My Goal',ru:'Моя цель',es:'Mi meta'}, Icon:Target, art:'my-page-mountain-sunrise.webp',
     en:['8 Sessions — Goal Program','Situation review, clarity, action and progress.'],
     ru:['8 сессий — программа к цели','Анализ ситуации, ясность, план и движение к цели.'],
     es:['8 sesiones — programa de metas','Revisión de la situación, claridad, acción y progreso.']},
-  {id:'advanced', title:'Advanced', Icon:Heart, art:'magic-mirror-lotus.webp',
-    en:['Coaching + Inner Resources','Goal coaching and optional complementary psycho-homeopathy.'],
-    ru:['Коучинг + внутренние ресурсы','Коучинг к цели и психогомеопатия по желанию.'],
-    es:['Coaching + recursos internos','Coaching de metas y psico-homeopatía complementaria opcional.']},
-  {id:'pro', title:'Pro', Icon:Sparkles, art:'homepage-constellations.svg',
-    en:['Archetypal & Personal Support','Constellations, energy practices and symbolic artifacts.'],
-    ru:['Архетипическая и личная поддержка','Расстановки, энергопрактики и символические артефакты.'],
-    es:['Apoyo arquetípico y personal','Constelaciones, prácticas energéticas y artefactos simbólicos.']},
+  {id:'advanced', title:{en:'Therapy',ru:'Терапия',es:'Terapia'}, Icon:Heart, art:'magic-mirror-lotus.webp',
+    en:['Homeopathy & Psychotherapy','Guided imagery and optional complementary psycho-homeopathy.'],
+    ru:['Гомеопатия и психотерапия','Образная психотерапия и дополнительный подход психогомеопатии.'],
+    es:['Homeopatía y psicoterapia','Imágenes guiadas y psico-homeopatía complementaria opcional.']},
+  {id:'pro', title:{en:'Extra help',ru:'Экстра помощь',es:'Ayuda extra'}, Icon:Sparkles, art:'homepage-constellations.svg',
+    en:['Archetypal Support','Constellations, energy practices and symbolic artifacts.'],
+    ru:['Архетипическая поддержка','Расстановки, энергопрактики и символические артефакты.'],
+    es:['Apoyo arquetípico','Constelaciones, prácticas energéticas y artefactos simbólicos.']},
 ]
-const GOAL_FORMAT_LABEL = {en:'Choose your format',ru:'Выберите формат',es:'Elige tu formato'}
+const GOAL_FORMAT_LABEL = {en:'Choose your type of support',ru:'Выберите направление поддержки',es:'Elige tu tipo de apoyo'}
+
+function ImageryTherapySlides({locale}) {
+  const t=personalServiceCopy['imagery-therapy'][locale]
+  const ui=servicePageShared[locale]
+  const title={en:'Guided Imagery Psychotherapy',ru:'Образная психотерапия',es:'Psicoterapia con imágenes guiadas'}[locale]
+  const art=personalServiceImages['imagery-therapy']
+  return <section className={styles.expressOverview} data-support-psychotherapy aria-label={title}>
+    <article className={styles.expressScreen} data-therapy-slide="overview">
+      <div className={styles.expressArtwork} style={{backgroundImage:'url('+art+')'}} aria-hidden="true"/>
+      <div className={styles.expressBody}>
+        <h2><Heart size={27} aria-hidden="true"/>{title}</h2>
+        <p className={styles.expressSubtitle}>{t.headline}</p>
+        <p className={styles.expressIntro}>{t.lead}</p>
+        <div className={styles.expressIncludes}><h3>{ui.forWhom}</h3><ul>{t.questions.map((q,i)=><li key={q}><span aria-hidden="true">{i+1}</span>{q}</li>)}</ul></div>
+        <Link className={styles.expressLink} href={'/'+locale+'/services/imagery-therapy'} prefetch={false}>{ui.learn}<ArrowRight size={18} aria-hidden="true"/></Link>
+      </div>
+    </article>
+    <article className={styles.expressScreen} data-therapy-slide="method">
+      <div className={styles.expressArtwork} style={{backgroundImage:'url(/images/holistic-house/hero-olive-incense.webp)'}} aria-hidden="true"/>
+      <div className={styles.expressBody}>
+        <h2>{ui.how}</h2>
+        <div className={styles.expressIncludes}><ul>{t.process.map((step,i)=><li key={step.title}><span aria-hidden="true">{i+1}</span><div><strong>{step.title}</strong><p>{step.text}</p></div></li>)}</ul></div>
+        <div className={styles.expressIncludes}><h3>{ui.outcomes}</h3><ul>{t.takeaways.map((point,i)=><li key={point}><span aria-hidden="true">{i+1}</span>{point}</li>)}</ul></div>
+        <p className={styles.expressNotice}>{t.disclaimer}</p>
+        <Link className={styles.expressLink} href={'/'+locale+'/services/imagery-therapy#request-session'} prefetch={false}>{t.orderLabel}<ArrowRight size={18} aria-hidden="true"/></Link>
+      </div>
+    </article>
+  </section>
+}
 
 function GoalFormatCards({locale,format,onChange}) {
   return <section className={styles.goalFormatCards} data-goal-format-cards aria-label={GOAL_FORMAT_LABEL[locale]}>
@@ -255,7 +286,7 @@ function GoalFormatCards({locale,format,onChange}) {
       className={styles.goalFormatCard} data-goal-format-card={id}
       aria-pressed={format===id} onClick={()=>onChange(id)}>
       <span className={styles.goalFormatPhoto} aria-hidden="true" style={{backgroundImage:'url(/images/holistic-house/'+art+')'}}/>
-      <span className={styles.goalFormatCopy}><strong><Icon size={23} aria-hidden="true"/>{title}</strong>
+      <span className={styles.goalFormatCopy}><strong><Icon size={23} aria-hidden="true"/>{title[locale]}</strong>
         <b>{copy[locale][0]}</b><small>{copy[locale][1]}</small></span>
       <span className={styles.goalFormatArrow} aria-hidden="true"><ArrowRight size={21}/></span>
     </button>)}
@@ -351,7 +382,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     {goalFormatsActive && <nav className={styles.profileTabs} aria-label={GOAL_FORMAT_LABEL[selected]} data-goal-format-tabs>
       {GOAL_FORMATS.map(({id,title,Icon})=><button key={id} type="button" data-goal-format-tab={id}
         aria-pressed={goalFormat===id} className={goalFormat===id?styles.profileTabActive:styles.profileTab}
-        onClick={()=>setGoalFormat(id)}><Icon size={23} aria-hidden="true"/><strong>{title}</strong></button>)}
+        onClick={()=>setGoalFormat(id)}><Icon size={23} aria-hidden="true"/><strong>{title[selected]}</strong></button>)}
     </nav>}
     {section === 'business' && !supportLanding && <section className={styles.businessProgram} aria-label={b.title} data-profile-business>
       <header className={styles.businessHero} data-business-format-hero={businessFormat||undefined}>
@@ -453,6 +484,8 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     </section>}
     {section === 'goals' && <ProfileGoalConsole locale={selected} root={root} accountId={accountId}
       supportFormat={goalFormatsActive?goalFormat:null}
+      supportLabel={goalFormatsActive?currentFormat.title[selected]:null}
+      supportTitle={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][0]:null}
       supportIntro={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][1]:null}
       formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={setGoalFormat}/>:null}
       supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>
@@ -464,6 +497,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         <AlchemyHomeopathySlides locale={selected}/>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="homeopathy"/>
         <Link className={styles.profileInsight} href={'/'+selected+'/services/psychohomeopathy'} prefetch={false}><Leaf size={23} aria-hidden="true"/>{{en:'Explore psycho-homeopathy consultation',ru:'Консультация по психогомеопатии',es:'Consulta de psico-homeopatía'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>
+        <ImageryTherapySlides locale={selected}/>
       </>:<>
         <ExtraHelpPanel locale={selected} proMode/>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="constellations"/>
