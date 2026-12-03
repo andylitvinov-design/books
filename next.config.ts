@@ -53,6 +53,9 @@ const liveAudioHostSources = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Reduce peak Webpack compilation memory after the Vercel SIGKILL/OOM.
+  // Keep normal typechecking, build workers and release gates intact.
+  experimental: { webpackMemoryOptimizations: true },
   // ffmpeg-static uses __dirname to locate its downloaded native executable.
   // Keep the package external to Next webpack so its binary path remains valid.
   // The private Gemini Live socket uses Node resolution for its optional native masking addon.
