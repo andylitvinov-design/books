@@ -482,3 +482,31 @@ test('reviewed Relax choices autosave only the canonical answer and preserve the
   assert.equal(controller.status().state,'saved');controller.close()
  }
 })
+
+import {EXPRESS_RELAX_METHODS,EXPRESS_RELAX_DURATION_SECONDS,expressRelaxMethod,expressRelaxComparison} from '../lib/coaching/express-relax-methods.mjs'
+import {nativeRehearsalProtocolSpec as expressSpec,nativeRehearsalJournalDraft as expressJournal,nativeRehearsalCaptureInstruction as expressInstruction} from '../lib/coaching/native-rehearsal-protocol.mjs'
+test('Express Relax: seven authored methods and distinct neutral protocols, no Caesar',()=>{
+ assert.deepEqual(EXPRESS_RELAX_METHODS.map(x=>x.coachId),['mira','harry','sofia','alex','merlin','genie','max'])
+ assert.equal(EXPRESS_RELAX_DURATION_SECONDS,1260)
+ assert.equal(EXPRESS_RELAX_METHODS.reduce((sum,x)=>sum+x.durationSeconds,0),1260)
+ for(const key of ['sessionId','methodId','version'])assert.equal(new Set(EXPRESS_RELAX_METHODS.map(x=>x[key])).size,7)
+ assert.equal(expressRelaxMethod('caesar'),null)
+ for(const locale of ['en','ru'])for(const method of EXPRESS_RELAX_METHODS){
+  const spec=expressSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:method.coachId})
+  assert.equal(spec.version,method.version);assert.equal(spec.expressSessionId,method.sessionId)
+  assert.ok(expressInstruction(spec).includes(method.practice))
+  const field=spec.fields.find(x=>x.id==='neutral_anchor');assert.equal(field.question,method.questions[locale])
+  const sample={id:'test-only',program:spec.program,courseSessionId:spec.courseSessionId,locale,version:spec.version,mode:spec.mode,rows:[{fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}]}
+  const saved=expressJournal(sample,{timezone:'UTC',localDay:'2026-12-03'})
+  assert.ok(saved.tags.includes(method.sessionId));assert.ok(saved.text.includes(method.title[locale]))
+  assert.throws(()=>expressJournal({...sample,rows:[{...sample.rows[0],value:'unreviewed private text'}]},{timezone:'UTC',localDay:'2026-12-03'}))
+ }
+})
+test('Express comparison preserves zero, worsening, missing and changed targets',()=>{
+ const b={beforeTargetId:'a',afterTargetId:'a'}
+ assert.deepEqual(expressRelaxComparison({...b,before:8,after:3}),{before:8,after:3,delta:-5,status:'decreased'})
+ assert.equal(expressRelaxComparison({...b,before:0,after:3}).status,'increased')
+ assert.equal(expressRelaxComparison({...b,before:0,after:0}).delta,0)
+ assert.equal(expressRelaxComparison({...b,before:8,after:null}).delta,null)
+ assert.equal(expressRelaxComparison({...b,before:8,after:3,afterTargetId:'b'}).delta,null)
+})
