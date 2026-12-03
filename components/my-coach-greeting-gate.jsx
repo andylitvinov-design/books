@@ -569,7 +569,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
              {(!displayProgress||businessLesson)&&!freshIntroduction&&<CourseProgress progress={null} lang={lang}/>}</span><ChevronRight size={23} aria-hidden="true"/>
            </button>}
            {nativeOwner&&<details className={styles.entryVoiceNotice} id="hh-greeting-native-voice">
-             <summary>{({ru:'18+ · Выбор голоса — согласие на передачу Google Free, возможно обучение моделей. Без личных данных.',en:'18+ · Choosing voice sends audio to Google Free, possibly for model training. No personal data.',es:'18+ · Elegir voz envía audio a Google Free, posiblemente para entrenamiento. Sin datos personales.'})[lang]}</summary>
+             <summary>{({ru:'18+ · Выбор голоса — согласие на передачу аудио Google Gemini Free (возможно обучение моделей). Без личных данных.',en:'18+ · Choosing voice consents to sending audio to Google Gemini Free, possibly for model training. No personal data.',es:'18+ · Elegir voz implica aceptar el envío de audio a Google Gemini Free, posiblemente para entrenamiento. Sin datos personales.'})[lang]}</summary>
              <p>{nativeVoiceStartNotice(lang)}</p>
            </details>}
            {readyForLive&&!nativeClarityEntry&&<details className={styles.entryVoiceNotice} id="hh-greeting-course-voice">
