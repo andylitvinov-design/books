@@ -407,13 +407,17 @@ test('a late Mini result cannot reopen an outline or alter a new owner after req
   assert.equal(fixture.scope.chosen.current,false)
  }
 })
-test('the three greeting actions keep distinct time, consent and selected-course contracts',()=>{
+test('two portrait actions and separate Mini keep distinct time, consent and selected-course contracts',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
- const visible=greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices}>')
+ const visible=greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices} data-coach-greeting-main-actions>')
  const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
  const relax=greeting.indexOf('data-coach-greeting-relax',visible)
  const main=greeting.indexOf('data-coach-greeting-live-start',visible)
- assert.ok(visible>0&&chat>visible&&relax>chat&&main>relax)
+ const secondary=greeting.indexOf('data-coach-greeting-secondary-practice',visible)
+ assert.ok(visible>0&&chat>visible&&main>chat&&secondary>main&&relax>secondary)
+ const style=read('components/my-coach-greeting-gate.module.css')
+ assert.match(style,/\.entryChoices\{display:grid;grid-template-columns:minmax\(0,2fr\) minmax\(0,3fr\)/)
+ assert.doesNotMatch(style,/\.entryChoices \.mainAction\{grid-column:1\/-1/)
  assert.match(greeting,/data-coach-greeting-action-seconds=\{COACH_ACQUAINTANCE_TARGET_SECONDS\}/)
  assert.match(greeting,/data-coach-greeting-action-mode="therapy"/)
  assert.match(greeting,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)
