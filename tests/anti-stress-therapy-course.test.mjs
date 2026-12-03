@@ -417,12 +417,14 @@ test('explicitly reviewed fictional answers autosave serially to the same Dayboo
  const {createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
  const {nativeRehearsalProtocolSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en'),id='00000000-0000-4000-8000-000000000101'
- const [a,b]=spec.fields,one={fieldId:a.id,label:a.label,value:'A quiet garden',status:'candidate'},two={fieldId:b.id,label:b.label,value:'A neutral example',status:'candidate'}
+ const [a,b]=spec.fields.filter(field=>field.kind==='text'),one={fieldId:a.id,label:a.label,value:'A quiet garden',status:'candidate'},two={fieldId:b.id,label:b.label,value:'A neutral example',status:'candidate'}
  const snapshot={id,program:spec.program,courseSessionId:spec.courseSessionId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId,rows:[one,two]}
  const writes=[];let fail=true
  const queue=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-03',save:async draft=>{writes.push(draft);if(fail){fail=false;throw Error('lost ACK')}return {id,revision:draft.revision+1}}})
  assert.equal(queue.approve({...snapshot,id:'different'},a.id,one.value,one.status),false)
  assert.equal(queue.approve(snapshot,a.id,'different',one.status),false)
+ assert.equal(queue.approve({...snapshot,rows:[{...one,value:'test@example.com'}]},a.id,'test@example.com',one.status),false)
+ assert.equal(queue.approve({...snapshot,rows:[{...one,value:'Maybe'}]},a.id,'Maybe',one.status),false)
  assert.equal(queue.approve(snapshot,a.id,one.value,one.status),true)
  assert.equal(await queue.flush(),false);assert.equal(queue.status().state,'error');assert.equal(writes.length,1)
  assert.equal(queue.approve(snapshot,b.id,two.value,two.status),true)

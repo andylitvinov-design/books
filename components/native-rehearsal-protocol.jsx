@@ -11,7 +11,7 @@ const copy={
  en:{title:'Practice protocol',notice:'Review only neutral fictional examples. “Confirm answer” automatically saves that answer to your private Daybook. Do not save personal details or unreviewed answers.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Answer confirmed by you',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[]}
-export default function NativeRehearsalProtocol({spec,snapshot,accountId,running}){
+export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
  const t=copy[spec.locale],controller=useRef(null)
  const [excluded,setExcluded]=useState([]),[status,setStatus]=useState(empty)
  const sessionId=snapshot?.id
