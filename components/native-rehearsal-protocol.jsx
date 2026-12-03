@@ -3,51 +3,61 @@ import {useEffect,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {nativeRehearsalJournalDraft} from '@/lib/coaching/native-rehearsal-protocol.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import styles from './native-rehearsal-protocol.module.css'
 
 const copy={
- ru:{title:'Учебный протокол',empty:'Пока нет точно распознанных ответов на вопросы примера.',notice:'Проверьте вымышленные ответы. Уберите любые личные сведения. В Daybook сохраняются только выбранные поля, не звук и не весь диалог.',remove:'Убрать',skipped:'Пропущено',save:'Сохранить пример в Daybook',saving:'Сохраняем…',saved:'Учебный пример сохранён в Daybook.',error:'Сохранение не подтверждено. Повторите тот же запрос.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',noFields:'Нет полей учебного протокола на этом этапе.'},
- en:{title:'Practice protocol',empty:'No precisely matched example answers yet.',notice:'Review these fictional answers and remove any personal details. Daybook keeps only the selected fields, not audio or the full dialogue.',remove:'Remove',skipped:'Skipped',save:'Save example to Daybook',saving:'Saving…',saved:'Practice example saved to Daybook.',error:'Save not confirmed. Retry the same request.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',noFields:'No example protocol fields in this stage.'}
+ ru:{title:'Учебный протокол',notice:'Проверяйте только нейтральные вымышленные примеры. Нажатие «Подтвердить ответ» автоматически сохраняет именно этот ответ в личном Daybook. Личные сведения и непроверенные ответы не сохраняются.',remove:'Пропустить ответ',skipped:'Пропущено',saving:'Сохраняем проверенные ответы…',saved:'Проверенные примеры сохранены в Daybook.',error:'Сохранение не подтверждено.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',reviewed:'Ответ подтверждён вами',stored:'Сохранён в Daybook',verify:'Подтвердить ответ',changed:'Новый вариант · требует подтверждения',noFields:'Нет полей учебного протокола на этом этапе.',archive:'Открыть Daybook'},
+ en:{title:'Practice protocol',notice:'Review only neutral fictional examples. “Confirm answer” automatically saves that answer to your private Daybook. Do not save personal details or unreviewed answers.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Answer confirmed by you',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
 }
+const empty={state:'idle',revision:0,reviewed:[],saved:[]}
 export default function NativeRehearsalProtocol({spec,snapshot,accountId,running}){
- const t=copy[spec.locale],saver=useRef(null),request=useRef(null),mounted=useRef(false)
- const [excluded,setExcluded]=useState([]),[status,setStatus]=useState('idle')
+ const t=copy[spec.locale],controller=useRef(null)
+ const [excluded,setExcluded]=useState([]),[status,setStatus]=useState(empty)
+ const sessionId=snapshot?.id
  useEffect(()=>{
-  mounted.current=true;saver.current=createJournalSaver(appFetch,accountId)
-  return ()=>{mounted.current=false;saver.current?.discard()}
- },[accountId])
- const rows=(snapshot?.rows||[]).filter(row=>!excluded.includes(row.fieldId))
+  if(!sessionId||!accountId){setStatus(empty);return}
+  const item=nativeReviewedSaveSession({sessionId,accountId,create:()=>{
+   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
+   const localDay=localJournalDay(new Date().toISOString(),timezone)
+   const saver=createJournalSaver(appFetch,accountId)
+   return createNativeReviewedAutosave({sessionId,accountId,spec,timezone,localDay,save:draft=>saver.save(draft)})
+  }})
+  controller.current=item
+  const unsubscribe=item.subscribe(setStatus)
+  const retry=()=>{if(item.status().state==='error')void item.flush()}
+  window.addEventListener('online',retry)
+  return ()=>{unsubscribe();window.removeEventListener('online',retry);if(controller.current===item)controller.current=null}
+ },[sessionId,accountId,spec])
+ const rows=(snapshot?.rows||[]).filter(row=>!excluded.some(x=>x.fieldId===row.fieldId&&x.value===row.value))
  const byField=new Map(rows.map(row=>[row.fieldId,row]))
- async function save(){
-  if(running||!snapshot||!rows.length||status==='saving'||status==='saved'||!saver.current)return
-  setStatus('saving')
-  try{
-   if(!request.current){
-    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
-    request.current=nativeRehearsalJournalDraft(snapshot,{timezone,localDay:localJournalDay(new Date().toISOString(),timezone),exclude:excluded})
-   }
-   await saver.current.save(request.current)
-   if(mounted.current)setStatus('saved')
-  }catch{if(mounted.current)setStatus('error')}
+ const reviewed=new Map(status.reviewed.map(row=>[row.fieldId,row]))
+ const saved=new Map(status.saved.map(row=>[row.fieldId,row]))
+ const same=(a,b)=>Boolean(a&&b&&a.status===b.status&&a.value===b.value)
+ function confirm(row){
+  if(!controller.current||!snapshot||!row)return
+  controller.current.approve(snapshot,row.fieldId,row.value,row.status)
  }
  return <section className={styles.panel} data-native-rehearsal-protocol aria-label={t.title}>
   <p>{t.notice}</p>
   {spec.stages.map(stage=>{
    const fields=spec.fields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>
-    <h3>{stage.label} <small>{fields.filter(field=>byField.get(field.id)?.status==='candidate').length}/{fields.length}</small></h3>
+    <h3>{stage.label} <small>{fields.filter(field=>same(byField.get(field.id),reviewed.get(field.id))).length}/{fields.length}</small></h3>
     {fields.length===0?<p>{t.noFields}</p>:<dl>{fields.map(field=>{
-     const row=byField.get(field.id)
-     return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={row?.status||'pending'}>
+     const row=byField.get(field.id),approved=reviewed.get(field.id),stored=saved.get(field.id)
+     const checked=same(row,approved),persisted=same(row,stored)
+     return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
       <dt>{field.label}</dt>
-      <dd><small>{row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}</dd>
-      {row&&!running&&status==='idle'&&<button type="button" onClick={()=>setExcluded(previous=>[...previous,row.fieldId])} aria-label={t.remove+': '+row.label}>{t.remove}</button>}
+      <dd><small>{persisted?t.stored:checked?t.reviewed:approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}</dd>
+      {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>setExcluded(previous=>[...previous,{fieldId:row.fieldId,value:row.value}])} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
     })}</dl>}
    </section>
   })}
-  {!running&&rows.length>0&&status!=='saved'&&<button className={styles.save} type="button" disabled={status==='saving'} onClick={()=>void save()}>{status==='saving'?t.saving:status==='error'?t.retry:t.save}</button>}
-  {status==='saved'&&<p role="status">{t.saved}</p>}{status==='error'&&<p role="alert">{t.error}</p>}
+  {status.state==='saving'&&<p role="status">{t.saving}</p>}
+  {status.state==='saved'&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook'}>{t.archive}</a></p>}
+  {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
+
  </section>
 }

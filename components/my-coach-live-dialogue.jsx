@@ -490,6 +490,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [ratingSaved,setRatingSaved]=useState(false)
   const [ratingError,setRatingError]=useState(false)
   const [autoSaveEnabled,setAutoSaveEnabled]=useState(false)
+  const [autoArchive,setAutoArchive]=useState(null),autoArchiveAttempt=useRef(null)
   const [restoredDraft,setRestoredDraft]=useState(false)
   const [freshPrivateProfile,setFreshPrivateProfile]=useState(false)
   const [courseGate,setCourseGate]=useState(null),courseGateRef=useRef(null)
@@ -2037,7 +2038,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   async function discardPrivateDraft(){
     if(profileV3BusyRef.current||courseGateBusyRef.current)return
     if(autoSaveRef.current&&!window.confirm(({ru:'Остановить автосохранение и удалить незавершённую запись?',en:'Stop autosaving and discard this unfinished record?',es:'¿Detener el guardado automático y eliminar este borrador?'})[lang]))return
-    autoSaveRef.current=false;setAutoSaveEnabled(false);autoSaveQueueRef.current?.stop()
+    autoSaveRef.current=false;setAutoSaveEnabled(false);setAutoArchive(null);autoSaveQueueRef.current?.stop()
     const owner=protocolOwnerRef.current,id=protocolIdRef.current
     if(!owner||!id){setAutoSaveStatus('idle');return}
     try{
@@ -2923,6 +2924,15 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       insightProfile=coachSavedProfileV3(insightResult,conversationLang)
     }catch{/* show unavailable, retain original dialogue */}
   }
+
+  // Explicit per-session archive opt-in, separate from provider sharing and memory.
+  // Only fully reviewed authored checkpoints can trigger the existing final save.
+  const autoArchiveEligible=Boolean(protocolOpen&&protocolFinishedAt&&protocolOwnerReady&&autoSaveEnabled&&!protocolSaved&&!protocolSaving&&!protocolSaveLocked&&!protocolEditing&&!courseReviewInvalid&&!gateConflict&&!acquaintanceEntry&&insightResult?.id&&autoArchive?.owner===protocolOwnerRef.current&&autoArchive?.courseSessionId===selectedCourseId&&autoArchive?.id===insightResult.id&&autoArchive?.locale===conversationLang&&autoArchive?.scenarioVersion===courseScenarioVersion&&autoArchive?.dialogueRelease===dialogueRelease&&insightRows.length>0&&insightRows.some(row=>row.status==='confirmed')&&insightRows.every(row=>['confirmed','skipped'].includes(row.status))&&(!clarityCourseDay(selectedCourseId)||clarityTimeLimit.current===true)&&!protocolMemorySelected&&!clarityHomeworkAccepted)
+  useEffect(()=>{
+    if(!autoArchiveEligible||autoArchiveAttempt.current===insightResult.id)return
+    autoArchiveAttempt.current=insightResult.id
+    void saveProtocol()
+  },[autoArchiveEligible,insightResult?.id])
 
   // Preserve the approved pre-session profile until voice or a client turn starts.
   const sessionHasStarted=sessionClockStarted||voiceState.phase!=='idle'||turns.length>0
@@ -4105,7 +4115,12 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           opening:openingProgress,profile:profileProgress,openingPosition,profilePosition,stagePosition:detailPosition,
           progressMode,stageGroups:stagePosition.rows,compactOpening:selectedCourseProtocol&&(Boolean(approvedClarity)||authoredGoalProtocol),
         })}/>
-        {!acquaintanceProgress&&coreMode==='course'&&<MyCoachCourseProgress courseSessionId={selectedCourseId} turns={turns} review={courseFieldReview} locale={conversationLang} position={approvedClarity?.core||detailPosition} groups={stagePosition.rows.filter(row=>row.coreChildren.length>0).map(row=>({...row,children:row.coreChildren}))} provisional={plannedCourse}/>}
+        {!acquaintanceProgress&&coreMode==='course'&&<MyCoachCourseProgress courseSessionId={selectedCourseId} turns={turns} review={effectiveCourseReview} locale={conversationLang} position={approvedClarity?.core||detailPosition} groups={stagePosition.rows.filter(row=>row.coreChildren.length>0).map(row=>({...row,children:row.coreChildren}))} provisional={plannedCourse}/>}
+        {!acquaintanceProgress&&coreMode==='course'&&autoSaveEnabled&&protocolOwnerReady&&protocolIdRef.current&&<button type="button" data-coach-auto-archive aria-pressed={autoArchive?.id===protocolIdRef.current&&autoArchive?.owner===protocolOwnerRef.current} onClick={()=>{
+          const id=protocolIdRef.current,owner=protocolOwnerRef.current
+          if(!id||!owner)return
+          setAutoArchive(previous=>previous?.id===id&&previous.owner===owner?null:{id,owner,courseSessionId:selectedCourseId,locale:conversationLang,scenarioVersion:courseScenarioVersion,dialogueRelease})
+        }}>{autoArchive?.id===protocolIdRef.current&&autoArchive?.owner===protocolOwnerRef.current?({ru:'Автосохранение итогового протокола включено',en:'Automatic final protocol saving enabled',es:'Guardado automático del protocolo final activado'})[lang]:({ru:'Автоматически сохранить проверенный протокол при завершении',en:'Automatically save reviewed protocol on completion',es:'Guardar automáticamente el protocolo revisado al finalizar'})[lang]}</button>}
         {!acquaintanceProgress&&profileV3&&<p data-coach-profile-v3-progress style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{coachSavedProfileV3Text(profileV3.protocol,conversationLang)}</p>}
       </details>}
       {protocolOwnerReady&&process.env.NEXT_PUBLIC_HH_ANTI_STRESS_MEMORY_ENABLED==='true'&&<AntiStressMemoryPanel key={'shared-memory:'+protocolOwnerRef.current+':'+(protocolIdRef.current||'')} accountId={protocolOwnerRef.current} exclude={protocolIdRef.current} locale={conversationLang}/>}
