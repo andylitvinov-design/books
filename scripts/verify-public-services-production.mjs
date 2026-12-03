@@ -670,11 +670,13 @@ try {
       }
       const formatTabs=programs.locator("[data-goal-format-tabs]");
       await expect(formatTabs).toHaveCount(1);
-      await expect(formatTabs.locator("button strong")).toHaveText(["Basic","Advanced","Pro"]);
+      await expect(formatTabs.locator("button strong")).toHaveText({en:["My Goal","Therapy","Extra help"],ru:["Моя цель","Терапия","Экстра помощь"],es:["Mi meta","Terapia","Ayuda extra"]}[locale]);
       await expect(formatTabs.locator('[data-goal-format-tab="basic"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","basic");
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(programs.locator("[data-goal-format-card]")).toHaveCount(3);
+      await expect(programs.locator("[data-goal-format-card] strong")).toHaveText({en:["My Goal","Therapy","Extra help"],ru:["Моя цель","Терапия","Экстра помощь"],es:["Mi meta","Terapia","Ayuda extra"]}[locale]);
+      await expect(programs.locator("[data-support-psychotherapy]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(8);
       await expect(programs.locator('[data-express-part="diagnostics"] a[href="/'+locale+'/services/free-situation-review"]')).toHaveCount(1);
       await expect(programs.locator("[data-express-part]")).toHaveCount(1);
@@ -683,6 +685,8 @@ try {
       await formatTabs.locator('[data-goal-format-tab="advanced"]').click();
       await expect(dashboard).toHaveAttribute("data-support-format","advanced");
       await expect(programs.locator("[data-goal-homeopathy-slides] [data-alchemy-panel]")).toHaveCount(3);
+      await expect(programs.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
+      await expect(programs.locator('[data-support-psychotherapy] a[href="/'+locale+'/services/imagery-therapy#request-session"]')).toHaveCount(1);
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
@@ -693,6 +697,8 @@ try {
       await programs.locator('[data-goal-format-card="pro"]').click();
       await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","pro");
+      await expect(programs.locator("[data-support-psychotherapy]")).toHaveCount(0);
+      await expect(programs.locator('[data-extra-help-detail="homeopathy"]')).toHaveCount(0);
       await expect(programs.locator("[data-goal-homeopathy-slides]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
@@ -1001,7 +1007,7 @@ try {
     assert.equal(new URL(page.url()).hash,"#support-programs");
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(0);
-    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText(["Basic","Advanced","Pro"]);
+    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText({en:["My Goal","Therapy","Extra help"],ru:["Моя цель","Терапия","Экстра помощь"],es:["Mi meta","Terapia","Ayuda extra"]}[locale]);
     await expect(programScreen.locator('[data-goal-format-tab="basic"]')).toHaveAttribute("aria-pressed","true");
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
     await page.evaluate(()=>window.scrollTo(0,0));
