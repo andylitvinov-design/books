@@ -647,11 +647,12 @@ try{
  await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
  await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
  await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
- await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Advanced","Extra"]);
+ await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Pro","Extra"]);
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await page.locator('[data-business-format-tab="advanced"]').click();
  await expect(page.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
- await expect(page.locator('[data-business-advanced-support] [data-extra-help-detail="homeopathy"]')).toBeVisible();
+ await expect(page.locator("[data-business-pro-landing]")).toBeVisible();
+ await expect(page.locator("[data-business-pro-slide]")).toHaveCount(4);
  await page.locator('[data-business-tab="extra-support"]').click();
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","pro");
  await expect(page.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current","page");
@@ -687,7 +688,7 @@ try{
  await page.waitForURL(/\/ru\/holistic-support\/mandala\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="profile"]')).toHaveAttribute("aria-current","page");
  assert.equal(await page.locator('dialog[data-profile-auth-dialog]:visible').count(),0);
- results.push({journey:"MyTube → Business Basic/Advanced/Extra → Support three tabs → legacy Reiki → Profile → MyVideo",passed:true});
+ results.push({journey:"MyTube → Business Basic/Pro/Extra → Support three tabs → legacy Reiki → Profile → MyVideo",passed:true});
  await page.locator("[data-hh-unified-dock]").waitFor({state:"visible"});
  const videoHeader=page.locator("[data-video-hypno-scroll-start]");
  await videoHeader.waitFor({state:"visible",timeout:45000});
