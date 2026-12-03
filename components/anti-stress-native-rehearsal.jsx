@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle} from 'lucide-react'
 import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
@@ -20,23 +20,27 @@ const words={
 const safeError=(t,code)=>t.errors[code]||t.errors.NATIVE_TOKEN_UNAVAILABLE
 const clock=seconds=>Math.floor(Math.max(0,seconds)/60)+':'+String(Math.max(0,seconds)%60).padStart(2,'0')
 
-export default function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null}){
+export function nativeVoiceStartNotice(locale){
+ return locale==='ru'?'18+ · Выбор голосового формата означает согласие на передачу голоса Google Gemini Free (возможно обучение моделей). Только общие или вымышленные примеры, без личных, медицинских и конфиденциальных данных.':'18+ · Choosing live voice consents to sending audio to Google Gemini Free (may be used to train models). General or fictional examples only; no personal, health or confidential information.'
+}
+export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null},ref){
  const mini=program==='anti-stress'&&initialTopic===ANTI_STRESS_MINI_SESSION_ID
  const t=words[locale],ids=mini?miniTopics:topics[program],active=useRef(null)
  const title=mini?(locale==='ru'?'Антистресс Мини':'Anti-Stress Mini'):t?.titles[program]
  const unit=locale==='ru'?'мин':'min'
  const query='?mode='+program+'-native',path='/api/app/my-coach/live-relay'+query
  const [attempt,setAttempt]=useState(0)
- const [capability,setCapability]=useState(null),[agree,setAgree]=useState(false),[topic,setTopic]=useState(ids?.includes(initialTopic)?initialTopic:ids?.[0]),[phase,setPhase]=useState('idle')
+ const [capability,setCapability]=useState(null),[topic,setTopic]=useState(ids?.includes(initialTopic)?initialTopic:ids?.[0]),[phase,setPhase]=useState('idle')
  const [notice,setNotice]=useState(''),[turns,setTurns]=useState([]),[drafts,setDrafts]=useState({user:'',assistant:''}),[remaining,setRemaining]=useState(null)
- const [sampleProtocol,setSampleProtocol]=useState(null)
- const transcriptRef=useRef(null),waveRef=useRef(null)
+ const [sampleProtocol,setSampleProtocol]=useState(null),[elapsed,setElapsed]=useState(0)
+ const transcriptRef=useRef(null),waveRef=useRef(null),readinessRef=useRef(null)
  const [micMuted,setMicMuted]=useState(false),[outputMuted,setOutputMuted]=useState(false),[portraitVisible,setPortraitVisible]=useState(true)
  const ru=locale==='ru'
  const controls=ru?{video:'Показать видео',hideVideo:'Скрыть видео',mute:'Выключить микрофон',unmute:'Включить микрофон',speaker:'Выключить звук',speakerOn:'Включить звук',muted:'Микрофон выключен',privacy:'Условия голосового диалога'}:{video:'Show video',hideVideo:'Hide video',mute:'Mute microphone',unmute:'Unmute microphone',speaker:'Mute speaker',speakerOn:'Unmute speaker',muted:'Microphone muted',privacy:'Voice conversation terms'}
  const progress=program==='clarity'?capability?.clarityProgress:null
  const available=capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'
  const running=['connecting','listening','speaking','reconnecting'].includes(phase)
+ const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale):null,[t,ids,program,topic,locale])
  function clean(r){
   if(!r)return
   r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary()
@@ -72,15 +76,15 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
   if(!r||r.closed)return
   r.outputMuted=!r.outputMuted;r.player?.setMuted(r.outputMuted);setOutputMuted(r.outputMuted)
  }
- useEffect(()=>{
-  setCapability(null);setAgree(false);setPhase('idle');setNotice('');setSampleProtocol(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true)
+ useLayoutEffect(()=>{
+  setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true)
   if(!accountId||!t||!ids?.length)return
   const abort=new AbortController()
-  fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
+  readinessRef.current=fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
    .then(r=>r.ok?r.json():{available:false,reason:'connection_check_failed'})
-   .then(v=>{if(!abort.signal.aborted&&v?.reason!=='owner_required'){setCapability(v);if(!ids.includes(initialTopic)&&ids.includes(v?.clarityProgress?.activeSessionId))setTopic(v.clarityProgress.activeSessionId)}})
-   .catch(()=>{if(!abort.signal.aborted)setCapability({available:false,reason:'connection_check_failed'})})
-  return ()=>{abort.abort();const r=active.current;active.current=null;clean(r)}
+   .catch(()=>({available:false,reason:'connection_check_failed'}))
+   .then(v=>{if(!abort.signal.aborted){setCapability(v);if(!active.current&&!ids.includes(initialTopic)&&ids.includes(v?.clarityProgress?.activeSessionId))setTopic(v.clarityProgress.activeSessionId)}return v})
+  return ()=>{abort.abort();readinessRef.current=null;const r=active.current;active.current=null;clean(r)}
  },[accountId,personaId,locale,program,t,path,ids,attempt,initialTopic])
  useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,drafts])
  function flush(r,role){
@@ -123,7 +127,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
      if(r.ready)throw Error()
      clearTimeout(r.setupTimer);r.ready=true;setPhase('listening')
      // Exactly the old application-owned greeting cue, not human speech.
-     if(!r.started){r.started=true;socket.send(JSON.stringify(geminiLiveStartMessage()))}
+     if(!r.started){r.started=true;r.connectedAt=performance.now();setElapsed(0);socket.send(JSON.stringify(geminiLiveStartMessage()))}
     }
     if(!r.ready)return
     const sample=r.protocolCapture?.observe(value.serverContent,Date.now())
@@ -147,12 +151,14 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
   }
   clearTimeout(r.setupTimer);r.setupTimer=setTimeout(()=>{if(current()&&!r.ready)stop(r,'error','setup')},15000)
  }
- async function start(){
-  if(!available||!agree||active.current||!ids?.includes(topic)||document.visibilityState==='hidden')return
-  const r={courseSessionId:topic,canResume:geminiOwnerPracticeCanResume(program,topic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false}
+ async function start(trusted,selectedTopic=topic){
+  if(trusted!==true||!accountId||capability?.available===false||active.current||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
+  const readiness=readinessRef.current
+  if(!readiness)return
+  const r={courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false}
   // Keep only a local fictional candidate projection, never a provider proof.
-  r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,topic,locale))
-  active.current=r;setSampleProtocol(r.protocolCapture.snapshot());setPhase('connecting');setNotice('');setTurns([]);setDrafts({user:'',assistant:''});setRemaining(null)
+  r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,selectedTopic,locale))
+  active.current=r;setTopic(selectedTopic);setElapsed(0);setSampleProtocol(r.protocolCapture.snapshot());setPhase('connecting');setNotice('');setTurns([]);setDrafts({user:'',assistant:''});setRemaining(null)
   const current=()=>active.current===r&&!r.closed
   r.visibilityHandler=()=>{if(document.visibilityState==='hidden')stop(r)}
   document.addEventListener('visibilitychange',r.visibilityHandler)
@@ -167,6 +173,8 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
    r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}
    step='audio';await resumed;if(!current())return
+   const verified=await readiness;if(!current())return
+   if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
    activateCoachIos27LiveDuplex(navigator)
    const resampler=new GeminiLivePcmResampler(r.context.sampleRate)
    r.player=new GeminiLivePcmPlayer(r.context,{
@@ -216,20 +224,23 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
    geminiLiveSocketUrl(token.token)
    geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,r.courseSessionId)
    r.token=token;r.expiresAtMs=token.expiresAtMs
-   const tick=()=>{if(current())setRemaining(Math.max(0,Math.ceil((r.expiresAtMs-Date.now())/1000)))}
+   const tick=()=>{if(current()){setRemaining(Math.max(0,Math.ceil((r.expiresAtMs-Date.now())/1000)));if(r.connectedAt!==undefined)setElapsed(Math.min(token.sessionSeconds,Math.max(0,Math.floor((performance.now()-r.connectedAt)/1000))))}}
    tick();r.interval=setInterval(tick,1000)
    r.timer=setTimeout(()=>stop(r),Math.max(1,r.expiresAtMs-now))
    connect(r)
   }catch{stop(r,'error',step)}
  }
- if(!t||!ids)return null
- if(!capability)return <section className={styles.nativeRehearsal} role="status">{t.connecting}</section>
- if(!available)return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{title}</strong><p role="status">{safeError(t,capability.reason)}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button></section>
+ useImperativeHandle(ref,()=>({start:trusted=>void start(trusted)}))
+ if(!t||!ids||!spec)return null
+ if(capability&&!available&&!running)return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{title}</strong><p role="status">{safeError(t,capability.reason)}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button></section>
  const previous=progress?.sessions?.some(s=>s.elapsedSeconds>0)
+ const seconds=geminiOwnerPracticeWindow(program,topic),answered=sampleProtocol?.rows?.filter(row=>row.status==='candidate')||[]
+ const counted=new Set(answered.map(row=>row.fieldId))
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored>
   <header className={styles.nativeCallTitle}><strong>{title}</strong><small>Gemini Live · {geminiOwnerPracticeWindow(program,topic)/60} {unit}</small></header>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
-  {ids.length>1&&<select value={topic} disabled={running} onChange={e=>{setTopic(e.target.value);setSampleProtocol(null);setTurns([]);setDrafts({user:'',assistant:''});setNotice('');setPhase('idle')}} aria-label={title}>
+  {!running&&<small className={styles.nativeLocalNotice} id="hh-native-voice-notice">{nativeVoiceStartNotice(locale)}</small>}
+  {ids.length>1&&<select value={topic} disabled={running} aria-describedby={!running?'hh-native-voice-notice':undefined} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>
    {ids.map((id,i)=><option key={id} value={id}>{program==='anti-stress'?(i+1)+'. ':''}{t.topics[program][i]} · {geminiOwnerPracticeWindow(program,id)/60} {unit}</option>)}
   </select>}
   <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'}>
@@ -239,14 +250,25 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
   <div className={styles.nativeCallDock} data-coach-call-dock>
    <button type="button" className={styles.nativeCallSide} aria-label={portraitVisible?controls.hideVideo:controls.video} aria-pressed={portraitVisible} onClick={()=>setPortraitVisible(v=>!v)} data-coach-dock-video>{portraitVisible?<Video size={20}/>:<VideoOff size={20}/>}</button>
    <div className={styles.nativeWave} ref={waveRef} data-coach-live-wave aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
-   <button type="button" className={styles.nativeCallMic} disabled={running?!['listening','speaking'].includes(phase):!agree} aria-label={running?(micMuted?controls.unmute:controls.mute):t.start} aria-pressed={running&&!micMuted} onClick={()=>running?toggleMic():void start()} data-coach-microphone-icon>{phase==='connecting'||phase==='reconnecting'?<LoaderCircle size={27}/>:running?(micMuted?<MicOff size={28}/>:<Mic size={28}/>):<Play size={26} fill="currentColor"/>}</button>
+   <button type="button" className={styles.nativeCallMic} disabled={running?!['listening','speaking'].includes(phase):capability?.available===false} aria-describedby={!running?'hh-native-voice-notice':undefined} aria-label={running?(micMuted?controls.unmute:controls.mute):t.start} aria-pressed={running&&!micMuted} onClick={e=>running?toggleMic():void start(e.nativeEvent.isTrusted)} data-coach-microphone-icon>{phase==='connecting'||phase==='reconnecting'?<LoaderCircle size={27}/>:running?(micMuted?<MicOff size={28}/>:<Mic size={28}/>):<Play size={26} fill="currentColor"/>}</button>
    <div className={styles.nativeWaveRight} aria-hidden="true"/>
    <button type="button" className={styles.nativeCallSide} disabled={!running} aria-label={outputMuted?controls.speakerOn:controls.speaker} aria-pressed={!outputMuted} onClick={toggleSpeaker} data-coach-dock-speaker>{outputMuted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>
    <button type="button" className={styles.nativeCallEnd} disabled={!running} onClick={()=>stop(active.current)} aria-label={t.stop} data-coach-native-hangup><PhoneOff size={20}/></button>
   </div>
   <p className={styles.nativeCallStatus} role="status">{notice||(micMuted?controls.muted:phase==='idle'?t.start:t[phase]||t.ended)}{remaining!==null?' · '+clock(remaining):''}</p>
-  {!agree&&!running&&<div className={styles.nativeCallConsent}><p className={styles.nativePracticeConsent}>{t.notice}</p><label><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/>{t.agree}</label></div>}
-  {agree&&!running&&<details className={styles.nativeCallConsent}><summary>{controls.privacy}</summary><p className={styles.nativePracticeConsent}>{t.notice}</p><label><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/>{t.agree}</label></details>}
+  <section className={styles.nativeProgress} data-native-session-progress aria-label={ru?'Прогресс сессии':'Session progress'}>
+   <div><strong>{ru?'Сессия':'Session'}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
+   <progress max={seconds} value={elapsed} aria-label={ru?'Время сессии':'Session time'}/>
+   <div><strong>{ru?'Учебный протокол':'Practice protocol'}</strong><span>{answered.length}/{spec.fields.length}</span></div>
+   <progress max={spec.fields.length} value={answered.length} aria-label={ru?'Распознанные ответы примера':'Matched example answers'}/>
+   <details><summary>{ru?'Этапы сценария (план)':'Session stages (plan)'}</summary><ol>{spec.stages.map(stage=>{
+    const fields=spec.fields.filter(field=>field.stage===stage.id)
+    const n=fields.filter(field=>counted.has(field.id)).length
+    return <li key={stage.id}><span>{stage.label}</span>{fields.length>0&&<small>{n}/{fields.length}</small>}</li>
+   })}</ol></details>
+   <small>{ru?'Время и ответы примера не подтверждают прохождение курса.':'Practice time and example answers do not certify course completion.'}</small>
+  </section>
+  {sampleProtocol&&<NativeRehearsalProtocol key={sampleProtocol.id} snapshot={sampleProtocol} accountId={accountId} running={running}/>}
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
    <div className={dialogue.transcriptHeading}><MessageCircle size={16}/><strong>{t.transcript}</strong>{running&&<span>{micMuted?controls.muted:t[phase]}</span>}</div>
    <div ref={transcriptRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite">
@@ -257,7 +279,6 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
    </div>
    <small className={styles.nativeLocalNotice}>{t.local}</small>
   </section>
-  {sampleProtocol&&<NativeRehearsalProtocol key={sampleProtocol.id} snapshot={sampleProtocol} accountId={accountId} running={running}/>}
   {previous&&<details><summary>{t.prior}</summary>{progress.sessions.map((session,i)=><p key={session.id}>{t.topics.clarity[i]} · {clock(session.elapsedSeconds)} / 20:00</p>)}</details>}
  </section>
-}
+})
