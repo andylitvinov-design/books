@@ -726,7 +726,7 @@ try {
       await page.waitForURL(url => url.pathname === "/" + locale + "/business");
       const business = page.locator("[data-business-landing]");
       await expect(business.locator("[data-profile-space-dashboard]")).toHaveAttribute("data-profile-space-section", "business");
-      await expect(business.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Advanced","Extra"]);
+      await expect(business.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Pro","Extra"]);
       await expect(business).toHaveAttribute("data-business-format","basic");
       await expect(business.locator("[data-business-format-card]")).toHaveCount(3);
       await expect(business.locator("[data-business-custom-path]")).toHaveCount(0);
@@ -823,8 +823,10 @@ try {
       await expect(business).toHaveAttribute("data-business-format","advanced");
       await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-business-format-hero]")).toBeVisible();
-      await expect(business.locator("[data-business-advanced-support] [data-extra-help-detail]")).toHaveCount(1);
-      await expect(business.locator('[data-business-advanced-support] [data-extra-help-detail="homeopathy"]')).toBeVisible();
+      await expect(business.locator("[data-business-pro-landing]")).toBeVisible();
+      await expect(business.locator("[data-business-pro-slide]")).toHaveCount(4);
+      await expect(business.locator("[data-business-pro-evidence]")).toBeVisible();
+      await expect(business.locator("[data-business-format-overview]")).toHaveCount(0);
       await expect(business.locator("[data-business-session]")).toHaveCount(0);
       await expect(business.locator("[data-business-extra-support]")).toHaveCount(0);
       if(width<=430)await expect(businessBrand.locator('a[lang="ru"]')).toHaveAttribute("href","/ru/business?tab=advanced");

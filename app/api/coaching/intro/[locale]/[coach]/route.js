@@ -79,25 +79,27 @@ export async function GET(request){
     const archiveOnly=url.searchParams.get('archive')==='1'
     // The explicit archive-only query is read-only: no rate grant, provider call or storage write on miss.
     if(archiveOnly){
-      if(!/^\?(?:v=[2-9]&archive=1|archive=1&v=[2-9])$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
+      if(!/^\?(?:v=(?:[2-9]|1[0-3])&archive=1|archive=1&v=(?:[2-9]|1[0-3]))$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
       url.searchParams.delete('archive')
     }
     const match=/^\/api\/coaching\/intro\/(en|ru|es)\/(mira|max|sofia|alex|merlin|harry|genie|caesar|lea|noah|iris|ray)\/?$/.exec(url.pathname)
-    if(!match||!['','?v=2','?v=3','?v=4','?v=5','?v=6','?v=7','?v=8','?v=9'].includes(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
+    if(!match||!['','?v=2','?v=3','?v=4','?v=5','?v=6','?v=7','?v=8','?v=9','?v=10','?v=11','?v=12','?v=13'].includes(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
     const [,locale,personaId]=match
-    const version=url.search==='?v=9'?'v9':url.search==='?v=8'?'v8':url.search==='?v=7'?'v7':url.search==='?v=6'?'v6':url.search==='?v=5'?'v5':url.search==='?v=4'?'v4':url.search==='?v=3'?'v3':'v2'
+    const version=['?v=10','?v=11','?v=12','?v=13'].includes(url.search)?url.search.slice(1).replace('=',''):url.search==='?v=9'?'v9':url.search==='?v=8'?'v8':url.search==='?v=7'?'v7':url.search==='?v=6'?'v6':url.search==='?v=5'?'v5':url.search==='?v=4'?'v4':url.search==='?v=3'?'v3':'v2'
+    const merlinRevision=['v10','v11','v12','v13'].includes(version)
+    if(merlinRevision&&(personaId!=='merlin'||locale!=='ru'))throw new AppError('MY_COACH_INTRO_INVALID',400)
     if(version==='v3'&&(personaId!=='genie'||locale==='es'))throw new AppError('MY_COACH_INTRO_INVALID',400)
     if(version==='v4'&&!((locale==='en'&&/^(?:mira|max|sofia|alex|merlin|harry|genie)$/.test(personaId))||(locale==='ru'&&/^(?:alex|max)$/.test(personaId))))throw new AppError('MY_COACH_INTRO_INVALID',400)
     if(version==='v5'&&(personaId!=='caesar'||locale==='es'))throw new AppError('MY_COACH_INTRO_INVALID',400)
     if(version==='v6'&&personaId!=='harry')throw new AppError('MY_COACH_INTRO_INVALID',400)
     const intro=getCoachPresentation(personaId,locale)
     // Record the same authored greeting shown on the coach's introduction card.
-    const openingRecording=version==='v8'||version==='v9'
-    const introduction=openingRecording?coachOpeningRecordingLine(personaId,locale,version==='v8'?'contact-first':'topic-first'):version==='v7'?coachSessionOpeningLine(personaId,locale):(intro?.text||coachOpeningIntro(personaId,locale))
+    const openingRecording=['v8','v9','v12','v13'].includes(version)
+    const introduction=openingRecording?coachOpeningRecordingLine(personaId,locale,['v8','v12'].includes(version)?'contact-first':'topic-first'):['v7','v11'].includes(version)?coachSessionOpeningLine(personaId,locale):(intro?.text||coachOpeningIntro(personaId,locale))
     if(!introduction||introduction.length>900)
       throw new AppError('MY_COACH_INTRO_INVALID',400)
     const config=getAppConfig()
-    const useRecordedGreeting=openingRecording||url.search==='?v=2'||url.search==='?v=3'||url.search==='?v=4'||url.search==='?v=5'||url.search==='?v=6'||url.search==='?v=7'
+    const useRecordedGreeting=merlinRevision||openingRecording||url.search==='?v=2'||url.search==='?v=3'||url.search==='?v=4'||url.search==='?v=5'||url.search==='?v=6'||url.search==='?v=7'
     if(useRecordedGreeting){
       // Storage failure must not be interpreted as a cache miss: that would
       // trigger paid TTS again on every transient outage.
@@ -120,7 +122,7 @@ export async function GET(request){
     // fixed editorial greeting leaves the server, never a visitor's words.
     // Reuse the existing Free-tier approval/key and shared 24/day TTS budget;
     // no Paid fallback, voice substitution, or repeated synthesis on cache hits.
-    const voiceName=useRecordedGreeting?(locale==='en'&&!['v4','v6','v7','v8','v9'].includes(version)&&Object.hasOwn(LEGACY_EN_GREETING_VOICES,personaId)?LEGACY_EN_GREETING_VOICES[personaId]:locale==='ru'&&version==='v2'&&personaId==='alex'?'Alnilam':locale==='ru'&&version==='v2'&&personaId==='max'?'Orus':approvedGeminiVoice(personaId,locale)):null
+    const voiceName=useRecordedGreeting?(personaId==='merlin'&&locale==='ru'&&!merlinRevision?'Sadaltager':locale==='en'&&!['v4','v6','v7','v8','v9'].includes(version)&&Object.hasOwn(LEGACY_EN_GREETING_VOICES,personaId)?LEGACY_EN_GREETING_VOICES[personaId]:locale==='ru'&&version==='v2'&&personaId==='alex'?'Alnilam':locale==='ru'&&version==='v2'&&personaId==='max'?'Orus':approvedGeminiVoice(personaId,locale)):null
     const gemini=voiceName?geminiCoachTtsConfig(process.env,'gemini_tts_free'):null
     if(gemini){
       let input

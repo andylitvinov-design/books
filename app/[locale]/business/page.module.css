@@ -53,3 +53,16 @@
 .page [data-business-format-hero] h1{max-width:75%;font-size:clamp(29px,8vw,45px)!important}
 @media(max-width:374px){.formatCard{grid-template-columns:minmax(68px,28%) minmax(0,1fr) 18px;gap:6px}.formatCopy small,.formatCopy b{font-size:14px}.formatCard>svg{width:18px}.tabs a{font-size:13px}}
 @media(min-width:700px){.formatCard{min-height:150px;grid-template-columns:minmax(120px,30%) minmax(0,1fr) 28px;padding:10px 13px}.formatCopy small,.formatCopy b{font-size:17px}}
+
+/* Pro — dedicated, photo-led mobile presentation. */
+.proLanding{display:grid;gap:14px;min-width:0;margin:6px 0 16px;color:#123e32}
+.proLanding>h2{margin:0 0 3px;text-align:center;font:700 clamp(25px,6.7vw,36px)/1.12 Georgia,serif;color:#123e32}
+.proSlide{overflow:hidden;min-width:0;border:1px solid #e1c48d;border-radius:20px;background:linear-gradient(145deg,#fff9e9,#f8e7c3);box-shadow:0 3px 8px #795a3629}
+.proSlide>img{display:block;width:100%;height:clamp(150px,46vw,280px);object-fit:cover}
+.proSlide>div{padding:14px 15px 17px}
+.proSlide h3{margin:0 0 8px;color:#12452f;font:700 clamp(23px,6vw,32px)/1.12 Georgia,serif}
+.proSlide p{margin:0;color:#26372f;font:500 18px/1.42 system-ui,sans-serif}
+.proNote{margin:0;padding:12px;border:1px solid #e2c48c;border-radius:13px;color:#35574b;font:500 15px/1.45 system-ui,sans-serif}
+.proAction{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;min-height:48px;box-sizing:border-box;border:1px solid #e8c478;border-radius:999px;background:linear-gradient(130deg,#ffed99,#ffb900);color:#2a220e!important;text-align:center;text-decoration:none;font:700 18px/1.2 Georgia,serif}
+.proAction svg{flex:none}
+@media(min-width:760px){.proLanding{grid-template-columns:repeat(2,minmax(0,1fr))}.proLanding>h2,.proNote,.proAction{grid-column:1/-1}}
