@@ -420,3 +420,68 @@ test('native acquaintance is a separate nonpersonal audio practice, not a privat
  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(entry),nativeOwner,'clarity'))
  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(entry),nativeOwner,'anti-stress'))
 })
+
+import {publicMethodologySeed,buildPublicMethodologyContext,PUBLIC_METHODOLOGY_TOOL} from '../lib/coaching/hh-public-methodology.mjs'
+test('opt-in native relay serves a scoped public method, then continues AUDIO without exposing a tool frame to the browser',async()=>{
+ const socket=new EventEmitter(),client=new EventEmitter(),upstream=[],packets=[]
+ let time=100000
+ client.readyState=1;client.send=s=>packets.push(JSON.parse(s));client.close=()=>{client.readyState=3}
+ socket.close=code=>socket.emit('close',code)
+ const controller=attachAntiStressNative(client,{owner:nativeOwner,deadlineAt:time+192000,now:()=>time,uuid:()=>nativeOwner,
+  verifyProject:async()=>({model:'gemini-3.1-flash-live-preview',apiKey:'fixture'}),
+  loadPublicMethodology:async(selection,program)=>buildPublicMethodologyContext(publicMethodologySeed(),{...selection,program}),
+  reserve:async()=>({startedAtMs:time,admissionExpiresAtMs:time+30000,expiresAtMs:time+192000,reservedSeconds:180}),
+  settle:async()=>true,attempt:async()=>{},delivered:async()=>{},
+  openProvider:()=>({socket,send:p=>upstream.push(p),close:()=>socket.emit('close',1006)})
+ })
+ try{
+  client.emit('message',JSON.stringify(nativeEntry));await controller.settled()
+  socket.emit('open');socket.emit('message',JSON.stringify({setupComplete:{}}));await controller.settled()
+  assert.equal(upstream[0].setup.tools[0].functionDeclarations[0].name,PUBLIC_METHODOLOGY_TOOL)
+  assert.deepEqual(upstream[0].setup.generationConfig.responseModalities,['AUDIO'])
+  const call={id:'method-1',name:PUBLIC_METHODOLOGY_TOOL,args:{methodId:'orienting'}}
+  socket.emit('message',JSON.stringify({toolCall:{functionCalls:[call]}}))
+  assert.equal(upstream.at(-1).toolResponse.functionResponses[0].response.method.id,'orienting')
+  socket.emit('message',JSON.stringify({toolCall:{functionCalls:[{...call,id:'method-2',args:{methodId:'values'}}]}}))
+  assert.deepEqual(upstream.at(-1).toolResponse.functionResponses[0].response,{available:false})
+  assert.equal(packets.length,1)
+  const input={realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:pcm.toString('base64')}}}
+  client.emit('message',JSON.stringify(input));assert.deepEqual(upstream.at(-1),input)
+  socket.emit('message',JSON.stringify({serverContent:spoken(audio)}))
+  assert.deepEqual(packets.at(-1),{type:'hh_anti_stress_native_audio',data:audio.toString('base64')})
+ }finally{controller.close()}
+})
+
+import {coachIntelligenceSeed} from '../lib/coaching/hh-coach-intelligence-seed.mjs'
+import {rehearsalScope,buildContext as buildIntelligenceContext} from '../lib/coaching/hh-coach-intelligence.mjs'
+test('native voice relay returns attributed knowledge and keeps streaming audio',async()=>{
+ const socket=new EventEmitter(),client=new EventEmitter(),upstream=[],packets=[]
+ let time=100000
+ client.readyState=1;client.send=s=>packets.push(JSON.parse(s));client.close=()=>{client.readyState=3}
+ socket.close=code=>socket.emit('close',code)
+ const controller=attachAntiStressNative(client,{owner:nativeOwner,deadlineAt:time+192000,now:()=>time,uuid:()=>nativeOwner,
+  verifyProject:async()=>({model:'gemini-3.1-flash-live-preview',apiKey:'fixture'}),
+  loadPublicIntelligence:async(selection,program)=>buildIntelligenceContext(coachIntelligenceSeed(),rehearsalScope(selection,program)),
+  reserve:async()=>({startedAtMs:time,admissionExpiresAtMs:time+30000,expiresAtMs:time+192000,reservedSeconds:180}),
+  settle:async()=>true,attempt:async()=>{},delivered:async()=>{},
+  openProvider:()=>({socket,send:p=>upstream.push(p),close:()=>socket.emit('close',1006)})
+ })
+ try{
+  client.emit('message',JSON.stringify({...nativeEntry,personaId:'caesar',locale:'ru'}));await controller.settled()
+  socket.emit('open');socket.emit('message',JSON.stringify({setupComplete:{}}));await controller.settled()
+  assert.ok(upstream[0].setup.tools[0].functionDeclarations.some(d=>d.name==='find_quote'))
+  const call={id:'quote-1',name:'find_quote',args:{topics:['acceptance','control'],tradition:'stoicism'}}
+  socket.emit('message',JSON.stringify({toolCall:{functionCalls:[call]}}))
+  const quote=upstream.at(-1).toolResponse.functionResponses[0].response.item
+  assert.equal(quote.author,'Epictetus');assert.equal(quote.attribution,'free_translation')
+  assert.equal(quote.text,'Одни вещи находятся в нашей власти, другие — нет.')
+  socket.emit('message',JSON.stringify({serverContent:{turnComplete:true}}))
+  socket.emit('message',JSON.stringify({toolCall:{functionCalls:[{...call,id:'quote-2'}]}}))
+  const nextQuote=upstream.at(-1).toolResponse.functionResponses[0].response
+  assert.ok(!nextQuote.available||nextQuote.item.id!==quote.id)
+  const input={realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:pcm.toString('base64')}}}
+  client.emit('message',JSON.stringify(input));assert.deepEqual(upstream.at(-1),input)
+  socket.emit('message',JSON.stringify({serverContent:spoken(audio)}))
+  assert.deepEqual(packets.at(-1),{type:'hh_anti_stress_native_audio',data:audio.toString('base64')})
+ }finally{controller.close()}
+})
