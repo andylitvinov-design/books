@@ -407,14 +407,16 @@ test('a late Mini result cannot reopen an outline or alter a new owner after req
   assert.equal(fixture.scope.chosen.current,false)
  }
 })
-test('two portrait actions and separate Mini keep distinct time, consent and selected-course contracts',()=>{
+test('Relax chat and Coaching session share the portrait, acquaintance remains separate',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
  const visible=greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices} data-coach-greeting-main-actions>')
  const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
  const relax=greeting.indexOf('data-coach-greeting-relax',visible)
  const main=greeting.indexOf('data-coach-greeting-live-start',visible)
  const secondary=greeting.indexOf('data-coach-greeting-secondary-practice',visible)
- assert.ok(visible>0&&chat>visible&&main>chat&&secondary>main&&relax>secondary)
+ assert.ok(visible>0&&relax>visible&&main>relax&&secondary>main&&chat>secondary)
+ assert.match(greeting,/relax:'Релакс-чат',start:'Коучинг-сессия'/)
+ assert.match(greeting,/<small>\{sessionMinutes!==null\?durationLabel:primaryLabel\}<\/small>/)
  const style=read('components/my-coach-greeting-gate.module.css')
  assert.match(style,/\.entryChoices\{display:grid;grid-template-columns:minmax\(0,2fr\) minmax\(0,3fr\)/)
  assert.doesNotMatch(style,/\.entryChoices \.mainAction\{grid-column:1\/-1/)

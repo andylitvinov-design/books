@@ -16,9 +16,9 @@ import {claritySessionTemplate} from '../lib/coaching/clarity-protocol-template.
 const account = '12345678-1234-4234-8234-123456789012'
 const runId = '12345678-1234-4234-8234-123456789010'
 const protocolIds = [1,2,3].map(day=>'12345678-1234-4234-8234-12345678900'+day)
-const sessionLabel = {en:/^Coaching session/i, ru:/^Начать сессию/i, es:/^Sesión de coaching/i}
-const acquaintanceLabel = {en:'Quick chat', ru:'Знакомство', es:'Charla breve'}
-const relaxLabel = {en:'Relax', ru:'Релакс', es:'Relajarse'}
+const sessionLabel = {en:/^Coaching session/i, ru:/^Коучинг-сессия/i, es:/^Sesión de coaching/i}
+const acquaintanceLabel = {en:'Get to know me', ru:'Знакомство', es:'Conóceme'}
+const relaxLabel = {en:'Relax chat', ru:'Релакс-чат', es:'Chat de relajación'}
 const clarityRelease=resolveClarityDialogueRelease('clarity_day_1')
 const clarityTemplate=authoredProtocolTemplates().find(({current,template})=>current&&template.sessionId==='clarity_day_1'&&template.releaseId===clarityRelease.id)?.template
 assert.ok(claritySessionTemplate('clarity_day_1',clarityTemplate,clarityRelease.id),'Browser fixture uses the exact authored Clarity template')
@@ -178,8 +178,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     if (routeLocale!==locale) await language.selectOption(locale)
     const slot = gate.locator('[data-coach-greeting-cta-slot]')
     const primary = slot.getByRole('button',{name:sessionLabel[locale]})
-    const meet = slot.locator('[data-coach-greeting-acquaintance]')
-    const relax = gate.locator('[data-coach-greeting-secondary-practice] [data-coach-greeting-relax]')
+    const meet = gate.locator('[data-coach-greeting-secondary-practice] [data-coach-greeting-acquaintance]')
+    const relax = slot.locator('[data-coach-greeting-relax]')
     assert.equal(await meet.count(),0)
     assert.equal(await relax.count(),0)
     assert.equal(await slot.locator('[data-coach-greeting-live-start]').count(),0,'Both portrait actions must wait for Play')
@@ -207,13 +207,14 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     if(!explicit&&routeLocale===locale){
       for(const width of [320,390,430]){
         await page.setViewportSize({width,height:844})
-        const [chatBox,mainBox]=await Promise.all([meet.boundingBox(),primary.boundingBox()])
+        const [chatBox,mainBox]=await Promise.all([relax.boundingBox(),primary.boundingBox()])
         assert.ok(chatBox&&mainBox)
         assert.equal(await slot.locator('[data-coach-greeting-main-actions] > :is(button,a)').count(),2)
-        assert.equal(await slot.locator('[data-coach-greeting-relax]').count(),0)
+        assert.equal(await slot.locator('[data-coach-greeting-acquaintance]').count(),0)
+        assert.match(await primary.locator('small').innerText(),/20\s*(min|мин)/i)
         assert.ok(Math.abs(chatBox.y-mainBox.y)<=1,'The two primary actions share one row')
         assert.ok(Math.abs(chatBox.height-mainBox.height)<=1,'Both actions stretch to the same height')
-        assert.ok(mainBox.width>chatBox.width,'Course action is wider than Quick chat')
+        assert.ok(mainBox.width>chatBox.width,'Course action is wider than Relax chat')
         assert.ok(chatBox.height>=70,'Both controls remain comfortable tap targets')
         const gap=mainBox.x-chatBox.x-chatBox.width
         assert.ok(gap>=7.5&&gap<=12.5,'Controls retain the approved gap')
