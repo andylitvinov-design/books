@@ -73,7 +73,7 @@ export function ExtraHelpPanel({locale="en",variant="personal",onlyDirection=nul
    <p className={styles.eyebrow}><BriefcaseBusiness size={17} aria-hidden="true"/>{t.eyebrow}</p>
    <h1 id="extra-help-title">{t.title}</h1><p>{t.lead}</p>
   </header>}
-  {proMode?<h2 className={styles.heading} id="extra-help-overview"><span id="extra-help-title">{{en:"Pro · Personal support",ru:"Pro · Личная поддержка",es:"Pro · Apoyo personal"}[lang]}</span></h2>:<h2 className={styles.heading}>{t.choose}</h2>}
+  {proMode?<h2 className={styles.heading} id="extra-help-overview"><span id="extra-help-title">{{en:"Archetypal support",ru:"Архетипическая поддержка",es:"Apoyo arquetípico"}[lang]}</span></h2>:<h2 className={styles.heading}>{t.choose}</h2>}
   <div className={styles.cards} data-extra-help-cards>
    {items.map(({id,Icon,image,...d})=><a key={id} href={"#extra-help-"+id} className={styles.card} data-extra-help-card={id} onClick={()=>setActive(id)}>
     <div className={styles.cardPhoto} style={{backgroundImage:"url("+art+image+")"}}><span><Icon size={21} aria-hidden="true"/></span></div>
