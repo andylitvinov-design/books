@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
 import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
+import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 const project={apiKey:'AIza'+ 'f'.repeat(36),model:'gemini-3.1-flash-live-preview'}
 const credential='auth_tokens/fixture-only-token'
 const samples=[['anti-stress','anti_stress_mini',180],['anti-stress','anti_stress_ground',900],['anti-stress','anti_stress_calm',900],['anti-stress','anti_stress_resource',900],['acquaintance','acquaintance_public',180],['clarity','clarity_day_1',1200],['clarity','clarity_day_2',1200],['clarity','clarity_day_3',1200]]
@@ -279,7 +280,10 @@ test('native dialogue keeps the actual chat and reveals all protocol fields with
  assert.match(protocol,/spec\.stages\.map/)
  assert.match(protocol,/spec\.fields\.filter/)
  assert.match(protocol,/data-native-field-status/)
- assert.match(protocol,/if\(running\|\|!snapshot/)
+ assert.match(protocol,/if\(!controller\.current\|\|!snapshot\|\|!row\)return/)
+ assert.match(protocol,/controller\.current\.approve\(snapshot,row\.fieldId,row\.value,row\.status\)/)
+ assert.match(protocol,/createJournalSaver\(appFetch,accountId\)/)
+ assert.match(protocol,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed'/)
  assert.doesNotMatch(panel,/if\(capability&&!available&&!running\)return/)
  assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
  assert.match(panel,/turns\.map/)
@@ -313,15 +317,19 @@ test('park and resume the same bounded microphone session after the view is unmo
  const track=()=>({enabled:true,stop(){events.push('track stopped')}})
  const stream=()=>{const mic=track();return {getTracks:()=>[mic],getAudioTracks:()=>[mic]}}
  const view=()=>({active:{current:null},waveRef:{current:null},setTopic:()=>{},setters:{phase:value=>events.push(value)}})
- const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,connectedAt:10000,pauseGeneration:0,micMuted:false,presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
+ const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,connectedAt:10000,pauseGeneration:0,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
   stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
  const context={r,Date,performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
  const api=vm.runInNewContext(helpers+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
  oldView.active.current=r
+ r.inputGate.noteSentFrame(.02,64)
+ assert.equal(r.inputGate.userSpeech,true)
  r.view=null
  api.park(r)
+ assert.equal(r.inputGate.userSpeech,false,'parking drops old microphone evidence')
+ assert.equal(r.inputGate.canSend(now),false,'parking retains an acoustic tail')
  assert.equal(r.parked,true)
  assert.equal(r.presentation.phase,'paused')
  assert.equal(r.stream,null)
