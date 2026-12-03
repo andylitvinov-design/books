@@ -69,7 +69,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'Продолжите прежний разговор с тем же коучем.':'Return to the previous conversation with the same coach.'
- const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale):null,[t,ids,program,topic,locale])
+ const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini}):null,[t,ids,program,topic,locale])
  function clean(r){
   if(!r)return
   r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary();r.practicePacer?.reset()
@@ -105,7 +105,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   if(r.started&&r.pausedAt===undefined)r.pausedAt=performance.now()
-  releaseCapture(r);r.practicePacer?.reset();r.player?.stop();r.inputGate.reset(performance.now())
+  releaseCapture(r);r.practicePacer?.reset();r.protocolCapture?.resetBoundary();r.player?.stop();r.inputGate.reset(performance.now())
   if(r.started&&r.ready&&r.socket?.readyState===1){
    try{r.socket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))}catch{}
   }
@@ -234,8 +234,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(packet.audio.length||packet.output)r.inputGate.beginCoachTurn()
     if(packet.audio.length&&!r.parked)r.practicePacer?.noteAudio()
     const observed=r.inputGate.observedContent(value.serverContent)
+    const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
-    const sample=r.protocolCapture?.observe(observed,Date.now())
     if(sample)publish(r,{sampleProtocol:sample})
     publish(r,{matchedStageId:r.protocolCapture?.stageId()||null})
     if(r.inputGate.userSpeech&&packet.interim)r.interim=packet.interim.slice(0,2000)
@@ -270,9 +270,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false}}
-  // Keep only a local fictional candidate projection, never a provider proof.
-  r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,selectedTopic,locale))
-  if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale)
+  // Mini captures only allowlisted neutral exercise choices.
+  const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
+  r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences}))
+  if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{canStart:()=>!relaxPreferences||r.protocolCapture.canPractice()})
   r.presentation.sampleProtocol=r.protocolCapture.snapshot()
   r.stop=()=>stop(r);r.park=()=>park(r);r.resume=trusted=>resumeParked(r,trusted)
   nativeWindow=r;attachView(r,viewRef.current)
@@ -359,8 +360,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const passed=Math.min(token.sessionSeconds,elapsedVoice(r))
      publish(r,{elapsed:passed})
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&r.expiresAtMs-now>10000){
-      const cue=r.practicePacer?.nextCue(now,passed)
-      if(cue&&r.inputGate.canSend(performance.now()))try{if(r.socket.bufferedAmount>200000)throw Error();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))}catch{stop(r,'error','buffer')}
+      if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech){
+       const cue=r.protocolCapture?.nextCorrection?.()||r.practicePacer?.nextCue(now,passed)
+       if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))}catch{stop(r,'error','buffer')}
+      }
      }else r.practicePacer?.reset()
     }
    }}
@@ -377,7 +380,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const minuteRuler=coachMinuteRuler(elapsed,seconds)
  const stageRail=nativeRehearsalStageRail(spec,sampleProtocol,matchedStageId,program==='anti-stress'?elapsed:null)
  const sessionName=mini||program==='acquaintance'?title:t.topics[program]?.[ids.indexOf(topic)]||title
- const protocolLabel=(ru?'Учебный протокол':'Practice protocol')+' · '+stageRail.recorded+'/'+spec.fields.length
+ const protocolLabel=(mini?(ru?'Протокол релакса':'Relax protocol'):(ru?'Учебный протокол':'Practice protocol'))+' · '+stageRail.recorded+'/'+spec.fields.length
  const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
@@ -406,7 +409,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   </div>
   </div>
   <section className={styles.nativeSessionProgress} data-native-session-progress
-   data-coach-stage-source="native-example-provisional" data-coach-stage-index={stageRail.position} aria-label={ru?'Прогресс сессии и учебного протокола':'Session and practice protocol progress'}>
+   data-coach-stage-source={mini?'native-relax-observed':'native-example-provisional'} data-coach-stage-index={stageRail.position} aria-label={ru?'Прогресс сессии и учебного протокола':'Session and practice protocol progress'}>
    <button type="button" className={`${styles.nativeProgressToggle} ${dialogue.sessionProgressSummary}`} aria-expanded={protocolOpen} aria-controls="native-live-protocol" onClick={()=>setProtocolOpen(v=>!v)}>
     <div className={dialogue.sessionProgressText}>
      <strong>{stageTitle}</strong>
@@ -426,7 +429,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </button>
    <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
-    <small>{ru?'Контур — этап по таймеру для Антистресса, иначе начальный или последний распознанный этап; жёлтый — ответы учебного примера, ожидающие проверки. Это не подтверждение прохождения курса.':'Outline: timed Anti-Stress stage or initial/last matched stage for other formats; yellow: example answers awaiting review. Not verified course completion.'}</small>
+    <small>{mini?(ru?'Контур — последний распознанный этап диалога; жёлтый — ответы, ожидающие проверки. Таймер не заполняет протокол.':'Outline: last observed dialogue stage; yellow: preferences awaiting review. The timer does not fill the protocol.'):(ru?'Контур — этап по таймеру для Антистресса, иначе начальный или последний распознанный этап; жёлтый — ответы учебного примера, ожидающие проверки. Это не подтверждение прохождения курса.':'Outline: timed Anti-Stress stage or initial/last matched stage for other formats; yellow: example answers awaiting review. Not verified course completion.')}</small>
     <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
    </div>
   </section>
