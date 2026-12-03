@@ -7,6 +7,7 @@ import {createServer} from 'node:net';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {PUBLIC_DOCUMENTS,snapshotFileName,SNAPSHOT_SOURCE} from '../lib/public-html-snapshot-policy.mjs';
 import {securePublicSnapshot} from '../lib/public-html-snapshot-build.mjs';
+import {encodePublicSnapshot} from '../lib/public-html-snapshot-encoding.mjs';
 import {optimizePublicHomeCss,extractCriticalSheet} from '../lib/public-home-css-delivery.mjs';
 
 const dir=resolve('assets/public-html-snapshots');
@@ -52,7 +53,7 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
           html=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
             extract:args=>extractCriticalSheet({...args,Beasties})});
         }
-        const snapshot=await securePublicSnapshot({html,csp,item,staticDir});
+        const snapshot=encodePublicSnapshot(await securePublicSnapshot({html,csp,item,staticDir}));
         snapshots.push([resolve(dir,snapshotFileName(item)),snapshot]);
       }
       for(const [file,snapshot] of snapshots){
