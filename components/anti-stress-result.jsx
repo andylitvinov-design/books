@@ -6,6 +6,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {antiStressMiniJournalDraft} from '@/lib/app/anti-stress-mini-daybook.mjs'
 import styles from './anti-stress-result.module.css'
+import {validTensionRating,tensionChange} from '@/lib/coaching/relax-tension-rating.mjs'
 const copy={
  en:{stress:'Self-reported tension',before:'Before',after:'After',missing:'Not recorded',confidence:'Confidence using the skill',signal:'Signal or need',resource:'Chosen support',observation:'My observation',carryover:'My reminder',status:'Practice',partial:'Some answers were left open or skipped',states:{attempted:'Tried',adapted:'Adapted',stopped:'Stopped',declined:'Declined',not_attempted:'Not tried'}},
  ru:{stress:'Напряжение по самооценке',before:'До',after:'После',missing:'Не записано',confidence:'Уверенность в навыке',signal:'Сигнал или потребность',resource:'Моя опора',observation:'Мои наблюдения',carryover:'Моя подсказка',status:'Практика',partial:'Некоторые ответы пропущены или остались открытыми',states:{attempted:'Попробовали',adapted:'Адаптировали',stopped:'Остановили',declined:'Отказались',not_attempted:'Не пробовали'}},
@@ -14,6 +15,14 @@ const copy={
 function Rating({label,value,missing}){
  const known=Number.isInteger(value)&&value>=0&&value<=10
  return <div className={styles.rating}><span>{label}</span><strong>{known?value+'/10':missing}</strong>{known&&<meter min={0} max={10} value={value} aria-label={label}/>}</div>
+}
+export function AntiStressTensionSummary({before,after,locale='en'}){
+ const t=copy[locale]||copy.en,delta=tensionChange(before,after)
+ const changeLabel=({en:'Change',ru:'Изменение',es:'Cambio'})[locale]||'Change'
+ return <div className={styles.tensionSummary} data-relax-tension-summary>
+  <div><span>{t.before}</span><strong>{validTensionRating(before)?before+'/10':'—'}</strong></div><span aria-hidden="true">→</span><div><span>{t.after}</span><strong>{validTensionRating(after)?after+'/10':'—'}</strong></div>
+  {delta!==null&&<p>{changeLabel}: {delta>0?'+':''}{delta}</p>}
+ </div>
 }
 const daybookCopy={
  en:['Save in private Daybook','Saving…','Saved in Daybook','Could not verify the save. Try again.','Open Daybook'],
