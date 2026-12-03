@@ -1768,18 +1768,23 @@ test('Public Services planner/source test stay in the narrow Core CI-only lane',
   assert.match(core, /ci-specialist-aggregate\.mjs/, 'real independent Specialist remains mandatory');
 });
 
-test('App R1 banner matrix runs REAL preinstalled Playwright only when applicable, never repeated apt install',()=>{
+test('App R1 shared banner job runs BOTH real preinstalled Playwright engines only when applicable',()=>{
   const source=workflow('hh-app-r1.yml');
   const section=source.split('  course-banner-browser:\n')[1]?.split('\n  database:\n')[0];
   assert.ok(section,'course-banner-browser must exist');
-  assert.match(section,/runs-on: \$\{\{ matrix\.browser != 'none' && 'ubuntu-24\.04' \|\| 'ubuntu-slim' \}\}/);
+  assert.match(section,/runs-on: \$\{\{ needs\.impact\.outputs\.banner == 'true' && 'ubuntu-24\.04' \|\| 'ubuntu-slim' \}\}/);
   assert.match(section,/timeout-minutes: 15/);
-  assert.match(section,/browser: \$\{\{ fromJSON\(needs\.impact\.outputs\.banner == 'true'/);
+  assert.doesNotMatch(section,/^    strategy:|matrix\.browser/m);
+  for(const engine of ['chromium','webkit']) {
+    assert.ok(section.includes('run_engine '+engine+' & '+engine+'_pid=$!'));
+    assert.ok(section.includes('wait "$'+engine+'_pid" ||'));
+  }
+  assert.ok(section.includes('exit "$status"'));
   assert.match(section,/if: needs\.impact\.outputs\.banner != 'true'/);
   assert.match(section,/if: needs\.impact\.outputs\.banner == 'true'/);
   assert.match(section,/mcr\.microsoft\.com\/playwright:v1\.63\.0-noble/);
   assert.match(section,/docker run --rm --init --ipc=host --network none/);
-  assert.match(section,/-e HH_TEST_BROWSER="\$HH_TEST_BROWSER"/);
+  assert.match(section,/-e HH_TEST_BROWSER="\$browser"/);
   assert.match(section,/node tests\/course-banner\/browser\.mjs/);
   assert.match(section,/PLAYWRIGHT_BROWSERS_PATH/);
   assert.doesNotMatch(section,/^\s+.*\/bin\/playwright install --with-deps/m);

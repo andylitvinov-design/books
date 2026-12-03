@@ -186,18 +186,11 @@ jobs:
   course-banner-browser:
     needs: impact
     if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.impact.result == 'success' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Both real browsers when needed; otherwise one fail-closed no-op job.
-        browser: ${{ fromJSON(needs.impact.outputs.banner == 'true' && '["chromium","webkit"]' || '["none"]') }}
-    # Standard free runner; pin distro and launch the prebuilt browser image
-    # only in the actual browser step. The 'none' route stays lightweight.
-    # The "none" matrix runs no browser tools; real Chromium/WebKit stay on ubuntu-24.04.
-    runs-on: ${{ matrix.browser != 'none' && 'ubuntu-24.04' || 'ubuntu-slim' }}
+    # Both real browser engines share the same immutable checkout, locked
+    # dependencies and pinned image. No-op routes retain the lightweight
+    # fail-closed scope receipt. Never delegate the browser assertions to Core.
+    runs-on: ${{ needs.impact.outputs.banner == 'true' && 'ubuntu-24.04' || 'ubuntu-slim' }}
     timeout-minutes: 15
-    env:
-      HH_TEST_BROWSER: ${{ matrix.browser }}
     steps:
       - name: Confirm Course banner was safely routed away
         if: needs.impact.outputs.banner != 'true'
@@ -216,7 +209,7 @@ jobs:
         if: needs.impact.outputs.banner == 'true'
         with: {node-version: 22, cache: npm}
       # This fixture renders two reviewed components with synthetic local DOM.
-      # The two real browser jobs need only locked React/ReactDOM/Scheduler/TS.
+      # Both real browsers need only the same locked React/ReactDOM/Scheduler/TS.
       # Changed reviewed source or dependency metadata restores the original full install.
       # Unrelated package scripts and lock entries must not invalidate the four exact packages.
       - name: Plan reviewed minimal Course Banner dependencies
@@ -302,19 +295,30 @@ jobs:
         run: |
           set -euo pipefail
           # Only synthetic local DOM: no secrets or external network exposed.
-          # The image carries 1.63.0 Chromium/WebKit and system dependencies.
-          # No apt/playwright install --with-deps and no container pull on no-op.
-          docker run --rm --init --ipc=host --network none \
-            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-            -v /tmp/hh-course-banner-tools:/tmp/hh-course-banner-tools:ro \
-            -w "$GITHUB_WORKSPACE" \
-            -e HH_TEST_BROWSER="$HH_TEST_BROWSER" -e CI=true \
-            mcr.microsoft.com/playwright:v1.63.0-noble \
-            bash -lc 'test "${PLAYWRIGHT_BROWSERS_PATH:-}" = /ms-playwright && node tests/course-banner/browser.mjs'
+          # Pull the same existing image once; run both real engines against
+          # the same locked dependencies. Each writes its own evidence folder.
+          image=mcr.microsoft.com/playwright:v1.63.0-noble
+          docker pull "$image"
+          run_engine() {
+            local browser="$1"
+            docker run --rm --init --ipc=host --network none \
+              -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+              -v /tmp/hh-course-banner-tools:/tmp/hh-course-banner-tools:ro \
+              -w "$GITHUB_WORKSPACE" \
+              -e HH_TEST_BROWSER="$browser" -e CI=true \
+              "$image" \
+              bash -lc 'test "${PLAYWRIGHT_BROWSERS_PATH:-}" = /ms-playwright && node tests/course-banner/browser.mjs'
+          }
+          run_engine chromium & chromium_pid=$!
+          run_engine webkit & webkit_pid=$!
+          status=0
+          wait "$chromium_pid" || { echo '::error::Course Banner Chromium failed'; status=1; }
+          wait "$webkit_pid" || { echo '::error::Course Banner WebKit failed'; status=1; }
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always() && needs.impact.outputs.banner == 'true'
         with:
-          name: course-banner-synthetic-${{ matrix.browser }}
+          name: course-banner-synthetic-both
           path: artifacts/course-banner/
           retention-days: 7
   database:
