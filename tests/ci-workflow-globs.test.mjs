@@ -953,3 +953,30 @@ test('scenario cache identity follows generator closure and pinned encoder, not 
   assert.match(producer,/node scripts\/generate-scenario-melodies\.mjs --check/);
   assert.match(producer,/github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/codex\/public-book-library'/);
 });
+
+test('IA cheap preflight checks out only its source contracts, not the full website media tree',()=>{
+  const ia=workflow('ia-v2.yml');
+  const preflight=ia.split('\n  browser_preflight:')[1]?.split('\n  verify:')[0];
+  assert.ok(preflight);
+  assert.match(preflight,/fetch-depth: 2/);
+  assert.match(preflight,/sparse-checkout-cone-mode: false/);
+  const paths=preflight.split('sparse-checkout: |\n')[1]?.split('\n      - ')[0]
+    .trim().split('\n').map(line=>line.trim());
+  const expected=["/scripts/verify-ia-v2.mjs","/scripts/ia-v2-loopback-proxy.mjs","/scripts/ia-public-navigation-diagnostics.mjs","/scripts/ci-pr-readiness.mjs","/tests/ia-v2-loopback-proxy.test.mjs","/tests/ia-public-navigation-diagnostics.test.mjs","/app/holistic-house-home.css"];
+  assert.deepEqual(paths,expected);
+  const sourcePath=file=>new URL('../'+file,import.meta.url);
+  for(const testPath of ['tests/ia-v2-loopback-proxy.test.mjs','tests/ia-public-navigation-diagnostics.test.mjs']){
+    const source=readFileSync(sourcePath(testPath),'utf8');
+    for(const match of source.matchAll(/(?:from\s+|new URL\()['"]\.\.\/([^'"]+)['"]/g)){
+      assert.ok(paths.includes('/'+match[1]),'preflight dependency must be checked out: '+match[1]);
+    }
+  }
+  for(const command of ['node scripts/ci-pr-readiness.mjs','node --check scripts/verify-ia-v2.mjs',
+    'node --check scripts/ia-v2-loopback-proxy.mjs','node --check scripts/ia-public-navigation-diagnostics.mjs',
+    'node --check scripts/ci-pr-readiness.mjs',
+    'node --test tests/ia-v2-loopback-proxy.test.mjs tests/ia-public-navigation-diagnostics.test.mjs']){
+    assert.ok(preflight.includes(command),command);
+  }
+  assert.ok(preflight.includes('test "$(git rev-parse HEAD^2)" = "$HH_EVENT_HEAD_SHA"'));
+  assert.match(ia,/needs: \[browser_preflight\]/);
+});
