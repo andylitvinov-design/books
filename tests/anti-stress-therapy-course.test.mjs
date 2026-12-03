@@ -443,3 +443,42 @@ test('Relax Chat requires ordered actual neutral answers before automatic medita
   assert.equal(blocked.nextCue(25000,128),null)
  }
 })
+
+
+test('explicitly reviewed fictional answers autosave serially to the same Daybook record with exact retry',async()=>{
+ const {createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {nativeRehearsalProtocolSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','en'),id='00000000-0000-4000-8000-000000000101'
+ const [a,b]=spec.fields.filter(field=>field.kind==='text'),one={fieldId:a.id,label:a.label,value:'A quiet garden',status:'candidate'},two={fieldId:b.id,label:b.label,value:'A neutral example',status:'candidate'}
+ const snapshot={id,program:spec.program,courseSessionId:spec.courseSessionId,locale:spec.locale,version:spec.version,releaseId:spec.releaseId,rows:[one,two]}
+ const writes=[];let fail=true
+ const queue=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-03',save:async draft=>{writes.push(draft);if(fail){fail=false;throw Error('lost ACK')}return {id,revision:draft.revision+1}}})
+ assert.equal(queue.approve({...snapshot,id:'different'},a.id,one.value,one.status),false)
+ assert.equal(queue.approve(snapshot,a.id,'different',one.status),false)
+ assert.equal(queue.approve({...snapshot,rows:[{...one,value:'test@example.com'}]},a.id,'test@example.com',one.status),false)
+ assert.equal(queue.approve({...snapshot,rows:[{...one,value:'Maybe'}]},a.id,'Maybe',one.status),false)
+ assert.equal(queue.approve(snapshot,a.id,one.value,one.status),true)
+ assert.equal(await queue.flush(),false);assert.equal(queue.status().state,'error');assert.equal(writes.length,1)
+ assert.equal(queue.approve(snapshot,b.id,two.value,two.status),true)
+ assert.equal(await queue.flush(),true);assert.deepEqual(writes[0],writes[1]);assert.equal(writes[2].revision,1);assert.equal(queue.status().revision,2)
+ assert.ok(!writes[0].text.includes(two.value));assert.ok(writes[2].text.includes(one.value)&&writes[2].text.includes(two.value))
+ assert.equal(queue.status().saved.length,2);queue.close();assert.equal(queue.approve(snapshot,a.id,one.value,one.status),false)
+})
+
+test('reviewed Relax choices autosave only the canonical answer and preserve the preference mode',async()=>{
+ const {nativeRehearsalProtocolSpec,nativeRehearsalReviewedRow}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true}),field=spec.fields[0]
+  const row={fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}
+  const writes=[];const id='relax-autosave-fixture'
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:'fixture-owner',spec,timezone:'America/Toronto',localDay:'2026-12-03',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}})
+  const snap={id,program:spec.program,courseSessionId:spec.courseSessionId,locale,version:spec.version,mode:spec.mode,rows:[row]}
+  assert.equal(nativeRehearsalReviewedRow(spec,{...row,value:'arbitrary private detail'}),null)
+  assert.equal(controller.approve({...snap,mode:undefined},field.id,row.value,row.status),false)
+  assert.equal(controller.approve(snap,field.id,row.value,row.status),true)
+  assert.equal(await controller.flush(),true)
+  assert.equal(writes.length,1);assert.deepEqual(writes[0].tags,['native-practice','relax-preferences','anti_stress_mini'])
+  assert.equal(controller.status().state,'saved');controller.close()
+ }
+})
