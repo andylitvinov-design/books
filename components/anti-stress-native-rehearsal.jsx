@@ -1,7 +1,7 @@
 'use client'
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2} from 'lucide-react'
-import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript} from '@/lib/coaching/gemini-live-transport.mjs'
+import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
@@ -55,7 +55,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [sampleProtocol,setSampleProtocol]=useState(null),[elapsed,setElapsed]=useState(0),[matchedStageId,setMatchedStageId]=useState(null)
  const transcriptRef=useRef(null),waveRef=useRef(null),readinessRef=useRef(null),viewRef=useRef(null)
  const [micMuted,setMicMuted]=useState(false),[outputMuted,setOutputMuted]=useState(false),[portraitVisible,setPortraitVisible]=useState(true)
- const [expanded,setExpanded]=useState(false)
+ const [expanded,setExpanded]=useState(false),[protocolOpen,setProtocolOpen]=useState(false)
  const ru=locale==='ru'
  const persona=getCoachPersona(personaId)
  const name=localCoachText(persona?.name,locale)||t?.coach
@@ -202,7 +202,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
   socket.onopen=()=>{
    if(!current())return
-   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,locale,program,r.courseSessionId,resume?r.resumeHandle:null)))}
+   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null)))}
    catch{stop(r,'error','setup')}
   }
   socket.onmessage=e=>{
@@ -212,7 +212,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(typeof raw!=='string'||raw.length>600000)throw Error()
     const value=JSON.parse(raw)
     if(value.error||value.toolCall){stop(r,'error','provider');return}
-    const packet=readGeminiLiveServerMessage(raw)
+    if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale)
+    const packet=readGeminiLiveServerMessage(JSON.stringify(value))
     if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
     if(packet.setupComplete){
      if(r.ready)throw Error()
@@ -328,7 +329,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_NETWORK';r.tokenRequestStarted=true
    const response=await fetch('/api/app/my-coach/native-live-token'+query,{
     method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId,personaId,locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
+    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
    })
    const token=await response.json().catch(()=>null)
    if(!current())return
@@ -340,7 +341,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       !Number.isSafeInteger(token.expiresAtMs)||token.expiresAtMs<=now||token.expiresAtMs-now>token.sessionSeconds*1000||
       !Number.isSafeInteger(token.connectUntilMs)||token.connectUntilMs<=now||token.connectUntilMs>=token.expiresAtMs)throw Error()
    geminiLiveSocketUrl(token.token)
-   geminiOwnerPracticeSetup(token.model,token.voiceName,locale,program,r.courseSessionId)
+   geminiOwnerPracticeSetup(token.model,token.voiceName,r.locale,r.program,r.courseSessionId)
    r.token=token;r.expiresAtMs=token.expiresAtMs
    const tick=()=>{if(current()){
     const now=Date.now();publish(r,{remaining:Math.max(0,Math.ceil((r.expiresAtMs-now)/1000))})
@@ -394,9 +395,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:t[phase]||t.ended)}</p>
   </div>
   </div>
-  <details className={`${dialogue.sessionProgress} ${styles.nativeSessionProgress}`} data-coach-progress-accordion data-native-session-progress
+  <section className={styles.nativeSessionProgress} data-native-session-progress
    data-coach-stage-source="native-example-provisional" data-coach-stage-index={stageRail.position} aria-label={ru?'Прогресс сессии и учебного протокола':'Session and practice protocol progress'}>
-   <summary className={dialogue.sessionProgressSummary}>
+   <button type="button" className={`${styles.nativeProgressToggle} ${dialogue.sessionProgressSummary}`} aria-expanded={protocolOpen} aria-controls="native-live-protocol" onClick={()=>setProtocolOpen(v=>!v)}>
     <div className={dialogue.sessionProgressText}>
      <strong>{stageTitle}</strong>
      <span>{stageRail.description} · {protocolLabel}</span>
@@ -412,13 +413,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      </div>
     </div>
     <ChevronDown className={dialogue.sessionProgressChevron} size={20} aria-hidden="true"/>
-   </summary>
-   <div className={styles.nativeProgressDetails}>
+   </button>
+   <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
     <small>{ru?'Контур — этап по таймеру для Антистресса, иначе начальный или последний распознанный этап; жёлтый — ответы учебного примера, ожидающие проверки. Это не подтверждение прохождения курса.':'Outline: timed Anti-Stress stage or initial/last matched stage for other formats; yellow: example answers awaiting review. Not verified course completion.'}</small>
     <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
    </div>
-  </details>
+  </section>
   {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
    <div className={dialogue.transcriptHeading}><MessageCircle size={16}/><strong>{t.transcript}</strong>{running&&<span>{micMuted?controls.muted:t[phase]}</span>}</div>
