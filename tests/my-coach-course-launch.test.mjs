@@ -228,7 +228,7 @@ test('the introductory start never turns an unrelated draft into the selected co
  const action=gate.split('function choosePrimarySession(startVoice=false){')[1].split('function showTopics')[0]
  assert.match(action,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
  assert.match(gate,/if\(entry.kind==='resume'&&onResumeSession\)\{void onResumeSession\(entry.item\);return\}/)
- assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{\(\)=>choosePrimarySession\(\)\}/)
+ assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
  assert.match(gate,/freshIntroduction:id===INTRODUCTORY_COACH_SESSION_ID/)
  assert.match(gate,/options\?\.privateProfile\?\{kind:'new'\}/)
  assert.match(gate,/Start introductory session/)
@@ -414,13 +414,21 @@ test('a late Mini result cannot reopen an outline or alter a new owner after req
   assert.equal(fixture.scope.chosen.current,false)
  }
 })
-test('the three greeting actions keep distinct time, consent and selected-course contracts',()=>{
+test('compact acquaintance and Relax stack alongside the coaching session in one portrait row',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
- const visible=greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices}>')
+ const visible=greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices} data-coach-greeting-main-actions>')
  const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
  const relax=greeting.indexOf('data-coach-greeting-relax',visible)
  const main=greeting.indexOf('data-coach-greeting-live-start',visible)
- assert.ok(visible>0&&chat>visible&&relax>chat&&main>relax)
+ const stack=greeting.indexOf('data-coach-greeting-quick-stack',visible)
+ assert.ok(visible>0&&stack>visible&&chat>stack&&relax>chat&&main>relax)
+ assert.doesNotMatch(greeting,/data-coach-greeting-secondary-practice/)
+ assert.match(greeting,/relax:'Релакс-чат',start:'Коучинг сессия'/)
+ assert.match(greeting,/<small>\{sessionMinutes!==null\?durationLabel:primaryLabel\}<\/small>/)
+ const style=read('components/my-coach-greeting-gate.module.css')
+ assert.match(style,/\.entryChoices\{display:grid;grid-template-columns:minmax\(0,2fr\) minmax\(0,3fr\)/)
+ assert.doesNotMatch(style,/\.entryChoices \.mainAction\{grid-column:1\/-1/)
+ assert.match(style,/\.quickStack\{display:grid;grid-template-rows:repeat\(2,minmax\(44px,1fr\)\);gap:6px/)
  assert.match(greeting,/data-coach-greeting-action-seconds=\{COACH_ACQUAINTANCE_TARGET_SECONDS\}/)
  assert.match(greeting,/data-coach-greeting-action-mode="therapy"/)
  assert.match(greeting,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)

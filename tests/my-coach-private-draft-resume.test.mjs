@@ -283,7 +283,7 @@ test('a bound but unstarted course cannot inherit the legacy clock',()=>{
 })
 
 
-import {deriveCoachDraftReview} from '../lib/personal-coaching/protocol-draft.mjs'
+import {deriveCoachDraftReview,carryAcknowledgedCoachReview} from '../lib/personal-coaching/protocol-draft.mjs'
 import {coachCourseProtocolSchema} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import {checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
 test('unfinished thematic draft recovers verified answers without erasing them on a later interrupted question',()=>{
@@ -492,4 +492,43 @@ test('ordinary S00 restores one exact unanswered question from the saved coach t
  for(const content of ['Why? What now?','Are you ready? Take your time.','Could you answer this: “What do you want?”','What '+('x'.repeat(800))+'?']){
   assert.equal(pending({locale:'en',turns:[{role:'assistant',content}]}),null)
  }
+})
+
+test('omitted final course review preserves acknowledged answers and exact archive retries',()=>{
+ const scope={locale:'en',personaId:'mira',allowPrior:true,priorSession:{name:'Mary',topic:'Work'}}
+ const messages=['Yes','Correct','Continue','goal','I feel calm','Yes']
+ const opening=coachOpeningProtocolSnapshot(coachOpeningProgress({...scope,turns:messages}))
+ const course='life_direction',schema=coachCourseProtocolSchema(course,'en')
+ const history=messages.flatMap(content=>[{role:'user',content},{role:'assistant',content:'next'}])
+ const confirmed=(id,answer)=>{
+  const q=schema.checkpoints.find(f=>f.id===id).question
+  return [{role:'assistant',content:q},{role:'user',content:answer},{role:'assistant',content:checkpointConfirmation(q,answer,'en')},{role:'user',content:'Yes'},{role:'assistant',content:'Next'}]
+ }
+ const turns=[...history,...confirmed('situation','I am looking for stable income')]
+ const time='2026-11-30T12:00:00.000Z'
+ const p=normalizeMyCoachProtocol({id:'abcd1234-abcd-4321-8123-abcdef123456',courseSessionId:course,locale:'en',personaId:'mira',
+  startedAt:time,completedAt:time,turnLayout:'chronological',opening,turns})
+ const review=deriveCoachDraftReview(p,course)
+ assert.equal(review.events.length,1)
+ const draft={courseSessionId:course,protocol:p,draftCourseReview:review}
+ const saved=carryAcknowledgedCoachReview(p,{draft})
+ assert.deepEqual(saved.courseFieldReview,review)
+ assert.deepEqual(carryAcknowledgedCoachReview(p,{existing:saved}),saved)
+ // A second literal confirmation may append to the acknowledged review.
+ const extended=normalizeMyCoachProtocol({...p,turns:[...p.turns,...confirmed('wishes','I want a flexible schedule')]})
+ const complete=carryAcknowledgedCoachReview(extended,{draft})
+ assert.equal(complete.courseFieldReview.events.length,2)
+ assert.deepEqual(complete.courseFieldReview.events[0],review.events[0])
+ assert.throws(()=>carryAcknowledgedCoachReview(extended,{existing:saved}),/MY_COACH_DRAFT_CONFLICT/)
+ // Never alter an explicit review or substitute transcript data for a gate receipt.
+ assert.equal(carryAcknowledgedCoachReview(saved,{draft}),saved)
+ assert.equal(carryAcknowledgedCoachReview(p,{draft:{...draft,courseGate:{}}}),p)
+ assert.equal(carryAcknowledgedCoachReview(p,{draft:{...draft,draftCourseReview:null}}),p)
+ assert.equal(carryAcknowledgedCoachReview(p,{}),p)
+ assert.throws(()=>carryAcknowledgedCoachReview({...p,id:'different'},{draft}),/MY_COACH_DRAFT_CONFLICT/)
+ assert.throws(()=>carryAcknowledgedCoachReview({...p,courseSessionId:'introductory'},{draft}),/MY_COACH_DRAFT_CONFLICT/)
+ assert.throws(()=>carryAcknowledgedCoachReview({...p,turns:p.turns.slice(0,-1)},{draft}),/MY_COACH_DRAFT_CONFLICT/)
+ assert.throws(()=>carryAcknowledgedCoachReview(p,{draft:{...draft,draftCourseReview:{...review,events:[{...review.events[0],quote:'not acknowledged'}]}}}),/MY_COACH_DRAFT_CONFLICT/)
+ const writer=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
+ assert.ok(writer.indexOf('carryAcknowledgedCoachReview(protocol,{draft:old,existing,template})')<writer.indexOf('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision,template,row,readBindings)'))
 })
