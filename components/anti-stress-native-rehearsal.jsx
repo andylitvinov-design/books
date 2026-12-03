@@ -6,6 +6,8 @@ import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import NativeRehearsalProtocol from './native-rehearsal-protocol'
+import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -27,6 +29,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  const [attempt,setAttempt]=useState(0)
  const [capability,setCapability]=useState(null),[agree,setAgree]=useState(false),[topic,setTopic]=useState(ids?.includes(initialTopic)?initialTopic:ids?.[0]),[phase,setPhase]=useState('idle')
  const [notice,setNotice]=useState(''),[turns,setTurns]=useState([]),[drafts,setDrafts]=useState({user:'',assistant:''}),[remaining,setRemaining]=useState(null)
+ const [sampleProtocol,setSampleProtocol]=useState(null)
  const transcriptRef=useRef(null),waveRef=useRef(null)
  const [micMuted,setMicMuted]=useState(false),[outputMuted,setOutputMuted]=useState(false),[portraitVisible,setPortraitVisible]=useState(true)
  const ru=locale==='ru'
@@ -36,7 +39,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  const running=['connecting','listening','speaking','reconnecting'].includes(phase)
  function clean(r){
   if(!r)return
-  r.closed=true;r.ready=false;r.abort.abort()
+  r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary()
   clearTimeout(r.timer);clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler)document.removeEventListener('visibilitychange',r.visibilityHandler)
   try{r.socket?.close(1000,'practice ended')}catch{}
@@ -70,7 +73,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
   r.outputMuted=!r.outputMuted;r.player?.setMuted(r.outputMuted);setOutputMuted(r.outputMuted)
  }
  useEffect(()=>{
-  setCapability(null);setAgree(false);setPhase('idle');setNotice('');setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true)
+  setCapability(null);setAgree(false);setPhase('idle');setNotice('');setSampleProtocol(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true)
   if(!accountId||!t||!ids?.length)return
   const abort=new AbortController()
   fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
@@ -88,7 +91,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  }
  function reconnect(r){
   if(!r.canResume||!r.resumeHandle||r.reconnects>=2||r.expiresAtMs-Date.now()<5000){stop(r,'error','provider');return}
-  r.reconnects++;r.ready=false;r.player?.stop()
+  r.reconnects++;r.ready=false;r.player?.stop();r.protocolCapture?.resetBoundary()
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
   clearTimeout(r.setupTimer);setPhase('reconnecting')
@@ -123,6 +126,8 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
      if(!r.started){r.started=true;socket.send(JSON.stringify(geminiLiveStartMessage()))}
     }
     if(!r.ready)return
+    const sample=r.protocolCapture?.observe(value.serverContent,Date.now())
+    if(sample)setSampleProtocol(sample)
     if(packet.interim)r.interim=packet.interim.slice(0,2000)
     if(packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
     if(packet.output){flush(r,'user');r.output=appendGeminiLiveTranscript(r.output,packet.output,2000)}
@@ -145,7 +150,9 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  async function start(){
   if(!available||!agree||active.current||!ids?.includes(topic)||document.visibilityState==='hidden')return
   const r={courseSessionId:topic,canResume:geminiOwnerPracticeCanResume(program,topic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false}
-  active.current=r;setPhase('connecting');setNotice('');setTurns([]);setDrafts({user:'',assistant:''});setRemaining(null)
+  // Keep only a local fictional candidate projection, never a provider proof.
+  r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,topic,locale))
+  active.current=r;setSampleProtocol(r.protocolCapture.snapshot());setPhase('connecting');setNotice('');setTurns([]);setDrafts({user:'',assistant:''});setRemaining(null)
   const current=()=>active.current===r&&!r.closed
   r.visibilityHandler=()=>{if(document.visibilityState==='hidden')stop(r)}
   document.addEventListener('visibilitychange',r.visibilityHandler)
@@ -222,7 +229,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored>
   <header className={styles.nativeCallTitle}><strong>{title}</strong><small>Gemini Live · {geminiOwnerPracticeWindow(program,topic)/60} {unit}</small></header>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
-  {ids.length>1&&<select value={topic} disabled={running} onChange={e=>{setTopic(e.target.value);setTurns([]);setDrafts({user:'',assistant:''});setNotice('');setPhase('idle')}} aria-label={title}>
+  {ids.length>1&&<select value={topic} disabled={running} onChange={e=>{setTopic(e.target.value);setSampleProtocol(null);setTurns([]);setDrafts({user:'',assistant:''});setNotice('');setPhase('idle')}} aria-label={title}>
    {ids.map((id,i)=><option key={id} value={id}>{program==='anti-stress'?(i+1)+'. ':''}{t.topics[program][i]} · {geminiOwnerPracticeWindow(program,id)/60} {unit}</option>)}
   </select>}
   <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'}>
@@ -250,6 +257,7 @@ export default function AntiStressNativeRehearsal({accountId,personaId,locale,pr
    </div>
    <small className={styles.nativeLocalNotice}>{t.local}</small>
   </section>
+  {sampleProtocol&&<NativeRehearsalProtocol key={sampleProtocol.id} snapshot={sampleProtocol} accountId={accountId} running={running}/>}
   {previous&&<details><summary>{t.prior}</summary>{progress.sessions.map((session,i)=><p key={session.id}>{t.topics.clarity[i]} · {clock(session.elapsedSeconds)} / 20:00</p>)}</details>}
  </section>
 }
