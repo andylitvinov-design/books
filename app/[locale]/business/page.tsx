@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BarChart3, BriefcaseBusiness, Star } from "lucide-react";
-import { businessReportPdf } from "@/lib/app/business-daybook.mjs";
 import { StandaloneBusinessProgram } from "@/components/app/profile-space-dashboard";
 import { ShamanicaBusinessContent } from "@/components/shamanica-business-content";
 import { ExtraHelpPanel } from "@/components/app/extra-help-panel";
@@ -30,9 +29,9 @@ const formats = [
 ] as const;
 type BusinessFormat = typeof formats[number]["id"];
 const formatCopy = {
-  en:{title:"Business Growth Program",intro:"Choose the level of support for your business goals.",choose:"Choose your format",request:"Request Details",custom:"Need a custom path?",lead:"Get personal guidance for your business.",plan:"Get My Plan Now",pdf:"Details: PDF"},
-  ru:{title:"Программа развития бизнеса",intro:"Выберите уровень поддержки для ваших бизнес-целей.",choose:"Выберите формат",request:"Запросить детали",custom:"Нужен индивидуальный путь?",lead:"Получите персональные рекомендации для бизнеса.",plan:"Получить мой план",pdf:"Детали: PDF"},
-  es:{title:"Programa de crecimiento empresarial",intro:"Elige el nivel de apoyo para tus objetivos empresariales.",choose:"Elige tu formato",request:"Solicitar detalles",custom:"¿Necesitas un plan personalizado?",lead:"Recibe orientación personal para tu negocio.",plan:"Obtener mi plan",pdf:"Detalles: PDF (EN)"},
+  en:{title:"Business Growth Program",intro:"Choose the level of support for your business goals.",choose:"Choose your format",request:"Request Details"},
+  ru:{title:"Программа развития бизнеса",intro:"Выберите уровень поддержки для ваших бизнес-целей.",choose:"Выберите формат",request:"Запросить детали"},
+  es:{title:"Programa de crecimiento empresarial",intro:"Elige el nivel de apoyo para tus objetivos empresariales.",choose:"Elige tu formato",request:"Solicitar detalles"},
 } as const;
 
 function BusinessFormatOverview({locale,format}: {locale:PublicLocale;format:BusinessFormat}) {
@@ -46,11 +45,6 @@ function BusinessFormatOverview({locale,format}: {locale:PublicLocale;format:Bus
         <ArrowRight size={21} aria-hidden="true"/>
       </Link>)}
     </div>
-    <div className={styles.customPath} data-business-custom-path>
-      <span className={styles.customPhoto} aria-hidden="true"/>
-      <div><h3>{t.custom}</h3><p>{t.lead}</p><Link href={"/"+locale+"/services/business-consulting#business-offers"} prefetch={false} className={styles.customAction}>{t.plan}<ArrowRight size={17} aria-hidden="true"/></Link></div>
-    </div>
-    <a className={styles.pdfLink} href={businessReportPdf(locale)} hrefLang={locale==="ru"?"ru":"en"} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" data-business-report-pdf>{t.pdf}</a>
   </section>;
 }
 
