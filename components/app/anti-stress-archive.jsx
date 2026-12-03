@@ -8,6 +8,8 @@ import AntiStressResult from '../anti-stress-result'
 import AntiStressMemoryPanel from './anti-stress-memory-panel'
 import AntiStressLivePanel from './anti-stress-live-panel'
 import AntiStressProgress from './anti-stress-progress'
+import DeepAntiStressPassport from './deep-anti-stress-passport'
+import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 import styles from './anti-stress-archive.module.css'
 const copy={
  en:{title:'My Anti-Stress courses',noFinalized:'No finalized therapy protocols yet.',awaitingFinalization:'Finalize this protocol in your coaching reports to see it here.',result:'Result',protocol:'Protocol',log:'Dialogue',loading:'Loading…',error:'Could not verify saved data.',retry:'Retry',more:'Load more',missing:'Not recorded',client:'You',coach:'Coach',minutes:'min',states:{not_started:'Not started',active:'Active',paused:'Paused',time_limit:'Time completed',confirmed:'Confirmed',skipped:'Skipped',not_explored:'Not explored',needs_confirmation:'Needs confirmation'}},
@@ -254,7 +256,7 @@ export default function AntiStressArchive({accountId,locale='en',runId=null,fina
   {canEnroll&&<AntiStressLivePanel key={accountId+':start:'+retry} accountId={accountId} locale={lang} run={null} onRefresh={()=>setRetry(n=>n+1)}/>}
   {state.error&&<p role="alert">{t.error} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></p>}
   {finalizedOnly&&!state.error&&!runs?.length&&!state.nextCursor&&<p role="status">{t.noFinalized}</p>}
-  {runs?.map(run=><article key={run.id} className={styles.run}><h3>{ANTI_STRESS_COURSE.title[lang]}</h3><p>Therapy · {Math.floor(run.totalElapsedMs/60000)}/45 {t.minutes}</p><progress max={2700000} value={run.totalElapsedMs} aria-label={t.title}/>{run.days.map((day,i)=>{
+  {runs?.map(run=><article key={run.id} className={styles.run}><h3>{deepAntiStressCopy(lang).title}</h3><p>Therapy · {Math.floor(run.totalElapsedMs/60000)}/45 {t.minutes}</p>{run.days.some(day=>day.status==='time_limit')&&<DeepAntiStressPassport key={accountId+':'+run.id} accountId={accountId} locale={lang} run={run}/>}<progress max={2700000} value={run.totalElapsedMs} aria-label={t.title}/>{run.days.map((day,i)=>{
    if(finalizedOnly&&day.status!=='time_limit')return null
    const k=run.id+':'+day.sessionId
    return <div key={k}><button className={styles.day} type="button" aria-expanded={open===k} onClick={()=>setOpen(x=>x===k?null:k)}><strong>{i+1}. {ANTI_STRESS_COURSE.sessions[i].title[lang]}</strong><span>{t.states[day.status]||t.missing} · {Math.floor(day.elapsedMs/60000)}/15 {t.minutes}</span></button>{open===k&&<SessionView key={accountId+':'+k} accountId={accountId} locale={lang} run={run} day={day} t={t} finalizedOnly={finalizedOnly} onRunUpdate={updated=>{if(activeOwner.current===accountId)setState(old=>old?.accountId===accountId?{...old,runs:old.runs.map(r=>r.id===updated.id&&updated.revision>=r.revision?updated:r)}:old)}}/>}</div>
