@@ -73,7 +73,7 @@ function getStatus(step, value, t) {
   if (value === 100) return t.done
   return t.ready
 }
-export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null }) {
+export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null, supportIntro = null }) {
   const lang = Object.hasOwn(COPY, locale) ? locale : 'en'
   const t = COPY[lang]
   const landing = LANDING[lang]
@@ -120,8 +120,8 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const startHref = root + '/daybook?start=vector&goalVersion=2'
   return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)}>
     {showLanding && <header className={css.programHero} data-goal-program-landing data-profile-space-scenic>
-      <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{landing.label}</p>
-      <h1>{coachCourseTitle('goal',lang)}</h1><p className={css.programIntro}>{landing.intro}</p>
+      <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{landing.label}{supportFormat?' · '+supportFormat.toUpperCase():''}</p>
+      <h1>{coachCourseTitle('goal',lang)}</h1><p className={css.programIntro}>{supportIntro||landing.intro}</p>
       <ProfileProgramRequest locale={lang} program="goal" option={supportFormat ? coachCourseTitle('goal',lang)+' · '+supportFormat[0].toUpperCase()+supportFormat.slice(1) : undefined}/>
     </header>}
     {showLanding && supportFormat && formatCards}
@@ -202,6 +202,6 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     {selected && children && <div className={css.focusDetails}>{children}</div>}
     </div>}
     {showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false}/> }
-    {showLanding && !showGoalCourse && <div data-goal-format-slides={supportFormat}>{supportSlides}</div>}
+    {showLanding && supportFormat && supportSlides && <div data-goal-format-slides={supportFormat}>{supportSlides}</div>}
   </section>
 }
