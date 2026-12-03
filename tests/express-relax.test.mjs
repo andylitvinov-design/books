@@ -5,6 +5,7 @@ import {EXPRESS_RELAX_LESSONS,EXPRESS_RELAX_DURATION_SECONDS,expressRelaxLesson,
 import {getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
 import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
+import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
 test('one course, every existing non-Caesar coach once, seven methods and 21 minutes',()=>{
  assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),PUBLIC_COACH_PERSONA_IDS.filter(x=>x!=='caesar').sort())
  assert.equal(EXPRESS_RELAX_LESSONS.length,7)
@@ -18,7 +19,12 @@ test('one course, every existing non-Caesar coach once, seven methods and 21 min
   assert.equal(p.count,7);assert.equal(p.rows.length,7)
   assert.ok(p.rows.every(x=>x.title&&x.description))
   assert.equal(coachCourseEntryHref(locale,'express-relax','caesar'),'/'+locale+'/my-coach/programs/express-relax')
-  for(const row of EXPRESS_RELAX_LESSONS)assert.ok(expressRelaxGuidance(row.coachId,locale).includes(row.methodId))
+  for(const row of EXPRESS_RELAX_LESSONS){
+   const sequence=expressRelaxScript(row.coachId,locale)
+   assert.equal(sequence.length,3)
+   assert.ok(sequence.every(cue=>expressRelaxGuidance(row.coachId,locale,{nonpersonal:true}).includes(cue)))
+   assert.ok(expressRelaxGuidance(row.coachId,locale).includes(row.methodId))
+  }
  }
 })
 test('native Relax Chat receives its assigned practice and keeps its nonpersonal boundary',()=>{
@@ -65,21 +71,38 @@ test('private result compares exact same target and attempt, preserves missing/z
  assert.equal(expressRelaxPrivateResult({...binding,coachId:'max'},ledger),null)
 })
 
+test('confirmed before/after ratings preserve one explicit private topic and zero',async()=>{
+ const {createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {readRelaxTensionNote}=await import('../lib/coaching/relax-tension-rating.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry'}),id='topic-fixture',writes=[]
+ const snapshot=createNativeRehearsalCapture(id,spec).snapshot(),queue=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-03',save:async d=>{writes.push(d);return {id,revision:d.revision+1}}})
+ assert.equal(queue.setTension(snapshot,'before',8),false)
+ assert.equal(queue.setTension(snapshot,'before',8,'body'),true);assert.equal(await queue.flush(),true)
+ assert.equal(queue.setTension(snapshot,'after',3,'anxiety'),false)
+ assert.equal(queue.setTension(snapshot,'after',0,'body'),true);assert.equal(await queue.flush(),true)
+ assert.deepEqual(readRelaxTensionNote(writes[1]),{before:8,after:0,topic:'body'})
+ assert.equal(queue.setTension(snapshot,'before',4,'body'),false)
+ assert.equal(readRelaxTensionNote({...writes[1],tags:[...writes[1].tags,'relax-topic-emotion']}),null)
+ assert.equal(queue.status().savedTopic,'body');queue.close()
+})
+
 import {expressRelaxJournalComparison} from '../lib/coaching/express-relax.mjs'
 test('seven-method comparison uses a single latest saved attempt, never combines old and new scores',()=>{
- const note=(coach,id,date,lines,extra={})=>({id,kind:'note',revision:1,locale:'ru',updatedAt:date+'T12:00:00Z',localDay:date,tags:['native-practice','relax-preferences','express-relax','express_relax_'+coach,'relax-tension-v1'],text:lines.join('\n'),...extra})
+ const note=(coach,id,date,lines,extra={})=>({id,kind:'note',revision:1,locale:'ru',updatedAt:date+'T12:00:00Z',localDay:date,tags:['native-practice','relax-preferences','express-relax','express_relax_'+coach,'relax-tension-v1','relax-topic-body'],text:lines.join('\n'),...extra})
  const list=[
   note('mira','old','2026-12-01',['Напряжение до: 9/10','Напряжение после: 1/10']),
   note('mira','new','2026-12-02',['Напряжение до: 0/10']),
   note('harry','harry','2026-12-02',['Напряжение до: 3/10','Напряжение после: 7/10']),
   note('max','max','2026-12-02',['Напряжение до: 5/10','Напряжение после: 5/10']),
+  note('genie','legacy','2026-12-02',['Напряжение до: 8/10','Напряжение после: 1/10'],{tags:['native-practice','relax-preferences','express-relax','express_relax_genie','relax-tension-v1']}),
   note('sofia','draft','2026-12-02',['Напряжение до: 8/10','Напряжение после: 1/10'],{revision:0}),
   note('alex','wrong','2026-12-02',['Напряжение до: 8/10','Напряжение после: 1/10'],{tags:['native-practice','relax-preferences','express-relax','express_relax_alex','express_relax_merlin','relax-tension-v1']}),
  ]
  const result=expressRelaxJournalComparison(list,{complete:false}),row=id=>result.rows.find(x=>x.lesson.coachId===id)
  assert.equal(result.rows.length,7);assert.equal(result.complete,false);assert.equal(result.paired,2)
  assert.equal(row('mira').attemptId,'new');assert.equal(row('mira').before,0);assert.equal(row('mira').after,null);assert.equal(row('mira').delta,null)
- assert.equal(row('harry').delta,4);assert.equal(row('max').delta,0)
+ assert.equal(row('genie').before,8);assert.equal(row('genie').after,1);assert.equal(row('genie').delta,null);assert.equal(row('harry').topic,'body');assert.equal(row('harry').delta,4);assert.equal(row('max').delta,0)
  assert.equal(row('sofia').attemptId,null);assert.equal(row('alex').attemptId,null);assert.equal(row('merlin').attemptId,null)
  assert.equal(expressRelaxJournalComparison([],{complete:true}).paired,0)
 })

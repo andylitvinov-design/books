@@ -4,17 +4,17 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
-import {parseTensionRating,suggestTensionRating,validTensionRating} from '@/lib/coaching/relax-tension-rating.mjs'
+import {parseTensionRating,suggestTensionRating,validTensionRating,RELAX_TENSION_TOPICS,tensionTopicLabel,validTensionTopic} from '@/lib/coaching/relax-tension-rating.mjs'
 import {AntiStressTensionSummary} from './anti-stress-result'
 import styles from './anti-stress-result.module.css'
 const copy={
  ru:{title:'Личная оценка напряжения',before:'До практики',after:'После сессии',hint:'0 — нет напряжения, 10 — максимальное. Можно ввести цифру или число словами.',private:'Оценка сохраняется в личном Daybook и не отправляется в голосовую модель. По желанию.',placeholder:'Например, семь',confirm:'Подтвердить и сохранить',proposal:'Предлагаемая оценка — измените, если нужно',invalid:'Укажите одно число от 0 до 10.',saving:'Сохраняем…',saved:'Сохранено',retry:'Повторить сохранение',error:'Сохранение не подтверждено.',result:'Было и стало',archive:'Открыть мои результаты'},
  en:{title:'Private tension rating',before:'Before practice',after:'After session',hint:'0 means no tension; 10 means maximum tension. Enter a number or a number word.',private:'Optional. This rating is saved to your private Daybook, not sent to the voice model.',placeholder:'For example, seven',confirm:'Confirm and save',proposal:'Suggested rating — change if needed',invalid:'Enter one number from 0 to 10.',saving:'Saving…',saved:'Saved',retry:'Retry save',error:'Save not confirmed.',result:'Before and after',archive:'Open my results'}
 }
-const empty={state:'idle',revision:0,tension:{before:null,after:null},savedTension:{before:null,after:null}}
+const empty={state:'idle',revision:0,tension:{before:null,after:null},savedTension:{before:null,after:null},tensionTopic:null,savedTopic:null}
 export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished}){
  const t=copy[spec.locale]||copy.en,controller=useRef(null),resultRef=useRef(null)
- const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''})
+ const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''}),[chosenTopic,setChosenTopic]=useState('')
  const id=snapshot?.id
  useEffect(()=>{
   if(!id||!accountId){setState(empty);return}
@@ -29,9 +29,11 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   return ()=>{unsubscribe();if(controller.current===item)controller.current=null}
  },[id,accountId,spec])
  useEffect(()=>{if(finished&&resultRef.current)resultRef.current.scrollIntoView({block:'nearest'})},[finished])
+ const selectedTopic=state.tensionTopic||chosenTopic
+ const topicLocked=state.tension.before!==null||state.tension.after!==null
  const submit=(when,value)=>{
-  if((when==='before'?!beforeOpen:!afterOpen)||!validTensionRating(value)||!controller.current)return
-  if(controller.current.setTension(snapshot,when,value))setInput(old=>({...old,[when]:''}))
+  if((when==='before'?!beforeOpen:!afterOpen)||!validTensionRating(value)||!validTensionTopic(selectedTopic)||!controller.current)return
+  if(controller.current.setTension(snapshot,when,value,selectedTopic))setInput(old=>({...old,[when]:''}))
  }
  const ratingInput=when=>{
   const raw=input[when],number=parseTensionRating(raw,spec.locale),suggested=number===null?suggestTensionRating(raw,spec.locale):null
@@ -40,14 +42,15 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
    <label>{t[when]} <input aria-label={t[when]} value={raw} onChange={e=>setInput(old=>({...old,[when]:e.target.value}))} placeholder={t.placeholder} maxLength={80} autoComplete="off"/></label>
    {suggested!==null&&<p>{t.proposal}: {suggested}/10</p>}
    {raw.trim()&&candidate===null&&<p role="status">{t.invalid}</p>}
-   <div className={styles.tensionChoices}>{Array.from({length:11},(_,n)=><button type="button" key={n} aria-label={t[when]+': '+n+'/10 — '+t.confirm} aria-pressed={state.tension[when]===n} onClick={()=>submit(when,n)}>{n}</button>)}</div>
-   <button type="button" disabled={candidate===null} onClick={()=>submit(when,candidate)}>{t.confirm}{candidate!==null?' · '+candidate+'/10':''}</button>
+   <div className={styles.tensionChoices}>{Array.from({length:11},(_,n)=><button type="button" key={n} aria-label={t[when]+': '+n+'/10 — '+t.confirm} aria-pressed={state.tension[when]===n} disabled={!validTensionTopic(selectedTopic)} onClick={()=>submit(when,n)}>{n}</button>)}</div>
+   <button type="button" disabled={candidate===null||!validTensionTopic(selectedTopic)} onClick={()=>submit(when,candidate)}>{t.confirm}{candidate!==null?' · '+candidate+'/10':''}</button>
   </div>
  }
  if(!id||!accountId)return null
  return <section ref={resultRef} className={styles.card} data-express-relax-tension data-relax-session-finished={finished?'true':'false'}>
   <h3>{finished?t.result:t.title}</h3><p>{t.private}</p>
-  <AntiStressTensionSummary before={state.tension.before} after={state.tension.after} locale={spec.locale}/>
+  {(beforeOpen||afterOpen||state.tensionTopic)&&<label>{spec.locale==='ru'?'Тема — одна и та же до и после':'Same topic before and after'} <select value={selectedTopic} disabled={topicLocked||!(beforeOpen||afterOpen)} onChange={e=>setChosenTopic(e.target.value)}><option value="">{spec.locale==='ru'?'Выберите состояние':'Choose a state'}</option>{RELAX_TENSION_TOPICS.map(topic=><option key={topic} value={topic}>{tensionTopicLabel(topic,spec.locale)}</option>)}</select></label>}
+  <AntiStressTensionSummary before={state.tension.before} after={state.tension.after} locale={spec.locale} comparable={validTensionTopic(state.tensionTopic)}/>
   {(beforeOpen||afterOpen)&&<p>{t.hint}</p>}
   {beforeOpen&&ratingInput('before')}{afterOpen&&ratingInput('after')}
   {state.state==='saving'&&<p role="status">{t.saving}</p>}

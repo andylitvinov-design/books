@@ -526,10 +526,10 @@ test('explicit local tension ratings normalize words and share one verified Rela
  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'merlin'}),id='rating-fixture'
  const snapshot=createNativeRehearsalCapture(id,spec).snapshot(),writes=[]
  const queue=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-03',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}})
- assert.equal(queue.setTension({...snapshot,coachId:'mira'},'before',7),false);assert.equal(queue.setTension(snapshot,'before',11),false)
- assert.equal(queue.setTension(snapshot,'before',7),true);assert.equal(await queue.flush(),true)
+ assert.equal(queue.setTension({...snapshot,coachId:'mira'},'before',7,'body'),false);assert.equal(queue.setTension(snapshot,'before',11,'body'),false)
+ assert.equal(queue.setTension(snapshot,'before',7,'body'),true);assert.equal(await queue.flush(),true)
  assert.match(writes[0].text,/Напряжение до: 7\/10/);assert.doesNotMatch(writes[0].text,/Напряжение после:/)
- assert.equal(queue.setTension(snapshot,'after',0),true);assert.equal(await queue.flush(),true)
+ assert.equal(queue.setTension(snapshot,'after',0,'body'),true);assert.equal(await queue.flush(),true)
  assert.equal(writes[1].id,id);assert.equal(writes[1].revision,1);assert.match(writes[1].text,/Напряжение после: 0\/10/);assert.deepEqual(queue.status().savedTension,{before:7,after:0})
  assert.ok(!writes[1].tags.includes('express-relax-reviewed'));queue.close()
 })
