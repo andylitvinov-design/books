@@ -266,7 +266,7 @@ test('immersive owner call keeps both real waves inside the portrait and the exi
  assert.match(css,/nativeCallDock\{position:absolute;z-index:3;inset:auto 8px 8px/)
  assert.match(css,/--coach-mic-level:inherit/)
  assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
- assert.match(panel,/setMatchedStageId\(r\.protocolCapture\?\.stageId\(\)\|\|null\)/)
+ assert.match(panel,/publish\(r,\{matchedStageId:r\.protocolCapture\?\.stageId\(\)\|\|null\}\)/)
 })
 
 
@@ -286,4 +286,73 @@ test('native dialogue keeps the actual chat and reveals all protocol fields with
  assert.match(panel,/drafts\.user/)
  assert.match(panel,/drafts\.assistant/)
  assert.match(panel,/role="log"/)
+})
+
+test('native call does not duplicate the pre-entry disclosure or mint another token on return',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/id="hh-native-voice-notice"/)
+ assert.match(gate,/nativeVoiceStartNotice\(lang\)/)
+ assert.match(panel,/if\(active\.current\)\{if\(active\.current\.parked\)void active\.current\.resume\(trusted\);return\}/)
+ assert.match(panel,/if\(r\?\.view===view\)\{r\.view=null;r\.park\(\)\}/)
+ assert.match(panel,/if\(!current\(\)\|\|!r\.ready\|\|r\.parked\|\|r\.micMuted/)
+ assert.match(panel,/if\(!r\.parked\)for\(const data of packet\.audio\)/)
+ assert.equal((panel.match(/native-live-token/g)||[]).length,1)
+ assert.match(panel,/running=\{ongoing\}/)
+})
+
+test('park and resume the same bounded microphone session after the view is unmounted',async()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const vm=await import('node:vm')
+ const helpers=panel.slice(panel.indexOf('let nativeWindow=null'),panel.indexOf('export function nativeVoiceStartNotice'))
+ const lifecycle=panel.slice(panel.indexOf(" function stop(r,next='ended'"),panel.indexOf(' function toggleMic()'))
+ assert.ok(helpers.includes('function attachView'))
+ assert.ok(lifecycle.includes('async function resumeParked'))
+ const events=[],sent=[],history=[{role:'user',text:'fictional example'}],protocol={id:'same-protocol'}
+ let now=30000,permission=true
+ const track=()=>({enabled:true,stop(){events.push('track stopped')}})
+ const stream=()=>{const mic=track();return {getTracks:()=>[mic],getAudioTracks:()=>[mic]}}
+ const view=()=>({active:{current:null},waveRef:{current:null},setTopic:()=>{},setters:{phase:value=>events.push(value)}})
+ const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,connectedAt:10000,pauseGeneration:0,micMuted:false,presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
+  stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
+ const context={r,Date,performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
+ const api=vm.runInNewContext(helpers+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
+ const originalSocket=r.socket,originalToken=r.token
+ const oldView=r.view
+ oldView.active.current=r
+ r.view=null
+ api.park(r)
+ assert.equal(r.parked,true)
+ assert.equal(r.presentation.phase,'paused')
+ assert.equal(r.stream,null)
+ assert.ok(events.includes('track stopped'))
+ assert.deepEqual(sent,[{realtimeInput:{audioStreamEnd:true}}])
+ assert.equal(r.socket,originalSocket)
+ assert.equal(r.token,originalToken)
+ assert.equal(r.presentation.turns,history)
+ assert.equal(r.presentation.sampleProtocol,protocol)
+ now+=15000
+ assert.equal(api.elapsedVoice(r),20)
+ assert.equal(api.matchesWindow(r,'another-account','harry','ru','acquaintance','acquaintance_public'),false)
+ const newView=view()
+ api.attachView(r,newView)
+ assert.equal(newView.active.current,r)
+ await api.resumeParked(r,false)
+ assert.equal(r.parked,true)
+ await api.resumeParked(r,true)
+ assert.equal(r.parked,false)
+ assert.equal(r.presentation.phase,'listening')
+ assert.equal(r.socket,originalSocket)
+ assert.equal(r.token,originalToken)
+ assert.equal(r.presentation.turns,history)
+ assert.equal(r.presentation.sampleProtocol,protocol)
+ assert.equal(sent.length,1,'no second greeting')
+ assert.equal(events.filter(value=>value==='mic requested').length,1)
+ assert.equal(events.filter(value=>value.startsWith('/api/')).length,1,'readiness only; no token request')
+ assert.equal(api.elapsedVoice(r),20)
+ api.park(r)
+ permission=false
+ await api.resumeParked(r,true)
+ assert.equal(r.closed,true)
+ assert.equal(events.filter(value=>value==='mic requested').length,1,'no microphone after owner access is revoked')
 })
