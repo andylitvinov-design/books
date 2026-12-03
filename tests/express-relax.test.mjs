@@ -33,7 +33,7 @@ test('native Relax Chat receives its assigned practice and keeps its nonpersonal
  assert.doesNotMatch(other,/hh-express-relax-v[12]/)
 })
 
-import {expressRelaxPrivateTemplates} from '../lib/coaching/express-relax-private-template.mjs'
+import {expressRelaxPrivateTemplates,expressRelaxPrivateResult} from '../lib/coaching/express-relax-private-template.mjs'
 import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
  const order=['mira','harry','sofia','alex','merlin','genie','max']
@@ -51,4 +51,16 @@ test('approved v2 order, coach assignment, seven private templates and unique re
   assert.ok(t.fields.every(f=>['en','ru','es'].every(l=>f.question[l]&&f.label[l])))
  }
  for(const locale of ['en','ru'])assert.equal(new Set(order.map(personaId=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId}).version)).size,7)
+})
+
+test('private result compares exact same target and attempt, preserves missing/zero/worsening',()=>{
+ const t=expressRelaxPrivateTemplates()[0],binding={protocolId:'test-1',sessionId:t.sessionId,scenarioVersion:t.schemaVersion,coachId:t.coachId,targetId:'target-1'}
+ const row=(fieldId,value,extra={})=>({...binding,fieldId,value,evidenceId:'verified-'+fieldId,reviewed:true,status:'confirmed',...extra})
+ const ledger=[row('target_label','Tension'),row('stress_before',0),row('stress_after',4)]
+ assert.equal(expressRelaxPrivateResult(binding,ledger).stress.delta,4)
+ assert.equal(expressRelaxPrivateResult(binding,ledger.slice(0,2)).stress.delta,null)
+ assert.equal(expressRelaxPrivateResult(binding,[...ledger.slice(0,2),row('stress_after',4,{targetId:'other'})]).stress.delta,null)
+ assert.equal(expressRelaxPrivateResult(binding,[...ledger,row('stress_before',0)]).stress.before,null)
+ assert.equal(expressRelaxPrivateResult(binding,ledger.slice(1)).stress.delta,null)
+ assert.equal(expressRelaxPrivateResult({...binding,coachId:'max'},ledger),null)
 })
