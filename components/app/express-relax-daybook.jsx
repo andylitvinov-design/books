@@ -3,7 +3,7 @@ import Link from 'next/link'
 import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
 import {getCoachPersona,localCoachText,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import styles from '../express-relax.module.css'
-import {readRelaxTensionNote} from '@/lib/coaching/relax-tension-rating.mjs'
+import {readRelaxTensionNote,tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
 import {AntiStressTensionSummary} from '../anti-stress-result'
 const copy={
  en:{title:'My Relaxation Profile',back:'Express Relax',count:'Practices with reviewed feedback',partial:'At least',more:'Load more saved entries',note:'Your own reviewed journal choices, not clinical measurements or verified voice-session completion. Repeated notes do not increase the number of practices.',open:'Open coach',again:'Repeat',notes:'Saved notes',empty:'No reviewed feedback yet',comfortable:'Comfortable',neutral:'Neutral',uncomfortable:'Uncomfortable',error:'Could not load more. Try again.'},
@@ -19,7 +19,7 @@ export default function ExpressRelaxDaybook({locale='en',entries,hasMore,busy,on
  <ol className={styles.lessons}>{progress.lessons.map(({lesson,notes,feedback})=><li key={lesson.id} className={styles.diaryRow} data-express-relax-reviewed={feedback?'true':'false'}>
  <small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h2>{lesson.title[lang]}</h2><p>{feedback?t[feedback]:t.empty}</p>
  <Link href={coachSessionHref(lang,lesson.coachId)} prefetch={false} className={styles.action}>{feedback?t.again:t.open} →</Link>
- {notes.length>0&&<details><summary>{t.notes} ({notes.length})</summary>{notes.map(row=>{const scores=readRelaxTensionNote(row);return <article key={row.id}><time dateTime={row.localDay}>{row.localDay}</time>{scores&&<AntiStressTensionSummary before={scores.before} after={scores.after} locale={lang}/>}<p className={styles.savedNote}>{row.text}</p></article>})}</details>}
+ {notes.length>0&&<details><summary>{t.notes} ({notes.length})</summary>{notes.map(row=>{const scores=readRelaxTensionNote(row);return <article key={row.id}><time dateTime={row.localDay}>{row.localDay}</time>{scores&&<>{scores.topic&&<strong>{tensionTopicLabel(scores.topic,lang)}</strong>}<AntiStressTensionSummary before={scores.before} after={scores.after} locale={lang} comparable={Boolean(scores.topic)}/></>}<p className={styles.savedNote}>{row.text}</p></article>})}</details>}
  </li>)}</ol>
  {hasMore&&<button type="button" className={styles.action} disabled={busy} onClick={onMore}>{t.more}</button>}{error&&<p role="alert">{t.error}</p>}
  </section>

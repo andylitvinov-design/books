@@ -16,8 +16,8 @@ function Rating({label,value,missing}){
  const known=Number.isInteger(value)&&value>=0&&value<=10
  return <div className={styles.rating}><span>{label}</span><strong>{known?value+'/10':missing}</strong>{known&&<meter min={0} max={10} value={value} aria-label={label}/>}</div>
 }
-export function AntiStressTensionSummary({before,after,locale='en'}){
- const t=copy[locale]||copy.en,delta=tensionChange(before,after)
+export function AntiStressTensionSummary({before,after,locale='en',comparable=true}){
+ const t=copy[locale]||copy.en,delta=comparable?tensionChange(before,after):null
  const changeLabel=({en:'Change',ru:'Изменение',es:'Cambio'})[locale]||'Change'
  return <div className={styles.tensionSummary} data-relax-tension-summary>
   <div><span>{t.before}</span><strong>{validTensionRating(before)?before+'/10':'—'}</strong></div><span aria-hidden="true">→</span><div><span>{t.after}</span><strong>{validTensionRating(after)?after+'/10':'—'}</strong></div>
