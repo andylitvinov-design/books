@@ -726,7 +726,7 @@ try {
       await page.waitForURL(url => url.pathname === "/" + locale + "/business");
       const business = page.locator("[data-business-landing]");
       await expect(business.locator("[data-profile-space-dashboard]")).toHaveAttribute("data-profile-space-section", "business");
-      await expect(business.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Advanced","Pro"]);
+      await expect(business.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Advanced","Extra"]);
       await expect(business).toHaveAttribute("data-business-format","basic");
       await expect(business.locator("[data-business-format-card]")).toHaveCount(3);
       await expect(business.locator("[data-business-custom-path]")).toBeVisible();
@@ -826,36 +826,25 @@ try {
       await expect(business).toHaveAttribute("data-business-format","pro");
       await expect(business.locator("[data-business-format-hero]")).toBeVisible();
       await expect(business.locator("[data-business-session]")).toHaveCount(0);
-      const businessExtra=business.locator('[data-business-extra-support] [data-extra-help-variant="business"]');
+      const businessExtra=business.locator("[data-business-artifact-offers]");
       await expect(businessExtra).toBeVisible();
-      const directionIds=["energy","artifacts","homeopathy","constellations"];
-      for(const selector of ["[data-extra-help-tab]","[data-extra-help-card]","[data-extra-help-detail]"]){
-        const nodes=businessExtra.locator(selector);
-        await expect(nodes).toHaveCount(4);
-        assert.deepEqual(await nodes.evaluateAll((els,attr)=>els.map(el=>el.getAttribute(attr)),selector.slice(1,-1)),directionIds);
-      }
-      await expect(businessExtra.locator("h1")).toHaveText({en:"Extra Support",ru:"Дополнительная поддержка",es:"Apoyo adicional"}[locale]);
-      await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
-      if(width===390)await page.screenshot({path:output+"/business-extra-overview-"+locale+"-390.png",fullPage:false});
-      for(const [index,id] of directionIds.entries()){
-        const tab=businessExtra.locator('[data-extra-help-tab="'+id+'"]');
-        const detail=businessExtra.locator('[data-extra-help-detail="'+id+'"]');
-        await tab.click();
-        await expect(tab).toHaveAttribute("aria-current","location");
-        await expect(detail).toBeInViewport();
-        await expect(detail.locator("li")).toHaveCount(3);
-        await expect(detail.locator("[data-extra-help-cta]")).toHaveAttribute("href","/"+locale+["/services/remote-energy-support","/holistic-support#talismans","/services/psychohomeopathy","/services/systemic-constellations"][index]);
+      const artifactIds=["daoist","egyptian","norse","greek"];
+      const slides=businessExtra.locator("[data-business-artifact-slide]");
+      await expect(slides).toHaveCount(4);
+      assert.deepEqual(await slides.evaluateAll(els=>els.map(el=>el.getAttribute("data-business-artifact-slide"))),artifactIds);
+      await expect(business.locator("[data-business-extra-support] [data-extra-help-submenu]")).toHaveCount(0);
+      await expect(business.locator("[data-business-extra-catalogue]")).toHaveCount(0);
+      for(const id of artifactIds){
+        const detail=businessExtra.locator('[data-business-artifact-slide="'+id+'"]');
+        await expect(detail.locator("h3")).toBeVisible();
+        await expect(detail.locator("[data-business-artifact-art]")).toBeVisible();
+        const request=detail.locator("[data-business-artifact-request]");
+        await request.locator("summary").click();
+        await expect(request.locator('[data-messenger-only-channel="whatsapp"]')).toBeVisible();
+        await expect(request.locator('[data-messenger-only-channel="telegram"]')).toBeVisible();
+        await request.locator("summary").click();
         if(width===390)await detail.screenshot({path:output+"/business-extra-"+id+"-"+locale+"-390.png"});
-        await detail.locator('a[href="#extra-help-overview"]').click();
-        await businessExtra.locator('[data-extra-help-card="'+id+'"]').click();
-        await expect(detail).toBeInViewport();
-        await detail.locator('a[href="#extra-help-overview"]').click();
       }
-      const extraCatalogue=business.locator("[data-business-extra-catalogue]");
-      await expect(extraCatalogue.locator("[data-business-cabinet-shelves]")).toBeHidden();
-      await extraCatalogue.locator("summary").first().click();
-      await expect(extraCatalogue.locator("[data-business-cabinet-shelves]")).toBeVisible();
-      await extraCatalogue.locator("summary").first().click();
       await expect(business.locator("[data-business-testimonials]")).toHaveCount(0);
       await expect(business.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current", "page");
       if (width <= 430) {

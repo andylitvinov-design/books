@@ -390,7 +390,11 @@ test("standalone Business has three formats and preserves real Consulting and Ex
  assert.match(route,/data-business-format-tab=\{id\}/);
  assert.match(route,/StandaloneBusinessProgram locale=\{locale\}/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/embeddedSection="business" homeDiscovery=\{true\} businessStandalone=\{true\}/);
- assert.match(route,/ShamanicaBusinessContent locale=\{locale\}/);
+ assert.match(route,/BusinessArtifactSlides locale=\{locale\}/);
+ assert.match(route,/id:"pro", title:"Extra"/);
+ const artifacts=read("components/business-artifact-slides.tsx");
+ for(const id of ["daoist","egyptian","norse","greek"])assert.ok(artifacts.includes('id:"'+id+'"'));
+ assert.match(artifacts,/MandatoryMessengerActions/);
  assert.match(read("components/services-assist-quiz.tsx"),/supportLanding=\{true\}/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/data-business-book-consultation/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/Extra Help/);
