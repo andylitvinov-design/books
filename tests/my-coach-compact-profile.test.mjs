@@ -114,3 +114,12 @@ test('coach profile stays on greeting; selected courses show authored stages bef
     for(const locale of ['ru','en','es'])assert.ok(getCoachCompactProfile(id,locale),'inline profile '+id+' '+locale)
   }
 })
+
+
+test('private call portrait retains name without profile description, protocol and chat remain',()=>{
+ const live=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+ const hero=live.slice(live.indexOf('<div className={styles.sessionHeroCopy}>'),live.indexOf('<div className={styles.sessionAvatar}>'))
+ assert.match(hero,/<h1>\{name\}<\/h1>/)
+ assert.doesNotMatch(hero,/persona\?\.(role|approach|description)|coachStyleChip/)
+ assert.ok(live.indexOf('data-coach-progress-accordion')<live.indexOf('data-coach-live-transcript'))
+})

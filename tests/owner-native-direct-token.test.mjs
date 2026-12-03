@@ -268,3 +268,22 @@ test('immersive owner call keeps both real waves inside the portrait and the exi
  assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
  assert.match(panel,/setMatchedStageId\(r\.protocolCapture\?\.stageId\(\)\|\|null\)/)
 })
+
+
+test('native dialogue keeps the actual chat and reveals all protocol fields with one accordion',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/localCoachText\(persona\?\.(role|approach|description)/)
+ assert.match(panel,/spec=\{spec\} snapshot=\{sampleProtocol\}/)
+ assert.doesNotMatch(protocol,/<details|<summary/)
+ assert.match(protocol,/spec\.stages\.map/)
+ assert.match(protocol,/spec\.fields\.filter/)
+ assert.match(protocol,/data-native-field-status/)
+ assert.match(protocol,/if\(running\|\|!snapshot/)
+ assert.doesNotMatch(panel,/if\(capability&&!available&&!running\)return/)
+ assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(panel,/turns\.map/)
+ assert.match(panel,/drafts\.user/)
+ assert.match(panel,/drafts\.assistant/)
+ assert.match(panel,/role="log"/)
+})

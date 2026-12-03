@@ -968,7 +968,6 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const clarityGateFields=clarityMethod?clarityReleaseGateFields(selectedCourseId,clarityMethod.id):[]
   const openingScope=clarityDialogueScope(selectedCourseId,dialogueRelease)
   const opening=persona?localCoachText(persona.opening,conversationLang):t.goal
-  const coachStyle=getCoachPresentation(personaId,conversationLang)?.style
   const memoryProvider=coachEngine==='gemini_live_free'||coachEngine==='gemini_free'
     ?'gemini_free':coachEngine==='gemini_paid'?'gemini_paid':'groq'
   const entryRecall=coachReturningEntryRecall({identity:greetingIdentity,grant:entryMemoryGrant,owner:protocolOwnerRef.current,provider:memoryProvider,paused:contextPaused},conversationLang)
@@ -3787,12 +3786,9 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       </button>
       <div className={styles.sessionHeroCopy}>
         <span className={styles.sessionHeroBadge}><Sparkles size={14} aria-hidden="true"/>{entryRecoveryVisible?({ru:'Подготовка разговора',en:'Conversation setup',es:'Preparar la conversación'})[lang]:acquaintanceEntry?sessionContract.title:ui.mode}</span>
-        <h1>{name}</h1><p>{localCoachText(persona?.role,lang)||t.coach}</p>
-        <small>{localCoachText(persona?.approach,lang)||localCoachText(persona?.description,lang)}</small>
+        <h1>{name}</h1>
         {acquaintanceEntry&&<time role="timer" data-coach-acquaintance-timer>{Math.floor(displayedRemaining/60)}:{String(displayedRemaining%60).padStart(2,'0')}</time>}
       </div>
-      {coachStyle&&!showCaptions&&<span className={styles.coachStyleChip}
-        data-coach-avatar-style={personaId}>{coachStyle}</span>}
       <div className={styles.sessionAvatar}>
         <CoachingAvatar locale={lang} avatarId={avatarVisuals[personaId]||'warm'} personaId={personaId} displayName={name}
           showPicker={false} size="large"

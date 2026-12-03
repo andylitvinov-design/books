@@ -6,3 +6,5 @@
 .panel button{min-height:44px;font:inherit;cursor:pointer;border:1px solid var(--hh-light-border,#E9DFD1);border-radius:12px;padding:8px 12px;background:transparent;color:inherit}
 .panel .save{width:100%;background:var(--hh-light-cta,#067A67);color:white;border:0;font-weight:650}.panel button:disabled{opacity:.6;cursor:default}
 .panel summary:focus-visible,.panel button:focus-visible{outline:3px solid #176E6E;outline-offset:2px}
+
+.stage{margin:10px 0;min-width:0}.stage h3{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;font-size:15px;color:#174e42}.stage h3 small,.stage dd small{font-size:12px;color:#62786f;font-weight:500}.stage [data-native-field-status='candidate'] dd small{color:#82601b}.stage dd p{margin:4px 0;white-space:pre-wrap}
