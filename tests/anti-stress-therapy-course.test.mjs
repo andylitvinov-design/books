@@ -259,7 +259,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
   const capture=createNativeRehearsalCapture(id,spec)
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
-  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true}):spec)))
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin'}):spec)))
   assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
   assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
   assert.equal(capture.stageId(),field.stage)
@@ -354,7 +354,7 @@ test('guided native voice uses four independent runtime windows without rewritin
   assert.equal(rail.rows[rail.position-1].id,practice.id)
   assert.ok(rail.rows.every(r=>r.confirmed===0&&r.tone==='gray'))
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:sessionId},'anti-stress').systemInstruction.parts[0].text
-  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale)))
+  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale,sessionId==='anti_stress_mini'?expressRelaxMethod('merlin').practice:null)))
   assert.match(prompt,/not a description/);assert.match(prompt,/no practice on silence or refusal/)
  }
 })
@@ -485,7 +485,8 @@ test('reviewed Relax choices autosave only the canonical answer and preserve the
 
 import {EXPRESS_RELAX_METHODS,EXPRESS_RELAX_DURATION_SECONDS,expressRelaxMethod,expressRelaxComparison} from '../lib/coaching/express-relax-methods.mjs'
 import {nativeRehearsalProtocolSpec as expressSpec,nativeRehearsalJournalDraft as expressJournal,nativeRehearsalCaptureInstruction as expressInstruction} from '../lib/coaching/native-rehearsal-protocol.mjs'
-test('Express Relax: seven authored methods and distinct neutral protocols, no Caesar',()=>{
+test('Express Relax: seven authored methods and distinct neutral protocols, no Caesar',async()=>{
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
  assert.deepEqual(EXPRESS_RELAX_METHODS.map(x=>x.coachId),['mira','harry','sofia','alex','merlin','genie','max'])
  assert.equal(EXPRESS_RELAX_DURATION_SECONDS,1260)
  assert.equal(EXPRESS_RELAX_METHODS.reduce((sum,x)=>sum+x.durationSeconds,0),1260)
@@ -495,6 +496,8 @@ test('Express Relax: seven authored methods and distinct neutral protocols, no C
   const spec=expressSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:method.coachId})
   assert.equal(spec.version,method.version);assert.equal(spec.expressSessionId,method.sessionId)
   assert.ok(expressInstruction(spec).includes(method.practice))
+  const prompt=antiStressNativeSetup({personaId:method.coachId,locale,courseSessionId:spec.courseSessionId},spec.program).systemInstruction.parts[0].text
+  assert.ok(prompt.includes(expressInstruction(spec)));assert.ok(prompt.includes(method.practice))
   const field=spec.fields.find(x=>x.id==='neutral_anchor');assert.equal(field.question,method.questions[locale])
   const sample={id:'test-only',program:spec.program,courseSessionId:spec.courseSessionId,locale,version:spec.version,mode:spec.mode,rows:[{fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}]}
   const saved=expressJournal(sample,{timezone:'UTC',localDay:'2026-12-03'})
