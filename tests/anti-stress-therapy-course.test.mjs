@@ -247,22 +247,30 @@ test('public native voice uses the selected course protocol roadmap without priv
 })
 
 test('all eight Free rehearsal formats capture only exact completed fictional example answers',async()=>{
- const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalCaptureInstruction,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalCaptureInstruction,nativeRehearsalJournalDraft,nativeRehearsalStageRail}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
  const id='00000000-0000-4000-8000-000000000101'
  for(const locale of ['ru','en'])for(const [program,courseSessionId] of [['acquaintance','acquaintance_public'],['anti-stress','anti_stress_mini'],...ANTI_STRESS_SESSION_IDS.map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])]){
   const spec=nativeRehearsalProtocolSpec(program,courseSessionId,locale)
   assert.ok(spec.stages.length>0);assert.ok(spec.fields.every(f=>spec.stages.some(s=>s.id===f.stage)))
+  if(program==='clarity')assert.equal(spec.stages.length,6)
+  const initialRail=nativeRehearsalStageRail(spec,null)
+  assert.equal(initialRail.position,1);assert.equal(initialRail.recorded,0);assert.ok(initialRail.rows.every(row=>row.tone==='gray'&&row.confirmed===0))
   const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
   const capture=createNativeRehearsalCapture(id,spec)
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
   assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(spec)))
   assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
   assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
+  assert.equal(capture.stageId(),field.stage)
   assert.equal(capture.observe({inputTranscription:{text:answer}},2),null)
   const shot=capture.observe({turnComplete:true},3)
   assert.equal(shot.rows.length,1);assert.equal(shot.rows[0].value,answer)
   assert.equal(shot.rows[0].status,'candidate')
+  const rail=nativeRehearsalStageRail(spec,shot,capture.stageId())
+  assert.equal(rail.recorded,1);assert.equal(rail.rows[rail.position-1].id,field.stage)
+  assert.equal(rail.rows[rail.position-1].tone,'yellow');assert.ok(rail.rows.every(row=>row.confirmed===0&&row.tone!=='green'))
+  assert.equal(nativeRehearsalStageRail(spec,{...shot,courseSessionId:'different'}).recorded,0)
   const note=nativeRehearsalJournalDraft(shot,{timezone:'America/Toronto',localDay:'2026-12-02'})
   assert.equal(note.goalId,null);assert.deepEqual(note.tags,['native-practice','fictional',courseSessionId])
   assert.ok(note.text.includes(answer));assert.ok(note.text.includes(courseSessionId));assert.ok(!note.text.includes('confirmed'))
@@ -285,4 +293,14 @@ test('rehearsal capture rejects interruptions, personal-looking identifiers, bar
  assert.equal(capture.snapshot().rows.length,0)
  ask(textField);assert.equal(capture.observe({inputTranscription:{text:'Skip'},turnComplete:true},3).rows[0].status,'skipped')
  assert.throws(()=>nativeRehearsalProtocolSpec('clarity','anti_stress_mini','en'))
+})
+
+
+test('native voice reuses one minute dot per authored budget, independently of stage evidence',async()=>{
+ const {coachMinuteRuler}=await import('../lib/coaching/session-timebox.mjs')
+ for(const seconds of [180,900,1200]){
+  assert.deepEqual(coachMinuteRuler(0,seconds),{total:seconds/60,completed:0})
+  assert.deepEqual(coachMinuteRuler(119,seconds),{total:seconds/60,completed:1})
+  assert.deepEqual(coachMinuteRuler(seconds,seconds),{total:seconds/60,completed:seconds/60})
+ }
 })

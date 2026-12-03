@@ -1,13 +1,15 @@
 'use client'
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle} from 'lucide-react'
+import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown} from 'lucide-react'
 import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
-import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec} from '@/lib/coaching/native-rehearsal-protocol.mjs'
+import SessionProgressRail from './session-progress-rail'
+import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
+import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -32,7 +34,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [attempt,setAttempt]=useState(0)
  const [capability,setCapability]=useState(null),[topic,setTopic]=useState(ids?.includes(initialTopic)?initialTopic:ids?.[0]),[phase,setPhase]=useState('idle')
  const [notice,setNotice]=useState(''),[turns,setTurns]=useState([]),[drafts,setDrafts]=useState({user:'',assistant:''}),[remaining,setRemaining]=useState(null)
- const [sampleProtocol,setSampleProtocol]=useState(null),[elapsed,setElapsed]=useState(0)
+ const [sampleProtocol,setSampleProtocol]=useState(null),[elapsed,setElapsed]=useState(0),[matchedStageId,setMatchedStageId]=useState(null)
  const transcriptRef=useRef(null),waveRef=useRef(null),readinessRef=useRef(null)
  const [micMuted,setMicMuted]=useState(false),[outputMuted,setOutputMuted]=useState(false),[portraitVisible,setPortraitVisible]=useState(true)
  const ru=locale==='ru'
@@ -77,7 +79,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.outputMuted=!r.outputMuted;r.player?.setMuted(r.outputMuted);setOutputMuted(r.outputMuted)
  }
  useLayoutEffect(()=>{
-  setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true)
+  setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true)
   if(!accountId||!t||!ids?.length)return
   const abort=new AbortController()
   readinessRef.current=fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
@@ -132,6 +134,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!r.ready)return
     const sample=r.protocolCapture?.observe(value.serverContent,Date.now())
     if(sample)setSampleProtocol(sample)
+    setMatchedStageId(r.protocolCapture?.stageId()||null)
     if(packet.interim)r.interim=packet.interim.slice(0,2000)
     if(packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
     if(packet.output){flush(r,'user');r.output=appendGeminiLiveTranscript(r.output,packet.output,2000)}
@@ -158,7 +161,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const r={courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false}
   // Keep only a local fictional candidate projection, never a provider proof.
   r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,selectedTopic,locale))
-  active.current=r;setTopic(selectedTopic);setElapsed(0);setSampleProtocol(r.protocolCapture.snapshot());setPhase('connecting');setNotice('');setTurns([]);setDrafts({user:'',assistant:''});setRemaining(null)
+  active.current=r;setTopic(selectedTopic);setElapsed(0);setMatchedStageId(null);setSampleProtocol(r.protocolCapture.snapshot());setPhase('connecting');setNotice('');setTurns([]);setDrafts({user:'',assistant:''});setRemaining(null)
   const current=()=>active.current===r&&!r.closed
   r.visibilityHandler=()=>{if(document.visibilityState==='hidden')stop(r)}
   document.addEventListener('visibilitychange',r.visibilityHandler)
@@ -234,8 +237,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  if(!t||!ids||!spec)return null
  if(capability&&!available&&!running)return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program}><strong>{title}</strong><p role="status">{safeError(t,capability.reason)}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button></section>
  const previous=progress?.sessions?.some(s=>s.elapsedSeconds>0)
- const seconds=geminiOwnerPracticeWindow(program,topic),answered=sampleProtocol?.rows?.filter(row=>row.status==='candidate')||[]
- const counted=new Set(answered.map(row=>row.fieldId))
+ const seconds=geminiOwnerPracticeWindow(program,topic)
+ const minuteRuler=coachMinuteRuler(elapsed,seconds)
+ const stageRail=nativeRehearsalStageRail(spec,sampleProtocol,matchedStageId)
+ const sessionName=mini||program==='acquaintance'?title:t.topics[program]?.[ids.indexOf(topic)]||title
+ const protocolLabel=(ru?'Учебный протокол':'Practice protocol')+' · '+stageRail.recorded+'/'+spec.fields.length
+ const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored>
   <header className={styles.nativeCallTitle}><strong>{title}</strong><small>Gemini Live · {geminiOwnerPracticeWindow(program,topic)/60} {unit}</small></header>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
@@ -255,20 +262,33 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <button type="button" className={styles.nativeCallSide} disabled={!running} aria-label={outputMuted?controls.speakerOn:controls.speaker} aria-pressed={!outputMuted} onClick={toggleSpeaker} data-coach-dock-speaker>{outputMuted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>
    <button type="button" className={styles.nativeCallEnd} disabled={!running} onClick={()=>stop(active.current)} aria-label={t.stop} data-coach-native-hangup><PhoneOff size={20}/></button>
   </div>
+  <details className={dialogue.sessionProgress} data-coach-progress-accordion data-native-session-progress
+   data-coach-stage-source="native-example-provisional" data-coach-stage-index={stageRail.position} aria-label={ru?'Прогресс сессии и учебного протокола':'Session and practice protocol progress'}>
+   <summary className={dialogue.sessionProgressSummary}>
+    <div className={dialogue.sessionProgressText}>
+     <strong>{stageTitle}</strong>
+     <span>{stageRail.description} · {protocolLabel}</span>
+    </div>
+    <div className={dialogue.sessionProgressRuler} data-coach-progress-ruler>
+     <SessionProgressRail className={dialogue.sessionProgressSegments} label={ru?'Этапы сценария (учебный пример)':'Practice scenario stages'} locale={locale}
+      stages={stageRail.rows} position={stageRail.position} description={stageRail.description}/>
+     <div className={dialogue.sessionMinuteDots} data-coach-minute-ruler role="progressbar"
+      aria-label={ru?'Минуты голосовой практики':'Voice practice minutes'}
+      aria-valuemin={0} aria-valuemax={minuteRuler.total} aria-valuenow={minuteRuler.completed}>
+      {Array.from({length:minuteRuler.total},(_,index)=><i key={index} aria-hidden="true"
+       data-coach-minute={index+1} data-elapsed={index<minuteRuler.completed?'true':'false'}/>)}
+     </div>
+    </div>
+    <ChevronDown className={dialogue.sessionProgressChevron} size={20} aria-hidden="true"/>
+   </summary>
+   <div className={styles.nativeProgressDetails}>
+    <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
+    <ol>{stageRail.rows.map(row=><li key={row.id}><span>{row.label}</span>{row.total>0&&<small>{row.recorded}/{row.total}</small>}</li>)}</ol>
+    <small>{ru?'Контур — начальный или последний распознанный этап; жёлтый — ответы учебного примера, ожидающие проверки. Это не подтверждение прохождения курса.':'Outline: initial or last matched stage; yellow: example answers awaiting review. Not verified course completion.'}</small>
+    {sampleProtocol&&<NativeRehearsalProtocol key={sampleProtocol.id} snapshot={sampleProtocol} accountId={accountId} running={running}/>}
+   </div>
+  </details>
   <p className={styles.nativeCallStatus} role="status">{notice||(micMuted?controls.muted:phase==='idle'?t.start:t[phase]||t.ended)}{remaining!==null?' · '+clock(remaining):''}</p>
-  <section className={styles.nativeProgress} data-native-session-progress aria-label={ru?'Прогресс сессии':'Session progress'}>
-   <div><strong>{ru?'Сессия':'Session'}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
-   <progress max={seconds} value={elapsed} aria-label={ru?'Время сессии':'Session time'}/>
-   <div><strong>{ru?'Учебный протокол':'Practice protocol'}</strong><span>{answered.length}/{spec.fields.length}</span></div>
-   <progress max={spec.fields.length} value={answered.length} aria-label={ru?'Распознанные ответы примера':'Matched example answers'}/>
-   <details><summary>{ru?'Этапы сценария (план)':'Session stages (plan)'}</summary><ol>{spec.stages.map(stage=>{
-    const fields=spec.fields.filter(field=>field.stage===stage.id)
-    const n=fields.filter(field=>counted.has(field.id)).length
-    return <li key={stage.id}><span>{stage.label}</span>{fields.length>0&&<small>{n}/{fields.length}</small>}</li>
-   })}</ol></details>
-   <small>{ru?'Время и ответы примера не подтверждают прохождение курса.':'Practice time and example answers do not certify course completion.'}</small>
-  </section>
-  {sampleProtocol&&<NativeRehearsalProtocol key={sampleProtocol.id} snapshot={sampleProtocol} accountId={accountId} running={running}/>}
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
    <div className={dialogue.transcriptHeading}><MessageCircle size={16}/><strong>{t.transcript}</strong>{running&&<span>{micMuted?controls.muted:t[phase]}</span>}</div>
    <div ref={transcriptRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite">
