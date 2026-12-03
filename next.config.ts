@@ -55,7 +55,22 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Reduce peak Webpack compilation memory after the Vercel SIGKILL/OOM.
   // Keep normal typechecking, build workers and release gates intact.
-  experimental: { webpackMemoryOptimizations: true },
+  experimental: {
+    webpackMemoryOptimizations: true,
+    // Explicitly keep the worker when using the custom Webpack callback.
+    webpackBuildWorker: true,
+  },
+  webpack(config, { dev }) {
+    if (!dev) {
+      // The standard 2-core/8 GiB Vercel build was killed twice during
+      // Webpack compilation, including with memory optimizations enabled.
+      // Bound in-flight modules on all production builds; on Vercel also
+      // avoid restoring or accumulating a large Webpack cache in memory.
+      config.parallelism = 8;
+      if (process.env.VERCEL === "1") config.cache = false;
+    }
+    return config;
+  },
   // ffmpeg-static uses __dirname to locate its downloaded native executable.
   // Keep the package external to Next webpack so its binary path remains valid.
   // The private Gemini Live socket uses Node resolution for its optional native masking addon.
