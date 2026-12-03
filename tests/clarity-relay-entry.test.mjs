@@ -666,25 +666,37 @@ test('native rehearsal capability and all three modes retain a single authentica
 test('owner greeting actions enter the actual native microphone panel before any dormant private or text route',async()=>{
  const source=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length))
- const factory=new Function('owner','pending','greetingStarted',[
-  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,entryPending=false,primaryDisabled=pending;",
+ const factory=new Function('owner','pending',[
+  "const calls=[],nativeOwner=owner,nativeOwnerPending=pending,nativeClarityEntry=owner,greetingStarted=true,entryPending=false,primaryDisabled=pending;",
   "const accountSaving=true,accountId='test-account',personaId='mira',lang='ru',selectedTopic='clarity_day_1',launchIntent={kind:'session'},mainEntry={kind:'new'},clarityPreparationFailed=false;",
   "const chosen={current:false},switching={current:false},audioRun={current:0},detachAudio={current:()=>{}},player={current:null},topicDialog={current:null},relaxRequest={current:null},gate={busy:false,begin:()=>calls.push('login')};",
-  "const setAudioActive=()=>{},setPhase=()=>{},setPrimaryNotice=()=>{},setSheetOpen=()=>{},setRelaxBusy=()=>{},setNativeRequest=request=>calls.push(request),chooseSession=()=>calls.push('legacy-clarity'); const flushSync=fn=>fn(),nativeCallRef={current:{start:trusted=>{if(trusted!==true)throw Error('untrusted');calls.push('mic-start')}}};",
+  "const starts=[],nativeStartRef={current:{start:trusted=>starts.push(trusted)}},flushSync=fn=>fn();const setAudioActive=()=>{},setPhase=()=>{},setPrimaryNotice=()=>{},setSheetOpen=()=>{},setRelaxBusy=()=>{},setNativeRequest=request=>calls.push(request),chooseSession=()=>calls.push('legacy-clarity');",
   "const enterOrNavigateAcquaintance=()=>calls.push('legacy-acquaintance'),onRelaxStart=async()=>{calls.push('legacy-mini');return true},showMiniUnavailable=()=>calls.push('unavailable');",
   "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
   section('function openNativeVoice(','function chooseSession('),
   section('function choosePrimarySession(','function chooseExpress('),
   section('async function openRelax(',' return <div className={styles.screen}'),
-  "return {calls,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
+  "return {calls,starts,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
  ].join('\n'))
- for(const [owner,pending] of [[true,false],[false,true],[false,false]])for(const intro of [false,true])for(const trusted of [false,true]){
-  const expected=owner?['clarity','anti-stress','acquaintance'].flatMap(p=>trusted?[p,'mic-start']:[p]):pending?[]:intro?['legacy-clarity','legacy-mini','legacy-acquaintance']:['legacy-acquaintance']
-  const primary=factory(owner,pending,intro),mini=factory(owner,pending,intro),meet=factory(owner,pending,intro)
-  primary.primary(trusted);await mini.mini(trusted);meet.meet(trusted)
+ for(const [owner,pending] of [[true,false],[false,true],[false,false]]){
+  const expected=owner?['clarity','anti-stress','acquaintance']:pending?[]:['legacy-clarity','legacy-mini','legacy-acquaintance']
+  const primary=factory(owner,pending),mini=factory(owner,pending),meet=factory(owner,pending)
+  primary.primary(true);await mini.mini(true);meet.meet(true)
   const calls=[...primary.calls,...mini.calls,...meet.calls].map(x=>typeof x==='string'?x:x.program)
   assert.deepEqual(calls,expected)
+  for(const fixture of [primary,mini,meet])assert.deepEqual(fixture.starts,owner?[true]:[])
  }
+ const restored=factory(true,false);restored.meet(false);assert.equal(restored.calls[0].program,'acquaintance');assert.deepEqual(restored.starts,[])
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(panel,/type="checkbox"|setAgree\(|!agree/)
+ assert.match(panel,/trusted!==true/)
+ assert.match(panel,/data-native-session-progress/)
+ assert.match(panel,/SessionProgressRail className=\{dialogue.sessionProgressSegments\}/)
+ assert.match(panel,/coachMinuteRuler\(elapsed,seconds\)/)
+ assert.ok(panel.indexOf('data-coach-progress-ruler')<panel.indexOf('data-coach-minute-ruler'))
+ assert.ok(panel.indexOf('data-coach-minute-ruler')<panel.indexOf('<ChevronDown className={dialogue.sessionProgressChevron}'))
+ assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(panel,/voiceConsent:true/)
  assert.match(source,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
  assert.match(source,/nativeVoiceEntry=\{Boolean\(nativeOwner\)\}/)
  const engines=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')

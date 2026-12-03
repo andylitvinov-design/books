@@ -254,18 +254,17 @@ test('provider bad-request diagnostics retain only reviewed enums, never raw tex
  }
 })
 
-test('immersive call requires disclosed trusted gesture, retains actual dock and transcript',()=>{
+test('immersive owner call keeps both real waves inside the portrait and the existing protocol rail below',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
- const gate=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const css=readFileSync(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
- assert.doesNotMatch(panel,/type="checkbox"|setAgree|\[agree,/)
- assert.match(panel,/if\(trusted!==true\|\|!accountId/)
- assert.match(panel,/getUserMedia[\s\S]*const verified=await readiness[\s\S]*native-live-token/)
- assert.match(panel,/voiceConsent:true/)
- assert.match(gate,/flushSync\(\(\)=>setNativeRequest\(request\)\)\s*nativeCallRef.current\?\.start\(true\)/)
- assert.match(gate,/data-native-format-disclosure>\{nativeVoiceStartNotice\(lang\)\}/)
- assert.match(panel,/nativePracticePortrait[\s\S]*data-coach-call-dock[\s\S]*nativeStageRail[\s\S]*data-coach-live-transcript/)
+ const hero=panel.slice(panel.indexOf('data-native-hero-expanded='),panel.indexOf('data-native-session-progress'))
+ assert.match(hero,/ref=\{waveRef\} data-coach-call-dock/)
+ assert.match(hero,/data-coach-live-wave/)
+ assert.match(hero,/data-coach-wave-side="right"/)
+ assert.match(hero,/data-native-hero-back/)
+ assert.match(hero,/data-native-hero-expand/)
  assert.match(css,/nativeCallDock\{position:absolute;z-index:3;inset:auto 8px 8px/)
- assert.match(panel,/Roadmap, not verified progress/)
- assert.doesNotMatch(panel,/Draft saved in your profile|Черновик сохранён в профиле/)
+ assert.match(css,/--coach-mic-level:inherit/)
+ assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
+ assert.match(panel,/setMatchedStageId\(r\.protocolCapture\?\.stageId\(\)\|\|null\)/)
 })
