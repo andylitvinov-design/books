@@ -177,12 +177,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    prepareCoachIos27LiveDuplex(navigator)
    r.context=new Audio({latencyHint:'interactive'})
    const resumed=r.context.resume();void resumed.catch(()=>{})
+   // Unlock playback in the trusted click, but never request microphone
+   // permission before the actual owner capability has admitted this format.
+   const verified=await readiness;if(!current())return
+   if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
    step='mic'
    r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}
    step='audio';await resumed;if(!current())return
-   const verified=await readiness;if(!current())return
-   if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
    activateCoachIos27LiveDuplex(navigator)
    const resampler=new GeminiLivePcmResampler(r.context.sampleRate)
    r.player=new GeminiLivePcmPlayer(r.context,{

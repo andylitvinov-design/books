@@ -737,3 +737,11 @@ test('owner-native relay opens without Cloud OAuth and retains owner, consent/al
   }
  }
 })
+
+test('one trusted tap unlocks audio but denied native readiness never requests microphone',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const start=panel.slice(panel.indexOf('async function start(trusted'),panel.indexOf('activateCoachIos27LiveDuplex(navigator)',panel.indexOf('async function start(trusted')))
+ const unlock=start.indexOf('r.context.resume()'),admission=start.indexOf('const verified=await readiness'),denial=start.indexOf("if(verified?.available!==true"),mic=start.indexOf('await navigator.mediaDevices.getUserMedia')
+ assert.ok(unlock>=0&&admission>unlock&&denial>admission&&mic>denial)
+ assert.ok(start.includes('if(!current())return'))
+})
