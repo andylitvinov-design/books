@@ -11,7 +11,7 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
  const entry={type:'hh_anti_stress_native_enter',accountId:'owner',personaId:'merlin',locale:'en',courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true}
  const selection=readAntiStressNativeEntry(JSON.stringify(entry),'owner',program)
  const now=Date.now();let called=0
- const resumable=seconds>180
+ const resumable=true
  const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher:async(url,options)=>{
   called++
   assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/auth_tokens')
@@ -31,7 +31,7 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
   assert.ok(body.fieldMask.includes('tools'))
   assert.equal(Object.hasOwn(setup,'sessionResumption'),false)
   assert.ok(Object.keys(setup).every(field=>body.fieldMask.split(',').includes(field)), 'token setup must not contain fields outside its field mask')
-  assert.equal(Boolean(setup.contextWindowCompression),resumable)
+  assert.equal(Boolean(setup.contextWindowCompression),seconds>180)
   assert.equal(body.fieldMask.includes('sessionResumption'),!resumable)
   if(program==='anti-stress')assert.match(setup.systemInstruction.parts[0].text,/Authored public rehearsal roadmap/)
   return {ok:true,json:async()=>({name:credential})}
@@ -229,14 +229,14 @@ test('Google field-mask contract rejects unlocked token setup; every actual sess
    const uncovered=Object.keys(setup).filter(k=>!locked.has(k))
    if(uncovered.length)return {ok:false,status:400,json:async()=>({error:{message:'BidiGenerateContentSetup contains fields that are not specified in field_mask'}})}
    for(const field of ['model','generationConfig','systemInstruction','tools','inputAudioTranscription','outputAudioTranscription','realtimeInputConfig','contextWindowCompression','proactivity','historyConfig','labels'])assert.ok(locked.has(field),field)
-   assert.equal(locked.has('sessionResumption'),seconds===180)
+   assert.equal(locked.has('sessionResumption'),false)
    assert.ok(!Object.hasOwn(setup,'sessionResumption'))
    assert.deepEqual(setup.tools,[])
    return {ok:true,json:async()=>({name:credential})}
   }})
   assert.equal(calls,1)
   const socket=geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,courseSessionId)
-  assert.equal(Object.hasOwn(socket.setup,'sessionResumption'),seconds>180)
+  assert.equal(Object.hasOwn(socket.setup,'sessionResumption'),true)
   assert.equal(Boolean(socket.setup.contextWindowCompression),seconds>180)
   assert.equal(token.expiresAtMs,now+seconds*1000)
  }
@@ -286,4 +286,12 @@ test('native dialogue keeps the actual chat and reveals all protocol fields with
  assert.match(panel,/drafts\.user/)
  assert.match(panel,/drafts\.assistant/)
  assert.match(panel,/role="log"/)
+})
+
+test('occupied direct window is rejected before charging new attempts; pre-mint denial retires only the unused lease',()=>{
+ const source=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ const prepare=source.slice(source.indexOf('export async function prepareOwnerNativeDirectToken'))
+ assert.ok(prepare.indexOf('await reserve(')<prepare.indexOf('await consumeRate('))
+ assert.ok(prepare.indexOf('await consumeRateBatch(config,quota.attempts)')<prepare.indexOf('await issueOwnerNativeDirectToken('))
+ assert.match(prepare,/catch\(error\)\{\s*await retireRejected\(config,actor,grant\)\.catch\(\(\)=>\{\}\)\s*throw error/)
 })
