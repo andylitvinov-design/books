@@ -107,3 +107,29 @@ test('Daybook opens the existing authenticated protocol reader in finalized-only
  assert.match(branch,/<AntiStressProgress/)
  assert.doesNotMatch(branch,/PendingBatchReview|AntiStressLivePanel|onSaved|appFetch/)
 })
+
+test('Deep passport uses only exact-run finalized results and never invents ratings',async()=>{
+ const {deepPassportSession,deepAntiStressCopy,DEEP_ANTI_STRESS_SESSION_IDS}=await import('../lib/coaching/deep-anti-stress-product.mjs')
+ for(const locale of ['en','ru','es']){
+  const t=deepAntiStressCopy(locale)
+  assert.equal(t.sessions.length,3);assert.match(t.duration,/3.*15.*45/)
+  assert.ok(t.sessions.every(s=>s.question&&s.description&&s.result))
+ }
+ const run={id:'run-1',programType:'therapy'}
+ const day={sessionId:DEEP_ANTI_STRESS_SESSION_IDS[0],protocolId:'protocol-1',status:'time_limit'}
+ const data={run:{id:run.id},binding:{courseRunId:run.id,sessionId:day.sessionId,protocolId:day.protocolId,programType:'therapy',time:{status:'time_limit'}},reviewRevision:5,finalization:{revision:5},result:{sessionId:day.sessionId,programType:'therapy',stress:{before:0,after:6,selfReported:true},meditation:{status:'saved',courseRunId:run.id,protocolId:day.protocolId,body:'saved'}}}
+ assert.deepEqual(deepPassportSession(run,day,data).stress,{before:0,after:6,selfReported:true})
+ assert.equal(deepPassportSession(run,day,data).meditation.body,'saved')
+ for(const patch of [{finalization:null},{reviewRevision:4},{run:{id:'other'}},{binding:{...data.binding,protocolId:'other'}},{binding:{...data.binding,time:{status:'paused'}}},{result:{...data.result,sessionId:DEEP_ANTI_STRESS_SESSION_IDS[1]}}])assert.equal(deepPassportSession(run,day,{...data,...patch}),null)
+ assert.equal(deepPassportSession(run,{...day,status:'active'},data),null)
+ const unknown=deepPassportSession(run,day,{...data,result:{...data.result,stress:{before:11,after:'3',selfReported:true},meditation:{...data.result.meditation,status:'draft'}}})
+ assert.deepEqual(unknown.stress,{before:null,after:null,selfReported:true})
+ assert.equal(unknown.meditation,null)
+ assert.equal(deepPassportSession(run,day,{...data,result:{...data.result,meditation:{...data.result.meditation,protocolId:'other'}}}).meditation,null)
+ const ui=read('components/app/deep-anti-stress-passport.jsx'),archive=read('components/app/anti-stress-archive.jsx'),launch=read('components/my-coach-course-launch.jsx')
+ assert.match(ui,/appFetch\('anti-stress\/session\?'\+query,undefined,'GET',\{accountId,signal:c\.signal\}\)/)
+ assert.match(ui,/deepPassportSession\(run,day,data\)/)
+ assert.doesNotMatch(ui,/localStorage|sessionStorage|['"]POST['"]|['"]PATCH['"]/)
+ assert.match(archive,/<DeepAntiStressPassport/)
+ assert.match(launch,/data-deep-antistress-session-plan/)
+})
