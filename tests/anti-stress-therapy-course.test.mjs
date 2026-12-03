@@ -259,7 +259,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
   const capture=createNativeRehearsalCapture(id,spec)
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
-  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true}):spec)))
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin'}):spec)))
   assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
   assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
   assert.equal(capture.stageId(),field.stage)
