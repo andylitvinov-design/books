@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
+import {expressRelaxJournalProgress,expressRelaxJournalComparison} from '@/lib/coaching/express-relax.mjs'
 import {getCoachPersona,localCoachText,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import styles from '../express-relax.module.css'
 import {readRelaxTensionNote} from '@/lib/coaching/relax-tension-rating.mjs'
@@ -10,12 +10,36 @@ const copy={
  ru:{title:'Мой профиль релаксации',back:'Экспресс-релакс',count:'Практики с подтверждённым откликом',partial:'Не менее',more:'Загрузить ещё записи',note:'Ваши подтверждённые записи дневника, а не медицинская оценка или проверка завершения голосовой сессии. Повторные записи не увеличивают число практик.',open:'Открыть коуча',again:'Повторить',notes:'Сохранённые записи',empty:'Пока нет подтверждённого отклика',comfortable:'Комфортно',neutral:'Нейтрально',uncomfortable:'Некомфортно',error:'Не удалось загрузить записи. Повторите.'},
  es:{title:'Mi perfil de relajación',back:'Relajación exprés',count:'Prácticas con opinión revisada',partial:'Al menos',more:'Cargar más entradas',note:'Tus propias notas revisadas, no mediciones clínicas ni prueba de finalización de la sesión de voz. Repetir no aumenta el número de prácticas.',open:'Abrir coach',again:'Repetir',notes:'Notas guardadas',empty:'Sin opinión revisada',comfortable:'Cómodo',neutral:'Neutral',uncomfortable:'Incómodo',error:'No se pudieron cargar las notas. Inténtalo de nuevo.'}
 }
+const comparisonCopy={
+ en:{title:'My results · before and after',before:'Before',after:'After',change:'Change',missing:'Not recorded',pairs:'Methods with both ratings',note:'Latest saved note for each coach. Scores are subjective and may concern different situations. A missing score is not zero; results are not combined across attempts.'},
+ ru:{title:'Мои результаты · было и стало',before:'Было',after:'Стало',change:'Изменение',missing:'Не записано',pairs:'Методик с двумя оценками',note:'Последняя сохранённая запись каждого коуча. Оценки субъективны и могут относиться к разным ситуациям. Пропуск не равен нулю; разные попытки не объединяются.'},
+ es:{title:'Mis resultados · antes y después',before:'Antes',after:'Después',change:'Cambio',missing:'Sin registrar',pairs:'Métodos con ambas valoraciones',note:'Última nota guardada de cada coach. Las valoraciones son subjetivas y pueden corresponder a distintas situaciones. Un dato ausente no es cero; no se mezclan intentos.'}
+}
+function ComparisonRating({value,label,missing}){
+ return <div className={styles.comparisonRating}><span>{label}</span><strong>{value===null?'—':value+'/10'}</strong>{value!==null?<meter min={0} max={10} value={value} aria-label={label}/>:<small>{missing}</small>}</div>
+}
+function RelaxationComparison({comparison,lang,partial}){
+ const t=comparisonCopy[lang]
+ return <section className={styles.comparison} data-express-relax-comparison aria-label={t.title}>
+  <h2>{t.title}</h2><p>{t.pairs}: <strong>{!comparison.complete&&partial+' '}{comparison.paired}/7</strong></p>
+  <p className={styles.comparisonNote}>{t.note}</p>
+  <ol className={styles.comparisonRows}>{comparison.rows.map(row=><li key={row.lesson.id} data-express-relax-summary-coach={row.lesson.coachId}>
+   <div className={styles.comparisonHeading}><strong>{localCoachText(getCoachPersona(row.lesson.coachId).shortName,lang)} · {row.lesson.title[lang]}</strong>{row.localDay&&<time dateTime={row.localDay}>{row.localDay}</time>}</div>
+   <div className={styles.comparisonGrid}>
+    <ComparisonRating label={t.before} value={row.before} missing={t.missing}/>
+    <ComparisonRating label={t.after} value={row.after} missing={t.missing}/>
+    <div className={styles.comparisonRating}><span>{t.change}</span><strong>{row.delta===null?'—':(row.delta>0?'+':'')+row.delta}</strong></div>
+   </div>
+  </li>)}</ol>
+ </section>
+}
 export default function ExpressRelaxDaybook({locale='en',entries,hasMore,busy,onMore,error}){
- const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],progress=expressRelaxJournalProgress(entries,{complete:!hasMore&&!error})
+ const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],progress=expressRelaxJournalProgress(entries,{complete:!hasMore&&!error}),comparison=expressRelaxJournalComparison(entries,{complete:!hasMore&&!error})
  return <section className={styles.root} data-express-relax-daybook>
  <Link className={styles.back} href={'/'+lang+'/my-coach/programs/express-relax'} prefetch={false}>← {t.back}</Link>
  <header className={styles.hero}><h1>{t.title}</h1><p>{t.count}</p><strong aria-live="polite">{!progress.complete&&t.partial+' '}{progress.count} / 7</strong><progress value={progress.count} max={7} aria-label={t.count} className={styles.progress}/></header>
  <p className={styles.note}>{t.note}</p>
+ <RelaxationComparison comparison={comparison} lang={lang} partial={t.partial}/>
  <ol className={styles.lessons}>{progress.lessons.map(({lesson,notes,feedback})=><li key={lesson.id} className={styles.diaryRow} data-express-relax-reviewed={feedback?'true':'false'}>
  <small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h2>{lesson.title[lang]}</h2><p>{feedback?t[feedback]:t.empty}</p>
  <Link href={coachSessionHref(lang,lesson.coachId)} prefetch={false} className={styles.action}>{feedback?t.again:t.open} →</Link>
