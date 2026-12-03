@@ -283,7 +283,7 @@ test('a bound but unstarted course cannot inherit the legacy clock',()=>{
 })
 
 
-import {deriveCoachDraftReview,carryAcknowledgedCoachReview} from '../lib/personal-coaching/protocol-draft.mjs'
+import {deriveCoachDraftReview,carryAcknowledgedCoachReview,coachDraftReviewExtends} from '../lib/personal-coaching/protocol-draft.mjs'
 import {coachCourseProtocolSchema} from '../lib/coaching/coach-course-protocol-schema.mjs'
 import {checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
 test('unfinished thematic draft recovers verified answers without erasing them on a later interrupted question',()=>{
@@ -531,4 +531,13 @@ test('omitted final course review preserves acknowledged answers and exact archi
  assert.throws(()=>carryAcknowledgedCoachReview(p,{draft:{...draft,draftCourseReview:{...review,events:[{...review.events[0],quote:'not acknowledged'}]}}}),/MY_COACH_DRAFT_CONFLICT/)
  const writer=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
  assert.ok(writer.indexOf('carryAcknowledgedCoachReview(protocol,{draft:old,existing,template})')<writer.indexOf('const draft=await assertCoachDraftReview(db,actor,config,protocol,input.draftRevision,template,row,readBindings)'))
+})
+
+test('ordinary checkpoints cannot drop or rewrite acknowledged protocol evidence',()=>{
+ const prior={version:'review-v1',courseSessionId:'life_direction',events:[{fieldId:'situation',quote:'Literal answer',revision:1}]}
+ assert.equal(coachDraftReviewExtends(null,null),true)
+ assert.equal(coachDraftReviewExtends(prior,prior),true)
+ assert.equal(coachDraftReviewExtends(prior,{...prior,events:[...prior.events,{fieldId:'wishes',quote:'New answer',revision:2}]}),true)
+ for(const changed of [null,{...prior,events:[]},{...prior,version:'other'},{...prior,courseSessionId:'other'},
+  {...prior,events:[{...prior.events[0],quote:'Changed'}]}])assert.equal(coachDraftReviewExtends(prior,changed),false)
 })
