@@ -1,11 +1,12 @@
 'use client'
 import {useEffect,useMemo,useState} from 'react'
 import Link from 'next/link'
-import {ArrowRight,BarChart3,LockKeyhole,Pencil,Play,Target,UserRound,Video,BookOpen,Heart,CalendarDays,MessageCircle,NotebookPen,Fingerprint,Settings,Bell,Globe,ShieldCheck,Download,CheckCircle2,Circle,ChevronRight} from 'lucide-react'
+import {ArrowRight,BarChart3,LockKeyhole,Pencil,Play,Target,UserRound,Video,BookOpen,Heart,CalendarDays,MessageCircle,Fingerprint,Settings,Bell,Globe,ShieldCheck,Download,ChevronRight} from 'lucide-react'
 import {appFetch,getCabinetBootstrap} from '@/lib/app/client-fetch'
 import {buildProfileAssessmentView} from '@/lib/profile/profile-assessment-view'
 import styles from './profile-personal-summary.module.css'
 import MyPageCourses from './my-page-courses'
+import MyPageDaybook from './my-page-daybook'
 import MyPageClientProfile from './my-page-client-profile'
 import MyPageAcquaintanceProfile from './my-page-acquaintance-profile'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -19,7 +20,7 @@ const COPY={
 }
 const images=['imageSea','imageForest','imageLotus']
 const formatNumber=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2})
-export default function ProfilePersonalSummary({locale='en',profile={},data={},onEdit,onAddVideo,busy=false,section=''}){
+export default function ProfilePersonalSummary({locale='en',profile={},data={},onEdit,onAddVideo,busy=false,section='',daybookMode=false}){
  const language=Object.hasOwn(COPY,locale)?locale:'en'
  const t=COPY[language]
  const dashboard=({
@@ -96,7 +97,8 @@ export default function ProfilePersonalSummary({locale='en',profile={},data={},o
   finally{setLoadingVideo('')}
  }
  return <div className={styles.root} data-profile-personal-social data-private-profile-only>
-   <section className={styles.hero} aria-label={t.about}>
+   <div hidden={!daybookMode}><MyPageDaybook locale={language} summary={summary} actions={todayActions} loading={!currentDaily||!summary?.ready} unavailable={Boolean(currentDaily?.failed||summary?.planFailed||summary?.partial)}/></div>
+   <section hidden={daybookMode} className={styles.hero} aria-label={t.about}>
     <div className={styles.intro}>
      <div className={styles.cover} aria-hidden="true"/>
      <span className={styles.avatar} aria-hidden="true">{name?Array.from(name)[0].toUpperCase():<UserRound size={30}/>}</span>
@@ -111,22 +113,27 @@ export default function ProfilePersonalSummary({locale='en',profile={},data={},o
      </div>
     </div>
     <nav className={styles.shortcuts} aria-label={t.personal} data-my-page-dashboard-shortcuts>
-     {[[Target,dashboard.goals,'/'+appLocale+'/app/my-coaching-plan'],[Heart,dashboard.well,'#my-wellbeing'],[BarChart3,dashboard.progress,'#my-progress'],[NotebookPen,dashboard.journal,'#my-journal'],[BookOpen,dashboard.resources,'#my-resources']].map(([Icon,label,href])=>href.startsWith('#')?<a key={href} href={href}><Icon size={22} aria-hidden="true"/><span>{label}</span></a>:<Link key={href} href={href} prefetch={false}><Icon size={22} aria-hidden="true"/><span>{label}</span></Link>)}
+     {[[Fingerprint,dashboard.profile,'#my-profile'],[Target,dashboard.goals,'/'+appLocale+'/app/my-coaching-plan'],[Heart,dashboard.well,'#my-wellbeing'],[BarChart3,dashboard.progress,'#my-progress']].map(([Icon,label,href])=>href.startsWith('#')?<a key={href} href={href}><Icon size={22} aria-hidden="true"/><span>{label}</span></a>:<Link key={href} href={href} prefetch={false}><Icon size={22} aria-hidden="true"/><span>{label}</span></Link>)}
     </nav>
    </section>
-   <section className={styles.todayBanner} data-my-page-today data-my-page-personal-guidance>
-    <h2>{dashboard.today}</h2>
-    <p>{dashboard.todayText}</p>
-    <Link className={styles.coachLink} href={'/'+language+'/my-coach'} prefetch={false}><MessageCircle size={18} aria-hidden="true"/>{dashboard.guideAction}<ArrowRight size={16} aria-hidden="true"/></Link>
-   </section>
-   <MyPageCourses locale={language} accountId={accountId} onSummary={setCourseSummary}/>
-   <nav className={styles.dashboardGrid} aria-label={t.personal} data-my-page-dashboard-grid>
-    {[[Fingerprint,dashboard.profile,dashboard.profileText,'my-profile'],[MessageCircle,dashboard.sessions,dashboard.sessionsText,'my-sessions'],[BarChart3,dashboard.reports,dashboard.reportsText,'my-reports'],[Settings,dashboard.settings,dashboard.settingsText,'my-settings']].map(([Icon,title,subtitle,id])=>(
-     <a key={id} href={'#'+id} className={styles.dashboardTile} aria-current={section===id?'location':undefined}>
-      <Icon size={25} aria-hidden="true"/><span><strong>{title}</strong><small>{subtitle}</small></span><ChevronRight size={16} aria-hidden="true"/>
-     </a>
+   <nav hidden={daybookMode} className={styles.profileCards} aria-label={t.personal} data-my-page-dashboard-grid>
+    {[
+      [BookOpen,({en:'My Courses',ru:'Мои курсы',es:'Mis cursos'})[language],summary?.active==null?'':({en:summary.active+' active',ru:'Активных: '+summary.active,es:summary.active+' activos'})[language],'my-courses','courses'],
+      [Target,({en:'My Goals',ru:'Мои цели',es:'Mis metas'})[language],focus||extras.choose,'my-wellbeing','goals'],
+      [BarChart3,({en:'Test Results and Reports',ru:'Тесты и отчёты',es:'Resultados e informes'})[language],dashboard.reportsText,'my-reports','reports'],
+      [CalendarDays,({en:'Session History',ru:'История сессий',es:'Historial de sesiones'})[language],dashboard.sessionsText,'my-sessions','sessions'],
+      [BookOpen,({en:'Personal Resources',ru:'Личные ресурсы',es:'Recursos personales'})[language],dashboard.resources,'my-resources','resources'],
+      [Settings,dashboard.settings,dashboard.settingsText,'my-settings','settings']
+    ].map(([Icon,title,subtitle,id,art])=>(
+      <a key={id} data-profile-card={art} href={art==='goals'?'/'+appLocale+'/app/my-coaching-plan':'#'+id} className={styles.profileCard} aria-current={section===id?'location':undefined}>
+       <span className={styles.profileArt} data-art={art}><Icon size={24} aria-hidden="true"/></span>
+       <span><strong>{title}</strong>{subtitle&&<small>{subtitle}</small>}
+        {art==='courses'&&summary?.percent!=null&&<span className={styles.track} aria-label={summary.done+' / '+summary.total+' '+extras.done}><span style={{width:summary.percent+'%'}}/></span>}
+       </span><ChevronRight size={18} aria-hidden="true"/>
+      </a>
     ))}
    </nav>
+   <div hidden={daybookMode||section!=='my-courses'}><MyPageCourses locale={language} accountId={accountId} onSummary={setCourseSummary}/></div>
    <div id="my-profile" tabIndex={-1} hidden={section!=='my-profile'} className={styles.panel}>
     <section className={styles.card}><header className={styles.heading}><UserRound size={22} aria-hidden="true"/><h2>{t.about}</h2></header>
      <p className={styles.biography}>{bio||t.emptyBio}</p>
@@ -135,11 +142,6 @@ export default function ProfilePersonalSummary({locale='en',profile={},data={},o
     <MyPageClientProfile key={'client-profile:'+(accountId||'guest')} locale={language} accountId={accountId}/>
     {accountId && <MyPageAcquaintanceProfile key={'acquaintance-profile:'+accountId} locale={language} accountId={accountId}/>}
    </div>
-   <section id="my-journal" tabIndex={-1} hidden={section!=='my-journal'&&section!=='my-page-entry'} className={styles.card}>
-    <header className={styles.heading}><CalendarDays size={20} aria-hidden="true"/><h2>{dashboard.todayPlan}</h2></header>
-    {todayActions.length?<div className={styles.todayList}>{todayActions.map(a=><Link key={a.id} href={'/'+appLocale+'/app/my-coaching-plan'} prefetch={false}>{['completed','done'].includes(a.status)?<CheckCircle2 size={17} aria-hidden="true"/>:<Circle size={17} aria-hidden="true"/>}<span>{a.description}</span></Link>)}</div>:<p>{!currentDaily||!summary?extras.loading:currentDaily.failed||summary.planFailed||currentDaily.intention?.actionIds?.length?extras.unavailable:extras.noTasks}</p>}
-    <Link className={styles.tileLink} href={'/'+appLocale+'/app/daybook?tab=today'} prefetch={false}>{extras.plan}<ArrowRight size={16}/></Link>
-   </section>
    <div id="my-reports" tabIndex={-1} hidden={section!=='my-reports'} className={styles.card}>
     <header className={styles.heading}><BarChart3 size={22} aria-hidden="true"/><h2>{dashboard.reports}</h2></header>
     <Link className={styles.more} href={'/'+appLocale+'/app/portrait?space=reports'} prefetch={false}>{dashboard.reportsText}<ArrowRight size={16} aria-hidden="true"/></Link>

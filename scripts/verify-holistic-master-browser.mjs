@@ -70,11 +70,11 @@ async function verify(engine, locale, width) {
     await dock.waitFor({state:"visible",timeout:30000});
     const dockIds=await dock.locator('[data-unified-dock-item]').evaluateAll(nodes=>
       nodes.map(node=>node.getAttribute('data-unified-dock-item')));
-    assert.deepEqual(dockIds,["mytube","business","services","ai","coach","practice","profile"],
+    assert.deepEqual(dockIds,["mytube","coach","practice","ai","business","services","profile"],
       label+": one original seven-destination navigation");
     assert.equal(await page.locator('.mobile-bottom-navigation:visible').count(),0,
       label+": no duplicate legacy mobile navigation");
-    // Production's approved sixth dock item is Shamanica, not retired Study.
+    // The approved third dock item is Academy (existing Shamanica route), not retired Study.
     // Check its real localized label, accessible name and public destination.
     const shamanica=dock.locator('[data-unified-dock-item="practice"]');
     await shamanica.waitFor({state:"visible",timeout:15000});

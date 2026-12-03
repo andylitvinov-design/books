@@ -518,6 +518,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  }
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
    data-greeting-phase={phase}>
+   {selectedNative&&<div ref={nativePanel} data-coach-native-entry-panel><button type="button" className={styles.nativeCallBack} onClick={()=>setNativeRequest(null)}><ArrowLeft size={18} aria-hidden="true"/>{({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a elegir sesión'})[lang]}</button><AntiStressNativeRehearsal key={accountId+':'+personaId+':'+lang+':'+selectedNative.program+':'+(selectedNative.topic||'')} accountId={accountId} personaId={personaId} locale={lang} program={selectedNative.program} initialTopic={selectedNative.topic}/></div>}
+   {!selectedNative&&<>
    <div className={styles.firstView}>
      <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}>
        <div className={styles.cinemaMedia} aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
@@ -594,9 +596,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {nativeOwnerPending&&<p role="status">{({ru:'Проверяем доступ к голосу.',en:'Checking live voice access.',es:'Comprobando el acceso a la voz.'})[lang]} <button type="button" onClick={()=>onRetryGreetingIdentity?.()}>{({ru:'Проверить снова',en:'Check again',es:'Comprobar de nuevo'})[lang]}</button></p>}
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
      <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving&&!selectedNative?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
-     {selectedNative&&<div ref={nativePanel} data-coach-native-entry-panel><button type="button" onClick={()=>setNativeRequest(null)}>{({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a elegir sesión'})[lang]}</button><AntiStressNativeRehearsal key={accountId+':'+personaId+':'+lang+':'+selectedNative.program+':'+(selectedNative.topic||'')} accountId={accountId} personaId={personaId} locale={lang} program={selectedNative.program} initialTopic={selectedNative.topic}/></div>}
      <AntiStressMiniPreview locale={lang} previewRef={miniPreview} nativeVoiceEntry={Boolean(nativeOwner)}/>
-     {!selectedNative&&accountSaving&&accountId&&['clarity','anti-stress'].includes(program)&&<AntiStressNativeRehearsal key={accountId+':'+personaId+':'+lang+':'+program+':'+(selectedTopic||'')} accountId={accountId} personaId={personaId} locale={lang} program={program} initialTopic={selectedTopic}/>}
+     {nativeOwner&&program==='anti-stress'&&<button type="button" className={styles.nativeCallEntry} onClick={()=>openNativeVoice('anti-stress',null)}>{({ru:'Inner Balance · голосовая практика 3 × 15 мин',en:'Inner Balance · live voice practice 3 × 15 min',es:'Inner Balance · práctica de voz 3 × 15 min'})[lang]}</button>}
      {resumeControl&&<div ref={resumePanel} className={styles.resumeBelow}>{resumeControl}</div>}
    </div>
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null} allowance={allowance}
@@ -654,5 +655,6 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      <Link className={styles.back} href={goalCoachHref('/'+lang+'/my-coach',goalTopic?.id)}>
        <ArrowLeft size={17} aria-hidden="true"/>{t.back}</Link>
    </div>
+   </>}
  </div>
 }
