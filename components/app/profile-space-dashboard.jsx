@@ -358,21 +358,23 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         <h1>{formatTitle || (businessStandalone ? {en:'Business Consulting',ru:'Бизнес-консалтинг',es:'Consultoría empresarial'}[selected] : b.title)}</h1>
         <p className={styles.businessIntro}>{formatIntro || b.intro}</p>
         <div className={styles.businessActions} data-business-hero-actions>
-          {businessStandalone && <Link href={'/'+selected+'/services/business-consulting#business-offers'} prefetch={false} data-business-book-consultation aria-label={formatRequest || {en:'Book a Consultation',ru:'Записаться на консультацию',es:'Reservar una consulta'}[selected]}>{formatRequest || {en:'Book a Consultation',ru:'Записаться',es:'Reservar consulta'}[selected]}<ArrowRight size={18} aria-hidden="true"/></Link>}
+          {businessStandalone && businessFormat==='basic' && <button type="button" onClick={requestBusinessSession} aria-expanded={businessContactOpen} aria-controls={businessContactOpen?'business-contact-options':undefined} data-business-book-consultation>{formatRequest}<ArrowRight size={18} aria-hidden="true"/></button>}
+          {businessStandalone && businessFormat!=='basic' && <Link href={'/'+selected+'/services/business-consulting#business-offers'} prefetch={false} data-business-book-consultation aria-label={formatRequest || {en:'Book a Consultation',ru:'Записаться на консультацию',es:'Reservar una consulta'}[selected]}>{formatRequest || {en:'Book a Consultation',ru:'Записаться',es:'Reservar consulta'}[selected]}<ArrowRight size={18} aria-hidden="true"/></Link>}
+          {businessStandalone && businessFormat==='basic' && <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} download data-business-details data-business-report-pdf>{{en:'Download PDF',ru:'Скачать PDF',es:'Descargar PDF (EN)'}[selected]}</a>}
           {!businessFormat && <a href={businessReportPdf(selected)} hrefLang={selected==='ru'?'ru':'en'} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" data-business-details data-business-report-pdf aria-label={b.details}>{businessStandalone && selected==='es'?'PDF (EN)':b.details}</a>}
         </div>
       </header>
       {businessOverview}
       {businessSupplement}
       {(!businessFormat || businessFormat==='basic') && <>
-      <h2 className={styles.businessHeading}>{b.question}</h2>
+      {!businessFormat && <><h2 className={styles.businessHeading}>{b.question}</h2>
       <div className={styles.businessTopics}>{b.topics.map(([title,detail],index)=>
         <button key={index} type="button" className={styles.businessTopic} data-business-topic={index} aria-pressed={businessStage===businessTopicSessions[index]} onClick={()=>openBusinessStage(businessTopicSessions[index])}>
           <span className={styles.businessPhoto} data-business-photo={index} aria-hidden="true"/>
           <span className={styles.businessTopicCopy}><strong>{title}</strong><small>{detail}</small></span>
           <ArrowRight size={16} aria-hidden="true"/>
         </button>
-      )}</div>
+      )}</div></>}
       <h2 className={styles.businessHeading} id={businessStandalone?"business-session-list":undefined}>{b.program}</h2>
       <p className={styles.businessHint}>{b.hint}</p>
       <div className={styles.businessSessions}>{b.sessions.map(([title,detail,practices],index)=>{
@@ -444,7 +446,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         })}
         <p className={styles.businessDetailNote}>{consultingLabels.note}</p>
       </section>}
-      <ProfileProgramRequest locale={selected} program="business" open={businessContactOpen} onOpenChange={setBusinessContactOpen} request={bp.request} option={businessFormat?b.program+' · '+businessFormat:b.program} showTrigger={false}/>
+      <ProfileProgramRequest locale={selected} program="business" open={businessContactOpen} onOpenChange={setBusinessContactOpen} request={bp.request} option={businessFormat?b.program+' · '+businessFormat:b.program} showTrigger={false} detailsOnly={businessFormat==='basic'}/>
       </>}
       {(!businessFormat || businessFormat==='basic') && <Link href={'/' + selected + (businessStandalone ? '/business?tab=extra-support' : '/shamanica/business')} className={styles.profileInsight} prefetch={false}>
         <Compass size={23} aria-hidden="true"/>{b.tools}<ArrowRight size={19} aria-hidden="true"/>
