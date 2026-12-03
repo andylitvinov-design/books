@@ -213,3 +213,35 @@ test('a published Therapy template controls the question shown, spoken and match
  assert.equal(antiStressExactObservedReview({sessionId:id,locale,scenarioVersion:version,template,turns}).fieldId,'name')
  assert.equal(antiStressExactObservedReview({sessionId:id,locale,scenarioVersion:version,turns}),null)
 })
+
+test('public native voice uses the selected course protocol roadmap without private data or persistence claims',async()=>{
+ const {antiStressNativeSetup,nativeRehearsalProtocolRoadmap}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const {resolveClarityDialogueRelease}=await import('../lib/coaching/clarity-scenario-releases.mjs')
+ const {clarityReleaseScenario}=await import('../lib/coaching/clarity-scenario-releases-content.mjs')
+ const {antiStressMiniScenario,MY_GROUND_TEMPLATE_VERSION}=await import('../lib/coaching/anti-stress-course.mjs')
+ for(const locale of ['en','ru']){
+  for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']){
+   const release=resolveClarityDialogueRelease(courseSessionId)
+   const scenario=clarityReleaseScenario(courseSessionId,release.id,locale)
+   const instruction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},'clarity').systemInstruction.parts[0].text
+   assert.ok(instruction.includes(release.id))
+   assert.ok(instruction.includes(scenario.version))
+   assert.ok(instruction.includes(nativeRehearsalProtocolRoadmap(scenario)))
+   assert.match(instruction,/fictional examples only/)
+   assert.match(instruction,/Never.*personal/)
+   assert.match(instruction,/claim a protocol has been saved/)
+  }
+  for(const courseSessionId of ['anti_stress_mini',...ANTI_STRESS_SESSION_IDS]){
+   const scenario=courseSessionId==='anti_stress_mini'?antiStressMiniScenario(locale):antiStressScenario(courseSessionId,locale,{version:courseSessionId===ANTI_STRESS_SESSION_IDS[0]?MY_GROUND_TEMPLATE_VERSION:undefined})
+   const instruction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},'anti-stress').systemInstruction.parts[0].text
+   assert.ok(instruction.includes(nativeRehearsalProtocolRoadmap(scenario)))
+   assert.match(instruction,/fictional examples only/)
+  }
+  const introduction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:'acquaintance_public'},'acquaintance').systemInstruction.parts[0].text
+  assert.match(introduction,/No personal profile questions or saved result/)
+ }
+ const dayOne=clarityReleaseScenario('clarity_day_1',resolveClarityDialogueRelease('clarity_day_1').id,'ru')
+ assert.match(nativeRehearsalProtocolRoadmap(dayOne),/balance: [^|]*balance_review/)
+ assert.throws(()=>nativeRehearsalProtocolRoadmap({stages:[{id:'one'}],fields:[{id:'x',stage:'missing'}]}))
+ assert.throws(()=>nativeRehearsalProtocolRoadmap({stages:[{id:'one'}],fields:[{id:'x',stage:'one'},{id:'x',stage:'one'}]}))
+})
