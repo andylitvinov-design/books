@@ -123,7 +123,7 @@ test('portrait exposes separate acquaintance and course actions after Play and p
  assert.equal(acquaintance.length,1)
  assert.match(acquaintance[0],/\bonClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)
  assert.doesNotMatch(slot,/ACQUAINTANCE_LIVE_NOTICE|hh-greeting-acquaintance-consent/)
- assert.match(source,/onMeet=\{\(\)=>\{setSheetOpen\(false\);openAcquaintance\(\)\}\}/)
+ assert.match(source,/onMeet=\{event=>\{setSheetOpen\(false\);openAcquaintance\(Boolean\(nativeOwner&&event\?\.nativeEvent\?\.isTrusted\)\)\}\}/)
  assert.match(source,/if\(!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId\)\{launchAcquaintance\(startVoice\)/)
  assert.match(source,/const sessionProgram=program==='acquaintance'\?'clarity':program/)
  assert.match(source,/coachGreetingIntent\(\{program:sessionProgram,/)

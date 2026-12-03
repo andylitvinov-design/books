@@ -16,9 +16,9 @@ import {claritySessionTemplate} from '../lib/coaching/clarity-protocol-template.
 const account = '12345678-1234-4234-8234-123456789012'
 const runId = '12345678-1234-4234-8234-123456789010'
 const protocolIds = [1,2,3].map(day=>'12345678-1234-4234-8234-12345678900'+day)
-const sessionLabel = {en:/^Start coaching session/i, ru:/^Начать коучинг-сессию/i, es:/^Iniciar sesión de coaching/i}
-const acquaintanceLabel = {en:'Let’s chat', ru:'Поболтать', es:'Charlar'}
-const relaxLabel = {en:'Relax', ru:'Релакс', es:'Relajarse'}
+const sessionLabel = {en:/^Coaching session/i, ru:/^Коучинг сессия/i, es:/^Sesión de coaching/i}
+const acquaintanceLabel = {en:'Meet me', ru:'Знакомство', es:'Conóceme'}
+const relaxLabel = {en:'Relax chat', ru:'Релакс-чат', es:'Chat de relajación'}
 const clarityRelease=resolveClarityDialogueRelease('clarity_day_1')
 const clarityTemplate=authoredProtocolTemplates().find(({current,template})=>current&&template.sessionId==='clarity_day_1'&&template.releaseId===clarityRelease.id)?.template
 assert.ok(claritySessionTemplate('clarity_day_1',clarityTemplate,clarityRelease.id),'Browser fixture uses the exact authored Clarity template')
@@ -178,11 +178,11 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     if (routeLocale!==locale) await language.selectOption(locale)
     const slot = gate.locator('[data-coach-greeting-cta-slot]')
     const primary = slot.getByRole('button',{name:sessionLabel[locale]})
-    const meet = slot.locator('[data-coach-greeting-acquaintance]')
+    const meet = slot.locator('[data-coach-greeting-quick-stack] [data-coach-greeting-acquaintance]')
     const relax = slot.locator('[data-coach-greeting-relax]')
     assert.equal(await meet.count(),0)
     assert.equal(await relax.count(),0)
-    assert.equal(await slot.locator('[data-coach-greeting-live-start]').count(),0,'All three actions must wait for portrait Play')
+    assert.equal(await slot.locator('[data-coach-greeting-live-start]').count(),0,'Both portrait actions must wait for Play')
     assert.equal(await primary.count(),0,'The visible Clarity greeting must wait for Play')
     assert.equal(await slot.locator('#hh-greeting-acquaintance-consent').count(),0)
     const recording = page.waitForRequest(request=>new URL(request.url()).pathname.startsWith('/api/coaching/intro/'))
@@ -207,17 +207,20 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     if(!explicit&&routeLocale===locale){
       for(const width of [320,390,430]){
         await page.setViewportSize({width,height:844})
-        const [chatBox,relaxBox,mainBox]=await Promise.all([meet.boundingBox(),relax.boundingBox(),primary.boundingBox()])
-        assert.ok(chatBox&&relaxBox&&mainBox)
-        assert.ok(Math.abs(chatBox.width-relaxBox.width)<=1,'Compact controls must be equal width')
-        assert.ok(Math.abs(chatBox.y-relaxBox.y)<=1,'Compact controls must share the top row')
-        for(const box of [chatBox,relaxBox])assert.ok(box.height>=50&&box.height<=56,'Compact controls retain approved height')
-        const gap=relaxBox.x-chatBox.x-chatBox.width
-        assert.ok(gap>=7.5&&gap<=12.5,'Compact controls retain the approved gap')
-        assert.ok(Math.abs(mainBox.x-chatBox.x)<=1)
-        assert.ok(Math.abs(mainBox.x+mainBox.width-relaxBox.x-relaxBox.width)<=1,'Main action spans both controls')
-        assert.ok(mainBox.y>=Math.max(chatBox.y+chatBox.height,relaxBox.y+relaxBox.height)+7.5)
-        assert.ok(mainBox.x>=0&&mainBox.x+mainBox.width<=width+1,'Actions remain within the mobile viewport')
+        const [meetBox,chatBox,mainBox]=await Promise.all([meet.boundingBox(),relax.boundingBox(),primary.boundingBox()])
+        assert.ok(meetBox&&chatBox&&mainBox)
+        assert.equal(await slot.locator('[data-coach-greeting-quick-stack] > button').count(),2)
+        assert.equal(await slot.locator('[data-coach-greeting-main-actions] > :is(button,a)').count(),1)
+        assert.match(await primary.locator('small').innerText(),/20\s*(min|мин)/i)
+        assert.ok(Math.abs(meetBox.y-mainBox.y)<=1,'Acquaintance aligns with the top of coaching')
+        assert.ok(Math.abs(chatBox.y+chatBox.height-mainBox.y-mainBox.height)<=1,'Relax aligns with the bottom of coaching')
+        assert.ok(Math.abs(meetBox.x-chatBox.x)<=1&&Math.abs(meetBox.width-chatBox.width)<=1)
+        assert.ok(meetBox.height>=44&&chatBox.height>=44,'Both compact actions remain usable')
+        assert.ok(chatBox.y-meetBox.y-meetBox.height>=5)
+        assert.ok(mainBox.width>chatBox.width)
+        const gap=mainBox.x-chatBox.x-chatBox.width
+        assert.ok(gap>=7.5&&gap<=12.5,'Controls retain the approved gap')
+        assert.ok(chatBox.x>=0&&mainBox.x+mainBox.width<=width+1,'Actions remain within the mobile viewport')
       }
       await page.setViewportSize({width:390,height:844})
     }

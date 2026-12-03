@@ -24,7 +24,7 @@ async function handle(request) {
       await db.query("select set_config('hh.protocol_editor','1',true)")
       if(write)return writeProtocolStudio(db,actor.id,input)
       if(params.has('version'))return {template:await resolveProtocolTemplate(db,{sessionId:params.get('sessionId'),
-        releaseId:params.get('releaseId')||'',templateVersion:params.get('version')})}
+        releaseId:params.get('releaseId')||'',templateVersion:params.get('version'),allowIntelligence:true})}
       if(params.has('sessionId'))return readProtocolStudio(db,{
         sessionId:params.get('sessionId'),releaseId:params.get('releaseId')||'',
       })

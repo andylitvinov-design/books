@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { applyPrBrowserBudget, decideHeavyImpact, readTestedCandidateChanges } from '../scripts/ci-heavy-impact.mjs';
 import { parsePrTrigger, matchesTrigger } from '../lib/ci/specialist-aggregate.mjs';
 
@@ -217,7 +218,12 @@ test('App R1 workflow: sensitive changes retain unit + DB + browser, scope is fa
   assert.match(yaml, /if: needs\.impact\.outputs\.full_app == 'true'/);
   assert.match(yaml, /Independent native\/PWA contracts/);
   assert.match(yaml, /run: npm run test:app:db/);
-  assert.ok(yaml.includes("browser: ${{ fromJSON(needs.impact.outputs.banner == 'true' && '[\"chromium\",\"webkit\"]' || '[\"none\"]') }}"), 'Both browser engines remain when applicable');
+  const banner= yaml.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+  for (const engine of ['chromium','webkit']) {
+    assert.ok(banner.includes('run_engine '+engine+' & '+engine+'_pid=$!'), engine+' must execute when applicable');
+    assert.ok(banner.includes('wait "$'+engine+'_pid" ||'),engine+' failure must block');
+  }
+  assert.ok(banner.includes('exit "$status"'),'both actual browser exits determine the result');
 });
 
 test('Mandala PR retains units and runs full media browser only manually or for dedicated voice release branches', () => {
@@ -386,7 +392,11 @@ test('App R1 impact uses sparse checkout and one strictly routed no-op browser',
   assert.ok(yaml.includes('sparse-checkout: |\n            scripts'),
     'The exact synthetic-merge diff must avoid pulling full media blobs');
   assert.ok(yaml.includes('fetch-depth: 2'), 'Verified diff requires both merge parents');
-  assert.ok(yaml.includes("browser: ${{ fromJSON(needs.impact.outputs.banner == 'true' && '[\"chromium\",\"webkit\"]' || '[\"none\"]') }}"),
+  const banner=yaml.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+  assert.doesNotMatch(banner,/^    strategy:|matrix\.browser/m,'no duplicate matrix runner');
+  assert.ok(banner.includes("if: needs.impact.outputs.banner == 'true'"));
+  assert.ok(banner.includes("if: needs.impact.outputs.banner != 'true'"));
+  assert.ok(banner.includes('run_engine chromium &') && banner.includes('run_engine webkit &'),
     'Both browser engines run on actual scope; one no-op job otherwise');
   assert.ok(yaml.includes('run: test "$HH_ROUTED_SCOPE" = false'),
     'Missing routing results must fail closed, never claim a passing browser run');
@@ -593,7 +603,7 @@ test('App R1 no-op lanes use only slim runners and skip PostgreSQL', () => {
     assert.ok(source.includes('runs-on: ' + '$' + '{{ ' + expression + ' }}'),
       'runner selection must be exactly guarded by trusted impact');
   route(unit, "needs.impact.outputs.profile == 'true' && 'ubuntu-latest' || 'ubuntu-slim'");
-  route(browser, "matrix.browser != 'none' && 'ubuntu-24.04' || 'ubuntu-slim'");
+  route(browser, "needs.impact.outputs.banner == 'true' && 'ubuntu-24.04' || 'ubuntu-slim'");
   route(db, "needs.impact.outputs.database == 'true' && 'ubuntu-latest' || 'ubuntu-slim'");
   assert.ok(db.includes('image: ' + '$' + "{{ needs.impact.outputs.database == 'true' && 'postgres:17-alpine' || '' }}"),
     'PostgreSQL starts only when the verified impact includes database');
@@ -683,4 +693,45 @@ test('Course Banner exact four-package proof tolerates only unrelated scripts an
   assert.equal(prove(manifest,nested),false);
   assert.equal(prove(manifest,{...lock,lockfileVersion:2}),false);
   assert.ok(y.includes("fs.existsSync('.npmrc')"));
+});
+
+test('Course Banner allocates one shared setup but fails closed unless both real engines pass', () => {
+  const y=read('hh-app-r1.yml');
+  const lane=y.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+  assert.doesNotMatch(lane,/^    strategy:|matrix\.browser/m);
+  assert.equal((lane.match(/- run: npm ci --no-audit --no-fund/g)||[]).length,1);
+  assert.equal((lane.match(/name: Install isolated exact-version Playwright test tools/g)||[]).length,1);
+  assert.match(lane,/name: course-banner-synthetic-both/);
+  assert.match(lane,/path: artifacts\/course-banner\//);
+  const block=lane.split('      - name: EN/RU course disclosure, keyboard and narrow-screen acceptance in pinned browsers\n')[1];
+  assert.ok(block);
+  assert.match(block,/if: needs\.impact\.outputs\.banner == 'true'/);
+  const run=block.split('        run: |\n')[1].split('\n      - uses:')[0].split('\n').map(l=>l.slice(10)).join('\n');
+  assert.match(run,/docker run --rm --init --ipc=host --network none/);
+  assert.match(run,/node tests\/course-banner\/browser\.mjs/);
+  // Execute the actual workflow shell with a deterministic fake Docker command:
+  // no image pull, service, external network, or extra browser allocation in CI-policy tests.
+  const stub=[
+    'docker() {',
+    '  if [[ "$1" == pull ]]; then printf "pull\\n"; [[ "$FAIL_PULL" != 1 ]]; return; fi',
+    '  [[ "$1" == run ]] || return 90',
+    '  local browser=missing',
+    '  for arg in "$@"; do case "$arg" in HH_TEST_BROWSER=*) browser=${arg#HH_TEST_BROWSER=} ;; esac; done',
+    '  printf "%s\\n" "$browser"',
+    '  [[ "$FAIL_ENGINE" != "$browser" && "$FAIL_ENGINE" != both ]]',
+    '}',
+  ].join('\n');
+  for(const failure of ['none','chromium','webkit','both','pull']) {
+    const result=spawnSync('bash',['-c',stub+'\n'+run],{
+      encoding:'utf8',timeout:10000,
+      env:{...process.env,GITHUB_WORKSPACE:'/tmp/hh-banner-synthetic',FAIL_ENGINE:failure,FAIL_PULL:failure==='pull'?'1':'0'},
+    });
+    assert.ifError(result.error);
+    assert.equal(result.signal,null);
+    assert.equal(result.status,failure==='none'?0:1,failure+': '+result.stdout+' '+result.stderr);
+    const lines=result.stdout.split(/\r?\n/);
+    assert.equal(lines.filter(l=>l==='pull').length,1);
+    for(const browser of ['chromium','webkit'])
+      assert.equal(lines.filter(l=>l===browser).length,failure==='pull'?0:1,failure+' '+browser);
+  }
 });

@@ -779,7 +779,24 @@ try {
         assert.ok((await essence.innerText()).trim().length>45);
         await expect(card.locator('img')).toHaveCount(0);
         await expect(card.locator('[data-business-session-more="'+n+'"]')).toHaveAttribute('href','#business-day-detail-'+n);
-        await expect(detail.locator('[data-business-day-block]')).toHaveCount(4);
+        await expect(detail.locator('[data-business-day-block]')).toHaveCount(3);
+        await expect(detail.locator('[data-business-day-block="quality"]')).toHaveCount(0);
+        await expect(detail.locator('[data-business-detail-hero] img')).toHaveCount(1);
+        await expect(detail.locator('[data-business-detail-hero] img')).toHaveAttribute('loading','lazy');
+        await expect(detail.locator('[data-business-day-outcome]')).toBeVisible();
+        assert.ok((await detail.locator('[data-business-day-outcome] p').innerText()).trim().length>25);
+        await expect(detail.locator('[data-business-session-pdf]')).toHaveAttribute('href',await business.locator('[data-business-report-pdf]').getAttribute('href'));
+        await expect(detail.locator('[data-business-session-prev]')).toHaveAttribute('href',n>1?'#business-day-detail-'+(n-1):'#business-session-list');
+        if(n<8)await expect(detail.locator('[data-business-session-next]')).toHaveAttribute('href','#business-day-detail-'+(n+1));
+        else await expect(detail.locator('[data-business-session-final]')).toBeEnabled();
+        const geometry=await detail.evaluate(node=>{
+          const hero=node.querySelector('[data-business-detail-hero]');
+          const body=node.querySelector('[data-business-day-block="focus"] p');
+          const nav=[...node.querySelectorAll('[data-business-detail-nav] a,[data-business-detail-nav] button')];
+          const rect=hero.getBoundingClientRect(),box=node.getBoundingClientRect();
+          return {photoHeight:rect.height,photoTop:rect.top,top:box.top,bodyFont:parseFloat(getComputedStyle(body).fontSize),fits:box.right<=innerWidth+1&&box.left>=0,touch:nav.every(el=>el.getBoundingClientRect().height>=44)};
+        });
+        assert.ok(geometry.photoHeight>=145&&geometry.photoTop-geometry.top<=16&&geometry.bodyFont>=18&&geometry.fits&&geometry.touch,'Mobile photo-led Business slide '+n+' '+JSON.stringify(geometry));
         await expect(detail).toBeVisible();
         assert.equal(await detail.locator('h3').innerText(),await toggle.locator('strong').innerText());
         await toggle.click();
@@ -789,6 +806,10 @@ try {
       assert.ok(await journey.evaluate(node=>Boolean(document.querySelector('[data-business-session="7"]').compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)));
       await business.locator('[data-business-session="0"] button').first().click();
       await business.locator('[data-business-session-more="1"]').click();
+      await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
+      await journey.locator('[data-business-day-detail="1"] [data-business-session-next]').click();
+      await expect(journey.locator('[data-business-day-detail="2"]')).toBeInViewport();
+      await journey.locator('[data-business-day-detail="2"] [data-business-session-prev]').click();
       await expect(journey.locator('[data-business-day-detail="1"]')).toBeInViewport();
       if(width===390)for(let n=1;n<=8;n++)await journey.locator('[data-business-day-detail="'+n+'"]').screenshot({path:output+'/business-session-'+locale+'-'+n+'-390.png'});
       await business.locator('[data-business-format-card="advanced"]').click();
