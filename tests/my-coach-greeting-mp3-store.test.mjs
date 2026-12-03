@@ -211,3 +211,13 @@ test('v7 short session openings have independent immutable keys; Harry v6 remain
   assert.equal(coachGreetingObjectKey('../x','ru','v7'),null)
   assert.equal(coachGreetingObjectKey('harry','../x','v7'),null)
 })
+
+
+test('Merlin v10-v13 are exclusively Russian and have independent immutable keys',()=>{
+ for(const version of ['v10','v11','v12','v13']){
+  assert.equal(coachGreetingObjectKey('merlin','ru',version),version+'/ru/merlin.mp3')
+  assert.equal(coachGreetingObjectKey('merlin','en',version),null)
+  assert.equal(coachGreetingObjectKey('mira','ru',version),null)
+ }
+ assert.equal(coachGreetingObjectKey('merlin','ru','v2'),'v2/ru/merlin.mp3')
+})

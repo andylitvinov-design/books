@@ -8,7 +8,7 @@ import {runInNewContext} from 'node:vm'
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8')
 test('the normal acquaintance Play selects recorded audio for this coach and locale without generating on a miss',async()=>{
- for(const [locale,coach,version] of [['ru','merlin',8],['en','mira',4],['es','harry',null]]){
+ for(const [locale,coach,version] of [['ru','merlin',12],['en','mira',4],['es','harry',null]]){
   const attempts=[]
   const selected=await findAcquaintanceGreeting(coach,locale,new AbortController().signal,async(url,options)=>{
    assert.equal(options.method,'HEAD')
@@ -19,7 +19,7 @@ test('the normal acquaintance Play selects recorded audio for this coach and loc
    return new Response(null,{status:found?200:404,headers:found?{'Content-Type':'audio/mpeg'}:{}})
   })
   assert.equal(selected,version?'/api/coaching/intro/'+locale+'/'+coach+'?v='+version:null)
-  assert.equal(attempts.length,version===8?1:2)
+  assert.equal(attempts.length,version===12?1:2)
  }
  const controller=new AbortController()
  controller.abort()

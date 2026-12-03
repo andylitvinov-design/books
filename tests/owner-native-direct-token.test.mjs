@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
-import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage} from '../lib/coaching/gemini-live-transport.mjs'
+import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 const project={apiKey:'AIza'+ 'f'.repeat(36),model:'gemini-3.1-flash-live-preview'}
@@ -12,7 +12,7 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
  const entry={type:'hh_anti_stress_native_enter',accountId:'owner',personaId:'merlin',locale:'en',courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true}
  const selection=readAntiStressNativeEntry(JSON.stringify(entry),'owner',program)
  const now=Date.now();let called=0
- const resumable=seconds>180
+ const resumable=true
  const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher:async(url,options)=>{
   called++
   assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/auth_tokens')
@@ -23,7 +23,7 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
   assert.ok(Date.parse(body.newSessionExpireTime)<=now+30000)
   assert.equal(setup.model,'models/'+project.model)
   assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
-  assert.deepEqual(setup.inputAudioTranscription,{})
+  assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['en-US']})
   assert.deepEqual(setup.outputAudioTranscription,{})
   assert.deepEqual(setup.tools,[])
   assert.match(setup.systemInstruction.parts[0].text,/nonpersonal|nonclinical/)
@@ -32,7 +32,7 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
   assert.ok(body.fieldMask.includes('tools'))
   assert.equal(Object.hasOwn(setup,'sessionResumption'),false)
   assert.ok(Object.keys(setup).every(field=>body.fieldMask.split(',').includes(field)), 'token setup must not contain fields outside its field mask')
-  assert.equal(Boolean(setup.contextWindowCompression),resumable)
+  assert.equal(Boolean(setup.contextWindowCompression),seconds>180)
   assert.equal(body.fieldMask.includes('sessionResumption'),!resumable)
   if(program==='anti-stress')assert.match(setup.systemInstruction.parts[0].text,/Authored public rehearsal roadmap/)
   return {ok:true,json:async()=>({name:credential})}
@@ -45,7 +45,7 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
  assert.match(geminiLiveSocketUrl(token.token),/BidiGenerateContentConstrained\?access_token=/)
  const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,courseSessionId)
  assert.deepEqual(setup.generationConfig.responseModalities,['AUDIO'])
- assert.deepEqual(setup.inputAudioTranscription,{})
+ assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['en-US']})
  assert.deepEqual(setup.outputAudioTranscription,{})
  assert.equal(Object.hasOwn(setup,'sessionResumption'),resumable)
  if(resumable)assert.deepEqual(setup.sessionResumption,{})
@@ -230,14 +230,14 @@ test('Google field-mask contract rejects unlocked token setup; every actual sess
    const uncovered=Object.keys(setup).filter(k=>!locked.has(k))
    if(uncovered.length)return {ok:false,status:400,json:async()=>({error:{message:'BidiGenerateContentSetup contains fields that are not specified in field_mask'}})}
    for(const field of ['model','generationConfig','systemInstruction','tools','inputAudioTranscription','outputAudioTranscription','realtimeInputConfig','contextWindowCompression','proactivity','historyConfig','labels'])assert.ok(locked.has(field),field)
-   assert.equal(locked.has('sessionResumption'),seconds===180)
+   assert.equal(locked.has('sessionResumption'),false)
    assert.ok(!Object.hasOwn(setup,'sessionResumption'))
    assert.deepEqual(setup.tools,[])
    return {ok:true,json:async()=>({name:credential})}
   }})
   assert.equal(calls,1)
   const socket=geminiOwnerPracticeSetup(token.model,token.voiceName,'en',program,courseSessionId)
-  assert.equal(Object.hasOwn(socket.setup,'sessionResumption'),seconds>180)
+  assert.equal(Object.hasOwn(socket.setup,'sessionResumption'),true)
   assert.equal(Boolean(socket.setup.contextWindowCompression),seconds>180)
   assert.equal(token.expiresAtMs,now+seconds*1000)
  }
@@ -317,9 +317,9 @@ test('park and resume the same bounded microphone session after the view is unmo
  const track=()=>({enabled:true,stop(){events.push('track stopped')}})
  const stream=()=>{const mic=track();return {getTracks:()=>[mic],getAudioTracks:()=>[mic]}}
  const view=()=>({active:{current:null},waveRef:{current:null},setTopic:()=>{},setters:{phase:value=>events.push(value)}})
- const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,connectedAt:10000,pauseGeneration:0,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
+ const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,connectedAt:10000,pauseGeneration:0,reconnectTimer:77,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
   stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
- const context={r,Date,performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
+ const context={r,Date,clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
  const api=vm.runInNewContext(helpers+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
@@ -328,6 +328,8 @@ test('park and resume the same bounded microphone session after the view is unmo
  assert.equal(r.inputGate.userSpeech,true)
  r.view=null
  api.park(r)
+ assert.ok(events.includes('cancel reconnect:77'),'parking cancels the queued reconnect')
+ assert.equal(r.reconnectTimer,null)
  assert.equal(r.inputGate.userSpeech,false,'parking drops old microphone evidence')
  assert.equal(r.inputGate.canSend(now),false,'parking retains an acoustic tail')
  assert.equal(r.parked,true)
@@ -363,4 +365,29 @@ test('park and resume the same bounded microphone session after the view is unmo
  await api.resumeParked(r,true)
  assert.equal(r.closed,true)
  assert.equal(events.filter(value=>value==='mic requested').length,1,'no microphone after owner access is revoked')
+})
+
+test('native Russian dialogue keeps the same single language in token, initial and resumed socket',async()=>{
+ const now=Date.now(),selection={personaId:'merlin',locale:'ru',courseSessionId:'anti_stress_ground'}
+ const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+900000,{now,fetcher:async(url,options)=>{
+  const setup=JSON.parse(options.body).bidiGenerateContentSetup
+  assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['ru-RU']})
+  assert.match(setup.systemInstruction.parts[0].text,/SESSION LANGUAGE LOCK: Russian \(ru-RU\)/)
+  assert.match(setup.systemInstruction.parts[0].text,/never try alternative languages/)
+  assert.match(setup.systemInstruction.parts[0].text,/do not advance the scenario/)
+  return {ok:true,json:async()=>({name:credential})}
+ }})
+ for(const handle of [null,'fixture-resume']){
+  const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress',selection.courseSessionId,handle)
+  assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['ru-RU']})
+ }
+})
+test('native dialogue does not display or capture known foreign-language input',()=>{
+ const outputTranscription={text:'Повторите, пожалуйста.'}
+ const content={inputTranscription:{text:'Hello',languageCode:'en-US'},interimInputTranscription:{text:'你好'},outputTranscription}
+ assert.deepEqual(filterGeminiSessionInput(content,'ru'),{outputTranscription})
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'Да',languageCode:'ru-RU'}},'ru'),{inputTranscription:{text:'Да',languageCode:'ru-RU'}})
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'7'}},'ru'),{inputTranscription:{text:'7'}})
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'hola',languageCode:'es-ES'}},'en'),{})
+ assert.ok(content.inputTranscription,'provider frame is not mutated')
 })
