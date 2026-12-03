@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {PUBLIC_DOCUMENTS} from '../lib/public-html-snapshot-policy.mjs';
 const base=process.env.HH_SNAPSHOT_SMOKE_URL || 'http://127.0.0.1:3399';
+const critical=process.env.HH_VERIFY_CRITICAL_CSS==='true';
 const get=(path,headers={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{accept:'text/html',...headers}});
 for(const item of PUBLIC_DOCUMENTS){
  const first=await get(item.path), body=await first.text();
@@ -10,6 +12,23 @@ for(const item of PUBLIC_DOCUMENTS){
  const csp=first.headers.get('content-security-policy')||'';
  assert.match(csp,/'sha256-/);assert.match(csp,/'strict-dynamic'/);assert.doesNotMatch(csp,/'nonce-/);
  assert.equal(first.headers.has('set-cookie'),false);
+ if(critical&&item.page==='my-coach'){
+  const {parse}=await import('parse5');
+  function* walk(n){yield n;for(const child of n.childNodes||[])yield* walk(child);}
+  const nodes=[...walk(parse(body))];
+  const attrs=n=>Object.fromEntries((n.attrs||[]).map(a=>[a.name,a.value]));
+  const css=nodes.filter(n=>n.tagName==='link'&&attrs(n).rel==='stylesheet');
+  const inline=nodes.filter(n=>n.tagName==='style'&&'data-hh-critical-css' in attrs(n));
+  assert.ok(css.length>0&&inline.length>0,item.path+' critical CSS absent');
+  for(const n of css){const a=attrs(n);assert.equal(a.media,'print');assert.equal(a.fetchpriority,'low');assert.ok('data-hh-full-css' in a);}
+  assert.ok(!nodes.some(n=>n.tagName==='link'&&attrs(n).rel==='preload'&&attrs(n).as==='style'&&css.some(s=>attrs(s).href===attrs(n).href)),item.path+' deferred stylesheet eagerly preloaded');
+  const hero=nodes.find(n=>n.tagName==='img'&&attrs(n).fetchpriority==='high'&&attrs(n.parentNode||{})['data-coach-motion-context']==='hero');
+  assert.ok(hero,item.path+' eager hero missing');
+  const src=attrs(hero).src;
+  assert.ok(nodes.some(n=>n.tagName==='link'&&attrs(n).rel==='preload'&&attrs(n).as==='image'&&attrs(n).href===src),item.path+' original hero preload missing');
+  assert.match(first.headers.get('cache-control')||'',/public/);
+  console.log(JSON.stringify({path:item.path,fullCss:css.length,blockingCss:0,inlineCssBytes:inline.reduce((sum,n)=>sum+Buffer.byteLength((n.childNodes||[]).map(c=>c.value||'').join('')),0),hero:src}));
+ }
  const second=await get(item.path);
  assert.equal(await second.text(),body,'static bytes changed');
  for(const [path,headers] of [[item.path+'?__hh_dynamic=1',{}],[item.path,{cookie:'hh-cache-fixture=1'}],[item.path,{authorization:'Bearer fixture-not-a-real-token'}],[item.path,{rsc:'1',accept:'text/x-component'}]]){
@@ -27,11 +46,241 @@ assert.equal(internal.status,404);await internal.arrayBuffer();
 
 if(!process.env.HH_SNAPSHOT_PLAYWRIGHT)throw Error('Browser verification is required');
 const {chromium,webkit}=await import(process.env.HH_SNAPSHOT_PLAYWRIGHT);
+if(critical)await mkdir('artifacts/my-coach-css',{recursive:true});
+const mobile={viewport:{width:390,height:844},isMobile:true,hasTouch:true};
+async function settledImage(page,selector){
+ await page.locator(selector).first().waitFor({state:'visible'});
+ await page.evaluate(async()=>{
+  await document.fonts.ready;
+  const hero=document.querySelector('[data-coach-motion-context="hero"] img[fetchpriority="high"]');
+  if(!hero)throw Error('hero not present');
+  await hero.decode();
+  // Decode other already visible images before an exact screenshot, not
+  // offscreen images. Do not modify their bytes, styles or loading priority.
+  const images=[...document.images].filter(img=>{
+   const r=img.getBoundingClientRect();
+   return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0&&r.left<innerWidth&&r.right>0;
+  });
+  await Promise.all(images.map(img=>img.decode().catch(()=>{})));
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ });
+}
+async function restored(page){
+ await page.waitForFunction(()=>document.querySelectorAll('link[data-hh-full-css]').length>0&&!document.querySelector('style[data-hh-critical-css]'),{},{timeout:15000});
+}
+async function openVisualReference(context,item){
+ const page=await context.newPage();
+ const response=await page.goto(base+item.path+'?__hh_dynamic=1',{waitUntil:'load'});
+ assert.equal(response?.status(),200);
+ assert.notEqual(response?.headers()['x-hh-public-html'],'build-static-v1');
+ await settledImage(page,'['+item.marker+']');
+ return page;
+}
+async function visibleGeometry(page){
+ return page.evaluate(()=>{
+  const selectors=['[data-my-coach-hero]','[data-my-coach-hero-start]','[data-my-coach-program-panel]','[data-my-coach-rail]','[data-my-coach-mode="ai"]'];
+  return Object.fromEntries(selectors.map(selector=>{
+   const el=document.querySelector(selector);
+   if(!el)throw Error('missing visible geometry '+selector);
+   const {x,y,width,height}=el.getBoundingClientRect();
+   return [selector,[x,y,width,height]];
+  }));
+ });
+}
+async function pixelDiff(page,before,after){
+ if(before.equals(after))return {differentPixels:0,maxChannelDelta:0,pngBytesEqual:true};
+ // PNG encoders can differ while their decoded pixels are identical.
+ // Compare every RGBA pixel without masks, tolerance or cropped regions.
+ return page.evaluate(async({before,after})=>{
+  async function decode(encoded){
+   const blob=new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],{type:'image/png'});
+   const bitmap=await createImageBitmap(blob);
+   const canvas=document.createElement('canvas');
+   canvas.width=bitmap.width;canvas.height=bitmap.height;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(bitmap,0,0);bitmap.close();
+   return {width:canvas.width,height:canvas.height,pixels:ctx.getImageData(0,0,canvas.width,canvas.height).data};
+  }
+  const a=await decode(before),b=await decode(after);
+  if(a.width!==b.width||a.height!==b.height)throw Error('screenshot dimensions differ');
+  let differentPixels=0,maxChannelDelta=0;
+  for(let i=0;i<a.pixels.length;i+=4){
+   let delta=0;
+   for(let k=0;k<4;k++)delta=Math.max(delta,Math.abs(a.pixels[i+k]-b.pixels[i+k]));
+   if(delta)differentPixels++;
+   maxChannelDelta=Math.max(maxChannelDelta,delta);
+  }
+  return {differentPixels,maxChannelDelta,pngBytesEqual:false};
+ },{before:before.toString('base64'),after:after.toString('base64')});
+}
+const visualFailures=[];
+async function standardizedRedraw(page){
+ // Same reversible viewport redraw on both pages, at the same final viewport.
+ // This resets compositor rasterization history without editing page styles.
+ const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await page.setViewportSize({width:391,height:844});
+ await frame();
+ await page.setViewportSize({width:390,height:844});
+ await frame();
+ await page.evaluate(()=>document.fonts.ready);
+ await frame();
+ return page.screenshot({animations:'disabled',caret:'hide',scale:'css'});
+}
+async function visibleStyleSignature(page){
+ // A compositor-only discrepancy cannot excuse changed computed styles.
+ // Compare all visible elements, their geometry, full computed CSS and
+ // pseudo-elements, not just five boxes or a screenshot similarity score.
+ return page.evaluate(()=>{
+  function style(el,pseudo){
+   const css=getComputedStyle(el,pseudo);
+   // CSSOM enumeration order, especially custom properties, may differ
+   // after the critical stylesheet is removed. Compare exact named values.
+   return Array.from(css).sort().map(k=>[k,css.getPropertyValue(k)]);
+  }
+  return [...document.body.querySelectorAll('*')].flatMap(el=>{
+   const r=el.getBoundingClientRect();
+   if(r.width<=0||r.height<=0||r.bottom<=0||r.top>=innerHeight||r.right<=0||r.left>=innerWidth)return [];
+   const css=getComputedStyle(el);
+   if(css.visibility==='hidden'||css.display==='none')return [];
+   return [{tag:el.tagName,rect:[r.x,r.y,r.width,r.height],css:style(el),
+    before:style(el,'::before'),after:style(el,'::after')}];
+  });
+ });
+}
+async function measureColdPair(browser){
+ // Diagnostic local performance only, never called LIVE PageSpeed/iPhone.
+ // Use the same build and same HTTP transport, two fresh contexts per stage,
+ // no additional production builds, external services, or paid previews.
+ const records=[];
+ for(let pass=1;pass<=2;pass++){
+  for(const stage of (pass===1?['before','after']:['after','before'])){
+   const context=await browser.newContext({...mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'});
+   try{
+    const page=await context.newPage(),cdp=await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    // Do not send cache-bypass headers; they select the dynamic SSR route.
+    await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200*1024,uploadThroughput:90*1024,connectionType:'cellular4g'});
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+    await page.addInitScript(()=>{
+     window.__hhCold={lcp:[],cls:0};
+     new PerformanceObserver(list=>{
+      for(const e of list.getEntries())window.__hhCold.lcp.push({ms:e.startTime,renderTime:e.renderTime,loadTime:e.loadTime,url:e.url,tag:e.element?.tagName||null,size:e.size,criticalPresent:!!document.querySelector('style[data-hh-critical-css]')});
+     }).observe({type:'largest-contentful-paint',buffered:true});
+     new PerformanceObserver(list=>{
+      for(const e of list.getEntries())if(!e.hadRecentInput)window.__hhCold.cls+=e.value;
+     }).observe({type:'layout-shift',buffered:true});
+    });
+    const response=await page.goto(base+'/en/my-coach'+(stage==='before'?'?__hh_dynamic=1':''),{waitUntil:'domcontentloaded',timeout:60000});
+    assert.equal(response?.status(),200);
+    assert.equal(response?.headers()['x-hh-public-html']==='build-static-v1',stage==='after');
+    const documentBytes=Buffer.byteLength(await response.text());
+    await page.waitForFunction(()=>performance.now()>=10000,undefined,{timeout:60000});
+    const m=await page.evaluate(()=>{
+     const nav=performance.getEntriesByType('navigation')[0],lcp=window.__hhCold.lcp.at(-1);
+     const res=lcp?.url?performance.getEntriesByName(lcp.url,'resource').at(-1):null;
+     return {...window.__hhCold,lcpMs:lcp?.ms??null,fcpMs:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,
+      ttfbMs:nav.responseStart,loadMs:nav.loadEventEnd,htmlEncodedBytes:nav.encodedBodySize,htmlDecodedBytes:nav.decodedBodySize,
+      lcpResourceDelayMs:res?res.startTime-nav.responseStart:null,
+      lcpResourceDurationMs:res?res.responseEnd-res.startTime:null,
+      lcpRenderDelayMs:res&&lcp?Math.max(0,lcp.ms-res.responseEnd):null,
+      cssResources:performance.getEntriesByType('resource').filter(e=>new URL(e.name).pathname.endsWith('.css')).map(e=>({name:new URL(e.name).pathname,startTime:e.startTime,responseEnd:e.responseEnd,encodedBodySize:e.encodedBodySize})),
+      viewport:[innerWidth,innerHeight]};
+    });
+    assert.ok(Number.isFinite(m.lcpMs)&&Number.isFinite(m.fcpMs),'missing actual browser paint timings');
+    records.push({pass,stage,documentBytes,...m});
+    console.log(JSON.stringify({check:'local-applied-slow4g',pass,stage,lcpMs:m.lcpMs,fcpMs:m.fcpMs,lcpRenderDelayMs:m.lcpRenderDelayMs,cls:m.cls,documentBytes}));
+   }finally{await context.close();}
+  }
+ }
+ await writeFile('artifacts/my-coach-css/local-cold-pairs.json',JSON.stringify({
+  method:'LOCAL DIAGNOSTIC ONLY: same production build, dynamic unoptimized reference vs compiled guest snapshot, HTTP loopback, actual CDP 150 ms / 1.6 Mbit/s / 4x CPU, reduced motion; no PSI score or real iPhone',
+  records,localTargets:records.filter(r=>r.stage==='after').map(r=>({pass:r.pass,lcpUnder2500:r.lcpMs<2500,renderDelayUnder500:r.lcpRenderDelayMs!==null&&r.lcpRenderDelayMs<500,clsUnder01:r.cls<0.1}))
+ },null,2));
+}
+async function compareCssDesign(browser,page,item,browserName){
+ // The reference is the same-built unoptimized renderer. Record the
+ // ordinary-motion frames separately: independent video playback is not a
+ // deterministic pixel reference, even with screenshot CSS animations disabled.
+ await restored(page);
+ await settledImage(page,'['+item.marker+']');
+ const prefix='artifacts/my-coach-css/'+browserName+'-'+item.locale;
+ const naturalContext=await browser.newContext(mobile);
+ try{
+  const reference=await openVisualReference(naturalContext,item);
+  const before=await reference.screenshot({animations:'disabled'});
+  const after=await page.screenshot({animations:'disabled'});
+  await writeFile(prefix+'-natural-before.png',before);
+  await writeFile(prefix+'-natural-after.png',after);
+  const geometryBefore=await visibleGeometry(reference),geometryAfter=await visibleGeometry(page);
+  const geometryEqual=JSON.stringify(geometryBefore)===JSON.stringify(geometryAfter);
+  const diff=await pixelDiff(page,before,after);
+  console.log(JSON.stringify({path:item.path,browser:browserName,mode:'natural-motion',geometryEqual,geometryBefore,geometryAfter,...diff}));
+  if(!geometryEqual)visualFailures.push(item.path+' natural-motion layout differs in '+browserName);
+ }finally{await naturalContext.close();}
+ // Use the app's existing OS reduced-motion behavior in BOTH independent
+ // contexts. This freezes the real approved poster without CSS overrides,
+ // masking, changing the source image, or modifying production behavior.
+ const options={...mobile,reducedMotion:'reduce'};
+ const referenceContext=await browser.newContext(options);
+ const candidateContext=await browser.newContext(options);
+ try{
+  const reference=await openVisualReference(referenceContext,item);
+  const candidate=await candidateContext.newPage();
+  const response=await candidate.goto(base+item.path,{waitUntil:'load'});
+  assert.equal(response?.status(),200);
+  assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
+  await restored(candidate);
+  await settledImage(candidate,'['+item.marker+']');
+  for(const p of [reference,candidate]){
+   assert.equal(await p.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),true);
+   await p.waitForFunction(()=>[...document.querySelectorAll('[data-coach-motion-context="hero"] video')].every(v=>v.paused));
+  }
+  const before=await reference.screenshot({animations:'disabled'});
+  const after=await candidate.screenshot({animations:'disabled'});
+  await writeFile(prefix+'-before.png',before);
+  await writeFile(prefix+'-after.png',after);
+  const diff=await pixelDiff(candidate,before,after);
+  console.log(JSON.stringify({path:item.path,browser:browserName,controlledViewport:'390x844',mode:'native-reduced-motion',reference:'same-build unoptimized dynamic renderer',...diff}));
+  // Preserve the unmodified settled captures and exact result above, then
+  // require an exact standardized redraw and identical visible CSS on BOTH.
+  // Raw compositor differences remain reported, not rounded or hidden.
+  const redrawBefore=await standardizedRedraw(reference);
+  const redrawAfter=await standardizedRedraw(candidate);
+  await writeFile(prefix+'-redraw-before.png',redrawBefore);
+  await writeFile(prefix+'-redraw-after.png',redrawAfter);
+  const redraw=await pixelDiff(candidate,redrawBefore,redrawAfter);
+  const styleBefore=await visibleStyleSignature(reference),styleAfter=await visibleStyleSignature(candidate);
+  const stylesEqual=JSON.stringify(styleBefore)===JSON.stringify(styleAfter);
+  console.log(JSON.stringify({path:item.path,browser:browserName,mode:'standardized-redraw',rawDifferentPixels:diff.differentPixels,stylesEqual,...redraw}));
+  if(!stylesEqual){
+   // Keep the fail-closed exact style gate, and record the specific property
+   // or geometry differences instead of rerunning a blind boolean failure.
+   const differences=[];
+   for(let i=0;i<Math.max(styleBefore.length,styleAfter.length);i++){
+    const a=styleBefore[i],b=styleAfter[i];
+    if(!a||!b||a.tag!==b.tag||JSON.stringify(a.rect)!==JSON.stringify(b.rect)){
+     differences.push({index:i,kind:'geometry-or-element',before:a?{tag:a.tag,rect:a.rect}:null,after:b?{tag:b.tag,rect:b.rect}:null});
+     continue;
+    }
+    for(const part of ['css','before','after']){
+     const x=new Map(a[part]),y=new Map(b[part]);
+     for(const key of new Set([...x.keys(),...y.keys()])){
+      if(x.get(key)!==y.get(key))differences.push({index:i,tag:a.tag,part,property:key,before:x.get(key)??null,after:y.get(key)??null});
+     }
+    }
+   }
+   await writeFile(prefix+'-style-differences.json',JSON.stringify({beforeElements:styleBefore.length,afterElements:styleAfter.length,differences},null,2));
+   console.log(JSON.stringify({path:item.path,browser:browserName,check:'exact-computed-style-differences',count:differences.length,first:differences.slice(0,12)}));
+   visualFailures.push(item.path+' visible computed styles differ in '+browserName);
+  }
+  if(redraw.differentPixels!==0)visualFailures.push(item.path+' exact redrawn static-poster screenshot differs in '+browserName+': '+redraw.differentPixels+' pixels');
+ }finally{await referenceContext.close();await candidateContext.close();}
+}
 for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
   for(const item of PUBLIC_DOCUMENTS){
-   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+   const context=await browser.newContext(mobile);
    try{
     const page=await context.newPage();
     await page.addInitScript(()=>{window.__hhSnapshotViolations=[];document.addEventListener('securitypolicyviolation',e=>{if(e.violatedDirective.startsWith('script-src'))window.__hhSnapshotViolations.push({directive:e.violatedDirective,blocked:e.blockedURI?.split('?')[0],source:e.sourceFile?.split('?')[0],line:e.lineNumber,column:e.columnNumber,sample:e.sample});});});
@@ -43,6 +292,7 @@ for(const browserType of [chromium,webkit]){
     assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1',item.path);
     await page.locator('['+item.marker+']').first().waitFor({state:'visible'});
     if(item.page==='my-coach'){
+      if(critical)await compareCssDesign(browser,page,item,browserType.name());
       const toggle=page.locator('[data-my-coach-mode="ai"]').first();
       const prior=await toggle.getAttribute('aria-pressed');
       if(prior!=='true'){
@@ -60,5 +310,8 @@ for(const browserType of [chromium,webkit]){
     console.log(browserType.name()+': '+item.path);
    }finally{await context.close();}
   }
+  if(critical&&browserType===chromium)await measureColdPair(browser);
  }finally{await browser.close();}
 }
+// Preserve all locale/browser evidence before enforcing the exact visual gate.
+assert.deepEqual(visualFailures,[],'My Coach visual parity failed');

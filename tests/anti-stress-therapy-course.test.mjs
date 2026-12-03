@@ -381,3 +381,33 @@ test('native practice pacing requires exact permission, real completed output an
  p.reset();offer();accept();p.playbackEnd(5000);assert.equal(p.nextCue(35000,780),null)
  p.reset();offer();p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,541);assert.equal(p.nextCue(50000,588),null)
 })
+
+
+test('Relax Chat opens naturally in the selected language and keeps sample protocol separate from the real check-in',async()=>{
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const {nativeRehearsalProtocolSpec,matchNativeRehearsalQuestion,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en']){
+  const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
+  const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
+  const greeting=locale==='ru'?'Здравствуйте! Как вы сейчас — хочется немного отдохнуть, расслабиться или собраться?':'Hello! How are you doing right now — would you like to rest, relax, or feel a little more grounded?'
+  const focus=locale==='ru'?'Чего вам сейчас больше хотелось бы от этой короткой паузы?':'What would you most like from this short pause?'
+  assert.ok(instruction.includes(greeting));assert.ok(instruction.includes(focus))
+  assert.match(instruction,/wait for a real answer/);assert.match(instruction,/clarify once/)
+  assert.match(instruction,/Do not start a sample unless explicitly requested/)
+  assert.match(instruction,/Never solicit real personal details/)
+  assert.match(instruction,/no practice on silence or refusal/)
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale)
+  assert.equal(spec.voicePlan.durationSeconds,180);assert.equal(spec.stages.length,6)
+  assert.ok(spec.fields.every(f=>!/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+  assert.equal(matchNativeRehearsalQuestion(spec,greeting),null);assert.equal(matchNativeRehearsalQuestion(spec,focus),null)
+  const capture=createNativeRehearsalCapture('fixture',spec)
+  for(const question of [greeting,focus]){
+   capture.observe({outputTranscription:{text:question},turnComplete:true},1)
+   assert.equal(capture.observe({inputTranscription:{text:locale==='ru'?'Хочется отдохнуть':'I would like to rest'},turnComplete:true},2),null)
+  }
+  assert.equal(capture.snapshot().rows.length,0)
+  const field=spec.fields[0];assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
+  const other=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale)
+  assert.ok(other.fields.every(f=>/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+ }
+})
