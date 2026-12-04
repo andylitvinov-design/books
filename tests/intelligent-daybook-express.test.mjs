@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {webcrypto} from 'node:crypto'
+import {assignedProgressRecords} from '../lib/app/personal-progress-assigned.mjs'
+import {buildPersonalProgress} from '../lib/app/personal-progress.mjs'
+import {daybookIndependentPracticeCoaches} from '../lib/app/my-page-daybook.mjs'
 import {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress} from '../lib/coaching/express-relax.mjs'
 import {relaxChatPreferenceSpec,relaxChatPreferenceJournal} from '../lib/coaching/relax-chat-preferences.mjs'
 import {expressPracticeOffer,expressPracticeView,expressPracticeId,newExpressPractice,expressPracticeTransition,expressPracticeDraft,readExpressPractice} from '../lib/app/intelligent-daybook-express.mjs'
 const owner='11111111-1111-4111-8111-111111111111',source='22222222-2222-4222-8222-222222222222',run='33333333-3333-4333-8333-333333333333',now='2026-12-04T12:00:00Z'
 function note(coachId,locale,{feedback=0,followup=1,variant=1,cursor='complete',before=5,after=3}={}){
  const spec=relaxChatPreferenceSpec({program:'anti-stress',courseSessionId:'anti_stress_mini',locale},coachId)
- const choices={start_permission:0,opening_preference:0,support_focus:1,neutral_anchor:variant,practice_permission:0,practice_feedback:feedback,practice_followup:followup}
+ const choices={start_permission:0,opening_preference:0,support_focus:1,coach_reflection:0,neutral_anchor:variant,practice_permission:0,practice_feedback:feedback,practice_followup:followup}
  const rows=spec.fields.map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[choices[f.id]].value}))
  return {...relaxChatPreferenceJournal({...spec,id:source,rows,resumeCursor:cursor,tension:{before,after},tensionTopic:'general'},{timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
 }
@@ -42,6 +45,29 @@ test('stable owner/source id, step restoration, zero and optional feedback, sepa
  r=expressPracticeTransition(r,{type:'start'},{id:owner,now});assert.equal(r.runs.length,2)
  r=expressPracticeTransition(r,{type:'stop'},{now});assert.equal(r.runs[1].status,'stopped')
  assert.equal(expressPracticeTransition(r,{type:'start'},{id:source,now}),null)
+})
+
+test('assigned practice progress keeps completed and stopped runs separate; no comment or invented duration',async()=>{
+ const n=note('mira','en'),o=offer(n),id=await expressPracticeId(owner,o,b=>webcrypto.subtle.digest('SHA-256',b))
+ let r=expressPracticeTransition(newExpressPractice(o),{type:'start'},{id:run,now})
+ r=expressPracticeTransition(r,{type:'advance',before:7})
+ for(let i=0;i<3;i++)r=expressPracticeTransition(r,{type:'advance'})
+ r=expressPracticeTransition(r,{type:'finish',after:0,feedback:'useful',comment:'private comment'},{now})
+ r=expressPracticeTransition(r,{type:'start'},{id:owner,now});r=expressPracticeTransition(r,{type:'stop'},{now})
+ const entry={...expressPracticeDraft({id,revision:0,record:r,locale:'en',timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
+ const a=assignedProgressRecords([n,entry]);assert.equal(a.unverified,0);assert.equal(a.records.length,2);assert.equal(a.records.find(x=>x.status==='completed').after,0);assert.equal(a.records.find(x=>x.status==='stopped').after,null)
+ assert.equal(JSON.stringify(a).includes('private comment'),false)
+ assert.equal(assignedProgressRecords([entry]).unverified,1);assert.equal(assignedProgressRecords([entry]).records.length,0)
+ assert.deepEqual(daybookIndependentPracticeCoaches([n,entry]),['mira'])
+ const model=buildPersonalProgress([n,entry],{today:'2026-12-04',complete:true});assert.equal(model.independent.length,0);assert.equal(model.assigned.filter(x=>x.status==='completed').length,1)
+ const {expressDaybookReport,expressDaybookReportPdf}=await import('../lib/app/express-daybook-report.mjs')
+ const opts={today:'2026-12-04',complete:true,locale:'ru'}
+ const report=expressDaybookReport([n,entry],opts)
+ assert.equal(report.independent,1);assert.equal(report.assigned.length,2)
+ const pdf=expressDaybookReportPdf(report,opts)
+ assert.ok(pdf.entries.some(e=>e.question.includes('Назначенная практика')&&e.answer.includes('0/10')))
+ assert.ok(pdf.entries.some(e=>e.answer.includes('Остановлено')))
+ assert.equal(JSON.stringify(pdf).includes('private comment'),false)
 })
 
 import {createAssignedPracticePacer} from '../lib/app/assigned-practice-pacer.mjs'

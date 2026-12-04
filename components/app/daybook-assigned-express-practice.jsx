@@ -16,12 +16,12 @@ const copy={
 function Rating({label,value,onChange,none,disabled}){
  return <label>{label}<select disabled={disabled} value={value===null?'':String(value)} onChange={e=>onChange(e.target.value===''?null:Number(e.target.value))}><option value="">{none}</option>{Array.from({length:11},(_,i)=><option key={i} value={i}>{i}</option>)}</select></label>
 }
-export default function DaybookAssignedExpressPractice({accountId,locale,progress}){
+export default function DaybookAssignedExpressPractice({accountId,locale,progress,onSaved}){
  const offer=expressPracticeOffer(progress)
  if(!accountId||progress?.complete!==true)return null
- return <>{offer&&<Assigned key={accountId+':'+offer.sourceId+':'+offer.sourceRevision} accountId={accountId} locale={locale} offer={offer}/>}<AssignedPracticeHistory key={accountId} accountId={accountId} locale={locale}/></>
+ return <>{offer&&<Assigned key={accountId+':'+offer.sourceId+':'+offer.sourceRevision} accountId={accountId} locale={locale} offer={offer} onSaved={onSaved}/>}<AssignedPracticeHistory key={accountId} accountId={accountId} locale={locale}/></>
 }
-function Assigned({accountId,locale,offer}){
+function Assigned({accountId,locale,offer,onSaved}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],practice=expressPracticeView(offer,lang)
  const [view,setView]=useState({phase:'loading'}),[reload,setReload]=useState(0),[before,setBefore]=useState(null),[after,setAfter]=useState(null),[feedback,setFeedback]=useState(null),[comment,setComment]=useState('')
  const live=useRef(null),pending=useRef(null),busy=useRef(false),pacer=useRef(null)
@@ -56,7 +56,7 @@ function Assigned({accountId,locale,offer}){
    const entry=await token.saver.save(pending.current)
    if(live.current!==token)return
    const record=readExpressPractice(entry,view.id,offer);if(!record)throw Error('PRACTICE_READBACK')
-   pending.current=null;setView({phase:'ready',id:view.id,entry,record})
+   pending.current=null;setView({phase:'ready',id:view.id,entry,record});onSaved?.(entry)
    if(record.runs.at(-1)?.id!==view.record.runs.at(-1)?.id){setBefore(null);setAfter(null);setFeedback(null);setComment('')}
   }catch{if(live.current===token)setView(v=>({...v,phase:'failed'}))}
   finally{if(live.current===token)busy.current=false}
