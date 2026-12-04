@@ -4,6 +4,7 @@ import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
@@ -455,6 +456,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                 <div className={heroStyles.courseText}>
                   <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
                     title={courseCopy.details} onClick={() => setCourseMenuOpen(false)}>{p.title}</Link>
+                  <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{coachCourseSessionSummary(lang,p)}</span>
                   <span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>
                 </div>
                 <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
