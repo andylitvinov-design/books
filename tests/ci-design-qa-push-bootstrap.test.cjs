@@ -67,7 +67,7 @@ test('daily public performance evidence does not depend on the heavy design lane
   assert.ok(design.includes('hh-public-live-evidence-'));
   assert.ok(seo.includes('node scripts/verify-live-sitemap.mjs'));
   assert.ok(seo.includes('node scripts/verify-public-assets.mjs'));
-  assert.ok(seo.includes('if: success()'));
+  assert.ok(seo.includes("success() && !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe')"));
 });
 test('existing PR gate verifies both the cadence and measurement contracts without running live browsers', () => {
   assert.ok(header.includes("'tests/ci-design-qa-push-bootstrap.test.cjs'"));
@@ -77,3 +77,32 @@ test('existing PR gate verifies both the cadence and measurement contracts witho
   assert.ok(!validation.includes('playwright install'));
   assert.ok(workflow.includes('persist-credentials: false'));
 });
+
+
+test('synthetic speech lane is explicit, manually free-attested and isolated from all scheduled audits',()=>{
+ const bounded=seo.slice(seo.indexOf('      - name: Execute one bounded synthetic Express Transcribe smoke'),seo.indexOf('      - name: Verify full sitemap'))
+ assert.match(header,/confirm_free_project:\s+description:[^\n]+\s+type: boolean\s+default: false/)
+ for(const marker of ["github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe'","inputs.confirm_free_project == true","github.ref == 'refs/heads/codex/bootstrap-books'","github.run_attempt == 1","timeout-minutes: 4","secrets.HH_GEMINI_TRANSCRIBE_BENCHMARK_KEY"])assert.ok(bounded.includes(marker),marker)
+ assert.equal((workflow.match(/secrets\.HH_GEMINI_TRANSCRIBE_BENCHMARK_KEY/g)||[]).length,1)
+ assert.ok(design.includes("&& !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe')"))
+ assert.match(seo,/ref: cf21f549df40646c35397f5527ce54cbe91a7bb5/)
+})
+test('Express synthetic smoke scores words, bounds calls and stops on failure',async()=>{
+ const {FIXTURES,score,makeWav,runSmoke,summary}=await import('../scripts/ci-express-transcribe-smoke.mjs')
+ assert.equal(FIXTURES.length,9)
+ assert.deepEqual([...new Set(FIXTURES.map(f=>f.locale))],['ru','en','es'])
+ assert.deepEqual(score('Нет, не хочу','Нет, хочу'),{referenceWords:3,errors:1,exact:false})
+ assert.equal(score('Да!','да').exact,true)
+ const audio=makeWav(Buffer.alloc(3200));assert.equal(audio.length,3244);assert.equal(audio.readUInt32LE(24),16000);assert.equal(audio.readUInt32LE(40),3200)
+ let i=0,live=0
+ const good=await runSmoke({synthesize:()=>Buffer.alloc(3200),batch:async()=>FIXTURES[i++].reference,live:async()=>{live++;return FIXTURES[0].reference},clock:()=>0})
+ assert.deepEqual([good.attempted,good.recognized,good.partial,live],[10,10,false,1])
+ assert.match(summary(good),/gemini-3.5-transcribe es: 3 clips/)
+ i=0;live=0
+ const bad=await runSmoke({synthesize:()=>Buffer.alloc(3200),batch:async()=>{if(++i===2)throw Error('HTTP_429');return FIXTURES[0].reference},live:async()=>{live++;throw Error('must not call')}})
+ assert.deepEqual([bad.attempted,bad.stopped,bad.partial,live],[2,'HTTP_429',true,0])
+ const blank=await runSmoke({synthesize:()=>Buffer.alloc(3200),batch:async()=>'',live:async()=>{throw Error('must not call')}})
+ assert.deepEqual([blank.attempted,blank.stopped],[1,'EMPTY_TRANSCRIPT'])
+ const redacted=await runSmoke({synthesize:()=>Buffer.alloc(3200),batch:async()=>{throw Error('raw secret fixture')},live:async()=>{throw Error('must not call')}})
+ assert.equal(redacted.stopped,'PROVIDER_OR_LOCAL_ERROR');assert.ok(!summary(redacted).includes('raw secret fixture'))
+})
