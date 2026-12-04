@@ -1039,3 +1039,43 @@ test('scoped generic native dialogue keeps observed stage, rejects opposite-scri
   const asr=createNativeRehearsalCapture('asr',spec);asr.observe({outputTranscription:{text:field.question},turnComplete:true},1);assert.equal(asr.observe({inputRejected:true,turnComplete:true},2),null);assert.ok(asr.nextCorrection());assert.equal(asr.snapshot().rows.length,0)
  }
 })
+
+
+test('native live dialogue navigation advances from accepted replies and practice cues, without inventing protocol evidence',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalStageRail}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['en','ru'])for(const personaId of ['merlin','mira','harry','sofia','alex','genie','max']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId})
+  const capture=createNativeRehearsalCapture('dialogue-progress',spec)
+  let at=1000
+  const ask=field=>capture.observe({outputTranscription:{text:field.question},turnComplete:true},at++)
+  const reply=text=>capture.observe({inputTranscription:{text},turnComplete:true},at++)
+  const position=()=>nativeRehearsalStageRail(spec,capture.snapshot(),capture.dialogueStageId(),179).position
+  assert.equal(position(),1)
+  capture.noteApplicationCue({realtimeInput:{text:'[APPLICATION VERIFIED PRACTICE START — NOT HUMAN SPEECH OR CONSENT]'}})
+  assert.equal(position(),1)
+  for(const [i,field] of spec.fields.entries()){
+   ask(field)
+   assert.equal(capture.dialogueStageId(),field.stage)
+   if(field.id==='opening_preference'){
+    const previous=position()
+    reply('test@example.com')
+    assert.equal(position(),previous)
+    ask(field)
+   }
+   assert.ok(reply(field.options[0].value))
+   const next=spec.fields[i+1]
+   if(field.id==='practice_permission'){
+    assert.equal(capture.canPractice(),true)
+    assert.equal(capture.dialogueStageId(),'ground')
+    capture.noteApplicationCue({realtimeInput:{text:'[APPLICATION VERIFIED PRACTICE START — NOT HUMAN SPEECH OR CONSENT] Start now.'}})
+    assert.equal(position(),5)
+    capture.noteApplicationCue({realtimeInput:{text:'[APPLICATION PRACTICE PACING — NOT HUMAN SPEECH OR CONSENT] Gently speak a brief return-to-the-room cue now; then leave space.'}})
+    assert.equal(position(),6)
+    assert.equal(capture.snapshot().rows.some(row=>row.fieldId==='practice_feedback'),false)
+   }else if(next)assert.equal(capture.dialogueStageId(),next.stage)
+  }
+  const rail=nativeRehearsalStageRail(spec,capture.snapshot(),capture.dialogueStageId(),179)
+  assert.equal(rail.position,6)
+  assert.ok(rail.rows.every(row=>row.confirmed===0&&row.tone!=='green'))
+ }
+})
