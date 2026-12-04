@@ -629,3 +629,52 @@ test('Express durable checkpoint restores all seven exact lesson scopes, appends
   restored.close()
  }
 })
+
+
+test('Express continuation carries only a stage, persists stage-only drafts, and uses fresh readiness and practice consent',async()=>{
+ const {EXPRESS_RELAX_LESSONS,expressRelaxNoteClosed}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createNativeReviewedAutosave,findExpressRelaxCheckpoint,readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {geminiLiveExpressResumeMessage}=await import('../lib/coaching/gemini-live-transport.mjs')
+ const {expressRelaxResumeField,expressRelaxResumeReadiness}=await import('../lib/coaching/express-relax-resume.mjs')
+ const id='11111111-1111-4111-8111-111111111111'
+ for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId}),yes=locale==='ru'?'Да':'Yes'
+  let at=1000
+  const send=(c,role,text)=>{c.observe({[role==='coach'?'outputTranscription':'inputTranscription']:{text,finished:true},turnComplete:true},at+=1000)}
+  const fresh=createNativeRehearsalCapture(id,spec)
+  assert.equal(fresh.checkpointCursor(),null)
+  send(fresh,'coach',spec.fields[0].question);assert.equal(fresh.checkpointCursor(),'start_permission')
+  send(fresh,'client',yes);assert.equal(fresh.checkpointCursor(),'opening_preference')
+  send(fresh,'coach',spec.fields[1].question);send(fresh,'client',spec.fields[1].options[0].value)
+  assert.equal(fresh.checkpointCursor(),'support_focus')
+  const writes=[],opts={sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-04',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}}
+  const queue=createNativeReviewedAutosave(opts)
+  assert.equal(queue.setCursor(fresh.snapshot(),fresh.checkpointCursor()),true);await queue.flush()
+  const saved={...writes.at(-1),revision:1};assert.equal(readExpressRelaxCheckpoint(saved,spec).rows.length,0)
+  assert.equal(expressRelaxNoteClosed(saved),false);queue.close()
+  const recovery=await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[saved],nextCursor:null})})
+  assert.equal(recovery.cursor,'support_focus');assert.equal(recovery.continueAt,'support_focus')
+  for(const cursor of ['opening_preference','support_focus','neutral_anchor','practice_permission','practice_feedback','practice_followup','complete']){
+   const c=createNativeRehearsalCapture(id,spec,{resumeCursor:cursor}),target=expressRelaxResumeField(cursor),field=spec.fields.find(x=>x.id===target)
+   assert.equal(c.canPractice(),false);assert.equal(c.snapshot().rows.length,0)
+   const wire=JSON.stringify(geminiLiveExpressResumeMessage(cursor,locale))
+   assert.ok(wire.includes('LAST_CHECKPOINT='+cursor));assert.ok(wire.includes('CONTINUE_AT='+target));assert.ok(!wire.includes(id))
+   send(c,'coach',expressRelaxResumeReadiness(locale));send(c,'client',yes)
+   assert.equal(c.checkpointCursor(),target)
+   assert.equal(c.canPractice(),false)
+   send(c,'coach',field.question);send(c,'client',field.options[0].value)
+   assert.ok(c.snapshot().rows.some(x=>x.fieldId===target))
+   assert.equal(c.snapshot().rows.some(x=>x.fieldId==='opening_preference'),target==='opening_preference')
+   assert.equal(c.canPractice(),false)
+   if(target==='neutral_anchor'){
+    const permission=spec.fields.find(x=>x.id==='practice_permission')
+    send(c,'coach',permission.question);send(c,'client',yes);assert.equal(c.canPractice(),true)
+   }
+  }
+  const declined=createNativeRehearsalCapture(id,spec,{resumeCursor:'practice_permission'})
+  send(declined,'coach',expressRelaxResumeReadiness(locale));send(declined,'client',locale==='ru'?'Нет':'No')
+  assert.equal(declined.checkpointCursor(),'practice_permission');assert.equal(declined.canPractice(),false)
+  assert.throws(()=>geminiLiveExpressResumeMessage('private text',locale),/RELAX_CURSOR_INVALID/)
+ }
+})
