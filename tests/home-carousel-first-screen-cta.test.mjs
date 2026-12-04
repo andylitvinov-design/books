@@ -92,7 +92,7 @@ test("retained consultation links and My Coach first screen remain independently
  assert.match(entry,/data-home-send-to-ali/);
  assert.match(browser,/verifyMyCoachHome/);
  assert.match(read("scripts/verify-my-coach-home-entry.mjs"),/data-my-coach-catalog/);
- assert.match(browser,/homeProgramIds=\[\.\.\.COACH_COURSE_IDS,"reiki"\]/);
+ assert.match(browser,/homeProgramIds=\[\.\.\.COACH_COURSE_IDS,"psychosomatics","reiki"\]/);
  assert.match(browser,/await page\.goto\(origin\+detailHref\(locale,id\)/);
  assert.match(browser,/coachCourseEntryHref\(locale,id\)/);
  assert.match(entry,/data-home-intent-option=\{program\.id\}/);
