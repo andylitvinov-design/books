@@ -652,12 +652,12 @@ try{
  await page.locator('[data-business-format-tab="advanced"]').click();
  await expect(page.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-pro-landing]")).toBeVisible();
- await expect(page.locator("[data-business-pro-slide]")).toHaveCount(16);
-    await expect(page.locator("[data-business-pro-part]")).toHaveCount(2);
-    for(const part of [1,2]) await expect(page.locator('[data-business-pro-part="'+part+'"] [data-business-pro-slide]')).toHaveCount(8);
-    await expect(page.locator("[data-business-pro-outcome]")).toHaveCount(16);
-    for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4],["leadership",4],["realization",4]]) await expect(page.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
-    for(let session=1;session<=16;session++) await expect(page.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+ await expect(page.locator("[data-potential-program]")).toHaveCount(1);
+ await expect(page.locator("[data-business-pro-slide]")).toHaveCount(8);
+ await expect(page.locator("[data-business-pro-part]")).toHaveCount(0);
+ await expect(page.locator("[data-business-pro-outcome]")).toHaveCount(8);
+ for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(page.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
+ for(let session=1;session<=8;session++) await expect(page.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
  await expect(page.locator("[data-business-pro-wu-xing]")).toBeVisible();
  await expect(page.locator("[data-business-pro-wu-xing-cta]")).toHaveAttribute("href", /\/services\/dao-health-profile$/);
  await page.locator('[data-business-tab="extra-support"]').click();
@@ -671,18 +671,26 @@ try{
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await expect(page.locator("[data-profile-business]")).toBeVisible();
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
- assert.deepEqual(await page.locator("[data-goal-profile-tab]").evaluateAll(nodes=>nodes.map(node=>node.dataset.goalProfileTab)),["clarity","goals","business"]);
- await expect(page.locator("[data-goal-profile-tab] strong")).toHaveText(["Экспресс","Моя цель","Помощь"]);
+ await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Моя цель","Терапия","Экстра помощь"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
- await page.locator('[data-goal-profile-tab="business"]').click();
- await expect(page.locator('[data-goal-profile-tab="business"]')).toHaveAttribute("aria-pressed","true");
+ await page.locator('[data-goal-format-tab="advanced"]').click();
+ await expect(page.locator("[data-potential-program]")).toHaveCount(1);
+ await expect(page.locator("[data-business-pro-slide]")).toHaveCount(8);
+ await expect(page.locator("[data-business-pro-part]")).toHaveCount(0);
+ await expect(page.locator("[data-business-pro-outcome]")).toHaveCount(8);
+ for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(page.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
+ for(let session=1;session<=8;session++) await expect(page.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+ await expect(page.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
+ await page.locator('[data-goal-format-tab="pro"]').click();
+ await expect(page.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
+ await expect(page.locator("[data-potential-program]")).toHaveCount(0);
  const personalExtra=page.locator('[data-extra-help][data-extra-help-variant="personal"]');
  await expect(personalExtra).toBeVisible();
- for(const selector of ["[data-extra-help-tab]","[data-extra-help-card]","[data-extra-help-detail]"]){
-   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","homeopathy","constellations"]);
+ for(const selector of ["[data-extra-help-card]","[data-extra-help-detail]"]){
+   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","constellations"]);
  }
  await expect(page.locator("[data-profile-business]")).toHaveCount(0);
- await personalExtra.locator('[data-extra-help-tab="energy"]').click();
+ await personalExtra.locator('[data-extra-help-card="energy"]').click();
  await expect(personalExtra.locator('[data-extra-help-detail="energy"]')).toBeInViewport();
  await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
