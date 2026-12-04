@@ -650,7 +650,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             return <article key={persona.id} className={isSelected ? styles.cardSelected : styles.card}
               data-my-coach-card={persona.id}>
               <div className={styles.cardPortrait} data-persona={persona.id} aria-hidden="true">
-                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" />
+                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" deferDirectoryPoster />
                 <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
               </div>
               <div className={styles.cardBody}>

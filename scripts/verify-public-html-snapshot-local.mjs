@@ -4,6 +4,7 @@ import {request as httpRequest} from 'node:http';
 import {request as httpsRequest} from 'node:https';
 import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {PUBLIC_DOCUMENTS} from '../lib/public-html-snapshot-policy.mjs';
+import {DIRECTORY_MEDIA_MARGIN_PX} from '../lib/public-coach-directory-media.mjs';
 const base=process.env.HH_SNAPSHOT_SMOKE_URL || 'http://127.0.0.1:3399';
 const critical=process.env.HH_VERIFY_CRITICAL_CSS==='true';
 const get=(path,headers={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{accept:'text/html',...headers}});
@@ -70,6 +71,15 @@ for(const item of PUBLIC_DOCUMENTS){
   assert.ok(hero,item.path+' eager hero missing');
   const src=attrs(hero).src;
   assert.ok(nodes.some(n=>n.tagName==='link'&&attrs(n).rel==='preload'&&attrs(n).as==='image'&&attrs(n).href===src),item.path+' original hero preload missing');
+  const fallbackNodes=[...walk(parse(body,{scriptingEnabled:false}))];
+  const deferredCards=fallbackNodes.filter(n=>attrs(n)['data-coach-directory-poster']==='deferred');
+  assert.ok(deferredCards.length>0,item.path+' no deferred directory cards');
+  for(const card of deferredCards){
+   const fallback=[...walk(card)].find(n=>n.tagName==='img'&&n.parentNode?.tagName==='noscript');
+   assert.equal(attrs(fallback||{}).src,attrs(card)['data-coach-directory-poster-src'],item.path+' no-script poster mismatch');
+   assert.equal(attrs(fallback||{}).loading,'lazy');
+   assert.ok(!(card.childNodes||[]).some(n=>n.tagName==='img'||n.tagName==='video'),item.path+' eager directory media');
+  }
   assert.match(first.headers.get('cache-control')||'',/public/);
   console.log(JSON.stringify({path:item.path,fullCss:css.length,blockingCss:0,inlineCssBytes:inline.reduce((sum,n)=>sum+Buffer.byteLength((n.childNodes||[]).map(c=>c.value||'').join('')),0),hero:src}));
  }
@@ -320,6 +330,36 @@ async function compareCssDesign(browser,page,item,browserName){
   if(redraw.differentPixels!==0)visualFailures.push(item.path+' exact redrawn static-poster screenshot differs in '+browserName+': '+redraw.differentPixels+' pixels');
  }finally{await referenceContext.close();await candidateContext.close();}
 }
+async function verifyDirectoryMedia(page,item,browserName,requests){
+ // Use the actual first-screen browser request log, not just an attribute.
+ // A directory poster shared by the rail or hero may already be cached.
+ const possible=await page.evaluate(margin=>{
+  const cards=[...document.querySelectorAll('[data-coach-directory-poster="deferred"]')];
+  const requested=new Set(performance.getEntriesByType('resource').map(r=>r.name));
+  return cards.filter(n=>{
+   const r=n.getBoundingClientRect(),src=n.getAttribute('data-coach-directory-poster-src');
+   return r.width>0&&r.top>innerHeight+margin+20&&src&&!n.querySelector('img,video')&&!requested.has(new URL(src,location.href).href);
+  }).map(n=>({persona:n.getAttribute('data-coach-motion-media'),src:n.getAttribute('data-coach-directory-poster-src')}));
+ },DIRECTORY_MEDIA_MARGIN_PX);
+ const before=possible.filter(n=>!requests.has(new URL(n.src,base).href));
+ assert.ok(before.length>0,item.path+' no far, unrequested directory poster');
+ const chosen=before.find(n=>n.persona==='merlin')||before[0];
+ const target=page.locator('[data-coach-motion-context="card"][data-coach-motion-media="'+chosen.persona+'"]');
+ await target.scrollIntoViewIfNeeded();
+ const image=target.locator('img').first();
+ await image.waitFor({state:'visible',timeout:15000});
+ const result=await image.evaluate(async img=>{
+  await img.decode();
+  return {src:img.getAttribute('src'),width:img.naturalWidth,height:img.naturalHeight,priority:img.getAttribute('fetchpriority')};
+ });
+ assert.equal(result.src,chosen.src,item.path+' original directory artwork changed');
+ assert.ok(result.width>0&&result.height>0);
+ assert.equal(result.priority,'low');
+ assert.ok(requests.has(new URL(result.src,base).href),item.path+' missing real directory poster request');
+ assert.equal(await target.getAttribute('data-coach-directory-poster'),'requested');
+ console.log(JSON.stringify({check:'directory-media-near-viewport',path:item.path,browser:browserName,unrequestedBeforeScroll:before.length,loadedAfterScroll:chosen.persona,src:result.src}));
+ await page.evaluate(()=>window.scrollTo(0,0));
+}
 for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
@@ -329,6 +369,7 @@ for(const browserType of [chromium,webkit]){
     const page=await context.newPage();
     await page.addInitScript(()=>{window.__hhSnapshotViolations=[];document.addEventListener('securitypolicyviolation',e=>{if(e.violatedDirective.startsWith('script-src'))window.__hhSnapshotViolations.push({directive:e.violatedDirective,blocked:e.blockedURI?.split('?')[0],source:e.sourceFile?.split('?')[0],line:e.lineNumber,column:e.columnNumber,sample:e.sample});});});
     const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+    const imageRequests=new Set();page.on('request',request=>{if(request.resourceType()==='image')imageRequests.add(request.url());});
     page.on('console',message=>{if(message.type()==='error'&&/content security policy|integrity|refused to execute|refused to load/i.test(message.text()))console.error('Browser security diagnostic:',message.text().replace(/\?[^\s"']+/g,'?[redacted]').slice(0,1200));});
     page.on('requestfailed',request=>{if(request.resourceType()==='script')console.error('Script load failure:',new URL(request.url()).pathname,request.failure()?.errorText);});
     const response=await page.goto(base+item.path,{waitUntil:'load'});
@@ -336,7 +377,10 @@ for(const browserType of [chromium,webkit]){
     assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1',item.path);
     await page.locator('['+item.marker+']').first().waitFor({state:'visible'});
     if(item.page==='my-coach'){
-      if(critical)await compareCssDesign(browser,page,item,browserType.name());
+      if(critical){
+        await compareCssDesign(browser,page,item,browserType.name());
+        await verifyDirectoryMedia(page,item,browserType.name(),imageRequests);
+      }
       const toggle=page.locator('[data-my-coach-mode="ai"]').first();
       const prior=await toggle.getAttribute('aria-pressed');
       if(prior!=='true'){
