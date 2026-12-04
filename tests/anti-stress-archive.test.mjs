@@ -135,4 +135,5 @@ test('Deep passport uses only exact-run finalized results and never invents rati
  assert.match(launch,/if\(deep\)return <CourseLanding[^>]+id=\{course\.id\}[^>]+minutes=\{15\}[^>]+rows=\{deep\.sessions\.map/)
  assert.match(landing,/data-deep-antistress-session-plan=\{id==='anti-stress'\?true:undefined\}/)
  assert.match(landing,/rows\.map\(\(row,index\)/)
+ assert.ok(launch.includes('minutes={15} rows={deep.sessions.map((session,index)=>({...session,id:\'deep-\'+(index+1)}))}'))
 })

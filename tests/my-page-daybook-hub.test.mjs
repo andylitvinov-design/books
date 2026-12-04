@@ -117,7 +117,7 @@ test('Seven sessions use canonical coach routes, scoped attempts and verified fe
    assert.equal(s.practices[0].minutes,3)
    const url=new URL(s.sessionHref,'https://example.test')
    assert.equal(url.searchParams.get('expressRelax'),s.coachId)
-   assert.equal(s.practices[0].href,'/'+locale+'/app/daybook?program=express-relax&practice='+s.coachId)
+   assert.equal(s.practices[0].href,'/'+locale+'/app/daybook/practice/'+s.coachId)
    assert.equal(daybookExpressProtocolTopic(s.coachId),'express_relax_'+s.coachId)
   }
  }
