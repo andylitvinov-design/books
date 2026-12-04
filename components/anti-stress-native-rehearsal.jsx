@@ -235,13 +235,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!r.ready)return
     if(packet.audio.length||packet.output)r.inputGate.beginCoachTurn()
     if(packet.audio.length&&!r.parked)r.practicePacer?.noteAudio()
-    const observed=r.inputGate.observedContent(value.serverContent)
+    const observed=r.inputGate.observedContent(value.serverContent,r.output)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
     if(sample)publish(r,{sampleProtocol:sample})
     publish(r,{matchedStageId:r.protocolCapture?.stageId()||null})
-    if(r.inputGate.userSpeech&&packet.interim)r.interim=packet.interim.slice(0,2000)
-    if(r.inputGate.userSpeech&&packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
+    if((observed?.interimInputTranscription||observed?.inputTranscription)&&packet.interim)r.interim=packet.interim.slice(0,2000)
+    if(observed?.inputTranscription&&packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
     if(packet.output){flush(r,'user');r.output=appendGeminiLiveTranscript(r.output,packet.output,2000)}
     if(packet.interrupted){r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();flush(r,'assistant');if(!r.parked)publish(r,{phase:'listening'})}
     if(!r.parked)for(const data of packet.audio)if(!r.player.append(data))throw Error()
@@ -309,7 +309,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!current()||!r.ready||r.parked||r.micMuted||r.socket?.readyState!==1)return
     if(Date.now()>=r.expiresAtMs){stop(r);return}
     if(captureGeneration!==r.pauseGeneration){captureGeneration=r.pauseGeneration;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
-    if(!r.inputGate.canSend(performance.now())){
+    if(!r.inputGate.canSend(performance.now())||r.player.playing||r.player.reference.recent(r.context.currentTime)){
      if(!captureHeld){captureHeld=true;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
      r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0');return
     }
