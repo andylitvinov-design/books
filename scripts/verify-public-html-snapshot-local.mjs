@@ -1,9 +1,52 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {request as httpRequest} from 'node:http';
+import {request as httpsRequest} from 'node:https';
+import {gunzipSync,brotliDecompressSync} from 'node:zlib';
 import {PUBLIC_DOCUMENTS} from '../lib/public-html-snapshot-policy.mjs';
 const base=process.env.HH_SNAPSHOT_SMOKE_URL || 'http://127.0.0.1:3399';
 const critical=process.env.HH_VERIFY_CRITICAL_CSS==='true';
 const get=(path,headers={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{accept:'text/html',...headers}});
+// Fetch transparently decompresses responses. Inspect actual wire bytes with
+// Node HTTP instead, including clients that explicitly refuse compression.
+async function rawDocument(path,encoding,method='GET'){
+ const url=new URL(base+path),request=url.protocol==='https:'?httpsRequest:httpRequest;
+ return new Promise((resolve,reject)=>{
+  const req=request(url,{method,headers:{accept:'text/html','accept-encoding':encoding},agent:false},res=>{
+   const chunks=[];
+   res.on('data',chunk=>chunks.push(chunk));
+   res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks)}));
+   res.on('error',reject);
+  });
+  req.setTimeout(20000,()=>req.destroy(Error('raw document timeout')));
+  req.on('error',reject);req.end();
+ });
+}
+async function verifyEncoding(item,html,csp){
+ const expected=Buffer.from(html,'utf8'),sizes={};
+ for(const [encoding,decode] of [['identity',x=>x],['gzip',gunzipSync],['br',brotliDecompressSync]]){
+  const raw=await rawDocument(item.path,encoding);
+  assert.equal(raw.status,200,item.path+' '+encoding);
+  assert.equal(raw.headers['x-hh-public-html'],'build-static-v1');
+  assert.equal(raw.headers['content-encoding']||'identity',encoding);
+  assert.match(raw.headers.vary||'',/\baccept-encoding\b/i);
+  assert.equal(raw.headers['content-security-policy'],csp);
+  assert.equal(raw.headers['set-cookie'],undefined);
+  assert.equal(raw.headers['content-length'],String(raw.body.length));
+  assert.deepEqual(decode(raw.body),expected,item.path+' '+encoding+' decoded HTML mismatch');
+  sizes[encoding]=raw.body.length;
+  if(encoding!=='identity')assert.ok(raw.body.length<expected.length*.6,item.path+' ineffective '+encoding);
+  const head=await rawDocument(item.path,encoding,'HEAD');
+  assert.equal(head.status,200);
+  assert.equal(head.headers['content-encoding']||'identity',encoding);
+  assert.equal(head.headers['content-length'],String(raw.body.length));
+  assert.equal(head.body.length,0);
+ }
+ const forbidden=await rawDocument(item.path,'identity;q=0,gzip;q=0,br;q=0');
+ assert.equal(forbidden.status,406);
+ assert.match(forbidden.headers['cache-control']||'',/no-store/);
+ console.log(JSON.stringify({check:'public-snapshot-wire-encoding',path:item.path,decodedBytes:expected.length,wireBytes:sizes}));
+}
 for(const item of PUBLIC_DOCUMENTS){
  const first=await get(item.path), body=await first.text();
  assert.equal(first.status,200,item.path);
@@ -12,6 +55,7 @@ for(const item of PUBLIC_DOCUMENTS){
  const csp=first.headers.get('content-security-policy')||'';
  assert.match(csp,/'sha256-/);assert.match(csp,/'strict-dynamic'/);assert.doesNotMatch(csp,/'nonce-/);
  assert.equal(first.headers.has('set-cookie'),false);
+ await verifyEncoding(item,body,csp);
  if(critical&&item.page==='my-coach'){
   const {parse}=await import('parse5');
   function* walk(n){yield n;for(const child of n.childNodes||[])yield* walk(child);}

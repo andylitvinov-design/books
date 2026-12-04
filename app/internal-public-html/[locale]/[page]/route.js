@@ -2,6 +2,8 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {PUBLIC_DOCUMENTS,snapshotFileName,SNAPSHOT_REWRITE} from '@/lib/public-html-snapshot-policy.mjs';
 
+import {snapshotRepresentation} from '@/lib/public-html-snapshot-encoding.mjs';
+
 // The HTML is generated during the build, never from the visitor's request.
 // The function only reads that immutable artifact on a CDN miss.
 export const dynamic='force-dynamic';
@@ -17,14 +19,19 @@ async function serve(request,{params},head=false){
     if(snapshot.version!==1||snapshot.path!==item.path||typeof snapshot.html!=='string'||
       !snapshot.html.includes(item.marker)||typeof snapshot.csp!=='string'||!snapshot.csp.includes("'strict-dynamic'")||
       !snapshot.csp.includes("'sha256-")||/'nonce-|unsafe-eval/.test(snapshot.csp))throw Error('invalid artifact');
-    return new Response(head?null:snapshot.html,{headers:{
+    const representation=snapshotRepresentation(snapshot,request.headers.get('accept-encoding'));
+    if(!representation)return new Response(null,{status:406,headers:{...noStore,Vary:'Accept-Encoding'}});
+    const {encoding,body}=representation;
+    return new Response(head?null:body,{headers:{
+      ...(encoding==='identity'?{}:{'Content-Encoding':encoding}),
+      'Content-Length':String(body.byteLength),
       'Content-Type':'text/html; charset=utf-8',
       'Cache-Control':'public, max-age=0, must-revalidate',
       'Vercel-CDN-Cache-Control':'public, s-maxage=300, stale-while-revalidate=60',
       'Content-Security-Policy':snapshot.csp,
       'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
       'Referrer-Policy':'strict-origin-when-cross-origin',
-      'Vary':'RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch, Next-Url, Accept',
+      'Vary':'RSC, Next-Router-State-Tree, Next-Router-Prefetch, Next-Router-Segment-Prefetch, Next-Url, Accept, Accept-Encoding',
       'X-HH-Public-HTML':'build-static-v1',
     }});
   }catch{
