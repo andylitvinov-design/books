@@ -151,3 +151,59 @@ test('protocol V3 distinguishes candidate, confirmed, missing and declined; reje
  assert.equal(innerPowerEvidenceRecord(f,{...row('resource_before',0),confirmationTurnId:null},'ru'),null)
  assert.equal(innerPowerEvidenceRecord(f,{fieldId:'resource_before',locale:'ru',status:'skipped',value:null,sourceTurnId:null,confirmationTurnId:null},'ru').value,null)
 })
+
+import {INNER_POWER_ADAPTIVE_VERSION,innerPowerAdaptiveDialogue,innerPowerAdaptiveFields,innerPowerAdaptiveCue} from '../lib/coaching/inner-power-adaptive-v4.mjs'
+import {validateInnerPowerProtocolV4,innerPowerProtocolTransition,innerPowerPrivateReport} from '../lib/coaching/inner-power-protocol-v4.mjs'
+test('V4 has four specific branches, six motif fields and a sample exchange in each language',()=>{
+ const extra=[]
+ for(const s of INNER_POWER_SESSIONS){
+  const fields=innerPowerAdaptiveFields(s.id);assert.equal(fields.length,2);extra.push(...fields.map(f=>f.id))
+  for(const lang of ['en','ru','es']){
+   const plan=innerPowerAdaptiveDialogue(s.id,lang)
+   const t=innerPowerPrivateDraftTemplates('mira').find(p=>p.sessionId===plan.sessionId)
+   assert.equal(plan.version,INNER_POWER_ADAPTIVE_VERSION);assert.equal(plan.phases.length,8)
+   assert.equal(plan.branches.length,4);assert.equal(new Set(plan.branches.map(b=>b.kind)).size,4)
+   assert.equal(plan.example.illustrativeOnly,true);assert.equal(plan.example.turns.length,4)
+   assert.ok(plan.branches.every(b=>b.when&&b.reply&&b.next))
+   assert.ok(plan.branches.every(b=>!b.fieldId||t.fields.some(f=>f.id===b.fieldId)))
+   assert.ok(fields.every(f=>t.fields.some(x=>x.id===f.id)))
+   assert.equal(t.adaptiveDialoguePlan[lang].version,plan.version)
+   assert.equal(plan.homePractice.optional,true)
+   assert.equal(innerPowerAdaptiveCue(s.id,lang,{sessionConsent:true,practiceConsent:true,variant:'imagery',kind:'resource_present',stopRequested:true}).action,'stop')
+   assert.equal(innerPowerAdaptiveCue(s.id,lang,{sessionConsent:true,practiceConsent:true,variant:'imagery',kind:'resource_present',distress:true}).action,'stop')
+   assert.equal(innerPowerAdaptiveCue(s.id,lang,{sessionConsent:true,practiceConsent:false,variant:'imagery',kind:'resource_present'}).action,'no_practice')
+   assert.equal(innerPowerAdaptiveCue(s.id,lang,{sessionConsent:true,practiceConsent:true,variant:'external_anchor',kind:'resource_present'}).kind,'external_anchor')
+   assert.equal(innerPowerAdaptiveCue(s.id,lang,{sessionConsent:true,practiceConsent:true,variant:'imagery',kind:'external_anchor'}).action,'ask_choice')
+   assert.equal(innerPowerAdaptiveCue(s.id,lang,{sessionConsent:true,practiceConsent:true,variant:'imagery',needsClarification:true,kind:'resource_present'}).action,'clarify')
+  }
+ }
+ assert.equal(new Set(extra).size,16)
+})
+test('V4 requires safe completion, validates selected practice mode and rejects stale transitions',()=>{
+ const binding=innerPowerCourseBinding({courseId:'inner-power',version:INNER_POWER_COURSE_VERSION,runId:'11111111-1111-4111-8111-111111111111',coachId:'mira',locale:'ru'})
+ const t=innerPowerBoundDraftTemplate(binding,'tree','mira','ru')
+ const row=(fieldId,value,status='confirmed')=>({fieldId,locale:'ru',status,value,sourceTurnId:'source-'+fieldId,confirmationTurnId:status==='confirmed'?'confirm-'+fieldId:null})
+ const base={protocolId:'22222222-2222-4222-8222-222222222222',revision:1,courseId:binding.courseId,runId:binding.runId,coachId:'mira',locale:'ru',templateVersion:t.templateVersion,sessionId:t.sessionId,stageId:'contact',outcome:'in_progress',fields:[row('session_consent',true)]}
+ assert.ok(innerPowerProtocolTransition(binding,t,null,base))
+ assert.equal(innerPowerProtocolTransition(binding,t,null,{...base,stageId:'dialogue'}),null)
+ assert.equal(innerPowerProtocolTransition(binding,t,base,{...base,revision:2,stageId:'dialogue'}),null)
+ const paused={...base,outcome:'paused',revision:2}
+ assert.ok(innerPowerProtocolTransition(binding,t,base,paused))
+ assert.equal(innerPowerProtocolTransition(binding,t,paused,{...base,revision:3}),null)
+ assert.ok(innerPowerProtocolTransition(binding,t,paused,{...base,revision:3},{freshConsent:true}))
+ const current={...base,stageId:'dialogue',fields:[...base.fields,row('practice_variant','external_anchor'),row('practice_consent',true),row('external_anchor_observation','Стул')]}
+ assert.ok(validateInnerPowerProtocolV4(binding,t,current))
+ assert.equal(validateInnerPowerProtocolV4(binding,t,{...current,fields:[...current.fields,row('tree_form','Дуб')]}),null)
+ assert.equal(validateInnerPowerProtocolV4(binding,t,{...current,fields:[...current.fields,row('tree_support_type','Стул')]}),null)
+ const final={...current,stageId:'return',outcome:'completed',fields:[...current.fields,row('practice_status','adapted'),row('return_readiness',true),row('summary_review',true),row('resource_before',0)]}
+ assert.ok(validateInnerPowerProtocolV4(binding,t,final))
+ assert.equal(validateInnerPowerProtocolV4(binding,t,{...final,fields:final.fields.filter(r=>r.fieldId!=='return_readiness')}),null)
+ assert.equal(innerPowerPrivateReport(binding,t,current),null)
+ const report=innerPowerPrivateReport(binding,t,final)
+ assert.ok(report.fields.some(f=>f.id==='resource_before'&&f.value===0))
+ assert.ok(report.fields.every(f=>!Object.hasOwn(f,'sourceTurnId')))
+ assert.equal(innerPowerProtocolTransition(binding,t,final,{...final,revision:2}),null)
+ const stop={...current,stageId:'return',revision:2,outcome:'stopped',fields:[...current.fields,row('practice_status','stopped')]}
+ assert.ok(innerPowerProtocolTransition(binding,t,current,stop))
+ assert.equal(innerPowerProtocolTransition(binding,t,stop,{...current,revision:3}),null)
+})
