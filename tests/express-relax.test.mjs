@@ -86,3 +86,23 @@ test('confirmed before/after ratings preserve one explicit private topic and zer
  assert.equal(readRelaxTensionNote({...writes[1],tags:[...writes[1].tags,'relax-topic-emotion']}),null)
  assert.equal(queue.status().savedTopic,'body');queue.close()
 })
+
+import {expressRelaxJournalComparison} from '../lib/coaching/express-relax.mjs'
+test('seven-method comparison uses a single latest saved attempt, never combines old and new scores',()=>{
+ const note=(coach,id,date,lines,extra={})=>({id,kind:'note',revision:1,locale:'ru',updatedAt:date+'T12:00:00Z',localDay:date,tags:['native-practice','relax-preferences','express-relax','express_relax_'+coach,'relax-tension-v1','relax-topic-body'],text:lines.join('\n'),...extra})
+ const list=[
+  note('mira','old','2026-12-01',['Напряжение до: 9/10','Напряжение после: 1/10']),
+  note('mira','new','2026-12-02',['Напряжение до: 0/10']),
+  note('harry','harry','2026-12-02',['Напряжение до: 3/10','Напряжение после: 7/10']),
+  note('max','max','2026-12-02',['Напряжение до: 5/10','Напряжение после: 5/10']),
+  note('genie','legacy','2026-12-02',['Напряжение до: 8/10','Напряжение после: 1/10'],{tags:['native-practice','relax-preferences','express-relax','express_relax_genie','relax-tension-v1']}),
+  note('sofia','draft','2026-12-02',['Напряжение до: 8/10','Напряжение после: 1/10'],{revision:0}),
+  note('alex','wrong','2026-12-02',['Напряжение до: 8/10','Напряжение после: 1/10'],{tags:['native-practice','relax-preferences','express-relax','express_relax_alex','express_relax_merlin','relax-tension-v1']}),
+ ]
+ const result=expressRelaxJournalComparison(list,{complete:false}),row=id=>result.rows.find(x=>x.lesson.coachId===id)
+ assert.equal(result.rows.length,7);assert.equal(result.complete,false);assert.equal(result.paired,2)
+ assert.equal(row('mira').attemptId,'new');assert.equal(row('mira').before,0);assert.equal(row('mira').after,null);assert.equal(row('mira').delta,null)
+ assert.equal(row('genie').before,8);assert.equal(row('genie').after,1);assert.equal(row('genie').delta,null);assert.equal(row('harry').topic,'body');assert.equal(row('harry').delta,4);assert.equal(row('max').delta,0)
+ assert.equal(row('sofia').attemptId,null);assert.equal(row('alex').attemptId,null);assert.equal(row('merlin').attemptId,null)
+ assert.equal(expressRelaxJournalComparison([],{complete:true}).paired,0)
+})

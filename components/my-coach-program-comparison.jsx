@@ -7,21 +7,24 @@ import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms,coachCourseSessionCount
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import styles from './my-coach-program-comparison.module.css'
+import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 
 function ComparisonCard({program:p,lang,coach}){
  const paidOffer=coachCourseOffer(p.id,lang)
+ const deep=deepAntiStressCopy(lang),isDeep=p.id==='anti-stress'
  return <article className={styles.card} data-coach-comparison-program={p.id} data-program-type={p.id==='antistress'||p.id==='anti-stress'?'therapy':'coaching'}>
   <span className={styles.art} data-art={p.id} aria-hidden="true"/>
   <div className={styles.intro}>
    <Link href={coachCourseLaunchHref(lang,p.id,coach)} prefetch={false} className={styles.select} data-coach-comparison-launch={p.id}>
-    <span className={styles.name}>{p.title}</span>
-    <span className={styles.description}>{p.description}</span>
+    <span className={styles.name}>{isDeep?deep.title:p.title}</span>
+    <span className={styles.description}>{isDeep?deep.tagline+' · '+deep.duration:p.description}</span>
     <ArrowRight className={styles.chevron} size={19} aria-hidden="true"/>
    </Link>
    <div className={styles.meta}>
     {p.count&&<span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{coachCourseSessionCount(lang,p.count)}</span>}
     {p.price&&<span className={styles.price}>{p.price}</span>}
     {paidOffer&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
+    {p.id==='express-relax'&&<Link href={coachCourseLaunchHref(lang,'anti-stress',coach)} prefetch={false}>{deep.next}</Link>}
    </div>
   </div>
  </article>

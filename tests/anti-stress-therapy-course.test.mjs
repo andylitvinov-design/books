@@ -549,3 +549,5 @@ test('saved Relax rating summaries read only same-attempt canonical scores and r
   assert.equal(readRelaxTensionNote({...draft,text:draft.text+'\n\n'+(locale==='ru'?'Напряжение до: ':'Tension before: ')+'3/10'}).before,null)
  }
 })
+
+import './express-relax.test.mjs'
