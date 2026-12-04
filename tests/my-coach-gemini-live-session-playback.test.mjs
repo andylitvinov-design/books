@@ -1513,7 +1513,15 @@ test('speaker-safe mode retains explicit interrupt and then accepts a real answe
  captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*320*t)})
  assert.equal(h.sent.length,0)
  h.clock.advanceTo(1.1);humanTurn(h)
+ assert.ok(h.sent.length>0,'real speech after the acoustic tail reaches provider')
+ assert.ok(h.r.inputEvidence,'actual successfully sent microphone evidence')
+ // The interrupted model can still emit an empty old boundary. Keep the
+ // recognized answer pending until the actual new provider reply arrives.
  h.receive({input:'My answer.',turnComplete:true})
+ assert.deepEqual(h.events.input,[],'old empty boundary is not a reply')
+ assert.equal(h.r.inputText,'My answer.')
+ h.receive({audio:[coachVoicePcm(.5)],output:'Thank you.',turnComplete:true})
+ h.clock.advanceTo(h.clock.context.currentTime+1)
  assert.deepEqual(h.events.input,['My answer.'])
  assert.deepEqual(h.events.interruptions,['Coach question'])
  h.assertLive()
