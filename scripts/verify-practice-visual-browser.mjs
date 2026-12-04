@@ -220,6 +220,7 @@ for(const browserType of [chromium,webkit]){
               createdAt:'2026-12-03T13:00:00.000Z',updatedAt:'2026-12-03T13:00:00.000Z',
               tags:['native-practice','relax-preferences','express-relax','express_relax_mira','express-relax-reviewed','relax-feedback-comfortable','relax-tension-v1','relax-topic-body'],
               text:'Synthetic Express note\nTension before: 7/10\nTension after: 3/10'})
+            journalEntries.push({id:'00000000-0000-4000-8000-000000000211',revision:1,kind:'note',locale:'en',timezone:'UTC',localDay:'2026-12-03',goalId:null,createdAt:'2026-12-03T13:00:00.000Z',updatedAt:'2026-12-03T13:00:00.000Z',tags:['personal-progress-v1'],text:JSON.stringify({format:'hh-personal-progress-v1',type:'practice',coachId:'mira',minutes:null,usefulness:null})})
             await page.route('**/api/app/**',async route=>{
               const url=new URL(route.request().url()),path=url.pathname
               if(path==='/api/app/my-page')return reply(route,200,url.searchParams.get('view')==='courses'?{accountId,courses:[{key:'growth:'+courseId,kind:'growth',id:courseId,courseId:'anti-stress-skills',state:'active',done:1,total:14,percent:7}],partial:false}:{accountId,page:null,suggested:{name:'Synthetic Client',handle:'synthetic-client'},items:[],videos:[]})
@@ -265,6 +266,11 @@ for(const browserType of [chromium,webkit]){
             }
             const expressSessions=daily.locator('[data-daybook-session-navigation]')
             assert.equal(await expressSessions.locator('[data-daybook-session]').count(),7)
+            assert.equal(await expressSessions.locator('[data-daybook-practice-check]').count(),7)
+            assert.equal(await daily.locator('[data-daybook-personal-progress]').count(),0)
+            assert.equal(await daily.locator('[data-daybook-reports]').getAttribute('href'),'/'+locale+'/app/daybook?program=express-relax&view=reports')
+            assert.equal(await daily.locator('[data-daybook-task="exercise"]').count(),1)
+            assert.equal(await daily.locator('[data-daybook-resources] a').count(),3)
             await expressSessions.locator('[data-daybook-session="1"][data-practices-complete="true"]').waitFor({state:'visible',timeout:35000})
             assert.equal(await expressSessions.locator('[data-daybook-session="2"]').getAttribute('aria-pressed'),'true')
             assert.equal(new URL(await daily.locator('[data-daybook-resume]').getAttribute('href'),origin).searchParams.get('expressRelax'),'harry')
@@ -319,8 +325,8 @@ for(const browserType of [chromium,webkit]){
             await sessions.waitFor({state:'visible',timeout:35000})
             assert.equal(await sessions.locator('[data-daybook-session]').count(),8,label+' eight visible session choices')
             assert.equal(await sessions.locator('[data-daybook-session="2"]').getAttribute('aria-pressed'),'true',label+' resume first incomplete practice session')
-            assert.equal(await daily.locator('[data-goal-practice]').count(),3)
-            assert.equal(await daily.locator('[data-goal-practice="1"]').getAttribute('data-practice-complete'),'true')
+            assert.equal(await daily.locator('[data-goal-practice]').count(),1)
+            assert.equal(await daily.locator('[data-goal-practice="2"]').getAttribute('data-practice-complete'),'false')
             assert.equal(await daily.locator('[data-daybook-practice-progress]').innerText(),'1/3')
             assert.equal(await daily.locator('[data-daybook-protocol]').getAttribute('href'),'/'+(locale==='es'?'en':locale)+'/app/my-coaching-plan?tab=reports&goalSession=1')
             assert.equal(await daily.locator('[data-my-page-today] [data-daybook-choose-course]').count(),1)
@@ -330,17 +336,16 @@ for(const browserType of [chromium,webkit]){
             await sessions.locator('[data-daybook-next]').click()
             assert.equal(await daily.locator('[data-daybook-resume]').getAttribute('href'),'/'+locale+'/my-coach?goalCourse=goal_v2_3')
             assert.equal(await daily.locator('[data-daybook-protocol]').getAttribute('href'),'/'+(locale==='es'?'en':locale)+'/app/my-coaching-plan?tab=reports&goalSession=2')
-            for(let step=1;step<=3;step++){
-              const url=new URL(await daily.locator('[data-goal-practice="'+step+'"]').getAttribute('href'),origin)
-              assert.equal(url.searchParams.get('stage'),'3');assert.equal(url.searchParams.get('step'),String(step));assert.equal(url.searchParams.get('goal'),goalId)
-            }
+            assert.equal(await daily.locator('[data-goal-practice]').count(),1)
+            const practiceUrl=new URL(await daily.locator('[data-goal-practice="1"]').getAttribute('href'),origin)
+            assert.equal(practiceUrl.searchParams.get('stage'),'3');assert.equal(practiceUrl.searchParams.get('step'),'1');assert.equal(practiceUrl.searchParams.get('goal'),goalId)
             await sessions.locator('[data-daybook-session-select]').selectOption('8')
             assert.equal(await sessions.locator('[data-daybook-next]').isDisabled(),true)
             await sessions.locator('[data-daybook-previous]').click()
             assert.equal(await sessions.locator('[data-daybook-session="7"]').getAttribute('aria-pressed'),'true')
             await sessions.locator('[data-daybook-session="1"]').click()
             assert.equal(await daily.locator('[data-daybook-practice-progress]').innerText(),'3/3')
-            assert.equal(await daily.locator('[data-goal-practice][data-practice-complete="true"]').count(),3)
+            assert.equal(await daily.locator('[data-goal-practice][data-practice-complete="true"]').count(),1)
             assert.equal(await sessions.locator('[data-daybook-previous]').isDisabled(),true)
             assert.equal(await daily.locator('[data-daybook-protocol]').count(),0)
             // Preserve the actual document-width gate. On failure report only
