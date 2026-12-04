@@ -14,7 +14,7 @@ const CoachReactionDirectorMedia=dynamic(()=>import('./coach-reaction-director-m
 import CoachPresentationLayers from './coach-presentation-layers'
 import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-director.mjs'
 import {qualityScreenedReactionMedia,qualityScreenedPublicPresence,coachPresentationReturn} from '@/lib/coaching/coach-reaction-quality.mjs'
-import {withStagedV8Reactions,stagedV8CameraGroup,stagedV8Presentation,stagedV8Return} from '@/lib/coaching/coach-reaction-v8.mjs'
+import {withStagedV8Reactions,stagedV8Presentation,stagedV8Return} from '@/lib/coaching/coach-reaction-v8.mjs'
 
 // Samir has a calm, silent cinematic loop. Keep the original six videos and do not connect decorative motion to TTS or client microphone audio.
 // Merlin and Harry have welcoming smiles, with Harry's existing attentive loop retained.
@@ -58,7 +58,9 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const activePresentation=openingActive?opening:returnActive?returnClip:presentation
   // Lock the released HD camera for the whole session. Exhaustion holds its
   // verified anchor, never switches camera or falls back to legacy SD.
-  const preferredGroup=stagedV8CameraGroup(personaId,REACTION_V4_RELEASED)||REACTION_V5_CAMERA_GROUPS[personaId]||'primary'
+  // Presentation restoration and byte staging do not admit a dialogue camera.
+  // Merlin's staged primary greeting has no approved neutral dialogue loop.
+  const preferredGroup=REACTION_V5_CAMERA_GROUPS[personaId]||'primary'
   // A device-local, non-personal alternating preference makes both original
   // camera groups reachable across distinct visual visits. Lock on mount,
   // including StrictMode effect replay. No mid-dialogue camera switching.
@@ -76,7 +78,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     setSessionCamera(choice)
   },[sessionContext,personaId,preferredGroup])
   const requestedGroup=sessionContext?(sessionCamera?.persona===personaId?sessionCamera.group:null):preferredGroup
-  const cameraGroup=useMemo(()=>!requestedGroup?null:(requestedGroup==='primary'?stagedV8CameraGroup(personaId,REACTION_V4_RELEASED):null)||selectCoachReactionCameraGroup(personaId,REACTION_V4_RELEASED,requestedGroup),[personaId,requestedGroup])
+  const cameraGroup=useMemo(()=>!requestedGroup?null:selectCoachReactionCameraGroup(personaId,REACTION_V4_RELEASED,requestedGroup),[personaId,requestedGroup])
   const released=useMemo(()=>{
     const original=sessionContext&&cameraGroup?withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(personaId,REACTION_V4_RELEASED,cameraGroup),{restoreApprovedOriginals:true})):null
     return original&&emotionRelease?.personaId===personaId&&emotionRelease.cameraGroup===cameraGroup?
