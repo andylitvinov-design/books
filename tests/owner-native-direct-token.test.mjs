@@ -214,7 +214,7 @@ test('invalid or already expired reservation never becomes a fresh token window'
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
- assert.ok(server.includes('now:mintNow,signal:AbortSignal.any'))
+ assert.match(server,/now:mintNow,enableTurnDirector:process\.env\.HH_MY_COACH_FREE_TURN_DIRECTOR_ENABLED==='true',signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
  assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
 
@@ -300,7 +300,8 @@ test('native call does not duplicate the pre-entry disclosure or mint another to
  assert.match(panel,/if\(active\.current\)\{if\(active\.current\.parked\)void active\.current\.resume\(trusted\);return\}/)
  assert.match(panel,/if\(r\?\.view===view\)\{r\.view=null;r\.park\(\)\}/)
  assert.match(panel,/if\(!current\(\)\|\|!r\.ready\|\|r\.parked\|\|r\.micMuted/)
- assert.match(panel,/if\(!r\.parked\)for\(const data of packet\.audio\)/)
+ assert.match(panel,/const suppressed=r\.turnDirector\?\.suppressOutput\(\)===true/)
+ assert.match(panel,/if\(!r\.parked&&!suppressed\)for\(const data of packet\.audio\)/)
  assert.equal((panel.match(/native-live-token/g)||[]).length,1)
  assert.match(panel,/running=\{ongoing\}/)
 })
