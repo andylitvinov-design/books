@@ -4,6 +4,7 @@ import {useEffect,useId,useRef} from 'react'
 import Link from 'next/link'
 import {ArrowRight,BookOpen,CalendarDays,Flower2,GraduationCap,ShoppingCart,X} from 'lucide-react'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
+import {getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
 import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {coachCourseOffer,courseCartPath} from '@/lib/commerce/course-cart.mjs'
 import styles from './my-coach-course-purchase-modal.module.css'
@@ -17,7 +18,7 @@ const copy={
 // A preview price is never a purchasable SKU. Free and unpriced courses
 // retain their existing entry routes.
 export function isPaidCoursePreview(course,lang){
- return Boolean(course&&(coachCourseOffer(course.id,lang)||(!course.available&&course.price)))
+ return Boolean(course&&(coachCourseOffer(course.id,lang)||(!course.available&&course.price&&course.price!==getCoachProgramComparison(lang).copy.free)))
 }
 
 export default function MyCoachCoursePurchaseModal({course,lang='en',personaId,onClose}){
