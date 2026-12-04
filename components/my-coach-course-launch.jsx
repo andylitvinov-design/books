@@ -20,6 +20,14 @@ import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import CourseLanding from './course-landing'
 import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 
+
+const landingSteps={
+ en:{coach:[['Choose your coach','Meet the coaches and choose the person whose approach suits you.'],['Explore your topic','Use the course session plan to reflect on what matters to you.'],['Take the next step','Review your insights and choose a practical action.']],self:[['Open the course','Start with the first topic or return to your existing course.'],['Explore and practise','Follow the instructions at your own pace.'],['Reflect','Notice what you learned and take it into everyday life.']],deep:[['Check in','Notice your state and choose a manageable focus.'],['Find your tools','Explore a supportive anchor and adapt a regulation practice.'],['Integrate','Choose a realistic way to use your resources in daily life.']]},
+ ru:{coach:[['Выберите коуча','Познакомьтесь с коучами и выберите подходящий вам стиль.'],['Исследуйте тему','Следуйте плану сессий, чтобы осмыслить важный для вас запрос.'],['Следующий шаг','Подведите итоги и выберите посильное действие.']],self:[['Откройте курс','Начните с первой темы или вернитесь к своему курсу.'],['Исследуйте и практикуйте','Следуйте инструкциям в удобном темпе.'],['Осмыслите','Отметьте новые наблюдения и перенесите их в повседневную жизнь.']],deep:[['Оцените состояние','Заметьте своё состояние и выберите посильный фокус.'],['Найдите свои инструменты','Исследуйте опору и адаптируйте практику саморегуляции.'],['Интегрируйте','Выберите реальный способ использовать ресурсы в повседневной жизни.']]},
+ es:{coach:[['Elige tu coach','Conoce a los coaches y elige un estilo adecuado para ti.'],['Explora el tema','Sigue el plan de sesiones para reflexionar sobre lo que te importa.'],['Da el siguiente paso','Revisa tus ideas y elige una acción práctica.']],self:[['Abre el curso','Empieza por el primer tema o vuelve a tu curso.'],['Explora y practica','Sigue las instrucciones a tu ritmo.'],['Reflexiona','Observa lo aprendido y llévalo a la vida cotidiana.']],deep:[['Observa tu estado','Elige un objetivo manejable.'],['Encuentra tus herramientas','Explora un apoyo y adapta una práctica de regulación.'],['Integra','Elige una manera realista de utilizar tus recursos a diario.']]}
+}
+const localizedLandingSteps=(lang,mode)=>(landingSteps[lang]||landingSteps.en)[mode].map(([title,description])=>({title,description}))
+
 const progressWords={
  en:{unknown:'Session progress unavailable',known:(n,p)=>'Session '+n+': '+p+'% of 20 minutes',complete:'Course time completed',resume:'Continue Session {session} with {name}'},
  ru:{unknown:'Прогресс сессии недоступен',known:(n,p)=>'Сессия '+n+': '+p+'% от 20 минут',complete:'Время курса пройдено',resume:'Продолжить сессию {session} · {name}'},
@@ -81,7 +89,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
   setSelectedId(id)
   if(all){setAll(false);stage.current?.scrollIntoView({block:'nearest',behavior:'auto'})}
  }
- if(deep)return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={deep.tagline} description={deep.intro} price={course.price} count={course.count} minutes={15} rows={deep.sessions.map((session,index)=>({...session,id:'deep-'+(index+1)}))} programTitle={deep.results} startHref={startHref} startLabel={deep.start} footer={<div data-deep-antistress-intro><p>{deep.express}</p><p>{deep.deep}</p><p>{deep.note}</p></div>}/>
+ if(deep)return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={deep.tagline} description={deep.intro} price={course.price} count={course.count} minutes={15} rows={deep.sessions.map((session,index)=>({...session,id:'deep-'+(index+1)}))} programTitle={deep.results} startHref={startHref} startLabel={deep.start} steps={localizedLandingSteps(lang,'deep')} footer={<div data-deep-antistress-intro><p>{deep.express}</p><p>{deep.deep}</p><p>{deep.note}</p></div>}/>
 
  const rows=course.rows.map((row,index)=>({...row,id:row.id||course.id+'-'+(index+1)}))
  const minutes=course.id==='clarity'?20:null
@@ -142,5 +150,5 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
 
  return <CourseLanding lang={lang} id={course.id} title={course.title} description={course.description} badge={course.draft?copy.draft:undefined} price={course.price} count={course.count} minutes={minutes} rows={rows} programTitle={copy.plan} topContent={topContent} navigation={navigation} beforeProgram={beforeProgram}
   startHref={selfGuided?startHref:canOpen?'#meet-course-coach':null} startLabel={selfGuided?actionLabel:copy.meet}
-  unavailableLabel={!canOpen?copy.unavailable:undefined} footer={footer} art={['health','self-discovery','love'].includes(course.id)?'body':'relax'}/>
+  unavailableLabel={!canOpen?copy.unavailable:undefined} steps={canOpen?localizedLandingSteps(lang,selfGuided?'self':'coach'):undefined} footer={footer} art={['health','self-discovery','love'].includes(course.id)?'body':'relax'}/>
 }
