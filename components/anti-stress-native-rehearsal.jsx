@@ -274,7 +274,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId}))
-  if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{canStart:()=>!relaxPreferences||r.protocolCapture.canPractice()})
+  if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,canStart:()=>!relaxPreferences||r.protocolCapture.canPractice()})
   r.presentation.sampleProtocol=r.protocolCapture.snapshot()
   r.stop=()=>stop(r);r.park=()=>park(r);r.resume=trusted=>resumeParked(r,trusted)
   nativeWindow=r;attachView(r,viewRef.current)
