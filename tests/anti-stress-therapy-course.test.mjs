@@ -1084,3 +1084,21 @@ test('Express authorial timing preserves three minutes and closing reserve',asyn
  for(const [elapsed,remaining] of [[126,54],[115,54],[125,54],[-1,180],[NaN,180],[0,Infinity]])assert.equal(expressPracticeBudget(elapsed,remaining),null)
  assert.equal(antiStressGuidedVoicePlan(antiStressMiniScenario('en')).stages.find(s=>s.id==='ground').from,105)
 })
+
+test('Express pacer shares the effective credential deadline and late return cue',async()=>{
+ const {createAntiStressGuidedVoicePacer}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const {nativeRehearsalProtocolSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'merlin'})
+ const invite=spec.fields.find(f=>f.id==='practice_permission').question
+ const start=(elapsed,remaining)=>{
+  const p=createAntiStressGuidedVoicePacer('anti_stress_mini','en',{coachId:'merlin',canStart:()=>true})
+  p.noteAudio();p.observe({outputTranscription:{text:invite},turnComplete:true},1000,elapsed-1,remaining+1);p.playbackEnd(1200)
+  p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,elapsed,remaining)
+  p.noteAudio();p.observe({outputTranscription:{text:'A quiet moment.'},turnComplete:true},3000,elapsed+1,remaining-1);p.playbackEnd(4000)
+  return p
+ }
+ assert.equal(start(115,54).nextCue(19000,132,37),null)
+ assert.equal(start(126,54).nextCue(19000,143,37),null)
+ assert.match(start(115,60).nextCue(32000,145,30)?.realtimeInput.text||'',/return-to-the-room/)
+ assert.match(start(125,55).nextCue(33000,156,24)?.realtimeInput.text||'',/return-to-the-room/)
+})
