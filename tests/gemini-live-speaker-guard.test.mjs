@@ -38,7 +38,26 @@ test('speaker gate precedes resampling, interruption, review and provider audio 
 test('native rehearsal uses the same tail and its filtered captions for protocol and transcript',()=>{
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(source,/r\.inputGate\.canSend\(performance\.now\(\)\)\|\|r\.player\.playing/)
- assert.match(source,/r\.inputGate\.observedContent\(value\.serverContent,r\.output\)/)
+ assert.match(source,/r\.inputGate\.observedContent\(value\.serverContent,r\.captionCapture\.snapshot\(\)\.assistant\)/)
  assert.match(source,/r\.protocolCapture\?\.observe\(observed,/)
- assert.match(source,/if\(observed\?\.inputTranscription&&packet\.input\)/)
+ assert.match(source,/publishCaptions\(r,observed\)/)
+})
+
+
+test('native rendered conversation waits for complete filtered client turns',async()=>{
+ const {createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ const {NativeCoachInputGate}=await import('../lib/coaching/native-coach-input-gate.mjs')
+ const gate=new NativeCoachInputGate(),capture=createAntiStressObservedTranscript()
+ gate.noteSentFrame(.03,64)
+ const question='Оцените напряжение от нуля до десяти'
+ const observe=(content)=>capture.observe(gate.observedContent(content,capture.snapshot().assistant),1)
+ observe({inputTranscription:{text:'Не семь',startOffset:'0s',endOffset:'1s'}})
+ gate.beginCoachTurn();gate.playbackStart()
+ observe({outputTranscription:{text:question}})
+ assert.deepEqual(observe({inputTranscription:{text:question}}),[])
+ assert.equal(capture.snapshot().user,'Не семь')
+ const rows=observe({inputTranscription:{text:'а четыре',startOffset:'1s',endOffset:'2s'},turnComplete:true})
+ assert.deepEqual(rows.map(r=>r.text),['Не семь а четыре',question])
+ gate.finishCoachTurn()
+ assert.deepEqual(observe({inputTranscription:{text:'Да'},turnComplete:true}),[])
 })
