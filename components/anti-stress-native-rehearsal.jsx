@@ -6,6 +6,7 @@ import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import ExpressRelaxTension from './express-relax-tension'
@@ -383,13 +384,19 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const sessionName=mini||program==='acquaintance'?title:t.topics[program]?.[ids.indexOf(topic)]||title
  const protocolLabel=(mini?(ru?'Протокол релакса':'Relax protocol'):(ru?'Учебный протокол':'Practice protocol'))+' · '+stageRail.recorded+'/'+spec.fields.length
  const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
+ // The native voice surface uses the same silent, approved reaction director as the other dialogue surface.
+ // Use local, already-filtered caption cues only; never couple decorative video to audio or send cues to a provider.
+ const lastUserTurn=turns[turns.length-1]?.role==='user'?turns[turns.length-1].text:''
+ const reactionIntent=coachReactionIntent({phase,paused,opening:phase==='speaking'&&!turns.length,
+  micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText:drafts.user||lastUserTurn,
+  coachText:drafts.assistant,turnKey:turns.length})
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
   {ids.length>1&&<select value={topic} disabled={ongoing} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>
    {ids.map((id,i)=><option key={id} value={id}>{program==='anti-stress'?(i+1)+'. ':''}{t.topics[program][i]} · {geminiOwnerPracticeWindow(program,id)/60} {unit}</option>)}
   </select>}
   <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
-   {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'?phase:'idle'} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
+   {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
    <div className={styles.nativeHeroShade} aria-hidden="true"/>
    <div className={styles.nativeHeroTop}>
     {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={onBack} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}

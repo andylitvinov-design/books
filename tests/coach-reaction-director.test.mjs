@@ -932,3 +932,36 @@ test('real released Harry camera: matching progress reaction changes only at the
  assert.equal(visible,'HAR-02')
  player.dispose()
 })
+
+test('production staged V8 presentation must not select an unplayable dialogue camera',async()=>{
+ const {COACH_REACTION_V8_MANIFEST}=await import('../lib/coaching/coach-reaction-v8-manifest.mjs')
+ const {withStagedV8Reactions,stagedV8CameraGroup}=await import('../lib/coaching/coach-reaction-v8.mjs')
+ const {ownerSessionCameraPreference}=await import('../lib/coaching/coach-reaction-director.mjs')
+ const {chooseBoundLegacyReaction}=await import('../lib/coaching/coach-emotion-video-bindings.mjs')
+ const flags=Object.fromEntries(COACH_REACTION_V8_MANIFEST.map(x=>[x.id,x.sha256]))
+ // The production prep step may stage all five assets, but that is not a dialogue release.
+ assert.equal(stagedV8CameraGroup('merlin',REACTION_V4_RELEASED,flags),'primary')
+ for(const coach of ['mira','max','sofia','alex','merlin','harry','genie']){
+  for(const visit of [0,1]){
+   const preference=ownerSessionCameraPreference(REACTION_V5_CAMERA_GROUPS[coach]||'primary',visit)
+   const group=selectCoachReactionCameraGroup(coach,REACTION_V4_RELEASED,preference)
+   assert.ok(group,coach+':'+visit)
+   const media=withStagedV8Reactions(qualityScreenedReactionMedia(releasedReactionMedia(coach,REACTION_V4_RELEASED,group),{restoreApprovedOriginals:true}),flags)
+   const choice=chooseBoundLegacyReaction({media,profile:COACH_REACTION_PROFILES[group][coach],
+     intent:{kind:'presence',speaker:'none'},available:media.blocks.map(b=>b.id)})
+   assert.ok(choice,coach+':'+visit+':'+group)
+   assert.ok(media.blocks.some(b=>b.id===choice.id&&b.anchorHash===media.anchorHash))
+   if(coach==='merlin'){
+    assert.equal(group,'alternate')
+    assert.equal(choice.id,'MER-A01')
+   }
+  }
+ }
+ const source=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
+ assert.ok(source.includes("const preferredGroup=REACTION_V5_CAMERA_GROUPS[personaId]||'primary'"))
+ assert.ok(source.includes('selectCoachReactionCameraGroup(personaId,REACTION_V4_RELEASED,requestedGroup)'))
+ assert.doesNotMatch(source,/stagedV8CameraGroup/)
+ // Presentation remains independent; do not alter the opening, audio, or protocol.
+ assert.ok(source.includes('stagedV8Presentation(personaId,REACTION_V4_RELEASED,'))
+ assert.ok(source.includes('stagedV8Return(personaId,REACTION_V4_RELEASED,'))
+})

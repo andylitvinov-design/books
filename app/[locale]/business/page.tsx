@@ -47,53 +47,317 @@ function BusinessFormatOverview({locale,format}: {locale:PublicLocale;format:Bus
   </section>;
 }
 
-const wuXingProPhoto = "/academy/reiki-yggdrasil/source/eastern-tradition.png";
-
+const proPhotos = ["/academy/reiki-yggdrasil/source/eastern-tradition.png","distance-homeopathy.webp","support-therapy-cabinet-hd.webp","course-focus-mountain-boy.webp","course-focus-mountain-boy.webp","my-page-mountain-sunrise.webp","my-page-mountain-sunrise.webp","course-focus-mountain-boy.webp","my-page-mountain-sunrise.webp","support-therapy-cabinet-hd.webp","support-business-choice-photos-hd.webp","support-business-choice-photos-hd.webp","course-focus-mountain-boy.webp","my-page-mountain-sunrise.webp","distance-homeopathy.webp","my-page-mountain-sunrise.webp"] as const;
+const proTracks = ["wu-xing","wu-xing","personality","personality","goal","goal","goal","goal","leadership","leadership","leadership","leadership","realization","realization","realization","realization"] as const;
 const businessProCopy = {
-  en: {
-    title: "Inner freedom to move toward your goal",
-    intro: "Psycho-homeopathy for entrepreneurs and leaders: a personal consultation about internal barriers and professional goals.",
-    heading: "Your personal Pro program",
-    slides: [
-      ["support-therapy-cabinet-hd.webp", "Identify internal barriers", "A personal assessment session to explore fear of failure, self-doubt, hesitation and patterns that hold you back in business."],
-      ["distance-homeopathy.webp", "Individual psycho-homeopathy consultation", "Discuss the author's complementary approach, your symptoms, stress and tension, and traditional homeopathic remedy selection with a practitioner."],
-      [wuXingProPhoto, "Wu Xing psycho-homeopathy — activate inner resources", "Explore the author’s Dao levels and the five phases of traditional Chinese medicine: Wood, Fire, Earth, Metal and Water. Together we map perceived imbalances and discuss individual homeopathic remedy selection within this symbolic framework. The consultation focuses on personal strength, wholeness, harmony and initiative. This is not a medical diagnosis; remedy effects on the five phases are unproven."],
-      ["course-focus-mountain-boy.webp", "Confidence and decisive action", "Work on fear of taking the next step, doubts about decisions, and a realistic plan to act more confidently."],
-      ["my-page-mountain-sunrise.webp", "Activity and leadership", "Define practical goals for initiative, motivation, communication and leadership. Choose a concrete action and review your progress."]
+  "ru": {
+    "title": "От внутренних ресурсов — к лидерству и цели",
+    "intro": "16 индивидуальных сессий · 2 части по 8 встреч. Дао / У-Син, психогомеопатия личности и цели, развитие лидерских качеств.",
+    "heading": "Персональная программа Business Pro",
+    "parts": [
+      "PRO I · Восстановление и активизация личности",
+      "PRO II · Лидерство и реализация потенциала"
     ],
-    note: "Homeopathy is a complementary approach. Reliable evidence does not establish that homeopathic remedies relieve anxiety or stress, improve leadership, or accelerate business results. It does not replace medical or psychological care.",
-    wuXingCta: "Explore the free Wu Xing profile",
-    cta: "Explore psycho-homeopathy"
+    "tracks": {
+      "wu-xing": "Гомеопатия У-Син",
+      "personality": "Психогомеопатия личности",
+      "goal": "Психогомеопатия цели",
+      "leadership": "Лидерская личность",
+      "realization": "Реализация и масштабирование"
+    },
+    "session": "Сессия",
+    "outcome": "Результат сессии",
+    "note": "У-Син применяется как символическая модель, а не медицинская диагностика. Гомеопатия — дополнительный подход: надёжных доказательств эффективности для лечения заболеваний, тревоги, фобий или ускорения достижения целей нет. Она не заменяет медицинскую или психологическую помощь. Результаты сессий — планируемые практические шаги, не обещание улучшения здоровья или бизнес-показателей.",
+    "wuXingCta": "Получить бесплатный профиль У-Син",
+    "cta": "Подробнее о психогомеопатии",
+    "slides": [
+      [
+        "У-Син — карта ресурсов тела",
+        "Исследуем сон, утомляемость, телесное напряжение и нагрузку через авторские уровни Дао и пять стихий: Дерево, Огонь, Земля, Металл, Вода. Это символический профиль, не медицинская диагностика.",
+        "Исходная карта самочувствия и приоритетов восстановления."
+      ],
+      [
+        "У-Син — восстановление и гармонизация",
+        "Обсуждаем режим восстановления, баланс нагрузок и отдыха, индивидуальный подбор гомеопатических средств в традиционном подходе У-Син. При необходимости рекомендуем медицинскую оценку симптомов.",
+        "Персональный план заботы о ресурсах тела."
+      ],
+      [
+        "Психогомеопатия личности — симптомы и напряжение",
+        "Исследуем эмоциональные реакции, стресс, внутренние конфликты и телесные ощущения. Обсуждаем индивидуальную психогомеопатическую консультацию как дополнительный подход.",
+        "Карта симптомов, триггеров и способов саморегуляции."
+      ],
+      [
+        "Страхи, фобии и внутренние запреты",
+        "Выявляем ситуации, в которых страх и сомнения ограничивают действия. Связываем их с конкретной целью и определяем подходящие шаги психологической поддержки; при фобиях рекомендуем доказательную помощь.",
+        "Один приоритетный барьер и безопасный первый шаг."
+      ],
+      [
+        "Психогомеопатия цели — карта препятствий",
+        "Уточняем желаемую цель, выявляем избегание, противоречивые мотивы и привычки, мешающие продвижению. Обсуждаем традиционный подбор средств как дополнение к работе над поведением.",
+        "Карта препятствий на пути к выбранной цели."
+      ],
+      [
+        "Решительность и уверенность в выборе",
+        "Разбираем нерешительность, зависимость от чужих оценок и страх ошибки. Формируем критерии выбора и тренируем принятие конкретного решения.",
+        "Принятое решение и понятные критерии выбора."
+      ],
+      [
+        "Активность, воля и инициатива",
+        "Исследуем, где теряется импульс к действию. Выбираем способы укрепления инициативности, внутренней собранности и настойчивости на практике.",
+        "Личный ритм действий и первая выполнимая задача."
+      ],
+      [
+        "Личностный потенциал и движение к цели",
+        "Объединяем наблюдения первых семи встреч, выбираем качества, которые важно развивать, и переводим намерение в измеримые действия.",
+        "План на 30 дней с критериями прогресса."
+      ],
+      [
+        "Лидерская позиция и ответственность",
+        "Определяем роль, границы ответственности и стиль лидерства. Различаем личные задачи и задачи команды.",
+        "Карта лидерской роли и ответственности."
+      ],
+      [
+        "Проявленность, голос и влияние",
+        "Работаем над ясным самовыражением, презентацией идей и обратной связью. Репетируем важный разговор.",
+        "Подготовленная презентация или сценарий разговора."
+      ],
+      [
+        "Переговоры и личные границы",
+        "Исследуем реакции на давление, отказ и конфликт. Отрабатываем уважительное отстаивание интересов и границ.",
+        "Стратегия одной предстоящей трудной встречи."
+      ],
+      [
+        "Доверие, команда и делегирование",
+        "Разбираем привычку контролировать всё самостоятельно. Выбираем задачи для передачи и способы согласовать ожидания.",
+        "Один эксперимент с делегированием."
+      ],
+      [
+        "Стратегический фокус и приоритеты",
+        "Отделяем ключевую цель от конкурирующих задач. Формируем критерии приоритизации и календарь защищённого внимания.",
+        "Три приоритета и список задач, от которых стоит отказаться."
+      ],
+      [
+        "Смелость перемен и неопределённость",
+        "Исследуем отношение к риску и переменам. Разрабатываем проверяемую гипотезу и небольшой эксперимент с ограниченным риском.",
+        "Эксперимент с критериями успеха и пределом риска."
+      ],
+      [
+        "Устойчивая результативность",
+        "Анализируем нагрузку руководителя и признаки перегрузки. Выстраиваем рабочие привычки, обратную связь и паузы для восстановления.",
+        "Рабочий ритм и правила раннего реагирования на перегрузку."
+      ],
+      [
+        "Реализация потенциала — личная стратегия",
+        "Сравниваем исходные цели с достигнутыми действиями, уточняем следующую ступень развития и закрепляем практические обязательства.",
+        "Персональная дорожная карта на 90 дней."
+      ]
+    ]
   },
-  ru: {
-    title: "Внутренняя свобода на пути к цели",
-    intro: "Психогомеопатия для предпринимателей и руководителей: личная консультация о внутренних стопорах и бизнес-целях.",
-    heading: "Ваша персональная программа Pro",
-    slides: [
-      ["support-therapy-cabinet-hd.webp", "Диагностика внутренних стопоров", "Личная сессия: исследуем страх неудачи, неуверенность, сомнения и внутренние реакции, которые мешают двигаться к бизнес-цели."],
-      ["distance-homeopathy.webp", "Индивидуальная психогомеопатия", "Обсуждаем авторский дополнительный подход, симптомы стресса и напряжения, а также традиционный индивидуальный подбор гомеопатических средств со специалистом."],
-      [wuXingProPhoto, "Психогомеопатия У-Син — активизация внутренних ресурсов", "Исследуем личностные ресурсы по авторским уровням Дао и пяти стихиям традиционной китайской медицины: Дерево, Огонь, Земля, Металл и Вода. Определяем предполагаемые дисбалансы в рамках этой символической модели и обсуждаем индивидуальный подбор гомеопатических средств. Цели консультации — внутренняя сила, целостность, гармония и активность личности. Это не медицинская диагностика; влияние средств на баланс стихий не доказано."],
-      ["course-focus-mountain-boy.webp", "Уверенность и решительность", "Работаем с боязнью следующего шага и сомнениями в решениях. Намечаем конкретные действия для более уверенного движения к цели."],
-      ["my-page-mountain-sunrise.webp", "Активность и лидерство", "Определяем практические цели для инициативности, мотивации, коммуникации и лидерских качеств. Выбираем следующий шаг и отслеживаем прогресс."]
+  "en": {
+    "title": "From inner resources to leadership and goals",
+    "intro": "16 individual sessions · two parts of eight meetings. Dao / Wu Xing, personality- and goal-focused psycho-homeopathy, and leadership development.",
+    "heading": "Your personal Business Pro program",
+    "parts": [
+      "PRO I · Recovery and personal activation",
+      "PRO II · Leadership and realizing potential"
     ],
-    note: "Гомеопатия — дополнительный подход. Нет надёжных доказательств, что гомеопатические средства снимают тревогу или стресс, усиливают лидерские способности или ускоряют бизнес-результаты. Они не заменяют медицинскую и психологическую помощь.",
-    wuXingCta: "Получить бесплатный профиль У-Син",
-    cta: "Подробнее о психогомеопатии"
+    "tracks": {
+      "wu-xing": "Wu Xing homeopathy",
+      "personality": "Personality psycho-homeopathy",
+      "goal": "Goal-focused psycho-homeopathy",
+      "leadership": "Leadership development",
+      "realization": "Realization and scaling"
+    },
+    "session": "Session",
+    "outcome": "Session deliverable",
+    "note": "Wu Xing is used as a symbolic framework, not medical diagnosis. Homeopathy is complementary: reliable evidence does not establish that it treats disease, anxiety or phobias, or accelerates goal attainment. It does not replace medical or psychological care. Session deliverables are intended practical steps, not guarantees of improved health or business performance.",
+    "wuXingCta": "Explore the free Wu Xing profile",
+    "cta": "Explore psycho-homeopathy",
+    "slides": [
+      [
+        "Wu Xing — body resource profile",
+        "Explore sleep, fatigue, physical tension and workload through the author's Dao levels and five phases: Wood, Fire, Earth, Metal and Water. This is a symbolic profile, not medical diagnosis.",
+        "Baseline wellbeing map and recovery priorities."
+      ],
+      [
+        "Wu Xing — recovery and balance",
+        "Discuss restorative routines, rest and workload, and individual remedy selection in traditional Wu Xing homeopathy. Seek medical assessment for symptoms when appropriate.",
+        "Personal plan for caring for bodily resources."
+      ],
+      [
+        "Personality psycho-homeopathy — symptoms and tension",
+        "Explore emotional reactions, stress, inner conflict and physical sensations. Discuss an individual psycho-homeopathy consultation as a complementary approach.",
+        "Map of symptoms, triggers and self-regulation strategies."
+      ],
+      [
+        "Fears, phobias and inner prohibitions",
+        "Identify situations where fear and doubt restrict action. Connect them with a specific goal and appropriate psychological support; recommend evidence-based care for phobias.",
+        "One priority barrier and a safe first step."
+      ],
+      [
+        "Goal-focused psycho-homeopathy — obstacle map",
+        "Clarify the desired goal and identify avoidance, conflicting motives and habits. Discuss traditional remedy selection as a complement to behavioral work.",
+        "Map of obstacles to the chosen goal."
+      ],
+      [
+        "Decisiveness and confidence in choices",
+        "Explore indecision, dependence on others' approval and fear of mistakes. Define decision criteria and practice making one concrete choice.",
+        "A decision and clear criteria for making choices."
+      ],
+      [
+        "Initiative, will and action",
+        "Explore where momentum fades. Choose practical ways to develop initiative, focus and persistence.",
+        "A personal action rhythm and a manageable first task."
+      ],
+      [
+        "Personal potential and goal pursuit",
+        "Integrate observations from the first seven meetings, identify qualities to develop, and translate intention into measurable action.",
+        "A 30-day plan with progress measures."
+      ],
+      [
+        "Leadership role and responsibility",
+        "Define your role, responsibilities and leadership style. Distinguish personal duties from team duties.",
+        "Leadership role and responsibility map."
+      ],
+      [
+        "Presence, voice and influence",
+        "Develop clear self-expression, idea presentation and feedback skills. Rehearse an important conversation.",
+        "A prepared presentation or conversation plan."
+      ],
+      [
+        "Negotiation and personal boundaries",
+        "Explore reactions to pressure, rejection and conflict. Practice respectful advocacy and boundary setting.",
+        "A strategy for one upcoming difficult meeting."
+      ],
+      [
+        "Trust, teamwork and delegation",
+        "Examine the habit of controlling everything yourself. Choose tasks to delegate and agree on expectations.",
+        "One delegation experiment."
+      ],
+      [
+        "Strategic focus and priorities",
+        "Separate the main goal from competing demands. Set prioritization criteria and protected focus time.",
+        "Three priorities and a list of tasks to stop."
+      ],
+      [
+        "Courage through change and uncertainty",
+        "Explore your relationship to risk and change. Design a testable hypothesis and a small, bounded-risk experiment.",
+        "An experiment with success criteria and a risk limit."
+      ],
+      [
+        "Sustainable performance",
+        "Review leadership workload and signs of overload. Establish working habits, feedback and recovery breaks.",
+        "A work rhythm and early response rules for overload."
+      ],
+      [
+        "Realizing potential — personal strategy",
+        "Review original goals against completed actions, define the next development milestone and establish practical commitments.",
+        "A personal 90-day roadmap."
+      ]
+    ]
   },
-  es: {
-    title: "Libertad interior para avanzar hacia tu objetivo",
-    intro: "Psicohomeopatía para emprendedores y líderes: una consulta personal sobre bloqueos internos y objetivos profesionales.",
-    heading: "Tu programa personal Pro",
-    slides: [
-      ["support-therapy-cabinet-hd.webp", "Identificar bloqueos internos", "Una sesión de evaluación personal para explorar el miedo al fracaso, las dudas, la inseguridad y los patrones que dificultan avanzar en tu negocio."],
-      ["distance-homeopathy.webp", "Psicohomeopatía individual", "Comenta con un profesional el enfoque complementario del autor, los síntomas de estrés y tensión y la selección tradicional de remedios homeopáticos."],
-      [wuXingProPhoto, "Psicohomeopatía Wu Xing — activar los recursos internos", "Exploramos los recursos personales mediante los niveles del Dao del autor y las cinco fases de la medicina tradicional china: Madera, Fuego, Tierra, Metal y Agua. Identificamos desequilibrios percibidos dentro de este modelo simbólico y comentamos la selección individual de remedios homeopáticos. La consulta se centra en la fortaleza, la integridad, la armonía y la iniciativa personal. No es un diagnóstico médico; no está demostrado que los remedios equilibren las cinco fases."],
-      ["course-focus-mountain-boy.webp", "Confianza y decisión", "Trabaja el temor a dar el siguiente paso y las dudas al decidir. Define acciones concretas para avanzar con mayor confianza."],
-      ["my-page-mountain-sunrise.webp", "Actividad y liderazgo", "Define objetivos prácticos de iniciativa, motivación, comunicación y liderazgo. Elige una acción concreta y revisa tu progreso."]
+  "es": {
+    "title": "De los recursos internos al liderazgo y las metas",
+    "intro": "16 sesiones individuales · dos partes de ocho encuentros. Dao / Wu Xing, psicohomeopatía de la personalidad y los objetivos, y desarrollo del liderazgo.",
+    "heading": "Tu programa personal Business Pro",
+    "parts": [
+      "PRO I · Recuperación y activación personal",
+      "PRO II · Liderazgo y realización del potencial"
     ],
-    note: "La homeopatía es un enfoque complementario. No hay pruebas fiables de que los remedios homeopáticos alivien la ansiedad o el estrés, mejoren el liderazgo o aceleren los resultados empresariales. No sustituyen la atención médica ni psicológica.",
-    wuXingCta: "Explorar el perfil Wu Xing gratuito",
-    cta: "Conocer la psicohomeopatía"
+    "tracks": {
+      "wu-xing": "Homeopatía Wu Xing",
+      "personality": "Psicohomeopatía de la personalidad",
+      "goal": "Psicohomeopatía orientada a objetivos",
+      "leadership": "Desarrollo del liderazgo",
+      "realization": "Realización y crecimiento"
+    },
+    "session": "Sesión",
+    "outcome": "Resultado práctico de la sesión",
+    "note": "Wu Xing se utiliza como modelo simbólico, no como diagnóstico médico. La homeopatía es complementaria: no hay pruebas fiables de que trate enfermedades, ansiedad o fobias, ni de que acelere el logro de objetivos. No sustituye la atención médica ni psicológica. Los resultados de sesión son pasos prácticos previstos, no garantías de mejoras de salud o empresariales.",
+    "wuXingCta": "Explorar el perfil Wu Xing gratuito",
+    "cta": "Conocer la psicohomeopatía",
+    "slides": [
+      [
+        "Wu Xing — perfil de recursos corporales",
+        "Explora el sueño, el cansancio, la tensión física y la carga mediante los niveles del Dao del autor y las cinco fases: Madera, Fuego, Tierra, Metal y Agua. Es un perfil simbólico, no un diagnóstico médico.",
+        "Mapa inicial de bienestar y prioridades de recuperación."
+      ],
+      [
+        "Wu Xing — recuperación y equilibrio",
+        "Comenta rutinas de recuperación, descanso y carga, y la selección individual de remedios en la homeopatía tradicional Wu Xing. Busca evaluación médica de los síntomas cuando corresponda.",
+        "Plan personal de cuidado de los recursos corporales."
+      ],
+      [
+        "Psicohomeopatía de la personalidad — síntomas y tensión",
+        "Explora reacciones emocionales, estrés, conflictos internos y sensaciones físicas. Comenta una consulta individual de psicohomeopatía como enfoque complementario.",
+        "Mapa de síntomas, desencadenantes y estrategias de autorregulación."
+      ],
+      [
+        "Miedos, fobias y prohibiciones internas",
+        "Identifica situaciones en las que el miedo y las dudas limitan tus acciones. Relaciónalas con un objetivo y el apoyo psicológico adecuado; para las fobias, recomendamos atención basada en evidencia.",
+        "Una barrera prioritaria y un primer paso seguro."
+      ],
+      [
+        "Psicohomeopatía orientada a objetivos — mapa de obstáculos",
+        "Aclara tu objetivo e identifica la evitación, los motivos contradictorios y los hábitos. Comenta la selección tradicional de remedios como complemento del trabajo conductual.",
+        "Mapa de obstáculos hacia el objetivo elegido."
+      ],
+      [
+        "Decisión y confianza al elegir",
+        "Explora la indecisión, la dependencia de la aprobación ajena y el miedo a equivocarte. Define criterios y practica una decisión concreta.",
+        "Una decisión y criterios claros para elegir."
+      ],
+      [
+        "Iniciativa, voluntad y acción",
+        "Explora dónde pierdes impulso. Elige formas prácticas de desarrollar iniciativa, concentración y perseverancia.",
+        "Un ritmo de acción personal y una primera tarea viable."
+      ],
+      [
+        "Potencial personal y avance hacia la meta",
+        "Integra las observaciones de las siete primeras sesiones, identifica cualidades a desarrollar y convierte la intención en acciones medibles.",
+        "Plan de 30 días con indicadores de progreso."
+      ],
+      [
+        "Posición de liderazgo y responsabilidad",
+        "Define tu rol, responsabilidades y estilo de liderazgo. Distingue las tareas personales de las del equipo.",
+        "Mapa del rol y las responsabilidades de liderazgo."
+      ],
+      [
+        "Presencia, voz e influencia",
+        "Desarrolla la expresión clara, la presentación de ideas y la capacidad de recibir comentarios. Ensaya una conversación importante.",
+        "Una presentación preparada o un guion de conversación."
+      ],
+      [
+        "Negociación y límites personales",
+        "Explora tus reacciones ante la presión, el rechazo y el conflicto. Practica la defensa respetuosa de tus intereses y límites.",
+        "Estrategia para una próxima reunión difícil."
+      ],
+      [
+        "Confianza, equipo y delegación",
+        "Examina el hábito de controlarlo todo. Elige tareas para delegar y acuerda expectativas.",
+        "Un experimento de delegación."
+      ],
+      [
+        "Enfoque estratégico y prioridades",
+        "Distingue el objetivo principal de las demandas competidoras. Define criterios de prioridad y tiempo protegido de concentración.",
+        "Tres prioridades y una lista de tareas que dejarás de hacer."
+      ],
+      [
+        "Valentía ante el cambio y la incertidumbre",
+        "Explora tu relación con el riesgo y el cambio. Diseña una hipótesis comprobable y un pequeño experimento de riesgo limitado.",
+        "Un experimento con criterios de éxito y límite de riesgo."
+      ],
+      [
+        "Rendimiento sostenible",
+        "Revisa la carga de trabajo del líder y las señales de sobrecarga. Establece hábitos, retroalimentación y pausas de recuperación.",
+        "Un ritmo laboral y reglas de respuesta temprana a la sobrecarga."
+      ],
+      [
+        "Realización del potencial — estrategia personal",
+        "Compara los objetivos iniciales con las acciones realizadas, define el próximo hito de desarrollo y establece compromisos prácticos.",
+        "Hoja de ruta personal de 90 días."
+      ]
+    ]
   }
 } as const;
 
@@ -101,11 +365,25 @@ function BusinessProLanding({locale}: {locale:PublicLocale}) {
   const t = businessProCopy[locale];
   return <section className={styles.proLanding} data-business-advanced-support data-business-pro-landing aria-label={t.heading}>
     <h2>{t.heading}</h2>
-    {t.slides.map(([photo,title,description],index)=><article className={styles.proSlide} key={photo} data-business-pro-slide={index+1} data-business-pro-wu-xing={photo===wuXingProPhoto?true:undefined}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photo===wuXingProPhoto?photo:"/images/holistic-house/"+photo} alt="" loading="lazy" width={640} height={360}/>
-      <div><h3>{title}</h3><p>{description}</p>{photo===wuXingProPhoto && <Link className={styles.proAction} data-business-pro-wu-xing-cta href={"/"+locale+"/services/dao-health-profile"} prefetch={false}>{t.wuXingCta}<ArrowRight size={19} aria-hidden="true"/></Link>}</div>
-    </article>)}
+    <nav className={styles.proPartsNav} aria-label={t.heading}>
+      {t.parts.map((part,index)=><a key={part} href={"#business-pro-part-"+(index+1)}>{part}<ArrowRight size={18} aria-hidden="true"/></a>)}
+    </nav>
+    {t.parts.map((part,partIndex)=><section className={styles.proPart} id={"business-pro-part-"+(partIndex+1)} data-business-pro-part={partIndex+1} key={part}>
+      <h3 className={styles.proPartTitle}>{part}</h3>
+      {t.slides.slice(partIndex*8,(partIndex+1)*8).map(([title,description,outcome],offset)=>{
+        const index=partIndex*8+offset, photo=proPhotos[index], track=proTracks[index];
+        return <article className={styles.proSlide} key={index} id={"business-pro-session-"+(index+1)} data-business-pro-slide={index+1} data-business-pro-track={track} data-business-pro-wu-xing={index===0?true:undefined}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo.startsWith("/")?photo:"/images/holistic-house/"+photo} alt="" loading="lazy" width={640} height={360}/>
+          <div>
+            <p className={styles.proSessionLabel}>{t.session} {index+1} / 16 · {t.tracks[track]}</p>
+            <h4>{title}</h4><p>{description}</p>
+            <p className={styles.proOutcome} data-business-pro-outcome><strong>{t.outcome}: </strong>{outcome}</p>
+            {index===0 && <Link className={styles.proAction} data-business-pro-wu-xing-cta href={"/"+locale+"/services/dao-health-profile"} prefetch={false}>{t.wuXingCta}<ArrowRight size={19} aria-hidden="true"/></Link>}
+          </div>
+        </article>;
+      })}
+    </section>)}
     <p className={styles.proNote} data-business-pro-evidence>{t.note}</p>
     <Link className={styles.proAction} href={"/"+locale+"/services/psychohomeopathy"} prefetch={false}>{t.cta}<ArrowRight size={19} aria-hidden="true"/></Link>
   </section>;

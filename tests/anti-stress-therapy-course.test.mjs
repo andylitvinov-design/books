@@ -253,6 +253,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
  for(const locale of ['ru','en'])for(const [program,courseSessionId] of [['acquaintance','acquaintance_public'],['anti-stress','anti_stress_mini'],...ANTI_STRESS_SESSION_IDS.map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])]){
   const spec=nativeRehearsalProtocolSpec(program,courseSessionId,locale)
   assert.ok(spec.stages.length>0);assert.ok(spec.fields.every(f=>spec.stages.some(s=>s.id===f.stage)))
+  assert.ok(spec.fields.every(f=>!/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
   if(program==='clarity')assert.equal(spec.stages.length,6)
   const initialRail=nativeRehearsalStageRail(spec,null)
   assert.equal(initialRail.position,1);assert.equal(initialRail.recorded,0);assert.ok(initialRail.rows.every(row=>row.tone==='gray'&&row.confirmed===0))
@@ -413,7 +414,9 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
   assert.equal(capture.snapshot().rows.length,0)
   const field=spec.fields[0];assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
   const other=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale)
-  assert.ok(other.fields.every(f=>/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+  assert.ok(other.fields.every(f=>!/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
+  assert.equal(other.fields.find(f=>f.id==='impact')?.question,locale==='ru'?'Как это отражается на повседневной жизни участника?':'How does this affect the participant’s everyday life?')
+  assert.equal(matchNativeRehearsalQuestion(other,locale==='ru'?'Как это отражается на вашей повседневной жизни?':'How does this affect your everyday life?'),null)
  }
 })
 

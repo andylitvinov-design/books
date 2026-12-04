@@ -827,7 +827,12 @@ try {
       await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-business-format-hero]")).toBeVisible();
       await expect(business.locator("[data-business-pro-landing]")).toBeVisible();
-      await expect(business.locator("[data-business-pro-slide]")).toHaveCount(5);
+      await expect(business.locator("[data-business-pro-slide]")).toHaveCount(16);
+    await expect(business.locator("[data-business-pro-part]")).toHaveCount(2);
+    for(const part of [1,2]) await expect(business.locator('[data-business-pro-part="'+part+'"] [data-business-pro-slide]')).toHaveCount(8);
+    await expect(business.locator("[data-business-pro-outcome]")).toHaveCount(16);
+    for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4],["leadership",4],["realization",4]]) await expect(business.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
+    for(let session=1;session<=16;session++) await expect(business.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
       await expect(business.locator("[data-business-pro-wu-xing]")).toBeVisible();
       await expect(business.locator("[data-business-pro-wu-xing-cta]")).toHaveAttribute("href", "/"+locale+"/services/dao-health-profile");
       await expect(business.locator("[data-business-pro-evidence]")).toBeVisible();

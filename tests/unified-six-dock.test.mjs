@@ -395,7 +395,10 @@ test("standalone Business has three formats and preserves real Consulting and Ex
  assert.match(route,/data-business-pro-wu-xing=/);
  assert.match(route,/data-business-pro-wu-xing-cta/);
  assert.ok(route.includes('/services/dao-health-profile'));
- for(const heading of ["Wu Xing psycho-homeopathy — activate inner resources","Психогомеопатия У-Син — активизация внутренних ресурсов","Psicohomeopatía Wu Xing — activar los recursos internos"]) assert.ok(route.includes(heading));
+ assert.match(route,/data-business-pro-part=/);
+ assert.match(route,/data-business-pro-outcome/);
+ assert.match(route,/t\.slides\.slice\(partIndex\*8,\(partIndex\+1\)\*8\)/);
+ for(const heading of ["Wu Xing — body resource profile","У-Син — карта ресурсов тела","Wu Xing — perfil de recursos corporales","Realizing potential — personal strategy","Реализация потенциала — личная стратегия","Realización del potencial — estrategia personal"]) assert.ok(route.includes(heading));
  const artifacts=read("components/business-artifact-slides.tsx");
  for(const id of ["daoist","egyptian","norse","greek"])assert.ok(artifacts.includes('id:"'+id+'"'));
  assert.match(artifacts,/MandatoryMessengerActions/);
