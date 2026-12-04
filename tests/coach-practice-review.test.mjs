@@ -8,7 +8,7 @@ const owner='11111111-1111-4111-8111-111111111111',source='22222222-2222-4222-82
 const digest=b=>webcrypto.subtle.digest('SHA-256',b)
 function fixture(coachId='mira',locale='en',overrides={}){
  const spec=relaxChatPreferenceSpec({program:'anti-stress',courseSessionId:'anti_stress_mini',locale},coachId)
- const choices={start_permission:0,opening_preference:0,support_focus:1,neutral_anchor:1,practice_permission:0,practice_feedback:0,practice_followup:1,...overrides.choices}
+ const choices={start_permission:0,opening_preference:0,support_focus:1,coach_reflection:0,neutral_anchor:1,practice_permission:0,practice_feedback:0,practice_followup:1,...overrides.choices}
  const rows=spec.fields.map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[choices[f.id]].value}))
  return {...relaxChatPreferenceJournal({...spec,id:source,rows,resumeCursor:overrides.cursor||'complete',tension:{before:5,after:overrides.after??3},tensionTopic:'general'},{timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
 }
