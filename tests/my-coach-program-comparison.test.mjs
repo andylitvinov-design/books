@@ -12,7 +12,7 @@ test('seven localized courses share the real session syllabus and keep planned p
  for(const lang of COACH_COMPARISON_LOCALES){
   const {copy,programs}=getCoachProgramComparison(lang)
   assert.deepEqual(programs.map(p=>p.id),['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery','express-relax'])
-  assert.deepEqual(programs.map(p=>p.count),[null,3,8,3,null,8,7])
+  assert.deepEqual(programs.map(p=>p.count),[null,3,8,3,null,16,7])
   assert.deepEqual(programs[1].rows.map(p=>p.title),CLARITY_SYLLABUS[lang].map(row=>row[0]))
   assert.deepEqual(programs[2].rows.map(p=>p.title),COACH_PROGRAM_GROUPS.find(g=>g.id==='goal').sessions.map(row=>row.title[lang]))
   assert.equal(programs[1].price,copy.free)

@@ -417,3 +417,5 @@ import './self-discovery-eight-lessons.test.mjs'
 import './self-discovery-vector-history.test.mjs'
 
 import './self-discovery-golden-practice.test.mjs'
+
+import './self-discovery-v4-progress.test.mjs'
