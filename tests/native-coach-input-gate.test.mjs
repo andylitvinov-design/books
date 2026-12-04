@@ -51,3 +51,17 @@ test('native stage and minute ruler stay visible under the portrait before the t
  assert.match(css,/\.nativeRehearsal\[data-native-immersive-call\]>\.nativeSessionProgress\[data-native-session-progress\]\{display:block/)
  assert.match(css,/#123d333d,#0b372d59/)
 })
+
+
+test('late speaker captions cannot enter protocol or visible transcript on a previously voiced turn',()=>{
+ const gate=new NativeCoachInputGate()
+ gate.noteSentFrame(.03,32);gate.noteSentFrame(.03,32)
+ gate.beginCoachTurn();gate.playbackStart()
+ const phrase='Оцените ваше напряжение от нуля до десяти'
+ const content={inputTranscription:{text:phrase},interimInputTranscription:{text:'Оцените ваше напряжение от нуля'},outputTranscription:{text:phrase}}
+ const safe=gate.observedContent(content,phrase)
+ assert.equal(safe.inputTranscription,undefined)
+ assert.equal(safe.interimInputTranscription,undefined)
+ assert.equal(safe.outputTranscription.text,phrase)
+ assert.equal(gate.observedContent({inputTranscription:{text:'Семь'}},phrase).inputTranscription.text,'Семь')
+})
