@@ -16,7 +16,7 @@ import {GEMINI_LIVE_WEBSOCKET,GEMINI_LIVE_INPUT_RATE,GEMINI_LIVE_OUTPUT_RATE,
  geminiLiveContextMessage,geminiLiveDirectorMessage,
  base64ToPcmFloats,bytesToBase64,readGeminiLiveServerMessage,
  assembleGeminiInputCaption,appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
-import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,MERLIN_RU_VOCAL_DELIVERY,coachVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,MERLIN_RU_VOCAL_DELIVERY,MERLIN_EN_LIVE_DELIVERY,coachVocalDelivery,coachLiveVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {coachLiveMemoryNote,coachLiveApprovedAxes} from '../lib/coaching/coach-live-memory-note.mjs'
 import {COACH_CONTEXT_TOPIC_KEYS} from '../lib/coaching/coach-staged-memory.mjs'
 
@@ -974,4 +974,42 @@ test('continued Live setup receives the restored method position without the pri
  assert.match(instruction,/Still open: constraintsReviewed/)
  assert.equal(instruction.includes(hidden),false)
  assert.equal(instruction.includes(saved.recoveryDecision),false)
+})
+
+
+test('English Merlin alone receives a distinct sustained Live style, without changing recorded TTS',()=>{
+ for(const mode of ['coaching','therapy'])for(const id of ['merlin','mira','max','sofia','alex','harry','genie','caesar'])for(const locale of ['en','ru']){
+  const voice=approvedGeminiVoice(id,locale),tts=coachVocalDelivery(id,locale,voice,mode),delivery=coachLiveVocalDelivery(id,locale,voice,mode)
+  assert.ok(!tts.includes(MERLIN_EN_LIVE_DELIVERY))
+  if(id==='merlin'&&locale==='en'){
+   assert.ok(delivery.includes(MERLIN_EN_LIVE_DELIVERY));assert.match(delivery,/75–85 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
+  }else assert.equal(delivery,tts)
+ }
+ const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale:'en',voiceName:'Gacrux'}))
+ assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Algenib')
+ assert.ok(setup.systemInstruction.parts[0].text.includes(MERLIN_EN_LIVE_DELIVERY))
+ assert.match(load('lib/coaching/anti-stress-free-native.mjs'),/coachLiveVocalDelivery\(personaId,locale,voice,mode\)/)
+ for(const path of ['components/anti-stress-native-rehearsal.jsx','components/my-coach-gemini-live.jsx'])assert.match(load(path),/new GeminiLivePcmPlayer\([^,]+,\{\s*personaId:r\.personaId,locale:r\.locale,/)
+ assert.match(load('lib/coaching/gemini-coach-tts.mjs'),/style:coachVocalDelivery\(/)
+})
+
+test('English Merlin Live boosts quiet PCM, limits peaks and schedules the same echo reference without speeding up',()=>{
+ const pcm=new Uint8Array(960),view=new DataView(pcm.buffer)
+ const levels=[0,3277,-3277,30000,-30000]
+ for(let i=0;i<480;i++)view.setInt16(i*2,levels[i%levels.length],true)
+ const encoded=bytesToBase64(pcm),raw=base64ToPcmFloats(encoded)
+ for(const [personaId,locale,boost] of [['merlin','en',true],['merlin','ru',false],['mira','en',false],[undefined,undefined,false]]){
+  let scheduled,reference,buffer,rate,started
+  const gain={value:1}
+  const ctx={state:'running',currentTime:0,destination:{},createGain:()=>({gain,connect(){}}),
+   createBuffer:(_ch,n,hz)=>{rate=hz;buffer=new Float32Array(n);return {duration:n/hz,getChannelData:()=>buffer}},
+   createBufferSource:()=>({connect(){},disconnect(){},start(t){started=t},stop(){}})}
+  const player=new GeminiLivePcmPlayer(ctx,{personaId,locale,onScheduledPcm:s=>{scheduled=s.slice()}})
+  player.reference.schedule=(s,t,hz)=>{reference=s.slice();assert.equal(t,started);assert.equal(hz,24000)}
+  assert.equal(player.append(encoded),true);assert.equal(rate,24000);assert.equal(buffer.length,raw.length)
+  assert.deepEqual(buffer,scheduled);assert.deepEqual(buffer,reference)
+  if(boost){assert.equal(buffer[0],0);assert.ok(Math.abs(buffer[1]-raw[1]*3)<1e-6);assert.ok(Math.abs(buffer[2]-raw[2]*3)<1e-6);assert.ok(Math.abs(buffer[3])<.95);assert.ok(Math.abs(buffer[4])<.95)}
+  else assert.deepEqual(buffer,raw)
+  player.setMuted(true);assert.equal(gain.value,0);player.setMuted(false);assert.equal(gain.value,1);player.setVolume(.4);assert.equal(gain.value,.4);player.stop();assert.equal(gain.value,1)
+ }
 })

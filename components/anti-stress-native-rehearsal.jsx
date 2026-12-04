@@ -414,6 +414,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    let resampler=new GeminiLivePcmResampler(r.context.sampleRate)
    let captureHeld=false,captureGeneration=r.pauseGeneration
    r.player=new GeminiLivePcmPlayer(r.context,{
+    personaId:r.personaId,locale:r.locale,
     onStart:()=>{if(current()&&!r.parked){r.inputGate.playbackStart();r.practicePacer?.playbackStart();publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){r.inputGate.playbackEnd(performance.now());if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:'listening'})}}},onError:()=>{if(!r.parked)stop(r,'error','playback')}
    })
    r.player.setMuted(r.outputMuted)
