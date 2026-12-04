@@ -575,3 +575,30 @@ test('each Express coach requires separate real readiness and practice permissio
 
 
 import './express-relax.test.mjs'
+
+
+test('Express Relax clarifies ambiguous, rejected and unfinished answers once without advancing or accepting them',async()=>{
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId}),f=spec.fields
+  for(const bad of [locale==='ru'?'Не уверен':'Not sure',locale==='ru'?'Не знаю':'I do not know','???']){
+   const c=createNativeRehearsalCapture('uncertain',spec);let at=1
+   const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++)
+   ask(0);assert.equal(c.observe({inputTranscription:{text:bad},turnComplete:true},at++),null)
+   assert.equal(c.snapshot().rows.length,0);assert.equal(c.canPractice(),false)
+   assert.ok(c.nextCorrection()?.realtimeInput.text.includes(f[0].question));assert.equal(c.nextCorrection(),null)
+   ask(0);assert.equal(c.observe({inputTranscription:{text:bad},turnComplete:true},at++),null);assert.equal(c.nextCorrection(),null)
+   ask(0);assert.ok(c.observe({inputTranscription:{text:f[0].options[0].value},turnComplete:true},at++))
+   ask(1);assert.equal(c.observe({inputTranscription:{text:bad},turnComplete:true},at++),null)
+   assert.ok(c.nextCorrection()?.realtimeInput.text.includes(f[1].questionVariants[0]));assert.equal(c.snapshot().rows.length,1)
+  }
+  for(const bad of [{inputRejected:true},{inputTranscription:{text:f[0].options[0].value,finished:false}}]){
+   const c=createNativeRehearsalCapture('asr',spec);let at=1
+   c.observe({outputTranscription:{text:f[0].question},turnComplete:true},at++)
+   if(bad.inputRejected)c.observe({inputTranscription:{text:f[0].options[0].value}},at++)
+   assert.equal(c.observe({...bad,turnComplete:true},at++),null);assert.equal(c.snapshot().rows.length,0);assert.equal(c.canPractice(),false)
+   assert.ok(c.nextCorrection());assert.equal(c.nextCorrection(),null)
+  }
+ }
+})

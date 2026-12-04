@@ -224,7 +224,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(typeof raw!=='string'||raw.length>600000)throw Error()
     const value=JSON.parse(raw)
     if(value.error||value.toolCall){stop(r,'error','provider');return}
-    if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale)
+    if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale,{markRejected:true})
     const packet=readGeminiLiveServerMessage(JSON.stringify(value))
     if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
     if(packet.setupComplete){
@@ -240,12 +240,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
     if(sample)publish(r,{sampleProtocol:sample})
     publish(r,{matchedStageId:r.protocolCapture?.stageId()||null})
-    if(r.inputGate.userSpeech&&packet.interim)r.interim=packet.interim.slice(0,2000)
-    if(r.inputGate.userSpeech&&packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
+    if(observed?.inputRejected===true){r.input='';r.interim='';r.rejectedInput=true}
+    if(r.inputGate.userSpeech&&!r.rejectedInput&&packet.interim)r.interim=packet.interim.slice(0,2000)
+    if(r.inputGate.userSpeech&&!r.rejectedInput&&packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
     if(packet.output){flush(r,'user');r.output=appendGeminiLiveTranscript(r.output,packet.output,2000)}
-    if(packet.interrupted){r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();flush(r,'assistant');if(!r.parked)publish(r,{phase:'listening'})}
+    if(packet.interrupted){r.rejectedInput=false;r.input='';r.interim='';r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();flush(r,'assistant');if(!r.parked)publish(r,{phase:'listening'})}
     if(!r.parked)for(const data of packet.audio)if(!r.player.append(data))throw Error()
-    if(packet.turnComplete){flush(r,'user');flush(r,'assistant');r.inputGate.finishCoachTurn()}
+    if(packet.turnComplete){flush(r,'user');flush(r,'assistant');r.inputGate.finishCoachTurn();r.rejectedInput=false}
     publish(r,{drafts:{user:r.input||r.interim,assistant:r.output}})
     if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
    }catch{stop(r,'error','provider')}

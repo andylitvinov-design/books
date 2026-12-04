@@ -405,3 +405,10 @@ test('native call drives the existing reaction player rather than holding the po
  assert.equal(coachReactionIntent({phase:'speaking',turnKey:2}).kind,'speaking')
  assert.equal(coachReactionIntent({phase:'paused',paused:true}).kind,'hold')
 })
+
+
+test('native evidence filter marks rejected language only when explicitly requested',()=>{
+ const outputTranscription={text:'Hello'}
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'да hello'},outputTranscription},'ru',{markRejected:true}),{inputRejected:true,outputTranscription})
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'да'}},'ru',{markRejected:true}),{inputTranscription:{text:'да'}})
+})
