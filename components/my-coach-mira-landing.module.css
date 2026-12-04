@@ -821,3 +821,18 @@
 
 .courseThumb[data-art=psychosomatics]{background-image:url('/images/holistic-house/magic-mirror-lotus.webp')}
 .courseChoose:disabled{opacity:.65;cursor:default}
+
+/* Course selection is independent of landing-page navigation. */
+.courseSelectorRow{display:flex;align-items:stretch;gap:6px;min-width:0}
+.landing .courseSelectorRow .programDetails{flex:1;min-width:0;width:auto}
+.landing .courseSelectorRow .programDetails span{overflow-wrap:anywhere}
+.courseTopDetails,.courseRowDetails{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:5px 10px;border:1px solid #8da895;border-radius:999px;background:#fffcf6;color:#164532;text-decoration:none;font:650 12px/1.1 system-ui;white-space:nowrap}
+.courseTopDetails{flex:none;border-radius:16px}
+.courseTopDetails svg{flex:none}
+.courseText strong{font:700 clamp(15px,3.8vw,19px)/1.16 Georgia,'Times New Roman',serif;color:#124532;overflow-wrap:anywhere}
+.courseRowActions{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.courseRowActions .courseChoose{background:#125a43;color:#fffdf5;border-color:#125a43}
+.courseRowActions .courseChoose[aria-pressed=true]{background:#e0e9db;color:#164532;border-color:#75947d}
+.courseTopDetails:focus-visible,.courseRowDetails:focus-visible,.courseChoose:focus-visible{outline:2px solid #176e6e;outline-offset:2px}
+@media(min-width:600px){.courseRowActions{flex-direction:row}}
+@media(max-width:355px){.courseTopDetails,.courseRowDetails{padding-inline:6px;font-size:11px}.courseTopDetails svg{display:none}.landing .courseSelectorRow .programDetails{padding-inline:7px;gap:5px}}
