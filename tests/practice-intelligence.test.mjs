@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {PRACTICE_REGISTRY,choosePractice,registeredPractice,expressPracticeMemoryFromProgress} from '../lib/coaching/practice-intelligence.mjs'
 import {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress} from '../lib/coaching/express-relax.mjs'
 import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
+import {expressRelaxExercisesHref} from '../lib/coaching/express-relax-completion.mjs'
+import {buildExpressPracticeRegistry} from '../lib/coaching/practice-intelligence-core.mjs'
 import {daybookExpressCourse} from '../lib/app/my-page-daybook.mjs'
 const memory={complete:true,discomfortPracticeIds:[]}
 const self={courseId:'express-relax',locale:'en',mode:'self-guided',stage:'self-guided',risk:'not-assessed',memory}
@@ -13,7 +15,7 @@ test('all seven real resources, three locales, authored instructions and Daybook
   assert.ok(lesson)
   assert.equal(r.methodologyId,lesson.methodId)
   assert.deepEqual(r.instructions[locale],expressRelaxScript(lesson.coachId,locale))
-  assert.equal(r.resourceUrls[locale],'/'+locale+'/app/daybook?program=express-relax#exercise-'+lesson.coachId)
+  assert.equal(r.resourceUrls[locale],expressRelaxExercisesHref(locale,lesson.coachId))
   assert.equal(r.durationSeconds,40)
   assert.equal(r.clinicalClearance,false)
   assert.ok(r.alternativeIds.every(id=>registeredPractice(id)))
@@ -49,4 +51,9 @@ test('reviewed owner journal discomfort only; no history from incomplete or ambi
  assert.deepEqual(expressPracticeMemoryFromProgress(progress),{complete:true,discomfortPracticeIds:['express_relax_mira']})
  assert.equal(expressPracticeMemoryFromProgress({...progress,complete:false}).complete,false)
  assert.deepEqual(expressPracticeMemoryFromProgress(expressRelaxJournalProgress([{...note,tags:[...base,'express_relax_alex']}],{complete:true})).discomfortPracticeIds,[])
+})
+
+test('exact legacy anchor or canonical per-session practice route only',()=>{
+ for(const hrefFor of [(l,c)=>'/'+l+'/app/daybook?program=express-relax#exercise-'+c,(l,c)=>'/'+l+'/app/daybook/practice/'+c])assert.equal(buildExpressPracticeRegistry(EXPRESS_RELAX_LESSONS,expressRelaxScript,hrefFor,PRACTICE_REGISTRY[0].version).length,7)
+ for(const hrefFor of [(l,c)=>'/'+l+'/app/daybook/practice/caesar',()=> 'https://example.test/private', (l,c)=>'/'+l+'/app/daybook/practice/'+c+'?extra=1'])assert.throws(()=>buildExpressPracticeRegistry(EXPRESS_RELAX_LESSONS,expressRelaxScript,hrefFor,PRACTICE_REGISTRY[0].version),/PRACTICE_RESOURCE_UNAVAILABLE/)
 })
