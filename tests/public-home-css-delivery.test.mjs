@@ -90,3 +90,20 @@ test('missing or unexpected hero cannot publish a speculative preload',async()=>
  await assert.rejects(optimizePublicHomeCss({...args,parse:missing}),/exactly one eager hero/);
  await assert.rejects(optimizePublicHomeCss({...args,parse:invalid}),/unexpected hero image URL/);
 });
+
+
+test('production budget fallback preserves exact original HTML and reports size',async()=>{
+ for(const css of ['', '.x{color:red}'.repeat(10000)]){
+  const sizes=[];
+  const out=await optimizePublicHomeCss({...args,extract:async()=>css,onBudgetFallback:n=>sizes.push(n)});
+  assert.equal(out,html);
+  assert.deepEqual(sizes,[2*Buffer.byteLength(css)]);
+  assert.ok(!out.includes('data-hh-full-css'));
+ }
+ const sizes=[];
+ const optimized=await optimizePublicHomeCss({...args,onBudgetFallback:n=>sizes.push(n)});
+ assert.notEqual(optimized,html);
+ assert.deepEqual(sizes,[]);
+ await assert.rejects(optimizePublicHomeCss({...args,csp:"script-src 'self'",onBudgetFallback:()=>{throw Error('unexpected fallback')}}),/strict source CSP/);
+ await assert.rejects(optimizePublicHomeCss({...args,extract:async()=> '@import "untrusted.css"',onBudgetFallback:()=>{throw Error('unexpected fallback')}}),/unexpected CSS import/);
+});
