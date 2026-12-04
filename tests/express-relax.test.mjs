@@ -275,7 +275,9 @@ test('Living Coach: confirmed reflection and feedback determine distinct reactio
  for(const locale of ['ru','en'])for(const {coachId} of EXPRESS_RELAX_LESSONS){
   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId}),f=spec.fields
   const skip=locale==='ru'?'пропустить':'skip'
-  for(const [target,contexts] of [[3,['fits','disagreement','skip']],[6,['comfortable','neutral','uncomfortable','skip']]]){
+  for(const [fieldId,contexts] of [['coach_reflection',['fits','disagreement','skip']],['practice_feedback',['comfortable','neutral','uncomfortable','skip']]]){
+   const target=f.findIndex(field=>field.id===fieldId)
+   assert.ok(target>=0,`Missing required reaction checkpoint ${fieldId}`)
    for(const [i,context] of contexts.entries()){
     const c=createNativeRehearsalCapture('reaction-fixture',spec);let at=1
     const ask=j=>c.observe({outputTranscription:{text:f[j].question},turnComplete:true},at++)
