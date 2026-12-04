@@ -11,3 +11,6 @@ The public product preview and authenticated self-guided workbook are separate f
 
 ## Private workbook checkpoint v2
 The client explicitly starts and saves each checkpoint into the existing encrypted owner-scoped journal. Each attempt uses a stable journal UUID, optimistic revision and existing idempotent write/readback. A saved in-progress step never counts as completion. Resume requires a fresh comfort check, locale is fixed, and stop remains available even during an unconfirmed write. Finished v2 records can be corrected in place. Old v1 notes remain readable. This is workbook progress only, not an AI voice-session clock or a clinical protocol.
+
+## Private voice authoring package
+Eight immutable-by-convention draft session templates for each of the eight currently registered public personas (including Caesar), 64 localized variants with distinct version IDs. The existing protocol validator checks stage windows, field IDs, locale parity, and consent references. These are authoring candidates only. The current native free token is owner-only and limited to nonpersonal practice; do not extend it to private resource imagery. No registry seed, payment, provider or admission changes are made. Live runtime still requires a separately verified privacy-appropriate transport and durable session/clock binding.

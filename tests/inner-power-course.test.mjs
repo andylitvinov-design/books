@@ -47,3 +47,28 @@ test('private checkpoints preserve step, locale and revision without claiming co
  assert.equal(innerPowerAttempts([e,stopped],'ru')[2].status,'stopped')
  assert.equal(nextInnerPowerPractice(innerPowerAttempts([stopped],'ru')),0)
 })
+
+import {innerPowerPrivateDraftTemplates,INNER_POWER_PERSONA_STYLE} from '../lib/coaching/inner-power-private-draft-templates.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+test('private authored protocols cover all active personas, with consent and review gates',()=>{
+ assert.deepEqual(Object.keys(INNER_POWER_PERSONA_STYLE).sort(),[...PUBLIC_COACH_PERSONA_IDS].sort())
+ const versions=[]
+ for(const coach of PUBLIC_COACH_PERSONA_IDS){
+  const templates=innerPowerPrivateDraftTemplates(coach)
+  assert.equal(templates.length,8)
+  for(const p of templates){
+   versions.push(p.templateVersion)
+   assert.equal(p.coachId,coach)
+   assert.equal(p.durationSeconds,1200)
+   assert.equal(p.stages.length,8)
+   assert.equal(p.stages.at(-1).to,1200)
+   assert.equal(p.fields.find(f=>f.id==='image_observation').requiresConsent,'practice_consent')
+   assert.equal(p.fields.find(f=>f.id==='resource_after').requiresConsent,'practice_consent')
+   assert.equal(p.fields.at(-1).kind,'review')
+   assert.ok(p.safety.stop.includes('immediately'))
+   assert.ok(p.safety.privacy.includes('free model'))
+  }
+ }
+ assert.equal(new Set(versions).size,64)
+ assert.throws(()=>innerPowerPrivateDraftTemplates('unknown'))
+})
