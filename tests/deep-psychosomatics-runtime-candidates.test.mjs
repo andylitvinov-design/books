@@ -54,3 +54,35 @@ test('Deep full practice windows use localized cues and exclude mini',()=>{
  }
  assert.equal(deepPracticeGuidance('anti_stress_mini'),'')
 })
+
+test('all ten therapy scenarios prioritize stop, distress and connection before unknown safety or practice',()=>{
+ const cases=[
+  [{safetyState:undefined,clientRequest:'stop'},'stop-with-support'],
+  [{safetyState:'unknown',sessionConsent:'declined'},'stop-with-support'],
+  [{safetyState:'unknown',distressIncreased:true},'stop-practice-and-offer-support'],
+  [{safetyState:'clear',distressIncreased:true,paused:true},'stop-practice-and-offer-support'],
+  [{safetyState:'clear',distressIncreased:true,connected:false},'stop-practice-and-offer-support'],
+  [{safetyState:'clear',distressIncreased:true,sessionConsent:undefined,elapsedSeconds:undefined},'stop-practice-and-offer-support'],
+  [{safetyState:'unknown',connected:false},'hold'],
+  [{safetyState:'unknown',paused:true},'hold'],
+  [{safetyState:'unknown'},'assess-safety'],
+  [{safetyState:'urgent',clientRequest:'stop'},'existing-safety-path'],
+  [{safetyState:'crisis',connected:false},'existing-safety-path']
+ ]
+ for(const locale of ['ru','en','es']){
+  const calls=[
+   ...ts.map(t=>p=>psychosomaticsDirective(t.sessionId,{scenarioVersion:t.schemaVersion,templateVersion:t.templateVersion,coachId:t.coachId,safetyState:'clear',connected:true,sessionConsent:'accepted',practiceConsent:'accepted',elapsedSeconds:430,...p},locale)),
+   ...[['anti_stress_ground',MY_GROUND_TEMPLATE_VERSION,660],['anti_stress_calm',undefined,360],['anti_stress_resource',undefined,360]].map(([id,version,time])=>p=>antiStressDirective(id,{scenarioVersion:version,safetyState:'clear',connected:true,sessionConsent:'accepted',practiceConsent:'accepted',elapsedSeconds:time,...p},locale))
+  ]
+  assert.equal(calls.length,10)
+  for(const run of calls){
+   assert.equal(run({}).action,'guide-one-cue-and-wait')
+   for(const [patch,action] of cases){
+    const result=run(patch)
+    assert.equal(result.action,action)
+    assert.equal(result.maxQuestions,action==='assess-safety'?1:0)
+    assert.notEqual(result.allowPriorReview,true)
+   }
+  }
+ }
+})

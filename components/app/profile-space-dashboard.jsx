@@ -6,6 +6,7 @@ import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
 import { ExtraHelpPanel } from './extra-help-panel'
+import { PotentialProgram, potentialProgramCopy } from '@/components/potential-program'
 import { personalServiceCopy, personalServiceImages, servicePageShared } from '@/data/personal-service-pages'
 import dynamic from 'next/dynamic'
 import { BUSINESS_SYLLABUS, businessReportPdf, businessSessionScreenshot } from '@/lib/app/business-daybook.mjs'
@@ -241,9 +242,9 @@ const GOAL_FORMATS = [
     ru:['8 сессий — программа к цели','Анализ ситуации, ясность, план и движение к цели.'],
     es:['8 sesiones — programa de metas','Revisión de la situación, claridad, acción y progreso.']},
   {id:'advanced', title:{en:'Therapy',ru:'Терапия',es:'Terapia'}, Icon:Heart, art:'magic-mirror-lotus.webp',
-    en:['Homeopathy & Psychotherapy','Guided imagery and optional complementary psycho-homeopathy.'],
-    ru:['Гомеопатия и психотерапия','Образная психотерапия и дополнительный подход психогомеопатии.'],
-    es:['Homeopatía y psicoterapia','Imágenes guiadas y psico-homeopatía complementaria opcional.']},
+    en:[potentialProgramCopy.en.title,potentialProgramCopy.en.intro],
+    ru:[potentialProgramCopy.ru.title,potentialProgramCopy.ru.intro],
+    es:[potentialProgramCopy.es.title,potentialProgramCopy.es.intro]},
   {id:'pro', title:{en:'Extra help',ru:'Экстра помощь',es:'Ayuda extra'}, Icon:Sparkles, art:'homepage-constellations.svg',
     en:['Archetypal Support','Constellations, energy practices and symbolic artifacts.'],
     ru:['Архетипическая поддержка','Расстановки, энергопрактики и символические артефакты.'],
@@ -496,10 +497,14 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
           <span className={styles.clarityGuidancePhoto} aria-hidden="true"/><span><strong>{coachCourseTitle('clarity',selected)}</strong><small>{c.personalHint}</small></span><span className={styles.clarityPlanButton}>{c.planButton}<ArrowRight size={18} aria-hidden="true"/></span>
         </ClarityStartLink>
       </>:goalFormat==='advanced'?<>
-        <AlchemyHomeopathySlides locale={selected}/>
+        <PotentialProgram locale={selected}/>
+        <details data-support-individual-therapy className={styles.expressOverview}>
+          <summary className={styles.expressLink}>{potentialProgramCopy[selected].extra}</summary>
+          <AlchemyHomeopathySlides locale={selected}/>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="homeopathy"/>
         <Link className={styles.profileInsight} href={'/'+selected+'/services/psychohomeopathy'} prefetch={false}><Leaf size={23} aria-hidden="true"/>{{en:'Explore psycho-homeopathy consultation',ru:'Консультация по психогомеопатии',es:'Consulta de psico-homeopatía'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>
-        <ImageryTherapySlides locale={selected}/>
+          <ImageryTherapySlides locale={selected}/>
+        </details>
       </>:<>
         <ExtraHelpPanel locale={selected} proMode/>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="constellations"/>

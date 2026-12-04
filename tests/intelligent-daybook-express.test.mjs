@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {webcrypto} from 'node:crypto'
+import {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress} from '../lib/coaching/express-relax.mjs'
+import {relaxChatPreferenceSpec,relaxChatPreferenceJournal} from '../lib/coaching/relax-chat-preferences.mjs'
+import {expressPracticeOffer,expressPracticeView,expressPracticeId,newExpressPractice,expressPracticeTransition,expressPracticeDraft,readExpressPractice} from '../lib/app/intelligent-daybook-express.mjs'
+const owner='11111111-1111-4111-8111-111111111111',source='22222222-2222-4222-8222-222222222222',run='33333333-3333-4333-8333-333333333333',now='2026-12-04T12:00:00Z'
+function note(coachId,locale,{feedback=0,followup=1,variant=1,cursor='complete',before=5,after=3}={}){
+ const spec=relaxChatPreferenceSpec({program:'anti-stress',courseSessionId:'anti_stress_mini',locale},coachId)
+ const choices={start_permission:0,opening_preference:0,support_focus:1,neutral_anchor:variant,practice_permission:0,practice_feedback:feedback,practice_followup:followup}
+ const rows=spec.fields.map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[choices[f.id]].value}))
+ return {...relaxChatPreferenceJournal({...spec,id:source,rows,resumeCursor:cursor,tension:{before,after},tensionTopic:'general'},{timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
+}
+const offer=n=>expressPracticeOffer(expressRelaxJournalProgress([n],{complete:true}))
+test('each of seven methods preserves a reviewed selected variant, with all three display languages',()=>{
+ for(const lesson of EXPRESS_RELAX_LESSONS)for(const lang of ['en','ru'])for(let variant=0;variant<3;variant++){
+  const o=offer(note(lesson.coachId,lang,{variant}));assert.ok(o);assert.equal(o.variant,variant);assert.equal(o.coachId,lesson.coachId);assert.equal(o.sessionId,lesson.id)
+  for(const display of ['en','ru','es'])assert.equal(expressPracticeView(o,display).steps.length,3)
+ }
+})
+test('no recommendation on partial, decline, discomfort, worsening, incomplete history or tampered note',()=>{
+ const n=note('mira','en')
+ for(const changed of [note('mira','en',{cursor:'practice_feedback'}),note('mira','en',{followup:0}),note('mira','en',{feedback:2}),note('mira','en',{after:8}),{...n,text:n.text+' edited'}])assert.equal(offer(changed),null)
+ assert.equal(expressPracticeOffer(expressRelaxJournalProgress([n],{complete:false})),null)
+ const newer={...note('harry','en',{cursor:'practice_feedback'}),id:run,createdAt:'2026-12-04T13:00:00Z'}
+ assert.equal(expressPracticeOffer(expressRelaxJournalProgress([n,newer],{complete:true})),null)
+})
+test('stable owner/source id, step restoration, zero and optional feedback, separate retries',async()=>{
+ const o=offer(note('mira','ru')),digest=b=>webcrypto.subtle.digest('SHA-256',b)
+ const id=await expressPracticeId(owner,o,digest)
+ assert.equal(id,await expressPracticeId(owner,o,digest));assert.notEqual(id,await expressPracticeId(run,o,digest))
+ let r=newExpressPractice(o);assert.equal(expressPracticeTransition(r,{type:'finish',after:null,feedback:null,comment:''},{now}),null)
+ r=expressPracticeTransition(r,{type:'start'},{id:run,now});assert.equal(r.runs[0].step,0)
+ r=expressPracticeTransition(r,{type:'advance',before:0});assert.equal(r.runs[0].before,0)
+ const draft=expressPracticeDraft({id,revision:0,record:r,locale:'ru',timezone:'UTC',localDay:'2026-12-04'})
+ assert.deepEqual(readExpressPractice({...draft,revision:1},id,o),r)
+ const back=expressPracticeTransition(r,{type:'back'});assert.equal(back.runs[0].step,0);assert.equal(back.runs[0].before,0)
+ assert.equal(readExpressPractice({...draft,revision:1},id,{...o,sourceRevision:2}),null)
+ for(let i=0;i<3;i++)r=expressPracticeTransition(r,{type:'advance'})
+ r=expressPracticeTransition(r,{type:'finish',after:null,feedback:null,comment:''},{now})
+ assert.equal(r.runs[0].status,'completed');assert.equal(r.runs[0].after,null)
+ r=expressPracticeTransition(r,{type:'start'},{id:owner,now});assert.equal(r.runs.length,2)
+ r=expressPracticeTransition(r,{type:'stop'},{now});assert.equal(r.runs[1].status,'stopped')
+ assert.equal(expressPracticeTransition(r,{type:'start'},{id:source,now}),null)
+})
