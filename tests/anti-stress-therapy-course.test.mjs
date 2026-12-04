@@ -823,7 +823,7 @@ test('Free per-turn preview keeps consent separate until actual completed reply 
   const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++),reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
   ask(0);const first=c.planHumanReply(f[0].options[0].value);assert.equal(first.awaitVerification,'start_permission');assert.equal(first.holdAudio,true);assert.equal(c.snapshot().rows.length,0);reply(f[0].options[0].value);assert.ok(c.verifiedContinuation('start_permission')?.realtimeInput.text.includes(f[1].question))
   ask(1);const invalid=c.planHumanReply('PRIVATE_SYNTHETIC_FIXTURE_123');assert.ok(!invalid.instruction.includes('PRIVATE_SYNTHETIC_FIXTURE_123'));assert.equal(c.snapshot().rows.length,1)
-  for(let i=1;i<5;i++){ask(i);const plan=c.planHumanReply(f[i].options[0].value);if(f[i].id==='support_focus'){assert.equal(plan.holdAudio,true);assert.equal(plan.awaitVerification,'support_focus');reply(f[i].options[0].value);assert.ok(c.verifiedContinuation('support_focus')?.realtimeInput.text.includes(f[i+1].question))}else{assert.ok(plan.instruction.includes(f[i+1].question));reply(f[i].options[0].value)}}
+  for(let i=1;i<5;i++){ask(i);const plan=c.planHumanReply(f[i].options[0].value);if(['support_focus','coach_reflection'].includes(f[i].id)){assert.equal(plan.holdAudio,true);assert.equal(plan.awaitVerification,f[i].id);reply(f[i].options[0].value);assert.ok(c.verifiedContinuation(f[i].id)?.realtimeInput.text.includes(f[i+1].question))}else{assert.ok(plan.instruction.includes(f[i+1].question));reply(f[i].options[0].value)}}
   ask(5);const practice=c.planHumanReply(f[5].options[0].value);assert.equal(practice.awaitVerification,'practice_permission');assert.equal(practice.holdAudio,true);assert.equal(c.canPractice(),false);reply(f[5].options[0].value);assert.ok(c.verifiedContinuation('practice_permission')?.realtimeInput.text.includes('APPLICATION VERIFIED PRACTICE START'))
  }
 })
@@ -879,10 +879,10 @@ test('Express personal reflection is an ordered, coach-specific verified phase b
   assert.equal(early.holdAudio,true);assert.equal(early.awaitVerification,'support_focus');assert.equal(c.canPractice(),false)
   reply(f[2].options[1].value)
   const cue=c.verifiedContinuation('support_focus')?.realtimeInput.text
-  assert.ok(cue?.includes(instruction));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
+  assert.ok(cue?.includes(expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true,supportContext:'calm'})));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
   assert.ok(cue?.includes(f[3].question));assert.equal(c.checkpointCursor(),'coach_reflection')
   ask(4);assert.equal(reply(f[4].options[0].value),null);assert.equal(c.canPractice(),false)
-  ask(3);const disagreement=c.planHumanReply(f[3].options[1].value);assert.ok(disagreement.instruction.includes('do not defend'));reply(f[3].options[1].value)
+  ask(3);const disagreement=c.planHumanReply(f[3].options[0].value);assert.equal(disagreement.holdAudio,true);assert.equal(disagreement.awaitVerification,'coach_reflection');reply(f[3].options[1].value);assert.ok(c.verifiedContinuation('coach_reflection')?.realtimeInput.text.includes('do not defend a disagreement'))
   assert.equal(c.canPractice(),false);ask(4);reply(f[4].options[0].value);assert.equal(c.canPractice(),false);ask(5);reply(f[5].options[0].value);assert.equal(c.canPractice(),true)
   const snapshot=c.snapshot()
   assert.equal(snapshot.rows.find(row=>row.fieldId==='coach_reflection').value,f[3].options[1].value)
