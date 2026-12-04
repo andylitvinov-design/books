@@ -7,6 +7,7 @@ import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
+import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import ExpressRelaxTension from './express-relax-tension'
@@ -243,15 +244,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!r.ready)return
     if(packet.audio.length||packet.output)r.inputGate.beginCoachTurn()
     if(packet.audio.length&&!r.parked)r.practicePacer?.noteAudio()
-    const observed=r.inputGate.observedContent(value.serverContent)
+    const observed=r.inputGate.observedContent(value.serverContent,r.output)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
     if(sample)publish(r,{sampleProtocol:sample})
     const checkpoint=!r.parked?r.protocolCapture?.checkpointCursor?.():null
     if(checkpoint)r.reviewedSave?.setCursor(r.protocolCapture.snapshot(),checkpoint)
     publish(r,{matchedStageId:r.protocolCapture?.stageId()||null})
-    if(r.inputGate.userSpeech&&packet.interim)r.interim=packet.interim.slice(0,2000)
-    if(r.inputGate.userSpeech&&packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
+    const safeInterim=observed?.interimInputTranscription?.text||(observed?.inputTranscription?.finished===false?observed.inputTranscription.text:'')
+    if(typeof safeInterim==='string'&&safeInterim)r.interim=safeInterim.slice(0,2000)
+    if(observed?.inputTranscription&&packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
     if(packet.output){flush(r,'user');r.output=appendGeminiLiveTranscript(r.output,packet.output,2000)}
     if(packet.interrupted){r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();flush(r,'assistant');if(!r.parked)publish(r,{phase:'listening'})}
     if(!r.parked)for(const data of packet.audio)if(!r.player.append(data))throw Error()
@@ -352,7 +354,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!current()||!r.ready||r.parked||r.micMuted||r.socket?.readyState!==1)return
     if(Date.now()>=r.expiresAtMs){stop(r);return}
     if(captureGeneration!==r.pauseGeneration){captureGeneration=r.pauseGeneration;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
-    if(!r.inputGate.canSend(performance.now())){
+    if(!r.inputGate.canSend(performance.now())||r.player.playing||r.player.reference.recent(r.context.currentTime)){
      if(!captureHeld){captureHeld=true;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
      r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0');return
     }
@@ -430,10 +432,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
  // The native voice surface uses the same silent, approved reaction director as the other dialogue surface.
  // Use local, already-filtered caption cues only; never couple decorative video to audio or send cues to a provider.
- const lastUserTurn=turns[turns.length-1]?.role==='user'?turns[turns.length-1].text:''
+ const lastTurn=turns[turns.length-1]
+ const lastUserTurn=[...turns].reverse().find(turn=>turn.role==='user')?.text||''
+ const clientText=drafts.user||((phase==='speaking'||phase==='thinking'||lastTurn?.role==='user')?lastUserTurn:'')
+ const coachText=drafts.assistant||(phase==='speaking'&&lastTurn?.role==='assistant'?lastTurn.text:'')
  const reactionIntent=coachReactionIntent({phase,paused,opening:phase==='speaking'&&!turns.length,
-  micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText:drafts.user||lastUserTurn,
-  coachText:drafts.assistant,turnKey:turns.length})
+  micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText,coachText,
+  coachScene:selectCoachVisualScene({phase,text:coachText}),turnKey:turns.filter(turn=>turn.role==='user').length})
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
   {ids.length>1&&<select value={topic} disabled={ongoing} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>

@@ -965,3 +965,83 @@ test('production staged V8 presentation must not select an unplayable dialogue c
  assert.ok(source.includes('stagedV8Presentation(personaId,REACTION_V4_RELEASED,'))
  assert.ok(source.includes('stagedV8Return(personaId,REACTION_V4_RELEASED,'))
 })
+
+test('every admitted active dialogue has a moving baseline even when the emotion is missing',async()=>{
+ const {chooseBoundLegacyReaction}=await import('../lib/coaching/coach-emotion-video-bindings.mjs')
+ const baseline={mira:'MIR-01',max:'MAX-01',sofia:'SOF-02',alex:'ALX-01',merlin:'MER-A01',harry:'HAR-01',genie:'SAM-01'}
+ const kinds=['presence','listening','speaking','thinking','greeting','interest','understanding','empathy','encouragement','closure','farewell','future_unknown']
+ for(const coach of Object.keys(baseline)){
+  for(const preferred of ['primary','alternate']){
+   const group=selectCoachReactionCameraGroup(coach,REACTION_V4_RELEASED,preferred)
+   assert.ok(group,coach+':'+preferred)
+   if(coach==='sofia')assert.equal(group,'primary')
+   const media=qualityScreenedReactionMedia(releasedReactionMedia(coach,REACTION_V4_RELEASED,group),{restoreApprovedOriginals:true})
+   const profile=COACH_REACTION_PROFILES[group][coach],available=media.blocks.map(b=>b.id)
+   const base=group==='alternate'&&coach==='alex'?'ALX-A01':baseline[coach]
+   for(const kind of kinds){
+    const intent={kind,speaker:'coach',turnKey:4}
+    const picked=chooseBoundLegacyReaction({media,profile,available,intent})
+    assert.ok(picked,coach+':'+group+':'+kind)
+    if(!picked.matchedEmotion)assert.equal(picked.id,base)
+    const videos=[new FakeVideo(),new FakeVideo()]
+    let visible=null
+    const player=createReactionPlayback({media,videos,onVisible:(_,id)=>{visible=id}})
+    player.update(intent,true)
+    assert.equal(player.snapshot().wanted,picked.id)
+    const b=media.blocks.find(x=>x.id===picked.id)
+    videos[0].ready(b.width,b.height,b.duration)
+    assert.equal(visible,picked.id,coach+':'+kind)
+    player.dispose()
+   }
+   const videos=[new FakeVideo(),new FakeVideo()]
+   let visible=null
+   const player=createReactionPlayback({media,videos,onVisible:(_,id)=>{visible=id}})
+   player.update(null,true)
+   assert.equal(player.snapshot().wanted,base)
+   const b=media.blocks.find(x=>x.id===base)
+   videos[0].ready(b.width,b.height,b.duration)
+   assert.equal(visible,base)
+   player.dispose()
+   const farewell={kind:'farewell',speaker:'coach',turnKey:4}
+   const used=[coach+':farewell:session']
+   assert.equal(chooseBoundLegacyReaction({media,profile,available,intent:farewell,used}).id,base)
+  }
+ }
+})
+test('stalled first-party contextual video starts the selected baseline instead of leaving a poster',t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const media=qualityScreenedReactionMedia(releasedReactionMedia('harry',REACTION_V4_RELEASED,'primary'),{restoreApprovedOriginals:true})
+ const videos=[new FakeVideo(),new FakeVideo()]
+ let visible=null,unavailable=0
+ const player=createReactionPlayback({media,videos,startupMs:12,onVisible:(_,id)=>{visible=id},onUnavailable:()=>unavailable++})
+ player.update(smile(),true)
+ assert.equal(player.snapshot().wanted,'HAR-02')
+ t.mock.timers.tick(13)
+ assert.equal(player.snapshot().wanted,'HAR-01')
+ assert.ok(player.snapshot().failed.includes('HAR-02'))
+ const b=media.blocks.find(x=>x.id==='HAR-01')
+ videos[0].ready(b.width,b.height,b.duration)
+ assert.equal(visible,'HAR-01')
+ assert.equal(unavailable,0)
+ player.dispose()
+})
+test('native dialogue supplies reply scene and stable client turn context to the reaction engine',async()=>{
+ const {selectCoachVisualScene}=await import('../lib/coaching/coach-visual-cues.mjs')
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.ok(source.includes('coachScene:selectCoachVisualScene({phase,text:coachText})'))
+ assert.ok(source.includes("turnKey:turns.filter(turn=>turn.role==='user').length"))
+ assert.ok(source.includes("reverse().find(turn=>turn.role==='user')"))
+ for(const [client,reply,kind] of [
+  ['У меня получилось','У вас получилось!','encouragement'],
+  ['I did it','Well done','encouragement'],
+  ['Lo logré','Lo has logrado','encouragement'],
+  ['Я боюсь','Понимаю, как тяжело','empathy'],
+  ['I am afraid','That sounds difficult','empathy'],
+  ['Tengo miedo','Es difícil','empathy'],
+  ['','Что вы заметили?','understanding'],
+  ['','What do you think?','interest']
+ ]){
+  const phase='speaking'
+  assert.equal(coachReactionIntent({phase,clientText:client,coachText:reply,coachScene:selectCoachVisualScene({phase,text:reply})}).kind,kind,client+':'+reply)
+ }
+})

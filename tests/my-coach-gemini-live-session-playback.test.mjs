@@ -5,6 +5,7 @@ import {setImmediate as settleResume,setTimeout as nextTimer} from 'node:timers/
 import {runInNewContext} from 'node:vm'
 import {coachCapturedClientTurns,coachEvidenceMarks,openingCapturedAnswers} from '../lib/coaching/coach-session-stage-view.mjs'
 import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
+import {GeminiLiveSpeakerGuard} from '../lib/coaching/gemini-live-echo.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '../lib/personal-coaching/coach-barge-in.mjs'
 import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
 import * as duplex from '../lib/personal-coaching/coach-ios-live-duplex.mjs'
@@ -95,7 +96,9 @@ function audioClock(sampleRate=48000){
   return {context,sources,advanceTo,get heardSamples(){return heardSamples}}
 }
 
-function session(sampleRate=48000,environment={}){
+// Historical duplex contracts explicitly exercise the opt-in acoustic mode.
+// Production defaults to speaker-safe; its actual callback wiring is tested below.
+function session(sampleRate=48000,environment={}, {allowAcousticBargeIn=true}={}){
   const clock=audioClock(sampleRate),events={final:[],interim:[],notices:[],phases:[],gestures:[],input:[],drafts:[],inputPreviews:[],interruptions:[]}
   let stops=0,socketCloses=0,micStops=0
   const track={readyState:'live',stop(){micStops++;this.readyState='ended'}}
@@ -107,7 +110,7 @@ function session(sampleRate=48000,environment={}){
     history:[],openingHistory:[],characterSeenIds:new Set(),inputText:'',outputText:'',speaking:false,interrupted:false,
     modelTurnComplete:false,hadAudio:false,outputWithoutAudio:false,lastAssistantTurnFinished:false,
     pendingAudio:[],pendingAudioChars:0,audioResuming:false,audioNoticeShown:false,playbackNoticeShown:false,
-    audioGate:new GeminiLiveBargeGate(),bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],
+    audioGate:new GeminiLiveBargeGate(),bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,allowAcousticBargeIn,
     resampler:new GeminiLivePcmResampler(clock.context.sampleRate),liveToken:credential,reconnectSoon:false}
   const runtime={current:r}
   const propsRef={current:{
@@ -123,6 +126,7 @@ function session(sampleRate=48000,environment={}){
     GeminiLivePcmPlayer,GeminiLiveBargeGate,GeminiLiveBargeDetector,GeminiLivePcmResampler,readGeminiLiveServerMessage,assembleGeminiInputCaption,appendGeminiLiveTranscript,geminiLiveCanResumeStalledReply,isCoachBargeEcho,isCoachPlaybackPhrase,suspectSpokenLanguage,...privateRecall,
     geminiLiveAudioRms,geminiLivePcmMessage,geminiLiveTextMessage,Float32Array,Uint8Array,coachCharacterObservedIds,
     Date:class extends Date{static now(){return 100000+clock.context.currentTime*1000}},
+    performance:{now:()=>clock.context.currentTime*1000},
     propsRef,runtime,
     phaseChange:phase=>events.phases.push(phase),
     notify:notice=>events.notices.push(notice),
@@ -1481,4 +1485,44 @@ test('the first verified course clock ACK waits for the right speaker without fo
     assert.deepEqual(phases,[phase])
     assert.equal(run.ready,true)
   }
+})
+
+
+test('production speaker-safe mode drops all loud microphone frames until playback and tail end',()=>{
+ const h=session(48000,{}, {allowAcousticBargeIn:false})
+ h.receive({audio:[coachVoicePcm(1)],output:'Rate your tension from zero to ten.',turnComplete:true})
+ for(let i=0;i<29;i++)captureBlock(h,{paths:[[.07,.9],[.11,.5]],person:t=>.1*Math.sin(2*Math.PI*375*t)})
+ assert.equal(h.sent.length,0)
+ assert.deepEqual(h.events.interruptions,[])
+ h.receive({input:'Rate your tension from zero to ten.'})
+ h.clock.advanceTo(1.3)
+ captureBlock(h,{person:t=>.15*Math.sin(2*Math.PI*320*t)})
+ assert.equal(h.sent.length,0,'650 ms tail blocks even loud leakage')
+ h.clock.advanceTo(1.8)
+ humanTurn(h)
+ h.receive({input:'Seven.',turnComplete:true})
+ assert.deepEqual(h.events.input,['Seven.'])
+ assert.ok(h.sent.length>0)
+ h.assertLive()
+})
+
+test('speaker-safe mode retains explicit interrupt and then accepts a real answer',()=>{
+ const h=session(48000,{}, {allowAcousticBargeIn:false})
+ h.receive({audio:[coachVoicePcm(2)],output:'Coach question',turnComplete:true})
+ h.clock.advanceTo(.3);h.interrupt()
+ captureBlock(h,{person:t=>.2*Math.sin(2*Math.PI*320*t)})
+ assert.equal(h.sent.length,0)
+ h.clock.advanceTo(1.1);humanTurn(h)
+ assert.ok(h.sent.length>0,'real speech after the acoustic tail reaches provider')
+ assert.ok(h.r.inputEvidence,'actual successfully sent microphone evidence')
+ // The interrupted model can still emit an empty old boundary. Keep the
+ // recognized answer pending until the actual new provider reply arrives.
+ h.receive({input:'My answer.',turnComplete:true})
+ assert.deepEqual(h.events.input,[],'old empty boundary is not a reply')
+ assert.equal(h.r.inputText,'My answer.')
+ h.receive({audio:[coachVoicePcm(.5)],output:'Thank you.',turnComplete:true})
+ h.clock.advanceTo(h.clock.context.currentTime+1)
+ assert.deepEqual(h.events.input,['My answer.'])
+ assert.deepEqual(h.events.interruptions,['Coach question'])
+ h.assertLive()
 })

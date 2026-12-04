@@ -1,5 +1,6 @@
 import test from 'node:test'
 import {suspectSpokenLanguage} from '../lib/coaching/coach-speech-evidence.mjs'
+import {GeminiLiveSpeakerGuard} from '../lib/coaching/gemini-live-echo.mjs'
 import './coach-audio-profiles.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -895,10 +896,10 @@ test('actual PCM capture blocks sideband until a reply after ordinary human spee
  const gate=source.slice(source.indexOf('  function canSendSideband(r){'),source.indexOf('  function flushSideband(r){'))
  const capture=source.slice(source.indexOf('  function capture(r,chunk){'),source.indexOf('  async function installCapture(r,onFrame){'))
  const finish=source.slice(source.indexOf('  function finishAudibleTurn(r){'),source.indexOf('  function maybeReconnectOnGoAway(r){'))
- let now=10000; const globals={Date:{now:()=>now},Float32Array,MAX_INPUT_CAPTION_DELAY_MS:5000,MAX_BUFFERED_SOCKET_BYTES:999999,geminiLiveAudioRms:()=>0.1,propsRef:{current:{}},sendSocket:()=>true,geminiLivePcmMessage:()=>({}),notify:()=>{},t:{},phaseChange:()=>{},maybeReconnectOnGoAway:()=>{},preserveUnconfirmedInput:()=>{},flushSideband:()=>{}}
+ let now=10000; const globals={Date:{now:()=>now},performance:{now:()=>now},Float32Array,MAX_INPUT_CAPTION_DELAY_MS:5000,MAX_BUFFERED_SOCKET_BYTES:999999,geminiLiveAudioRms:()=>0.1,propsRef:{current:{}},sendSocket:()=>true,geminiLivePcmMessage:()=>({}),notify:()=>{},t:{},phaseChange:()=>{},maybeReconnectOnGoAway:()=>{},preserveUnconfirmedInput:()=>{},flushSideband:()=>{}}
  const {canSendSideband,record,finishAudibleTurn}=runInNewContext(gate+capture+finish+'\n({canSendSideband,record:capture,finishAudibleTurn})',globals)
  const detector={userActive:false,sample(){this.userActive=true;return 'active'}}
- const r={claritySelection:false,acquaintance:false,ended:false,paused:false,ready:true,introSent:true,socket:{readyState:1,bufferedAmount:0},context:{currentTime:1,sampleRate:16000},player:{playing:false,reference:{recent:()=>false,residualLevel:()=>null},userMuted:false},speaking:false,bargeDetector:detector,resampler:{push:()=>new Int16Array([1,2])},pendingMic:[],postBarge:false,lastAssistantTurnFinished:true,modelTurnComplete:false,pendingAudio:[],inputText:'',interimInput:'',reconnectSoon:false,replyWatch:{touch:()=>{}}}
+ const r={claritySelection:false,acquaintance:false,ended:false,paused:false,ready:true,introSent:true,socket:{readyState:1,bufferedAmount:0},context:{currentTime:1,sampleRate:16000},player:{playing:false,reference:{recent:()=>false,residualLevel:()=>null},userMuted:false},speaking:false,speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,allowAcousticBargeIn:false,bargeDetector:detector,resampler:{push:()=>new Int16Array([1,2])},pendingMic:[],postBarge:false,lastAssistantTurnFinished:true,modelTurnComplete:false,pendingAudio:[],inputText:'',interimInput:'',reconnectSoon:false,replyWatch:{touch:()=>{}}}
  record(r,new Float32Array([0.2]));assert.equal(r.inputEvidence.sentAt,10000)
  detector.userActive=false;now=10400
  assert.equal(canSendSideband(r),false)
