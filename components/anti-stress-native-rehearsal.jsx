@@ -7,6 +7,7 @@ import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
+import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import ExpressRelaxTension from './express-relax-tension'
@@ -386,10 +387,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
  // The native voice surface uses the same silent, approved reaction director as the other dialogue surface.
  // Use local, already-filtered caption cues only; never couple decorative video to audio or send cues to a provider.
- const lastUserTurn=turns[turns.length-1]?.role==='user'?turns[turns.length-1].text:''
+ const lastTurn=turns[turns.length-1]
+ const lastUserTurn=[...turns].reverse().find(turn=>turn.role==='user')?.text||''
+ const clientText=drafts.user||((phase==='speaking'||phase==='thinking'||lastTurn?.role==='user')?lastUserTurn:'')
+ const coachText=drafts.assistant||(phase==='speaking'&&lastTurn?.role==='assistant'?lastTurn.text:'')
  const reactionIntent=coachReactionIntent({phase,paused,opening:phase==='speaking'&&!turns.length,
-  micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText:drafts.user||lastUserTurn,
-  coachText:drafts.assistant,turnKey:turns.length})
+  micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText,coachText,
+  coachScene:selectCoachVisualScene({phase,text:coachText}),turnKey:turns.filter(turn=>turn.role==='user').length})
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
   {ids.length>1&&<select value={topic} disabled={ongoing} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>
