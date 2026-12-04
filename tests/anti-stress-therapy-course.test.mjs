@@ -564,7 +564,7 @@ test('each Express coach requires separate real readiness and practice permissio
   ask(c,f[0]);assert.equal(reply(c,locale==='ru'?'не уверен':'not sure'),null);assert.equal(c.canPractice(),false)
   ask(c,f[0]);assert.ok(reply(c,yes));assert.equal(c.canPractice(),false)
   for(const field of f.slice(1,4)){ask(c,field);assert.ok(reply(c,field.options[0].value))}
-  ask(c,f[4]);assert.equal(c.canPractice(),false);assert.ok(reply(c,f[4].options[0].value));assert.equal(c.canPractice(),true)
+  ask(c,f[4]);assert.equal(c.canPractice(),false);assert.ok(reply(c,locale==='ru'?'Да, готов':'Yes, I am ready'));assert.equal(c.canPractice(),true)
   const declined=createNativeRehearsalCapture('declined-fixture',spec)
   ask(declined,f[0]);assert.ok(reply(declined,no));ask(declined,f[1]);assert.equal(reply(declined,f[1].options[0].value),null);assert.equal(declined.canPractice(),false)
  }
