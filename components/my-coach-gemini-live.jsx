@@ -1,6 +1,7 @@
 'use client'
 import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
+import {GeminiLiveSpeakerGuard} from '@/lib/coaching/gemini-live-echo.mjs'
 import {clarityCourseDay} from '@/lib/coaching/clarity-course.mjs'
 import {scheduleCoachingAllowanceNotices} from '@/lib/coaching/coaching-allowance-live.mjs'
 import {coachingAllowanceNoticeText} from '@/lib/coaching/coaching-allowance-presentation.mjs'
@@ -547,6 +548,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   function commitInput(r,atBoundary=false){
     const value=audioTranscription(r.inputText)
     const evidence=r.inputEvidence
+    // Only captions tied to successfully transmitted human microphone audio
+    // are allowed to reach the client history or course protocol.
+    if(!evidence){preserveUnconfirmedInput(r,false);return false}
     if(Number.isFinite(evidence?.endOffset))r.lastInputEnd=Math.max(r.lastInputEnd??0,evidence.endOffset)
     if(suspectSpokenLanguage(value,r.locale,evidence?.inputLanguage)){
       preserveUnconfirmedInput(r,false)
@@ -1010,6 +1014,24 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(!audio.length)return
     if(r.inputEvidence&&!r.inputText&&Date.now()-r.inputEvidence.sentAt>MAX_INPUT_CAPTION_DELAY_MS)
       preserveUnconfirmedInput(r)
+    // Fail closed before resampling, VAD, speech review or provider audio.
+    // Automatic loudspeaker barge-in cannot distinguish all room reflections
+    // from a person. The existing explicit Interrupt control remains available.
+    const speakerBlocked=r.speakerGuard.blocks(performance.now(),Boolean(r.speaking||r.player.playing||r.pendingAudio?.length))
+    if(speakerBlocked||r.player.reference.recent(r.context.currentTime)){
+      if(!r.speakerCaptureHeld){
+        r.speakerCaptureHeld=true
+        r.pendingMic.length=0
+        r.bargeDetector=new GeminiLiveBargeDetector()
+        r.resampler=new GeminiLivePcmResampler(r.context.sampleRate)
+      }
+      propsRef.current.onMicLevel?.(0)
+      return
+    }
+    if(r.speakerCaptureHeld){
+      r.speakerCaptureHeld=false
+      r.resampler=new GeminiLivePcmResampler(r.context.sampleRate)
+    }
     const level=geminiLiveAudioRms(audio)
     const now=r.context.currentTime
     const protectedPlayback=r.speaking||r.player.playing||r.player.reference.recent(now)
@@ -1558,7 +1580,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       reconnectSoon:false,resumeAfterDrain:false,liveToken:null,backpressureChunks:0,
       checkpointSerial:0,lastAssistantTurnFinished:false,lastHumanAudioAt:0,
       pendingDirectorHint:'',latestDirectorHint:'',sidebandTimer:null,
-      bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],
+      bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,
       reconnects:0,voiceName:p.voiceName,locale:p.locale,personaId:p.personaId,
       settings:p.settings,courseSessionId:p.courseSessionId,courseScenarioVersion:p.courseScenarioVersion,dialogueRelease:p.dialogueRelease,expressIntro:p.expressIntro,
       methodSession:p.methodSession,prepareMethodSession:p.prepareMethodSession,getRecoveryHeaders:p.getRecoveryHeaders,methodCheckpointQueue:Promise.resolve(),
@@ -1578,10 +1600,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       !ANTI_STRESS_SESSION_IDS.includes(propsRef.current.courseSessionId)&&r.nativeAcquaintance?.mode!=='mini'&&!blocksSyntheticCoachAvatar(propsRef.current,r)
     r.player=new GeminiLivePcmPlayer(context,{
       onScheduledPcm:(samples,start,ctx)=>simliPilotRef.current?.schedule(samples,start,ctx,canMirrorAudio),
-      onPlaybackClear:()=>simliPilotRef.current?.clear(),
+      onPlaybackClear:()=>{r.speakerGuard.protect(performance.now());simliPilotRef.current?.clear()},
       onError:()=>discardAudioTurn(r),
-      onStart:()=>{if(!r.ended)phaseChange('speaking')},
-      onEnd:()=>{if(!r.ended){
+      onStart:()=>{r.speakerGuard.protect(performance.now());if(!r.ended)phaseChange('speaking')},
+      onEnd:()=>{r.speakerGuard.protect(performance.now());if(!r.ended){
         r.speaking=false
         if(r.modelTurnComplete)finishAudibleTurn(r)
         else{phaseChange('thinking');r.replyWatch?.touch()}
