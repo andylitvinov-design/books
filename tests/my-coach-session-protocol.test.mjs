@@ -1443,3 +1443,11 @@ test('uncertain speech cannot authorize a protocol decision and reopening initia
  accept('ready','q1','да',1);accept('practice','q2','да',2);accept('result','q3','7',3);assert.equal(state.accepted.result.value,7)
  step('reopen','ready',{explicitCorrection:true,turnId:'reopen'});assert.deepEqual(state.accepted,{});assert.equal(coachProtocolGateNext(state).fieldId,'ready');assert.ok(state.history.length>10)
 })
+
+
+test('shared protocol rejects literal speech-repair requests, hesitation and filler as personal facts',()=>{
+ for(const value of ['не расслышал','что вы имеете в виду','не понял вопрос','I did not understand','no entendí','стоп','please stop'])assert.equal(protocolAnswerClass(value),'control',value)
+ assert.equal(protocolAnswerClass('нет, не так'),'deny')
+ for(const value of ['сложно сказать','не совсем уверен','пока не знаю','эм','хм','hard to say','no estoy seguro','um'])assert.equal(protocolAnswerClass(value),'ambiguous',value)
+ for(const value of ['Я чувствую напряжение в плечах','I need more quiet at home','Siento tensión en el cuello'])assert.equal(protocolAnswerClass(value),'candidate',value)
+})

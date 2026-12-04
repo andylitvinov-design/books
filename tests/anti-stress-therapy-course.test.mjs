@@ -602,3 +602,25 @@ test('Express Relax clarifies ambiguous, rejected and unfinished answers once wi
   }
  }
 })
+
+
+test('Express Relax responds to different clarification needs in the selected language and never records uncertain consent',async()=>{
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {dialogueRepairPrefix}=await import('../lib/coaching/coach-dialogue-clarification.mjs')
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId}),f=spec.fields
+  let at=1;const make=()=>createNativeRehearsalCapture('repair',spec),ask=(c,i,question=f[i].question)=>c.observe({outputTranscription:{text:question},turnComplete:true},at++),reply=(c,text)=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+  const cases=locale==='ru'?[['не расслышал','repeat'],['сложно сказать','uncertain'],['как обычно','vague'],['тишина или спокойствие','multiple'],['нет, не так','correction'],['???','recognition'],['другое','other']]:[["I didn't hear",'repeat'],['hard to say','uncertain'],['as usual','vague'],['quiet or calm','multiple'],["that's not what i meant",'correction'],['???','recognition'],['something else','other']]
+  for(const [text,reason] of cases){
+   const c=make();ask(c,0);assert.ok(reply(c,f[0].options[0].value));ask(c,1);assert.equal(reply(c,text),null)
+   const cue=c.nextCorrection()?.realtimeInput.text;assert.ok(cue?.includes('Repair reason: '+reason));assert.ok(cue?.includes(dialogueRepairPrefix(reason,locale)));assert.ok(cue?.includes(f[1].questionVariants[0]));assert.equal(c.snapshot().rows.length,1);assert.equal(c.nextCorrection(),null)
+   ask(c,1,f[1].questionVariants[0]);assert.equal(reply(c,text),null);assert.equal(c.nextCorrection(),null);assert.equal(c.snapshot().rows.length,1)
+  }
+  for(const text of locale==='ru'?['да?','«да»','да, но не уверен']:['yes?','"yes"','yes but not sure']){
+   const c=make();ask(c,0);assert.equal(reply(c,text),null);assert.equal(c.snapshot().rows.length,0);assert.equal(c.canPractice(),false);assert.ok(c.nextCorrection()?.realtimeInput.text.includes(f[0].question))
+  }
+  const stop=make();ask(stop,0);assert.ok(reply(stop,f[0].options[0].value));ask(stop,1);assert.equal(reply(stop,locale==='ru'?'стоп':'please stop'),null);assert.equal(stop.nextCorrection(),null);ask(stop,1);assert.equal(reply(stop,f[1].options[0].value),null);assert.equal(stop.canPractice(),false)
+  const feedback=make();for(let i=0;i<5;i++){ask(feedback,i);assert.ok(reply(feedback,f[i].options[0].value))}ask(feedback,5);assert.equal(reply(feedback,'???'),null);const cue=feedback.nextCorrection()?.realtimeInput.text;assert.ok(cue?.includes('Do not restart practice.'));assert.ok(cue?.includes(f[5].questionVariants[0]));assert.equal(feedback.canPractice(),false);ask(feedback,5,f[5].questionVariants[0]);assert.ok(reply(feedback,f[5].options[0].value));assert.equal(feedback.canPractice(),false)
+ }
+})
