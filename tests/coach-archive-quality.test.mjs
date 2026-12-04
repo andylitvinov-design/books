@@ -117,3 +117,28 @@ test('private recall and greeting cannot be reused in archived or live superviso
   }
  }
 })
+
+import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
+test('Clarity archived semantic review is bound to the exact saved release and version',()=>{
+ const cases=[['clarity_day_1','situation',{en:'I have a lot of work',ru:'У меня много работы',es:'Tengo mucho trabajo'}],['clarity_day_2','episode',{en:'I worked late twice',ru:'Я дважды работал допоздна',es:'Trabajé hasta tarde dos veces'}],['clarity_day_3','priority',{en:'Relationships',ru:'Отношения',es:'Relaciones'}]]
+ for(const releaseId of ['clarity-20261128-contact','clarity-20261130-timing'])for(const locale of ['en','ru','es'])for(const [courseSessionId,fieldId,quotes] of cases){
+  const release=resolveClarityDialogueRelease(courseSessionId,releaseId),scenarioVersion=release.scenarioVersion
+  const field=coachCourseProtocolSchema(courseSessionId,locale,{scenarioVersion,dialogueRelease:releaseId}).checkpoints.find(row=>row.id===fieldId)
+  const quote=quotes[locale],yes={en:'Yes',ru:'Да',es:'Sí'}[locale]
+  const p={id,provenance:'client_reviewed_dialogue',locale,courseSessionId,courseScenarioVersion:scenarioVersion,dialogueRelease:releaseId,turns:[{role:'assistant',content:field.question},{role:'user',content:quote},{role:'assistant',content:checkpointConfirmation(field.question,quote,locale)},{role:'user',content:yes}],courseFieldReview:{version:release.reviewVersion,courseSessionId,events:[{fieldId,status:'confirmed',turnIndex:1,quote,revision:1,binding:{questionTurnIndex:0,confirmationTurnIndex:3}}]}}
+  const c=archivedSupervisorCandidate(p,fieldId,'review1')
+  assert.ok(c,courseSessionId+' '+locale+' '+releaseId)
+  assert.deepEqual(c.input.scenario,{courseSessionId,version:scenarioVersion})
+  assert.equal(c.source.scenarioVersion,scenarioVersion);assert.equal(c.source.dialogueRelease,releaseId)
+  assert.equal(c.input.context.length,0)
+  assert.equal(archiveQualityProjection(p).semanticEligible,1)
+  assert.equal(archivedSupervisorCandidate({...p,dialogueRelease:'invalid'},fieldId,'review1'),null)
+  assert.equal(archivedSupervisorCandidate({...p,courseScenarioVersion:'invalid'},fieldId,'review1'),null)
+  assert.equal(archivedSupervisorCandidate({...p,courseFieldReview:{...p.courseFieldReview,version:'invalid'}},fieldId,'review1'),null)
+  const flagged={...p,turns:p.turns.map((t,i)=>i===0?{...t,requestedSavedContext:true}:t)}
+  assert.equal(archivedSupervisorCandidate(flagged,fieldId,'review1'),null)
+  const audit=archiveQualityProjection(flagged)
+  assert.equal(audit.semanticEligible,0);assert.equal(audit.evidenceCounts.questionBound,0)
+  assert.equal(audit.evidenceCounts.clientReviewed,1)
+ }
+})

@@ -6,7 +6,7 @@
 .hero h1{font:700 clamp(36px,9vw,54px)/1.05 Georgia,serif;letter-spacing:-.035em;margin:0 0 10px;color:#fff9e8;overflow-wrap:anywhere}
 .tagline{font:italic 600 25px/1.2 Georgia,serif;color:#ffe09a;margin:0 0 13px}
 .description{font-size:19px;line-height:1.45;margin:0 0 20px;max-width:35ch;color:#fff9e8}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;margin:0 0 22px;gap:0;border-top:1px solid #f3d69a55;border-bottom:1px solid #f3d69a55;padding:15px 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));align-items:stretch;margin:0 0 22px;gap:0;border-top:1px solid #f3d69a55;border-bottom:1px solid #f3d69a55;padding:15px 0}
 .facts>div{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;text-align:center;padding:0 5px;line-height:1.2}.facts>div+div{border-left:1px solid #f3d69a55}.facts svg{width:26px;height:26px;color:#f7d782}.facts strong{font-size:20px;color:#fff9e8;overflow-wrap:anywhere}.facts span{font-size:15px;color:#fff9e8}
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#d5c08c transparent;margin:0 -20px 21px;padding:0 20px 12px;overscroll-behavior-inline:contain}
 .portrait{flex:0 0 104px;display:flex;flex-direction:column;gap:6px;text-align:center;text-decoration:none;color:#fff9e8;scroll-snap-align:start;scroll-margin-inline-start:20px;font-size:16px;font-weight:650;line-height:1.25}
@@ -14,7 +14,7 @@
 .cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;padding:13px 16px;border:1px solid #ffe5a0;border-radius:999px;background:linear-gradient(175deg,#fff2af,#efbf4e);color:#103b2d;text-align:center;text-decoration:none;font-size:21px;font-weight:780;line-height:1.2;box-shadow:0 4px 12px #082b2150;width:100%}.cta svg{flex-shrink:0}
 .program{padding:30px 16px 26px}.program h2,.how h2,.footer h2{font:700 clamp(29px,7.5vw,39px)/1.12 Georgia,serif;letter-spacing:-.02em;text-align:center;margin:0 0 10px}.subtitle{font-size:18px;line-height:1.4;margin:0 0 22px;text-align:center}
 .lessons{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:14px}.lesson{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:start;gap:13px;background:#fffaf0;border:1px solid #e2d0a9;border-radius:19px;padding:14px;box-shadow:0 3px 6px #7c5b1910;scroll-margin-top:24px}.lessonPhoto{width:104px;height:126px;object-fit:cover;border-radius:13px;background:#d4dfca}.lessonNumber{display:grid;place-items:center;border-radius:14px;background:#e2ead6;font:700 35px Georgia,serif;min-height:100px}
-.meta{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;justify-content:space-between;color:#436353;font-size:14px;line-height:1.25}.meta span:last-child{background:#e7ecd7;border-radius:999px;padding:3px 8px;color:#274b35;font-weight:650;white-space:nowrap}
+.meta{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;justify-content:space-between;color:#436353;font-size:14px;line-height:1.25}.meta span+span{background:#e7ecd7;border-radius:999px;padding:3px 8px;color:#274b35;font-weight:650;white-space:nowrap}
 .lesson h3{font:700 24px/1.12 Georgia,serif;margin:7px 0;color:#103b2d;overflow-wrap:anywhere}.lesson p{font-size:17px;line-height:1.42;margin:5px 0;color:#203c32}.lesson p.question{font-style:italic}.lesson p.result{font-weight:650;color:#25593f}.lessonLink{display:flex;align-items:center;gap:8px;color:#155c42;text-decoration:none;font-weight:700;font-size:16px;min-height:44px;margin-top:4px}
 .how{margin:0 10px 20px;border-radius:23px;background:#083e30;color:#fff9e8;padding:25px 19px}.how h2{color:#fff9e8}.steps{list-style:none;margin:22px 0;padding:0;display:grid;gap:20px}.steps li{display:flex;align-items:center;gap:15px}.stepIcon{display:grid;place-items:center;width:58px;height:58px;flex:0 0 58px;background:#f9f0d8;color:#174b37;border-radius:50%}.steps h3{font-size:21px;line-height:1.2;margin:0 0 4px;color:#fff9e8}.steps p{font-size:17px;line-height:1.4;margin:0;color:#fff9e8}
 .example{background:#fff7e5;color:#123b30;border-radius:18px;padding:15px 10px}.gauges{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:6px;align-items:center}.gauge{text-align:center;font-weight:700;font-size:15px;line-height:1.2}.gauge svg{display:block;width:100%;max-width:130px;margin:4px auto 0}.example>p{font-size:14px;line-height:1.4;margin:10px 0 0;text-align:center}
@@ -22,3 +22,19 @@
 .page :is(a,button):focus-visible{outline:3px solid #c38a24;outline-offset:3px}
 @media(max-width:355px){.hero{padding-inline:16px}.rail{margin-inline:-16px;padding-inline:16px}.lesson{grid-template-columns:84px minmax(0,1fr);gap:10px;padding:11px}.lessonPhoto{width:84px;height:110px}.program{padding-inline:10px}.hero h1{font-size:34px}.facts strong{font-size:18px}}
 @media(min-width:700px){.hero{padding:30px 36px}.rail{margin-inline:-36px;padding-inline:36px}.program{padding-inline:28px}.lessons{grid-template-columns:repeat(2,minmax(0,1fr))}.how{margin-inline:28px}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.steps li{align-items:center;flex-direction:column;text-align:center}.example{max-width:460px;margin:auto}}
+
+/* Compact metadata and full-width readable curriculum cards for every course. */
+.navigation{margin-bottom:12px}
+.navigation a{color:#f9d984;font-size:17px;line-height:1.2;white-space:normal!important;text-decoration:underline}
+.navigation a svg{flex-shrink:0}
+.availability{font-size:17px;line-height:1.4;color:#fff9e8;margin:16px 0 0}
+.lesson:has(.lessonNumber){grid-template-columns:48px minmax(0,1fr)}
+.lessonNumber{min-height:48px;font-size:25px}
+.hero h1{text-wrap:balance}
+.hero .facts>div>span[data-coach-promotional-price]{justify-content:center;text-align:center}
+.hero .facts>div>span[data-coach-promotional-price] strong{font-size:18px;line-height:1.2}
+@media(max-width:355px){.lesson:has(.lessonNumber){grid-template-columns:40px minmax(0,1fr)}.lessonNumber{min-height:40px;font-size:21px}.navigation a{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.page *{scroll-behavior:auto!important}}
+:global(body):has(.page) :global([data-hh-unified-dock]){background:linear-gradient(145deg,#0b6246,#03372a)!important;border-color:#d4b16a!important}
+:global(body):has(.page) :global([data-hh-unified-dock] a){color:#fff8e8!important}
+:global(body):has(.page) :global([data-hh-unified-dock] a[aria-current=page]:not([data-unified-dock-item=ai])){background:#2a7753!important;color:#fff8e8!important}

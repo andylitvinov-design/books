@@ -13,6 +13,7 @@ import {gameProgress} from '@/lib/app/daybook-games.mjs'
 import DaybookGames from './daybook-games'
 import ClaritySemanticResult from '../clarity-semantic-result'
 import {ClarityProtocolDocuments} from './clarity-course-protocol'
+import PersonalActionPlan from './personal-action-plan'
 import dynamic from 'next/dynamic'
 import css from './clarity-program.module.css'
 const NativeCourseCheckpointArchive=dynamic(()=>import('./native-course-checkpoint-archive'))
@@ -71,6 +72,7 @@ function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,on
   <button type="button" onClick={onBack}>{t.back}</button>
   <h2>{coachCourseTitle('clarity',locale)} · #{run.ordinal}</h2>
   <p>{t[run.access]} · {t[run.status]} · {minutes(run.totalElapsedMs)}/60 {t.minutes}</p>
+  <PersonalActionPlan run={run} accountId={accountId} locale={locale} onSessionLost={onSessionLost} onOpenDay={day=>setOpen(day)}/>
   <h3>{t.protocol}</h3>
   {run.days.map(day=>{
    const notes=clarityDayNotes(scoped,day.day),progress=gameProgress(entries,day.day,run.id)
