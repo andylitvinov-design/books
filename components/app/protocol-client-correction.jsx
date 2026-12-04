@@ -9,6 +9,7 @@ const words={
  ru:{open:'Просмотреть / исправить мой итог',label:'Моя корректировка или новый следующий шаг',save:'Сохранить корректировку',saved:'Корректировка сохранена и проверена',loading:'Загрузка корректировки…',error:'Не удалось подтвердить корректировку. Повторите сохранение или откройте страницу заново.',retry:'Повторить сохранение',note:'Личная корректировка связана с протоколом через запись дневника. Она не заменяет проверенный диалог и не передаётся автоматически.'},
  es:{open:'Ver / editar mi corrección',label:'Mi corrección o próximo paso actualizado',save:'Guardar corrección',saved:'Corrección guardada y verificada',loading:'Cargando corrección…',error:'No se pudo verificar la corrección. Reintenta o vuelve a abrir la página.',retry:'Reintentar guardado',note:'Tu corrección privada se vincula al protocolo mediante una nota del diario. No reemplaza la conversación verificada ni se comparte automáticamente.'}
 }
+const historyCopy={ru:{title:'История коррекций',revision:'Версия',earlier:'Более ранние версии не были сохранены до обновления системы.',limit:'Достигнут предел истории коррекций. Предыдущие версии сохранены; новая запись не сохранена.'},en:{title:'Correction history',revision:'Revision',earlier:'Earlier revisions were not retained before the system update.',limit:'Correction history limit reached. Earlier revisions are preserved; the new change was not saved.'},es:{title:'Historial de correcciones',revision:'Versión',earlier:'Las versiones anteriores no se conservaron antes de la actualización.',limit:'Se alcanzó el límite del historial. Las versiones anteriores se conservan; el cambio nuevo no se guardó.'}}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 async function noteId(protocolId){
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('hh:protocol-correction:v1:'+protocolId.toLowerCase()))).slice(0,16)
@@ -17,7 +18,7 @@ async function noteId(protocolId){
  return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join('-')
 }
 function Editor({accountId,protocolId,locale}){
- const lang=Object.hasOwn(words,locale)?locale:'en',t=words[lang],tag='pc:'+protocolId.toLowerCase()
+ const lang=Object.hasOwn(words,locale)?locale:'en',t=words[lang],h=historyCopy[lang],tag='pc:'+protocolId.toLowerCase()
  const [state,setState]=useState({phase:'loading',id:null,entry:null}),[text,setText]=useState(''),[status,setStatus]=useState('')
  const active=useRef(false),saver=useRef(null),pending=useRef(null),inFlight=useRef(false)
  useEffect(()=>{
@@ -45,15 +46,19 @@ function Editor({accountId,protocolId,locale}){
    }
    const entry=await saver.current.save(pending.current)
    if(active.current){pending.current=null;setState(s=>({...s,entry}));setText(entry.text);setStatus('saved')}
-  }catch{if(active.current)setStatus(pending.current?'error':'')}
+  }catch(error){if(active.current)setStatus(error?.code==='PROTOCOL_CORRECTION_HISTORY_LIMIT'?'limit':pending.current?'error':'')}
   finally{inFlight.current=false}
  }
  return <div className={styles.reportSection} data-protocol-correction-editor>
   <p>{t.note}</p>
   {state.phase==='loading'?<p role="status">{t.loading}</p>:state.phase==='error'?<p role="alert">{t.error}</p>:<>
-   <label>{t.label}<textarea rows={4} maxLength={2000} value={text} disabled={status==='saving'||status==='error'} onChange={e=>{setText(e.target.value);setStatus('')}}/></label>
-   <button className={styles.primaryButton} type="button" disabled={status==='saving'||!text.trim()||status==='saved'} onClick={()=>void save()}>{status==='error'?t.retry:t.save}</button>
-   {status==='saved'&&<p role="status">{t.saved}</p>}{status==='error'&&<p role="alert">{t.error}</p>}
+   <label>{t.label}<textarea rows={4} maxLength={2000} value={text} disabled={status==='saving'||status==='error'||status==='limit'} onChange={e=>{setText(e.target.value);setStatus('')}}/></label>
+   <button className={styles.primaryButton} type="button" disabled={status==='saving'||!text.trim()||status==='saved'||status==='limit'} onClick={()=>void save()}>{status==='error'?t.retry:t.save}</button>
+   {status==='saved'&&<p role="status">{t.saved}</p>}{status==='error'&&<p role="alert">{t.error}</p>}{status==='limit'&&<p role="alert">{h.limit}</p>}
+   {state.entry?.revision>1&&<details data-protocol-correction-history><summary>{h.title}</summary>
+    {(state.entry.correctionHistory?.[0]?.revision??state.entry.revision)>1&&<p>{h.earlier}</p>}
+    {[...(state.entry.correctionHistory||[])].reverse().map(row=><article key={row.revision}><strong>{h.revision} {row.revision}</strong> · <time dateTime={row.updatedAt}>{new Date(row.updatedAt).toLocaleString(lang)}</time><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.text}</p></article>)}
+   </details>}
   </>}
  </div>
 }
