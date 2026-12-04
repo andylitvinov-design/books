@@ -1,4 +1,5 @@
 'use client'
+import CoachPromotionalPrice from '../coach-promotional-price'
 import {useEffect,useState} from 'react'
 import Link from 'next/link'
 import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronLeft,ChevronRight,Clock,Play,Check,CheckCircle2,ClipboardList,Layers,Headphones} from 'lucide-react'
@@ -111,10 +112,10 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
   <section className={styles.hero} data-my-page-today data-my-page-personal-guidance>
    <div className={styles.heroTop}>
     <span className={styles.eyebrow}>{t.current}</span>
-    <label className={styles.chooseTop} data-daybook-choose-course><Layers size={17} aria-hidden="true"/><span>{t.chooseCompact}</span><ChevronDown size={14} aria-hidden="true"/><select data-daybook-course-picker aria-label={t.select} value={course?.key||''} onChange={e=>changeCourse(e.target.value)}>{choices.map(c=><option key={c.key} value={c.key}>{c.title}{c.choiceLabel?' · '+c.choiceLabel:''}{c.detail?' · '+c.detail:''}</option>)}</select></label>
+    <label className={styles.chooseTop} data-daybook-choose-course><Layers size={17} aria-hidden="true"/><span>{t.chooseCompact}</span><ChevronDown size={14} aria-hidden="true"/><select data-daybook-course-picker aria-label={t.select} value={course?.key||''} onChange={e=>changeCourse(e.target.value)}>{choices.map(c=><option key={c.key} value={c.key}>{c.title}{c.choiceLabel?' · '+c.choiceLabel:''}{c.detail?' · '+c.detail:''}{c.promotion?' · '+c.promotion.summary:''}</option>)}</select></label>
    </div>
    <div className={styles.heroTitle}><Flower2 size={35} aria-hidden="true"/><div>
-    <h2 data-daybook-course-title>{titleParts[0]}</h2>{titleParts.length>1?<p className={styles.courseSubtitle}>{titleParts.slice(1).join(' — ')}</p>:course?.detail&&<p className={styles.courseSubtitle}>{course.detail}</p>}
+    <h2 data-daybook-course-title>{titleParts[0]}</h2>{course?.promotion&&<CoachPromotionalPrice id={course.catalogId||course.id} locale={lang}/>}{titleParts.length>1?<p className={styles.courseSubtitle}>{titleParts.slice(1).join(' — ')}</p>:course?.detail&&<p className={styles.courseSubtitle}>{course.detail}</p>}
    </div></div>
    {!express&&course?.kind!=='catalog'&&<div className={styles.goal} data-daybook-goal><Target size={23} aria-hidden="true"/><div><span className={styles.goalLabel}>{t.goal}</span>
     {course?.goalId&&goal?<Link href={appRoot+'/my-coaching-plan?goal='+encodeURIComponent(goal.id)} prefetch={false}>{goal.title}</Link>:goals.length>1?<label className={styles.goalPicker}><select aria-label={t.goal} value={goal?.id||''} onChange={e=>setSelectedGoal(e.target.value)}><option value="">{t.chooseGoal}</option>{goals.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select><ChevronDown size={16} aria-hidden="true"/></label>:goal?<Link href={appRoot+'/my-coaching-plan?goal='+encodeURIComponent(goal.id)} prefetch={false}>{goal.title}</Link>:<Link href={appRoot+'/my-coaching-plan'} prefetch={false}>{t.chooseGoal}<ChevronRight size={16}/></Link>}

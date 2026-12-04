@@ -140,6 +140,12 @@ test('My Coach prioritizes its first visible poster without eagerly loading the 
  const media=read('components/my-coach-motion-media.jsx')
  assert.match(catalog, /<MyCoachMotionMedia[^>]*context="hero"/)
  assert.ok(media.includes("loading={context==='hero'||context==='greeting'?'eager':'lazy'}"))
- assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':undefined}"))
+ // The hero and Samir greeting retain high priority; only opted-in directory
+ // cards get low priority and defer their actual request until proximity.
+ assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':deferPoster?'low':undefined}"))
+ assert.ok(media.includes("const deferPoster=context==='card'&&deferDirectoryPoster"))
+ assert.ok(media.includes("const requestPoster=!deferPoster||directoryRequested"))
+ assert.ok(media.includes("{requestPoster&&<img src={poster}"))
+ assert.ok(media.includes("{deferPoster&&<noscript><img src={poster}"))
  assert.ok(media.includes('preload="metadata"'))
 })

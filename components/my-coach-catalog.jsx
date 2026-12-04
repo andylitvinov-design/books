@@ -1,4 +1,5 @@
 'use client'
+import CoachPromotionalPrice from './coach-promotional-price'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
@@ -458,7 +459,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
                     title={courseCopy.details} onClick={() => setCourseMenuOpen(false)}>{p.title}</Link>
                   <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{coachCourseSessionSummary(lang,p)}</span>
-                  <span className={heroStyles.coursePrice}>{p.price ? (p.available || p.id === 'express-relax' ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>
+                  {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={heroStyles.coursePrice}/>:<span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>}
                 </div>
                 <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
                   aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)} disabled={p.previewOnly===true}>
@@ -650,7 +651,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             return <article key={persona.id} className={isSelected ? styles.cardSelected : styles.card}
               data-my-coach-card={persona.id}>
               <div className={styles.cardPortrait} data-persona={persona.id} aria-hidden="true">
-                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" />
+                <MyCoachMotionMedia personaId={persona.id} phase="idle" context="card" deferDirectoryPoster />
                 <span className={styles.avatarSymbol} data-palette={persona.palette}>{persona.symbol}</span>
               </div>
               <div className={styles.cardBody}>

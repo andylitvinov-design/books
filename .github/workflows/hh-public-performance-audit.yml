@@ -7,6 +7,8 @@ on:
       - 'lib/public-html-snapshot-*.mjs'
       - 'lib/public-home-css-delivery.mjs'
       - 'tests/public-home-css-delivery.test.mjs'
+      - 'lib/public-coach-directory-media.mjs'
+      - 'tests/public-coach-directory-media.test.mjs'
       - 'scripts/build-public-html-snapshots.mjs'
       - 'scripts/verify-public-html-snapshot-local.mjs'
       - 'scripts/verify-public-html-cache.mjs'
@@ -84,16 +86,16 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD^2)" == "$EXPECTED_HEAD" ]] || { echo 'Unexpected PR merge checkout' >&2; exit 1; }
-          changed="$(git diff --name-only HEAD^1 HEAD -- 'lib/public-html-snapshot-*.mjs' 'scripts/build-public-html-snapshots.mjs' 'scripts/verify-public-html-snapshot-local.mjs' 'scripts/verify-public-html-cache.mjs' 'app/internal-public-html/**' 'tests/public-html-snapshot.test.mjs' 'tests/public-html-snapshot-encoding.test.mjs' 'lib/public-home-css-delivery.mjs' 'tests/public-home-css-delivery.test.mjs')"
+          changed="$(git diff --name-only HEAD^1 HEAD -- 'lib/public-html-snapshot-*.mjs' 'scripts/build-public-html-snapshots.mjs' 'scripts/verify-public-html-snapshot-local.mjs' 'scripts/verify-public-html-cache.mjs' 'app/internal-public-html/**' 'tests/public-html-snapshot.test.mjs' 'tests/public-html-snapshot-encoding.test.mjs' 'lib/public-home-css-delivery.mjs' 'tests/public-home-css-delivery.test.mjs' 'lib/public-coach-directory-media.mjs' 'tests/public-coach-directory-media.test.mjs')"
           if [[ -n "$changed" ]]; then echo 'changed=true' >> "$GITHUB_OUTPUT"; else echo 'changed=false' >> "$GITHUB_OUTPUT"; fi
-          critical="$(git diff --name-only HEAD^1 HEAD -- 'lib/public-home-css-delivery.mjs' 'tests/public-home-css-delivery.test.mjs' 'lib/public-html-snapshot-encoding.mjs' 'tests/public-html-snapshot-encoding.test.mjs')"
+          critical="$(git diff --name-only HEAD^1 HEAD -- 'lib/public-home-css-delivery.mjs' 'tests/public-home-css-delivery.test.mjs' 'lib/public-html-snapshot-encoding.mjs' 'tests/public-html-snapshot-encoding.test.mjs' 'lib/public-coach-directory-media.mjs' 'tests/public-coach-directory-media.test.mjs')"
           if [[ -n "$critical" ]]; then echo 'critical_css=true' >> "$GITHUB_OUTPUT"; else echo 'critical_css=false' >> "$GITHUB_OUTPUT"; fi
       - name: Public allowlist and CSP unit tests
         if: steps.snapshot_scope.outputs.changed == 'true'
         run: node --test tests/public-html-snapshot.test.mjs tests/public-html-snapshot-encoding.test.mjs
       - name: Verify critical CSS compiler and restoration contracts
         if: steps.snapshot_scope.outputs.critical_css == 'true'
-        run: node --test tests/public-home-css-delivery.test.mjs
+        run: node --test tests/public-home-css-delivery.test.mjs tests/public-coach-directory-media.test.mjs
       - name: Stage checksum-verified FFmpeg before npm lifecycle
         if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
         uses: ./.github/actions/ci-ffmpeg-static

@@ -139,7 +139,7 @@ for(const engine of [chromium,webkit]){
     const before=await hero.boundingBox()
     await programs.click()
     const options=page.locator('[data-my-coach-course-option]')
-    const courseIds=['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery']
+    const courseIds=['express-relax','clarity','anti-stress','psychosomatics']
     assert.deepEqual(await options.evaluateAll(entries=>entries.map(entry=>entry.dataset.myCoachCourseOption)),courseIds)
     assert.equal(await programs.getAttribute('aria-expanded'),'true')
     const after=await hero.boundingBox()
@@ -148,7 +148,7 @@ for(const engine of [chromium,webkit]){
     assert.ok(overlay.y<after.y+after.height&&overlay.y+overlay.height>after.y&&overlay.width>=after.width-4,'menu overlays the full portrait width')
     await page.locator('[data-my-coach-course-choose="clarity"]').click()
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
-    assert.ok((await programs.innerText()).includes(({en:'Goal Clarity',ru:'Ясность цели',es:'Claridad de la meta'})[lang]))
+    assert.ok((await programs.innerText()).includes(({en:'Express Coaching',ru:'Экспресс-коучинг',es:'Coaching exprés'})[lang]))
     await programs.click()
     assert.equal(await page.locator('[data-my-coach-course-choose="clarity"]').getAttribute('aria-pressed'),'true')
     await page.keyboard.press('Escape')
