@@ -18,6 +18,7 @@ import {programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import CourseLanding from './course-landing'
+import CoachPromotionalPrice from './coach-promotional-price'
 import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 
 const progressWords={
@@ -97,7 +98,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
    </div>
    <div className={styles.intro}>
     <span className={styles.courseArt} data-course-art={course.id} aria-hidden="true"/>
-    <div><h1>{course.title}</h1><p>{intro}</p></div>
+    <div><h1>{course.title}</h1><p>{intro}</p>{course.promotion&&<CoachPromotionalPrice id={course.id} locale={lang}/>}</div>
    </div>
    {deep&&<section className={styles.deepIntro} data-deep-antistress-intro><h2>{deep.tagline}</h2><p>{deep.express}</p><p>{deep.deep}</p></section>}
    {selfGuided?<Link href={startHref} className={styles.compare} data-course-self-guided={course.id} prefetch={false}>{deep?deep.start:actionLabel}<ArrowRight size={18}/></Link>:<section aria-labelledby="meet-course-coach">
