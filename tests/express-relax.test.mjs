@@ -186,3 +186,29 @@ test('Express Relax reflection policy reaches seven live prompts without authori
   if(locale!=='es'){const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text;assert.match(prompt,/EMOTIONAL REFLECTION/);assert.match(prompt,/NONPERSONAL MODE/);assert.match(prompt,/current protocol field/)}
  }
 })
+
+import {livingCoachAcceptanceMatrix,summarizeLivingCoachAcceptance,LIVING_COACH_SCORE_KEYS,LIVING_COACH_EVIDENCE_KEYS} from '../lib/coaching/living-coach-acceptance.mjs'
+test('Living Coach P0: 105 distinct review cases, explicit ES unsupported, no unobserved pass',()=>{
+ const deploymentSha='a'.repeat(40),matrix=livingCoachAcceptanceMatrix()
+ assert.equal(matrix.length,105);assert.equal(new Set(matrix.map(r=>r.id)).size,105)
+ assert.equal(matrix.filter(r=>r.voiceMode==='unsupported').length,35)
+ const pending=summarizeLivingCoachAcceptance([],{deploymentSha});assert.equal(pending.pending,70);assert.equal(pending.unsupported,35);assert.equal(pending.pilotReady,false)
+ const fixture=row=>({id:row.id,deploymentSha,result:'pass',device:'physical-iphone',observedLive:true,
+  scores:Object.fromEntries(LIVING_COACH_SCORE_KEYS.map(k=>[k,2])),evidence:Object.fromEntries(LIVING_COACH_EVIDENCE_KEYS.map(k=>[k,true]))})
+ // Synthetic unit fixtures test the gate, not actual voice acceptance.
+ const records=matrix.filter(r=>r.voiceMode!=='unsupported').map(fixture)
+ const simulated=summarizeLivingCoachAcceptance(records,{deploymentSha});assert.equal(simulated.pilotReady,true);assert.equal(simulated.allVoiceReady,false)
+ assert.throws(()=>summarizeLivingCoachAcceptance([fixture(matrix.find(r=>r.voiceMode==='unsupported'))],{deploymentSha}),/INVALID_RECORD/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([records[0],records[0]],{deploymentSha}),/INVALID_RECORD/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([{...records[0],deploymentSha:'b'.repeat(40)}],{deploymentSha}),/INVALID_RECORD/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([{...records[0],observedLive:false}],{deploymentSha}),/INVALID_EVIDENCE/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([{...records[0],scores:{...records[0].scores,listening:0}}],{deploymentSha}),/UNSUPPORTED_PASS/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([{...records[0],evidence:{...records[0].evidence,consentSafe:false}}],{deploymentSha}),/UNSUPPORTED_PASS/)
+ assert.equal(summarizeLivingCoachAcceptance(records.map(r=>({...r,device:'desktop-browser'})),{deploymentSha}).pilotReady,false)
+ for(const locale of ['ru','en','es'])for(const row of EXPRESS_RELAX_LESSONS){
+  const prompt=livingRelaxInstruction(row.coachId,locale)
+  assert.match(prompt,/prefer the personal reflection phase after the completed, understood support reply/)
+  assert.match(prompt,/Never repeat wisdom after personal reflection/)
+  assert.match(prompt,/at most ONE aphorism or metaphor/)
+ }
+})
