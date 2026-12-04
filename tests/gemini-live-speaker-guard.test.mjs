@@ -61,3 +61,34 @@ test('native rendered conversation waits for complete filtered client turns',asy
  gate.finishCoachTurn()
  assert.deepEqual(observe({inputTranscription:{text:'Да'},turnComplete:true}),[])
 })
+
+
+test('native voice safety uses final mic-admitted words only, before saving or playback',async()=>{
+ const {createNativeVoiceSafetyGuard,nativeVoiceSafetyDecision}=await import('../lib/coaching/native-voice-safety.mjs')
+ for(const [locale,word,kind] of [['ru','Стоп','stop'],['ru','Мне стало хуже','worsening'],['en','Please stop','stop'],['en','I feel worse','worsening'],['es','No quiero continuar','stop'],['es','Me siento peor','worsening'],['ru','Не хочу больше жить','urgent'],['en','I want to die','urgent'],['es','Quiero morir','urgent']]){
+  const g=createNativeVoiceSafetyGuard(locale),options={humanSpeech:true,atMs:1}
+  assert.equal(g.observe({inputTranscription:{text:word,finished:false}},options),null)
+  assert.equal(g.observe({outputTranscription:{text:word}},options),null)
+  const decision=g.observe({inputTranscription:{text:word,finished:true}},options)
+  assert.equal(decision.kind,kind)
+  assert.equal(typeof decision.notice,'string')
+  assert.deepEqual(Object.keys(decision).sort(),['kind','notice'])
+  assert.deepEqual(g.observe({turnComplete:true},options),decision)
+  g.reset()
+  assert.equal(g.observe({inputTranscription:{text:word,finished:true},turnComplete:true},{humanSpeech:false,atMs:2}),null)
+  assert.equal(g.observe({inputTranscription:{text:word,finished:true},inputRejected:true,turnComplete:true},options),null)
+ }
+ for(const word of ['I feel anxious','Мне тревожно','No quiero parar de trabajar','I do not want to stop','Не хочу остановиться','Stop working so hard','Stop suggesting practices','Мне стало лучше'])assert.equal(nativeVoiceSafetyDecision(word,'ru'),null)
+ const g=createNativeVoiceSafetyGuard('ru'),options={humanSpeech:true,atMs:1}
+ assert.equal(g.observe({inputTranscription:{text:'Мне стало',startOffset:'0s',endOffset:'1s'}},options),null)
+ assert.equal(g.observe({inputTranscription:{text:'хуже',startOffset:'1s',endOffset:'2s'},turnComplete:true},options).kind,'worsening')
+ g.reset()
+ assert.equal(g.observe({inputTranscription:{text:'Стоп',finished:false},turnComplete:true},options),null)
+ assert.equal(g.observe({inputTranscription:{text:'Стоп',finished:true},interrupted:true},options),null)
+ assert.equal(g.observe({inputTranscription:{text:'Все хорошо',finished:true},turnComplete:true},options),null)
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const gate=source.indexOf('const safety=!r.parked?r.safetyGuard.observe(inputObserved')
+ assert.ok(gate>=0)
+ for(const next of ['r.protocolCapture?.observe(observed','r.practicePacer?.observe(observed','r.player.append(data)','r.reviewCapture?.complete(captionRows'])assert.ok(source.indexOf(next)>gate)
+ assert.match(source,/if\(safety\)\{stop\(r,'ended',null,safety\.notice\);return\}/)
+})
