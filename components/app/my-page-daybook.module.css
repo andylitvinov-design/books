@@ -74,11 +74,11 @@
 .sessionRail::before{content:'';position:absolute;top:15px;left:6.25%;right:6.25%;height:2px;background:#cfb781;z-index:-1}
 .sessionDot{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;min-height:44px;padding:3px 0 1px;background:transparent;border:0;border-radius:8px;color:#5e4e36;font:700 13px/1.1 system-ui;cursor:pointer}
 .dotMark{display:grid;place-items:center;width:24px;height:24px;border:2px solid #cbb281;border-radius:50%;background:#fff8e7;color:white;box-sizing:border-box}
-.sessionDot[data-practices-complete="true"]{color:#087044}
-.sessionDot[data-practices-complete="true"] .dotMark{background:#08794c;border-color:#08794c}
+.sessionDot[data-session-closed="true"]{color:#087044}
+.sessionDot[data-session-closed="true"] .dotMark{background:#08794c;border-color:#08794c}
 .sessionDot[aria-pressed="true"]{color:#382d18}
 .sessionDot[aria-pressed="true"] .dotMark{border-color:#a66b08;background:#ffc440;box-shadow:inset 0 0 0 3px #fff5d5,0 0 0 1px #e9aa23}
-.sessionDot[aria-pressed="true"][data-practices-complete="true"] .dotMark{background:#08794c}
+
 .root>.heroActions{margin:0 1px;gap:7px}
 .practiceSession{font:500 12px/1.1 system-ui;color:#64543b;white-space:nowrap}
 .planHeading h2{flex-wrap:wrap;row-gap:1px}
@@ -158,3 +158,26 @@ button.otherTask{width:100%;border-left:0;border-right:0;border-bottom:0;backgro
 .courseMenuActions button{background:#125a43;color:#fffaf0}
 .courseMenuActions button[aria-pressed=true]{background:#e0e9db;color:#164831}
 @media(min-width:600px){.courseMenuActions{flex-direction:row}}
+
+/* Approved 04 Dec mobile Daybook: one practice, separate session and practice
+   status, expanded resources, reports link below. No dashboard progress gauges. */
+.root{gap:10px}
+.sessionDot{min-height:67px;gap:4px}
+.railPracticeCheck{width:17px;height:17px;border:1.5px solid #a99364;border-radius:4px;background:#fff8e7;display:grid;place-items:center;color:#765e38;font-size:11px}
+.railPracticeCheck[data-daybook-practice-check="true"]{background:#08794c;border-color:#08794c;color:#fff}
+.railPracticeCheck[data-daybook-practice-check="unknown"]{border-style:dashed;color:#857c67}
+.railLegend{display:flex;align-items:center;justify-content:flex-end;gap:5px;font:500 11px/1.2 system-ui;color:#5a523e;padding:0 4px 4px}
+.railLegend>span{color:#08794c;font-size:15px}
+.practiceCard{display:grid;grid-template-columns:minmax(78px,31%) minmax(0,1fr) 46px;align-items:center;gap:9px;min-height:110px;padding:7px;border:1px solid #e5cd9b;border-radius:15px;background:#fff9ec;color:#183f2b;text-decoration:none;box-shadow:0 2px 6px #87602b1a}
+.practiceArt{align-self:stretch;min-height:92px;background:#42634a url('/images/holistic-house/my-page-course-stones.webp') center/cover no-repeat;border-radius:10px}
+.practiceCardCopy{display:grid;gap:5px;padding-left:8px;border-left:1px solid #baa976}
+.practiceCardCopy strong{font:700 clamp(17px,4.5vw,25px)/1.12 Georgia,serif;color:#2e281c;overflow-wrap:anywhere}
+.practiceCardCopy small{font:500 13px/1.3 system-ui;color:#4a4538;overflow-wrap:anywhere}
+.practiceCardCopy .completedPractice{display:flex;align-items:center;gap:4px;color:#08794c;font-weight:650}
+.practicePlay{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:linear-gradient(145deg,#ffe787,#ffc53b);color:#07543e;box-shadow:0 2px 5px #7c5d2230}
+.reportsCard{display:grid;grid-template-columns:35px minmax(0,1fr) 23px;align-items:center;gap:9px;min-height:72px;padding:11px;border:1px solid #e5cd9b;border-radius:16px;background:linear-gradient(90deg,#fff9ed 25%,#fff9ede6 60%,#f4e6cba0),url('/images/holistic-house/my-page-mountain-sunrise.webp') right center/cover no-repeat;color:#07583f;text-decoration:none;box-shadow:0 2px 7px #87602b20}
+.reportsCard>span{display:grid;gap:4px}
+.reportsCard strong{font:700 clamp(20px,5.3vw,30px)/1.12 Georgia,serif;color:#203b29}
+.reportsCard small{font:500 13px/1.25 system-ui;color:#4a4538;overflow-wrap:anywhere}
+@media(max-width:355px){.practiceCard{grid-template-columns:70px minmax(0,1fr) 44px;gap:6px;padding:6px}.practiceCardCopy{padding-left:5px}.practiceCardCopy strong{font-size:16px}.practiceCardCopy small{font-size:12px}}
+@media(min-width:700px){.practiceCard{min-height:150px;grid-template-columns:minmax(130px,28%) minmax(0,1fr) 56px;padding:10px}.practicePlay{width:54px;height:54px}.practiceCardCopy small{font-size:15px}}
