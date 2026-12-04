@@ -101,3 +101,53 @@ test('each motif has a distinct localized objective, continuity, neutral develop
   }
  }
 })
+
+import {innerPowerDetailedDialogue,innerPowerMotifFields} from '../lib/coaching/inner-power-dialogue-v3.mjs'
+import {innerPowerEvidenceRecord,validateInnerPowerProtocolDraft,innerPowerResumeDecision,innerPowerPublicResumeHint} from '../lib/coaching/inner-power-protocol-v3.mjs'
+test('V3 has eight localized phase plans and four unique motif evidence fields per session',()=>{
+ const ids=[]
+ for(const s of INNER_POWER_SESSIONS){
+  const fields=innerPowerMotifFields(s.id)
+  assert.equal(fields.length,4)
+  ids.push(...fields.map(f=>f.id))
+  for(const lang of ['en','ru','es']){
+   const plan=innerPowerDetailedDialogue(s.id,lang)
+   assert.equal(plan.stages.length,8)
+   assert.equal(plan.stages.reduce((n,p)=>n+p.minutes,0),20)
+   assert.ok(plan.stages.every(p=>p.say.length&&p.evidence.length))
+   assert.ok(plan.fields.every(f=>f.question&&f.clarify))
+   assert.ok(plan.branches.stop&&plan.branches.noImage&&plan.branches.unclear&&plan.branches.distress&&plan.branches.resume)
+   const template=innerPowerPrivateDraftTemplates('mira').find(p=>p.sessionId===plan.sessionId)
+   const defined=new Set(template.fields.map(f=>f.id))
+   assert.ok(plan.stages.every(p=>p.evidence.every(id=>defined.has(id))))
+   assert.equal(template.dialoguePlan[lang].version,plan.version)
+   assert.ok(fields.every(f=>defined.has(f.id)&&f.requiresConsent==='practice_consent'))
+  }
+ }
+ assert.equal(new Set(ids).size,32)
+ assert.equal(innerPowerDetailedDialogue('unknown'),null)
+})
+test('protocol V3 distinguishes candidate, confirmed, missing and declined; rejects cross-run and unauthorized data',()=>{
+ const binding=innerPowerCourseBinding({courseId:'inner-power',version:INNER_POWER_COURSE_VERSION,runId:'11111111-1111-4111-8111-111111111111',coachId:'mira',locale:'ru'})
+ const t=innerPowerBoundDraftTemplate(binding,'meadow','mira','ru')
+ const row=(fieldId,value,status='confirmed')=>({fieldId,locale:'ru',status,value,sourceTurnId:'client-'+fieldId,confirmationTurnId:status==='confirmed'?'confirm-'+fieldId:null})
+ const base={protocolId:'22222222-2222-4222-8222-222222222222',revision:1,courseId:binding.courseId,runId:binding.runId,coachId:'mira',locale:'ru',templateVersion:t.templateVersion,sessionId:t.sessionId,stageId:'dialogue',outcome:'in_progress',fields:[row('session_consent',true),row('practice_variant','imagery'),row('practice_consent',true),row('meadow_setting','Трава','candidate'),row('resource_before',0)]}
+ const valid=validateInnerPowerProtocolDraft(binding,t,base)
+ assert.ok(valid);assert.equal(valid.fields.at(-1).value,0)
+ assert.equal(validateInnerPowerProtocolDraft(binding,t,{...base,coachId:'max'}),null)
+ assert.equal(validateInnerPowerProtocolDraft(binding,t,{...base,runId:'33333333-3333-4333-8333-333333333333'}),null)
+ assert.equal(validateInnerPowerProtocolDraft(binding,t,{...base,fields:base.fields.filter(f=>f.fieldId!=='practice_consent')}),null)
+ assert.equal(validateInnerPowerProtocolDraft(binding,t,{...base,fields:base.fields.map(f=>f.fieldId==='practice_variant'?row('practice_variant','declined'):f)}),null)
+ assert.equal(validateInnerPowerProtocolDraft(binding,t,{...base,stageId:'return',outcome:'completed'}),null)
+ const final={...base,stageId:'return',outcome:'completed',fields:[...base.fields.filter(f=>f.status!=='candidate'),row('practice_status','attempted'),row('summary_review',true)]}
+ assert.ok(validateInnerPowerProtocolDraft(binding,t,final))
+ assert.equal(validateInnerPowerProtocolDraft(binding,t,{...final,fields:[...final.fields,row('meadow_setting','Трава','candidate')]}),null)
+ const stopped=validateInnerPowerProtocolDraft(binding,t,{...base,stageId:'return',outcome:'stopped',fields:[...base.fields,row('practice_status','stopped')]})
+ assert.equal(innerPowerResumeDecision(stopped).action,'new_attempt_only')
+ assert.equal(innerPowerPublicResumeHint(stopped),null)
+ assert.deepEqual(innerPowerPublicResumeHint(valid),{stageId:'dialogue',requiresFreshConsent:true})
+ const f=t.fields.find(f=>f.id==='resource_before')
+ assert.equal(innerPowerEvidenceRecord(f,row('resource_before',11),'ru'),null)
+ assert.equal(innerPowerEvidenceRecord(f,{...row('resource_before',0),confirmationTurnId:null},'ru'),null)
+ assert.equal(innerPowerEvidenceRecord(f,{fieldId:'resource_before',locale:'ru',status:'skipped',value:null,sourceTurnId:null,confirmationTurnId:null},'ru').value,null)
+})
