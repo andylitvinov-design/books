@@ -196,7 +196,11 @@ for(const engine of [chromium,webkit]){
         assert.equal(await lessons.count(),8,name+": eight Self Discovery lessons");
         assert.deepEqual(await lessons.locator("h3").allTextContents(),SELF_DISCOVERY_LESSONS.map(row=>row.title[locale]),name+": ordered localized lessons");
         for(let index=0;index<SELF_DISCOVERY_LESSONS.length;index++)assert.equal(await lessons.nth(index).getByRole("link").getAttribute("href"),discoveryLessonHref(locale,SELF_DISCOVERY_LESSONS[index].id),name+": exact Self Discovery lesson route");
-        const starts=overview.locator("[data-course-landing-start]");
+        const headerStart=overview.locator("[data-course-landing-start]");
+        assert.equal(await headerStart.count(),1,name+": Self Discovery marked header action");
+        const startLabel=(await headerStart.innerText()).trim();
+        assert.ok(startLabel,name+": Self Discovery localized start label");
+        const starts=overview.getByRole("link",{name:startLabel,exact:true});
         assert.equal(await starts.count(),2,name+": Self Discovery primary actions");
         for(const start of await starts.all())assert.equal(await start.getAttribute("href"),discoveryLessonHref(locale,SELF_DISCOVERY_LESSONS[0].id),name+": start first lesson");
        }else{
