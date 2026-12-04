@@ -153,7 +153,7 @@ export default function SelfDiscovery({locale='en',initialTheme='wellbeing',init
  const [kind,setKind]=useState('all'),[practiceCounts,setPracticeCounts]=useState({})
  const theme=DISCOVERY_THEMES.find(x=>x.id===themeId)||DISCOVERY_THEMES[0]
  const lesson=discoveryLesson(theme.id)
- const lessonTheme=lesson?{...theme,prompt:lesson.prompt,choices:lesson.choices}:theme
+ const lessonTheme=lesson?{...theme,prompt:lesson.prompt,choices:lesson.choices,practiceGuide:lesson.practiceGuide}:theme
  const entries=useMemo(()=>state.phase==='ready'?buildExplorerEntries({locale,audience:'account'}):[],[locale,state.phase])
  const free=useMemo(()=>freeDiscoveryEntries(entries),[entries])
  const verified=useMemo(()=>state.phase==='ready'?verifiedHistoryView(state.results).eligible:[],[state])

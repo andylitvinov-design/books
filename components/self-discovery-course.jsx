@@ -8,6 +8,6 @@ const COPY={
 }
 export default function SelfDiscoveryCourse({locale='en'}){
  const lang=discoveryLocale(locale),t=COPY[lang]
- const rows=SELF_DISCOVERY_LESSONS.map(row=>({id:row.id,coachId:row.coachId,coachName:localCoachText(getCoachPersona(row.coachId).name,lang),title:row.title[lang],description:row.intro[lang]+' · '+row.test[lang],href:discoveryLessonHref(lang,row.id),actionLabel:t.open}))
+ const rows=SELF_DISCOVERY_LESSONS.map(row=>({id:row.id,coachId:row.coachId,coachName:localCoachText(getCoachPersona(row.coachId).name,lang),title:row.title[lang],description:row.intro[lang]+' · '+row.test[lang]+(row.alternative?' / '+row.alternative.test[lang]:''),href:discoveryLessonHref(lang,row.id),actionLabel:t.open}))
  return <CourseLanding lang={lang} id="self-discovery" title={t.title} badge={t.badge} tagline={t.tagline} description={t.description} price={t.free} count={rows.length} minutes="8–15" rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={rows[0].href} startLabel={t.start} steps={t.steps} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
 }

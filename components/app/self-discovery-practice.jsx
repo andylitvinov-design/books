@@ -42,7 +42,7 @@ export default function SelfDiscoveryPractice({accountId,locale,theme,onSessionL
  if(phase==='loading')return <p role="status">{t.loading}</p>
  if(phase==='error')return <><p role="alert">{t.error}</p><button className={styles.action} onClick={()=>setRetry(n=>n+1)}>{t.retry}</button></>
  return <div data-self-discovery-practice>
-  <p>{theme.prompt[locale]}</p><p className={styles.note}>{t.privacy}</p>
+  <p>{theme.prompt[locale]}</p>{theme.practiceGuide&&<p>{theme.practiceGuide[locale]}</p>}<p className={styles.note}>{t.privacy}</p>
   {saved?<><p role="status">✓ {t.saved}</p><button className={styles.action} onClick={()=>{setSaved(false);setChoice(null);setReflection('')}}>{t.again}</button></>:<>
    <h3>{t.choose}</h3><div className={styles.choices}>{theme.choices.map((item,i)=><button type="button" key={i} aria-pressed={choice===i} disabled={busy||failed} onClick={()=>setChoice(i)}>{item[locale]}</button>)}</div>
    {choice!==null&&<><p>{t.do}</p><label className={styles.lessonReflection}>{t.reflection}<textarea rows={3} maxLength={1500} value={reflection} disabled={busy||failed} onChange={e=>setReflection(e.target.value)}/></label><button className={styles.action} disabled={busy} onClick={()=>void save()}>{failed?t.retry:t.save}</button></>}

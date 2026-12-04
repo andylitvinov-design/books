@@ -2,7 +2,7 @@
 import {useState} from 'react'
 import Link from 'next/link'
 import {ArrowLeft,ArrowRight,CheckCircle2,ClipboardList,BookOpen,MessageCircle,PlayCircle} from 'lucide-react'
-import {SELF_DISCOVERY_LESSONS,discoveryPresentation,discoveryPersonalSessionHref,discoveryTestProgress,discoveryLocale} from '@/lib/app/self-discovery-lessons.mjs'
+import {SELF_DISCOVERY_LESSONS,discoveryPresentation,discoveryPersonalSessionHref,discoveryTestProgress,discoveryLocale,discoveryLessonTestKeys} from '@/lib/app/self-discovery-lessons.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from './self-discovery.module.css'
 const COPY={
@@ -14,8 +14,8 @@ export default function SelfDiscoveryLesson({locale,lesson,free,verified,onChoos
  const lang=discoveryLocale(locale),t=COPY[lang]
  const [failedVideo,setFailedVideo]=useState(null)
  const progress=discoveryTestProgress(free,verified)
- const entry=free.find(e=>e.key===lesson?.testKey)
- const result=verified.find(r=>r.definitionKey===lesson?.testKey)
+ const options=discoveryLessonTestKeys(lesson).map(key=>({key,entry:free.find(e=>e.key===key),result:verified.find(r=>r.definitionKey===key)})).filter(row=>row.entry)
+ const extra=({en:{measure:'What this explores',alternative:'Alternative reflection',different:'Choose one. These instruments measure different things; their scores are not equivalent.',minutes:'min'},ru:{measure:'Что исследует тест',alternative:'Альтернативная саморефлексия',different:'Выберите один вариант. Инструменты измеряют разные вещи, их баллы неравнозначны.',minutes:'мин'},es:{measure:'Qué explora',alternative:'Reflexión alternativa',different:'Elige uno. Los instrumentos miden aspectos distintos; sus puntuaciones no son equivalentes.',minutes:'min'}})[lang]
  const src=lesson&&discoveryPresentation(lesson.id,lang)
  const coach=lesson&&getCoachPersona(lesson.coachId)
  const previous=lesson&&SELF_DISCOVERY_LESSONS[lesson.number-2],next=lesson&&SELF_DISCOVERY_LESSONS[lesson.number]
@@ -27,8 +27,12 @@ export default function SelfDiscoveryLesson({locale,lesson,free,verified,onChoos
    {src&&failedVideo!==src?<video className={styles.lessonVideo} key={src} controls playsInline preload="none" src={src} onError={()=>setFailedVideo(src)}/>:<p className={styles.note} role="status">{t.noVideo}</p>}
    <details className={styles.lessonTranscript} open={!src||failedVideo===src?true:undefined}><summary>{t.read}</summary><p>{lesson.script[lang]}</p></details>
    <div className={styles.lessonTasks}>
-    {entry?<Link className={styles.action} href={testPath(entry.key)} prefetch={false}><ClipboardList size={20} aria-hidden="true"/><span>{result?t.retake:t.test} · {lesson.test[lang]}<small>{t.language}: {entry.definition?.instrumentLocale?.toUpperCase()}</small></span></Link>:<><p className={styles.note}>{t.unavailable}</p><button type="button" className={styles.action} onClick={onTests}>{t.catalog}</button></>}
-    {result&&<Link className={styles.action} href={root+'/results/'+encodeURIComponent(result.id)+'?'+sourceQuery} prefetch={false}>{t.result}<ArrowRight size={18} aria-hidden="true"/></Link>}
+    <p><strong>{extra.measure}:</strong> {lesson.measure[lang]}</p>
+    {lesson.alternative&&<p className={styles.note}>{extra.different}</p>}
+    {options.length?options.map(({key,entry,result})=>{const alt=key!==lesson.testKey;const title=(alt?lesson.alternative.test:lesson.test)[lang];return <div key={key} className={styles.lessonTasks}>
+     <Link className={styles.action} href={testPath(key)} prefetch={false}><ClipboardList size={20} aria-hidden="true"/><span>{alt?extra.alternative:result?t.retake:t.test} · {title}<small>{t.language}: {entry.definition?.instrumentLocale?.toUpperCase()} · {entry.durationMinutes} {extra.minutes}{result?' · ✓':''}</small></span></Link>
+     {result&&<Link className={styles.action} href={root+'/results/'+encodeURIComponent(result.id)+'?'+sourceQuery} prefetch={false}>{t.result} · {title}<ArrowRight size={18} aria-hidden="true"/></Link>}
+    </div>}):<><p className={styles.note}>{t.unavailable}</p><button type="button" className={styles.action} onClick={onTests}>{t.catalog}</button></>}
     <button className={styles.action} type="button" onClick={onPractice}><BookOpen size={20} aria-hidden="true"/>{t.practice}</button>
     <p><strong>{t.question}:</strong> {lesson.prompt[lang]}</p>
    </div>
