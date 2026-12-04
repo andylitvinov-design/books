@@ -225,7 +225,12 @@ for(const engine of [chromium,webkit]){
          const actions=overview.getByRole("link",{name:deep.start,exact:true});
          assert.equal(await actions.count(),2,name+": Deep Daybook actions");
          for(const action of await actions.all())assert.equal(await action.getAttribute("href"),coachCourseEntryHref(locale,id),name+": Deep Daybook route");
-        }else assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
+        }else if(id==="anti-stress-skills"){
+         // The catalogue deliberately has no fixed live session count for the 14 self-paced OPORA lessons.
+         const lessons=overview.locator("[data-course-session-details] li");
+         assert.equal(await lessons.count(),14,name+": fourteen self-guided OPORA lessons");
+         assert.deepEqual(await lessons.evaluateAll(nodes=>nodes.map(node=>node.id)),Array.from({length:14},(_,index)=>"course-session-day-"+(index+1)),name+": OPORA lesson order");
+        }else assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": "+id+" authored sessions");
         const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
         if(course.previewOnly){
          assert.equal(course.rows.length,7,name+": seven preview sessions");
