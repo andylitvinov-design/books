@@ -212,3 +212,27 @@ test('Living Coach P0: 105 distinct review cases, explicit ES unsupported, no un
   assert.match(prompt,/at most ONE aphorism or metaphor/)
  }
 })
+
+import {livingCoachContextLibrary,selectLivingCoachSupportCue} from '../lib/coaching/living-coach-context-library.mjs'
+import {expressRelaxReflectionInstruction} from '../lib/coaching/express-relax.mjs'
+test('Living Coach: 21 distinct authored contexts, one localized neutral cue and safe omission',()=>{
+ const entries=livingCoachContextLibrary()
+ assert.equal(entries.length,21);assert.equal(new Set(entries.map(x=>x.id)).size,21)
+ for(const locale of ['en','ru','es']){
+  const texts=new Set()
+  for(const lesson of EXPRESS_RELAX_LESSONS)for(const context of ['quiet','calm','support']){
+   const cue=selectLivingCoachSupportCue(lesson.coachId,locale,context)
+   assert.ok(cue?.text);assert.ok(!texts.has(cue.text));texts.add(cue.text)
+   const instruction=expressRelaxReflectionInstruction(lesson.coachId,locale,{nonpersonal:true,supportContext:context})
+   assert.ok(instruction.includes(cue.text))
+   for(const other of entries.filter(x=>x.id!==cue.id))assert.ok(!instruction.includes(other.text[locale]))
+   assert.match(instruction,/never add a second wisdom line/)
+  }
+  for(const lesson of EXPRESS_RELAX_LESSONS){
+   assert.match(expressRelaxReflectionInstruction(lesson.coachId,locale,{nonpersonal:true,supportContext:null}),/offer no catalog wisdom/)
+   assert.equal(selectLivingCoachSupportCue(lesson.coachId,locale,'private arbitrary text'),null)
+  }
+ }
+ assert.equal(selectLivingCoachSupportCue('caesar','ru','quiet'),null)
+ assert.equal(selectLivingCoachSupportCue('mira','fr','quiet'),null)
+})
