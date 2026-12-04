@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss} from '../lib/public-home-css-delivery.mjs';
+import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss,CRITICAL_CSS_MAX_BYTES} from '../lib/public-home-css-delivery.mjs';
 
 function loc(tag,offset=0) {
   const attrs={};
@@ -106,4 +106,18 @@ test('production budget fallback preserves exact original HTML and reports size'
  assert.deepEqual(sizes,[]);
  await assert.rejects(optimizePublicHomeCss({...args,csp:"script-src 'self'",onBudgetFallback:()=>{throw Error('unexpected fallback')}}),/strict source CSP/);
  await assert.rejects(optimizePublicHomeCss({...args,extract:async()=> '@import "untrusted.css"',onBudgetFallback:()=>{throw Error('unexpected fallback')}}),/unexpected CSS import/);
+});
+
+
+test('critical CSS keeps its strict 100 KiB aggregate byte budget',async()=>{
+ assert.equal(CRITICAL_CSS_MAX_BYTES,102400);
+ const css='.x{color:red}';
+ const fill=bytes=>css+' '.repeat(bytes-Buffer.byteLength(css));
+ const sizes=[];
+ const within=await optimizePublicHomeCss({...args,extract:async()=>fill(51200),onBudgetFallback:n=>sizes.push(n)});
+ assert.notEqual(within,html);
+ assert.equal(sizes.length,0);
+ const overflow=await optimizePublicHomeCss({...args,extract:async({href})=>fill(href.endsWith('a.css')?51201:51200),onBudgetFallback:n=>sizes.push(n)});
+ assert.equal(overflow,html);
+ assert.deepEqual(sizes,[102401]);
 });
