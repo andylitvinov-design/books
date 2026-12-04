@@ -1,8 +1,10 @@
 'use client'
 import Link from 'next/link'
+import ProtocolClientCorrection from './protocol-client-correction'
 import {nativeCourseSessionIds,nativeArchiveProgram,readNativeGenericTags,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 import {nativeRehearsalProtocolSpec} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {readNativeGenericCheckpoint} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {geminiOwnerPracticeWindow} from '@/lib/coaching/gemini-live-transport.mjs'
 
 const copy={
  ru:{title:'Сохранённые голосовые сессии',empty:'В загруженных записях нет голосовых протоколов этой сессии.',more:'Загрузить ещё записи',loading:'Загрузка…',draft:'Не завершена',closed:'Последний пункт пройден',history:'Архивная версия',open:'Открыть коуча',notice:'Учебные записи Gemini Free. Не являются подтверждением прохождения приватного курса.',course:'Сессия'},
@@ -11,7 +13,7 @@ const copy={
 }
 // Use the already authenticated Daybook page; never fetch from a provider.
 // Only exact course and coach tags identify an entry. No cross-run credit.
-export default function NativeCourseCheckpointArchive({locale='en',program,sessionId=null,entries=[],hasMore=false,busy=false,onMore,error=false,showEmpty=false}){
+export default function NativeCourseCheckpointArchive({locale='en',accountId,program,sessionId=null,entries=[],hasMore=false,busy=false,onMore,error=false,showEmpty=false}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],ids=nativeCourseSessionIds(program)
  if(!ids.length||sessionId&&!ids.includes(sessionId))return null
  const rows=entries.flatMap(note=>{
@@ -37,10 +39,13 @@ export default function NativeCourseCheckpointArchive({locale='en',program,sessi
   {!rows.length&&<p>{t.empty}</p>}
   {rows.map(({note,id,scope,checkpoint,label})=>{
    const closed=checkpoint?.cursor==='complete',status=!checkpoint?t.history:closed?t.closed:t.draft
+   const remaining=checkpoint?.elapsed==null?null:geminiOwnerPracticeWindow(program,id)-checkpoint.elapsed
    const href='/'+lang+'/coaching/sessions?coach='+encodeURIComponent(scope.coachId)+'&greetingProgram='+program+'&nativeResumeSession='+id+(program==='clarity'?'&greetingTopic='+id:'')
    return <details key={note.id} data-native-checkpoint-status={!checkpoint?'history':closed?'last':'unfinished'}>
     <summary>{t.course} {ids.indexOf(id)+1} · {scope.coachId} · {status} · {note.localDay}{label?' · '+label:''}</summary>
+    {remaining!==null&&<p>{({ru:'Оставшееся время',en:'Remaining time',es:'Tiempo restante'})[lang]}: {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</p>}
     <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{note.text}</p>
+    {accountId&&<ProtocolClientCorrection key={accountId+':'+note.id} accountId={accountId} protocolId={note.id} locale={lang}/>}
     {lang!=='es'&&<Link href={href} prefetch={false}>{t.open}</Link>}
    </details>
   })}
