@@ -827,7 +827,9 @@ try {
       await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-business-format-hero]")).toBeVisible();
       await expect(business.locator("[data-business-pro-landing]")).toBeVisible();
-      await expect(business.locator("[data-business-pro-slide]")).toHaveCount(4);
+      await expect(business.locator("[data-business-pro-slide]")).toHaveCount(5);
+      await expect(business.locator("[data-business-pro-wu-xing]")).toBeVisible();
+      await expect(business.locator("[data-business-pro-wu-xing-cta]")).toHaveAttribute("href", "/"+locale+"/services/dao-health-profile");
       await expect(business.locator("[data-business-pro-evidence]")).toBeVisible();
       await expect(business.locator("[data-business-format-overview]")).toHaveCount(0);
       await expect(business.locator("[data-business-session]")).toHaveCount(0);

@@ -47,6 +47,8 @@ function BusinessFormatOverview({locale,format}: {locale:PublicLocale;format:Bus
   </section>;
 }
 
+const wuXingProPhoto = "/academy/reiki-yggdrasil/source/eastern-tradition.png";
+
 const businessProCopy = {
   en: {
     title: "Inner freedom to move toward your goal",
@@ -55,10 +57,12 @@ const businessProCopy = {
     slides: [
       ["support-therapy-cabinet-hd.webp", "Identify internal barriers", "A personal assessment session to explore fear of failure, self-doubt, hesitation and patterns that hold you back in business."],
       ["distance-homeopathy.webp", "Individual psycho-homeopathy consultation", "Discuss the author's complementary approach, your symptoms, stress and tension, and traditional homeopathic remedy selection with a practitioner."],
+      [wuXingProPhoto, "Wu Xing psycho-homeopathy — activate inner resources", "Explore the author’s Dao levels and the five phases of traditional Chinese medicine: Wood, Fire, Earth, Metal and Water. Together we map perceived imbalances and discuss individual homeopathic remedy selection within this symbolic framework. The consultation focuses on personal strength, wholeness, harmony and initiative. This is not a medical diagnosis; remedy effects on the five phases are unproven."],
       ["course-focus-mountain-boy.webp", "Confidence and decisive action", "Work on fear of taking the next step, doubts about decisions, and a realistic plan to act more confidently."],
       ["my-page-mountain-sunrise.webp", "Activity and leadership", "Define practical goals for initiative, motivation, communication and leadership. Choose a concrete action and review your progress."]
     ],
     note: "Homeopathy is a complementary approach. Reliable evidence does not establish that homeopathic remedies relieve anxiety or stress, improve leadership, or accelerate business results. It does not replace medical or psychological care.",
+    wuXingCta: "Explore the free Wu Xing profile",
     cta: "Explore psycho-homeopathy"
   },
   ru: {
@@ -68,10 +72,12 @@ const businessProCopy = {
     slides: [
       ["support-therapy-cabinet-hd.webp", "Диагностика внутренних стопоров", "Личная сессия: исследуем страх неудачи, неуверенность, сомнения и внутренние реакции, которые мешают двигаться к бизнес-цели."],
       ["distance-homeopathy.webp", "Индивидуальная психогомеопатия", "Обсуждаем авторский дополнительный подход, симптомы стресса и напряжения, а также традиционный индивидуальный подбор гомеопатических средств со специалистом."],
+      [wuXingProPhoto, "Психогомеопатия У-Син — активизация внутренних ресурсов", "Исследуем личностные ресурсы по авторским уровням Дао и пяти стихиям традиционной китайской медицины: Дерево, Огонь, Земля, Металл и Вода. Определяем предполагаемые дисбалансы в рамках этой символической модели и обсуждаем индивидуальный подбор гомеопатических средств. Цели консультации — внутренняя сила, целостность, гармония и активность личности. Это не медицинская диагностика; влияние средств на баланс стихий не доказано."],
       ["course-focus-mountain-boy.webp", "Уверенность и решительность", "Работаем с боязнью следующего шага и сомнениями в решениях. Намечаем конкретные действия для более уверенного движения к цели."],
       ["my-page-mountain-sunrise.webp", "Активность и лидерство", "Определяем практические цели для инициативности, мотивации, коммуникации и лидерских качеств. Выбираем следующий шаг и отслеживаем прогресс."]
     ],
     note: "Гомеопатия — дополнительный подход. Нет надёжных доказательств, что гомеопатические средства снимают тревогу или стресс, усиливают лидерские способности или ускоряют бизнес-результаты. Они не заменяют медицинскую и психологическую помощь.",
+    wuXingCta: "Получить бесплатный профиль У-Син",
     cta: "Подробнее о психогомеопатии"
   },
   es: {
@@ -81,10 +87,12 @@ const businessProCopy = {
     slides: [
       ["support-therapy-cabinet-hd.webp", "Identificar bloqueos internos", "Una sesión de evaluación personal para explorar el miedo al fracaso, las dudas, la inseguridad y los patrones que dificultan avanzar en tu negocio."],
       ["distance-homeopathy.webp", "Psicohomeopatía individual", "Comenta con un profesional el enfoque complementario del autor, los síntomas de estrés y tensión y la selección tradicional de remedios homeopáticos."],
+      [wuXingProPhoto, "Psicohomeopatía Wu Xing — activar los recursos internos", "Exploramos los recursos personales mediante los niveles del Dao del autor y las cinco fases de la medicina tradicional china: Madera, Fuego, Tierra, Metal y Agua. Identificamos desequilibrios percibidos dentro de este modelo simbólico y comentamos la selección individual de remedios homeopáticos. La consulta se centra en la fortaleza, la integridad, la armonía y la iniciativa personal. No es un diagnóstico médico; no está demostrado que los remedios equilibren las cinco fases."],
       ["course-focus-mountain-boy.webp", "Confianza y decisión", "Trabaja el temor a dar el siguiente paso y las dudas al decidir. Define acciones concretas para avanzar con mayor confianza."],
       ["my-page-mountain-sunrise.webp", "Actividad y liderazgo", "Define objetivos prácticos de iniciativa, motivación, comunicación y liderazgo. Elige una acción concreta y revisa tu progreso."]
     ],
     note: "La homeopatía es un enfoque complementario. No hay pruebas fiables de que los remedios homeopáticos alivien la ansiedad o el estrés, mejoren el liderazgo o aceleren los resultados empresariales. No sustituyen la atención médica ni psicológica.",
+    wuXingCta: "Explorar el perfil Wu Xing gratuito",
     cta: "Conocer la psicohomeopatía"
   }
 } as const;
@@ -93,10 +101,10 @@ function BusinessProLanding({locale}: {locale:PublicLocale}) {
   const t = businessProCopy[locale];
   return <section className={styles.proLanding} data-business-advanced-support data-business-pro-landing aria-label={t.heading}>
     <h2>{t.heading}</h2>
-    {t.slides.map(([photo,title,description],index)=><article className={styles.proSlide} key={photo} data-business-pro-slide={index+1}>
+    {t.slides.map(([photo,title,description],index)=><article className={styles.proSlide} key={photo} data-business-pro-slide={index+1} data-business-pro-wu-xing={photo===wuXingProPhoto?true:undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={"/images/holistic-house/"+photo} alt="" loading="lazy" width={640} height={360}/>
-      <div><h3>{title}</h3><p>{description}</p></div>
+      <img src={photo===wuXingProPhoto?photo:"/images/holistic-house/"+photo} alt="" loading="lazy" width={640} height={360}/>
+      <div><h3>{title}</h3><p>{description}</p>{photo===wuXingProPhoto && <Link className={styles.proAction} data-business-pro-wu-xing-cta href={"/"+locale+"/services/dao-health-profile"} prefetch={false}>{t.wuXingCta}<ArrowRight size={19} aria-hidden="true"/></Link>}</div>
     </article>)}
     <p className={styles.proNote} data-business-pro-evidence>{t.note}</p>
     <Link className={styles.proAction} href={"/"+locale+"/services/psychohomeopathy"} prefetch={false}>{t.cta}<ArrowRight size={19} aria-hidden="true"/></Link>
