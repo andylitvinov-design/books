@@ -180,6 +180,16 @@ test('course dropdown selects only real catalog entries without moving the hero 
  assert.match(jsx,/courseOptions\.map\(p =>/)
  assert.match(jsx,/data-my-coach-course-choose=\{p.id\}/)
  assert.match(jsx,/setCourseChoice\(id\)\s*setCourseMenuOpen\(false\)/)
- assert.match(jsx,/p.price \? \(p.available \? p.price : courseCopy.planned/)
+ assert.match(jsx,/p.price \? \(p.available \|\| p.id === 'express-relax' \? p.price : courseCopy.planned/)
  assert.match(css,/\.courseDropdown:not\(\[hidden\]\)\{\s*position:absolute/)
 })
+
+ test('default course and independent details buttons are explicit',()=>{
+ const jsx=read('components/my-coach-catalog.jsx')
+ assert.match(jsx,/useState\(goalCourseId \? 'goal' : clarityDay \? 'clarity' : 'express-relax'\)/)
+ assert.match(jsx,/\.filter\(p => p.id !== 'acquaintance'\)/)
+ assert.match(jsx,/data-my-coach-selected-course-details/)
+ assert.match(jsx,/data-my-coach-course-details=\{p.id\}/)
+ const choose=jsx.slice(jsx.indexOf('const chooseCourse = id =>'),jsx.indexOf('const h = humanCopy'))
+ assert.doesNotMatch(choose,/router\.push|location\.assign|location\.href/)
+ })
