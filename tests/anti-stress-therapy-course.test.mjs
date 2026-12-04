@@ -893,3 +893,41 @@ test('Express personal reflection is an ordered, coach-specific verified phase b
  assert.equal(expressRelaxResumeField('coach_reflection'),'support_focus')
  assert.equal(expressRelaxCursorStage('coach_reflection'),'need')
 })
+
+
+test('native logical clock excludes outages and durably resumes the exact remaining budget',async()=>{
+ const {createNativeAttemptClock,nativeElapsedTag,readNativeElapsedTag}=await import('../lib/coaching/native-attempt-clock.mjs')
+ const {geminiOwnerPracticeWindow}=await import('../lib/coaching/gemini-live-transport.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createNativeReviewedAutosave,readNativeCheckpoint,findNativeSessionCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {nativeInitialCursor}=await import('../lib/coaching/native-session-continuity.mjs')
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const id='11111111-1111-4111-8111-111111111111'
+ for(const budget of [180,900,1200]){
+  const c=createNativeAttemptClock(budget,105);c.start(1000);c.start(2000)
+  assert.equal(c.pause(6000),110);assert.equal(c.elapsed(96000),110)
+  c.start(96000);assert.equal(c.remaining(101000),budget-115)
+  assert.equal(c.pause(2000000),budget);assert.equal(c.exhausted(2000000),true)
+  assert.equal(readNativeElapsedTag([nativeElapsedTag(0,budget)],budget),0)
+  assert.equal(readNativeElapsedTag([],budget),null)
+  assert.throws(()=>readNativeElapsedTag(['native-elapsed-v1-0','native-elapsed-v1-1'],budget),/INVALID/)
+  assert.throws(()=>readNativeElapsedTag(['native-elapsed-v1-'+(budget+1)],budget),/INVALID/)
+ }
+ const formats=[...EXPRESS_RELAX_LESSONS.map(({coachId})=>['anti-stress','anti_stress_mini',coachId]),...['anti_stress_ground','anti_stress_calm','anti_stress_resource'].map(x=>['anti-stress',x,'mira']),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x,'mira']),['acquaintance','acquaintance_public','mira']]
+ for(const [program,courseSessionId,personaId] of formats)for(const locale of ['en','ru']){
+  const spec=nativeRehearsalProtocolSpec(program,courseSessionId,locale,{personaId,relaxPreferences:courseSessionId==='anti_stress_mini'}),capture=createNativeRehearsalCapture(id,spec),snapshot=capture.snapshot(),writes=[]
+  const opts={sessionId:id,accountId:'owner',spec,timezone:'UTC',localDay:'2026-12-04',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}}
+  const q=createNativeReviewedAutosave(opts)
+  assert.equal(q.setCursor(snapshot,nativeInitialCursor(spec),0),true);assert.equal(await q.flush(),true)
+  assert.equal(q.setElapsed(snapshot,105),true);assert.equal(await q.flush(),true)
+  assert.equal(q.setElapsed(snapshot,104),false)
+  const last=writes.at(-1),entry={...last,revision:last.revision+1},budget=geminiOwnerPracticeWindow(program,courseSessionId)
+  assert.equal(readNativeCheckpoint(entry,spec).elapsed,105)
+  assert.equal(readNativeCheckpoint({...entry,tags:[...entry.tags,'native-elapsed-v1-0']},spec),null)
+  const rec=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[entry],nextCursor:null})})
+  assert.equal(rec.remaining,budget-105);assert.equal(rec.entry.id,id)
+  const restored=createNativeReviewedAutosave({...opts,restored:entry});assert.equal(restored.status().savedElapsed,105)
+  assert.equal(restored.setElapsed(snapshot,110),true);assert.equal(await restored.flush(),true)
+  assert.equal(writes.at(-1).revision,entry.revision);assert.equal(writes.at(-1).id,id)
+ }
+})

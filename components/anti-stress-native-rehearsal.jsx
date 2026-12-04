@@ -13,6 +13,7 @@ import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import ExpressRelaxTension from './express-relax-tension'
 import SessionProgressRail from './session-progress-rail'
 import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
+import {createNativeAttemptClock} from '@/lib/coaching/native-attempt-clock.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
@@ -60,7 +61,12 @@ function attachView(r,view){
  view.setTopic(r.courseSessionId)
  publish(r,r.presentation)
 }
-const elapsedVoice=r=>r.connectedAt===undefined?0:Math.max(0,Math.floor(((r.pausedAt??performance.now())-r.connectedAt-(r.pausedMs||0))/1000))
+const elapsedVoice=r=>r.attemptClock?.elapsed(performance.now())??0
+const pauseAttempt=r=>{
+ if(!r.started||!r.attemptClock)return
+ const spent=r.attemptClock.pause(performance.now())
+ if(r.protocolCapture)r.reviewedSave?.setElapsed(r.protocolCapture.snapshot(),spent)
+}
 export function nativeVoiceStartNotice(locale){
  return locale==='ru'?'18+ · Выбор голосового формата означает согласие на передачу голоса Google Gemini Free (возможно обучение моделей). Только общие или вымышленные примеры, без личных, медицинских и конфиденциальных данных.':'18+ · Choosing live voice consents to sending audio to Google Gemini Free (may be used to train models). General or fictional examples only; no personal, health or confidential information.'
 }
@@ -111,10 +117,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!r||nativeWindow!==r)return
   nativeWindow=null
   if(r.view?.active.current===r)r.view.active.current=null
-  void r.reviewedSave?.flush()
+  pauseAttempt(r);void r.reviewedSave?.flush()
   clean(r)
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
-  publish(r,{phase:next,remaining:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(code?{notice:safeError(t,code)}:{})})
+  publish(r,{phase:next,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(code?{notice:safeError(t,code)}:{})})
   r.view=null
  }
  function releaseCapture(r){
@@ -130,7 +136,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.parked&&!r.resuming)return
   r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
-  if(r.started&&r.pausedAt===undefined)r.pausedAt=performance.now()
+  pauseAttempt(r)
   releaseCapture(r);r.practicePacer?.reset();r.protocolCapture?.resetBoundary();r.turnDirector?.reset();r.captionCapture?.reset();r.reviewCapture?.reset();r.reviewCapture=null;r.player?.stop();r.inputGate.reset(performance.now())
   if(r.started&&r.ready&&r.socket?.readyState===1){
    try{r.socket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))}catch{}
@@ -142,9 +148,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function greet(r){
   if(r.started||!r.ready||r.parked||r.socket?.readyState!==1)return
-  r.started=true;r.connectedAt=performance.now()
-  publish(r,{elapsed:0})
-  if(!r.resumeCursor&&r.reviewedSave)r.reviewedSave.setCursor(r.protocolCapture.snapshot(),nativeInitialCursor(r.captureSpec))
+  r.started=true;r.attemptClock.start(performance.now())
+  publish(r,{elapsed:elapsedVoice(r),remaining:r.attemptClock.remaining(performance.now())})
+  if(r.reviewedSave)r.reviewedSave.setCursor(r.protocolCapture.snapshot(),r.resumeCursor??nativeInitialCursor(r.captureSpec),elapsedVoice(r))
   r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveNativeResumeMessage(r.captureSpec,r.resumeCursor):geminiLiveStartMessage()))
  }
  async function resumeParked(r,trusted){
@@ -167,8 +173,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.stream=stream;r.source=r.context.createMediaStreamSource(stream);r.source.connect(r.node)
    stream.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
    activateCoachIos27LiveDuplex(navigator)
-   if(r.pausedAt!==undefined){r.pausedMs=(r.pausedMs||0)+performance.now()-r.pausedAt;delete r.pausedAt}
    r.parked=false;r.practicePacer?.reset()
+   if(r.started&&r.ready&&r.socket?.readyState===1)r.attemptClock.start(performance.now())
    publish(r,{phase:r.ready?'listening':'connecting',notice:''})
    if(r.token&&(!r.socket||r.socket.readyState>1)){
     if(!r.socketAttempted&&!r.started&&Date.now()<r.token.connectUntilMs)connect(r)
@@ -238,7 +244,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function reconnect(r){
   if(!canResumeNativePractice(r)){stop(r,'error','provider');return}
-  r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.inputGate.reset(performance.now());r.protocolCapture?.resetBoundary();r.captionCapture?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
+  pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.inputGate.reset(performance.now());r.protocolCapture?.resetBoundary();r.captionCapture?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
   clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
@@ -281,7 +287,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(packet.setupComplete){
      if(r.ready)throw Error()
      clearTimeout(r.setupTimer);r.ready=true
-     if(!r.parked){publish(r,{phase:'listening'});greet(r)}
+     if(!r.parked){if(r.started)r.attemptClock.start(performance.now());publish(r,{phase:'listening'});greet(r)}
     }
     if(!r.ready)return
     // A controlled socket must obtain a local plan before any human reply is
@@ -301,7 +307,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
     if(sample)publish(r,{sampleProtocol:reviewedPresentation(r,sample)})
     const checkpoint=!r.parked?r.protocolCapture?.checkpointCursor?.():null
-    if(checkpoint)r.reviewedSave?.setCursor(r.protocolCapture.snapshot(),checkpoint)
+    if(checkpoint&&r.reviewedSave){
+     const changed=r.reviewedSave.status().cursor!==checkpoint
+     r.reviewedSave.setCursor(r.protocolCapture.snapshot(),checkpoint,changed?elapsedVoice(r):undefined)
+    }
     publish(r,{matchedStageId:r.protocolCapture?.stageId()||null})
     // The same filtered, microphone-evidenced frames feed captions,
     // protocol and practice pacing. A late final segment stays in its turn.
@@ -370,11 +379,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!current())return
     if(recovery.kind==='resume'&&(!decision||decision.id!==recovery.entry.id||decision.revision!==recovery.entry.revision||decision.cursor!==recovery.cursor||!['continue','restart'].includes(decision.action))){
      stop(r,'idle')
-     setRecoveryChoice({accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt})
+     setRecoveryChoice({accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining})
      return
     }
     // A stale decision must never be silently applied to a different note.
     if(decision&&recovery.kind!=='resume'){stop(r,'idle');setRecoveryChoice(null);return}
+    if(recovery.kind==='resume'&&decision?.action==='continue'&&recovery.remaining===0){stop(r,'idle');return}
     setRecoveryChoice(null)
     const restored=recovery.kind==='resume'&&decision?.action==='continue'?recovery.entry:null
     if(restored){sessionId=restored.id;r.resumeCursor=recovery.cursor}
@@ -387,6 +397,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(recovery.kind==='history')publish(r,{notice:ru?'Прежняя запись сохранена в Daybook; начат отдельный протокол.':'Your earlier entry remains in Daybook; starting a separate protocol.'})
     if(restored)publish(r,{notice:ru?'Протокол восстановлен. Продолжаем с сохранённой точки.':'Protocol restored. Continuing from the saved checkpoint.'})
    }
+   r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic),r.reviewedSave?.status().elapsed??0)
+   r.lastClockCheckpoint=elapsedVoice(r)
    r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null})
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
    publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor?{matchedStageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
@@ -460,13 +472,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.token=token;r.expiresAtMs=token.expiresAtMs
    if(r.program==='anti-stress'&&r.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&token.expressReview?.model==='whisper-large-v3')publish(r,{reviewAvailable:true})
    const tick=()=>{if(current()){
-    const now=Date.now();publish(r,{remaining:Math.max(0,Math.ceil((r.expiresAtMs-now)/1000))})
-    if(r.connectedAt!==undefined){
-     const passed=Math.min(token.sessionSeconds,elapsedVoice(r))
+    const now=Date.now(),remaining=r.attemptClock.remaining(performance.now())
+    publish(r,{remaining})
+    if(r.started){
+     const passed=elapsedVoice(r)
      publish(r,{elapsed:passed})
-     if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&r.expiresAtMs-now>10000){
+     if(r.reviewedSave&&passed-r.lastClockCheckpoint>=(token.sessionSeconds<=180?15:30)){
+      r.lastClockCheckpoint=passed;r.reviewedSave.setElapsed(r.protocolCapture.snapshot(),passed)
+     }
+     if(r.attemptClock.exhausted(performance.now())){stop(r);return}
+     if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech){
-       const cue=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:(r.expiresAtMs-now)/1000})||r.protocolCapture?.nextCorrection?.()||(!r.turnDirector||r.turnDirector.allowPacing()?r.practicePacer?.nextCue(now,passed):null)
+       const cue=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})||r.protocolCapture?.nextCorrection?.()||(!r.turnDirector||r.turnDirector.allowPacing()?r.practicePacer?.nextCue(now,passed):null)
        if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))}catch{stop(r,'error','buffer')}
       }
      }else r.practicePacer?.reset()
@@ -528,7 +545,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <div><strong>{ru?'Продолжим сессию?':'Continue your session?'}</strong><span>{checkpointLabel(choice.cursor)}</span></div>
     <p>{ru?'Сохранённая точка: ':'Saved checkpoint: '}{checkpointLabel(choice.cursor)}. {ru?'Продолжим с этапа: ':'Continue at: '}{checkpointLabel(choice.continueAt)}.</p>
     <small>{ru?'Предыдущие личные ответы и оценки остаются в Daybook. Коучу передаётся только этап. При возвращении к практике нужно новое согласие.':'Your previous private answers and ratings stay in Daybook. The coach receives only the checkpoint. A resumed exercise requires fresh permission.'}</small>
-    <div><button type="button" data-express-resume-continue onClick={e=>void start(e.nativeEvent.isTrusted,choice.courseSessionId,{...choice,action:'continue'})}>{ru?'Продолжить сессию':'Continue session'}</button>
+    <p>{choice.remaining===null?(ru?'В старой записи время не было сохранено; точный остаток неизвестен.':'The older record has no saved timer; remaining time is unknown.'):(ru?'Оставшееся время: ':'Remaining time: ')+clock(choice.remaining)}</p>
+    <div><button type="button" data-express-resume-continue disabled={choice.remaining===0} onClick={e=>void start(e.nativeEvent.isTrusted,choice.courseSessionId,{...choice,action:'continue'})}>{ru?'Продолжить сессию':'Continue session'}</button>
     <button type="button" data-express-resume-restart onClick={e=>void start(e.nativeEvent.isTrusted,choice.courseSessionId,{...choice,action:'restart'})}>{ru?'Начать заново':'Start again'}</button></div>
     <small>{ru?'При новом начале предыдущая запись останется в истории.':'Starting again keeps the previous entry in history.'}</small>
    </div>
