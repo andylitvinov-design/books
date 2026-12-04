@@ -216,13 +216,31 @@ for(const browserType of [chromium,webkit]){
               createdAt:'2026-12-03T12:00:00.000Z',updatedAt:'2026-12-03T12:00:00.000Z',
               tags:[guideTag('g2_'+week,1,'p'+step)],text:guideText({weekId:'g2_'+week,level:1,stepId:'p'+step,completed:true,answers:{answer:'Synthetic reflection'}})
             }))
+            journalEntries.push({id:'00000000-0000-4000-8000-000000000210',revision:1,kind:'note',locale:'en',timezone:'UTC',localDay:'2026-12-03',goalId:null,
+              createdAt:'2026-12-03T13:00:00.000Z',updatedAt:'2026-12-03T13:00:00.000Z',
+              tags:['native-practice','relax-preferences','express-relax','express_relax_mira','express-relax-reviewed','relax-feedback-comfortable','relax-tension-v1','relax-topic-body'],
+              text:'Synthetic Express note\nTension before: 7/10\nTension after: 3/10'})
             await page.route('**/api/app/**',async route=>{
               const url=new URL(route.request().url()),path=url.pathname
               if(path==='/api/app/my-page')return reply(route,200,url.searchParams.get('view')==='courses'?{accountId,courses:[{key:'growth:'+courseId,kind:'growth',id:courseId,courseId:'anti-stress-skills',state:'active',done:1,total:14,percent:7}],partial:false}:{accountId,page:null,suggested:{name:'Synthetic Client',handle:'synthetic-client'},items:[],videos:[]})
               if(path==='/api/app/course/today')return reply(route,200,{courseId,cycle:{status:'active'},lesson:{id:'synthetic-lesson',title:'Synthetic course practice',durationMinutes:5},currentSession:null})
               if(path==='/api/app/clarity-course/runs')return reply(route,200,{runs:[],hasMore:false})
               if(path==='/api/app/coaching-life-plan')return reply(route,200,{goals:[{id:goalId,title:'Synthetic goal',status:'active'}],actions:[{id:actionId,goalId,description:'Synthetic confirmed action',status:'active',clientConfirmedAt:'2026-12-02T12:00:00Z',sourceReportId:'synthetic-report'}]})
-              if(path==='/api/app/daybook-journal')return reply(route,200,{entries:journalEntries,nextCursor:null})
+              if(path==='/api/app/daybook-journal'){
+                const method=route.request().method()
+                if(method==='GET'&&url.searchParams.has('id')){
+                  const entry=journalEntries.find(row=>row.id===url.searchParams.get('id'))
+                  return entry?reply(route,200,{entry}):reply(route,404,{error:'NOT_FOUND'})
+                }
+                if(method==='POST'||method==='PATCH'){
+                  const {operationId,...draft}=route.request().postDataJSON(),index=journalEntries.findIndex(row=>row.id===draft.id)
+                  if((index<0?0:journalEntries[index].revision)!==draft.revision)return reply(route,409,{error:'REVISION_CONFLICT'})
+                  const entry={...draft,revision:draft.revision+1,createdAt:'2026-12-03T14:00:00.000Z',updatedAt:'2026-12-03T14:00:00.000Z'}
+                  if(index<0)journalEntries.push(entry);else journalEntries[index]=entry
+                  return reply(route,200,{saved:true,entry})
+                }
+                return reply(route,200,{entries:journalEntries,nextCursor:null})
+              }
               if(path==='/api/app/daybook-daily')return reply(route,200,{intention:{localDay:url.searchParams.get('day'),actionIds:[actionId]}})
               if(path==='/api/app/my-coach/protocol')return reply(route,200,{protocols:[]})
               if(path==='/api/app/my-coach/draft')return reply(route,200,{drafts:[]})
@@ -235,13 +253,42 @@ for(const browserType of [chromium,webkit]){
             await daily.waitFor({state:'visible',timeout:35000})
             await daily.locator('[data-daybook-resume]').waitFor({state:'visible',timeout:35000})
             const select=daily.locator('[data-daybook-course-picker]')
-            if(await select.count())await select.selectOption('growth:'+courseId)
+            assert.equal(await select.inputValue(),'catalog:express-relax',label+' Express is default, even with an owned goal')
+            const expressSessions=daily.locator('[data-daybook-session-navigation]')
+            assert.equal(await expressSessions.locator('[data-daybook-session]').count(),7)
+            await expressSessions.locator('[data-daybook-session="1"][data-practices-complete="true"]').waitFor({state:'visible',timeout:35000})
+            assert.equal(await expressSessions.locator('[data-daybook-session="2"]').getAttribute('aria-pressed'),'true')
+            assert.equal(new URL(await daily.locator('[data-daybook-resume]').getAttribute('href'),origin).searchParams.get('expressRelax'),'harry')
+            await daily.locator('[data-daybook-protocol]').click()
+            const expressProtocol=daily.locator('[data-daybook-express-protocol]')
+            await expressProtocol.waitFor({state:'visible'})
+            assert.match(await expressProtocol.innerText(),/7\/10/)
+            assert.match(await expressProtocol.innerText(),/3\/10/)
+            assert.equal(new URL(await expressProtocol.locator('a').last().getAttribute('href'),origin).searchParams.get('expressSession'),'mira')
+            await expressProtocol.locator('[data-protocol-correction-open]').click()
+            const correction=expressProtocol.locator('[data-protocol-correction-editor]')
+            await correction.locator('textarea').waitFor({state:'visible'})
+            await correction.locator('textarea').fill('Synthetic correction')
+            await correction.locator('button').click()
+            await correction.locator('button').waitFor({state:'visible'})
+            await page.waitForFunction(()=>document.querySelector('[data-protocol-correction-editor] button')?.disabled===true)
+            await daily.locator('[data-daybook-protocol]').click()
+            await daily.locator('[data-daybook-protocol]').click()
+            await expressProtocol.locator('[data-protocol-correction-open]').click()
+            await correction.locator('textarea').waitFor({state:'visible'})
+            assert.equal(await correction.locator('textarea').inputValue(),'Synthetic correction')
+            await page.screenshot({path:out+'/daybook-express-'+label+'.png',fullPage:false})
+            await select.selectOption('catalog:clarity')
+            assert.equal(new URL(page.url()).pathname,'/'+locale+'/my-page',label+' selection stays in profile')
+            assert.equal(await daily.locator('[data-daybook-resume]').getAttribute('href'),'/'+locale+'/my-coach/programs/clarity')
+            await select.selectOption('growth:'+courseId)
+            assert.equal(new URL(page.url()).pathname,'/'+locale+'/my-page',label+' owned selection stays in profile')
             assert.ok((await daily.locator('[data-daybook-resume]').getAttribute('href')).includes('courseId='+courseId+'&practice=today'),label+' exact resume route')
             await daily.locator('[data-daybook-task="homework"]').waitFor({state:'visible',timeout:35000})
             assert.ok((await daily.locator('[data-daybook-task="homework"]').getAttribute('href')).endsWith('goal='+goalId),label+' exact homework route')
             assert.equal(await hub.getAttribute('data-my-page-view'),'daybook')
             assert.ok((await daily.locator('[data-daybook-goal]').innerText()).includes('Synthetic goal'),label+' real selected goal')
-            assert.equal(await daily.locator('[data-daybook-choose-course]').getAttribute('href'),'/'+locale+'/my-coach/programs')
+            assert.equal(await daily.locator('[data-daybook-choose-course] select').count(),1,label+' in-profile course chooser')
             assert.equal(await daily.locator('[data-daybook-resources] a').count(),3,label+' three resource cards')
             for(const [id,route] of [['dao','/shamanica/guidance'],['video','/meditations'],['energy','/services/remote-energy-support']]){
               assert.equal(await daily.locator('[data-daybook-resource="'+id+'"]').getAttribute('href'),'/'+locale+route)
