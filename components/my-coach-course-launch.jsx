@@ -17,6 +17,7 @@ import {projectCourseSession} from '@/lib/coach-course-session-progress.mjs'
 import {programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
+import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 
 const progressWords={
  en:{unknown:'Session progress unavailable',known:(n,p)=>'Session '+n+': '+p+'% of 20 minutes',complete:'Course time completed',resume:'Continue Session {session} with {name}'},
@@ -61,6 +62,7 @@ function SessionProgressRing({progress,lang}){
 }
 export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
  const {lang,course,copy,intro}=launch
+ const deep=course.id==='anti-stress'?deepAntiStressCopy(lang):null
  const paidOffer=coachCourseOffer(course.id,lang)
  const [selectedId,setSelectedId]=useState(()=>normalizeLaunchCoach(initialCoach))
  const [all,setAll]=useState(false)
@@ -95,7 +97,8 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
     <span className={styles.courseArt} data-course-art={course.id} aria-hidden="true"/>
     <div><h1>{course.title}</h1><p>{intro}</p></div>
    </div>
-   {selfGuided?<Link href={startHref} className={styles.compare} data-course-self-guided={course.id} prefetch={false}>{actionLabel}<ArrowRight size={18}/></Link>:<section aria-labelledby="meet-course-coach">
+   {deep&&<section className={styles.deepIntro} data-deep-antistress-intro><h2>{deep.tagline}</h2><p>{deep.express}</p><p>{deep.deep}</p></section>}
+   {selfGuided?<Link href={startHref} className={styles.compare} data-course-self-guided={course.id} prefetch={false}>{deep?deep.start:actionLabel}<ArrowRight size={18}/></Link>:<section aria-labelledby="meet-course-coach">
     <div className={styles.meetHeading}><h2 id="meet-course-coach" className={styles.meet}>{copy.meet}</h2><button ref={directoryTrigger} type="button" className={styles.all} aria-haspopup="dialog" aria-expanded={all} data-course-all-coaches onClick={()=>setAll(true)}>{copy.all}<ArrowRight size={17} aria-hidden="true"/></button></div>
     <div ref={stage} className={[heroStyles.heroStage,styles.stage].join(' ')} data-my-coach-hero={selected.id}>
      <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero"/></div>
@@ -126,7 +129,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
     <h2 id="course-about">{copy.details}</h2>
     {course.id==='clarity'&&<p>{copy.terms}</p>}{course.draft&&<p>{copy.draft}</p>}
     {course.id==='health'&&<p>{copy.healthNote}</p>}
-    {course.rows.length>0&&<><h3>{copy.plan}</h3>
+    {deep?<div data-deep-antistress-session-plan><h3>{deep.results}</h3><div className={styles.deepCards}>{deep.sessions.map((session,i)=><article key={session.title} className={styles.deepCard}><span className={styles.deepArt} data-deep-session={i+1} aria-hidden="true"/><div><small>{i+1} / 3 · 15 min</small><h3>{session.title}</h3><strong>{session.question}</strong><p>{session.description}</p><p><b>{session.result}</b></p></div></article>)}</div><p>{deep.note}</p><Link href={startHref} className={styles.compare} prefetch={false}>{deep.start}<ArrowRight size={18}/></Link></div>:course.rows.length>0&&<><h3>{copy.plan}</h3>
     <ol>{course.rows.map((row,index)=><li key={index}><span className={styles.sessionNo}>{index+1}</span><div><strong>{row.title}</strong>{row.description&&<p>{row.description}</p>}</div></li>)}</ol></>}
     {course.price&&!course.available&&!paidOffer&&<p>{course.price} · {copy.priceNote}</p>}
     <Link className={styles.compare} href={'/'+lang+'/my-coach/programs'+(selectedId==='mira'?'':'?coach='+selectedId)} prefetch={false}>{({en:'All programs & details',ru:'Все программы и подробности',es:'Todos los programas y detalles'})[lang]}<ArrowRight size={18} aria-hidden="true"/></Link>
