@@ -1,0 +1,45 @@
+'use client'
+import {useRef,useState,useEffect} from 'react'
+
+const statusLabels={
+ 'compatible':'Compatible published schema','previous-schema':'Previous compatible schema · review','missing-head':'Missing published template',
+ 'invalid-head':'Invalid published template','identity-mismatch':'Session / release / version mismatch',
+ 'incompatible-schema':'Incompatible schema','draft-not-admitted':'Draft only · not admitted','unexpected-draft-head':'Unexpected published draft · investigate',
+ 'historical-head':'Historical published scope','unknown-head':'Unknown published scope','catalog-review-separate':'Editable catalogue · separate review'
+}
+export default function ProtocolCoverage(){
+ const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false),[all,setAll]=useState(false)
+ const active=useRef(null)
+ useEffect(()=>()=>{active.current?.abort();active.current=null},[])
+ async function run(){
+  if(active.current)return
+  const c=new AbortController();active.current=c;setBusy(true);setError(false);setData(null)
+  try{
+   const res=await fetch('/admin/api/learning/protocols?coverage=1',{cache:'no-store',credentials:'same-origin',signal:c.signal})
+   if(!res.ok)throw Error('COVERAGE_UNAVAILABLE')
+   const body=await res.json()
+   if(!Array.isArray(body.coverage?.rows)||!body.coverage?.summary)throw Error('COVERAGE_UNAVAILABLE')
+   if(!c.signal.aborted)setData(body.coverage)
+  }catch{if(!c.signal.aborted)setError(true)}
+  finally{if(active.current===c){active.current=null;setBusy(false)}}
+ }
+ const rows=data?.rows.filter(r=>all||r.status!=='compatible')||[]
+ return <section aria-labelledby="protocol-coverage" data-protocol-coverage>
+  <h2 id="protocol-coverage">Protocol coverage · published registry audit</h2>
+  <p>Read-only comparison of actual published heads and authored session templates, including unadmitted draft templates. This checks template structure and presence of EN/RU/ES copy, not live speech quality, access, translation accuracy or client session persistence.</p>
+  <button type="button" onClick={run} disabled={busy}>{busy?'Checking…':'Check protocol coverage'}</button>
+  {error&&<p role="alert">Coverage could not be verified. No successful result is assumed.</p>}
+  {data&&<>
+   <p role="status">{data.rows.length} scoped entries. {Object.entries(data.summary).map(([s,n])=>statusLabels[s]+': '+n).join(' · ')}</p>
+   <label><input type="checkbox" checked={all} onChange={e=>setAll(e.target.checked)}/> Show compatible templates as well</label>
+   {rows.length===0&&<p>No exceptions in this structural audit.</p>}
+   <ul>{rows.map(r=><li key={JSON.stringify([r.sessionId,r.releaseId])}>
+    <strong>{r.sessionId}</strong>{r.releaseId?' · '+r.releaseId:''} — {statusLabels[r.status]}
+    <p>Authored: {r.sourceVersion??'—'} · Published: {r.publishedVersion??'—'}{r.publishedSchema?' · Schema: '+r.publishedSchema:''}</p>
+    {r.fields!==null&&<details><summary>{r.stages} stages · {r.fields} fields · {r.locales.join('/').toUpperCase()} source copy</summary>
+     <p>Stage IDs: {r.stageIds.join(', ')}</p><p>Field IDs: {r.fieldIds.join(', ')}</p>
+    </details>}
+   </li>)}</ul>
+  </>}
+ </section>
+}
