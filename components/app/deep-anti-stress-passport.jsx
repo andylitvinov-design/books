@@ -5,6 +5,8 @@ import {deepAntiStressCopy,deepPassportSession} from '@/lib/coaching/deep-anti-s
 import {deepPassportPdfOptions} from '@/lib/coaching/course-report-pdf.mjs'
 import {openCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 import AntiStressResult from '../anti-stress-result'
+import DeepAssignedPractice from './deep-assigned-practice'
+import {deepFollowupOffer} from '@/lib/app/deep-assigned-practice.mjs'
 
 const pdfWords={
  en:{prepare:'Prepare private PDF',download:'Open or download PDF',error:'Could not prepare this PDF. Refresh and try again.',partial:'The PDF includes finalized sessions only and marks missing results.'},
@@ -33,7 +35,7 @@ export default function DeepAntiStressPassport({accountId,locale,run}){
         data.binding.sessionId!==day.sessionId||data.run?.id!==run.id)throw Error('binding')
      const result=deepPassportSession(run,day,data)
      if(data.finalization&&!result)throw Error('finalization')
-     rows.push({day,result,reviewRevision:data.reviewRevision,runRevision:data.run?.revision})
+     rows.push({day,result,practice:deepFollowupOffer(run,day,data),reviewRevision:data.reviewRevision,runRevision:data.run?.revision})
     }catch{if(!active||c.signal.aborted)return;rows.push({day,error:true})}
    }
    if(active&&!c.signal.aborted)setState({key,retry,rows})
@@ -59,8 +61,8 @@ export default function DeepAntiStressPassport({accountId,locale,run}){
   <h4>{t.passport}</h4><p>{t.passportIntro}</p>
   <button type="button" aria-expanded={expanded} onClick={()=>{setPdfRequest(null);setPdfError(null);setExpanded(v=>!v)}}>{expanded?t.close:t.open}</button>
   {expanded&&(!rows?<p role="status">{t.loading}</p>:<div>
-   {rows.map(({day,result,error},i)=><section key={day.protocolId}><h4>{t.sessions[i].title}</h4>
-    {error?<p role="alert">{t.error}</p>:result?<AntiStressResult result={result} locale={locale}/>:<p>{t.missing}</p>}
+   {rows.map(({day,result,practice,error},i)=><section key={day.protocolId}><h4>{t.sessions[i].title}</h4>
+    {error?<p role="alert">{t.error}</p>:result?<><AntiStressResult result={result} locale={locale}/>{practice&&<DeepAssignedPractice key={accountId+':'+practice.scope.sourceId+':'+practice.scope.sourceRevision} accountId={accountId} locale={locale} offer={practice}/>}</>:<p>{t.missing}</p>}
    </section>)}
    {rows.some(r=>r.result)&&<><p>{p.partial}</p><button type="button" onClick={pdfOptions?exportPdf:preparePdf} data-deep-passport-pdf>{pdfOptions?p.download:p.prepare}</button></>}
    {(prepared&&!pdfOptions||pdfError===key)&&<p role="alert">{p.error}</p>}

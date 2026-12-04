@@ -879,7 +879,8 @@ test('Express personal reflection is an ordered, coach-specific verified phase b
   assert.equal(early.holdAudio,true);assert.equal(early.awaitVerification,'support_focus');assert.equal(c.canPractice(),false)
   reply(f[2].options[1].value)
   const cue=c.verifiedContinuation('support_focus')?.realtimeInput.text
-  assert.ok(cue?.includes(instruction));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
+  const contextual=expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true,supportContext:'calm'})
+  assert.ok(cue?.includes(contextual));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
   assert.ok(cue?.includes(f[3].question));assert.equal(c.checkpointCursor(),'coach_reflection')
   ask(4);assert.equal(reply(f[4].options[0].value),null);assert.equal(c.canPractice(),false)
   ask(3);const disagreement=c.planHumanReply(f[3].options[1].value);assert.ok(disagreement.instruction.includes('do not defend'));reply(f[3].options[1].value)
@@ -1014,4 +1015,25 @@ test('native outbox replays multiple staged revisions in order and retains a con
  await assert.rejects(recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),/conflict/)
  assert.deepEqual(calls,[0,1]);assert.deepEqual(rows.map(x=>x.draft.revision),[2,1]);conflict=false
  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),2);assert.deepEqual(calls,[0,1,1,2]);assert.equal(rows.length,0);assert.equal(remote.revision,3)
+})
+
+
+test('scoped generic native dialogue keeps observed stage, rejects opposite-script or uncertain captions, and clarifies once',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalStageRail,nativeCaptionScriptCompatible}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const [program,sessionId] of [['acquaintance','acquaintance_public'],...ANTI_STRESS_SESSION_IDS.map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])]){
+  const spec=nativeRehearsalProtocolSpec(program,sessionId,locale,{personaId:'mira'}),c=createNativeRehearsalCapture('observed-language',spec)
+  const field=spec.fields.find(f=>f.kind==='text');assert.ok(field)
+  const wrong=locale==='ru'?'Quiet garden':'Тихий сад',right=locale==='ru'?'Тихий сад':'Quiet garden'
+  const ask=()=>c.observe({outputTranscription:{text:field.question},turnComplete:true},1)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},2)
+  assert.equal(nativeRehearsalStageRail(spec,null,null,899).position,1)
+  assert.equal(nativeCaptionScriptCompatible(wrong,locale),false);assert.equal(nativeCaptionScriptCompatible(right,locale),true)
+  ask();assert.equal(reply(wrong),null);assert.equal(c.snapshot().rows.length,0);assert.equal(c.canPractice(),false)
+  const cursor='f'+spec.fields.indexOf(field);assert.equal(c.checkpointCursor(),cursor)
+  const cue=c.nextCorrection()?.realtimeInput.text;assert.ok(cue?.includes(field.question));assert.ok(!cue.includes(wrong));assert.equal(c.nextCorrection(),null)
+  ask();assert.equal(reply(wrong),null);assert.equal(c.nextCorrection(),null);assert.equal(c.checkpointCursor(),cursor)
+  ask();assert.ok(reply(right));assert.equal(c.snapshot().rows[0].value,right);assert.equal(c.canPractice(),true)
+  const rail=nativeRehearsalStageRail(spec,c.snapshot(),c.stageId(),899);assert.equal(rail.rows[rail.position-1].id,field.stage)
+  const asr=createNativeRehearsalCapture('asr',spec);asr.observe({outputTranscription:{text:field.question},turnComplete:true},1);assert.equal(asr.observe({inputRejected:true,turnComplete:true},2),null);assert.ok(asr.nextCorrection());assert.equal(asr.snapshot().rows.length,0)
+ }
 })

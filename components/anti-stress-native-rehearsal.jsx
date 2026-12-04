@@ -580,7 +580,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </button>
    <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
-    <small>{mini?(ru?'Контур — последний распознанный этап диалога; жёлтый — ответы, ожидающие проверки. Таймер не заполняет протокол.':'Outline: last observed dialogue stage; yellow: preferences awaiting review. The timer does not fill the protocol.'):(ru?'Контур — этап по таймеру для Антистресса, иначе начальный или последний распознанный этап; жёлтый — ответы учебного примера, ожидающие проверки. Это не подтверждение прохождения курса.':'Outline: timed Anti-Stress stage or initial/last matched stage for other formats; yellow: example answers awaiting review. Not verified course completion.')}</small>
+    <small>{mini?(ru?'Контур — последний распознанный этап диалога; жёлтый — ответы, ожидающие проверки. Таймер не заполняет протокол.':'Outline: last observed dialogue stage; yellow: preferences awaiting review. The timer does not fill the protocol.'):(ru?'Контур — последний распознанный этап диалога или сохранённая стадия; жёлтый — ответы учебного примера, ожидающие проверки. Таймер не заполняет протокол.':'Outline: last observed dialogue stage or saved checkpoint; yellow: example answers awaiting review. The timer does not fill the protocol.')}</small>
     <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
    </div>
   </section>
