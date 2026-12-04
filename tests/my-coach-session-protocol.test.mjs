@@ -1,3 +1,4 @@
+import './protocol-coverage.test.mjs'
 import './coach-draft-clock.test.mjs'
 import './coach-profile-intake.test.mjs'
 import './coach-profile-review.test.mjs'
