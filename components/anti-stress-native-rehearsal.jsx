@@ -16,6 +16,7 @@ import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {createNativeAttemptClock} from '@/lib/coaching/native-attempt-clock.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
+import {EXPRESS_DIALOGUE_TIMING} from '@/lib/coaching/express-dialogue-timing.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
 import {createAntiStressObservedTranscript,markMissingNativeCaption} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
@@ -307,7 +308,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const observed=suppressed&&inputObserved?{...inputObserved,outputTranscription:undefined,modelTurn:undefined}:inputObserved
     r.turnDirector?.observeInput(observed)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
-    if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
+    if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r),Math.min(r.attemptClock.remaining(performance.now()),(r.expiresAtMs-Date.now())/1000))
     if(sample)publish(r,{sampleProtocol:reviewedPresentation(r,sample)})
     const checkpoint=!r.parked?r.protocolCapture?.checkpointCursor?.():null
     if(checkpoint&&r.reviewedSave){
@@ -495,7 +496,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.attemptClock.exhausted(performance.now())){stop(r);return}
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech){
-       const cue=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})||r.protocolCapture?.nextCorrection?.()||(!r.turnDirector||r.turnDirector.allowPacing()?r.practicePacer?.nextCue(now,passed):null)
+       const cue=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})||r.protocolCapture?.nextCorrection?.()||(!r.turnDirector||r.turnDirector.allowPacing()?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null)
        if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))}catch{stop(r,'error','buffer')}
       }
      }else r.practicePacer?.reset()
@@ -588,7 +589,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
    </div>
   </section>
-  {mini&&spec.coachId&&sampleProtocol&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={ongoing&&elapsed<105&&stageRail.position<5} afterOpen={phase==='ended'||(ongoing&&stageRail.position===6)} finished={phase==='ended'||phase==='error'}/>}
+  {mini&&spec.coachId&&sampleProtocol&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={ongoing&&elapsed<EXPRESS_DIALOGUE_TIMING.latestPracticeStartSeconds&&stageRail.position<5} afterOpen={phase==='ended'||(ongoing&&stageRail.position===6)} finished={phase==='ended'||phase==='error'}/>}
   {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
    <div className={dialogue.transcriptHeading}><MessageCircle size={16}/><strong>{t.transcript}</strong>{running&&<span>{micMuted?controls.muted:listeningLabel}</span>}</div>
