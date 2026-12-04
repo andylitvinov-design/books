@@ -1371,15 +1371,16 @@ test('private checkpoint recall leaves the existing checkpoint write quota avail
  assert.match(route,/op:'my-coach-course-gate'[^\n]+120,3600/)
 })
 
-test('authenticated draft continuation can render before greeting playback',()=>{
+test('authenticated draft continuation remains accessible before greeting playback without an unsolicited form',()=>{
  const greeting=readFileSync(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
  const dialogue=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
- assert.match(greeting,/\{resumeControl&&<div ref=\{resumePanel\} className=\{styles\.resumeBelow\}>\{resumeControl\}/)
  assert.match(dialogue,/resumeControl=\{protocolOwnerReady&&/)
- const greetingGate=greeting.indexOf('{greetingStarted?<>')
- const resume=greeting.indexOf('{resumeControl&&<div ref={resumePanel}')
- const start=greeting.indexOf('data-coach-greeting-start',greetingGate)
- assert.ok(resume>=0&&resume<greetingGate&&start>greetingGate,'saved draft is available before the gated greeting start')
+ assert.match(greeting,/\{accountSaving&&resumeControl&&\(savedSessions\.length>0\|\|resumeCursor\|\|resumeError\)&&<button[^>]*data-coach-resume-trigger[^>]*aria-haspopup="dialog"/)
+ assert.match(greeting,/\{resumePickerOpen&&resumeControl&&<dialog[^>]*data-coach-resume-dialog/)
+ assert.match(greeting,/<div className=\{styles\.resumeBelow\}>\{resumeControl\}/)
+ assert.doesNotMatch(greeting,/\{resumeControl&&<div ref=\{resumePanel\}/)
+ assert.ok(greeting.indexOf('data-coach-resume-trigger')<greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices}'))
+ assert.match(greeting,/onResumeSession\(entry\.item\)/)
 })
 
 test('coach biography remains on greeting and cannot return in an accepted session with idle voice',()=>{
