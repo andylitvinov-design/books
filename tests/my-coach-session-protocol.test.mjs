@@ -77,7 +77,7 @@ test('protocol captures every completed visible user/coach exchange in order',()
 })
 test('Russian/English/Spanish print projections preserve both voices and label suggestions as unconfirmed',()=>{
   for(const lang of ['ru','en','es']){
-    const options=myCoachProtocolPdfOptions(sample(),{locale:lang})
+    const options=myCoachProtocolPdfOptions({...sample(),locale:lang},{locale:lang==='ru'?'es':'ru'})
     assert.equal(options.locale,lang)
     assert.equal(options.entryKind,'dialogue')
     assert.equal(options.entries.length,2)
@@ -414,8 +414,8 @@ test('active coach browsing preserves original tab; coach profile pauses voice',
 
 
 test('introductory protocol uses seven canonical report blocks without fabricating outer ratings',()=>{
- const obj={...sample(),courseSessionId:'introductory'}
- const report=myCoachProtocolPdfOptions(obj,{locale:'en'})
+ const obj={...sample(),locale:'en',courseSessionId:'introductory'}
+ const report=myCoachProtocolPdfOptions(obj,{locale:'ru'})
  for(const label of ['Personal Information','Current Situation','Emotional State','Personal Profile','Goals & Motivation','Obstacles & Resources','Conclusions & Next Steps']){
   assert.ok(report.protocolOverview.includes(label),label)
  }
@@ -431,8 +431,8 @@ test('saved protocol displays the shared normalized PDF overview',()=>{
 
 
 test('session protocol and transcript are separate exports, retaining legacy combined caller compatibility',()=>{
- const obj={...sample(),courseSessionId:'business_design'}
- const p=myCoachProtocolPdfOptions(obj,{locale:'en',documentKind:'protocol'})
+ const obj={...sample(),locale:'en',courseSessionId:'business_design'}
+ const p=myCoachProtocolPdfOptions(obj,{locale:'ru',documentKind:'protocol'})
  assert.equal(p.entryKind,'protocol')
  assert.deepEqual(p.entries,[])
  assert.match(p.protocolOverview,/Business function map/)
@@ -490,7 +490,7 @@ test('thematic checkpoint captures a visible question candidate without automati
  assert.equal(repair.status,'not_explored')
 })
 test('explicit course review binds exact client quote, retains correction history and skip, rejects forged or foreign source',()=>{
- const course='goal_result',obj={...sample(),courseSessionId:course}
+ const course='goal_result',obj={...sample(),locale:'en',courseSessionId:course}
  let review=appendCoachCourseFieldReview(null,course,obj.turns,'goal','turn:0')
  review=appendCoachCourseFieldReview(review,course,obj.turns,'goal','turn:2')
  review=appendCoachCourseFieldReview(review,course,obj.turns,'success','skip')
@@ -1470,4 +1470,23 @@ test('contextual reflection uses only verified neutral preferences and preserves
   const instruction=contextualReflection(lesson.coachId,locale,{nonpersonal:true,supportContext:invalid})
   assert.match(instruction,/offer no catalog wisdom/);assert.ok(!instruction.includes(invalid))
  }
+})
+
+test('archive and PDF retain the recorded session locale even when cabinet language changes',()=>{
+ const labels={ru:['Имя:','Продолжение: Новая тема','Фокус: Цель','Шаги:','Исследование'],en:['Name:','Continuity: New topic','Focus: Goal','Steps:','Explore'],es:['Nombre:','Continuidad: Tema nuevo','Enfoque: Meta','Pasos:','Exploración']}
+ for(const locale of ['ru','en','es']){
+  const obj={...sample(),locale,opening:{version:'hh-coach-opening-v1-20261122',completed:false,declined:false,name:'Anna',continuity:'new',focus:'goal',feelings:'',invitationQuote:'',confirmedQuote:'',checkmarks:{invitation:false,name:true,continuity:true,focus:true,feelings:false,confirmation:false}}}
+  for(const uiLocale of ['ru','en','es'])for(const documentKind of ['combined','protocol','transcript']){
+   const out=myCoachProtocolPdfOptions(obj,{locale:uiLocale,documentKind})
+   assert.equal(out.locale,locale)
+   if(documentKind!=='transcript')for(const label of labels[locale].slice(0,4))assert.ok(out.protocolOverview.includes(label),label)
+   if(documentKind!=='protocol'){assert.ok(out.entries[0].reflection.includes(labels[locale][4]));assert.ok(out.entries[0].question.includes(obj.turns[0].content))}
+  }
+ }
+ const archive=readFileSync(new URL('../components/app/my-coaching-plan.jsx',import.meta.url),'utf8')
+ const draft=readFileSync(new URL('../components/app/my-coach-draft-archive.jsx',import.meta.url),'utf8')
+ assert.match(archive,/const recordLocale=protocolRecordLocale\(protocol\)/)
+ assert.match(archive,/data-protocol-locale=\{lang\}/)
+ assert.match(draft,/const lang=protocolRecordLocale\(item\.protocol\)/)
+ assert.match(draft,/data-protocol-locale=\{lang\}/)
 })
