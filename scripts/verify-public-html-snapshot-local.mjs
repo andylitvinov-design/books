@@ -358,7 +358,34 @@ async function verifyDirectoryMedia(page,item,browserName,requests){
  assert.ok(requests.has(new URL(result.src,base).href),item.path+' missing real directory poster request');
  assert.equal(await target.getAttribute('data-coach-directory-poster'),'requested');
  console.log(JSON.stringify({check:'directory-media-near-viewport',path:item.path,browser:browserName,unrequestedBeforeScroll:before.length,loadedAfterScroll:chosen.persona,src:result.src}));
- await page.evaluate(()=>window.scrollTo(0,0));
+ // The following hydration interaction must not race an unfinished WebKit
+ // scroll or lazy-card relayout. Use instant positioning, not a fixed delay.
+ await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:'instant'}));
+ await page.waitForFunction(()=>Math.abs(scrollY)<=1);
+}
+async function verifyDirectoryModeToggle(page,item,browserName){
+ const mode=await page.locator('[data-my-coach-mode="ai"]').first().getAttribute('aria-pressed')==='true'?'all':'ai';
+ const selector='[data-my-coach-mode="'+mode+'"]';
+ const target=page.locator(selector).first();
+ await target.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+ try{
+  await page.waitForFunction(async selector=>{
+   const locate=()=>{
+    const node=document.querySelector(selector);if(!node)return null;
+    const r=node.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    if(r.width<=0||r.height<=0||x<0||y<0||x>=innerWidth||y>=innerHeight||!node.contains(document.elementFromPoint(x,y)))return null;
+    return [r.left,r.top,r.width,r.height,scrollX,scrollY];
+   };
+   const before=locate();if(!before)return false;
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const after=locate();return !!after&&before.every((v,i)=>Math.abs(v-after[i])<1);
+  },selector);
+  await target.click();
+  await page.waitForFunction(mode=>document.querySelector('[data-my-coach-mode="'+mode+'"]')?.getAttribute('aria-pressed')==='true'&&document.querySelector('[data-my-coach-landing-mode="'+mode+'"]')?.getAttribute('aria-pressed')==='true',mode);
+ }catch(error){
+  const details=await page.evaluate(selector=>{const n=document.querySelector(selector),r=n?.getBoundingClientRect(),hit=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {scrollX,scrollY,pressed:n?.getAttribute('aria-pressed'),bounds:r?.toJSON(),hit:hit?.closest('[data-my-coach-mode]')?.getAttribute('data-my-coach-mode')||hit?.tagName||null};},selector).catch(()=>null);
+  console.error(JSON.stringify({check:'directory-mode-real-click',path:item.path,browser:browserName,mode,details}));throw error;
+ }
 }
 for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
@@ -381,16 +408,7 @@ for(const browserType of [chromium,webkit]){
         await compareCssDesign(browser,page,item,browserType.name());
         await verifyDirectoryMedia(page,item,browserType.name(),imageRequests);
       }
-      const toggle=page.locator('[data-my-coach-mode="ai"]').first();
-      const prior=await toggle.getAttribute('aria-pressed');
-      if(prior!=='true'){
-        await toggle.click();
-        await page.waitForFunction(()=>document.querySelector('[data-my-coach-mode="ai"]')?.getAttribute('aria-pressed')==='true');
-      }else{
-        const other=page.locator('[data-my-coach-mode="all"]').first();
-        await other.click();
-        await page.waitForFunction(()=>document.querySelector('[data-my-coach-mode="all"]')?.getAttribute('aria-pressed')==='true');
-      }
+      await verifyDirectoryModeToggle(page,item,browserType.name());
     }
     const violations=await page.evaluate(()=>window.__hhSnapshotViolations);
     assert.deepEqual(violations,[],item.path+' CSP violations');
