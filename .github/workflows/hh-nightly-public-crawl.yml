@@ -15,6 +15,16 @@ on:
   # Retire the one-time workflow-push Design QA bootstrap: scheduled runtime
   # is proven. Workflow edits now receive the existing static PR contract.
   workflow_dispatch:
+    inputs:
+      task:
+        description: 'Public audit or one synthetic Express Transcribe smoke'
+        type: choice
+        options: [public_audit, express_transcribe]
+        default: public_audit
+      confirm_free_project:
+        description: 'Express: dedicated Google project, no billing, synthetic input only'
+        type: boolean
+        default: false
   pull_request:
     branches: ['codex/bootstrap-books']
     paths:
@@ -22,6 +32,7 @@ on:
       - 'scripts/ci-public-live-evidence.mjs'
       - 'tests/ci-public-live-evidence.test.mjs'
       - 'tests/ci-design-qa-push-bootstrap.test.cjs'
+      - 'scripts/ci-express-transcribe-smoke.mjs'
       - 'ops/hh-cloud-worker/**'
 permissions:
   contents: read
@@ -35,21 +46,74 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Checkout canonical production sources (not the historical default branch)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') }}
         uses: actions/checkout@v4
         with:
           ref: codex/public-book-library
           persist-credentials: false
+      # Reuse this runner, but never execute the synthetic lane on a schedule or PR.
+      - name: Validate manual synthetic test authorization
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe' }}
+        shell: bash
+        env:
+          FREE_CONFIRMED: ${{ inputs.confirm_free_project }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'andylitvinov-design/books'
+          test "$GITHUB_REF" = 'refs/heads/codex/bootstrap-books'
+          test "$GITHUB_RUN_ATTEMPT" = '1'
+          test "$FREE_CONFIRMED" = 'true'
+      - name: Checkout reviewed control source for synthetic smoke
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe' }}
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/ci-express-transcribe-smoke.mjs
+          sparse-checkout-cone-mode: false
+      - name: Checkout exact merged Transcribe adapters
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe' }}
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: cf21f549df40646c35397f5527ce54cbe91a7bb5
+          path: .hh-transcribe-source
+          persist-credentials: false
+          sparse-checkout: |
+            lib/coaching/gemini-transcribe-benchmark.mjs
+            lib/coaching/gemini-live-stt-benchmark.mjs
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Prepare synthetic audio tools without credentials
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe' }}
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v espeak >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq espeak ffmpeg
+          fi
+          test "$(git -C .hh-transcribe-source rev-parse HEAD)" = 'cf21f549df40646c35397f5527ce54cbe91a7bb5'
+          node --check scripts/ci-express-transcribe-smoke.mjs
+      - name: Execute one bounded synthetic Express Transcribe smoke
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe' && inputs.confirm_free_project == true && github.repository == 'andylitvinov-design/books' && github.ref == 'refs/heads/codex/bootstrap-books' && github.run_attempt == 1 }}
+        timeout-minutes: 4
+        env:
+          HH_GEMINI_TRANSCRIBE_BENCHMARK_KEY: ${{ secrets.HH_GEMINI_TRANSCRIBE_BENCHMARK_KEY }}
+          HH_GEMINI_TRANSCRIBE_FREE_BENCHMARK_CONFIRMED: 'true'
+          HH_GEMINI_TRANSCRIBE_SYNTHETIC_DATA_ACK: 'true'
+        run: node scripts/ci-express-transcribe-smoke.mjs
       - name: Verify full sitemap (200, hreflang, canonical, 404, 429)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') }}
         run: node scripts/verify-live-sitemap.mjs
       - name: Verify public HTML links and image sources
         # Avoid hammering a temporarily rate-limited site.
-        if: success()
+        if: ${{ success() && !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') }}
         run: node scripts/verify-public-assets.mjs
       - name: Publish issue counts in Actions summary
-        if: always()
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') }}
         run: |
           node --input-type=module -e '
             import { readFileSync, existsSync, appendFileSync } from "node:fs";
@@ -66,7 +130,7 @@ jobs:
             appendFileSync(process.env.GITHUB_STEP_SUMMARY,lines.join("\n")+"\n");
           '
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') }}
         with:
           name: hh-nightly-site-crawl-${{ github.run_id }}
           path: |
@@ -77,7 +141,7 @@ jobs:
 
   design-bible-public:
     # Daily performance evidence is independent of the optional design sweep.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5' || github.event.schedule == '7 5 * * 0,1,3,4,6' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '7 5 * * 2,5' || github.event.schedule == '7 5 * * 0,1,3,4,6') && !(github.event_name == 'workflow_dispatch' && inputs.task == 'express_transcribe') }}
     permissions:
       contents: read
       issues: write
