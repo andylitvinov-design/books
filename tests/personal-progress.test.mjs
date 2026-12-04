@@ -30,3 +30,24 @@ test('daily series never merges attempts or invents missing dates',()=>{
  const rows=[{id:'a',day:'2026-12-01',at:'a',before:8,after:2},{id:'b',day:'2026-12-01',at:'b',before:6,after:null},{id:'c',day:'2026-12-03',at:'c',before:null,after:0}]
  assert.deepEqual(dailyProgressSeries(rows,'2026-12-04',7),[{id:'b',day:'2026-12-01',before:6,after:null},{id:'c',day:'2026-12-03',before:null,after:0}])
 })
+
+test('language independent explicit check-ins, skill levels, repeats and separate goal ratings',async()=>{
+ const {progressJournalDraft,readProgressEvent,progressEvent}=await import('../lib/app/personal-progress-events.mjs')
+ const goalId='a1111111-1111-4111-8111-111111111111'
+ let index=0
+ const row=(input,goal=null)=>{index++;return {...progressJournalDraft(input,{id:'b2222222-2222-4222-8222-'+String(index).padStart(12,'0'),goalId:goal,locale:'es',timezone:'UTC',localDay:'2026-12-01'}),revision:1,createdAt:'2026-12-01T12:00:00Z'}}
+ assert.equal(progressEvent({type:'checkin',metric:'energy',value:0}).value,0)
+ assert.equal(progressEvent({type:'checkin',metric:'energy',value:11}),null)
+ assert.equal(progressEvent({type:'checkin',metric:'goal-progress',value:5}),null)
+ assert.equal(progressEvent({type:'skill',skill:'grounding',level:5}),null)
+ const first=row({type:'checkin',metric:'energy',value:0})
+ assert.equal(readProgressEvent({...first,locale:'ru'}).value,0)
+ const entries=[first,row({type:'skill',skill:'grounding',level:3}),row({type:'practice',coachId:'mira',minutes:3,usefulness:0}),row({type:'practice',coachId:'mira',minutes:null,usefulness:null}),row({type:'checkin',metric:'goal-progress',value:4},goalId)]
+ const m=buildPersonalProgress(entries,{today:'2026-12-04',complete:true,goalIds:[goalId,'c3333333-3333-4333-8333-333333333333']})
+ assert.equal(m.checkins.length,1);assert.equal(m.checkins[0].value,0)
+ assert.equal(m.independent.length,2);assert.equal(m.independent[0].usefulness,0)
+ assert.equal(m.skills.find(s=>s.id==='grounding').level,3)
+ assert.equal(m.skills.find(s=>s.id==='grounding').selfReported,true)
+ assert.equal(m.goals[0].ratings[0].value,4);assert.equal(m.goals[1].ratings.length,0)
+ assert.equal(m.goals[0].completed,0);assert.equal(m.practices.length,0)
+})
