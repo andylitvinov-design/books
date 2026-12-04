@@ -172,3 +172,11 @@ test('Living dialogue: approved natural questions and full neutral replies captu
   assert.equal(cap.snapshot().rows.length,7)
  }
 })
+
+
+test('Express Relax reflection policy reaches seven live prompts without authorizing personal disclosure',()=>{
+ for(const locale of ['ru','en','es'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const privateGuide=expressRelaxGuidance(lesson.coachId,locale),freeGuide=expressRelaxGuidance(lesson.coachId,locale,{nonpersonal:true});assert.match(privateGuide,/AUTHORIZED PERSONAL MODE ONLY/);assert.match(freeGuide,/NONPERSONAL MODE/);assert.match(freeGuide,/A reflection is not a new fact/)
+  if(locale!=='es'){const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text;assert.match(prompt,/EMOTIONAL REFLECTION/);assert.match(prompt,/NONPERSONAL MODE/);assert.match(prompt,/current protocol field/)}
+ }
+})
