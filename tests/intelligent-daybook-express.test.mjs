@@ -43,3 +43,46 @@ test('stable owner/source id, step restoration, zero and optional feedback, sepa
  r=expressPracticeTransition(r,{type:'stop'},{now});assert.equal(r.runs[1].status,'stopped')
  assert.equal(expressPracticeTransition(r,{type:'start'},{id:source,now}),null)
 })
+
+import {createAssignedPracticePacer} from '../lib/app/assigned-practice-pacer.mjs'
+import {expressAssignedPracticeHistory} from '../lib/app/intelligent-daybook-express.mjs'
+test('optional timer counts observed intervals, pauses, ignores suspension and never completes a practice',()=>{
+ let ms=0
+ const pace=createAssignedPracticePacer({now:()=>ms})
+ assert.equal(pace.snapshot().used,false);pace.start()
+ ms=1200;assert.equal(pace.sample().seconds,1)
+ ms=5000;assert.equal(pace.sample().seconds,1)
+ ms=5800;assert.equal(pace.pause().seconds,2)
+ ms=100000;assert.equal(pace.sample().seconds,2)
+ pace.start();ms=102000;assert.equal(pace.pause().seconds,4)
+ const resumed=createAssignedPracticePacer({savedSeconds:178,now:()=>ms})
+ resumed.start();ms+=2000;assert.deepEqual(resumed.sample(),{running:false,seconds:180,used:true,done:true})
+ assert.equal(resumed.start().running,false)
+})
+test('timed portion is optional, monotone and independently persisted, including explicit stop',()=>{
+ const o=offer(note('mira','en'));let r=newExpressPractice(o)
+ r=expressPracticeTransition(r,{type:'start'},{id:run,now})
+ assert.equal(r.runs[0].timedSeconds,undefined)
+ assert.equal(expressPracticeTransition(r,{type:'checkpoint',timedSeconds:20}),null)
+ r=expressPracticeTransition(r,{type:'advance',before:0})
+ r=expressPracticeTransition(r,{type:'checkpoint',timedSeconds:20})
+ assert.equal(r.runs[0].timedSeconds,20);assert.equal(r.runs[0].step,1)
+ assert.equal(expressPracticeTransition(r,{type:'checkpoint',timedSeconds:19}),null)
+ assert.equal(expressPracticeTransition(r,{type:'checkpoint',timedSeconds:181}),null)
+ r=expressPracticeTransition(r,{type:'advance',timedSeconds:40})
+ r=expressPracticeTransition(r,{type:'stop',timedSeconds:42},{now})
+ assert.equal(r.runs[0].status,'stopped');assert.equal(r.runs[0].timedSeconds,42)
+})
+test('all-source history verifies exact source and owner, rejects duplicates and does not activate old offers',async()=>{
+ const n=note('mira','en'),o=offer(n),digest=b=>webcrypto.subtle.digest('SHA-256',b),id=await expressPracticeId(owner,o,digest)
+ let r=expressPracticeTransition(newExpressPractice(o),{type:'start'},{id:run,now})
+ r=expressPracticeTransition(r,{type:'advance',before:0})
+ r=expressPracticeTransition(r,{type:'stop',timedSeconds:15},{now})
+ const saved={...expressPracticeDraft({id,revision:0,record:r,locale:'en',timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
+ assert.equal(await expressAssignedPracticeHistory([n,saved],owner,{complete:false,digest}),null)
+ const h=await expressAssignedPracticeHistory([n,saved],owner,{complete:true,digest})
+ assert.equal(h.rows.length,1);assert.equal(h.rows[0].timedSeconds,15);assert.equal(h.rows[0].status,'stopped');assert.equal(h.rows[0].before,0)
+ assert.equal((await expressAssignedPracticeHistory([n,saved],run,{complete:true,digest})).rows.length,0)
+ assert.equal((await expressAssignedPracticeHistory([n,saved,{...saved,id:run}],owner,{complete:true,digest})).rows.length,0)
+ assert.equal((await expressAssignedPracticeHistory([{...n,revision:2},saved],owner,{complete:true,digest})).rows.length,0)
+})
