@@ -6,14 +6,14 @@ import {coachCourseLaunchHref,getCoachCourseLaunch} from '../lib/coach-course-la
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 
-test('owner catalog exposes four courses: free Express Relax and Coaching, Deep and planned Psychosomatics, without granting paid access',()=>{
- assert.deepEqual(COACH_VISIBLE_PROGRAM_IDS,['express-relax','clarity','anti-stress','psychosomatics'])
+test('owner catalog exposes five courses: free Express Relax and Coaching, Deep and planned Psychosomatics and Inner Power, without granting paid access',()=>{
+ assert.deepEqual(COACH_VISIBLE_PROGRAM_IDS,['express-relax','clarity','anti-stress','psychosomatics','inner-power'])
  for(const lang of ['en','ru','es']){
   const {programs}=getVisibleCoachPrograms(lang)
   assert.deepEqual(programs.map(p=>p.id),COACH_VISIBLE_PROGRAM_IDS)
-  assert.deepEqual(programs.map(p=>p.count),[7,3,3,7])
-  assert.deepEqual(programs.map(p=>p.rows.length),[7,3,3,7])
-  assert.deepEqual(programs.map(p=>p.available),[false,true,false,false])
+  assert.deepEqual(programs.map(p=>p.count),[7,3,3,7,8])
+  assert.deepEqual(programs.map(p=>p.rows.length),[7,3,3,7,8])
+  assert.deepEqual(programs.map(p=>p.available),[false,true,false,false,false])
   assert.equal(programs[0].title,({en:'Anti-Stress Express',ru:'Антистресс Экспресс',es:'Antiestrés Exprés'})[lang])
   assert.equal(programs[0].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
   assert.equal(programs[1].price,programs[0].price)
@@ -32,6 +32,10 @@ test('owner catalog exposes four courses: free Express Relax and Coaching, Deep 
    assert.deepEqual(getCoachCourseLaunch(lang,programs[i].id).course.promotion,programs[i].promotion)
   }
   assert.equal(programs[3].promotion,undefined)
+  assert.equal(programs[4].coachMode,'single-fixed')
+  assert.equal(programs[4].price,null)
+  assert.equal(programs[4].previewOnly,true)
+  assert.match(coachCourseSessionSummary(lang,programs[4]),/8.*20/)
   for(const p of programs)assert.equal(coachCourseOffer(p.id,lang),null)
   assert.equal(getCoachProgramComparison(lang).programs.length,7)
   for(const id of ['acquaintance','clarity','goal','anti-stress-skills','self-discovery'])assert.ok(getCoachCourseLaunch(lang,id))
@@ -42,7 +46,7 @@ test('owner catalog exposes four courses: free Express Relax and Coaching, Deep 
   for(const id of ['business','love','health'])assert.ok(getCoachCourseLaunch(lang,id))
  }
  const {programs}=getVisibleCoachPrograms('en')
- assert.deepEqual(programs.map(p=>p.price),['Free','Free','€5.99','€19.99'])
+ assert.deepEqual(programs.map(p=>p.price),['Free','Free','€5.99','€19.99',null])
 })
 test('every catalog card is a direct keyboard-accessible localized course link',()=>{
  const jsx=readFileSync(new URL('../components/my-coach-program-comparison.jsx',import.meta.url),'utf8')

@@ -1,3 +1,4 @@
+import {innerPowerSessionScenario} from '@/lib/coaching/inner-power-session-scenarios.mjs'
 import CourseLanding from './course-landing'
 import {innerPowerPreview,INNER_POWER_SESSIONS} from '@/lib/coaching/inner-power.mjs'
 const copy={
@@ -7,5 +8,5 @@ const copy={
 }
 export default function InnerPowerCourse({locale='en'}){
  const lang=['en','ru','es'].includes(locale)?locale:'en',course=innerPowerPreview(lang),t=copy[lang]
- return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={t.tagline} description={course.description+' '+t.practiceNote} badge={course.planned} price={course.priceLabel} count={course.count} minutes={INNER_POWER_SESSIONS[0].practiceMinutes} rows={course.rows} steps={t.steps.map(([title,description])=>({title,description}))} art="relax" startHref={'/'+lang+'/app/daybook?program=inner-power'} startLabel={course.practice} backHref={'/'+lang+'/my-coach/programs'} footer={<><h2>{course.report}</h2><p>{course.reportDescription}</p><p role="note">{course.note}</p></>}/>
+ return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={t.tagline} description={course.description+' '+t.practiceNote} badge={course.planned} price={course.priceLabel} count={course.count} minutes={INNER_POWER_SESSIONS[0].practiceMinutes} rows={course.rows.map(row=>{const scenario=innerPowerSessionScenario(row.id,lang);return {...row,description:scenario.objective,question:scenario.resource,result:scenario.result}})} steps={t.steps.map(([title,description])=>({title,description}))} art="relax" startHref={'/'+lang+'/app/daybook?program=inner-power'} startLabel={course.practice} backHref={'/'+lang+'/my-coach/programs'} footer={<><h2>{course.report}</h2><p>{course.reportDescription}</p><p role="note">{course.note}</p></>}/>
 }

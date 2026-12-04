@@ -72,3 +72,32 @@ test('private authored protocols cover all active personas, with consent and rev
  assert.equal(new Set(versions).size,64)
  assert.throws(()=>innerPowerPrivateDraftTemplates('unknown'))
 })
+
+import {INNER_POWER_COURSE_VERSION,innerPowerCourseBinding,innerPowerBoundSession,innerPowerSessionScenario} from '../lib/coaching/inner-power-session-scenarios.mjs'
+import {innerPowerBoundDraftTemplate} from '../lib/coaching/inner-power-private-draft-templates.mjs'
+test('one chosen coach and language for the entire eight-session draft enrollment',()=>{
+ const input={courseId:'inner-power',version:INNER_POWER_COURSE_VERSION,runId:'11111111-1111-4111-8111-111111111111',coachId:'mira',locale:'ru'}
+ const binding=innerPowerCourseBinding(input)
+ assert.ok(Object.isFrozen(binding))
+ for(const session of INNER_POWER_SESSIONS){
+  const scoped=innerPowerBoundSession(binding,session.id,'mira','ru')
+  assert.equal(scoped.coachId,'mira');assert.equal(scoped.locale,'ru')
+  assert.equal(innerPowerBoundDraftTemplate(binding,session.id,'mira','ru').coachId,'mira')
+  assert.equal(innerPowerBoundDraftTemplate(binding,session.id,'max','ru'),null)
+  assert.equal(innerPowerBoundDraftTemplate(binding,session.id,'mira','en'),null)
+ }
+ assert.equal(innerPowerCourseBinding({...input,coachId:'invalid'}),null)
+ assert.equal(innerPowerBoundSession(binding,'unknown','mira','ru'),null)
+})
+test('each motif has a distinct localized objective, continuity, neutral development, fallback, transfer and report result',()=>{
+ for(const lang of ['en','ru','es']){
+  const scenarios=INNER_POWER_SESSIONS.map(s=>innerPowerSessionScenario(s.id,lang))
+  assert.equal(new Set(scenarios.map(s=>s.continuity)).size,8)
+  assert.equal(new Set(scenarios.map(s=>s.fallback)).size,8)
+  for(const s of scenarios){
+   assert.equal(s.dialogue.length,3);assert.equal(new Set(s.dialogue).size,3)
+   assert.equal(s.phases.reduce((n,p)=>n+p.minutes,0),20)
+   assert.ok(s.objective&&s.offer&&s.resource&&s.transfer&&s.result&&s.rules)
+  }
+ }
+})
