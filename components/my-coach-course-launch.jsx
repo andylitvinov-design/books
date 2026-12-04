@@ -17,6 +17,7 @@ import {projectCourseSession} from '@/lib/coach-course-session-progress.mjs'
 import {programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
+import CourseLanding from './course-landing'
 import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 
 const progressWords={
@@ -80,6 +81,7 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
   setSelectedId(id)
   if(all){setAll(false);stage.current?.scrollIntoView({block:'nearest',behavior:'auto'})}
  }
+ if(deep)return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={deep.tagline} description={deep.intro} price={course.price} count={course.count} minutes={15} rows={deep.sessions.map((session,index)=>({...session,id:'deep-'+(index+1)}))} programTitle={deep.results} startHref={startHref} startLabel={deep.start} footer={<div data-deep-antistress-intro><p>{deep.express}</p><p>{deep.deep}</p><p>{deep.note}</p></div>}/>
  return <main className={styles.page} lang={lang} data-coach-course-launch={course.id}>
   <div className={styles.frame}>
    <header className={[catalogStyles.brandHeader,heroStyles.stickyHeader,styles.header].join(' ')}>
