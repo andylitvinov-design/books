@@ -8,3 +8,6 @@ The public product preview and authenticated self-guided workbook are separate f
 - Persist course/run/session/stage and verified protocol fields privately; append idempotent partial drafts, never mix courses. Resume with opaque phase only in free provider; offer restart vs resume.
 - Integrate Daybook practice progress separately from voice completion, personal resource atlas, reviewed reports and verified before/after ratings. No clinical claims.
 - PDF: browser printing of private workbook notes is provided; server PDF and media are not implemented. Do not open AI enrollment until production smoke, auth isolation, replay/resume, and safety tests pass.
+
+## Private workbook checkpoint v2
+The client explicitly starts and saves each checkpoint into the existing encrypted owner-scoped journal. Each attempt uses a stable journal UUID, optimistic revision and existing idempotent write/readback. A saved in-progress step never counts as completion. Resume requires a fresh comfort check, locale is fixed, and stop remains available even during an unconfirmed write. Finished v2 records can be corrected in place. Old v1 notes remain readable. This is workbook progress only, not an AI voice-session clock or a clinical protocol.
