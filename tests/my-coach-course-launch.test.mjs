@@ -138,7 +138,7 @@ test('greeting course metadata is real and course selection wraps without changi
   assert.match(p.duration,/3.*20/)
   assert.equal(courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'business').course).bonus,null)
  }
- assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Ясность цели')
+ assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Экспресс-коучинг')
  assert.equal(courseLaunchNeighbor('clarity',-1),'acquaintance')
  assert.equal(courseLaunchNeighbor('clarity',1),'goal')
  assert.equal(courseLaunchNeighbor('self-discovery',1),'express-relax')

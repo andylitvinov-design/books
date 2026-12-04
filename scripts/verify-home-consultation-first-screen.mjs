@@ -195,13 +195,20 @@ for(const engine of [chromium,webkit]){
         if(id==="anti-stress"){
          const plan=overview.locator("[data-deep-antistress-session-plan]");
          await plan.waitFor({state:"visible"});
-         const cards=plan.locator("article");
+         const cards=plan.locator(":scope > li");
+         const deep=deepAntiStressCopy(locale);
          assert.equal(await cards.count(),3,name+": authored Deep sessions");
-         assert.deepEqual(await cards.locator("[data-deep-session]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-deep-session"))),["1","2","3"],name+": Deep session order");
-         assert.deepEqual(await cards.locator("h3").allTextContents(),deepAntiStressCopy(locale).sessions.map(session=>session.title),name+": localized Deep session titles");
-         assert.deepEqual(await cards.locator("small").allTextContents(),["1 / 3 · 15 min","2 / 3 · 15 min","3 / 3 · 15 min"],name+": Deep session durations");
-         assert.equal(await plan.locator("a").count(),1,name+": Deep Daybook action");
-         assert.equal(await plan.locator("a").getAttribute("href"),coachCourseEntryHref(locale,id),name+": Deep Daybook route");
+         assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>node.id)),["course-session-deep-1","course-session-deep-2","course-session-deep-3"],name+": Deep session order");
+         assert.deepEqual(await cards.locator("h3").allTextContents(),deep.sessions.map(session=>session.title),name+": localized Deep session titles");
+         const minuteLabel=locale==="ru"?"15 мин":"15 min";
+         for(let i=0;i<deep.sessions.length;i++){
+          const card=cards.nth(i),session=deep.sessions[i];
+          assert.equal(await card.getByText(minuteLabel,{exact:true}).count(),1,name+": Deep duration "+(i+1));
+          for(const content of [session.question,session.description,session.result])assert.equal(await card.getByText(content,{exact:true}).count(),1,name+": Deep authored content");
+         }
+         const actions=overview.getByRole("link",{name:deep.start,exact:true});
+         assert.equal(await actions.count(),2,name+": Deep Daybook actions");
+         for(const action of await actions.all())assert.equal(await action.getAttribute("href"),coachCourseEntryHref(locale,id),name+": Deep Daybook route");
         }else assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
         const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
         if(course.previewOnly){

@@ -7,6 +7,7 @@ import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms} from '@/lib/coach-prog
 import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
+import CoachPromotionalPrice from './coach-promotional-price'
 import styles from './my-coach-program-comparison.module.css'
 import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 
@@ -23,7 +24,7 @@ function ComparisonCard({program:p,lang,coach}){
    </Link>
    <div className={styles.meta}>
     {p.count&&<span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{coachCourseSessionSummary(lang,p)}</span>}
-    {p.price&&<span className={styles.price}>{p.price}</span>}
+    {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={styles.price}/>:p.price&&<span className={styles.price}>{p.price}</span>}
     {p.previewOnly&&<small role="status">{p.planned}</small>}
     {paidOffer&&!p.previewOnly&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
    </div>

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {COACH_COURSE_IDS,coachCourseDetailsHref,coachCourseTitle} from "../lib/coaching/course-catalog.mjs";
+import {getVisibleCoachPrograms} from "../lib/coach-program-comparison.mjs";
+import {coachCourseLaunchHref} from "../lib/coach-course-launch.mjs";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -652,7 +653,14 @@ try{
  await page.locator('[data-business-format-tab="advanced"]').click();
  await expect(page.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-business-pro-landing]")).toBeVisible();
- await expect(page.locator("[data-business-pro-slide]")).toHaveCount(4);
+ await expect(page.locator("[data-potential-program]")).toHaveCount(1);
+ await expect(page.locator("[data-business-pro-slide]")).toHaveCount(8);
+ await expect(page.locator("[data-business-pro-part]")).toHaveCount(0);
+ await expect(page.locator("[data-business-pro-outcome]")).toHaveCount(8);
+ for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(page.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
+ for(let session=1;session<=8;session++) await expect(page.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+ await expect(page.locator("[data-business-pro-wu-xing]")).toBeVisible();
+ await expect(page.locator("[data-business-pro-wu-xing-cta]")).toHaveAttribute("href", /\/services\/dao-health-profile$/);
  await page.locator('[data-business-tab="extra-support"]').click();
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","pro");
  await expect(page.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current","page");
@@ -664,18 +672,26 @@ try{
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await expect(page.locator("[data-profile-business]")).toBeVisible();
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
- assert.deepEqual(await page.locator("[data-goal-profile-tab]").evaluateAll(nodes=>nodes.map(node=>node.dataset.goalProfileTab)),["clarity","goals","business"]);
- await expect(page.locator("[data-goal-profile-tab] strong")).toHaveText(["Экспресс","Моя цель","Помощь"]);
+ await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Моя цель","Терапия","Экстра помощь"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
- await page.locator('[data-goal-profile-tab="business"]').click();
- await expect(page.locator('[data-goal-profile-tab="business"]')).toHaveAttribute("aria-pressed","true");
+ await page.locator('[data-goal-format-tab="advanced"]').click();
+ await expect(page.locator("[data-potential-program]")).toHaveCount(1);
+ await expect(page.locator("[data-business-pro-slide]")).toHaveCount(8);
+ await expect(page.locator("[data-business-pro-part]")).toHaveCount(0);
+ await expect(page.locator("[data-business-pro-outcome]")).toHaveCount(8);
+ for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(page.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
+ for(let session=1;session<=8;session++) await expect(page.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+ await expect(page.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
+ await page.locator('[data-goal-format-tab="pro"]').click();
+ await expect(page.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
+ await expect(page.locator("[data-potential-program]")).toHaveCount(0);
  const personalExtra=page.locator('[data-extra-help][data-extra-help-variant="personal"]');
  await expect(personalExtra).toBeVisible();
- for(const selector of ["[data-extra-help-tab]","[data-extra-help-card]","[data-extra-help-detail]"]){
-   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","homeopathy","constellations"]);
+ for(const selector of ["[data-extra-help-card]","[data-extra-help-detail]"]){
+   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","constellations"]);
  }
  await expect(page.locator("[data-profile-business]")).toHaveCount(0);
- await personalExtra.locator('[data-extra-help-tab="energy"]').click();
+ await personalExtra.locator('[data-extra-help-card="energy"]').click();
  await expect(personalExtra.locator('[data-extra-help-detail="energy"]')).toBeInViewport();
  await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
@@ -1675,12 +1691,13 @@ try{
  const courseCatalog=page.locator('[data-my-coach-program-comparison]');
  await expect(courseCatalog).toBeVisible({timeout:45000});
  const courseCards=courseCatalog.locator('[data-coach-comparison-program]');
- await expect(courseCards).toHaveCount(COACH_COURSE_IDS.length);
- assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),COACH_COURSE_IDS);
- for(const courseId of COACH_COURSE_IDS){
-  const card=courseCatalog.locator('[data-coach-comparison-program="'+courseId+'"]');
-  await expect(card).toContainText(coachCourseTitle(courseId,'ru'));
-  await expect(card.getByRole('link')).toHaveAttribute("href",coachCourseDetailsHref('ru',courseId));
+ const expectedPrograms=getVisibleCoachPrograms('ru').programs;
+ await expect(courseCards).toHaveCount(3);
+ assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),['express-relax','anti-stress','psychosomatics']);
+ for(const program of expectedPrograms){
+  const card=courseCatalog.locator('[data-coach-comparison-program="'+program.id+'"]');
+  await expect(card).toContainText(program.title);
+  await expect(card.locator('[data-coach-comparison-launch="'+program.id+'"]')).toHaveAttribute("href",coachCourseLaunchHref('ru',program.id));
  }
  await page.goBack({waitUntil:"domcontentloaded",timeout:45000});
  await expect(page).toHaveURL(origin+"/ru/my-page");

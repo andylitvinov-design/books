@@ -813,3 +813,48 @@ test('native caption turn integrity: provisional, late, revised and rejected inp
  c.observe(f('да'),1)
  assert.deepEqual(end({outputTranscription:{text:'хорошо'}}).map(r=>r.text),['да','хорошо'])
 })
+
+
+test('Free per-turn preview keeps consent separate until actual completed reply and only returns neutral choices',async()=>{
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId}),f=spec.fields,c=createNativeRehearsalCapture('director-fixture',spec);let at=1
+  const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++),reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+  ask(0);const first=c.planHumanReply(f[0].options[0].value);assert.equal(first.awaitVerification,'start_permission');assert.equal(first.holdAudio,true);assert.equal(c.snapshot().rows.length,0);reply(f[0].options[0].value);assert.ok(c.verifiedContinuation('start_permission')?.realtimeInput.text.includes(f[1].question))
+  ask(1);const invalid=c.planHumanReply('PRIVATE_SYNTHETIC_FIXTURE_123');assert.ok(!invalid.instruction.includes('PRIVATE_SYNTHETIC_FIXTURE_123'));assert.equal(c.snapshot().rows.length,1)
+  for(let i=1;i<4;i++){ask(i);const plan=c.planHumanReply(f[i].options[0].value);assert.ok(plan.instruction.includes(f[i+1].question));reply(f[i].options[0].value)}
+  ask(4);const practice=c.planHumanReply(f[4].options[0].value);assert.equal(practice.awaitVerification,'practice_permission');assert.equal(practice.holdAudio,true);assert.equal(c.canPractice(),false);reply(f[4].options[0].value);assert.ok(c.verifiedContinuation('practice_permission')?.realtimeInput.text.includes('APPLICATION VERIFIED PRACTICE START'))
+ }
+})
+
+
+test('Free per-turn preview cannot authorize consent if a later complete answer contradicts the prefix',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'mira'}),f=spec.fields,c=createNativeRehearsalCapture('late',spec)
+ c.observe({outputTranscription:{text:f[0].question},turnComplete:true},1);const plan=c.planHumanReply('Да');assert.equal(plan.holdAudio,true)
+ c.observe({inputTranscription:{text:'Да'}},2);c.observe({inputTranscription:{text:'но не сейчас'},turnComplete:true},3);assert.equal(c.snapshot().rows.length,0);assert.ok(c.verifiedContinuation('start_permission')?.realtimeInput.text.includes(f[0].question));assert.equal(c.canPractice(),false)
+})
+
+
+test('Free director waits for a late final consent even when the preliminary caption was missing',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'mira'}),f=spec.fields,c=createNativeRehearsalCapture('late-valid',spec)
+ c.observe({outputTranscription:{text:f[0].question},turnComplete:true},1);const plan=c.planHumanReply('',{rejected:true});assert.equal(plan.holdAudio,true);assert.equal(plan.awaitVerification,'start_permission');assert.equal(c.snapshot().rows.length,0)
+ c.observe({inputTranscription:{text:'Да'},turnComplete:true},2);assert.ok(c.verifiedContinuation('start_permission')?.realtimeInput.text.includes(f[1].question))
+})
+
+
+test('Free Director resumes the exact checkpoint only after fresh completed readiness',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {expressRelaxResumeReadiness,expressRelaxResumeField}=await import('../lib/coaching/express-relax-resume.mjs')
+ for(const locale of ['ru','en'])for(const resumeCursor of ['support_focus','practice_permission','practice_feedback','complete']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira'}),f=spec.fields,c=createNativeRehearsalCapture('resume-director',spec,{resumeCursor})
+  c.observe({outputTranscription:{text:expressRelaxResumeReadiness(locale)},turnComplete:true},1)
+  assert.equal(c.planHumanReply(f[0].options[0].value).holdAudio,true);assert.equal(c.canPractice(),false)
+  c.observe({inputTranscription:{text:f[0].options[0].value},turnComplete:true},2)
+  const next=f.find(x=>x.id===expressRelaxResumeField(resumeCursor))
+  assert.ok(c.verifiedContinuation('start_permission')?.realtimeInput.text.includes(next.question));assert.equal(c.canPractice(),false)
+  assert.equal(c.checkpointCursor(),next.id)
+ }
+})
