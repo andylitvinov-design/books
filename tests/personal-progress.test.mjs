@@ -155,3 +155,24 @@ test('Express target is a private, topic-specific user decision, including zero 
  assert.equal(expressDaybookReport([...ratings,target],{...args,complete:false}).target,null)
  assert.equal(buildPersonalProgress([target],args).checkins.length,0)
 })
+
+test('combined report separates course metrics, periods and zero, rejects incomplete sources',async()=>{
+ const {unifiedProgressPdfOptions}=await import('../lib/app/personal-progress-unified-pdf.mjs')
+ const model=buildPersonalProgress([note('a','2026-12-04',5,0)],{today:'2026-12-04',complete:true})
+ const id=n=>'a1111111-1111-4111-8111-'+String(n).padStart(12,'0')
+ const deep=[{id:id(1),runId:id(10),sessionId:'anti_stress_ground',at:'2026-12-04T12:00:00Z',before:7,after:0},{id:id(2),runId:id(11),sessionId:'anti_stress_calm',at:'2026-11-01T12:00:00Z',before:9,after:1}]
+ const clarity=[{id:id(3),runId:id(12),ordinal:1,session:2,at:'2026-12-04T12:00:00Z',before:0,after:6,confidence:null},{id:id(4),runId:id(12),ordinal:1,session:3,at:'2026-12-04T13:00:00Z',before:null,after:null,confidence:0}]
+ const opts={locale:'ru',today:'2026-12-04',period:7,timezone:'UTC'}
+ const pdf=unifiedProgressPdfOptions({model,deep,clarity},opts)
+ assert.equal(pdf.entryKind,'course');assert.equal(pdf.slug,'personal-progress-combined')
+ assert.ok(pdf.entries.some(e=>e.question.startsWith('Deep Anti-Stress')&&e.answer.includes('Напряжение')&&e.answer.includes('0/10')))
+ assert.ok(pdf.entries.some(e=>e.question.startsWith('Экспресс-коучинг')&&e.answer.includes('Доступность поддержки')&&e.answer.includes('0/10')))
+ assert.ok(pdf.entries.some(e=>e.answer.includes('Уверенность в следующем шаге: 0/10')))
+ assert.ok(!JSON.stringify(pdf).includes('2026-11-01'))
+ assert.throws(()=>unifiedProgressPdfOptions({model,deep:null,clarity},opts))
+ assert.throws(()=>unifiedProgressPdfOptions({model:{...model,complete:false},deep,clarity},opts))
+ assert.throws(()=>unifiedProgressPdfOptions({model:{...model,assignedUnverified:1},deep,clarity},opts))
+ assert.throws(()=>unifiedProgressPdfOptions({model,deep:[deep[0],deep[0]],clarity},opts))
+ assert.throws(()=>unifiedProgressPdfOptions({model,deep,clarity:[{...clarity[0],confidence:3}]},opts))
+ for(const locale of ['en','es'])assert.equal(unifiedProgressPdfOptions({model,deep,clarity},{...opts,locale}).locale,locale)
+})

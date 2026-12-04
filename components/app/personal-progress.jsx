@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useMemo,useState} from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
@@ -15,6 +16,7 @@ import ClarityPersonalProgress from './clarity-personal-progress'
 import {personalProgressPdfOptions} from '@/lib/app/personal-progress-report.mjs'
 import {downloadCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 
+const PersonalProgressUnifiedExport=dynamic(()=>import('./personal-progress-unified-export'))
 const labels={
  en:['My results','Show personal progress','Loading private results…','Retry','Results unavailable. No incomplete history is shown.','No ratings in this period.','Before','After','Change','State','Period','days','All time','Course','All connected courses','Express Relax','Anti-stress workbook','Goal practices','Saved closed results','Completed workbook tasks','Skills explored','Method with reviewed feedback','Not yet reviewed','Self-ratings, not medical outcomes. The chart uses the last rated attempt per day. Gaps are not connected.','Only loaded records are shown.','Rating history','Period summary','Comparable pairs','Next step','Repeat a familiar method','Open My Goals','Achievements in this period','First saved result in period','First saved exercise in period','Five exercises','Open protocols','Completed goal tasks (not goal attainment)','Goal attainment is not measured','No comparable records','Methods with feedback','Refresh'],
  ru:['Мои результаты','Показать личный прогресс','Загрузка личных результатов…','Повторить','Результаты недоступны. Неполная история не показана.','За этот период нет оценок.','До','После','Изменение','Состояние','Период','дней','Всё время','Курс','Все подключённые курсы','Экспресс-антистресс','Практикум антистресс','Практики цели','Сохранённые завершённые записи','Выполненные задания практикума','Знакомство с навыками','Метод с подтверждённым откликом','Отклик ещё не сохранён','Это самооценки, а не медицинские результаты. На графике последняя попытка с оценкой за день. Пропуски не соединяются.','Показаны только загруженные записи.','История оценок','Итоги периода','Сопоставимые пары','Следующий шаг','Повторить знакомую методику','Открыть мои цели','Достижения за период','Первая завершённая запись периода','Первое упражнение периода','Пять упражнений','Открыть протоколы','Выполненные задания цели (не степень её достижения)','Степень достижения цели не измерена','Нет сопоставимых записей','Методики с откликом','Обновить'],
@@ -95,6 +97,7 @@ export default function PersonalProgress({locale='en',accountId,entries,complete
  {model.goals.length>0&&<details><summary>{t.goal}</summary>{model.goals.map(g=><div key={g.id}><strong>{goals.find(x=>x.id===g.id)?.title||t.goal}</strong><p>{week?t.lifetime:t.progress}: {g.completed}/{g.total}</p><progress value={g.completed} max={g.total}/>{g.ratings.length>0?<><p>{t.initial}: {show(g.ratings[0].value)} · {g.ratings[0].day}</p><p>{t.current}: {show(g.ratings.at(-1).value)} · {g.ratings.at(-1).day}</p></>:<p>{t.other}</p>}<Link href={root+'/my-coaching-plan?goal='+encodeURIComponent(g.id)} prefetch={false}>{t.openGoal}</Link></div>)}</details>}
  {model.achievements.length>0&&<details><summary>{t.actions}</summary><ul>{model.achievements.map(a=><li key={a}>{a==='first-result'?t.first:a==='first-practice'?t.firstPractice:a==='independent'?t.achievement:a==='seven-methods'?t.seven:a==='self-assessed-skill'?t.mastered:a==='goal-step'?t.goalStep:t.five}</li>)}</ul></details>}
  {!weekOffset&&model.recommendation&&<p><strong>{t.next}</strong> · {model.recommendation.kind==='goal'?<Link href={root+'/my-coaching-plan?goal='+encodeURIComponent(model.recommendation.goalId)} prefetch={false}>{t.openGoal}</Link>:<Link href={root+'/my-coaching-plan?tab=reports&expressSession='+encodeURIComponent(model.recommendation.coachId)} prefetch={false}>{t.review}</Link>}</p>}
+ {!external&&accountId&&course==='all'&&model.complete&&<PersonalProgressUnifiedExport key={accountId+':'+retry+':'+data.length+':'+data.map(r=>r.id+':'+r.revision).join(',')} accountId={accountId} locale={lang} today={periodEnd} period={periodDays} fromDay={fromDay} disabled={writeLocked}/>}
  {model.complete&&<button type="button" className={styles.action} disabled={writeLocked} onClick={exportPdf}>{course==='all'?t.journalPdf:exportLabels[0]}</button>}{pdfError&&<p role="alert">{exportLabels[1]}</p>}</>}
  </section>
 }
