@@ -56,8 +56,8 @@ const exportCopy={
 function replaceDaybookURL(url){window.history.replaceState(null,'',url)}
 export default function DaybookJournal({locale,...serverRoute}){
  const searchParams=useSearchParams()
- const runReport=routePractice===null?daybookRunReportSelection(searchParams):null
  const routePractice=serverRoute.initialPracticeCoach??null
+ const runReport=routePractice===null?daybookRunReportSelection(searchParams):null
  const clarityMode=routePractice===null&&(searchParams?searchParams.get('program')==='clarity':serverRoute.initialProgram==='clarity')
  const expressRelaxMode=routePractice!==null||(searchParams?searchParams.get('program')==='express-relax':serverRoute.initialProgram==='express-relax')
  const innerPowerMode=routePractice===null&&(searchParams?searchParams.get('program')==='inner-power':serverRoute.initialProgram==='inner-power')
