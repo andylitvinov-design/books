@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import {EXPRESS_RELAX_LESSONS,EXPRESS_RELAX_DURATION_SECONDS} from '@/lib/coaching/express-relax.mjs'
-import {getCoachPersona,localCoachText,coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
+import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
+import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from './express-relax.module.css'
 
 const courseCoachPortrait=id=>'/images/holistic-house/my-coach-motion/'+(id==='harry'?'harry-soft-still.webp':id==='genie'?'genie-natural-opening-v2.webp':id+'-still.webp')
@@ -19,7 +20,7 @@ export default function ExpressRelaxCourse({locale='en'}){
     const persona=getCoachPersona(row.coachId)
     return <li key={row.id} className={styles.lesson} data-express-relax-coach={row.coachId} data-express-relax-method={row.methodId}>
       <img src={courseCoachPortrait(row.coachId)} alt="" width={72} height={84} loading={i===0?'eager':'lazy'} decoding="async"/>
-      <div className={styles.detail}><small>{String(i+1).padStart(2,'0')} · {localCoachText(persona.name,lang)} · 3 {t.minutes}</small><h2>{row.title[lang]}</h2><p>{row.description[lang]}</p><Link prefetch={false} href={coachSessionHref(lang,row.coachId)} className={styles.action}>{t.open} <span aria-hidden="true">→</span></Link></div>
+      <div className={styles.detail}><small>{String(i+1).padStart(2,'0')} · {localCoachText(persona.name,lang)} · 3 {t.minutes}</small><h2>{row.title[lang]}</h2><p>{row.description[lang]}</p><Link prefetch={false} href={expressRelaxSessionHref(lang,row.coachId)} className={styles.action}>{t.open} <span aria-hidden="true">→</span></Link></div>
     </li>
   })}</ol>
   <Link href={'/'+lang+'/app/daybook?program=express-relax'} prefetch={false} className={styles.back}>{t.archive}</Link>
