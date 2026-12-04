@@ -395,8 +395,8 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
  for(const locale of ['ru','en']){
   const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
   const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
-  const greeting=locale==='ru'?'Здравствуйте! Как вы сейчас — хочется немного отдохнуть, расслабиться или собраться?':'Hello! How are you doing right now — would you like to rest, relax, or feel a little more grounded?'
-  const focus=locale==='ru'?'Чего вам сейчас больше хотелось бы от этой короткой паузы: тишины, спокойствия или ощущения опоры?':'What would you most like from this short pause: quiet, calm, or a sense of support?'
+  const greeting=locale==='ru'?'Какой паузы вам сейчас хотелось бы?':'What kind of pause would you welcome right now?'
+  const focus=locale==='ru'?'Чего вам хотелось бы от этой короткой паузы?':'What would you most like this short pause to offer?'
   assert.ok(instruction.includes(greeting));assert.ok(instruction.includes(focus))
   assert.match(instruction,/wait for a real answer/);assert.match(instruction,/clarify once/)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
@@ -1037,5 +1037,30 @@ test('scoped generic native dialogue keeps observed stage, rejects opposite-scri
   ask();assert.ok(reply(right));assert.equal(c.snapshot().rows[0].value,right);assert.equal(c.canPractice(),true)
   const rail=nativeRehearsalStageRail(spec,c.snapshot(),c.stageId(),899);assert.equal(rail.rows[rail.position-1].id,field.stage)
   const asr=createNativeRehearsalCapture('asr',spec);asr.observe({outputTranscription:{text:field.question},turnComplete:true},1);assert.equal(asr.observe({inputRejected:true,turnComplete:true},2),null);assert.ok(asr.nextCorrection());assert.equal(asr.snapshot().rows.length,0)
+ }
+})
+
+test('Express voice uses open spoken questions, personal purpose and internal-only choice categories',async()=>{
+ const {EXPRESS_RELAX_LESSONS,expressRelaxContactBridge}=await import('../lib/coaching/express-relax.mjs')
+ const {relaxChatFlowInstruction}=await import('../lib/coaching/relax-chat-preferences.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const {coachId} of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId}),f=spec.fields,c=createNativeRehearsalCapture('living-dialogue',spec)
+  const prompt=relaxChatFlowInstruction(locale,coachId)
+  assert.ok(prompt.includes('LIVE CONVERSATION, NOT A QUESTIONNAIRE'))
+  assert.ok(!prompt.includes('Choices:'))
+  assert.ok(prompt.includes(expressRelaxContactBridge(coachId,locale)))
+  for(const field of f.filter(x=>['opening_preference','support_focus','coach_reflection','neutral_anchor','practice_feedback'].includes(x.id))){
+   assert.ok(field.question.endsWith('?'));assert.ok(!field.question.includes(':'));assert.ok(!/[,;].*(?: или | or )/iu.test(field.question))
+   assert.ok(field.options.length>=2);assert.ok(field.questionVariants.length>0)
+  }
+  c.observe({outputTranscription:{text:f[0].question},turnComplete:true},1)
+  c.observe({inputTranscription:{text:f[0].options[0].value},turnComplete:true},2)
+  assert.ok(c.verifiedContinuation('start_permission')?.realtimeInput.text.includes(expressRelaxContactBridge(coachId,locale)))
+  c.observe({outputTranscription:{text:f[1].question},turnComplete:true},3)
+  assert.ok(c.planHumanReply(locale==='ru'?'мне нужна пауза':'i need a break').instruction.includes(f[2].question))
+  c.observe({inputTranscription:{text:locale==='ru'?'мне нужна пауза':'i need a break'},turnComplete:true},4)
+  assert.equal(c.snapshot().rows.at(-1).value,f[1].options[0].value)
+  assert.equal(c.canPractice(),false)
  }
 })
