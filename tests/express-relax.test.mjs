@@ -52,8 +52,8 @@ test('approved v2 order, coach assignment, seven private templates and unique re
  for(const t of templates){
   const lesson=expressRelaxLesson(t.coachId)
   assert.equal(t.sessionId,lesson.id);assert.equal(t.durationSeconds,180)
-  assert.deepEqual(t.stages.map(s=>[s.from,s.to]),[[0,15],[15,45],[45,60],[60,150],[150,170],[170,180]])
-  for(const id of ['target_label','stress_before','stress_after','practice_consent',...lesson.fields])assert.ok(t.fields.some(f=>f.id===id),id)
+  assert.deepEqual(t.stages.map(s=>[s.from,s.to]),[[0,20],[20,50],[50,90],[90,105],[105,150],[150,180]])
+  for(const id of ['session_consent','initial_state','target_label','symptom_description','stress_before','stress_after','practice_consent',...lesson.fields])assert.ok(t.fields.some(f=>f.id===id),id)
   assert.ok(t.fields.every(f=>['en','ru','es'].every(l=>f.question[l]&&f.label[l])))
  }
  for(const locale of ['en','ru'])assert.equal(new Set(order.map(personaId=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId}).version)).size,7)
@@ -85,4 +85,22 @@ test('confirmed before/after ratings preserve one explicit private topic and zer
  assert.equal(queue.setTension(snapshot,'before',4,'body'),false)
  assert.equal(readRelaxTensionNote({...writes[1],tags:[...writes[1].tags,'relax-topic-emotion']}),null)
  assert.equal(queue.status().savedTopic,'body');queue.close()
+})
+
+
+test('v2 private templates keep two affirmative gates and preserve historical versions',()=>{
+ const all=expressRelaxPrivateTemplates({includeLegacy:true})
+ assert.equal(all.length,14)
+ const intros=new Set(),offers=new Set()
+ for(const t of expressRelaxPrivateTemplates()){
+  const id=x=>t.fields.findIndex(f=>f.id===x)
+  const ordered=['session_consent','initial_state','target_label','symptom_description','stress_before','practice_consent','practice_status','stress_after']
+  assert.deepEqual(ordered.map(id),ordered.map(id).sort((a,b)=>a-b))
+  for(const key of ['session_consent','practice_consent'])assert.equal(t.fields[id(key)].kind,'consent')
+  for(const key of ['initial_state','target_label','symptom_description','stress_before','practice_consent'])assert.equal(t.fields[id(key)].requiresConsent,'session_consent')
+  assert.equal(t.fields[id('stress_after')].requiresConsent,'practice_consent')
+  intros.add(t.fields[id('session_consent')].question.ru);offers.add(t.fields[id('practice_consent')].question.ru)
+  assert.ok(all.some(x=>x.coachId===t.coachId&&x.schemaVersion.startsWith('hh-express-relax-private-v1-')))
+ }
+ assert.equal(intros.size,7);assert.equal(offers.size,7)
 })
