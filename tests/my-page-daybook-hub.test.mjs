@@ -147,3 +147,6 @@ test('Approved Daybook: independent practice completion never follows from sessi
  assert.equal(daybookPrimaryPractice(all.map(x=>({...x,completed:true}))).href,'/one')
  assert.equal(daybookPrimaryPractice([]),null)
 })
+
+// Retain the merged assignment state-machine coverage.
+import './intelligent-daybook-express.test.mjs'
