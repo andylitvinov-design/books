@@ -5,6 +5,7 @@ import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {getVisibleCoachPrograms,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
+import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
 import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import Link from 'next/link'
@@ -460,11 +461,12 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <div id="my-coach-course-options" className={heroStyles.courseDropdown} hidden={!courseMenuOpen}>
             <ul aria-label={courseCopy.all}>
               {courseOptions.map(p => <li key={p.id} data-my-coach-course-option={p.id} data-selected={p.id === courseChoice}>
-                <span className={heroStyles.courseThumb} data-art={p.id} aria-hidden="true"/>
+                <span className={heroStyles.courseThumb} data-art={p.artId||p.id} aria-hidden="true"/>
                 <div className={heroStyles.courseText}>
                   <strong>{p.title}</strong>
                   <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{coachCourseSessionSummary(lang,p)}</span>
                   {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={heroStyles.coursePrice}/>:<span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>}
+                  {p.variants?.map(v=><span key={v.id} className={heroStyles.coursePrice}>{publicCoachVariantSummary(lang,v)}</span>)}
                 </div>
                 <div className={heroStyles.courseRowActions}>
                   <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
@@ -489,7 +491,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
           {/* Session anchors load a new document for its microphone and Gemini CSP. */}
           <div className={heroStyles.stageActions}>
-            {selected.id === 'mira' && !safeMethod
+            {selectedCourse?.publicFormat && selectedCourse.id!=='express-relax' && !goalCourseId && !clarityDay
+              ? <Link href={coachCourseLaunchHref(lang,selectedCourse.id,selected.id)} prefetch={false} className={heroStyles.talkButton}>{courseCopy.details} · {selectedCourse.title}<ArrowRight size={17} aria-hidden="true"/></Link>
+              : selected.id === 'mira' && !safeMethod
               ? <MyCoachExpressStart locale={lang} href={startHref} embedded data-my-coach-hero-start={selected.id} />
               : <MyCoachExpressStart locale={lang} className={heroStyles.talkButton} href={startHref}
                   data-my-coach-hero-start={selected.id}><Mic size={19} aria-hidden="true" /> {hw.talk} {selectedName} <ArrowRight size={17} aria-hidden="true" /></MyCoachExpressStart>}
