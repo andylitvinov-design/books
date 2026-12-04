@@ -18,7 +18,6 @@ import {programDaybookPath} from '@/lib/app/program-daybook-entry.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import CourseLanding from './course-landing'
-import CoachPromotionalPrice from './coach-promotional-price'
 import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 
 const progressWords={
@@ -63,7 +62,7 @@ function SessionProgressRing({progress,lang}){
  </div>
 }
 export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
- const {lang,course,copy,intro}=launch
+ const {lang,course,copy}=launch
  const deep=course.id==='anti-stress'?deepAntiStressCopy(lang):null
  const paidOffer=coachCourseOffer(course.id,lang)
  const [selectedId,setSelectedId]=useState(()=>normalizeLaunchCoach(initialCoach))
@@ -83,8 +82,18 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
   if(all){setAll(false);stage.current?.scrollIntoView({block:'nearest',behavior:'auto'})}
  }
  if(deep)return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={deep.tagline} description={deep.intro} price={course.price} count={course.count} minutes={15} rows={deep.sessions.map((session,index)=>({...session,id:'deep-'+(index+1)}))} programTitle={deep.results} startHref={startHref} startLabel={deep.start} footer={<div data-deep-antistress-intro><p>{deep.express}</p><p>{deep.deep}</p><p>{deep.note}</p></div>}/>
- return <main className={styles.page} lang={lang} data-coach-course-launch={course.id}>
-  <div className={styles.frame}>
+
+ const rows=course.rows.map((row,index)=>({...row,id:row.id||course.id+'-'+(index+1)}))
+ const minutes=course.id==='clarity'?20:null
+ const showCoach=!selfGuided
+ const canOpen=Boolean(startHref||paidOffer)
+ const navigation=(
+   <div className={styles.courseNav} data-course-nav>
+    <Link href={'/'+lang+'/my-coach'} className={styles.back} prefetch={false}><ArrowLeft size={19} aria-hidden="true"/>{copy.back}</Link>
+    {course.available&&course.id==='clarity'&&<Link href={programDaybookPath(lang,course.id)} className={styles.back} data-course-daybook prefetch={false}>{copy.daybook}<ArrowRight size={19} aria-hidden="true"/></Link>}
+   </div>
+ )
+ const topContent=(
    <header className={[catalogStyles.brandHeader,heroStyles.stickyHeader,styles.header].join(' ')}>
     <Link href={'/'+lang} className={catalogStyles.brand} aria-label="Holistic House" prefetch={false}><span className={catalogStyles.brandMark} aria-hidden="true"/><span>Holistic House<sup>®</sup></span></Link>
     <div className={heroStyles.brandControls}>
@@ -92,16 +101,9 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
      <button type="button" className={heroStyles.helpPill} aria-label="iHelp" onClick={()=>{const nativeHelp=document.querySelector('[data-hh-ihelp-trigger]');if(nativeHelp instanceof HTMLElement)nativeHelp.click();else window.location.assign('/'+lang+'/contact')}}><span aria-hidden="true">ⓘ</span> iHelp</button>
     </div>
    </header>
-   <div className={styles.courseNav} data-course-nav>
-    <Link href={'/'+lang+'/my-coach'} className={styles.back} prefetch={false}><ArrowLeft size={19} aria-hidden="true"/>{copy.back}</Link>
-    {course.available&&course.id==='clarity'&&<Link href={programDaybookPath(lang,course.id)} className={styles.back} data-course-daybook prefetch={false}>{copy.daybook}<ArrowRight size={19} aria-hidden="true"/></Link>}
-   </div>
-   <div className={styles.intro}>
-    <span className={styles.courseArt} data-course-art={course.id} aria-hidden="true"/>
-    <div><h1>{course.title}</h1><p>{intro}</p>{course.promotion&&<CoachPromotionalPrice id={course.id} locale={lang}/>}</div>
-   </div>
-   {deep&&<section className={styles.deepIntro} data-deep-antistress-intro><h2>{deep.tagline}</h2><p>{deep.express}</p><p>{deep.deep}</p></section>}
-   {selfGuided?<Link href={startHref} className={styles.compare} data-course-self-guided={course.id} prefetch={false}>{deep?deep.start:actionLabel}<ArrowRight size={18}/></Link>:<section aria-labelledby="meet-course-coach">
+ )
+ const beforeProgram=showCoach?<div className={styles.coachPanel}>
+<section aria-labelledby="meet-course-coach">
     <div className={styles.meetHeading}><h2 id="meet-course-coach" className={styles.meet}>{copy.meet}</h2><button ref={directoryTrigger} type="button" className={styles.all} aria-haspopup="dialog" aria-expanded={all} data-course-all-coaches onClick={()=>setAll(true)}>{copy.all}<ArrowRight size={17} aria-hidden="true"/></button></div>
     <div ref={stage} className={[heroStyles.heroStage,styles.stage].join(' ')} data-my-coach-hero={selected.id}>
      <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true"><MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero"/></div>
@@ -126,17 +128,19 @@ export default function MyCoachCourseLaunch({launch,initialCoach='mira'}){
       </button>
      })}
     </div>
-   </section>}
-   {all&&<MyCoachCourseDirectory lang={lang} selectedId={selectedId} trigger={directoryTrigger} onClose={()=>setAll(false)} onChoose={choose}/>}
-   <section className={styles.details} aria-labelledby="course-about" data-course-session-details>
-    <h2 id="course-about">{copy.details}</h2>
-    {course.id==='clarity'&&<p>{copy.terms}</p>}{course.draft&&<p>{copy.draft}</p>}
-    {course.id==='health'&&<p>{copy.healthNote}</p>}
-    {deep?<div data-deep-antistress-session-plan><h3>{deep.results}</h3><div className={styles.deepCards}>{deep.sessions.map((session,i)=><article key={session.title} className={styles.deepCard}><span className={styles.deepArt} data-deep-session={i+1} aria-hidden="true"/><div><small>{i+1} / 3 · 15 min</small><h3>{session.title}</h3><strong>{session.question}</strong><p>{session.description}</p><p><b>{session.result}</b></p></div></article>)}</div><p>{deep.note}</p><Link href={startHref} className={styles.compare} prefetch={false}>{deep.start}<ArrowRight size={18}/></Link></div>:course.rows.length>0&&<><h3>{copy.plan}</h3>
-    <ol>{course.rows.map((row,index)=><li key={index}><span className={styles.sessionNo}>{index+1}</span><div><strong>{row.title}</strong>{row.description&&<p>{row.description}</p>}</div></li>)}</ol></>}
-    {course.price&&!course.available&&!paidOffer&&<p>{course.price} · {copy.priceNote}</p>}
-    <Link className={styles.compare} href={'/'+lang+'/my-coach/programs'+(selectedId==='mira'?'':'?coach='+selectedId)} prefetch={false}>{({en:'All programs & details',ru:'Все программы и подробности',es:'Todos los programas y detalles'})[lang]}<ArrowRight size={18} aria-hidden="true"/></Link>
    </section>
-  </div>
- </main>
+   {all&&<MyCoachCourseDirectory lang={lang} selectedId={selectedId} trigger={directoryTrigger} onClose={()=>setAll(false)} onChoose={choose}/>}
+ </div>:null
+ const footer=<>
+  <h2>{copy.details}</h2>
+  {course.id==='clarity'&&<p>{copy.terms}</p>}
+  {course.draft&&<p>{copy.draft}</p>}
+  {course.id==='health'&&<p>{copy.healthNote}</p>}
+  {course.price&&!course.available&&!paidOffer&&<p>{course.price} · {copy.priceNote}</p>}
+  <Link className={styles.compare} href={'/'+lang+'/my-coach/programs'+(selectedId==='mira'?'':'?coach='+selectedId)} prefetch={false}>{({en:'All programs & details',ru:'Все программы и подробности',es:'Todos los programas y detalles'})[lang]}<ArrowRight size={18} aria-hidden="true"/></Link>
+ </>
+
+ return <CourseLanding lang={lang} id={course.id} title={course.title} description={course.description} badge={course.draft?copy.draft:undefined} price={course.price} count={course.count} minutes={minutes} rows={rows} programTitle={copy.plan} topContent={topContent} navigation={navigation} beforeProgram={beforeProgram}
+  startHref={selfGuided?startHref:canOpen?'#meet-course-coach':null} startLabel={selfGuided?actionLabel:copy.meet}
+  unavailableLabel={!canOpen?copy.unavailable:undefined} footer={footer} art={['health','self-discovery','love'].includes(course.id)?'body':'relax'}/>
 }
