@@ -318,7 +318,7 @@ function CoachingCatalogGroup({group,items,locale,renderCard}){
   </section>
 }
 
-export default function PublicCoachingDiscovery({expressAvailable=false,locale='en',catalog=null,personaSelection=null,goalCourseId=null,businessCourseId=null,businessRunId=null}){
+export default function PublicCoachingDiscovery({expressAvailable=false,locale='en',catalog=null,personaSelection=null,goalCourseId=null,businessCourseId=null,businessRunId=null,discoveryContext=null}){
   const lang=copy[locale]?locale:'en',t=copy[lang]
   const selectedPersona=getCoachPersona(personaSelection?.personaId)
   const selectedPersonaName=selectedPersona?localCoachText(selectedPersona.name,lang):''
@@ -326,7 +326,7 @@ export default function PublicCoachingDiscovery({expressAvailable=false,locale='
   const privateCoachingLocale=lang==='es'?'en':lang
   const traditionHref=id=>'/'+privateCoachingLocale+'/app/coaching/'+id+(lang==='es'?'?lang=es':'')
   const [format,setFormat]=useState('all')
-  const [coachingChoice,setCoachingChoice]=useState('free')
+  const [coachingChoice,setCoachingChoice]=useState(discoveryContext?'session':'free')
   const [outcome,setOutcome]=useState('')
   const [sessionMode,setSessionMode]=useState('all')
   const [question,setQuestion]=useState('')
@@ -788,7 +788,7 @@ export default function PublicCoachingDiscovery({expressAvailable=false,locale='
             </Link>
           </p>}
         </section>}
-        <CoachingLoungeOffers locale={lang} selected={coachingChoice} onSelect={setCoachingChoice} />
+        <CoachingLoungeOffers locale={lang} selected={coachingChoice} onSelect={setCoachingChoice} discoveryContext={discoveryContext} />
         {format!=='self'&&<section className={styles.catalog} aria-labelledby="human-coaching-title" data-coaching-session-capture>
           <div className={styles.coachFit} data-coaching-practitioner-checklist>
             <strong>{t.coachFitTitle}</strong>

@@ -6,6 +6,7 @@ import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../li
 import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
 import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
 import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
+import {SELF_DISCOVERY_LESSONS,discoveryLessonHref} from "../lib/app/self-discovery-lessons.mjs";
 import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
 const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
 const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseLaunchHref(locale,id);
@@ -187,6 +188,21 @@ for(const engine of [chromium,webkit]){
          assert.equal(await lesson.getAttribute("data-express-relax-method"),row.methodId,name+": Express method");
          assert.equal(await lesson.getByRole("link").getAttribute("href"),expressRelaxSessionHref(locale,row.coachId),name+": Express activity");
         }
+       }else if(id==="self-discovery"){
+        const overview=page.locator('[data-coach-course-launch="self-discovery"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("h1").innerText(),getCoachCourseLaunch(locale,id).course.title,name+": Self Discovery title");
+        const lessons=overview.locator("[data-course-session-details] li");
+        assert.equal(await lessons.count(),8,name+": eight Self Discovery lessons");
+        assert.deepEqual(await lessons.locator("h3").allTextContents(),SELF_DISCOVERY_LESSONS.map(row=>row.title[locale]),name+": ordered localized lessons");
+        for(let index=0;index<SELF_DISCOVERY_LESSONS.length;index++)assert.equal(await lessons.nth(index).getByRole("link").getAttribute("href"),discoveryLessonHref(locale,SELF_DISCOVERY_LESSONS[index].id),name+": exact Self Discovery lesson route");
+        const headerStart=overview.locator("[data-course-landing-start]");
+        assert.equal(await headerStart.count(),1,name+": Self Discovery marked header action");
+        const startLabel=(await headerStart.innerText()).trim();
+        assert.ok(startLabel,name+": Self Discovery localized start label");
+        const starts=overview.getByRole("link",{name:startLabel,exact:true});
+        assert.equal(await starts.count(),2,name+": Self Discovery primary actions");
+        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),discoveryLessonHref(locale,SELF_DISCOVERY_LESSONS[0].id),name+": start first lesson");
        }else{
         const overview=page.locator('[data-coach-course-launch="'+id+'"]');
         await overview.waitFor({state:"visible"});
@@ -209,7 +225,12 @@ for(const engine of [chromium,webkit]){
          const actions=overview.getByRole("link",{name:deep.start,exact:true});
          assert.equal(await actions.count(),2,name+": Deep Daybook actions");
          for(const action of await actions.all())assert.equal(await action.getAttribute("href"),coachCourseEntryHref(locale,id),name+": Deep Daybook route");
-        }else assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
+        }else if(id==="anti-stress-skills"){
+         // The catalogue deliberately has no fixed live session count for the 14 self-paced OPORA lessons.
+         const lessons=overview.locator("[data-course-session-details] li");
+         assert.equal(await lessons.count(),14,name+": fourteen self-guided OPORA lessons");
+         assert.deepEqual(await lessons.evaluateAll(nodes=>nodes.map(node=>node.id)),Array.from({length:14},(_,index)=>"course-session-day-"+(index+1)),name+": OPORA lesson order");
+        }else assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": "+id+" authored sessions");
         const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
         if(course.previewOnly){
          assert.equal(course.rows.length,7,name+": seven preview sessions");
