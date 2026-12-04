@@ -125,3 +125,50 @@ test('seven-method comparison uses a single latest saved attempt, never combines
  assert.equal(row('sofia').attemptId,null);assert.equal(row('alex').attemptId,null);assert.equal(row('merlin').attemptId,null)
  assert.equal(expressRelaxJournalComparison([],{complete:true}).paired,0)
 })
+
+
+import {livingRelaxInstruction,livingRelaxMaterial,LIVING_RELAX_VERSION} from '../lib/coaching/living-relax-personality.mjs'
+import {matchNativeRehearsalQuestion,createNativeRehearsalCapture} from '../lib/coaching/native-rehearsal-protocol.mjs'
+test('Living Personality: seven distinct stage-linked original dialogue banks reach the actual native system prompt',()=>{
+ for(const locale of ['ru','en','es']){
+  const texts=new Set()
+  for(const lesson of EXPRESS_RELAX_LESSONS){
+   const rows=livingRelaxMaterial(lesson.coachId,locale)
+   assert.equal(rows.length,6);assert.equal(rows.filter(r=>r.kind==='aphorism').length,2)
+   for(const item of rows){assert.equal(item.coachId,lesson.coachId);assert.equal(item.attribution,'hh_original');assert.ok(item.text);assert.ok(!texts.has(item.text));texts.add(item.text)}
+   const guide=livingRelaxInstruction(lesson.coachId,locale)
+   assert.ok(guide.includes(LIVING_RELAX_VERSION));assert.match(guide,/at most ONE aphorism or metaphor/);assert.match(guide,/Skip all wisdom if distressed/)
+   assert.ok(expressRelaxGuidance(lesson.coachId,locale).includes(guide))
+   if(locale!=='es'){
+    const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+    assert.ok(prompt.includes(guide));assert.match(prompt,/Consent questions remain exact and separate/)
+    for(const other of EXPRESS_RELAX_LESSONS.filter(x=>x.coachId!==lesson.coachId))assert.ok(!prompt.includes(livingRelaxMaterial(other.coachId,locale)[0].text))
+   }
+  }
+  assert.equal(texts.size,42)
+ }
+ assert.deepEqual(livingRelaxMaterial('caesar','ru'),[])
+})
+test('Living dialogue: approved natural questions and full neutral replies capture, never substitute consent or mixed answers',()=>{
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId}),fields=spec.fields
+  const cap=createNativeRehearsalCapture('living-fixture',spec);let at=1
+  const ask=text=>cap.observe({outputTranscription:{text},turnComplete:true},at++)
+  const reply=text=>cap.observe({inputTranscription:{text},turnComplete:true},at++)
+  assert.ok(!fields[0].questionVariants);assert.ok(!fields[4].questionVariants)
+  ask(fields[0].question);assert.ok(reply(fields[0].options[0].value))
+  for(const field of fields.slice(1,4)){
+   assert.ok(field.questionVariants?.length)
+   const question=field.questionVariants[0],reflection=locale==='ru'?'Хорошо, понимаю. ':'I understand. '
+   assert.equal(matchNativeRehearsalQuestion(spec,reflection+question)?.id,field.id)
+   assert.equal(matchNativeRehearsalQuestion(spec,question+' '+fields[4].question),null)
+   ask(question);assert.equal(reply(field.options[0].value+' '+field.options[1].value),null)
+   ask(reflection+question);assert.ok(reply(field.options[0].answers.at(-1)))
+  }
+  assert.equal(cap.canPractice(),false)
+  ask(fields[4].question);assert.equal(reply(locale==='ru'?'да но не сейчас':'yes but not now'),null);assert.equal(cap.canPractice(),false)
+  ask(fields[4].question);assert.ok(reply(fields[4].options[0].value));assert.equal(cap.canPractice(),true)
+  for(const field of fields.slice(5)){ask(field.questionVariants[0]);assert.ok(reply(field.options[0].answers.at(-1)))}
+  assert.equal(cap.snapshot().rows.length,7)
+ }
+})
