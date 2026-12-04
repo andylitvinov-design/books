@@ -28,17 +28,17 @@ function reportGoals(plan){
  }
  return [...byId.values()]
 }
-export default function PersonalProgressUnifiedExport({accountId,locale='en',today,period,fromDay,disabled=false}){
+export default function PersonalProgressUnifiedExport({accountId,locale='en',today,period,fromDay,sourceVersion,disabled=false}){
  const lang=copy[locale]?locale:'en',t=copy[lang]
  const key=[accountId,lang,today,period,fromDay].join(':')
  const active=useRef(null),busy=useRef(false),[state,setState]=useState(null)
- useEffect(()=>{return()=>{active.current?.abort();active.current=null;busy.current=false}},[key,disabled])
- const current=!disabled&&state?.key===key?state:null
+ useEffect(()=>{return()=>{active.current?.abort();active.current=null;busy.current=false}},[key,disabled,sourceVersion])
+ const current=!disabled&&state?.key===key&&state?.sourceVersion===sourceVersion?state:null
  async function prepare(){
   if(!accountId||!today||disabled||busy.current)return
   const c=new AbortController()
   active.current?.abort();active.current=c;busy.current=true
-  setState({key,phase:'loading'})
+  setState({key,sourceVersion,phase:'loading'})
   const check=()=>{if(c.signal.aborted||active.current!==c)throw Error('ABORTED')}
   const fetcher=(path,body,method,opts)=>appFetch(path,body,method,{...opts,accountId,signal:c.signal})
   try{
@@ -50,13 +50,13 @@ export default function PersonalProgressUnifiedExport({accountId,locale='en',tod
    const clarity=await collectClarityProgress(fetcher,accountId,lang,c.signal);check()
    // On-device PDF options only: keep no copy of raw dialogue or provider state.
    const options=unifiedProgressPdfOptions({model,deep,clarity},{locale:lang,today,period,fromDay,goals,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'})
-   check();setState({key,phase:'ready',options})
-  }catch{if(!c.signal.aborted&&active.current===c)setState({key,phase:'error'})}
+   check();setState({key,sourceVersion,phase:'ready',options})
+  }catch{if(!c.signal.aborted&&active.current===c)setState({key,sourceVersion,phase:'error'})}
   finally{if(active.current===c){active.current=null;busy.current=false}}
  }
  function download(){
   if(disabled||current?.phase!=='ready')return
-  try{downloadCoachingSessionPdf(current.options);setState(null)}catch{setState({key,phase:'error'})}
+  try{downloadCoachingSessionPdf(current.options);setState(null)}catch{setState({key,sourceVersion,phase:'error'})}
  }
  return <section data-unified-progress-pdf><p className={styles.note}>{t.scope}</p>
  <button type="button" className={styles.action} disabled={disabled||current?.phase==='loading'} onClick={current?.phase==='ready'?download:()=>void prepare()}>{current?.phase==='loading'?t.loading:current?.phase==='ready'?t.download:current?.phase==='error'?t.retry:t.prepare}</button>
