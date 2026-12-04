@@ -23,7 +23,7 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
    const localDay=localJournalDay(new Date().toISOString(),timezone)
    const saver=createNativeJournalSaver(appFetch,accountId,spec)
-   return createNativeReviewedAutosave({sessionId:id,accountId,spec,timezone,localDay,save:draft=>saver.save(draft)})
+   return createNativeReviewedAutosave({sessionId:id,accountId,spec,timezone,localDay,stage:saver.stage,save:(draft,operation)=>saver.save(draft,operation)})
   }})
   controller.current=item
   const unsubscribe=item.subscribe(setState);setReady(true)
