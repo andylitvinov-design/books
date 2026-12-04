@@ -12,5 +12,5 @@ export default async function SelfDiscoveryPage({params,searchParams}){
  const {locale}=await params
  if(!['en','ru','es'].includes(locale))notFound()
  const query=await searchParams
- return <SelfDiscovery locale={locale} initialTheme={discoveryTheme(query?.theme)} initialView={discoveryView(query?.view)}/>
+ return <SelfDiscovery locale={locale} initialTheme={discoveryTheme(query?.theme===undefined?'wellbeing':query.theme)} initialView={discoveryView(query?.view)}/>
 }

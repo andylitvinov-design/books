@@ -12,6 +12,8 @@ import {DISCOVERY_THEMES,freeDiscoveryEntries,themeMatches,themeProgress,themeRe
 import {Activity,ArrowLeft,ArrowRight,BarChart3,BookOpen,CheckCircle2,ChevronRight,Coins,Compass,Heart,Layers,ListChecks,MessageCircle,Play,Sparkles,Users,Zap} from 'lucide-react'
 import dynamic from 'next/dynamic'
 import SelfDiscoveryPractice from './self-discovery-practice'
+import SelfDiscoveryLesson from './self-discovery-lesson'
+import {SELF_DISCOVERY_LESSONS,discoveryLesson} from '@/lib/app/self-discovery-lessons.mjs'
 import {TestDynamics} from './test-dynamics'
 import DevelopmentVectorWheel from './development-vector-wheel'
 import SelfDiscoveryVectorHistory from './self-discovery-vector-history'
@@ -139,10 +141,10 @@ const DASH={
     "min": "min"
   }
 }
-const ICONS={love:Heart,money:Coins,energy:Zap,relationships:Users,meaning:Compass,wellbeing:Activity,personality:Sparkles,other:Layers,all:ListChecks}
+const ICONS={integration:Compass,love:Heart,money:Coins,energy:Zap,relationships:Users,meaning:Compass,wellbeing:Activity,personality:Sparkles,other:Layers,all:ListChecks}
 const dated=(value,locale,fallback)=>Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)):fallback
 const isAuthError=e=>e?.status===401||e?.status===403||e?.code==='ACCOUNT_CHANGED'
-export default function SelfDiscovery({locale='en',initialTheme='love',initialView=null}){
+export default function SelfDiscovery({locale='en',initialTheme='wellbeing',initialView=null}){
  const t=COPY[locale]||COPY.en,accountLocale=locale==='es'?'en':locale,root='/'+accountLocale+'/app'
  const d=DASH[locale]||DASH.en
  const ui=({en:{all:'All types',kind:'Test type',saved:'Saved',notStarted:'Not started',unknown:'Open to check',attempts:'attempts'},ru:{all:'Все типы',kind:'Тип теста',saved:'Сохранено',notStarted:'Не начато',unknown:'Открыть',attempts:'прохождений'},es:{all:'Todos los tipos',kind:'Tipo de prueba',saved:'Guardado',notStarted:'Sin iniciar',unknown:'Abrir',attempts:'intentos'}})[locale]
@@ -150,6 +152,8 @@ export default function SelfDiscovery({locale='en',initialTheme='love',initialVi
  const [themeId,setThemeId]=useState(()=>discoveryTheme(initialTheme)),[expanded,setExpanded]=useState(false),[view,setView]=useState(()=>discoveryView(initialView)),[query,setQuery]=useState(''),[testLimit,setTestLimit]=useState(12)
  const [kind,setKind]=useState('all'),[practiceCounts,setPracticeCounts]=useState({})
  const theme=DISCOVERY_THEMES.find(x=>x.id===themeId)||DISCOVERY_THEMES[0]
+ const lesson=discoveryLesson(theme.id)
+ const lessonTheme=lesson?{...theme,prompt:lesson.prompt,choices:lesson.choices}:theme
  const entries=useMemo(()=>state.phase==='ready'?buildExplorerEntries({locale,audience:'account'}):[],[locale,state.phase])
  const free=useMemo(()=>freeDiscoveryEntries(entries),[entries])
  const verified=useMemo(()=>state.phase==='ready'?verifiedHistoryView(state.results).eligible:[],[state])
@@ -195,6 +199,7 @@ export default function SelfDiscovery({locale='en',initialTheme='love',initialVi
  const sessionLost=useCallback(()=>clear('guest'),[clear])
  const recordPractice=useCallback((id,count)=>setPracticeCounts(old=>({...old,[id]:count})),[])
  function choose(id){setThemeId(id);setQuery('');setKind('all');setTestLimit(12);setShown(20);if(id==='all'&&view==='practice')setView(null)}
+ function chooseLesson(id){choose(id);setView(null);setExpanded(false)}
  function openView(name){setView(old=>old===name?null:name);setShown(20)}
  const sourceQuery=discoverySourceQuery(theme.id,locale)
  function testPath(key){return root+'/tests?explore=1&'+sourceQuery+'&test='+encodeURIComponent(key)}
@@ -203,6 +208,7 @@ export default function SelfDiscovery({locale='en',initialTheme='love',initialVi
  return <main className={styles.page} data-cabinet-theme="daybook" data-self-discovery>
   <div className={styles.mast}><Link href={'/'+locale+'/my-page#my-courses'} prefetch={false}><ArrowLeft size={23} aria-hidden="true"/>{t.back}</Link><button className={styles.help} type="button" aria-label={d.help} aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={19} aria-hidden="true"/>iHelp</button></div>
   <header className={styles.hero}><h1>{coachCourseTitle('self-discovery',locale)}</h1><p>{d.course}</p><span className={styles.motto}><Sparkles size={16} aria-hidden="true"/>{d.motto}</span></header>
+  {state.phase==='ready'&&<SelfDiscoveryLesson key={state.id} locale={locale} lesson={lesson} free={free} verified={verified} onChoose={chooseLesson} onPractice={()=>setView('practice')} onTests={()=>setView('tests')} testPath={testPath} root={root} sourceQuery={sourceQuery}/>}
   <button type="button" className={styles.choose} aria-expanded={expanded} onClick={()=>setExpanded(x=>!x)}><span className={styles.choosePhoto} aria-hidden="true"/><span className={styles.chooseText}><strong>{d.choose}</strong><small>{d.hint}</small></span><ChevronRight size={26} aria-hidden="true"/></button>
   <nav className={styles.nav} aria-label={d.choose}>{DISCOVERY_THEMES.slice(0,5).map(item=>{const Icon=ICONS[item.id];const n=themeProgress(free,verified,item.id);return <button type="button" key={item.id} aria-pressed={theme.id===item.id} onClick={()=>choose(item.id)}><Icon size={21} aria-hidden="true"/>{item.label[locale]}{state.phase==='ready'&&<small>{n.done}/{n.total}</small>}</button>})}</nav>
   {expanded&&<div className={styles.allThemes}>{DISCOVERY_THEMES.map(item=><button type="button" key={item.id} aria-pressed={theme.id===item.id} onClick={()=>{choose(item.id);setExpanded(false)}}>{item.title[locale]}</button>)}</div>}
@@ -225,13 +231,13 @@ export default function SelfDiscovery({locale='en',initialTheme='love',initialVi
     <div className={styles.kinds} role="group" aria-label={ui.kind}>{[{key:'all'},...TEST_KINDS].map(item=><button type="button" key={item.key} aria-pressed={kind===item.key} onClick={()=>{setKind(item.key);setTestLimit(12)}}>{item.key==='all'?ui.all:testKindShortLabel({testKind:item.key},locale)}</button>)}</div>
     {!tests.length?<p>{d.noTests}</p>:<ul className={styles.catalog}>{tests.slice(0,testLimit).map(e=><li key={e.key}><div><strong>{e.title}</strong><small>{testKindCardLabel(e,locale)} · {e.definition?.instrumentLocale?.toUpperCase()}{e.durationMinutes?' · '+e.durationMinutes+' '+d.min:''}{completed.has(e.key)?' · ✓':''}</small></div><Link href={testPath(e.key)} prefetch={false}>{completed.has(e.key)?d.retest:d.start}<ChevronRight size={16} aria-hidden="true"/></Link></li>)}</ul>}
     {tests.length>testLimit&&<button className={styles.refresh} onClick={()=>setTestLimit(n=>n+12)}>{d.showMore} ({tests.length-testLimit})</button>}<Link className={styles.action} href={root+'/tests?explore=1&filters=topics&'+sourceQuery} prefetch={false}>{d.open}</Link></section>}
-   {view==='practice'&&theme.id!=='all'&&<section className={styles.panel} data-self-discovery-practices><h2>{d.practice}</h2><SelfDiscoveryPractice key={state.id+':'+theme.id} accountId={state.id} locale={locale} theme={theme} onSessionLost={sessionLost} onCount={recordPractice}/></section>}
+   {view==='practice'&&theme.id!=='all'&&<section className={styles.panel} data-self-discovery-practices><h2>{d.practice}</h2><SelfDiscoveryPractice key={state.id+':'+theme.id} accountId={state.id} locale={locale} theme={lessonTheme} onSessionLost={sessionLost} onCount={recordPractice}/></section>}
    {view==='guide'&&<section className={styles.panel}><h2>{d.guide}</h2><p>{d.themeGuide}</p>{theme.prompt&&<p>{theme.prompt[locale]}</p>}<Link className={styles.action} href={root+'/portfolio'} prefetch={false}>{t.analysis}</Link></section>}
    {view==='results'&&<><section id="test-dynamics" className={styles.panel}><TestDynamics key={theme.id} results={results} locale={accountLocale} resultSourceQuery={sourceQuery} canRetake={id=>Boolean(retakeKey(id))} onRetake={id=>{const key=retakeKey(id);if(key)window.location.assign(testPath(key))}}/></section>
     <section id="test-history" className={styles.panel}><h2>{t.history}</h2>{results.length===0?<p>{d.noData}</p>:<ul className={styles.history}>{results.slice(0,shown).map(row=><li key={row.id}><Link href={root+'/results/'+encodeURIComponent(row.id)+'?'+sourceQuery} prefetch={false}><strong>{assessmentHistoryTitle(row,accountLocale)||row.definitionKey||t.tests}</strong><small>{t.date}: {dated(row.measurementAt,locale,t.unknown)}</small></Link></li>)}</ul>}
     {shown<results.length&&<button onClick={()=>setShown(n=>n+20)}>{t.more}</button>}<Link href={root+'/history'} prefetch={false}>{t.all}</Link></section></>}
-   <button type="button" className={styles.primary} onClick={()=>{choose(next.id);setView(null)}}><Sparkles size={26} aria-hidden="true"/>{d.next} «{next.label[locale]}»<ArrowRight size={23} aria-hidden="true"/></button>
-   <section className={styles.panel}><details><summary>{d.overview}</summary><p>{d.wheelHint}</p>
+   {!lesson&&<button type="button" className={styles.primary} onClick={()=>{choose(next.id);setView(null)}}><Sparkles size={26} aria-hidden="true"/>{d.next} «{next.label[locale]}»<ArrowRight size={23} aria-hidden="true"/></button>}
+   <section id="my-discovery-reports" className={styles.panel}><details open={theme.id==='integration'?true:undefined}><summary>{d.overview}</summary><p>{d.wheelHint}</p>
     {['outer','inner'].map(track=>{const items=track==='outer'?OUTER_VECTOR_ITEMS:INNER_VECTOR_ITEMS,model=state.vectors[track];return <details key={track} id={track==='outer'?'life-balance':'meaning-axes'}><summary>{track==='outer'?t.balance:t.axes} ({Object.keys(model.ratings).length}/{items.length})</summary>
      <DevelopmentVectorWheel items={items} ratings={model.ratings} focusId={model.focusId} locale={locale} track={track}/>
      <ul className={styles.dates}>{items.map(item=><li key={item.id}><span>{item.name[locale]||item.name.en}</span><small>{model.ratings[item.id]?dated(model.ratings[item.id].recordedAt,locale,t.unknown):t.missing}</small></li>)}</ul><Link className={styles.action} href={'/'+locale+'/development-vectors?mode=self-discovery&track='+track} prefetch={false}>{t.edit}</Link><SelfDiscoveryVectorHistory key={state.id+':'+track} snapshots={state.vectorHistory} items={items} track={track} locale={locale}/></details>})}
