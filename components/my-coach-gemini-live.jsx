@@ -1600,6 +1600,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const canMirrorAudio=()=>runtime.current===r&&!r.ended&&!r.paused&&
       !ANTI_STRESS_SESSION_IDS.includes(propsRef.current.courseSessionId)&&r.nativeAcquaintance?.mode!=='mini'&&!blocksSyntheticCoachAvatar(propsRef.current,r)
     r.player=new GeminiLivePcmPlayer(context,{
+      personaId:r.personaId,locale:r.locale,
       onScheduledPcm:(samples,start,ctx)=>simliPilotRef.current?.schedule(samples,start,ctx,canMirrorAudio),
       onPlaybackClear:()=>{r.speakerGuard.protect(performance.now());simliPilotRef.current?.clear()},
       onError:()=>discardAudioTurn(r),
