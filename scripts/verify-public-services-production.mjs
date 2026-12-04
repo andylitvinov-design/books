@@ -376,7 +376,9 @@ try {
         assert.deepEqual(await items.evaluateAll(nodes => nodes.map(node => node.dataset.serviceVariant)),
           ["shamanica-artifacts-personal", "shamanica-artifacts-fu", "shamanica-artifacts-mandala"]);
         const item = items.first();
-        await item.locator("[data-service-card-controls] button").first().click();
+        const details = item.locator("[data-service-card-controls] button").first();
+         await details.click();
+         await expect(details).toHaveAttribute("aria-expanded", "true");
         const product = item.locator("[data-service-card-details] a");
         await expect(product).toBeVisible();
         const itemHref = await product.getAttribute("href");
