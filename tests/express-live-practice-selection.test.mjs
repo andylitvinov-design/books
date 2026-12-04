@@ -49,3 +49,78 @@ test('history load uses owner scoped existing reader; cancellation and invalid r
  assert.equal(await loadExpressLivePracticeMemory({fetcher:read,accountId,signal,isCurrent:()=>false}),null)
  assert.equal(await loadExpressLivePracticeMemory({fetcher:async()=>({entries:[],nextCursor:'bad'}),accountId,signal,isCurrent:()=>true}),null)
 })
+
+import {webcrypto} from 'node:crypto'
+import {expressRelaxJournalProgress,EXPRESS_RELAX_LESSONS} from '../lib/coaching/express-relax.mjs'
+import {relaxChatPreferenceJournal} from '../lib/coaching/relax-chat-preferences.mjs'
+import {expressPracticeOffer,expressPracticeId,newExpressPractice,expressPracticeTransition,expressPracticeDraft} from '../lib/app/intelligent-daybook-express.mjs'
+import {mergeAssignedExpressPracticeMemory} from '../lib/coaching/express-assigned-practice-memory.mjs'
+import {deepFollowupOffer,deepFollowupId,newDeepFollowup,deepFollowupTransition,deepFollowupDraft,readDeepFollowup} from '../lib/app/deep-assigned-practice.mjs'
+const owner='11111111-1111-4111-8111-111111111111',source='22222222-2222-4222-8222-222222222222',attempt='33333333-3333-4333-8333-333333333333',courseRun='44444444-4444-4444-8444-444444444444',now='2026-12-04T12:00:00Z'
+const digest=input=>webcrypto.subtle.digest('SHA-256',input)
+function reviewedSource(coachId){
+ const spec=relaxChatPreferenceSpec({program:'anti-stress',courseSessionId:'anti_stress_mini',locale:'en'},coachId)
+ const choices={start_permission:0,opening_preference:0,support_focus:1,neutral_anchor:1,practice_permission:0,practice_feedback:0,practice_followup:1}
+ const rows=spec.fields.map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[choices[f.id]].value}))
+ return {...relaxChatPreferenceJournal({...spec,id:source,rows,resumeCursor:'complete',tension:{before:5,after:3},tensionTopic:'general'},{timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
+}
+test('independent practice feedback locally excludes its verified method without adding private text to voice',async()=>{
+ for(const lesson of EXPRESS_RELAX_LESSONS){
+  const note=reviewedSource(lesson.coachId),offer=expressPracticeOffer(expressRelaxJournalProgress([note],{complete:true}))
+  const id=await expressPracticeId(owner,offer,digest)
+  for(const kind of ['decline','stop','in_progress','worse','uncomfortable','useful']){
+   let record=newExpressPractice(offer)
+   if(kind==='decline')record=expressPracticeTransition(record,{type:'decline'})
+   else{
+    record=expressPracticeTransition(record,{type:'start'},{id:attempt,now})
+    if(kind==='stop')record=expressPracticeTransition(record,{type:'stop'},{now})
+    else if(kind!=='in_progress'){
+     for(let i=0;i<4;i++)record=expressPracticeTransition(record,{type:'advance',before:2})
+     record=expressPracticeTransition(record,{type:'finish',after:kind==='worse'?4:1,feedback:kind==='uncomfortable'?'uncomfortable':'useful',comment:'private test'},{now})
+    }
+   }
+   const assigned={...expressPracticeDraft({id,revision:0,record,locale:'en',timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
+   const args={entries:[note,assigned],accountId:owner,memory,deriveId:(a,o)=>expressPracticeId(a,o,digest)}
+   const result=await mergeAssignedExpressPracticeMemory(args)
+   assert.deepEqual(result,{complete:true,discomfortPracticeIds:kind==='useful'?[]:[lesson.id]})
+   assert.equal(resolveExpressLiveSelection({...fixture(lesson.coachId,'en',1,1),memory:result})!==null,kind==='useful')
+   assert.equal(JSON.stringify(result).includes('private test'),false)
+   for(const bad of [[assigned],[note,{...assigned,id:attempt}],[{...note,revision:2},assigned],[note,assigned,{...assigned,id:attempt}]]){
+    assert.equal((await mergeAssignedExpressPracticeMemory({...args,entries:bad})).complete,false)
+   }
+   assert.equal((await mergeAssignedExpressPracticeMemory({...args,accountId:attempt})).complete,false)
+  }
+ }
+})
+function deepFixture(i){
+ const sessionId=['anti_stress_ground','anti_stress_calm','anti_stress_resource'][i],day={day:i+1,sessionId,protocolId:source,status:'time_limit'}
+ const days=Array(3).fill(null);days[i]=day
+ const run={id:courseRun,programType:'therapy',days}
+ const data={run,binding:{courseRunId:courseRun,protocolId:source,sessionId,programType:'therapy',number:i+1,time:{status:'time_limit'}},reviewRevision:4,finalization:{revision:4},result:{sessionId,programType:'therapy',practiceConsent:'accepted',practiceStatus:'attempted',stress:{selfReported:true,before:5,after:3},carryover:'My personal reminder',resources:{response:'comfortable'}}}
+ return {run,day,data}
+}
+test('Deep followup is exact-run finalized and consented, with private reference separate from stored practice',async()=>{
+ for(let i=0;i<3;i++){
+  const {run,day,data}=deepFixture(i),offer=deepFollowupOffer(run,day,data)
+  assert.ok(offer);assert.equal(offer.reminder,'My personal reminder');assert.equal(offer.scope.runId,run.id)
+  for(const bad of [{...data,finalization:null},{...data,reviewRevision:5},{...data,binding:{...data.binding,protocolId:attempt}},{...data,binding:{...data.binding,number:4}},{...data,result:{...data.result,practiceConsent:'declined'}},{...data,result:{...data.result,practiceStatus:'stopped'}},{...data,result:{...data.result,stress:{selfReported:true,before:2,after:8}}},{...data,result:{...data.result,carryover:''}}])assert.equal(deepFollowupOffer(run,day,bad),null)
+  const scope=offer.scope,id=await deepFollowupId(owner,scope,digest)
+  assert.notEqual(id,await deepFollowupId(attempt,scope,digest))
+  assert.notEqual(id,await deepFollowupId(owner,{...scope,runId:attempt},digest))
+  let r=newDeepFollowup(scope)
+  assert.equal(deepFollowupTransition(r,{type:'start'},{id:attempt,now}),null)
+  r=deepFollowupTransition(r,{type:'start',ready:true},{id:attempt,now})
+  for(let j=0;j<4;j++)r=deepFollowupTransition(r,{type:'advance',before:0})
+  r=deepFollowupTransition(r,{type:'finish',after:4,feedback:'uncomfortable',comment:'initial note'},{now})
+  assert.equal(r.safetyHold,true)
+  r=deepFollowupTransition(r,{type:'correct-feedback',after:0,feedback:'neutral',comment:'corrected note'})
+  assert.equal(r.runs[0].status,'completed');assert.equal(r.runs[0].after,0);assert.equal(r.safetyHold,true)
+  assert.equal(deepFollowupTransition(r,{type:'start',ready:true},{id:owner,now}),null)
+  const saved={...deepFollowupDraft({id,revision:0,record:r,locale:'en',timezone:'UTC',localDay:'2026-12-04'}),revision:1}
+  assert.deepEqual(readDeepFollowup(saved,id,scope),r)
+  assert.equal(readDeepFollowup(saved,id,{...scope,runId:attempt}),null)
+  assert.equal(saved.text.includes(offer.reminder),false)
+ }
+ const f=deepFixture(0);assert.equal(deepFollowupOffer(f.run,f.day,{...f.data,result:{...f.data.result,resources:{response:'uncomfortable'}}}),null)
+ const g=deepFixture(1);assert.equal(deepFollowupOffer(g.run,g.day,{...g.data,result:{...g.data.result,stress:{selfReported:true,before:null,after:3}}}),null)
+})
