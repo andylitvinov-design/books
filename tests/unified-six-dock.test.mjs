@@ -397,6 +397,8 @@ test("standalone Business has three formats and preserves real Consulting and Ex
  assert.ok(route.includes('/services/dao-health-profile'));
  assert.match(route,/data-business-pro-part=/);
  assert.match(route,/data-business-pro-outcome/);
+ for(const heading of ["Активизация лидерского потенциала","Достижение цели — мобилизация потенциала","Activating leadership potential","Goal attainment — mobilizing personal potential","Activación del potencial de liderazgo","Logro de metas — movilización del potencial personal"]) assert.ok(route.includes(heading));
+ assert.match(route, /"wu-xing","wu-xing","personality","personality","goal","goal","goal","goal"/);
  assert.match(route,/t\.slides\.slice\(partIndex\*8,\(partIndex\+1\)\*8\)/);
  for(const heading of ["Wu Xing — body resource profile","У-Син — карта ресурсов тела","Wu Xing — perfil de recursos corporales","Realizing potential — personal strategy","Реализация потенциала — личная стратегия","Realización del potencial — estrategia personal"]) assert.ok(route.includes(heading));
  const artifacts=read("components/business-artifact-slides.tsx");

@@ -55,14 +55,14 @@ const businessProCopy = {
     "intro": "16 индивидуальных сессий · 2 части по 8 встреч. Дао / У-Син, психогомеопатия личности и цели, развитие лидерских качеств.",
     "heading": "Персональная программа Business Pro",
     "parts": [
-      "PRO I · Восстановление и активизация личности",
-      "PRO II · Лидерство и реализация потенциала"
+      "PRO I · Внутренние ресурсы, лидерский потенциал и достижение цели",
+      "PRO II · Реализация лидерского потенциала в бизнесе"
     ],
     "tracks": {
       "wu-xing": "Гомеопатия У-Син",
       "personality": "Психогомеопатия личности",
-      "goal": "Психогомеопатия цели",
-      "leadership": "Лидерская личность",
+      "goal": "Психогомеопатия цели · Лидерский потенциал",
+      "leadership": "Лидерство на практике",
       "realization": "Реализация и масштабирование"
     },
     "session": "Сессия",
@@ -78,7 +78,7 @@ const businessProCopy = {
       ],
       [
         "У-Син — восстановление и гармонизация",
-        "Обсуждаем режим восстановления, баланс нагрузок и отдыха, индивидуальный подбор гомеопатических средств в традиционном подходе У-Син. При необходимости рекомендуем медицинскую оценку симптомов.",
+        "Обсуждаем режим восстановления, баланс нагрузок и отдыха, индивидуальный подбор средств в авторском подходе, объединяющем модель У-Син и гомеопатическую традицию. При необходимости рекомендуем медицинскую оценку симптомов.",
         "Персональный план заботы о ресурсах тела."
       ],
       [
@@ -92,29 +92,29 @@ const businessProCopy = {
         "Один приоритетный барьер и безопасный первый шаг."
       ],
       [
-        "Психогомеопатия цели — карта препятствий",
-        "Уточняем желаемую цель, выявляем избегание, противоречивые мотивы и привычки, мешающие продвижению. Обсуждаем традиционный подбор средств как дополнение к работе над поведением.",
-        "Карта препятствий на пути к выбранной цели."
+        "Психогомеопатия цели — внутренние стопоры",
+        "Выбираем конкретную цель и исследуем внутреннее сопротивление: избегание, противоречивые мотивы, страх неудачи и успеха. Обсуждаем индивидуальный подбор гомеопатических средств как дополнительный подход к работе над поведением.",
+        "Карта препятствий и приоритетная задача личностной работы."
       ],
       [
-        "Решительность и уверенность в выборе",
-        "Разбираем нерешительность, зависимость от чужих оценок и страх ошибки. Формируем критерии выбора и тренируем принятие конкретного решения.",
-        "Принятое решение и понятные критерии выбора."
+        "Воля, уверенность и решительность",
+        "Исследуем, что мешает самостоятельно принимать решения и переходить от намерений к действиям. Определяем качества, которые хотим развивать, и обсуждаем их в рамках психогомеопатической консультации.",
+        "Конкретное решение, критерии выбора и первый шаг."
       ],
       [
-        "Активность, воля и инициатива",
-        "Исследуем, где теряется импульс к действию. Выбираем способы укрепления инициативности, внутренней собранности и настойчивости на практике.",
-        "Личный ритм действий и первая выполнимая задача."
+        "Активизация лидерского потенциала",
+        "Исследуем инициативность, личную силу, ответственность, самовыражение и способность вести за собой. Обсуждаем индивидуальную психогомеопатическую поддержку как дополнительный подход и выбираем практику развития лидерских качеств.",
+        "Профиль лидерских качеств и одно действие из лидерской позиции."
       ],
       [
-        "Личностный потенциал и движение к цели",
-        "Объединяем наблюдения первых семи встреч, выбираем качества, которые важно развивать, и переводим намерение в измеримые действия.",
-        "План на 30 дней с критериями прогресса."
+        "Достижение цели — мобилизация потенциала",
+        "Связываем выбранную цель, ресурсы тела, эмоциональные реакции и лидерские качества в единую картину. Определяем оставшиеся препятствия, обсуждаем наблюдения по индивидуальному подбору средств и формируем измеримый план продвижения.",
+        "Персональный план достижения цели на 30 дней и показатели прогресса."
       ],
       [
-        "Лидерская позиция и ответственность",
-        "Определяем роль, границы ответственности и стиль лидерства. Различаем личные задачи и задачи команды.",
-        "Карта лидерской роли и ответственности."
+        "Лидерство в реальной бизнес-ситуации",
+        "Применяем сформированную лидерскую позицию к одной реальной ситуации с командой или партнёрами. Разбираем ответственность, ожидания и способы действия.",
+        "Конкретный сценарий лидерского действия в бизнесе."
       ],
       [
         "Проявленность, голос и влияние",
@@ -158,14 +158,14 @@ const businessProCopy = {
     "intro": "16 individual sessions · two parts of eight meetings. Dao / Wu Xing, personality- and goal-focused psycho-homeopathy, and leadership development.",
     "heading": "Your personal Business Pro program",
     "parts": [
-      "PRO I · Recovery and personal activation",
-      "PRO II · Leadership and realizing potential"
+      "PRO I · Inner resources, leadership potential and goal attainment",
+      "PRO II · Applying leadership potential in business"
     ],
     "tracks": {
       "wu-xing": "Wu Xing homeopathy",
       "personality": "Personality psycho-homeopathy",
-      "goal": "Goal-focused psycho-homeopathy",
-      "leadership": "Leadership development",
+      "goal": "Goal-focused psycho-homeopathy · Leadership potential",
+      "leadership": "Leadership in practice",
       "realization": "Realization and scaling"
     },
     "session": "Session",
@@ -181,7 +181,7 @@ const businessProCopy = {
       ],
       [
         "Wu Xing — recovery and balance",
-        "Discuss restorative routines, rest and workload, and individual remedy selection in traditional Wu Xing homeopathy. Seek medical assessment for symptoms when appropriate.",
+        "Discuss restorative routines, rest and workload, and individual remedy selection in the author's approach combining the Wu Xing framework with homeopathic tradition. Seek medical assessment for symptoms when appropriate.",
         "Personal plan for caring for bodily resources."
       ],
       [
@@ -195,29 +195,29 @@ const businessProCopy = {
         "One priority barrier and a safe first step."
       ],
       [
-        "Goal-focused psycho-homeopathy — obstacle map",
-        "Clarify the desired goal and identify avoidance, conflicting motives and habits. Discuss traditional remedy selection as a complement to behavioral work.",
-        "Map of obstacles to the chosen goal."
+        "Goal-focused psycho-homeopathy — inner barriers",
+        "Choose a specific goal and explore internal resistance: avoidance, conflicting motives, fear of failure and success. Discuss individual homeopathic remedy selection as a complementary approach to behavioral work.",
+        "Obstacle map and a priority personal development task."
       ],
       [
-        "Decisiveness and confidence in choices",
-        "Explore indecision, dependence on others' approval and fear of mistakes. Define decision criteria and practice making one concrete choice.",
-        "A decision and clear criteria for making choices."
+        "Will, confidence and decisiveness",
+        "Explore what prevents independent decisions and turning intentions into actions. Identify qualities to develop and discuss them in the psycho-homeopathy consultation.",
+        "A concrete decision, selection criteria and a first step."
       ],
       [
-        "Initiative, will and action",
-        "Explore where momentum fades. Choose practical ways to develop initiative, focus and persistence.",
-        "A personal action rhythm and a manageable first task."
+        "Activating leadership potential",
+        "Explore initiative, personal strength, responsibility, self-expression and the ability to lead. Discuss individual psycho-homeopathic support as a complementary approach and choose a practical leadership exercise.",
+        "Leadership qualities profile and one action from a leadership position."
       ],
       [
-        "Personal potential and goal pursuit",
-        "Integrate observations from the first seven meetings, identify qualities to develop, and translate intention into measurable action.",
-        "A 30-day plan with progress measures."
+        "Goal attainment — mobilizing personal potential",
+        "Connect your chosen goal, bodily resources, emotional reactions and leadership qualities. Identify remaining barriers, discuss observations from individual remedy selection and define a measurable action plan.",
+        "A personal 30-day goal attainment plan and progress measures."
       ],
       [
-        "Leadership role and responsibility",
-        "Define your role, responsibilities and leadership style. Distinguish personal duties from team duties.",
-        "Leadership role and responsibility map."
+        "Leadership in a real business situation",
+        "Apply the leadership position developed in Part I to a real situation with your team or partners. Clarify responsibilities, expectations and practical actions.",
+        "A concrete leadership action scenario in business."
       ],
       [
         "Presence, voice and influence",
@@ -261,14 +261,14 @@ const businessProCopy = {
     "intro": "16 sesiones individuales · dos partes de ocho encuentros. Dao / Wu Xing, psicohomeopatía de la personalidad y los objetivos, y desarrollo del liderazgo.",
     "heading": "Tu programa personal Business Pro",
     "parts": [
-      "PRO I · Recuperación y activación personal",
-      "PRO II · Liderazgo y realización del potencial"
+      "PRO I · Recursos internos, potencial de liderazgo y logro de metas",
+      "PRO II · Aplicación del potencial de liderazgo en los negocios"
     ],
     "tracks": {
       "wu-xing": "Homeopatía Wu Xing",
       "personality": "Psicohomeopatía de la personalidad",
-      "goal": "Psicohomeopatía orientada a objetivos",
-      "leadership": "Desarrollo del liderazgo",
+      "goal": "Psicohomeopatía orientada a objetivos · Potencial de liderazgo",
+      "leadership": "Liderazgo en la práctica",
       "realization": "Realización y crecimiento"
     },
     "session": "Sesión",
@@ -284,7 +284,7 @@ const businessProCopy = {
       ],
       [
         "Wu Xing — recuperación y equilibrio",
-        "Comenta rutinas de recuperación, descanso y carga, y la selección individual de remedios en la homeopatía tradicional Wu Xing. Busca evaluación médica de los síntomas cuando corresponda.",
+        "Comenta rutinas de recuperación, descanso y carga, y la selección individual de remedios en el enfoque del autor que combina el modelo Wu Xing con la tradición homeopática. Busca evaluación médica de los síntomas cuando corresponda.",
         "Plan personal de cuidado de los recursos corporales."
       ],
       [
@@ -298,29 +298,29 @@ const businessProCopy = {
         "Una barrera prioritaria y un primer paso seguro."
       ],
       [
-        "Psicohomeopatía orientada a objetivos — mapa de obstáculos",
-        "Aclara tu objetivo e identifica la evitación, los motivos contradictorios y los hábitos. Comenta la selección tradicional de remedios como complemento del trabajo conductual.",
-        "Mapa de obstáculos hacia el objetivo elegido."
+        "Psicohomeopatía orientada a objetivos — obstáculos internos",
+        "Elige un objetivo concreto y explora la resistencia interna: evitación, motivos contradictorios y miedo al fracaso o al éxito. Comenta la selección individual de remedios homeopáticos como complemento del trabajo conductual.",
+        "Mapa de obstáculos y una tarea prioritaria de desarrollo personal."
       ],
       [
-        "Decisión y confianza al elegir",
-        "Explora la indecisión, la dependencia de la aprobación ajena y el miedo a equivocarte. Define criterios y practica una decisión concreta.",
-        "Una decisión y criterios claros para elegir."
+        "Voluntad, confianza y decisión",
+        "Explora qué te impide tomar decisiones autónomas y transformar las intenciones en acciones. Identifica las cualidades a desarrollar y coméntalas en la consulta de psicohomeopatía.",
+        "Una decisión concreta, criterios de elección y un primer paso."
       ],
       [
-        "Iniciativa, voluntad y acción",
-        "Explora dónde pierdes impulso. Elige formas prácticas de desarrollar iniciativa, concentración y perseverancia.",
-        "Un ritmo de acción personal y una primera tarea viable."
+        "Activación del potencial de liderazgo",
+        "Explora la iniciativa, la fortaleza personal, la responsabilidad, la expresión y la capacidad de liderar. Comenta el apoyo psicohomeopático individual como enfoque complementario y elige un ejercicio práctico de liderazgo.",
+        "Perfil de cualidades de liderazgo y una acción desde una posición de liderazgo."
       ],
       [
-        "Potencial personal y avance hacia la meta",
-        "Integra las observaciones de las siete primeras sesiones, identifica cualidades a desarrollar y convierte la intención en acciones medibles.",
-        "Plan de 30 días con indicadores de progreso."
+        "Logro de metas — movilización del potencial personal",
+        "Conecta tu objetivo, los recursos corporales, las reacciones emocionales y las cualidades de liderazgo. Identifica los obstáculos restantes, comenta las observaciones de la selección individual de remedios y define un plan medible.",
+        "Plan personal de 30 días para avanzar hacia la meta e indicadores de progreso."
       ],
       [
-        "Posición de liderazgo y responsabilidad",
-        "Define tu rol, responsabilidades y estilo de liderazgo. Distingue las tareas personales de las del equipo.",
-        "Mapa del rol y las responsabilidades de liderazgo."
+        "Liderazgo en una situación empresarial real",
+        "Aplica la posición de liderazgo desarrollada en la primera parte a una situación real con tu equipo o socios. Aclara responsabilidades, expectativas y acciones prácticas.",
+        "Un escenario concreto de actuación de liderazgo en el negocio."
       ],
       [
         "Presencia, voz e influencia",
