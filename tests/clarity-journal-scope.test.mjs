@@ -40,3 +40,42 @@ test('server binds ownership and installed schema before content writes independ
  assert.ok(s.indexOf('await active(db,actor,true)')<s.indexOf('await verifyCourseScope(db,actor,config,input)'))
  assert.ok(s.indexOf('await verifyCourseScope(db,actor,config,input)')<s.indexOf('const ciphertext=seal(payload'))
 })
+
+
+test('native journal attempts cannot be reassigned to another coach, course or language',async()=>{
+ const {assertNativeJournalScopeUnchanged}=await import('../lib/coaching/native-journal-scope.mjs')
+ const previous={kind:'note',locale:'ru',goalId:null,timezone:'UTC',localDay:'2026-12-04',tags:['native-practice','relax-preferences','anti_stress_mini','express-relax','express_relax_mira','relax-cursor-start_permission']}
+ const next={...previous,tags:[...previous.tags.slice(0,-1),'relax-cursor-support_focus','native-elapsed-v1-105']}
+ assert.equal(assertNativeJournalScopeUnchanged(previous,next),next)
+ for(const changed of [{...next,locale:'en'},{...next,kind:'morning'},{...next,localDay:'2026-12-05'},{...next,tags:next.tags.map(t=>t==='express_relax_mira'?'express_relax_harry':t)},{...next,tags:next.tags.filter(t=>t!=='native-practice')},{...next,tags:next.tags.map(t=>t==='anti_stress_mini'?'anti_stress_calm':t)}])assert.throws(()=>assertNativeJournalScopeUnchanged(previous,changed),/NATIVE_JOURNAL_SCOPE_INVALID/)
+ assert.throws(()=>assertNativeJournalScopeUnchanged({...previous,tags:[]},next),/NATIVE_JOURNAL_SCOPE_INVALID/)
+ const generic={...previous,tags:['native-practice','fictional','clarity_day_1','native-coach-mira','native-cursor-f1']}
+ assert.doesNotThrow(()=>assertNativeJournalScopeUnchanged(generic,{...generic,tags:[...generic.tags.slice(0,-1),'native-cursor-f2','native-elapsed-v1-45']}))
+ assert.throws(()=>assertNativeJournalScopeUnchanged(generic,{...generic,tags:generic.tags.map(t=>t==='native-coach-mira'?'native-coach-harry':t)}),/NATIVE_JOURNAL_SCOPE_INVALID/)
+ assert.doesNotThrow(()=>assertNativeJournalScopeUnchanged({tags:[]},{tags:['ordinary']}))
+})
+
+
+test('private correction history preserves prior text and exact revision without accepting client history',async()=>{
+ const {nextCorrectionHistory,readCorrectionHistory}=await import('../lib/app/protocol-correction-history.mjs')
+ const {journalWrite}=await import('../lib/app/daybook-journal-contract.mjs')
+ const base={id:'11111111-1111-4111-8111-111111111111',operationId:'22222222-2222-4222-8222-222222222222',kind:'note',locale:'ru',goalId:null,timezone:'UTC',localDay:'2026-12-04',tags:['pc:33333333-3333-4333-8333-333333333333'],text:'First',revision:0}
+ assert.deepEqual(nextCorrectionHistory(null,base),[])
+ const first={entry:{...base,revision:1},correctionHistory:[],updatedAt:'2026-12-04T10:00:00Z'}
+ const second={...base,revision:1,text:'Second'},history=nextCorrectionHistory(first,second)
+ assert.deepEqual(history,[{revision:1,text:'First',updatedAt:'2026-12-04T10:00:00.000Z'}]);assert.equal(first.entry.text,'First')
+ const third=nextCorrectionHistory({entry:{...second,revision:2},correctionHistory:history,updatedAt:'2026-12-04T10:10:00Z'},{...second,revision:2,text:'Third'})
+ assert.deepEqual(third.map(x=>[x.revision,x.text]),[[1,'First'],[2,'Second']])
+ assert.deepEqual(readCorrectionHistory({...second,revision:3},third),third)
+ assert.deepEqual(readCorrectionHistory({...base,revision:8},undefined),[])
+ assert.throws(()=>nextCorrectionHistory(first,{...second,revision:0}),/JOURNAL_REVISION_CONFLICT/)
+ assert.throws(()=>nextCorrectionHistory(first,{...second,tags:['pc:44444444-4444-4444-8444-444444444444']}),/SCOPE_INVALID/)
+ assert.throws(()=>nextCorrectionHistory(first,{...second,locale:'en'}),/SCOPE_INVALID/)
+ assert.throws(()=>nextCorrectionHistory(first,{...second,tags:[]}),/SCOPE_INVALID/)
+ assert.throws(()=>nextCorrectionHistory({entry:{...base,tags:[],revision:1}},second),/SCOPE_INVALID/)
+ assert.throws(()=>readCorrectionHistory({...second,revision:3},[{...history[0],revision:2},{...history[0],revision:2}]),/PRIVATE_DATA_UNAVAILABLE/)
+ assert.throws(()=>journalWrite({...base,correctionHistory:history}),/UNKNOWN_FIELD/)
+ const full=Array.from({length:128},(_,i)=>({revision:i+1,text:'Prior '+i,updatedAt:'2026-12-04T10:00:00.000Z'}))
+ assert.throws(()=>nextCorrectionHistory({entry:{...base,revision:129},correctionHistory:full,updatedAt:'2026-12-04T10:00:00Z'},{...base,revision:129,text:'New'}),/HISTORY_LIMIT/)
+ assert.equal(nextCorrectionHistory(null,{...base,tags:[]}),undefined)
+})

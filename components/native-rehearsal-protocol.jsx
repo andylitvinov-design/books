@@ -1,14 +1,14 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
-import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
+import {createNativeJournalSaver} from '@/lib/coaching/native-journal-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import styles from './native-rehearsal-protocol.module.css'
 
 const copy={
- ru:{title:'Учебный протокол',notice:'Проверяйте только нейтральные вымышленные примеры. Нажатие «Подтвердить ответ» автоматически сохраняет именно этот ответ в личном Daybook. Личные сведения и непроверенные ответы не сохраняются.',remove:'Пропустить ответ',skipped:'Пропущено',saving:'Сохраняем проверенные ответы…',saved:'Проверенные примеры сохранены в Daybook.',error:'Сохранение не подтверждено.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',reviewed:'Ответ подтверждён вами',stored:'Сохранён в Daybook',verify:'Подтвердить ответ',changed:'Новый вариант · требует подтверждения',noFields:'Нет полей учебного протокола на этом этапе.',archive:'Открыть Daybook'},
- en:{title:'Practice protocol',notice:'Review only neutral fictional examples. “Confirm answer” automatically saves that answer to your private Daybook. Do not save personal details or unreviewed answers.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Answer confirmed by you',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
+ ru:{title:'Учебный протокол',notice:'Проверяйте только нейтральные вымышленные примеры. Нажатие «Подтвердить ответ» автоматически сохраняет именно этот ответ в личном Daybook. Личные сведения и непроверенные ответы не сохраняются.',remove:'Пропустить ответ',skipped:'Пропущено',saving:'Сохраняем проверенные ответы…',saved:'Проверенные примеры сохранены в Daybook.',error:'Сохранение не подтверждено. Повторите отправку; не очищайте данные сайта до подтверждения.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',reviewed:'Ответ подтверждён вами',stored:'Сохранён в Daybook',verify:'Подтвердить ответ',changed:'Новый вариант · требует подтверждения',noFields:'Нет полей учебного протокола на этом этапе.',archive:'Открыть Daybook'},
+ en:{title:'Practice protocol',notice:'Review only neutral fictional examples. “Confirm answer” automatically saves that answer to your private Daybook. Do not save personal details or unreviewed answers.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed. Retry; do not clear site data until confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Answer confirmed by you',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[]}
 export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
@@ -21,8 +21,8 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
   const item=nativeReviewedSaveSession({sessionId,accountId,create:()=>{
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
    const localDay=localJournalDay(new Date().toISOString(),timezone)
-   const saver=createJournalSaver(appFetch,accountId)
-   return createNativeReviewedAutosave({sessionId,accountId,spec,timezone,localDay,save:draft=>saver.save(draft)})
+   const saver=createNativeJournalSaver(appFetch,accountId,spec)
+   return createNativeReviewedAutosave({sessionId,accountId,spec,timezone,localDay,stage:saver.stage,save:(draft,operation)=>saver.save(draft,operation)})
   }})
   controller.current=item
   const unsubscribe=item.subscribe(setStatus)

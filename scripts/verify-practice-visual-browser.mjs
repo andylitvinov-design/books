@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {guideText,guideTag} from '../lib/app/daybook-guide.mjs'
 import { createRequire } from 'node:module'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile, readFile } from 'node:fs/promises'
 const require = createRequire(import.meta.url)
 const { chromium, webkit } = require(process.env.HH_PLAYWRIGHT_PACKAGE || 'playwright')
 const origin = process.env.HH_PRACTICE_QA_ORIGIN || 'http://127.0.0.1:3119'
@@ -55,9 +55,66 @@ const measure=page=>page.evaluate(()=>{
   }
 })
 
+// Real IndexedDB and WebCrypto; exact adapter source, synthetic origin only.
+// Unused transport dependencies throw if called. No provider or real account.
+async function verifyNativeOutboxStorage(browser,browserName){
+  const prefix=origin+'/__hh_native_outbox_fixture/'
+  const adapter=await readFile(new URL('../lib/coaching/native-journal-outbox.mjs',import.meta.url),'utf8')
+  const contracts=await readFile(new URL('../lib/assessments/contracts.js',import.meta.url),'utf8')
+  const routes=new Map([
+    ['index.html',['text/html','<!doctype html><meta charset="utf-8"><title>Synthetic outbox QA</title>']],
+    ['lib/coaching/native-journal-outbox.mjs',['text/javascript',adapter]],
+    ['lib/assessments/contracts.js',['text/javascript',contracts]],
+    ['lib/app/daybook-journal-contract.mjs',['text/javascript','export function journalWrite(){throw Error("Unexpected transport contract")}']],
+    ['lib/app/daybook-journal-save.mjs',['text/javascript','export function createJournalSaver(){throw Error("Unexpected transport")}']],
+    ['lib/coaching/native-session-continuity.mjs',['text/javascript','export function nativeContinuitySupported(){throw Error("Unexpected session admission")}']],
+    ['lib/coaching/native-rehearsal-reviewed-save.mjs',['text/javascript','export function readNativeCheckpoint(){throw Error("Unexpected journal parser")}']],
+  ])
+  const context=await browser.newContext({serviceWorkers:'block'})
+  try{
+    await context.route('**/*',route=>{
+      const url=route.request().url(),entry=url.startsWith(prefix)?routes.get(url.slice(prefix.length)):null
+      return entry?route.fulfill({status:200,contentType:entry[0],body:entry[1]}):route.abort()
+    })
+    const page=await context.newPage()
+    await page.goto(prefix+'index.html')
+    const first=await page.evaluate(async()=>{
+      const {browserNativeJournalOutbox}=await import('./lib/coaching/native-journal-outbox.mjs')
+      const outbox=browserNativeJournalOutbox(),scope=JSON.stringify(['synthetic-owner','anti-stress','anti_stress_mini','mira','en','fixture',null])
+      const draft={id:'11111111-1111-4111-8111-111111111111',revision:0,text:'Synthetic reviewed example only',tags:['native-practice']}
+      const op=await outbox.stage(scope,draft),same=await outbox.stage(scope,draft)
+      const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('hh-native-reviewed-outbox-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
+      const row=await new Promise((resolve,reject)=>{const r=db.transaction('operations').objectStore('operations').get(op.recordKey);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
+      db.close()
+      let rejected=false
+      try{await outbox.stage(scope,{...draft,text:'Changed draft'})}catch(e){rejected=e.code==='NATIVE_OUTBOX_CONFLICT'}
+      return {scope,draft,op,identical:same.operationId===op.operationId,rejected,keyProtected:row.cryptoKey.extractable===false,encrypted:row.ciphertext instanceof ArrayBuffer&&!Object.hasOwn(row,'draft')&&!Object.hasOwn(row,'text'),wrongOwner:(await outbox.list('different-owner')).length}
+    })
+    assert.ok(first.identical&&first.rejected&&first.keyProtected&&first.encrypted,browserName+': immutable encrypted operation')
+    assert.equal(first.wrongOwner,0)
+    await page.close()
+    const restored=await context.newPage()
+    await restored.goto(prefix+'index.html')
+    const second=await restored.evaluate(async({scope,op})=>{
+      const {browserNativeJournalOutbox}=await import('./lib/coaching/native-journal-outbox.mjs')
+      const outbox=browserNativeJournalOutbox(),rows=await outbox.list(scope)
+      let wrongReceipt=false
+      try{await outbox.remove(scope,{...op,operationId:'22222222-2222-4222-8222-222222222222'})}catch(e){wrongReceipt=e.code==='NATIVE_OUTBOX_CONFLICT'}
+      const retained=(await outbox.list(scope)).length
+      await outbox.remove(scope,op)
+      return {rows,wrongReceipt,retained,remaining:(await outbox.list(scope)).length}
+    },first)
+    assert.deepEqual(second.rows,[first.op],browserName+': recovered exact operation in new document')
+    assert.ok(second.wrongReceipt)
+    assert.equal(second.retained,1);assert.equal(second.remaining,0)
+    return {label:browserName+' native encrypted outbox',ok:true,fixture:'real IndexedDB and WebCrypto; synthetic document reload; no provider'}
+  }finally{await context.close()}
+}
+
 for(const browserType of [chromium,webkit]){
   const browser=await browserType.launch({headless:true})
   try{
+    report.push(await verifyNativeOutboxStorage(browser,browserType.name()))
     for(const locale of ['ru','en','es']){
       const cases=[
         ...[320,354,390,430].map(width=>({width,session:'guest',ready:false})),
