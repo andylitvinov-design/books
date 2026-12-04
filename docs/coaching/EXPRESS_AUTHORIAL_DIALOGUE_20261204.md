@@ -18,3 +18,7 @@ Authorized private mode: full personal dialogue and confirmed baseline precede t
 Example Merlin: propose observing thoughts without following them; after readiness, explain that a thought need not demand immediate resolution. Ask how that view resonates. If the person disagrees, acknowledge the disagreement without defending the view, then ask about the current neutral pause preference. Reflect what was understood, ask what the pause should offer, invite private self-rating, choose a comfortable neutral anchor, then ask separate practice consent. No claims of real human biography, experience or clinical qualification.
 
 All steps are logical dialogue phases; the existing six-position UI rail is not changed by this scenario revision. Existing private v1/v2 templates stay immutable. Full runtime/CI and physical device acceptance required.
+
+## Express timing (advisory, active seconds)
+
+Intro 0–25; authorial view 25–50; character reaction 50–55; state 55–70; emotional reflection 70–80; focus 80–95; baseline 95–105; offer and consent 105–115; practice 115–155; integration and close 155–180. Shared runtime policy: 180s, target 40s practice, minimum 30s, latest launch 125s, 25s closing reserve. Actual provider deadline may reduce budget. Never interrupt, speed up, skip consent or force completion. Six-position UI rail remains evidence-driven. Historical private v1/v2 and unscoped Mini timing unchanged; Free baseline remains optional and private. Full private scenario activation and real device timing require separate verification.
