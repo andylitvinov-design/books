@@ -12,7 +12,7 @@ import CoachSessionArchiveHeader from './coach-session-archive-header'
 import CoachArchiveTranscript from './coach-archive-transcript'
 import CourseArchiveReview from './course-archive-review'
 import ProtocolClientCorrection from './protocol-client-correction'
-import {daybookGoalProtocolTopic} from '@/lib/app/my-page-daybook.mjs'
+import {daybookGoalProtocolTopic,daybookExpressProtocolTopic,daybookExpressCourse} from '@/lib/app/my-page-daybook.mjs'
 import MyCoachSavedProfileV3 from './my-coach-saved-profile-v3'
 import CoachRatingRadar from '../coach-rating-radar'
 import DaybookDailySettings from './daybook-daily-settings'
@@ -212,8 +212,10 @@ export default function MyCoachingPlan({accountId,locale='en'}){
  const lang=copy[locale]?locale:'en',t={...copy[lang],...uiCopy[lang]}
  const searchParams=useSearchParams()
  const requestedTab=searchParams?.get('tab')
- const focusedTopic=requestedTab==='reports'?daybookGoalProtocolTopic(searchParams?.get('goalSession')):null
- const focusedSession=focusedTopic?.slice(-1)
+ const focusedExpress=requestedTab==='reports'?daybookExpressProtocolTopic(searchParams?.get('expressSession')):null
+ const focusedTopic=focusedExpress||(requestedTab==='reports'?daybookGoalProtocolTopic(searchParams?.get('goalSession')):null)
+ const focusedMethod=focusedExpress?daybookExpressCourse(locale).sessions.find(s=>daybookExpressProtocolTopic(s.coachId)===focusedExpress):null
+ const focusedSession=focusedMethod?.number||focusedTopic?.slice(-1)
  const [tab,setTab]=useState(['reports','context'].includes(requestedTab)?requestedTab:'plan'),[plan,setPlan]=useState(null),[reports,setReports]=useState([])
  const [protocols,setProtocols]=useState([]),[protocolError,setProtocolError]=useState(''),[protocolDeleting,setProtocolDeleting]=useState('')
  const [protocolPage,setProtocolPage]=useState({accountId:'',hasMore:false,nextCursor:null})
@@ -493,7 +495,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
    </details>}
   </>}
   {tab==='reports'&&<section className={styles.reports}>
-   {focusedTopic&&<section className={styles.reportCard} data-daybook-protocol-focus={focusedTopic}><Link href={'/'+lang+'/my-page#daybook'} prefetch={false}>{({en:'Back to Daybook',ru:'Назад в Daybook',es:'Volver a Daybook'})[lang]}</Link><h2>{({en:'Protocol · Session ',ru:'Протокол · Сессия ',es:'Protocolo · Sesión '})[lang]+focusedSession}</h2><p>{({en:'Choose the report from the relevant conversation. Reports may belong to different goals. Corrections are private notes; the original protocol stays unchanged.',ru:'Выберите отчёт нужного диалога. Протоколы могут относиться к разным целям. Правки сохраняются как личные заметки; исходный протокол не меняется.',es:'Elige el informe de la conversación correspondiente. Los informes pueden pertenecer a metas distintas. Las correcciones son notas privadas; el original no cambia.'})[lang]}</p></section>}
+   {focusedTopic&&<section className={styles.reportCard} data-daybook-protocol-focus={focusedTopic}><Link href={'/'+lang+'/my-page#daybook'} prefetch={false}>{({en:'Back to Daybook',ru:'Назад в Daybook',es:'Volver a Daybook'})[lang]}</Link><h2>{({en:'Protocol · Session ',ru:'Протокол · Сессия ',es:'Protocolo · Sesión '})[lang]+focusedSession}</h2>{focusedMethod&&<h3>{focusedMethod.title}</h3>}<p>{(focusedExpress?{en:'Choose an attempt with this coach. Corrections are private notes; the original protocol stays unchanged.',ru:'Выберите попытку с этим коучем. Правки сохраняются как личные заметки; исходный протокол не меняется.',es:'Elige un intento con este coach. Las correcciones son notas privadas; el original no cambia.'}:{en:'Choose the report from the relevant conversation. Reports may belong to different goals. Corrections are private notes; the original protocol stays unchanged.',ru:'Выберите отчёт нужного диалога. Протоколы могут относиться к разным целям. Правки сохраняются как личные заметки; исходный протокол не меняется.',es:'Elige el informe de la conversación correspondiente. Los informes pueden pertenecer a metas distintas. Las correcciones son notas privadas; el original no cambia.'})[lang]}</p></section>}
    {!focusedTopic&&<AntiStressArchive key={'anti-stress:'+accountId+':'+(searchParams?.get('antiStressRun')||'')} accountId={accountId} locale={lang} runId={searchParams?.get('antiStressRun')||null}/>}
 
    {!focusedTopic&&searchParams?.get('miniRun')&&searchParams?.get('miniProtocol')&&<AntiStressMiniArchive key={accountId+':'+searchParams.get('miniRun')+':'+searchParams.get('miniProtocol')} accountId={accountId} locale={lang} runId={searchParams.get('miniRun')} protocolId={searchParams.get('miniProtocol')}/>}
