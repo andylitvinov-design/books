@@ -27,7 +27,7 @@ import {goalV2Week} from '@/lib/coaching/my-goal-v2.mjs'
 import {GUIDE_WEEKS,guideReadable,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
 import {progressEventReadable,isPersonalProgressNote,isPrivateProgressSource,readProgressEvent} from '@/lib/app/personal-progress-events.mjs'
 import PersonalProgressCorrectionFields from './personal-progress-correction-fields'
-import {daybookRunReportSelection} from '@/lib/app/daybook-run-reports.mjs'
+import {daybookRunReportSelection} from '@/lib/app/daybook-report-route.mjs'
 const DaybookRunReports=dynamic(()=>import('./daybook-run-reports'))
 const ExpressRelaxDaybook=dynamic(()=>import('./express-relax-daybook'))
 const NativeCourseCheckpointArchive=dynamic(()=>import('./native-course-checkpoint-archive'))

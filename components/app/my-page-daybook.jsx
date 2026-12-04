@@ -6,7 +6,7 @@ import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronLeft,ChevronRight,Play
 import {appFetch} from '@/lib/app/client-fetch'
 import {pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookSelectedSession,daybookPickerChoices,daybookCurrentCourse,daybookPrimaryPractice,daybookRailPracticeState,daybookIndependentPracticeCoaches} from '@/lib/app/my-page-daybook.mjs'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
-import {daybookRunReportHref} from '@/lib/app/daybook-run-reports.mjs'
+import {daybookRunReportHref} from '@/lib/app/daybook-report-route.mjs'
 import {expressRelaxJournalProgress,expressRelaxNoteClosed} from '@/lib/coaching/express-relax.mjs'
 import {readExpressRelaxCursor,expressRelaxCursorStage} from '@/lib/coaching/express-relax-resume.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
