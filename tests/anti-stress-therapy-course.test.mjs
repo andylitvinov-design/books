@@ -496,9 +496,9 @@ test('Express Relax uses seven coach-specific closed protocols and persists only
   const questions=new Set(),entries=[]
   for(const lesson of EXPRESS_RELAX_LESSONS){
    const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId})
-   assert.equal(spec.coachId,lesson.coachId);assert.equal(spec.fields.length,6)
-   questions.add(spec.fields[2].question)
-   assert.ok(antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text.includes(spec.fields[2].question))
+   assert.equal(spec.coachId,lesson.coachId);assert.equal(spec.fields.length,7)
+   questions.add(spec.fields.find(f=>f.id==='neutral_anchor').question)
+   assert.ok(antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text.includes(spec.fields[0].question))
    const capture=createNativeRehearsalCapture('fixture-'+lesson.coachId,spec);let at=100
    for(const field of spec.fields){capture.observe({outputTranscription:{text:field.question},turnComplete:true},at++);assert.ok(capture.observe({inputTranscription:{text:field.options[0].value},turnComplete:true},at++))}
    const snapshot=capture.snapshot();assert.equal(snapshot.coachId,lesson.coachId)
@@ -547,5 +547,25 @@ test('saved Relax rating summaries read only same-attempt canonical scores and r
   assert.deepEqual(readRelaxTensionNote(partial),{before:8,after:null})
   assert.equal(readRelaxTensionNote({...draft,tags:[]}),null)
   assert.equal(readRelaxTensionNote({...draft,text:draft.text+'\n\n'+(locale==='ru'?'Напряжение до: ':'Tension before: ')+'3/10'}).before,null)
+ }
+})
+
+
+test('each Express coach requires separate real readiness and practice permission',async()=>{
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId})
+  const c=createNativeRehearsalCapture('gate-fixture',spec);let at=1000
+  const ask=(capture,field)=>capture.observe({outputTranscription:{text:field.question},turnComplete:true},at++)
+  const reply=(capture,answer)=>capture.observe({inputTranscription:{text:answer},turnComplete:true},at++)
+  const f=spec.fields,yes=f[0].options[0].value,no=f[0].options[1].value
+  ask(c,f[1]);assert.equal(reply(c,f[1].options[0].value),null);assert.equal(c.canPractice(),false)
+  ask(c,f[0]);assert.equal(reply(c,locale==='ru'?'не уверен':'not sure'),null);assert.equal(c.canPractice(),false)
+  ask(c,f[0]);assert.ok(reply(c,yes));assert.equal(c.canPractice(),false)
+  for(const field of f.slice(1,4)){ask(c,field);assert.ok(reply(c,field.options[0].value))}
+  ask(c,f[4]);assert.equal(c.canPractice(),false);assert.ok(reply(c,f[4].options[0].value));assert.equal(c.canPractice(),true)
+  const declined=createNativeRehearsalCapture('declined-fixture',spec)
+  ask(declined,f[0]);assert.ok(reply(declined,no));ask(declined,f[1]);assert.equal(reply(declined,f[1].options[0].value),null);assert.equal(declined.canPractice(),false)
  }
 })
