@@ -816,3 +816,8 @@
  .courseDropdown .courseThumb{width:40px;height:40px;min-height:40px}
  .courseChoose{padding-inline:6px;font-size:11px}
 }
+
+.courseThumb[data-art=express-relax]{background-image:url('/images/holistic-house/messenger-zen-stones.svg')}
+
+.courseThumb[data-art=psychosomatics]{background-image:url('/images/holistic-house/magic-mirror-lotus.webp')}
+.courseChoose:disabled{opacity:.65;cursor:default}

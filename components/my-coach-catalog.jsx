@@ -3,7 +3,7 @@ import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {getVisibleCoachPrograms,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
 import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import Link from 'next/link'
@@ -302,7 +302,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     if (goalCourseId || clarityDay) return
     try {
       const saved = window.sessionStorage.getItem(COURSE_PREFERENCE_KEY)
-      if (courseOptions.some(p => p.id === saved)) setCourseChoice(saved)
+      if (courseOptions.some(p => p.id === saved && !p.previewOnly)) setCourseChoice(saved)
     } catch { /* Browser preference only, never enrollment. */ }
   }, [goalCourseId, clarityDay, courseOptions])
   useEffect(() => {
@@ -313,8 +313,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
   }, [courseMenuOpen])
-  const selectedCourse = courseOptions.find(p => p.id === courseChoice)
+  const selectedCourse = courseOptions.find(p => p.id === courseChoice) ?? ((goalCourseId || clarityDay) ? getCoachProgramComparison(lang).programs.find(p => p.id === courseChoice) : null)
   const chooseCourse = id => {
+    if (courseOptions.some(p => p.id === id && p.previewOnly)) return
     setCourseChoice(id)
     setCourseMenuOpen(false)
     try { window.sessionStorage.setItem(COURSE_PREFERENCE_KEY, id) } catch { /* Choice remains in memory. */ }
@@ -457,11 +458,11 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
                     title={courseCopy.details} onClick={() => setCourseMenuOpen(false)}>{p.title}</Link>
                   <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{coachCourseSessionSummary(lang,p)}</span>
-                  <span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>
+                  <span className={heroStyles.coursePrice}>{p.price ? (p.available || p.id === 'express-relax' ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>
                 </div>
                 <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
-                  aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
-                  {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{p.id === courseChoice ? courseCopy.chosen : courseCopy.choose}
+                  aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)} disabled={p.previewOnly===true}>
+                  {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{p.previewOnly?({en:'Soon',ru:'Скоро',es:'Pronto'})[lang]:p.id === courseChoice ? courseCopy.chosen : courseCopy.choose}
                 </button>
               </li>)}
             </ul>

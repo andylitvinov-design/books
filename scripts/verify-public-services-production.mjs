@@ -693,7 +693,7 @@ try {
       for(let session=1;session<=8;session++) await expect(programs.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
       await expect(programs.locator("[data-support-individual-therapy]")).not.toHaveAttribute("open","");
       await expect(programs.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
-      await programs.locator("[data-support-individual-therapy] summary").click();
+      await programs.locator("[data-support-individual-therapy] > summary").click();
       await expect(programs.locator("[data-goal-homeopathy-slides] [data-alchemy-panel]")).toHaveCount(3);
       await expect(programs.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
       await expect(programs.locator('[data-support-psychotherapy] a[href="/'+locale+'/services/imagery-therapy#request-session"]')).toHaveCount(1);
@@ -703,7 +703,7 @@ try {
       await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(1);
       await expect(programs.locator("[data-express-part]")).toHaveCount(1);
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
-      await programs.locator("[data-support-individual-therapy] summary").click();
+      await programs.locator("[data-support-individual-therapy] > summary").click();
       await assertScenicGutter(page, programs, width, locale + "/support-goal-advanced");
       await programs.locator('[data-goal-format-card="pro"]').click();
       await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");

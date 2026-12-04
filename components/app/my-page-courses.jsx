@@ -11,6 +11,7 @@ import {guideGoalV2Progress} from '@/lib/app/daybook-guide.mjs'
 import {courseView,COURSE_COPY as COPY} from './my-page-course-view'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
 import {daybookCourseChoices,daybookGoalSessions} from '@/lib/app/my-page-daybook.mjs'
+import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
 import profileStyles from './profile-personal-summary.module.css'
 import styles from './my-page-courses.module.css'
 
@@ -83,13 +84,16 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
  }),[goalSnapshot])
  const root='/'+(lang==='es'?'en':lang)+'/app', localRoot='/'+lang
  const rows=useMemo(()=>[...goalRows,...(current?.courses||[])],[goalRows,current])
+ // The goal workbook already reads the owner's journal. Reuse that exact
+ // snapshot for Express rather than reading every page of the journal twice.
+ const expressJournal=useMemo(()=>goalRows.length?{phase:goalSnapshot?.entriesError?'failed':Array.isArray(goalSnapshot?.entries)?'ready':'loading',progress:Array.isArray(goalSnapshot?.entries)?expressRelaxJournalProgress(goalSnapshot.entries,{complete:true}):null}:null,[goalRows.length,goalSnapshot])
  useEffect(()=>{
   if(!onSummary||!accountId)return
   const eligible=rows.filter(c=>!['legacy'].includes(c.kind)&&c.state!=='closed')
   const done=eligible.filter(c=>c.state==='completed').length
   const complete=Boolean(current&&!current.partial&&goalSnapshot&&!goalSnapshot.error&&!goalSnapshot.entriesError&&goalSnapshot.entries!==null)
-  onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,goalCount:goalSnapshot&&!goalSnapshot.error?goalRows.length:null,done,total:eligible.length,ready:Boolean(current&&goalSnapshot),partial:Boolean(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError),active:complete?eligible.filter(c=>c.state==='active').length:null,goals:goalRows.map(g=>({id:g.id,title:g.title})),choices:daybookCourseChoices(rows,c=>courseView(c,lang,t),{locale:lang,goalCourseTitle:coachCourseTitle('goal',lang),goalSessionsFor:c=>daybookGoalSessions(c.id,lang,goalSnapshot?.entries)}),percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
- },[accountId,rows,current,goalSnapshot,goalRows,onSummary,lang,t])
+  onSummary({owner:accountId,plan:goalSnapshot?.plan||null,planFailed:!!goalSnapshot?.error,focus:goalRows[0]?.title||null,goalCount:goalSnapshot&&!goalSnapshot.error?goalRows.length:null,done,total:eligible.length,ready:Boolean(current&&goalSnapshot),partial:Boolean(current?.partial||goalSnapshot?.error||goalSnapshot?.entriesError),active:complete?eligible.filter(c=>c.state==='active').length:null,goals:goalRows.map(g=>({id:g.id,title:g.title})),expressJournal,choices:daybookCourseChoices(rows,c=>courseView(c,lang,t),{locale:lang,goalCourseTitle:coachCourseTitle('goal',lang),goalSessionsFor:c=>daybookGoalSessions(c.id,lang,goalSnapshot?.entries)}),percent:complete&&eligible.length?Math.round(100*done/eligible.length):null})
+ },[accountId,rows,current,goalSnapshot,goalRows,onSummary,lang,t,expressJournal])
  const [showAvailable,setShowAvailable]=useState(false)
  const canExplore=Boolean(current&&goalSnapshot&&!goalSnapshot.error)
  const entryAction={

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {COACH_COURSE_IDS,coachCourseDetailsHref,coachCourseTitle} from "../lib/coaching/course-catalog.mjs";
+import {getVisibleCoachPrograms} from "../lib/coach-program-comparison.mjs";
+import {coachCourseLaunchHref} from "../lib/coach-course-launch.mjs";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
@@ -1690,12 +1691,13 @@ try{
  const courseCatalog=page.locator('[data-my-coach-program-comparison]');
  await expect(courseCatalog).toBeVisible({timeout:45000});
  const courseCards=courseCatalog.locator('[data-coach-comparison-program]');
- await expect(courseCards).toHaveCount(COACH_COURSE_IDS.length);
- assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),COACH_COURSE_IDS);
- for(const courseId of COACH_COURSE_IDS){
-  const card=courseCatalog.locator('[data-coach-comparison-program="'+courseId+'"]');
-  await expect(card).toContainText(coachCourseTitle(courseId,'ru'));
-  await expect(card.getByRole('link')).toHaveAttribute("href",coachCourseDetailsHref('ru',courseId));
+ const expectedPrograms=getVisibleCoachPrograms('ru').programs;
+ await expect(courseCards).toHaveCount(3);
+ assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),['express-relax','anti-stress','psychosomatics']);
+ for(const program of expectedPrograms){
+  const card=courseCatalog.locator('[data-coach-comparison-program="'+program.id+'"]');
+  await expect(card).toContainText(program.title);
+  await expect(card.locator('[data-coach-comparison-launch="'+program.id+'"]')).toHaveAttribute("href",coachCourseLaunchHref('ru',program.id));
  }
  await page.goBack({waitUntil:"domcontentloaded",timeout:45000});
  await expect(page).toHaveURL(origin+"/ru/my-page");

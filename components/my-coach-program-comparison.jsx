@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import {ArrowLeft,ArrowRight,CalendarDays,ChevronDown} from 'lucide-react'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
-import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms,coachCourseSessionCount} from '@/lib/coach-program-comparison.mjs'
+import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
 import styles from './my-coach-program-comparison.module.css'
@@ -17,14 +18,14 @@ function ComparisonCard({program:p,lang,coach}){
   <div className={styles.intro}>
    <Link href={coachCourseLaunchHref(lang,p.id,coach)} prefetch={false} className={styles.select} data-coach-comparison-launch={p.id}>
     <span className={styles.name}>{isDeep?deep.title:p.title}</span>
-    <span className={styles.description}>{isDeep?deep.tagline+' · '+deep.duration:p.description}</span>
+    <span className={styles.description}>{isDeep?deep.tagline:p.description}</span>
     <ArrowRight className={styles.chevron} size={19} aria-hidden="true"/>
    </Link>
    <div className={styles.meta}>
-    {p.count&&<span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{coachCourseSessionCount(lang,p.count)}</span>}
+    {p.count&&<span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{coachCourseSessionSummary(lang,p)}</span>}
     {p.price&&<span className={styles.price}>{p.price}</span>}
-    {paidOffer&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
-    {p.id==='express-relax'&&<Link href={coachCourseLaunchHref(lang,'anti-stress',coach)} prefetch={false}>{deep.next}</Link>}
+    {p.previewOnly&&<small role="status">{p.planned}</small>}
+    {paidOffer&&!p.previewOnly&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
    </div>
   </div>
  </article>

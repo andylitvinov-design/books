@@ -2,9 +2,12 @@ import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
 // Real production-build first-screen acceptance for the owner-approved Samir homepage.
 // Only synthetic text; no external chat providers, bookings or payments.
 import assert from "node:assert/strict";
-import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDefinition,coachCourseDetailsHref,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
-const homeProgramIds=[...COACH_COURSE_IDS,"reiki"];
-const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseDetailsHref(locale,id);
+import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
+import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
+import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
+import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
+const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
+const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseLaunchHref(locale,id);
 import { createRequire } from "node:module";
 import { mkdir,writeFile } from "node:fs/promises";
 const require=createRequire(import.meta.url);
@@ -171,14 +174,32 @@ for(const engine of [chromium,webkit]){
         await overview.waitFor({state:"visible"});
         assert.equal(await overview.locator("[data-program-session]").count(),5,name+": Reiki weeks");
         assert.equal(await overview.locator("[data-reiki-start-free]").count(),1,name+": Reiki start");
+       }else if(id==="express-relax"){
+        const overview=page.locator('[data-express-relax-course]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("h1").innerText(),getCoachCourseLaunch(locale,id).course.title,name+": "+id+" title");
+        const lessons=overview.locator("[data-express-relax-coach]");
+        assert.equal(await lessons.count(),7,name+": seven Express lessons");
+        assert.deepEqual(await lessons.evaluateAll(rows=>rows.map(row=>row.dataset.expressRelaxCoach)),EXPRESS_RELAX_LESSONS.map(row=>row.coachId),name+": coach order");
+        for(const row of EXPRESS_RELAX_LESSONS){
+         const lesson=overview.locator('[data-express-relax-coach="'+row.coachId+'"]');
+         assert.equal(await lesson.getAttribute("data-express-relax-method"),row.methodId,name+": Express method");
+         assert.equal(await lesson.getByRole("link").getAttribute("href"),expressRelaxSessionHref(locale,row.coachId),name+": Express activity");
+        }
        }else{
         const overview=page.locator('[data-coach-course-launch="'+id+'"]');
         await overview.waitFor({state:"visible"});
-        assert.equal(await overview.locator("h1").innerText(),coachCourseTitle(id,locale),name+": "+id+" title");
-        assert.equal(await overview.locator("[data-course-session-details] li").count(),coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
+        const {course}=getCoachCourseLaunch(locale,id);
+        assert.equal(await overview.locator("h1").innerText(),course.title,name+": "+id+" title");
+        assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
         const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
-        assert.equal(await start.count(),1,name+": "+id+" primary action");
-        assert.equal(await start.getAttribute("href"),coachCourseEntryHref(locale,id),name+": "+id+" activity");
+        if(course.previewOnly){
+         assert.equal(course.rows.length,7,name+": seven preview sessions");
+         assert.equal(await start.count(),0,name+": preview has no enrollment action");
+        }else{
+         assert.equal(await start.count(),1,name+": "+id+" primary action");
+         assert.equal(await start.getAttribute("href"),coachCourseEntryHref(locale,id),name+": "+id+" activity");
+        }
        }
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,name+": "+id+" no overflow");
       }
