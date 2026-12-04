@@ -860,7 +860,7 @@ test('Free Director resumes the exact checkpoint only after fresh completed read
 })
 
 test('Express authorial perspective precedes state; reaction, focus, private baseline invitation and separate consent follow',async()=>{
- const {EXPRESS_RELAX_LESSONS,expressRelaxContactBridge,expressRelaxBaselineInvitation,expressRelaxGuidance}=await import('../lib/coaching/express-relax.mjs')
+ const {EXPRESS_RELAX_LESSONS,expressRelaxContactBridge,expressRelaxBaselineInvitation,expressRelaxGuidance,expressRelaxDialogueOpening,expressRelaxOpening}=await import('../lib/coaching/express-relax.mjs')
  const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {expressRelaxResumeField,expressRelaxCursorStage}=await import('../lib/coaching/express-relax-resume.mjs')
  const profiles=new Set()
@@ -868,6 +868,7 @@ test('Express authorial perspective precedes state; reaction, focus, private bas
   if(locale==='en')profiles.add(expressRelaxContactBridge(coachId,locale))
   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
   assert.deepEqual(spec.fields.slice(0,6).map(f=>f.id),['start_permission','coach_reflection','opening_preference','support_focus','neutral_anchor','practice_permission'])
+  assert.equal(spec.fields[0].question,expressRelaxDialogueOpening(coachId,locale));assert.notEqual(spec.fields[0].question,expressRelaxOpening(coachId,locale));assert.match(spec.fields[0].question,locale==='ru'?/Сегодня я предлагаю исследовать/:/Today I would like us to explore/)
   const f=spec.fields,c=createNativeRehearsalCapture('reflection-fixture',spec);let at=1
   const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++)
   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
