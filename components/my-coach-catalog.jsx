@@ -19,6 +19,7 @@ import {getCoachStylePassport} from '@/lib/coaching/coach-style-passports.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
+import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import { HeaderCreditProfile } from './header-credit-profile'
 import { MandatoryMessengerActions } from './mandatory-messenger-actions'
@@ -532,6 +533,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         </div>
         </>}
       </section>
+      {directoryMode !== 'human' && <MyCoachFeaturedCourses
+        locale={lang} courses={courseOptions} choice={courseChoice}
+        coachId={selected.id==='mira'?null:selected.id} onJoin={chooseCourse}/>}
       {directoryMode !== 'human' && (
         <div className={heroStyles.benefitTiles}>
           <Link href={'/' + lang + '/holistic-support/mobile'}><BookOpen size={27} aria-hidden="true" /><strong>{hw.review}</strong></Link>

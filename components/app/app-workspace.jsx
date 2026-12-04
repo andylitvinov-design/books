@@ -5,7 +5,10 @@ import { hasTraumaAdministration, traumaContextReady } from '@/lib/assessments/t
 import { canAutoContinueSave, savedResourcePath } from '@/lib/app/client-handoff'
 import {consumeSessionSaveTarget} from '@/lib/app/session-exit-navigation'
 import {discoveryNavigation} from '@/lib/app/self-discovery-themes.mjs'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {discoveryLesson,discoveryLessonTestKeys} from '@/lib/app/self-discovery-lessons.mjs'
+import DiscoveryGoldenFrame from './discovery-golden-frame'
+import discoveryGoldenStyles from './discovery-golden-frame.module.css'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './saved-document-reader.css'
 import Image from 'next/image'
 import consultationStyles from './consultation-offers.module.css'
@@ -760,6 +763,15 @@ export default function AppWorkspace({ locale, path = [] }) {
     (id === 'course' && ['business','coaching'].includes(page)) ||
     (id === 'portfolio' && ['reports', 'monitoring', 'results'].includes(page)) ||
     (id === 'progress' && page === 'history')
+  // Dedicated presentation only; canonical account and run authorization stay unchanged.
+  const discoveryExercise=page==='runs'&&!searchParams.get('course')&&!searchParams.get('plan')?discoveryNavigation(searchParams,locale):null
+  if(discoveryExercise?.exercise===3)return (
+    <SubscriptionProvider key={data.account.id} accountId={data.account.id} locale={locale}>
+      <Runner key={recordId} id={recordId} locale={locale} initialMode="guided" discoveryExercise={discoveryExercise}
+        onExit={async()=>{await load();router.push(discoveryExercise.practiceHref)}}
+        onComplete={async(result,destination)=>{await completePlan(result,destination)}}/>
+    </SubscriptionProvider>
+  )
   const documentReader = Boolean(recordId) &&
     data.account.onboardingState === 'active' &&
     page === 'reports'
@@ -1759,7 +1771,7 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
   )
 }
 
-function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false }) {
+function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null }) {
   const { offerAfterCompletion } = useSubscription()
   const c = COPY[locale],
     [run, setRun] = useState(null),
@@ -1993,15 +2005,42 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       return names[section] || ''
     }
 
-  return (
-    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''}`} data-course-quiz={courseMode ? 'true' : undefined}>
+  const discoveryRow=discoveryExercise&&discoveryLesson(discoveryExercise.theme)
+  const golden=Boolean(discoveryRow&&discoveryLessonTestKeys(discoveryRow).includes(def.key))
+  const Body=golden?'div':Fragment
+  const runnerDetails=(<>
+      <details className="hh-secondary">
+        <summary>{c.decline}</summary>
+        {showDiscard ? (
+          <div>
+            <p>{c.decline}?</p>
+            <button disabled={busy} onClick={discard}>
+              {c.delete}
+            </button>
+            <button onClick={() => setShowDiscard(false)}>{c.cancel}</button>
+          </div>
+        ) : (
+          <button onClick={() => setShowDiscard(true)}>{c.decline}</button>
+        )}
+      </details>
+      {(def.source?.copyright || def.source?.citation) && (
+        <details className="hh-secondary hh-runner-methodology">
+          <summary>{locale === 'ru' ? 'Источник и методика' : 'Source and methodology'}</summary>
+          {def.source.copyright && <small>{def.source.copyright}</small>}
+          {def.source.citation && <small>{def.source.citation}</small>}
+          {def.source.url && <a href={def.source.url} target="_blank" rel="noopener noreferrer">{locale === 'ru' ? 'Открыть оригинал' : 'Open original source'}</a>}
+        </details>
+      )}
+  </>)
+  const markup=(
+    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined}>
       <header className="hh-runner-head">
         <div className="hh-runner-topline">
           <p className="hh-kicker">
             {monitoringCatalogItem(def.key)?.title?.[locale] || monitoringCatalogItem(def.key)?.title?.en || def.title} ·{' '}
             {def.instrumentLocale.toUpperCase()}
           </p>
-          {(!isContext || mode === 'quick') && (
+          {!golden&&(!isContext || mode === 'quick') && (
             <div className="hh-test-mode-toggle" role="group" aria-label={modeCopy.switch}>
               <button type="button" aria-pressed={mode === 'quick'} onClick={() => setMode('quick')}>
                 ⚡ {modeCopy.quick} <small>~{quickMinutes} {timeUnit}</small>
@@ -2031,6 +2070,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         </div>
       </header>
 
+      <Body {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
       <p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
       {def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
@@ -2123,11 +2163,16 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       )}
       {(isContext || (mode === 'quick' && allAnswered) ||
         (mode === 'guided' && index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
+        (golden ? <button type="button" className={discoveryGoldenStyles.primary}
+          disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
+          onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и посмотреть результат':discoveryExercise.locale==='es'?'Guardar y ver el resultado':'Save and view result'}</button> :
         <TestFinishActions locale={locale} courseMode={courseMode}
           disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
           onReport={() => finish('report')} onNext={() => finish('next')}
-          onDiscuss={!courseMode ? () => finish('discuss') : null} />
+          onDiscuss={!courseMode ? () => finish('discuss') : null} />)
       )}
+      {golden&&runnerDetails}
+      </Body>
       <div className="hh-actions hh-runner-actions">
         {mode !== 'quick' && (
           <button
@@ -2151,31 +2196,12 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           {c.saveExit}
         </button>
       </div>
-      <details className="hh-secondary">
-        <summary>{c.decline}</summary>
-        {showDiscard ? (
-          <div>
-            <p>{c.decline}?</p>
-            <button disabled={busy} onClick={discard}>
-              {c.delete}
-            </button>
-            <button onClick={() => setShowDiscard(false)}>{c.cancel}</button>
-          </div>
-        ) : (
-          <button onClick={() => setShowDiscard(true)}>{c.decline}</button>
-        )}
-      </details>
-      {(def.source?.copyright || def.source?.citation) && (
-        <details className="hh-secondary hh-runner-methodology">
-          <summary>{locale === 'ru' ? 'Источник и методика' : 'Source and methodology'}</summary>
-          {def.source.copyright && <small>{def.source.copyright}</small>}
-          {def.source.citation && <small>{def.source.citation}</small>}
-          {def.source.url && <a href={def.source.url} target="_blank" rel="noopener noreferrer">{locale === 'ru' ? 'Открыть оригинал' : 'Open original source'}</a>}
-        </details>
-      )}
+      {!golden&&runnerDetails}
     </section>
   )
+  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} title={discoveryRow.title[discoveryExercise.locale]} stage={3} runner>{markup}</DiscoveryGoldenFrame>:markup
 }
+
 function profileNumber(value) {
   const numeric = Number(value)
   if (!Number.isFinite(numeric)) return '—'

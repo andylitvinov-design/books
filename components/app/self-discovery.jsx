@@ -12,6 +12,7 @@ import {DISCOVERY_THEMES,freeDiscoveryEntries,themeMatches,themeProgress,themeRe
 import {Activity,ArrowLeft,ArrowRight,BarChart3,BookOpen,CheckCircle2,ChevronRight,Coins,Compass,Heart,Layers,ListChecks,MessageCircle,Play,Sparkles,Users,Zap} from 'lucide-react'
 import dynamic from 'next/dynamic'
 import SelfDiscoveryPractice from './self-discovery-practice'
+import SelfDiscoveryGoldenPractice from './self-discovery-golden-practice'
 import SelfDiscoveryLesson from './self-discovery-lesson'
 import {SELF_DISCOVERY_LESSONS,discoveryLesson} from '@/lib/app/self-discovery-lessons.mjs'
 import {TestDynamics} from './test-dynamics'
@@ -207,6 +208,7 @@ export default function SelfDiscovery({locale='en',initialTheme='wellbeing',init
  function testPath(key){return root+'/tests?explore=1&'+sourceQuery+'&test='+encodeURIComponent(key)}
  function retakeKey(id){return free.find(e=>e.definition?.id===id)?.key}
  const task=(name,Icon,label,hint,status)=> <button type="button" className={styles.task+(name==='tests'?' '+styles.nextAction:'')} aria-expanded={view===name} onClick={()=>openView(name)}><span className={styles.taskIcon}><Icon size={26} aria-hidden="true"/></span><span className={styles.taskText}><strong>{label}</strong><small>{hint}</small></span>{status&&<span className={styles.status}>{status}</span>}<ChevronRight size={21} aria-hidden="true"/></button>
+ if(state.phase==='ready'&&lesson&&view==='practice')return <SelfDiscoveryGoldenPractice key={state.id+':'+lesson.id} accountId={state.id} locale={locale} lesson={lesson} free={free} verified={verified} runs={state.runs} root={root} onExit={()=>setView(null)} onSessionLost={sessionLost} onCount={recordPractice}/>
  return <main className={styles.page} data-cabinet-theme="daybook" data-self-discovery>
   <div className={styles.mast}><Link href={'/'+locale+'/my-page#my-courses'} prefetch={false}><ArrowLeft size={23} aria-hidden="true"/>{t.back}</Link><button className={styles.help} type="button" aria-label={d.help} aria-haspopup="dialog" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={19} aria-hidden="true"/>iHelp</button></div>
   <header className={styles.hero}><h1>{coachCourseTitle('self-discovery',locale)}</h1><p>{d.course}</p><span className={styles.motto}><Sparkles size={16} aria-hidden="true"/>{d.motto}</span></header>
