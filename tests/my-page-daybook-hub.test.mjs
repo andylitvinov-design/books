@@ -117,7 +117,7 @@ test('Seven sessions use canonical coach routes, scoped attempts and verified fe
    assert.equal(s.practices[0].minutes,3)
    const url=new URL(s.sessionHref,'https://example.test')
    assert.equal(url.searchParams.get('expressRelax'),s.coachId)
-   assert.equal(s.practices[0].href,'/'+locale+'/app/daybook?program=express-relax#exercise-'+s.coachId)
+   assert.equal(s.practices[0].href,'/'+locale+'/app/daybook/practice/'+s.coachId)
    assert.equal(daybookExpressProtocolTopic(s.coachId),'express_relax_'+s.coachId)
   }
  }
@@ -126,5 +126,27 @@ test('Seven sessions use canonical coach routes, scoped attempts and verified fe
  assert.equal(daybookExpressCourse('ru',complete).defaultSession,7)
 })
 
-// Run the focused assignment and independent-practice state machine with this Daybook gate.
+import {daybookIndependentPracticeCoaches,daybookPrimaryPractice,daybookRailPracticeState} from '../lib/app/my-page-daybook.mjs'
+import {progressJournalDraft} from '../lib/app/personal-progress-events.mjs'
+test('Approved Daybook: independent practice completion never follows from session feedback',()=>{
+ const journal={id:'00000000-0000-4000-8000-000000000920',kind:'note',revision:1,goalId:null,tags:['native-practice','relax-preferences','express-relax','express_relax_mira','express-relax-reviewed','relax-feedback-comfortable'],locale:'en',text:'Synthetic feedback',updatedAt:'2026-12-04T12:00:00Z'}
+ const progress=expressRelaxJournalProgress([journal],{complete:true})
+ const completed={...progressJournalDraft({type:'practice',coachId:'harry',minutes:null,usefulness:null},{id:'00000000-0000-4000-8000-000000000921',locale:'en',timezone:'UTC',localDay:'2026-12-04'}),revision:1}
+ const independent=daybookIndependentPracticeCoaches([journal,completed,{...completed,revision:0}])
+ assert.deepEqual(independent,['harry'])
+ const course=daybookExpressCourse('en',progress,independent)
+ assert.equal(course.sessions[0].done,1)
+ assert.equal(daybookRailPracticeState(course.sessions[0]),false)
+ assert.equal(daybookRailPracticeState(course.sessions[1]),true)
+ assert.equal(daybookRailPracticeState(daybookExpressCourse('en').sessions[0]),null)
+ assert.equal(daybookRailPracticeState({done:1,total:3}),false)
+ assert.equal(daybookRailPracticeState({done:3,total:3}),true)
+ assert.equal(daybookRailPracticeState({done:0,total:0}),null)
+ const all=[{href:'/one',completed:true},{href:'/two',completed:false},{href:'/three',completed:false}]
+ assert.equal(daybookPrimaryPractice(all).href,'/two')
+ assert.equal(daybookPrimaryPractice(all.map(x=>({...x,completed:true}))).href,'/one')
+ assert.equal(daybookPrimaryPractice([]),null)
+})
+
+// Retain the merged assignment state-machine coverage.
 import './intelligent-daybook-express.test.mjs'
