@@ -1,6 +1,11 @@
 import CourseLanding from './course-landing'
-import {innerPowerPreview} from '@/lib/coaching/inner-power.mjs'
+import {innerPowerPreview,INNER_POWER_SESSIONS} from '@/lib/coaching/inner-power.mjs'
+const copy={
+ en:{tagline:'Reconnect with your inner resources',practiceNote:'Available now: eight self-guided practices, about five minutes each. Planned guided AI sessions: 20 minutes each; not yet available.',steps:[['Choose an anchor','Choose imagery or a comfortable nonvisual anchor.'],['Explore a resource','Notice what feels supportive, at your own pace.'],['Integrate','Record an optional reflection and choose a small everyday action.']]},
+ ru:{tagline:'Восстанови связь с внутренними ресурсами',practiceNote:'Сейчас доступны восемь самостоятельных практик примерно по пять минут. Запланированы AI-сессии по 20 минут; пока они недоступны.',steps:[['Выбери опору','Выбери образ или комфортную невизуальную опору.'],['Исследуй ресурс','Заметь, что поддерживает тебя, в своём темпе.'],['Интегрируй','При желании сохрани наблюдение и выбери маленькое действие на каждый день.']]},
+ es:{tagline:'Reconecta con tus recursos interiores',practiceNote:'Disponibles ahora: ocho prácticas autónomas de unos cinco minutos. Las sesiones guiadas con IA de 20 minutos están previstas, aún no disponibles.',steps:[['Elige un apoyo','Elige una imagen o un apoyo no visual cómodo.'],['Explora un recurso','Observa qué te apoya, a tu ritmo.'],['Integra','Guarda una reflexión opcional y elige una pequeña acción cotidiana.']]}
+}
 export default function InnerPowerCourse({locale='en'}){
- const lang=['en','ru','es'].includes(locale)?locale:'en',course=innerPowerPreview(lang)
- return <CourseLanding lang={lang} id={course.id} title={course.title} description={course.description} badge={course.planned} price={course.priceLabel} count={course.count} minutes={course.durationMinutes} rows={course.rows} art="relax" startHref={'/'+lang+'/app/daybook?program=inner-power'} startLabel={course.practice} backHref={'/'+lang+'/my-coach/programs'} footer={<><h2>{course.report}</h2><p>{course.reportDescription}</p><p role="note">{course.note}</p></>}/>
+ const lang=['en','ru','es'].includes(locale)?locale:'en',course=innerPowerPreview(lang),t=copy[lang]
+ return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={t.tagline} description={course.description+' '+t.practiceNote} badge={course.planned} price={course.priceLabel} count={course.count} minutes={INNER_POWER_SESSIONS[0].practiceMinutes} rows={course.rows} steps={t.steps.map(([title,description])=>({title,description}))} art="relax" startHref={'/'+lang+'/app/daybook?program=inner-power'} startLabel={course.practice} backHref={'/'+lang+'/my-coach/programs'} footer={<><h2>{course.report}</h2><p>{course.reportDescription}</p><p role="note">{course.note}</p></>}/>
 }
