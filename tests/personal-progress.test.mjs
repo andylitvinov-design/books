@@ -70,3 +70,28 @@ test('Deep adapter accepts only exact finalized bindings and preserves zero',asy
  assert.equal(deepProgressRecord(run,day,{...data,binding:{...data.binding,protocolId:run.days[1].protocolId}}),null)
  assert.equal(deepProgressRecord(run,day,{...data,result:{...data.result,stress:{selfReported:false,before:7,after:0}}}).after,null)
 })
+
+test('structured records are validated and cannot be retagged or shared through coach handoff',async()=>{
+ const {progressJournalDraft,assertProgressJournalWrite,progressEventCorrection,isPrivateProgressSource}=await import('../lib/app/personal-progress-events.mjs')
+ const row={...progressJournalDraft({type:'checkin',metric:'energy',value:8},{id:'b2222222-2222-4222-8222-222222222222',locale:'en',timezone:'UTC',localDay:'2026-12-04'}),revision:1}
+ assert.doesNotThrow(()=>assertProgressJournalWrite(null,{...row,revision:0}))
+ assert.equal(isPrivateProgressSource({...row,tags:[]}),true)
+ assert.equal(isPrivateProgressSource({tags:['relax-tension-v1']}),true)
+ assert.equal(isPrivateProgressSource({tags:['ordinary']}),false)
+ assert.throws(()=>assertProgressJournalWrite(row,{...row,tags:[],text:'generic note'}))
+ assert.throws(()=>assertProgressJournalWrite(null,{...row,text:'invalid'}))
+ assert.throws(()=>assertProgressJournalWrite(row,{...row,material:{kind:'photo',id:'portrait'}}))
+ assert.equal(progressEventCorrection(row,{metric:'stress'}),null)
+ const corrected={...row,text:progressEventCorrection(row,{value:0})}
+ assert.doesNotThrow(()=>assertProgressJournalWrite(row,corrected))
+ assert.equal(JSON.parse(corrected.text).value,0)
+})
+test('calendar weeks preserve boundaries, and negative feedback cannot generate automatic repetition',async()=>{
+ const {progressWeekBounds}=await import('../lib/app/personal-progress.mjs')
+ assert.deepEqual(progressWeekBounds('2026-12-04'),{start:'2026-11-30',end:'2026-12-04',offset:0})
+ assert.deepEqual(progressWeekBounds('2026-12-04',1),{start:'2026-11-23',end:'2026-11-29',offset:1})
+ const entries=[note('outside','2026-11-29',5,4),note('inside','2026-12-01',4,8)]
+ const m=buildPersonalProgress(entries,{today:'2026-12-04',fromDay:'2026-11-30',period:7,complete:true})
+ assert.equal(m.attempts.length,1);assert.equal(m.recommendation.kind,'review')
+ assert.equal(buildPersonalProgress(entries,{today:'2026-12-04',complete:false}).recommendation,null)
+})

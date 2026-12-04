@@ -4,12 +4,13 @@ import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {buildPersonalProgress,dailyProgressSeries,PERIODS} from '@/lib/app/personal-progress.mjs'
+import {buildPersonalProgress,dailyProgressSeries,PERIODS,progressWeekBounds} from '@/lib/app/personal-progress.mjs'
 import {tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
 import styles from './personal-progress.module.css'
 import PersonalProgressCheckin from './personal-progress-checkin'
 import {PROGRESS_METRICS,SKILL_LEVELS} from '@/lib/app/personal-progress-events.mjs'
 import DeepPersonalProgress from './deep-personal-progress'
+import PersonalProgressCourses from './personal-progress-courses'
 import {personalProgressPdfOptions} from '@/lib/app/personal-progress-report.mjs'
 import {downloadCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 
@@ -20,6 +21,7 @@ const labels={
 }
 const keys='title load loading retry error empty before after change topic period days all courses allCourses express practiceCourse goal attempts practices skills introduced notYet note partial history weekly paired next openPractice openGoal actions first firstPractice five detail progress other unavailable reviewed reload'.split(' ')
 const extras={en:{daily:'Independent daily ratings',own:'Self-assessed skill level',repeat:'Independent practice records',unique:'Unique practices',usefulness:'Usefulness',minutes:'min',current:'Current goal self-rating',initial:'First saved self-rating',lifetime:'All saved goal tasks',achievement:'Independent practice recorded'},ru:{daily:'Самостоятельные оценки состояния',own:'Уровень по самооценке',repeat:'Записи самостоятельных практик',unique:'Различных практик',usefulness:'Полезность',minutes:'мин',current:'Текущая самооценка цели',initial:'Первая сохранённая самооценка',lifetime:'Все сохранённые задания цели',achievement:'Самостоятельная практика записана'},es:{daily:'Valoraciones independientes del estado',own:'Nivel autoevaluado',repeat:'Registros de práctica autónoma',unique:'Prácticas distintas',usefulness:'Utilidad',minutes:'min',current:'Autoevaluación actual de la meta',initial:'Primera autoevaluación guardada',lifetime:'Todas las tareas guardadas de la meta',achievement:'Práctica autónoma registrada'}}
+const weekCopy={en:{week:'Calendar week',previous:'Earlier week',nextWeek:'Later week',compare:'Previous week',review:'Review saved results',seven:'Seven methods with feedback',mastered:'Self-assessed mastery',goalStep:'Goal step recorded',lifetime:'Goal tasks as of period end',allCourses:'Course progress',journalPdf:'Journal progress PDF'},ru:{week:'Календарная неделя',previous:'Предыдущая неделя',nextWeek:'Следующая неделя',compare:'Прошлая неделя',review:'Посмотреть сохранённые результаты',seven:'Семь методик с откликом',mastered:'Навык освоен по самооценке',goalStep:'Шаг к цели записан',lifetime:'Задания цели к концу периода',allCourses:'Прогресс курсов',journalPdf:'PDF результатов дневника'},es:{week:'Semana natural',previous:'Semana anterior',nextWeek:'Semana siguiente',compare:'Semana pasada',review:'Revisar resultados guardados',seven:'Siete métodos con opinión',mastered:'Dominio autoevaluado',goalStep:'Paso hacia la meta registrado',lifetime:'Tareas de la meta al fin del periodo',allCourses:'Progreso de cursos',journalPdf:'PDF del diario'}}
 const show=n=>n===null||n===undefined?'—':n+'/10'
 function Trend({rows,t,single=false}){
  if(!rows.length)return <p>{t.empty}</p>
@@ -35,9 +37,9 @@ function Trend({rows,t,single=false}){
  </svg>{!single&&<p className={styles.legend}><span>{t.before}</span><span>{t.after}</span></p>}</>
 }
 export default function PersonalProgress({locale='en',accountId,entries,complete=false,goals=[],initialCourse='all',compact=false}){
- const lang=labels[locale]?locale:'en',t={...Object.fromEntries(keys.map((k,i)=>[k,labels[lang][i]])),...extras[lang]}
+ const lang=labels[locale]?locale:'en',t={...Object.fromEntries(keys.map((k,i)=>[k,labels[lang][i]])),...extras[lang],...weekCopy[lang]}
  const [opened,setOpened]=useState(!compact),[requested,setRequested]=useState(false),[snapshot,setSnapshot]=useState(null),[retry,setRetry]=useState(0)
- const [period,setPeriod]=useState(7),[topic,setTopic]=useState('general'),[course,setCourse]=useState(initialCourse),[dailyMetric,setDailyMetric]=useState('stress')
+ const [period,setPeriod]=useState(7),[topic,setTopic]=useState('general'),[course,setCourse]=useState(initialCourse),[dailyMetric,setDailyMetric]=useState('stress'),[weekOffset,setWeekOffset]=useState(0)
  const [writeLocked,setWriteLocked]=useState(false),[pdfError,setPdfError]=useState(false)
  const [today,setToday]=useState(null)
  useEffect(()=>{setToday(localJournalDay(new Date().toISOString(),Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'))},[])
@@ -53,15 +55,18 @@ export default function PersonalProgress({locale='en',accountId,entries,complete
  },[external,accountId,requested,opened,retry])
  const own=snapshot?.accountId===accountId?snapshot:null
  const data=external?entries:own?.phase==='ready'?own.entries:null
- const model=useMemo(()=>data&&today?buildPersonalProgress(data,{locale:lang,complete:external?complete:true,today,period,topic,course,goalIds:goals.map(g=>g.id)}):null,[data,lang,external,complete,today,period,topic,course,goals])
- const chart=dailyProgressSeries(model?.series,today,period),latest=model?.latest,root='/'+lang+'/app'
+ const week=period==='week'?progressWeekBounds(today,weekOffset):null,priorWeek=week?progressWeekBounds(today,weekOffset+1):null
+ const periodEnd=week?.end||today,periodDays=week?7:period,fromDay=week?.start||null
+ const model=useMemo(()=>data&&periodEnd?buildPersonalProgress(data,{locale:lang,complete:external?complete:true,today:periodEnd,period:periodDays,fromDay,topic,course,goalIds:goals.map(g=>g.id)}):null,[data,lang,external,complete,periodEnd,periodDays,fromDay,topic,course,goals])
+ const prior=priorWeek&&data&&model?.complete?buildPersonalProgress(data,{locale:lang,complete:true,today:priorWeek.end,period:7,fromDay:priorWeek.start,topic:model.selectedTopic,course,goalIds:goals.map(g=>g.id)}):null
+ const chart=dailyProgressSeries(model?.series,periodEnd,periodDays),latest=model?.latest,root='/'+lang+'/app'
  const checkinTopics=[...new Set((model?.checkins||[]).map(e=>e.metric))]
  const chosenDaily=checkinTopics.includes(dailyMetric)?dailyMetric:checkinTopics[0]
- const daily=dailyProgressSeries((model?.checkins||[]).filter(e=>e.metric===chosenDaily).map(e=>({...e,before:e.value,after:null})),today,period)
+ const daily=dailyProgressSeries((model?.checkins||[]).filter(e=>e.metric===chosenDaily).map(e=>({...e,before:e.value,after:null})),periodEnd,periodDays)
  const saved=entry=>setSnapshot(old=>old?.accountId===accountId&&old.phase==='ready'?{...old,entries:[...old.entries.filter(row=>row.id!==entry.id),entry]}:old)
  const request=()=>{if(writeLocked)return;setOpened(true);setRequested(true);setRetry(v=>v+1)}
  const exportLabels=({en:['Download period PDF','Could not prepare the PDF. Choose a shorter period.'],ru:['Скачать PDF за период','Не удалось подготовить PDF. Выберите более короткий период.'],es:['Descargar PDF del periodo','No se pudo preparar el PDF. Elige un periodo más corto.']})[lang]
- const exportPdf=()=>{try{downloadCoachingSessionPdf(personalProgressPdfOptions(model,{locale:lang,today,period,goals}));setPdfError(false)}catch{setPdfError(true)}}
+ const exportPdf=()=>{try{downloadCoachingSessionPdf(personalProgressPdfOptions(model,{locale:lang,today:periodEnd,period:periodDays,fromDay,goals}));setPdfError(false)}catch{setPdfError(true)}}
  if(!opened||!model)return <section className={styles.panel} data-personal-progress><h2>{t.title}</h2>{opened&&(own?.phase==='loading'||external&&!today)?<p role="status">{t.loading}</p>:<>{own?.phase==='error'&&<p role="alert">{t.error}</p>}<button className={styles.action} type="button" disabled={!accountId&&!external} onClick={request}>{own?.phase==='error'?t.retry:t.load}</button></>}</section>
  return <section className={styles.panel} data-personal-progress data-progress-complete={model.complete}>
  <h2>{t.title}</h2>
@@ -69,19 +74,22 @@ export default function PersonalProgress({locale='en',accountId,entries,complete
  {!model.complete&&<p role="status">{t.partial}</p>}
  {!external&&accountId&&<PersonalProgressCheckin key={accountId} accountId={accountId} locale={lang} goals={goals} onSaved={saved} onLockChange={setWriteLocked}/>}
  {initialCourse==='all'&&<label>{t.courses}<select value={course} onChange={e=>setCourse(e.target.value)}><option value="all">{t.allCourses}</option><option value="express-relax">{t.express}</option><option value="anti-stress">{t.practiceCourse}</option><option value="goal">{t.goal}</option>{!external&&<option value="deep">Deep Anti-Stress</option>}</select></label>}
- <label>{t.period}<select value={period} onChange={e=>setPeriod(e.target.value==='all'?'all':Number(e.target.value))}>{PERIODS.map(p=><option key={p} value={p}>{p==='all'?t.all:p+' '+t.days}</option>)}</select></label>
+ <label>{t.period}<select value={period} onChange={e=>{setPeriod(['all','week'].includes(e.target.value)?e.target.value:Number(e.target.value));setWeekOffset(0)}}><option value="week">{t.week}</option>{PERIODS.map(p=><option key={p} value={p}>{p==='all'?t.all:p+' '+t.days}</option>)}</select></label>
+ {week&&<div><p>{week.start} – {week.end}</p><div className={styles.metrics}><button type="button" className={styles.action} disabled={weekOffset>=103} onClick={()=>setWeekOffset(v=>v+1)}>{t.previous}</button><button type="button" className={styles.action} disabled={!weekOffset} onClick={()=>setWeekOffset(v=>v-1)}>{t.nextWeek}</button></div></div>}
  {latest&&<><p>{latest.day} · {latest.coachId} · {tensionTopicLabel(latest.topic,lang)||t.topic}</p><div className={styles.metrics}><div><small>{t.before}</small><strong>{show(latest.before)}</strong></div><div><small>{t.after}</small><strong>{show(latest.after)}</strong></div><div><small>{t.change}</small><strong>{latest.delta===null?'—':(latest.delta>0?'+':'')+latest.delta}</strong></div></div></>}
  {(course==='all'||course==='express-relax')&&<>{model.topics.length>0&&<label>{t.topic}<select value={model.selectedTopic} onChange={e=>setTopic(e.target.value)}>{model.topics.map(key=><option key={key} value={key}>{tensionTopicLabel(key,lang)}</option>)}</select></label>}<Trend rows={chart} t={t}/><p className={styles.note}>{t.note}</p></>}
  {course==='all'&&checkinTopics.length>0&&<><h3>{t.daily}</h3><label>{t.topic}<select value={chosenDaily} onChange={e=>setDailyMetric(e.target.value)}>{checkinTopics.map(id=><option key={id} value={id}>{PROGRESS_METRICS[id][lang]}</option>)}</select></label><Trend rows={daily} t={{...t,topic:PROGRESS_METRICS[chosenDaily][lang]}} single/><details><summary>{t.history} ({model.checkins.length})</summary><ul className={styles.history}>{model.checkins.slice().reverse().map(e=><li key={e.id}>{e.day} · {PROGRESS_METRICS[e.metric][lang]} · {show(e.value)}</li>)}</ul></details></>}
- {!external&&accountId&&(course==='all'||course==='deep')&&<DeepPersonalProgress key={accountId+':deep'} accountId={accountId} locale={lang} today={today} period={period}/>}
+ {!external&&accountId&&course==='all'&&<PersonalProgressCourses key={accountId+':courses'} accountId={accountId} locale={lang}/>}
+ {!external&&accountId&&(course==='all'||course==='deep')&&<DeepPersonalProgress key={accountId+':deep'} accountId={accountId} locale={lang} today={periodEnd} period={periodDays} fromDay={fromDay}/>}
  {course!=='deep'&&<><h3>{t.weekly}</h3><div className={styles.metrics}><div><small>{t.attempts}</small><strong>{model.closed}</strong></div><div><small>{t.practices}</small><strong>{model.practices.length}</strong></div><div><small>{t.paired}</small><strong>{model.paired}</strong></div></div>
+ {prior&&<details><summary>{t.compare} · {priorWeek.start} – {priorWeek.end}</summary><p>{t.attempts}: {prior.closed} · {t.practices}: {prior.practices.length} · {t.repeat}: {prior.independent.length}</p>{model.selectedTopic&&prior.selectedTopic===model.selectedTopic&&<p>{t.paired} ({tensionTopicLabel(model.selectedTopic,lang)}): {prior.paired}</p>}</details>}
  {model.attempts.length>0&&<details><summary>{t.history} ({model.attempts.length})</summary><ol className={styles.history}>{[...model.attempts].reverse().map(a=><li key={a.id}><time>{a.day}</time> · {a.coachId} · {tensionTopicLabel(a.topic,lang)||t.unavailable}<br/>{t.before}: {show(a.before)} · {t.after}: {show(a.after)}{a.stars!==null?' · '+a.stars+'/5 ★':''}<br/><Link prefetch={false} href={root+'/my-coaching-plan?tab=reports&expressSession='+encodeURIComponent(a.coachId)}>{t.detail}</Link></li>)}</ol></details>}
  {model.skills.length>0&&<details><summary>{t.skills} · {t.reviewed}: {model.reviewedMethods}/7</summary><ul className={styles.history}>{model.skills.map(s=><li key={s.id}><strong>{s.name}</strong><br/>{s.selfReported?t.own+': '+SKILL_LEVELS[s.level-1][lang]+ ' · '+s.reportedAt:s.reviewed?t.introduced:t.notYet}</li>)}</ul></details>}
  {model.practices.length>0&&<details><summary>{t.practices} ({model.practices.length})</summary><ul className={styles.history}>{model.practices.map(p=><li key={p.id}>{p.day} · {p.name}</li>)}</ul></details>}
  {model.independent.length>0&&<details><summary>{t.repeat} ({model.independent.length})</summary><p>{t.unique}: {new Set(model.independent.map(p=>p.exercise)).size}</p><ul className={styles.history}>{model.independent.slice().reverse().map(p=><li key={p.id}>{p.day} · {p.name}{p.minutes!==null?' · '+p.minutes+' '+t.minutes:''}{p.usefulness!==null?' · '+t.usefulness+': '+show(p.usefulness):''}<br/><Link prefetch={false} href={root+'/daybook?program=express-relax#exercise-'+p.coachId}>{t.openPractice}</Link></li>)}</ul></details>}
- {model.goals.length>0&&<details><summary>{t.goal}</summary>{model.goals.map(g=><div key={g.id}><strong>{goals.find(x=>x.id===g.id)?.title||t.goal}</strong><p>{t.progress}: {g.completed}/{g.total}</p><progress value={g.completed} max={g.total}/>{g.ratings.length>0?<><p>{t.initial}: {show(g.ratings[0].value)} · {g.ratings[0].day}</p><p>{t.current}: {show(g.ratings.at(-1).value)} · {g.ratings.at(-1).day}</p></>:<p>{t.other}</p>}<Link href={root+'/my-coaching-plan?goal='+encodeURIComponent(g.id)} prefetch={false}>{t.openGoal}</Link></div>)}</details>}
- {model.achievements.length>0&&<details><summary>{t.actions}</summary><ul>{model.achievements.map(a=><li key={a}>{a==='first-result'?t.first:a==='first-practice'?t.firstPractice:a==='independent'?t.achievement:t.five}</li>)}</ul></details>}
- {model.skills.some(s=>s.reviewed)&&<p><strong>{t.next}</strong> · <Link href={root+'/daybook?program=express-relax#exercise-'+model.skills.find(s=>s.reviewed).coachId} prefetch={false}>{t.openPractice}</Link></p>}
- {model.complete&&<button type="button" className={styles.action} disabled={writeLocked} onClick={exportPdf}>{exportLabels[0]}</button>}{pdfError&&<p role="alert">{exportLabels[1]}</p>}</>}
+ {model.goals.length>0&&<details><summary>{t.goal}</summary>{model.goals.map(g=><div key={g.id}><strong>{goals.find(x=>x.id===g.id)?.title||t.goal}</strong><p>{week?t.lifetime:t.progress}: {g.completed}/{g.total}</p><progress value={g.completed} max={g.total}/>{g.ratings.length>0?<><p>{t.initial}: {show(g.ratings[0].value)} · {g.ratings[0].day}</p><p>{t.current}: {show(g.ratings.at(-1).value)} · {g.ratings.at(-1).day}</p></>:<p>{t.other}</p>}<Link href={root+'/my-coaching-plan?goal='+encodeURIComponent(g.id)} prefetch={false}>{t.openGoal}</Link></div>)}</details>}
+ {model.achievements.length>0&&<details><summary>{t.actions}</summary><ul>{model.achievements.map(a=><li key={a}>{a==='first-result'?t.first:a==='first-practice'?t.firstPractice:a==='independent'?t.achievement:a==='seven-methods'?t.seven:a==='self-assessed-skill'?t.mastered:a==='goal-step'?t.goalStep:t.five}</li>)}</ul></details>}
+ {!weekOffset&&model.recommendation&&<p><strong>{t.next}</strong> · {model.recommendation.kind==='goal'?<Link href={root+'/my-coaching-plan?goal='+encodeURIComponent(model.recommendation.goalId)} prefetch={false}>{t.openGoal}</Link>:<Link href={root+'/my-coaching-plan?tab=reports&expressSession='+encodeURIComponent(model.recommendation.coachId)} prefetch={false}>{t.review}</Link>}</p>}
+ {model.complete&&<button type="button" className={styles.action} disabled={writeLocked} onClick={exportPdf}>{course==='all'?t.journalPdf:exportLabels[0]}</button>}{pdfError&&<p role="alert">{exportLabels[1]}</p>}</>}
  </section>
 }

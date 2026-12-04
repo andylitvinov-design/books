@@ -25,7 +25,8 @@ import { clarityOnboardingPath } from '@/lib/app/clarity-program.mjs'
 import {stageReadable,parseStageEntry} from '@/lib/app/daybook-stages.mjs'
 import {goalV2Week} from '@/lib/coaching/my-goal-v2.mjs'
 import {GUIDE_WEEKS,guideReadable,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
-import {progressEventReadable,isPersonalProgressNote} from '@/lib/app/personal-progress-events.mjs'
+import {progressEventReadable,isPersonalProgressNote,isPrivateProgressSource,readProgressEvent} from '@/lib/app/personal-progress-events.mjs'
+import PersonalProgressCorrectionFields from './personal-progress-correction-fields'
 const ExpressRelaxDaybook=dynamic(()=>import('./express-relax-daybook'))
 const NativeCourseCheckpointArchive=dynamic(()=>import('./native-course-checkpoint-archive'))
 const AntiStressDaybook=dynamic(()=>import('./anti-stress-daybook'))
@@ -146,7 +147,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   }finally{if(token===epoch.current){saving.current=false;setBusy(false)}}
  },[draft,phase,wipe])
  useEffect(()=>{
-  if(!draft?.text.trim()||status!==''||busy||phase!=='ready')return
+  if(!draft?.text.trim()||isPersonalProgressNote(draft)||status!==''||busy||phase!=='ready')return
   const timer=setTimeout(()=>void save(),1200)
   return ()=>clearTimeout(timer)
  },[draft,status,busy,phase,save])
@@ -235,12 +236,12 @@ export default function DaybookJournal({locale,...serverRoute}){
    {(goalsVisited||tab==='goals')&&<div hidden={tab!=='goals'}><DaybookPersonalGoals key={account} accountId={account} locale={locale} onSessionLost={sessionLost} memory={goalMemory.current} autoStartVector={autoStartVector} vectorStartRequest={vectorStartRequest} onVectorDone={vectorDone}/><Link href={root+'/my-coaching-plan'}>{c.plan}</Link></div>}
    {tab==='goals'||tab==='stages'?null:tab==='growth'?<section><h2>{c.growth}</h2><DaybookGrowth accountId={account} locale={locale} onSessionLost={sessionLost}/></section>:<>
     {tab!=='today'&&<button onClick={()=>open(null)} disabled={busy||status==='failed'}>{c.new}</button>}
-    {draft&&<section><label>{c.note}<select value={draft.kind} disabled={busy||status==='failed'} onChange={e=>change('kind',e.target.value)}>{['note','morning','evening'].map(kind=><option key={kind} value={kind}>{c[kind]}</option>)}</select></label>
+    {draft&&<section>{isPersonalProgressNote(draft)?<PersonalProgressCorrectionFields draft={draft} locale={locale} disabled={busy||status==='failed'} onChange={value=>change('text',value)}/>:<><label>{c.note}<select value={draft.kind} disabled={busy||status==='failed'} onChange={e=>change('kind',e.target.value)}>{['note','morning','evening'].map(kind=><option key={kind} value={kind}>{c[kind]}</option>)}</select></label>
      <DaybookGoalContext key={account} accountId={account} locale={locale} selectedId={draft.goalId} disabled={busy||status==='failed'} onChange={goalId=>change('goalId',goalId)} onSessionLost={sessionLost}/>
      <label>{c.text}<textarea ref={journalField} rows={7} maxLength={20000} value={draft.text} disabled={busy||status==='failed'} onChange={e=>change('text',e.target.value)}/></label>
      <label>{c.tags}<input value={draft.tags.join(',')} disabled={busy||status==='failed'} onChange={e=>change('tags',e.target.value.split(','))}/></label>
-     <label>{c.date}<input type="date" value={draft.localDay} disabled={busy||status==='failed'} onChange={e=>change('localDay',e.target.value)}/></label>
-     <p>{c.privacy}</p><button disabled={busy||!draft.text.trim()} onClick={()=>void save()}>{status==='failed'?c.retry:c.save}</button>
+     <label>{c.date}<input type="date" value={draft.localDay} disabled={busy||status==='failed'} onChange={e=>change('localDay',e.target.value)}/></label></>}
+     <p>{c.privacy}</p><button disabled={busy||!draft.text.trim()||isPersonalProgressNote(draft)&&!readProgressEvent(draft)} onClick={()=>void save()}>{status==='failed'?c.retry:c.save}</button>
      <button disabled={busy} onClick={()=>{if(window.confirm(c.discard)){saver.current?.discard();saver.current=createJournalSaver(appFetch,account);setDraft(null);setStatus('')}}}>{c.cancel}</button>
     </section>}
     <p role="status">{c[status]||''}</p>
@@ -249,7 +250,7 @@ export default function DaybookJournal({locale,...serverRoute}){
     {next&&<button disabled={busy} onClick={()=>void collect(false)}>{exportCopy[locale].all}</button>}
     <p role="status">{exportCopy[locale][exportStatus]||''}</p>
     {!visible.length&&<p>{c.empty}</p>}
-    {visible.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time><h2>{c[entry.kind]}</h2><p className={styles.entry}>{progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text}</p><p>{entry.tags.join(' · ')}</p>{parseStageEntry(entry)||parseGuideEntry(entry)?<Link href={entryHref(entry)} prefetch={false} onClick={event=>openGuideEntry(event,entry)}>{stageLabel}</Link>:<button disabled={busy||status==='failed'} onClick={()=>open(entry)}>{c.edit}</button>}<button disabled={busy||status==='failed'} onClick={()=>void remove(entry)}>{c.remove}</button>{!isPersonalProgressNote(entry)&&<DaybookCoachLink accountId={account} locale={locale} kind="journal" itemId={entry.id} revision={entry.revision} disabled={busy||status==='failed'} onSessionLost={sessionLost}/>}</article>)}
+    {visible.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time><h2>{c[entry.kind]}</h2><p className={styles.entry}>{progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text}</p><p>{entry.tags.join(' · ')}</p>{parseStageEntry(entry)||parseGuideEntry(entry)?<Link href={entryHref(entry)} prefetch={false} onClick={event=>openGuideEntry(event,entry)}>{stageLabel}</Link>:<button disabled={busy||status==='failed'} onClick={()=>open(entry)}>{c.edit}</button>}<button disabled={busy||status==='failed'} onClick={()=>void remove(entry)}>{c.remove}</button>{!isPrivateProgressSource(entry)&&<DaybookCoachLink accountId={account} locale={locale} kind="journal" itemId={entry.id} revision={entry.revision} disabled={busy||status==='failed'} onSessionLost={sessionLost}/>}</article>)}
     {next&&<button disabled={busy} onClick={()=>void more()}>{c.more}</button>}
    </>}
   </>}
