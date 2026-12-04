@@ -25,6 +25,10 @@ import { clarityOnboardingPath } from '@/lib/app/clarity-program.mjs'
 import {stageReadable,parseStageEntry} from '@/lib/app/daybook-stages.mjs'
 import {goalV2Week} from '@/lib/coaching/my-goal-v2.mjs'
 import {GUIDE_WEEKS,guideReadable,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
+import {progressEventReadable,isPersonalProgressNote,isPrivateProgressSource,readProgressEvent} from '@/lib/app/personal-progress-events.mjs'
+import PersonalProgressCorrectionFields from './personal-progress-correction-fields'
+import {daybookRunReportSelection} from '@/lib/app/daybook-report-route.mjs'
+const DaybookRunReports=dynamic(()=>import('./daybook-run-reports'))
 const ExpressRelaxDaybook=dynamic(()=>import('./express-relax-daybook'))
 const NativeCourseCheckpointArchive=dynamic(()=>import('./native-course-checkpoint-archive'))
 const ProtocolClientCorrection=dynamic(()=>import('./protocol-client-correction'))
@@ -51,9 +55,11 @@ const exportCopy={
 function replaceDaybookURL(url){window.history.replaceState(null,'',url)}
 export default function DaybookJournal({locale,...serverRoute}){
  const searchParams=useSearchParams()
- const clarityMode=searchParams ? searchParams.get('program')==='clarity' : serverRoute.initialProgram==='clarity'
- const expressRelaxMode=searchParams?searchParams.get('program')==='express-relax':serverRoute.initialProgram==='express-relax'
- const antiStressMode=searchParams ? searchParams.get('program')==='anti-stress' : serverRoute.initialProgram==='anti-stress'
+ const runReport=routePractice===null?daybookRunReportSelection(searchParams):null
+ const routePractice=serverRoute.initialPracticeCoach??null
+ const clarityMode=routePractice===null&&(searchParams?searchParams.get('program')==='clarity':serverRoute.initialProgram==='clarity')
+ const expressRelaxMode=routePractice!==null||(searchParams?searchParams.get('program')==='express-relax':serverRoute.initialProgram==='express-relax')
+ const antiStressMode=routePractice===null&&(searchParams?searchParams.get('program')==='anti-stress':serverRoute.initialProgram==='anti-stress')
  const {autoStartVector=false,initialTab='stages',initialStage=1,initialLevel=1,initialStep=1,initialGoalId=null,goalVersion=1}=searchParams?daybookRouteOptions(Object.fromEntries(searchParams.entries())):serverRoute
  const c=copy[locale],root='/'+locale+'/app'
  const vectorDone=useCallback(()=>replaceDaybookURL(root+'/daybook?tab=goals'+(goalVersion===2?'&goalVersion=2':'')),[root,goalVersion])
@@ -146,7 +152,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   }finally{if(token===epoch.current){saving.current=false;setBusy(false)}}
  },[draft,phase,wipe])
  useEffect(()=>{
-  if(!draft?.text.trim()||status!==''||busy||phase!=='ready')return
+  if(!draft?.text.trim()||isPersonalProgressNote(draft)||status!==''||busy||phase!=='ready')return
   const timer=setTimeout(()=>void save(),1200)
   return ()=>clearTimeout(timer)
  },[draft,status,busy,phase,save])
@@ -181,7 +187,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   finally{if(token===epoch.current)setBusy(false)}
  }
  const today=localJournalDay(new Date().toISOString(),Intl.DateTimeFormat().resolvedOptions().timeZone)
- const visible=entries.filter(entry=>(tab!=='today'||entry.localDay===today)&&(!query||[guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text,...entry.tags].join(' ').toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale))))
+ const visible=entries.filter(entry=>(tab!=='today'||entry.localDay===today)&&(!query||[progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text,...entry.tags].join(' ').toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale))))
  function entryHref(entry){
   const guide=parseGuideEntry(entry),legacy=parseStageEntry(entry)
   const versionedWeek=goalV2Week(guide?.week)
@@ -203,6 +209,9 @@ export default function DaybookJournal({locale,...serverRoute}){
   routeIntent.current=advanceDaybookRouteIntent(routeIntent.current,{autoStartVector:false,initialTab:'stages'})
   replaceDaybookURL(url)
  }
+ if(runReport)return <main className={styles.page} data-daybook-view="course-reports" data-cabinet-theme="daybook" data-daybook-page>
+  {phase==='ready'&&account?<DaybookRunReports key={account+':'+runReport.program+':'+runReport.id} locale={locale} accountId={account} program={runReport.program} runId={runReport.id} invalid={runReport.invalid} onSessionLost={sessionLost}/>:<section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<Link href={root+'/portrait'}>{c.login}</Link>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>}
+ </main>
  if(antiStressMode)return <main className={phase==='ready'&&account?clarityStyles.coursePage:styles.page} data-daybook-view="anti-stress" data-cabinet-theme="daybook" data-daybook-page data-clarity-golden={phase==='ready'&&account?true:undefined}>
   {phase==='ready'&&account?<AntiStressDaybook key={account} locale={locale} accountId={account} entries={entries} hasMore={!!next} loadingAll={busy} onLoadAll={()=>void collect(false)} loadError={['failed','large'].includes(exportStatus)} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/>:<>
    <header className={styles.masthead}><Link className={styles.brand} href={'/'+locale+'/my-page'}><Sparkles size={25}/><span>Holistic House</span></Link><SiteNavigation locale={locale} compact/></header>
@@ -210,7 +219,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   </>}
  </main>
  if(expressRelaxMode)return <main className={styles.page} data-daybook-view="express-relax" data-cabinet-theme="daybook" data-daybook-page>
-  {phase==='ready'&&account?<ExpressRelaxDaybook key={account} locale={locale} entries={entries} hasMore={!!next} busy={busy} onMore={()=>void more()} error={status==='error'}/>:<section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<Link href={root+'/portrait'}>{c.login}</Link>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>}
+  {phase==='ready'&&account?<ExpressRelaxDaybook key={account} locale={locale} accountId={account} entries={entries} hasMore={!!next} busy={busy} onMore={()=>void more()} error={status==='error'} reportsOnly={routePractice===null&&searchParams?.get('view')==='reports'} practiceCoach={routePractice??searchParams?.get('practice')??null} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/>:<section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<Link href={root+'/portrait'}>{c.login}</Link>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>}
  </main>
  if(clarityMode)return <main className={phase==='ready'&&account?clarityStyles.coursePage:styles.page} data-daybook-view="clarity" data-cabinet-theme="daybook" data-daybook-page data-clarity-golden={phase==='ready'&&account?true:undefined}>
   {!(phase==='ready'&&account)&&<header className={styles.masthead}><Link className={styles.brand} href={root+'/portrait'}><Sparkles size={25} aria-hidden="true"/><span>Holistic House</span></Link><SiteNavigation locale={locale} compact/></header>}
@@ -235,12 +244,12 @@ export default function DaybookJournal({locale,...serverRoute}){
    {(goalsVisited||tab==='goals')&&<div hidden={tab!=='goals'}><DaybookPersonalGoals key={account} accountId={account} locale={locale} onSessionLost={sessionLost} memory={goalMemory.current} autoStartVector={autoStartVector} vectorStartRequest={vectorStartRequest} onVectorDone={vectorDone}/><Link href={root+'/my-coaching-plan'}>{c.plan}</Link></div>}
    {tab==='goals'||tab==='stages'?null:tab==='growth'?<section><h2>{c.growth}</h2><DaybookGrowth accountId={account} locale={locale} onSessionLost={sessionLost}/></section>:<>
     {tab!=='today'&&<button onClick={()=>open(null)} disabled={busy||status==='failed'}>{c.new}</button>}
-    {draft&&<section><label>{c.note}<select value={draft.kind} disabled={busy||status==='failed'} onChange={e=>change('kind',e.target.value)}>{['note','morning','evening'].map(kind=><option key={kind} value={kind}>{c[kind]}</option>)}</select></label>
+    {draft&&<section>{isPersonalProgressNote(draft)?<PersonalProgressCorrectionFields draft={draft} locale={locale} disabled={busy||status==='failed'} onChange={value=>change('text',value)}/>:<><label>{c.note}<select value={draft.kind} disabled={busy||status==='failed'} onChange={e=>change('kind',e.target.value)}>{['note','morning','evening'].map(kind=><option key={kind} value={kind}>{c[kind]}</option>)}</select></label>
      <DaybookGoalContext key={account} accountId={account} locale={locale} selectedId={draft.goalId} disabled={busy||status==='failed'} onChange={goalId=>change('goalId',goalId)} onSessionLost={sessionLost}/>
      <label>{c.text}<textarea ref={journalField} rows={7} maxLength={20000} value={draft.text} disabled={busy||status==='failed'} onChange={e=>change('text',e.target.value)}/></label>
      <label>{c.tags}<input value={draft.tags.join(',')} disabled={busy||status==='failed'} onChange={e=>change('tags',e.target.value.split(','))}/></label>
-     <label>{c.date}<input type="date" value={draft.localDay} disabled={busy||status==='failed'} onChange={e=>change('localDay',e.target.value)}/></label>
-     <p>{c.privacy}</p><button disabled={busy||!draft.text.trim()} onClick={()=>void save()}>{status==='failed'?c.retry:c.save}</button>
+     <label>{c.date}<input type="date" value={draft.localDay} disabled={busy||status==='failed'} onChange={e=>change('localDay',e.target.value)}/></label></>}
+     <p>{c.privacy}</p><button disabled={busy||!draft.text.trim()||isPersonalProgressNote(draft)&&!readProgressEvent(draft)} onClick={()=>void save()}>{status==='failed'?c.retry:c.save}</button>
      <button disabled={busy} onClick={()=>{if(window.confirm(c.discard)){saver.current?.discard();saver.current=createJournalSaver(appFetch,account);setDraft(null);setStatus('')}}}>{c.cancel}</button>
     </section>}
     <p role="status">{c[status]||''}</p>
@@ -249,7 +258,7 @@ export default function DaybookJournal({locale,...serverRoute}){
     {next&&<button disabled={busy} onClick={()=>void collect(false)}>{exportCopy[locale].all}</button>}
     <p role="status">{exportCopy[locale][exportStatus]||''}</p>
     {!visible.length&&<p>{c.empty}</p>}
-    {visible.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time><h2>{c[entry.kind]}</h2><p className={styles.entry}>{guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text}</p><p>{entry.tags.join(' · ')}</p>{parseStageEntry(entry)||parseGuideEntry(entry)?<Link href={entryHref(entry)} prefetch={false} onClick={event=>openGuideEntry(event,entry)}>{stageLabel}</Link>:entry.tags?.includes('native-practice')?<ProtocolClientCorrection accountId={account} protocolId={entry.id} locale={locale}/>:<button disabled={busy||status==='failed'} onClick={()=>open(entry)}>{c.edit}</button>}<button disabled={busy||status==='failed'} onClick={()=>void remove(entry)}>{c.remove}</button><DaybookCoachLink accountId={account} locale={locale} kind="journal" itemId={entry.id} revision={entry.revision} disabled={busy||status==='failed'} onSessionLost={sessionLost}/></article>)}
+    {visible.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time><h2>{c[entry.kind]}</h2><p className={styles.entry}>{progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text}</p><p>{entry.tags.join(' · ')}</p>{parseStageEntry(entry)||parseGuideEntry(entry)?<Link href={entryHref(entry)} prefetch={false} onClick={event=>openGuideEntry(event,entry)}>{stageLabel}</Link>:entry.tags?.includes('native-practice')?<ProtocolClientCorrection accountId={account} protocolId={entry.id} locale={locale}/>:<button disabled={busy||status==='failed'} onClick={()=>open(entry)}>{c.edit}</button>}<button disabled={busy||status==='failed'} onClick={()=>void remove(entry)}>{c.remove}</button>{!isPrivateProgressSource(entry)&&<DaybookCoachLink accountId={account} locale={locale} kind="journal" itemId={entry.id} revision={entry.revision} disabled={busy||status==='failed'} onSessionLost={sessionLost}/>}</article>)}
     {next&&<button disabled={busy} onClick={()=>void more()}>{c.more}</button>}
    </>}
   </>}
