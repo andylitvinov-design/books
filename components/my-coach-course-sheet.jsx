@@ -14,7 +14,7 @@ import {COURSE_COPY,courseView} from './app/my-page-course-view'
 import {readGreetingCourseHistory} from '@/lib/coaching/greeting-course-runs.mjs'
 import {coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import CoachingDailyAllowance from './coaching-daily-allowance'
-import {CourseCartButton} from './commerce/course-cart-button'
+import MyCoachCoursePurchaseModal,{isPaidCoursePreview} from './my-coach-course-purchase-modal'
 import covers from './my-coach-program-comparison.module.css'
 import styles from './my-coach-course-sheet.module.css'
 
@@ -90,13 +90,14 @@ function RunCard({card,course,personaId,lang}){
   </article>
 }
 function CourseCatalog({programs,lang,personaId}){
-  const t=words[lang]
+  const t=words[lang], [purchaseCourse,setPurchaseCourse]=useState(null)
+  const start=({ru:'Пройти курс',en:'Start course',es:'Empezar curso'})[lang]
   return <section className={styles.section}><h3>{t.explore}</h3>{programs.map(course=>{
     const offer=coachCourseOffer(course.id,lang),price=offer?new Intl.NumberFormat(lang,{style:'currency',currency:offer.currency}).format(offer.amountMinor/100):course.price
     return <article className={styles.card} key={course.id}><div className={styles.cardHead}><span className={covers.art} data-art={course.id} aria-hidden="true"/><div><h4>{course.title}</h4>{courseLaunchPresentation(lang,course).duration&&<small>{courseLaunchPresentation(lang,course).duration}</small>}</div></div>
       <p>{course.description}</p><div className={styles.actions}>{price&&<strong>{offer||course.available?price:t.planned+' · '+price}</strong>}
-      {offer&&<CourseCartButton sku={offer.id} locale={lang}/>}<Link href={coachCourseLaunchHref(lang,course.id,personaId)} prefetch={false}>{t.details}<ChevronRight size={16}/></Link></div></article>
-  })}</section>
+      {isPaidCoursePreview(course,lang)&&<button type="button" className={styles.primary} aria-haspopup="dialog" data-coach-course-purchase-trigger={course.id} onClick={()=>setPurchaseCourse(course)}>{start}<ChevronRight size={16}/></button>}<Link href={coachCourseLaunchHref(lang,course.id,personaId)} prefetch={false}>{t.details}<ChevronRight size={16}/></Link></div></article>
+  })}{purchaseCourse&&<MyCoachCoursePurchaseModal key={purchaseCourse.id+':'+lang} course={purchaseCourse} lang={lang} personaId={personaId} onClose={()=>setPurchaseCourse(null)}/>}</section>
 }
 export default function MyCoachCourseSheet({mode,lang,personaId,name,accountId,allowance,onClose,canMeet,onMeet,onTopics,nativeVoiceNotice}){
   const ref=useRef(null),t=words[lang],{programs}=getVisibleCoachPrograms(lang),sessions=mode==='sessions'
