@@ -879,7 +879,8 @@ test('Express personal reflection is an ordered, coach-specific verified phase b
   assert.equal(early.holdAudio,true);assert.equal(early.awaitVerification,'support_focus');assert.equal(c.canPractice(),false)
   reply(f[2].options[1].value)
   const cue=c.verifiedContinuation('support_focus')?.realtimeInput.text
-  assert.ok(cue?.includes(instruction));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
+  const contextualInstruction=expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true,supportContext:'calm'})
+  assert.ok(cue?.includes(contextualInstruction));assert.notEqual(contextualInstruction,instruction);assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
   assert.ok(cue?.includes(f[3].question));assert.equal(c.checkpointCursor(),'coach_reflection')
   ask(4);assert.equal(reply(f[4].options[0].value),null);assert.equal(c.canPractice(),false)
   ask(3);const disagreement=c.planHumanReply(f[3].options[1].value);assert.ok(disagreement.instruction.includes('do not defend'));reply(f[3].options[1].value)

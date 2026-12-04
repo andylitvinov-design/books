@@ -131,5 +131,7 @@ test('Deep passport uses only exact-run finalized results and never invents rati
  assert.match(ui,/deepPassportSession\(run,day,data\)/)
  assert.doesNotMatch(ui,/localStorage|sessionStorage|['"]POST['"]|['"]PATCH['"]/)
  assert.match(archive,/<DeepAntiStressPassport/)
- assert.match(launch,/data-deep-antistress-session-plan/)
+ assert.match(launch,/if\(deep\)return <CourseLanding[^\n]*rows=\{deep\.sessions\.map/)
+ const landing=read('components/course-landing.jsx')
+ assert.match(landing,/data-deep-antistress-session-plan=\{id==='anti-stress'\?true:undefined\}/)
 })

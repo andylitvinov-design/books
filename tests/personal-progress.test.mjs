@@ -130,3 +130,28 @@ test('My Reports uses same-attempt ratings, explicit missing target and one comp
  assert.equal(expressDaybookReportPdf(expressDaybookReport([],args),args),null)
  for(const locale of ['en','ru','es'])assert.ok(Object.values(expressReportCopy(locale)).every(v=>typeof v==='string'&&v.length))
 })
+
+test('Express target is a private, topic-specific user decision, including zero and clear',async()=>{
+ const {progressJournalDraft,readProgressEvent,progressEvent,assertProgressJournalWrite,progressEventCorrection,progressEventReadable,isPrivateProgressSource}=await import('../lib/app/personal-progress-events.mjs')
+ const {expressDaybookReport,expressDaybookReportPdf}=await import('../lib/app/express-daybook-report.mjs')
+ const make=(suffix,topic,value,day)=>({...progressJournalDraft({type:'express-target',topic,value},{id:'b2222222-2222-4222-8222-'+String(suffix).padStart(12,'0'),locale:'en',timezone:'UTC',localDay:day}),revision:1,createdAt:day+'T12:00:00Z'})
+ const target=make(940,'general',0,'2026-12-03'),other=make(941,'body',5,'2026-12-04'),clear=make(942,'general',null,'2026-12-04')
+ assert.equal(readProgressEvent(target).value,0)
+ assert.equal(progressEvent({type:'express-target',topic:'other',value:3}),null)
+ assert.equal(progressEvent({type:'express-target',topic:'general',value:11}),null)
+ assert.equal(progressEvent({type:'express-target',topic:'general',value:3,claim:'inferred'}),null)
+ assert.ok(isPrivateProgressSource(target));assert.ok(progressEventReadable(target,'ru').includes('0/10'))
+ assert.doesNotThrow(()=>assertProgressJournalWrite(null,{...target,revision:0}))
+ assert.throws(()=>assertProgressJournalWrite(target,{...other,id:target.id}))
+ assert.equal(progressEventCorrection(target,{topic:'body'}),null)
+ assert.doesNotThrow(()=>assertProgressJournalWrite(target,{...target,text:progressEventCorrection(target,{value:null})}))
+ const ratings=[note('r1','2026-12-02',8,6),note('r2','2026-12-04',6,0)]
+ const args={today:'2026-12-04',complete:true}
+ const r=expressDaybookReport([...ratings,target,other],args)
+ assert.equal(r.target,0);assert.equal(r.targetRecordId,target.id)
+ assert.equal(r.series.length,2);assert.equal(r.series[1].after,0)
+ assert.ok(expressDaybookReportPdf(r,args).entries[0].answer.includes('Plan: 0/10'))
+ assert.equal(expressDaybookReport([...ratings,target,other,clear],args).target,null)
+ assert.equal(expressDaybookReport([...ratings,target],{...args,complete:false}).target,null)
+ assert.equal(buildPersonalProgress([target],args).checkins.length,0)
+})
