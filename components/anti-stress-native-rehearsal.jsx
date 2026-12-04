@@ -1,7 +1,7 @@
 'use client'
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2} from 'lucide-react'
-import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveExpressResumeMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
+import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,readGeminiLiveServerMessage,appendGeminiLiveTranscript,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
 import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
@@ -20,8 +20,8 @@ import {canResumeNativePractice} from '@/lib/coaching/native-practice-resume.mjs
 import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,findExpressRelaxCheckpoint,flushNativeReviewedScope} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
-import {expressRelaxCursorStage} from '@/lib/coaching/express-relax-resume.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,flushNativeReviewedScope} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeContinuitySupported,nativeInitialCursor,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -41,6 +41,15 @@ const matchesWindow=(r,accountId,personaId,locale,program,topic)=>r&&!r.closed&&
 function publish(r,patch){
  Object.assign(r.presentation,patch)
  for(const [key,value] of Object.entries(patch))r.view?.setters[key]?.(value)
+}
+// Local presentation only: show saved answers plus fresh candidates without
+// replaying prior dialogue or handing any saved value to the provider.
+function reviewedPresentation(r,snapshot){
+ const saved=r.reviewedSave?.status().saved||[]
+ if(!saved.length)return snapshot
+ const rows=new Map(saved.map(row=>[row.fieldId,row]))
+ for(const row of snapshot.rows)rows.set(row.fieldId,row)
+ return {...snapshot,rows:[...rows.values()]}
 }
 function attachView(r,view){
  if(r.view&&r.view!==view&&r.view.active.current===r)r.view.active.current=null
@@ -129,7 +138,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.started||!r.ready||r.parked||r.socket?.readyState!==1)return
   r.started=true;r.connectedAt=performance.now()
   publish(r,{elapsed:0})
-  r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveExpressResumeMessage(r.resumeCursor,r.locale):geminiLiveStartMessage()))
+  if(!r.resumeCursor&&r.reviewedSave)r.reviewedSave.setCursor(r.protocolCapture.snapshot(),nativeInitialCursor(r.captureSpec))
+  r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveNativeResumeMessage(r.captureSpec,r.resumeCursor):geminiLiveStartMessage()))
  }
  async function resumeParked(r,trusted){
   if(trusted!==true||nativeWindow!==r||!r.parked||r.closed||r.resuming||document.visibilityState==='hidden')return
@@ -247,7 +257,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const observed=r.inputGate.observedContent(value.serverContent,r.output)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
-    if(sample)publish(r,{sampleProtocol:sample})
+    if(sample)publish(r,{sampleProtocol:reviewedPresentation(r,sample)})
     const checkpoint=!r.parked?r.protocolCapture?.checkpointCursor?.():null
     if(checkpoint)r.reviewedSave?.setCursor(r.protocolCapture.snapshot(),checkpoint)
     publish(r,{matchedStageId:r.protocolCapture?.stageId()||null})
@@ -281,13 +291,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    return
   }
   if(capability?.available===false)return
-  if(choice&&(!decision||decision.id!==choice.id||decision.revision!==choice.revision))return
+  if(choice&&choice.courseSessionId===selectedTopic&&(!decision||decision.id!==choice.id||decision.revision!==choice.revision))return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId})
+  r.captureSpec=captureSpec
   // No provider or microphone before the owner chooses a restored checkpoint.
   // A continued visit never inherits voice consent or a previous answer.
   r.presentation.sampleProtocol=null
@@ -309,13 +320,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    const verified=await readiness;if(!current())return
    if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
    let sessionId=crypto.randomUUID()
-   if(relaxPreferences&&captureSpec.coachId){
+   if(nativeContinuitySupported(captureSpec)){
     step='protocol-recovery'
     if(!await flushNativeReviewedScope(accountId,captureSpec)||!current()){
      if(current())stop(r,'error',step)
      return
     }
-    const recovery=await findExpressRelaxCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
+    const recovery=await findNativeSessionCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
     if(!current())return
     if(recovery.kind==='resume'&&(!decision||decision.id!==recovery.entry.id||decision.revision!==recovery.entry.revision||decision.cursor!==recovery.cursor||!['continue','restart'].includes(decision.action))){
      stop(r,'idle')
@@ -337,8 +348,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(restored)publish(r,{notice:ru?'Протокол восстановлен. Продолжаем с сохранённой точки.':'Protocol restored. Continuing from the saved checkpoint.'})
    }
    r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null})
-   if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>!relaxPreferences||r.protocolCapture.canPractice()})
-   publish(r,{sampleProtocol:r.protocolCapture.snapshot(),...(r.resumeCursor?{matchedStageId:expressRelaxCursorStage(r.resumeCursor)}:{})})
+   if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
+   publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor?{matchedStageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
    step='mic'
    r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}
@@ -426,7 +437,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const seconds=geminiOwnerPracticeWindow(program,topic)
  const minuteRuler=coachMinuteRuler(elapsed,seconds)
  const stageRail=nativeRehearsalStageRail(spec,sampleProtocol,matchedStageId,program==='anti-stress'?elapsed:null)
- const checkpointLabel=cursor=>spec.stages.find(s=>s.id===expressRelaxCursorStage(cursor))?.label||''
+ const checkpointLabel=cursor=>spec.stages.find(s=>s.id===nativeCheckpointStage(spec,cursor))?.label||''
  const sessionName=mini||program==='acquaintance'?title:t.topics[program]?.[ids.indexOf(topic)]||title
  const protocolLabel=(mini?(ru?'Протокол релакса':'Relax protocol'):(ru?'Учебный протокол':'Practice protocol'))+' · '+stageRail.recorded+'/'+spec.fields.length
  const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
@@ -465,7 +476,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:t[phase]||t.ended)}</p>
   </div>
   </div>
-  {choice&&!ongoing&&<section className={styles.nativeSessionProgress} data-express-resume-choice aria-label={ru?'Продолжение сессии':'Resume session'}>
+  {choice&&!ongoing&&<section className={styles.nativeSessionProgress} data-express-resume-choice={mini?true:undefined} data-native-resume-choice aria-label={ru?'Продолжение сессии':'Resume session'}>
    <div className={styles.nativeProgressDetails}>
     <div><strong>{ru?'Продолжим сессию?':'Continue your session?'}</strong><span>{checkpointLabel(choice.cursor)}</span></div>
     <p>{ru?'Сохранённая точка: ':'Saved checkpoint: '}{checkpointLabel(choice.cursor)}. {ru?'Продолжим с этапа: ':'Continue at: '}{checkpointLabel(choice.continueAt)}.</p>
