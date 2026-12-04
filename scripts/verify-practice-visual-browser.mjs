@@ -271,7 +271,7 @@ for(const browserType of [chromium,webkit]){
             await correction.locator('textarea').fill('Synthetic correction')
             await correction.locator('button').click()
             await correction.locator('button').waitFor({state:'visible'})
-            await page.waitForFunction(()=>document.querySelector('[data-protocol-correction-editor] button')?.disabled===true)
+            await correction.getByRole('status').filter({hasText:/Correction saved and verified|Корректировка сохранена и проверена|Corrección guardada y verificada/}).waitFor({state:'visible',timeout:10000})
             await daily.locator('[data-daybook-protocol]').click()
             await daily.locator('[data-daybook-protocol]').click()
             await expressProtocol.locator('[data-protocol-correction-open]').click()
