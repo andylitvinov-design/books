@@ -240,7 +240,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
     if(sample)publish(r,{sampleProtocol:sample})
     publish(r,{matchedStageId:r.protocolCapture?.stageId()||null})
-    if((observed?.interimInputTranscription||observed?.inputTranscription)&&packet.interim)r.interim=packet.interim.slice(0,2000)
+    const safeInterim=observed?.interimInputTranscription?.text||(observed?.inputTranscription?.finished===false?observed.inputTranscription.text:'')
+    if(typeof safeInterim==='string'&&safeInterim)r.interim=safeInterim.slice(0,2000)
     if(observed?.inputTranscription&&packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
     if(packet.output){flush(r,'user');r.output=appendGeminiLiveTranscript(r.output,packet.output,2000)}
     if(packet.interrupted){r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();flush(r,'assistant');if(!r.parked)publish(r,{phase:'listening'})}
