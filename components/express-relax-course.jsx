@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import {EXPRESS_RELAX_LESSONS,EXPRESS_RELAX_DURATION_SECONDS} from '@/lib/coaching/express-relax.mjs'
 import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
+import {getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from './express-relax.module.css'
 
@@ -12,9 +13,10 @@ const copy={
 }
 export default function ExpressRelaxCourse({locale='en'}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
+ const offer=getCoachProgramComparison(lang).programs.find(p=>p.id==='express-relax')
  return <main className={styles.root} data-express-relax-course>
   <Link href={'/'+lang+'/my-coach'} prefetch={false} className={styles.back}>← {t.back}</Link>
-  <header className={styles.hero}><h1>{t.title}</h1><p>{t.subtitle}</p><strong>7 × 3 {t.minutes} = {EXPRESS_RELAX_DURATION_SECONDS/60} {t.minutes}</strong></header>
+  <header className={styles.hero}><h1>{offer.title}</h1><p>{t.subtitle}</p><strong>7 × 3 {t.minutes} = {EXPRESS_RELAX_DURATION_SECONDS/60} {t.minutes} · {offer.price}</strong></header>
   <p className={styles.note}>{t.note}</p>
   <ol className={styles.lessons}>{EXPRESS_RELAX_LESSONS.map((row,i)=>{
     const persona=getCoachPersona(row.coachId)
