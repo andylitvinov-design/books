@@ -1,3 +1,6 @@
+import CourseLanding from '@/components/course-landing'
+import {NEW_COACH_OFFER_IDS,publicCoachOfferCopy,publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
+import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import InnerPowerCourse from '@/components/inner-power-course'
 import SelfDiscoveryCourse from '@/components/self-discovery-course'
 import PsychosomaticsCoursePreview from '@/components/psychosomatics-course-preview'
@@ -21,6 +24,12 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)notFound()
  const query=await searchParams
+ if(NEW_COACH_OFFER_IDS.includes(program)){
+ const course=launch.course,t=publicCoachOfferCopy(locale),coach=normalizeLaunchCoach(query?.coach)
+ const startHref=program==='basic-coaching'?coachCourseEntryHref(locale,'clarity',coach):program==='personality-assessment'?coachCourseEntryHref(locale,'self-discovery',coach):null
+ const note=program==='personality-assessment'?({en:'Reflective self-assessment, not a clinical diagnosis.',ru:'Самопознание и самооценка, не клиническая диагностика.',es:'Autoevaluación reflexiva, no diagnóstico clínico.'})[locale]:null
+ return <CourseLanding lang={locale} id={program} title={course.title} description={course.description} price={course.price} count={course.count} minutes={course.durationMinutes} startHref={startHref} startLabel={program==='personality-assessment'?t.open:t.start} preview={!startHref} unavailableLabel={!startHref?t.soon:undefined} footer={course.variants||note?<>{course.variants?.map(v=><p key={v.id}>{publicCoachVariantSummary(locale,v)}</p>)}{note&&<p>{note}</p>}</>:null}/>
+ }
  if(program==='inner-power')return <InnerPowerCourse locale={locale}/>
  if(launch.course.previewOnly)return <PsychosomaticsCoursePreview locale={locale}/>
  if(program==='express-relax')return <ExpressRelaxCourse locale={locale}/>
