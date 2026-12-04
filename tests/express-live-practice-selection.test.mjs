@@ -60,7 +60,7 @@ const owner='11111111-1111-4111-8111-111111111111',source='22222222-2222-4222-82
 const digest=input=>webcrypto.subtle.digest('SHA-256',input)
 function reviewedSource(coachId){
  const spec=relaxChatPreferenceSpec({program:'anti-stress',courseSessionId:'anti_stress_mini',locale:'en'},coachId)
- const choices={start_permission:0,opening_preference:0,support_focus:1,neutral_anchor:1,practice_permission:0,practice_feedback:0,practice_followup:1}
+ const choices={start_permission:0,opening_preference:0,support_focus:1,coach_reflection:0,neutral_anchor:1,practice_permission:0,practice_feedback:0,practice_followup:1}
  const rows=spec.fields.map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[choices[f.id]].value}))
  return {...relaxChatPreferenceJournal({...spec,id:source,rows,resumeCursor:'complete',tension:{before:5,after:3},tensionTopic:'general'},{timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
 }
@@ -123,4 +123,21 @@ test('Deep followup is exact-run finalized and consented, with private reference
  }
  const f=deepFixture(0);assert.equal(deepFollowupOffer(f.run,f.day,{...f.data,result:{...f.data.result,resources:{response:'uncomfortable'}}}),null)
  const g=deepFixture(1);assert.equal(deepFollowupOffer(g.run,g.day,{...g.data,result:{...g.data.result,stress:{selfReported:true,before:null,after:3}}}),null)
+})
+
+
+test('assigned history preserves protected voice-history worsening and never revives a blocked preference',async()=>{
+ const voice={complete:true,discomfortPracticeIds:['express_relax_mira'],avoidRepeatPracticeIds:['express_relax_harry'],preferredPracticeIds:['express_relax_mira','express_relax_harry','express_relax_sofia']}
+ const projected=await mergeAssignedExpressPracticeMemory({entries:[],accountId:owner,memory:voice})
+ assert.deepEqual(projected,{complete:true,discomfortPracticeIds:['express_relax_mira'],avoidRepeatPracticeIds:['express_relax_harry'],preferredPracticeIds:['express_relax_sofia']})
+ assert.equal(resolveExpressLiveSelection({...fixture('harry','en',1,1),memory:projected}),null)
+ assert.ok(resolveExpressLiveSelection({...fixture('sofia','en',1,1),memory:projected}))
+ const invalid=await mergeAssignedExpressPracticeMemory({entries:[],accountId:owner,memory:{...voice,avoidRepeatPracticeIds:['unknown']}})
+ assert.equal(invalid.complete,false)
+ const note=reviewedSource('sofia'),offer=expressPracticeOffer(expressRelaxJournalProgress([note],{complete:true})),id=await expressPracticeId(owner,offer,digest)
+ const declined=expressPracticeTransition(newExpressPractice(offer),{type:'decline'})
+ const row={...expressPracticeDraft({id,revision:0,record:declined,locale:'en',timezone:'UTC',localDay:'2026-12-04'}),revision:1,createdAt:now,updatedAt:now}
+ const combined=await mergeAssignedExpressPracticeMemory({entries:[note,row],accountId:owner,memory:voice,deriveId:(a,o)=>expressPracticeId(a,o,digest)})
+ assert.deepEqual(combined,{complete:true,discomfortPracticeIds:['express_relax_mira','express_relax_sofia'],avoidRepeatPracticeIds:['express_relax_harry']})
+ assert.equal(resolveExpressLiveSelection({...fixture('sofia','en',1,1),memory:combined}),null)
 })
