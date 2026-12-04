@@ -1,15 +1,17 @@
 'use client'
 import Link from 'next/link'
 import {useEffect,useState} from 'react'
-import {PRACTICE_GOALS,choosePractice,expressPracticeMemoryFromProgress} from '@/lib/coaching/practice-intelligence.mjs'
 import {expressRelaxJournalProgress,expressRelaxJournalComparison} from '@/lib/coaching/express-relax.mjs'
-import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
-import {expressRelaxScript} from '@/lib/coaching/express-relax-scripts.mjs'
+import {expressRelaxSessionHref,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from '../express-relax.module.css'
 import {readRelaxTensionNote,tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
 import {AntiStressTensionSummary} from '../anti-stress-result'
 import {relaxPassportPreferences} from '@/lib/coaching/personal-passport.mjs'
+import {PRACTICE_GOALS,choosePractice,expressPracticeMemoryFromProgress} from '@/lib/coaching/practice-intelligence.mjs'
+import PersonalProgress from './personal-progress'
+import ExpressSessionPractice from './express-session-practice'
+import ExpressDaybookReports from './express-daybook-reports'
 const copy={
  en:{title:'My Relaxation Profile',back:'Express Relax',count:'Practices with reviewed feedback',partial:'At least',more:'Load more saved entries',note:'Your own reviewed journal choices, not clinical measurements or verified voice-session completion. Repeated notes do not increase the number of practices.',open:'Open coach',again:'Repeat',notes:'Saved notes',empty:'No reviewed feedback yet',comfortable:'Comfortable',neutral:'Neutral',uncomfortable:'Uncomfortable',error:'Could not load more. Try again.'},
  ru:{title:'Мой профиль релаксации',back:'Экспресс-релакс',count:'Практики с подтверждённым откликом',partial:'Не менее',more:'Загрузить ещё записи',note:'Ваши подтверждённые записи дневника, а не медицинская оценка или проверка завершения голосовой сессии. Повторные записи не увеличивают число практик.',open:'Открыть коуча',again:'Повторить',notes:'Сохранённые записи',empty:'Пока нет подтверждённого отклика',comfortable:'Комфортно',neutral:'Нейтрально',uncomfortable:'Некомфортно',error:'Не удалось загрузить записи. Повторите.'},
@@ -49,7 +51,7 @@ function ExpressPracticeRecommendation({lang,progress}){
  const [goal,setGoal]=useState(''),[body,setBody]=useState(false),[imagery,setImagery]=useState(false),[inward,setInward]=useState(false)
  const avoid=[...(body?['body-focus','muscle-effort']:[]),...(imagery?['imagery']:[]),...(inward?['inward-attention']:[])]
  const result=goal?choosePractice({courseId:'express-relax',locale:lang,mode:'self-guided',stage:'self-guided',goal,risk:'not-assessed',memory,avoid}):null
- return <section className={styles.comparison} data-express-practice-recommendation aria-label={t.title}>
+ return <section className={styles.comparison} id="find-practice" data-express-practice-recommendation aria-label={t.title}>
   <h2>{t.title}</h2><p>{t.note}</p>
   {!memory.complete?<p role="status">{t.partial}</p>:<>
    <label htmlFor="express-practice-goal">{t.goal}</label>
@@ -58,29 +60,33 @@ function ExpressPracticeRecommendation({lang,progress}){
    </select>
    {[{text:t.body,checked:body,set:setBody},{text:t.imagery,checked:imagery,set:setImagery},{text:t.inward,checked:inward,set:setInward}].map(item=><label key={item.text} style={{display:'flex',alignItems:'center',gap:8,minHeight:44}}><input type="checkbox" checked={item.checked} onChange={e=>item.set(e.target.checked)}/>{item.text}</label>)}
    {result?.status==='ready'?<div aria-live="polite"><h3>{result.primary.title}</h3><p>{result.primary.description}</p><p>{result.primary.reason==='primary-goal'?t.reason:t.related}</p>
-    <a className={styles.action} href={'#exercise-'+result.primary.coachId}>{t.open} →</a>
-    {result.alternatives.map(p=><p key={p.practiceId}>{t.alternative}: <a href={'#exercise-'+p.coachId}>{p.title}</a></p>)}
+    <a className={styles.action} href={expressRelaxExercisesHref(lang,result.primary.coachId)}>{t.open} →</a>
+    {result.alternatives.map(p=><p key={p.practiceId}>{t.alternative}: <a href={expressRelaxExercisesHref(lang,p.coachId)}>{p.title}</a></p>)}
    </div>:result?<p role="status">{t.none}</p>:null}
   </>}
  </section>
 }
 
-export default function ExpressRelaxDaybook({locale='en',entries,hasMore,busy,onMore,error}){
+export default function ExpressRelaxDaybook({locale='en',accountId,entries,hasMore,busy,onMore,error,reportsOnly=false,practiceCoach=null,onSaved}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],progress=expressRelaxJournalProgress(entries,{complete:!hasMore&&!error}),comparison=expressRelaxJournalComparison(entries,{complete:!hasMore&&!error})
- useEffect(()=>{const hash=window.location.hash;if(/^#exercise-[a-z]+$/.test(hash))document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'})},[])
+ useEffect(()=>{if(reportsOnly||practiceCoach!==null)return;const hash=window.location.hash;if(hash==='#find-practice'||/^#exercise-[a-z]+$/.test(hash))document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'})},[reportsOnly,practiceCoach])
+ if(practiceCoach!==null)return <ExpressSessionPractice key={accountId+':'+practiceCoach} accountId={accountId} locale={lang} coachId={practiceCoach} onSaved={onSaved}/>
+ if(reportsOnly)return <ExpressDaybookReports locale={lang} accountId={accountId} entries={entries} hasMore={hasMore} busy={busy} onMore={onMore} error={error} onSaved={onSaved}/>
  return <section className={styles.root} data-express-relax-daybook>
- <Link className={styles.back} href={'/'+lang+'/my-coach/programs/express-relax'} prefetch={false}>← {t.back}</Link>
+ <Link className={styles.back} href={reportsOnly?'/'+lang+'/my-page#daybook':'/'+lang+'/my-coach/programs/express-relax'} prefetch={false}>← {reportsOnly?({en:'Daybook',ru:'Дневник',es:'Agenda'})[lang]:t.back}</Link>
+ {reportsOnly&&<h1 data-express-reports-title>{({en:'My Reports',ru:'Мои отчёты',es:'Mis informes'})[lang]}</h1>}
  <header className={styles.hero}><h1>{t.title}</h1><p>{t.count}</p><strong aria-live="polite">{!progress.complete&&t.partial+' '}{progress.count} / 7</strong><progress value={progress.count} max={7} aria-label={t.count} className={styles.progress}/></header>
  <p className={styles.note}>{t.note}</p>
+ <PersonalProgress locale={lang} entries={entries} complete={!hasMore&&!error} initialCourse="express-relax"/>
  <RelaxationComparison comparison={comparison} lang={lang} partial={t.partial}/>
- <ExpressPracticeRecommendation lang={lang} progress={progress}/>
+ {!reportsOnly&&<ExpressPracticeRecommendation lang={lang} progress={progress}/>}
  <section className={styles.comparison} data-relax-passport-preferences>
   <h2>{lang==='ru'?'Мои комфортные практики':lang==='es'?'Mis prácticas cómodas':'My comfortable practices'}</h2>
   <p>{lang==='ru'?'Предложения основаны только на вашем последнем подтверждённом отклике по каждой практике; это не рейтинг эффективности.':lang==='es'?'Las sugerencias se basan solo en tu última opinión revisada de cada práctica, no en una clasificación de eficacia.':'Suggestions use only your latest reviewed feedback for each practice, not an effectiveness ranking.'}</p>
-  {!progress.complete||!comparison.complete?<p>{t.more}</p>:relaxPassportPreferences(progress,comparison).length===0?<p>{lang==='ru'?'Пока нет отмеченных комфортных практик.':lang==='es'?'Todavía no has indicado prácticas cómodas.':'No practices marked comfortable yet.'}</p>:<ul>{relaxPassportPreferences(progress,comparison).map(({lesson,localDay})=><li key={lesson.id}><a href={'#exercise-'+lesson.coachId}>{lesson.title[lang]}</a>{localDay&&<> · <time dateTime={localDay}>{localDay}</time></>}</li>)}</ul>}
+  {!progress.complete||!comparison.complete?<p>{t.more}</p>:relaxPassportPreferences(progress,comparison).length===0?<p>{lang==='ru'?'Пока нет отмеченных комфортных практик.':lang==='es'?'Todavía no has indicado prácticas cómodas.':'No practices marked comfortable yet.'}</p>:<ul>{relaxPassportPreferences(progress,comparison).map(({lesson,localDay})=><li key={lesson.id}><a href={expressRelaxExercisesHref(lang,lesson.coachId)}>{lesson.title[lang]}</a>{localDay&&<> · <time dateTime={localDay}>{localDay}</time></>}</li>)}</ul>}
  </section>
- <section aria-label={lang==='ru'?'Мои упражнения':lang==='es'?'Mis ejercicios':'My exercises'}><h2>{lang==='ru'?'Мои упражнения':lang==='es'?'Mis ejercicios':'My exercises'}</h2><p>{lang==='ru'?'Повторяйте в удобном темпе; остановитесь, если упражнение не подходит.':lang==='es'?'Repite a tu ritmo; detente si no te resulta cómodo.':'Repeat at your own pace; stop if the exercise is uncomfortable.'}</p>
- <ol className={styles.lessons}>{progress.lessons.map(({lesson})=><li id={'exercise-'+lesson.coachId} key={lesson.id} className={styles.diaryRow} style={{scrollMarginTop:'24px'}}><small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h3>{lesson.title[lang]}</h3><p>{lesson.description[lang]}</p><ol>{expressRelaxScript(lesson.coachId,lang).map((step,index)=><li key={index}>{step}</li>)}</ol><Link className={styles.action} prefetch={false} href={expressRelaxSessionHref(lang,lesson.coachId)}>{t.again} →</Link></li>)}</ol></section>
+ {!reportsOnly&&<section aria-label={lang==='ru'?'Мои упражнения':lang==='es'?'Mis ejercicios':'My exercises'}><h2>{lang==='ru'?'Мои упражнения':lang==='es'?'Mis ejercicios':'My exercises'}</h2><p>{lang==='ru'?'Повторяйте в удобном темпе; остановитесь, если упражнение не подходит.':lang==='es'?'Repite a tu ritmo; detente si no te resulta cómodo.':'Repeat at your own pace; stop if the exercise is uncomfortable.'}</p>
+ <ol className={styles.lessons}>{progress.lessons.map(({lesson},index)=><li id={'exercise-'+lesson.coachId} key={lesson.id} className={styles.diaryRow} style={{scrollMarginTop:'24px'}}><small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h3>{lesson.title[lang]}</h3><p>{lesson.description[lang]}</p><Link className={styles.action} data-express-practice-link={lesson.coachId} prefetch={false} href={expressRelaxExercisesHref(lang,lesson.coachId)}>{lang==='ru'?'Практика занятия '+(index+1):lang==='es'?'Práctica de sesión '+(index+1):'Session '+(index+1)+' practice'} →</Link></li>)}</ol></section>}
  <ol className={styles.lessons}>{progress.lessons.map(({lesson,notes,feedback})=><li key={lesson.id} className={styles.diaryRow} data-express-relax-reviewed={feedback?'true':'false'}>
  <small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h2>{lesson.title[lang]}</h2><p>{feedback?t[feedback]:t.empty}</p>
  <Link href={expressRelaxSessionHref(lang,lesson.coachId)} prefetch={false} className={styles.action}>{feedback?t.again:t.open} →</Link>

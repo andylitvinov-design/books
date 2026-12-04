@@ -12,6 +12,7 @@ import {courseView,COURSE_COPY as COPY} from './my-page-course-view'
 import ProfileGoalConsole,{goalList} from './profile-goal-console'
 import {daybookCourseChoices,daybookGoalSessions} from '@/lib/app/my-page-daybook.mjs'
 import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
+import {daybookIndependentPracticeCoaches} from '@/lib/app/my-page-daybook.mjs'
 import profileStyles from './profile-personal-summary.module.css'
 import styles from './my-page-courses.module.css'
 
@@ -86,7 +87,7 @@ export default function MyPageCourses({locale='en',accountId,onSummary}){
  const rows=useMemo(()=>[...goalRows,...(current?.courses||[])],[goalRows,current])
  // The goal workbook already reads the owner's journal. Reuse that exact
  // snapshot for Express rather than reading every page of the journal twice.
- const expressJournal=useMemo(()=>goalRows.length?{phase:goalSnapshot?.entriesError?'failed':Array.isArray(goalSnapshot?.entries)?'ready':'loading',progress:Array.isArray(goalSnapshot?.entries)?expressRelaxJournalProgress(goalSnapshot.entries,{complete:true}):null}:null,[goalRows.length,goalSnapshot])
+ const expressJournal=useMemo(()=>goalRows.length?{phase:goalSnapshot?.entriesError?'failed':Array.isArray(goalSnapshot?.entries)?'ready':'loading',progress:Array.isArray(goalSnapshot?.entries)?expressRelaxJournalProgress(goalSnapshot.entries,{complete:true}):null,independentCoaches:daybookIndependentPracticeCoaches(goalSnapshot?.entries)}:null,[goalRows.length,goalSnapshot])
  useEffect(()=>{
   if(!onSummary||!accountId)return
   const eligible=rows.filter(c=>!['legacy'].includes(c.kind)&&c.state!=='closed')
