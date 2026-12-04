@@ -4,6 +4,7 @@ import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
 import assert from "node:assert/strict";
 import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
 import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
+import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
 import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
 import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
 const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
@@ -191,7 +192,17 @@ for(const engine of [chromium,webkit]){
         await overview.waitFor({state:"visible"});
         const {course}=getCoachCourseLaunch(locale,id);
         assert.equal(await overview.locator("h1").innerText(),course.title,name+": "+id+" title");
-        assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
+        if(id==="anti-stress"){
+         const plan=overview.locator("[data-deep-antistress-session-plan]");
+         await plan.waitFor({state:"visible"});
+         const cards=plan.locator("article");
+         assert.equal(await cards.count(),3,name+": authored Deep sessions");
+         assert.deepEqual(await cards.locator("[data-deep-session]").evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-deep-session"))),["1","2","3"],name+": Deep session order");
+         assert.deepEqual(await cards.locator("h3").allTextContents(),deepAntiStressCopy(locale).sessions.map(session=>session.title),name+": localized Deep session titles");
+         assert.deepEqual(await cards.locator("small").allTextContents(),["1 / 3 · 15 min","2 / 3 · 15 min","3 / 3 · 15 min"],name+": Deep session durations");
+         assert.equal(await plan.locator("a").count(),1,name+": Deep Daybook action");
+         assert.equal(await plan.locator("a").getAttribute("href"),coachCourseEntryHref(locale,id),name+": Deep Daybook route");
+        }else assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": authored sessions");
         const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
         if(course.previewOnly){
          assert.equal(course.rows.length,7,name+": seven preview sessions");
