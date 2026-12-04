@@ -129,7 +129,8 @@ test('private My Page sessions link opens actual coaching protocol and unfinishe
  assert.ok(plan.includes("searchParams?.get('tab')"))
  assert.ok(plan.includes("['reports','context'].includes(requestedTab)"))
  assert.ok(plan.includes("tab==='reports'&&"))
- assert.ok(plan.includes('<MyCoachDraftArchive key={accountId} accountId={accountId}'))
+ // The archive must reset both on account changes and on focused-session changes.
+ assert.ok(plan.includes("<MyCoachDraftArchive key={accountId+':'+(focusedTopic||'all')} accountId={accountId} locale={lang} courseSessionId={focusedTopic}"))
  assert.ok(plan.includes('data-my-coach-saved-protocol'))
 })
 
