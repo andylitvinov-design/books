@@ -59,9 +59,9 @@ function Passport({report,entries,accountId,locale,t,onSessionLost}){
   <p>{report.complete?t.passport:t.partial} · {report.finished}/4 {t.completeCount}</p>
   <strong>{t.observations}</strong>
   {insights.length?<ul className={passportStyles.observations}>{insights.map(x=><li key={x.row.id}><strong>{x.row.title[locale]}</strong>{x.state.insight.observation&&<p lang={x.state.locale}>{x.state.insight.observation}</p>}{x.state.insight.action&&<small lang={x.state.locale}>{t.next}: {x.state.insight.action}</small>}</li>)}</ul>:<p>{t.noObservations}</p>}
-  {tested.length>0&&<div><strong>{t.tests}</strong><ul className={passportStyles.observations}>{tested.map(x=><li key={x.row.id}><span>{x.row.stages[2].title[locale]}</span>{x.result?<Link href={'/'+(locale==='es'?'en':locale)+'/app/results/'+encodeURIComponent(x.result.id)+'?'+discoveryV4SourceQuery(x.row.id,locale)} prefetch={false}>{t.result}</Link>:<small>{t.unverified}</small>}</li>)}</ul></div>}
+  {tested.length>0&&<div><strong>{t.tests}</strong><ul className={passportStyles.observations}>{tested.map(x=><li key={x.row.id}><span>{x.row.stages[2].title[locale]}</span>{x.result?<Link href={'/'+(x.state.locale==='es'?'en':x.state.locale)+'/app/results/'+encodeURIComponent(x.result.id)+'?'+discoveryV4SourceQuery(x.row.id,x.state.locale)} prefetch={false}>{t.result}</Link>:<small>{t.unverified}</small>}</li>)}</ul></div>}
   <details className={passportStyles.details}><summary>{t.professional}</summary>
-   <p>{module.functions[locale]} · {module.bodynamic[locale]}</p><p>{t.coverage}</p>
+   <p>{module.functions[locale]} · {module.bodynamic[locale]}</p><p>{module.axisFocus[locale]}</p><p>{t.coverage}</p>
    {report.aspects.map(a=><div key={a.id} className={passportStyles.aspect}><strong>{a.label[locale]}</strong>{a.sources.length?<ul className={passportStyles.observations}>{a.sources.map(s=><li key={s.lessonId+':'+s.field}><small>{t.lesson} {s.number} · {t.source}</small><p lang={s.locale}><strong>{s.prompt}</strong><br/>{s.answer}</p></li>)}</ul>:<small>{t.none}</small>}</div>)}
    <p>{t.professionalNote}</p>
   </details>
@@ -87,7 +87,7 @@ export default function PersonalityAssessmentV8Overview({locale,accountId,phase,
   {reports.map(report=><section key={report.module.id} className={styles.panel} data-personality-module={report.module.id}>
    <header className={passportStyles.moduleHeader}><span>0{report.module.id}</span><div><h2>{report.module.title[lang]}</h2><p>{report.module.functions[lang]}</p><small>{entries?report.finished+'/4 · '+t.completeCount:'4 · '+t.lesson}</small></div></header>
    <ul className={styles.catalog}>{report.lessons.map(x=><li key={x.row.id}><div><strong>{t.lesson} {x.row.number}. {x.row.title[lang]}</strong><small>{x.row.stages.map(s=>s.title[lang]).join(' · ')}</small>{entries&&x.status==='finished'&&<small>✓ {t.done}</small>}</div><Link href={discoveryV4Href(lang,x.row.id)} prefetch={false}>{x.status==='draft'?t.resume:t.open} →</Link></li>)}</ul>
-   {accountId&&entries&&report.hasMaterial?<Passport report={report} entries={entries} accountId={accountId} locale={lang} t={t} onSessionLost={onSessionLost}/>:<div className={passportStyles.passport}><h3>{report.module.passport[lang]}</h3><p>{t.waiting}</p></div>}
+   {accountId&&entries&&report.hasMaterial?<Passport report={report} entries={entries} accountId={accountId} locale={lang} t={t} onSessionLost={onSessionLost}/>:<div className={passportStyles.passport} id={'passport-'+report.module.id}><h3>{report.module.passport[lang]}</h3><p>{t.waiting}</p></div>}
   </section>)}
   <section className={styles.panel}><p>{t.disclaimer}</p><p>{t.legacy}</p><Link className={styles.action} href={'/'+lang+'/app/daybook/self-discovery?version=6'} prefetch={false}>{t.old}</Link><Link className={styles.action} href={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} prefetch={false}>{t.archive}</Link></section>
  </main>
