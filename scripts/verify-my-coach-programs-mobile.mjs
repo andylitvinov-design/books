@@ -16,6 +16,29 @@ const railNames = {
  es: {mira:'Mira', max:'Max', sofia:'Sofía', alex:'Alex', merlin:'Merlín', harry:'Harry', genie:'Samir', caesar:'César'},
 }
 
+async function assertCoachFirstFold(page,label) {
+ await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))})
+ await page.waitForFunction(()=>[...document.querySelectorAll('[data-my-coach-rail] button img')].slice(0,6).every(img=>img.complete&&img.naturalWidth>0))
+ const fold=await page.evaluate(()=>{
+  const rail=document.querySelector('[data-my-coach-rail]')
+  const dock=document.querySelector('[data-hh-unified-dock]')
+  const ai=dock?.querySelector('[data-unified-dock-item="ai"] svg')
+  const r=rail.getBoundingClientRect()
+  const vv=window.visualViewport
+  const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock?.getBoundingClientRect().top??innerHeight,ai?.getBoundingClientRect().top??innerHeight)
+  const action=document.querySelector('[data-my-coach-hero-start]')
+  const t=action.getBoundingClientRect()
+  const hit=(el,x,y)=>el.contains(document.elementFromPoint(x,y))
+  const cards=[...rail.querySelectorAll('button')].slice(0,6).map(button=>{
+   const c=button.getBoundingClientRect(),p=button.querySelector('img').getBoundingClientRect(),n=button.querySelector('strong').getBoundingClientRect()
+   return {name:button.innerText.trim(),width:c.width,height:c.height,inside:c.left>=Math.max(0,r.left)-1&&c.right<=Math.min(innerWidth,r.right)+1&&c.top>=0&&c.bottom<=bottom+1&&p.width>0&&p.height>0&&n.bottom<=c.bottom+1,hit:hit(button,p.left+p.width/2,p.top+p.height/2)&&hit(button,n.left+n.width/2,n.top+n.height/2)}
+  })
+  return {railBottom:r.bottom,bottom,scrollY,overflow:document.documentElement.scrollWidth-innerWidth,heroHeight:document.querySelector('[data-my-coach-hero]').getBoundingClientRect().height,cards,actionHit:t.top>=0&&t.bottom<=bottom&&hit(action,t.left+t.width/2,t.top+t.height/2)}
+ })
+ assert.ok(fold.scrollY<=1&&fold.overflow<=1&&fold.railBottom<=fold.bottom+2&&fold.actionHit&&fold.cards.length===6&&fold.cards.every(c=>c.width>=44&&c.height>=44&&c.inside&&c.hit),label+': six full tappable coach cards and conversation CTA before scroll: '+JSON.stringify(fold))
+ return fold
+}
+
 async function verifyCoachPicker(page, lang) {
  const rail = page.locator('[data-my-coach-rail]')
  const choices = rail.getByRole('button')
@@ -68,6 +91,19 @@ for(const engine of [chromium,webkit]){
     const landingMode=mode=>landingFilters.locator('[data-my-coach-landing-mode="'+mode+'"]')
     await landingFilters.waitFor()
     await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
+    // Independent direct page load: no scrollIntoView, picker click or focus first.
+    await page.goto(origin+'/'+lang+'/my-coach',{waitUntil:'domcontentloaded'})
+    await landingFilters.waitFor()
+    await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
+    const compact=await assertCoachFirstFold(page,'direct cold load '+lang+' '+width+'x'+height)
+    if(width===390&&height===660){
+     await page.setViewportSize({width,height:844})
+     const expanded=await assertCoachFirstFold(page,'expanded viewport')
+     assert.ok(expanded.heroHeight>compact.heroHeight,'hero grows when more viewport is available')
+     await page.setViewportSize({width,height})
+     const restored=await assertCoachFirstFold(page,'compact viewport restored')
+     assert.ok(Math.abs(restored.heroHeight-compact.heroHeight)<=2,'hero returns to the compact size')
+    }
     assert.equal(await landingMode('all').getAttribute('aria-pressed'),'true')
     assert.ok(await page.locator('header select').isVisible())
     assert.ok(await page.getByRole('button',{name:'iHelp',exact:true}).isVisible())
@@ -102,36 +138,8 @@ for(const engine of [chromium,webkit]){
      const h=hero.getBoundingClientRect(),y=b.getBoundingClientRect(),t=talk.getBoundingClientRect(),m=media.getBoundingClientRect()
      return getComputedStyle(b).flexDirection==='row'&&y.height>=44&&y.height<=60&&y.width>y.height*2&&t.bottom<h.bottom-5&&y.bottom<=h.top+1&&y.bottom<=document.querySelector('[data-my-coach-rail]').getBoundingClientRect().top&&m.width>=h.width-3&&m.height>=h.height-3
     }), 'single compact horizontal programs action above full-width hero')
-    const measureFold=()=>page.evaluate(()=>{
-     const rail=document.querySelector('[data-my-coach-rail]')
-     const dock=document.querySelector('[data-hh-unified-dock]')
-     const ai=dock?.querySelector('[data-unified-dock-item="ai"] svg')
-     const r=rail?.getBoundingClientRect()
-     const bottom=Math.min(window.visualViewport?.height??innerHeight,dock?.getBoundingClientRect().top??innerHeight,ai?.getBoundingClientRect().top??innerHeight)
-     const hero=document.querySelector('[data-my-coach-hero]')
-     const portrait=hero.getBoundingClientRect()
-     const action=hero.querySelector('[data-my-coach-hero-start]')
-     const a=action.getBoundingClientRect()
-     return {railBottom:r?.bottom,railTop:r?.top,bottom,scrollY,overflow:document.documentElement.scrollWidth-innerWidth,
-      ratio:portrait.height/portrait.width,actionHit:action.contains(document.elementFromPoint(a.x+a.width/2,a.y+a.height/2))}
-    })
-
-    const fold=await measureFold()
-    const tallCompact=width>=356&&width<=540&&height>=621&&height<=780
-    assert.ok(fold.scrollY<=1&&fold.overflow<=1,'no initial scroll or horizontal overflow: '+JSON.stringify(fold))
-    if(tallCompact){
-     assert.ok(fold.ratio>=1.02&&fold.actionHit,'tall approved portrait and tappable first-screen CTA: '+JSON.stringify(fold))
-    }else{
-     assert.ok(fold.railTop>=0&&fold.railBottom<=fold.bottom+2,
-      'coach rail fully visible before the raised bottom dock: '+JSON.stringify(fold))
-    }
+    await assertCoachFirstFold(page,'after filter changes '+lang+' '+width+'x'+height)
     await page.screenshot({path:out+'/landing-'+engine.name()+'-'+lang+'-'+width+'x'+height+'.png'})
-    if(tallCompact&&fold.railBottom>fold.bottom+2){
-     await page.locator('[data-my-coach-rail]').evaluate(row=>row.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}))
-     const scrolled=await measureFold()
-     assert.ok(scrolled.railTop>=0&&scrolled.railBottom<=scrolled.bottom+2&&scrolled.overflow<=1,
-      'six coach choices reachable above dock after vertical scroll: '+JSON.stringify(scrolled))
-    }
     await verifyCoachPicker(page,lang)
     const selectedCoach=await page.locator('[data-my-coach-hero]').getAttribute('data-my-coach-hero')
     const coachQuery=selectedCoach==='mira'?'':'?coach='+selectedCoach

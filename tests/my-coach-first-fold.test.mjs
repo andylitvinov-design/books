@@ -153,25 +153,20 @@ test('approved catalog uses a tall media card, no AI tagline or play icon, and a
 })
 
 
-test('mobile catalog gives spare dynamic viewport height to the hero without resizing the six coach tiles', () => {
+test('mobile catalog reserves the first fold for the picker before allocating portrait height', () => {
   const css = read('components/my-coach-mira-landing.module.css')
   const motion = read('components/my-coach-motion-media.module.css')
-  const latest = css.slice(css.indexOf('/* 2026-12-01: taller first-fold portrait'), css.indexOf('/* 2026-12-02: approved full-width'))
-  assert.match(latest, /--coach-dock-clearance: 24px/)
-  assert.match(latest, /min-height: calc\(100dvh - var\(--coach-header-budget\) - var\(--hh-unified-nav-height/)
-  assert.match(latest, /\(min-height: 621px\) and \(max-height: 780px\)/)
-  assert.doesNotMatch(latest, /\.railPortrait|\.railCard|grid-auto-columns/)
-  assert.match(css, /grid-template-rows: auto auto minmax\(min-content, 1fr\) auto auto/)
+  const rule = css.slice(css.indexOf('/* Catalog only.'), css.indexOf('/* 2026-12-02: approved full-width'))
+  assert.match(rule, /--coach-header-budget: 54px/)
+  assert.match(rule, /--coach-header-budget: 48px/)
+  assert.match(rule, /--coach-dock-clearance: 34px/)
+  assert.match(rule, /min-height: calc\(100svh - var\(--coach-header-budget\) - var\(--hh-unified-nav-height/)
+  assert.match(rule, /min-height: calc\(100dvh - var\(--coach-header-budget\) - var\(--hh-unified-nav-height/)
+  assert.match(rule, /grid-template-rows: auto auto minmax\(min-content, 1fr\) auto auto/)
+  assert.match(rule, /\.landing \.heroStage\[data-my-coach-hero\]\s*\{[^}]*height: auto;[^}]*min-height: min-content;[^}]*aspect-ratio: auto;/)
+  assert.doesNotMatch(rule, /min-height:\s*calc\(105vw|aspect-ratio:\s*20\s*\/\s*21/)
   assert.match(css, /\.landing \.railPortrait\s*\{[^}]*aspect-ratio: 1;/)
   assert.match(motion, /data-coach-motion-context='hero'\] :is\(\.poster,\.video\)\{object-fit:cover/)
-})
-
-test('owner portrait reference prevents a landscape crop with mobile browser chrome', () => {
-  const css = read('components/my-coach-mira-landing.module.css')
-  const rule = css.slice(css.indexOf('/* Owner reference IMG_1966'), css.indexOf('/* 2026-12-02: approved full-width'))
-  assert.match(rule, /\(min-width: 356px\) and \(max-width: 540px\) and \(min-height: 621px\) and \(max-height: 780px\)/)
-  assert.match(rule, /\.landing:has\(> \.heroStage\) > \.heroStage\[data-my-coach-hero\]\s*\{[^}]*min-height: calc\(105vw - 20px\);[^}]*aspect-ratio: 20 \/ 21;/)
-  assert.doesNotMatch(rule, /\.railPortrait|\.railCard|grid-auto-columns|object-fit/)
 })
 
 test('course dropdown selects only real catalog entries without moving the hero or granting access',()=>{
