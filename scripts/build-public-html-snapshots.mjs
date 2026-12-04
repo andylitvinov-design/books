@@ -51,7 +51,8 @@ if(process.env.HH_PUBLIC_HTML_STATIC_PILOT==='true') {
             import('parse5'),import('beasties')
           ]);
           html=await optimizePublicHomeCss({html,csp,item,staticDir,parse,serialize,
-            extract:args=>extractCriticalSheet({...args,Beasties})});
+            extract:args=>extractCriticalSheet({...args,Beasties}),
+            onBudgetFallback:bytes=>console.warn('Critical CSS budget miss; keeping original stylesheets:',item.path,bytes)});
         }
         const snapshot=encodePublicSnapshot(await securePublicSnapshot({html,csp,item,staticDir}));
         snapshots.push([resolve(dir,snapshotFileName(item)),snapshot]);

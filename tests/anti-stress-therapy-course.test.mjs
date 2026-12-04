@@ -880,6 +880,8 @@ test('Express personal reflection is an ordered, coach-specific verified phase b
   reply(f[2].options[1].value)
   const cue=c.verifiedContinuation('support_focus')?.realtimeInput.text
   const contextual=expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true,supportContext:'calm'})
+  assert.notEqual(contextual,instruction)
+  assert.ok(!cue?.includes(expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true,supportContext:'quiet'})))
   assert.ok(cue?.includes(contextual));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
   assert.ok(cue?.includes(f[3].question));assert.equal(c.checkpointCursor(),'coach_reflection')
   ask(4);assert.equal(reply(f[4].options[0].value),null);assert.equal(c.canPractice(),false)
@@ -888,7 +890,7 @@ test('Express personal reflection is an ordered, coach-specific verified phase b
   const snapshot=c.snapshot()
   assert.equal(snapshot.rows.find(row=>row.fieldId==='coach_reflection').value,f[3].options[1].value)
   const draft=nativeRehearsalJournalDraft(snapshot,{timezone:'America/Toronto',localDay:'2026-12-04'})
-  assert.ok(draft.text.includes(f[3].label+': '+f[3].options[1].value));assert.ok(!draft.text.includes(instruction))
+  assert.ok(draft.text.includes(f[3].label+': '+f[3].options[1].value));assert.ok(!draft.text.includes(instruction));assert.ok(!draft.text.includes(contextual))
  }
  assert.equal(profiles.size,7)
  assert.equal(expressRelaxResumeField('coach_reflection'),'support_focus')
