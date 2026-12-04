@@ -853,3 +853,82 @@ test('public R2 upload is inert without an explicit fresh protected-production w
  const prepare=readFileSync(new URL('../scripts/prepare-my-coach-natural-mp4.mjs',import.meta.url),'utf8')
  assert.ok(prepare.includes("await runCoachVideoPilotUpload(['--production-build'])"))
 })
+
+test('owner-selected visual inventory is exactly the 29 versioned editorial candidates, not a release',async()=>{
+ const {OWNER_SELECTED_VIDEO_BINDINGS}=await import('../lib/coaching/coach-emotion-video-bindings.mjs')
+ const inventory=JSON.parse(readFileSync(new URL('../lib/coaching/coach-emotion-video-registry.json',import.meta.url))).assets
+ const selected=inventory.filter(a=>a.libraryTier!=='reserve'&&a.videoId!=='harry:HAR-03A:v5')
+ assert.equal(OWNER_SELECTED_VIDEO_BINDINGS.length,29)
+ assert.equal(new Set(OWNER_SELECTED_VIDEO_BINDINGS.map(a=>a.coach)).size,7)
+ assert.deepEqual(OWNER_SELECTED_VIDEO_BINDINGS.map(a=>a.videoId),selected.map(a=>a.videoId))
+ for(const row of OWNER_SELECTED_VIDEO_BINDINGS){
+  const source=selected.find(a=>a.videoId===row.videoId)
+  assert.deepEqual(row.emotionIds,source.emotionIds)
+  assert.equal(row.sha256,source.sourceSha256)
+  assert.equal(row.catalogVideoId,source.catalogVideoId)
+  assert.equal(row.group,source.cameraGroup)
+  assert.equal(row.coach,source.runtimeCharacterId)
+  assert.ok(row.src===null||row.src.startsWith('/images/holistic-house/my-coach-motion/'))
+  assert.equal(Object.hasOwn(row,'runtimeApproved'),false)
+ }
+})
+test('seven historical cameras use exact owner-mapped acting, never a similarly named remaster',async()=>{
+ const {chooseBoundLegacyReaction}=await import('../lib/coaching/coach-emotion-video-bindings.mjs')
+ const cases=[
+  ['mira','primary','interest','MIR-01'],
+  ['alex','primary','understanding','ALX-02'],
+  ['alex','primary','interest','ALX-01'],
+  ['sofia','primary','understanding','SOF-02'],
+  ['max','primary','empathy','MAX-01'],
+  ['merlin','alternate','empathy','MER-A01'],
+  ['harry','primary','empathy','HAR-01'],
+  ['harry','primary','encouragement','HAR-02'],
+  ['genie','primary','empathy','SAM-02'],
+  ['genie','primary','thinking','SAM-02'],
+  ['genie','primary','encouragement','SAM-03B']
+ ]
+ for(const [coach,group,kind,expected] of cases){
+  const media=qualityScreenedReactionMedia(releasedReactionMedia(coach,REACTION_V4_RELEASED,group),{restoreApprovedOriginals:true})
+  const params={media,profile:COACH_REACTION_PROFILES[group][coach],intent:{kind,speaker:'coach',turnKey:1},available:media.blocks.map(b=>b.id)}
+  const choice=chooseBoundLegacyReaction(params)
+  assert.equal(choice?.id,expected,[coach,group,kind].join(':'))
+  assert.equal(chooseBoundLegacyReaction({...params,intent:{kind:'hold'}}),null)
+  assert.equal(chooseBoundLegacyReaction({...params,available:[]}),null)
+  assert.notEqual(chooseBoundLegacyReaction({...params,available:params.available.filter(id=>id!==expected)})?.id,expected)
+  assert.notEqual(chooseBoundLegacyReaction({...params,media:{...media,blocks:media.blocks.map(b=>b.id===expected?{...b,sha256:'bad'}:b)}})?.id,expected)
+  if(choice.once&&['ALX-02','HAR-02','SAM-03B'].includes(expected))assert.notEqual(chooseBoundLegacyReaction({...params,used:[choice.key]})?.id,expected)
+ }
+ const media=qualityScreenedReactionMedia(releasedReactionMedia('harry',REACTION_V4_RELEASED,'primary'),{restoreApprovedOriginals:true})
+ const request={media,profile:COACH_REACTION_PROFILES.primary.harry,intent:{kind:'encouragement',speaker:'coach'},available:['HAR-03B','HAR-01']}
+ assert.equal(chooseBoundLegacyReaction(request).id,'HAR-01')
+ assert.equal(chooseBoundLegacyReaction({...request,available:['HAR-03A','HAR-03C']}),null)
+ const alt=qualityScreenedReactionMedia(releasedReactionMedia('sofia',REACTION_V4_RELEASED,'alternate'),{restoreApprovedOriginals:true})
+ assert.equal(chooseBoundLegacyReaction({media:alt,profile:COACH_REACTION_PROFILES.alternate.sofia,intent:{kind:'empathy'},available:alt.blocks.map(b=>b.id)}),null)
+})
+test('explicitly approved closed loops are admitted for each of the seven coaches, with digest and scope checks',()=>{
+ for(const coach of ['mira','max','sofia','alex','merlin','harry','genie']){
+  const base={videoId:coach+':interest:v9',runtimeCharacterId:coach,cameraGroup:'primary',
+   runtimeApproved:true,qualityStatus:'approved',anchorEvidence:'verified',startAnchorId:'anchor',endAnchorId:'anchor',
+   permanentPlaybackUrl:'https://holistichouse.vercel.app/media/verified.mp4',playbackSha256:'a'.repeat(64),emotionIds:['E02']}
+  const p={assets:[base],characterId:coach,cameraGroup:'primary',currentAnchorId:'anchor',intent:{kind:'interest'},sessionActive:true}
+  assert.equal(planEmotionVideo(p)?.videoId,base.videoId,coach)
+  for(const patch of [{runtimeApproved:false},{playbackSha256:'invalid'},{cameraGroup:'alternate'},{startAnchorId:'wrong'},{runtimeCharacterId:'caesar'}])
+   assert.equal(planEmotionVideo({...p,assets:[{...base,...patch}]}),null)
+  assert.equal(planEmotionVideo({...p,intent:{kind:'hold'}}),null)
+  assert.equal(planEmotionVideo({...p,intent:{kind:'empathy'},assets:[{...base,emotionIds:['E00','E06']}]}),null)
+ }
+})
+test('real released Harry camera: matching progress reaction changes only at the next video boundary',()=>{
+ const media=qualityScreenedReactionMedia(releasedReactionMedia('harry',REACTION_V4_RELEASED,'primary'),{restoreApprovedOriginals:true})
+ const videos=[new FakeVideo(),new FakeVideo()]
+ let visible=null
+ const player=createReactionPlayback({media,videos,onVisible:(_,id)=>{visible=id}})
+ const ready=(slot,id)=>{const block=media.blocks.find(b=>b.id===id);videos[slot].ready(block.width,block.height,block.duration)}
+ player.update(listening(),true);ready(0,'HAR-01')
+ assert.equal(visible,'HAR-01')
+ player.update(smile(),true);ready(1,'HAR-02')
+ assert.equal(visible,'HAR-01')
+ videos[0].end()
+ assert.equal(visible,'HAR-02')
+ player.dispose()
+})
