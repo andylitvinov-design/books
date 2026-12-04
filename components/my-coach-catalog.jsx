@@ -277,9 +277,9 @@ const visualTopics = [
 
 const FAVORITES_KEY = 'hh-my-coach-favorites-v1'
 const courseSelectorCopy = {
-  en: {all:'All courses',current:'My course',choose:'Choose',chosen:'Selected',unknown:'Price pending',planned:'Planned price',details:'Open course'},
-  ru: {all:'Все курсы',current:'Мой курс',choose:'Выбрать',chosen:'Выбран',unknown:'Цена уточняется',planned:'Плановая цена',details:'Открыть курс'},
-  es: {all:'Todos los cursos',current:'Mi curso',choose:'Elegir',chosen:'Elegido',unknown:'Precio pendiente',planned:'Precio previsto',details:'Abrir curso'},
+  en: {all:'All courses',current:'My course',choose:'Choose',chosen:'Selected',unknown:'Price pending',planned:'Planned price',details:'Details'},
+  ru: {all:'Все курсы',current:'Мой курс',choose:'Выбрать',chosen:'Выбран',unknown:'Цена уточняется',planned:'Плановая цена',details:'Детали'},
+  es: {all:'Todos los cursos',current:'Mi curso',choose:'Elegir',chosen:'Elegido',unknown:'Precio pendiente',planned:'Precio previsto',details:'Detalles'},
 }
 const COURSE_PREFERENCE_KEY = 'hh-my-coach-course-choice-v1'
 
@@ -293,8 +293,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const hw = miraCopy[lang]
   const programs = programLandingCopy[lang]
   const courseCopy = courseSelectorCopy[lang]
-  const courseOptions = useMemo(() => getVisibleCoachPrograms(lang).programs, [lang])
-  const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : null)
+  const courseOptions = useMemo(() => getVisibleCoachPrograms(lang).programs.filter(p => p.id !== 'acquaintance'), [lang])
+  const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
   const [courseMenuOpen, setCourseMenuOpen] = useState(false)
   const courseMenuRef = useRef(null)
   const courseTriggerRef = useRef(null)
@@ -302,7 +302,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     if (goalCourseId || clarityDay) return
     try {
       const saved = window.sessionStorage.getItem(COURSE_PREFERENCE_KEY)
-      if (courseOptions.some(p => p.id === saved && !p.previewOnly)) setCourseChoice(saved)
+      if (courseOptions.some(p => p.id === saved)) setCourseChoice(saved)
     } catch { /* Browser preference only, never enrollment. */ }
   }, [goalCourseId, clarityDay, courseOptions])
   useEffect(() => {
@@ -315,7 +315,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   }, [courseMenuOpen])
   const selectedCourse = courseOptions.find(p => p.id === courseChoice) ?? ((goalCourseId || clarityDay) ? getCoachProgramComparison(lang).programs.find(p => p.id === courseChoice) : null)
   const chooseCourse = id => {
-    if (courseOptions.some(p => p.id === id && p.previewOnly)) return
+    if (!courseOptions.some(p => p.id === id)) return
     setCourseChoice(id)
     setCourseMenuOpen(false)
     try { window.sessionStorage.setItem(COURSE_PREFERENCE_KEY, id) } catch { /* Choice remains in memory. */ }
@@ -443,27 +443,36 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         </div>
         {directoryMode !== 'human' && <>
         <div className={heroStyles.programPanel} data-my-coach-program-panel ref={courseMenuRef}>
+          <div className={heroStyles.courseSelectorRow}>
           <button type="button" ref={courseTriggerRef} className={heroStyles.programDetails}
             data-my-coach-program-details aria-expanded={courseMenuOpen} aria-controls="my-coach-course-options"
             onClick={() => setCourseMenuOpen(open => !open)}>
             <Target size={20} aria-hidden="true"/>
-            <span>{selectedCourse ? courseCopy.current + ': ' + selectedCourse.title.split(' — ')[0] : courseCopy.all}</span>
+            <span>{selectedCourse ? selectedCourse.title : courseCopy.all}</span>
             <ChevronDown size={18} aria-hidden="true"/>
           </button>
+          {selectedCourse && <Link className={heroStyles.courseTopDetails} data-my-coach-selected-course-details
+            href={coachCourseLaunchHref(lang,selectedCourse.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+            onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}<ArrowRight size={16} aria-hidden="true"/></Link>}
+          </div>
           <div id="my-coach-course-options" className={heroStyles.courseDropdown} hidden={!courseMenuOpen}>
             <ul aria-label={courseCopy.all}>
               {courseOptions.map(p => <li key={p.id} data-my-coach-course-option={p.id} data-selected={p.id === courseChoice}>
                 <span className={heroStyles.courseThumb} data-art={p.id} aria-hidden="true"/>
                 <div className={heroStyles.courseText}>
-                  <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
-                    title={courseCopy.details} onClick={() => setCourseMenuOpen(false)}>{p.title}</Link>
+                  <strong>{p.title}</strong>
                   <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{coachCourseSessionSummary(lang,p)}</span>
                   <span className={heroStyles.coursePrice}>{p.price ? (p.available || p.id === 'express-relax' ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>
                 </div>
-                <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
-                  aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)} disabled={p.previewOnly===true}>
-                  {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{p.previewOnly?({en:'Soon',ru:'Скоро',es:'Pronto'})[lang]:p.id === courseChoice ? courseCopy.chosen : courseCopy.choose}
-                </button>
+                <div className={heroStyles.courseRowActions}>
+                  <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+                    className={heroStyles.courseRowDetails} data-my-coach-course-details={p.id}
+                    onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}</Link>
+                  <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
+                    aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
+                    {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{p.id === courseChoice ? courseCopy.chosen : courseCopy.choose}
+                  </button>
+                </div>
               </li>)}
             </ul>
           </div>
