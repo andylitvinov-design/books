@@ -177,10 +177,11 @@ test('actual callback destination stays same-origin/same-path with only constant
   assert.equal(redirect({ continueTo: 'tests' }), 'https://synthetic-site.invalid/en/app/tests?selection=pending')
   assert.equal(redirect({ continueTo: 'business' }), 'https://synthetic-site.invalid/en/app/business')
   for (const locale of locales) {
-    for (const [continuation, suffix] of [['clarity-daybook','?program=clarity'], ['goal-daybook','?start=vector'], ['business-daybook','/business']]) {
+    for (const [continuation, suffix] of [['clarity-daybook','?program=clarity'], ['goal-daybook','?start=vector&goalVersion=2'], ['business-daybook','/business']]) {
       assert.equal(redirect({ locale, continueTo: continuation }), `https://synthetic-site.invalid/${locale}/app/daybook${suffix}`)
     }
   }
+  for (const locale of locales) assert.equal(redirect({ locale, continueTo:'self-discovery-daybook' }), `https://synthetic-site.invalid/${locale}/app/daybook/self-discovery`)
   assert.equal(programFromContinuation('https://evil.invalid'), null)
   const selected='/en/my-coach?clarityDay=2'
   const pageReturn=pageAuthSuccessPath(selected,'my-coach-action','en')

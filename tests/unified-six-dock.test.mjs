@@ -392,6 +392,23 @@ test("standalone Business has three formats and preserves real Consulting and Ex
  assert.match(read("components/app/profile-space-dashboard.jsx"),/embeddedSection="business" homeDiscovery=\{true\} businessStandalone=\{true\}/);
  assert.match(route,/BusinessArtifactSlides locale=\{locale\}/);
  assert.match(route,/id:"pro", title:"Extra"/);
+ const potential=read("components/potential-program.tsx");
+ assert.match(route,/<PotentialProgram locale=\{locale\}/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/<PotentialProgram locale=\{selected\}/);
+ assert.match(potential,/data-potential-program/);
+ assert.match(potential,/data-business-pro-wu-xing=/);
+ assert.match(potential,/data-business-pro-wu-xing-cta/);
+ assert.ok(potential.includes('/services/dao-health-profile'));
+ assert.match(potential,/data-business-pro-outcome/);
+ assert.doesNotMatch(potential,/data-business-pro-part=|PRO II/);
+ assert.match(potential,/const proTracks = \["wu-xing","wu-xing","personality","personality","goal","goal","goal","goal"\] as const/);
+ const data=JSON.parse(potential.match(/export const potentialProgramCopy = ([\s\S]*?) as const;/)[1]);
+ for(const locale of ["ru","en","es"]){
+   assert.equal(data[locale].slides.length,8);
+   assert.equal(new Set(data[locale].slides.map(s=>s[0])).size,8);
+   assert.equal(data[locale].parts,undefined);
+ }
+ for(const heading of ["Активизация потенциала личности","Активизация лидерского потенциала","Достижение цели — мобилизация потенциала","Activating leadership potential","Goal attainment — mobilizing personal potential","Activación del potencial de liderazgo","Logro de metas — movilización del potencial personal"]) assert.ok(potential.includes(heading));
  const artifacts=read("components/business-artifact-slides.tsx");
  for(const id of ["daoist","egyptian","norse","greek"])assert.ok(artifacts.includes('id:"'+id+'"'));
  assert.match(artifacts,/MandatoryMessengerActions/);

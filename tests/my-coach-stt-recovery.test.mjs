@@ -198,3 +198,13 @@ test('Large V3 is independently free-gated and cannot change Ali or Studio',()=>
   assert.ok(api.includes('freeConfirmed:process.env.HH_MY_COACH_STT_LARGE_V3_FREE_CONFIRMED'))
   assert.ok(api.includes('basicEnabled:process.env.HH_MY_COACH_STT_LARGE_V3_BASIC_ENABLED'))
 })
+
+
+import {coachWhisperReviewQuality} from '../lib/coaching/coach-stt-model.mjs'
+test('independent full Whisper review rejects low-confidence, silence, repetition and missing quality metadata',()=>{
+ const segment={text:'семь',avg_logprob:-0.2,no_speech_prob:0.02,compression_ratio:1.1};const result={text:'семь',segments:[segment]}
+ assert.equal(coachWhisperReviewQuality(result),true)
+ for(const patch of [{avg_logprob:-1.01},{no_speech_prob:0.61},{compression_ratio:2.41},{avg_logprob:null},{no_speech_prob:NaN},{text:''}])assert.equal(coachWhisperReviewQuality({...result,segments:[segment,{...segment,...patch}]}),false)
+ for(const invalid of [null,{}, {text:'yes'}, {text:'yes',segments:[]}, {text:'',segments:[segment]}])assert.equal(coachWhisperReviewQuality(invalid),false)
+ const api=read('app/api/holistic-support/audio-storyboard/route.js');assert.ok(api.includes('AUDIO_STT_HIGH_QUALITY_UNAVAILABLE'));assert.ok(api.includes('coachWhisperReviewQuality(result)'));assert.ok(api.indexOf('coachSpeechReviewEnabled(process.env)')<api.indexOf('coachWhisperReviewQuality(result)'))
+})
