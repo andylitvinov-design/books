@@ -974,3 +974,44 @@ test('native protected save outbox replays exact operation after a lost ACK and 
   await assert.rejects(createNativeJournalSaver(fetcher,'owner',spec,{outbox}).save(conflict),/NATIVE_OUTBOX_DRAFT_INVALID/)
  }
 })
+
+
+test('native autosave encrypts later confirmed updates even while the first network ACK is blocked',async()=>{
+ const {createNativeReviewedAutosave,readNativeCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const id='11111111-1111-4111-8111-111111111111'
+ for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['en','ru']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
+  const snapshot=createNativeRehearsalCapture(id,spec).snapshot(),staged=[],sent=[]
+  let firstStarted,releaseFirst,allStaged
+  const started=new Promise(resolve=>{firstStarted=resolve}),gate=new Promise(resolve=>{releaseFirst=resolve}),ready=new Promise(resolve=>{allStaged=resolve})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'UTC',localDay:'2026-12-04',stage:async draft=>{const op={draft:structuredClone(draft),operationId:'fixture-'+draft.revision};staged.push(op);if(staged.length===3)allStaged();return op},save:async(draft,op)=>{assert.deepEqual(op.draft,draft);sent.push(draft);if(sent.length===1){firstStarted();await gate;throw Error('lost ACK')}return {id,revision:draft.revision+1}}})
+  assert.equal(controller.setCursor(snapshot,'start_permission',0),true);await started
+  const field=spec.fields.find(x=>x.id==='opening_preference'),row={fieldId:field.id,label:field.label,value:field.options[0].value,status:'candidate'}
+  assert.equal(controller.approve({...snapshot,rows:[row]},row.fieldId,row.value,row.status),true)
+  assert.equal(controller.setElapsed(snapshot,45),true);await ready
+  assert.deepEqual(staged.map(x=>x.draft.revision),[0,1,2]);assert.equal(sent.length,1)
+  const last={...staged.at(-1).draft,revision:3};const recovered=readNativeCheckpoint(last,spec)
+  assert.equal(recovered.elapsed,45);assert.equal(recovered.rows[0].value,row.value)
+  assert.equal(controller.status().revision,0);assert.equal(controller.status().saved.length,0)
+  releaseFirst();assert.equal(await controller.flush(),false)
+  assert.equal(controller.status().state,'error');assert.equal(await controller.flush(),true)
+  assert.deepEqual(sent.map(x=>x.revision),[0,0,1,2]);assert.equal(controller.status().revision,3);assert.equal(controller.status().savedElapsed,45);assert.equal(staged.length,3)
+ }
+})
+
+test('native outbox replays multiple staged revisions in order and retains a conflicting later draft',async()=>{
+ const {recoverNativeJournalOutbox}=await import('../lib/coaching/native-journal-outbox.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'mira'}),id='11111111-1111-4111-8111-111111111111'
+ const snapshot=createNativeRehearsalCapture(id,spec).snapshot(),scope=JSON.stringify(['owner',spec.program,spec.courseSessionId,spec.coachId,spec.locale,spec.version,spec.releaseId??null])
+ const base=nativeRehearsalJournalDraft({...snapshot,resumeCursor:'start_permission'},{timezone:'UTC',localDay:'2026-12-04'})
+ let rows=[2,0,1].map(revision=>({draft:{...base,revision},recordKey:JSON.stringify([scope,id,revision]),operationId:'22222222-2222-4222-8222-22222222222'+revision}))
+ const outbox={list:async()=>rows,remove:async(_,op)=>{rows=rows.filter(x=>x.operationId!==op.operationId)}}
+ let remote=null,conflict=true;const calls=[]
+ const fetcher=async(path,body,method)=>{if(method==='GET')return {entry:remote};calls.push(body.revision);if(conflict&&body.revision===1)throw Object.assign(Error('conflict'),{code:'JOURNAL_REVISION_CONFLICT'});remote={...body,revision:body.revision+1};delete remote.operationId;return {saved:true,entry:remote}}
+ await assert.rejects(recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),/conflict/)
+ assert.deepEqual(calls,[0,1]);assert.deepEqual(rows.map(x=>x.draft.revision),[2,1]);conflict=false
+ assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),2);assert.deepEqual(calls,[0,1,1,2]);assert.equal(rows.length,0);assert.equal(remote.revision,3)
+})
