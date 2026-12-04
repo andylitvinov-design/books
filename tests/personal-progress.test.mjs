@@ -51,3 +51,22 @@ test('language independent explicit check-ins, skill levels, repeats and separat
  assert.equal(m.goals[0].ratings[0].value,4);assert.equal(m.goals[1].ratings.length,0)
  assert.equal(m.goals[0].completed,0);assert.equal(m.practices.length,0)
 })
+
+test('period PDF refuses incomplete history and preserves zero and subjective goals',async()=>{
+ const {personalProgressPdfOptions}=await import('../lib/app/personal-progress-report.mjs')
+ const m=buildPersonalProgress([note('a','2026-12-01',7,0)],{today:'2026-12-04',complete:true})
+ const options=personalProgressPdfOptions(m,{locale:'ru',period:7,today:'2026-12-04'})
+ assert.equal(options.slug,'personal-progress')
+ assert.ok(options.entries.some(row=>row.answer.includes('0/10')))
+ assert.throws(()=>personalProgressPdfOptions({...m,complete:false},{today:'2026-12-04'}))
+})
+test('Deep adapter accepts only exact finalized bindings and preserves zero',async()=>{
+ const {deepProgressRecord}=await import('../lib/app/personal-progress-deep.mjs')
+ const {ANTI_STRESS_COURSE}=await import('../lib/coaching/anti-stress-course.mjs')
+ const run={programId:ANTI_STRESS_COURSE.id,programType:'therapy',id:'a1111111-1111-4111-8111-111111111111',totalElapsedMs:900000,days:ANTI_STRESS_COURSE.sessions.map((s,i)=>({sessionId:s.id,protocolId:'b2222222-2222-4222-8222-'+String(i).padStart(12,'0'),elapsedMs:i===0?900000:0,status:i===0?'time_limit':'not_started'}))}
+ const day=run.days[0],data={run:{id:run.id},binding:{courseRunId:run.id,protocolId:day.protocolId,sessionId:day.sessionId,programType:'therapy',time:{status:'time_limit'}},reviewRevision:2,finalization:{revision:2,atMs:Date.parse('2026-12-04T12:00:00Z')},result:{sessionId:day.sessionId,programType:'therapy',stress:{selfReported:true,before:7,after:0}}}
+ assert.equal(deepProgressRecord(run,day,data).after,0)
+ assert.equal(deepProgressRecord(run,day,{...data,finalization:null}),null)
+ assert.equal(deepProgressRecord(run,day,{...data,binding:{...data.binding,protocolId:run.days[1].protocolId}}),null)
+ assert.equal(deepProgressRecord(run,day,{...data,result:{...data.result,stress:{selfReported:false,before:7,after:0}}}).after,null)
+})

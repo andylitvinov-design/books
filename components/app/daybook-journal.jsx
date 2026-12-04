@@ -25,6 +25,7 @@ import { clarityOnboardingPath } from '@/lib/app/clarity-program.mjs'
 import {stageReadable,parseStageEntry} from '@/lib/app/daybook-stages.mjs'
 import {goalV2Week} from '@/lib/coaching/my-goal-v2.mjs'
 import {GUIDE_WEEKS,guideReadable,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
+import {progressEventReadable,isPersonalProgressNote} from '@/lib/app/personal-progress-events.mjs'
 const ExpressRelaxDaybook=dynamic(()=>import('./express-relax-daybook'))
 const NativeCourseCheckpointArchive=dynamic(()=>import('./native-course-checkpoint-archive'))
 const AntiStressDaybook=dynamic(()=>import('./anti-stress-daybook'))
@@ -180,7 +181,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   finally{if(token===epoch.current)setBusy(false)}
  }
  const today=localJournalDay(new Date().toISOString(),Intl.DateTimeFormat().resolvedOptions().timeZone)
- const visible=entries.filter(entry=>(tab!=='today'||entry.localDay===today)&&(!query||[guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text,...entry.tags].join(' ').toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale))))
+ const visible=entries.filter(entry=>(tab!=='today'||entry.localDay===today)&&(!query||[progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text,...entry.tags].join(' ').toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale))))
  function entryHref(entry){
   const guide=parseGuideEntry(entry),legacy=parseStageEntry(entry)
   const versionedWeek=goalV2Week(guide?.week)
@@ -248,7 +249,7 @@ export default function DaybookJournal({locale,...serverRoute}){
     {next&&<button disabled={busy} onClick={()=>void collect(false)}>{exportCopy[locale].all}</button>}
     <p role="status">{exportCopy[locale][exportStatus]||''}</p>
     {!visible.length&&<p>{c.empty}</p>}
-    {visible.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time><h2>{c[entry.kind]}</h2><p className={styles.entry}>{guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text}</p><p>{entry.tags.join(' · ')}</p>{parseStageEntry(entry)||parseGuideEntry(entry)?<Link href={entryHref(entry)} prefetch={false} onClick={event=>openGuideEntry(event,entry)}>{stageLabel}</Link>:<button disabled={busy||status==='failed'} onClick={()=>open(entry)}>{c.edit}</button>}<button disabled={busy||status==='failed'} onClick={()=>void remove(entry)}>{c.remove}</button><DaybookCoachLink accountId={account} locale={locale} kind="journal" itemId={entry.id} revision={entry.revision} disabled={busy||status==='failed'} onSessionLost={sessionLost}/></article>)}
+    {visible.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time><h2>{c[entry.kind]}</h2><p className={styles.entry}>{progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text}</p><p>{entry.tags.join(' · ')}</p>{parseStageEntry(entry)||parseGuideEntry(entry)?<Link href={entryHref(entry)} prefetch={false} onClick={event=>openGuideEntry(event,entry)}>{stageLabel}</Link>:<button disabled={busy||status==='failed'} onClick={()=>open(entry)}>{c.edit}</button>}<button disabled={busy||status==='failed'} onClick={()=>void remove(entry)}>{c.remove}</button>{!isPersonalProgressNote(entry)&&<DaybookCoachLink accountId={account} locale={locale} kind="journal" itemId={entry.id} revision={entry.revision} disabled={busy||status==='failed'} onSessionLost={sessionLost}/>}</article>)}
     {next&&<button disabled={busy} onClick={()=>void more()}>{c.more}</button>}
    </>}
   </>}

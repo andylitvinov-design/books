@@ -9,6 +9,9 @@ import {tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
 import styles from './personal-progress.module.css'
 import PersonalProgressCheckin from './personal-progress-checkin'
 import {PROGRESS_METRICS,SKILL_LEVELS} from '@/lib/app/personal-progress-events.mjs'
+import DeepPersonalProgress from './deep-personal-progress'
+import {personalProgressPdfOptions} from '@/lib/app/personal-progress-report.mjs'
+import {downloadCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 
 const labels={
  en:['My results','Show personal progress','Loading private results…','Retry','Results unavailable. No incomplete history is shown.','No ratings in this period.','Before','After','Change','State','Period','days','All time','Course','All connected courses','Express Relax','Anti-stress workbook','Goal practices','Saved closed results','Completed workbook tasks','Skills explored','Method with reviewed feedback','Not yet reviewed','Self-ratings, not medical outcomes. The chart uses the last rated attempt per day. Gaps are not connected.','Only loaded records are shown.','Rating history','Period summary','Comparable pairs','Next step','Repeat a familiar method','Open My Goals','Achievements in this period','First saved result in period','First saved exercise in period','Five exercises','Open protocols','Completed goal tasks (not goal attainment)','Goal attainment is not measured','No comparable records','Methods with feedback','Refresh'],
@@ -35,6 +38,7 @@ export default function PersonalProgress({locale='en',accountId,entries,complete
  const lang=labels[locale]?locale:'en',t={...Object.fromEntries(keys.map((k,i)=>[k,labels[lang][i]])),...extras[lang]}
  const [opened,setOpened]=useState(!compact),[requested,setRequested]=useState(false),[snapshot,setSnapshot]=useState(null),[retry,setRetry]=useState(0)
  const [period,setPeriod]=useState(7),[topic,setTopic]=useState('general'),[course,setCourse]=useState(initialCourse),[dailyMetric,setDailyMetric]=useState('stress')
+ const [writeLocked,setWriteLocked]=useState(false),[pdfError,setPdfError]=useState(false)
  const [today,setToday]=useState(null)
  useEffect(()=>{setToday(localJournalDay(new Date().toISOString(),Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'))},[])
  const external=Array.isArray(entries)
@@ -55,19 +59,22 @@ export default function PersonalProgress({locale='en',accountId,entries,complete
  const chosenDaily=checkinTopics.includes(dailyMetric)?dailyMetric:checkinTopics[0]
  const daily=dailyProgressSeries((model?.checkins||[]).filter(e=>e.metric===chosenDaily).map(e=>({...e,before:e.value,after:null})),today,period)
  const saved=entry=>setSnapshot(old=>old?.accountId===accountId&&old.phase==='ready'?{...old,entries:[...old.entries.filter(row=>row.id!==entry.id),entry]}:old)
- const request=()=>{setOpened(true);setRequested(true);setRetry(v=>v+1)}
+ const request=()=>{if(writeLocked)return;setOpened(true);setRequested(true);setRetry(v=>v+1)}
+ const exportLabels=({en:['Download period PDF','Could not prepare the PDF. Choose a shorter period.'],ru:['Скачать PDF за период','Не удалось подготовить PDF. Выберите более короткий период.'],es:['Descargar PDF del periodo','No se pudo preparar el PDF. Elige un periodo más corto.']})[lang]
+ const exportPdf=()=>{try{downloadCoachingSessionPdf(personalProgressPdfOptions(model,{locale:lang,today,period,goals}));setPdfError(false)}catch{setPdfError(true)}}
  if(!opened||!model)return <section className={styles.panel} data-personal-progress><h2>{t.title}</h2>{opened&&(own?.phase==='loading'||external&&!today)?<p role="status">{t.loading}</p>:<>{own?.phase==='error'&&<p role="alert">{t.error}</p>}<button className={styles.action} type="button" disabled={!accountId&&!external} onClick={request}>{own?.phase==='error'?t.retry:t.load}</button></>}</section>
  return <section className={styles.panel} data-personal-progress data-progress-complete={model.complete}>
  <h2>{t.title}</h2>
- {!external&&<button className={styles.action} type="button" onClick={request}>{t.reload}</button>}
+ {!external&&<button className={styles.action} type="button" disabled={writeLocked} onClick={request}>{t.reload}</button>}
  {!model.complete&&<p role="status">{t.partial}</p>}
- {!external&&accountId&&<PersonalProgressCheckin key={accountId} accountId={accountId} locale={lang} goals={goals} onSaved={saved}/>}
- {initialCourse==='all'&&<label>{t.courses}<select value={course} onChange={e=>setCourse(e.target.value)}><option value="all">{t.allCourses}</option><option value="express-relax">{t.express}</option><option value="anti-stress">{t.practiceCourse}</option><option value="goal">{t.goal}</option></select></label>}
+ {!external&&accountId&&<PersonalProgressCheckin key={accountId} accountId={accountId} locale={lang} goals={goals} onSaved={saved} onLockChange={setWriteLocked}/>}
+ {initialCourse==='all'&&<label>{t.courses}<select value={course} onChange={e=>setCourse(e.target.value)}><option value="all">{t.allCourses}</option><option value="express-relax">{t.express}</option><option value="anti-stress">{t.practiceCourse}</option><option value="goal">{t.goal}</option>{!external&&<option value="deep">Deep Anti-Stress</option>}</select></label>}
  <label>{t.period}<select value={period} onChange={e=>setPeriod(e.target.value==='all'?'all':Number(e.target.value))}>{PERIODS.map(p=><option key={p} value={p}>{p==='all'?t.all:p+' '+t.days}</option>)}</select></label>
  {latest&&<><p>{latest.day} · {latest.coachId} · {tensionTopicLabel(latest.topic,lang)||t.topic}</p><div className={styles.metrics}><div><small>{t.before}</small><strong>{show(latest.before)}</strong></div><div><small>{t.after}</small><strong>{show(latest.after)}</strong></div><div><small>{t.change}</small><strong>{latest.delta===null?'—':(latest.delta>0?'+':'')+latest.delta}</strong></div></div></>}
  {(course==='all'||course==='express-relax')&&<>{model.topics.length>0&&<label>{t.topic}<select value={model.selectedTopic} onChange={e=>setTopic(e.target.value)}>{model.topics.map(key=><option key={key} value={key}>{tensionTopicLabel(key,lang)}</option>)}</select></label>}<Trend rows={chart} t={t}/><p className={styles.note}>{t.note}</p></>}
  {course==='all'&&checkinTopics.length>0&&<><h3>{t.daily}</h3><label>{t.topic}<select value={chosenDaily} onChange={e=>setDailyMetric(e.target.value)}>{checkinTopics.map(id=><option key={id} value={id}>{PROGRESS_METRICS[id][lang]}</option>)}</select></label><Trend rows={daily} t={{...t,topic:PROGRESS_METRICS[chosenDaily][lang]}} single/><details><summary>{t.history} ({model.checkins.length})</summary><ul className={styles.history}>{model.checkins.slice().reverse().map(e=><li key={e.id}>{e.day} · {PROGRESS_METRICS[e.metric][lang]} · {show(e.value)}</li>)}</ul></details></>}
- <h3>{t.weekly}</h3><div className={styles.metrics}><div><small>{t.attempts}</small><strong>{model.closed}</strong></div><div><small>{t.practices}</small><strong>{model.practices.length}</strong></div><div><small>{t.paired}</small><strong>{model.paired}</strong></div></div>
+ {!external&&accountId&&(course==='all'||course==='deep')&&<DeepPersonalProgress key={accountId+':deep'} accountId={accountId} locale={lang} today={today} period={period}/>}
+ {course!=='deep'&&<><h3>{t.weekly}</h3><div className={styles.metrics}><div><small>{t.attempts}</small><strong>{model.closed}</strong></div><div><small>{t.practices}</small><strong>{model.practices.length}</strong></div><div><small>{t.paired}</small><strong>{model.paired}</strong></div></div>
  {model.attempts.length>0&&<details><summary>{t.history} ({model.attempts.length})</summary><ol className={styles.history}>{[...model.attempts].reverse().map(a=><li key={a.id}><time>{a.day}</time> · {a.coachId} · {tensionTopicLabel(a.topic,lang)||t.unavailable}<br/>{t.before}: {show(a.before)} · {t.after}: {show(a.after)}{a.stars!==null?' · '+a.stars+'/5 ★':''}<br/><Link prefetch={false} href={root+'/my-coaching-plan?tab=reports&expressSession='+encodeURIComponent(a.coachId)}>{t.detail}</Link></li>)}</ol></details>}
  {model.skills.length>0&&<details><summary>{t.skills} · {t.reviewed}: {model.reviewedMethods}/7</summary><ul className={styles.history}>{model.skills.map(s=><li key={s.id}><strong>{s.name}</strong><br/>{s.selfReported?t.own+': '+SKILL_LEVELS[s.level-1][lang]+ ' · '+s.reportedAt:s.reviewed?t.introduced:t.notYet}</li>)}</ul></details>}
  {model.practices.length>0&&<details><summary>{t.practices} ({model.practices.length})</summary><ul className={styles.history}>{model.practices.map(p=><li key={p.id}>{p.day} · {p.name}</li>)}</ul></details>}
@@ -75,5 +82,6 @@ export default function PersonalProgress({locale='en',accountId,entries,complete
  {model.goals.length>0&&<details><summary>{t.goal}</summary>{model.goals.map(g=><div key={g.id}><strong>{goals.find(x=>x.id===g.id)?.title||t.goal}</strong><p>{t.progress}: {g.completed}/{g.total}</p><progress value={g.completed} max={g.total}/>{g.ratings.length>0?<><p>{t.initial}: {show(g.ratings[0].value)} · {g.ratings[0].day}</p><p>{t.current}: {show(g.ratings.at(-1).value)} · {g.ratings.at(-1).day}</p></>:<p>{t.other}</p>}<Link href={root+'/my-coaching-plan?goal='+encodeURIComponent(g.id)} prefetch={false}>{t.openGoal}</Link></div>)}</details>}
  {model.achievements.length>0&&<details><summary>{t.actions}</summary><ul>{model.achievements.map(a=><li key={a}>{a==='first-result'?t.first:a==='first-practice'?t.firstPractice:a==='independent'?t.achievement:t.five}</li>)}</ul></details>}
  {model.skills.some(s=>s.reviewed)&&<p><strong>{t.next}</strong> · <Link href={root+'/daybook?program=express-relax#exercise-'+model.skills.find(s=>s.reviewed).coachId} prefetch={false}>{t.openPractice}</Link></p>}
+ {model.complete&&<button type="button" className={styles.action} disabled={writeLocked} onClick={exportPdf}>{exportLabels[0]}</button>}{pdfError&&<p role="alert">{exportLabels[1]}</p>}</>}
  </section>
 }

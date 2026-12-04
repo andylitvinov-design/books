@@ -11,7 +11,7 @@ const text={
  es:{title:'Registrar mi progreso',type:'Tipo de registro',checkin:'Autoevaluación del estado',skill:'Autoevaluación de habilidad',practice:'Práctica autónoma realizada',metric:'Indicador',value:'0 = ninguno · 10 = máximo',goal:'Selecciona la meta',level:'Nivel según tu autoevaluación',method:'Práctica',minutes:'Minutos (opcional)',usefulness:'Utilidad (0–10, opcional)',save:'Confirmar y guardar',saving:'Guardando…',saved:'Guardado',retry:'Reintentar el mismo registro',error:'Guardado sin confirmar. Reintenta este registro antes de crear otro.',private:'Solo en tu diario privado. Son tus observaciones, no una certificación ni una finalización del curso.'}
 }
 const numeric=(raw,min,max)=>raw!==''&&Number.isInteger(Number(raw))&&Number(raw)>=min&&Number(raw)<=max?Number(raw):null
-export default function PersonalProgressCheckin({accountId,locale='en',goals=[],onSaved}){
+export default function PersonalProgressCheckin({accountId,locale='en',goals=[],onSaved,onLockChange}){
  const lang=text[locale]?locale:'en',t=text[lang]
  const [type,setType]=useState('checkin'),[metric,setMetric]=useState('stress'),[value,setValue]=useState(''),[goalId,setGoalId]=useState('')
  const [skill,setSkill]=useState('grounding'),[level,setLevel]=useState(''),[coachId,setCoachId]=useState('mira'),[minutes,setMinutes]=useState(''),[usefulness,setUsefulness]=useState('')
@@ -25,6 +25,7 @@ export default function PersonalProgressCheckin({accountId,locale='en',goals=[],
  },[accountId])
  const valid=type==='checkin'?numeric(value,0,10)!==null&&(metric!=='goal-progress'||goals.some(g=>g.id===goalId)):type==='skill'?numeric(level,1,4)!==null:(minutes===''||numeric(minutes,1,240)!==null)&&(usefulness===''||numeric(usefulness,0,10)!==null)
  const locked=status==='saving'||status==='error'
+ useEffect(()=>{onLockChange?.(locked);return()=>onLockChange?.(false)},[locked,onLockChange])
  async function save(){
   const ctx=session.current
   if(!ctx||ctx.accountId!==accountId||busy.current||!pending.current&&!valid)return
