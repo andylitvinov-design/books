@@ -1,15 +1,15 @@
 import Link from 'next/link'
-import {ArrowLeft,ArrowRight,CalendarDays,Clock3,Gift,ClipboardCheck,Flower2,ChartNoAxesColumn} from 'lucide-react'
+import {ArrowLeft,ArrowRight,CalendarDays,Clock3,Gift,Tag,ClipboardCheck,Flower2,ChartNoAxesColumn} from 'lucide-react'
 import styles from './course-landing.module.css'
 
 const words={
- en:{back:'My Coach',sessions:'sessions',each:'min each',program:'Course program',coaches:'Meet your coaches',how:'How it works',example:'Illustrative example · your results may differ',before:'Tension before',after:'Tension after'},
- ru:{back:'Мой коуч',sessions:'сессий',each:'мин каждая',program:'Программа курса',coaches:'Ваши коучи',how:'Как это работает',example:'Пример · ваши результаты могут отличаться',before:'Напряжение до',after:'Напряжение после'},
- es:{back:'Mi coach',sessions:'sesiones',each:'min cada una',program:'Programa del curso',coaches:'Conoce a tus coaches',how:'Cómo funciona',example:'Ejemplo ilustrativo · tus resultados pueden variar',before:'Tensión antes',after:'Tensión después'}
+ en:{back:'My Coach',sessions:'sessions',min:'min',each:'min each',program:'Course program',coaches:'Meet your coaches',how:'How it works',example:'Illustrative example · your results may differ',before:'Tension before',after:'Tension after'},
+ ru:{back:'Мой коуч',sessions:'сессий',min:'мин',each:'мин каждая',program:'Программа курса',coaches:'Ваши коучи',how:'Как это работает',example:'Пример · ваши результаты могут отличаться',before:'Напряжение до',after:'Напряжение после'},
+ es:{back:'Mi coach',sessions:'sesiones',min:'min',each:'min cada una',program:'Programa del curso',coaches:'Conoce a tus coaches',how:'Cómo funciona',example:'Ejemplo ilustrativo · tus resultados pueden variar',before:'Tensión antes',after:'Tensión después'}
 }
 export const landingPortrait=id=>'/images/holistic-house/my-coach-motion/'+(id==='harry'?'harry-soft-still.webp':id==='genie'?'genie-natural-opening-v2.webp':id+'-still.webp')
 function Gauge({value,label,color}){
- return <div className={styles.gauge}><span>{label}</span><svg viewBox="0 0 128 72" aria-hidden="true"><path d="M9 63 A55 55 0 0 1 119 63" fill="none" stroke="#dedbd1" strokeWidth="12" strokeLinecap="round"/><path d="M9 63 A55 55 0 0 1 119 63" pathLength="100" fill="none" stroke={color} strokeWidth="12" strokeLinecap="round" strokeDasharray={value*10+' 100'}/><text x="64" y="60" textAnchor="middle" fill="#123b30" fontSize="25" fontWeight="700">{value}/10</text></svg></div>
+ return <div className={styles.gauge} role="img" aria-label={label+": "+value+"/10"}><span>{label}</span><svg viewBox="0 0 128 72" aria-hidden="true"><path d="M9 63 A55 55 0 0 1 119 63" fill="none" stroke="#dedbd1" strokeWidth="12" strokeLinecap="round"/><path d="M9 63 A55 55 0 0 1 119 63" pathLength="100" fill="none" stroke={color} strokeWidth="12" strokeLinecap="round" strokeDasharray={value*10+' 100'}/><text x="64" y="60" textAnchor="middle" fill="#123b30" fontSize="25" fontWeight="700">{value}/10</text></svg></div>
 }
 // Shared presentation only. The caller owns availability, localized offer,
 // canonical session URLs and access gates. No media playback or enrollment here.
@@ -27,7 +27,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
     <div className={styles.facts}>
      <div><CalendarDays aria-hidden="true"/><strong>{count}</strong><span>{t.sessions}</span></div>
      <div><Clock3 aria-hidden="true"/><strong>{minutes}</strong><span>{t.each}</span></div>
-     <div><Gift aria-hidden="true"/><strong>{price}</strong></div>
+     <div>{id==='express-relax'?<Gift aria-hidden="true"/>:<Tag aria-hidden="true"/>}<strong>{price}</strong></div>
     </div>
     {coaches.length>0&&<nav className={styles.rail} aria-label={t.coaches} data-course-landing-coaches>{coaches.map(row=><a href={'#course-session-'+row.id} className={styles.portrait} key={row.id}><img src={landingPortrait(row.coachId)} alt="" width={104} height={112} loading="lazy" decoding="async"/><span>{row.coachName}</span></a>)}</nav>}
     {startHref&&!preview&&<Link href={startHref} prefetch={false} className={styles.cta} data-course-landing-start data-course-self-guided={id==='anti-stress'?id:undefined}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></Link>}
@@ -35,9 +35,9 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
    <section className={styles.program} data-course-session-details aria-labelledby="course-landing-program">
     <h2 id="course-landing-program">{programTitle||t.program}</h2>
     {programSubtitle&&<p className={styles.subtitle}>{programSubtitle}</p>}
-    <ol className={styles.lessons}>{rows.map((row,index)=><li id={'course-session-'+row.id} key={row.id} className={styles.lesson} data-express-relax-coach={id==='express-relax'?row.coachId:undefined} data-express-relax-method={id==='express-relax'?row.methodId:undefined}>
+    <ol className={styles.lessons} data-deep-antistress-session-plan={id==='anti-stress'?true:undefined}>{rows.map((row,index)=><li id={'course-session-'+row.id} key={row.id} className={styles.lesson} data-express-relax-coach={id==='express-relax'?row.coachId:undefined} data-express-relax-method={id==='express-relax'?row.methodId:undefined}>
       {row.coachId?<img className={styles.lessonPhoto} src={landingPortrait(row.coachId)} alt="" width={112} height={128} loading="lazy" decoding="async"/>:<span className={styles.lessonNumber} aria-hidden="true">{String(index+1).padStart(2,'0')}</span>}
-      <div className={styles.lessonBody}><div className={styles.meta}><span>{String(index+1).padStart(2,'0')}{row.coachName?' · '+row.coachName:''}</span><span>{minutes} min</span></div><h3>{row.title}</h3><p>{row.description}</p>{row.question&&<p className={styles.question}>{row.question}</p>}{row.result&&<p className={styles.result}>{row.result}</p>}{row.href&&!preview&&<Link href={row.href} prefetch={false} className={styles.lessonLink}>{row.actionLabel}<ArrowRight size={18} aria-hidden="true"/></Link>}</div>
+      <div className={styles.lessonBody}><div className={styles.meta}><span>{String(index+1).padStart(2,'0')}{row.coachName?' · '+row.coachName:''}</span><span>{minutes} {t.min}</span></div><h3>{row.title}</h3><p>{row.description}</p>{row.question&&<p className={styles.question}>{row.question}</p>}{row.result&&<p className={styles.result}>{row.result}</p>}{row.href&&!preview&&<Link href={row.href} prefetch={false} className={styles.lessonLink}>{row.actionLabel}<ArrowRight size={18} aria-hidden="true"/></Link>}</div>
     </li>)}</ol>
    </section>
    {steps?.length>0&&<section className={styles.how} aria-labelledby="course-landing-how"><h2 id="course-landing-how">{t.how}</h2><ol className={styles.steps}>{steps.map((step,index)=>{const Icon=StepIcons[index]||Flower2;return <li key={step.title}><span className={styles.stepIcon}><Icon size={28} aria-hidden="true"/></span><div><h3>{step.title}</h3><p>{step.description}</p></div></li>})}</ol>
