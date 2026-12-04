@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import {ArrowLeft,ArrowRight,CalendarDays,Clock3,Gift,Tag,ClipboardCheck,Flower2,ChartNoAxesColumn} from 'lucide-react'
+import CoachPromotionalPrice from './coach-promotional-price'
+import {coachPromotionalPricing} from '@/lib/coaching/course-promotional-pricing.mjs'
 import styles from './course-landing.module.css'
 
 const words={
@@ -27,7 +29,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
     <div className={styles.facts}>
      <div><CalendarDays aria-hidden="true"/><strong>{count}</strong><span>{t.sessions}</span></div>
      <div><Clock3 aria-hidden="true"/><strong>{minutes}</strong><span>{t.each}</span></div>
-     <div>{id==='express-relax'?<Gift aria-hidden="true"/>:<Tag aria-hidden="true"/>}<strong>{price}</strong></div>
+     <div>{id==='express-relax'?<Gift aria-hidden="true"/>:<Tag aria-hidden="true"/>}{coachPromotionalPricing(id,lang)?<CoachPromotionalPrice id={id} locale={lang}/>:<strong>{price}</strong>}</div>
     </div>
     {coaches.length>0&&<nav className={styles.rail} aria-label={t.coaches} data-course-landing-coaches>{coaches.map(row=><a href={'#course-session-'+row.id} className={styles.portrait} key={row.id}><img src={landingPortrait(row.coachId)} alt="" width={104} height={112} loading="lazy" decoding="async"/><span>{row.coachName}</span></a>)}</nav>}
     {startHref&&!preview&&<Link href={startHref} prefetch={false} className={styles.cta} data-course-landing-start data-course-self-guided={id==='anti-stress'?id:undefined}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></Link>}
