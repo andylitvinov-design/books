@@ -64,4 +64,7 @@ test('late speaker captions cannot enter protocol or visible transcript on a pre
  assert.equal(safe.interimInputTranscription,undefined)
  assert.equal(safe.outputTranscription.text,phrase)
  assert.equal(gate.observedContent({inputTranscription:{text:'Семь'}},phrase).inputTranscription.text,'Семь')
+ gate.finishCoachTurn();gate.playbackEnd(100)
+ gate.noteSentFrame(.03,32);gate.noteSentFrame(.03,32);gate.beginCoachTurn()
+ assert.equal(gate.observedContent({inputTranscription:{text:phrase}},phrase).inputTranscription.text,phrase) // new reply not yet audible
 })
