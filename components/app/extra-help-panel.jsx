@@ -58,22 +58,22 @@ const businessCopy={
  ru:{title:"Дополнительная поддержка",eyebrow:"БИЗНЕС · ДОПОЛНИТЕЛЬНО",lead:"Дополнительная поддержка и практики для руководителей, команды и бизнес-целей.",choose:"Выберите вид поддержки"},
  es:{title:"Apoyo adicional",eyebrow:"NEGOCIOS · APOYO ADICIONAL",lead:"Apoyo adicional y prácticas de reflexión para líderes, equipos y objetivos empresariales.",choose:"Elige tu tipo de apoyo"}
 };
-/** @param {{locale?: string, variant?: 'personal'|'business', onlyDirection?: 'energy'|'artifacts'|'homeopathy'|'constellations'|null}} props */
-export function ExtraHelpPanel({locale="en",variant="personal",onlyDirection=null}){
+/** @param {{locale?: string, variant?: 'personal'|'business', onlyDirection?: 'energy'|'artifacts'|'homeopathy'|'constellations'|null, proMode?: boolean}} props */
+export function ExtraHelpPanel({locale="en",variant="personal",onlyDirection=null,proMode=false}){
  const lang=copy[locale]?locale:"en",isBusiness=variant==="business";
  const t=isBusiness?{...copy[lang],...businessCopy[lang]}:copy[lang];
  const allItems=isBusiness?directions.map(d=>({...d,...businessContent[d.id]})):directions;
- const items=onlyDirection?allItems.filter(d=>d.id===onlyDirection):allItems;
+ const items=onlyDirection?allItems.filter(d=>d.id===onlyDirection):proMode&&!isBusiness?allItems.filter(d=>d.id!=="homeopathy"):allItems;
  const [active,setActive]=useState(null);
  return <section className={styles.panel} data-extra-help data-extra-help-variant={isBusiness?"business":"personal"} aria-labelledby="extra-help-title">
-  <nav className={styles.menu} data-extra-help-submenu aria-label={t.choose}>
+  {!proMode && <nav className={styles.menu} data-extra-help-submenu aria-label={t.choose}>
    {items.map(({id,Icon,...d})=><a key={id} href={"#extra-help-"+id} data-extra-help-tab={id} aria-current={active===id?"location":undefined} onClick={()=>setActive(id)}><Icon size={23} aria-hidden="true"/><span>{d[lang][0]}</span></a>)}
-  </nav>
-  <header className={styles.hero} id="extra-help-overview">
+  </nav>}
+  {!proMode && <header className={styles.hero} id="extra-help-overview">
    <p className={styles.eyebrow}><BriefcaseBusiness size={17} aria-hidden="true"/>{t.eyebrow}</p>
    <h1 id="extra-help-title">{t.title}</h1><p>{t.lead}</p>
-  </header>
-  <h2 className={styles.heading}>{t.choose}</h2>
+  </header>}
+  {proMode?<h2 className={styles.heading} id="extra-help-overview"><span id="extra-help-title">{{en:"Archetypal support",ru:"Архетипическая поддержка",es:"Apoyo arquetípico"}[lang]}</span></h2>:<h2 className={styles.heading}>{t.choose}</h2>}
   <div className={styles.cards} data-extra-help-cards>
    {items.map(({id,Icon,image,...d})=><a key={id} href={"#extra-help-"+id} className={styles.card} data-extra-help-card={id} onClick={()=>setActive(id)}>
     <div className={styles.cardPhoto} style={{backgroundImage:"url("+art+image+")"}}><span><Icon size={21} aria-hidden="true"/></span></div>

@@ -88,8 +88,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const play=HTMLMediaElement.prototype.play
       HTMLMediaElement.prototype.play=function(...args){
         this.addEventListener('playing',()=>{
-          if (this.currentSrc && new URL(this.currentSrc).searchParams.get('v')==='8') {
-            window.__hhPlayedSessionAudio.push(new URL(this.currentSrc).pathname)
+          if (this.currentSrc) {
+            const url=new URL(this.currentSrc)
+            if (url.pathname.startsWith('/api/coaching/intro/')&&['8','12'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') window.__hhPlayedSessionAudio.push(url.pathname+url.search)
           }
         },{once:true})
         return play.apply(this,args)
@@ -107,7 +108,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const url = new URL(request.url())
       if (url.origin!==origin) return route.abort()
       if (url.pathname.startsWith('/api/coaching/intro/')) {
-        if (url.searchParams.get('v')==='8') sessionAudioRequests.push(url.pathname+url.search)
+        if (['8','12'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
         await recordingReady
         return route.fulfill({contentType:'audio/wav',body:greetingWav()})
       }
@@ -273,7 +274,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     }
     if (shortRequest) {
       await shortRequest
-      await page.waitForFunction(path=>window.__hhPlayedSessionAudio.includes(path),shortAudio.split('?')[0],{timeout:15000})
+      await page.waitForFunction(path=>window.__hhPlayedSessionAudio.includes(path),shortAudio,{timeout:15000})
     }
     assert.deepEqual(sessionAudioRequests,expectSessionAudio?[shortAudio]:[])
     const rail = page.locator('[data-coach-progress-accordion]')
