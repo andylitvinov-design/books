@@ -575,3 +575,57 @@ test('each Express coach requires separate real readiness and practice permissio
 
 
 import './express-relax.test.mjs'
+
+
+test('Express durable checkpoint restores all seven exact lesson scopes, appends same revision and preserves completed attempts',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createNativeReviewedAutosave,findExpressRelaxCheckpoint,readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {EXPRESS_RELAX_LESSONS,expressRelaxNoteClosed}=await import('../lib/coaching/express-relax.mjs')
+ const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222'
+ for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['en','ru']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
+  const fresh=createNativeRehearsalCapture(id,spec),snapshot=fresh.snapshot()
+  const row=fieldId=>{const f=spec.fields.find(x=>x.id===fieldId);return {fieldId,label:f.label,status:'candidate',value:f.options[0].value}}
+  const writes=[],options={sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-03',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}}
+  const first=createNativeReviewedAutosave(options)
+  const a=row('opening_preference')
+  assert.equal(first.approve({...snapshot,rows:[a]},a.fieldId,a.value,a.status),true)
+  assert.equal(first.setTension(snapshot,'before',0,'body'),true)
+  await first.flush()
+  const partial={...writes.at(-1),revision:writes.at(-1).revision+1}
+  first.close()
+  assert.equal(expressRelaxNoteClosed(partial),false)
+  assert.equal(readExpressRelaxCheckpoint(partial,spec).tension.before,0)
+  assert.equal(readExpressRelaxCheckpoint({...partial,text:partial.text+'\\nEdited'},spec),null)
+  const wrong=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId==='mira'?'harry':'mira'})
+  assert.equal(readExpressRelaxCheckpoint(partial,wrong),null)
+  let requested=0
+  const result=await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async(path,body,method,scope)=>{
+   assert.equal(scope.accountId,'owner');assert.equal(method,'GET')
+   return requested++===0?{entries:[{id:other,kind:'note',tags:[]}],nextCursor:other}:{entries:[partial],nextCursor:null}
+  }})
+  assert.equal(result.kind,'resume');assert.equal(result.entry.id,id)
+  const restored=createNativeReviewedAutosave({...options,timezone:'UTC',localDay:'2026-12-04',restored:result.entry})
+  assert.equal(restored.status().revision,partial.revision)
+  assert.equal(restored.status().reviewed[0].value,a.value)
+  assert.equal(restored.status().savedTension.before,0)
+  assert.equal(fresh.canPractice(),false)
+  await restored.flush()
+  const b=row('support_focus')
+  assert.equal(restored.approve({...snapshot,rows:[b]},b.fieldId,b.value,b.status),true)
+  await restored.flush()
+  const next=writes.at(-1)
+  assert.equal(next.id,id);assert.equal(next.revision,partial.revision)
+  assert.equal(next.timezone,partial.timezone);assert.equal(next.localDay,partial.localDay)
+  assert.ok(next.text.includes(a.label+': '+a.value));assert.ok(next.text.includes(b.label+': '+b.value))
+  assert.equal(restored.setTension(snapshot,'after',3,'body'),true)
+  await restored.flush()
+  const completed={...writes.at(-1),revision:writes.at(-1).revision+1}
+  assert.equal(expressRelaxNoteClosed(completed),true)
+  assert.equal((await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[completed,partial],nextCursor:null})})).kind,'new')
+  assert.throws(()=>createNativeReviewedAutosave({...options,restored:completed}),/RESTORE_INVALID/)
+  assert.equal((await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[{...partial,text:partial.text+' edited'}],nextCursor:null})})).kind,'history')
+  await assert.rejects(findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>{throw Error('offline')}}),/offline/)
+  restored.close()
+ }
+})

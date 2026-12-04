@@ -16,6 +16,10 @@ import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsal
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
 import {canResumeNativePractice} from '@/lib/coaching/native-practice-resume.mjs'
+import {appFetch} from '@/lib/app/client-fetch'
+import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
+import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,findExpressRelaxCheckpoint,flushNativeReviewedScope} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -25,7 +29,7 @@ const words={
  en:{titles:{'anti-stress':'Anti-Stress · Inner Balance','clarity':'Goal Clarity','acquaintance':'Meet your coach'},topics:{'anti-stress':['My Ground','My Calm','My Resource'],clarity:['Discover yourself','Find direction and support','Define a goal'],acquaintance:['General introduction']},notice:'18+ · General or fictional examples only. Google may use audio to improve models. No personal, health or confidential information. Existing Free key; billing is not checked live.',agree:'I consent to this nonpersonal voice practice.',start:'Start live microphone',stop:'End conversation',connecting:'Connecting to Gemini…',listening:'Listening',speaking:'Coach speaking',reconnecting:'Reconnecting…',ended:'Conversation ended',you:'You',coach:'Coach',transcript:'Conversation',empty:'Spoken words will appear here.',retry:'Check voice again',prior:'Previously verified practice',local:'Practice transcript is not saved.',errors:{feature_disabled:'The existing Free Gemini voice configuration is unavailable.',allowance_unavailable:'The shared Free Live allowance is unavailable.',connection_check_failed:'Could not check the voice connection.',mic:'Microphone access failed. Check browser permission.',audio:'Audio could not start on this device.',NATIVE_TOKEN_OWNER_REQUIRED:'Owner sign-in required.',NATIVE_TOKEN_CONSENT_REQUIRED:'Voice consent is required.',NATIVE_TOKEN_AUTH:'Google rejected the existing Free key or model access (G-L21).',NATIVE_TOKEN_MODEL:'The selected Gemini Live model is unavailable (G-L22).',NATIVE_TOKEN_SETUP:'Google rejected the voice setup (G-L23).',NATIVE_TOKEN_QUOTA:'Gemini Free quota is unavailable (G-L24).',COACHING_FREE_DAILY_BUSY:'A previous voice window is still reserved.',NATIVE_TOKEN_BUSY:'A previous voice window is still reserved.',COACHING_FREE_DAILY_LIMIT:'Daily Free voice allowance exhausted.',NATIVE_TOKEN_NETWORK:'The token request could not reach Gemini (G-L25).',NATIVE_TOKEN_EXPIRED:'The voice token expired before connection (G-L26).',NATIVE_TOKEN_INVALID:'Gemini returned an invalid voice credential (G-L27).',NATIVE_TOKEN_UNAVAILABLE:'The voice credential could not be issued (G-L28).',NATIVE_TOKEN_SELECTION:'Invalid selected session (G-L37).',NATIVE_TOKEN_CONFIG:'Invalid server voice configuration (G-L38).',NATIVE_TOKEN_WINDOW:'Invalid server deadline (G-L39).',NATIVE_TOKEN_WINDOW_EXPIRED:'Voice reservation expired before mint (G-L40).',NATIVE_TOKEN_WINDOW_OVER_MAX:'Reserved deadline exceeds session limit (G-L41).',NATIVE_TOKEN_ABORTED_BEFORE_MINT:'Request stopped before contacting Google (G-L42).',NATIVE_TOKEN_LOCAL_SETUP:'Server could not prepare voice configuration (G-L43).',NATIVE_TOKEN_PROVIDER_TIMEOUT:'Google token request timed out (G-L44).',NATIVE_TOKEN_PROVIDER_OUTAGE:'Google Live token service is temporarily unavailable (G-L34). No automatic paid fallback.',NATIVE_TOKEN_PROVIDER_HTTP:'Google returned an unexpected token-service status (G-L35).',ACCESS_DENIED:'The server denied access to the voice allowance (G-L36).',RATE_LIMITED:'Too many voice starts. Try again after the rate limit resets.',socket:'Gemini WebSocket connection failed (G-L29).',setup:'Gemini did not confirm audio setup (G-L30).',provider:'Gemini rejected or interrupted the connection (G-L31).',playback:'Gemini audio could not be played (G-L32).',buffer:'The audio connection is overloaded (G-L33).'}},
  ru:{titles:{'anti-stress':'Антистресс · Внутренняя опора','clarity':'Ясность цели','acquaintance':'Знакомство с коучем'},topics:{'anti-stress':['Моя опора','Моё спокойствие','Мой ресурс'],clarity:['Познать себя','Понять направление и опору','Определить цель'],acquaintance:['Общее знакомство']},notice:'18+ · Только общие или вымышленные примеры. Google может использовать звук для улучшения моделей. Без личных, медицинских и конфиденциальных данных. Используется существующий Free-ключ; биллинг онлайн не проверяется.',agree:'Согласен на неперсональную голосовую практику.',start:'Начать живой разговор',stop:'Завершить диалог',connecting:'Подключение к Gemini…',listening:'Слушаю',speaking:'Коуч говорит',reconnecting:'Восстанавливаем связь…',ended:'Разговор завершён',you:'Вы',coach:'Коуч',transcript:'Диалог',empty:'Здесь появится расшифровка речи.',retry:'Проверить голос снова',prior:'Ранее подтверждённая практика',local:'Расшифровка практики не сохраняется.',errors:{feature_disabled:'Недоступна существующая конфигурация бесплатного голоса Gemini.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',connection_check_failed:'Не удалось проверить голосовое соединение.',mic:'Не удалось открыть микрофон. Проверьте разрешение браузера.',audio:'Не удалось запустить звук на устройстве.',NATIVE_TOKEN_OWNER_REQUIRED:'Требуется вход владельца.',NATIVE_TOKEN_CONSENT_REQUIRED:'Требуется согласие на голосовую практику.',NATIVE_TOKEN_AUTH:'Google отклонил существующий Free-ключ или доступ к модели (G-L21).',NATIVE_TOKEN_MODEL:'Модель Gemini Live недоступна (G-L22).',NATIVE_TOKEN_SETUP:'Google отклонил настройки голоса (G-L23).',NATIVE_TOKEN_QUOTA:'Недоступна бесплатная квота Gemini (G-L24).',COACHING_FREE_DAILY_BUSY:'Предыдущее голосовое окно ещё зарезервировано.',NATIVE_TOKEN_BUSY:'Предыдущее голосовое окно ещё зарезервировано.',COACHING_FREE_DAILY_LIMIT:'Дневной бесплатный голосовой лимит исчерпан.',NATIVE_TOKEN_NETWORK:'Не удалось получить токен Gemini (G-L25).',NATIVE_TOKEN_EXPIRED:'Токен голоса истёк до подключения (G-L26).',NATIVE_TOKEN_INVALID:'Gemini вернул некорректный токен (G-L27).',NATIVE_TOKEN_UNAVAILABLE:'Не удалось выдать токен голоса (G-L28).',NATIVE_TOKEN_SELECTION:'Неверно выбрана сессия (G-L37).',NATIVE_TOKEN_CONFIG:'Неверная конфигурация голоса (G-L38).',NATIVE_TOKEN_WINDOW:'Некорректный срок сессии (G-L39).',NATIVE_TOKEN_WINDOW_EXPIRED:'Резерв истёк до выдачи токена (G-L40).',NATIVE_TOKEN_WINDOW_OVER_MAX:'Срок резерва превышает лимит сессии (G-L41).',NATIVE_TOKEN_ABORTED_BEFORE_MINT:'Запрос прерван до обращения к Google (G-L42).',NATIVE_TOKEN_LOCAL_SETUP:'Сервер не сформировал конфигурацию голоса (G-L43).',NATIVE_TOKEN_PROVIDER_TIMEOUT:'Истекло время ответа Google (G-L44).',NATIVE_TOKEN_PROVIDER_OUTAGE:'Сервис голосовых токенов Google временно недоступен (G-L34). Платный режим не включается.',NATIVE_TOKEN_PROVIDER_HTTP:'Неожиданный статус сервиса токенов Google (G-L35).',ACCESS_DENIED:'Сервер отклонил доступ к голосовому лимиту (G-L36).',RATE_LIMITED:'Слишком много запусков. Попробуйте после сброса ограничения.',socket:'Не удалось открыть WebSocket Gemini (G-L29).',setup:'Gemini не подтвердил настройки звука (G-L30).',provider:'Gemini отклонил или прервал соединение (G-L31).',playback:'Не удалось воспроизвести звук Gemini (G-L32).',buffer:'Голосовой канал перегружен (G-L33).'}}
 }
-const safeError=(t,code)=>t.errors[code]||t.errors.NATIVE_TOKEN_UNAVAILABLE
+const safeError=(t,code)=>code==='protocol-recovery'?(t===words.ru?'Не удалось проверить сохранённый протокол. Повторите подключение, чтобы не создать дубликат.':'Could not check your saved protocol. Retry connecting to avoid a duplicate.'):(t.errors[code]||t.errors.NATIVE_TOKEN_UNAVAILABLE)
 const clock=seconds=>Math.floor(Math.max(0,seconds)/60)+':'+String(Math.max(0,seconds)%60).padStart(2,'0')
 
 // A single bounded voice window is kept in memory across client navigation.
@@ -89,6 +93,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!r||nativeWindow!==r)return
   nativeWindow=null
   if(r.view?.active.current===r)r.view.active.current=null
+  void r.reviewedSave?.flush()
   clean(r)
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
   publish(r,{phase:next,remaining:null,micMuted:false,outputMuted:false,...(code?{notice:safeError(t,code)}:{})})
@@ -101,6 +106,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function park(r){
   if(nativeWindow!==r||r.closed)return
+  void r.reviewedSave?.flush()
   // Before requesting a credential there is no reservation to retain.
   if(!r.tokenRequestStarted){stop(r);return}
   if(r.parked&&!r.resuming)return
@@ -274,9 +280,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),input:'',output:'',interim:'',reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
-  r.protocolCapture=createNativeRehearsalCapture(crypto.randomUUID(),nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId}))
-  if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,canStart:()=>!relaxPreferences||r.protocolCapture.canPractice()})
-  r.presentation.sampleProtocol=r.protocolCapture.snapshot()
+  const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId})
+  // Start audio only after account-scoped recovery has resolved. The provider
+  // capture always starts fresh, including BOTH readiness/permission gates.
+  r.presentation.sampleProtocol=null
   r.stop=()=>stop(r);r.park=()=>park(r);r.resume=trusted=>resumeParked(r,trusted)
   nativeWindow=r;attachView(r,viewRef.current)
   const current=()=>nativeWindow===r&&!r.closed
@@ -294,6 +301,29 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    // permission before the actual owner capability has admitted this format.
    const verified=await readiness;if(!current())return
    if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
+   let sessionId=crypto.randomUUID()
+   if(relaxPreferences&&captureSpec.coachId){
+    step='protocol-recovery'
+    if(!await flushNativeReviewedScope(accountId,captureSpec)||!current()){
+     if(current())stop(r,'error',step)
+     return
+    }
+    const recovery=await findExpressRelaxCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
+    if(!current())return
+    const restored=recovery.kind==='resume'?recovery.entry:null
+    if(restored)sessionId=restored.id
+    const timezone=restored?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
+    const localDay=restored?.localDay||localJournalDay(new Date().toISOString(),timezone)
+    r.reviewedSave=nativeReviewedSaveSession({accountId,sessionId,...(restored?{minimumRevision:restored.revision}:{}),create:()=>{
+     const saver=createJournalSaver(appFetch,accountId)
+     return createNativeReviewedAutosave({sessionId,accountId,spec:captureSpec,timezone,localDay,restored,save:draft=>saver.save(draft)})
+    }})
+    if(recovery.kind==='history')publish(r,{notice:ru?'Прежняя запись сохранена в Daybook; начат отдельный протокол.':'Your earlier entry remains in Daybook; starting a separate protocol.'})
+    if(restored)publish(r,{notice:ru?'Протокол восстановлен. Согласие на новую голосовую практику запрашивается заново.':'Saved protocol restored. Readiness and permission for this voice visit will be requested again.'})
+   }
+   r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec)
+   if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,canStart:()=>!relaxPreferences||r.protocolCapture.canPractice()})
+   publish(r,{sampleProtocol:r.protocolCapture.snapshot()})
    step='mic'
    r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}

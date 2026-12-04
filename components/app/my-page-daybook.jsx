@@ -5,7 +5,7 @@ import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronLeft,ChevronRight,Cloc
 import {appFetch} from '@/lib/app/client-fetch'
 import {pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookSelectedSession,daybookPickerChoices,daybookCurrentCourse} from '@/lib/app/my-page-daybook.mjs'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
-import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
+import {expressRelaxJournalProgress,expressRelaxNoteClosed} from '@/lib/coaching/express-relax.mjs'
 import {readRelaxTensionNote} from '@/lib/coaching/relax-tension-rating.mjs'
 import ProtocolClientCorrection from './protocol-client-correction'
 import styles from './my-page-daybook.module.css'
@@ -137,8 +137,9 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
     <h2><ClipboardList size={21}/>{t.protocol} · {t.session} {expressProtocol.number}</h2>
     <p>{expressProtocol.title}</p>
     {!owner||waiting?<p role="status">{extra.loading}</p>:expressSnapshot?.failed?<p role="alert">{extra.error} <button type="button" onClick={()=>setExpressRetry(n=>n+1)}>{extra.retry}</button></p>:!expressProtocol.notes.length?<p>{extra.empty}</p>:expressProtocol.notes.map((note,index)=>{
-     const scores=readRelaxTensionNote(note)
-     return <details className={styles.protocolNote} key={note.id} open={index===0?true:undefined}><summary>{extra.correction} · {note.localDay}</summary>
+     const scores=readRelaxTensionNote(note),closed=expressRelaxNoteClosed(note)
+     const attemptStatus=closed?{en:'Result saved',ru:'Результат сохранён',es:'Resultado guardado'}[lang]:{en:'Unfinished protocol',ru:'Незавершённый протокол',es:'Protocolo pendiente'}[lang]
+     return <details className={styles.protocolNote} key={note.id} data-express-attempt-status={closed?'result':'unfinished'} open={index===0?true:undefined}><summary>{attemptStatus} · {note.localDay}</summary>
       {scores&&<p className={styles.protocolScores}>{extra.before}: {scores.before===null?'—':scores.before+'/10'} · {extra.after}: {scores.after===null?'—':scores.after+'/10'}</p>}
       <p className={styles.protocolText}>{note.text}</p>
       <ProtocolClientCorrection key={owner+':'+note.id} accountId={owner} protocolId={note.id} locale={lang}/>
