@@ -132,3 +132,17 @@ button.otherTask{width:100%;border-left:0;border-right:0;border-bottom:0;backgro
 .protocolScores{font:700 14px/1.4 system-ui;color:#164831}
 @media(max-width:355px){.hero{padding:9px}.heroTop{padding-left:0}.chooseTop{padding:5px 7px}.heroTitle{grid-template-columns:26px minmax(0,1fr)}.heroTitle>svg{width:24px;height:24px}}
 @media(min-width:700px){.hero{padding:17px 20px;gap:12px}}
+
+/* WebKit: contain intrinsic widths of localized session controls in their
+   existing grid tracks, including the first-session disabled protocol card.
+   Keep real native selects, touch targets and wrapping; do not clip overflow
+   at the page level or conceal the browser regression. */
+.root{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.root>*,.hero,.panel,.sessionPanel{min-width:0;max-width:100%}
+.panel,.sessionPanel{grid-template-columns:minmax(0,1fr)}
+.heroActions[data-session-actions]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.protocolButton>span,.sessionHeading,.taskCopy{min-width:0;grid-template-columns:minmax(0,1fr)}
+.protocolButton :is(strong,small),.sessionHeading>strong,.otherTask :is(strong,small,a){overflow-wrap:anywhere;white-space:normal}
+.otherTask>span{flex:1;min-width:0;grid-template-columns:minmax(0,1fr)}
+.otherTask>svg,.otherTask a>svg{flex:none}
+.chooseTop select,.sessionPicker select{display:block;min-width:0;max-width:100%;appearance:none;-webkit-appearance:none}

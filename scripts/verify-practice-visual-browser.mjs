@@ -334,7 +334,24 @@ for(const browserType of [chromium,webkit]){
             assert.equal(await daily.locator('[data-goal-practice][data-practice-complete="true"]').count(),3)
             assert.equal(await sessions.locator('[data-daybook-previous]').isDisabled(),true)
             assert.equal(await daily.locator('[data-daybook-protocol]').count(),0)
-            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+3))
+            // Preserve the actual document-width gate. On failure report only
+            // layout geometry (no labels, form values, private notes or URLs).
+            const firstSessionLayout=await page.evaluate(()=>{
+              const root=document.documentElement,width=root.clientWidth,scroll=root.scrollWidth
+              const overflow=scroll>width+3?[...document.querySelectorAll('*')].flatMap(node=>{
+                const r=node.getBoundingClientRect()
+                if(!r.width||!r.height||r.right<=width+3&&r.left>=-3)return []
+                return [{tag:node.tagName.toLowerCase(),left:Math.round(r.left*10)/10,right:Math.round(r.right*10)/10,width:Math.round(r.width*10)/10,insideDaybook:Boolean(node.closest('[data-my-page-daybook]'))}]
+              }).slice(0,20):[]
+              return {width,scroll,overflow}
+            })
+            assert.ok(firstSessionLayout.scroll<=firstSessionLayout.width+3,label+' first-session document overflow '+JSON.stringify(firstSessionLayout))
+            const firstSessionActions=await daily.locator('[data-daybook-primary-actions]').evaluate(node=>{
+              const frame=node.getBoundingClientRect()
+              return [...node.children].map(child=>{const r=child.getBoundingClientRect();return {height:r.height,within:r.left>=frame.left-1&&r.right<=frame.right+1}})
+            })
+            assert.equal(firstSessionActions.length,2,label+' retains both session actions')
+            assert.ok(firstSessionActions.every(x=>x.within&&x.height>=43),label+' first-session controls fit and remain touch-sized')
             await select.selectOption('growth:'+courseId)
             assert.equal(await sessions.isVisible(),false,label+' selector does not leak into growth course')
             await hub.locator('[data-profile-mode="live"]').click()
