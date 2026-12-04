@@ -162,7 +162,7 @@ test('Living dialogue: approved natural questions and full neutral replies captu
   ask(readiness.question);assert.ok(reply(readiness.options[0].value))
   for(const field of fields.slice(1,fields.indexOf(permission))){
    if(field.id==='coach_reflection'){
-    assert.ok(!field.questionVariants);ask(field.question);assert.ok(reply(field.options[1].value));assert.equal(cap.canPractice(),false);continue
+    assert.ok(field.questionVariants?.length);ask(field.question);assert.ok(reply(field.options[1].value));assert.equal(cap.canPractice(),false);continue
    }
    assert.ok(field.questionVariants?.length)
    const question=field.questionVariants[0],reflection=locale==='ru'?'Хорошо, понимаю. ':'I understand. '
@@ -207,7 +207,7 @@ test('Living Coach P0: 105 distinct review cases, explicit ES unsupported, no un
  assert.equal(summarizeLivingCoachAcceptance(records.map(r=>({...r,device:'desktop-browser'})),{deploymentSha}).pilotReady,false)
  for(const locale of ['ru','en','es'])for(const row of EXPRESS_RELAX_LESSONS){
   const prompt=livingRelaxInstruction(row.coachId,locale)
-  assert.match(prompt,/prefer the personal reflection phase after the completed, understood support reply/)
+  assert.match(prompt,/prefer the early authorial perspective phase after verified readiness/)
   assert.match(prompt,/Never repeat wisdom after personal reflection/)
   assert.match(prompt,/at most ONE aphorism or metaphor/)
  }
