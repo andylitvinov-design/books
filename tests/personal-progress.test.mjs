@@ -155,3 +155,25 @@ test('Express target is a private, topic-specific user decision, including zero 
  assert.equal(expressDaybookReport([...ratings,target],{...args,complete:false}).target,null)
  assert.equal(buildPersonalProgress([target],args).checkins.length,0)
 })
+
+test('separate reports route uses one exact owned run and refuses invalid binding',async()=>{
+ const {daybookRunReportHref,daybookRunReportSelection,collectDaybookRunReport}=await import('../lib/app/daybook-run-reports.mjs')
+ const id='a1111111-1111-4111-8111-111111111111',other='b1111111-1111-4111-8111-111111111111'
+ const href=daybookRunReportHref({kind:'clarity',id},'ru')
+ assert.equal(href,'/ru/app/daybook?program=clarity&courseRunId='+id+'&view=reports')
+ assert.deepEqual(daybookRunReportSelection(new URL(href,'https://test.example').searchParams),{program:'clarity',id,invalid:false})
+ assert.equal(daybookRunReportSelection(new URLSearchParams('program=clarity&view=reports&courseRunId='+id+'&courseRunId='+other)).invalid,true)
+ assert.equal(daybookRunReportHref({kind:'catalog',id},'en'),null)
+ assert.equal(daybookRunReportSelection(new URLSearchParams('program=express-relax&view=reports')),null)
+ const run={id,ordinal:1,access:'free',status:'ready',totalElapsedMs:0,days:[1,2,3].map(day=>({day,protocolId:'b2222222-2222-4222-8222-'+String(day).padStart(12,'0'),elapsedMs:0,remainingMs:1200000,status:'not_started'}))}
+ const args={accountId:other,program:'clarity',runId:id,locale:'en'}
+ let reads=0
+ const report=await collectDaybookRunReport(async(path,body,method,opts)=>{reads++;assert.equal(opts.accountId,other);assert.equal(path,'clarity-course/runs?id='+id);return {run}},args)
+ assert.equal(reads,1);assert.equal(report.reviewed,0);assert.equal(report.latest,null);assert.equal(report.pdf,null);assert.equal(report.sections.length,3)
+ await assert.rejects(()=>collectDaybookRunReport(async()=>({run:{...run,id:other}}),args),/REPORT_SCOPE/)
+ const {ANTI_STRESS_COURSE}=await import('../lib/coaching/anti-stress-course.mjs')
+ const deep={id,programId:ANTI_STRESS_COURSE.id,programType:'therapy',revision:1,totalElapsedMs:0,days:ANTI_STRESS_COURSE.sessions.map((s,i)=>({sessionId:s.id,protocolId:'c2222222-2222-4222-8222-'+String(i).padStart(12,'0'),elapsedMs:0,status:'not_started'}))}
+ const r=await collectDaybookRunReport(async(path,body,method,opts)=>{assert.equal(path,'anti-stress/session?view=run&runId='+id);assert.equal(opts.accountId,other);return {run:deep}},{...args,program:'anti-stress'})
+ assert.equal(r.reviewed,0);assert.equal(r.pdf,null);assert.equal(r.sections.length,3)
+ await assert.rejects(()=>collectDaybookRunReport(async()=>({run:{...deep,days:[deep.days[0],{...deep.days[1],protocolId:deep.days[0].protocolId},deep.days[2]]}}),{...args,program:'anti-stress'}),/REPORT_SCOPE/)
+})

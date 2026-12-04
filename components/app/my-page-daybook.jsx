@@ -6,6 +6,7 @@ import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronLeft,ChevronRight,Play
 import {appFetch} from '@/lib/app/client-fetch'
 import {pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookSelectedSession,daybookPickerChoices,daybookCurrentCourse,daybookPrimaryPractice,daybookRailPracticeState,daybookIndependentPracticeCoaches} from '@/lib/app/my-page-daybook.mjs'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
+import {daybookRunReportHref} from '@/lib/app/daybook-run-reports.mjs'
 import {expressRelaxJournalProgress,expressRelaxNoteClosed} from '@/lib/coaching/express-relax.mjs'
 import {readExpressRelaxCursor,expressRelaxCursorStage} from '@/lib/coaching/express-relax-resume.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
@@ -115,7 +116,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const layout=({en:{practice:n=>'Session '+n+' Practice',resources:'Additional Resources',reports:'My Reports',reportSubtitle:'Dynamics · Results · Recommendations',protocolResult:'Protocol & Result',unknown:'Practice status unavailable',closed:'Saved session closed',open:'No saved session closure',practiceLegend:'Practice completed',back:'Daybook'},ru:{practice:n=>'Практика сессии '+n,resources:'Дополнительные ресурсы',reports:'Мои отчёты',reportSubtitle:'Динамика · Результаты · Рекомендации',protocolResult:'Протокол и результат',unknown:'Статус практики неизвестен',closed:'Сохранённая сессия закрыта',open:'Завершение сессии не подтверждено',practiceLegend:'Практика выполнена',back:'Дневник'},es:{practice:n=>'Práctica de la sesión '+n,resources:'Recursos adicionales',reports:'Mis informes',reportSubtitle:'Evolución · Resultados · Recomendaciones',protocolResult:'Protocolo y resultado',unknown:'Estado de práctica no disponible',closed:'Sesión guardada cerrada',open:'Cierre de sesión no confirmado',practiceLegend:'Práctica completada',back:'Agenda'}})[lang]
  const practiceTitle=session?layout.practice(session.number):t.plan
  const practiceCount=express?(session?.practiceDone===null||session?.practiceDone===undefined?'—':session.practiceDone?'1':'0'):session?.done??'—'
- const reportsHref=express?root+'/app/daybook?program=express-relax&view=reports':course?.kind==='goal'&&course.goalId?appRoot+'/my-coaching-plan?tab=reports&goal='+encodeURIComponent(course.goalId):['clarity','therapy'].includes(course?.kind)?course.href:root+'/app/progress'
+ const reportsHref=express?root+'/app/daybook?program=express-relax&view=reports':course?.kind==='goal'&&course.goalId?appRoot+'/my-coaching-plan?tab=reports&goal='+encodeURIComponent(course.goalId):daybookRunReportHref(course,lang)||root+'/app/progress'
  const previous=session?.number>1?sessions.find(s=>s.number===session.number-1):null
  const expressProtocol=express?(manualSession||session?.notes?.length?session:previous?.notes?.length?previous:session):null
  const protocolKey=expressProtocol?owner+':'+expressProtocol.coachId:null
