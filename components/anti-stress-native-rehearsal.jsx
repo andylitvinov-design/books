@@ -16,6 +16,7 @@ import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
+import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
 import {canResumeNativePractice} from '@/lib/coaching/native-practice-resume.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
@@ -23,8 +24,8 @@ import dialogue from './my-coach-live-dialogue.module.css'
 const miniTopics=Object.freeze([ANTI_STRESS_MINI_SESSION_ID])
 const topics=Object.freeze({'anti-stress':ANTI_STRESS_SESSION_IDS,clarity:['clarity_day_1','clarity_day_2','clarity_day_3'],acquaintance:['acquaintance_public']})
 const words={
- en:{titles:{'anti-stress':'Anti-Stress · Inner Balance','clarity':'Goal Clarity','acquaintance':'Meet your coach'},topics:{'anti-stress':['My Ground','My Calm','My Resource'],clarity:['Discover yourself','Find direction and support','Define a goal'],acquaintance:['General introduction']},notice:'18+ · General or fictional examples only. Google may use audio to improve models. No personal, health or confidential information. Existing Free key; billing is not checked live.',agree:'I consent to this nonpersonal voice practice.',start:'Start live microphone',stop:'End conversation',connecting:'Connecting to Gemini…',listening:'Listening',speaking:'Coach speaking',reconnecting:'Reconnecting…',ended:'Conversation ended',you:'You',coach:'Coach',transcript:'Conversation',empty:'Spoken words will appear here.',retry:'Check voice again',prior:'Previously verified practice',local:'Practice transcript is not saved.',errors:{feature_disabled:'The existing Free Gemini voice configuration is unavailable.',allowance_unavailable:'The shared Free Live allowance is unavailable.',connection_check_failed:'Could not check the voice connection.',mic:'Microphone access failed. Check browser permission.',audio:'Audio could not start on this device.',NATIVE_TOKEN_OWNER_REQUIRED:'Owner sign-in required.',NATIVE_TOKEN_CONSENT_REQUIRED:'Voice consent is required.',NATIVE_TOKEN_AUTH:'Google rejected the existing Free key or model access (G-L21).',NATIVE_TOKEN_MODEL:'The selected Gemini Live model is unavailable (G-L22).',NATIVE_TOKEN_SETUP:'Google rejected the voice setup (G-L23).',NATIVE_TOKEN_QUOTA:'Gemini Free quota is unavailable (G-L24).',COACHING_FREE_DAILY_BUSY:'A previous voice window is still reserved.',NATIVE_TOKEN_BUSY:'A previous voice window is still reserved.',COACHING_FREE_DAILY_LIMIT:'Daily Free voice allowance exhausted.',NATIVE_TOKEN_NETWORK:'The token request could not reach Gemini (G-L25).',NATIVE_TOKEN_EXPIRED:'The voice token expired before connection (G-L26).',NATIVE_TOKEN_INVALID:'Gemini returned an invalid voice credential (G-L27).',NATIVE_TOKEN_UNAVAILABLE:'The voice credential could not be issued (G-L28).',NATIVE_TOKEN_SELECTION:'Invalid selected session (G-L37).',NATIVE_TOKEN_CONFIG:'Invalid server voice configuration (G-L38).',NATIVE_TOKEN_WINDOW:'Invalid server deadline (G-L39).',NATIVE_TOKEN_WINDOW_EXPIRED:'Voice reservation expired before mint (G-L40).',NATIVE_TOKEN_WINDOW_OVER_MAX:'Reserved deadline exceeds session limit (G-L41).',NATIVE_TOKEN_ABORTED_BEFORE_MINT:'Request stopped before contacting Google (G-L42).',NATIVE_TOKEN_LOCAL_SETUP:'Server could not prepare voice configuration (G-L43).',NATIVE_TOKEN_PROVIDER_TIMEOUT:'Google token request timed out (G-L44).',NATIVE_TOKEN_PROVIDER_OUTAGE:'Google Live token service is temporarily unavailable (G-L34). No automatic paid fallback.',NATIVE_TOKEN_PROVIDER_HTTP:'Google returned an unexpected token-service status (G-L35).',ACCESS_DENIED:'The server denied access to the voice allowance (G-L36).',RATE_LIMITED:'Too many voice starts. Try again after the rate limit resets.',socket:'Gemini WebSocket connection failed (G-L29).',setup:'Gemini did not confirm audio setup (G-L30).',provider:'Gemini rejected or interrupted the connection (G-L31).',playback:'Gemini audio could not be played (G-L32).',buffer:'The audio connection is overloaded (G-L33).'}},
- ru:{titles:{'anti-stress':'Антистресс · Внутренняя опора','clarity':'Ясность цели','acquaintance':'Знакомство с коучем'},topics:{'anti-stress':['Моя опора','Моё спокойствие','Мой ресурс'],clarity:['Познать себя','Понять направление и опору','Определить цель'],acquaintance:['Общее знакомство']},notice:'18+ · Только общие или вымышленные примеры. Google может использовать звук для улучшения моделей. Без личных, медицинских и конфиденциальных данных. Используется существующий Free-ключ; биллинг онлайн не проверяется.',agree:'Согласен на неперсональную голосовую практику.',start:'Начать живой разговор',stop:'Завершить диалог',connecting:'Подключение к Gemini…',listening:'Слушаю',speaking:'Коуч говорит',reconnecting:'Восстанавливаем связь…',ended:'Разговор завершён',you:'Вы',coach:'Коуч',transcript:'Диалог',empty:'Здесь появится расшифровка речи.',retry:'Проверить голос снова',prior:'Ранее подтверждённая практика',local:'Расшифровка практики не сохраняется.',errors:{feature_disabled:'Недоступна существующая конфигурация бесплатного голоса Gemini.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',connection_check_failed:'Не удалось проверить голосовое соединение.',mic:'Не удалось открыть микрофон. Проверьте разрешение браузера.',audio:'Не удалось запустить звук на устройстве.',NATIVE_TOKEN_OWNER_REQUIRED:'Требуется вход владельца.',NATIVE_TOKEN_CONSENT_REQUIRED:'Требуется согласие на голосовую практику.',NATIVE_TOKEN_AUTH:'Google отклонил существующий Free-ключ или доступ к модели (G-L21).',NATIVE_TOKEN_MODEL:'Модель Gemini Live недоступна (G-L22).',NATIVE_TOKEN_SETUP:'Google отклонил настройки голоса (G-L23).',NATIVE_TOKEN_QUOTA:'Недоступна бесплатная квота Gemini (G-L24).',COACHING_FREE_DAILY_BUSY:'Предыдущее голосовое окно ещё зарезервировано.',NATIVE_TOKEN_BUSY:'Предыдущее голосовое окно ещё зарезервировано.',COACHING_FREE_DAILY_LIMIT:'Дневной бесплатный голосовой лимит исчерпан.',NATIVE_TOKEN_NETWORK:'Не удалось получить токен Gemini (G-L25).',NATIVE_TOKEN_EXPIRED:'Токен голоса истёк до подключения (G-L26).',NATIVE_TOKEN_INVALID:'Gemini вернул некорректный токен (G-L27).',NATIVE_TOKEN_UNAVAILABLE:'Не удалось выдать токен голоса (G-L28).',NATIVE_TOKEN_SELECTION:'Неверно выбрана сессия (G-L37).',NATIVE_TOKEN_CONFIG:'Неверная конфигурация голоса (G-L38).',NATIVE_TOKEN_WINDOW:'Некорректный срок сессии (G-L39).',NATIVE_TOKEN_WINDOW_EXPIRED:'Резерв истёк до выдачи токена (G-L40).',NATIVE_TOKEN_WINDOW_OVER_MAX:'Срок резерва превышает лимит сессии (G-L41).',NATIVE_TOKEN_ABORTED_BEFORE_MINT:'Запрос прерван до обращения к Google (G-L42).',NATIVE_TOKEN_LOCAL_SETUP:'Сервер не сформировал конфигурацию голоса (G-L43).',NATIVE_TOKEN_PROVIDER_TIMEOUT:'Истекло время ответа Google (G-L44).',NATIVE_TOKEN_PROVIDER_OUTAGE:'Сервис голосовых токенов Google временно недоступен (G-L34). Платный режим не включается.',NATIVE_TOKEN_PROVIDER_HTTP:'Неожиданный статус сервиса токенов Google (G-L35).',ACCESS_DENIED:'Сервер отклонил доступ к голосовому лимиту (G-L36).',RATE_LIMITED:'Слишком много запусков. Попробуйте после сброса ограничения.',socket:'Не удалось открыть WebSocket Gemini (G-L29).',setup:'Gemini не подтвердил настройки звука (G-L30).',provider:'Gemini отклонил или прервал соединение (G-L31).',playback:'Не удалось воспроизвести звук Gemini (G-L32).',buffer:'Голосовой канал перегружен (G-L33).'}}
+ en:{titles:{'anti-stress':'Anti-Stress · Inner Balance','clarity':'Goal Clarity','acquaintance':'Meet your coach'},topics:{'anti-stress':['My Ground','My Calm','My Resource'],clarity:['Discover yourself','Find direction and support','Define a goal'],acquaintance:['General introduction']},notice:'18+ · General or fictional examples only. Google may use audio to improve models. No personal, health or confidential information. Existing Free key; billing is not checked live.',agree:'I consent to this nonpersonal voice practice.',start:'Start live microphone',stop:'End conversation',connecting:'Connecting to Gemini…',listening:'Listening',speaking:'Coach speaking',reconnecting:'Reconnecting…',ended:'Conversation ended',you:'You',coach:'Coach',transcript:'Conversation',empty:'Spoken words will appear here.',retry:'Check voice again',prior:'Previously verified practice',local:'Practice transcript is not saved.',errors:{feature_disabled:'The existing Free Gemini voice configuration is unavailable.',allowance_unavailable:'The shared Free Live allowance is unavailable.',connection_check_failed:'Could not check the voice connection.',mic:'Microphone access failed. Check browser permission.',audio:'Audio could not start on this device.',NATIVE_TOKEN_OWNER_REQUIRED:'Owner sign-in required.',NATIVE_TOKEN_CONSENT_REQUIRED:'Voice consent is required.',NATIVE_TOKEN_AUTH:'Google rejected the existing Free key or model access (G-L21).',NATIVE_TOKEN_MODEL:'The selected Gemini Live model is unavailable (G-L22).',NATIVE_TOKEN_SETUP:'Google rejected the voice setup (G-L23).',NATIVE_TOKEN_QUOTA:'Gemini Free quota is unavailable (G-L24).',COACHING_FREE_DAILY_BUSY:'A previous voice window is still reserved.',NATIVE_TOKEN_BUSY:'A previous voice window is still reserved.',COACHING_FREE_DAILY_LIMIT:'Daily Free voice allowance exhausted.',NATIVE_TOKEN_NETWORK:'The token request could not reach Gemini (G-L25).',NATIVE_TOKEN_EXPIRED:'The voice token expired before connection (G-L26).',NATIVE_TOKEN_INVALID:'Gemini returned an invalid voice credential (G-L27).',NATIVE_TOKEN_UNAVAILABLE:'The voice credential could not be issued (G-L28).',NATIVE_TOKEN_SELECTION:'Invalid selected session (G-L37).',NATIVE_TOKEN_CONFIG:'Invalid server voice configuration (G-L38).',NATIVE_TOKEN_WINDOW:'Invalid server deadline (G-L39).',NATIVE_TOKEN_WINDOW_EXPIRED:'Voice reservation expired before mint (G-L40).',NATIVE_TOKEN_WINDOW_OVER_MAX:'Reserved deadline exceeds session limit (G-L41).',NATIVE_TOKEN_ABORTED_BEFORE_MINT:'Request stopped before contacting Google (G-L42).',NATIVE_TOKEN_LOCAL_SETUP:'Server could not prepare voice configuration (G-L43).',NATIVE_TOKEN_PROVIDER_TIMEOUT:'Google token request timed out (G-L44).',NATIVE_TOKEN_PROVIDER_OUTAGE:'Google Live token service is temporarily unavailable (G-L34). No automatic paid fallback.',NATIVE_TOKEN_PROVIDER_HTTP:'Google returned an unexpected token-service status (G-L35).',ACCESS_DENIED:'The server denied access to the voice allowance (G-L36).',RATE_LIMITED:'Too many voice starts. Try again after the rate limit resets.',socket:'Gemini WebSocket connection failed (G-L29).',setup:'Gemini did not confirm audio setup (G-L30).',provider:'Gemini rejected or interrupted the connection (G-L31).',director:'The controlled voice reply could not be verified. No uncontrolled reply was played.',playback:'Gemini audio could not be played (G-L32).',buffer:'The audio connection is overloaded (G-L33).'}},
+ ru:{titles:{'anti-stress':'Антистресс · Внутренняя опора','clarity':'Ясность цели','acquaintance':'Знакомство с коучем'},topics:{'anti-stress':['Моя опора','Моё спокойствие','Мой ресурс'],clarity:['Познать себя','Понять направление и опору','Определить цель'],acquaintance:['Общее знакомство']},notice:'18+ · Только общие или вымышленные примеры. Google может использовать звук для улучшения моделей. Без личных, медицинских и конфиденциальных данных. Используется существующий Free-ключ; биллинг онлайн не проверяется.',agree:'Согласен на неперсональную голосовую практику.',start:'Начать живой разговор',stop:'Завершить диалог',connecting:'Подключение к Gemini…',listening:'Слушаю',speaking:'Коуч говорит',reconnecting:'Восстанавливаем связь…',ended:'Разговор завершён',you:'Вы',coach:'Коуч',transcript:'Диалог',empty:'Здесь появится расшифровка речи.',retry:'Проверить голос снова',prior:'Ранее подтверждённая практика',local:'Расшифровка практики не сохраняется.',errors:{feature_disabled:'Недоступна существующая конфигурация бесплатного голоса Gemini.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',connection_check_failed:'Не удалось проверить голосовое соединение.',mic:'Не удалось открыть микрофон. Проверьте разрешение браузера.',audio:'Не удалось запустить звук на устройстве.',NATIVE_TOKEN_OWNER_REQUIRED:'Требуется вход владельца.',NATIVE_TOKEN_CONSENT_REQUIRED:'Требуется согласие на голосовую практику.',NATIVE_TOKEN_AUTH:'Google отклонил существующий Free-ключ или доступ к модели (G-L21).',NATIVE_TOKEN_MODEL:'Модель Gemini Live недоступна (G-L22).',NATIVE_TOKEN_SETUP:'Google отклонил настройки голоса (G-L23).',NATIVE_TOKEN_QUOTA:'Недоступна бесплатная квота Gemini (G-L24).',COACHING_FREE_DAILY_BUSY:'Предыдущее голосовое окно ещё зарезервировано.',NATIVE_TOKEN_BUSY:'Предыдущее голосовое окно ещё зарезервировано.',COACHING_FREE_DAILY_LIMIT:'Дневной бесплатный голосовой лимит исчерпан.',NATIVE_TOKEN_NETWORK:'Не удалось получить токен Gemini (G-L25).',NATIVE_TOKEN_EXPIRED:'Токен голоса истёк до подключения (G-L26).',NATIVE_TOKEN_INVALID:'Gemini вернул некорректный токен (G-L27).',NATIVE_TOKEN_UNAVAILABLE:'Не удалось выдать токен голоса (G-L28).',NATIVE_TOKEN_SELECTION:'Неверно выбрана сессия (G-L37).',NATIVE_TOKEN_CONFIG:'Неверная конфигурация голоса (G-L38).',NATIVE_TOKEN_WINDOW:'Некорректный срок сессии (G-L39).',NATIVE_TOKEN_WINDOW_EXPIRED:'Резерв истёк до выдачи токена (G-L40).',NATIVE_TOKEN_WINDOW_OVER_MAX:'Срок резерва превышает лимит сессии (G-L41).',NATIVE_TOKEN_ABORTED_BEFORE_MINT:'Запрос прерван до обращения к Google (G-L42).',NATIVE_TOKEN_LOCAL_SETUP:'Сервер не сформировал конфигурацию голоса (G-L43).',NATIVE_TOKEN_PROVIDER_TIMEOUT:'Истекло время ответа Google (G-L44).',NATIVE_TOKEN_PROVIDER_OUTAGE:'Сервис голосовых токенов Google временно недоступен (G-L34). Платный режим не включается.',NATIVE_TOKEN_PROVIDER_HTTP:'Неожиданный статус сервиса токенов Google (G-L35).',ACCESS_DENIED:'Сервер отклонил доступ к голосовому лимиту (G-L36).',RATE_LIMITED:'Слишком много запусков. Попробуйте после сброса ограничения.',socket:'Не удалось открыть WebSocket Gemini (G-L29).',setup:'Gemini не подтвердил настройки звука (G-L30).',provider:'Gemini отклонил или прервал соединение (G-L31).',director:'Не удалось проверить управляемую голосовую реплику. Непроверенный ответ не воспроизведён.',playback:'Не удалось воспроизвести звук Gemini (G-L32).',buffer:'Голосовой канал перегружен (G-L33).'}}
 }
 const safeError=(t,code)=>t.errors[code]||t.errors.NATIVE_TOKEN_UNAVAILABLE
 const clock=seconds=>Math.floor(Math.max(0,seconds)/60)+':'+String(Math.max(0,seconds)%60).padStart(2,'0')
@@ -75,7 +76,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId}):null,[t,ids,program,topic,locale,mini,personaId])
  function clean(r){
   if(!r)return
-  r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary();r.practicePacer?.reset()
+  r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary();r.practicePacer?.reset();r.turnDirector?.reset()
   clearTimeout(r.timer);clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
   try{r.socket?.close(1000,'practice ended')}catch{}
@@ -108,7 +109,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   if(r.started&&r.pausedAt===undefined)r.pausedAt=performance.now()
-  releaseCapture(r);r.practicePacer?.reset();r.protocolCapture?.resetBoundary();r.player?.stop();r.inputGate.reset(performance.now())
+  releaseCapture(r);r.practicePacer?.reset();r.protocolCapture?.resetBoundary();r.turnDirector?.reset();r.player?.stop();r.inputGate.reset(performance.now())
   if(r.started&&r.ready&&r.socket?.readyState===1){
    try{r.socket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))}catch{}
   }
@@ -121,7 +122,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.started||!r.ready||r.parked||r.socket?.readyState!==1)return
   r.started=true;r.connectedAt=performance.now()
   publish(r,{elapsed:0})
-  r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(geminiLiveStartMessage()))
+  r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(geminiLiveStartMessage()))
  }
  async function resumeParked(r,trusted){
   if(trusted!==true||nativeWindow!==r||!r.parked||r.closed||r.resuming||document.visibilityState==='hidden')return
@@ -195,7 +196,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function reconnect(r){
   if(!canResumeNativePractice(r)){stop(r,'error','provider');return}
-  r.ready=false;r.practicePacer?.reset();r.player?.stop();r.inputGate.reset(performance.now());r.protocolCapture?.resetBoundary();r.input='';r.interim='';r.output='';publish(r,{drafts:{user:'',assistant:''}})
+  r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.inputGate.reset(performance.now());r.protocolCapture?.resetBoundary();r.input='';r.interim='';r.output='';publish(r,{drafts:{user:'',assistant:''}})
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
   clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
@@ -215,7 +216,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
   socket.onopen=()=>{
    if(!current())return
-   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null)))}
+   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null,r.token.turnDirector??null)))}
    catch{stop(r,'error','setup')}
   }
   socket.onmessage=e=>{
@@ -224,7 +225,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const raw=e.data instanceof ArrayBuffer?new TextDecoder('utf-8',{fatal:true}).decode(e.data):e.data
     if(typeof raw!=='string'||raw.length>600000)throw Error()
     const value=JSON.parse(raw)
-    if(value.error||value.toolCall){stop(r,'error','provider');return}
+    if(value.error){stop(r,'error','provider');return}
+    if(value.toolCall){
+     if(!r.turnDirector||!r.ready||r.parked||!r.inputGate.userSpeech||value.serverContent){stop(r,'error','provider');return}
+     if(r.socket.bufferedAmount>200000)throw Error()
+     const response=r.turnDirector.toolCall(value.toolCall)
+     r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(response));return
+    }
+    if(value.toolCallCancellation){r.turnDirector?.cancel(value.toolCallCancellation.ids);return}
     if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale,{markRejected:true})
     const packet=readGeminiLiveServerMessage(JSON.stringify(value))
     if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
@@ -234,9 +242,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!r.parked){publish(r,{phase:'listening'});greet(r)}
     }
     if(!r.ready)return
+    // A controlled socket must obtain a local plan before any human reply is
+    // audible, or fail closed. Never silently fall back to unguided output.
+    if(r.turnDirector&&(packet.audio.length||packet.output)&&!r.turnDirector.mayOutput()){stop(r,'error','director');return}
+    if(r.turnDirector&&packet.turnComplete&&r.turnDirector.awaitingHuman()){stop(r,'error','director');return}
     if(packet.audio.length||packet.output)r.inputGate.beginCoachTurn()
-    if(packet.audio.length&&!r.parked)r.practicePacer?.noteAudio()
-    const observed=r.inputGate.observedContent(value.serverContent)
+    const suppressed=r.turnDirector?.suppressOutput()===true
+    if(packet.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
+    const inputObserved=r.inputGate.observedContent(value.serverContent)
+    // Verification-only consent turn: never treat withheld audio or its
+    // captions as a delivered question or play a premature exercise.
+    const observed=suppressed&&inputObserved?{...inputObserved,outputTranscription:undefined,modelTurn:undefined}:inputObserved
+    r.turnDirector?.observeInput(observed)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r))
     if(sample)publish(r,{sampleProtocol:sample})
@@ -244,10 +261,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(observed?.inputRejected===true){r.input='';r.interim='';r.rejectedInput=true}
     if(r.inputGate.userSpeech&&!r.rejectedInput&&packet.interim)r.interim=packet.interim.slice(0,2000)
     if(r.inputGate.userSpeech&&!r.rejectedInput&&packet.input){r.input=appendGeminiLiveTranscript(r.input,packet.input,2000);r.interim=''}
-    if(packet.output){flush(r,'user');r.output=appendGeminiLiveTranscript(r.output,packet.output,2000)}
-    if(packet.interrupted){r.rejectedInput=false;r.input='';r.interim='';r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();flush(r,'assistant');if(!r.parked)publish(r,{phase:'listening'})}
-    if(!r.parked)for(const data of packet.audio)if(!r.player.append(data))throw Error()
-    if(packet.turnComplete){flush(r,'user');flush(r,'assistant');r.inputGate.finishCoachTurn();r.rejectedInput=false}
+    if(packet.output&&!suppressed){flush(r,'user');r.output=appendGeminiLiveTranscript(r.output,packet.output,2000)}
+    if(packet.interrupted){r.turnDirector?.reset();r.rejectedInput=false;r.input='';r.interim='';r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();flush(r,'assistant');if(!r.parked)publish(r,{phase:'listening'})}
+    if(!r.parked&&!suppressed)for(const data of packet.audio)if(!r.player.append(data))throw Error()
+    if(packet.turnComplete){r.turnDirector?.complete();flush(r,'user');flush(r,'assistant');r.inputGate.finishCoachTurn();r.rejectedInput=false}
     publish(r,{drafts:{user:r.input||r.interim,assistant:r.output}})
     if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
    }catch{stop(r,'error','provider')}
@@ -323,7 +340,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(level>0.012)r.practicePacer?.cancelActive()
      r.view?.waveRef.current?.style.setProperty('--coach-mic-level',String(Math.min(1,level*5)))
      const pcm=resampler.push(samples)
-     if(pcm.length){r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(level,samples.length/r.context.sampleRate*1000)}
+     if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(level,samples.length/r.context.sampleRate*1000);if(!alreadyVoiced&&r.inputGate.userSpeech)r.turnDirector?.humanTurn()}
     }catch{stop(r,'error','buffer')}
    }
    if(r.context.audioWorklet?.addModule&&typeof window.AudioWorkletNode==='function'){
@@ -356,7 +373,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       !Number.isSafeInteger(token.expiresAtMs)||token.expiresAtMs<=now||token.expiresAtMs-now>token.sessionSeconds*1000||
       !Number.isSafeInteger(token.connectUntilMs)||token.connectUntilMs<=now||token.connectUntilMs>=token.expiresAtMs)throw Error()
    geminiLiveSocketUrl(token.token)
-   geminiOwnerPracticeSetup(token.model,token.voiceName,r.locale,r.program,r.courseSessionId)
+   geminiOwnerPracticeSetup(token.model,token.voiceName,r.locale,r.program,r.courseSessionId,null,token.turnDirector??null)
+   if(token.turnDirector!==undefined){
+    if(token.turnDirector!==FREE_TURN_DIRECTOR_VERSION||!freeTurnDirectorEligible(r.program,r.courseSessionId,r.personaId))throw Error()
+    r.turnDirector=createFreeTurnDirector({capture:r.protocolCapture})
+   }
    r.token=token;r.expiresAtMs=token.expiresAtMs
    const tick=()=>{if(current()){
     const now=Date.now();publish(r,{remaining:Math.max(0,Math.ceil((r.expiresAtMs-now)/1000))})
@@ -365,8 +386,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      publish(r,{elapsed:passed})
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&r.expiresAtMs-now>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech){
-       const cue=r.protocolCapture?.nextCorrection?.()||r.practicePacer?.nextCue(now,passed)
-       if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))}catch{stop(r,'error','buffer')}
+       const cue=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:(r.expiresAtMs-now)/1000})||r.protocolCapture?.nextCorrection?.()||(!r.turnDirector||r.turnDirector.allowPacing()?r.practicePacer?.nextCue(now,passed):null)
+       if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))}catch{stop(r,'error','buffer')}
       }
      }else r.practicePacer?.reset()
     }
@@ -394,7 +415,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const coachText=drafts.assistant||(phase==='speaking'&&lastTurn?.role==='assistant'?lastTurn.text:'')
  const reactionIntent=coachReactionIntent({phase,paused,opening:phase==='speaking'&&!turns.length,
   micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText,coachText,
-  coachScene:selectCoachVisualScene({phase,text:coachText}),turnKey:turns.filter(turn=>turn.role==='user').length})
+  coachScene:phase==='speaking'?(active.current?.turnDirector?.activeScene()||selectCoachVisualScene({phase,text:coachText})):selectCoachVisualScene({phase,text:coachText}),turnKey:turns.filter(turn=>turn.role==='user').length})
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
   {ids.length>1&&<select value={topic} disabled={ongoing} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>
