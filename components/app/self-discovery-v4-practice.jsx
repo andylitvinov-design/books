@@ -44,7 +44,7 @@ export default function SelfDiscoveryV4Practice({accountId,locale,sessionId,resu
   return()=>{active.current=null;instance.discard();saver.current=null}
  // row and step definitions are immutable for a keyed session.
  },[accountId,row,locale,retry,onSessionLost])
- async function persist(next,exit=false)
+ async function persist(next,exit=false){
   if(!pending.current){
    const timezone=entry?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
    pending.current={next,exit,draft:v4Draft({row,state:next,entry,id:entry?.id||crypto.randomUUID(),timezone,localDay:entry?.localDay||localJournalDay(new Date().toISOString(),timezone)})}
