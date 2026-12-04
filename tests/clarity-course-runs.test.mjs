@@ -480,3 +480,42 @@ test('invalid clock, shared logical day or run ID, improperly ordered pages and 
 import './clarity-owner-recovery.test.mjs'
 
 import './clarity-provider-scope.test.mjs'
+
+
+import {confirmedPassportFields,relaxPassportPreferences,projectClarityActionPlan} from '../lib/coaching/personal-passport.mjs'
+test('Personal Passport rejects unconfirmed, archived, duplicate and unrelated evidence',()=>{
+ const row={id:'goal',label:'Goal',status:'confirmed',source:'client_reviewed_quote',quote:'Client goal'}
+ const savedAt='2026-12-04T12:00:00.000Z'
+ assert.deepEqual(confirmedPassportFields([row],['goal'],id(1),savedAt),[{id:'goal',label:'Goal',value:'Client goal',source:{protocolId:id(1),fieldId:'goal',savedAt}}])
+ for(const rejected of [{...row,status:'needs_confirmation'},{...row,source:'daybook'},{...row,archived:true},{...row,requiresSeparateReview:true},{...row,quote:' '},{...row,id:'other'}])
+  assert.deepEqual(confirmedPassportFields([rejected],['goal'],id(1),savedAt),[])
+ assert.deepEqual(confirmedPassportFields([row,row],['goal'],id(1),savedAt),[])
+})
+test('Personal Action Plan accepts only one exact run/day reviewed record and marks partial',()=>{
+ const run=clarityRunSummary(createClarityRun(input(800,'free',1)))
+ const d=run.days[0],savedAt='2026-12-04T12:00:00.000Z'
+ const snapshot={courseRunId:run.id,day:1,protocolId:d.protocolId,
+  transcript:{courseRunId:run.id,id:d.protocolId,reviewed:true},
+  sessionProtocol:{id:d.protocolId,day:1,reviewed:true},
+  result:{id:d.protocolId,day:1,courseSessionId:'clarity_day_1',savedAt,rows:[{id:'request',label:'Request',status:'confirmed',source:'client_reviewed_quote',quote:'Client request'}],homework:[]}}
+ const plan=projectClarityActionPlan(run,[snapshot])
+ assert.equal(plan.reviewed,1);assert.equal(plan.complete,false)
+ assert.equal(plan.sections[0].fields[0].value,'Client request')
+ assert.equal(plan.sections[1].status,'missing')
+ for(const rejected of [{...snapshot,courseRunId:id(900)},{...snapshot,protocolId:id(900)},{...snapshot,sessionProtocol:{...snapshot.sessionProtocol,reviewed:false}},{...snapshot,transcript:{...snapshot.transcript,courseRunId:id(900)}}])
+  assert.equal(projectClarityActionPlan(run,[rejected]).reviewed,0)
+ assert.equal(projectClarityActionPlan(run,[snapshot,snapshot]).sections[0].status,'unavailable')
+ assert.equal(projectClarityActionPlan(run,[{day:1,error:true}]).sections[0].status,'unavailable')
+ assert.equal(projectClarityActionPlan(run,[{...snapshot,result:null}]).sections[0].status,'needs_review')
+})
+test('Relax Passport never promotes older feedback, incomplete pages or noncomfortable practices',()=>{
+ const lesson={id:'express_relax_mira',coachId:'mira'}
+ const progress={complete:true,lessons:[{lesson,reviewed:{id:id(1)},feedback:'comfortable'}]}
+ const comparison={complete:true,rows:[{lesson,attemptId:id(1),localDay:'2026-12-04',before:0,after:0}]}
+ assert.equal(relaxPassportPreferences(progress,comparison)[0].attemptId,id(1))
+ assert.deepEqual(relaxPassportPreferences({...progress,complete:false},comparison),[])
+ assert.deepEqual(relaxPassportPreferences(progress,{...comparison,complete:false}),[])
+ assert.deepEqual(relaxPassportPreferences(progress,{...comparison,rows:[{lesson,attemptId:id(2)}]}),[])
+ assert.deepEqual(relaxPassportPreferences({...progress,lessons:[{lesson,reviewed:{id:id(1)},feedback:'uncomfortable'}]},comparison),[])
+ assert.deepEqual(relaxPassportPreferences(progress,{...comparison,rows:[...comparison.rows,...comparison.rows]}),[])
+})
