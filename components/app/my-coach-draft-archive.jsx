@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
+import {protocolRecordLocale} from '@/lib/personal-coaching/session-protocol.mjs'
 import {downloadCoachQualityTranscript} from '@/lib/personal-coaching/protocol-quality.mjs'
 import {coachIsNameRepairUtterance} from '@/lib/coaching/coach-opening-protocol.mjs'
 import MyCoachSavedProfileV3 from './my-coach-saved-profile-v3'
@@ -13,10 +14,12 @@ const copy={
  en:{title:'Unfinished coaching sessions',unreviewed:'Autosaved draft · not a reviewed conclusion',review:'Review and save to archive',name:'Confirmed name (optional)',goal:'My confirmed goal',summary:'My takeaway',step:'My next step',consent:'I reviewed the transcript and entered information. Save as a reviewed report.',discard:'Discard draft',ask:'Permanently discard this unfinished protocol?',more:'Show earlier drafts',error:'Could not synchronize drafts. Please retry.',saved:'Reviewed protocol saved.',empty:'No unfinished sessions',you:'You',coach:'Coach'},
  es:{title:'Sesiones de coaching pendientes',unreviewed:'Borrador guardado · no revisado',review:'Revisar y guardar',name:'Nombre confirmado (opcional)',goal:'Mi objetivo confirmado',summary:'Mi conclusión',step:'Mi próximo paso',consent:'He revisado la transcripción y los datos introducidos. Guardar como informe revisado.',discard:'Eliminar borrador',ask:'¿Eliminar definitivamente este borrador?',more:'Mostrar borradores anteriores',error:'No se pudieron sincronizar los borradores. Reintenta.',saved:'Informe revisado guardado.',empty:'No hay sesiones pendientes',you:'Tú',coach:'Coach'}
 }
-function DraftRow({item,t,lang,onAction,busy}){
+function DraftRow({item,lang:viewerLocale,onAction,busy}){
+ const lang=protocolRecordLocale(item.protocol),t=lang?copy[lang]:copy[viewerLocale]
  const [checked,setChecked]=useState(false),[name,setName]=useState(''),[goal,setGoal]=useState(''),[summary,setSummary]=useState(''),[step,setStep]=useState('')
  const [courseFieldReview,setCourseFieldReview]=useState(item.draftCourseReview||null)
  const p=item.protocol,opening=p.opening,lockedGate=item.courseGateArchive
+ if(!lang)return <p role="status">{t.error}</p>
  const nameValid=Boolean(lockedGate)||!name.trim()||(!coachIsNameRepairUtterance(name)&&/^[\p{L}][\p{L}'’ -]{0,59}$/u.test(name.trim()))
  function reviewed(){
   // User may explicitly confirm the preferred name and new summary; never
@@ -28,7 +31,7 @@ function DraftRow({item,t,lang,onAction,busy}){
       name:name.trim(),continuity:'',focus:'',feelings:'',invitationQuote:'',confirmedQuote:'',
       checkmarks:{invitation:false,name:true,continuity:false,focus:false,feelings:false,confirmation:false}}}:{})}
  }
- return <article className={styles.reportCard} data-coach-unreviewed-draft={item.id}>
+ return <article className={styles.reportCard} data-coach-unreviewed-draft={item.id} lang={lang} data-protocol-locale={lang}>
   <CoachSessionArchiveHeader protocol={p} updatedAt={item.updatedAt} courseSessionId={item.courseSessionId} locale={lang}/>
   <details className={styles.reportDetails}><summary>{t.review}</summary>
    <button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>{if(window.confirm(({en:'This file contains private conversation text. Keep it secure and share only with explicit permission. Download?',ru:'Файл содержит личный диалог. Храните его безопасно и передавайте только с явного разрешения. Скачать?',es:'El archivo contiene un diálogo privado. Guárdalo de forma segura y compártelo solo con permiso explícito. ¿Descargar?'})[lang]))downloadCoachQualityTranscript(p)}}>{({en:'Export private QA transcript (JSON)',ru:'Скачать стенограмму для анализа (JSON)',es:'Exportar transcripción privada (JSON)'})[lang]}</button>
@@ -92,7 +95,7 @@ export default function MyCoachDraftArchive({accountId,locale='en',onReviewed,co
   <h2>{t.title}</h2>{notice&&<p role="status">{notice}</p>}
   {error&&<p role="alert">{t.error} <button type="button" disabled={busy} onClick={()=>load()}>{({ru:'Обновить архив',en:'Refresh archive',es:'Actualizar archivo'})[lang]}</button></p>}
   {!busy&&!error&&!items.length&&<p>{t.empty}</p>}
-  {items.map(item=><DraftRow key={item.id+':'+item.revision} item={item} t={t} lang={lang} busy={busy} onAction={action}/>)}
+  {items.map(item=><DraftRow key={item.id+':'+item.revision} item={item} lang={lang} busy={busy} onAction={action}/>)}
   {state.owner===accountId&&state.cursor&&<button type="button" disabled={busy} onClick={()=>load(state.cursor)}>{t.more}</button>}
  </section>
 }

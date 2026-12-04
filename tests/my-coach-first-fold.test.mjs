@@ -190,3 +190,25 @@ test('course dropdown selects only real catalog entries without moving the hero 
  const choose=jsx.slice(jsx.indexOf('const chooseCourse = id =>'),jsx.indexOf('const h = humanCopy'))
  assert.doesNotMatch(choose,/router\.push|location\.assign|location\.href/)
  })
+
+test('featured course screen follows the unchanged coach rail and offers two independent actions',()=>{
+ const jsx=read('components/my-coach-catalog.jsx')
+ const featured=read('components/my-coach-featured-courses.jsx')
+ const css=read('components/my-coach-featured-courses.module.css')
+ assert.ok(jsx.indexOf('data-my-coach-rail role=')<jsx.indexOf('<MyCoachFeaturedCourses'))
+ assert.ok(jsx.indexOf('<MyCoachFeaturedCourses')<jsx.indexOf('className={heroStyles.benefitTiles}'))
+ assert.match(jsx,/courses=\{courseOptions\} choice=\{courseChoice\}/)
+ assert.match(jsx,/onJoin=\{chooseCourse\}/)
+ assert.match(featured,/featuredIds=\['express-relax','anti-stress','clarity','psychosomatics'\]/)
+ assert.match(featured,/courses\.find\(p=>p\.id===id\)/)
+ assert.match(featured,/data-my-coach-featured-join=\{p\.id\} onClick=\{\(\)=>onJoin\(p\.id\)\}/)
+ assert.match(featured,/coachCourseLaunchHref\(lang,p\.id,coachId\)/)
+ assert.match(featured,/data-my-coach-featured-details=\{p\.id\}/)
+ assert.match(featured,/<CoachPromotionalPrice id=\{p\.id\} locale=\{lang\}/)
+ assert.match(featured,/loading="lazy" decoding="async"/)
+ assert.match(css,/\.actions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
+ assert.match(css,/\.join,\.details\{[^}]*min-height:44px/)
+ for(const image of ['reiki-approved-sunrise-v3.webp','magic-mirror-lotus.webp','reiki-week-sunrise-approved.webp','messenger-zen-stones.svg']){
+  assert.ok(statSync(new URL('../'+photoPath+image,import.meta.url)).size>0)
+ }
+})

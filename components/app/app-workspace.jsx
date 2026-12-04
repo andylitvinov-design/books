@@ -2008,7 +2008,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     }
 
   const discoveryRow=discoveryExercise&&(discoveryExercise.session?discoveryV4Session(discoveryExercise.session):discoveryLesson(discoveryExercise.theme))
-  const golden=Boolean(discoveryRow&&(discoveryExercise.session?discoveryRow.stages[2].keys.includes(def.key):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
+  const golden=Boolean(discoveryRow&&(discoveryExercise.session?(discoveryRow.primary?.key===def.key&&discoveryRow.primary?.version===def.version&&discoveryRow.primary?.count===def.questions.length):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
   const Body=golden?'div':Fragment
   const runnerDetails=(<>
       <details className="hh-secondary">

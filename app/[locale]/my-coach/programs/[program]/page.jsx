@@ -1,3 +1,4 @@
+import InnerPowerCourse from '@/components/inner-power-course'
 import SelfDiscoveryCourse from '@/components/self-discovery-course'
 import PsychosomaticsCoursePreview from '@/components/psychosomatics-course-preview'
 import ExpressRelaxCourse from '@/components/express-relax-course'
@@ -20,6 +21,7 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)notFound()
  const query=await searchParams
+ if(program==='inner-power')return <InnerPowerCourse locale={locale}/>
  if(launch.course.previewOnly)return <PsychosomaticsCoursePreview locale={locale}/>
  if(program==='express-relax')return <ExpressRelaxCourse locale={locale}/>
  if(program==='self-discovery')return <SelfDiscoveryCourse locale={locale}/>

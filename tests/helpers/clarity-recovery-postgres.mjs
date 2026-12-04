@@ -229,14 +229,18 @@ export async function verifyClarityRecovery(db,url,ownerId,otherOwnerId){
  assert.equal(archive.durationSeconds,1200)
  assert.equal(archive.clarityTimeLimitReached,true)
  assert.deepEqual(archive.traversalHistory[0].review,draft.draftCourseReview)
- for(const [locale,heading] of [['en','Confirmed before restart'],['ru','Подтверждено до перезапуска'],['es','Confirmado antes de reiniciar']]){
+ assert.equal(archive.locale,'en')
+ for(const locale of ['en','ru','es']){
+  const heading='Confirmed before restart'
   for(const documentKind of ['protocol','combined']){
    const pdf=myCoachProtocolPdfOptions(archive,{locale,documentKind})
+   assert.equal(pdf.locale,archive.locale,'PDF language follows recorded session rather than viewer')
    assert.ok(pdf.protocolOverview.split(heading+'\n')[1]?.includes(quote),'owner PDF includes archived, client-confirmed literal')
    assert.match(pdf.protocolOverview.split(heading+'\n')[1],/2 · mira\)/)
    if(documentKind==='protocol')assert.deepEqual(pdf.entries,[])
   }
   const transcriptOnly=myCoachProtocolPdfOptions(archive,{locale,documentKind:'transcript'})
+  assert.equal(transcriptOnly.locale,archive.locale)
   assert.equal(transcriptOnly.protocolOverview,'')
  }
  const [oldTraversal]=archive.traversalHistory

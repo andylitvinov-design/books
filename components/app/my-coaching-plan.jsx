@@ -23,7 +23,7 @@ import {PRIMARY_GOAL_AREAS,orderedCoachingAreas,summarizeCoachingProgress} from 
 import styles from './my-coaching-plan.module.css'
 import {downloadCoachingSessionPdf,openCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 import {downloadCoachQualityTranscript} from '@/lib/personal-coaching/protocol-quality.mjs'
-import {myCoachProtocolPdfOptions} from '@/lib/personal-coaching/session-protocol.mjs'
+import {myCoachProtocolPdfOptions,protocolRecordLocale} from '@/lib/personal-coaching/session-protocol.mjs'
 import {goalReviewedResult,isGoalReviewedResult} from '@/lib/coaching/goal-reviewed-results.mjs'
 import {COACH_PROFILE_AXES} from '@/lib/coaching/coach-profile-intake.mjs'
 
@@ -316,7 +316,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
  }
  function exportProtocol(protocol,print=false,documentKind='protocol'){
   try{
-   const options=myCoachProtocolPdfOptions(protocol,{locale:lang,documentKind,template:protocol.template})
+   const options=myCoachProtocolPdfOptions(protocol,{locale:protocolRecordLocale(protocol),documentKind,template:protocol.template})
    if(print)openCoachingSessionPdf(options)
    else downloadCoachingSessionPdf(options)
    setProtocolError('')
@@ -503,7 +503,10 @@ export default function MyCoachingPlan({accountId,locale='en'}){
    <MyCoachDraftArchive key={accountId+':'+(focusedTopic||'all')} accountId={accountId} locale={lang} courseSessionId={focusedTopic} onReviewed={()=>void load()}/>
    {reportError&&<p className={styles.inlineError} role="alert">{t.reportError}</p>}
    {protocolError&&<p className={styles.inlineError} role="alert">{protocolError}</p>}
-   {matchingProtocols.map(protocol=><article key={protocol.id} className={styles.reportCard} data-my-coach-saved-protocol={protocol.id}>
+   {matchingProtocols.map(protocol=>{
+    const recordLocale=protocolRecordLocale(protocol)
+    if(!recordLocale)return <p key={protocol.id} role="status">{protocolCopy[lang].error}</p>
+    return ((lang)=><article key={protocol.id} lang={lang} className={styles.reportCard} data-my-coach-saved-protocol={protocol.id} data-protocol-locale={lang}>
     <CoachSessionArchiveHeader protocol={protocol} locale={lang} reviewed/>
     {isGoalReviewedResult(protocol.courseSessionId)?<><SavedGoalResults protocol={protocol} locale={lang} onDownload={()=>exportProtocol(protocol,false,'results')}/><details className={styles.reportDetails}><summary>{protocolCopy[lang].title} <ChevronDown size={16}/></summary><SavedProtocolOverview protocol={protocol} locale={lang}/></details></>:<SavedProtocolOverview protocol={protocol} locale={lang}/>} 
    <SavedProtocolCheckin protocol={protocol} locale={lang}/>
@@ -514,7 +517,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
      <button type="button" className={styles.primaryButton} onClick={()=>exportProtocol(protocol,false,'transcript')}><Download size={16}/>{({en:'Download transcript PDF',ru:'Скачать стенограмму PDF',es:'Descargar transcripción PDF'})[lang]}</button>
      <CoachArchiveTranscript protocol={protocol} locale={lang} you={({en:'You',ru:'Вы',es:'Tú'})[lang]} coach={protocolCopy[lang].coach}/>
     </details>
-    {focusedTopic&&<ProtocolClientCorrection key={accountId+':'+protocol.id} accountId={accountId} protocolId={protocol.id} locale={lang}/>}
+    <ProtocolClientCorrection key={accountId+':'+protocol.id} accountId={accountId} protocolId={protocol.id} locale={lang}/>
     <div className={styles.importPanel}>
      <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
       <button type="button" className={styles.primaryButton} onClick={()=>exportProtocol(protocol,false)}><Download size={16}/>{({en:'Download protocol PDF',ru:'Скачать протокол PDF',es:'Descargar protocolo PDF'})[lang]}</button>
@@ -522,7 +525,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
       <button type="button" className={styles.primaryButton} disabled={!!protocolDeleting} onClick={()=>deleteProtocol(protocol)}><Trash2 size={16}/>{protocolCopy[lang].delete}</button>
      </div>
     </div>
-   </article>)}
+   </article>)(recordLocale)})}
    {protocolPage.accountId===accountId&&protocolPage.hasMore&&protocolPage.nextCursor&&
     <button type="button" className={styles.primaryButton} data-my-coach-load-earlier
       disabled={protocolPageLoading} onClick={()=>void loadEarlierProtocols()}>
