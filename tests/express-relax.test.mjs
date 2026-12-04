@@ -262,3 +262,46 @@ test('Living Coach: offline reviewer worksheets and strict evidence records, no 
  assert.throws(()=>livingCoachAcceptanceCommand([shaArg,shaArg]),/USAGE/)
  assert.throws(()=>livingCoachAcceptanceCommand([shaArg,'--report=fixture.json'],{readText:()=>'{bad'}),/INVALID_REPORT/)
 })
+
+import {livingCoachReactionLibrary,selectLivingCoachReactionCue} from '../lib/coaching/living-coach-reaction-library.mjs'
+test('Living Coach: confirmed reflection and feedback determine distinct reaction, never provisional caption',()=>{
+ const library=livingCoachReactionLibrary()
+ assert.equal(library.length,42);assert.equal(new Set(library.map(x=>x.id)).size,42)
+ for(const locale of ['en','ru','es']){
+  assert.equal(new Set(library.map(x=>x.text[locale])).size,42)
+  assert.equal(selectLivingCoachReactionCue('caesar',locale,'fits'),null)
+  assert.equal(selectLivingCoachReactionCue('mira',locale,'private arbitrary text'),null)
+ }
+ for(const locale of ['ru','en'])for(const {coachId} of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId}),f=spec.fields
+  const skip=locale==='ru'?'пропустить':'skip'
+  for(const [target,contexts] of [[3,['fits','disagreement','skip']],[6,['comfortable','neutral','uncomfortable','skip']]]){
+   for(const [i,context] of contexts.entries()){
+    const c=createNativeRehearsalCapture('reaction-fixture',spec);let at=1
+    const ask=j=>c.observe({outputTranscription:{text:f[j].question},turnComplete:true},at++)
+    const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+    for(let j=0;j<target;j++){ask(j);assert.ok(reply(f[j].options[0].value))}
+    ask(target)
+    const preview=c.planHumanReply(f[target].options[0].value)
+    assert.equal(preview.holdAudio,true);assert.equal(preview.awaitVerification,f[target].id)
+    const confirmed=context==='skip'?skip:f[target].options[i].value
+    assert.ok(reply(confirmed))
+    const cue=c.verifiedContinuation(f[target].id)?.realtimeInput.text
+    assert.ok(cue?.includes(selectLivingCoachReactionCue(coachId,locale,context).text))
+    assert.ok(cue.includes(f[target+1].question));assert.ok(cue.includes('Never begin practice'))
+    assert.equal(c.canPractice(),false)
+    for(const other of library.filter(x=>x.id!==coachId+'-reaction-'+context))assert.ok(!cue.includes(other.text[locale]))
+   }
+   const c=createNativeRehearsalCapture('reaction-repair-fixture',spec);let at=1
+   const ask=j=>c.observe({outputTranscription:{text:f[j].question},turnComplete:true},at++)
+   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+   for(let j=0;j<target;j++){ask(j);reply(f[j].options[0].value)}
+   ask(target);assert.equal(c.planHumanReply(f[target].options[0].value).holdAudio,true)
+   assert.equal(reply('PRIVATE_TEST_UNRECOGNIZED'),null)
+   const correction=c.verifiedContinuation(f[target].id)?.realtimeInput.text
+   assert.ok(correction);assert.ok(!correction.includes('PRIVATE_TEST_UNRECOGNIZED'));assert.ok(!correction.includes(f[target+1].question))
+   ask(target);assert.equal(reply(locale==='ru'?'стоп':'please stop'),null)
+   assert.ok(c.verifiedContinuation(f[target].id)?.realtimeInput.text.includes('Respect the stop'))
+  }
+ }
+})
