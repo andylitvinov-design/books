@@ -44,13 +44,13 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
   {spec.stages.map(stage=>{
    const fields=spec.fields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>
-    <h3>{stage.label} <small>{fields.filter(field=>same(byField.get(field.id),reviewed.get(field.id))).length}/{fields.length}</small></h3>
+    <h3>{stage.label} <small>{fields.filter(field=>same(byField.get(field.id)||reviewed.get(field.id),reviewed.get(field.id))).length}/{fields.length}</small></h3>
     {fields.length===0?<p>{t.noFields}</p>:<dl>{fields.map(field=>{
-     const row=byField.get(field.id),approved=reviewed.get(field.id),stored=saved.get(field.id)
+     const approved=reviewed.get(field.id),stored=saved.get(field.id),row=byField.get(field.id)||approved
      const checked=same(row,approved),persisted=same(row,stored)
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
       <dt>{field.label}</dt>
-      <dd><small>{persisted?t.stored:checked?t.reviewed:approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}</dd>
+      <dd><small>{persisted?t.stored:checked?t.reviewed:approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{stored&&!persisted&&<p>{t.stored}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
       {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>setExcluded(previous=>[...previous,{fieldId:row.fieldId,value:row.value}])} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
     })}</dl>}

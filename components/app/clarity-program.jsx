@@ -14,6 +14,7 @@ import {useSearchParams} from 'next/navigation'
 import {reportDaybookWeek} from '@/lib/consultations/report-program.mjs'
 import DaybookWeekReports from './daybook-week-reports'
 import CoachingCourseDashboard from './coaching-course-dashboard'
+import NativeCourseCheckpointArchive from './native-course-checkpoint-archive'
 import DaybookGames from './daybook-games'
 import {gameProgress} from '@/lib/app/daybook-games.mjs'
 import {clarityPracticeNotes} from '@/lib/app/clarity-practice.mjs'
@@ -250,7 +251,7 @@ export function ClarityDaybook({locale='en',accountId,entries:allEntries,hasMore
   <CoachingCourseDashboard key={accountId} accountId={accountId} locale={lang} program="clarity" title={t.title} sessions={days} selected={day} onSelect={chooseDay} practiceCounts={counts} loaded={!hasMore} 
    practiceFlow={onClose=><DaybookGames day={day} accountId={accountId} locale={lang} entries={entries} hasMore={hasMore} loadingAll={loadingAll} loadError={loadError} onLoadAll={onLoadAll} onSaved={entry=>{setSelected(day);onSaved(entry)}} onSessionLost={onSessionLost} onClose={onClose} onNextDay={()=>{chooseDay(Math.min(day+1,3));onClose()}}/>}
    results={<><ClarityCourseResults state={resultState} day={day} locale={lang} entries={entries} hasMore={hasMore} loadingAll={loadingAll} onLoadAll={onLoadAll} loadError={loadError}/><DaybookWeekReports key={accountId+':clarity'} locale={lang} accountId={accountId} program="clarity" week={day} showEmpty/></>}
-   protocol={<ClarityCourseProtocol key={day} state={resultState} day={day} locale={lang} accountId={accountId} onSessionLost={onSessionLost}/>}
+   protocol={<><ClarityCourseProtocol key={day} state={resultState} day={day} locale={lang} accountId={accountId} onSessionLost={onSessionLost}/><NativeCourseCheckpointArchive program="clarity" sessionId={'clarity_day_'+day} locale={lang} entries={allEntries} hasMore={hasMore} busy={loadingAll} onMore={onLoadAll} error={loadError}/></>}
    sessionAvailable={false}
    sessionStatus={<ClarityCourseStatus state={resultState} day={day} locale={lang}/>}
    homeworkStatus={resultState.phase==='ready'&&!hasMore&&homeworkTotal>0?{label:homeworkDone+'/'+homeworkTotal,complete:homeworkDone===homeworkTotal}:null}
