@@ -2240,6 +2240,6 @@
 .entryRecoveryPanel [role=alert]{display:grid;gap:8px}
 
 /* Native conversation navigation is independent of the evidence/review rail. */
-.sessionProgressSummary .sessionProgressSegments span[data-dialogue-stage=past]{background:#68b99b;outline:none}
-.sessionProgressSummary .sessionProgressSegments span[data-dialogue-stage=current]{background:#078365;outline:1px solid #078365;outline-offset:2px}
-.sessionProgressSummary .sessionProgressSegments span[data-dialogue-stage=next]{background:#dfdfd9;outline:none}
+.sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=past]{background:#68b99b;outline:none}
+.sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=current]{background:#078365;outline:1px solid #078365;outline-offset:2px}
+.sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=next]{background:#dfdfd9;outline:none}
