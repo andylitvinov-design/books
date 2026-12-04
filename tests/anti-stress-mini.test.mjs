@@ -1,3 +1,4 @@
+import './deep-psychosomatics-runtime-candidates.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {antiStressMiniProtocolRows, antiStressMiniResult, antiStressMiniScenario, antiStressResult, antiStressScenario} from '../lib/coaching/anti-stress-course.mjs'

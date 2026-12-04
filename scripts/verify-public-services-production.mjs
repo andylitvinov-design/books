@@ -376,7 +376,9 @@ try {
         assert.deepEqual(await items.evaluateAll(nodes => nodes.map(node => node.dataset.serviceVariant)),
           ["shamanica-artifacts-personal", "shamanica-artifacts-fu", "shamanica-artifacts-mandala"]);
         const item = items.first();
-        await item.locator("[data-service-card-controls] button").first().click();
+        const details = item.locator("[data-service-card-controls] button").first();
+         await details.click();
+         await expect(details).toHaveAttribute("aria-expanded", "true");
         const product = item.locator("[data-service-card-details] a");
         await expect(product).toBeVisible();
         const itemHref = await product.getAttribute("href");
@@ -677,6 +679,7 @@ try {
       await expect(programs.locator("[data-goal-format-card]")).toHaveCount(3);
       await expect(programs.locator("[data-goal-format-card] strong")).toHaveText({en:["My Goal","Therapy","Extra help"],ru:["Моя цель","Терапия","Экстра помощь"],es:["Mi meta","Terapia","Ayuda extra"]}[locale]);
       await expect(programs.locator("[data-support-psychotherapy]")).toHaveCount(0);
+      await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(8);
       await expect(programs.locator('[data-express-part="diagnostics"] a[href="/'+locale+'/services/free-situation-review"]')).toHaveCount(1);
       await expect(programs.locator("[data-express-part]")).toHaveCount(1);
@@ -684,6 +687,15 @@ try {
       if(width===390)await page.screenshot({path:output+"/support-goal-basic-"+locale+"-390.png",fullPage:false});
       await formatTabs.locator('[data-goal-format-tab="advanced"]').click();
       await expect(dashboard).toHaveAttribute("data-support-format","advanced");
+      await expect(programs.locator("[data-potential-program]")).toHaveCount(1);
+      await expect(programs.locator("[data-business-pro-slide]")).toHaveCount(8);
+      await expect(programs.locator("[data-business-pro-part]")).toHaveCount(0);
+      await expect(programs.locator("[data-business-pro-outcome]")).toHaveCount(8);
+      for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(programs.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
+      for(let session=1;session<=8;session++) await expect(programs.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+      await expect(programs.locator("[data-support-individual-therapy]")).not.toHaveAttribute("open","");
+      await expect(programs.locator("[data-support-individual-therapy] [data-support-psychotherapy]")).toBeHidden();
+      await programs.locator("[data-support-individual-therapy] > summary").click();
       await expect(programs.locator("[data-goal-homeopathy-slides] [data-alchemy-panel]")).toHaveCount(3);
       await expect(programs.locator("[data-support-psychotherapy] [data-therapy-slide]")).toHaveCount(2);
       await expect(programs.locator('[data-support-psychotherapy] a[href="/'+locale+'/services/imagery-therapy#request-session"]')).toHaveCount(1);
@@ -693,10 +705,12 @@ try {
       await expect(programs.locator('[data-express-part="homeopathy"]')).toHaveCount(1);
       await expect(programs.locator("[data-express-part]")).toHaveCount(1);
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
+      await programs.locator("[data-support-individual-therapy] > summary").click();
       await assertScenicGutter(page, programs, width, locale + "/support-goal-advanced");
       await programs.locator('[data-goal-format-card="pro"]').click();
       await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","pro");
+      await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
       await expect(programs.locator("[data-support-psychotherapy]")).toHaveCount(0);
       await expect(programs.locator('[data-extra-help-detail="homeopathy"]')).toHaveCount(0);
       await expect(programs.locator("[data-goal-homeopathy-slides]")).toHaveCount(0);
@@ -827,7 +841,14 @@ try {
       await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-business-format-hero]")).toBeVisible();
       await expect(business.locator("[data-business-pro-landing]")).toBeVisible();
-      await expect(business.locator("[data-business-pro-slide]")).toHaveCount(4);
+      await expect(business.locator("[data-potential-program]")).toHaveCount(1);
+      await expect(business.locator("[data-business-pro-slide]")).toHaveCount(8);
+      await expect(business.locator("[data-business-pro-part]")).toHaveCount(0);
+      await expect(business.locator("[data-business-pro-outcome]")).toHaveCount(8);
+      for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(business.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
+      for(let session=1;session<=8;session++) await expect(business.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
+      await expect(business.locator("[data-business-pro-wu-xing]")).toBeVisible();
+      await expect(business.locator("[data-business-pro-wu-xing-cta]")).toHaveAttribute("href", "/"+locale+"/services/dao-health-profile");
       await expect(business.locator("[data-business-pro-evidence]")).toBeVisible();
       await expect(business.locator("[data-business-format-overview]")).toHaveCount(0);
       await expect(business.locator("[data-business-session]")).toHaveCount(0);

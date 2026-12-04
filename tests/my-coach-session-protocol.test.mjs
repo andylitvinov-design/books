@@ -1431,3 +1431,23 @@ test('fresh encrypted protocol insert requires exact owner readback before succe
  assert.ok(body.indexOf('await readSavedProtocolInTransaction')<body.indexOf('return {saved:true'))
  assert.doesNotMatch(body,/if \(rows.length\) return/)
 })
+
+
+test('uncertain speech cannot authorize a protocol decision and reopening initial consent revokes dependent permissions',()=>{
+ const fields=[{id:'ready',kind:'consent'},{id:'practice',kind:'consent',requiresConsent:'ready'},{id:'result',kind:'rating',min:0,max:10,requiresConsent:'practice'}];let state=createCoachProtocolGate({sessionId:'session',courseSessionId:'course',fields});let n=0
+ const step=(type,fieldId,extra={})=>state=transitionCoachProtocolGate(state,{id:'e'+(++n),type,sessionId:'session',courseSessionId:'course',coachId:'mira',fieldId,expectedRevision:state.revision,...extra})
+ const accept=(fieldId,q,text,revision)=>{
+  step('issue',fieldId,{questionId:q});step('delivery',fieldId,{questionId:q,deliveryId:'d'+q,final:true});step('answer',fieldId,{questionId:q,deliveryId:'d'+q,turnId:'t'+q,text,final:true});step('save_ack',fieldId,{questionId:q,receipt:state.pending.candidate.receipt,durableRevision:revision})
+ }
+ step('issue','ready',{questionId:'q0'});step('delivery','ready',{questionId:'q0',deliveryId:'d0',final:true});step('answer','ready',{questionId:'q0',deliveryId:'d0',turnId:'t0',text:'да',final:true,recognitionUncertain:true});assert.equal(state.pending.phase,'clarify');assert.equal(state.accepted.ready,undefined)
+ accept('ready','q1','да',1);accept('practice','q2','да',2);accept('result','q3','7',3);assert.equal(state.accepted.result.value,7)
+ step('reopen','ready',{explicitCorrection:true,turnId:'reopen'});assert.deepEqual(state.accepted,{});assert.equal(coachProtocolGateNext(state).fieldId,'ready');assert.ok(state.history.length>10)
+})
+
+
+test('shared protocol rejects literal speech-repair requests, hesitation and filler as personal facts',()=>{
+ for(const value of ['не расслышал','что вы имеете в виду','не понял вопрос','I did not understand','no entendí','стоп','please stop'])assert.equal(protocolAnswerClass(value),'control',value)
+ assert.equal(protocolAnswerClass('нет, не так'),'deny')
+ for(const value of ['сложно сказать','не совсем уверен','пока не знаю','эм','хм','hard to say','no estoy seguro','um'])assert.equal(protocolAnswerClass(value),'ambiguous',value)
+ for(const value of ['Я чувствую напряжение в плечах','I need more quiet at home','Siento tensión en el cuello'])assert.equal(protocolAnswerClass(value),'candidate',value)
+})
