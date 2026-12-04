@@ -8,6 +8,7 @@ import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mj
 import styles from '../express-relax.module.css'
 import {readRelaxTensionNote,tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
 import {AntiStressTensionSummary} from '../anti-stress-result'
+import {relaxPassportPreferences} from '@/lib/coaching/personal-passport.mjs'
 import {PRACTICE_GOALS,choosePractice,expressPracticeMemoryFromProgress} from '@/lib/coaching/practice-intelligence.mjs'
 import PersonalProgress from './personal-progress'
 import ExpressSessionPractice from './express-session-practice'
@@ -80,6 +81,11 @@ export default function ExpressRelaxDaybook({locale='en',accountId,entries,hasMo
  <PersonalProgress locale={lang} entries={entries} complete={!hasMore&&!error} initialCourse="express-relax"/>
  <RelaxationComparison comparison={comparison} lang={lang} partial={t.partial}/>
  {!reportsOnly&&<ExpressPracticeRecommendation lang={lang} progress={progress}/>}
+ <section className={styles.comparison} data-relax-passport-preferences>
+  <h2>{lang==='ru'?'Мои комфортные практики':lang==='es'?'Mis prácticas cómodas':'My comfortable practices'}</h2>
+  <p>{lang==='ru'?'Предложения основаны только на вашем последнем подтверждённом отклике по каждой практике; это не рейтинг эффективности.':lang==='es'?'Las sugerencias se basan solo en tu última opinión revisada de cada práctica, no en una clasificación de eficacia.':'Suggestions use only your latest reviewed feedback for each practice, not an effectiveness ranking.'}</p>
+  {!progress.complete||!comparison.complete?<p>{t.more}</p>:relaxPassportPreferences(progress,comparison).length===0?<p>{lang==='ru'?'Пока нет отмеченных комфортных практик.':lang==='es'?'Todavía no has indicado prácticas cómodas.':'No practices marked comfortable yet.'}</p>:<ul>{relaxPassportPreferences(progress,comparison).map(({lesson,localDay})=><li key={lesson.id}><a href={'#exercise-'+lesson.coachId}>{lesson.title[lang]}</a>{localDay&&<> · <time dateTime={localDay}>{localDay}</time></>}</li>)}</ul>}
+ </section>
  {!reportsOnly&&<section aria-label={lang==='ru'?'Мои упражнения':lang==='es'?'Mis ejercicios':'My exercises'}><h2>{lang==='ru'?'Мои упражнения':lang==='es'?'Mis ejercicios':'My exercises'}</h2><p>{lang==='ru'?'Повторяйте в удобном темпе; остановитесь, если упражнение не подходит.':lang==='es'?'Repite a tu ritmo; detente si no te resulta cómodo.':'Repeat at your own pace; stop if the exercise is uncomfortable.'}</p>
  <ol className={styles.lessons}>{progress.lessons.map(({lesson})=><li id={'exercise-'+lesson.coachId} key={lesson.id} className={styles.diaryRow} style={{scrollMarginTop:'24px'}}><small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h3>{lesson.title[lang]}</h3><p>{lesson.description[lang]}</p><ol>{expressRelaxScript(lesson.coachId,lang).map((step,index)=><li key={index}>{step}</li>)}</ol><Link className={styles.action} prefetch={false} href={expressRelaxSessionHref(lang,lesson.coachId)}>{t.again} →</Link></li>)}</ol></section>}
  <ol className={styles.lessons}>{progress.lessons.map(({lesson,notes,feedback})=><li key={lesson.id} className={styles.diaryRow} data-express-relax-reviewed={feedback?'true':'false'}>
