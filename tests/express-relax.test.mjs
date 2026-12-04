@@ -155,21 +155,27 @@ test('Living dialogue: approved natural questions and full neutral replies captu
   const cap=createNativeRehearsalCapture('living-fixture',spec);let at=1
   const ask=text=>cap.observe({outputTranscription:{text},turnComplete:true},at++)
   const reply=text=>cap.observe({inputTranscription:{text},turnComplete:true},at++)
-  assert.ok(!fields[0].questionVariants);assert.ok(!fields[4].questionVariants)
-  ask(fields[0].question);assert.ok(reply(fields[0].options[0].value))
-  for(const field of fields.slice(1,4)){
+  const readiness=fields.find(field=>field.id==='start_permission'),permission=fields.find(field=>field.id==='practice_permission')
+  const phase=fields.find(field=>field.id==='coach_reflection'),anchor=fields.find(field=>field.id==='neutral_anchor')
+  assert.ok(!readiness.questionVariants);assert.ok(!permission.questionVariants)
+  assert.ok(phase);assert.ok(fields.indexOf(phase)<fields.indexOf(anchor));assert.ok(fields.indexOf(anchor)<fields.indexOf(permission))
+  ask(readiness.question);assert.ok(reply(readiness.options[0].value))
+  for(const field of fields.slice(1,fields.indexOf(permission))){
+   if(field.id==='coach_reflection'){
+    assert.ok(!field.questionVariants);ask(field.question);assert.ok(reply(field.options[1].value));assert.equal(cap.canPractice(),false);continue
+   }
    assert.ok(field.questionVariants?.length)
    const question=field.questionVariants[0],reflection=locale==='ru'?'Хорошо, понимаю. ':'I understand. '
    assert.equal(matchNativeRehearsalQuestion(spec,reflection+question)?.id,field.id)
-   assert.equal(matchNativeRehearsalQuestion(spec,question+' '+fields[4].question),null)
+   assert.equal(matchNativeRehearsalQuestion(spec,question+' '+permission.question),null)
    ask(question);assert.equal(reply(field.options[0].value+' '+field.options[1].value),null)
    ask(reflection+question);assert.ok(reply(field.options[0].answers.at(-1)))
   }
   assert.equal(cap.canPractice(),false)
-  ask(fields[4].question);assert.equal(reply(locale==='ru'?'да но не сейчас':'yes but not now'),null);assert.equal(cap.canPractice(),false)
-  ask(fields[4].question);assert.ok(reply(fields[4].options[0].value));assert.equal(cap.canPractice(),true)
-  for(const field of fields.slice(5)){ask(field.questionVariants[0]);assert.ok(reply(field.options[0].answers.at(-1)))}
-  assert.equal(cap.snapshot().rows.length,7)
+  ask(permission.question);assert.equal(reply(locale==='ru'?'да но не сейчас':'yes but not now'),null);assert.equal(cap.canPractice(),false)
+  ask(permission.question);assert.ok(reply(permission.options[0].value));assert.equal(cap.canPractice(),true)
+  for(const field of fields.slice(fields.indexOf(permission)+1)){assert.ok(field.questionVariants?.length);ask(field.questionVariants[0]);assert.ok(reply(field.options[0].answers.at(-1)))}
+  assert.equal(cap.snapshot().rows.length,8)
  }
 })
 
