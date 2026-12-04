@@ -6,6 +6,7 @@ import {flushSync} from 'react-dom'
 import {COACH_ACQUAINTANCE_ID,COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachCourseSheet from './my-coach-course-sheet'
+import MyCoachCoursePurchaseModal,{isPaidCoursePreview} from './my-coach-course-purchase-modal'
 import AntiStressNativeRehearsal,{nativeVoiceStartNotice} from './anti-stress-native-rehearsal'
 import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
@@ -180,6 +181,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const topicDialog=useRef(null)
  const topicTrigger=useRef(null)
  const [sheetOpen,setSheetOpen]=useState(false)
+ const [purchaseCourse,setPurchaseCourse]=useState(null)
  const sheetTrigger=useRef(null),profileBelow=useRef(null)
  const chosen=useRef(false)
  const player=useRef(null)
@@ -553,6 +555,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            {launchIntent.kind==='completed'?(launchIntent.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(launchIntent.runId)} className={styles.mainAction} prefetch={false}>
              <BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
            </Link>:<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>{ui.done}</ClarityStartLink>):
+           launchIntent.kind==='program'&&isPaidCoursePreview(course,lang)&&!businessRunId&&!courseRunId&&!goalTopic?<button type="button" className={styles.mainAction} aria-haspopup="dialog" data-coach-course-purchase-trigger={course.id} onClick={()=>setPurchaseCourse(course)}><GraduationCap size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.start}</strong></span><ChevronRight size={23} aria-hidden="true"/></button>:
            launchIntent.kind==='program'?<Link className={styles.mainAction} href={coachCourseEntryHref(lang,program,personaId)} prefetch={false}><GraduationCap size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{program==='goal'?startLabel:program==='anti-stress'?launchCopy.practice:launchCopy.open}</strong>{sessionMinutes!==null&&<small>{actions.minutes(sessionMinutes)}</small>}</span><ChevronRight size={23} aria-hidden="true"/></Link>:
            <button type="button" className={styles.mainAction} aria-describedby={nativeClarityEntry?'hh-greeting-native-voice':readyForLive?'hh-greeting-course-voice':undefined}
              aria-label={actionLabel+' · '+primaryLabel+(durationLabel!==primaryLabel?' · '+durationLabel:'')}
@@ -602,6 +605,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      {nativeOwner&&program==='anti-stress'&&<p className={styles.freeNotice} id="hh-native-relax-notice">{nativeVoiceStartNotice(lang)}</p>}
      {nativeOwner&&program==='anti-stress'&&<button type="button" className={styles.nativeCallEntry} aria-describedby="hh-native-relax-notice" onClick={event=>openNativeVoice('anti-stress',null,event.nativeEvent.isTrusted)}>{({ru:'Inner Balance · голосовая практика 3 × 15 мин',en:'Inner Balance · live voice practice 3 × 15 min',es:'Inner Balance · práctica de voz 3 × 15 min'})[lang]}</button>}
    </div>
+   {purchaseCourse&&<MyCoachCoursePurchaseModal key={purchaseCourse.id+':'+lang} course={purchaseCourse} lang={lang} personaId={personaId} onClose={()=>setPurchaseCourse(null)}/>}
    {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null} allowance={allowance}
      onClose={()=>{setSheetOpen(false);sheetTrigger.current?.focus()}}
      canMeet={(Boolean(accountId)||!entryPending)&&!gate.busy}
