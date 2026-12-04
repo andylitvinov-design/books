@@ -2,8 +2,7 @@
 import Link from 'next/link'
 import {useEffect} from 'react'
 import {expressRelaxJournalProgress,expressRelaxJournalComparison} from '@/lib/coaching/express-relax.mjs'
-import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
-import {expressRelaxScript} from '@/lib/coaching/express-relax-scripts.mjs'
+import {expressRelaxSessionHref,expressRelaxExercisesHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from '../express-relax.module.css'
 import {readRelaxTensionNote,tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
@@ -46,7 +45,7 @@ export default function ExpressRelaxDaybook({locale='en',entries,hasMore,busy,on
  <p className={styles.note}>{t.note}</p>
  <RelaxationComparison comparison={comparison} lang={lang} partial={t.partial}/>
  <section aria-label={lang==='ru'?'Мои упражнения':lang==='es'?'Mis ejercicios':'My exercises'}><h2>{lang==='ru'?'Мои упражнения':lang==='es'?'Mis ejercicios':'My exercises'}</h2><p>{lang==='ru'?'Повторяйте в удобном темпе; остановитесь, если упражнение не подходит.':lang==='es'?'Repite a tu ritmo; detente si no te resulta cómodo.':'Repeat at your own pace; stop if the exercise is uncomfortable.'}</p>
- <ol className={styles.lessons}>{progress.lessons.map(({lesson})=><li id={'exercise-'+lesson.coachId} key={lesson.id} className={styles.diaryRow} style={{scrollMarginTop:'24px'}}><small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h3>{lesson.title[lang]}</h3><p>{lesson.description[lang]}</p><ol>{expressRelaxScript(lesson.coachId,lang).map((step,index)=><li key={index}>{step}</li>)}</ol><Link className={styles.action} prefetch={false} href={expressRelaxSessionHref(lang,lesson.coachId)}>{t.again} →</Link></li>)}</ol></section>
+ <ol className={styles.lessons}>{progress.lessons.map(({lesson},index)=><li id={'exercise-'+lesson.coachId} key={lesson.id} className={styles.diaryRow} style={{scrollMarginTop:'24px'}}><small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h3>{lesson.title[lang]}</h3><p>{lesson.description[lang]}</p><Link className={styles.action} data-express-practice-link={lesson.coachId} prefetch={false} href={expressRelaxExercisesHref(lang,lesson.coachId)}>{lang==='ru'?'Практика занятия '+(index+1):lang==='es'?'Práctica de sesión '+(index+1):'Session '+(index+1)+' practice'} →</Link></li>)}</ol></section>
  <ol className={styles.lessons}>{progress.lessons.map(({lesson,notes,feedback})=><li key={lesson.id} className={styles.diaryRow} data-express-relax-reviewed={feedback?'true':'false'}>
  <small>{localCoachText(getCoachPersona(lesson.coachId).name,lang)}</small><h2>{lesson.title[lang]}</h2><p>{feedback?t[feedback]:t.empty}</p>
  <Link href={expressRelaxSessionHref(lang,lesson.coachId)} prefetch={false} className={styles.action}>{feedback?t.again:t.open} →</Link>
