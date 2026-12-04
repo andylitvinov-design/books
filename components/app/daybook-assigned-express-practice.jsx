@@ -6,6 +6,8 @@ import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {EXPRESS_PRACTICE_MAX_RUNS,expressPracticeOffer,expressPracticeView,expressPracticeId,newExpressPractice,expressPracticeTransition,expressPracticeDraft,readExpressPractice} from '@/lib/app/intelligent-daybook-express.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import css from './daybook-assigned-express-practice.module.css'
+import AssignedPracticePacer from './assigned-practice-pacer'
+import AssignedPracticeHistory from './assigned-practice-history'
 const copy={
  en:{title:'Your suggested practice',reason:'You chose to return to this method after your last reviewed session.',variant:'Your selected option',start:'Start practice',decline:'Not now',loading:'Checking saved practice…',error:'Could not verify the practice. Your progress is not marked saved.',retry:'Retry save',reload:'Check saved practice',before:'Tension before (optional)',after:'Tension after (optional)',none:'Not recorded',next:'Next',stop:'Stop practice',finish:'Save result',feedback:'Was it useful? (optional)',useful:'Useful',neutral:'Neutral',uncomfortable:'Uncomfortable',comment:'Private note (optional)',completed:'Practice saved',stopped:'Practice stopped',declined:'Practice declined',repeat:'Repeat practice',history:'Practice history',saving:'Saving and verifying…',minutes:'about 3 min',session:'Session',privacy:'Optional self-guided practice. No voice model receives these results. Voice-session progress is separate.',resume:'Your saved step',review:'Review before your next session',step:'Step',back:'Back'},
  ru:{title:'Рекомендация для вас',reason:'На последней проверенной сессии вы выбрали вернуться к этой методике.',variant:'Ваш выбранный вариант',start:'Начать практику',decline:'Не сейчас',loading:'Проверяем сохранённую практику…',error:'Не удалось подтвердить запись. Прогресс не отмечен сохранённым.',retry:'Повторить сохранение',reload:'Проверить запись',before:'Напряжение до (необязательно)',after:'Напряжение после (необязательно)',none:'Не записано',next:'Далее',stop:'Остановить практику',finish:'Сохранить результат',feedback:'Было ли полезно? (необязательно)',useful:'Полезно',neutral:'Нейтрально',uncomfortable:'Некомфортно',comment:'Личная заметка (необязательно)',completed:'Практика сохранена',stopped:'Практика остановлена',declined:'Практика отклонена',repeat:'Повторить практику',history:'История практик',saving:'Сохраняем и проверяем…',minutes:'около 3 мин',session:'Сессия',privacy:'Добровольная самостоятельная практика. Результаты не передаются голосовой модели. Прогресс сессий учитывается отдельно.',resume:'Ваш сохранённый шаг',review:'К следующей сессии',step:'Шаг',back:'Назад'},
@@ -16,13 +18,13 @@ function Rating({label,value,onChange,none,disabled}){
 }
 export default function DaybookAssignedExpressPractice({accountId,locale,progress}){
  const offer=expressPracticeOffer(progress)
- if(!accountId||!offer)return null
- return <Assigned key={accountId+':'+offer.sourceId+':'+offer.sourceRevision} accountId={accountId} locale={locale} offer={offer}/>
+ if(!accountId||progress?.complete!==true)return null
+ return <>{offer&&<Assigned key={accountId+':'+offer.sourceId+':'+offer.sourceRevision} accountId={accountId} locale={locale} offer={offer}/>}<AssignedPracticeHistory key={accountId} accountId={accountId} locale={locale}/></>
 }
 function Assigned({accountId,locale,offer}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],practice=expressPracticeView(offer,lang)
  const [view,setView]=useState({phase:'loading'}),[reload,setReload]=useState(0),[before,setBefore]=useState(null),[after,setAfter]=useState(null),[feedback,setFeedback]=useState(null),[comment,setComment]=useState('')
- const live=useRef(null),pending=useRef(null),busy=useRef(false)
+ const live=useRef(null),pending=useRef(null),busy=useRef(false),pacer=useRef(null)
  useEffect(()=>{
   const controller=new AbortController(),token={controller,saver:createJournalSaver(appFetch,accountId)};live.current=token;pending.current=null;busy.current=false
   setView({phase:'loading'});setBefore(null);setAfter(null);setFeedback(null);setComment('')
@@ -33,7 +35,7 @@ function Assigned({accountId,locale,offer}){
    if(live.current!==token)return
    const record=entry?readExpressPractice(entry,id,offer):newExpressPractice(offer)
    if(!record)throw Error('PRACTICE_BINDING')
-   setView({phase:'ready',id,entry,record})
+   setBefore(record.runs.at(-1)?.before??null);setView({phase:'ready',id,entry,record})
   }catch{if(live.current===token)setView({phase:'error'})}})()
   return()=>{if(live.current===token)live.current=null;controller.abort();token.saver.discard();pending.current=null;busy.current=false}
  },[accountId,offer.sourceId,offer.sourceRevision,reload])
@@ -41,7 +43,9 @@ function Assigned({accountId,locale,offer}){
   const token=live.current
   if(!token||busy.current||!view.record)return
   if(!pending.current){
-   const record=expressPracticeTransition(view.record,action,{id:crypto.randomUUID(),now:new Date().toISOString()})
+   const measured=pacer.current?.freeze()
+   const timed=measured===undefined?action.timedSeconds:Math.max(measured,action.timedSeconds??0)
+   const record=expressPracticeTransition(view.record,timed===undefined?action:{...action,timedSeconds:timed},{id:crypto.randomUUID(),now:new Date().toISOString()})
    if(!record)return
    const timezone=view.entry?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
    const localDay=view.entry?.localDay||localJournalDay(new Date().toISOString(),timezone)
@@ -71,7 +75,7 @@ function Assigned({accountId,locale,offer}){
   {record?.decision==='declined'&&<p>{t.declined}</p>}
   {last?.status==='in_progress'&&<div className={css.player}>
    <p>{t.resume} · {t.step} {last.step+1}/5</p><progress value={last.step} max={4}/>
-   {last.step===0?<Rating label={t.before} value={before} onChange={setBefore} none={t.none} disabled={locked}/>:last.step<=3?<p className={css.instruction}>{practice.steps[last.step-1]}</p>:<>
+   {last.step===0?<Rating label={t.before} value={before} onChange={setBefore} none={t.none} disabled={locked}/>:last.step<=3?<><p className={css.instruction}>{practice.steps[last.step-1]}</p><AssignedPracticePacer key={last.id+':'+last.step} ref={pacer} locale={lang} savedSeconds={last.timedSeconds} instruction={practice.steps[last.step-1]} disabled={locked} onCheckpoint={timedSeconds=>void persist({type:'checkpoint',timedSeconds})}/></>:<>
     <Rating label={t.after} value={after} onChange={setAfter} none={t.none} disabled={locked}/>
     <label>{t.feedback}<select disabled={locked} value={feedback||''} onChange={e=>setFeedback(e.target.value||null)}><option value="">{t.none}</option>{['useful','neutral','uncomfortable'].map(f=><option value={f} key={f}>{t[f]}</option>)}</select></label>
     <label>{t.comment}<textarea maxLength={800} disabled={locked} value={comment} onChange={e=>setComment(e.target.value)}/></label></>}
