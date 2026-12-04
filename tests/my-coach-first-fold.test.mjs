@@ -160,6 +160,7 @@ test('mobile catalog reserves the first fold for the picker before allocating po
   assert.match(rule, /--coach-header-budget: 54px/)
   assert.match(rule, /--coach-header-budget: 48px/)
   assert.match(rule, /--coach-dock-clearance: 34px/)
+  assert.match(rule, /\(min-height: 781px\)[\s\S]*?--coach-dock-clearance: 30px/)
   assert.match(rule, /min-height: calc\(100svh - var\(--coach-header-budget\) - var\(--hh-unified-nav-height/)
   assert.match(rule, /min-height: calc\(100dvh - var\(--coach-header-budget\) - var\(--hh-unified-nav-height/)
   assert.match(rule, /grid-template-rows: auto auto minmax\(min-content, 1fr\) auto auto/)
