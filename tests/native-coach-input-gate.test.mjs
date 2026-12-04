@@ -13,8 +13,8 @@ test('opening and playback cannot feed back into Gemini, including the acoustic 
  assert.equal(gate.canSend(100),false)
  assert.deepEqual(gate.observedContent(fake),{outputTranscription:{text:'Привет'},turnComplete:true})
  gate.playbackEnd(200)
- assert.equal(gate.canSend(649),false)
- assert.equal(gate.canSend(650),true)
+ assert.equal(gate.canSend(849),false)
+ assert.equal(gate.canSend(850),true)
  assert.equal(gate.observedContent(fake).inputTranscription,undefined)
 })
 
@@ -35,8 +35,8 @@ test('only real mic frames sent while listening permit a user transcript, never 
  assert.equal(gate.observedContent(words).inputTranscription,undefined)
  gate.playbackEnd(100)
  gate.reset(200)
- assert.equal(gate.canSend(649),false)
- assert.equal(gate.canSend(650),true)
+ assert.equal(gate.canSend(849),false)
+ assert.equal(gate.canSend(850),true)
 })
 
 test('native stage and minute ruler stay visible under the portrait before the transcript',()=>{
@@ -50,4 +50,21 @@ test('native stage and minute ruler stay visible under the portrait before the t
  assert.match(panel,/r\.practicePacer\?\.observe\(observed,/)
  assert.match(css,/\.nativeRehearsal\[data-native-immersive-call\]>\.nativeSessionProgress\[data-native-session-progress\]\{display:block/)
  assert.match(css,/#123d333d,#0b372d59/)
+})
+
+
+test('late speaker captions cannot enter protocol or visible transcript on a previously voiced turn',()=>{
+ const gate=new NativeCoachInputGate()
+ gate.noteSentFrame(.03,32);gate.noteSentFrame(.03,32)
+ gate.beginCoachTurn();gate.playbackStart()
+ const phrase='Оцените ваше напряжение от нуля до десяти'
+ const content={inputTranscription:{text:phrase},interimInputTranscription:{text:'Оцените ваше напряжение от нуля'},outputTranscription:{text:phrase}}
+ const safe=gate.observedContent(content,phrase)
+ assert.equal(safe.inputTranscription,undefined)
+ assert.equal(safe.interimInputTranscription,undefined)
+ assert.equal(safe.outputTranscription.text,phrase)
+ assert.equal(gate.observedContent({inputTranscription:{text:'Семь'}},phrase).inputTranscription.text,'Семь')
+ gate.finishCoachTurn();gate.playbackEnd(100)
+ gate.noteSentFrame(.03,32);gate.noteSentFrame(.03,32);gate.beginCoachTurn()
+ assert.equal(gate.observedContent({inputTranscription:{text:phrase}},phrase).inputTranscription.text,phrase) // new reply not yet audible
 })
