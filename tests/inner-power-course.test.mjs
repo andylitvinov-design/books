@@ -167,6 +167,10 @@ test('V4 has four specific branches, six motif fields and a sample exchange in e
    assert.ok(plan.branches.every(b=>b.when&&b.reply&&b.next))
    assert.ok(plan.branches.every(b=>!b.fieldId||t.fields.some(f=>f.id===b.fieldId)))
    assert.ok(fields.every(f=>t.fields.some(x=>x.id===f.id)))
+   assert.ok(plan.phases.every(p=>p.evidence.every(id=>t.fields.some(f=>f.id===id))))
+   assert.ok(plan.phases.find(p=>p.id==='return').route.mustAsk.includes('return_readiness'))
+   assert.equal(innerPowerAdaptiveCue(s.id,lang,{immediateDanger:true}).urgent,true)
+   assert.equal(innerPowerAdaptiveCue(s.id,lang,{sessionConsent:true,practiceConsent:true,variant:'external_anchor',kind:'no_change'}).kind,'no_change')
    assert.equal(t.adaptiveDialoguePlan[lang].version,plan.version)
    assert.equal(plan.homePractice.optional,true)
    assert.equal(innerPowerAdaptiveCue(s.id,lang,{sessionConsent:true,practiceConsent:true,variant:'imagery',kind:'resource_present',stopRequested:true}).action,'stop')
@@ -191,6 +195,9 @@ test('V4 requires safe completion, validates selected practice mode and rejects 
  assert.ok(innerPowerProtocolTransition(binding,t,base,paused))
  assert.equal(innerPowerProtocolTransition(binding,t,paused,{...base,revision:3}),null)
  assert.ok(innerPowerProtocolTransition(binding,t,paused,{...base,revision:3},{freshConsent:true}))
+ const declinedFinal={...paused,revision:3,stageId:'return',outcome:'completed',fields:[...base.fields,row('practice_variant','declined'),row('practice_status','declined'),row('return_readiness',true),row('summary_review',true)]}
+ assert.ok(validateInnerPowerProtocolV4(binding,t,declinedFinal))
+ assert.equal(innerPowerProtocolTransition(binding,t,paused,declinedFinal,{freshConsent:true}),null)
  const current={...base,stageId:'dialogue',fields:[...base.fields,row('practice_variant','external_anchor'),row('practice_consent',true),row('external_anchor_observation','Стул')]}
  assert.ok(validateInnerPowerProtocolV4(binding,t,current))
  assert.equal(validateInnerPowerProtocolV4(binding,t,{...current,fields:[...current.fields,row('tree_form','Дуб')]}),null)
