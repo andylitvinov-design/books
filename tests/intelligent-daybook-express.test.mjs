@@ -60,4 +60,12 @@ test('assigned practice progress keeps completed and stopped runs separate; no c
  assert.equal(assignedProgressRecords([entry]).unverified,1);assert.equal(assignedProgressRecords([entry]).records.length,0)
  assert.deepEqual(daybookIndependentPracticeCoaches([n,entry]),['mira'])
  const model=buildPersonalProgress([n,entry],{today:'2026-12-04',complete:true});assert.equal(model.independent.length,0);assert.equal(model.assigned.filter(x=>x.status==='completed').length,1)
+ const {expressDaybookReport,expressDaybookReportPdf}=await import('../lib/app/express-daybook-report.mjs')
+ const opts={today:'2026-12-04',complete:true,locale:'ru'}
+ const report=expressDaybookReport([n,entry],opts)
+ assert.equal(report.independent,1);assert.equal(report.assigned.length,2)
+ const pdf=expressDaybookReportPdf(report,opts)
+ assert.ok(pdf.entries.some(e=>e.question.includes('Назначенная практика')&&e.answer.includes('0/10')))
+ assert.ok(pdf.entries.some(e=>e.answer.includes('Остановлено')))
+ assert.equal(JSON.stringify(pdf).includes('private comment'),false)
 })
