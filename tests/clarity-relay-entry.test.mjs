@@ -674,7 +674,7 @@ test('owner greeting actions enter the actual native microphone panel before any
   "const enterOrNavigateAcquaintance=()=>calls.push('legacy-acquaintance'),onRelaxStart=async()=>{calls.push('legacy-mini');return true},showMiniUnavailable=()=>calls.push('unavailable');",
   "const ANTI_STRESS_MINI_SESSION_ID='anti_stress_mini',ANTI_STRESS_MINI_VERSION='fixture',ANTI_STRESS_MINI_SECONDS=180;",
   section('function openNativeVoice(','function chooseSession('),
-  section('function choosePrimarySession(','function chooseExpress('),
+  section('function choosePrimarySession(','function showTopics('),
   section('async function openRelax(',' return <div className={styles.screen}'),
   "return {calls,starts,primary:choosePrimarySession,mini:openRelax,meet:openAcquaintance}"
  ].join('\n'))
@@ -698,7 +698,8 @@ test('owner greeting actions enter the actual native microphone panel before any
  assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
  assert.match(panel,/voiceConsent:true/)
  assert.match(source,/selectedNative&&<div ref=\{nativePanel\} data-coach-native-entry-panel>/)
- assert.match(source,/nativeVoiceEntry=\{Boolean\(nativeOwner\)\}/)
+ assert.match(source,/data-coach-greeting-relax[\s\S]*?aria-describedby=\{nativeOwner\?'hh-greeting-native-voice':undefined\}/)
+ assert.doesNotMatch(source,/<AntiStressMiniPreview\b/)
  const engines=readFileSync(new URL('../app/api/app/my-coach/engines/route.js',import.meta.url),'utf8')
  assert.match(engines,/native_free_owner:practitionerEmailAllowed\(actor\)/)
  assert.match(engines,/gemini_live_free:false/)

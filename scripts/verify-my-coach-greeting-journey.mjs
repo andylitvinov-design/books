@@ -88,8 +88,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const play=HTMLMediaElement.prototype.play
       HTMLMediaElement.prototype.play=function(...args){
         this.addEventListener('playing',()=>{
-          if (this.currentSrc && new URL(this.currentSrc).searchParams.get('v')==='8') {
-            window.__hhPlayedSessionAudio.push(new URL(this.currentSrc).pathname)
+          if (this.currentSrc) {
+            const url=new URL(this.currentSrc)
+            if (url.pathname.startsWith('/api/coaching/intro/')&&['8','12'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') window.__hhPlayedSessionAudio.push(url.pathname+url.search)
           }
         },{once:true})
         return play.apply(this,args)
@@ -107,7 +108,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const url = new URL(request.url())
       if (url.origin!==origin) return route.abort()
       if (url.pathname.startsWith('/api/coaching/intro/')) {
-        if (url.searchParams.get('v')==='8') sessionAudioRequests.push(url.pathname+url.search)
+        if (['8','12'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
         await recordingReady
         return route.fulfill({contentType:'audio/wav',body:greetingWav()})
       }
@@ -176,6 +177,25 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'clarity')
     const language = page.locator('[data-coach-language-control] select')
     if (routeLocale!==locale) await language.selectOption(locale)
+    const badge = gate.locator('[data-coach-greeting-course-badge]')
+    const title = gate.locator('[data-coach-greeting-course] h1')
+    const coursePrefix = {en:'Course: ',ru:'Курс: ',es:'Curso: '}[locale]
+    assert.equal(await badge.innerText(),(await title.innerText()).slice(coursePrefix.length),'Badge uses the actual selected course title')
+    const assertCleanPortrait = async()=>{
+      assert.equal(await gate.locator('[data-coach-express-start]').count(),0,'No duplicate Free chat badge')
+      assert.equal(await gate.getByText({en:'The greeting is free.',ru:'Приветствие бесплатно.',es:'La bienvenida es gratuita.'}[locale],{exact:false}).count(),0,'No duplicate greeting notice')
+      assert.equal(await gate.locator('[data-anti-stress-mini-preview]').count(),0,'No duplicate Mini preview card')
+      assert.equal(await gate.locator('[data-coach-resume-choices]:visible').count(),0,'No unsolicited saved-session form')
+      assert.equal(await gate.locator('[data-coach-method-choice]:visible').count(),0,'No unsolicited method form')
+    }
+    await assertCleanPortrait()
+    if(explicit){
+      await gate.locator('[data-coach-greeting-course-next]').click()
+      assert.equal(await badge.innerText(),(await title.innerText()).slice(coursePrefix.length))
+      await gate.locator('[data-coach-greeting-course-previous]').click()
+      assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'clarity')
+      assert.equal(await badge.innerText(),(await title.innerText()).slice(coursePrefix.length))
+    }
     const slot = gate.locator('[data-coach-greeting-cta-slot]')
     const primary = slot.getByRole('button',{name:sessionLabel[locale]})
     const meet = slot.locator('[data-coach-greeting-quick-stack] [data-coach-greeting-acquaintance]')
@@ -191,6 +211,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(recordingUrl.searchParams.get('archive'),'1','Play must use only the prerecorded archive')
     assert.ok(recordingUrl.pathname.includes('/'+locale+'/'))
     await primary.waitFor()
+    await assertCleanPortrait()
     releaseRecording()
     assert.equal(await primary.count(),1)
     assert.equal(await meet.count(),1)
@@ -227,7 +248,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     const beforeMini=page.url()
     await relax.click()
     await slot.locator('[data-coach-greeting-mini-unavailable="true"]').waitFor()
-    assert.equal(await gate.locator('[data-anti-stress-mini-preview]').getAttribute('open'),'')
+    await assertCleanPortrait() // The concise unavailable notice is sufficient; never recreate the removed card.
     assert.equal(page.url(),beforeMini,'Unavailable Mini must not navigate into a full course or generic chat')
     assert.equal(await slot.locator('[data-coach-greeting-live-start]').getAttribute('data-coach-greeting-session-id'),'clarity_day_1')
     assert.deepEqual(starts,[])
@@ -253,7 +274,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     }
     if (shortRequest) {
       await shortRequest
-      await page.waitForFunction(path=>window.__hhPlayedSessionAudio.includes(path),shortAudio.split('?')[0],{timeout:15000})
+      await page.waitForFunction(path=>window.__hhPlayedSessionAudio.includes(path),shortAudio,{timeout:15000})
     }
     assert.deepEqual(sessionAudioRequests,expectSessionAudio?[shortAudio]:[])
     const rail = page.locator('[data-coach-progress-accordion]')
