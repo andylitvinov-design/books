@@ -2,6 +2,7 @@
 import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
 
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react'
+import dynamic from 'next/dynamic'
 import {flushSync} from 'react-dom'
 import {COACH_ACQUAINTANCE_ID,COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '@/lib/coaching/anti-stress-course.mjs'
@@ -32,6 +33,7 @@ import {ReikiJoinDialog} from './reiki-join-dialog'
 import CoachingDailyAllowance,{useCoachingDailyAllowance} from './coaching-daily-allowance'
 import {useGooglePageAction} from './use-google-page-action'
 import {expressCopy} from '@/lib/coaching/coach-express-intro.mjs'
+const CoachPracticeReview=dynamic(()=>import('./coach-practice-review'))
 
 // A tap before React attaches the media handlers cannot unlock audio on iOS.
 const subscribeToHydration = () => () => {}
@@ -198,6 +200,10 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const businessLesson=businessRunId?businessDaybookCoachSession(initialBusinessCourseId):null
  const launchIntent=coachGreetingIntent({program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic,accountSaving,lookup:courseLookup})
  const selectedTopic=launchIntent.topic
+ // Only explicit sequential Express or exact bound Clarity sessions offer a private pre-session review.
+ const reviewCoachId=expressIntent?.position>1?personaId:null
+ const reviewDay=clarityCourseDay(selectedTopic)
+ const showPracticeReview=accountSaving&&accountId&&!entryPending&&(reviewCoachId||sessionProgram==='clarity'&&courseRunId&&[2,3].includes(reviewDay))
  const selectedCard=card&&selectedTopic===clarityCourseId(card.progress.session)?card:null
  const freshIntroduction=launchIntent.entryKind==='free-method'
  const mainEntry=launchIntent.kind==='session'?resolvePrimaryCoachEntry({...entryInput(selectedTopic),freshIntroduction},selectedCard):null
@@ -607,6 +613,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
      </div>
      {archiveResumeTopic&&<><p className={styles.freeNotice} id="hh-native-archive-notice">{nativeVoiceStartNotice(lang)}</p><button type="button" data-native-archive-resume className={styles.nativeCallEntry} aria-describedby="hh-native-archive-notice" onClick={event=>openNativeVoice(program,archiveResumeTopic,event.nativeEvent.isTrusted)}>{({ru:'Открыть сохранённую голосовую сессию',en:'Open saved voice session',es:'Abrir sesión de voz guardada'})[lang]}</button></>}
      {expressIntent&&nativeOwner&&<details className={styles.entryVoiceNotice} id="hh-express-relax-voice"><summary>{({ru:'18+ · Голос Gemini Free: возможно обучение моделей. Без личных данных.',en:'18+ · Gemini Free voice: model training may occur. No personal data.',es:'18+ · Voz Gemini Free: posible entrenamiento de modelos. Sin datos personales.'})[lang]}</summary><p>{nativeVoiceStartNotice(lang)}</p></details>}
+     {showPracticeReview&&<CoachPracticeReview key={accountId+':'+(reviewCoachId||courseRunId+':'+reviewDay)+':'+lang} accountId={accountId} locale={lang} intent={{expressCoachId:reviewCoachId,courseRunId:reviewCoachId?null:courseRunId,clarityDay:reviewDay}}/>}
      {allowance&&<div className={styles.allowanceBelow} data-coach-greeting-allowance-below><CoachingDailyAllowance value={allowance}/></div>}
      {nativeOwnerPending&&<p role="status">{({ru:'Проверяем доступ к голосу.',en:'Checking live voice access.',es:'Comprobando el acceso a la voz.'})[lang]} <button type="button" onClick={()=>onRetryGreetingIdentity?.()}>{({ru:'Проверить снова',en:'Check again',es:'Comprobar de nuevo'})[lang]}</button></p>}
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}

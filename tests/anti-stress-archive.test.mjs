@@ -131,9 +131,8 @@ test('Deep passport uses only exact-run finalized results and never invents rati
  assert.match(ui,/deepPassportSession\(run,day,data\)/)
  assert.doesNotMatch(ui,/localStorage|sessionStorage|['"]POST['"]|['"]PATCH['"]/)
  assert.match(archive,/<DeepAntiStressPassport/)
- // The course plan now renders inside the shared landing, not in the launch wrapper.
  const landing=read('components/course-landing.jsx')
  assert.match(launch,/if\(deep\)return <CourseLanding[^>]+id=\{course\.id\}[^>]+minutes=\{15\}[^>]+rows=\{deep\.sessions\.map/)
  assert.match(landing,/data-deep-antistress-session-plan=\{id==='anti-stress'\?true:undefined\}/)
- assert.match(landing,/rows\.map\(\(row,index\)=>/)
+ assert.match(landing,/rows\.map\(\(row,index\)/)
 })

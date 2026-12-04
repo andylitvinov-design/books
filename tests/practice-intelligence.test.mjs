@@ -57,3 +57,19 @@ test('exact legacy anchor or canonical per-session practice route only',()=>{
  for(const hrefFor of [(l,c)=>'/'+l+'/app/daybook?program=express-relax#exercise-'+c,(l,c)=>'/'+l+'/app/daybook/practice/'+c])assert.equal(buildExpressPracticeRegistry(EXPRESS_RELAX_LESSONS,expressRelaxScript,hrefFor,PRACTICE_REGISTRY[0].version).length,7)
  for(const hrefFor of [(l,c)=>'/'+l+'/app/daybook/practice/caesar',()=> 'https://example.test/private', (l,c)=>'/'+l+'/app/daybook/practice/'+c+'?extra=1'])assert.throws(()=>buildExpressPracticeRegistry(EXPRESS_RELAX_LESSONS,expressRelaxScript,hrefFor,PRACTICE_REGISTRY[0].version),/PRACTICE_RESOURCE_UNAVAILABLE/)
 })
+
+test('same-attempt worsening vetoes automatic repeat even with a comfortable label; preference is only a tie-break',()=>{
+ const note=(coach,feedback,before,after)=>({id:'n-'+coach+'-'+feedback+'-'+before+'-'+after,kind:'note',revision:1,locale:'en',updatedAt:'2026-12-04T00:00:00Z',tags:['native-practice','relax-preferences','express-relax','express_relax_'+coach,'express-relax-reviewed','relax-feedback-'+feedback,'relax-tension-v1','relax-topic-general'],text:'Tension before: '+before+'/10\n\nTension after: '+after+'/10'})
+ const entries=[note('mira','comfortable',0,1),note('harry','comfortable',4,2)]
+ const m=expressPracticeMemoryFromProgress(expressRelaxJournalProgress(entries,{complete:true}))
+ assert.deepEqual(m.avoidRepeatPracticeIds,['express_relax_mira'])
+ assert.deepEqual(m.preferredPracticeIds,['express_relax_harry'])
+ assert.equal(choosePractice({...self,goal:'grounding',memory:m}).primary?.practiceId!=='express_relax_mira',true)
+ assert.equal(choosePractice({...self,goal:'calm',memory:m}).primary?.practiceId,'express_relax_harry')
+ const partial=expressPracticeMemoryFromProgress(expressRelaxJournalProgress(entries,{complete:false}))
+ assert.equal(partial.complete,false);assert.equal(partial.preferredPracticeIds,undefined)
+ assert.equal(choosePractice({...self,goal:'calm',memory:{...memory,preferredPracticeIds:['unknown']}}).status,'history-unavailable')
+ assert.equal(choosePractice({...self,goal:'calm',memory:{...memory,avoidRepeatPracticeIds:['unknown']}}).status,'history-unavailable')
+ const calm=choosePractice({...self,goal:'calm',memory:{...memory,preferredPracticeIds:['express_relax_mira']}})
+ assert.equal(calm.primary?.practiceId,'express_relax_harry') // primary relevance beats prior comfort
+})
