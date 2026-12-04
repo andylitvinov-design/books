@@ -126,7 +126,7 @@ export default function ClarityRunCatalog({initialCatalog,accountId,locale,onLeg
    {page.runs.map(r=><article key={r.id} className={css.card}><h2>{coachCourseTitle('clarity',locale)} · #{r.ordinal}</h2><p>{new Date(r.createdAt).toLocaleDateString(locale)} · {t[r.access]} · {t[r.status]}</p><progress value={r.totalElapsedMs} max={3600000} aria-label={t.title}/><p>{minutes(r.totalElapsedMs)}/60 {t.minutes}</p><button type="button" className={css.primary} onClick={()=>setSelected(r.id)}>{t.open}</button></article>)}
    {page.hasMore&&<button type="button" disabled={busy} onClick={()=>void more()}>{busy?t.loading:failed?t.retry:t.load}</button>}
    {failed&&<p role="alert">{t.error}</p>}
-   <NativeCourseCheckpointArchive program="clarity" locale={locale} entries={props.entries} hasMore={props.hasMore} busy={props.loadingAll} onMore={props.onLoadAll} error={props.loadError}/>
+   <NativeCourseCheckpointArchive accountId={accountId} program="clarity" locale={locale} entries={props.entries} hasMore={props.hasMore} busy={props.loadingAll} onMore={props.onLoadAll} error={props.loadError}/>
    <p>{t.unavailable}</p><button type="button" onClick={onLegacy}>{t.legacy}</button>
   </>}
  </div>

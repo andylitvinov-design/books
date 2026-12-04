@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import ProtocolClientCorrection from './protocol-client-correction'
 import {nativeCourseSessionIds,nativeArchiveProgram,readNativeGenericTags,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 import {nativeRehearsalProtocolSpec} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {readNativeGenericCheckpoint} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
@@ -12,7 +13,7 @@ const copy={
 }
 // Use the already authenticated Daybook page; never fetch from a provider.
 // Only exact course and coach tags identify an entry. No cross-run credit.
-export default function NativeCourseCheckpointArchive({locale='en',program,sessionId=null,entries=[],hasMore=false,busy=false,onMore,error=false,showEmpty=false}){
+export default function NativeCourseCheckpointArchive({locale='en',accountId,program,sessionId=null,entries=[],hasMore=false,busy=false,onMore,error=false,showEmpty=false}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],ids=nativeCourseSessionIds(program)
  if(!ids.length||sessionId&&!ids.includes(sessionId))return null
  const rows=entries.flatMap(note=>{
@@ -44,6 +45,7 @@ export default function NativeCourseCheckpointArchive({locale='en',program,sessi
     <summary>{t.course} {ids.indexOf(id)+1} · {scope.coachId} · {status} · {note.localDay}{label?' · '+label:''}</summary>
     {remaining!==null&&<p>{({ru:'Оставшееся время',en:'Remaining time',es:'Tiempo restante'})[lang]}: {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</p>}
     <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{note.text}</p>
+    {accountId&&<ProtocolClientCorrection key={accountId+':'+note.id} accountId={accountId} protocolId={note.id} locale={lang}/>}
     {lang!=='es'&&<Link href={href} prefetch={false}>{t.open}</Link>}
    </details>
   })}

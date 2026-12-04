@@ -40,3 +40,17 @@ test('server binds ownership and installed schema before content writes independ
  assert.ok(s.indexOf('await active(db,actor,true)')<s.indexOf('await verifyCourseScope(db,actor,config,input)'))
  assert.ok(s.indexOf('await verifyCourseScope(db,actor,config,input)')<s.indexOf('const ciphertext=seal(payload'))
 })
+
+
+test('native journal attempts cannot be reassigned to another coach, course or language',async()=>{
+ const {assertNativeJournalScopeUnchanged}=await import('../lib/coaching/native-journal-scope.mjs')
+ const previous={kind:'note',locale:'ru',goalId:null,timezone:'UTC',localDay:'2026-12-04',tags:['native-practice','relax-preferences','anti_stress_mini','express-relax','express_relax_mira','relax-cursor-start_permission']}
+ const next={...previous,tags:[...previous.tags.slice(0,-1),'relax-cursor-support_focus','native-elapsed-v1-105']}
+ assert.equal(assertNativeJournalScopeUnchanged(previous,next),next)
+ for(const changed of [{...next,locale:'en'},{...next,kind:'morning'},{...next,localDay:'2026-12-05'},{...next,tags:next.tags.map(t=>t==='express_relax_mira'?'express_relax_harry':t)},{...next,tags:next.tags.filter(t=>t!=='native-practice')},{...next,tags:next.tags.map(t=>t==='anti_stress_mini'?'anti_stress_calm':t)}])assert.throws(()=>assertNativeJournalScopeUnchanged(previous,changed),/NATIVE_JOURNAL_SCOPE_INVALID/)
+ assert.throws(()=>assertNativeJournalScopeUnchanged({...previous,tags:[]},next),/NATIVE_JOURNAL_SCOPE_INVALID/)
+ const generic={...previous,tags:['native-practice','fictional','clarity_day_1','native-coach-mira','native-cursor-f1']}
+ assert.doesNotThrow(()=>assertNativeJournalScopeUnchanged(generic,{...generic,tags:[...generic.tags.slice(0,-1),'native-cursor-f2','native-elapsed-v1-45']}))
+ assert.throws(()=>assertNativeJournalScopeUnchanged(generic,{...generic,tags:generic.tags.map(t=>t==='native-coach-mira'?'native-coach-harry':t)}),/NATIVE_JOURNAL_SCOPE_INVALID/)
+ assert.doesNotThrow(()=>assertNativeJournalScopeUnchanged({tags:[]},{tags:['ordinary']}))
+})
