@@ -68,3 +68,14 @@ test('late speaker captions cannot enter protocol or visible transcript on a pre
  gate.noteSentFrame(.03,32);gate.noteSentFrame(.03,32);gate.beginCoachTurn()
  assert.equal(gate.observedContent({inputTranscription:{text:phrase}},phrase).inputTranscription.text,phrase) // new reply not yet audible
 })
+
+
+test('ASR rejection marker requires actual microphone evidence even with speaker protection',()=>{
+ const gate=new NativeCoachInputGate()
+ const rejected={inputRejected:true,outputTranscription:{text:'Coach reply'}}
+ assert.deepEqual(gate.observedContent(rejected),{outputTranscription:rejected.outputTranscription})
+ gate.noteSentFrame(.02,64)
+ assert.equal(gate.observedContent(rejected).inputRejected,true)
+ gate.finishCoachTurn()
+ assert.equal(gate.observedContent(rejected).inputRejected,undefined)
+})

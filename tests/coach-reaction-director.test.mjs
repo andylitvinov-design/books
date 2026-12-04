@@ -1028,7 +1028,7 @@ test('stalled first-party contextual video starts the selected baseline instead 
 test('native dialogue supplies reply scene and stable client turn context to the reaction engine',async()=>{
  const {selectCoachVisualScene}=await import('../lib/coaching/coach-visual-cues.mjs')
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
- assert.ok(source.includes('coachScene:selectCoachVisualScene({phase,text:coachText})'))
+ assert.ok(source.includes("coachScene:phase==='speaking'?(active.current?.turnDirector?.activeScene()||selectCoachVisualScene({phase,text:coachText})):selectCoachVisualScene({phase,text:coachText})"))
  assert.ok(source.includes("turnKey:turns.filter(turn=>turn.role==='user').length"))
  assert.ok(source.includes("reverse().find(turn=>turn.role==='user')"))
  for(const [client,reply,kind] of [
