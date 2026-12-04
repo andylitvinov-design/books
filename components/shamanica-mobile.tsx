@@ -12,6 +12,7 @@ import { isShamanicServiceId, personalSubcategories, shelfCatalog, shamanicServi
 import {whatsappEnquiryUrl,telegramEnquiryUrlFromWhatsApp} from "@/lib/whatsapp-enquiry";
 import { shamanicLandingSlides } from "@/lib/shamanic-landing-slides";
 import { ShamanicServiceSlide } from "./shamanic-service-slide";
+import { createShamanicFragmentReadiness } from "@/lib/shamanic-fragment-readiness.mjs";
 import { ShamanicaBusinessContent } from "./shamanica-business-content";
 import { ShamanicMainNavigation } from "./shamanic-main-navigation";
 
@@ -180,13 +181,9 @@ export function ShamanicaHeader({locale, business = false, service}: {
  </>;
 }
 
-// A native hash click before App Router hydration can be overwritten by its
-// initial canonical history replace. Keep the real anchors and their layout,
-// but do not expose same-document navigation until this client tree commits.
-// useSyncExternalStore keeps SSR and the hydration render identical; its
-// client snapshot is published after hydration, without a timer or URL rewrite.
-const subscribeFragmentHydration = () => () => {};
-const fragmentClientSnapshot = () => true;
+// The native anchors stay inert until hydration, and on a freshly restored
+// history document until the browser completes its own scroll restoration.
+const {subscribe:subscribeFragmentHydration,ready:fragmentClientSnapshot} = createShamanicFragmentReadiness();
 const fragmentServerSnapshot = () => false;
 
 export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;audience?:"self"|"business"}){

@@ -1396,3 +1396,32 @@ test('coach biography remains on greeting and cannot return in an accepted sessi
 import './coach-express-intro.test.mjs'
 
 import './coach-express-relay.test.mjs'
+
+import {parseProtocolRating} from '../lib/coaching/protocol-rating.mjs'
+test('shared rating validation accepts exact spoken EN/RU/ES numbers and rejects ambiguity',()=>{
+ for(const [text,expected] of [['ноль',0],['восемь',8],['семь баллов из 10',7],['eight out of 10',8],['cero',0],['diez puntos',10],['6/10',6],['10',10],['0',0],['five.',5]])assert.equal(parseProtocolRating(text),expected,text)
+ for(const text of ['примерно семь','семь или восемь','8–9','8/5','two or three','maybe 7','7?','5.5','-1','11','очень сильно','not sure','',null])assert.equal(parseProtocolRating(text),null,String(text))
+ assert.equal(parseProtocolRating('50',{min:0,max:100}),50)
+ assert.equal(parseProtocolRating('0',{min:1,max:10}),null)
+ assert.equal(parseProtocolRating('7/100',{min:0,max:100}),7)
+})
+test('common protocol reducer preserves exact spoken rating and waits for durable ACK',()=>{
+ let state=createCoachProtocolGate({sessionId:'visit',courseSessionId:'goal_plan',fields:[{id:'stress_before',kind:'rating',min:0,max:10}]})
+ let n=0
+ const step=(type,extra={})=>state=transitionCoachProtocolGate(state,{type,id:'event-'+(++n),sessionId:'visit',courseSessionId:'goal_plan',coachId:'mira',fieldId:'stress_before',expectedRevision:state.revision,questionId:'question-1',...extra})
+ step('issue');step('delivery',{final:true,deliveryId:'delivery-1'})
+ step('answer',{deliveryId:'delivery-1',final:true,turnId:'turn-1',text:'восемь баллов из 10'})
+ assert.equal(state.pending.candidate.value,8);assert.equal(state.pending.candidate.quote,'восемь баллов из 10')
+ assert.equal(state.accepted.stress_before,undefined)
+ step('save_ack',{receipt:state.pending.candidate.receipt,durableRevision:1})
+ assert.equal(state.accepted.stress_before.value,8)
+ assert.equal(state.accepted.stress_before.durableRevision,1)
+})
+test('fresh encrypted protocol insert requires exact owner readback before success',()=>{
+ const store=readFileSync(new URL('../lib/app/personal-coaching.js',import.meta.url),'utf8')
+ const body=store.slice(store.indexOf('async function addSavedProtocol('),store.indexOf('async function migrateLegacyMyCoachProtocols('))
+ assert.match(body,/await readSavedProtocolInTransaction\(db, actor, config, id,\{withTemplate:false\}\)/)
+ assert.match(body,/if \(!sameSavedProtocol\(existing, protocol\)\)/)
+ assert.ok(body.indexOf('await readSavedProtocolInTransaction')<body.indexOf('return {saved:true'))
+ assert.doesNotMatch(body,/if \(rows.length\) return/)
+})

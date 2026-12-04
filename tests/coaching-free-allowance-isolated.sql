@@ -26,12 +26,22 @@ grant select,update on app.accounts to hh_app_backend;
 create table app_private.my_coach_protocol_records(
  account_id uuid not null, protocol_id uuid not null, primary key(account_id,protocol_id)
 );
+-- These fixtures assert full reservations and deliberately age intervals.
+-- Choose a real accounting zone comfortably away from midnight, independently
+-- of the runner start time. Keep explicit Toronto DST assertions below.
+-- Never modify the production clock, reset window or reservation cap.
+select set_config('hh.test.allowance_primary_zone',
+ case when extract(hour from clock_timestamp() at time zone 'UTC') between 4 and 19
+      then 'UTC' else 'Pacific/Honolulu' end,false);
+select set_config('hh.test.allowance_secondary_zone',
+ case when extract(hour from clock_timestamp() at time zone 'America/Toronto') between 4 and 19
+      then 'America/Toronto' else 'Pacific/Honolulu' end,false);
 insert into app.accounts values
- ('10000000-0000-4000-8000-000000000001','active','UTC'),
- ('10000000-0000-4000-8000-000000000002','active','America/Toronto'),
- ('10000000-0000-4000-8000-000000000003','active','UTC'),
- ('10000000-0000-4000-8000-000000000004','active','UTC'),
- ('10000000-0000-4000-8000-000000000005','active','UTC');
+ ('10000000-0000-4000-8000-000000000001','active',current_setting('hh.test.allowance_primary_zone')),
+ ('10000000-0000-4000-8000-000000000002','active',current_setting('hh.test.allowance_secondary_zone')),
+ ('10000000-0000-4000-8000-000000000003','active',current_setting('hh.test.allowance_primary_zone')),
+ ('10000000-0000-4000-8000-000000000004','active',current_setting('hh.test.allowance_primary_zone')),
+ ('10000000-0000-4000-8000-000000000005','active',current_setting('hh.test.allowance_primary_zone'));
 \ir ../supabase/migrations/20261128124824_hh_coaching_bound_run_storage_v1_20261128.sql
 \i :migration
 \ir ../supabase/migrations/20261202221931_hh_coaching_allowance_hosted_jwt_identity.sql
@@ -132,7 +142,7 @@ begin
   raise exception 'Second account was not isolated: %', independent;
  end if;
  exported := app_private.export_coaching_free_allowance();
- if exported->>'timezone' is distinct from 'America/Toronto' or
+ if exported->>'timezone' is distinct from current_setting('hh.test.allowance_secondary_zone') or
     jsonb_array_length(exported->'reservations') is distinct from 1 or
     exported#>>'{reservations,0,reservedSeconds}' is distinct from '300' or
     (exported->'reservations'->0) ?| array['operationId','accountId'] then
@@ -140,16 +150,16 @@ begin
  end if;
 end $$;
 reset role;
-update app.accounts set timezone='Pacific/Honolulu' where id='10000000-0000-4000-8000-000000000002';
+update app.accounts set timezone='Asia/Tokyo' where id='10000000-0000-4000-8000-000000000002';
 set role hh_app_backend;
 do $$ begin
- if app_private.coaching_free_allowance_timezone() <> 'America/Toronto' then
+ if app_private.coaching_free_allowance_timezone() <> current_setting('hh.test.allowance_secondary_zone') then
   raise exception 'Changing the profile timezone reset the accounting window';
  end if;
 end $$;
 reset role;
 insert into app_private.coaching_free_session_days(account_id,calendar_day,protocol_id)
- values('10000000-0000-4000-8000-000000000003',(clock_timestamp() at time zone 'UTC')::date,gen_random_uuid());
+ values('10000000-0000-4000-8000-000000000003',(clock_timestamp() at time zone current_setting('hh.test.allowance_primary_zone'))::date,gen_random_uuid());
 set role hh_app_backend;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003"}',false);
 -- Unverified historical/private use cannot become Gemini Live Free usage.
