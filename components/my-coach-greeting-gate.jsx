@@ -12,6 +12,7 @@ import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
 import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,Info,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,RotateCcw,Maximize,Minimize} from 'lucide-react'
 import {getCoachPersona,localCoachText,PUBLIC_COACH_RAIL_IDS,coachSessionHref,COACH_METHOD_CODES} from '@/lib/coaching/persona-registry.mjs'
+import {expressRelaxCompletion} from '@/lib/coaching/express-relax-completion.mjs'
 import {goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '@/lib/coaching/coach-greeting-swipe.mjs'
 import {coachIntroAudioPath,startDirectCoachIntroAudio} from '@/lib/personal-coaching/direct-coach-intro-audio.mjs'
@@ -140,6 +141,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const playerReady=useSyncExternalStore(subscribeToHydration,playerIsReadyInBrowser,playerIsPendingOnServer)
  const router=useRouter(),query=useSearchParams()
  const persona=getCoachPersona(personaId)
+ const expressIntent=query?.get('expressRelax')===personaId&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId?expressRelaxCompletion(personaId):null
  const [browsedProgram,setProgram]=useState(()=>clarityDay||courseRunId?'clarity':businessDaybookCoachSession(initialBusinessCourseId)?'goal':canonicalCoachCourseId(query?.get('greetingProgram'))||'clarity')
  const program=goalTopic?'goal':browsedProgram
  const {course,copy:launchCopy}=getCoachCourseLaunch(lang,program)
@@ -487,7 +489,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    preview.querySelector('summary')?.focus({preventScroll:true})
  }
  async function openRelax(startVoice=false){
-   if(!greetingStarted||entryPending||gate.busy||chosen.current||switching.current)return
+   if((!greetingStarted&&!expressIntent)||entryPending||gate.busy||chosen.current||switching.current)return
    if(nativeOwnerPending){setPrimaryNotice(({ru:'Проверяем доступ к голосовому каналу.',en:'Checking access to live voice.',es:'Comprobando acceso a la voz.'})[lang]);return}
    if(openNativeVoice('anti-stress',ANTI_STRESS_MINI_SESSION_ID,startVoice))return
    const request={accountId,personaId,locale:lang}
@@ -546,7 +548,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        <fieldset className={styles.overlay} disabled={!playerReady} aria-label={label}>
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
-           {greetingStarted&&<div className={styles.entryChoices} data-coach-greeting-main-actions>
+           {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(3)}</small></span><ChevronRight size={23} aria-hidden="true"/></button>{nativeOwner&&<details className={styles.entryVoiceNotice} id="hh-express-relax-voice"><summary>{lang==='ru'?'Условия голосового диалога':'Voice conversation terms'}</summary><p>{nativeVoiceStartNotice(lang)}</p></details>}</div>}
+           {greetingStarted&&!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions>
            <div className={styles.quickStack} data-coach-greeting-quick-stack>
            <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
              <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.chat}</strong></span>
