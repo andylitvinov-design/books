@@ -443,3 +443,29 @@ test('practice pacing remains blocked until the locally verified start cue and i
  const tooLate=d.nextContinuation({elapsedSeconds:130,remainingSeconds:50});assert.match(tooLate.realtimeInput.text,/not enough time/);d.appTurn(tooLate);assert.equal(d.allowPacing(),false);d.complete()
  d.humanTurn();d.toolCall(call('two'));d.complete();assert.deepEqual(d.nextContinuation({elapsedSeconds:100,remainingSeconds:80}),cue);d.appTurn(cue);assert.equal(d.allowPacing(),true);d.complete();d.humanTurn();assert.equal(d.allowPacing(),false);d.reset();allowed=false;assert.throws(()=>d.appTurn(cue))
 })
+
+
+test('director preview uses final ordered captions and treats missing or unfinished input as uncertain',()=>{
+ const plans=[],d=createFreeTurnDirector({capture:{planHumanReply:(text,options)=>{plans.push({text,options});return {instruction:'neutral'}},verifiedContinuation:()=>null}})
+ const f=(text,startOffset,endOffset,finished=true)=>({inputTranscription:{text,startOffset,endOffset,finished}})
+ const run=(frames,id)=>{d.humanTurn();for(const frame of frames)d.observeInput(frame);d.toolCall({functionCalls:[{id,name:FREE_TURN_DIRECTOR_TOOL}]});d.complete();return plans.at(-1)}
+ assert.deepEqual(run([f('четыре','1s','2s'),f('не семь, а','0s','1s')],'order'),{text:'не семь, а четыре',options:{rejected:false}})
+ assert.deepEqual(run([f('да',undefined,undefined,false),f('нет')],'revised'),{text:'нет',options:{rejected:false}})
+ assert.deepEqual(run([f('да'),{interimInputTranscription:{text:'нет'}}],'partial'),{text:'',options:{rejected:true}})
+ assert.deepEqual(run([f('да','0s','1s'),f('да','1s','2s')],'repeat'),{text:'да да',options:{rejected:false}})
+ assert.deepEqual(run([f('да','0s','2s'),f('нет','1s','3s')],'overlap'),{text:'',options:{rejected:true}})
+ assert.deepEqual(run([],'absent'),{text:'',options:{rejected:true}})
+ assert.deepEqual(run([f('да'),{inputRejected:true}],'rejected'),{text:'',options:{rejected:true}})
+})
+
+test('missing native captions trigger repair only for a voiced completed turn',async()=>{
+ const {markMissingNativeCaption,createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ const frame={turnComplete:true,outputTranscription:{text:'Please continue'}}
+ assert.equal(markMissingNativeCaption(frame),frame)
+ assert.equal(markMissingNativeCaption(frame,{humanSpeech:true,priorText:'Yes'}),frame)
+ assert.equal(markMissingNativeCaption({...frame,inputTranscription:{text:'Yes'}},{humanSpeech:true}).inputRejected,undefined)
+ assert.equal(markMissingNativeCaption({...frame,interrupted:true},{humanSpeech:true}).inputRejected,undefined)
+ assert.equal(markMissingNativeCaption({...frame,turnComplete:false},{humanSpeech:true}).inputRejected,undefined)
+ const capture=createAntiStressObservedTranscript()
+ assert.deepEqual(capture.observe(markMissingNativeCaption(frame,{humanSpeech:true}),1),[{role:'client',text:'',atMs:1,rejected:true},{role:'coach',text:'Please continue',atMs:1}])
+})

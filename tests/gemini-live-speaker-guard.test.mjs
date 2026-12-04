@@ -38,7 +38,7 @@ test('speaker gate precedes resampling, interruption, review and provider audio 
 test('native rehearsal uses the same tail and its filtered captions for protocol and transcript',()=>{
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(source,/r\.inputGate\.canSend\(performance\.now\(\)\)\|\|r\.player\.playing/)
- assert.match(source,/r\.inputGate\.observedContent\(value\.serverContent,r\.captionCapture\.snapshot\(\)\.assistant\)/)
+ assert.match(source,/markMissingNativeCaption\(r\.inputGate\.observedContent\(value\.serverContent,priorCaption\.assistant\)/)
  assert.match(source,/r\.protocolCapture\?\.observe\(observed,/)
  assert.match(source,/publishCaptions\(r,observed\)/)
 })
