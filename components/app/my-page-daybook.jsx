@@ -1,4 +1,5 @@
 'use client'
+import CoachPromotionalPrice from '../coach-promotional-price'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronLeft,ChevronRight,Clock,Play,Check,CheckCircle2,ClipboardList,Layers,Headphones} from 'lucide-react'
@@ -128,7 +129,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
      </div>
      <div id="daybook-course-options" className={styles.courseMenu} hidden={!courseMenuOpen}>
       {choices.map(c=><div key={c.key} className={styles.courseMenuItem} data-daybook-course-option={c.key}>
-       <div><strong>{c.title}</strong>{c.choiceLabel&&<small>{c.choiceLabel}</small>}{c.detail&&<small>{c.detail}</small>}</div>
+       <div><strong>{c.title}</strong>{c.choiceLabel&&<small>{c.choiceLabel}</small>}{c.detail&&<small>{c.detail}</small>}{c.promotion&&<CoachPromotionalPrice id={c.catalogId||c.id} locale={lang}/>}</div>
        <div className={styles.courseMenuActions}>
         <Link href={coachCourseLaunchHref(lang,c.catalogId||c.id)||c.href} prefetch={false} onClick={()=>setCourseMenuOpen(false)} data-daybook-course-details={c.key}>{({en:'Details',ru:'Детали',es:'Detalles'})[lang]}</Link>
         <button type="button" aria-pressed={c.key===course?.key} data-daybook-course-choose={c.key} onClick={()=>changeCourse(c.key)}>{c.key===course?.key?({en:'Selected',ru:'Выбран',es:'Elegido'})[lang]:({en:'Choose',ru:'Выбрать',es:'Elegir'})[lang]}</button>
@@ -137,7 +138,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
      </div>
     </div>
    <div className={styles.heroTitle}><Flower2 size={35} aria-hidden="true"/><div>
-    <h2 data-daybook-course-title>{titleParts[0]}</h2>{titleParts.length>1?<p className={styles.courseSubtitle}>{titleParts.slice(1).join(' — ')}</p>:course?.detail&&<p className={styles.courseSubtitle}>{course.detail}</p>}
+    <h2 data-daybook-course-title>{titleParts[0]}</h2>{course?.promotion&&<CoachPromotionalPrice id={course.catalogId||course.id} locale={lang}/>}{titleParts.length>1?<p className={styles.courseSubtitle}>{titleParts.slice(1).join(' — ')}</p>:course?.detail&&<p className={styles.courseSubtitle}>{course.detail}</p>}
    </div></div>
    {!express&&course?.kind!=='catalog'&&<div className={styles.goal} data-daybook-goal><Target size={23} aria-hidden="true"/><div><span className={styles.goalLabel}>{t.goal}</span>
     {course?.goalId&&goal?<Link href={appRoot+'/my-coaching-plan?goal='+encodeURIComponent(goal.id)} prefetch={false}>{goal.title}</Link>:goals.length>1?<label className={styles.goalPicker}><select aria-label={t.goal} value={goal?.id||''} onChange={e=>setSelectedGoal(e.target.value)}><option value="">{t.chooseGoal}</option>{goals.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select><ChevronDown size={16} aria-hidden="true"/></label>:goal?<Link href={appRoot+'/my-coaching-plan?goal='+encodeURIComponent(goal.id)} prefetch={false}>{goal.title}</Link>:<Link href={appRoot+'/my-coaching-plan'} prefetch={false}>{t.chooseGoal}<ChevronRight size={16}/></Link>}

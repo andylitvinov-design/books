@@ -1,4 +1,5 @@
 'use client'
+import CoachPromotionalPrice from './coach-promotional-price'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
@@ -462,7 +463,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                 <div className={heroStyles.courseText}>
                   <strong>{p.title}</strong>
                   <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{coachCourseSessionSummary(lang,p)}</span>
-                  <span className={heroStyles.coursePrice}>{p.price ? (p.available || p.id === 'express-relax' ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>
+                  {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={heroStyles.coursePrice}/>:<span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>}
                 </div>
                 <div className={heroStyles.courseRowActions}>
                   <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}

@@ -175,7 +175,8 @@ test('course dropdown selects only real catalog entries without moving the hero 
  assert.match(jsx,/courseOptions\.map\(p =>/)
  assert.match(jsx,/data-my-coach-course-choose=\{p.id\}/)
  assert.match(jsx,/setCourseChoice\(id\)\s*setCourseMenuOpen\(false\)/)
- assert.match(jsx,/p.price \? \(p.available \|\| p.id === 'express-relax' \? p.price : courseCopy.planned/)
+ assert.match(jsx,/p\.promotion\?<CoachPromotionalPrice id=\{p\.id\} locale=\{lang\}/)
+ assert.match(jsx,/p.price \? \(p.available \? p.price : courseCopy.planned/)
  assert.match(css,/\.courseDropdown:not\(\[hidden\]\)\{\s*position:absolute/)
 })
 

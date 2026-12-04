@@ -148,7 +148,7 @@ for(const engine of [chromium,webkit]){
     const before=await hero.boundingBox()
     await programs.click()
     const options=page.locator('[data-my-coach-course-option]')
-    const courseIds=['express-relax','anti-stress','psychosomatics']
+    const courseIds=['express-relax','clarity','anti-stress','psychosomatics']
     assert.deepEqual(await options.evaluateAll(entries=>entries.map(entry=>entry.dataset.myCoachCourseOption)),courseIds)
     assert.equal(await programs.getAttribute('aria-expanded'),'true')
     const after=await hero.boundingBox()
@@ -158,7 +158,16 @@ for(const engine of [chromium,webkit]){
     for(const id of courseIds){
      assert.equal(await page.locator('[data-my-coach-course-details="'+id+'"]').getAttribute('href'),'/'+lang+'/my-coach/programs/'+id+coachQuery)
     }
+    for(const id of ['express-relax','clarity','anti-stress']){
+     const price=options.locator('[data-my-coach-course-option="'+id+'"] [data-coach-promotional-price]')
+     assert.equal(await price.count(),1,'introductory price retained for '+id)
+     assert.match(await price.innerText(),/99/)
+    }
     const originalURL=page.url()
+    await page.locator('[data-my-coach-course-choose="clarity"]').click()
+    assert.equal(page.url(),originalURL)
+    assert.equal(await programs.innerText(),({en:'Express Coaching',ru:'Экспресс-коучинг',es:'Coaching exprés'})[lang])
+    await programs.click()
     await page.locator('[data-my-coach-course-choose="anti-stress"]').click()
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
     assert.equal(page.url(),originalURL)
@@ -178,8 +187,8 @@ for(const engine of [chromium,webkit]){
     assert.equal(await page.locator('[data-hh-unified-dock] [data-unified-dock-item="coach"]').getAttribute('aria-current'),'page')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await page.screenshot({path:out+'/'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})
-    // Historical direct links stay functional even though Clarity is no longer in public discovery.
-    await page.goto(origin+'/'+lang+'/my-coach/programs/clarity'+coachQuery,{waitUntil:'domcontentloaded'})
+    await cards.locator('[data-coach-comparison-launch="clarity"]').click()
+    await page.waitForURL('**/'+lang+'/my-coach/programs/clarity'+coachQuery)
     const launch=page.locator('[data-coach-course-launch="clarity"]')
     await launch.waitFor()
     assert.equal(await page.locator('[data-sitewide-personal-review-banner]').count(),0)
