@@ -61,3 +61,26 @@ test('preference evidence deduplicates revisions, excludes discomfort and does n
  const divergent=push(start(),{id:'other',type:'skipped'})
  assert.throws(()=>practicePreferenceEvidence([a,divergent],options),/ATTEMPT_CONFLICT/)
 })
+
+test('canonical persisted history validates bounded revisions, all events and exact session scope',()=>{
+ const r=start(),a=push(r,{id:'a',type:'accepted'})
+ const reordered={...a,header:Object.fromEntries(Object.entries(a.header).reverse())}
+ assert.deepEqual(restorePracticeAttempt(reordered,scope),a)
+ assert.equal(practicePreferenceEvidence([a,reordered],{ownerId:scope.ownerId,complete:true}).items.length,1)
+ for(const changed of [{...a,revision:3},{...a,header:{...a.header,extra:true}},{...a,events:Array(2)},{...a,events:[a.events[0],a.events[0]]},{...a,events:[a.events[0],{id:'x',type:'completed',elapsedSeconds:4}]}])assert.throws(()=>restorePracticeAttempt(changed,scope),/PRACTICE_ATTEMPT_/)
+ assert.throws(()=>restorePracticeAttempt(a,{...scope,sessionAttemptId:'other-session'}),/SCOPE/)
+ assert.throws(()=>restorePracticeAttempt(a,{...scope,locale:'ru'}),/SCOPE/)
+ assert.equal(appendPracticeEvent(a,{id:'a',type:'accepted'},{scope,expectedRevision:1}).revision,2)
+})
+test('a preference requires comfort and desire to repeat on the same completed attempt',()=>{
+ const finish=(attemptId,comfort,repeat,useful)=>{
+  let r=start({attemptId})
+  for(const e of [{id:'f1',type:'accepted'},{id:'f2',type:'started'},{id:'f3',type:'completed',elapsedSeconds:15},{id:'f4',type:'feedback',comfort,repeat,useful}])r=push(r,e)
+  return r
+ }
+ const options={ownerId:scope.ownerId,complete:true}
+ const a=finish('a','comfortable',false,true),b=finish('b','neutral',true,null)
+ assert.equal(practicePreferenceEvidence([a,b],options).items[0].preferRepeat,false)
+ assert.equal(practicePreferenceEvidence([finish('c','comfortable',true,false)],options).items[0].preferRepeat,false)
+ assert.equal(practicePreferenceEvidence([finish('d','comfortable',true,null)],options).items[0].preferRepeat,true)
+})

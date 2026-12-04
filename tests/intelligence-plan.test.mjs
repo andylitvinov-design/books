@@ -64,3 +64,55 @@ test('interface and soundtrack languages stay separate', async () => {
   assert.equal(result.primary.audioLanguage, 'en');
   assert.match(result.explanation, /выбранной/);
 });
+
+
+import { rankPracticeAssessments, reviewedPracticeVideos } from '../lib/holistic-support/practice-library-sources.mjs';
+import { buildExplorerEntries } from '../lib/assessments/test-explorer.js';
+
+test('explicit coaching test recommendations use selectable exact real source keys, not diagnoses or auto-starts', async () => {
+  for (const language of ['en','ru','es']) {
+    const entries=buildExplorerEntries({locale:language,audience:'account'});
+    const request={...body,surface:'coaching',intent:{language,selectedTopics:['stress'],formats:['test'],maxDurationMinutes:1}};
+    const result=await planIntelligenceRequest(request,{loadCatalog:async()=>{throw Error('video must not be loaded')}});
+    assert.equal(result.status,'recommend');
+    assert.equal(result.primary.resourceId,'hh-current-state');
+    assert.equal(result.primary.resourceVersion,'v2');
+    assert.equal(result.primary.href,'/'+language+'/app/tests?suggest=hh-current-state');
+    assert.equal(result.primary.instrumentLanguage,language==='es'?'en':language);
+    assert.equal(result.primary.durationSeconds,60);
+    assert.equal(result.primary.requiresUserConfirmation,true);
+    assert.equal(result.primary.audioLanguage,undefined);
+    const actual=entries.find(x=>x.key===result.primary.resourceId);
+    assert.equal(actual.selectable,true);
+    assert.equal(actual.definition.instrumentLocale,result.primary.instrumentLanguage);
+    const blocked={...actual,selectable:false};
+    assert.deepEqual(rankPracticeAssessments([blocked],request.intent),[]);
+    assert.deepEqual(rankPracticeAssessments([{...actual,managedSafety:true}],request.intent),[]);
+    assert.deepEqual(rankPracticeAssessments(entries,{...request.intent,avoidSafetyFlags:['unknown']}),[]);
+    const dismissed=await planIntelligenceRequest({...request,session:{dismissedIds:[result.primary.id]}});
+    assert.equal(dismissed.status,'no_match');
+  }
+});
+test('coaching library does not read catalogs when stopped, declined, or risk is unresolved',async()=>{
+  let reads=0;
+  const loaders={loadCatalog:async()=>{reads++;return {}},loadAssessments:async()=>{reads++;return []}};
+  const request={...body,surface:'coaching',intent:{language:'en',selectedTopics:['stress'],formats:['test','video']}};
+  assert.equal((await planIntelligenceRequest({...request,preflight:undefined},loaders)).status,'unavailable');
+  assert.equal((await planIntelligenceRequest({...request,preflight:{immediateDanger:'yes',selfHarmThoughts:'no'}},loaders)).status,'safety_handoff');
+  assert.equal((await planIntelligenceRequest({...request,clientAction:'decline'},loaders)).status,'no_match');
+  assert.equal(reads,0);
+});
+test('coaching video resources require explicit rights, content review, verified time and matching audio language',async()=>{
+  const candidate=videos.find(x=>x.youtube_id===sourceId);
+  const request={...body,surface:'coaching',intent:{language:'en',selectedTopics:['energy'],formats:['video'],maxDurationMinutes:5}};
+  assert.deepEqual(reviewedPracticeVideos([candidate],request.intent),[]);
+  assert.equal((await planIntelligenceRequest(request,{loadCatalog:loader})).status,'no_match');
+  // Synthetic fixture tests eligibility only, never a claim that this media has actually been reviewed.
+  const reviewed={...candidate,editorial_status:'approved',embed_status:'confirmed',rights_status:'embed_approved',content_checked_at:'2026-12-04T00:00:00Z',claims_risk:'low',duration_verified_seconds:120,safety_flags:[]};
+  const result=await planIntelligenceRequest(request,{loadCatalog:async()=>({videos:[reviewed]})});
+  assert.equal(result.status,'recommend');assert.equal(result.primary.resourceId,sourceId);
+  assert.equal(result.primary.durationKind,'verified');assert.equal(result.primary.durationSeconds,120);
+  assert.equal(result.primary.requiresUserConfirmation,true);
+  for(const patch of [{rights_status:'pending_embed_check'},{duration_verified_seconds:null},{duration_verified_seconds:301},{audio_language:'ru'},{claims_risk:'unknown'},{content_checked_at:'bad'},{safety_flags:null},{source_url:'https://example.test'}])assert.deepEqual(reviewedPracticeVideos([{...reviewed,...patch}],request.intent),[]);
+  assert.deepEqual(reviewedPracticeVideos([{...reviewed,safety_flags:['imagery']}],{...request.intent,avoidSafetyFlags:['imagery']}),[]);
+});

@@ -25,7 +25,7 @@ export default function AntiStressDaybook(props){
  const onClose=()=>window.location.assign('/'+lang+'/my-page')
  return <section data-anti-stress-daybook style={{display:'flex',flexDirection:'column',height:'100%',maxWidth:640,margin:'0 auto',padding:'max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))',boxSizing:'border-box'}}>
  <button type="button" className={css.secondary} aria-expanded={showVoice} onClick={()=>setShowVoice(v=>!v)}>{({ru:'Сохранённые голосовые сессии',en:'Saved voice sessions',es:'Sesiones de voz guardadas'})[lang]}</button>
- {showVoice?<NativeCourseCheckpointArchive showEmpty program="anti-stress" locale={lang} entries={props.entries} hasMore={props.hasMore} busy={props.loadingAll} onMore={props.onLoadAll} error={props.loadError}/>:<>
+ {showVoice?<NativeCourseCheckpointArchive showEmpty accountId={props.accountId} program="anti-stress" locale={lang} entries={props.entries} hasMore={props.hasMore} busy={props.loadingAll} onMore={props.onLoadAll} error={props.loadError}/>:<>
  {process.env.NEXT_PUBLIC_HH_ANTI_STRESS_LIVE_ENABLED==='true'&&<button type="button" className={css.secondary}
   aria-expanded={showProtocols} onClick={()=>setShowProtocols(show=>!show)}>
    {showProtocols?t[0]:({ru:'Зафиксированные протоколы',en:'Finalized protocols',es:'Protocolos finalizados'})[lang]}

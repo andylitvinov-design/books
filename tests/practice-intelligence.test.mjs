@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {PRACTICE_REGISTRY,choosePractice,registeredPractice,expressPracticeMemoryFromProgress} from '../lib/coaching/practice-intelligence.mjs'
 import {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress} from '../lib/coaching/express-relax.mjs'
 import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
+import {expressRelaxExercisesHref} from '../lib/coaching/express-relax-completion.mjs'
+import {buildExpressPracticeRegistry} from '../lib/coaching/practice-intelligence-core.mjs'
 import {daybookExpressCourse} from '../lib/app/my-page-daybook.mjs'
 const memory={complete:true,discomfortPracticeIds:[]}
 const self={courseId:'express-relax',locale:'en',mode:'self-guided',stage:'self-guided',risk:'not-assessed',memory}
@@ -13,7 +15,7 @@ test('all seven real resources, three locales, authored instructions and Daybook
   assert.ok(lesson)
   assert.equal(r.methodologyId,lesson.methodId)
   assert.deepEqual(r.instructions[locale],expressRelaxScript(lesson.coachId,locale))
-  assert.equal(r.resourceUrls[locale],'/'+locale+'/app/daybook?program=express-relax#exercise-'+lesson.coachId)
+  assert.equal(r.resourceUrls[locale],expressRelaxExercisesHref(locale,lesson.coachId))
   assert.equal(r.durationSeconds,40)
   assert.equal(r.clinicalClearance,false)
   assert.ok(r.alternativeIds.every(id=>registeredPractice(id)))
@@ -49,4 +51,25 @@ test('reviewed owner journal discomfort only; no history from incomplete or ambi
  assert.deepEqual(expressPracticeMemoryFromProgress(progress),{complete:true,discomfortPracticeIds:['express_relax_mira']})
  assert.equal(expressPracticeMemoryFromProgress({...progress,complete:false}).complete,false)
  assert.deepEqual(expressPracticeMemoryFromProgress(expressRelaxJournalProgress([{...note,tags:[...base,'express_relax_alex']}],{complete:true})).discomfortPracticeIds,[])
+})
+
+test('exact legacy anchor or canonical per-session practice route only',()=>{
+ for(const hrefFor of [(l,c)=>'/'+l+'/app/daybook?program=express-relax#exercise-'+c,(l,c)=>'/'+l+'/app/daybook/practice/'+c])assert.equal(buildExpressPracticeRegistry(EXPRESS_RELAX_LESSONS,expressRelaxScript,hrefFor,PRACTICE_REGISTRY[0].version).length,7)
+ for(const hrefFor of [(l,c)=>'/'+l+'/app/daybook/practice/caesar',()=> 'https://example.test/private', (l,c)=>'/'+l+'/app/daybook/practice/'+c+'?extra=1'])assert.throws(()=>buildExpressPracticeRegistry(EXPRESS_RELAX_LESSONS,expressRelaxScript,hrefFor,PRACTICE_REGISTRY[0].version),/PRACTICE_RESOURCE_UNAVAILABLE/)
+})
+
+test('same-attempt worsening vetoes automatic repeat even with a comfortable label; preference is only a tie-break',()=>{
+ const note=(coach,feedback,before,after)=>({id:'n-'+coach+'-'+feedback+'-'+before+'-'+after,kind:'note',revision:1,locale:'en',updatedAt:'2026-12-04T00:00:00Z',tags:['native-practice','relax-preferences','express-relax','express_relax_'+coach,'express-relax-reviewed','relax-feedback-'+feedback,'relax-tension-v1','relax-topic-general'],text:'Tension before: '+before+'/10\n\nTension after: '+after+'/10'})
+ const entries=[note('mira','comfortable',0,1),note('harry','comfortable',4,2)]
+ const m=expressPracticeMemoryFromProgress(expressRelaxJournalProgress(entries,{complete:true}))
+ assert.deepEqual(m.avoidRepeatPracticeIds,['express_relax_mira'])
+ assert.deepEqual(m.preferredPracticeIds,['express_relax_harry'])
+ assert.equal(choosePractice({...self,goal:'grounding',memory:m}).primary?.practiceId!=='express_relax_mira',true)
+ assert.equal(choosePractice({...self,goal:'calm',memory:m}).primary?.practiceId,'express_relax_harry')
+ const partial=expressPracticeMemoryFromProgress(expressRelaxJournalProgress(entries,{complete:false}))
+ assert.equal(partial.complete,false);assert.equal(partial.preferredPracticeIds,undefined)
+ assert.equal(choosePractice({...self,goal:'calm',memory:{...memory,preferredPracticeIds:['unknown']}}).status,'history-unavailable')
+ assert.equal(choosePractice({...self,goal:'calm',memory:{...memory,avoidRepeatPracticeIds:['unknown']}}).status,'history-unavailable')
+ const calm=choosePractice({...self,goal:'calm',memory:{...memory,preferredPracticeIds:['express_relax_mira']}})
+ assert.equal(calm.primary?.practiceId,'express_relax_harry') // primary relevance beats prior comfort
 })

@@ -13,6 +13,7 @@ import {gameProgress} from '@/lib/app/daybook-games.mjs'
 import DaybookGames from './daybook-games'
 import ClaritySemanticResult from '../clarity-semantic-result'
 import {ClarityProtocolDocuments} from './clarity-course-protocol'
+import PersonalActionPlan from './personal-action-plan'
 import dynamic from 'next/dynamic'
 import css from './clarity-program.module.css'
 const NativeCourseCheckpointArchive=dynamic(()=>import('./native-course-checkpoint-archive'))
@@ -71,6 +72,7 @@ function RunDetail({run,accountId,locale,entries,hasMore,loadingAll,loadError,on
   <button type="button" onClick={onBack}>{t.back}</button>
   <h2>{coachCourseTitle('clarity',locale)} · #{run.ordinal}</h2>
   <p>{t[run.access]} · {t[run.status]} · {minutes(run.totalElapsedMs)}/60 {t.minutes}</p>
+  <PersonalActionPlan run={run} accountId={accountId} locale={locale} onSessionLost={onSessionLost} onOpenDay={day=>setOpen(day)}/>
   <h3>{t.protocol}</h3>
   {run.days.map(day=>{
    const notes=clarityDayNotes(scoped,day.day),progress=gameProgress(entries,day.day,run.id)
@@ -126,7 +128,7 @@ export default function ClarityRunCatalog({initialCatalog,accountId,locale,onLeg
    {page.runs.map(r=><article key={r.id} className={css.card}><h2>{coachCourseTitle('clarity',locale)} · #{r.ordinal}</h2><p>{new Date(r.createdAt).toLocaleDateString(locale)} · {t[r.access]} · {t[r.status]}</p><progress value={r.totalElapsedMs} max={3600000} aria-label={t.title}/><p>{minutes(r.totalElapsedMs)}/60 {t.minutes}</p><button type="button" className={css.primary} onClick={()=>setSelected(r.id)}>{t.open}</button></article>)}
    {page.hasMore&&<button type="button" disabled={busy} onClick={()=>void more()}>{busy?t.loading:failed?t.retry:t.load}</button>}
    {failed&&<p role="alert">{t.error}</p>}
-   <NativeCourseCheckpointArchive program="clarity" locale={locale} entries={props.entries} hasMore={props.hasMore} busy={props.loadingAll} onMore={props.onLoadAll} error={props.loadError}/>
+   <NativeCourseCheckpointArchive accountId={accountId} program="clarity" locale={locale} entries={props.entries} hasMore={props.hasMore} busy={props.loadingAll} onMore={props.onLoadAll} error={props.loadError}/>
    <p>{t.unavailable}</p><button type="button" onClick={onLegacy}>{t.legacy}</button>
   </>}
  </div>

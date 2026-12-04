@@ -1,3 +1,4 @@
+import './protocol-coverage.test.mjs'
 import './coach-draft-clock.test.mjs'
 import './coach-profile-intake.test.mjs'
 import './coach-profile-review.test.mjs'
@@ -1450,4 +1451,23 @@ test('shared protocol rejects literal speech-repair requests, hesitation and fil
  assert.equal(protocolAnswerClass('нет, не так'),'deny')
  for(const value of ['сложно сказать','не совсем уверен','пока не знаю','эм','хм','hard to say','no estoy seguro','um'])assert.equal(protocolAnswerClass(value),'ambiguous',value)
  for(const value of ['Я чувствую напряжение в плечах','I need more quiet at home','Siento tensión en el cuello'])assert.equal(protocolAnswerClass(value),'candidate',value)
+})
+
+// Required private coaching specialist: contextual reflection is never practice consent.
+import {EXPRESS_RELAX_LESSONS as livingCoachLessons,expressRelaxReflectionInstruction as contextualReflection} from '../lib/coaching/express-relax.mjs'
+import {selectLivingCoachSupportCue as contextualCue} from '../lib/coaching/living-coach-context-library.mjs'
+test('contextual reflection uses only verified neutral preferences and preserves separate consent',()=>{
+ for(const lesson of livingCoachLessons)for(const locale of ['en','ru','es']){
+  for(const supportContext of ['quiet','calm','support']){
+   const cue=contextualCue(lesson.coachId,locale,supportContext)
+   const instruction=contextualReflection(lesson.coachId,locale,{nonpersonal:true,supportContext})
+   assert.ok(cue?.text);assert.ok(instruction.includes(cue.text))
+   assert.match(instruction,/Do not treat agreement with the perspective as consent to practice/)
+   assert.match(instruction,/no inferred emotional or health labels, real personal details, private history, restored answers or scores/)
+  }
+  const invalid='private-synthetic-sentinel-not-a-neutral-choice'
+  assert.equal(contextualCue(lesson.coachId,locale,invalid),null)
+  const instruction=contextualReflection(lesson.coachId,locale,{nonpersonal:true,supportContext:invalid})
+  assert.match(instruction,/offer no catalog wisdom/);assert.ok(!instruction.includes(invalid))
+ }
 })

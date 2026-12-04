@@ -823,7 +823,7 @@ test('Free per-turn preview keeps consent separate until actual completed reply 
   const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++),reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
   ask(0);const first=c.planHumanReply(f[0].options[0].value);assert.equal(first.awaitVerification,'start_permission');assert.equal(first.holdAudio,true);assert.equal(c.snapshot().rows.length,0);reply(f[0].options[0].value);assert.ok(c.verifiedContinuation('start_permission')?.realtimeInput.text.includes(f[1].question))
   ask(1);const invalid=c.planHumanReply('PRIVATE_SYNTHETIC_FIXTURE_123');assert.ok(!invalid.instruction.includes('PRIVATE_SYNTHETIC_FIXTURE_123'));assert.equal(c.snapshot().rows.length,1)
-  for(let i=1;i<5;i++){ask(i);const plan=c.planHumanReply(f[i].options[0].value);if(f[i].id==='support_focus'){assert.equal(plan.holdAudio,true);assert.equal(plan.awaitVerification,'support_focus');reply(f[i].options[0].value);assert.ok(c.verifiedContinuation('support_focus')?.realtimeInput.text.includes(f[i+1].question))}else{assert.ok(plan.instruction.includes(f[i+1].question));reply(f[i].options[0].value)}}
+  for(let i=1;i<5;i++){ask(i);const plan=c.planHumanReply(f[i].options[0].value);if(['support_focus','coach_reflection'].includes(f[i].id)){assert.equal(plan.holdAudio,true);assert.equal(plan.awaitVerification,f[i].id);reply(f[i].options[0].value);assert.ok(c.verifiedContinuation(f[i].id)?.realtimeInput.text.includes(f[i+1].question))}else{assert.ok(plan.instruction.includes(f[i+1].question));reply(f[i].options[0].value)}}
   ask(5);const practice=c.planHumanReply(f[5].options[0].value);assert.equal(practice.awaitVerification,'practice_permission');assert.equal(practice.holdAudio,true);assert.equal(c.canPractice(),false);reply(f[5].options[0].value);assert.ok(c.verifiedContinuation('practice_permission')?.realtimeInput.text.includes('APPLICATION VERIFIED PRACTICE START'))
  }
 })
@@ -879,10 +879,11 @@ test('Express personal reflection is an ordered, coach-specific verified phase b
   assert.equal(early.holdAudio,true);assert.equal(early.awaitVerification,'support_focus');assert.equal(c.canPractice(),false)
   reply(f[2].options[1].value)
   const cue=c.verifiedContinuation('support_focus')?.realtimeInput.text
-  assert.ok(cue?.includes(instruction));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
+  const contextual=expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true,supportContext:'calm'})
+  assert.ok(cue?.includes(contextual));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
   assert.ok(cue?.includes(f[3].question));assert.equal(c.checkpointCursor(),'coach_reflection')
   ask(4);assert.equal(reply(f[4].options[0].value),null);assert.equal(c.canPractice(),false)
-  ask(3);const disagreement=c.planHumanReply(f[3].options[1].value);assert.ok(disagreement.instruction.includes('do not defend'));reply(f[3].options[1].value)
+  ask(3);const disagreement=c.planHumanReply(f[3].options[0].value);assert.equal(disagreement.holdAudio,true);assert.equal(disagreement.awaitVerification,'coach_reflection');reply(f[3].options[1].value);assert.ok(c.verifiedContinuation('coach_reflection')?.realtimeInput.text.includes('do not defend a disagreement'))
   assert.equal(c.canPractice(),false);ask(4);reply(f[4].options[0].value);assert.equal(c.canPractice(),false);ask(5);reply(f[5].options[0].value);assert.equal(c.canPractice(),true)
   const snapshot=c.snapshot()
   assert.equal(snapshot.rows.find(row=>row.fieldId==='coach_reflection').value,f[3].options[1].value)
@@ -892,4 +893,147 @@ test('Express personal reflection is an ordered, coach-specific verified phase b
  assert.equal(profiles.size,7)
  assert.equal(expressRelaxResumeField('coach_reflection'),'support_focus')
  assert.equal(expressRelaxCursorStage('coach_reflection'),'need')
+})
+
+
+test('native logical clock excludes outages and durably resumes the exact remaining budget',async()=>{
+ const {createNativeAttemptClock,nativeElapsedTag,readNativeElapsedTag}=await import('../lib/coaching/native-attempt-clock.mjs')
+ const {geminiOwnerPracticeWindow}=await import('../lib/coaching/gemini-live-transport.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createNativeReviewedAutosave,readNativeCheckpoint,findNativeSessionCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {nativeInitialCursor}=await import('../lib/coaching/native-session-continuity.mjs')
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const id='11111111-1111-4111-8111-111111111111'
+ for(const budget of [180,900,1200]){
+  const c=createNativeAttemptClock(budget,105);c.start(1000);c.start(2000)
+  assert.equal(c.pause(6000),110);assert.equal(c.elapsed(96000),110)
+  c.start(96000);assert.equal(c.remaining(101000),budget-115)
+  assert.equal(c.pause(2000000),budget);assert.equal(c.exhausted(2000000),true)
+  assert.equal(readNativeElapsedTag([nativeElapsedTag(0,budget)],budget),0)
+  assert.equal(readNativeElapsedTag([],budget),null)
+  assert.throws(()=>readNativeElapsedTag(['native-elapsed-v1-0','native-elapsed-v1-1'],budget),/INVALID/)
+  assert.throws(()=>readNativeElapsedTag(['native-elapsed-v1-'+(budget+1)],budget),/INVALID/)
+ }
+ const formats=[...EXPRESS_RELAX_LESSONS.map(({coachId})=>['anti-stress','anti_stress_mini',coachId]),...['anti_stress_ground','anti_stress_calm','anti_stress_resource'].map(x=>['anti-stress',x,'mira']),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x,'mira']),['acquaintance','acquaintance_public','mira']]
+ for(const [program,courseSessionId,personaId] of formats)for(const locale of ['en','ru']){
+  const spec=nativeRehearsalProtocolSpec(program,courseSessionId,locale,{personaId,relaxPreferences:courseSessionId==='anti_stress_mini'}),capture=createNativeRehearsalCapture(id,spec),snapshot=capture.snapshot(),writes=[]
+  const opts={sessionId:id,accountId:'owner',spec,timezone:'UTC',localDay:'2026-12-04',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}}
+  const q=createNativeReviewedAutosave(opts)
+  assert.equal(q.setCursor(snapshot,nativeInitialCursor(spec),0),true);assert.equal(await q.flush(),true)
+  assert.equal(q.setElapsed(snapshot,105),true);assert.equal(await q.flush(),true)
+  assert.equal(q.setElapsed(snapshot,104),false)
+  const last=writes.at(-1),entry={...last,revision:last.revision+1},budget=geminiOwnerPracticeWindow(program,courseSessionId)
+  assert.equal(readNativeCheckpoint(entry,spec).elapsed,105)
+  assert.equal(readNativeCheckpoint({...entry,tags:[...entry.tags,'native-elapsed-v1-0']},spec),null)
+  const rec=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[entry],nextCursor:null})})
+  assert.equal(rec.remaining,budget-105);assert.equal(rec.entry.id,id)
+  const restored=createNativeReviewedAutosave({...opts,restored:entry});assert.equal(restored.status().savedElapsed,105)
+  assert.equal(restored.setElapsed(snapshot,110),true);assert.equal(await restored.flush(),true)
+  assert.equal(writes.at(-1).revision,entry.revision);assert.equal(writes.at(-1).id,id)
+ }
+})
+
+test('native protected save outbox replays exact operation after a lost ACK and never overwrites a newer revision',async()=>{
+ const {createNativeJournalSaver,recoverNativeJournalOutbox}=await import('../lib/coaching/native-journal-outbox.mjs')
+ const {nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const id='11111111-1111-4111-8111-111111111111',operationId='22222222-2222-4222-8222-222222222222'
+ for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
+  const snapshot=createNativeRehearsalCapture(id,spec).snapshot()
+  const draft=nativeRehearsalJournalDraft({...snapshot,resumeCursor:'start_permission'},{timezone:'UTC',localDay:'2026-12-04'})
+  let row=null,receipt=null,remote=null,lost=true,writes=0
+  const outbox={
+   async stage(scope,d){if(row){assert.equal(row.scope,scope);assert.deepEqual(row.op.draft,d);return row.op}const op={recordKey:JSON.stringify([scope,d.id]),operationId,draft:structuredClone(d)};row={scope,op};return op},
+   async list(scope){return row?.scope===scope?[row.op]:[]},
+   async remove(scope,op){assert.equal(row.scope,scope);assert.equal(row.op.operationId,op.operationId);row=null}
+  }
+  const fetcher=async(path,body,method,{accountId})=>{
+   assert.equal(accountId,'owner')
+   if(method==='GET')return {entry:remote}
+   writes++;assert.ok(row);assert.equal(body.operationId,operationId)
+   if(receipt){assert.deepEqual(body,receipt);if(remote.revision!==1)throw Object.assign(Error('advanced'),{code:'JOURNAL_REVISION_ADVANCED'})}
+   else{receipt=structuredClone(body);remote={...body,revision:1};delete remote.operationId}
+   if(lost){lost=false;throw Error('lost response')}
+   return {saved:true,entry:remote}
+  }
+  await assert.rejects(createNativeJournalSaver(fetcher,'owner',spec,{outbox}).save(draft),/lost response/)
+  assert.ok(row);assert.equal(writes,1)
+  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'other-owner',spec,outbox}),0)
+  assert.equal(writes,1)
+  const wrong=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId==='mira'?'harry':'mira'})
+  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec:wrong,outbox}),0)
+  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),1)
+  assert.equal(row,null);assert.equal(writes,2)
+  // A newer revision on a second device is preserved; server receipt proves
+  // the earlier operation was committed, so recovery must not overwrite it.
+  await outbox.stage(JSON.stringify(['owner',spec.program,spec.courseSessionId,spec.coachId,spec.locale,spec.version,spec.releaseId??null]),draft)
+  remote={...remote,revision:2,text:remote.text+' edited on another device'}
+  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),1)
+  assert.equal(row,null);assert.equal(remote.revision,2);assert.match(remote.text,/edited on another device/)
+  const conflict={...draft,text:draft.text+' invalid unreviewed text'}
+  await assert.rejects(createNativeJournalSaver(fetcher,'owner',spec,{outbox}).save(conflict),/NATIVE_OUTBOX_DRAFT_INVALID/)
+ }
+})
+
+
+test('native autosave encrypts later confirmed updates even while the first network ACK is blocked',async()=>{
+ const {createNativeReviewedAutosave,readNativeCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const id='11111111-1111-4111-8111-111111111111'
+ for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['en','ru']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
+  const snapshot=createNativeRehearsalCapture(id,spec).snapshot(),staged=[],sent=[]
+  let firstStarted,releaseFirst,allStaged
+  const started=new Promise(resolve=>{firstStarted=resolve}),gate=new Promise(resolve=>{releaseFirst=resolve}),ready=new Promise(resolve=>{allStaged=resolve})
+  const controller=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'UTC',localDay:'2026-12-04',stage:async draft=>{const op={draft:structuredClone(draft),operationId:'fixture-'+draft.revision};staged.push(op);if(staged.length===3)allStaged();return op},save:async(draft,op)=>{assert.deepEqual(op.draft,draft);sent.push(draft);if(sent.length===1){firstStarted();await gate;throw Error('lost ACK')}return {id,revision:draft.revision+1}}})
+  assert.equal(controller.setCursor(snapshot,'start_permission',0),true);await started
+  const field=spec.fields.find(x=>x.id==='opening_preference'),row={fieldId:field.id,label:field.label,value:field.options[0].value,status:'candidate'}
+  assert.equal(controller.approve({...snapshot,rows:[row]},row.fieldId,row.value,row.status),true)
+  assert.equal(controller.setElapsed(snapshot,45),true);await ready
+  assert.deepEqual(staged.map(x=>x.draft.revision),[0,1,2]);assert.equal(sent.length,1)
+  const last={...staged.at(-1).draft,revision:3};const recovered=readNativeCheckpoint(last,spec)
+  assert.equal(recovered.elapsed,45);assert.equal(recovered.rows[0].value,row.value)
+  assert.equal(controller.status().revision,0);assert.equal(controller.status().saved.length,0)
+  releaseFirst();assert.equal(await controller.flush(),false)
+  assert.equal(controller.status().state,'error');assert.equal(await controller.flush(),true)
+  assert.deepEqual(sent.map(x=>x.revision),[0,0,1,2]);assert.equal(controller.status().revision,3);assert.equal(controller.status().savedElapsed,45);assert.equal(staged.length,3)
+ }
+})
+
+test('native outbox replays multiple staged revisions in order and retains a conflicting later draft',async()=>{
+ const {recoverNativeJournalOutbox}=await import('../lib/coaching/native-journal-outbox.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'mira'}),id='11111111-1111-4111-8111-111111111111'
+ const snapshot=createNativeRehearsalCapture(id,spec).snapshot(),scope=JSON.stringify(['owner',spec.program,spec.courseSessionId,spec.coachId,spec.locale,spec.version,spec.releaseId??null])
+ const base=nativeRehearsalJournalDraft({...snapshot,resumeCursor:'start_permission'},{timezone:'UTC',localDay:'2026-12-04'})
+ let rows=[2,0,1].map(revision=>({draft:{...base,revision},recordKey:JSON.stringify([scope,id,revision]),operationId:'22222222-2222-4222-8222-22222222222'+revision}))
+ const outbox={list:async()=>rows,remove:async(_,op)=>{rows=rows.filter(x=>x.operationId!==op.operationId)}}
+ let remote=null,conflict=true;const calls=[]
+ const fetcher=async(path,body,method)=>{if(method==='GET')return {entry:remote};calls.push(body.revision);if(conflict&&body.revision===1)throw Object.assign(Error('conflict'),{code:'JOURNAL_REVISION_CONFLICT'});remote={...body,revision:body.revision+1};delete remote.operationId;return {saved:true,entry:remote}}
+ await assert.rejects(recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),/conflict/)
+ assert.deepEqual(calls,[0,1]);assert.deepEqual(rows.map(x=>x.draft.revision),[2,1]);conflict=false
+ assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),2);assert.deepEqual(calls,[0,1,1,2]);assert.equal(rows.length,0);assert.equal(remote.revision,3)
+})
+
+
+test('scoped generic native dialogue keeps observed stage, rejects opposite-script or uncertain captions, and clarifies once',async()=>{
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalStageRail,nativeCaptionScriptCompatible}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const [program,sessionId] of [['acquaintance','acquaintance_public'],...ANTI_STRESS_SESSION_IDS.map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])]){
+  const spec=nativeRehearsalProtocolSpec(program,sessionId,locale,{personaId:'mira'}),c=createNativeRehearsalCapture('observed-language',spec)
+  const field=spec.fields.find(f=>f.kind==='text');assert.ok(field)
+  const wrong=locale==='ru'?'Quiet garden':'Тихий сад',right=locale==='ru'?'Тихий сад':'Quiet garden'
+  const ask=()=>c.observe({outputTranscription:{text:field.question},turnComplete:true},1)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},2)
+  assert.equal(nativeRehearsalStageRail(spec,null,null,899).position,1)
+  assert.equal(nativeCaptionScriptCompatible(wrong,locale),false);assert.equal(nativeCaptionScriptCompatible(right,locale),true)
+  ask();assert.equal(reply(wrong),null);assert.equal(c.snapshot().rows.length,0);assert.equal(c.canPractice(),false)
+  const cursor='f'+spec.fields.indexOf(field);assert.equal(c.checkpointCursor(),cursor)
+  const cue=c.nextCorrection()?.realtimeInput.text;assert.ok(cue?.includes(field.question));assert.ok(!cue.includes(wrong));assert.equal(c.nextCorrection(),null)
+  ask();assert.equal(reply(wrong),null);assert.equal(c.nextCorrection(),null);assert.equal(c.checkpointCursor(),cursor)
+  ask();assert.ok(reply(right));assert.equal(c.snapshot().rows[0].value,right);assert.equal(c.canPractice(),true)
+  const rail=nativeRehearsalStageRail(spec,c.snapshot(),c.stageId(),899);assert.equal(rail.rows[rail.position-1].id,field.stage)
+  const asr=createNativeRehearsalCapture('asr',spec);asr.observe({outputTranscription:{text:field.question},turnComplete:true},1);assert.equal(asr.observe({inputRejected:true,turnComplete:true},2),null);assert.ok(asr.nextCorrection());assert.equal(asr.snapshot().rows.length,0)
+ }
 })
