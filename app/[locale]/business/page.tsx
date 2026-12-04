@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, BarChart3, BriefcaseBusiness, Star } from "lucide-react";
 import { StandaloneBusinessProgram } from "@/components/app/profile-space-dashboard";
 import { BusinessArtifactSlides } from "@/components/business-artifact-slides";
+import { PotentialProgram, potentialProgramCopy } from "@/components/potential-program";
 import { archivedTestimonialPosterFor, testimonialVideos } from "@/components/personal-testimonials";
 import { SiteVideoPlayer } from "@/components/site-video-player";
 import { PublicSiteHeader } from "@/components/public-site-header";
@@ -22,7 +23,7 @@ const formats = [
   {id:"basic", title:"Basic", Icon:BriefcaseBusiness, tab:"consulting", query:"", image:"support-business-choice-photos-hd.webp",
     en:["8-session business program","Structure your direction, priorities and action plan."],ru:["8 сессий бизнес-программы","Направление, приоритеты и план действий."],es:["Programa empresarial de 8 sesiones","Define tu rumbo, prioridades y plan de acción."]},
   {id:"advanced", title:"Pro", Icon:BarChart3, tab:"advanced", query:"?tab=advanced", image:"distance-homeopathy.webp",
-    en:["Psycho-homeopathy for business","Explore internal barriers, confidence and leadership goals in a personal consultation."],ru:["Психогомеопатия для бизнеса","Исследование внутренних стопоров, уверенности и лидерских качеств на личной консультации."],es:["Psicohomeopatía para empresas","Explora los bloqueos internos, la confianza y el liderazgo en una consulta personal."]},
+    en:[potentialProgramCopy.en.title,potentialProgramCopy.en.intro],ru:[potentialProgramCopy.ru.title,potentialProgramCopy.ru.intro],es:[potentialProgramCopy.es.title,potentialProgramCopy.es.intro]},
   {id:"pro", title:"Extra", Icon:Star, tab:"extra-support", query:"?tab=extra-support", image:"tao-fu-balance.webp",
     en:["Artifacts for business","Four traditions for growth, goals, obstacles and business connections."],ru:["Артефакты для бизнеса","Четыре традиции: развитие, цели, препятствия и деловые связи."],es:["Artefactos para negocios","Cuatro tradiciones: crecimiento, objetivos, obstáculos y contactos comerciales."]},
 ] as const;
@@ -44,62 +45,6 @@ function BusinessFormatOverview({locale,format}: {locale:PublicLocale;format:Bus
         <ArrowRight size={21} aria-hidden="true"/>
       </Link>)}
     </div>
-  </section>;
-}
-
-const businessProCopy = {
-  en: {
-    title: "Inner freedom to move toward your goal",
-    intro: "Psycho-homeopathy for entrepreneurs and leaders: a personal consultation about internal barriers and professional goals.",
-    heading: "Your personal Pro program",
-    slides: [
-      ["support-therapy-cabinet-hd.webp", "Identify internal barriers", "A personal assessment session to explore fear of failure, self-doubt, hesitation and patterns that hold you back in business."],
-      ["distance-homeopathy.webp", "Individual psycho-homeopathy consultation", "Discuss the author's complementary approach, your symptoms, stress and tension, and traditional homeopathic remedy selection with a practitioner."],
-      ["course-focus-mountain-boy.webp", "Confidence and decisive action", "Work on fear of taking the next step, doubts about decisions, and a realistic plan to act more confidently."],
-      ["my-page-mountain-sunrise.webp", "Activity and leadership", "Define practical goals for initiative, motivation, communication and leadership. Choose a concrete action and review your progress."]
-    ],
-    note: "Homeopathy is a complementary approach. Reliable evidence does not establish that homeopathic remedies relieve anxiety or stress, improve leadership, or accelerate business results. It does not replace medical or psychological care.",
-    cta: "Explore psycho-homeopathy"
-  },
-  ru: {
-    title: "Внутренняя свобода на пути к цели",
-    intro: "Психогомеопатия для предпринимателей и руководителей: личная консультация о внутренних стопорах и бизнес-целях.",
-    heading: "Ваша персональная программа Pro",
-    slides: [
-      ["support-therapy-cabinet-hd.webp", "Диагностика внутренних стопоров", "Личная сессия: исследуем страх неудачи, неуверенность, сомнения и внутренние реакции, которые мешают двигаться к бизнес-цели."],
-      ["distance-homeopathy.webp", "Индивидуальная психогомеопатия", "Обсуждаем авторский дополнительный подход, симптомы стресса и напряжения, а также традиционный индивидуальный подбор гомеопатических средств со специалистом."],
-      ["course-focus-mountain-boy.webp", "Уверенность и решительность", "Работаем с боязнью следующего шага и сомнениями в решениях. Намечаем конкретные действия для более уверенного движения к цели."],
-      ["my-page-mountain-sunrise.webp", "Активность и лидерство", "Определяем практические цели для инициативности, мотивации, коммуникации и лидерских качеств. Выбираем следующий шаг и отслеживаем прогресс."]
-    ],
-    note: "Гомеопатия — дополнительный подход. Нет надёжных доказательств, что гомеопатические средства снимают тревогу или стресс, усиливают лидерские способности или ускоряют бизнес-результаты. Они не заменяют медицинскую и психологическую помощь.",
-    cta: "Подробнее о психогомеопатии"
-  },
-  es: {
-    title: "Libertad interior para avanzar hacia tu objetivo",
-    intro: "Psicohomeopatía para emprendedores y líderes: una consulta personal sobre bloqueos internos y objetivos profesionales.",
-    heading: "Tu programa personal Pro",
-    slides: [
-      ["support-therapy-cabinet-hd.webp", "Identificar bloqueos internos", "Una sesión de evaluación personal para explorar el miedo al fracaso, las dudas, la inseguridad y los patrones que dificultan avanzar en tu negocio."],
-      ["distance-homeopathy.webp", "Psicohomeopatía individual", "Comenta con un profesional el enfoque complementario del autor, los síntomas de estrés y tensión y la selección tradicional de remedios homeopáticos."],
-      ["course-focus-mountain-boy.webp", "Confianza y decisión", "Trabaja el temor a dar el siguiente paso y las dudas al decidir. Define acciones concretas para avanzar con mayor confianza."],
-      ["my-page-mountain-sunrise.webp", "Actividad y liderazgo", "Define objetivos prácticos de iniciativa, motivación, comunicación y liderazgo. Elige una acción concreta y revisa tu progreso."]
-    ],
-    note: "La homeopatía es un enfoque complementario. No hay pruebas fiables de que los remedios homeopáticos alivien la ansiedad o el estrés, mejoren el liderazgo o aceleren los resultados empresariales. No sustituyen la atención médica ni psicológica.",
-    cta: "Conocer la psicohomeopatía"
-  }
-} as const;
-
-function BusinessProLanding({locale}: {locale:PublicLocale}) {
-  const t = businessProCopy[locale];
-  return <section className={styles.proLanding} data-business-advanced-support data-business-pro-landing aria-label={t.heading}>
-    <h2>{t.heading}</h2>
-    {t.slides.map(([photo,title,description],index)=><article className={styles.proSlide} key={photo} data-business-pro-slide={index+1}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={"/images/holistic-house/"+photo} alt="" loading="lazy" width={640} height={360}/>
-      <div><h3>{title}</h3><p>{description}</p></div>
-    </article>)}
-    <p className={styles.proNote} data-business-pro-evidence>{t.note}</p>
-    <Link className={styles.proAction} href={"/"+locale+"/services/psychohomeopathy"} prefetch={false}>{t.cta}<ArrowRight size={19} aria-hidden="true"/></Link>
   </section>;
 }
 
@@ -150,9 +95,9 @@ export default async function BusinessPage({ params, searchParams }: Props) {
         {formats.map(({id,title,Icon,tab,query})=><Link key={id} href={href+query} data-business-tab={tab} data-business-format-tab={id} aria-current={format===id?"page":undefined} prefetch={false}><Icon size={24} aria-hidden="true"/>{title}</Link>)}
       </nav>
       <StandaloneBusinessProgram locale={locale} businessFormat={format}
-        formatTitle={format==="advanced"?businessProCopy[locale].title:extra?formats[2][locale][0]:ft.title} formatIntro={format==="advanced"?businessProCopy[locale].intro:extra?formats[2][locale][1]:ft.intro} formatRequest={ft.request}
+        formatTitle={format==="advanced"?potentialProgramCopy[locale].title:extra?formats[2][locale][0]:ft.title} formatIntro={format==="advanced"?potentialProgramCopy[locale].intro:extra?formats[2][locale][1]:ft.intro} formatRequest={ft.request}
         businessOverview={format==="basic"?<BusinessFormatOverview locale={locale} format={format}/>:null}
-        businessSupplement={format==="advanced"?<BusinessProLanding locale={locale}/>:extra?<section data-business-extra-support aria-label={t.extra}>
+        businessSupplement={format==="advanced"?<PotentialProgram locale={locale}/>:extra?<section data-business-extra-support aria-label={t.extra}>
           <BusinessArtifactSlides locale={locale} />
         </section>:null}/>
       {format==="basic" && <BusinessVideoTestimonials locale={locale}/>}

@@ -183,7 +183,7 @@ test('archive groups keep historical topics separate from the current three- and
  assert.deepEqual(summarizeMyPageCourses({protocols:{protocols:sessions}}).map(({group,done,percent})=>({group,done,percent})),[{group:'goal',done:1,percent:null},{group:'goal_v2',done:2,percent:null}])
  const view=readFileSync(new URL('../components/app/my-page-course-view.js',import.meta.url),'utf8')
  assert.ok(view.includes("goalV2DaybookHref(root+'/app',c.id,c.progress.next.week,c.progress.next.step)"))
- assert.equal(title('clarity_day_3'),'Ясность цели')
+ assert.equal(title('clarity_day_3'),'Экспресс-коучинг')
  assert.equal(title('anti_stress_ground'),'Антистресс: опора')
  assert.match(title('clarity_support'),/архивные темы/)
  assert.match(title('business_strategy'),/архивные темы/)

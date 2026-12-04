@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
-import {useEffect} from 'react'
+import {useEffect,useState} from 'react'
+import {PRACTICE_GOALS,choosePractice,expressPracticeMemoryFromProgress} from '@/lib/coaching/practice-intelligence.mjs'
 import {expressRelaxJournalProgress,expressRelaxJournalComparison} from '@/lib/coaching/express-relax.mjs'
 import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
 import {expressRelaxScript} from '@/lib/coaching/express-relax-scripts.mjs'
@@ -38,6 +39,32 @@ function RelaxationComparison({comparison,lang,partial}){
   </li>)}</ol>
  </section>
 }
+const practiceCopy={
+ en:{title:'Find a practice',goal:'What would you like to practise?',placeholder:'Choose a focus',goals:['Grounding','Calm','Kindness toward yourself','Clarity','Quiet attention','Resources','A small step'],body:'Avoid body focus or muscle effort',imagery:'Avoid imagery',inward:'Avoid inward attention',partial:'Load the remaining saved notes before getting a suggestion.',none:'No suitable practice in this collection. You can stop here.',reason:'Matches your selected focus.',related:'A related way to work with your selected focus.',alternative:'Alternative',open:'Open exercise',note:'Optional, general self-guided exercises; not an assessment or treatment. Stop if uncomfortable.'},
+ ru:{title:'Подобрать практику',goal:'Чему хочется уделить внимание?',placeholder:'Выберите направление',goals:['Опора','Спокойствие','Бережность к себе','Ясность','Тихое внимание','Ресурс','Маленький шаг'],body:'Без внимания к телу и мышечных усилий',imagery:'Без визуализации',inward:'Без внимания к внутренним переживаниям',partial:'Для подбора загрузите остальные сохранённые записи.',none:'Подходящей практики в этой коллекции нет. Можно остановиться.',reason:'Соответствует выбранной потребности.',related:'Близкий способ работы с выбранной потребностью.',alternative:'Альтернатива',open:'Открыть упражнение',note:'Добровольные общие упражнения, не диагностика и не лечение. Остановитесь при дискомфорте.'},
+ es:{title:'Encontrar una práctica',goal:'¿Qué te gustaría practicar?',placeholder:'Elige un enfoque',goals:['Apoyo','Calma','Amabilidad contigo','Claridad','Atención tranquila','Recursos','Un paso pequeño'],body:'Evitar atención al cuerpo o esfuerzo muscular',imagery:'Evitar la visualización',inward:'Evitar la atención interior',partial:'Carga las notas restantes antes de recibir una sugerencia.',none:'No hay una práctica adecuada en esta colección. Puedes parar.',reason:'Coincide con el enfoque elegido.',related:'Una forma relacionada de trabajar el enfoque elegido.',alternative:'Alternativa',open:'Abrir ejercicio',note:'Ejercicios generales voluntarios; no son una evaluación ni un tratamiento. Detente si sientes malestar.'}
+}
+function ExpressPracticeRecommendation({lang,progress}){
+ const t=practiceCopy[lang],memory=expressPracticeMemoryFromProgress(progress)
+ const [goal,setGoal]=useState(''),[body,setBody]=useState(false),[imagery,setImagery]=useState(false),[inward,setInward]=useState(false)
+ const avoid=[...(body?['body-focus','muscle-effort']:[]),...(imagery?['imagery']:[]),...(inward?['inward-attention']:[])]
+ const result=goal?choosePractice({courseId:'express-relax',locale:lang,mode:'self-guided',stage:'self-guided',goal,risk:'not-assessed',memory,avoid}):null
+ return <section className={styles.comparison} data-express-practice-recommendation aria-label={t.title}>
+  <h2>{t.title}</h2><p>{t.note}</p>
+  {!memory.complete?<p role="status">{t.partial}</p>:<>
+   <label htmlFor="express-practice-goal">{t.goal}</label>
+   <select id="express-practice-goal" value={goal} onChange={e=>setGoal(e.target.value)} style={{display:'block',width:'100%',maxWidth:'100%',minHeight:44,margin:'8px 0',fontSize:16}}>
+    <option value="">{t.placeholder}</option>{PRACTICE_GOALS.map((g,i)=><option value={g} key={g}>{t.goals[i]}</option>)}
+   </select>
+   {[{text:t.body,checked:body,set:setBody},{text:t.imagery,checked:imagery,set:setImagery},{text:t.inward,checked:inward,set:setInward}].map(item=><label key={item.text} style={{display:'flex',alignItems:'center',gap:8,minHeight:44}}><input type="checkbox" checked={item.checked} onChange={e=>item.set(e.target.checked)}/>{item.text}</label>)}
+   {result?.status==='ready'?<div aria-live="polite"><h3>{result.primary.title}</h3><p>{result.primary.description}</p><p>{result.primary.reason==='primary-goal'?t.reason:t.related}</p>
+    <a className={styles.action} href={'#exercise-'+result.primary.coachId}>{t.open} →</a>
+    {result.alternatives.map(p=><p key={p.practiceId}>{t.alternative}: <a href={'#exercise-'+p.coachId}>{p.title}</a></p>)}
+   </div>:result?<p role="status">{t.none}</p>:null}
+  </>}
+ </section>
+}
+
 export default function ExpressRelaxDaybook({locale='en',entries,hasMore,busy,onMore,error}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],progress=expressRelaxJournalProgress(entries,{complete:!hasMore&&!error}),comparison=expressRelaxJournalComparison(entries,{complete:!hasMore&&!error})
  useEffect(()=>{const hash=window.location.hash;if(/^#exercise-[a-z]+$/.test(hash))document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'})},[])
@@ -46,6 +73,7 @@ export default function ExpressRelaxDaybook({locale='en',entries,hasMore,busy,on
  <header className={styles.hero}><h1>{t.title}</h1><p>{t.count}</p><strong aria-live="polite">{!progress.complete&&t.partial+' '}{progress.count} / 7</strong><progress value={progress.count} max={7} aria-label={t.count} className={styles.progress}/></header>
  <p className={styles.note}>{t.note}</p>
  <RelaxationComparison comparison={comparison} lang={lang} partial={t.partial}/>
+ <ExpressPracticeRecommendation lang={lang} progress={progress}/>
  <section className={styles.comparison} data-relax-passport-preferences>
   <h2>{lang==='ru'?'Мои комфортные практики':lang==='es'?'Mis prácticas cómodas':'My comfortable practices'}</h2>
   <p>{lang==='ru'?'Предложения основаны только на вашем последнем подтверждённом отклике по каждой практике; это не рейтинг эффективности.':lang==='es'?'Las sugerencias se basan solo en tu última opinión revisada de cada práctica, no en una clasificación de eficacia.':'Suggestions use only your latest reviewed feedback for each practice, not an effectiveness ranking.'}</p>
