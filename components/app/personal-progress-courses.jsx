@@ -19,13 +19,13 @@ export default function PersonalProgressCourses({accountId,locale='en'}){
    const valid=saved.status==='fulfilled'&&saved.value?.accountId===accountId&&Array.isArray(saved.value.courses)
    const validClarity=clarity.status==='fulfilled'&&Array.isArray(clarity.value?.runs)&&clarity.value.runs.every(r=>validClarityRunSummary(r,r.id))
    if(!valid&&!validClarity){setState({accountId,phase:'error'});return}
-   const courses=combineMyPageCourses(valid?saved.value.courses:[],validClarity?clarity.value.runs:[])
+   const seen=new Set(),courses=combineMyPageCourses(valid?saved.value.courses:[],validClarity?clarity.value.runs:[]).filter(c=>c&&typeof c.key==='string'&&!seen.has(c.key)&&seen.add(c.key)&&courseView(c,lang,copy))
    setState({accountId,phase:'ready',courses,partial:!valid||!validClarity||Boolean(saved.value?.partial||clarity.value?.nextCursor)})
   })
   return()=>c.abort()
- },[accountId,request])
+ },[accountId,request,lang,copy])
  const safe=state?.accountId===accountId?state:null
  return <section data-personal-progress-courses><h3>{t.title}</h3><button type="button" className={styles.action} disabled={safe?.phase==='loading'} onClick={()=>setRequest(v=>v+1)}>{safe?.phase==='loading'?t.loading:t.load}</button>
- {safe?.phase==='error'&&<p role="alert">{t.partial}</p>}{safe?.phase==='ready'&&<>{safe.partial&&<p role="status">{t.partial}</p>}{!safe.courses.length&&<p>{t.empty}</p>}<ul className={styles.history}>{safe.courses.map(c=>{const view=courseView(c,lang,copy),known=Number.isInteger(c.percent)&&c.percent>=0&&c.percent<=100;return <li key={c.key}><strong>{view.title}</strong><p>{known?c.percent+'%':t.unknown}</p>{known&&<progress max={100} value={c.percent} aria-label={view.title}/>}<Link prefetch={false} href={view.href||'/'+lang+'/my-page#daybook'}>{t.open}</Link></li>})}</ul><p className={styles.note}>{t.note}</p></>}
+ {safe?.phase==='error'&&<p role="alert">{t.partial}</p>}{safe?.phase==='ready'&&<>{safe.partial&&<p role="status">{t.partial}</p>}{!safe.courses.length&&<p>{t.empty}</p>}<ul className={styles.history}>{safe.courses.map(c=>{const view=courseView(c,lang,copy),known=Number.isInteger(c.percent)&&c.percent>=0&&c.percent<=100;return view?<li key={c.key}><strong>{view.title}</strong><p>{view.detail}</p><p>{known?c.percent+'%':t.unknown}</p>{known&&<progress max={100} value={c.percent} aria-label={view.title}/>}<Link prefetch={false} href={view.href||'/'+lang+'/my-page#daybook'}>{t.open}</Link></li>:null})}</ul><p className={styles.note}>{t.note}</p></>}
  </section>
 }

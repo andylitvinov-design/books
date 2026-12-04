@@ -95,3 +95,17 @@ test('calendar weeks preserve boundaries, and negative feedback cannot generate 
  assert.equal(m.attempts.length,1);assert.equal(m.recommendation.kind,'review')
  assert.equal(buildPersonalProgress(entries,{today:'2026-12-04',complete:false}).recommendation,null)
 })
+
+test('Clarity uses exact reviewed session and consent for a same-session support pair',async()=>{
+ const {clarityProgressRecord}=await import('../lib/app/personal-progress-clarity.mjs')
+ const run={id:'a1111111-1111-4111-8111-111111111111',ordinal:1,access:'free',status:'in_progress',totalElapsedMs:1200000,days:[1,2,3].map(day=>({day,protocolId:'b2222222-2222-4222-8222-'+String(day).padStart(12,'0'),elapsedMs:day===2?1200000:0,remainingMs:day===2?0:1200000,status:day===2?'time_limit':'not_started'}))}
+ const day=run.days[1],v='version-1',baseRow={status:'confirmed',source:'client_reviewed_quote',scenarioVersion:v}
+ const rows=[{...baseRow,id:'support_scale_consent',methodDecision:'accepted'},{...baseRow,id:'optional_scale_before',requiresConsent:'support_scale_consent',quote:'0'},{...baseRow,id:'optional_scale_after',requiresConsent:'support_scale_consent',quote:'7'}]
+ const data={courseRunId:run.id,day:2,protocolId:day.protocolId,transcript:{id:day.protocolId,courseRunId:run.id,reviewed:true,turns:[]},sessionProtocol:{id:day.protocolId,day:2,reviewed:true,rows:[]},result:{id:day.protocolId,day:2,courseSessionId:'clarity_day_2',savedAt:'2026-12-04T12:00:00Z',rows}}
+ assert.equal(clarityProgressRecord(run,day,data).before,0)
+ assert.equal(clarityProgressRecord(run,day,data).delta,7)
+ assert.equal(clarityProgressRecord(run,day,{...data,result:{...data.result,rows:[{...rows[0],methodDecision:'declined'},...rows.slice(1)]}}).delta,null)
+ assert.equal(clarityProgressRecord(run,day,{...data,result:{...data.result,rows:[...rows,{...rows[1]}]}}).before,null)
+ assert.throws(()=>clarityProgressRecord(run,day,{...data,courseRunId:'wrong'}))
+ assert.throws(()=>clarityProgressRecord(run,day,{...data,transcript:{...data.transcript,reviewed:false}}))
+})
