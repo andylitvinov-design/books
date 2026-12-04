@@ -818,3 +818,6 @@
 }
 
 .courseThumb[data-art=express-relax]{background-image:url('/images/holistic-house/messenger-zen-stones.svg')}
+
+.courseThumb[data-art=psychosomatics]{background-image:url('/images/holistic-house/magic-mirror-lotus.webp')}
+.courseChoose:disabled{opacity:.65;cursor:default}

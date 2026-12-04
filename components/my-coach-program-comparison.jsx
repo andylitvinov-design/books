@@ -24,7 +24,8 @@ function ComparisonCard({program:p,lang,coach}){
    <div className={styles.meta}>
     {p.count&&<span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{coachCourseSessionSummary(lang,p)}</span>}
     {p.price&&<span className={styles.price}>{p.price}</span>}
-    {paidOffer&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
+    {p.previewOnly&&<small role="status">{p.planned}</small>}
+    {paidOffer&&!p.previewOnly&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
    </div>
   </div>
  </article>

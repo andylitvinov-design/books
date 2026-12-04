@@ -302,7 +302,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     if (goalCourseId || clarityDay) return
     try {
       const saved = window.sessionStorage.getItem(COURSE_PREFERENCE_KEY)
-      if (courseOptions.some(p => p.id === saved)) setCourseChoice(saved)
+      if (courseOptions.some(p => p.id === saved && !p.previewOnly)) setCourseChoice(saved)
     } catch { /* Browser preference only, never enrollment. */ }
   }, [goalCourseId, clarityDay, courseOptions])
   useEffect(() => {
@@ -315,6 +315,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   }, [courseMenuOpen])
   const selectedCourse = courseOptions.find(p => p.id === courseChoice) ?? ((goalCourseId || clarityDay) ? getCoachProgramComparison(lang).programs.find(p => p.id === courseChoice) : null)
   const chooseCourse = id => {
+    if (courseOptions.some(p => p.id === id && p.previewOnly)) return
     setCourseChoice(id)
     setCourseMenuOpen(false)
     try { window.sessionStorage.setItem(COURSE_PREFERENCE_KEY, id) } catch { /* Choice remains in memory. */ }
@@ -460,8 +461,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   <span className={heroStyles.coursePrice}>{p.price ? (p.available || p.id === 'express-relax' ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>
                 </div>
                 <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
-                  aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
-                  {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{p.id === courseChoice ? courseCopy.chosen : courseCopy.choose}
+                  aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)} disabled={p.previewOnly===true}>
+                  {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{p.previewOnly?({en:'Soon',ru:'Скоро',es:'Pronto'})[lang]:p.id === courseChoice ? courseCopy.chosen : courseCopy.choose}
                 </button>
               </li>)}
             </ul>
