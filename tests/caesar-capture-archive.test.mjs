@@ -11,3 +11,5 @@ test('save automatically prepare, upload, verify; no success before checksum',as
 test('lost upload response verifies same bytes; no extra upload',async()=>{let n=0;const r=await archiveBlob(blob,{digest:async()=>sha,request:async b=>b.action==='prepare'?intent:saved,upload:async()=>{n++;throw Error('lost')}});assert.equal(r.saved,true);assert.equal(n,1)})
 test('existing verified file does not upload; foreign hash or destination rejected',async()=>{let n=0;const opts={digest:async()=>sha,upload:async()=>n++,request:async()=>saved};await archiveBlob(blob,opts);assert.equal(n,0);await assert.rejects(archiveBlob(blob,{...opts,request:async()=>({...saved,sha256:'b'.repeat(64)})}));await assert.rejects(archiveBlob(blob,{...opts,request:async()=>({...intent,path:'other'})}));assert.equal(n,0)})
 test('invalid file never requests storage',async()=>{let n=0;await assert.rejects(archiveBlob(new Blob([new Uint8Array(1024)]),{request:async()=>n++}));assert.equal(n,0)})
+
+import './caesar-capture-preflight.test.mjs'
