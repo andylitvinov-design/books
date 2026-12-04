@@ -240,73 +240,74 @@ async function compare(page, reference, candidate, id) {
   console.log(summary)
 }
 
-/* Additional compact-browser scenarios, not a replacement for the existing
-   six versioned full-screen/desktop snapshots or their mutation check. */
+/* Compact-browser scenarios keep all six coach cards visible above the
+   raised dock before scrolling; the versioned full-screen and desktop
+   snapshots and their visual mutation checks remain unchanged. */
 async function verifyCompactPortrait(page, root, id) {
+  await page.waitForFunction(() => parseFloat(document.body.style.getPropertyValue('--hh-unified-nav-height')) > 0)
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
   const measure = () => root.evaluate(node => {
     const hero = node.querySelector('[data-my-coach-hero]')
     const rail = node.querySelector('[data-my-coach-rail]')
     const action = hero.querySelector('[data-my-coach-hero-start]')
-    const program = node.querySelector('[data-my-coach-program-details]')
+    const program = node.querySelector('[data-my-coach-program-panel]')
+    const dock = document.querySelector('[data-hh-unified-dock]')
+    const ai = dock?.querySelector('[data-unified-dock-item="ai"] svg')
+    const vv = window.visualViewport
+    const bottom = Math.min((vv?.offsetTop ?? 0) + (vv?.height ?? innerHeight),
+      dock?.getBoundingClientRect().top ?? innerHeight,
+      ai?.getBoundingClientRect().top ?? innerHeight)
     const firstSix = [...rail.querySelectorAll('button')].slice(0, 6)
     const rect = element => {
       const r = element.getBoundingClientRect()
       return { x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
     }
-    const cards = firstSix.map(rect)
+    const hit = (el, r) => el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    const railRect = rect(rail)
+    const cards = firstSix.map(button => {
+      const r = rect(button), photo = rect(button.querySelector('img'))
+      const caption = rect(button.querySelector('strong'))
+      return { ...r,
+        inside: r.x >= Math.max(0, railRect.x)-1 && r.right <= Math.min(innerWidth, railRect.right)+1 &&
+          r.y >= 0 && r.bottom <= bottom+1 && photo.width > 0 && photo.height > 0 &&
+          caption.y >= photo.bottom-1 && caption.bottom <= r.bottom+1,
+        hit: hit(button, photo) && hit(button, caption) }
+    })
     return {
-      hero: rect(hero), rail: rect(rail), action: rect(action), program: rect(program),
-      cards, width: innerWidth, height: innerHeight,
-      actionHit: action.contains(document.elementFromPoint(action.getBoundingClientRect().x + action.getBoundingClientRect().width / 2, action.getBoundingClientRect().y + action.getBoundingClientRect().height / 2)),
+      hero: rect(hero), rail: railRect, action: rect(action), program: rect(program),
+      cards, bottom, scrollY, overflow: document.documentElement.scrollWidth-innerWidth,
+      actionHit: hit(action, rect(action)),
       mediaFit: [...hero.querySelectorAll('[data-coach-motion-context="hero"] :is(img,video)')]
-        .map(element => getComputedStyle(element).objectFit),
-      unobstructed: firstSix.every((button, i) => {
-        const r = cards[i]
-        const hit = document.elementFromPoint(r.x + r.width / 2, r.bottom - 4)
-        return hit !== null && button.contains(hit)
-      }),
+        .map(element => getComputedStyle(element).objectFit)
     }
   })
+  const fits = m => m.scrollY <= 1 && m.overflow <= 1 &&
+    m.rail.bottom <= m.bottom+2 && m.action.y >= 0 && m.action.bottom <= m.bottom+1 &&
+    m.actionHit && m.cards.length === 6 &&
+    m.cards.every(card => card.width >= 44 && card.height >= 44 && card.inside && card.hit)
   const actual = await measure()
-  assert.equal(actual.cards.length, 6, id + ' six coach choices')
-  assert.ok(actual.cards.every(card => card.x >= -1 && card.right <= actual.width + 1),
-    id + ' all six coach choices fit across the screen')
-  assert.ok(actual.hero.height >= actual.hero.width * 1.02,
-    id + ' approved tall portrait must not collapse into a landscape crop')
-  assert.ok(actual.actionHit, id + ' the conversation CTA must be tappable on the first screen')
-  // Browser controls can reduce the available height; preserve the portrait
-  // and prove that the whole six-tile row is reachable above the fixed dock.
-  if (!actual.unobstructed) {
-    await root.locator('[data-my-coach-rail]').evaluate(row =>
-      row.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
-    assert.ok((await measure()).unobstructed, id + ' all six choices must be tappable after scrolling')
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-  }
+  assert.ok(fits(actual), id + ' six full, tappable portraits and names before scroll, above the dock: ' + JSON.stringify(actual))
   assert.ok(actual.action.y >= actual.hero.y && actual.action.bottom <= actual.hero.bottom + 1,
     id + ' conversation CTA must fit within the portrait')
   assert.ok(actual.program.bottom <= actual.hero.y + 1 && actual.rail.y >= actual.hero.bottom - 1,
     id + ' course selector, portrait and coach rail stay in order')
   assert.ok(actual.mediaFit.length > 0 && actual.mediaFit.every(fit => fit === 'cover'),
     id + ' portrait media retains natural aspect ratio')
-
-  // Reconstruct only the previous compact layout's four sizing declarations
-  // on this isolated guest page, then remove them. No production CSS is changed.
+  // The superseded fixed tall portrait must fail first-fold visibility.
   const previous = await page.addStyleTag({ content: `
-    #my-coach-top:has(> [data-my-coach-hero]) {
-      min-height: calc(100svh - 54px - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - 30px) !important;
-    }
-    #my-coach-top > [data-my-coach-hero] { min-height: min-content !important; aspect-ratio: auto !important; }
-    #my-coach-top > div:has(> #my-coach-heading), #my-coach-top > div:has(#my-coach-heading) { padding-bottom: 5px !important; }
-    #my-coach-top > [data-my-coach-program-panel] { margin-top: 6px !important; }
-    #my-coach-top > div:has(> a[href="#all-coaches"]) { margin-block: 6px 4px !important; }
+    #my-coach-top > [data-my-coach-hero] { min-height: calc(105vw - 20px) !important; aspect-ratio: 20 / 21 !important; }
   ` })
   try {
     const before = await measure()
-    assert.ok(actual.hero.height >= before.hero.height + 5, id + ' portrait height must increase')
+    assert.ok(!fits(before), id + ' old fixed-height portrait must fail first-fold visibility')
     assert.ok(actual.cards.every((card, i) =>
       Math.abs(card.width - before.cards[i].width) <= 1 &&
       Math.abs(card.height - before.cards[i].height) <= 1), id + ' rail tile dimensions must stay unchanged')
-    console.log(id + ' hero: ' + before.hero.height + ' → ' + actual.hero.height + ' CSS px')
+    console.log(id + ' first-fold geometry: ' + before.hero.height + ' → ' + actual.hero.height + ' CSS px')
   } finally {
     await previous.evaluate(node => node.remove())
   }

@@ -146,3 +146,15 @@ button.otherTask{width:100%;border-left:0;border-right:0;border-bottom:0;backgro
 .otherTask>span{flex:1;min-width:0;grid-template-columns:minmax(0,1fr)}
 .otherTask>svg,.otherTask a>svg{flex:none}
 .chooseTop select,.sessionPicker select{display:block;min-width:0;max-width:100%;appearance:none;-webkit-appearance:none}
+
+.courseMenu:not([hidden]){display:grid;gap:0;margin-top:7px;max-height:min(48svh,390px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #d5c9a7;border-radius:12px;background:#fffaf0;color:#164831;padding:4px}
+.courseMenuItem{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 5px;border-bottom:1px solid #e5d9bf}
+.courseMenuItem:last-child{border-bottom:0}
+.courseMenuItem>div:first-child{display:grid;gap:3px}
+.courseMenuItem strong{font:700 16px/1.18 Georgia,serif;overflow-wrap:anywhere}
+.courseMenuItem small{font:500 12px/1.2 system-ui;color:#526256;overflow-wrap:anywhere}
+.courseMenuActions{display:flex;flex-direction:column;gap:4px}
+.courseMenuActions a,.courseMenuActions button{display:flex;align-items:center;justify-content:center;min-height:44px;padding:5px 10px;border:1px solid #8da895;border-radius:999px;background:#fffaf0;color:#164831;font:650 12px/1.1 system-ui;text-decoration:none;cursor:pointer}
+.courseMenuActions button{background:#125a43;color:#fffaf0}
+.courseMenuActions button[aria-pressed=true]{background:#e0e9db;color:#164831}
+@media(min-width:600px){.courseMenuActions{flex-direction:row}}

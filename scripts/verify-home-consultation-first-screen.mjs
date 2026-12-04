@@ -178,7 +178,7 @@ for(const engine of [chromium,webkit]){
        }else if(id==="express-relax"){
         const overview=page.locator('[data-express-relax-course]');
         await overview.waitFor({state:"visible"});
-        assert.equal(await overview.locator("h1").innerText(),getCoachCourseLaunch(locale,id).course.title,name+": "+id+" title");
+        assert.equal(await overview.locator("h1").innerText(),({en:"Express Relax",ru:"Антистресс Экспресс",es:"Antiestrés Exprés"})[locale],name+": "+id+" localized landing title");
         const lessons=overview.locator("[data-express-relax-coach]");
         assert.equal(await lessons.count(),7,name+": seven Express lessons");
         assert.deepEqual(await lessons.evaluateAll(rows=>rows.map(row=>row.dataset.expressRelaxCoach)),EXPRESS_RELAX_LESSONS.map(row=>row.coachId),name+": coach order");

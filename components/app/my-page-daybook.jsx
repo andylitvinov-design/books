@@ -1,6 +1,6 @@
 'use client'
 import CoachPromotionalPrice from '../coach-promotional-price'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronLeft,ChevronRight,Clock,Play,Check,CheckCircle2,ClipboardList,Layers,Headphones} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
@@ -8,6 +8,8 @@ import {pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybo
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {expressRelaxJournalProgress,expressRelaxNoteClosed} from '@/lib/coaching/express-relax.mjs'
 import {readExpressRelaxCursor,expressRelaxCursorStage} from '@/lib/coaching/express-relax-resume.mjs'
+import {readNativeElapsedTag} from '@/lib/coaching/native-attempt-clock.mjs'
+import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {readRelaxTensionNote} from '@/lib/coaching/relax-tension-rating.mjs'
 import ProtocolClientCorrection from './protocol-client-correction'
 import styles from './my-page-daybook.module.css'
@@ -31,6 +33,8 @@ function BaguaMark(){
 export default function MyPageDaybook({locale='en',summary,actions,loading,unavailable,active=true}){
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang]
  const [selection,setSelection]=useState(null)
+ const [courseMenuOpen,setCourseMenuOpen]=useState(false)
+ const courseMenuRef=useRef(null),courseTriggerRef=useRef(null)
  const [expressData,setExpressData]=useState(null)
  const [expressRetry,setExpressRetry]=useState(0)
  const [protocolOpen,setProtocolOpen]=useState(null)
@@ -53,9 +57,18 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
   try{key=window.sessionStorage.getItem('hh:daybook-course:'+owner)}catch{}
   setSelection({owner,key})
  },[owner])
+ useEffect(()=>{
+  if(!courseMenuOpen)return
+  const outside=event=>{if(!courseMenuRef.current?.contains(event.target))setCourseMenuOpen(false)}
+  const escape=event=>{if(event.key==='Escape'){setCourseMenuOpen(false);courseTriggerRef.current?.focus()}}
+  document.addEventListener('pointerdown',outside)
+  document.addEventListener('keydown',escape)
+  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape)}
+ },[courseMenuOpen])
  const changeCourse=key=>{
   if(!choices.some(c=>c.key===key))return
-  setSelection({owner,key});setSessionChoice(null);setProtocolOpen(null)
+  setSelection({owner,key});setSessionChoice(null);setProtocolOpen(null);setCourseMenuOpen(false)
+  courseTriggerRef.current?.focus()
   if(owner)try{window.sessionStorage.setItem('hh:daybook-course:'+owner,key)}catch{}
  }
  useEffect(()=>{
@@ -110,10 +123,21 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
    </div>
  return <div className={styles.root} data-my-page-daybook>
   <section className={styles.hero} data-my-page-today data-my-page-personal-guidance>
-   <div className={styles.heroTop}>
-    <span className={styles.eyebrow}>{t.current}</span>
-    <label className={styles.chooseTop} data-daybook-choose-course><Layers size={17} aria-hidden="true"/><span>{t.chooseCompact}</span><ChevronDown size={14} aria-hidden="true"/><select data-daybook-course-picker aria-label={t.select} value={course?.key||''} onChange={e=>changeCourse(e.target.value)}>{choices.map(c=><option key={c.key} value={c.key}>{c.title}{c.choiceLabel?' · '+c.choiceLabel:''}{c.detail?' · '+c.detail:''}{c.promotion?' · '+c.promotion.summary:''}</option>)}</select></label>
-   </div>
+   <div ref={courseMenuRef}>
+     <div className={styles.heroTop}>
+      <span className={styles.eyebrow}>{t.current}</span>
+      <button type="button" ref={courseTriggerRef} className={styles.chooseTop} data-daybook-choose-course data-daybook-course-picker aria-label={t.select} aria-expanded={courseMenuOpen} aria-controls="daybook-course-options" onClick={()=>setCourseMenuOpen(v=>!v)}><Layers size={17} aria-hidden="true"/><span>{t.chooseCompact}</span><ChevronDown size={14} aria-hidden="true"/></button>
+     </div>
+     <div id="daybook-course-options" className={styles.courseMenu} hidden={!courseMenuOpen}>
+      {choices.map(c=><div key={c.key} className={styles.courseMenuItem} data-daybook-course-option={c.key}>
+       <div><strong>{c.title}</strong>{c.choiceLabel&&<small>{c.choiceLabel}</small>}{c.detail&&<small>{c.detail}</small>}{c.promotion&&<CoachPromotionalPrice id={c.catalogId||c.id} locale={lang}/>}</div>
+       <div className={styles.courseMenuActions}>
+        <Link href={coachCourseLaunchHref(lang,c.catalogId||c.id)||c.href} prefetch={false} onClick={()=>setCourseMenuOpen(false)} data-daybook-course-details={c.key}>{({en:'Details',ru:'Детали',es:'Detalles'})[lang]}</Link>
+        <button type="button" aria-pressed={c.key===course?.key} data-daybook-course-choose={c.key} onClick={()=>changeCourse(c.key)}>{c.key===course?.key?({en:'Selected',ru:'Выбран',es:'Elegido'})[lang]:({en:'Choose',ru:'Выбрать',es:'Elegir'})[lang]}</button>
+       </div>
+      </div>)}
+     </div>
+    </div>
    <div className={styles.heroTitle}><Flower2 size={35} aria-hidden="true"/><div>
     <h2 data-daybook-course-title>{titleParts[0]}</h2>{course?.promotion&&<CoachPromotionalPrice id={course.catalogId||course.id} locale={lang}/>}{titleParts.length>1?<p className={styles.courseSubtitle}>{titleParts.slice(1).join(' — ')}</p>:course?.detail&&<p className={styles.courseSubtitle}>{course.detail}</p>}
    </div></div>
@@ -140,12 +164,13 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
     <p>{expressProtocol.title}</p>
     {!owner||waiting?<p role="status">{extra.loading}</p>:expressSnapshot?.failed?<p role="alert">{extra.error} <button type="button" onClick={()=>setExpressRetry(n=>n+1)}>{extra.retry}</button></p>:!expressProtocol.notes.length?<p>{extra.empty}</p>:expressProtocol.notes.map((note,index)=>{
      const scores=readRelaxTensionNote(note),closed=expressRelaxNoteClosed(note)
-     let cursor=null;try{cursor=readExpressRelaxCursor(note.tags)}catch{}
+     let cursor=null,used=null;try{cursor=readExpressRelaxCursor(note.tags);used=readNativeElapsedTag(note.tags,180)}catch{}
      const stage=expressRelaxCursorStage(cursor)
      const stageLabel={contact:{en:'Contact',ru:'Контакт',es:'Contacto'},state:{en:'State',ru:'Состояние',es:'Estado'},need:{en:'Focus',ru:'Запрос',es:'Enfoque'},resource:{en:'Practice variant',ru:'Выбор практики',es:'Variante'},ground:{en:'Practice',ru:'Практика',es:'Práctica'},integration:{en:'Integration',ru:'Интеграция',es:'Integración'}}[stage]?.[lang]
      const attemptStatus=closed?{en:'Session closed',ru:'Сессия закрыта',es:'Sesión cerrada'}[lang]:{en:'Unfinished protocol',ru:'Незавершённый протокол',es:'Protocolo pendiente'}[lang]
      return <details className={styles.protocolNote} key={note.id} data-express-attempt-status={closed?'result':'unfinished'} open={index===0?true:undefined}><summary>{attemptStatus} · {note.localDay}{!closed&&stageLabel?' · '+stageLabel:''}</summary>
       {scores&&<p className={styles.protocolScores}>{extra.before}: {scores.before===null?'—':scores.before+'/10'} · {extra.after}: {scores.after===null?'—':scores.after+'/10'}</p>}
+      {used!==null&&<p>{({ru:'Оставшееся время',en:'Remaining time',es:'Tiempo restante'})[lang]}: {Math.floor((180-used)/60)}:{String((180-used)%60).padStart(2,'0')}</p>}
       <p className={styles.protocolText}>{note.text}</p>
       <ProtocolClientCorrection key={owner+':'+note.id} accountId={owner} protocolId={note.id} locale={lang}/>
      </details>

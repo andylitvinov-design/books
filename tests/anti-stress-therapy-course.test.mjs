@@ -931,3 +931,46 @@ test('native logical clock excludes outages and durably resumes the exact remain
   assert.equal(writes.at(-1).revision,entry.revision);assert.equal(writes.at(-1).id,id)
  }
 })
+
+test('native protected save outbox replays exact operation after a lost ACK and never overwrites a newer revision',async()=>{
+ const {createNativeJournalSaver,recoverNativeJournalOutbox}=await import('../lib/coaching/native-journal-outbox.mjs')
+ const {nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const id='11111111-1111-4111-8111-111111111111',operationId='22222222-2222-4222-8222-222222222222'
+ for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
+  const snapshot=createNativeRehearsalCapture(id,spec).snapshot()
+  const draft=nativeRehearsalJournalDraft({...snapshot,resumeCursor:'start_permission'},{timezone:'UTC',localDay:'2026-12-04'})
+  let row=null,receipt=null,remote=null,lost=true,writes=0
+  const outbox={
+   async stage(scope,d){if(row){assert.equal(row.scope,scope);assert.deepEqual(row.op.draft,d);return row.op}const op={recordKey:JSON.stringify([scope,d.id]),operationId,draft:structuredClone(d)};row={scope,op};return op},
+   async list(scope){return row?.scope===scope?[row.op]:[]},
+   async remove(scope,op){assert.equal(row.scope,scope);assert.equal(row.op.operationId,op.operationId);row=null}
+  }
+  const fetcher=async(path,body,method,{accountId})=>{
+   assert.equal(accountId,'owner')
+   if(method==='GET')return {entry:remote}
+   writes++;assert.ok(row);assert.equal(body.operationId,operationId)
+   if(receipt){assert.deepEqual(body,receipt);if(remote.revision!==1)throw Object.assign(Error('advanced'),{code:'JOURNAL_REVISION_ADVANCED'})}
+   else{receipt=structuredClone(body);remote={...body,revision:1};delete remote.operationId}
+   if(lost){lost=false;throw Error('lost response')}
+   return {saved:true,entry:remote}
+  }
+  await assert.rejects(createNativeJournalSaver(fetcher,'owner',spec,{outbox}).save(draft),/lost response/)
+  assert.ok(row);assert.equal(writes,1)
+  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'other-owner',spec,outbox}),0)
+  assert.equal(writes,1)
+  const wrong=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId==='mira'?'harry':'mira'})
+  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec:wrong,outbox}),0)
+  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),1)
+  assert.equal(row,null);assert.equal(writes,2)
+  // A newer revision on a second device is preserved; server receipt proves
+  // the earlier operation was committed, so recovery must not overwrite it.
+  await outbox.stage(JSON.stringify(['owner',spec.program,spec.courseSessionId,spec.coachId,spec.locale,spec.version,spec.releaseId??null]),draft)
+  remote={...remote,revision:2,text:remote.text+' edited on another device'}
+  assert.equal(await recoverNativeJournalOutbox({fetcher,accountId:'owner',spec,outbox}),1)
+  assert.equal(row,null);assert.equal(remote.revision,2);assert.match(remote.text,/edited on another device/)
+  const conflict={...draft,text:draft.text+' invalid unreviewed text'}
+  await assert.rejects(createNativeJournalSaver(fetcher,'owner',spec,{outbox}).save(conflict),/NATIVE_OUTBOX_DRAFT_INVALID/)
+ }
+})
