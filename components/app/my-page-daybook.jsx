@@ -122,6 +122,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
    </div></div>}
    {!session&&buttons}
   </section>
+  {owner&&course&&<section className={styles.panel} data-daybook-personal-progress><h2>{lang==='ru'?'Мои результаты':lang==='es'?'Mis resultados':'My results'}</h2>{express&&expressSnapshot?.progress&&<p>{lang==='ru'?'Методики с подтверждённым откликом':lang==='es'?'Métodos con opinión revisada':'Methods with reviewed feedback'}: {expressSnapshot.progress.count}/7</p>}<Link prefetch={false} href={express?root+'/app/daybook?program=express-relax':appRoot+'/progress'}>{lang==='ru'?'Открыть прогресс':lang==='es'?'Abrir progreso':'Open progress'} <ChevronRight size={16} aria-hidden="true"/></Link></section>}
   {session&&<>
    <section className={styles.sessionPanel} data-daybook-session-navigation aria-label={t.jump}>
     <div className={styles.sessionHeader}>

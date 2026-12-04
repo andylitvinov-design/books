@@ -1,0 +1,32 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readRelaxTensionNote} from '../lib/coaching/relax-tension-rating.mjs'
+import {buildPersonalProgress,dailyProgressSeries,normalizeProgressEntries} from '../lib/app/personal-progress.mjs'
+const note=(id,day,before,after,extra={})=>({id,kind:'note',revision:1,locale:'en',localDay:day,createdAt:day+'T12:00:00Z',updatedAt:day+'T12:00:00Z',goalId:null,tags:['native-practice','relax-preferences','anti_stress_mini','express-relax','express_relax_mira','relax-tension-v1','relax-topic-general'],text:[before===null?'':'Tension before: '+before+'/10',after===null?'':'Tension after: '+after+'/10'].filter(Boolean).join('\n'),...extra})
+test('ES labels, legacy English import, zero and mixed labels',()=>{
+ const row=note('a','2026-12-01',7,0,{locale:'es',text:'Tensión antes: 7/10\nTensión después: 0/10'})
+ assert.deepEqual(readRelaxTensionNote(row),{before:7,after:0,topic:'general'})
+ assert.deepEqual(readRelaxTensionNote({...row,text:'Tension before: 7/10\nTension after: 0/10'}),{before:7,after:0,topic:'general'})
+ assert.equal(readRelaxTensionNote({...row,text:'Tension before: 7/10\nTensión después: 0/10'}),null)
+ assert.equal(readRelaxTensionNote({...row,locale:'ru'}),null)
+})
+test('period, repeated attempts, incomplete pair, worsening and zero',()=>{
+ const entries=[note('old','2026-11-20',6,1),note('a','2026-12-01',8,0),note('b','2026-12-02',null,5),note('c','2026-12-03',3,7)]
+ const m=buildPersonalProgress(entries,{today:'2026-12-04',period:7,topic:'general',complete:true})
+ assert.equal(m.attempts.length,3);assert.equal(m.paired,2)
+ assert.equal(m.attempts[0].after,0);assert.equal(m.attempts[1].delta,null);assert.equal(m.latest.delta,4);assert.equal(m.closed,2)
+ assert.equal(buildPersonalProgress(entries,{today:'2026-12-04',period:30}).attempts.length,4)
+ assert.equal(buildPersonalProgress(entries,{today:'2026-12-04',course:'goal'}).attempts.length,0)
+})
+test('duplicate IDs and malformed days; no fabricated mastery',()=>{
+ const a=note('a','2026-12-01',8,0)
+ const duplicate=normalizeProgressEntries([a,a,note('bad','2026-02-31',4,3)])
+ assert.equal(duplicate.conflict,true);assert.deepEqual(duplicate.entries,[])
+ const m=buildPersonalProgress([a,a],{today:'2026-12-04',complete:true})
+ assert.equal(m.complete,false);assert.equal(m.attempts.length,0)
+ assert.equal(buildPersonalProgress([a],{today:'2026-12-04'}).skills.some(s=>s.level>1),false)
+})
+test('daily series never merges attempts or invents missing dates',()=>{
+ const rows=[{id:'a',day:'2026-12-01',at:'a',before:8,after:2},{id:'b',day:'2026-12-01',at:'b',before:6,after:null},{id:'c',day:'2026-12-03',at:'c',before:null,after:0}]
+ assert.deepEqual(dailyProgressSeries(rows,'2026-12-04',7),[{id:'b',day:'2026-12-01',before:6,after:null},{id:'c',day:'2026-12-03',before:null,after:0}])
+})
