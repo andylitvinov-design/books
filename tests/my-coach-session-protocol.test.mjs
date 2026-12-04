@@ -1379,7 +1379,12 @@ test('authenticated draft continuation remains accessible before greeting playba
  assert.match(greeting,/\{resumePickerOpen&&resumeControl&&<dialog[^>]*data-coach-resume-dialog/)
  assert.match(greeting,/<div className=\{styles\.resumeBelow\}>\{resumeControl\}/)
  assert.doesNotMatch(greeting,/\{resumeControl&&<div ref=\{resumePanel\}/)
- assert.ok(greeting.indexOf('data-coach-resume-trigger')<greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices}'))
+ const resumeTrigger=greeting.indexOf('data-coach-resume-trigger')
+ const regularActions=greeting.indexOf('data-coach-greeting-main-actions')
+ const expressActions=greeting.indexOf('data-express-relax-entry')
+ assert.match(greeting,/\{greetingStarted&&!expressIntent&&<div[^>]*data-coach-greeting-main-actions/)
+ assert.match(greeting,/\{expressIntent&&<div[^>]*data-express-relax-entry/)
+ assert.ok(resumeTrigger>=0&&regularActions>resumeTrigger&&expressActions>resumeTrigger)
  assert.match(greeting,/onResumeSession\(entry\.item\)/)
 })
 

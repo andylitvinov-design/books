@@ -259,7 +259,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
   const capture=createNativeRehearsalCapture(id,spec)
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
-  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true}):spec)))
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin'}):spec)))
   assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
   assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
   assert.equal(capture.stageId(),field.stage)
@@ -354,7 +354,12 @@ test('guided native voice uses four independent runtime windows without rewritin
   assert.equal(rail.rows[rail.position-1].id,practice.id)
   assert.ok(rail.rows.every(r=>r.confirmed===0&&r.tone==='gray'))
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId:sessionId},'anti-stress').systemInstruction.parts[0].text
-  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale)))
+  assert.ok(prompt.includes(antiStressGuidedVoiceInstruction(scenario,locale,'merlin')))
+  if(sessionId==='anti_stress_mini'){
+   assert.notEqual(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale,'mira'))
+   assert.match(prompt,/quiet-observation/)
+   assert.match(prompt,/MANDATORY RELAX CHAT TURN ORDER/)
+  }else assert.equal(antiStressGuidedVoiceInstruction(scenario,locale,'merlin'),antiStressGuidedVoiceInstruction(scenario,locale))
   assert.match(prompt,/not a description/);assert.match(prompt,/no practice on silence or refusal/)
  }
 })
@@ -482,3 +487,88 @@ test('reviewed Relax choices autosave only the canonical answer and preserve the
   assert.equal(controller.status().state,'saved');controller.close()
  }
 })
+
+test('Express Relax uses seven coach-specific closed protocols and persists only reviewed diary choices',async()=>{
+ const {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ for(const locale of ['ru','en']){
+  const questions=new Set(),entries=[]
+  for(const lesson of EXPRESS_RELAX_LESSONS){
+   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId})
+   assert.equal(spec.coachId,lesson.coachId);assert.equal(spec.fields.length,7)
+   questions.add(spec.fields.find(f=>f.id==='neutral_anchor').question)
+   assert.ok(antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text.includes(spec.fields[0].question))
+   const capture=createNativeRehearsalCapture('fixture-'+lesson.coachId,spec);let at=100
+   for(const field of spec.fields){capture.observe({outputTranscription:{text:field.question},turnComplete:true},at++);assert.ok(capture.observe({inputTranscription:{text:field.options[0].value},turnComplete:true},at++))}
+   const snapshot=capture.snapshot();assert.equal(snapshot.coachId,lesson.coachId)
+   const draft=nativeRehearsalJournalDraft(snapshot,{timezone:'America/Toronto',localDay:'2026-12-03'})
+   assert.ok(draft.tags.includes(lesson.id));assert.ok(draft.tags.includes('express-relax-reviewed'))
+   entries.push({...draft,revision:1,updatedAt:'2026-12-03T12:00:00Z'})
+   const partial=nativeRehearsalJournalDraft({...snapshot,rows:snapshot.rows.filter(row=>row.fieldId!=='practice_feedback')},{timezone:'America/Toronto',localDay:'2026-12-03'})
+   assert.ok(!partial.tags.includes('express-relax-reviewed'))
+   assert.throws(()=>nativeRehearsalJournalDraft({...snapshot,rows:[{...snapshot.rows[2],value:'private free text'}]},{timezone:'America/Toronto',localDay:'2026-12-03'}))
+  }
+  assert.equal(questions.size,7)
+  assert.equal(expressRelaxJournalProgress([...entries,entries[0]],{complete:true}).count,7)
+  assert.equal(expressRelaxJournalProgress(entries.slice(0,3)).count,3)
+  assert.equal(expressRelaxJournalProgress(entries.slice(0,3)).complete,false)
+ }
+})
+
+test('explicit local tension ratings normalize words and share one verified Relax journal record',async()=>{
+ const {parseTensionRating,suggestTensionRating,tensionChange}=await import('../lib/coaching/relax-tension-rating.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ assert.equal(parseTensionRating('семь из десяти','ru'),7);assert.equal(parseTensionRating('seven out of ten','en'),7);assert.equal(parseTensionRating('cero','es'),0)
+ for(const x of ['сильное напряжение','7 или 8','11','-1','7.5','не знаю'])assert.equal(parseTensionRating(x,'ru'),null)
+ assert.equal(suggestTensionRating('сильное напряжение','ru'),8);assert.equal(tensionChange(7,3),-4);assert.equal(tensionChange(null,0),null)
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'merlin'}),id='rating-fixture'
+ const snapshot=createNativeRehearsalCapture(id,spec).snapshot(),writes=[]
+ const queue=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-03',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}})
+ assert.equal(queue.setTension({...snapshot,coachId:'mira'},'before',7,'body'),false);assert.equal(queue.setTension(snapshot,'before',11,'body'),false)
+ assert.equal(queue.setTension(snapshot,'before',7,'body'),true);assert.equal(await queue.flush(),true)
+ assert.match(writes[0].text,/Напряжение до: 7\/10/);assert.doesNotMatch(writes[0].text,/Напряжение после:/)
+ assert.equal(queue.setTension(snapshot,'after',0,'body'),true);assert.equal(await queue.flush(),true)
+ assert.equal(writes[1].id,id);assert.equal(writes[1].revision,1);assert.match(writes[1].text,/Напряжение после: 0\/10/);assert.deepEqual(queue.status().savedTension,{before:7,after:0})
+ assert.ok(!writes[1].tags.includes('express-relax-reviewed'));queue.close()
+})
+
+
+test('saved Relax rating summaries read only same-attempt canonical scores and reject missing or ambiguous values',async()=>{
+ const {readRelaxTensionNote}=await import('../lib/coaching/relax-tension-rating.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira'})
+  const snapshot=createNativeRehearsalCapture('fixture',spec).snapshot()
+  const draft=nativeRehearsalJournalDraft({...snapshot,tension:{before:8,after:0}},{timezone:'America/Toronto',localDay:'2026-12-03'})
+  assert.deepEqual(readRelaxTensionNote(draft),{before:8,after:0})
+  const partial=nativeRehearsalJournalDraft({...snapshot,tension:{before:8,after:null}},{timezone:'America/Toronto',localDay:'2026-12-03'})
+  assert.deepEqual(readRelaxTensionNote(partial),{before:8,after:null})
+  assert.equal(readRelaxTensionNote({...draft,tags:[]}),null)
+  assert.equal(readRelaxTensionNote({...draft,text:draft.text+'\n\n'+(locale==='ru'?'Напряжение до: ':'Tension before: ')+'3/10'}).before,null)
+ }
+})
+
+
+test('each Express coach requires separate real readiness and practice permission',async()=>{
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId})
+  const c=createNativeRehearsalCapture('gate-fixture',spec);let at=1000
+  const ask=(capture,field)=>capture.observe({outputTranscription:{text:field.question},turnComplete:true},at++)
+  const reply=(capture,answer)=>capture.observe({inputTranscription:{text:answer},turnComplete:true},at++)
+  const f=spec.fields,yes=f[0].options[0].value,no=f[0].options[1].value
+  ask(c,f[1]);assert.equal(reply(c,f[1].options[0].value),null);assert.equal(c.canPractice(),false)
+  ask(c,f[0]);assert.equal(reply(c,locale==='ru'?'не уверен':'not sure'),null);assert.equal(c.canPractice(),false)
+  ask(c,f[0]);assert.ok(reply(c,yes));assert.equal(c.canPractice(),false)
+  for(const field of f.slice(1,4)){ask(c,field);assert.ok(reply(c,field.options[0].value))}
+  ask(c,f[4]);assert.equal(c.canPractice(),false);assert.ok(reply(c,locale==='ru'?'Да, готов':'Yes, I am ready'));assert.equal(c.canPractice(),true)
+  const declined=createNativeRehearsalCapture('declined-fixture',spec)
+  ask(declined,f[0]);assert.ok(reply(declined,no));ask(declined,f[1]);assert.equal(reply(declined,f[1].options[0].value),null);assert.equal(declined.canPractice(),false)
+ }
+})
+
+
+import './express-relax.test.mjs'

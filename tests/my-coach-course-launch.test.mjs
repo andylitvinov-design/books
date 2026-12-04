@@ -141,7 +141,8 @@ test('greeting course metadata is real and course selection wraps without changi
  assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Ясность цели')
  assert.equal(courseLaunchNeighbor('clarity',-1),'acquaintance')
  assert.equal(courseLaunchNeighbor('clarity',1),'goal')
- assert.equal(courseLaunchNeighbor('self-discovery',1),'acquaintance')
+ assert.equal(courseLaunchNeighbor('self-discovery',1),'express-relax')
+ assert.equal(courseLaunchNeighbor('express-relax',1),'acquaintance')
 })
 
 test('old personal review ribbon is excluded from program launch and greeting routes in all locales',()=>{
@@ -322,7 +323,7 @@ function greetingRelaxFixture(overrides={}){
  const preview={open:false,scrollIntoView:()=>events.push('scroll'),
   querySelector:selector=>selector==='summary'?{focus:()=>events.push('focus')}:null}
  const scope={
-  greetingStarted:true,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  greetingStarted:true,expressIntent:null,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
   nativeOwnerPending:false,openNativeVoice:()=>false,
   accountId:'owner-a',personaId:'samir',lang:'ru',relaxRequest:{current:null},miniPreview:{current:preview},
   actions:{miniUnavailable:'Mini voice is unavailable'},setRelaxBusy:value=>events.push(['busy',value]),
@@ -419,7 +420,7 @@ test('a late Mini result cannot reopen an outline or alter a new owner after req
 })
 test('compact acquaintance and Relax stack alongside the coaching session in one portrait row',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
- const visible=greeting.indexOf('{greetingStarted&&<div className={styles.entryChoices} data-coach-greeting-main-actions>')
+ const visible=greeting.indexOf('{greetingStarted&&!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions>')
  const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
  const relax=greeting.indexOf('data-coach-greeting-relax',visible)
  const main=greeting.indexOf('data-coach-greeting-live-start',visible)
@@ -483,4 +484,21 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  assert.equal((greeting.match(/<CoachingDailyAllowance /g)||[]).length,1)
  assert.match(greeting.slice(allowance),/<CoachingDailyAllowance value=\{allowance\}/)
  assert.match(greeting.slice(stack,main),/aria-describedby=\{nativeOwner\?'hh-greeting-native-voice'/)
+})
+
+
+test('Express course entry bypasses only the greeting playback, not eligibility or action locks',async()=>{
+ const intents=[]
+ const expressIntent={position:1,current:{id:'express_relax_mira'}}
+ const ready=greetingRelaxFixture({greetingStarted:false,expressIntent,openNativeVoice:(program,topic,start)=>{intents.push({program,topic,start});return true}})
+ await ready.open(true)
+ assert.deepEqual(intents,[{program:'anti-stress',topic:ANTI_STRESS_MINI_SESSION_ID,start:true}]);assert.deepEqual(ready.calls,[])
+ for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}]){
+  const fixture=greetingRelaxFixture({greetingStarted:false,expressIntent,...blocked,openNativeVoice:()=>{throw Error('unexpected voice launch')}})
+  await fixture.open(true);assert.deepEqual(fixture.calls,[]);assert.deepEqual(fixture.events,[])
+ }
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ assert.match(greeting,/aria-describedby=\{nativeOwner\?'hh-express-relax-voice':undefined\}/)
+ assert.ok(greeting.indexOf('id="hh-express-relax-voice"')>greeting.indexOf('</fieldset>'))
+ assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang\)/)
 })

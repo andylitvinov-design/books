@@ -1,3 +1,4 @@
+import ExpressRelaxCourse from '@/components/express-relax-course'
 import {notFound,permanentRedirect} from 'next/navigation'
 import {metadataBaseFor} from '@/data/site-metadata'
 import {COACH_LAUNCH_IDS,COACH_COMPARISON_LOCALES} from '@/lib/coach-program-comparison.mjs'
@@ -17,6 +18,7 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)notFound()
  const query=await searchParams
+ if(program==='express-relax')return <ExpressRelaxCourse locale={locale}/>
  if(launch.course.id!==program)permanentRedirect(coachCourseLaunchHref(locale,launch.course.id,query?.coach))
  return <MyCoachCourseLaunch key={locale+':'+program+':'+normalizeLaunchCoach(query?.coach)} launch={launch} initialCoach={normalizeLaunchCoach(query?.coach)}/>
 }

@@ -8,12 +8,12 @@ import {GOAL_V2_GROUP} from '../lib/coaching/my-goal-v2.mjs'
 import {isUnifiedMobileDockAppPath, unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 import {safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
 
-test('owner catalog keeps six distinct course identities in order, with the authored session counts', () => {
-  assert.deepEqual(COACH_COURSE_IDS, ['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery'])
+test('owner catalog keeps seven distinct course identities in order, with the authored session counts', () => {
+  assert.deepEqual(COACH_COURSE_IDS, ['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery','express-relax'])
   assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseTitle(id,'ru')), [
-    'Знакомство','Ясность цели','Моя цель — от видения к самореализации','Антистресс: опора','Антистресс: ключевые навыки','Путь к себе: Карта личности'
+    'Знакомство','Ясность цели','Моя цель — от видения к самореализации','Антистресс: опора','Антистресс: ключевые навыки','Путь к себе: Карта личности','Экспресс-релакс'
   ])
-  assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseDefinition(id).sessionCount), [null,3,8,3,null,null])
+  assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseDefinition(id).sessionCount), [null,3,8,3,null,null,7])
   assert.deepEqual(CLARITY_COURSE_GROUP.title, coachCourseDefinition('clarity').title)
   assert.deepEqual(ACQUAINTANCE_COPY.title, coachCourseDefinition('acquaintance').title)
   const goal = COACH_PROGRAM_GROUPS.find(group => group.id === 'goal')
@@ -29,7 +29,7 @@ test('all localized details and launch destinations preserve course and selected
     const entry = root + '/coaching/sessions?coach=sofia'
     assert.deepEqual(COACH_COURSE_IDS.map(id => coachCourseEntryHref(lang,id,'sofia')), [
       entry+'&greetingProgram=acquaintance',entry+'&clarityDay=1',entry+'&goalCourse=goal_v2_1',
-      root+'/app/daybook?program=anti-stress',root+'/courses/antistress',root+'/app/daybook/self-discovery'
+      root+'/app/daybook?program=anti-stress',root+'/courses/antistress',root+'/app/daybook/self-discovery',root+'/my-coach/programs/express-relax'
     ])
     for (const id of COACH_COURSE_IDS) {
       assert.ok(coachCourseTitle(id,lang))

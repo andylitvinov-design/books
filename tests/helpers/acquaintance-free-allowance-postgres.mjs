@@ -15,10 +15,14 @@ export async function verifyAcquaintanceFreeAllowance(db,url){
  assert.equal(process.env.HH_CLIENT_MEMORY_TEST_APPLY_PROPOSALS,'synthetic-only')
  assert.ok(!process.env.VERCEL)
  const config={databaseUrl:url,test:true},env={HH_COACH_SHARED_FREE_ALLOWANCE_ENABLED:'true'},owners=[]
+ // These cases intentionally assert full-duration reservations. Choose a safe
+ // synthetic account zone from the database clock, not the runner's timezone.
+ // Explicit midnight/DST behavior is covered by the isolated allowance SQL.
+ const timezone=(await db.query("select case when extract(hour from clock_timestamp() at time zone 'UTC') between 4 and 19 then 'UTC' else 'Pacific/Honolulu' end as zone")).rows[0].zone
  const make=async()=>{
   const id=randomUUID(),actor={id,claims:{sub:id,session_id:randomUUID()}}
   await db.query('insert into auth.users(id) values($1)',[id])
-  await db.query("insert into app.accounts(id,status,onboarding_state,timezone) values($1,'active','active','UTC')",[id])
+  await db.query("insert into app.accounts(id,status,onboarding_state,timezone) values($1,'active','active',$2)",[id,timezone])
   owners.push(actor);return actor
  }
  const stamp=async()=>Number((await db.query('select floor(extract(epoch from clock_timestamp())*1000)::bigint as ms')).rows[0].ms)
@@ -49,7 +53,7 @@ export async function verifyAcquaintanceFreeAllowance(db,url){
   assert.equal((await readTrustedFreeCoachingAllowance(config,owner)).busy,true)
   const liveBalance=await readTrustedFreeCoachingAllowance(config,owner)
   assert.deepEqual(lane.snapshot(),{accountId:owner.id,available:true,remainingSeconds:2700,
-   resetAt:liveBalance.resetAt,timezone:'UTC',busy:true},'The owner-held window is not yet active debit')
+   resetAt:liveBalance.resetAt,timezone,busy:true},'The owner-held window is not yet active debit')
   const foreign=createAcquaintanceFreeAllowance(config,other,{env})
   await assert.rejects(async()=>foreign.settleConnection(binding,{elapsedMs:0,observedEndMs:await stamp()}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
   assert.equal((await transaction(config,other,tx=>tx.query('select 1 from app_private.coaching_free_allowance_leases where account_id=$1',[owner.id]))).rowCount,0)
@@ -88,8 +92,8 @@ export async function verifyAcquaintanceFreeAllowance(db,url){
 
   const short=await make()
   await db.query(`insert into app_private.coaching_free_allowance_leases(account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
-   select $1,$2,$3,(at at time zone 'UTC')::date,at-interval '1 hour',at-interval '15 minutes',2700,2690 from (select clock_timestamp() at) t`,
-   [short.id,randomUUID(),randomUUID()])
+   select $1,$2,$3,(at at time zone $4)::date,at-interval '1 hour',at-interval '15 minutes',2700,2690 from (select clock_timestamp() at) t`,
+   [short.id,randomUUID(),randomUUID(),timezone])
   const brief=createAcquaintanceFreeAllowance(config,short,{env})
   const shortBinding=await brief.reserveConnection({project:await proof(),protocolId:randomUUID(),maxSeconds:180})
   assert.equal(shortBinding.reservedSeconds,10)

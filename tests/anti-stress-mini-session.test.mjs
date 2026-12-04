@@ -63,3 +63,10 @@ test('the synthetic probe cannot record client evidence or produce a Daybook rec
   assert.equal(view.progress.remainingMs, 0)
   assert.equal(view.daybook, null)
 })
+
+test('trusted private voice normalizes explicit spoken numerals, not qualitative guesses',()=>{
+ let record=event(initial(),'connect',{connectionId:'first',atMs:1000})
+ const field=antiStressMiniScenario('en').fields.find(f=>f.id==='stress_before')
+ for(const [index,text] of [field.question,'seven out of ten',antiStressReviewEcho('seven out of ten'),'Yes'].entries())record=event(record,'turn',{connectionId:'first',atMs:25000+index*300,turnId:'spoken-'+index,proof:'server_observed_final_turn',role:index%2===0?'coach':'client',text})
+ assert.equal(record.reviewedFields[0].value,7)
+})

@@ -22,10 +22,14 @@ export async function verifyCoachFreeLiveExclusions(db,url){
  process.env.HH_COACH_SHARED_FREE_ALLOWANCE_ENABLED='true'
  const config={databaseUrl:url,test:true,encryptionKey:randomBytes(32),encryptionKeyId:'synthetic'}
  const owners=[]
+ // These cases intentionally assert full-duration reservations. Choose a safe
+ // synthetic account zone from the database clock, not the runner's timezone.
+ // Explicit midnight/DST behavior is covered by the isolated allowance SQL.
+ const timezone=(await db.query("select case when extract(hour from clock_timestamp() at time zone 'UTC') between 4 and 19 then 'UTC' else 'Pacific/Honolulu' end as zone")).rows[0].zone
  const make=async()=>{
   const id=randomUUID(),actor={id,claims:{sub:id,session_id:randomUUID()}}
   await db.query('insert into auth.users(id) values($1)',[id])
-  await db.query("insert into app.accounts(id,status,onboarding_state,timezone) values($1,'active','active','UTC')",[id])
+  await db.query("insert into app.accounts(id,status,onboarding_state,timezone) values($1,'active','active',$2)",[id,timezone])
   owners.push(actor);return actor
  }
  const now=async()=>Number((await db.query('select floor(extract(epoch from clock_timestamp())*1000)::bigint as now')).rows[0].now)
@@ -41,7 +45,7 @@ export async function verifyCoachFreeLiveExclusions(db,url){
   // windows remain independent of this provider-specific allowance.
   const legacyAt=await now()
   await db.query(`insert into app_private.coaching_free_session_days(account_id,calendar_day,protocol_id)
-   values($1,(clock_timestamp() at time zone 'UTC')::date,$2)`,[owner.id,randomUUID()])
+   values($1,(clock_timestamp() at time zone $3)::date,$2)`,[owner.id,randomUUID(),timezone])
   await db.query(`insert into app_private.clarity_live_credential_windows
    (account_id,lease_id,course_run_id,course_day,protocol_id,reserved_at_ms,possible_expires_at_ms)
    values($1,$2,$3,1,$4,$5,$6)`,[owner.id,randomUUID(),randomUUID(),randomUUID(),legacyAt,legacyAt+1200000])
@@ -63,8 +67,8 @@ export async function verifyCoachFreeLiveExclusions(db,url){
   assert.deepEqual(await legacyRows(),independentBefore,'Free reserve/settle preserves private clock fences byte-for-byte')
   // Synthetic already verified Free usage belongs to this local calendar day.
   await db.query(`insert into app_private.coaching_free_allowance_leases(account_id,operation_id,protocol_id,calendar_day,started_at,expires_at,reserved_seconds,verified_seconds)
-   select $1,$2,$3,(at at time zone 'UTC')::date,at-interval '1 hour',at-interval '15 minutes',2700,2700 from (select clock_timestamp() at) t`,
-   [owner.id,randomUUID(),randomUUID()])
+   select $1,$2,$3,(at at time zone $4)::date,at-interval '1 hour',at-interval '15 minutes',2700,2700 from (select clock_timestamp() at) t`,
+   [owner.id,randomUUID(),randomUUID(),timezone])
   const before=await ledger(owner)
   assert.equal((await readTrustedFreeCoachingAllowance(config,owner)).remainingSeconds,0)
 

@@ -112,6 +112,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
   </section>
   <section className={styles.panel} data-daybook-extra>
    <h2>{t.extra}</h2>
+   <Link className={styles.otherTask} href={root+'/app/daybook?program=express-relax'} prefetch={false} data-daybook-express-relax><span><strong>{({en:'Express Relax',ru:'Экспресс-релакс',es:'Relajación exprés'})[lang]}</strong><small>7 × 3 {t.min}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>
    {pending.map(a=><Link className={styles.otherTask} data-daybook-task="homework" key={a.id} href={daybookActionHref(appRoot,a)} prefetch={false}><span><strong>{a.sourceReportId?t.homework:t.action}</strong><small>{a.description}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>)}
    <div data-daybook-task="journal" className={styles.otherTask}><a href="#my-journal">{t.journal}</a><a href="#my-page-entry">{t.journalGoal}<ArrowRight size={15}/></a></div>
   </section>

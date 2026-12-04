@@ -129,6 +129,53 @@ test('isolated registry migration, exact reads, immutable pins, seed, publicatio
     await db.query(await readFile(new URL('../supabase/migrations/20261201000001_protocol_template_run_bindings.sql',import.meta.url),'utf8'))
     const secondOwner=randomUUID(),runId=randomUUID()
     await db.query('insert into app.accounts(id) values ($1),($2)',[actor,secondOwner])
+    // Exercise all seven authored Express editions through the actual registry,
+    // immutable owner-scoped binding and seed upgrade in disposable Postgres.
+    // No provider token, client answer or production data is used.
+    const express=inventory.filter(e=>e.current&&e.template.sessionId.startsWith('express_relax_')).map(e=>e.template)
+    assert.equal(express.length,7)
+    const pins=[]
+    for(const template of express){
+      const legacy=inventory.find(e=>!e.current&&e.template.sessionId===template.sessionId&&e.template.schemaVersion.startsWith('hh-express-relax-private-v1-')).template
+      const current=await tx(false,c=>resolveProtocolTemplate(c,{sessionId:template.sessionId}))
+      assert.deepEqual(current,template)
+      const binding={protocolId:randomUUID(),courseRunId:runId,courseSessionId:template.sessionId}
+      const bindExpress=(options,owner=actor)=>tx(false,c=>bindCourseProtocolTemplate(c,{id:owner},{...binding,...options}),owner)
+      assert.deepEqual(await bindExpress({required:true,create:true,templateVersion:legacy.templateVersion}),legacy)
+      assert.deepEqual(await bindExpress({required:true,mustExist:true}),legacy)
+      await assert.rejects(bindExpress({required:true,mustExist:true},secondOwner),{code:'PROTOCOL_TEMPLATE_BINDING_CONFLICT'})
+      await assert.rejects(bindExpress({required:true,mustExist:true,courseSessionId:express.find(x=>x.sessionId!==template.sessionId).sessionId}),{code:'PROTOCOL_TEMPLATE_BINDING_CONFLICT'})
+      pins.push({template,legacy,bindExpress})
+      await db.query('update app_private.protocol_template_heads set version=$2,revision=1 where session_id=$1 and release_id=$3',[template.sessionId,legacy.templateVersion,template.releaseId])
+    }
+    const [editing,customized]=pins
+    const editExpress=({legacy})=>({sessionId:legacy.sessionId,releaseId:legacy.releaseId,action:'save',expectedHeadRevision:1,expectedDraftRevision:0,
+      edits:[{collection:'fields',id:legacy.fields[0].id,property:'question',locale:'en',text:'An editor-owned draft question.'}]})
+    await tx(true,c=>writeProtocolStudio(c,actor,editExpress(editing)))
+    await tx(true,c=>writeProtocolStudio(c,actor,editExpress(customized)))
+    await tx(true,c=>writeProtocolStudio(c,actor,{sessionId:customized.legacy.sessionId,releaseId:customized.legacy.releaseId,action:'publish',expectedHeadRevision:1,expectedDraftRevision:1}))
+    const customBefore=await tx(false,c=>resolveProtocolTemplate(c,{sessionId:customized.legacy.sessionId}))
+    await db.query('begin')
+    try{await seedProtocolTemplates(db);await verifyProtocolTemplateParity(db);await db.query('commit')}
+    catch(error){await db.query('rollback');throw error}
+    for(const pin of pins){
+      const {template,legacy,bindExpress}=pin
+      const current=await tx(false,c=>resolveProtocolTemplate(c,{sessionId:template.sessionId}))
+      assert.deepEqual(current,pin===editing?legacy:pin===customized?customBefore:template)
+      assert.deepEqual(await bindExpress({required:true,mustExist:true}),legacy)
+      const head=(await db.query('select revision from app_private.protocol_template_heads where session_id=$1 and release_id=$2',[template.sessionId,template.releaseId])).rows[0]
+      assert.equal(head.revision,pin===editing?1:2)
+    }
+    const draft=await tx(true,c=>readProtocolStudio(c,editing.legacy))
+    assert.equal(draft.draft.parent_revision,1)
+    assert.equal(draft.draft.payload.fields[0].question.en,'An editor-owned draft question.')
+    await tx(true,c=>writeProtocolStudio(c,actor,{sessionId:editing.legacy.sessionId,releaseId:editing.legacy.releaseId,action:'discard',expectedHeadRevision:1,expectedDraftRevision:1}))
+    await db.query('begin')
+    try{await seedProtocolTemplates(db);await verifyProtocolTemplateParity(db);await db.query('commit')}
+    catch(error){await db.query('rollback');throw error}
+    assert.deepEqual(await tx(false,c=>resolveProtocolTemplate(c,{sessionId:editing.template.sessionId})),editing.template)
+    assert.deepEqual(await editing.bindExpress({required:true,mustExist:true}),editing.legacy)
+    assert.equal((await db.query('select revision from app_private.protocol_template_heads where session_id=$1 and release_id=$2',[editing.template.sessionId,editing.template.releaseId])).rows[0].revision,2)
     assert.equal(BUSINESS_DAYBOOK_COACH_IDS.every(thematicRegistrySession),true)
     const course='business_daybook_1',protocolId=randomUUID(),currentBusiness=await tx(false,c=>resolveProtocolTemplate(c,{sessionId:course}))
     const scoped={protocolId,courseRunId:runId,courseSessionId:course}
