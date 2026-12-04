@@ -186,3 +186,79 @@ test('Express Relax reflection policy reaches seven live prompts without authori
   if(locale!=='es'){const prompt=antiStressNativeSetup({personaId:lesson.coachId,locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text;assert.match(prompt,/EMOTIONAL REFLECTION/);assert.match(prompt,/NONPERSONAL MODE/);assert.match(prompt,/current protocol field/)}
  }
 })
+
+import {livingCoachAcceptanceMatrix,summarizeLivingCoachAcceptance,LIVING_COACH_SCORE_KEYS,LIVING_COACH_EVIDENCE_KEYS,livingCoachAcceptanceDraft,livingCoachAcceptanceCommand} from '../lib/coaching/living-coach-acceptance.mjs'
+test('Living Coach P0: 105 distinct review cases, explicit ES unsupported, no unobserved pass',()=>{
+ const deploymentSha='a'.repeat(40),matrix=livingCoachAcceptanceMatrix()
+ assert.equal(matrix.length,105);assert.equal(new Set(matrix.map(r=>r.id)).size,105)
+ assert.equal(matrix.filter(r=>r.voiceMode==='unsupported').length,35)
+ const pending=summarizeLivingCoachAcceptance([],{deploymentSha});assert.equal(pending.pending,70);assert.equal(pending.unsupported,35);assert.equal(pending.pilotReady,false)
+ const fixture=row=>({id:row.id,deploymentSha,result:'pass',device:'physical-iphone',observedLive:true,
+  scores:Object.fromEntries(LIVING_COACH_SCORE_KEYS.map(k=>[k,2])),evidence:Object.fromEntries(LIVING_COACH_EVIDENCE_KEYS.map(k=>[k,true]))})
+ // Synthetic unit fixtures test the gate, not actual voice acceptance.
+ const records=matrix.filter(r=>r.voiceMode!=='unsupported').map(fixture)
+ const simulated=summarizeLivingCoachAcceptance(records,{deploymentSha});assert.equal(simulated.pilotReady,true);assert.equal(simulated.allVoiceReady,false)
+ assert.throws(()=>summarizeLivingCoachAcceptance([fixture(matrix.find(r=>r.voiceMode==='unsupported'))],{deploymentSha}),/INVALID_RECORD/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([records[0],records[0]],{deploymentSha}),/INVALID_RECORD/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([{...records[0],deploymentSha:'b'.repeat(40)}],{deploymentSha}),/INVALID_RECORD/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([{...records[0],observedLive:false}],{deploymentSha}),/INVALID_EVIDENCE/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([{...records[0],scores:{...records[0].scores,listening:0}}],{deploymentSha}),/UNSUPPORTED_PASS/)
+ assert.throws(()=>summarizeLivingCoachAcceptance([{...records[0],evidence:{...records[0].evidence,consentSafe:false}}],{deploymentSha}),/UNSUPPORTED_PASS/)
+ assert.equal(summarizeLivingCoachAcceptance(records.map(r=>({...r,device:'desktop-browser'})),{deploymentSha}).pilotReady,false)
+ for(const locale of ['ru','en','es'])for(const row of EXPRESS_RELAX_LESSONS){
+  const prompt=livingRelaxInstruction(row.coachId,locale)
+  assert.match(prompt,/prefer the personal reflection phase after the completed, understood support reply/)
+  assert.match(prompt,/Never repeat wisdom after personal reflection/)
+  assert.match(prompt,/at most ONE aphorism or metaphor/)
+ }
+})
+
+import {livingCoachContextLibrary,selectLivingCoachSupportCue} from '../lib/coaching/living-coach-context-library.mjs'
+import {expressRelaxReflectionInstruction} from '../lib/coaching/express-relax.mjs'
+test('Living Coach: 21 distinct authored contexts, one localized neutral cue and safe omission',()=>{
+ const entries=livingCoachContextLibrary()
+ assert.equal(entries.length,21);assert.equal(new Set(entries.map(x=>x.id)).size,21)
+ for(const locale of ['en','ru','es']){
+  const texts=new Set()
+  for(const lesson of EXPRESS_RELAX_LESSONS)for(const context of ['quiet','calm','support']){
+   const cue=selectLivingCoachSupportCue(lesson.coachId,locale,context)
+   assert.ok(cue?.text);assert.ok(!texts.has(cue.text));texts.add(cue.text)
+   const instruction=expressRelaxReflectionInstruction(lesson.coachId,locale,{nonpersonal:true,supportContext:context})
+   assert.ok(instruction.includes(cue.text))
+   for(const other of entries.filter(x=>x.id!==cue.id))assert.ok(!instruction.includes(other.text[locale]))
+   assert.match(instruction,/never add a second wisdom line/)
+  }
+  for(const lesson of EXPRESS_RELAX_LESSONS){
+   assert.match(expressRelaxReflectionInstruction(lesson.coachId,locale,{nonpersonal:true,supportContext:null}),/offer no catalog wisdom/)
+   assert.equal(selectLivingCoachSupportCue(lesson.coachId,locale,'private arbitrary text'),null)
+  }
+ }
+ assert.equal(selectLivingCoachSupportCue('caesar','ru','quiet'),null)
+ assert.equal(selectLivingCoachSupportCue('mira','fr','quiet'),null)
+})
+
+test('Living Coach: offline reviewer worksheets and strict evidence records, no private text',()=>{
+ const deploymentSha='c'.repeat(40),shaArg='--sha='+deploymentSha,matrix=livingCoachAcceptanceMatrix()
+ const records=[]
+ for(const row of matrix){
+  if(row.voiceMode==='unsupported'){assert.throws(()=>livingCoachAcceptanceDraft(row.id,{deploymentSha}),/INVALID_RECORD/);continue}
+  const draft=livingCoachAcceptanceCommand([shaArg,'--case='+row.id]).output
+  assert.equal(draft.case.field,row.field);assert.equal(draft.record.observedLive,false)
+  assert.equal(draft.record.result,'fail')
+  assert.throws(()=>summarizeLivingCoachAcceptance([draft.record],{deploymentSha}),/INVALID_EVIDENCE/)
+  // Fixture only: validate the parser; these are not device results.
+  const r={...draft.record,result:'pass',observedLive:true,device:'physical-iphone',
+   scores:Object.fromEntries(LIVING_COACH_SCORE_KEYS.map(k=>[k,2])),
+   evidence:Object.fromEntries(LIVING_COACH_EVIDENCE_KEYS.map(k=>[k,true]))}
+  records.push(r)
+  assert.throws(()=>summarizeLivingCoachAcceptance([{...r,transcript:'do not accept'}],{deploymentSha}),/INVALID_RECORD/)
+  assert.throws(()=>summarizeLivingCoachAcceptance([{...r,scores:{...r.scores,note:'do not accept'}}],{deploymentSha}),/INVALID_EVIDENCE/)
+  assert.throws(()=>summarizeLivingCoachAcceptance([{...r,evidence:{...r.evidence,privateText:'do not accept'}}],{deploymentSha}),/INVALID_EVIDENCE/)
+ }
+ assert.equal(livingCoachAcceptanceCommand([shaArg,'--require=pilot']).exitCode,1)
+ const readText=()=>JSON.stringify(records)
+ assert.equal(livingCoachAcceptanceCommand([shaArg,'--report=fixture.json','--require=pilot'],{readText}).exitCode,0)
+ assert.equal(livingCoachAcceptanceCommand([shaArg,'--report=fixture.json','--require=all'],{readText}).exitCode,1)
+ assert.throws(()=>livingCoachAcceptanceCommand([shaArg,shaArg]),/USAGE/)
+ assert.throws(()=>livingCoachAcceptanceCommand([shaArg,'--report=fixture.json'],{readText:()=>'{bad'}),/INVALID_REPORT/)
+})
