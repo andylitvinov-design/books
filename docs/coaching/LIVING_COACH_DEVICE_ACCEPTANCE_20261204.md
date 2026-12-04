@@ -11,3 +11,16 @@ Run regression: `node --test tests/express-relax.test.mjs`. The registered tests
 ## Contextual editorial material
 
 The existing HH Coach Intelligence seed has 210 records, mostly draft, and separate signature-speech and reference-dialogue libraries. Preserve their approvals and source rights; do not import unreviewed quotations into Free Live. The new local context library adds 21 original coach-specific perspective records (63 localized strings) for quiet/calm/support. They are optional editorial delivery guidance awaiting device review, not externally sourced quotations or claims of human experience. Only a completed canonical neutral support choice is mapped by the application to one of these three enums; skip/uncertain/unrecognized choices select no material. Never use raw transcript, private history, personal ratings, emotion labels or extra inference to select a cue. No additional provider tool or network call. The target of 1,575 editorial materials requires quality, translation, deduplication and rights review; do not pad the count with duplicates or mark drafts approved. Existing source has a 300-entry single-template validation limit; a large reviewed catalog should use bounded pagination or separated collections rather than weakening that limit.
+
+## Offline review command
+
+Use the actual 40-character deployed SHA in place of SHA. The command never connects to a provider, uploads a recording, or claims actual observation. First obtain the live Vercel SHA and select the owner-only neutral rehearsal in the corresponding locale and coach. A generated worksheet is not a completed review.
+
+```sh
+node scripts/verify-living-coach-acceptance.mjs --sha=SHA
+node scripts/verify-living-coach-acceptance.mjs --sha=SHA --case=mira/ru/stress
+node scripts/verify-living-coach-acceptance.mjs --sha=SHA --report=review.json --require=pilot
+node scripts/verify-living-coach-acceptance.mjs --sha=SHA --report=review.json --require=all
+```
+
+The second command outputs the exact scenario, the target field, the proposed neutral reply and a safe-default worksheet. Only a human reviewer who actually observed the session can populate its device, scores, flags, and verdict, then include the worksheet's record object in the JSON report array. Do not put names, free-text notes, recordings or transcripts in that array; unknown fields (including nested score/evidence fields) are rejected. Do not add unobserved worksheets to the report. Exit 0 means successful validation (and the requested readiness criterion is met, if supplied); 1 means a valid but incomplete report for the requested scope; 2 means invalid input/report. Unsupported Spanish cases are never given a passing worksheet. Current voice approval explicitly covers RU/EN only. For a real session use the canonical replies until the target field, then perform the scenario; the silence scenario uses an actual pause at the practice permission question, never inferred assent. End or decline if appropriate and verify the partial journal, rather than forcing completion. The disagreement reply is an exact authored choice, not an ambiguous compound sentence. For stress use an exact permitted neutral preference, not real health information. Results from different SHAs cannot be combined.

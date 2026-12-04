@@ -187,7 +187,7 @@ test('Express Relax reflection policy reaches seven live prompts without authori
  }
 })
 
-import {livingCoachAcceptanceMatrix,summarizeLivingCoachAcceptance,LIVING_COACH_SCORE_KEYS,LIVING_COACH_EVIDENCE_KEYS} from '../lib/coaching/living-coach-acceptance.mjs'
+import {livingCoachAcceptanceMatrix,summarizeLivingCoachAcceptance,LIVING_COACH_SCORE_KEYS,LIVING_COACH_EVIDENCE_KEYS,livingCoachAcceptanceDraft,livingCoachAcceptanceCommand} from '../lib/coaching/living-coach-acceptance.mjs'
 test('Living Coach P0: 105 distinct review cases, explicit ES unsupported, no unobserved pass',()=>{
  const deploymentSha='a'.repeat(40),matrix=livingCoachAcceptanceMatrix()
  assert.equal(matrix.length,105);assert.equal(new Set(matrix.map(r=>r.id)).size,105)
@@ -235,4 +235,30 @@ test('Living Coach: 21 distinct authored contexts, one localized neutral cue and
  }
  assert.equal(selectLivingCoachSupportCue('caesar','ru','quiet'),null)
  assert.equal(selectLivingCoachSupportCue('mira','fr','quiet'),null)
+})
+
+test('Living Coach: offline reviewer worksheets and strict evidence records, no private text',()=>{
+ const deploymentSha='c'.repeat(40),shaArg='--sha='+deploymentSha,matrix=livingCoachAcceptanceMatrix()
+ const records=[]
+ for(const row of matrix){
+  if(row.voiceMode==='unsupported'){assert.throws(()=>livingCoachAcceptanceDraft(row.id,{deploymentSha}),/INVALID_RECORD/);continue}
+  const draft=livingCoachAcceptanceCommand([shaArg,'--case='+row.id]).output
+  assert.equal(draft.case.field,row.field);assert.equal(draft.record.observedLive,false)
+  assert.equal(draft.record.result,'fail')
+  assert.throws(()=>summarizeLivingCoachAcceptance([draft.record],{deploymentSha}),/INVALID_EVIDENCE/)
+  // Fixture only: validate the parser; these are not device results.
+  const r={...draft.record,result:'pass',observedLive:true,device:'physical-iphone',
+   scores:Object.fromEntries(LIVING_COACH_SCORE_KEYS.map(k=>[k,2])),
+   evidence:Object.fromEntries(LIVING_COACH_EVIDENCE_KEYS.map(k=>[k,true]))}
+  records.push(r)
+  assert.throws(()=>summarizeLivingCoachAcceptance([{...r,transcript:'do not accept'}],{deploymentSha}),/INVALID_RECORD/)
+  assert.throws(()=>summarizeLivingCoachAcceptance([{...r,scores:{...r.scores,note:'do not accept'}}],{deploymentSha}),/INVALID_EVIDENCE/)
+  assert.throws(()=>summarizeLivingCoachAcceptance([{...r,evidence:{...r.evidence,privateText:'do not accept'}}],{deploymentSha}),/INVALID_EVIDENCE/)
+ }
+ assert.equal(livingCoachAcceptanceCommand([shaArg,'--require=pilot']).exitCode,1)
+ const readText=()=>JSON.stringify(records)
+ assert.equal(livingCoachAcceptanceCommand([shaArg,'--report=fixture.json','--require=pilot'],{readText}).exitCode,0)
+ assert.equal(livingCoachAcceptanceCommand([shaArg,'--report=fixture.json','--require=all'],{readText}).exitCode,1)
+ assert.throws(()=>livingCoachAcceptanceCommand([shaArg,shaArg]),/USAGE/)
+ assert.throws(()=>livingCoachAcceptanceCommand([shaArg,'--report=fixture.json'],{readText:()=>'{bad'}),/INVALID_REPORT/)
 })
