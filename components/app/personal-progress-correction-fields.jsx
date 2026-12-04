@@ -8,6 +8,6 @@ export default function PersonalProgressCorrectionFields({draft,locale,disabled,
  const ratings=Array.from({length:11},(_,i)=>i)
  const select=(label,key,value,options,optional=false)=><label>{label}<select value={value??''} disabled={disabled} onChange={ev=>change(key,ev.target.value)}>{optional&&<option value="">{t.empty}</option>}{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
  return <><p>{progressEventReadable(draft,lang)}</p>
- {e.type==='checkin'?select(t.value,'value',e.value,ratings.map(n=>[n,n+'/10'])):e.type==='skill'?select(t.level,'level',e.level,SKILL_LEVELS.map((l,i)=>[i+1,l[lang]])):<>{select(t.minutes,'minutes',e.minutes,Array.from({length:240},(_,i)=>[i+1,i+1]),true)}{select(t.usefulness,'usefulness',e.usefulness,ratings.map(n=>[n,n+'/10']),true)}</>}
+ {e.type==='express-target'?select(t.value,'value',e.value,ratings.map(n=>[n,n+'/10']),true):e.type==='checkin'?select(t.value,'value',e.value,ratings.map(n=>[n,n+'/10'])):e.type==='skill'?select(t.level,'level',e.level,SKILL_LEVELS.map((l,i)=>[i+1,l[lang]])):<>{select(t.minutes,'minutes',e.minutes,Array.from({length:240},(_,i)=>[i+1,i+1]),true)}{select(t.usefulness,'usefulness',e.usefulness,ratings.map(n=>[n,n+'/10']),true)}</>}
  </>
 }

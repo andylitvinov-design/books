@@ -72,7 +72,7 @@ export default function ExpressRelaxDaybook({locale='en',accountId,entries,hasMo
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],progress=expressRelaxJournalProgress(entries,{complete:!hasMore&&!error}),comparison=expressRelaxJournalComparison(entries,{complete:!hasMore&&!error})
  useEffect(()=>{if(reportsOnly||practiceCoach!==null)return;const hash=window.location.hash;if(hash==='#find-practice'||/^#exercise-[a-z]+$/.test(hash))document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'})},[reportsOnly,practiceCoach])
  if(practiceCoach!==null)return <ExpressSessionPractice key={accountId+':'+practiceCoach} accountId={accountId} locale={lang} coachId={practiceCoach} onSaved={onSaved}/>
- if(reportsOnly)return <ExpressDaybookReports locale={lang} entries={entries} hasMore={hasMore} busy={busy} onMore={onMore} error={error}/>
+ if(reportsOnly)return <ExpressDaybookReports locale={lang} accountId={accountId} entries={entries} hasMore={hasMore} busy={busy} onMore={onMore} error={error} onSaved={onSaved}/>
  return <section className={styles.root} data-express-relax-daybook>
  <Link className={styles.back} href={reportsOnly?'/'+lang+'/my-page#daybook':'/'+lang+'/my-coach/programs/express-relax'} prefetch={false}>← {reportsOnly?({en:'Daybook',ru:'Дневник',es:'Agenda'})[lang]:t.back}</Link>
  {reportsOnly&&<h1 data-express-reports-title>{({en:'My Reports',ru:'Мои отчёты',es:'Mis informes'})[lang]}</h1>}
