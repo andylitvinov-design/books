@@ -15,7 +15,7 @@ function Gauge({value,label,color}){
 }
 // Shared presentation only. The caller owns availability, localized offer,
 // canonical session URLs and access gates. No media playback or enrollment here.
-export default function CourseLanding({lang='en',id,title,tagline,description,badge,price,count,minutes,rows=[],programTitle,programSubtitle,startHref,startLabel,steps,showExample=false,archiveHref,archiveLabel,footer,art='relax',preview=false,backHref,topContent,navigation,beforeProgram,unavailableLabel}){
+export default function CourseLanding({lang='en',id,title,tagline,description,badge,price,count,countLabel,minutes,minutesLabel,rows=[],programTitle,programSubtitle,startHref,startLabel,steps,showExample=false,archiveHref,archiveLabel,footer,art='relax',preview=false,backHref,topContent,navigation,beforeProgram,unavailableLabel}){
  const t=words[lang]||words.en
  const promotion=coachPromotionalPricing(id,lang)
  const coaches=rows.filter((row,index)=>row.coachId&&rows.findIndex(item=>item.coachId===row.coachId)===index)
@@ -29,8 +29,8 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
     <h1>{title}</h1>{tagline&&<p className={styles.tagline}>{tagline}</p>}
     <p className={styles.description}>{description}</p>
     {(count||minutes||price||promotion)&&<div className={styles.facts}>
-     {count&&<div><CalendarDays aria-hidden="true"/><strong>{count}</strong><span>{t.sessions}</span></div>}
-     {minutes&&<div><Clock3 aria-hidden="true"/><strong>{minutes}</strong><span>{t.each}</span></div>}
+     {count&&<div><CalendarDays aria-hidden="true"/><strong>{count}</strong><span>{countLabel||t.sessions}</span></div>}
+     {minutes&&<div><Clock3 aria-hidden="true"/><strong>{minutes}</strong><span>{minutesLabel||t.each}</span></div>}
      {(price||promotion)&&<div>{id==='express-relax'?<Gift aria-hidden="true"/>:<Tag aria-hidden="true"/>}{promotion?<CoachPromotionalPrice id={id} locale={lang}/>:<strong>{price}</strong>}</div>}
     </div>}
     {coaches.length>0&&<nav className={styles.rail} aria-label={t.coaches} data-course-landing-coaches>{coaches.map(row=><a href={'#course-session-'+row.id} className={styles.portrait} key={row.id}><img src={landingPortrait(row.coachId)} alt="" width={104} height={112} loading="lazy" decoding="async"/><span>{row.coachName}</span></a>)}</nav>}
@@ -43,7 +43,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
     {programSubtitle&&<p className={styles.subtitle}>{programSubtitle}</p>}
     <ol className={styles.lessons} data-deep-antistress-session-plan={id==='anti-stress'?true:undefined}>{rows.map((row,index)=><li id={'course-session-'+row.id} key={row.id} className={styles.lesson} data-express-relax-coach={id==='express-relax'?row.coachId:undefined} data-express-relax-method={id==='express-relax'?row.methodId:undefined}>
       {row.coachId?<img className={styles.lessonPhoto} src={landingPortrait(row.coachId)} alt="" width={112} height={128} loading="lazy" decoding="async"/>:<span className={styles.lessonNumber} aria-hidden="true">{String(index+1).padStart(2,'0')}</span>}
-      <div className={styles.lessonBody}><div className={styles.meta}><span>{String(index+1).padStart(2,'0')}{row.coachName?' · '+row.coachName:''}</span>{(row.minutes||minutes)&&<span>{row.minutes||minutes} {t.min}</span>}</div><h3>{row.title}</h3>{row.description&&<p>{row.description}</p>}{row.question&&<p className={styles.question}>{row.question}</p>}{row.result&&<p className={styles.result}>{row.result}</p>}{row.href&&!preview&&<Link href={row.href} prefetch={false} className={styles.lessonLink}>{row.actionLabel}<ArrowRight size={18} aria-hidden="true"/></Link>}</div>
+      <div className={styles.lessonBody}><div className={styles.meta}><span >{row.coachName?String(index+1).padStart(2,'0')+' · '+row.coachName:''}</span>{(row.minutes||minutes)&&<span>{row.minutes||minutes} {t.min}</span>}</div><h3>{row.title}</h3>{row.description&&<p>{row.description}</p>}{row.question&&<p className={styles.question}>{row.question}</p>}{row.result&&<p className={styles.result}>{row.result}</p>}{row.href&&!preview&&<Link href={row.href} prefetch={false} className={styles.lessonLink}>{row.actionLabel}<ArrowRight size={18} aria-hidden="true"/></Link>}</div>
     </li>)}</ol>
    </section>}
    {steps?.length>0&&<section className={styles.how} aria-labelledby="course-landing-how"><h2 id="course-landing-how">{t.how}</h2><ol className={styles.steps}>{steps.map((step,index)=>{const Icon=StepIcons[index]||Flower2;return <li key={step.title}><span className={styles.stepIcon}><Icon size={28} aria-hidden="true"/></span><div><h3>{step.title}</h3><p>{step.description}</p></div></li>})}</ol>
