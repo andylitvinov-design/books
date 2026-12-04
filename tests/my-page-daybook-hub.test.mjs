@@ -124,3 +124,6 @@ test('Seven sessions use canonical coach routes, scoped attempts and verified fe
  const complete=expressRelaxJournalProgress(EXPRESS_RELAX_LESSONS.map(l=>note(l.coachId,['express-relax-reviewed','relax-feedback-neutral'])),{complete:true})
  assert.equal(daybookExpressCourse('ru',complete).defaultSession,7)
 })
+
+// Run the focused assignment and independent-practice state machine with this Daybook gate.
+import './intelligent-daybook-express.test.mjs'
