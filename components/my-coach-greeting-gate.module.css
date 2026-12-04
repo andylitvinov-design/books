@@ -79,7 +79,8 @@
 .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){object-fit:cover!important;object-position:50% 20%!important}
 .cinemaShade{z-index:-1;background:linear-gradient(180deg,#06271d18 0%,transparent 22%,transparent 35%,#06291f30 47%,#05291fe8 68%,#041e18 100%)}
 .cinemaTop{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex:none;min-height:44px}
-.videoLabel{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:5px 12px;border:1px solid #d5e7d599;border-radius:99px;background:#06563dd4;font:600 13px/1.2 system-ui}
+.videoLabel{box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;min-height:34px;padding:5px 12px;border:1px solid #d5e7d599;border-radius:99px;background:#06563dd4;font:600 13px/1.2 system-ui}
+.videoLabel svg{flex:none}.videoLabel span{min-width:0;overflow-wrap:anywhere}
 .coachArrow,.courseArrow{display:grid;place-items:center;flex:none;box-sizing:border-box;width:44px;height:44px;border:1px solid #e7ecdb9e;border-radius:50%;background:#0b483a9c;color:#fff9e8;cursor:pointer;text-decoration:none}
 .portraitSpace{flex:1 1 auto;min-height:clamp(250px,42svh,520px);display:flex;align-items:center;justify-content:space-between;gap:8px}
 .overlay{display:grid;gap:12px;min-width:0;padding:0 2px;border:0;margin:0}
