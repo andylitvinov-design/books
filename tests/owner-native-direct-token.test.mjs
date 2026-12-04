@@ -389,5 +389,19 @@ test('native dialogue does not display or capture known foreign-language input',
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'Да',languageCode:'ru-RU'}},'ru'),{inputTranscription:{text:'Да',languageCode:'ru-RU'}})
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'7'}},'ru'),{inputTranscription:{text:'7'}})
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'hola',languageCode:'es-ES'}},'en'),{})
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:"Да, J'ai un"},interimInputTranscription:{text:'Да, hello'}},'ru'),{})
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'Хорошо, 7 из 10'}},'ru'),{inputTranscription:{text:'Хорошо, 7 из 10'}})
  assert.ok(content.inputTranscription,'provider frame is not mutated')
+})
+
+// Regression for the actual native session entry: a phase alone is not a video intent.
+test('native call drives the existing reaction player rather than holding the portrait',async()=>{
+ const {coachReactionIntent}=await import('../lib/coaching/coach-reaction-director.mjs')
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(panel,/reactionIntent=\{reactionIntent\} context="session"/)
+ assert.match(panel,/const reactionIntent=coachReactionIntent\(/)
+ assert.equal(coachReactionIntent({phase:'listening'}).kind,'presence')
+ assert.equal(coachReactionIntent({phase:'speaking',opening:true}).kind,'greeting')
+ assert.equal(coachReactionIntent({phase:'speaking',turnKey:2}).kind,'speaking')
+ assert.equal(coachReactionIntent({phase:'paused',paused:true}).kind,'hold')
 })
