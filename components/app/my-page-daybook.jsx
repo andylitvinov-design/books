@@ -36,7 +36,8 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const [sessionChoice,setSessionChoice]=useState(null)
  const [daily,setDaily]=useState(null)
  const owner=summary?.owner||null
- const expressSnapshot=expressData?.owner===owner?expressData:null
+ const sharedJournal=summary?.expressJournal
+ const expressSnapshot=sharedJournal?.phase==='ready'?{owner,progress:sharedJournal.progress}:expressData?.owner===owner?expressData:null
  const choices=daybookPickerChoices(summary?.choices,lang,expressSnapshot?.progress)
  const course=daybookCurrentCourse(choices,selection?.owner===owner?selection?.key:null)
  const express=course?.kind==='express-relax'
@@ -56,7 +57,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
   if(owner)try{window.sessionStorage.setItem('hh:daybook-course:'+owner,key)}catch{}
  }
  useEffect(()=>{
-  if(!active||!owner||!express)return
+  if(!active||!owner||!express||!summary?.ready||sharedJournal?.phase==='loading'||sharedJournal?.phase==='ready')return
   const controller=new AbortController()
   setExpressData(null)
   const scopedFetch=(path,body,method,opts)=>appFetch(path,body,method,{...opts,signal:controller.signal})
@@ -64,9 +65,9 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
    .then(result=>{if(!controller.signal.aborted)setExpressData({owner,progress:expressRelaxJournalProgress(result.entries,{complete:true})})})
    .catch(()=>{if(!controller.signal.aborted)setExpressData({owner,failed:true})})
   return()=>controller.abort()
- },[active,owner,express,expressRetry])
+ },[active,owner,express,expressRetry,summary?.ready,sharedJournal?.phase])
  const courseTitle=course?.title||(!loading?t.none:t.loading)
- const titleParts=session?courseTitle.split(' — '):[courseTitle]
+ const titleParts=courseTitle.split(' — ')
  const goals=summary?.goals||[]
  const goal=goals.find(g=>g.id===(course?.goalId||selectedGoal))||(goals.length===1?goals[0]:null)
  const pending=pendingDaybookActions(actions)
@@ -82,8 +83,8 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
   return ()=>controller.abort()
  },[active,owner,courseKey,growthId,lang])
  const snapshot=daily?.owner===owner&&daily?.courseKey===courseKey&&daily?.lang===lang?daily:null
- const waiting=loading||Boolean(growthId&&!snapshot)||Boolean(express&&owner&&!expressSnapshot)
- const failed=unavailable||Boolean(growthId&&snapshot?.failed)||Boolean(express&&expressSnapshot?.failed)
+ const waiting=express?Boolean(!owner||!expressSnapshot):loading||Boolean(growthId&&!snapshot)
+ const failed=express?Boolean(expressSnapshot?.failed):unavailable||Boolean(growthId&&snapshot?.failed)
  const growthPractice=growthId&&snapshot&&!snapshot.failed?daybookTodayGrowthPractice(snapshot.value,course):null
  const exercises=session?session.practices:growthId?(growthPractice?[growthPractice]:[]):course?.practices||[]
  const visible=exercises.slice(0,3)
@@ -92,9 +93,9 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const sessionLabel=session?t.sessionStart+' '+session.number:course?.sessionKind==='live'?t.start:course?.sessionKind==='practice'?t.practiceStart:course?.sessionKind==='archive'?t.saved:t.open
  const chooseHref=root+'/my-coach/programs'
  const extra={
-  en:{method:'Session practice',reviewed:'Saved feedback',archive:'Private session archive',empty:'No saved notes for this session yet.',before:'Before',after:'After',retry:'Retry',loading:'Loading saved notes…',error:'Could not load saved notes.',correction:'Your reviewed note',details:'Program details'},
-  ru:{method:'Практика сессии',reviewed:'Сохранённый отклик',archive:'Архив приватных протоколов',empty:'Для этой сессии пока нет сохранённых записей.',before:'Было',after:'Стало',retry:'Повторить',loading:'Загружаем записи…',error:'Не удалось загрузить записи.',correction:'Ваша подтверждённая запись',details:'О программе'},
-  es:{method:'Práctica de sesión',reviewed:'Opinión guardada',archive:'Archivo de protocolos privados',empty:'Todavía no hay notas guardadas.',before:'Antes',after:'Después',retry:'Reintentar',loading:'Cargando notas…',error:'No se pudieron cargar las notas.',correction:'Tu nota revisada',details:'Detalles del programa'}
+  en:{method:'Session practice',reviewed:'Saved feedback',archive:'Private session archive',empty:'No saved notes for this session yet.',before:'Before',after:'After',retry:'Retry',loading:'Loading saved notes…',error:'Could not load saved notes.',correction:'Saved note',details:'Program details'},
+  ru:{method:'Практика сессии',reviewed:'Сохранённый отклик',archive:'Архив приватных протоколов',empty:'Для этой сессии пока нет сохранённых записей.',before:'Было',after:'Стало',retry:'Повторить',loading:'Загружаем записи…',error:'Не удалось загрузить записи.',correction:'Сохранённая запись',details:'О программе'},
+  es:{method:'Práctica de sesión',reviewed:'Opinión guardada',archive:'Archivo de protocolos privados',empty:'Todavía no hay notas guardadas.',before:'Antes',after:'Después',retry:'Reintentar',loading:'Cargando notas…',error:'No se pudieron cargar las notas.',correction:'Nota guardada',details:'Detalles del programa'}
  }[lang]
  const practiceTitle=express?extra.method:session&&session.number!==course.defaultSession?t.sessionPractices:t.plan
  const previous=session?.number>1?sessions.find(s=>s.number===session.number-1):null
@@ -109,7 +110,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
   <section className={styles.hero} data-my-page-today data-my-page-personal-guidance>
    <div className={styles.heroTop}>
     <span className={styles.eyebrow}>{t.current}</span>
-    <label className={styles.chooseTop} data-daybook-choose-course><Layers size={17} aria-hidden="true"/><span>{t.chooseCompact}</span><ChevronDown size={14} aria-hidden="true"/><select data-daybook-course-picker aria-label={t.select} value={course?.key||''} onChange={e=>changeCourse(e.target.value)}>{choices.map(c=><option key={c.key} value={c.key}>{c.title}{c.detail?' · '+c.detail:''}</option>)}</select></label>
+    <label className={styles.chooseTop} data-daybook-choose-course><Layers size={17} aria-hidden="true"/><span>{t.chooseCompact}</span><ChevronDown size={14} aria-hidden="true"/><select data-daybook-course-picker aria-label={t.select} value={course?.key||''} onChange={e=>changeCourse(e.target.value)}>{choices.map(c=><option key={c.key} value={c.key}>{c.title}{c.choiceLabel?' · '+c.choiceLabel:''}{c.detail?' · '+c.detail:''}</option>)}</select></label>
    </div>
    <div className={styles.heroTitle}><Flower2 size={35} aria-hidden="true"/><div>
     <h2 data-daybook-course-title>{titleParts[0]}</h2>{titleParts.length>1?<p className={styles.courseSubtitle}>{titleParts.slice(1).join(' — ')}</p>:course?.detail&&<p className={styles.courseSubtitle}>{course.detail}</p>}
