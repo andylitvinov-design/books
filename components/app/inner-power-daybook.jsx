@@ -45,11 +45,11 @@ export default function InnerPowerDaybook({locale,accountId,entries,hasMore,load
  <p>{course.note}</p><p>{t.privacy}</p>
  {!showReports?<section className={styles.panel}><h2>{t.practice} {index+1} · {p.title}</h2><p>{p.resource} · {p.minutes} min</p>
  {step===0?<><p>{t.consent}</p><Score label={t.before} value={before} onChange={setBefore} t={t} disabled={disabled}/><button disabled={disabled} onClick={()=>setStep(1)}>{t.start}</button></>:null}
- {step>=1&&step<=3?<><p>{step===1?p.prompt:step===2?p.questions.join(' '):p.action}</p><button onClick={()=>setStep(step+1)}>{t.next}</button><button onClick={()=>{setStatus('stopped');setStep(4)}}>{t.stop}</button></>:null}
- {step===4?<><p role="status">{status==='stopped'?t.stopped:t.return}</p><Score label={t.after} value={after} onChange={setAfter} t={t} disabled={disabled}/>
- <label>{t.image}<textarea maxLength={1200} value={image} disabled={disabled} onChange={e=>setImage(e.target.value)}/></label>
- <label>{t.quality}<textarea maxLength={1200} value={quality} disabled={disabled} onChange={e=>setQuality(e.target.value)}/></label>
- <label>{t.action}<textarea maxLength={1200} value={action} disabled={disabled} onChange={e=>setAction(e.target.value)}/></label>
+ {step>=1&&step<=5?<><p>{step===1?p.prompt:step>=2&&step<=4?p.questions[step-2]:p.action}</p><button onClick={()=>setStep(step+1)}>{t.next}</button><button onClick={()=>{setStatus('stopped');setStep(6)}}>{t.stop}</button></>:null}
+ {step===6?<><p role="status">{status==='stopped'?t.stopped:t.return}</p><Score label={t.after} value={after} onChange={setAfter} t={t} disabled={disabled||notice===t.saved}/>
+ <label>{t.image}<textarea maxLength={1200} value={image} disabled={disabled||notice===t.saved} onChange={e=>setImage(e.target.value)}/></label>
+ <label>{t.quality}<textarea maxLength={1200} value={quality} disabled={disabled||notice===t.saved} onChange={e=>setQuality(e.target.value)}/></label>
+ <label>{t.action}<textarea maxLength={1200} value={action} disabled={disabled||notice===t.saved} onChange={e=>setAction(e.target.value)}/></label>
  <button disabled={busy||notice===t.saved} onClick={finish}>{t.save}</button></>:null}</section>:<section className={styles.panel} data-inner-power-reports><h2>{t.index}</h2><p>{t.indexNote}</p><p>{t.baseline}: {innerPowerIndex(baseline)===null?'—':innerPowerIndex(baseline)+'%'} · {t.final}: {innerPowerIndex(final)===null?'—':innerPowerIndex(final)+'%'}</p>
  <label>{t.index}<select disabled={disabled} value={indexPhase} onChange={e=>{setIndexPhase(e.target.value);setRatings(scores(e.target.value)||Array(8).fill(null));setNotice('')}}><option value="before">{t.baseline}</option><option value="after">{t.final}</option></select></label>
  {INNER_POWER_SESSIONS.map((s,i)=><Score key={s.id} label={s.resource[lang]} value={ratings[i]} disabled={disabled} t={t} onChange={v=>{setNotice('');setRatings(old=>old.map((x,j)=>j===i?v:x))}}/>)}

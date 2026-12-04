@@ -8,7 +8,7 @@ test('eight distinct resource motifs and localized preview do not grant AI acces
  assert.equal(INNER_POWER_PHASES.reduce((n,p)=>n+p[1],0),20)
  for(const lang of ['en','ru','es']){
   const p=innerPowerPreview(lang)
-  assert.equal(p.count,8);assert.equal(p.available,false);assert.equal(p.previewOnly,true)
+  assert.equal(p.price,null);assert.ok(p.priceLabel);assert.equal(p.count,8);assert.equal(p.available,false);assert.equal(p.previewOnly,true)
   assert.ok(p.rows.every(r=>r.title&&r.description&&r.question&&r.result))
   assert.ok(INNER_POWER_SESSIONS.every((_,i)=>innerPowerPractice(lang,i).questions.length===3))
   assert.deepEqual(getCoachCourseLaunch(lang,p.id).course,p)
