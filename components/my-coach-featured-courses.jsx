@@ -7,20 +7,21 @@ import styles from './my-coach-featured-courses.module.css'
 
 // Only featured discovery order and short editorial text live here.
 // Availability, price, route and selection remain in the canonical catalog.
-const featuredIds=['express-relax','anti-stress','clarity','psychosomatics']
+const featuredIds=['express-relax','anti-stress','clarity','psychosomatics','self-discovery']
 const art={
  'express-relax':'reiki-approved-sunrise-v3.webp',
  'anti-stress':'magic-mirror-lotus.webp',
  clarity:'reiki-week-sunrise-approved.webp',
  psychosomatics:'messenger-zen-stones.svg',
+ 'self-discovery':'reiki-week-sunrise-approved.webp',
 }
 const copy={
  en:{heading:'Find your course',all:'All courses',subtitle:'Personal guidance for your next step.',join:'Join',details:'Details',planned:'Planned price',pending:'Price pending',soon:'Coming soon',
-  descriptions:{'express-relax':'Short practices to ease everyday stress.','anti-stress':'Explore calm and personal resources.',clarity:'Find clarity and your next step.',psychosomatics:'Explore the mind–body connection.'}},
+  descriptions:{'express-relax':'Short practices to ease everyday stress.','anti-stress':'Explore calm and personal resources.',clarity:'Find clarity and your next step.',psychosomatics:'Explore the mind–body connection.','self-discovery':'Four personal passports: emotions, personality, relationships and potential.'}},
  ru:{heading:'Найди свой курс',all:'Все курсы',subtitle:'Личная поддержка для твоего следующего шага.',join:'Выбрать',details:'Подробнее',planned:'Плановая цена',pending:'Цена уточняется',soon:'Скоро',
-  descriptions:{'express-relax':'Короткие практики для снятия напряжения.','anti-stress':'Найди спокойствие и личные ресурсы.',clarity:'Проясни ситуацию и следующий шаг.',psychosomatics:'Исследуй связь тела и эмоций.'}},
+  descriptions:{'express-relax':'Короткие практики для снятия напряжения.','anti-stress':'Найди спокойствие и личные ресурсы.',clarity:'Проясни ситуацию и следующий шаг.',psychosomatics:'Исследуй связь тела и эмоций.','self-discovery':'Четыре личных паспорта: эмоции, личность, отношения и потенциал.'}},
  es:{heading:'Encuentra tu curso',all:'Todos los cursos',subtitle:'Apoyo personal para tu próximo paso.',join:'Elegir',details:'Detalles',planned:'Precio previsto',pending:'Precio pendiente',soon:'Próximamente',
-  descriptions:{'express-relax':'Prácticas breves para aliviar el estrés cotidiano.','anti-stress':'Explora la calma y tus recursos.',clarity:'Encuentra claridad y tu próximo paso.',psychosomatics:'Explora la conexión mente-cuerpo.'}}
+  descriptions:{'express-relax':'Prácticas breves para aliviar el estrés cotidiano.','anti-stress':'Explora la calma y tus recursos.',clarity:'Encuentra claridad y tu próximo paso.',psychosomatics:'Explora la conexión mente-cuerpo.','self-discovery':'Cuatro pasaportes: emociones, personalidad, relaciones y potencial.'}}
 }
 
 export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,coachId,onJoin}){
