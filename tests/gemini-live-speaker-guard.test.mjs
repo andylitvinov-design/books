@@ -20,9 +20,11 @@ test('speaker-safe input cannot reopen while output is queued, playing or in its
 test('speaker gate precedes resampling, interruption, review and provider audio in live capture',()=>{
  const source=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  const capture=source.slice(source.indexOf('  function capture(r,chunk)'),source.indexOf('  async function installCapture'))
- const gate=capture.indexOf('if(speakerBlocked||r.player.reference.recent')
+ const gate=capture.indexOf('if(speakerSafe&&(speakerBlocked||r.player.reference.recent')
  const resume=capture.indexOf('if(r.speakerCaptureHeld)')
  assert.ok(gate>=0&&resume>gate)
+ assert.match(source,/allowAcousticBargeIn=false/)
+ assert.match(capture,/const speakerSafe=r\.allowAcousticBargeIn!==true/)
  const blocked=capture.slice(gate,resume)
  assert.match(blocked,/pendingMic\.length=0/)
  assert.match(blocked,/new GeminiLivePcmResampler/)
