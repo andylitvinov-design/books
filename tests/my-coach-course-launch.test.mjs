@@ -365,8 +365,9 @@ test('Mini passes the authored 180-second Therapy scope and explains an unavaila
   accountId:'owner-a',personaId:'samir',locale:'ru',startVoice:true,
  }])
  assert.equal(ANTI_STRESS_MINI_SECONDS,180)
- assert.equal(fixture.preview.open,true)
+ assert.equal(fixture.preview.open,false)
  assert.ok(fixture.events.some(event=>Array.isArray(event)&&event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+ assert.ok(!fixture.events.includes('scroll')&&!fixture.events.includes('focus'))
  assert.equal(fixture.scope.chosen.current,false)
  assert.equal(fixture.scope.player.current,null)
  assert.equal(fixture.scope.relaxRequest.current,null)
@@ -387,11 +388,13 @@ test('Mini duplicate taps share one in-flight host admission and never convert p
   assert.deepEqual(fixture.events.filter(event=>Array.isArray(event)&&event[0]==='notice'),[['notice','']])
  }
 })
-test('absent, denied or failed Mini admission leaves an explicit outline and no captured voice',async()=>{
+test('absent, denied or failed Mini admission leaves a concise status, no outline or captured voice',async()=>{
  for(const callback of [undefined,()=>false,()=>{throw Error('UNAVAILABLE')}]){
   const fixture=greetingRelaxFixture({onRelaxStart:callback})
   await fixture.open()
-  assert.equal(fixture.preview.open,true)
+  assert.equal(fixture.preview.open,false)
+  assert.ok(fixture.events.some(event=>Array.isArray(event)&&event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+  assert.ok(!fixture.events.includes('scroll')&&!fixture.events.includes('focus'))
   assert.equal(fixture.scope.chosen.current,false)
   assert.equal(fixture.scope.relaxRequest.current,null)
  }
