@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import {BarChart3,Heart,MessageCircleQuestion,Sparkles,Target} from 'lucide-react'
 import {SiteNavigation} from '@/components/site-navigation'
 import {useSearchParams} from 'next/navigation'
+import InnerPowerDaybook from './inner-power-daybook'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
@@ -55,10 +56,11 @@ const exportCopy={
 function replaceDaybookURL(url){window.history.replaceState(null,'',url)}
 export default function DaybookJournal({locale,...serverRoute}){
  const searchParams=useSearchParams()
- const runReport=routePractice===null?daybookRunReportSelection(searchParams):null
  const routePractice=serverRoute.initialPracticeCoach??null
+ const runReport=routePractice===null?daybookRunReportSelection(searchParams):null
  const clarityMode=routePractice===null&&(searchParams?searchParams.get('program')==='clarity':serverRoute.initialProgram==='clarity')
  const expressRelaxMode=routePractice!==null||(searchParams?searchParams.get('program')==='express-relax':serverRoute.initialProgram==='express-relax')
+ const innerPowerMode=routePractice===null&&(searchParams?searchParams.get('program')==='inner-power':serverRoute.initialProgram==='inner-power')
  const antiStressMode=routePractice===null&&(searchParams?searchParams.get('program')==='anti-stress':serverRoute.initialProgram==='anti-stress')
  const {autoStartVector=false,initialTab='stages',initialStage=1,initialLevel=1,initialStep=1,initialGoalId=null,goalVersion=1}=searchParams?daybookRouteOptions(Object.fromEntries(searchParams.entries())):serverRoute
  const c=copy[locale],root='/'+locale+'/app'
@@ -109,7 +111,7 @@ export default function DaybookJournal({locale,...serverRoute}){
    if(token!==epoch.current)return
    owner.current=id;saver.current=createJournalSaver(appFetch,id);setAccount(id);setEntries(result.entries);setNext(result.nextCursor);setPhase('ready')
   }catch(error){if(token===epoch.current)setPhase(error.status===401?'signed-out':'error')}
- },[wipe,clarityMode,antiStressMode,expressRelaxMode,locale,autoStartVector])
+ },[wipe,clarityMode,antiStressMode,expressRelaxMode,innerPowerMode,locale,autoStartVector])
  useEffect(()=>{
   void load()
   let channel
@@ -211,6 +213,9 @@ export default function DaybookJournal({locale,...serverRoute}){
  }
  if(runReport)return <main className={styles.page} data-daybook-view="course-reports" data-cabinet-theme="daybook" data-daybook-page>
   {phase==='ready'&&account?<DaybookRunReports key={account+':'+runReport.program+':'+runReport.id} locale={locale} accountId={account} program={runReport.program} runId={runReport.id} invalid={runReport.invalid} onSessionLost={sessionLost}/>:<section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<Link href={root+'/portrait'}>{c.login}</Link>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>}
+ </main>
+ if(innerPowerMode)return <main className={styles.page} data-daybook-view="inner-power" data-cabinet-theme="daybook" data-daybook-page>
+  {phase==='ready'&&account?<InnerPowerDaybook key={account} locale={locale} accountId={account} entries={entries} hasMore={!!next} loadingAll={busy} loadError={['failed','large'].includes(exportStatus)} onLoadAll={()=>void collect(false)} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/>:<section aria-live="polite"><p>{['loading','checking'].includes(phase)?c.loading:phase==='signed-out'?c.login:c.error}</p>{phase==='signed-out'?<Link href={root+'/portrait'}>{c.login}</Link>:phase==='error'||phase==='locked-error'?<button onClick={()=>void(phase==='locked-error'?sessionGuard.current?.verify():load())}>{c.retry}</button>:null}</section>}
  </main>
  if(antiStressMode)return <main className={phase==='ready'&&account?clarityStyles.coursePage:styles.page} data-daybook-view="anti-stress" data-cabinet-theme="daybook" data-daybook-page data-clarity-golden={phase==='ready'&&account?true:undefined}>
   {phase==='ready'&&account?<AntiStressDaybook key={account} locale={locale} accountId={account} entries={entries} hasMore={!!next} loadingAll={busy} onLoadAll={()=>void collect(false)} loadError={['failed','large'].includes(exportStatus)} onSessionLost={sessionLost} onSaved={entry=>{if(owner.current===account)setEntries(old=>[entry,...old.filter(item=>item.id!==entry.id)])}}/>:<>

@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {myPageTab,daybookCourseChoices,pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookGoalSessions,daybookSelectedSession,daybookGoalProtocolTopic} from '../lib/app/my-page-daybook.mjs'
@@ -150,3 +151,11 @@ test('Approved Daybook: independent practice completion never follows from sessi
 
 // Retain the merged assignment state-machine coverage.
 import './intelligent-daybook-express.test.mjs'
+
+
+test('Daybook initializes route scope before resolving its report',()=>{
+ const source=readFileSync(new URL('../components/app/daybook-journal.jsx',import.meta.url),'utf8')
+ const declaration=source.indexOf('const routePractice=serverRoute.initialPracticeCoach??null')
+ const use=source.indexOf('const runReport=routePractice===null?daybookRunReportSelection(searchParams):null')
+ assert.ok(declaration>=0&&use>declaration,'routePractice must be initialized before report selection')
+})
