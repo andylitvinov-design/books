@@ -13,8 +13,8 @@ test('opening and playback cannot feed back into Gemini, including the acoustic 
  assert.equal(gate.canSend(100),false)
  assert.deepEqual(gate.observedContent(fake),{outputTranscription:{text:'Привет'},turnComplete:true})
  gate.playbackEnd(200)
- assert.equal(gate.canSend(649),false)
- assert.equal(gate.canSend(650),true)
+ assert.equal(gate.canSend(849),false)
+ assert.equal(gate.canSend(850),true)
  assert.equal(gate.observedContent(fake).inputTranscription,undefined)
 })
 
@@ -35,8 +35,8 @@ test('only real mic frames sent while listening permit a user transcript, never 
  assert.equal(gate.observedContent(words).inputTranscription,undefined)
  gate.playbackEnd(100)
  gate.reset(200)
- assert.equal(gate.canSend(649),false)
- assert.equal(gate.canSend(650),true)
+ assert.equal(gate.canSend(849),false)
+ assert.equal(gate.canSend(850),true)
 })
 
 test('native stage and minute ruler stay visible under the portrait before the transcript',()=>{
