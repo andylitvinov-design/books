@@ -42,3 +42,5 @@ test('bounded reads reject oversized body',async()=>{await assert.rejects(bounde
 test('route is private, admin-only, same-origin and global day limited',()=>{
   const source=readFileSync(new URL('../app/api/admin/caesar-static-video/route.js',import.meta.url),'utf8');assert.match(source,/requireAdminActor/);assert.match(source,/PRIVATE_HEADERS/);assert.match(source,/sec-fetch-site/);assert.match(source,/owner-caesar-static-video-day'\},1,86400/);assert.match(source,/readSavedCoachGreeting\(config,'caesar',locale,fetch,null,'v5'\)/)
 })
+
+import './caesar-static-archive.test.mjs'
