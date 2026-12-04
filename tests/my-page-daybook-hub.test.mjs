@@ -83,6 +83,7 @@ test('Express Anti-Stress is the default regardless of a saved goal or paid cour
  for(const locale of ['ru','en','es']){
   const choices=daybookPickerChoices(owned,locale)
   assert.equal(daybookCurrentCourse(choices,null).key,DAYBOOK_DEFAULT_COURSE)
+  assert.equal(choices.some(c=>c.id==='acquaintance'),false)
   assert.equal(daybookCurrentCourse(choices,'not-a-valid-choice').key,DAYBOOK_DEFAULT_COURSE)
   assert.equal(daybookCurrentCourse(choices,'goal:1').key,'goal:1')
   assert.equal(choices.filter(c=>c.id==='goal'||c.key==='goal:1').length,1)
