@@ -143,7 +143,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,
   methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,therapyRelaySelection=null,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
-  expressIntro=false,onExpressDeadline,
+  expressIntro=false,onExpressDeadline,allowAcousticBargeIn=false,
 },ref){
   const lang=safeLocale(locale),t=ui[lang]
   const [phase,setPhase]=useState('idle')
@@ -158,7 +158,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance:nativeMini||nativeAcquaintance,
-    restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate,expressIntro,onExpressDeadline}
+    restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate,expressIntro,onExpressDeadline,allowAcousticBargeIn}
 
   const notify=text=>{
     setNotice(text)
@@ -1017,8 +1017,9 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // Fail closed before resampling, VAD, speech review or provider audio.
     // Automatic loudspeaker barge-in cannot distinguish all room reflections
     // from a person. The existing explicit Interrupt control remains available.
-    const speakerBlocked=r.speakerGuard.blocks(performance.now(),Boolean(r.speaking||r.player.playing||r.pendingAudio?.length))
-    if(speakerBlocked||r.player.reference.recent(r.context.currentTime)){
+    const speakerSafe=r.allowAcousticBargeIn!==true
+    const speakerBlocked=speakerSafe&&r.speakerGuard.blocks(performance.now(),Boolean(r.speaking||r.player.playing||r.pendingAudio?.length))
+    if(speakerSafe&&(speakerBlocked||r.player.reference.recent(r.context.currentTime))){
       if(!r.speakerCaptureHeld){
         r.speakerCaptureHeld=true
         r.pendingMic.length=0
@@ -1580,7 +1581,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       reconnectSoon:false,resumeAfterDrain:false,liveToken:null,backpressureChunks:0,
       checkpointSerial:0,lastAssistantTurnFinished:false,lastHumanAudioAt:0,
       pendingDirectorHint:'',latestDirectorHint:'',sidebandTimer:null,
-      bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,
+      bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,allowAcousticBargeIn:p.allowAcousticBargeIn===true,
       reconnects:0,voiceName:p.voiceName,locale:p.locale,personaId:p.personaId,
       settings:p.settings,courseSessionId:p.courseSessionId,courseScenarioVersion:p.courseScenarioVersion,dialogueRelease:p.dialogueRelease,expressIntro:p.expressIntro,
       methodSession:p.methodSession,prepareMethodSession:p.prepareMethodSession,getRecoveryHeaders:p.getRecoveryHeaders,methodCheckpointQueue:Promise.resolve(),
