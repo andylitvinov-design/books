@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {ArrowRight,Leaf,Flower2,Target,ChevronDown,ChevronLeft,ChevronRight,Play,Check,CheckCircle2,ClipboardList,Layers,Headphones,BarChart3} from 'lucide-react'
 import {appFetch} from '@/lib/app/client-fetch'
-import {pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookSelectedSession,daybookPickerChoices,daybookCurrentCourse,daybookPrimaryPractice,daybookRailPracticeState,daybookIndependentPracticeCoaches} from '@/lib/app/my-page-daybook.mjs'
+import {pendingDaybookActions,daybookActionHref,daybookTodayGrowthPractice,daybookSelectedSession,daybookPickerChoices,daybookCurrentCourse,daybookPrimaryPractice,daybookRailPracticeState,daybookIndependentPracticeCoaches,daybookJourneyProgress} from '@/lib/app/my-page-daybook.mjs'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {daybookRunReportHref} from '@/lib/app/daybook-report-route.mjs'
 import {expressRelaxJournalProgress,expressRelaxNoteClosed} from '@/lib/coaching/express-relax.mjs'
@@ -13,6 +13,7 @@ import {readNativeElapsedTag} from '@/lib/coaching/native-attempt-clock.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {readRelaxTensionNote} from '@/lib/coaching/relax-tension-rating.mjs'
 import ProtocolClientCorrection from './protocol-client-correction'
+import DaybookCourseJourney,{JOURNEY_COPY} from './daybook-course-journey'
 import styles from './my-page-daybook.module.css'
 const COPY={
  en:{current:'Current course',none:'No course selected',select:'Switch active course',start:'Start New Session',practiceStart:'Start Practice',open:'Open Course',saved:'Saved Sessions',choose:'Choose New Course',goal:'Selected goal',chooseGoal:'Choose a goal',plan:'Today’s Practice',exercise:'Exercise',exercises:'exercises',loading:'Loading your practice…',unavailable:'Your practice could not be loaded.',empty:'No pending course practice for today.',courseTasks:'Course activities',resources:'Resources',dao:'Daoist Divination',video:'Video Meditations',energy:'Order Energy Support',min:'min',homework:'Homework from session',action:'Today’s action',journal:'My Journal',journalGoal:'Add goal to journal',extra:'My other actions',all:'All courses',session:'Session',of:'of',sessionStart:'Start Session',previous:'Previous session',next:'Next session',jump:'Choose session',sessionPractices:'Session Practices',practiceProgress:'Practices completed',complete:'Completed practice',incomplete:'Practice not completed',chooseCompact:'Choose Course',protocol:'Protocol',viewEdit:'View & Edit',noPrevious:'No previous session'},
@@ -49,9 +50,12 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const course=daybookCurrentCourse(choices,selection?.owner===owner?selection?.key:null)
  const express=course?.kind==='express-relax'
  const manualSession=sessionChoice?.owner===owner&&sessionChoice?.key===course?.key
- const session=daybookSelectedSession(course,manualSession?sessionChoice.number:null)
  const sessions=course?.sessions||[]
- const changeSession=number=>{if(course&&sessions.some(s=>s.number===number)){setSessionChoice({owner,key:course.key,number});setProtocolOpen(null)}}
+ const journey=express?daybookJourneyProgress(sessions,Boolean(expressSnapshot?.progress?.complete)):null
+ const journeyText=JOURNEY_COPY[lang]
+ const journeyCurrent=journey?.allKnown?journey.current:course?.defaultSession
+ const session=daybookSelectedSession(course,manualSession?sessionChoice.number:express?journeyCurrent:null)
+ const changeSession=number=>{if(course&&sessions.some(s=>s.number===number)){setSessionChoice({owner,key:course.key,number});setProtocolOpen(null);if(express)document.getElementById('daybook-course-session-'+number)?.scrollIntoView({block:'start'})}}
  useEffect(()=>{
   if(!owner)return
   let key=null
@@ -152,21 +156,22 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
    {!session&&buttons}
   </section>
   {session&&<>
-   <section className={styles.sessionPanel} data-daybook-session-navigation aria-label={t.jump}>
-    <div className={styles.sessionHeader}>
+   <section className={styles.sessionPanel} data-daybook-session-navigation data-express-journey={express?'true':undefined} aria-label={t.jump}>
+    {express?<div className={styles.journeyProgressHeader}><strong>{journeyText.progress}</strong><span aria-live="polite" data-daybook-session-heading>{journey.allKnown?journey.completed:'—'} / {sessions.length} {journeyText.completed}</span></div>:<div className={styles.sessionHeader}>
      <button type="button" className={styles.sessionArrow} data-daybook-previous aria-label={t.previous} disabled={session.number===sessions[0].number} onClick={()=>changeSession(session.number-1)}><ChevronLeft size={22} aria-hidden="true"/></button>
      <div className={styles.sessionHeading} aria-live="polite"><strong data-daybook-session-heading>{t.session} {session.number} {t.of} {sessions.length}</strong><span data-daybook-session-title>{session.title}</span></div>
      <button type="button" className={styles.sessionArrow} data-daybook-next aria-label={t.next} disabled={session.number===sessions.at(-1).number} onClick={()=>changeSession(session.number+1)}><ChevronRight size={22} aria-hidden="true"/></button>
      <label className={styles.sessionPicker}><span aria-hidden="true">{t.session} {session.number}<ChevronDown size={14}/></span><select data-daybook-session-select aria-label={t.jump} value={session.number} onChange={e=>changeSession(Number(e.target.value))}>{sessions.map(s=><option key={s.number} value={s.number}>{t.session} {s.number} · {s.title}</option>)}</select></label>
-    </div>
+    </div>}
     <nav className={styles.sessionRail} style={{'--session-count':sessions.length}} aria-label={t.jump+' · '+t.practiceProgress}>
-     {sessions.map(s=>{const completed=daybookRailPracticeState(s),closed=s.sessionClosed===true
-      return <button type="button" key={s.number} className={styles.sessionDot} data-daybook-session={s.number} data-session-closed={closed} data-practices-complete={completed===null?'unknown':String(completed)} aria-pressed={s.number===session.number} aria-label={t.session+' '+s.number+' · '+s.title+' · '+(closed?layout.closed:layout.open)+' · '+(completed===null?layout.unknown:completed?t.complete:t.incomplete)} onClick={()=>changeSession(s.number)}><span className={styles.dotMark}>{closed&&s.number!==session.number?<Check size={15} strokeWidth={3} aria-hidden="true"/>:null}</span><span>{s.number}</span><span className={styles.railPracticeCheck} data-daybook-practice-check={completed===null?'unknown':String(completed)} aria-hidden="true">{completed===true?<Check size={12} strokeWidth={3}/>:completed===null?'–':null}</span></button>
+     {sessions.map(s=>{const completed=daybookRailPracticeState(s),closed=s.sessionClosed===true,journeyComplete=express?journey.rows.find(row=>row.number===s.number).complete:closed
+      return <button type="button" key={s.number} className={styles.sessionDot} data-daybook-session={s.number} data-session-closed={closed} data-journey-complete={express?String(journeyComplete):undefined} data-practices-complete={completed===null?'unknown':String(completed)} aria-pressed={s.number===session.number} aria-label={t.session+' '+s.number+' · '+s.title+' · '+(closed?layout.closed:layout.open)+' · '+(completed===null?layout.unknown:completed?t.complete:t.incomplete)} onClick={()=>changeSession(s.number)}><span className={styles.dotMark}>{journeyComplete&&(express||s.number!==session.number)?<Check size={15} strokeWidth={3} aria-hidden="true"/>:null}</span><span>{s.number}</span>{!express&&<span className={styles.railPracticeCheck} data-daybook-practice-check={completed===null?'unknown':String(completed)} aria-hidden="true">{completed===true?<Check size={12} strokeWidth={3}/>:completed===null?'–':null}</span>}</button>
      })}
     </nav>
-    <span className={styles.railLegend}><span aria-hidden="true">☑</span> {layout.practiceLegend}</span>
+    {!express&&<span className={styles.railLegend}><span aria-hidden="true">☑</span> {layout.practiceLegend}</span>}
    </section>
-   {buttons}
+   {express?<DaybookCourseJourney locale={lang} sessions={sessions} progress={journey} selected={session.number} active={journeyCurrent} loading={waiting} failed={failed} onRetry={()=>setExpressRetry(n=>n+1)}/>:buttons}
+   {express&&expressProtocol&&<div className={styles.journeyProtocolAccess}><button type="button" data-daybook-protocol aria-expanded={protocolOpen===protocolKey} onClick={()=>setProtocolOpen(v=>v===protocolKey?null:protocolKey)}><ClipboardList size={18} aria-hidden="true"/>{t.session} {expressProtocol.number} · {layout.protocolResult}<ChevronDown size={15} aria-hidden="true"/></button></div>}
    {expressProtocol&&protocolOpen===protocolKey&&<section className={styles.panel} data-daybook-express-protocol>
     <h2><ClipboardList size={21}/>{t.protocol} · {t.session} {expressProtocol.number}</h2>
     <p>{expressProtocol.title}</p>
@@ -186,13 +191,13 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
     <Link className={styles.more} href={protocolHref} prefetch={false}>{extra.archive}<ChevronRight size={16}/></Link>
    </section>}
   </>}
-  <section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>
+  {!express&&<section className={styles.panel} aria-label={practiceTitle} data-daybook-practice>
    <div className={styles.planHeading}><h2><Leaf size={23} aria-hidden="true"/>{practiceTitle}</h2>{session?<span className={styles.count} data-daybook-practice-progress aria-label={t.practiceProgress}>{practiceCount}/{express?1:session.total}</span>:!waiting&&visible.length>0&&minutes?<span className={styles.count}>{minutes} {t.min}</span>:null}</div>
    {waiting?<p role="status">{t.loading}</p>:failed?<p role="status">{t.unavailable} {express&&<button type="button" onClick={()=>setExpressRetry(n=>n+1)}>{extra.retry}</button>}</p>:!visible.length?<p>{t.empty}</p>:null}
    {visible.map(p=><Link key={p.key} data-daybook-task="exercise" data-goal-practice={session?p.number:undefined} data-practice-complete={session?String(p.completed):undefined} className={styles.practiceCard} href={p.href} prefetch={false}>
     <span className={styles.practiceArt} aria-hidden="true"/><span className={styles.practiceCardCopy}><strong>{p.title}</strong>{p.hint&&<small>{p.hint}</small>}{p.completed&&<small className={styles.completedPractice}><CheckCircle2 size={15} aria-hidden="true"/>{t.complete}</small>}</span><span className={styles.practicePlay} aria-hidden="true"><Play size={24} fill="currentColor"/></span>
    </Link>)}
-  </section>
+  </section>}
   <section className={styles.panel} id="my-daybook-resources" tabIndex={-1}>
    <h2><Flower2 size={23} aria-hidden="true"/>{layout.resources}</h2>
    <div className={styles.resources} data-daybook-resources>
