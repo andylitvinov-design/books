@@ -74,3 +74,53 @@ test('Previous protocol topic is strictly bounded',()=>{
  for(let n=1;n<=8;n++)assert.equal(daybookGoalProtocolTopic(String(n)),'goal_v2_'+n)
  for(const v of [null,'0','9','01','goal_v2_1','1&goal=secret',1])assert.equal(daybookGoalProtocolTopic(v),null)
 })
+
+import {DAYBOOK_DEFAULT_COURSE,daybookExpressCourse,daybookPickerChoices,daybookCurrentCourse,daybookExpressProtocolTopic} from '../lib/app/my-page-daybook.mjs'
+import {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress} from '../lib/coaching/express-relax.mjs'
+
+test('Express Anti-Stress is the default regardless of a saved goal or paid course',()=>{
+ const owned=[{key:'goal:1',id:'1',kind:'goal',title:'Saved goal',href:'/ru/app/daybook'},{key:'growth:2',id:'2',catalogId:'anti-stress-skills',kind:'growth',title:'Owned growth',href:'/ru/app/course'}]
+ for(const locale of ['ru','en','es']){
+  const choices=daybookPickerChoices(owned,locale)
+  assert.equal(daybookCurrentCourse(choices,null).key,DAYBOOK_DEFAULT_COURSE)
+  assert.equal(daybookCurrentCourse(choices,'not-a-valid-choice').key,DAYBOOK_DEFAULT_COURSE)
+  assert.equal(daybookCurrentCourse(choices,'goal:1').key,'goal:1')
+  assert.equal(choices.filter(c=>c.id==='goal'||c.key==='goal:1').length,1)
+  assert.equal(choices.filter(c=>c.id==='anti-stress-skills'||c.catalogId==='anti-stress-skills').length,1)
+  const available=choices.find(c=>c.key==='catalog:clarity')
+  assert.equal(available.href,'/'+locale+'/my-coach/programs/clarity')
+  assert.equal(available.sessionKind,'course')
+  assert.equal(available.sessions,undefined)
+ }
+})
+
+test('Seven sessions use canonical coach routes, scoped attempts and verified feedback only',()=>{
+ const note=(coach,extra=[])=>({id:'note-'+coach,kind:'note',revision:1,tags:['native-practice','relax-preferences','express-relax','express_relax_'+coach,...extra],text:'Synthetic note',updatedAt:'2026-12-03T15:00:00Z'})
+ const reviewed=note('mira',['express-relax-reviewed','relax-feedback-comfortable'])
+ const ratingsOnly=note('harry',['relax-tension-v1','relax-topic-body'])
+ const ambiguous=note('sofia',['express_relax_alex','express-relax-reviewed','relax-feedback-neutral'])
+ for(const locale of ['ru','en','es']){
+  const waiting=daybookExpressCourse(locale)
+  assert.equal(waiting.defaultSession,1)
+  assert.ok(waiting.sessions.every(s=>s.done===null))
+  const progress=expressRelaxJournalProgress([reviewed,ratingsOnly,ambiguous],{complete:true})
+  const course=daybookExpressCourse(locale,progress)
+  assert.equal(course.sessions.length,7)
+  assert.equal(course.defaultSession,2)
+  assert.deepEqual(course.sessions.map(s=>s.coachId),EXPRESS_RELAX_LESSONS.map(l=>l.coachId))
+  assert.equal(course.sessions[0].done,1)
+  assert.equal(course.sessions[1].done,0)
+  assert.deepEqual(course.sessions[1].notes,[ratingsOnly])
+  assert.equal(course.sessions[2].notes.length,0)
+  for(const s of course.sessions){
+   assert.equal(s.practices[0].minutes,3)
+   const url=new URL(s.sessionHref,'https://example.test')
+   assert.equal(url.searchParams.get('expressRelax'),s.coachId)
+   assert.equal(s.practices[0].href,'/'+locale+'/app/daybook?program=express-relax#exercise-'+s.coachId)
+   assert.equal(daybookExpressProtocolTopic(s.coachId),'express_relax_'+s.coachId)
+  }
+ }
+ for(const invalid of [null,'caesar','express_relax_mira','mira&goal=1','Mira'])assert.equal(daybookExpressProtocolTopic(invalid),null)
+ const complete=expressRelaxJournalProgress(EXPRESS_RELAX_LESSONS.map(l=>note(l.coachId,['express-relax-reviewed','relax-feedback-neutral'])),{complete:true})
+ assert.equal(daybookExpressCourse('ru',complete).defaultSession,7)
+})
