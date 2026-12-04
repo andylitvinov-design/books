@@ -26,6 +26,7 @@ import {stageReadable,parseStageEntry} from '@/lib/app/daybook-stages.mjs'
 import {goalV2Week} from '@/lib/coaching/my-goal-v2.mjs'
 import {GUIDE_WEEKS,guideReadable,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
 const ExpressRelaxDaybook=dynamic(()=>import('./express-relax-daybook'))
+const NativeCourseCheckpointArchive=dynamic(()=>import('./native-course-checkpoint-archive'))
 const AntiStressDaybook=dynamic(()=>import('./anti-stress-daybook'))
 const DaybookPersonalGoals=dynamic(()=>import('./daybook-personal-goals'))
 const DaybookToday=dynamic(()=>import('./daybook-today'))
@@ -227,6 +228,7 @@ export default function DaybookJournal({locale,...serverRoute}){
    <Link href={root+'/daybook?program=anti-stress'} prefetch={false}>{coachCourseTitle('anti-stress',locale)}</Link>
    {tab!=='stages'&&<nav data-daybook-workspace-nav className={styles.workspaceNav} aria-label={c.title}>{['stages','today','journal','growth'].map(key=><button key={key} disabled={guideLocked} aria-current={tab===key?'page':undefined} aria-label={key==='stages'?stageLabel:undefined} onClick={()=>selectTab(key)}>{key==='stages'?({en:'Guide',ru:'Гид',es:'Guía'})[locale]:c[key]}</button>)}</nav>}
    {tab==='today'&&<button onClick={()=>open(null)} disabled={busy||status==='failed'}>{c.new}</button>}
+   {tab==='journal'&&<NativeCourseCheckpointArchive program="acquaintance" locale={locale} entries={entries} hasMore={!!next} busy={busy} onMore={()=>void more()} error={status==='error'}/>}
    {tab==='today'&&<DaybookToday key={account} accountId={account} locale={locale} initialDay={today} memory={todayMemory.current} onSessionLost={sessionLost}/>}
    {tab==='today'&&<details onToggle={event=>{if(event.currentTarget.open)setWeeklyVisited(true)}}><summary>{({en:'My weekly review',ru:'Мой недельный обзор',es:'Mi revisión semanal'})[locale]}</summary>{weeklyVisited&&<DaybookWeekly key={account} accountId={account} locale={locale} initialDay={today} memory={weeklyMemory.current} onSessionLost={sessionLost}/>}</details>}
    {(goalsVisited||tab==='goals')&&<div hidden={tab!=='goals'}><DaybookPersonalGoals key={account} accountId={account} locale={locale} onSessionLost={sessionLost} memory={goalMemory.current} autoStartVector={autoStartVector} vectorStartRequest={vectorStartRequest} onVectorDone={vectorDone}/><Link href={root+'/my-coaching-plan'}>{c.plan}</Link></div>}
