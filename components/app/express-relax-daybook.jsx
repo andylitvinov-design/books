@@ -11,6 +11,7 @@ import {AntiStressTensionSummary} from '../anti-stress-result'
 import {PRACTICE_GOALS,choosePractice,expressPracticeMemoryFromProgress} from '@/lib/coaching/practice-intelligence.mjs'
 import PersonalProgress from './personal-progress'
 import ExpressSessionPractice from './express-session-practice'
+import ExpressDaybookReports from './express-daybook-reports'
 const copy={
  en:{title:'My Relaxation Profile',back:'Express Relax',count:'Practices with reviewed feedback',partial:'At least',more:'Load more saved entries',note:'Your own reviewed journal choices, not clinical measurements or verified voice-session completion. Repeated notes do not increase the number of practices.',open:'Open coach',again:'Repeat',notes:'Saved notes',empty:'No reviewed feedback yet',comfortable:'Comfortable',neutral:'Neutral',uncomfortable:'Uncomfortable',error:'Could not load more. Try again.'},
  ru:{title:'Мой профиль релаксации',back:'Экспресс-релакс',count:'Практики с подтверждённым откликом',partial:'Не менее',more:'Загрузить ещё записи',note:'Ваши подтверждённые записи дневника, а не медицинская оценка или проверка завершения голосовой сессии. Повторные записи не увеличивают число практик.',open:'Открыть коуча',again:'Повторить',notes:'Сохранённые записи',empty:'Пока нет подтверждённого отклика',comfortable:'Комфортно',neutral:'Нейтрально',uncomfortable:'Некомфортно',error:'Не удалось загрузить записи. Повторите.'},
@@ -50,7 +51,7 @@ function ExpressPracticeRecommendation({lang,progress}){
  const [goal,setGoal]=useState(''),[body,setBody]=useState(false),[imagery,setImagery]=useState(false),[inward,setInward]=useState(false)
  const avoid=[...(body?['body-focus','muscle-effort']:[]),...(imagery?['imagery']:[]),...(inward?['inward-attention']:[])]
  const result=goal?choosePractice({courseId:'express-relax',locale:lang,mode:'self-guided',stage:'self-guided',goal,risk:'not-assessed',memory,avoid}):null
- return <section className={styles.comparison} data-express-practice-recommendation aria-label={t.title}>
+ return <section className={styles.comparison} id="find-practice" data-express-practice-recommendation aria-label={t.title}>
   <h2>{t.title}</h2><p>{t.note}</p>
   {!memory.complete?<p role="status">{t.partial}</p>:<>
    <label htmlFor="express-practice-goal">{t.goal}</label>
@@ -68,8 +69,9 @@ function ExpressPracticeRecommendation({lang,progress}){
 
 export default function ExpressRelaxDaybook({locale='en',accountId,entries,hasMore,busy,onMore,error,reportsOnly=false,practiceCoach=null,onSaved}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang],progress=expressRelaxJournalProgress(entries,{complete:!hasMore&&!error}),comparison=expressRelaxJournalComparison(entries,{complete:!hasMore&&!error})
- useEffect(()=>{if(reportsOnly||practiceCoach!==null)return;const hash=window.location.hash;if(/^#exercise-[a-z]+$/.test(hash))document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'})},[reportsOnly,practiceCoach])
+ useEffect(()=>{if(reportsOnly||practiceCoach!==null)return;const hash=window.location.hash;if(hash==='#find-practice'||/^#exercise-[a-z]+$/.test(hash))document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'})},[reportsOnly,practiceCoach])
  if(practiceCoach!==null)return <ExpressSessionPractice key={accountId+':'+practiceCoach} accountId={accountId} locale={lang} coachId={practiceCoach} onSaved={onSaved}/>
+ if(reportsOnly)return <ExpressDaybookReports locale={lang} entries={entries} hasMore={hasMore} busy={busy} onMore={onMore} error={error}/>
  return <section className={styles.root} data-express-relax-daybook>
  <Link className={styles.back} href={reportsOnly?'/'+lang+'/my-page#daybook':'/'+lang+'/my-coach/programs/express-relax'} prefetch={false}>← {reportsOnly?({en:'Daybook',ru:'Дневник',es:'Agenda'})[lang]:t.back}</Link>
  {reportsOnly&&<h1 data-express-reports-title>{({en:'My Reports',ru:'Мои отчёты',es:'Mis informes'})[lang]}</h1>}

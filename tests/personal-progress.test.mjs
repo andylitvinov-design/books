@@ -110,3 +110,23 @@ test('Clarity uses exact reviewed session and consent for a same-session support
  assert.throws(()=>clarityProgressRecord(run,day,{...data,courseRunId:'wrong'}))
  assert.throws(()=>clarityProgressRecord(run,day,{...data,transcript:{...data.transcript,reviewed:false}}))
 })
+
+test('My Reports uses same-attempt ratings, explicit missing target and one complete private PDF',async()=>{
+ const {expressDaybookReport,expressDaybookReportPdf,expressReportCopy}=await import('../lib/app/express-daybook-report.mjs')
+ const reviewed=note('rated','2026-12-03',7,0)
+ reviewed.tags.push('express-relax-reviewed','relax-feedback-comfortable')
+ const args={today:'2026-12-04',complete:true}
+ const r=expressDaybookReport([reviewed],args)
+ assert.equal(r.methods.length,7);assert.equal(r.latest.before,7);assert.equal(r.latest.after,0);assert.equal(r.target,null);assert.equal(r.reviewed,1)
+ assert.equal(r.recommendations[0].kind,'review')
+ const pdf=expressDaybookReportPdf(r,args);assert.equal(pdf.entryKind,'course');assert.ok(pdf.entries.some(e=>e.answer.includes('0/10')))
+ assert.equal(expressDaybookReportPdf(expressDaybookReport([reviewed],{...args,complete:false}),args),null)
+ assert.equal(expressDaybookReportPdf(expressDaybookReport([reviewed,reviewed],args),args),null)
+ const newer=expressDaybookReport([reviewed,note('partial','2026-12-04',5,null)],args)
+ assert.equal(newer.latest.after,null);assert.equal(newer.latest.delta,null);assert.equal(newer.methods[0].feedback,null)
+ const bad=note('bad','2026-12-04',2,7)
+ bad.tags.push('express-relax-reviewed','relax-feedback-uncomfortable')
+ assert.equal(expressDaybookReport([bad],args).recommendations[0].kind,'avoid')
+ assert.equal(expressDaybookReportPdf(expressDaybookReport([],args),args),null)
+ for(const locale of ['en','ru','es'])assert.ok(Object.values(expressReportCopy(locale)).every(v=>typeof v==='string'&&v.length))
+})
