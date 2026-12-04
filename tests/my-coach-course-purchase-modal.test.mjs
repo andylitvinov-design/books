@@ -1,0 +1,40 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
+import {coachCourseOffer,APPROVED_COURSE_SALES,courseCartPath} from '../lib/commerce/course-cart.mjs'
+
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
+test('purchase modal uses catalog data and never enables planned prices as sales',()=>{
+ const modal=read('components/my-coach-course-purchase-modal.jsx')
+ for(const lang of ['en','ru','es']){
+  const {programs,copy}=getCoachProgramComparison(lang)
+  assert.equal(programs.find(p=>p.id==='clarity').price,copy.free)
+  for(const id of ['goal','anti-stress']){
+   const course=programs.find(p=>p.id===id)
+   assert.ok(course.price)
+   if(!APPROVED_COURSE_SALES.some(s=>s.id==='coach-'+id))assert.equal(coachCourseOffer(id,lang),null)
+  }
+ }
+ assert.match(modal,/course\.price!==getCoachProgramComparison\(lang\)\.copy\.free/)
+ assert.match(modal,/offer\?<Link[^>]*href=\{courseCartPath\(lang,\[offer\.id\]\)\}/)
+ assert.match(modal,/disabled aria-describedby=\{noticeId\}/)
+ assert.match(modal,/coachCourseSessionSummary\(lang,course\)/)
+ assert.match(modal,/coachCourseLaunchHref\(lang,course\.id,personaId\)/)
+ assert.equal(courseCartPath('ru',['coach-goal']),'/ru/cart?courses=coach-goal')
+})
+test('profile and course sheet use one accessible modal without replacing bound sessions',()=>{
+ const modal=read('components/my-coach-course-purchase-modal.jsx')
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ const sheet=read('components/my-coach-course-sheet.jsx')
+ const css=read('components/my-coach-course-purchase-modal.module.css')
+ assert.match(gate,/isPaidCoursePreview\(course,lang\)&&!businessRunId&&!courseRunId&&!goalTopic/)
+ for(const source of [gate,sheet]){
+  assert.match(source,/data-coach-course-purchase-trigger=\{course\.id\}/)
+  assert.match(source,/<MyCoachCoursePurchaseModal/)
+ }
+ assert.match(modal,/showModal\(\)/)
+ assert.match(modal,/aria-labelledby=\{titleId\}/)
+ assert.match(css,/max-height:calc\(100dvh - 28px\)/)
+ assert.match(css,/min-height:56px/)
+})
