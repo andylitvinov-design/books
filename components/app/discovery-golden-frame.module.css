@@ -73,3 +73,11 @@
 .answerLabel{margin:10px 0}.introDisclosure{padding:8px 10px;background:#f6ead2;border-radius:12px;border:1px solid #e1ca9e;margin:6px 0}.introDisclosure summary{min-height:38px;font-weight:700;cursor:pointer;color:#6c4c28}.introDisclosure p{font-size:14px}
 .footer .primary{min-height:48px}.footer .footerRow{gap:5px}.footerRow button{padding:5px 9px}.footerRow button:disabled{opacity:.55}.card h1:focus{outline:none}.card .insightLabel{display:grid;gap:5px;margin:12px 0}.card .insightLabel textarea{min-height:82px}.progressCaption{font-size:11px;color:#f7e1b7;text-align:center}.card .mutedNotice{background:#f7ead6;padding:10px;border-radius:11px;color:#654829}
 @media(max-width:350px){.cardChoices .optionCard{font-size:13px;padding:6px}.choiceIcon{width:24px;height:24px}.cardChoices{gap:5px}}@media(max-height:700px){.visualPanel{padding:5px;margin:4px 0}.bodySide svg,.wheel{height:93px}.scene{height:75px}.cardChoices .optionCard{min-height:46px}.practiceArt{padding:7px}.triad>div{min-height:57px}}
+
+/* Native wellbeing only: approved Reiki one-screen controls. */
+.frame[data-wellbeing-golden] .kicker{color:#075238!important;text-transform:none;letter-spacing:.02em;font-size:14px!important}
+.frame[data-wellbeing-golden] .choices button{min-height:48px;font-weight:700;border-color:#d8b87f}
+.frame[data-wellbeing-golden] .choices button[aria-pressed=true]{background:#e5eedb;color:#075238;border:2px solid #08734d}
+.frame[data-wellbeing-golden] .footer .primary{border:2px solid #e6c17d;border-radius:999px;background:linear-gradient(145deg,#08734d,#004832);color:#fff8e7;min-height:48px}
+.frame[data-wellbeing-golden] .footer .progress{accent-color:#36a85b;order:-1;height:7px}
+.frame[data-wellbeing-golden] .footerRow small{color:#fff4df;font-weight:700}

@@ -1,5 +1,11 @@
 'use client'
-import {useMemo} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {ArrowLeft,ArrowRight,BarChart3,BookOpen,Check,ChevronDown,ChevronRight,Flower2,Layers,Lock,MessageCircle,Play} from 'lucide-react'
+import {journeyCards,journeyCurrent} from '@/lib/app/personality-v13-course-path.mjs'
+import pathStyles from './personality-v13-path.module.css'
+import {appFetch} from '@/lib/app/client-fetch'
+import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
+import {v13Progress,launchV13Measurement} from '@/lib/app/personality-v13-progress.mjs'
 import Link from 'next/link'
 import {buildExplorerEntries} from '@/lib/assessments/test-explorer'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
@@ -12,39 +18,111 @@ const copy={
  en:{title:'My self-discovery',intro:'4 modules · 16 lessons. Open currently available library questionnaires and review saved personal measurements. The other V13.1 instruments are under review.',legacy:'Current V8 course',signin:'Sign in to open tests and your personal results.',loading:'Opening your account…',error:'Loading could not be confirmed.',retry:'Retry',lesson:'Lesson',items:'items',min:'min',open:'Open test',pending:'Pending review or registration',unavailable:'Not currently available in the free course',report:'Module report: personal test history',note:'Matching results from your entire private test history are shown, not proof of lesson completion. Unverified or different-language versions are not combined. Self-assessment, not a diagnosis.',wellbeing:'Lesson 1 · My wellbeing',source:'Questionnaire language',no:'No verified results yet',all:'Full test history',unvalidated:'HH translation, not independently validated.'},
  es:{title:'Mi autoconocimiento',intro:'4 módulos · 16 lecciones. Abre los cuestionarios disponibles de la biblioteca y consulta tus mediciones personales guardadas. Las otras pruebas V13.1 están en revisión.',legacy:'Curso V8 disponible',signin:'Inicia sesión para abrir las pruebas y tus resultados.',loading:'Abriendo tu cuenta…',error:'No se confirmó la carga.',retry:'Reintentar',lesson:'Lección',items:'preguntas',min:'min',open:'Abrir prueba',pending:'Pendiente de revisión o registro',unavailable:'No disponible por ahora en el curso gratuito',report:'Informe del módulo: historial personal',note:'Se muestran los resultados compatibles de todo tu historial privado, no la finalización de una lección. No se combinan versiones no verificadas ni idiomas distintos. Autoevaluación, no diagnóstico.',wellbeing:'Lección 1 · Mi bienestar',source:'Idioma del cuestionario',no:'Aún no hay resultados verificados',all:'Historial completo',unvalidated:'Traducción HH, sin validación independiente.'}
 }
-export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,signIn}){
+const progressCopy={ru:{label:'Подтверждённые тесты программы',measured:'Измерено',started:'Начато · можно продолжить',unknown:'Связь с результатом не подтверждена',loading:'Проверяем сохранённые прохождения…',error:'Не удалось подтвердить сохранение. Повторите тот же тест.',retry:'Перепроверить прохождения',privacy:'Связь с тестированием сохраняется в личном Daybook. Баллы и ответы остаются в единой базе тестов.',unavailable:'Не измерено: требуется регистрация или допуск',retake:'Повторить тест',reviewed:'Все методики занятия измерены',partial:'Измерено в этом занятии'},en:{label:'Verified programme measurements',measured:'Measured',started:'Started · resume available',unknown:'Result link not confirmed',loading:'Checking saved measurements…',error:'Could not confirm saving. Retry the same test.',retry:'Check saved measurements again',privacy:'The private Daybook stores the run link only. Answers and scores remain in the canonical test database.',unavailable:'Not measured: registration or admission required',retake:'Retake test',reviewed:'All lesson instruments measured',partial:'Measured in this lesson'},es:{label:'Mediciones verificadas del programa',measured:'Medido',started:'Iniciado · puedes continuar',unknown:'No se confirmó el vínculo al resultado',loading:'Comprobando las mediciones guardadas…',error:'No se confirmó el guardado. Reintenta la misma prueba.',retry:'Volver a comprobar las mediciones',privacy:'El Daybook privado guarda solo el vínculo. Las respuestas y puntuaciones permanecen en la base única.',unavailable:'Sin medir: falta registro o aprobación',retake:'Repetir prueba',reviewed:'Todas las pruebas de la lección medidas',partial:'Medido en esta lección'}}
+
+const pathCopy={
+ ru:{back:'К курсам',subtitle:'4 модуля · 16 занятий · Бесплатно',dialog:'Диалог',description:'Описание',feed:'Лента сессий',results:'Результаты',module:'Модуль',current:'Текущее',done:'Завершено',locked:'Пока недоступно',available:'Доступно',next:'Продолжить занятие',openLesson:'Открыть занятие',choose:'Выберите занятие',practice:'Открыть практическое занятие',partial:'Часть методик ещё готовится',measured:'Измерено',progress:'Завершено занятий',pending:'Прогресс пока не подтверждён',allDone:'Все занятия завершены',about:'О методиках и версиях',sub:['Восстановление ресурсов, стресс и баланс','Близость, доверие и общение','Характер, ценности, внутренние опоры','Дело, деньги, ресурсы и качество жизни'],history:'Личная история тестов',program:'Подтверждённые прохождения курса',nativeNote:'Отдельная практика: её отчёт не заменяет результаты канонических тестов.'},
+ en:{back:'My courses',subtitle:'4 modules · 16 lessons · Free',dialog:'Chat',description:'Description',feed:'Session path',results:'Results',module:'Module',current:'Current',done:'Completed',locked:'Not yet available',available:'Available',next:'Continue lesson',openLesson:'Open lesson',choose:'Choose a lesson',practice:'Open practical lesson',partial:'Some instruments are still being prepared',measured:'Measured',progress:'Lessons completed',pending:'Progress not confirmed yet',allDone:'All lessons completed',about:'About instruments and versions',sub:['Resources, stress and balance','Closeness, trust and connection','Character, values and inner support','Work, money, resources and quality of life'],history:'Personal test history',program:'Verified course attempts',nativeNote:'Separate practice: its report does not replace canonical test results.'},
+ es:{back:'Mis cursos',subtitle:'4 módulos · 16 lecciones · Gratis',dialog:'Diálogo',description:'Descripción',feed:'Sesiones',results:'Resultados',module:'Módulo',current:'Actual',done:'Completada',locked:'Aún no disponible',available:'Disponible',next:'Continuar lección',openLesson:'Abrir lección',choose:'Elige una lección',practice:'Abrir práctica',partial:'Algunas pruebas aún se preparan',measured:'Medido',progress:'Lecciones completadas',pending:'Progreso aún sin confirmar',allDone:'Todas las lecciones completadas',about:'Sobre pruebas y versiones',sub:['Recursos, estrés y equilibrio','Cercanía, confianza y comunicación','Carácter, valores y apoyo interior','Trabajo, dinero, recursos y calidad de vida'],history:'Historial personal',program:'Intentos verificados del curso',nativeNote:'Práctica independiente: su informe no sustituye resultados de pruebas canónicas.'}
+}
+const art=['my-page-course-stones.webp','reiki-week-sunrise-approved.webp','my-page-mountain-sunrise.webp','reiki-week-world-tree-approved.webp']
+const hero='/images/holistic-house/reiki-approved-sunrise-v3.webp'
+export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,onSessionLost,signIn}){
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
  const entries=useMemo(()=>ready?{en:buildExplorerEntries({locale:'en',audience:'account'}),ru:buildExplorerEntries({locale:'ru',audience:'account'})}:{},[ready])
+ const x=progressCopy[locale]||progressCopy.en
+ const [journal,setJournal]=useState({phase:'loading',entries:[]}),[retry,setRetry]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(false)
+ const active=useRef(null),pending=useRef(null),inFlight=useRef(false)
+ useEffect(()=>{
+  const token={};active.current=token;pending.current=null;inFlight.current=false;setBusy(false);setError(false);setJournal({phase:'loading',entries:[]})
+  if(ready)collectJournalExport(appFetch,state.id,()=>active.current===token).then(data=>{if(active.current===token)setJournal({phase:'ready',entries:data.entries})}).catch(e=>{if(active.current===token){if(e?.status===401||e?.status===403||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setJournal({phase:'error',entries:[]})}})
+  return()=>{active.current=null;pending.current?.saver?.discard();pending.current=null;inFlight.current=false}
+ },[ready,state.id,retry,onSessionLost])
+ const confirmed=ready&&journal.phase==='ready'
+ const progress=useMemo(()=>v13Progress(journal.entries,state.results,state.runs,state.id,verifiedHistoryResult),[journal.entries,state.results,state.runs,state.id])
+ const allSlots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
  const retake=id=>v13RetakeHref(id,locale,entries)
- return <main className={styles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
-  <header className={styles.hero}><h1>{t.title}</h1><p>{t.intro}</p></header>
-  <section className={styles.panel}>
-   <Link className={styles.action} href={'/'+locale+'/app/daybook/self-discovery'} prefetch={false}>{t.legacy} →</Link>
-   {locale==='ru'&&<Link className={styles.action} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>{t.wellbeing} →</Link>}
-   {!ready&&<p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>}
-   {state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={styles.action} onClick={onRetry}>{t.retry}</button>}
-  </section>
-  {modules.map((m,mi)=>{
-   const slots=m.lessons.flatMap(l=>l.tests)
-   const history=ready?v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult):[]
-   return <section className={styles.panel} key={m.id} data-v13-module={mi+1}>
-    <h2>{mi+1}. {m.title[locale]}</h2>
-    {m.lessons.map((l,li)=><details key={l.id} data-v13-lesson={mi*4+li+1}><summary className={styles.action}>{t.lesson} {mi*4+li+1}. {l.title[locale]}</summary>
-     <ul className={styles.catalog}>{l.tests.map(s=><li key={s.slotId}><div><strong>{s.name}</strong><small>{s.scales[locale]} · {s.expectedQuestionCount} {t.items} · {s.min}–{s.max} {t.min}</small>
-      {s.pins.length===0||s.registryStatus!=='registered-reference'?<small>{t.pending}</small>:ready?s.pins.map(p=>{
-       const href=v13LibraryHref(s,p,locale,entries[p.locale]||[])
-       return <div key={p.id}><small>{t.source}: {p.locale.toUpperCase()}{p.translationVersion.includes('unvalidated')?' · '+t.unvalidated:''}</small>{href?<Link href={href} className={styles.action} prefetch={false}>{t.open} ({p.locale.toUpperCase()}) →</Link>:<small>{t.unavailable}</small>}</div>
-      }):null}
-     </div></li>)}</ul>
-    </details>)}
-    {ready&&<details data-v13-module-report={mi+1}><summary className={styles.action}>{t.report} · {history.length}</summary>
-     <p>{t.note}</p>{history.length===0?<p>{t.no}</p>:['en','ru'].map(lang=>{
-      const rows=history.filter(r=>r.instrumentLocale===lang)
-      return rows.length>0?<div key={lang}><h3>{t.source}: {lang.toUpperCase()}</h3><TestDynamics results={rows} locale={locale==='es'?'en':locale} resultSourceQuery={v13SourceQuery(locale)} canRetake={id=>Boolean(retake(id))} onRetake={id=>{const href=retake(id);if(href)window.location.assign(href)}}/></div>:null
+ const v=pathCopy[locale]||pathCopy.en
+ const [tab,setTab]=useState('feed'),[opened,setOpened]=useState(null)
+ const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
+ const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),locale==='ru'&&ready)
+ const current=journeyCurrent(cards)
+ const completed=cards.flatMap(c=>c.lessons).filter(l=>l.done).length
+ useEffect(()=>{
+  if(confirmed&&!hasScrolled.current&&!interacted.current&&tab==='feed'&&currentNode.current&&(completed>0||current?.started)){
+   hasScrolled.current=true;currentNode.current.scrollIntoView({block:'start',behavior:'auto'})
+  }
+ },[confirmed,completed,current?.started,tab])
+ function openLesson(number){
+  interacted.current=true;setTab('feed');setOpened(old=>old===number?null:number)
+ }
+ function continueLesson(){
+  if(!current)return
+  interacted.current=true;setTab('feed');setOpened(current.number)
+  requestAnimationFrame(()=>document.getElementById('v13-lesson-'+current.number)?.scrollIntoView({block:'start',behavior:'auto'}))
+ }
+ async function launch(s,p){
+  if(!confirmed||inFlight.current)return
+  const token=active.current;inFlight.current=true;setBusy(true);setError(false)
+  try{const href=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,isCurrent:()=>active.current===token});if(active.current===token)window.location.assign(href)}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
+ }
+ const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
+
+ return <main className={styles.page+' '+pathStyles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
+  <header className={pathStyles.hero} style={{backgroundImage:'linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url('+hero+')'}}>
+   <div className={pathStyles.brand}><Link href={'/'+locale+'/my-page#my-courses'} aria-label={v.back} prefetch={false}><ArrowLeft size={23}/></Link><Flower2 size={35} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span><button type="button" aria-label="iHelp" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
+   <h1>{t.title}</h1><p>{v.subtitle}</p>
+  </header>
+  <nav className={pathStyles.tabs} aria-label={t.title}>
+   <Link href={'/'+(locale==='es'?'en':locale)+'/app/messages?section=ai'} prefetch={false}><MessageCircle size={23} aria-hidden="true"/><span>{v.dialog}</span></Link>
+   <Link href={'/'+locale+'/my-coach/programs/personality-assessment'} prefetch={false}><BookOpen size={23} aria-hidden="true"/><span>{v.description}</span></Link>
+   <button type="button" aria-pressed={tab==='feed'} onClick={()=>{interacted.current=true;setTab('feed')}}><Layers size={23} aria-hidden="true"/><span>{v.feed}</span></button>
+   <button type="button" aria-pressed={tab==='results'} onClick={()=>{interacted.current=true;setTab('results')}}><BarChart3 size={23} aria-hidden="true"/><span>{v.results}</span></button>
+  </nav>
+  {!ready&&<section className={pathStyles.notice}><p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>{state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={onRetry}>{t.retry}</button>}</section>}
+  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b></>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
+  {tab==='feed'&&<div className={pathStyles.timeline} data-v13-course-path>
+  {cards.map((card,mi)=>{
+   const m=modules[mi],active=current?.module===mi,finished=card.lessons.every(l=>l.done)
+   const selected=card.lessons.find(l=>l.number===opened)
+   const nextInModule=card.lessons.find(l=>l.number===current?.number)||card.lessons.find(l=>l.actionable&&!l.done)||card.lessons[0]
+   return <section className={pathStyles.module} key={m.id} data-v13-module={mi+1} data-current={active?'true':undefined} ref={active?currentNode:null}>
+    <div className={pathStyles.marker} data-status={finished?'done':active?'current':card.lessons.some(l=>l.available)?'available':'locked'} aria-hidden="true">{finished?<Check/>:active?<Play fill="currentColor"/>:card.lessons.some(l=>l.available)?<span>{mi+1}</span>:<Lock/>}</div>
+    <button type="button" className={pathStyles.moduleHead} onClick={()=>openLesson(nextInModule.number)} aria-expanded={Boolean(selected)}>
+     <span className={pathStyles.art} aria-hidden="true" style={{backgroundImage:'url(/images/holistic-house/'+art[mi]+')'}}/>
+     <span className={pathStyles.moduleText}><span className={pathStyles.moduleTop}><span>{v.module} {mi+1}</span>{confirmed&&<strong className={pathStyles.moduleBadge}>{active?v.current:Math.round(card.lessons.filter(l=>l.done).length/card.lessons.length*100)+'%'}</strong>}</span><strong className={pathStyles.moduleTitle}>{m.title[locale]}</strong><span className={pathStyles.moduleSub}>{v.sub[mi]}</span></span><ChevronRight className={pathStyles.arrow} size={22} aria-hidden="true"/>
+    </button>
+    <div className={pathStyles.lessonRail}>
+     {card.lessons.map(l=>{
+      const lesson=m.lessons[l.index],isCurrent=current?.number===l.number
+      const status=l.done?'done':isCurrent?'current':l.available?'available':ready?'locked':'unknown'
+      return <button key={lesson.id} type="button" id={'v13-lesson-'+l.number} data-v13-lesson={l.number} data-lesson-status={status} aria-current={isCurrent?'step':undefined} aria-expanded={opened===l.number} aria-label={t.lesson+' '+l.number+'. '+lesson.title[locale]+'. '+(v[status]||v.pending)} onClick={()=>openLesson(l.number)}>
+       <span className={pathStyles.node}>{status==='done'?<Check size={19}/>:status==='current'?<Play size={18} fill="currentColor"/>:status==='locked'?<Lock size={15}/>:l.number}</span><span className={pathStyles.lessonNo}>{t.lesson} {l.number}</span><strong>{lesson.title[locale]}</strong>
+      </button>
      })}
-    </details>}
+    </div>
+    {selected&&(()=>{const l=m.lessons[selected.index];return <section className={pathStyles.detail} aria-label={l.title[locale]}><h3>{l.title[locale]}</h3>{confirmed&&<p>{v.measured}: {selected.measured} / {l.tests.length}{selected.unavailable>0?' · '+v.partial:''}</p>}
+     {mi===0&&selected.index===0&&locale==='ru'&&<><Link className={pathStyles.primary} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>{v.practice} <ArrowRight size={19}/></Link><small>{v.nativeNote}</small></>}
+     <ul className={pathStyles.tests}>{l.tests.map(s=><li key={s.slotId}><strong>{s.name}</strong><small>{s.scales[locale]} · {s.expectedQuestionCount} {t.items} · {s.min}–{s.max} {t.min}</small>
+      {confirmed&&progress.get(s.slotId)?.measured.length>0&&<small data-v13-measured>{x.measured}: {progress.get(s.slotId).measured.length}</small>}{confirmed&&progress.get(s.slotId)?.started.length>0&&<small>{x.started}</small>}{confirmed&&progress.get(s.slotId)?.unverified>0&&<small>{x.unknown}</small>}
+      {s.pins.length===0||s.registryStatus!=='registered-reference'?<small>{x.unavailable}</small>:ready?s.pins.map(p=>{const href=v13LibraryHref(s,p,locale,entries[p.locale]||[]);return <div key={p.id}><small>{t.source}: {p.locale.toUpperCase()}{p.translationVersion.includes('unvalidated')?' · '+t.unvalidated:''}</small>{href?<button type="button" className={pathStyles.secondary} disabled={!confirmed||busy||Boolean(pending.current&&(pending.current.slotId!==s.slotId||pending.current.definitionId!==p.id))} onClick={()=>void launch(s,p)}>{progress.get(s.slotId)?.measured.some(r=>r.definitionId===p.id)?x.retake:t.open} ({p.locale.toUpperCase()}) <ArrowRight size={16}/></button>:<small>{t.unavailable}</small>}</div>}):<small>{t.signin}</small>}
+     </li>)}</ul></section>})()}
    </section>
   })}
-  {ready&&<section className={styles.panel}><Link className={styles.action} href={'/'+(locale==='es'?'en':locale)+'/app/history'} prefetch={false}>{t.all} →</Link><p>{t.note}</p></section>}
+  </div>}
+  {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab>
+   {ready?modules.map((m,mi)=>{
+    const slots=m.lessons.flatMap(l=>l.tests)
+    const history=v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)
+    const measured=confirmed?slots.filter(s=>progress.get(s.slotId)?.measured.length).length:0
+    return <section className={pathStyles.report} key={m.id} data-v13-module-report={mi+1}><h2>{mi+1}. {m.title[locale]}</h2><p>{v.program}: {confirmed?measured+' / '+slots.length:v.pending}</p><details><summary>{v.history} · {history.length}<ChevronDown size={19}/></summary><p>{t.note}</p>{history.length===0?<p>{t.no}</p>:['en','ru'].map(lang=>{
+     const rows=history.filter(r=>r.instrumentLocale===lang)
+     return rows.length>0?<div key={lang}><h3>{t.source}: {lang.toUpperCase()}</h3><TestDynamics results={rows} locale={locale==='es'?'en':locale} resultSourceQuery={v13SourceQuery(locale)} canRetake={id=>confirmed&&!pending.current&&Boolean(retake(id))} busy={busy} onRetake={launchRetake}/></div>:null
+    })}</details></section>
+   }):<p className={pathStyles.notice}>{t.signin}</p>}
+   {ready&&<Link className={pathStyles.primary} href={'/'+(locale==='es'?'en':locale)+'/app/history'} prefetch={false}>{t.all} <ArrowRight size={19}/></Link>}
+  </div>}
+  <details className={pathStyles.about}><summary>{v.about}<ChevronDown size={18}/></summary><p>{t.intro}</p><p>{t.note}</p><p>{x.privacy}</p><Link href={'/'+locale+'/app/daybook/self-discovery'} prefetch={false}>{t.legacy} →</Link></details>
+  {tab==='feed'&&ready&&confirmed&&<footer className={pathStyles.footer}>{current?<button type="button" className={pathStyles.primary} onClick={continueLesson}><Flower2 size={24} aria-hidden="true"/>{v.next} {current.number}<ArrowRight size={22}/></button>:<button type="button" className={pathStyles.primary} onClick={()=>setTab('results')}>{completed===16?v.allDone:v.results}<ArrowRight size={22}/></button>}</footer>}
  </main>
 }
