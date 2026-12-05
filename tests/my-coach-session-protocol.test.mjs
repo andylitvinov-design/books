@@ -1497,3 +1497,49 @@ test('archive and PDF retain the recorded session locale even when cabinet langu
  assert.match(draft,/const lang=protocolRecordLocale\(item\.protocol\)/)
  assert.match(draft,/data-protocol-locale=\{lang\}/)
 })
+
+test('canonical protocol page links remain exact, localized and free of credentials',async()=>{
+ const {protocolPageHref,protocolPageAuthPath,protocolPageNotice,protocolPageSelection,sameProtocolPageRevision}=await import('../lib/app/my-coach-protocol-page.mjs')
+ const {safePageAuthReturnPath,pageAuthSuccessPath}=await import('../lib/app/page-auth-continuation.mjs')
+ const id='12345678-1234-4234-8234-123456789abc',other='12345678-1234-4234-8234-123456789abd'
+ for(const locale of ['ru','en','es']){
+  const path='/'+locale+'/app/protocols/'+id
+  assert.equal(protocolPageHref(locale,id.toUpperCase()),path)
+  assert.equal(protocolPageAuthPath(path,locale),true)
+  assert.equal(safePageAuthReturnPath(path,'my-coach-action',locale),true)
+  assert.equal(pageAuthSuccessPath(path,'my-coach-action',locale),path+'?hh_resume=my-coach-action')
+  assert.equal(safePageAuthReturnPath(path,'goal-daybook',locale),false)
+  for(const invalid of [path+'?coach=mira',path+'#token',path+'/',path.replace(id,'..'),'//evil.test'+path,'https://evil.test'+path]){
+   assert.equal(protocolPageAuthPath(invalid,locale),false)
+   assert.equal(safePageAuthReturnPath(invalid,'my-coach-action',locale),false)
+  }
+  const notice=protocolPageNotice(locale,id)
+  assert.equal(notice.url,'https://holistichouse.vercel.app'+path)
+  assert.equal(notice.disablePreview,true)
+ }
+ const draft={kind:'draft',draft:{id,revision:1,protocol:{id,locale:'ru',provenance:'client_autosaved_unreviewed_draft'}}}
+ const saved={kind:'saved',protocol:{id,locale:'ru',provenance:'client_reviewed_dialogue',savedAt:'2026-12-05T12:00:00Z'}}
+ assert.equal(protocolPageSelection(draft,id),draft)
+ assert.equal(protocolPageSelection(saved,id),saved)
+ assert.equal(protocolPageSelection(draft,other),null)
+ assert.equal(protocolPageSelection({...saved,protocol:{...saved.protocol,provenance:'fictional'}},id),null)
+ assert.equal(sameProtocolPageRevision(draft,saved,id),false)
+ assert.equal(sameProtocolPageRevision(draft,{...draft,draft:{...draft.draft,revision:2}},id),false)
+ assert.equal(sameProtocolPageRevision(saved,saved,id),true)
+})
+
+test('canonical page accepts only the exact reserved verified journal projection',async()=>{
+ const {protocolPageSelection,sameProtocolPageRevision}=await import('../lib/app/my-coach-protocol-page.mjs')
+ const {coachFormatJournalText,COACH_FORMAT_JOURNAL_TAG}=await import('../lib/coaching/coach-format-journal-contract.mjs')
+ const id='12345678-1234-4234-8234-123456789abc'
+ const view={protocolId:id,courseRunId:'run',programId:'program',sessionId:'session',variant:'normal',templateVersion:'v1',locale:'ru',coachId:'coach',revision:1,status:'reviewed',title:'Session',durationSeconds:1200,stages:[{id:'stage',label:'Stage',total:1,saved:1,skipped:0,active:false}],fields:[{id:'field',stageId:'stage',label:'Field',kind:'rating',status:'saved',value:7}],next:null,courseCompletionVerified:false}
+ const entry={id,revision:2,kind:'note',goalId:null,tags:[COACH_FORMAT_JOURNAL_TAG],locale:'ru',text:coachFormatJournalText(view),coachFormatProtocol:view}
+ const result={kind:'journal',entry}
+ assert.equal(protocolPageSelection(result,id),result)
+ assert.equal(protocolPageSelection({kind:'journal',entry:{...entry,tags:[]}},id),null)
+ assert.equal(protocolPageSelection({kind:'journal',entry:{...entry,id:'12345678-1234-4234-8234-123456789abd'}},id),null)
+ assert.equal(protocolPageSelection({kind:'journal',entry:{...entry,revision:3}},id),null)
+ assert.equal(sameProtocolPageRevision(result,result,id),true)
+ const next={kind:'journal',entry:{...entry,revision:3,coachFormatProtocol:{...view,revision:2}}}
+ assert.equal(sameProtocolPageRevision(result,next,id),false)
+})
