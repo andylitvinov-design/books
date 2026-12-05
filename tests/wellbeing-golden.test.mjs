@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {PHQ_RU,PHQ_ANCHORS_RU,sumComplete,level,importedWho,safety,ranges} from '../lib/app/wellbeing-golden.mjs'
+import {PHQ_RU,PHQ_ANCHORS_RU,sumComplete,level,importedWho,safety,ranges,wellbeingSnapshot,wellbeingReportText,readWellbeingReport,previousWellbeingReport,wellbeingChanges,WELLBEING_REPORT_TAG} from '../lib/app/wellbeing-golden.mjs'
 test('PHQ-9 and GAD-7 retain original score ranges and missing answers never score as zero',()=>{
  assert.equal(PHQ_RU.length,9);assert.equal(PHQ_ANCHORS_RU.length,4)
  for(const length of [9,7]){
@@ -41,4 +41,32 @@ test('site route, native shared style, server-visible cover and account guard ar
  assert.ok(!ui.includes('sessionStorage'))
  assert.ok(page.includes('index:false'))
  assert.ok(page.includes('<WellbeingGolden/>'))
+})
+
+test('private wellbeing report versions, missing values, separate score directions and comparison',()=>{
+ const t='2026-12-05T16:00:00.000Z',old='2026-11-21T16:00:00.000Z'
+ const a=wellbeingSnapshot([11,7,44],t),b=wellbeingSnapshot([14,null,36],old)
+ assert.deepEqual(wellbeingChanges(a.values,b.values),[-3,null,8])
+ assert.equal(wellbeingSnapshot([null,null,null],t),null)
+ for(const bad of [[28,0,0],[0,22,0],[0,0,43],[0,0,104],[0,0,'44'],[0,0],[0,,44]])assert.equal(wellbeingSnapshot(bad,t),null)
+ assert.equal(wellbeingSnapshot([0,0,0],'not a date'),null)
+ const entry=(id,s)=>({id,kind:'note',locale:'ru',tags:[WELLBEING_REPORT_TAG],revision:1,text:wellbeingReportText(s,{observation:'example'})})
+ const first=entry('a',a),prev=entry('b',b)
+ assert.deepEqual(readWellbeingReport(first),{...a,id:'a'})
+ assert.equal(readWellbeingReport({...first,tags:[]}),null)
+ assert.equal(readWellbeingReport({...first,text:first.text.replace('phq9-pfizer-russia','wrong-version')}),null)
+ assert.deepEqual(previousWellbeingReport([prev,first],'a'),{...b,id:'b'})
+ assert.equal(previousWellbeingReport([first],'a'),null)
+ assert.ok(!first.text.includes('phq9.09'))
+})
+test('report requires explicit consent and acknowledged journal save; links from V13.1',()=>{
+ const ui=readFileSync(new URL('../components/app/wellbeing-golden.jsx',import.meta.url),'utf8')
+ const landing=readFileSync(new URL('../components/self-discovery-course.jsx',import.meta.url),'utf8')
+ assert.ok(ui.includes('!saveConsent'))
+ assert.ok(ui.includes('createJournalSaver(appFetch,accountId)'))
+ assert.ok(ui.includes('await attempt.saver.save(attempt.draft)'))
+ assert.ok(ui.includes('if(saveRef.current!==attempt||owner.current!==accountId)return'))
+ assert.ok(ui.includes('previousWellbeingReport(data.entries'))
+ assert.ok(landing.includes('data-assessment-v13-first-start'))
+ assert.ok(landing.includes('/ru/app/daybook/self-discovery/wellbeing'))
 })

@@ -1,4 +1,5 @@
 import CourseLanding from './course-landing'
+import Link from 'next/link'
 import {discoveryV4Locale} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import {PERSONALITY_ASSESSMENT_TITLE} from '@/lib/app/personality-assessment-v8.mjs'
 import {ChevronDown,Clock3,HeartPulse,HeartHandshake,Flower2,Compass} from 'lucide-react'
@@ -528,7 +529,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
  const lang=discoveryV4Locale(locale),t=COPY[lang]||COPY.en
  const programme=<>
   <section className={styles.footer} aria-label={t.outcome}>
-   <h2>{t.outcome}</h2><p>{t.outcomeText}</p><p>{t.notice}</p>
+   <h2>{t.outcome}</h2><p>{t.outcomeText}</p><p>{t.notice}</p>{lang==='ru'&&<><p>Первое занятие V13.1 уже доступно отдельно: PHQ-9, GAD-7, WHO-5 (перенос результата из официального бланка) и карта самочувствия.</p><Link className={styles.cta} data-assessment-v13-first-start href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Пройти занятие 1 · Моё самочувствие →</Link></>}
   </section>
   <section className={styles.program} id="assessment-v13-program" data-course-session-details aria-labelledby="assessment-v13-heading">
    <h2 id="assessment-v13-heading">{t.programme}</h2><p className={styles.subtitle}>{t.subtitle}</p><p>{t.timing}</p>
@@ -546,7 +547,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
           <span><strong>{lesson.title[lang]}</strong><span className={styles.meta}><Clock3 size={14} aria-hidden="true"/> {duration(lesson.tests)} {t.min} · {lesson.tests.length} {lang==='ru'?'тест(а)':lang==='es'?'test(s)':'test(s)'}</span></span>
           <ChevronDown size={22} aria-hidden="true"/>
          </summary>
-         {lesson.provisional&&<p className={styles.question}>{t.provisional}</p>}
+         {lesson.provisional&&<p className={styles.question}>{t.provisional}</p>}{lang==='ru'&&n===1&&<Link className={styles.lessonLink} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Начать занятие →</Link>}
          {lesson.tests.map(test=><div key={test.name} data-assessment-v13-test={test.name}>
           <h3>{test.name}</h3><p><strong>{t.scales}:</strong> {test.scales[lang]}</p><p className={styles.result}>{t.testTime}: {time(test.min,test.max)} {t.min}</p>
          </div>)}
