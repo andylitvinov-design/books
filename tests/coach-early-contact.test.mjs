@@ -90,7 +90,7 @@ test('Clarity contact-first keeps one consent invitation and responds to a volun
  const topic={...contact,openingPolicy:'topic-first'}
  const line=coachSessionOpeningLine('merlin','en','',contact)
  assert.equal(line,"Today we will clarify your goal through life balance and find a first real step. I'm here, and I'm listening. Shall we begin?")
- assert.equal(coachSessionOpeningLine('mira','ru','',contact),'Сегодня мы проясним вашу цель через колесо баланса и найдём первый реальный шаг. Здесь можно выдохнуть. Начнём в вашем темпе?')
+ assert.equal(coachSessionOpeningLine('mira','ru','',contact),'Сегодня мы проясним вашу цель через колесо жизненного баланса и найдём первый реальный шаг. Здесь можно выдохнуть. Начнём в вашем темпе?')
  for(const locale of Object.keys(messages)){
   const live=coachOpeningLiveInstruction('merlin',locale,contact)
   assert.ok(live.includes(coachSessionOpeningLine('merlin',locale,'',contact)))
