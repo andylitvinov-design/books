@@ -16,7 +16,7 @@ import {GEMINI_LIVE_WEBSOCKET,GEMINI_LIVE_INPUT_RATE,GEMINI_LIVE_OUTPUT_RATE,
  geminiLiveContextMessage,geminiLiveDirectorMessage,
  base64ToPcmFloats,bytesToBase64,readGeminiLiveServerMessage,
  assembleGeminiInputCaption,appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
-import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,MERLIN_RU_VOCAL_DELIVERY,MERLIN_EN_LIVE_DELIVERY,MERLIN_RU_LIVE_DELIVERY,CAESAR_LIVE_VOCAL_CONTINUITY,coachVocalDelivery,coachLiveVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,MERLIN_RU_VOCAL_DELIVERY,MERLIN_EN_LIVE_DELIVERY,MERLIN_RU_LIVE_DELIVERY,CAESAR_LIVE_VOCAL_CONTINUITY,MIRA_RU_LIVE_DELIVERY,coachVocalDelivery,coachLiveVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {coachLiveMemoryNote,coachLiveApprovedAxes} from '../lib/coaching/coach-live-memory-note.mjs'
 import {COACH_CONTEXT_TOPIC_KEYS} from '../lib/coaching/coach-staged-memory.mjs'
 
@@ -977,7 +977,7 @@ test('continued Live setup receives the restored method position without the pri
 })
 
 
-test('Merlin and Caesar RU and EN receive distinct sustained Live styles, without changing recorded TTS',()=>{
+test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, without changing recorded TTS',()=>{
  for(const mode of ['coaching','therapy'])for(const id of ['merlin','mira','max','sofia','alex','harry','genie','caesar'])for(const locale of ['en','ru']){
   const voice=approvedGeminiVoice(id,locale),tts=coachVocalDelivery(id,locale,voice,mode),delivery=coachLiveVocalDelivery(id,locale,voice,mode)
   assert.ok(!tts.includes(MERLIN_EN_LIVE_DELIVERY));assert.ok(!tts.includes(MERLIN_RU_LIVE_DELIVERY))
@@ -989,7 +989,11 @@ test('Merlin and Caesar RU and EN receive distinct sustained Live styles, withou
    assert.ok(!tts.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
    assert.equal(delivery,[tts,'Keep the approved '+voice+' voice.',CAESAR_LIVE_VOCAL_CONTINUITY].join(' '))
    assert.match(delivery,/low-register resonant baritone/);assert.match(delivery,/after reconnecting/)
+  }else if(id==='mira'&&locale==='ru'){
+   assert.equal(delivery,[tts,MIRA_RU_LIVE_DELIVERY].join(' '))
   }else assert.equal(delivery,tts)
+  assert.ok(!tts.includes(MIRA_RU_LIVE_DELIVERY))
+  if(id!=='mira'||locale!=='ru')assert.ok(!delivery.includes(MIRA_RU_LIVE_DELIVERY))
   if(id!=='caesar')assert.ok(!delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
  }
  const ruSetup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale:'ru',voiceName:'Gacrux'}))
