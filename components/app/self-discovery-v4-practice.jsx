@@ -8,6 +8,7 @@ import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {buildExplorerEntries} from '@/lib/assessments/test-explorer'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
 import {discoveryV4FullSession} from '@/lib/app/self-discovery-v4.mjs'
+import {PERSONALITY_ASSESSMENT_V8} from '@/lib/app/personality-assessment-v8.mjs'
 import {SELF_DISCOVERY_V4_CATALOG,discoveryV4Href,discoveryV4SourceQuery} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import {v4Steps,v4Initial,v4Latest,v4Draft,v4Progress,v4Eligible,v4Result,v4Choose,v4Move,v4Applicable,v4Label} from '@/lib/app/self-discovery-v4-progress.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
@@ -32,7 +33,8 @@ export default function SelfDiscoveryV4Practice({accountId,locale,sessionId,resu
  const x=INSIGHT[lang]||INSIGHT.en
  const options=step?.kind==='test'?v4Eligible(row,buildExplorerEntries({locale:lang,audience:'account'}),lang):[]
  const progress=record?v4Progress(row,record):{completed:[],answered:0}
- const goCourse=()=>window.location.assign(coursePath(locale))
+ const overviewHref=coursePath(locale)+(row.curriculumVersion===8?'':'?version=6')
+ const goCourse=()=>window.location.assign(overviewHref)
  useEffect(()=>{
   const token={},instance=createJournalSaver(appFetch,accountId);active.current=token;saver.current=instance;pending.current=null;launchPending.current=null;inFlight.current=false
   setPhase('loading');setRecord(null);setEntry(null);setInput(null);setFailed(false);setBusy(false)
@@ -100,12 +102,15 @@ export default function SelfDiscoveryV4Practice({accountId,locale,sessionId,resu
  const pendingRetry=()=>{if(pending.current&&!launchPending.current)void transition(pending.current.next,pending.current.exit);else setRetry(n=>n+1)}
  if(phase!=='ready'||!record)return <DiscoveryGoldenFrame locale={lang} title={row.title[lang]} stage={1} footer={<button type="button" className={styles.primary} onClick={goCourse}>{t.course}</button>}><p role={phase==='error'?'alert':'status'}>{phase==='error'?t.error:t.loading}</p>{phase==='error'&&<button type="button" className={styles.secondary} onClick={()=>setRetry(n=>n+1)}>{t.retry}</button>}</DiscoveryGoldenFrame>
  const stageQuestions=steps.filter(q=>q.kind==='question'&&q.stage===stage)
- const number=stageQuestions.findIndex(q=>q.id===step?.id)+1,nextRow=SELF_DISCOVERY_V4_CATALOG[row.number]
+ const number=stageQuestions.findIndex(q=>q.id===step?.id)+1,nextRow=(row.curriculumVersion===8?PERSONALITY_ASSESSMENT_V8:SELF_DISCOVERY_V4_CATALOG)[row.number]
+ const moduleFinished=row.curriculumVersion===8&&row.number%4===0
+ const passportLabel={ru:'Открыть паспорт модуля',en:'Open module passport',es:'Abrir pasaporte del módulo'}[lang]
  const saveExit=()=>finished?goCourse():void transition(confirm?summaryState(false):move(record.cursor),true)
  const footer=<>
   {!finished&&!confirm&&step?.kind==='question'&&<button type="button" className={styles.primary} disabled={busy||failed||(app&&answer===null)} onClick={()=>void transition(move(record.cursor+1,!app))}>{t.next} →</button>}
   {!finished&&confirm&&<button type="button" className={styles.primary} disabled={busy||failed||Boolean(record.test&&!result)} onClick={()=>void transition(summaryState(true))}>{x.finish}</button>}
-  {finished&&nextRow&&<Link className={styles.primary} href={discoveryV4Href(locale,nextRow.id)} prefetch={false}>{t.nextLesson} →</Link>}
+  {finished&&moduleFinished&&<Link className={styles.primary} href={overviewHref+'#passport-'+row.module} prefetch={false}>{passportLabel} →</Link>}
+  {finished&&!moduleFinished&&nextRow&&<Link className={styles.primary} href={discoveryV4Href(locale,nextRow.id)} prefetch={false}>{t.nextLesson} →</Link>}
   <div className={styles.footerRow}><button type="button" disabled={busy||failed||finished||Boolean(record.test)||!record.cursor} onClick={()=>void transition(move(record.cursor-1))}>{t.back}</button>
    {!finished&&!confirm&&step?.kind==='question'?<button type="button" disabled={busy||failed} onClick={()=>void transition(move(record.cursor+1,true))}>{t.skip}</button>:<small>{t.exercise} {stage}/3</small>}
    <button type="button" disabled={busy||failed} onClick={saveExit}>{finished?t.course:t.exit}</button></div>

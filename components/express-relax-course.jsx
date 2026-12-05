@@ -1,7 +1,7 @@
 import {EXPRESS_RELAX_LESSONS} from '@/lib/coaching/express-relax.mjs'
 import {expressRelaxJourneyStage} from '@/lib/coaching/express-relax-journey.mjs'
 import {expressRelaxSessionHref} from '@/lib/coaching/express-relax-completion.mjs'
-import {getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
+import {getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import CourseLanding from './course-landing'
 
@@ -84,10 +84,10 @@ const copy={
 }
 export default function ExpressRelaxCourse({locale='en'}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
- const offer=getCoachProgramComparison(lang).programs.find(p=>p.id==='express-relax')
+ const offer=getVisibleCoachPrograms(lang).programs.find(p=>p.id==='express-relax')
  const rows=EXPRESS_RELAX_LESSONS.map(row=>{
   const persona=getCoachPersona(row.coachId),stage=expressRelaxJourneyStage(row.coachId)
   return {id:row.id,coachId:row.coachId,methodId:row.methodId,coachName:localCoachText(persona.name,lang),title:stage?.label[lang]||row.title[lang],description:stage?.description[lang]||row.description[lang],href:expressRelaxSessionHref(lang,row.coachId),actionLabel:t.open}
  })
- return <CourseLanding lang={lang} id="express-relax" title={t.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={EXPRESS_RELAX_LESSONS[0].durationSeconds/60} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={rows[0].href} startLabel={t.start} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
+ return <CourseLanding lang={lang} id="express-relax" title={offer.title} badge={t.badge} tagline={t.tagline} description={t.description} price={offer.price} count={rows.length} minutes={EXPRESS_RELAX_LESSONS[0].durationSeconds/60} rows={rows} programTitle={t.program} programSubtitle={t.subtitle} startHref={rows[0].href} startLabel={t.start} steps={t.steps} showExample archiveHref={'/'+lang+'/app/daybook?program=express-relax'} archiveLabel={t.archive}/>
 }
