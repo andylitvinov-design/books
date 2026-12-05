@@ -1,7 +1,6 @@
 import CourseLanding from './course-landing'
 import {discoveryV4Locale} from '@/lib/app/self-discovery-v4-catalog.mjs'
-import {PERSONALITY_ASSESSMENT_TITLE} from '@/lib/app/personality-assessment-v8.mjs'
-import {ChevronDown,Clock3,HeartPulse,HeartHandshake,Flower2,Compass} from 'lucide-react'
+import {ChevronDown,Clock3} from 'lucide-react'
 import styles from './course-landing.module.css'
 
 // Editorial V13.1 programme preview only. The existing V8 runner, saved
@@ -521,42 +520,54 @@ const COPY={
  en:{badge:'Free self-discovery',tagline:'Understand yourself. Find your direction.',description:'Four areas of your life: body, relationships, personality and fulfilment. Explore your resources and what deserves your attention. The V13.1 programme below is being prepared.',free:'Free',count:'lessons',start:'Start the current V8 course',archive:'My profile and reports',programme:'V13.1 self-discovery programme',subtitle:'4 modules · expand any lesson for instruments, scales and estimated time',notice:'V13.1 is a programme preview. The current free V8 course is available now. Availability, permissions, translations and scoring of new instruments still require verification.',timing:'Estimated questionnaire time; excludes reading results.',provisional:'Provisional · content to be confirmed',min:'min',scales:'What it measures',testTime:'Test time',outcome:'Your personal directions for growth',outcomeText:'Planned V13.1 outcome: a map of measures across four areas, explanations of individual scales and suggestions for further exploration. Not a medical diagnosis; scores do not define your worth.',steps:[{title:'Choose an area',description:'Begin with the topic most relevant to you.'},{title:'Answer at your own pace',description:'Choose the answers that fit you. Sensitive questions may be skipped.'},{title:'Reflect on results',description:'Individual scales help you decide what to explore further.'}]},
  es:{badge:'Autoconocimiento gratuito',tagline:'Conócete. Encuentra tu dirección.',description:'Cuatro ámbitos de tu vida: cuerpo, relaciones, personalidad y realización. Explora tus recursos y lo que merece tu atención. El programa V13.1 se está preparando.',free:'Gratis',count:'lecciones',start:'Empezar el curso V8 disponible',archive:'Mi perfil e informes',programme:'Programa de autoconocimiento V13.1',subtitle:'4 módulos · abre cualquier lección para ver instrumentos, escalas y tiempo estimado',notice:'V13.1 es una vista previa del programa. El curso gratuito V8 ya está disponible. Los nuevos instrumentos requieren verificar disponibilidad, permisos, traducciones y puntuación.',timing:'Tiempo estimado de cuestionarios; no incluye leer resultados.',provisional:'Provisional · contenido por confirmar',min:'min',scales:'Qué mide',testTime:'Tiempo del test',outcome:'Tu orientación para el desarrollo',outcomeText:'Resultado previsto de V13.1: mapa de medidas de cuatro ámbitos, explicación de escalas y sugerencias de exploración. No es un diagnóstico médico; los resultados no definen tu valor.',steps:[{title:'Elige un ámbito',description:'Empieza por el tema más relevante para ti.'},{title:'Responde a tu ritmo',description:'Elige las respuestas adecuadas. Puedes omitir preguntas sensibles.'},{title:'Reflexiona sobre resultados',description:'Las escalas ayudan a decidir qué explorar a fondo.'}]}
 }
-const ICONS=[HeartPulse,HeartHandshake,Flower2,Compass]
 const time=(min,max)=>min===max?String(min):min+'–'+max
 const duration=tests=>time(tests.reduce((n,t)=>n+t.min,0),tests.reduce((n,t)=>n+t.max,0))
+const ART=['magic-mirror-lotus.webp','reiki-week-sunrise-approved.webp','reiki-approved-sunrise-v3.webp','course-focus-mountain-boy.webp']
+const DISPLAY={
+ ru:{title:'Самопознание',intro:'Узнайте себя глубже',lead:'Что помогает вам жить полной жизнью? Исследуйте свои эмоции, отношения, характер и внутренние ресурсы. Найдите своё направление развития.',heading:'Четыре сферы вашей жизни',module:'Модуль',lesson:'Занятие',tests:'тесты',example:'Пример будущего отчёта · не ваши результаты',resultTitle:'Ваша карта результатов',resultLabels:['Депрессивные симптомы','Тревожность','Благополучие'],resultValues:['6 / 27','4 / 21','72 / 100'],sub:['Эмоции, стресс и восстановление','Близость, доверие и общение','Самооценка, характер и ценности','Мотивация, ресурсы и качество жизни'],preview:'Предпросмотр V13.1'},
+ en:{title:'Self-discovery',intro:'Get to know yourself',lead:'What helps you live a fulfilling life? Explore your emotions, relationships, personality and resources. Find your direction for growth.',heading:'Four areas of your life',module:'Module',lesson:'Lesson',tests:'tests',example:'Illustrative future report · not your results',resultTitle:'Your results map',resultLabels:['Mood symptoms','Anxiety','Well-being'],resultValues:['6 / 27','4 / 21','72 / 100'],sub:['Emotions, stress and recovery','Closeness, trust and communication','Self-esteem, personality and values','Motivation, resources and quality of life'],preview:'V13.1 preview'},
+ es:{title:'Autoconocimiento',intro:'Conócete mejor',lead:'¿Qué te ayuda a vivir plenamente? Explora tus emociones, relaciones, personalidad y recursos. Encuentra tu dirección de crecimiento.',heading:'Cuatro ámbitos de tu vida',module:'Módulo',lesson:'Lección',tests:'tests',example:'Ejemplo del informe futuro · no son tus resultados',resultTitle:'Tu mapa de resultados',resultLabels:['Síntomas del ánimo','Ansiedad','Bienestar'],resultValues:['6 / 27','4 / 21','72 / 100'],sub:['Emociones, estrés y recuperación','Cercanía, confianza y comunicación','Autoestima, personalidad y valores','Motivación, recursos y calidad de vida'],preview:'Vista previa V13.1'}
+}
 export default function SelfDiscoveryCourse({locale='en',publicId='personality-assessment'}){
- const lang=discoveryV4Locale(locale),t=COPY[lang]||COPY.en
- const programme=<>
-  <section className={styles.footer} aria-label={t.outcome}>
-   <h2>{t.outcome}</h2><p>{t.outcomeText}</p><p>{t.notice}</p>
-  </section>
-  <section className={styles.program} id="assessment-v13-program" data-course-session-details aria-labelledby="assessment-v13-heading">
-   <h2 id="assessment-v13-heading">{t.programme}</h2><p className={styles.subtitle}>{t.subtitle}</p><p>{t.timing}</p>
+ const lang=discoveryV4Locale(locale),t=COPY[lang]||COPY.en,d=DISPLAY[lang]||DISPLAY.en
+ const programme=<section className={styles.program+' '+styles.v13Programme} id="assessment-v13-program" data-course-session-details aria-labelledby="assessment-v13-heading">
+   <h2 id="assessment-v13-heading">{d.heading}</h2><p className={styles.subtitle}>{t.subtitle}</p>
    {MODULES.map((group,index)=>{
-    const Icon=ICONS[index]
-    return <section key={index} className={styles.moduleGroup} data-course-module={index+1} aria-labelledby={'assessment-module-'+index}>
-     <h3 id={'assessment-module-'+index}><Icon size={24} aria-hidden="true"/> {index+1}. {group.title[lang]}</h3>
-     <ol className={styles.lessons}>
+    return <details key={index} className={styles.v13Module} data-course-module={index+1} open={index===0}>
+     <summary className={styles.v13ModuleHead}>
+      <img src={'/images/holistic-house/'+ART[index]} alt="" width={96} height={96} loading="lazy"/>
+      <span><small>{d.module} {index+1}</small><strong>{group.title[lang]}</strong><span>{d.sub[index]}</span></span>
+      <ChevronDown size={24} aria-hidden="true"/>
+     </summary>
+     <ol className={styles.v13Lessons}>
       {group.lessons.map((lesson,i)=>{
        const n=index*4+i+1
-       return <li className={styles.lesson} key={n} id={'course-session-v13-'+n}>
-        <span className={styles.lessonNumber} aria-hidden="true">{String(n).padStart(2,'0')}</span>
-        <details className={styles.lessonBody} data-assessment-v13-lesson={n}>
-         <summary className={styles.lessonLink}>
-          <span><strong>{lesson.title[lang]}</strong><span className={styles.meta}><Clock3 size={14} aria-hidden="true"/> {duration(lesson.tests)} {t.min} · {lesson.tests.length} {lang==='ru'?'тест(а)':lang==='es'?'test(s)':'test(s)'}</span></span>
-          <ChevronDown size={22} aria-hidden="true"/>
+       return <li key={n} id={'course-session-v13-'+n}>
+        <details className={styles.v13Lesson} data-assessment-v13-lesson={n} open={n===1}>
+         <summary className={styles.v13LessonHead}>
+          <span><small>{d.lesson} {n}</small><strong>{lesson.title[lang]}</strong><span className={styles.v13Time}><Clock3 size={18} aria-hidden="true"/> {duration(lesson.tests)} {t.min} · {lesson.tests.length} {d.tests}</span></span>
+          <ChevronDown size={24} aria-hidden="true"/>
          </summary>
          {lesson.provisional&&<p className={styles.question}>{t.provisional}</p>}
-         {lesson.tests.map(test=><div key={test.name} data-assessment-v13-test={test.name}>
-          <h3>{test.name}</h3><p><strong>{t.scales}:</strong> {test.scales[lang]}</p><p className={styles.result}>{t.testTime}: {time(test.min,test.max)} {t.min}</p>
+         {lesson.tests.map(test=><div className={styles.v13Test} key={test.name} data-assessment-v13-test={test.name}>
+          <div><strong>{test.name}</strong><span className={styles.v13Time}><Clock3 size={16} aria-hidden="true"/> {time(test.min,test.max)} {t.min}</span></div>
+          <p>{test.scales[lang]}</p>
          </div>)}
         </details>
        </li>
       })}
      </ol>
-    </section>
+    </details>
    })}
-  </section>
- </>
- return <CourseLanding lang={lang} id={publicId} title={PERSONALITY_ASSESSMENT_TITLE[lang]} badge={t.badge} tagline={t.tagline} description={t.description} price={t.free} count={16} countLabel={t.count} art="body" beforeProgram={programme} startHref={'/'+lang+'/app/daybook/self-discovery'} startLabel={t.start} steps={t.steps} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
+   <p className={styles.subtitle}>{t.timing}</p>
+ </section>
+ const result=<section className={styles.v13Result} aria-label={d.resultTitle}>
+   <h2>{d.resultTitle}</h2><p>{t.outcomeText}</p>
+   <div className={styles.v13ResultCard}>
+    {d.resultLabels.map((label,i)=><div key={label}><span>{label}</span><strong>{d.resultValues[i]}</strong></div>)}
+    <p>{d.example}</p>
+   </div>
+   <p>{t.notice}</p>
+ </section>
+ return <CourseLanding lang={lang} id={publicId} title={d.title} badge={'Personality Assessment · '+d.preview} tagline={d.intro} description={d.lead} price={t.free} count={16} countLabel={t.count+' · 4 '+(lang==='ru'?'модуля':lang==='es'?'módulos':'modules')} art="personality-v13" beforeProgram={programme} footer={result} startHref={'/'+lang+'/app/daybook/self-discovery'} startLabel={t.start} steps={t.steps} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
 }

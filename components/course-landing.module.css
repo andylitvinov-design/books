@@ -45,3 +45,41 @@
 .hero[data-art=advanced-anti-stress]{background-image:linear-gradient(110deg,#05372a 12%,#073f30ee 65%,#0a4737aa),url('/images/holistic-house/magic-mirror-lotus.webp')}
 .facts .priceLabel{font-size:13px;line-height:1.25;text-wrap:balance}
 .moduleGroup{margin-top:25px}.moduleGroup>h3{font:700 clamp(23px,6vw,30px)/1.2 Georgia,serif;background:#e6eee0;border-radius:14px;padding:14px 16px;margin:0;color:#174c36;overflow-wrap:anywhere}.moduleGroup .lessons{margin-top:10px}
+
+/* Owner-approved Personality Assessment mobile mock: separate readable lesson
+   and module accordions; no compact multi-column table on phone. */
+.hero[data-art="personality-v13"]{background-image:linear-gradient(90deg,#05372af5 6%,#073f30dd 46%,#073f3066 100%),url('/images/holistic-house/my-coach-motion/mira-still.webp');background-position:center,center 26%;background-size:cover;min-height:380px}
+.hero[data-art="personality-v13"] h1{font-size:clamp(38px,10vw,54px)}
+.hero[data-art="personality-v13"] .description{max-width:30ch;font-size:20px;line-height:1.5}
+.hero[data-art="personality-v13"] .badge{font-size:13px;white-space:normal}
+.v13Programme{padding:28px 16px}
+.v13Programme h2{font-size:clamp(30px,8vw,40px);text-wrap:balance}
+.v13Programme .subtitle{font-size:18px;line-height:1.45}
+.v13Module{margin:16px 0;border:1px solid #e2d0a9;border-radius:22px;background:#fffaf0;overflow:hidden}
+.v13ModuleHead,.v13LessonHead{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:64px}
+.v13ModuleHead::-webkit-details-marker,.v13LessonHead::-webkit-details-marker{display:none}
+.v13ModuleHead{padding:14px;background:#083e30;color:#fff9e8}
+.v13ModuleHead img{width:84px;height:100px;object-fit:cover;border-radius:13px;flex:none}
+.v13ModuleHead>span,.v13LessonHead>span{display:grid;gap:6px;flex:1;min-width:0}
+.v13ModuleHead small{font-size:16px;color:#ffe09a;font-weight:700}
+.v13ModuleHead strong{font:700 25px/1.12 Georgia,serif;overflow-wrap:anywhere}
+.v13ModuleHead>span>span{font-size:17px;line-height:1.35}
+.v13ModuleHead>svg,.v13LessonHead>svg{flex:none}
+.v13Module[open]>.v13ModuleHead>svg,.v13Lesson[open]>.v13LessonHead>svg{transform:rotate(180deg)}
+.v13Lessons{list-style:none;margin:0;padding:12px;display:grid;gap:10px}
+.v13Lesson{border:1px solid #e2d0a9;border-radius:16px;padding:12px;background:#fffdf6}
+.v13LessonHead small{color:#476a58;font-size:16px;font-weight:700}
+.v13LessonHead strong{font:700 25px/1.15 Georgia,serif;color:#103b2d;overflow-wrap:anywhere}
+.v13Time{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:16px;color:#315d47;font-weight:650}
+.v13Time svg{flex:none}
+.v13Test{border-top:1px solid #e2d0a9;padding:14px 0 4px;margin-top:12px}
+.v13Test>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.v13Test strong{font-size:20px;color:#103b2d}
+.v13Test p,.v13Lesson>p{font-size:18px;line-height:1.45;margin:8px 0;color:#203c32}
+.v13ModuleHead:focus-visible,.v13LessonHead:focus-visible{outline:3px solid #c38a24;outline-offset:-3px}
+.v13Result{background:#083e30;color:#fff9e8;border-radius:18px;padding:20px}
+.v13Result h2{color:#fff9e8}.v13Result p{font-size:18px;line-height:1.5}
+.v13ResultCard{border-radius:16px;padding:16px;background:#fff7e5;color:#103b2d}
+.v13ResultCard>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e2d0a9;font-size:19px}
+.v13ResultCard p{font-size:16px}
+@media(max-width:355px){.v13Programme{padding-inline:10px}.v13ModuleHead{padding:12px;gap:9px}.v13ModuleHead img{width:65px;height:84px}.v13ModuleHead strong,.v13LessonHead strong{font-size:23px}.v13Lessons{padding:8px}.v13Lesson{padding:10px}}

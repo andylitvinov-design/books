@@ -235,6 +235,18 @@ for(const engine of [chromium,webkit]){
      if(id==='personality-assessment'){
       assert.equal(await view.locator('[data-course-module]').count(),4)
       assert.deepEqual(await view.locator('[data-course-module]').evaluateAll(groups=>groups.map(g=>g.querySelectorAll('li').length)),[4,4,4,4])
+      assert.equal(await view.locator('[data-assessment-v13-lesson]').count(),16)
+      const first=view.locator('[data-assessment-v13-lesson="1"]')
+      assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible())
+      assert.equal(await first.locator('[data-assessment-v13-test]').count(),3)
+      assert.ok(await first.locator('summary').evaluate(el=>el.getBoundingClientRect().height>=44))
+      await first.locator('summary').click()
+      assert.equal(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),false)
+      await first.locator('summary').click()
+      assert.ok(await first.locator('[data-assessment-v13-test="WHO-5"]').isVisible())
+      const second=view.locator('[data-course-module="2"]')
+      await second.locator(':scope > summary').click()
+      assert.ok(await second.locator('[data-assessment-v13-lesson="5"] summary').isVisible())
      }
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+' landing must fit viewport')
     }
