@@ -544,17 +544,17 @@ test('Seven Arts independent exercise routes have 21 authored micropractices, th
  for(const lang of ['en','ru','es']){
   const ids=new Set(),titles=new Set(),instructions=new Set(),course=daybookExpressCourse(lang)
   for(const [i,lesson] of EXPRESS_RELAX_LESSONS.entries()){
-   const module=expressSessionPractice(lang,lesson.coachId)
-   assert.equal(module.edition,EXPRESS_INDEPENDENT_EDITION);assert.equal(module.id,lesson.id);assert.equal(module.number,i+1);assert.equal(module.title,lesson.title[lang]);assert.equal(module.durationSeconds,180);assert.equal(module.slides.length,3)
+   const practicePlan=expressSessionPractice(lang,lesson.coachId)
+   assert.equal(practicePlan.edition,EXPRESS_INDEPENDENT_EDITION);assert.equal(practicePlan.id,lesson.id);assert.equal(practicePlan.number,i+1);assert.equal(practicePlan.title,lesson.title[lang]);assert.equal(practicePlan.durationSeconds,180);assert.equal(practicePlan.slides.length,3)
    assert.equal(course.sessions[i].practices[0].exerciseCount,3);assert.equal(course.sessions[i].practices[0].href,expressRelaxExercisesHref(lang,lesson.coachId))
-   for(const slide of module.slides){assert.equal(slide.seconds,60);assert.ok(slide.title&&slide.instruction.length>40);assert.ok(!expressRelaxScript(lesson.coachId,lang).includes(slide.instruction));ids.add(slide.id);titles.add(slide.title);instructions.add(slide.instruction)}
+   for(const slide of practicePlan.slides){assert.equal(slide.seconds,60);assert.ok(slide.title&&slide.instruction.length>40);assert.ok(!expressRelaxScript(lesson.coachId,lang).includes(slide.instruction));ids.add(slide.id);titles.add(slide.title);instructions.add(slide.instruction)}
    const first=initialExpressPractice();assert.equal(moveExpressPractice(first,'previous',3).index,0);assert.equal(moveExpressPractice(first,'stop',3).phase,'stopped')
    const second=moveExpressPractice(first,'next',3),third=moveExpressPractice(second,'next',3),finished=moveExpressPractice(third,'next',3)
    assert.equal(second.index,1);assert.equal(third.index,2);assert.equal(finished.phase,'finished');assert.deepEqual(moveExpressPractice(finished,'restart',3),first)
-   const draft=progressJournalDraft({type:'practice',coachId:lesson.coachId,practiceEdition:module.edition,minutes:null,usefulness:7},{id:'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),locale:lang,timezone:'UTC',localDay:'2026-12-05'})
+   const draft=progressJournalDraft({type:'practice',coachId:lesson.coachId,practiceEdition:practicePlan.edition,minutes:null,usefulness:7},{id:'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),locale:lang,timezone:'UTC',localDay:'2026-12-05'})
    const saved={...draft,revision:1},event=readProgressEvent(saved)
-   assert.equal(event.coachId,lesson.coachId);assert.equal(event.practiceEdition,module.edition);assert.ok(progressEventReadable(saved,lang).includes(lesson.title[lang]));assert.equal(event.minutes,null)
-   const corrected={...saved,text:progressEventCorrection(saved,{usefulness:8})};assert.equal(readProgressEvent(corrected).practiceEdition,module.edition);assert.doesNotThrow(()=>assertProgressJournalWrite(saved,corrected))
+   assert.equal(event.coachId,lesson.coachId);assert.equal(event.practiceEdition,practicePlan.edition);assert.ok(progressEventReadable(saved,lang).includes(lesson.title[lang]));assert.equal(event.minutes,null)
+   const corrected={...saved,text:progressEventCorrection(saved,{usefulness:8})};assert.equal(readProgressEvent(corrected).practiceEdition,practicePlan.edition);assert.doesNotThrow(()=>assertProgressJournalWrite(saved,corrected))
    const legacy={...saved,text:JSON.stringify({format:'hh-personal-progress-v1',type:'practice',coachId:lesson.coachId,minutes:null,usefulness:null})};assert.ok(readProgressEvent(legacy));assert.throws(()=>assertProgressJournalWrite(legacy,saved))
   }
   assert.equal(ids.size,21);assert.equal(titles.size,21);assert.equal(instructions.size,21)
