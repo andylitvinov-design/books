@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import DreamsCoachingLanding from './dreams-coaching-landing'
 import CourseLanding from './course-landing'
 import {coachFormatCurriculum} from '@/lib/coaching/coach-format-curriculum.mjs'
 import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '@/lib/coaching/clarity-scenario-releases.mjs'
@@ -32,6 +33,7 @@ const basicTiming=[[0,150,"Purpose and baseline self-ratings","Цель сесс
 const basicPhases=locale=>basicTiming.map(([from,to,en,ru,es],i)=>({id:'basic-'+i,from,to,title:({en,ru,es})[locale]}))
 const time=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 export default function PublicCoachProgramLanding({locale='en',course,coach,variant}){
+ if(course.id==='dreams-coaching')return <DreamsCoachingLanding locale={locale} course={course} coach={coach}/>
  const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],plan=t.plans[course.id]
  if(!plan)return null
  const isAssessment=course.id==='personality-assessment',isAdvanced=course.id==='advanced-anti-stress'
