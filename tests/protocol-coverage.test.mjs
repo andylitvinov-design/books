@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import {coverage} from '../lib/coaching/protocol-coverage.mjs'
 import {validateProtocolTemplate} from '../lib/coaching/protocol-template-contract.mjs'
 import {authoredProtocolTemplates} from '../lib/coaching/protocol-template-seed.mjs'
+import {coachFormatDraftTemplates} from '../lib/coaching/coach-format-draft-templates.mjs'
+import {innerPowerPrivateDraftTemplates} from '../lib/coaching/inner-power-private-draft-templates.mjs'
+import {coachFormatScenario} from '../lib/coaching/coach-format-curriculum.mjs'
+import {BRIGHT_MIND_PROFILE} from '../lib/coaching/bright-mind-coaching.mjs'
 import {psychosomaticsDraftTemplates} from '../lib/coaching/psychosomatics-draft-templates.mjs'
 import {isScope as isIntelligenceScope} from '../lib/coaching/hh-coach-intelligence.mjs'
 
@@ -29,11 +33,46 @@ test('coverage checks identity, missing heads, draft admission, localized fields
  assert.throws(()=>run([head(),head()]),/DUPLICATE_SCOPE/)
 })
 test('actual authored registry and psychosomatics drafts are auditable without promoting a draft',()=>{
- const authored=authoredProtocolTemplates(),drafts=psychosomaticsDraftTemplates()
+ const authored=authoredProtocolTemplates(),drafts=[...psychosomaticsDraftTemplates(),...coachFormatDraftTemplates(),...innerPowerPrivateDraftTemplates('mira')]
  const heads=authored.filter(e=>e.current).map(e=>head(e.template))
  const report=coverage({authored,drafts,heads,validate:validateProtocolTemplate,mutableScope:isIntelligenceScope})
  assert.equal(report.rows.length,heads.length+drafts.length)
  assert.equal(report.summary['draft-not-admitted'],drafts.length)
  assert.equal(report.rows.filter(r=>r.status==='compatible'||r.status==='catalog-review-separate').length,heads.length)
  assert.ok(report.rows.every(r=>!Object.hasOwn(r,'payload')))
+})
+
+test('new offers have distinct authored draft scopes and exact localized scenario field coverage without admission',()=>{
+ const drafts=coachFormatDraftTemplates()
+ assert.equal(drafts.length,35)
+ assert.equal(new Set(drafts.map(t=>JSON.stringify([t.sessionId,t.releaseId]))).size,35)
+ const counts={}
+ for(const t of drafts){
+  assert.equal(validateProtocolTemplate(t),t)
+  counts[t.programId]=(counts[t.programId]||0)+1
+  assert.equal(t.releaseId,t.variant)
+  const scenario=coachFormatScenario(t.programId,t.sessionId,'en',t.variant)
+  assert.equal(t.sourceScenarioVersion,scenario.version)
+  assert.equal(t.durationSeconds,scenario.durationSeconds)
+  assert.equal(t.stages.at(-1).to,t.durationSeconds)
+  const fields=new Set(t.fields.map(f=>f.sourceField||f.id))
+  assert.ok(scenario.fields.every(f=>fields.has(f)))
+  assert.ok(t.fields.some(f=>f.id==='topic_consent'&&f.kind==='consent'))
+  if(t.programId==='bright-mind-coaching'){
+   assert.equal(t.durationSeconds,1800)
+   assert.equal(t.fields.find(f=>f.id==='experience').requiresConsent,'practice_consent')
+   for(const dimension of BRIGHT_MIND_PROFILE){
+    const a=t.fields.find(f=>f.id==='profile_before_'+dimension),b=t.fields.find(f=>f.id==='profile_after_'+dimension)
+    assert.equal(a.kind,'rating');assert.equal(b.pairedWith,a.id);assert.equal(a.optional,true);assert.equal(b.optional,true)
+   }
+  }else{
+   assert.equal(t.fields.find(f=>f.id==='practice_feedback').requiresConsent,'method_consent')
+   assert.equal(t.fields.find(f=>f.id==='after_rating').pairedWith,'before_rating')
+   assert.equal(t.durationSeconds,t.variant==='relaxed-style'?1800:1200)
+  }
+ }
+ assert.deepEqual(counts,{'basic-coaching':1,'dreams-coaching':6,'advanced-anti-stress':16,'bright-mind-coaching':12})
+ const authored=authoredProtocolTemplates(),keys=new Set(authored.map(({template:t})=>JSON.stringify([t.sessionId,t.releaseId])))
+ assert.ok(drafts.every(t=>!keys.has(JSON.stringify([t.sessionId,t.releaseId]))))
+ assert.ok(drafts.every(t=>!t.sessionId.startsWith('clarity_day_')))
 })
