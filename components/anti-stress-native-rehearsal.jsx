@@ -378,6 +378,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(current())stop(r,'error',step)
      return
     }
+    // Flush a previous protocol edition before opening the current one. Never silently abandon a pending encrypted write.
+    if(captureSpec.compactExpress){
+     const priorSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences:true,personaId,compactExpress:false})
+     if(!await flushNativeReviewedScope(accountId,priorSpec)||!current()){if(current())stop(r,'error',step);return}
+     await recoverNativeJournalOutbox({accountId,spec:priorSpec,fetcher:appFetch,signal:r.abort.signal})
+    }
     await recoverNativeJournalOutbox({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
     const recovery=await findNativeSessionCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
     if(!current())return
@@ -585,7 +591,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
      <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
-    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
+    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.protocolSessionId||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
    </div>
   </section>
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>

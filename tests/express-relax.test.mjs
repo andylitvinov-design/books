@@ -435,3 +435,37 @@ test('a rejected tentative hypothesis is not repeated and an open alternative ca
   assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='neutral_anchor'))
  }
 })
+
+test('current protocol: seven exact lesson identities, six active fields, independent journal records and strict version recovery',async()=>{
+ const {EXPRESS_PROTOCOL_IDENTITIES,EXPRESS_PROTOCOL_FIELD_IDS,currentExpressProtocolFromNote}=await import('../lib/coaching/express-relax-protocol-identity.mjs')
+ const {nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readExpressRelaxCheckpoint,findNativeSessionCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {expressRelaxJournalProgress,expressRelaxNoteClosed}=await import('../lib/coaching/express-relax.mjs')
+ assert.equal(EXPRESS_PROTOCOL_IDENTITIES.length,7)
+ assert.equal(new Set(EXPRESS_PROTOCOL_IDENTITIES.map(p=>p.version)).size,7)
+ for(const locale of ['ru','en']){
+  const specs=EXPRESS_PROTOCOL_IDENTITIES.map(p=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:p.coachId,compactExpress:true}))
+  const entries=specs.map((spec,i)=>{
+   const p=EXPRESS_PROTOCOL_IDENTITIES[i]
+   assert.equal(spec.protocolSessionId,p.lessonId);assert.equal(spec.protocolCourseId,p.courseId);assert.equal(spec.version,p.version)
+   assert.deepEqual(spec.fields.map(f=>f.id),EXPRESS_PROTOCOL_FIELD_IDS)
+   const rows=spec.fields.slice(0,3).map(field=>({fieldId:field.id,label:field.label,status:'candidate',value:field.options[0].value}))
+   const id='00000000-0000-4000-8000-'+String(i+1).padStart(12,'0')
+   const note=nativeRehearsalJournalDraft({id,program:spec.program,courseSessionId:spec.courseSessionId,version:spec.version,locale,mode:spec.mode,coachId:spec.coachId,rows,resumeCursor:'neutral_anchor'},{timezone:'UTC',localDay:'2026-12-04'})
+   return {...note,revision:1,updatedAt:'2026-12-04T20:00:00Z'}
+  })
+  for(const [i,spec] of specs.entries()){
+   const entry=entries[i],p=EXPRESS_PROTOCOL_IDENTITIES[i]
+   assert.equal(currentExpressProtocolFromNote(entry)?.lessonId,p.lessonId)
+   assert.ok(readExpressRelaxCheckpoint(entry,spec))
+   for(const [j,other] of specs.entries())if(j!==i)assert.equal(readExpressRelaxCheckpoint(entry,other),null)
+   assert.equal(readExpressRelaxCheckpoint({...entry,text:entry.text.replace(p.version,'hh-incorrect-protocol-version')},spec),null)
+   const recovery=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries,nextCursor:null})})
+   assert.equal(recovery.kind,'resume');assert.equal(recovery.entry.id,entry.id);assert.equal(recovery.continueAt,'neutral_anchor')
+  }
+  const progress=expressRelaxJournalProgress(entries,{complete:true})
+  assert.equal(progress.lessons.length,7);assert.ok(progress.lessons.every(row=>row.currentNotes.length===1))
+  assert.equal(new Set(progress.lessons.flatMap(row=>row.currentNotes.map(n=>n.id))).size,7)
+  assert.equal(expressRelaxNoteClosed(entries[0]),false)
+ }
+})
