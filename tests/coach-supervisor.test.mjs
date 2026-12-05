@@ -94,3 +94,25 @@ test('Director receives one localized clarification only for an exact validated 
   assert.equal(supervisorDirectorDisposition(i,{status:'unavailable'}).kind,'unverified')
  }
 })
+
+import {observeCoachDialogueQuality} from '../lib/personal-coaching/coach-quality-rubric.mjs'
+test('Living Dialogue export observations report only eligible literal evidence, not a psychological score',()=>{
+ const turns=[
+  {role:'user',content:'I would like to discuss work.'},
+  {role:'assistant',content:'What matters? What holds you back?'},
+  {role:'user',content:'I want to work differently.'},
+  {role:'assistant',content:'What matters?'},
+  {role:'user',content:'I need a new approach.'},
+  {role:'assistant',content:'What matters?'},
+  {role:'user',content:'Private recalled reference text.'},
+  {role:'assistant',content:'A? B?',requestedSavedContext:true}
+ ]
+ const result=observeCoachDialogueQuality(turns)
+ assert.equal(result.status,'observed_only')
+ assert.equal(result.eligiblePairs,3)
+ assert.deepEqual(result.questionOverload,[1])
+ assert.deepEqual(result.possibleRepeatedQuestions,[5])
+ assert.equal(result.overallScore,null)
+ assert.doesNotMatch(JSON.stringify(result),/Private recalled reference text|What matters/)
+ assert.equal(observeCoachDialogueQuality([]).status,'not_assessed')
+})

@@ -57,3 +57,22 @@ test('feedback server is same-origin, signed-in and stored in encrypted account 
  assert.match(store,/seal\(envelope,sealContext\(actor\),config\)/)
  assert.doesNotMatch(route,/transcript|audio|LLM|log\(/)
 })
+
+import {MY_COACH_CONNECTION_RATING_VERSION,COACH_CONNECTION_DIMENSIONS} from '../lib/personal-coaching/session-rating.mjs'
+test('optional connection feedback is explicit, bounded, independent from legacy ratings',()=>{
+ const partial=normalizeMyCoachRating({...valid(),connection:{heard:5,pace:3}})
+ assert.equal(partial.version,MY_COACH_CONNECTION_RATING_VERSION)
+ assert.deepEqual(partial.connection,{heard:5,pace:3})
+ assert.ok(Object.isFrozen(partial.connection))
+ assert.equal(Object.hasOwn(normalizeMyCoachRating(valid()),'connection'),false)
+ for(const key of COACH_CONNECTION_DIMENSIONS)for(const value of [1,2,3,4,5])
+  assert.equal(normalizeMyCoachRating({...valid(),connection:{[key]:value}}).connection[key],value)
+ for(const connection of [null,{},[],{heard:0},{heard:'5'},{heard:6},{heard:1.5},{score:100},{heard:4,text:'secret'},JSON.parse('{"__proto__":5}')])
+  assert.throws(()=>normalizeMyCoachRating({...valid(),connection}),/MY_COACH_RATING_INVALID/)
+ const ui=src('components/my-coach-live-dialogue.jsx'),api=src('app/api/app/my-coach/rating/route.js')
+ assert.match(ui,/connection:\{\}/)
+ assert.match(ui,/data-coach-connection-feedback/)
+ assert.match(ui,/rating\.connection\[key\]\?\?''/)
+ assert.match(ui,/X-HH-Account-ID':ratingOwner/)
+ assert.match(api,/Object\.hasOwn\(raw,'connection'\)/)
+})

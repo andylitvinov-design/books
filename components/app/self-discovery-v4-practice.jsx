@@ -12,6 +12,8 @@ import {PERSONALITY_ASSESSMENT_V8} from '@/lib/app/personality-assessment-v8.mjs
 import {SELF_DISCOVERY_V4_CATALOG,discoveryV4Href,discoveryV4SourceQuery} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import {v4Steps,v4Initial,v4Latest,v4Draft,v4Progress,v4Eligible,v4Result,v4Choose,v4Move,v4Applicable,v4Label} from '@/lib/app/self-discovery-v4-progress.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
+import DiscoveryWelcome from './discovery-welcome'
+import AssessmentVoice from './assessment-voice'
 import DiscoveryExerciseInput from './discovery-exercise-input'
 import styles from './discovery-golden-frame.module.css'
 const COPY={
@@ -27,6 +29,7 @@ export default function SelfDiscoveryV4Practice({accountId,locale,sessionId,resu
  const row=discoveryV4FullSession(sessionId),steps=v4Steps(row)
  const [record,setRecord]=useState(null),[entry,setEntry]=useState(null),[phase,setPhase]=useState('loading'),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0),[input,setInput]=useState(null)
  const [insight,setInsight]=useState({observation:'',action:''})
+ const [welcomed,setWelcomed]=useState(false),[voiceMode,setVoiceMode]=useState('text')
  const saver=useRef(null),pending=useRef(null),launchPending=useRef(null),active=useRef(null),inFlight=useRef(false)
  const lang=record?.locale||locale,t=COPY[lang]||COPY.en,step=record&&steps[record.cursor]
  const result=v4Result(record,results,verifiedHistoryResult)
@@ -101,6 +104,7 @@ export default function SelfDiscoveryV4Practice({accountId,locale,sessionId,resu
  const summaryState=(finish=false)=>({...record,insight:{observation:insight.observation.trim(),action:insight.action.trim()},cursor:steps.length,test:record.test&&result?{...record.test,resultId:result.id}:record.test,finished:finish})
  const pendingRetry=()=>{if(pending.current&&!launchPending.current)void transition(pending.current.next,pending.current.exit);else setRetry(n=>n+1)}
  if(phase!=='ready'||!record)return <DiscoveryGoldenFrame locale={lang} title={row.title[lang]} stage={1} footer={<button type="button" className={styles.primary} onClick={goCourse}>{t.course}</button>}><p role={phase==='error'?'alert':'status'}>{phase==='error'?t.error:t.loading}</p>{phase==='error'&&<button type="button" className={styles.secondary} onClick={()=>setRetry(n=>n+1)}>{t.retry}</button>}</DiscoveryGoldenFrame>
+ if(!welcomed&&!record.finished&&record.cursor===0&&!Object.keys(record.answers||{}).length&&!record.test)return <DiscoveryGoldenFrame locale={lang} title={t.lesson+' '+row.number+'/16 · '+row.title[lang]} stage={1} stepKey="welcome" footer={<><button type="button" className={styles.primary} onClick={()=>setWelcomed(true)}>{t.next} →</button><div className={styles.footerRow}><button type="button" onClick={goCourse}>{t.course}</button><small>{x.intro}</small></div></>}><DiscoveryWelcome locale={lang} itemId={row.id+':welcome'} text={row.intro[lang]} mode={voiceMode} onModeChange={setVoiceMode}/></DiscoveryGoldenFrame>
  const stageQuestions=steps.filter(q=>q.kind==='question'&&q.stage===stage)
  const number=stageQuestions.findIndex(q=>q.id===step?.id)+1,nextRow=(row.curriculumVersion===8?PERSONALITY_ASSESSMENT_V8:SELF_DISCOVERY_V4_CATALOG)[row.number]
  const moduleFinished=row.curriculumVersion===8&&row.number%4===0
@@ -134,8 +138,8 @@ export default function SelfDiscoveryV4Practice({accountId,locale,sessionId,resu
    {options.some(o=>o.definition.instrumentLocale!==lang)&&<p className={styles.mutedNotice}>{x.language}</p>}
    <button type="button" className={styles.secondary} disabled={busy||failed} onClick={()=>void transition({...record,test:null,cursor:record.cursor+1})}>{t.reflection}</button>
   </>:step?.kind==='question'?<>
-   {record.cursor===0&&<details className={styles.introDisclosure}><summary>{x.intro}</summary><p>{row.intro[lang]}</p></details>}
    <p className={styles.questionCount}>{t.question} {number}/{stageQuestions.length}</p><h1>{step.question.prompt[lang]}</h1>
+   {app&&<AssessmentVoice locale={lang} item={{id:row.id+':'+step.id,locale:lang,text:step.question.prompt[lang]}} mode={voiceMode} onModeChange={setVoiceMode} enabled={!failed}/>} 
    {app?<DiscoveryExerciseInput question={step.question} value={input} onChoose={choose} onText={setInput} disabled={busy||failed} locale={lang}/>:<p className={styles.mutedNotice}>{x.notApplicable}</p>}
    <p><small>{t.autosave}</small></p>
   </>:null}
