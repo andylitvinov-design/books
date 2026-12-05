@@ -1075,11 +1075,11 @@ test('Express authorial timing preserves three minutes and closing reserve',asyn
  const {antiStressGuidedVoicePlan}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
  const {EXPRESS_RELAX_LESSONS,expressRelaxGuidance}=await import('../lib/coaching/express-relax.mjs')
  const {nativeRehearsalProtocolSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
- assert.deepEqual(p.phaseBounds,[0,25,50,160,180]);assert.equal(p.practiceEndSeconds+p.closingReserveSeconds,p.durationSeconds)
+ assert.deepEqual(p.phaseBounds,[0,22,37,42,54,60,70,73,85,160,180]);assert.equal(p.practiceEndSeconds+p.closingReserveSeconds,p.durationSeconds)
  for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['en','ru']){
   const scenario=antiStressMiniScenario(locale),plan=antiStressGuidedVoicePlan(scenario,coachId),spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
   assert.deepEqual(plan.stages.map(s=>s.from),p.stageBounds.slice(0,-1));assert.deepEqual(spec.voicePlan,plan)
-  assert.equal(plan.targetPracticeSeconds,110);assert.ok(expressRelaxGuidance(coachId,locale,{nonpersonal:true}).includes(expressDialogueTimingInstruction()))
+  assert.equal(plan.targetPracticeSeconds,75);assert.ok(expressRelaxGuidance(coachId,locale,{nonpersonal:true}).includes(expressDialogueTimingInstruction()))
  }
  assert.equal(expressPracticeBudget(50,130),110);assert.equal(expressPracticeBudget(75,105),85);assert.equal(expressPracticeBudget(130,50),30)
  for(const [elapsed,remaining] of [[131,49],[50,49],[130,49],[-1,180],[NaN,180],[0,Infinity]])assert.equal(expressPracticeBudget(elapsed,remaining),null)

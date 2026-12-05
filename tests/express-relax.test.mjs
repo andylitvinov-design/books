@@ -364,7 +364,7 @@ test('owner-approved Seven Arts sequence, live cue and distinct Max/Harry anchor
  }
 })
 
-test('compact live path uses three verified pre-practice replies and no invented assessment',()=>{
+test('attuned live path follows verified perspective, state and hypothesis before separate practice permission',()=>{
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
   const c=createNativeRehearsalCapture('compact-fixture',spec);let t=1
@@ -373,23 +373,50 @@ test('compact live path uses three verified pre-practice replies and no invented
   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},t++)
   ask('start_permission');assert.equal(c.canPractice(),false)
   assert.equal(c.planHumanReply(field('start_permission').options[0].value).holdAudio,true)
-  reply(field('start_permission').options[0].value);assert.equal(c.checkpointCursor(),'neutral_anchor')
-  assert.ok(c.verifiedContinuation('start_permission').realtimeInput.text.includes(field('neutral_anchor').question))
+  reply(field('start_permission').options[0].value);assert.equal(c.checkpointCursor(),'coach_reflection')
+  assert.ok(c.verifiedContinuation('start_permission').realtimeInput.text.includes(field('coach_reflection').question))
+  ask('coach_reflection');reply(field('coach_reflection').options[0].value);assert.equal(c.checkpointCursor(),'opening_preference')
+  assert.ok(c.verifiedContinuation('coach_reflection').realtimeInput.text.includes(field('opening_preference').question))
+  ask('opening_preference');reply(field('opening_preference').options[0].value);assert.equal(c.checkpointCursor(),'neutral_anchor')
+  assert.ok(c.verifiedContinuation('opening_preference').realtimeInput.text.includes(field('neutral_anchor').question));assert.equal(c.canPractice(),false)
   ask('neutral_anchor');assert.equal(c.planHumanReply(field('neutral_anchor').options[0].value).holdAudio,true)
   reply(field('neutral_anchor').options[0].value);assert.equal(c.checkpointCursor(),'practice_permission')
   assert.ok(c.verifiedContinuation('neutral_anchor').realtimeInput.text.includes(field('practice_permission').question))
   assert.equal(c.canPractice(),false)
   ask('practice_permission');reply(field('practice_permission').options[0].value)
   assert.equal(c.canPractice(),true);assert.match(c.verifiedContinuation('practice_permission').realtimeInput.text,/APPLICATION VERIFIED PRACTICE START/)
-  assert.deepEqual(c.snapshot().rows.map(r=>r.fieldId),['start_permission','neutral_anchor','practice_permission'])
+  assert.deepEqual(c.snapshot().rows.map(r=>r.fieldId),['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission'])
   ask('practice_feedback');reply(field('practice_feedback').options[0].value)
   assert.equal(c.checkpointCursor(),'complete');assert.equal(c.canPractice(),false)
   assert.match(c.verifiedContinuation('practice_feedback').realtimeInput.text,/No further question/)
-  assert.equal(c.snapshot().rows.length,4)
+  assert.equal(c.snapshot().rows.length,6)
  }
 })
 test('compact resume reselects the practice, never restores old consent',async()=>{
  const {expressRelaxResumeField}=await import('../lib/coaching/express-relax-resume.mjs')
- for(const id of ['coach_reflection','opening_preference','support_focus','neutral_anchor','practice_permission'])assert.equal(expressRelaxResumeField(id,{compactExpress:true}),'neutral_anchor')
+ assert.equal(expressRelaxResumeField('coach_reflection',{compactExpress:true}),'coach_reflection')
+ assert.equal(expressRelaxResumeField('opening_preference',{compactExpress:true}),'opening_preference')
+ for(const id of ['support_focus','neutral_anchor','practice_permission'])assert.equal(expressRelaxResumeField(id,{compactExpress:true}),'neutral_anchor')
  assert.equal(expressRelaxResumeField('practice_feedback',{compactExpress:true}),'practice_feedback')
+})
+
+import {expressAttunementText,expressAttunementAnchor,expressAttunementInvitation} from '../lib/coaching/express-relax-attunement.mjs'
+test('seven distinct localized warm invitations and an exact, separately verified practice permission',()=>{
+ for(const locale of ['ru','en','es']){
+  const welcomes=new Set()
+  for(const lesson of EXPRESS_RELAX_LESSONS){
+   const id=lesson.coachId
+   for(const field of ['welcome','perspective','resonance','state','desired','repair','permission','closing'])assert.ok(expressAttunementText(id,locale,field))
+   welcomes.add(expressAttunementText(id,locale,'welcome'))
+   if(locale==='es')continue
+   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:id,compactExpress:true})
+   const anchor=spec.fields.find(f=>f.id==='neutral_anchor')
+   assert.equal(anchor.question,expressAttunementText(id,locale,'desired'))
+   const yes=locale==='ru'?'да':'yes'
+   assert.equal(anchor.options.filter(o=>o.answers.includes(yes)).length,1)
+   assert.ok(anchor.options[expressAttunementAnchor(id)].answers.includes(yes))
+   assert.equal(spec.fields.find(f=>f.id==='practice_permission').question,expressAttunementInvitation(id,locale))
+  }
+  assert.equal(welcomes.size,7)
+ }
 })
