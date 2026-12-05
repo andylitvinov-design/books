@@ -108,6 +108,10 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
    {(!selectedChannel||selectedChannel==='telegram')&&<a data-analysis-drawing-channel="telegram" href={drawingLinks.telegram} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Telegram</a>}
    {(!selectedChannel||selectedChannel==='whatsapp')&&<a data-analysis-drawing-channel="whatsapp" href={drawingLinks.whatsapp} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">WhatsApp</a>}
   </div><p>{drawing.pending}</p>
+  {view?.receipt&&<div data-express-analysis-drawing-receipt>
+   <p>{({ru:'Прикрепите фотографию и укажите в подписи номер заявки:',en:'Attach the photo and put this request reference in its caption:',es:'Adjunta la foto y escribe esta referencia en el pie de foto:'})[lang]} <strong>{view.receipt.referenceCode}</strong></p>
+   <p role="status">{view.drawingRecorded===true?({ru:'Рисунок зарегистрирован в вашей заявке. Доступность файла проверяется специалистом.',en:'The drawing reference is recorded in your request. The practitioner checks file availability.',es:'La referencia del dibujo está guardada en tu solicitud. El profesional comprueba la disponibilidad del archivo.'})[lang]:view.drawingRecorded===false?({ru:'Ожидаем подтверждение рисунка из выбранного чата.',en:'Waiting for the drawing receipt from your chosen chat.',es:'Esperamos la confirmación del dibujo desde tu chat elegido.'})[lang]:({ru:'Автоматическое подтверждение рисунка пока недоступно.',en:'Automatic drawing confirmation is not available yet.',es:'La confirmación automática del dibujo aún no está disponible.'})[lang]}</p>
+  </div>}
  </section>
  return <section className={styles.panel} lang={lang} data-express-analysis-submission>
   <header><h2>{t.title}</h2><p>{t.saved}</p><h3>{t.request}</h3></header>

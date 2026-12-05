@@ -48,3 +48,23 @@ test('SQL proposal preserves literal PL/pgSQL delimiters and exact hash predicat
  assert.doesNotMatch(sql,/\bas \$$/m)
  assert.ok(sql.includes("p_business_hash !~ '^[a-f0-9]{64}$' or p_peer_hash !~ '^[a-f0-9]{64}$'"))
 })
+
+
+test('only a timely direct provider photo can be a candidate for exact drawing receipt',async()=>{
+ const {analysisDrawingEnvelope}=await import('../lib/coaching/express-analysis-messenger.mjs')
+ const now=1796430000000,ref='HH-ABCDEF123456'
+ const tg={type:'incoming',userId:'12345',eventId:'tg:1',messageId:'tg:12345:2',sentAt:now,
+  photoFileId:'synthetic_file_id_123',photoBytes:1000,analysisDirectPeer:true,analysisDrawingReference:ref}
+ const wa={type:'incoming',userId:'14165551212',accountId:'123456789',eventId:'wa:synthetic-message',messageId:'wa:synthetic-message',
+  sentAt:now,waProviderSentAt:now,photoFileId:'123456789012',analysisDrawingReference:ref}
+ for(const [channel,event] of [['telegram',tg],['whatsapp',wa]]){
+  assert.equal(analysisDrawingEnvelope(channel,event,now).reference,ref)
+  for(const invalid of [{photoFileId:null},{analysisDrawingReference:null},{analysisDrawingReference:'HH-ABCDEF123456 other'},
+   {stop:true},{type:'receipt'},{sentAt:now-600001},{callbackId:'x'},{userId:'unknown'}])
+   assert.equal(analysisDrawingEnvelope(channel,{...event,...invalid},now),null)
+ }
+ assert.equal(analysisDrawingEnvelope('telegram',{...tg,analysisDirectPeer:false},now),null)
+ assert.equal(analysisDrawingEnvelope('telegram',{...tg,messageId:'tg:99999:2'},now),null)
+ assert.equal(analysisDrawingEnvelope('telegram',{...tg,photoBytes:6*1024*1024},now),null)
+ assert.equal(analysisDrawingEnvelope('whatsapp',{...wa,waProviderSentAt:now-1000},now),null)
+})
