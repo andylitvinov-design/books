@@ -9,6 +9,7 @@ import {discoveryLesson,discoveryLessonTestKeys} from '@/lib/app/self-discovery-
 import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
 import AssessmentVoice from './assessment-voice'
+import {v13LessonForDefinition} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {assessmentAudioItem} from '@/lib/assessments/assessment-audio.mjs'
 import discoveryGoldenStyles from './discovery-golden-frame.module.css'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -768,6 +769,11 @@ export default function AppWorkspace({ locale, path = [] }) {
     (id === 'progress' && page === 'history')
   // Dedicated presentation only; canonical account and run authorization stay unchanged.
   const discoveryExercise=page==='runs'&&!searchParams.get('course')&&!searchParams.get('plan')?discoveryNavigation(searchParams,locale):null
+  if(discoveryExercise?.lesson)return (
+    <SubscriptionProvider key={data.account.id} accountId={data.account.id} locale={locale}>
+      <Runner key={recordId} id={recordId} locale={locale} initialMode="guided" discoveryExercise={discoveryExercise} onExit={()=>router.push(discoveryExercise.href)} onComplete={()=>router.push(discoveryExercise.href)}/>
+    </SubscriptionProvider>
+  )
   if(discoveryExercise?.exercise===3)return (
     <SubscriptionProvider key={data.account.id} accountId={data.account.id} locale={locale}>
       <Runner key={recordId} id={recordId} locale={locale} initialMode="guided" discoveryExercise={discoveryExercise}
@@ -1777,7 +1783,7 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
 function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null }) {
   const { offerAfterCompletion } = useSubscription()
   const sourceParams=useSearchParams()
-  const [voiceMode,setVoiceMode]=useState('text')
+  const [voiceMode,setVoiceMode]=useState(discoveryExercise?.audio?'audio':'text')
   const c = COPY[locale],
     [run, setRun] = useState(null),
     [error, setError] = useState(null),
@@ -1927,7 +1933,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       const result = pending.result || await appFetch(`runs/${id}/submit`, { expectedRevision: pending.revision })
       pending.result = result
       // The offer is queued only after server persistence. Course sequencing stays nonblocking.
-      if (result?.id&&!discoveryExercise?.session) offerAfterCompletion(`test:${result.id}`)
+      if (result?.id&&!discoveryExercise?.session&&!discoveryExercise?.lesson) offerAfterCompletion(`test:${result.id}`)
       await onComplete(result, pending.destination)
     } catch (e) {
       setError(e)
@@ -2011,8 +2017,9 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       return names[section] || ''
     }
 
-  const discoveryRow=discoveryExercise&&(discoveryExercise.session?discoveryV4Session(discoveryExercise.session):discoveryLesson(discoveryExercise.theme))
-  const golden=Boolean(discoveryRow&&(discoveryExercise.session?(discoveryRow.primary?.key===def.key&&discoveryRow.primary?.version===def.version&&discoveryRow.primary?.count===def.questions.length):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
+  const discoveryRow=discoveryExercise&&!discoveryExercise.lesson&&(discoveryExercise.session?discoveryV4Session(discoveryExercise.session):discoveryLesson(discoveryExercise.theme))
+  const v13Row=discoveryExercise?.lesson?v13LessonForDefinition(def,discoveryExercise.lesson):null
+  const golden=Boolean(v13Row)||Boolean(discoveryRow&&(discoveryExercise.session?(discoveryRow.primary?.key===def.key&&discoveryRow.primary?.version===def.version&&discoveryRow.primary?.count===def.questions.length):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
   const Body=golden?'div':Fragment
   // Keep audio in the owned, already-admitted self-discovery runner only.
   const voiceCatalog=monitoringCatalogItem(def.key)
@@ -2175,7 +2182,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         (mode === 'guided' && index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
         (golden ? <button type="button" className={discoveryGoldenStyles.primary}
           disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
-          onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и посмотреть результат':discoveryExercise.locale==='es'?'Guardar y ver el resultado':'Save and view result'}</button> :
+          onClick={()=>finish('report')}>{v13Row?(discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'):(discoveryExercise.locale==='ru'?'Сохранить и посмотреть результат':discoveryExercise.locale==='es'?'Guardar y ver el resultado':'Save and view result')}</button> :
         <TestFinishActions locale={locale} courseMode={courseMode}
           disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
           onReport={() => finish('report')} onNext={() => finish('next')}
@@ -2209,7 +2216,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       {!golden&&runnerDetails}
     </section>
   )
-  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} title={discoveryRow.title[discoveryExercise.locale]} stage={3} runner>{markup}</DiscoveryGoldenFrame>:markup
+  return golden?<DiscoveryGoldenFrame locale={discoveryExercise.locale} title={v13Row?v13Row.number+'/16 · '+v13Row.lesson.title[discoveryExercise.locale]:discoveryRow.title[discoveryExercise.locale]} stage={v13Row?2:3} completed={v13Row?[1]:[]} stageLabels={v13Row?({ru:['Приветствие','Практики','Результаты'],en:['Welcome','Practices','Results'],es:['Bienvenida','Prácticas','Resultados']})[discoveryExercise.locale]:null} stepKey={question?.id||'context'} runner>{markup}</DiscoveryGoldenFrame>:markup
 }
 
 function profileNumber(value) {
