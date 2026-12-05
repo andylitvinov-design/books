@@ -10,8 +10,9 @@ import MyCoachCourseSheet from './my-coach-course-sheet'
 import MyCoachCoursePurchaseModal,{isPaidCoursePreview} from './my-coach-course-purchase-modal'
 import AntiStressNativeRehearsal,{nativeVoiceStartNotice} from './anti-stress-native-rehearsal'
 import Link from 'next/link'
+import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_SECONDS,expressAnalysisHref} from '@/lib/coaching/express-analysis-intake.mjs'
 import {useRouter,useSearchParams} from 'next/navigation'
-import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,RotateCcw,Maximize,Minimize} from 'lucide-react'
+import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,Search,RotateCcw,Maximize,Minimize} from 'lucide-react'
 import {getCoachPersona,localCoachText,PUBLIC_COACH_RAIL_IDS,coachSessionHref,COACH_METHOD_CODES} from '@/lib/coaching/persona-registry.mjs'
 import {expressRelaxCompletion} from '@/lib/coaching/express-relax-completion.mjs'
 import {nativeCourseSessionIds} from '@/lib/coaching/native-session-continuity.mjs'
@@ -176,6 +177,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  },[resumePickerOpen])
  const [relaxBusy,setRelaxBusy]=useState(false)
  const actions=greetingActions[lang]
+ const analysis=EXPRESS_ANALYSIS_COPY[lang]
+ const analysisLink=<Link className={`${styles.meetAction} ${styles.analysisAction}`} data-coach-greeting-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)} prefetch={false}><Search size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{analysis.title}</strong><small>{analysis.duration}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>
  const entryInput=id=>({accountSaving,ready:resumeLookupReady,busy:resumeBusy,error:resumeError,cursor:resumeCursor,items:savedSessions,topic:id,personaId,courseRunId,boundStart,canResume})
  const [expanded,setExpanded]=useState(false)
  const [acquaintanceRequest,setAcquaintanceRequest]=useState(null)
@@ -575,7 +578,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
        <fieldset className={styles.overlay} disabled={!playerReady} aria-label={label}>
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
-           {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(3)}</small></span><ChevronRight size={23} aria-hidden="true"/></button></div>}
+           {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(3)}</small></span><ChevronRight size={23} aria-hidden="true"/></button>{analysisLink}</div>}
            {!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
            <div className={styles.quickStack} data-coach-greeting-quick-stack>
            <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
@@ -587,6 +590,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
              disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}>
              <Flower2 size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.relax}</strong><small>{actions.minutes(ANTI_STRESS_MINI_SECONDS/60)}</small></span>
            </button>
+           {analysisLink}
            </div>
            {launchIntent.kind==='completed'?(launchIntent.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(launchIntent.runId)} className={styles.mainAction} prefetch={false}>
              <BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>

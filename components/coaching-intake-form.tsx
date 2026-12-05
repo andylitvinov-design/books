@@ -8,6 +8,8 @@ import { COACHING_FIELDS, COACHING_GROUPS, COACHING_INTAKE_VERSION, COACHING_TOP
 import { DIAGNOSTIC_START_KEY, parseDiagnosticStart } from "@/lib/coaching/diagnostic-enquiry.mjs";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./coaching-intake-form.module.css";
+import { EXPRESS_ANALYSIS_COPY, EXPRESS_ANALYSIS_FIELDS } from "@/lib/coaching/express-analysis-intake.mjs";
+import ExpressAnalysisVoicePanel from "./express-analysis-voice-panel";
 import ExpressGoogleParityForm from "./express-google-parity-form";
 import {MandatoryMessengerActions} from "@/components/mandatory-messenger-actions";
 import {websiteMessengerOnlyUi} from "@/lib/crm/website-messenger-only.mjs";
@@ -242,7 +244,7 @@ function formatAnswers(draft: Draft, locale: PublicLocale) {
   return lines.join("\n");
 }
 
-export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false }: { locale: PublicLocale; initialPrivateCopyMode?: boolean }) {
+export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, initialExpressMode = false, initialCoachId = "mira" }: { locale: PublicLocale; initialPrivateCopyMode?: boolean; initialExpressMode?: boolean; initialCoachId?: string }) {
   const t = copy[locale];
   const [draft, setDraft] = useState<Draft>(blank);
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -269,11 +271,17 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false }: {
   const [leadBusy, setLeadBusy] = useState(false);
   const [leadError, setLeadError] = useState("");
   const [leadReceipt, setLeadReceipt] = useState("");
+  const [expressStep, setExpressStep] = useState(-1);
+  const [expressVoiceFinished,setExpressVoiceFinished] = useState(false);
+  const expressCopy = EXPRESS_ANALYSIS_COPY[locale];
+  const expressMode = initialExpressMode && !privateCopyMode && !telegramEntry && !telegramHandoff;
+  const expressDone = expressStep > EXPRESS_ANALYSIS_FIELDS.length;
+  const expressField = COACHING_FIELDS.find(field => field.id === EXPRESS_ANALYSIS_FIELDS[expressStep]);
   const leadAttempt = useRef<{ id: string; body: string; endpoint: string } | null>(null);
   const fallbackRef = useRef<HTMLTextAreaElement>(null);
   const fullText = useMemo(() => formatAnswers(draft, locale), [draft, locale]);
   const missing = COACHING_FIELDS.filter(field => field.required && !draft.answers[field.id]?.trim()).length;
-  const visibleFields = COACHING_FIELDS.filter(field => showMore || privateCopyMode || field.required);
+  const visibleFields = COACHING_FIELDS.filter(field => expressMode ? EXPRESS_ANALYSIS_FIELDS.includes(field.id) : showMore || privateCopyMode || field.required);
   const filled = visibleFields.filter(field => Boolean(draft.answers[field.id]?.trim())).length;
   const total = visibleFields.length;
   const optionalCount = COACHING_FIELDS.filter(field => !field.required).length;
@@ -543,19 +551,22 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false }: {
   if(freeDiagnosticLinked&&telegramHandoff&&(locale==="ru"||locale==="en"))
     return <ExpressGoogleParityForm locale={locale} handoff={telegramHandoff}/>;
 
+  if(expressMode&&!expressVoiceFinished)return <ExpressAnalysisVoicePanel locale={locale} personaId={initialCoachId}
+    onComplete={(answers: Record<string,string>)=>{edit(previous=>({...previous,answers:{...previous.answers,...answers}}));setExpressStep(EXPRESS_ANALYSIS_FIELDS.length);setExpressVoiceFinished(true);}}
+    onTextFallback={()=>{setExpressStep(-1);setExpressVoiceFinished(true);}}/>;
   return <section className={styles.form} aria-labelledby="coaching-form-title" data-coaching-intake lang={locale}>
     <header className={styles.intro}>
       <div className={styles.introCopy}>
         <h2 id="coaching-form-title">{freeDiagnosticLinked
           ?locale==="ru"?"Экспресс-диагностика — анкета":locale==="es"?"Formulario de diagnóstico exprés":"Express Diagnostic Form"
-          :t.title}</h2>
+          :expressMode?expressCopy.title:t.title}</h2>
         <p className={styles.lead}>{freeDiagnosticLinked
           ?locale==="ru"
             ?"Выберите одну ситуацию и ответьте на ключевые вопросы. Ответы останутся в защищённой CRM Holistic House и будут отмечены как полученные только после успешной отправки."
             :locale==="es"
               ?"Describe una situación y responde a las preguntas esenciales. Solo se confirmará la recepción tras guardar el formulario en el CRM protegido."
               :"Please describe one situation and answer the essential questions. Receipt is confirmed only after the answers are saved to your protected Holistic House CRM conversation."
-          :t.lead}</p>
+          :expressMode?expressCopy.privacy:t.lead}</p>
         <p className={styles.education}><ShieldCheck size={15} aria-hidden="true" />{t.note}</p>
       </div>
       <div className={styles.stats} role="status" aria-live="polite">
@@ -578,7 +589,20 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false }: {
       <div><button type="button" onClick={loadSaved}>{t.chooseSaved}</button><button type="button" onClick={keepLocal}>{t.chooseLocal}</button></div>
     </div> : null}
 
-    <div className={styles.basic}>
+    {expressMode && !expressDone && <section className={styles.group} data-express-analysis-step={expressStep}>
+      <div className={styles.groupHeading}><div><h3>{expressStep < 0 ? expressCopy.title + " · " + expressCopy.duration : expressField ? expressCopy.questions[expressStep] : expressCopy.review}</h3></div></div>
+      <div className={styles.fieldRow}>
+        {expressStep < 0 ? <p>{expressCopy.intro}</p> : expressField ? <label>{expressCopy.questions[expressStep]}<textarea value={draft.answers[expressField.id] || ""} maxLength={expressField.max} rows={4} disabled={collision || busy} onChange={event => fieldChange(expressField.id,event.target.value)} /></label> : <>
+          {EXPRESS_ANALYSIS_FIELDS.map((id,index) => <div key={id}><strong>{expressCopy.questions[index]}</strong><p>{draft.answers[id] || "—"}</p></div>)}
+          <p>{expressCopy.drawing}</p>
+        </>}
+        <div className={styles.actions}>
+          {expressStep >= 0 && <button type="button" className={styles.saveDraft} onClick={()=>setExpressStep(step=>step-1)}>{expressCopy.back}</button>}
+          <button type="button" className={styles.primary} disabled={collision||busy||Boolean(expressField?.required&&!draft.answers[expressField.id]?.trim())} onClick={()=>setExpressStep(step=>step+1)}>{expressStep < 0 ? expressCopy.begin : expressField ? (!expressField.required&&!draft.answers[expressField.id]?.trim()?expressCopy.skip:expressCopy.next) : expressCopy.finish}<ArrowRight size={17} aria-hidden="true"/></button>
+        </div>
+      </div>
+    </section>}
+    {(!expressMode || expressDone) && <div className={styles.basic}>
       <label>{t.labelTopic}
         <select value={draft.topic} disabled={collision || busy || miniLinked} onChange={event => edit(previous => ({ ...previous, topic: event.target.value }))}>
           {COACHING_TOPICS.map(topic => <option key={topic.id} value={topic.id}>{topic.label[locale]}</option>)}
@@ -592,6 +616,8 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false }: {
       </label> : null}
     </div>
 
+    }
+    {!expressMode && <>
     <p className={styles.requiredLegend}>{t.requiredLegend}</p>
     {!privateCopyMode ? <button type="button" className={styles.moreToggle} aria-expanded={showMore}
       disabled={collision || busy} onClick={() => setShowMore(value => !value)}>
@@ -634,7 +660,9 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false }: {
       </div> : null}
     </section>)}
 
-    <section className={styles.finish} aria-label={locale === "ru" ? "Сохранение анкеты" : locale === "es" ? "Guardar formulario" : "Save questionnaire"}>
+    </>}
+    {expressMode && expressDone && !leadReceipt && <div className={styles.actions}><button type="button" className={styles.saveDraft} disabled={leadBusy} onClick={()=>setExpressStep(EXPRESS_ANALYSIS_FIELDS.length)}>{expressCopy.back}</button></div>}
+    {(!expressMode || expressDone) && <section className={styles.finish} aria-label={locale === "ru" ? "Сохранение анкеты" : locale === "es" ? "Guardar formulario" : "Save questionnaire"}>
       {!privateCopyMode ? <div className={styles.requestBox} data-coaching-request>
         <p className={styles.requestEyebrow}>{t.sendEyebrow}</p>
         <h3>{offerChoice === "free" ? t.sendTitle : t.sendPaidTitle}</h3>
@@ -648,7 +676,7 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false }: {
           <fieldset className={styles.choiceFieldset} disabled={leadBusy || busy || collision}>
             <legend>{t.sendOption}</legend>
             <div className={styles.choiceGrid}>
-              {(["free", "short", "full"] as const).filter(option=>!freeDiagnosticLinked||option==='free').map(option => <label key={option} data-selected={offerChoice === option}>
+              {(["free", "short", "full"] as const).filter(option=>(!freeDiagnosticLinked&&!expressMode)||option==='free').map(option => <label key={option} data-selected={offerChoice === option}>
                 <input type="radio" name="coaching-service-request" checked={offerChoice === option}
                   onChange={() => { setOfferChoice(option); setLeadError(""); }} />
                 <span>{option === "free" ? t.sendFree : option === "short" ? t.sendShort : t.sendFull}</span>
@@ -733,6 +761,6 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false }: {
       <p className={styles.small}>{t.privacy}</p>
       {saved?.intake && auth === "signed" ? <button className={styles.delete} type="button" disabled={busy || collision} onClick={() => void remove()}><Trash2 size={15} aria-hidden="true" />{t.delete}</button> : null}
       </> : null}
-    </section>
+    </section>}
   </section>;
 }

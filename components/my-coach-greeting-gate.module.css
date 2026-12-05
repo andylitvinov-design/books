@@ -278,3 +278,6 @@
   height:auto;
   aspect-ratio:var(--hh-greeting-portrait-ratio);
 }
+
+/* Independent Express Analysis link; do not change the existing session controls. */
+.analysisAction{text-decoration:none;min-height:44px;gap:5px}.analysisAction:focus-visible{outline:3px solid #f7dfaa;outline-offset:2px}.analysisAction>svg:last-child{margin-left:auto}.quickStack:has(>.analysisAction){grid-template-rows:repeat(3,minmax(44px,1fr))}

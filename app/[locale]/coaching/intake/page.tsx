@@ -87,7 +87,7 @@ export default async function CoachingPage({ params, searchParams }: Props) {
         </div>
       </section>
       {invalidPrivateReturn ? <p role="alert" data-coaching-invalid-private-return>{t.invalidPrivateReturn}</p>
-        : <CoachingIntakeForm locale={locale} initialPrivateCopyMode={privateCopyMode} />}
+        : <CoachingIntakeForm locale={locale} initialPrivateCopyMode={privateCopyMode} initialExpressMode={query?.express === "1" && !privateCopyMode} initialCoachId={typeof query?.coach === "string" ? query.coach : "mira"} />}
     </main>
   </div>;
 }
