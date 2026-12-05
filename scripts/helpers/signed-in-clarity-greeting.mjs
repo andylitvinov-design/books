@@ -142,13 +142,17 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
    if(program==='anti-stress'){
-    // Seven Arts displays only observed answers. With provider admission denied,
-    // the current coach-specific protocol must be present but entirely empty.
+    // Seven Arts renders the six selected template fields before voice starts.
+    // Provider denial leaves all fields pending, with no invented or saved answers.
     await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
     await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
     await expect(protocol).toContainText('Captured: 0/6')
     await expect(protocol).toContainText('Saved: 0')
-    await expect(protocol.locator('[data-native-protocol-field]')).toHaveCount(0)
+    const fields=protocol.locator('[data-native-protocol-field]')
+    await expect(fields).toHaveCount(6)
+    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback'])
+    await expect(protocol.locator('[data-native-protocol-field][data-native-field-status="pending"]')).toHaveCount(6)
+    await expect(protocol.locator('[data-native-protocol-field] dd p')).toHaveCount(0)
     await expect(protocol.locator('[data-native-confirm-all]')).toHaveCount(0)
    }else{
     await expect(protocol.locator('[data-native-protocol-field]').first()).toBeVisible()

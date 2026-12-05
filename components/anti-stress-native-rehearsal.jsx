@@ -104,7 +104,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function clean(r){
   if(!r)return
   r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary();r.practicePacer?.reset();r.turnDirector?.reset();r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null
-  clearTimeout(r.timer);clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
+  clearTimeout(r.timer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
   try{r.socket?.close(1000,'practice ended')}catch{}
   r.token=null;r.resumeHandle=null
@@ -253,7 +253,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.inputGate.reset(performance.now());r.protocolCapture?.resetBoundary();r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
-  clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
+  clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   if(r.parked)return // reconnect only after a new trusted owner resume gesture
   r.reconnects++;publish(r,{phase:'reconnecting'})
   r.reconnectTimer=setTimeout(()=>{if(nativeWindow===r&&!r.closed&&!r.parked)connect(r,true)},350)
@@ -267,10 +267,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   try{socket=new WebSocket(geminiLiveSocketUrl(r.token.token));socket.binaryType='arraybuffer'}
   catch{stop(r,'error','socket');return}
   r.socket=socket;r.ready=false
+  let opened=false,setupSent=false
   const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
   socket.onopen=()=>{
    if(!current())return
-   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null,r.token.turnDirector??null)))}
+   opened=true
+   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null,r.token.turnDirector??null)));setupSent=true}
    catch{stop(r,'error','setup')}
   }
   socket.onmessage=e=>{
@@ -337,12 +339,28 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
    }catch{stop(r,'error','provider')}
   }
-  socket.onerror=()=>{if(current()){if(r.started&&r.resumeHandle&&r.canResume)reconnect(r);else stop(r,'error','socket')}}
+  // WebSocket error is opaque in Safari. Do not destroy the socket before
+  // its close event supplies the stage and code. Never log URL, reason or token.
+  const finishSocketFailure=(code=0)=>{
+   if(!current())return
+   const safeCode=Number.isInteger(code)&&code>=1000&&code<=4999?code:0
+   const stage=r.ready?'LIVE':setupSent?'SETUP_SENT':opened?'OPEN':'CONNECT'
+   console.warn('HH_NATIVE_FREE_SOCKET_CLOSE',stage,safeCode)
+   if(Date.now()>=r.expiresAtMs-1000){stop(r);return}
+   if(r.started&&r.canResume&&r.resumeHandle&&safeCode!==1008){reconnect(r);return}
+   const kind=r.ready||safeCode===1008||safeCode===1011?'provider':opened?'setup':'socket'
+   const notice=safeError(t,kind)+' [WS '+stage+' '+safeCode+']'
+   stop(r,'error',kind,notice)
+  }
+  socket.onerror=()=>{
+   if(!current())return
+   clearTimeout(r.socketErrorTimer)
+   r.socketErrorTimer=setTimeout(()=>finishSocketFailure(),750)
+  }
   socket.onclose=e=>{
    if(!current())return
-   if(Date.now()>=r.expiresAtMs-1000){stop(r);return}
-   if(r.started&&r.canResume&&r.resumeHandle&&e.code!==1008){reconnect(r);return}
-   stop(r,'error',r.ready?'provider':'socket')
+   clearTimeout(r.socketErrorTimer)
+   finishSocketFailure(e.code)
   }
   clearTimeout(r.setupTimer);r.setupTimer=setTimeout(()=>{if(current()&&!r.ready)stop(r,'error','setup')},15000)
  }
