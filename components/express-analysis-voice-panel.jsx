@@ -34,8 +34,17 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  const persona=coach&&getCoachPersona(coach)
  const [loading,setLoading]=useState(true),[owner,setOwner]=useState(null),[ready,setReady]=useState(false),[restored,setRestored]=useState(null)
  const [loadError,setLoadError]=useState(false),[loadAttempt,setLoadAttempt]=useState(0),[voiceConsent,setVoiceConsent]=useState(false),[storageConsent,setStorageConsent]=useState(false)
+ const [connectionEnded,setConnectionEnded]=useState(false),[elapsedSeconds,setElapsedSeconds]=useState(0)
  const [snapshot,setSnapshot]=useState(null),[saveState,setSaveState]=useState('idle'),[phase,setPhase]=useState('idle'),[review,setReview]=useState(false)
  const [answers,setAnswers]=useState({}),[reviewError,setReviewError]=useState(false),[handoffError,setHandoffError]=useState(false),[unconfirmed,setUnconfirmed]=useState([])
+ const elapsedMs=useRef(0)
+ const clockRunning=!review&&['speaking','listening','thinking'].includes(phase)
+ useEffect(()=>{
+  if(!clockRunning){setElapsedSeconds(Math.floor(elapsedMs.current/1000));return}
+  const start=performance.now(),tick=()=>setElapsedSeconds(Math.floor((elapsedMs.current+Math.max(0,performance.now()-start))/1000))
+  tick();const timer=setInterval(tick,1000)
+  return()=>{clearInterval(timer);elapsedMs.current+=Math.max(0,performance.now()-start)}
+ },[clockRunning])
  const recorder=useRef(null),voiceRef=useRef(null),field=useRef(null),alive=useRef(true),busy=useRef(false),completed=useRef(false)
  const loginGate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:()=>window.location.reload()})
  useEffect(()=>{
@@ -80,6 +89,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   }
  }
  function installRecord(record){
+  elapsedMs.current=record?.voiceBudget?.usedMs??0;setElapsedSeconds(Math.floor(elapsedMs.current/1000))
   const timezone=record?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
   const localDay=record?.localDay||localJournalDay(new Date().toISOString(),timezone)
   const protocol=record?.protocol||newAnalysisProtocol({id:crypto.randomUUID(),personaId:coach,locale:lang})
@@ -104,7 +114,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  }
  async function prepare(){
   if(busy.current||recorder.current||!owner||!ready||!voiceConsent||!storageConsent||!coach||
-     (attemptId!==null&&restored?.protocol.status!=='draft')||restored?.protocol.status==='draft'&&restored.voiceBudget?.remainingMs===0)return
+     (attemptId!==null&&restored?.protocol.status!=='draft'))return
   busy.current=true
   try{
    installRecord(restored?.protocol.status==='draft'?restored:null)
@@ -128,6 +138,10 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  function onClient(text,meta){
   if(meta?.source!=='speech'||meta.final!==true||!meta.turnId||!meta.encounterId)return false
   return !record({id:meta.encounterId+':'+meta.turnId,role:'client',text,field:analysisAnswerField(text,field.current,lang),final:true})
+ }
+ function onConnectionBoundary(){
+  // A transport interruption never finishes the analysis.
+  field.current=null;setConnectionEnded(true);void persist()
  }
  function openReview(){
   voiceRef.current?.stop()
@@ -158,8 +172,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  const clientTurns=turns.filter(turn=>turn.role==='client')
  const reviewFields=COACHING_FIELDS.filter(item=>EXPRESS_ANALYSIS_REVIEW_FIELDS.includes(item.id))
  const missing=COACHING_FIELDS.some(item=>item.required&&!answers[item.id]?.trim())
- const exhausted=restored?.protocol.status==='draft'&&restored.voiceBudget?.remainingMs===0
- const canVoice=Boolean(!exhausted&&protocol&&owner&&ready&&voiceConsent&&storageConsent&&voice&&saveState!=='error'&&saveState!=='idle'&&protocol.status==='draft'&&!review)
+ const canVoice=Boolean(protocol&&owner&&ready&&voiceConsent&&storageConsent&&voice&&saveState!=='error'&&saveState!=='idle'&&protocol.status==='draft'&&!review)
  const selection=protocol&&owner?{mode:'analysis',sessionId:protocol.id,accountId:owner,personaId:coach,locale:lang,consent:true,voiceConsent,storageConsent}:null
  return <section className={styles.panel} data-express-analysis-voice lang={lang}>
   <header><h2>{copy.title} · {copy.duration}</h2><p>{copy.intro}</p><p>{t.note}</p></header>
@@ -167,11 +180,11 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   {loadError&&<div role="alert"><p>{t.unavailable}</p>{!snapshot&&<button type="button" onClick={()=>setLoadAttempt(n=>n+1)}>{t.retry}</button>}</div>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='reviewed'&&<section className={styles.review}><p>{resumeCopy.checked}</p><button type="button" data-express-analysis-open-reviewed onClick={openSavedReview}>{resumeCopy.open}</button></section>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='draft'&&<section className={styles.review}>
-   {restored.voiceBudget&&<p role="status">{({ru:'Осталось голосового времени',en:'Remaining voice time',es:'Tiempo de voz restante'})[lang]}: {Math.floor(Math.ceil(restored.voiceBudget.remainingMs/1000)/60)}:{String(Math.ceil(restored.voiceBudget.remainingMs/1000)%60).padStart(2,'0')}</p>}
-   {exhausted&&<p>{({ru:'Голосовое время закончено. Проверьте собранные ответы и продолжите оформление заявки.',en:'Voice time is complete. Review the collected answers and continue your request.',es:'El tiempo de voz terminó. Revisa las respuestas y continúa la solicitud.'})[lang]}</p>}
+   {restored.voiceBudget&&<p>{({ru:'Прошло голосового времени',en:'Elapsed voice time',es:'Tiempo de voz transcurrido'})[lang]}: {Math.floor(restored.voiceBudget.usedMs/60000)}:{String(Math.floor(restored.voiceBudget.usedMs/1000)%60).padStart(2,'0')}</p>}
+
    <button type="button" className={styles.fallback} data-express-analysis-review-draft onClick={openSavedDraftReview}>{t.stop}</button>
   </section>}
-  {!snapshot&&owner&&ready&&!loading&&!exhausted&&(attemptId===null||restored?.protocol.status==='draft')&&<div className={styles.consent}>
+  {!snapshot&&owner&&ready&&!loading&&(attemptId===null||restored?.protocol.status==='draft')&&<div className={styles.consent}>
    <label><input type="checkbox" checked={voiceConsent} onChange={e=>setVoiceConsent(e.target.checked)}/>{t.voice}</label>
    <label><input type="checkbox" checked={storageConsent} onChange={e=>setStorageConsent(e.target.checked)}/>{t.store}</label>
    <button type="button" disabled={!voiceConsent||!storageConsent||busy.current} onClick={()=>void prepare()}>{restored?.protocol.status==='draft'?t.resume:restored?.protocol.status==='reviewed'?resumeCopy.fresh:t.prepare}</button>
@@ -182,10 +195,12 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
    {!review&&<div className={styles.call}>
     <div className={styles.portrait}><MyCoachMotionMedia personaId={coach} context="session" phase={['speaking','listening','thinking'].includes(phase)?phase:'idle'}/></div>
     <strong>{localCoachText(persona?.name,lang)||coach}</strong>
+    <p data-analysis-elapsed>{({ru:'Время разговора',en:'Conversation time',es:'Tiempo de conversación'})[lang]}: <time>{Math.floor(elapsedSeconds/60)}:{String(elapsedSeconds%60).padStart(2,'0')}</time><br/><small>{({ru:'Таймер информационный. Продолжайте столько, сколько нужно.',en:'Informational timer. Take as much time as needed.',es:'Cronómetro informativo. Tómate el tiempo necesario.'})[lang]}</small></p>
+    {connectionEnded&&<p role="status">{({ru:'Соединение завершилось технически. Нажмите запуск, чтобы продолжить эту же сессию.',en:'The connection reached a technical boundary. Press Start to continue this session.',es:'La conexión llegó a un límite técnico. Pulsa Iniciar para continuar la misma sesión.'})[lang]}</p>}
     <MyCoachGeminiLive ref={voiceRef} locale={lang} personaId={coach} voiceName={voice} courseSessionId={ANALYSIS_SESSION_ID}
      expressIntro analysisSelection={selection} enabled={canVoice} canStart={canVoice&&snapshot.saved===true}
-     playNoticeId="hh-analysis-voice-note" onVoiceStateChange={v=>setPhase(v.phase)}
-     onInputFinal={onClient} onOutputFinal={onCoach} onUnconfirmedInput={value=>{if(typeof value==='string'&&value.trim())setUnconfirmed(old=>[...old,value.trim()].slice(-20))}} onExpressDeadline={openReview}/>
+     playNoticeId="hh-analysis-voice-note" onVoiceStateChange={v=>{setPhase(v.phase);if(['speaking','listening','thinking'].includes(v.phase))setConnectionEnded(false)}}
+     onInputFinal={onClient} onOutputFinal={onCoach} onUnconfirmedInput={value=>{if(typeof value==='string'&&value.trim())setUnconfirmed(old=>[...old,value.trim()].slice(-20))}} onExpressDeadline={onConnectionBoundary}/>
     <p id="hh-analysis-voice-note">{t.contact}</p>
     <button type="button" disabled={!clientTurns.length||saveState==='error'} onClick={openReview}>{t.stop}</button>
    </div>}
