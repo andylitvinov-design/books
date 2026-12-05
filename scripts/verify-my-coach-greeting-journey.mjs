@@ -23,9 +23,9 @@ const clarityRelease=resolveClarityDialogueRelease('clarity_day_1')
 const clarityTemplate=authoredProtocolTemplates().find(({current,template})=>current&&template.sessionId==='clarity_day_1'&&template.releaseId===clarityRelease.id)?.template
 assert.ok(claritySessionTemplate('clarity_day_1',clarityTemplate,clarityRelease.id),'Browser fixture uses the exact authored Clarity template')
 
-function greetingWav() {
+function greetingWav(seconds=12) {
   const rate = 8000
-  const body = Buffer.alloc(44 + 4 * rate * 2)
+  const body = Buffer.alloc(44 + seconds * rate * 2)
   body.write('RIFF', 0)
   body.writeUInt32LE(body.length - 8, 4)
   body.write('WAVEfmt ', 8)
@@ -110,7 +110,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       if (url.pathname.startsWith('/api/coaching/intro/')) {
         if (['8','12'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
         await recordingReady
-        return route.fulfill({contentType:'audio/wav',body:greetingWav()})
+        return route.fulfill({contentType:'audio/wav',body:greetingWav(['8','12'].includes(url.searchParams.get('v'))?4:12)})
       }
       if (!url.pathname.startsWith('/api/')) return request.method()==='GET'?route.continue():route.abort()
       requests.push(url.pathname + url.search)
@@ -200,19 +200,44 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     const primary = slot.getByRole('button',{name:sessionLabel[locale]})
     const meet = slot.locator('[data-coach-greeting-quick-stack] [data-coach-greeting-acquaintance]')
     const relax = slot.locator('[data-coach-greeting-relax]')
-    assert.equal(await meet.count(),0)
-    assert.equal(await relax.count(),0)
-    assert.equal(await slot.locator('[data-coach-greeting-live-start]').count(),0,'Both portrait actions must wait for Play')
+    assert.equal(await meet.isVisible(),false)
+    assert.equal(await relax.isVisible(),false)
+    assert.equal(await slot.locator('[data-coach-greeting-live-start]').isVisible(),false,'Both portrait actions must wait for Play')
     assert.equal(await primary.count(),0,'The visible Clarity greeting must wait for Play')
     assert.equal(await slot.locator('#hh-greeting-acquaintance-consent').count(),0)
+    // Compare layout coordinates relative to the card (clicks may scroll).
+    // The actual media, portrait space and coach name must not jump when
+    // the previously absent session actions and disclosures appear.
+    const greetingGeometry = () => gate.locator('[data-coach-greeting-cinema]').evaluate(card=>{
+      const origin=card.getBoundingClientRect()
+      return ['[data-coach-greeting-media-frame]','[data-coach-greeting-portrait-space]','[data-coach-motion-context="greeting"]'].map(selector=>{
+        const element=card.querySelector(selector)
+        if(!element)throw Error('Missing greeting geometry: '+selector)
+        const r=element.getBoundingClientRect()
+        return [r.x-origin.x,r.y-origin.y,r.width,r.height]
+      })
+    })
+    const previewGeometry=await greetingGeometry()
+    const assertStableGreetingGeometry=async()=>{
+      const actual=await greetingGeometry()
+      for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){
+        assert.ok(Math.abs(actual[i][j]-previewGeometry[i][j])<=1.5,
+          'Play must preserve greeting media and portrait geometry: '+JSON.stringify({preview:previewGeometry,actual}))
+      }
+    }
     const recording = page.waitForRequest(request=>new URL(request.url()).pathname.startsWith('/api/coaching/intro/'))
     await gate.locator('[data-coach-greeting-play]').click()
     const recordingUrl = new URL((await recording).url())
     assert.equal(recordingUrl.searchParams.get('archive'),'1','Play must use only the prerecorded archive')
     assert.ok(recordingUrl.pathname.includes('/'+locale+'/'))
-    await primary.waitFor()
     await assertCleanPortrait()
+    assert.equal(await meet.isVisible(),false,'A Play tap while audio is loading cannot reveal actions')
+    await assertStableGreetingGeometry()
     releaseRecording()
+    await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
+    assert.equal(await meet.isVisible(),false,'Actions stay hidden during the first eight seconds')
+    await primary.waitFor({timeout:20000})
+    await assertStableGreetingGeometry()
     assert.equal(await primary.count(),1)
     assert.equal(await meet.count(),1)
     assert.equal(await relax.count(),1)
@@ -245,6 +270,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       }
       await page.setViewportSize({width:390,height:844})
     }
+    await assertStableGreetingGeometry()
     const beforeMini=page.url()
     await relax.click()
     await slot.locator('[data-coach-greeting-mini-unavailable="true"]').waitFor()
@@ -381,9 +407,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       // or the microphone. Its other button still identifies Goal Clarity.
       await page.reload({waitUntil:'domcontentloaded'})
       await gate.locator('[data-coach-greeting-play]:enabled').waitFor()
-      assert.equal(await meet.count(),0)
-      assert.equal(await relax.count(),0)
-      assert.equal(await slot.locator('[data-coach-greeting-live-start]').count(),0)
+      assert.equal(await meet.isVisible(),false)
+      assert.equal(await relax.isVisible(),false)
+      assert.equal(await slot.locator('[data-coach-greeting-live-start]').isVisible(),false)
       assert.equal(await page.locator('[data-coach-session-kind="acquaintance"]').count(),0)
       await gate.locator('[data-coach-greeting-play]').click()
       await primary.waitFor()
@@ -493,7 +519,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await retry.click()
       await slot.getByRole('button',{name:/^Continue session/i}).waitFor()
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
-      assert.equal(await gate.locator('#hh-greeting-course-voice').count(),0)
+      assert.equal(await gate.locator('#hh-greeting-course-voice').isVisible(),false)
       assert.deepEqual(starts,[])
     }
     return tuple

@@ -35,7 +35,7 @@ test('every AI coach hero and card uses the same intentional guest-only Google g
  assert.match(choose,/if\(courseRunId&&!accountSaving\)return/)
  assert.match(choose,/if\(clarityDay&&id!==clarityCourseId\(clarityDay\)\)return/)
  assert.match(choose,/const entry=selectedEntry\|\|[\s\S]*?resolvePrimaryCoachEntry\([\s\S]*?if\(entry.kind==='resume'&&onResumeSession\)[\s\S]*?if\(courseRunId&&!entry.boundStart\)return[\s\S]*?onStart\?\.\(\{kind,courseSessionId:id/)
- assert.match(greeting,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+setGreetingStarted\(true\)/)
+ assert.match(greeting,/function playGreeting\(\)\{\s*if\(switching.current\|\|chosen.current\)return\s+if\(!greetingFrame&&!expanded\)captureGreetingFrame\(\)\s+clearTimeout\(shortGreetingReveal.current\)/)
  assert.match(authorization,/if\(businessRunId\|\|courseRunId\|\|goalTopic\|\|clarityDay\|\|sessionProgram!=='clarity'\)return/)
  assert.match(authorization,/clarityCourseDay\(action.id\)\)router.replace\(clarityCoachHref/)
  assert.match(greeting,/const businessLesson=businessRunId\?businessDaybookCoachSession\(initialBusinessCourseId\):null/)

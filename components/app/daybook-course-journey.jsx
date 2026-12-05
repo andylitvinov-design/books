@@ -19,18 +19,18 @@ export default function DaybookCourseJourney({locale,sessions,progress,selected,
   {loading?<p role="status" className={styles.journeyNotice}>{t.unknown}</p>:failed?<p role="status" className={styles.journeyNotice}>{t.unknown} <button type="button" onClick={onRetry}>{t.retry}</button></p>:null}
   {sessions.map(s=>{
    const status=progress.rows.find(row=>row.number===s.number),isCurrent=s.number===active&&!status.complete,isSelected=s.number===selected
-   const exercise=s.practices[0],portrait=PORTRAITS[s.coachId]
+   const exercise=s.practices[0],portrait=PORTRAITS[s.coachId],sessionTitle=s.sessionTitle||exercise?.title||s.title
    const liveStatus=status.live===true?t.done:status.live===null?t.unknown:s.notes?.length?t.resume:isCurrent?t.ready:t.next
    const practiceStatus=status.practice===true?t.done:status.practice===null?t.unknown:isCurrent&&status.live===true?t.ready:t.next
-   return <article className={styles.journeySession} id={'daybook-course-session-'+s.number} key={s.number} data-journey-session={s.number} data-current={isCurrent}>
-    <div className={styles.journeySessionHeading}><h3>{t.session} {s.number} · {exercise?.title||s.title}</h3>{isCurrent&&<small>{t.current}</small>}</div>
+   return <article className={styles.journeySession} id={'daybook-course-session-'+s.number} key={s.lessonId||s.coachId||s.number} data-journey-session={s.number} data-journey-lesson={s.lessonId} data-journey-coach={s.coachId} data-current={isCurrent}>
+    <div className={styles.journeySessionHeading}><h3>{t.session} {s.number} · {sessionTitle}</h3>{isCurrent&&<small>{t.current}</small>}</div>
     <Link href={s.sessionHref} prefetch={false} aria-label={s.title+' · '+t.live+' · '+liveStatus} className={styles.journeyCard+' '+styles.journeyLive} data-journey-step="live" data-complete={status.live===null?'unknown':String(status.live)} data-active-step={isCurrent&&status.live!==true} data-daybook-resume={isSelected?'true':undefined} data-daybook-session-kind="live">
      {portrait?<span className={styles.journeyPhoto} aria-hidden="true"><img alt="" src={'/images/holistic-house/my-coach-motion/'+portrait} loading={s.number<=2?'eager':'lazy'} decoding="async"/></span>:<span className={styles.journeyPhoto} aria-hidden="true"/>}
-     <span className={styles.journeyCopy}><strong>{t.live}</strong><span>{t.coach}</span><small>{liveStatus}</small></span><JourneyMark done={status.live}/>
+     <span className={styles.journeyCopy}><strong>{sessionTitle}</strong><span>{t.live}{s.coachName?' · '+s.coachName:''}</span><small>{liveStatus}</small></span><JourneyMark done={status.live}/>
     </Link>
     <span className={styles.journeyConnector} aria-hidden="true"/>
     {exercise?.href&&<Link href={exercise.href} prefetch={false} aria-label={s.title+' · '+t.practice+' · '+practiceStatus} className={styles.journeyCard+' '+styles.journeyExercise} data-journey-step="practice" data-coach={s.coachId} data-complete={status.practice===null?'unknown':String(status.practice)} data-active-step={isCurrent&&status.live===true&&status.practice!==true} data-daybook-task={isSelected?'exercise':undefined} data-goal-practice={exercise.number} data-practice-complete={status.practice===null?'unknown':String(status.practice)}>
-     <span className={styles.journeyArt} aria-hidden="true"/><span className={styles.journeyCopy}><strong>{t.practice}</strong><span>{t.guided}</span><small>{practiceStatus}</small></span><JourneyMark done={status.practice}/>
+     <span className={styles.journeyArt} aria-hidden="true"/><span className={styles.journeyCopy}><strong>{exercise.title||sessionTitle}</strong><span>{t.practice}</span><small>{practiceStatus}</small></span><JourneyMark done={status.practice}/>
     </Link>}
    </article>
   })}

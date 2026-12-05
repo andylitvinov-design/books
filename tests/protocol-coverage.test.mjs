@@ -5,6 +5,7 @@ import {validateProtocolTemplate} from '../lib/coaching/protocol-template-contra
 import {authoredProtocolTemplates} from '../lib/coaching/protocol-template-seed.mjs'
 import {coachFormatDraftTemplates} from '../lib/coaching/coach-format-draft-templates.mjs'
 import {innerPowerPrivateDraftTemplates} from '../lib/coaching/inner-power-private-draft-templates.mjs'
+import {createCoachFormatDraftGate,nextCoachFormatDraftField,transitionCoachFormatDraftGate,resolveCoachFormatDraftTemplate} from '../lib/coaching/coach-format-draft-gate.mjs'
 import {coachFormatScenario} from '../lib/coaching/coach-format-curriculum.mjs'
 import {BRIGHT_MIND_PROFILE} from '../lib/coaching/bright-mind-coaching.mjs'
 import {psychosomaticsDraftTemplates} from '../lib/coaching/psychosomatics-draft-templates.mjs'
@@ -57,6 +58,8 @@ test('new offers have distinct authored draft scopes and exact localized scenari
   assert.equal(t.sourceScenarioVersion,scenario.version)
   assert.equal(t.durationSeconds,scenario.durationSeconds)
   assert.equal(t.stages.at(-1).to,t.durationSeconds)
+  assert.equal(t.stages[0].from,0)
+  assert.ok(t.fields.some(f=>f.id==='client_review'&&f.kind==='review'))
   const fields=new Set(t.fields.map(f=>f.sourceField||f.id))
   assert.ok(scenario.fields.every(f=>fields.has(f)))
   assert.ok(t.fields.some(f=>f.id==='topic_consent'&&f.kind==='consent'))
@@ -77,4 +80,23 @@ test('new offers have distinct authored draft scopes and exact localized scenari
  const authored=authoredProtocolTemplates(),keys=new Set(authored.map(({template:t})=>JSON.stringify([t.sessionId,t.releaseId])))
  assert.ok(drafts.every(t=>!keys.has(JSON.stringify([t.sessionId,t.releaseId]))))
  assert.ok(drafts.every(t=>!t.sessionId.startsWith('clarity_day_')))
+})
+
+
+test('new goal protocol uses current goal fields; draft lookup and gate pin owner/run/coach/locale/version',()=>{
+ const drafts=coachFormatDraftTemplates()
+ const basic=drafts.find(t=>t.programId==='basic-coaching')
+ for(const id of ['priority','desired_change','future_vision','goal','success_criterion','pathways','chosen_path','people','resources','obstacles','first_action','action_time'])assert.ok(basic.fields.some(f=>f.id===id),id)
+ for(const t of drafts)for(const locale of ['en','ru','es']){
+  const scope={accountId:'owner',courseRunId:'run',protocolId:'attempt',programId:t.programId,sessionId:t.sessionId,variant:t.variant,templateVersion:t.templateVersion,scenarioVersion:t.sourceScenarioVersion,locale,coachId:'mira'}
+  const state=createCoachFormatDraftGate(scope)
+  assert.equal(nextCoachFormatDraftField(state,scope).fieldId,'topic_consent')
+  assert.equal(resolveCoachFormatDraftTemplate(scope).sessionId,t.sessionId)
+  for(const id of ['accountId','courseRunId','protocolId','programId','sessionId','variant','templateVersion','scenarioVersion','locale','coachId'])assert.throws(()=>nextCoachFormatDraftField(state,{...scope,[id]:'other'}),/COACH_FORMAT_SCOPE_INVALID/)
+  assert.throws(()=>transitionCoachFormatDraftGate(state,scope,{coachId:'harry',sessionId:'attempt',courseSessionId:t.sessionId}),/COACH_FORMAT_SCOPE_INVALID/)
+  for(const f of state.gate.fields.filter(f=>f.id==='after_rating'||f.id.startsWith('profile_after_')))assert.ok(f.requiresConfirmed?.length)
+ }
+ const authored=authoredProtocolTemplates(),heads=authored.filter(e=>e.current).map(e=>head(e.template))
+ const report=coverage({authored,drafts,heads:[...heads,head(basic)],validate:validateProtocolTemplate,mutableScope:isIntelligenceScope})
+ assert.equal(report.summary['unexpected-draft-head'],1)
 })
