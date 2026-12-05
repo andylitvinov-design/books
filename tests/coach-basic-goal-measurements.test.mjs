@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {BASIC_GOAL_MEASURED_VERSION as version,BASIC_GOAL_MEASURED_RELEASE as release,BASIC_GOAL_SCORE_FIELDS,basicGoalMeasurements,basicGoalMetricCanRecord} from '../lib/coaching/basic-coaching-measurements.mjs'
 import {clarityReleaseScenario,clarityReleaseGuidance,clarityReleaseTimeGuidance,clarityReleaseClosing,clarityReleaseGateFields} from '../lib/coaching/clarity-scenario-releases-content.mjs'
 import {clarityMetricScore,clarityIsMetric} from '../lib/coaching/clarity-course-scenarios.mjs'
-import {checkpointAnswerMismatch} from '../lib/coaching/coach-course-question-binding.mjs'
+import {normalizeCoachCourseFieldReview,coachCourseProtocolRows} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {checkpointAnswerMismatch,checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
 import {clarityMethodOutcome,claritySemanticResult} from '../lib/coaching/clarity-session-fields.mjs'
 import {authoredProtocolTemplates} from '../lib/coaching/protocol-template-seed.mjs'
 import {coachSessionOpeningLine} from '../lib/coaching/coach-opening-protocol.mjs'
@@ -79,5 +80,27 @@ test('new runs select the database-staged measured edition, and a separate openi
   assert.equal(coachSessionOpeningAudioPath(coach,locale,scope),'/api/coaching/intro/'+locale+'/'+coach+'?v=14')
   assert.equal(coachGreetingObjectKey(coach,locale,'v14'),'v14/'+locale+'/'+coach+'.mp3')
   assert.notEqual(coachSessionOpeningAudioPath(coach,locale,{...scope,dialogueRelease:'clarity-20261130-timing'}),coachSessionOpeningAudioPath(coach,locale,scope))
+ }
+})
+
+test('actual V8 question-bound review ledger retains real scores and rejects late or premature measurements',()=>{
+ const t=authoredProtocolTemplates().find(x=>x.template.sessionId===session&&x.template.releaseId===release).template
+ const scenarioReview='hh-coach-course-review-day-one-v8-measured'
+ const fixture=entries=>{
+  const turns=[],events=[]
+  for(const [id,quote] of entries){
+   const field=t.fields.find(f=>f.id===id),question=field.question.en,n=turns.length
+   turns.push({role:'assistant',content:question},{role:'user',content:quote},{role:'assistant',content:checkpointConfirmation(question,quote,'en')},{role:'user',content:'yes'})
+   events.push({fieldId:id,status:'confirmed',turnIndex:n+1,quote,revision:events.length+1,binding:{questionTurnIndex:n,confirmationTurnIndex:n+3}})
+  }
+  return {turns,review:{version:scenarioReview,courseSessionId:session,events}}
+ }
+ const valid=fixture([['goal_clarity_score_before','0'],['priority','Work'],['goal_clarity_score_after','7']])
+ const normalized=normalizeCoachCourseFieldReview(valid.review,session,valid.turns,t)
+ const rows=coachCourseProtocolRows(session,valid.turns,normalized,'en',{scenarioVersion:version,dialogueRelease:release,template:t})
+ assert.equal(basicGoalMeasurements(rows)[0].change,7)
+ for(const entries of [[['priority','Work'],['goal_clarity_score_before','0']],[['goal_clarity_score_after','7']],[['goal_clarity_score_before','11']]]){
+  const f=fixture(entries)
+  assert.throws(()=>normalizeCoachCourseFieldReview(f.review,session,f.turns,t))
  }
 })
