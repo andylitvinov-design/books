@@ -177,3 +177,29 @@ test('reviewed submission uses exact immutable journal revision and excludes pri
  assert.throws(()=>normalizeAnalysisSubmission({...input,accountId:'someone else'}))
  const op=analysisOperationId('a'.repeat(64));assert.match(op,/^[a-f0-9-]{36}$/);assert.equal(op,analysisOperationId('a'.repeat(64)))
 })
+
+
+import {findAnalysisIntake} from '../lib/coaching/express-analysis-recording.mjs'
+import {safePageAuthReturnPath} from '../lib/app/page-auth-continuation.mjs'
+test('fresh analysis skips submitted attempts, exact archive still opens reviewed protocol',async()=>{
+ const submitted=reviewAnalysisProtocol(appendAnalysisTurn(base(),turn('1','Запрос','request')),{request:'Запрос',idealOutcome:'Цель',priorityQuestion:'Вопрос'},true)
+ const saved=analysisJournalDraft(submitted,{...day,revision:2})
+ const draftId='77777777-7777-4777-8777-777777777777'
+ const draft=analysisJournalDraft(newAnalysisProtocol({id:draftId,personaId:'merlin',locale:'ru'}),{...day,revision:1})
+ const scope={accountId:'owner',personaId:'merlin',locale:'ru'}
+ const fetcher=async(path,body,method,opts)=>{
+  assert.equal(opts.accountId,'owner');assert.equal(method,'GET')
+  if(path.startsWith('daybook-journal?id='))return {entry:saved}
+  if(path.startsWith('my-coach/express-analysis-submission?'))return {schema:'HH_ANALYSIS_SUBMISSION_V1',receipt:{saved:true,referenceCode:'HH-ABCDEF123456'}}
+  return {entries:[saved,draft],nextCursor:null}
+ }
+ assert.equal((await findAnalysisIntake({fetcher,...scope})).protocol.id,draftId)
+ assert.equal((await findAnalysisIntake({fetcher,...scope,attemptId:id})).protocol.id,id)
+ const unsent=async(path,...rest)=>path.startsWith('my-coach/express-analysis-submission?')?{schema:'HH_ANALYSIS_SUBMISSION_V1',receipt:null}:fetcher(path,...rest)
+ assert.equal((await findAnalysisIntake({fetcher:unsent,...scope})).protocol.id,id)
+})
+test('private Google return permits only exact coach and optional attempt, never client data',()=>{
+ const path='/ru/coaching/intake?express=1&coach=merlin&attempt='+id
+ assert.equal(safePageAuthReturnPath(path,'my-coach-action','ru'),true)
+ for(const bad of [path+'&name=Private',path+'&coach=mira',path.replace('merlin','unknown'),path.replace('express=1','express=0'),path.replace('/ru/','/en/'),path.replace(id,'bad')])assert.equal(safePageAuthReturnPath(bad,'my-coach-action','ru'),false)
+})

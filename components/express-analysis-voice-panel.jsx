@@ -1,13 +1,15 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import {useGooglePageAction} from './use-google-page-action'
+import {ReikiJoinDialog} from './reiki-join-dialog'
 import MyCoachGeminiLive from './my-coach-gemini-live'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createAnalysisJournalSaver,recoverAnalysisJournalOutbox} from '@/lib/coaching/express-analysis-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {ANALYSIS_SESSION_ID,ANALYSIS_COACHES,newAnalysisProtocol,analysisQuestionField,analysisAnswerField,provisionalAnalysisAnswers} from '@/lib/coaching/express-analysis-voice.mjs'
-import {createAnalysisRecorder,findLatestAnalysisProtocol,readReviewedAnalysisForHandoff} from '@/lib/coaching/express-analysis-recording.mjs'
+import {createAnalysisRecorder,findAnalysisIntake,readReviewedAnalysisForHandoff} from '@/lib/coaching/express-analysis-recording.mjs'
 import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_REVIEW_FIELDS} from '@/lib/coaching/express-analysis-intake.mjs'
 import {COACHING_FIELDS} from '@/lib/coaching/intake-model.js'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
@@ -35,6 +37,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  const [snapshot,setSnapshot]=useState(null),[saveState,setSaveState]=useState('idle'),[phase,setPhase]=useState('idle'),[review,setReview]=useState(false)
  const [answers,setAnswers]=useState({}),[reviewError,setReviewError]=useState(false),[handoffError,setHandoffError]=useState(false),[unconfirmed,setUnconfirmed]=useState([])
  const recorder=useRef(null),voiceRef=useRef(null),field=useRef(null),alive=useRef(true),busy=useRef(false),completed=useRef(false)
+ const loginGate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:()=>window.location.reload()})
  useEffect(()=>{
   alive.current=true
   setLoading(true);setLoadError(false);setReady(false);setRestored(null);setOwner(null)
@@ -49,7 +52,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     setOwner(id)
     if(!coach)return
     await recoverAnalysisJournalOutbox({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal})
-    const previous=await findLatestAnalysisProtocol({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal,attemptId})
+    const previous=await findAnalysisIntake({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal,attemptId})
     if(!local)return
     setRestored(previous)
     if(!voice)return
@@ -68,7 +71,9 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   try{
    const saved=await current.flush()
    if(!alive.current||recorder.current!==current)return false
-   setSnapshot(saved);setSaveState(saved.saved?'saved':'saving');return saved.saved
+   setSnapshot(saved);setSaveState(saved.saved?'saved':'saving')
+   if(saved.saved){try{const url=new URL(window.location.href);url.searchParams.set('attempt',saved.protocol.id);window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash)}catch{/* confirmed journal write stays successful */}}
+   return saved.saved
   }catch{
    if(alive.current&&recorder.current===current){setSaveState('error');voiceRef.current?.stop()}
    return false
@@ -150,7 +155,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  const selection=protocol&&owner?{mode:'analysis',sessionId:protocol.id,accountId:owner,personaId:coach,locale:lang,consent:true,voiceConsent,storageConsent}:null
  return <section className={styles.panel} data-express-analysis-voice lang={lang}>
   <header><h2>{copy.title} · {copy.duration}</h2><p>{copy.intro}</p><p>{t.note}</p></header>
-  {loading?<p role="status">{t.loading}</p>:!owner?<div><p>{t.login}</p><Link href={'/'+lang+'/my-coach'}>{t.go}</Link></div>:!ready&&!protocol?<p role="status">{t.unavailable}</p>:null}
+  {loading?<p role="status">{t.loading}</p>:!owner?<div><p>{t.login}</p><button type="button" disabled={loginGate.busy||!coach} onClick={()=>void loginGate.begin({id:ANALYSIS_SESSION_ID,locale:lang})}>{({ru:'Войти через Google',en:'Sign in with Google',es:'Acceder con Google'})[lang]}</button>{loginGate.error&&<p role="alert">{t.unavailable}</p>}{loginGate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={loginGate.busy} error={loginGate.error?t.unavailable:''} onGoogle={()=>void loginGate.signIn()} onDismiss={loginGate.dismiss}/>}</div>:!ready&&!protocol?<p role="status">{t.unavailable}</p>:null}
   {loadError&&<div role="alert"><p>{t.unavailable}</p>{!snapshot&&<button type="button" onClick={()=>setLoadAttempt(n=>n+1)}>{t.retry}</button>}</div>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='reviewed'&&<section className={styles.review}><p>{resumeCopy.checked}</p><button type="button" data-express-analysis-open-reviewed onClick={openSavedReview}>{resumeCopy.open}</button></section>}
   {!snapshot&&owner&&ready&&!loading&&(attemptId===null||restored?.protocol.status==='draft')&&<div className={styles.consent}>

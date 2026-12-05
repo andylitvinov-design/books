@@ -1,5 +1,4 @@
 'use client'
-import Link from 'next/link'
 import {readAnalysisJournal} from '@/lib/coaching/express-analysis-voice.mjs'
 import {COACHING_FIELDS} from '@/lib/coaching/intake-model.js'
 const copy={
@@ -15,6 +14,6 @@ export default function ExpressAnalysisArchiveCard({entry,locale}){
   <h2>{t.title}</h2><p>{t[p.status]} · {p.personaId} · {p.locale.toUpperCase()}</p><p>{t.private}</p>
   {p.status==='reviewed'&&<div><h3>{t.answers}</h3>{COACHING_FIELDS.filter(f=>p.answers[f.id]).map(f=><div key={f.id}><b>{f.label[p.locale]}</b><p>{p.answers[f.id]}</p></div>)}</div>}
   <details><summary>{t.turns} · {count}</summary><ol>{p.turns.map(turn=><li key={turn.id}><b>{turn.role==='client'?t.client:t.coach}</b><p>{turn.text}</p></li>)}</ol></details>
-  <Link href={'/'+p.locale+'/coaching/intake?express=1&coach='+encodeURIComponent(p.personaId)+'&attempt='+encodeURIComponent(p.id)} prefetch={false}>{p.status==='draft'?t.resume:t.request}</Link>
+  <a href={'/'+p.locale+'/coaching/intake?express=1&coach='+encodeURIComponent(p.personaId)+'&attempt='+encodeURIComponent(p.id)}>{p.status==='draft'?t.resume:t.request}</a>
  </section>
 }
