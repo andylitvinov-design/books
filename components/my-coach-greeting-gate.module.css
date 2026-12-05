@@ -282,3 +282,19 @@
 .cinema[data-expanded='false'] .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){
   object-position:center 30%!important;
 }
+
+/* 05 Dec owner-approved quick-offer mockup. Bound sessions keep their layouts. */
+.cinema[data-approved-quick-layout=true] .cinemaTop{align-items:flex-start}
+.courseHeading{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.courseHeading .videoLabel{color:#fff9e8;cursor:pointer;text-align:start}
+.courseDuration{display:flex;align-items:center;gap:6px;padding-inline:10px;color:#fff7e8;font:500 clamp(12px,3.2vw,15px)/1.25 system-ui;text-shadow:0 1px 4px #001c13}
+.courseDuration svg{color:#f7dfaa;flex:none}
+.approvedQuickActions{display:grid;gap:7px;width:min(84%,390px);margin-inline:auto;min-width:0}
+.approvedQuickButton{box-sizing:border-box;display:grid;grid-template-columns:21px minmax(0,1fr) auto 16px;align-items:center;gap:7px;min-height:44px;padding:6px 12px;border:1px solid #b4e9d0;border-radius:999px;background:linear-gradient(160deg,#08765b,#054532);color:#fff9e8;cursor:pointer;text-decoration:none;text-align:start;min-width:0}
+.approvedQuickButton strong{font:700 clamp(12px,3.25vw,16px)/1.2 system-ui;overflow-wrap:anywhere}
+.approvedQuickButton small{font:500 clamp(11px,3vw,14px)/1.2 system-ui;white-space:nowrap}
+.approvedQuickButton>svg:first-child{color:#f7dfaa}
+.approvedQuickButton>svg:last-child{width:16px;height:16px}
+.approvedQuickButton:disabled{opacity:.6;cursor:not-allowed}
+.cinema[data-approved-quick-layout=true] .tiles{margin-top:8px;padding-top:12px;border-top:1px solid #dcebdc65}
+@media(max-width:355px){.approvedQuickActions{width:95%}.approvedQuickButton{gap:5px;padding-inline:8px}}
