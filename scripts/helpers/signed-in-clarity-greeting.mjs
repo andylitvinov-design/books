@@ -141,9 +141,17 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await toggle.click()
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
-   assert.ok(await protocol.locator('[data-native-protocol-field]').count()>0)
-   await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
-   await expect(protocol.getByRole('button',{name:/^(Confirm answer|Skip answer|Retry save|Save example to Daybook)(:|$)/})).toHaveCount(0)
+   if(program==='anti-stress'){
+    // Compact Express shows actual captured rows, not an empty questionnaire.
+    // Denied microphone/provider cannot create any captured or saved evidence.
+    await expect(protocol.locator('[data-native-protocol-field]')).toHaveCount(0)
+    await expect(protocol.getByText('No answers have been captured yet.',{exact:true})).toBeVisible()
+    await expect(protocol.locator('[data-native-confirm-all]')).toHaveCount(0)
+   }else{
+    assert.ok(await protocol.locator('[data-native-protocol-field]').count()>0)
+    await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
+   }
+   await expect(protocol.getByRole('button',{name:/^(Confirm answer|Skip answer|Retry save|Save example to Daybook|Confirm and save)(:|$|\s)/})).toHaveCount(0)
    await toggle.click()
    await expect(protocol).toBeHidden()
    await expect(minutes).toBeVisible()
