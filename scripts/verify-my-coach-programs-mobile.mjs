@@ -148,7 +148,7 @@ for(const engine of [chromium,webkit]){
     const before=await hero.boundingBox()
     await programs.click()
     const options=page.locator('[data-my-coach-course-option]')
-    const courseIds=['express-relax','basic-coaching','dreams-coaching','advanced-anti-stress','personality-assessment']
+    const courseIds=['express-relax','basic-coaching','dreams-coaching','bright-mind-coaching','advanced-anti-stress','personality-assessment']
     assert.deepEqual(await options.evaluateAll(entries=>entries.map(entry=>entry.dataset.myCoachCourseOption)),courseIds)
     assert.equal(await programs.getAttribute('aria-expanded'),'true')
     const after=await hero.boundingBox()
