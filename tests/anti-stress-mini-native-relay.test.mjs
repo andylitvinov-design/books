@@ -184,3 +184,47 @@ test('the native browser transport requires foreground explicit Play and uses on
  assert.equal(relay.sendAudio(pcm),false)
  relay.pause();assert.equal(timers.size,0)
 })
+
+
+test('Mini discards a contradicted or explicitly rejected caption instead of recording its earlier prefix',async t=>{
+ for(const frames of [
+  [{inputTranscription:{text:'Yes',startOffset:'1s',endOffset:'3s',finished:true}},
+   {inputTranscription:{text:'No',startOffset:'2s',endOffset:'4s',finished:true}}],
+  [{inputTranscription:{text:'Yes',finished:true}},{inputRejected:true}]
+ ]){
+  const f=await fixture();t.after(()=>f.relay.close())
+  f.provider.receive({setupComplete:{}});await drain();f.client.receive(pcm)
+  for(const content of frames)f.provider.receive({serverContent:content})
+  f.provider.receive({serverContent:{outputTranscription:{text:'Let me check that.'},turnComplete:true}})
+  await drain()
+  const record=f.rows.get(f.entry.protocolId)
+  assert.equal(record.turns.filter(turn=>turn.role==='client').length,0)
+  assert.equal(record.reviewedFields.length,0)
+  assert.ok(record.turns.every(turn=>turn.interrupted===true))
+  assert.ok(f.client.sent.some(packet=>packet.serverContent?.inputRejected===true))
+ }
+})
+test('Mini allows a bounded late final suffix but never records an unresolved prefix as the entire answer',async t=>{
+ for(const finish of [true,false]){
+  const f=await fixture();t.after(()=>f.relay.close())
+  f.provider.receive({setupComplete:{}});await drain();f.client.receive(pcm)
+  f.provider.receive({serverContent:{inputTranscription:{text:'Yes',startOffset:'1s',endOffset:'2s',finished:true},
+   interimInputTranscription:{text:'but not now'},outputTranscription:{text:'Let me check that.'},turnComplete:true}})
+  await drain()
+  assert.equal(f.rows.get(f.entry.protocolId).turns.length,0)
+  f.provider.receive({serverContent:{inputTranscription:{text:'Yes',startOffset:'1s',endOffset:'2s',finished:true}}})
+  await drain();assert.equal(f.rows.get(f.entry.protocolId).turns.length,0)
+  if(finish){
+   f.provider.receive({serverContent:{inputTranscription:{text:'but not now',startOffset:'2s',endOffset:'4s',finished:true}}})
+   await drain()
+   assert.deepEqual(f.rows.get(f.entry.protocolId).turns.filter(turn=>turn.role==='client').map(turn=>turn.text),['Yes but not now'])
+  }else{
+   await new Promise(resolve=>setTimeout(resolve,320));await drain()
+   const record=f.rows.get(f.entry.protocolId)
+   assert.equal(record.turns.filter(turn=>turn.role==='client').length,0)
+   assert.ok(record.turns.every(turn=>turn.interrupted===true))
+   assert.ok(f.client.sent.some(packet=>packet.serverContent?.inputRejected===true))
+  }
+  assert.equal(f.rows.get(f.entry.protocolId).reviewedFields.length,0)
+ }
+})
