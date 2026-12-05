@@ -600,7 +600,7 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
 })
 
 
-test('compact living dialogue: seven coaches, 168 short localized strings, exact six checkpoints and separate consent',async()=>{
+test('living dialogue: seven coaches, warm original welcomes, concise later turns, exact six checkpoints and separate consent',async()=>{
  const {EXPRESS_DIALOGUE_TIMING:p,expressPracticeBudget}=await import('../lib/coaching/express-dialogue-timing.mjs')
  const {EXPRESS_PROTOCOL_FIELD_IDS}=await import('../lib/coaching/express-relax-protocol-identity.mjs')
  const {matchNativeRehearsalQuestion,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
@@ -611,7 +611,8 @@ test('compact living dialogue: seven coaches, 168 short localized strings, exact
   for(const locale of ['en','ru','es']){
    for(const key of textKeys){
     const s=expressAttunementText(coachId,locale,key)
-    assert.ok(s.split(/\s+/u).length<=18)
+    if(!['welcome','perspective','resonance','state'].includes(key))assert.ok(s.split(/\s+/u).length<=18)
+    if(key==='welcome')assert.ok(s.split(/\s+/u).length>=20,'warm authored welcome must not become a clipped prompt')
     assert.equal((s.match(/\?/g)||[]).length,key==='perspective'?0:1)
     if(key!=='perspective')assert.ok(s.endsWith('?'))
    }
@@ -639,4 +640,11 @@ test('compact living dialogue: seven coaches, 168 short localized strings, exact
  }
  assert.deepEqual(p.blockBounds,[0,25,50,160,180]);assert.equal(p.targetPracticeSeconds,110)
  for(const [elapsed,remaining,expected] of [[50,130,110],[65,115,95],[85,95,75],[130,50,30],[131,49,null],[50,49,null]])assert.equal(expressPracticeBudget(elapsed,remaining),expected)
+})
+
+test('owner correction restores the original Russian character introductions verbatim',()=>{
+ const originals={"mira":"Рада нашей встрече. Я Мира, ваш ИИ-коуч. Мне хочется, чтобы эти несколько минут стали для вас немного похожими на возвращение домой, где можно устроиться удобно и никуда не спешить. Вам бы хотелось такого отдыха?","max":"Рад нашей встрече. Я Макс, ваш ИИ-коуч. Иногда мы настолько привыкаем быть собранными, что забываем, каково это — просто отдыхать. Мне хотелось бы посвятить наши несколько минут освобождению от лишнего усилия. Вам близка эта идея?","harry":"Рад, что мы встретились. Я Гарри, ваш ИИ-коуч. Знаете, иногда даже несколько свободных минут похожи на маленькие каникулы посреди обычного дня. Мне хотелось бы провести их с вами именно так. Вам нравится эта идея?","genie":"Добро пожаловать. Я Самир, ваш ИИ-коуч. Иногда одна прекрасная деталь меняет настроение целого мгновения. Мне хочется открыть для вас маленький оазис отдыха. Вам близко такое приглашение?","alex":"Рад нашей встрече. Я Алекс, ваш ИИ-коуч. Наше внимание часто продолжает работать, даже когда дела уже закончились. Мне хотелось бы подарить разуму несколько минут, в которых ничего не нужно решать. Вам близка эта идея?","sofia":"Рада, что у нас есть эти несколько минут. Я София, ваш ИИ-коуч. Иногда мы отдаём столько тепла другим, что его почти не остаётся для себя. Мне хочется, чтобы наша встреча была бережной к вам. Вам близка эта идея?","merlin":"Рад нашей встрече. Я Мерлин, ваш ИИ-коуч. Есть мгновения, когда мудрость не в поиске ответов, а в возможности просто быть. Мне хотелось бы разделить с вами немного такой тишины. Вам близко это приглашение?"}
+ for(const {coachId} of EXPRESS_RELAX_LESSONS)assert.equal(expressAttunementText(coachId,'ru','welcome'),originals[coachId])
+ const states=['mira','max','harry','genie','alex','sofia','merlin'].map(id=>expressAttunementText(id,'ru','state'))
+ assert.equal(new Set(states).size,7)
 })
