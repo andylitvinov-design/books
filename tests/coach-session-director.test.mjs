@@ -595,3 +595,18 @@ test('A natural five-turn request can progress without the literal phrase my goa
   assert.equal(reset.methodStepId,'grow:goal')
   assert.equal(reset.interventionId,'repair_misunderstanding')
 })
+
+for(const [locale,request,bad,good] of [
+ ['ru','Я хочу разобраться с рабочим вопросом.','Что для вас важно? Что мешает?','Это непростой выбор. Что для вас важно?'],
+ ['en','I want to clarify a work situation.','What matters? What holds you back?','This sounds like a difficult choice. What matters most?'],
+ ['es','Quiero aclarar una situación laboral.','¿Qué te importa? ¿Qué te preocupa?','Es una decisión difícil. ¿Qué te importa más?']
+])test('Living Dialogue ordinary question budget '+locale,()=>{
+ const {input,persona}=inputFor('alex',request,[],locale)
+ const directive=coachSessionDirective(input,persona)
+ assert.equal(directive.interventionId,'clarify_goal')
+ assert.equal(directive.allowQuestion,true)
+ const reply=message=>({mode:'ai',message,planSuggestion:'',evidenceQuote:''})
+ assert.throws(()=>enforceCoachSessionDirective(reply(bad),directive),/COACHING_BRAIN_RESPONSE_INVALID/)
+ const valid=reply(good)
+ assert.equal(enforceCoachSessionDirective(valid,directive),valid)
+})
