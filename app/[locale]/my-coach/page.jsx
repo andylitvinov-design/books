@@ -1,6 +1,6 @@
 import {clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
 import {goalTopicById} from '@/lib/coaching/coach-program-topics.mjs'
-import {clarityDay} from '@/lib/coaching/clarity-course.mjs'
+import {clarityDay} from '@/lib/coaching/clarity-entry-link.mjs'
 import { notFound } from 'next/navigation'
 import MyCoachCatalog from '@/components/my-coach-catalog'
 import { metadataBaseFor } from '@/data/site-metadata'
