@@ -69,8 +69,8 @@ test('Clarity releases reproduce each historical greeting and keep other courses
  for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']){
   for(const locale of locales){
    for(const personaId of ids){
-    const contact={courseSessionId,openingPolicy:'contact-first'}
-    const topic={courseSessionId,openingPolicy:'topic-first'}
+    const contact={courseSessionId,dialogueRelease:'clarity-20261130-timing',openingPolicy:'contact-first'}
+    const topic={courseSessionId,dialogueRelease:'clarity-20261128-topic',openingPolicy:'topic-first'}
     const earlier=coachOpeningRecordingLine(personaId,locale,'contact-first')
     assert.equal(coachSessionOpeningLine(personaId,locale,'',contact),earlier)
     assert.equal(coachSessionOpeningLine(personaId,locale,'',topic),earlier+' '+suffix[locale])
@@ -89,8 +89,8 @@ test('Clarity contact-first keeps one consent invitation and responds to a volun
  const earlier={...contact,earlyContactPolicy:'standard'}
  const topic={...contact,openingPolicy:'topic-first'}
  const line=coachSessionOpeningLine('merlin','en','',contact)
- assert.equal(line,"I'm here, and I'm listening. Shall we begin?")
- assert.equal(coachSessionOpeningLine('mira','ru','',contact),'Здесь можно выдохнуть. Начнём в вашем темпе?')
+ assert.equal(line,"Today we will clarify your goal through life balance and find a first real step. I'm here, and I'm listening. Shall we begin?")
+ assert.equal(coachSessionOpeningLine('mira','ru','',contact),'Сегодня мы проясним вашу цель через колесо баланса и найдём первый реальный шаг. Здесь можно выдохнуть. Начнём в вашем темпе?')
  for(const locale of Object.keys(messages)){
   const live=coachOpeningLiveInstruction('merlin',locale,contact)
   assert.ok(live.includes(coachSessionOpeningLine('merlin',locale,'',contact)))
