@@ -182,44 +182,55 @@ button.otherTask{width:100%;border-left:0;border-right:0;border-bottom:0;backgro
 @media(max-width:355px){.practiceCard{grid-template-columns:70px minmax(0,1fr) 44px;gap:6px;padding:6px}.practiceCardCopy{padding-left:5px}.practiceCardCopy strong{font-size:16px}.practiceCardCopy small{font-size:12px}}
 @media(min-width:700px){.practiceCard{min-height:150px;grid-template-columns:minmax(130px,28%) minmax(0,1fr) 56px;padding:10px}.practicePlay{width:54px;height:54px}.practiceCardCopy small{font-size:15px}}
 
-/* Owner-approved Daybook journey, 4 Dec 2026: one scroll canvas, two separate
-   equal-size cards on successive rows. Never turn these into columns. */
-.journeyProgressHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 5px;color:#143d3a}
-.journeyProgressHeader strong{font:700 clamp(17px,4.5vw,24px)/1.15 Georgia,serif}
-.journeyProgressHeader span{font:600 12px/1.2 system-ui;text-align:right}
+/* Owner-approved photo-first Daybook, 5 Dec 2026.
+   One continuous mobile canvas; every lesson pairs independent video and
+   practice links. The existing app dock remains the only fixed navigation. */
+.hero[data-express-journey-hero]{min-height:152px;padding:14px 13px;background-position:center 45%;gap:13px}
+.hero[data-express-journey-hero]::before{background:linear-gradient(90deg,#073c2ce8,#073c2c9e 68%,#073c2c44),linear-gradient(0deg,#092d21a0,transparent)}
+.hero[data-express-journey-hero] .heroTitle{grid-template-columns:minmax(0,1fr);align-self:end}
+.hero[data-express-journey-hero] .heroTitle>svg{display:none}
+.hero[data-express-journey-hero] .heroTitle>div{border:0;padding:0}
+.root .hero[data-express-journey-hero] h2{font-size:clamp(26px,7.1vw,40px);text-wrap:balance}
+.journeyProgressHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 5px;color:#143d3a}
+.journeyProgressHeader strong{font:700 clamp(19px,5vw,27px)/1.15 Georgia,serif}
+.journeyProgressHeader span{font:600 13px/1.2 system-ui;text-align:right}
+.sessionPanel[data-express-journey]{padding:10px 8px 6px;gap:5px}
 .sessionPanel[data-express-journey] .sessionDot{min-height:46px;gap:3px}
 .sessionPanel[data-express-journey] .sessionDot[data-journey-complete="true"] .dotMark{background:#08794c;border-color:#08794c;color:#fff;box-shadow:none}
 .sessionPanel[data-express-journey] .sessionDot[data-journey-complete="false"][data-session-closed="true"]:not([aria-pressed="true"]) .dotMark{background:#fff8e7;border-color:#cbb281}
-.journey{display:grid;gap:15px;padding:5px 2px 10px;background:var(--hh-light-canvas,#fbf5e9);color:#123b2d;min-width:0}
-.journeyHeading,.journeySessionHeading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.journeyHeading h2{display:flex;align-items:center;gap:7px;margin:0;font:700 clamp(23px,6vw,32px)/1.15 Georgia,serif;color:#123b2d}
+.journey{display:grid;gap:16px;padding:6px 0 12px;color:#123b2d;min-width:0}
+.journeyHeading,.journeySessionHeading{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.journeyHeading h2{display:flex;align-items:center;gap:7px;margin:0;font:700 clamp(25px,6.5vw,34px)/1.15 Georgia,serif;color:#123b2d}
 .journeyHeading h2 svg{flex:none;color:#08794c}
-.journeyHeading>span{flex:none;font:600 12px/1.25 system-ui;color:#123b2d}
-.journeyNotice{margin:0;font:500 13px/1.3 system-ui;color:#5a523e}
-.journeySession{display:flex;flex-direction:column;gap:9px;scroll-margin-top:100px;min-width:0}
-.journeySessionHeading{padding:0 2px;align-items:baseline}
-.journeySessionHeading h3{font:700 clamp(17px,4.65vw,24px)/1.16 Georgia,serif;margin:0;color:#123b2d;overflow-wrap:anywhere}
-.journeySessionHeading small{flex:none;font:700 10px/1.2 system-ui;color:#77500b}
-.journeyCard{width:87%;min-height:110px;display:grid;grid-template-columns:30% minmax(0,1fr) 34px;gap:8px;align-items:center;padding:0 9px 0 0;border:1.5px solid #fffdf5;border-radius:15px;overflow:hidden;text-decoration:none;box-shadow:0 3px 8px #59442130;position:relative}
-.journeyLive{align-self:flex-start;background:linear-gradient(110deg,#07543d,#023424);color:#fff9ed}
-.journeyExercise{align-self:flex-end;background:linear-gradient(105deg,#fffaf0,#f8e8c3);color:#153d2d}
-.journeyPhoto,.journeyArt{display:block;align-self:stretch;min-height:108px;position:relative;background:#255c40;overflow:hidden}
-.journeyPhoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 24%}
+.journeyHeading>span{flex:none;font:600 13px/1.25 system-ui;color:#123b2d}
+.journeyNotice{margin:0;font:500 14px/1.4 system-ui;color:#5a523e}
+.journeySession{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px;padding:9px;border:1px solid #dfc99b;border-radius:19px;background:linear-gradient(145deg,#fffaf0,#f5e6c7);box-shadow:0 3px 10px #59442118;scroll-margin-top:100px;min-width:0}
+.journeySessionHeading{grid-column:1/-1;align-items:baseline;flex-wrap:wrap;padding:2px 1px 3px}
+.journeySessionHeading h3{font:700 clamp(19px,5.2vw,27px)/1.15 Georgia,serif;margin:0;color:#123b2d;overflow-wrap:anywhere}
+.journeySessionHeading small{font:700 12px/1.2 system-ui;color:#77500b}
+.journeyCard{display:flex;flex-direction:column;min-width:0;padding:5px;border:1px solid #e6d2a7;border-radius:15px;background:#fffaf0;color:#153d2d;text-decoration:none;box-shadow:0 2px 6px #59442115;position:relative;gap:0;overflow:hidden}
+.journeyLive{grid-column:1}
+.journeyExercise{grid-column:2}
+.journeyPhoto,.journeyArt{display:block;position:relative;width:100%;height:clamp(135px,41vw,220px);border-radius:10px;background:#436440;overflow:hidden;flex:none}
+.journeyPhoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 27%}
 .journeyArt{background:#436440 url('/images/holistic-house/my-page-course-stones.webp') center/cover no-repeat}
 .journeyExercise[data-coach="harry"] .journeyArt,.journeyExercise[data-coach="sofia"] .journeyArt{background-image:url('/images/holistic-house/reiki-week-lotus-approved.webp')}
 .journeyExercise[data-coach="alex"] .journeyArt,.journeyExercise[data-coach="merlin"] .journeyArt{background-image:url('/images/holistic-house/my-page-dew-leaves.webp')}
 .journeyExercise[data-coach="genie"] .journeyArt,.journeyExercise[data-coach="max"] .journeyArt{background-image:url('/images/holistic-house/my-page-mountain-sunrise.webp')}
-.journeyCopy{display:grid;gap:4px;padding:8px 0;min-width:0;overflow-wrap:anywhere}
-.journeyCopy strong{font:700 clamp(17px,4.65vw,25px)/1.12 Georgia,serif;color:inherit}
-.journeyCopy>span{font:500 13px/1.2 system-ui;color:inherit}
-.journeyCopy small{font:600 11px/1.25 system-ui;color:#386344}
-.journeyLive .journeyCopy small{color:#e3f1c9}
-.journeyMark{display:grid;place-items:center;width:34px;height:34px;border:1.5px solid #fffdf5;border-radius:50%;color:#0b4933;background:#ffca3d;flex:none}
+.journeyCopy{display:grid;align-content:start;gap:6px;padding:10px 4px 8px;min-width:0;overflow-wrap:anywhere;flex:1}
+.journeyCopy strong{font:700 clamp(20px,5.4vw,29px)/1.1 Georgia,serif;color:inherit}
+.journeyCopy>span{font:600 clamp(14px,3.6vw,17px)/1.35 system-ui;color:inherit}
+.journeyCopy small{font:500 13px/1.3 system-ui;color:#53614e}
+.journeyMark{display:grid;place-items:center;position:absolute;left:8px;bottom:8px;width:44px;height:44px;border:2px solid #fffaf0;border-radius:50%;color:#fffaf0;background:#173b2fba;box-shadow:0 2px 5px #15291d44}
+.journeyExercise .journeyMark{left:auto;bottom:auto;right:6px;top:6px;background:#fff5df;color:#153d2d}
 .journeyMark[data-done="true"]{background:#08794c;color:#fff}
-.journeyCard[data-active-step="true"]{border-color:#e0aa19;box-shadow:0 0 0 1px #f6cb5c,0 3px 10px #8d671f38}
+.journeyAction{display:flex;align-items:center;justify-content:center;gap:3px;min-height:44px;border-radius:999px;border:1px solid #b9a06a;background:#f5ecd5;color:#153d2d;text-align:center;padding:5px 3px;font:700 clamp(14px,3.7vw,17px)/1.15 system-ui;overflow-wrap:anywhere}
+.journeyAction svg{flex:none}
+.journeyCard[data-active-step="true"]{border-color:#c89519;box-shadow:0 0 0 2px #efc650,0 3px 12px #a978263b}
+.journeyCard[data-active-step="true"] .journeyAction{background:linear-gradient(145deg,#ffe681,#efb52b);border-color:#c89519;color:#193e2d}
+.journeyCard[data-complete="true"] .journeyAction{border-color:#9cb698;background:#e3edd9}
 .journeyCard:focus-visible{outline:3px solid var(--hh-light-focus,#176e6e);outline-offset:2px}
-.journeyConnector{display:block;position:relative;align-self:center;width:13%;height:6px;margin:-9px 0;border-bottom:2px solid #bca373;border-left:2px solid #bca373;border-right:2px solid #bca373;border-top:0;pointer-events:none}
 .journeyProtocolAccess{display:flex;justify-content:flex-start;margin-top:4px}
 .journeyProtocolAccess button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:5px 10px;background:transparent;border:0;color:#07533f;text-decoration:underline;font:600 14px/1.3 system-ui;cursor:pointer}
-@media(max-width:355px){.journeyCard{width:91%;grid-template-columns:27% minmax(0,1fr) 30px;gap:6px;padding-right:6px}.journeyMark{width:30px;height:30px}.journeyMark svg{width:17px}.journeyCopy strong{font-size:17px}.journeySessionHeading h3{font-size:16px}.journeyCopy>span{font-size:12px}}
-@media(min-width:700px){.journeyCard{min-height:140px;grid-template-columns:27% minmax(0,1fr) 48px;padding-right:16px;gap:12px}.journeyPhoto,.journeyArt{min-height:138px}.journeyMark{width:44px;height:44px}.journeyCopy>span{font-size:16px}.journeyCopy small{font-size:14px}}
+@media(max-width:355px){.journeySession{padding:6px;gap:6px}.journeyCard{padding:4px}.journeyCopy{padding:9px 2px 7px}.journeyCopy strong{font-size:19px}.journeyAction{font-size:13px}.journeyAction svg{width:14px}.journeyMark{width:40px;height:40px}.journeySessionHeading h3{font-size:19px}}
+@media(min-width:700px){.journeySession{padding:13px;gap:12px}.journeyCard{padding:8px}.journeyPhoto,.journeyArt{height:250px}.journeyCopy{padding:13px 8px}.journeyAction{min-height:48px}.journeyCopy small{font-size:15px}}
