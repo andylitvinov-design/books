@@ -78,3 +78,18 @@ test('supporting identities use canonical contextual memory without becoming exp
  }
  assert.equal(coachPersonalityTurn({personaId:'constructor',latestMessage:'approval',interventionId:'answer_first'}),null)
 })
+
+test('Living Dialogue: eight distinct profiles, grounded wisdom, and repair across locales',()=>{
+ for(const id of PUBLIC_COACH_PERSONA_IDS){
+  for(const locale of ['ru','en','es']){
+   const base=coachPersonalityBaseInstruction(id,locale)
+   assert.match(base,/DISTINCTIVE CHARACTER/)
+   assert.match(base,/LIVING DIALOGUE:/)
+  }
+  const turn=coachPersonalityTurn({personaId:id,stage:'goal',locale:'en'})
+  assert.match(turn.judgmentGuidance,/A pattern requires multiple relevant client examples/)
+  assert.equal(turn.judgmentLiveGuidance,'')
+  const repair=coachPersonalityTurn({personaId:id,stage:'goal',interventionId:'repair_misunderstanding'})
+  assert.match(repair.judgmentGuidance,/Withdraw the contradicted interpretation/)
+ }
+})
