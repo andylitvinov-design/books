@@ -43,7 +43,7 @@ export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,co
     if(!href)return null
     const title=p.title
     return <li key={p.id} className={styles.card} data-my-coach-featured-course={p.id}>
-     <img className={styles.art} src={'/images/holistic-house/'+(art[p.artId||p.id]||'messenger-zen-stones.svg')} alt="" width={160} height={160} loading="lazy" decoding="async"/>
+     <img className={styles.art} src={'/images/holistic-house/'+(art[p.artId||p.id]||'messenger-zen-stones.svg')} alt="" width={160} height={160} loading="lazy" decoding="async" fetchPriority="low"/>
      <div className={styles.body}>
       <h3>{title}</h3>
       <p>{p.description}</p>

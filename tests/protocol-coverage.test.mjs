@@ -1,3 +1,4 @@
+import './coach-format-runtime-checkpoint.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {coverage} from '../lib/coaching/protocol-coverage.mjs'

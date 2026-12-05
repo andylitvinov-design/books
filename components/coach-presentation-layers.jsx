@@ -3,10 +3,11 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import {coachPresentationMetadataMatches} from '@/lib/coaching/coach-reaction-v4-registry.mjs'
 import {coachVideoDocumentOrigin,coachVideoSources,coachVideoSourceMatches,COACH_VIDEO_STARTUP_MS} from '@/lib/coaching/coach-video-sources.mjs'
 import styles from './my-coach-motion-media.module.css'
+import {publicHeroLayerRequested} from '@/lib/public-coach-directory-media.mjs'
 
 // Original welcome, measured same-camera return, then presence.
 // Separate role identity allows two layers to reuse the same immutable MP4.
-export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,onOpeningDone,onReturnDone,onReady}){
+export default function CoachPresentationLayers({opening,returnClip,presence,openingActive,returnActive,enabled,pilotActivated=true,publicHero=false,onOpeningDone,onReturnDone,onReady}){
   const openingRef=useRef(null)
   const returnRef=useRef(null)
   const presenceRef=useRef(null)
@@ -31,6 +32,7 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
     const visible=visibleRole===videoRole
     if(pilot&&(!pilotActivated||(!visible&&(!enabled||role!==videoRole))))return {src:null,external:false}
     if(visible&&visibleSourceRef.current?.role===videoRole)return visibleSourceRef.current
+    if(publicHero&&!publicHeroLayerRequested({role,videoRole,visibleRole,hasReturn:Boolean(returnClip)}))return {src:null,external:false}
     // Once shown, leave the outgoing element on its own source. The next role
     // may switch it to local without remounting the outgoing frame.
     const useLocal=Boolean(localRetries[videoRole]||(!visible&&localRetries[local]))
@@ -154,10 +156,12 @@ export default function CoachPresentationLayers({opening,returnClip,presence,ope
   function layer(clip,videoRole,ref){
     if(!clip)return null
     const {src,external}=sourceFor(clip,videoRole)
+    // Public hero video layers are transparent until a verified frame. Its
+    // original outer img is the fallback; avoid redundant HD poster requests.
     return <video key={videoRole+':'+(src||clip.src)} ref={ref} className={[styles.video,styles.presentationLayer].join(' ')}
       data-coach-presentation-video={visibleRole===videoRole?'true':undefined}
       data-presentation-layer={videoRole} data-presentation-visible={visibleRole===videoRole?'true':'false'}
-      crossOrigin={external?'anonymous':undefined} src={src||undefined} poster={clip.poster} muted loop={videoRole==='presence'} playsInline preload={!src?'none':videoRole==='opening'?'auto':'metadata'}
+      crossOrigin={external?'anonymous':undefined} src={src||undefined} poster={publicHero?undefined:clip.poster} muted loop={videoRole==='presence'} playsInline preload={!src?'none':videoRole==='opening'?'auto':'metadata'}
       controls={false} disablePictureInPicture
       onLoadedMetadata={event=>metadata(event.currentTarget,clip,videoRole)}
       onPlaying={event=>playing(event.currentTarget,clip,videoRole)}
