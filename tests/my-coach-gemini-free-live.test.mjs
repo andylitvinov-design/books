@@ -1112,3 +1112,18 @@ test('neutral choice repair preserves conversational reasons instead of treating
  assert.equal(protocolFieldRepairReason({text:'как обычно',incomplete:true}),'insufficient')
  assert.equal(protocolFieldRepairReason({text:'Да',rejected:true,formatMismatch:true,neutralChoice:true}),'recognition')
 })
+
+
+test('shared protocol validation differentiates text, exact choices, ratings, consent and review',async()=>{
+ const {validateCoachProtocolFieldAnswer:v}=await import('../lib/coaching/coach-protocol-validation-gate.mjs')
+ for(const [yes,no,number,unknown,good] of [['Да','Нет','четыре','не знаю','Хочу открыть студию'],['Yes','No','four','not sure','I want to open a studio'],['Sí','No','cuatro','no sé','Quiero abrir un estudio']]){
+  const text={id:'goal',kind:'text'},rating={id:'rating',kind:'rating',min:0,max:10},choice={id:'anchor',kind:'choice',options:['floor','chair']},consent={id:'permission',kind:'consent'},review={id:'review',kind:'review'}
+  assert.equal(v(text,good).status,'candidate');assert.equal(v(text,yes).status,'repair')
+  assert.equal(v(rating,number).value,4);assert.equal(v(rating,'11').reason,'format');assert.equal(v(rating,'4 or 5').status,'repair')
+  assert.equal(v(choice,'floor').value,'floor');assert.equal(v(choice,'unknown').reason,'format')
+  assert.equal(v(consent,yes).value,'accepted');assert.equal(v(consent,no).value,'declined');assert.equal(v(consent,unknown).status,'repair')
+  assert.equal(v(consent,yes,{recognitionUncertain:true}).reason,'recognition')
+  assert.equal(v(review,yes).status,'confirmed');assert.equal(v(text,no,{confirmation:true}).reason,'correction')
+  assert.equal(v(text,good,{relevance:'mismatch'}).reason,'mismatch')
+ }
+})
