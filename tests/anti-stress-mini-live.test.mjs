@@ -513,3 +513,39 @@ test('regranting consent cannot erase a pending private window or reveal old pri
  const next=await f.start()
  assert.notEqual(next.protocolId,entry.protocolId)
 })
+
+
+test('private Mini repairs the same observed field and rejects invalid new confirmations',async()=>{
+ const f=miniServiceFixture(),entry=await f.start(),selection={...entry,connectionId:miniId(40)}
+ await f.activate(entry,selection);f.advance(25000)
+ const question=miniTemplate.fields.find(field=>field.id==='stress_before').question.en
+ await f.service.recordTurn(selection,{operationId:miniId(80),input:'',output:question})
+ const invalid=await f.service.recordTurn(selection,{operationId:miniId(81),input:'11',output:question})
+ assert.match(invalid.director,/^FIELD_REPAIR stress_before \(format\)/)
+ assert.ok(invalid.director.includes(question));assert.ok(invalid.director.length<=620)
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields.length,0)
+ const retry=await f.service.recordTurn(selection,{operationId:miniId(82),input:'12',output:antiStressReviewEcho('12')})
+ assert.match(retry.director,/One clarification was already attempted/)
+ await f.service.recordTurn(selection,{operationId:miniId(83),input:'Yes',output:''})
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields.length,0)
+ await f.service.recordTurn(selection,{operationId:miniId(84),input:'',output:question})
+ await f.service.recordTurn(selection,{operationId:miniId(85),input:'6?',output:antiStressReviewEcho('6?')})
+ await f.service.recordTurn(selection,{operationId:miniId(86),input:'Yes',output:''})
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields.length,0)
+ await f.service.recordTurn(selection,{operationId:miniId(87),input:'',output:question})
+ await f.service.recordTurn(selection,{operationId:miniId(88),input:'6',output:antiStressReviewEcho('6')})
+ await f.service.recordTurn(selection,{operationId:miniId(89),input:'Yes',output:''})
+ assert.equal(f.rows.get(entry.protocolId).reviewedFields[0].value,6)
+})
+
+test('live therapy validation retains authored choices but rejects questionable permission in all locales',async()=>{
+ const {antiStressLiveFieldAnswer,antiStressLiveReviewDecision}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ for(const [locale,valid,uncertain,decline,yes] of [['en','try','try?','no','yes'],['ru','попробовать','попробовать?','нет','да'],['es','probar','¿probar?','no','sí']]){
+  const field={id:'practice_consent',kind:'choice',choices:['accepted','declined']}
+  assert.equal(antiStressLiveFieldAnswer(field,valid,locale).status,'valid')
+  assert.equal(antiStressLiveFieldAnswer(field,uncertain,locale).status,'repair')
+  assert.equal(antiStressLiveFieldAnswer(field,decline,locale).status,'valid')
+  assert.equal(antiStressLiveFieldAnswer(field,yes,locale).status,'repair')
+  assert.equal(antiStressLiveReviewDecision(yes+'?').status,'repair')
+ }
+})
