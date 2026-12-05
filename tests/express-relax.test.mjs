@@ -469,3 +469,26 @@ test('current protocol: seven exact lesson identities, six active fields, indepe
   assert.equal(expressRelaxNoteClosed(entries[0]),false)
  }
 })
+
+
+test('profile course journey follows the Seven Arts catalog with stable lesson identity and matching links',async()=>{
+ const {daybookExpressCourse,daybookJourneyProgress}=await import('../lib/app/my-page-daybook.mjs')
+ const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
+ const order=['mira','max','harry','genie','alex','sofia','merlin']
+ const names=['Искусство уюта','Искусство освобождения','Искусство беззаботности','Искусство наслаждения','Искусство ясности','Искусство нежности','Искусство покоя']
+ const marker={id:'saved-harry'}
+ const progress={complete:true,lessons:[{lesson:EXPRESS_RELAX_LESSONS.find(l=>l.coachId==='harry'),reviewed:marker,notes:[marker]}]}
+ for(const lang of ['ru','en','es']){
+  const course=daybookExpressCourse(lang,progress,['harry'])
+  assert.deepEqual(course.sessions.map(s=>s.coachId),order)
+  assert.deepEqual(course.sessions.map(s=>s.lessonId),order.map(c=>'express_relax_'+c))
+  assert.deepEqual(course.sessions.map(s=>s.number),[1,2,3,4,5,6,7])
+  if(lang==='ru')assert.deepEqual(course.sessions.map(s=>s.sessionTitle),names)
+  for(const [i,s] of course.sessions.entries()){
+   assert.equal(s.sessionTitle,EXPRESS_RELAX_LESSONS[i].title[lang]);assert.equal(s.practices[0].title,s.sessionTitle)
+   assert.equal(s.practices[0].key,s.lessonId);assert.ok(s.sessionHref.includes('expressRelax='+s.coachId));assert.ok(s.practices[0].href.endsWith('/practice/'+s.coachId))
+   assert.equal(s.done,s.coachId==='harry'?1:0);assert.equal(s.practiceDone,s.coachId==='harry');assert.deepEqual(s.notes,s.coachId==='harry'?[marker]:[])
+  }
+  assert.equal(daybookJourneyProgress(course.sessions,true).rows.length,7)
+ }
+})
