@@ -598,3 +598,47 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
  }
  assert.equal(select({id,kind:'note',locale:'ru',revision:1,tags:['note'],text:'Ordinary private note',goalId:null}),null)
 })
+
+
+test('Express executable scenario release is pinned to exact protocol on every native session and legacy v4 stays readable',async()=>{
+ const {ORIGINAL_EXPRESS_SCENARIO_RELEASE:id,resolveExpressScenarioRelease,readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const {nativeRehearsalProtocolSpec,nativeScenarioReleaseId,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readExpressRelaxCheckpoint,findNativeSessionCheckpoint,createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {assertNativeJournalScopeUnchanged}=await import('../lib/coaching/native-journal-scope.mjs')
+ const {readAntiStressNativeEntry,antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
+ const opts={timezone:'UTC',localDay:'2026-12-05'},sessionId='00000000-0000-4000-8000-000000000001'
+ for(const locale of ['en','ru'])for(const {coachId} of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,compactExpress:true,personaId:coachId})
+  assert.equal(nativeScenarioReleaseId(spec),id)
+  assert.equal(resolveExpressScenarioRelease(coachId,locale,id).protocolEdition+'-'+coachId,spec.version)
+  const c=createNativeRehearsalCapture(sessionId,spec),snap=c.snapshot()
+  assert.equal(snap.releaseId,id)
+  const draft=nativeRehearsalJournalDraft({...snap,resumeCursor:'start_permission'},opts)
+  const entry={...draft,revision:1},legacy={...snap};delete legacy.releaseId
+  const old={...nativeRehearsalJournalDraft({...legacy,resumeCursor:'start_permission'},opts),revision:1}
+  assert.equal(readExpressScenarioReleaseMarker(entry),id)
+  assert.ok(readExpressRelaxCheckpoint(entry,spec));assert.ok(readExpressRelaxCheckpoint(old,spec))
+  const legacySpec={...spec};delete legacySpec.releaseId
+  assert.ok(readExpressRelaxCheckpoint(old,legacySpec));assert.equal(readExpressRelaxCheckpoint(entry,legacySpec),null)
+  assert.doesNotThrow(()=>assertNativeJournalScopeUnchanged(old,entry))
+  assert.throws(()=>assertNativeJournalScopeUnchanged(entry,old))
+  const wrong={...entry,text:entry.text.replace(id,'express-antistress-20261205-condensed')}
+  assert.equal(readExpressRelaxCheckpoint(wrong,spec),null)
+  assert.throws(()=>assertNativeJournalScopeUnchanged(entry,wrong))
+  assert.equal((await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[wrong],nextCursor:null})})).kind,'version-unavailable')
+  const recovery=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[entry],nextCursor:null})})
+  assert.equal(recovery.kind,'resume')
+  const input={type:'hh_anti_stress_native_enter',accountId:'owner',personaId:coachId,locale,courseSessionId:'anti_stress_mini',adult:true,nonpersonalOnly:true,voiceConsent:true,scenarioReleaseId:id}
+  const selection=readAntiStressNativeEntry(JSON.stringify(input),'owner')
+  assert.equal(selection.scenarioReleaseId,id)
+  assert.ok(antiStressNativeSetup(selection).systemInstruction.parts[0].text.includes(spec.fields[0].question))
+  for(const bad of ['express-antistress-20261205-condensed','express-antistress-20261205-partial-restore','missing',null]){
+   assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...input,scenarioReleaseId:bad}),'owner'))
+   assert.throws(()=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,compactExpress:true,personaId:coachId,scenarioReleaseId:bad}))
+  }
+  const saver=createNativeReviewedAutosave({sessionId,accountId:'owner',spec,...opts,save:async draft=>({id:sessionId,revision:draft.revision+1})})
+  assert.equal(saver.setCursor({...snap,releaseId:'wrong'},'start_permission',0),false)
+  saver.close()
+ }
+ assert.equal(resolveExpressScenarioRelease('mira','es',id),null)
+})

@@ -40,6 +40,8 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
  assert.equal(called,1)
  assert.equal(token.token,credential)
  assert.equal(token.courseSessionId,courseSessionId)
+ assert.equal(token.scenarioReleaseId,selection.scenarioReleaseId)
+ assert.ok(typeof token.scenarioReleaseId==='string'&&token.scenarioReleaseId.length>0)
  assert.equal(token.sessionSeconds,seconds)
  assert.ok(!JSON.stringify(token).includes(project.apiKey))
  assert.match(geminiLiveSocketUrl(token.token),/BidiGenerateContentConstrained\?access_token=/)
@@ -56,6 +58,8 @@ for(const [program,courseSessionId,seconds] of samples)test('direct owner Gemini
  for(const key of ['adult','nonpersonalOnly','voiceConsent'])assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,[key]:false}),'owner',program))
  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,accountId:'other'}),'owner',program))
  assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,history:['private']}),'owner',program))
+ assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,scenarioReleaseId:'unavailable-version'}),'owner',program))
+ assert.equal(readAntiStressNativeEntry(JSON.stringify({...entry,scenarioReleaseId:selection.scenarioReleaseId}),'owner',program).scenarioReleaseId,selection.scenarioReleaseId)
 })
 test('provider refusal is classified; ambiguous errors never authorize a refund or retry',async()=>{
  const selection={personaId:'merlin',locale:'en',courseSessionId:'anti_stress_mini'}
