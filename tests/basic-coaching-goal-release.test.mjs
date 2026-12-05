@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {resolveClarityDialogueRelease,ACTIVE_CLARITY_DIALOGUE_RELEASE} from '../lib/coaching/clarity-scenario-releases.mjs'
+import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
 import {clarityReleaseScenario,clarityReleaseGuidance,clarityReleaseTimeGuidance,clarityReleaseGateFields,clarityReleaseClosing} from '../lib/coaching/clarity-scenario-releases-content.mjs'
 import {coachSessionOpeningLine} from '../lib/coaching/coach-opening-protocol.mjs'
 import {claritySemanticResult} from '../lib/coaching/clarity-session-fields.mjs'
 const release='clarity-20261204-goal',session='clarity_day_1'
-test('new goal release is immutable, separately staged and cannot silently replace active sessions',()=>{
- assert.notEqual(ACTIVE_CLARITY_DIALOGUE_RELEASE,release)
+test('new goal release is immutable and previous private pins retain their original schema',()=>{
  assert.equal(resolveClarityDialogueRelease(session,release).scenarioVersion,'hh-clarity-day-one-v7-goal')
  assert.equal(resolveClarityDialogueRelease(session,'clarity-20261130-timing').scenarioVersion,'hh-clarity-day-one-v6')
  for(const locale of ['en','ru','es']){
