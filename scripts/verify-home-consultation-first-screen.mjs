@@ -6,8 +6,8 @@ import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../li
 import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
 import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
 import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
-import {PERSONALITY_ASSESSMENT_V8,PERSONALITY_ASSESSMENT_TITLE,PERSONALITY_MODULES} from "../lib/app/personality-assessment-v8.mjs";
-import {discoveryV4Href} from "../lib/app/self-discovery-v4-catalog.mjs";
+import {PERSONALITY_ASSESSMENT_TITLE} from "../lib/app/personality-assessment-v8.mjs";
+import {PERSONALITY_ASSESSMENT_V13_MODULES} from "../lib/app/personality-assessment-v13.mjs";
 import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
 const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
 const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseLaunchHref(locale,id);
@@ -194,19 +194,32 @@ for(const engine of [chromium,webkit]){
         await overview.waitFor({state:"visible"});
         assert.equal(await overview.locator("h1").innerText(),PERSONALITY_ASSESSMENT_TITLE[locale],name+": Personality Assessment title");
         const modules=overview.locator("[data-course-module]");
-        assert.equal(await modules.count(),4,name+": four independent modules");
-        for(let index=0;index<4;index++)assert.equal(await modules.nth(index).locator(":scope > h3").innerText(),PERSONALITY_MODULES[index].title[locale],name+": module title");
-        const lessons=overview.locator("[data-course-session-details] li");
-        assert.equal(await lessons.count(),16,name+": sixteen Personality Assessment lessons");
-        assert.deepEqual(await lessons.locator("h3").allTextContents(),PERSONALITY_ASSESSMENT_V8.map(row=>row.title[locale]),name+": ordered localized lessons");
-        for(let index=0;index<PERSONALITY_ASSESSMENT_V8.length;index++)assert.equal(await lessons.nth(index).getByRole("link").getAttribute("href"),discoveryV4Href(locale,PERSONALITY_ASSESSMENT_V8[index].id),name+": exact Personality Assessment lesson route");
+        assert.equal(await modules.count(),4,name+": four independent V13.1 programme modules");
+        for(let index=0;index<4;index++){
+         const module=PERSONALITY_ASSESSMENT_V13_MODULES[index];
+         assert.equal((await modules.nth(index).locator(":scope > h3").innerText()).trim(),(index+1)+". "+module.title[locale],name+": module title");
+         const lessons=modules.nth(index).locator("[data-assessment-v13-lesson]");
+         assert.equal(await lessons.count(),4,name+": four lessons per module");
+         for(let j=0;j<module.lessons.length;j++){
+          const lesson=lessons.nth(j),summary=lesson.locator("summary");
+          assert.equal(await summary.locator("strong").innerText(),module.lessons[j].title[locale]);
+          await summary.click();
+          assert.equal(await lesson.getAttribute("open"),"");
+          const instruments=lesson.locator("[data-assessment-v13-test]");
+          assert.deepEqual(await instruments.locator("h3").allTextContents(),module.lessons[j].tests.map(t=>t.name));
+          for(const instrument of await instruments.all())assert.ok(await instrument.locator("p").count()>=2,name+": scale and estimated duration");
+          await summary.click();
+         }
+        }
+        const lessons=overview.locator("[data-assessment-v13-lesson]");
+        assert.equal(await lessons.count(),16,name+": sixteen planned V13.1 lessons");
         const headerStart=overview.locator("[data-course-landing-start]");
-        assert.equal(await headerStart.count(),1,name+": Self Discovery marked header action");
+        assert.equal(await headerStart.count(),1,name+": marked entry action");
         const startLabel=(await headerStart.innerText()).trim();
-        assert.ok(startLabel,name+": Self Discovery localized start label");
         const starts=overview.getByRole("link",{name:startLabel,exact:true});
-        assert.equal(await starts.count(),2,name+": Self Discovery primary actions");
-        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery",name+": start module dashboard");
+        assert.equal(await starts.count(),2,name+": primary actions");
+        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery?version=13",name+": V13 hub");
+        assert.equal(await overview.locator("[data-assessment-v13-hub]").getAttribute("href"),"/"+locale+"/app/daybook/self-discovery?version=13");
        }else{
         const overview=page.locator('[data-coach-course-launch="'+id+'"]');
         await overview.waitFor({state:"visible"});

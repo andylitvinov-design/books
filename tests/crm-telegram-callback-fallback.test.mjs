@@ -7,6 +7,7 @@ import './crm-telegram-first-contact.test.mjs';
 import './crm-whatsapp-human-takeover.test.mjs';
 import './crm-whatsapp-ali-replies.test.mjs';
 import vm from 'node:vm';
+import {analysisMediaCaption,analysisWaConsentLocale} from '../lib/coaching/express-analysis-messenger.mjs';
 import {parseTelegramHomeCallback} from '../lib/crm/telegram-companion-menu.mjs';
 import {captureTelegramLeadBestEffort} from '../lib/crm/telegram-lead-capture-policy.mjs';
 import {readFileSync} from 'node:fs';
@@ -32,7 +33,7 @@ const baseline=candidate.replace(guard,'');
 const forbidden=()=>{throw new Error('REAL_OPERATION_FORBIDDEN')};
 const callback=(data='hhv2:ru:yes',id='fixture_callback_1234')=>({update_id:12,callback_query:{id,data,from:{id:123456789,is_bot:false,first_name:'Fictional',language_code:'ru'},message:{message_id:77,chat:{id:123456789,type:'private'},from:{is_bot:true}}}});
 function normalizer(){
- const context=vm.createContext({fetch:forbidden,process:{env:{}},AppError:Error,parseTelegramHomeCallback},{codeGeneration:{strings:false,wasm:false}});
+ const context=vm.createContext({fetch:forbidden,process:{env:{}},AppError:Error,parseTelegramHomeCallback,analysisMediaCaption,{codeGeneration:{strings:false,wasm:false}});
  // Only immutable copy/labels, fixed-ID selector, and pure normalizer: no full runtime helper import.
  vm.runInContext(sources.v2.slice(0,sources.v2.indexOf('export function telegramV2CoachingLink')).replace(/^export /gm,''),context,{timeout:1000});
  vm.runInContext(sources.inline.replace(/^import .*\n/gm,'').replace(/^export /gm,''),context,{timeout:1000});
@@ -52,6 +53,8 @@ async function routeRun({source=candidate,payload=callback(),diagnostic='off',co
    sendWhatsAppDiagnosticPrompt:async()=>{calls.waSend++},
    // Production CRM webhook routes owner-only video commands before diagnostic callbacks.
    receiveOwnerTelegramVideoCrmFallback:async()=>({handled:false}),
+   receiveAnalysisProtocolTelegram:async()=>({handled:false}),
+   processExpressAnalysisDrawing:async()=>({handled:false}),analysisWaConsentLocale,
    // The business account is an independent Telegram update, not this callback route.
    telegramBusinessRequestFromUpdate:()=>null,
    processTelegramBusinessConversation:async()=>({handled:false}),

@@ -9,7 +9,6 @@ import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
 import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import Link from 'next/link'
-import {EXPRESS_ANALYSIS_COPY,expressAnalysisHref} from '@/lib/coaching/express-analysis-intake.mjs'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, ChevronDown, Check } from 'lucide-react'
@@ -504,7 +503,6 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
         </div>
 
-        <a href={expressAnalysisHref(lang,selected.id)} className={heroStyles.talkButton} data-my-coach-express-analysis><Search size={19} aria-hidden="true"/>{EXPRESS_ANALYSIS_COPY[lang].title} · {EXPRESS_ANALYSIS_COPY[lang].duration}<ArrowRight size={17} aria-hidden="true"/></a>
         <div className={heroStyles.coachRailHeading}>
           <h2>{hw.choose}</h2>
           <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
