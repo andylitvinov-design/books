@@ -1,5 +1,6 @@
 import {telegramSupportUnavailable} from '@/lib/crm/telegram-support-quiz.mjs'
 import { NextResponse,after } from 'next/server'
+import {analysisWaConsentLocale} from '@/lib/coaching/express-analysis-messenger.mjs'
 import { getAppConfig } from '@/lib/app/config'
 import {AppError} from '@/lib/assessments/contracts'
 import {channelTransportReady,telegramBotBusinessId,telegramBusinessTransportReady} from '@/lib/crm/messenger-policy'
@@ -351,6 +352,13 @@ export async function POST(request,{params}){
         }
         if(event.type==='incoming'){
           if(waCaptureSuppressed)continue
+          // Explicit account-linked consent is a neutral CRM control, not an
+          // AI reply. It must not be swallowed by the human-takeover pause.
+          if(analysisWaConsentLocale(event.rawText)){
+            await processWhatsAppDiagnostic(event,config)
+            await recordWhatsAppInboundReceipt(event,config)
+            continue
+          }
           // When the owner takes this WhatsApp thread, Ali must not speak
           // over the human. Preserve one neutral CRM receipt for the inbound.
           // STOP deliberately bypasses the pause and remains suppressible.

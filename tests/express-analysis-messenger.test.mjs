@@ -27,3 +27,15 @@ test('only approved public non-pilot delivery can enable the new consent',()=>{
  for(const key of Object.keys(env))assert.equal(analysisWaContinuationEnabled({...env,[key]:'false'}),false)
  for(const key of ['HH_CRM_WA_ACCOUNT_LINK_PILOT_ENABLED','HH_CRM_MSG_WHATSAPP_PILOT_ENABLED'])assert.equal(analysisWaContinuationEnabled({...env,[key]:'true'}),false)
 })
+
+test('Express consent cannot replace an active service, completed or stopped session',()=>{
+ for(const locale of ['ru','en','es']){
+  const event={rawText:ANALYSIS_WA_CONSENT[locale],expressAnalysisConsentAllowed:true}
+  assert.equal(whatsappIntakeEvent(null,event).stage,'done')
+  assert.equal(whatsappIntakeEvent({stage:'consent',locale},event).stage,'done')
+  for(const stage of ['focus','photo','question','drawing','done','stopped'])
+   assert.equal(whatsappIntakeEvent({stage,locale,consentAt:'2026-12-05T00:00:00Z'},event).handled,false)
+  assert.equal(whatsappIntakeEvent({stage:'consent',locale,serviceKey:'coaching'},event).handled,false)
+  assert.equal(whatsappIntakeEvent(null,{...event,expressAnalysisConsentAllowed:false}).handled,false)
+ }
+})
