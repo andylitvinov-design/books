@@ -215,7 +215,7 @@ test('invalid or already expired reservation never becomes a fresh token window'
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
- assert.match(server,/now:mintNow,enableTurnDirector:process\.env\.HH_MY_COACH_FREE_TURN_DIRECTOR_ENABLED==='true',signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
+ assert.match(server,/now:mintNow,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
  assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
 
@@ -507,6 +507,34 @@ test('native Free and shared Free never use the newly configured Paid credential
  const noFree={...env};delete noFree.HH_GEMINI_FREE_API_KEY
  assert.equal(configuredCoachNativeFreeProject(noFree,'CA','anti-stress'),null)
  assert.equal(geminiCoachTextConfig(noFree,'gemini_free'),null)
+})
+
+
+test('Express production native mint restores original tool-free setup for every admitted coach and locale',async()=>{
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.match(server,/now:mintNow,enableTurnDirector:false,signal:/)
+ for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en']){
+  const now=Date.now(),selection={personaId,locale,courseSessionId:'anti_stress_mini'};let body
+  const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:false,fetcher:async(_url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
+  assert.equal(token.turnDirector,undefined)
+  assert.deepEqual(body.bidiGenerateContentSetup.tools,[])
+  assert.ok(body.fieldMask.includes('tools'))
+  const setup=geminiOwnerPracticeSetup(token.model,token.voiceName,locale,'anti-stress','anti_stress_mini').setup
+  assert.equal(setup.tools,undefined)
+  assert.deepEqual(setup.generationConfig,body.bidiGenerateContentSetup.generationConfig)
+  assert.deepEqual(setup.realtimeInputConfig,body.bidiGenerateContentSetup.realtimeInputConfig)
+  assert.deepEqual(setup.inputAudioTranscription,body.bidiGenerateContentSetup.inputAudioTranscription)
+  assert.equal(token.sessionSeconds,180)
+ }
+})
+test('native socket failure waits briefly for real close code and never logs credential or provider reason',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const section=panel.slice(panel.indexOf('const finishSocketFailure='),panel.indexOf('async function start('))
+ assert.match(section,/console\.warn\('HH_NATIVE_FREE_SOCKET_CLOSE',stage,safeCode\)/)
+ assert.match(section,/setTimeout\(\(\)=>finishSocketFailure\(\),750\)/)
+ assert.match(section,/finishSocketFailure\(e\.code\)/)
+ assert.match(section,/safeCode!==1008/)
+ assert.doesNotMatch(section,/e\.reason|socket\.url|r\.token|fetch\(/)
 })
 
 
