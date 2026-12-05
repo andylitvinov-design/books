@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss,CRITICAL_CSS_MAX_BYTES} from '../lib/public-home-css-delivery.mjs';
+import {deferredTag,rebaseCssUrls,restoreScript,optimizePublicHomeCss,extractCriticalSheet,CRITICAL_CSS_MAX_BYTES} from '../lib/public-home-css-delivery.mjs';
 
 function loc(tag,offset=0) {
   const attrs={};
@@ -120,4 +120,29 @@ test('critical CSS keeps its strict 100 KiB aggregate byte budget',async()=>{
  const overflow=await optimizePublicHomeCss({...args,extract:async({href})=>fill(href.endsWith('a.css')?51201:51200),onBudgetFallback:n=>sizes.push(n)});
  assert.equal(overflow,html);
  assert.deepEqual(sizes,[102401]);
+});
+
+test('closed known menus alone are narrowed; visible, findable and streamed nodes stay',async()=>{
+ const make=(tagName,attrs={},children=[])=>{
+  const n={tagName,attrs:Object.entries(attrs).map(([name,value])=>({name,value})),childNodes:children};
+  for(const child of children)child.parentNode=n;
+  return n;
+ };
+ const closed=make('div',{id:'my-coach-course-options',hidden:''},[make('ul')]);
+ const human=make('div',{'data-my-coach-human-message-menu':'true',hidden:''},[make('button')]);
+ const opened=make('div',{id:'my-coach-course-options'},[make('ul')]);
+ const findable=make('div',{id:'my-coach-course-options',hidden:'until-found'},[make('ul')]);
+ const stream=make('div',{id:'S:0',hidden:''},[make('section')]);
+ const resource=make('div',{id:'my-coach-course-options',hidden:''},[make('link',{rel:'preload',as:'font',href:'/font.woff2'})]);
+ const original=make('html',{},[make('head',{},[make('link',{rel:'stylesheet',href:'/_next/static/css/a.css'})]),make('body',{},[closed,human,opened,findable,stream,resource])]);
+ let seen=false;
+ class FakeBeasties {async process(value){seen=true;return value;}}
+ const source='<html>unchanged original HTML</html>';
+ const result=await extractCriticalSheet({html:source,href:'/_next/static/css/a.css',staticDir:'/tmp/.next/static',
+  parse:value=>value===source?original:make('html',{},[make('style',{},[{value:'.hero{color:red}'}])]),
+  serialize:doc=>{assert.equal(doc,original);assert.equal(closed.childNodes.length,0);assert.equal(human.childNodes.length,0);
+   for(const n of [opened,findable,stream,resource])assert.equal(n.childNodes.length,1);
+   assert.equal(closed.attrs.find(a=>a.name==='hidden').value,'');return 'extraction-only';},
+  Beasties:FakeBeasties});
+ assert.equal(result,'.hero{color:red}');assert.equal(seen,true);
 });
