@@ -16,7 +16,6 @@ import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {createNativeAttemptClock} from '@/lib/coaching/native-attempt-clock.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
-import {EXPRESS_DIALOGUE_TIMING} from '@/lib/coaching/express-dialogue-timing.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
 import {createAntiStressObservedTranscript,markMissingNativeCaption} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
@@ -100,7 +99,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'Продолжите прежний разговор с тем же коучем.':'Return to the previous conversation with the same coach.'
- const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId}):null,[t,ids,program,topic,locale,mini,personaId])
+ const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId,compactExpress:true}):null,[t,ids,program,topic,locale,mini,personaId])
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
  function clean(r){
   if(!r)return
@@ -292,20 +291,27 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!r.parked){if(r.started)r.attemptClock.start(performance.now());publish(r,{phase:'listening'});greet(r)}
     }
     if(!r.ready)return
+    // No app cue or genuine microphone turn: discard unsolicited model speech
+    // and its empty completion boundary; keep listening to the same question.
+    if(r.inputGate.rejectUnsolicited(packet)){
+     if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
+     return
+    }
     // A controlled socket must obtain a local plan before any human reply is
     // audible, or fail closed. Never silently fall back to unguided output.
     if(r.turnDirector&&(packet.audio.length||packet.output)&&!r.turnDirector.mayOutput()){stop(r,'error','director');return}
     if(r.turnDirector&&packet.turnComplete&&r.turnDirector.awaitingHuman()){stop(r,'error','director');return}
     if(packet.audio.length||packet.output){if(r.inputGate.userSpeech)r.reviewCapture?.freeze();r.inputGate.beginCoachTurn()}
     const suppressed=r.turnDirector?.suppressOutput()===true
-    if(packet.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
     const priorCaption=r.captionCapture.snapshot()
     const inputObserved=markMissingNativeCaption(r.inputGate.observedContent(value.serverContent,priorCaption.assistant),{humanSpeech:r.inputGate.userSpeech,priorText:priorCaption.user})
     // Verification-only consent turn: never treat withheld audio or its
     // captions as a delivered question or play a premature exercise.
     const safety=!r.parked?r.safetyGuard.observe(inputObserved,{humanSpeech:r.inputGate.userSpeech,atMs:Date.now()}):null
     if(safety){stop(r,'ended',null,safety.notice);return}
-    const observed=suppressed&&inputObserved?{...inputObserved,outputTranscription:undefined,modelTurn:undefined}:inputObserved
+    const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
+    if(reply.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
+    const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r),Math.min(r.attemptClock.remaining(performance.now()),(r.expiresAtMs-Date.now())/1000))
@@ -319,8 +325,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     // The same filtered, microphone-evidenced frames feed captions,
     // protocol and practice pacing. A late final segment stays in its turn.
     const captionRows=publishCaptions(r,observed)
+    if(!r.parked)r.inputGate.noteCompletedRows(captionRows,performance.now())
     if(packet.interrupted){r.turnDirector?.reset();r.reviewCapture?.reset();r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();if(!r.parked)publish(r,{phase:'listening'})}
-    if(!r.parked&&!suppressed)for(const data of packet.audio)if(!r.player.append(data))throw Error()
+    if(!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
     if(packet.turnComplete){r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn()}
     if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
    }catch{stop(r,'error','provider')}
@@ -350,7 +357,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
-  const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId})
+  const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true})
   r.captureSpec=captureSpec
   // No provider or microphone before the owner chooses a restored checkpoint.
   // A continued visit never inherits voice consent or a previous answer.
@@ -378,6 +385,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!await flushNativeReviewedScope(accountId,captureSpec)||!current()){
      if(current())stop(r,'error',step)
      return
+    }
+    // Flush a previous protocol edition before opening the current one. Never silently abandon a pending encrypted write.
+    if(captureSpec.compactExpress){
+     const priorSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences:true,personaId,compactExpress:false})
+     if(!await flushNativeReviewedScope(accountId,priorSpec)||!current()){if(current())stop(r,'error',step);return}
+     await recoverNativeJournalOutbox({accountId,spec:priorSpec,fetcher:appFetch,signal:r.abort.signal})
     }
     await recoverNativeJournalOutbox({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
     const recovery=await findNativeSessionCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
@@ -496,7 +509,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.attemptClock.exhausted(performance.now())){stop(r);return}
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech){
-       const cue=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})||r.protocolCapture?.nextCorrection?.()||(!r.turnDirector||r.turnDirector.allowPacing()?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null)
+       const verified=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})
+       const correction=r.inputGate.mayRepairQuestion()&&!verified?r.protocolCapture?.nextCorrection?.():null
+       const pacing=!verified&&!correction&&!r.inputGate.waitingForAnswer()&&(!r.turnDirector||r.turnDirector.allowPacing())?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null
+       const cue=verified||correction||pacing||r.inputGate.nextQuestionReminder(performance.now())
        if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue));r.protocolCapture?.noteApplicationCue?.(cue);publish(r,{matchedStageId:r.protocolCapture?.dialogueStageId?.()||r.protocolCapture?.stageId()||null})}catch{stop(r,'error','buffer')}
       }
      }else r.practicePacer?.reset()
@@ -586,8 +602,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
      <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
-    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
-     {protocolOpen&&mini&&spec.coachId&&sampleProtocol&&ongoing&&elapsed<EXPRESS_DIALOGUE_TIMING.latestPracticeStartSeconds&&stageRail.position<5&&sampleProtocol.rows.some(row=>row.fieldId==='support_focus'&&['candidate','skipped','confirmed'].includes(row.status))&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen afterOpen={false} finished={false}/>}
+    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.protocolSessionId||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
    </div>
   </section>
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>

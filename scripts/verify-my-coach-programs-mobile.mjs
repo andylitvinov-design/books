@@ -289,9 +289,9 @@ for(const engine of [chromium,webkit]){
     await page.goto(origin+'/'+lang+'/my-coach/programs/clarity',{waitUntil:'domcontentloaded'})
     await page.locator('[data-course-daybook]').click()
     await page.waitForURL('**/'+lang+'/app/daybook?program=clarity')
-    // Actual pre-dialogue route. A local four-second PCM fixture supplies only
+    // Actual pre-dialogue route. A local twelve-second PCM fixture supplies only
     // a synthetic greeting; no real provider, voice grant or account writes.
-    const pcm=Buffer.alloc(44+4*8000*2)
+    const pcm=Buffer.alloc(44+12*8000*2)
     pcm.write('RIFF',0);pcm.writeUInt32LE(pcm.length-8,4);pcm.write('WAVEfmt ',8);pcm.writeUInt32LE(16,16);pcm.writeUInt16LE(1,20);pcm.writeUInt16LE(1,22);pcm.writeUInt32LE(8000,24);pcm.writeUInt32LE(16000,28);pcm.writeUInt16LE(2,32);pcm.writeUInt16LE(16,34);pcm.write('data',36);pcm.writeUInt32LE(pcm.length-44,40)
     await page.route('**/api/coaching/intro/**',route=>route.fulfill({status:200,contentType:'audio/wav',body:pcm}))
     // Hold the application scripts so the real server-rendered first frame is observable.
@@ -319,16 +319,22 @@ for(const engine of [chromium,webkit]){
     await gate.waitFor()
     await page.waitForFunction(() => document.querySelector('[data-coach-greeting-play]')?.disabled === false)
     assert.equal(await gate.getAttribute('data-greeting-phase'),'preview')
-    assert.equal(await gate.locator('[data-coach-greeting-live-start],[data-coach-greeting-relax]').count(),0)
+    assert.equal(await gate.locator('[data-coach-greeting-live-start]:visible,[data-coach-greeting-relax]:visible').count(),0)
     assert.ok(await gate.locator('[data-coach-greeting-tiles]').isVisible())
     assert.ok(await gate.locator('[data-coach-greeting-player]').isVisible())
     await gate.locator('[data-coach-greeting-course-next]').click()
     assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'goal')
     assert.equal(await gate.getAttribute('data-my-coach-greeting-gate'),'merlin')
     await gate.locator('[data-coach-greeting-course-previous]').click()
+    const beforePlayback=await gate.locator('[data-coach-greeting-cinema]').boundingBox()
     await gate.locator('[data-coach-greeting-play]').click()
     await page.locator('[data-greeting-phase="playing"]').waitFor()
-    await gate.locator('[data-coach-greeting-live-start]').waitFor()
+    await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
+    assert.equal(await gate.locator('[data-coach-greeting-live-start]').isVisible(),false)
+    await gate.locator('[data-coach-greeting-live-start]').waitFor({timeout:20000})
+    assert.ok(Number(await gate.locator('[data-coach-greeting-player] input').inputValue())>=8)
+    const afterReveal=await gate.locator('[data-coach-greeting-cinema]').boundingBox()
+    assert.ok(Math.abs(beforePlayback.height-afterReveal.height)<=1&&Math.abs(beforePlayback.width-afterReveal.width)<=1,'Action reveal must not resize the cinema')
     const meet = gate.locator('[data-coach-greeting-quick-stack] [data-coach-greeting-acquaintance]')
     await meet.waitFor()
     const meetBox = await meet.boundingBox()
@@ -353,7 +359,7 @@ for(const engine of [chromium,webkit]){
     await page.locator('[data-my-coach-greeting-gate]:not([data-my-coach-greeting-gate="merlin"])').waitFor()
     assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'goal')
     assert.equal(await gate.getAttribute('data-greeting-phase'),'preview')
-    assert.equal(await gate.locator('[data-coach-greeting-live-start],[data-coach-greeting-relax]').count(),0)
+    assert.equal(await gate.locator('[data-coach-greeting-live-start]:visible,[data-coach-greeting-relax]:visible').count(),0)
    }finally{await ctx.close()}
   }
  }finally{await browser.close()}

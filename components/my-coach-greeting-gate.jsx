@@ -39,6 +39,8 @@ const CoachPracticeReview=dynamic(()=>import('./coach-practice-review'))
 const subscribeToHydration = () => () => {}
 const playerIsReadyInBrowser = () => true
 const playerIsPendingOnServer = () => false
+// Count the archived greeting's actual playback, not the initial Play tap.
+const GREETING_ACTION_DELAY_SECONDS = 8
 
 // Replacing a bound course with the ordinary acquaintance route remounts
 // this gate. Carry just the in-tab selection until the destination revalidates
@@ -183,6 +185,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const [audioActive,setAudioActive]=useState(false)
  const [phase,setPhase]=useState('preview')
  const [greetingStarted,setGreetingStarted]=useState(false)
+ const cinemaMediaRef=useRef(null),portraitSpaceRef=useRef(null)
+ const [greetingFrame,setGreetingFrame]=useState(null)
  const [error,setError]=useState('')
  const [expandedGroup,setExpandedGroup]=useState(null)
  const topicDialog=useRef(null)
@@ -193,6 +197,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const chosen=useRef(false)
  const player=useRef(null)
  const audioRun=useRef(0)
+ const shortGreetingReveal=useRef(null)
  const touchOrigin=useRef(null)
  const switching=useRef(false)
  const canSwitch=PUBLIC_COACH_RAIL_IDS.includes(personaId)&&PUBLIC_COACH_RAIL_IDS.length>1
@@ -294,15 +299,15 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    setAcquaintanceRequest(null)
    if(acquaintanceRequest.owner===accountId){if(!openNativeVoice('acquaintance','acquaintance_public'))enterOrNavigateAcquaintance()}
  },[acquaintanceRequest,accountSaving,accountId,personaId,nativeOwnerPending,nativeOwner])
- useEffect(()=>()=>{relaxRequest.current=null;audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null},[])
+ useEffect(()=>()=>{clearTimeout(shortGreetingReveal.current);relaxRequest.current=null;audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null},[])
  useEffect(()=>{
    if(relaxRequest.current){relaxRequest.current=null;chosen.current=false}
    setRelaxBusy(false)
    setResumePickerOpen(false)
  },[personaId,lang,accountId])
- useEffect(()=>{audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null;
+ useEffect(()=>{clearTimeout(shortGreetingReveal.current);audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null;
    topicDialog.current?.close();setSheetOpen(false);chosen.current=false;switching.current=false;touchOrigin.current=null;setExpandedGroup(null);
-   setGreetingStarted(false);setPhase('preview');setError('');setExpressNotice('');setPrimaryNotice('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false)},[personaId,lang])
+   setGreetingStarted(false);setPhase('preview');setError('');setExpressNotice('');setPrimaryNotice('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false);setGreetingFrame(null)},[personaId,lang])
  useEffect(()=>{
    const pending=pendingAcquaintanceNavigation
    if(!pending||courseRunId||clarityDay||goalTopic||businessRunId)return
@@ -331,6 +336,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    switching.current=true
    touchOrigin.current=null
    // Invalidate late audio callbacks before stopping the previous greeting.
+   clearTimeout(shortGreetingReveal.current)
    audioRun.current++
    detachAudio.current();player.current?.cancel?.()
    player.current=null
@@ -361,9 +367,22 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    const direction=greetingSwipeDirection(touch.clientX-origin.x,touch.clientY-origin.y)
    if(direction)switchCoach(direction)
  }
+ // Preserve the actual preview proportions; expanding is a separate intentional action.
+ function captureGreetingFrame(){
+   const media=cinemaMediaRef.current?.getBoundingClientRect()
+   const portrait=portraitSpaceRef.current?.getBoundingClientRect()
+   if(media?.width>0&&media.height>0&&portrait?.width>0&&portrait.height>0){
+     setGreetingFrame({media:media.width/media.height,portrait:portrait.width/portrait.height})
+   }
+ }
+ function toggleExpanded(){
+   if(!expanded&&!greetingFrame)captureGreetingFrame()
+   setExpanded(previous=>!previous)
+ }
  function playGreeting(){
    if(switching.current||chosen.current)return
-   setGreetingStarted(true)
+   if(!greetingFrame&&!expanded)captureGreetingFrame()
+   clearTimeout(shortGreetingReveal.current)
    const url=coachIntroAudioPath(personaId,lang)
    if(!url){setError(ui.error);setPhase('preview');return}
    audioRun.current++
@@ -372,18 +391,21 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    player.current=null
    setError('');setTime(0);setDuration(null);setAudioActive(false);setPhase('playing')
    let failed=false
+   function revealAtPosition(seconds){
+     if(audioRun.current===generation&&Number.isFinite(seconds)&&seconds>=GREETING_ACTION_DELAY_SECONDS)setGreetingStarted(true)
+   }
    function fail(){if(audioRun.current!==generation)return;failed=true;detachAudio.current();player.current=null;setAudioActive(false);setError(ui.error);setPhase('preview')}
    try{
      const active=startDirectCoachIntroAudio(url,{
        locale:lang,muted:muteRef.current,archiveOnly:true,
        onStart:()=>{if(audioRun.current===generation){setAudioActive(true);setPhase('playing')}},
-       onEnd:()=>{if(audioRun.current===generation){const audio=player.current?.audio;if(!audio?.ended||!Number.isFinite(audio.duration)||audio.duration<=0){fail();return}setDuration(audio.duration);setTime(audio.duration);detachAudio.current();player.current=null;setAudioActive(false);setPhase('complete')}},
+       onEnd:()=>{if(audioRun.current===generation){const audio=player.current?.audio;if(!audio?.ended||!Number.isFinite(audio.duration)||audio.duration<=0){fail();return}setDuration(audio.duration);setTime(audio.duration);revealAtPosition(audio.duration);if(audio.duration<GREETING_ACTION_DELAY_SECONDS){shortGreetingReveal.current=window.setTimeout(()=>revealAtPosition(GREETING_ACTION_DELAY_SECONDS),(GREETING_ACTION_DELAY_SECONDS-audio.duration)*1000)}detachAudio.current();player.current=null;setAudioActive(false);setPhase('complete')}},
        onBlocked:fail,onError:fail,
      })
      if(failed){active.cancel();return}
      player.current=active
      const audio=active.audio
-     function position(){if(audioRun.current!==generation)return;if(Number.isFinite(audio.duration)){setDuration(audio.duration);setTime(audio.currentTime)}}
+     function position(){if(audioRun.current!==generation)return;if(Number.isFinite(audio.duration)){setDuration(audio.duration);setTime(audio.currentTime);if(!audio.seeking&&!audio.paused)revealAtPosition(audio.currentTime)}}
      function playing(){if(audioRun.current===generation){setAudioActive(true);setPhase('playing')}}
      audio.addEventListener('loadedmetadata',position);audio.addEventListener('timeupdate',position);audio.addEventListener('playing',playing)
      detachAudio.current=()=>{audio.removeEventListener('loadedmetadata',position);audio.removeEventListener('timeupdate',position);audio.removeEventListener('playing',playing)}
@@ -529,14 +551,16 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    {selectedNative&&<div ref={nativePanel} data-coach-native-entry-panel><button type="button" className={styles.nativeCallBack} onClick={()=>setNativeRequest(null)}><ArrowLeft size={18} aria-hidden="true"/>{({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a elegir sesión'})[lang]}</button><AntiStressNativeRehearsal ref={nativeStartRef} key={accountId+':'+personaId+':'+lang+':'+selectedNative.program+':'+(selectedNative.topic||'')} accountId={accountId} personaId={personaId} locale={lang} program={selectedNative.program} initialTopic={selectedNative.topic} onBack={()=>setNativeRequest(null)}/></div>}
    {!selectedNative&&<>
    <div className={styles.firstView}>
-     <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}>
-       <div className={styles.cinemaMedia} aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
+     <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}
+       data-coach-greeting-frame-locked={greetingFrame?'true':undefined}
+       style={greetingFrame?{'--hh-greeting-media-ratio':greetingFrame.media,'--hh-greeting-portrait-ratio':greetingFrame.portrait}:undefined}>
+       <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
          <span className={styles.videoLabel} data-coach-greeting-course-badge><GraduationCap size={19} aria-hidden="true"/><span>{presentation.title}</span></span>
          {accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)&&<button type="button" className={styles.resumeTrigger} data-coach-resume-trigger aria-haspopup="dialog" aria-label={ui.resume} onClick={()=>setResumePickerOpen(true)}><RotateCcw size={18} aria-hidden="true"/></button>}
        </div>
-       <div className={styles.portraitSpace} data-coach-greeting-swipe={canSwitch?'true':undefined}
+       <div ref={portraitSpaceRef} className={styles.portraitSpace} data-coach-greeting-portrait-space data-coach-greeting-swipe={canSwitch?'true':undefined}
          onTouchStart={beginSwipe} onTouchEnd={endSwipe}
          onTouchMove={event=>{if(event.touches.length!==1)touchOrigin.current=null}}
          onTouchCancel={()=>{touchOrigin.current=null}}
@@ -552,7 +576,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
            {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(3)}</small></span><ChevronRight size={23} aria-hidden="true"/></button></div>}
-           {greetingStarted&&!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions>
+           {!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
            <div className={styles.quickStack} data-coach-greeting-quick-stack>
            <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
              <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.chat}</strong></span>
@@ -586,7 +610,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            </div>}
            {acquaintanceRequest&&!entryPending&&!accountId&&<p className={styles.mediaError} role="alert">{gateError}</p>}
            {primaryNotice&&<p role="status" data-coach-greeting-mini-unavailable={primaryNotice===actions.miniUnavailable?true:undefined} className={styles.mediaError}>{primaryNotice}</p>}
-           {greetingStarted&&speechReviewControl}
+           {speechReviewControl&&<div className={styles.speechReviewSlot} data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>{speechReviewControl}</div>}
          </div>
          <div className={styles.courseSelector} data-coach-greeting-course={program}>
            <button type="button" className={styles.courseArrow} data-coach-greeting-course-previous disabled={Boolean(clarityDay||courseRunId||businessRunId||goalTopic)} aria-label={ui.previousCourse} onClick={()=>selectProgram(courseLaunchNeighbor(program,-1))}><ChevronLeft size={19} aria-hidden="true"/></button>
@@ -606,7 +630,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            <span className={styles.time}>{clockText(time)} / {clockText(duration)}</span>
            <input type="range" aria-label={ui.seek} min="0" max={duration||1} step="0.1" value={duration?Math.min(time,duration):0} disabled={!duration||!player.current} onChange={e=>seek(e.target.value)}/>
            <button type="button" aria-label={muted?ui.unmute:ui.mute} onClick={toggleMute}>{muted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>
-           <button type="button" aria-label={expanded?ui.collapse:ui.expand} aria-expanded={expanded} onClick={()=>setExpanded(p=>!p)}>{expanded?<Minimize size={19}/>:<Maximize size={19}/>}</button>
+           <button type="button" aria-label={expanded?ui.collapse:ui.expand} aria-expanded={expanded} onClick={toggleExpanded}>{expanded?<Minimize size={19}/>:<Maximize size={19}/>}</button>
          </div>
          {error&&<p className={styles.mediaError} role="status">{error}</p>}
        </fieldset>
