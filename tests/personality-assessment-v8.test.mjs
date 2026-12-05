@@ -1,13 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PERSONALITY_ASSESSMENT_TITLE,PERSONALITY_ASSESSMENT_V8,PERSONALITY_MODULES,personalitySession} from '../lib/app/personality-assessment-v8.mjs'
-import {personalityPassport,personalityPlanDays,personalityPlanDraft,personalityPlanLatest,personalityPlanValid} from '../lib/app/personality-assessment-v8-passport.mjs'
+import {personalityPassport,personalityPlanDays,personalityPlanDraft,personalityPlanLatest,personalityPlanValid,personalityPlanWithDay,PERSONALITY_PASSPORT_TOPICS} from '../lib/app/personality-assessment-v8-passport.mjs'
 import {v4Steps,v4Initial,v4Valid,v4Move,v4Draft,v4Decode,v4Latest,v4Applicable,v4Eligible,v4Result} from '../lib/app/self-discovery-v4-progress.mjs'
 import {SELF_DISCOVERY_V4,discoveryV4FullSession} from '../lib/app/self-discovery-v4.mjs'
 import {discoveryV4Href,discoveryV4SourceQuery} from '../lib/app/self-discovery-v4-catalog.mjs'
 import {discoveryNavigation} from '../lib/app/self-discovery-themes.mjs'
 import {buildExplorerEntries} from '../lib/assessments/test-explorer.js'
 import {coachCourseTitle,coachCourseDefinition} from '../lib/coaching/course-catalog.mjs'
+import {publicCoachOffers} from '../lib/coaching/public-coach-offers.mjs'
+import {readFileSync} from 'node:fs'
 const id=n=>'9b825a31-39a8-469f-a990-'+String(n).padStart(12,'0')
 const day='2026-12-04'
 function completed(row,locale='ru',kind=0){
@@ -80,4 +82,63 @@ test('seven-day plans are privately versioned per module and retain dates across
   const draft=personalityPlanDraft({plan,id:id(100+module.id),timezone:'UTC',localDay:day})
   const entry={...draft,revision:1};assert.deepEqual(personalityPlanLatest([entry],module.id).plan,plan);assert.equal(personalityPlanLatest([entry],module.id===4?1:module.id+1).plan,null)
  }
+})
+
+test('public personality offer uses the same free V8 lesson IDs and titles as the private runner',()=>{
+ for(const locale of ['ru','en','es']){
+  const offer=publicCoachOffers(locale).find(x=>x.id==='personality-assessment')
+  assert.equal(offer.available,true);assert.equal(offer.amount,0);assert.equal(offer.count,16)
+  assert.deepEqual(offer.rows.map(r=>r.id),PERSONALITY_ASSESSMENT_V8.map(r=>r.id))
+  assert.deepEqual(offer.rows.map(r=>r.title),PERSONALITY_ASSESSMENT_V8.map(r=>r.title[locale]))
+ }
+ const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
+ assert.ok(page.includes("if(program==='personality-assessment')return <SelfDiscoveryCourse"))
+})
+test('seven development themes and eleven ego functions have traceable sources or an explicit specialist-only status',()=>{
+ const topics=Object.values(PERSONALITY_PASSPORT_TOPICS).flat()
+ assert.equal(topics.filter(x=>x.kind==='development').length,7)
+ assert.equal(topics.filter(x=>x.kind==='ego').length,11)
+ assert.equal(new Set(topics.map(t=>t.id)).size,topics.length)
+ assert.ok(['C1','C2','C3','C4','C5','C6','C7'].every(id=>topics.some(t=>t.id===id)))
+ const entries=PERSONALITY_ASSESSMENT_V8.map(row=>completed(row).entry)
+ for(const module of PERSONALITY_MODULES){
+  const report=personalityPassport(module.id,entries)
+  for(const topic of PERSONALITY_PASSPORT_TOPICS[module.id]){
+   const view=report.topics.find(t=>t.id===topic.id)
+   assert.ok(view)
+   for(const [n,field,kind] of topic.sources){
+    const row=PERSONALITY_ASSESSMENT_V8[n-1]
+    assert.equal(row.module,module.id)
+    assert.ok(row.stages[1].questions.some(q=>q.id===field),topic.id+' '+field)
+    assert.ok(kind===undefined||['practice','intention'].includes(kind))
+   }
+   if(topic.specialist){assert.equal(view.status,'specialist-only');assert.equal(view.sources.length,0)}
+   else assert.ok(view.sources.length>0,topic.id)
+  }
+  const draftRows=PERSONALITY_ASSESSMENT_V8.filter(r=>r.module===module.id).map(row=>{
+   const {state}=completed(row)
+   return {...v4Draft({row,state:{...state,finished:false},id:id(row.number),timezone:'UTC',localDay:day}),revision:1}
+  })
+  const partial=personalityPassport(module.id,draftRows)
+  assert.equal(partial.finished,0)
+  assert.ok([...partial.aspects,...partial.topics].every(t=>t.sources.length===0))
+ }
+})
+test('daily notes and criterion survive roundtrip; tried and skipped remain different',()=>{
+ const initial={version:8,moduleId:1,locale:'ru',practiceId:'p1',backupId:null,startDay:'2026-12-04',criterion:'My own criterion',dayEntries:{}}
+ const plan=personalityPlanWithDay(personalityPlanWithDay(initial,1,'tried','Tried for a minute'),2,'skipped','Not today')
+ assert.equal(personalityPlanDays(plan)[0].status,'tried')
+ assert.equal(personalityPlanDays(plan)[1].status,'skipped')
+ assert.equal(personalityPlanDays(plan)[2].status,'not-recorded')
+ assert.equal(personalityPlanDays(plan)[0].note,'Tried for a minute')
+ assert.equal(personalityPlanValid({...plan,dayEntries:{8:{status:'tried',note:''}}},1),false)
+ assert.equal(personalityPlanValid({...plan,dayEntries:{1:{status:'completed',note:''}}},1),false)
+ assert.throws(()=>personalityPlanWithDay(plan,8,'tried',''))
+ const cleared=personalityPlanWithDay(plan,1,'not-recorded','')
+ assert.equal(personalityPlanDays(cleared)[0].status,'not-recorded')
+ assert.equal(personalityPlanDays(plan)[0].status,'tried')
+ const draft=personalityPlanDraft({plan,id:id(111),timezone:'UTC',localDay:day})
+ const restored=personalityPlanLatest([{...draft,revision:1}],1).plan
+ assert.deepEqual(restored,plan)
+ assert.ok(draft.text.includes('My own criterion')&&draft.text.includes('Tried for a minute'))
 })
