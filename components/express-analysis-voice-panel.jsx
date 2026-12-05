@@ -27,6 +27,11 @@ const COPY={
  es:{loading:'Comprobando la voz y el protocolo guardado…',unavailable:'La conversación de voz protegida aún no está disponible.',login:'Inicia sesión en My Coach para guardar tu protocolo privado.',go:'Abrir My Coach',voice:'Acepto enviar mi voz a Gemini Live privado aprobado para esta sesión.',store:'Acepto guardar las intervenciones reconocidas en mi cuenta protegida; los envíos pendientes pueden guardarse cifrados temporalmente en este navegador.',prepare:'Preparar sesión de voz',resume:'Continuar sesión incompleta',protocol:'Protocolo de conversación',saved:'Protocolo guardado',saving:'Guardando…',failed:'No se pudo confirmar el guardado. Se detuvo la voz; reintenta y no borres los datos del sitio.',retry:'Reintentar guardado',stop:'Terminar y revisar respuestas',fallback:'Versión escrita (opcional)',review:'Comprueba y corrige tus respuestas',confirm:'Confirmar y continuar a la solicitud',missing:'Completa los campos obligatorios.',back:'Volver a la conversación',client:'Tú',coach:'Coach',unassigned:'Respuesta sin asignar',note:'Las intervenciones quedan en tu cuenta y no se envían automáticamente a Andrey. No es un diagnóstico médico.',return:'Volver a la conversación',contact:'Guardar no envía una solicitud.'},
 }
 
+/**
+ * @param {{locale?: string, personaId?: string, attemptId?: string | null,
+ *   onComplete?: (answers: Record<string, string>, scope: {attemptId: string, revision: number, accountId: string}) => void,
+ *   onTextFallback?: () => void}} props
+ */
 export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',attemptId=null,onComplete,onTextFallback}){
  const lang=COPY[locale]?locale:'en',t=COPY[lang],copy=EXPRESS_ANALYSIS_COPY[lang],resumeCopy=REVIEW_RESUME[lang]
  const coach=ANALYSIS_COACHES.includes(personaId)?personaId:null
