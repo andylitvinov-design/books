@@ -83,30 +83,42 @@ async function verifyNativeOutboxStorage(browser,browserName){
       const outbox=browserNativeJournalOutbox(),scope=JSON.stringify(['synthetic-owner','anti-stress','anti_stress_mini','mira','en','fixture',null])
       const draft={id:'11111111-1111-4111-8111-111111111111',revision:0,text:'Synthetic reviewed example only',tags:['native-practice']}
       const op=await outbox.stage(scope,draft),same=await outbox.stage(scope,draft)
+      const privateBox=browserNativeJournalOutbox({purpose:'express-analysis-consented'}),privateScope=JSON.stringify(['hh-express-analysis-protocol-v1','synthetic-owner','mira','en'])
+      const privateDraft={...draft,text:'Synthetic consented intake example',tags:['express-analysis']},privateOp=await privateBox.stage(privateScope,privateDraft)
+      const privateDB=await new Promise((resolve,reject)=>{const r=indexedDB.open('hh-express-analysis-outbox-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
+      const privateRow=await new Promise((resolve,reject)=>{const r=privateDB.transaction('operations').objectStore('operations').get(privateOp.recordKey);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
+      privateDB.close()
+      const purposeIsolation=(await outbox.list(privateScope)).length===0&&(await privateBox.list(scope)).length===0&&(await privateBox.list('different-owner')).length===0
+      const privateProtected=privateRow.cryptoKey.extractable===false&&privateRow.ciphertext instanceof ArrayBuffer&&!Object.hasOwn(privateRow,'draft')&&!Object.hasOwn(privateRow,'text')
       const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('hh-native-reviewed-outbox-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
       const row=await new Promise((resolve,reject)=>{const r=db.transaction('operations').objectStore('operations').get(op.recordKey);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})
       db.close()
       let rejected=false
       try{await outbox.stage(scope,{...draft,text:'Changed draft'})}catch(e){rejected=e.code==='NATIVE_OUTBOX_CONFLICT'}
-      return {scope,draft,op,identical:same.operationId===op.operationId,rejected,keyProtected:row.cryptoKey.extractable===false,encrypted:row.ciphertext instanceof ArrayBuffer&&!Object.hasOwn(row,'draft')&&!Object.hasOwn(row,'text'),wrongOwner:(await outbox.list('different-owner')).length}
+      return {scope,draft,op,privateScope,privateOp,purposeIsolation,privateProtected,identical:same.operationId===op.operationId,rejected,keyProtected:row.cryptoKey.extractable===false,encrypted:row.ciphertext instanceof ArrayBuffer&&!Object.hasOwn(row,'draft')&&!Object.hasOwn(row,'text'),wrongOwner:(await outbox.list('different-owner')).length}
     })
     assert.ok(first.identical&&first.rejected&&first.keyProtected&&first.encrypted,browserName+': immutable encrypted operation')
     assert.equal(first.wrongOwner,0)
+    assert.ok(first.purposeIsolation&&first.privateProtected,browserName+': separate encrypted consented intake namespace')
     await page.close()
     const restored=await context.newPage()
     await restored.goto(prefix+'index.html')
-    const second=await restored.evaluate(async({scope,op})=>{
+    const second=await restored.evaluate(async({scope,op,privateScope,privateOp})=>{
       const {browserNativeJournalOutbox}=await import('./lib/coaching/native-journal-outbox.mjs')
       const outbox=browserNativeJournalOutbox(),rows=await outbox.list(scope)
       let wrongReceipt=false
       try{await outbox.remove(scope,{...op,operationId:'22222222-2222-4222-8222-222222222222'})}catch(e){wrongReceipt=e.code==='NATIVE_OUTBOX_CONFLICT'}
       const retained=(await outbox.list(scope)).length
       await outbox.remove(scope,op)
-      return {rows,wrongReceipt,retained,remaining:(await outbox.list(scope)).length}
+      const privateBox=browserNativeJournalOutbox({purpose:'express-analysis-consented'}),privateRows=await privateBox.list(privateScope)
+      await privateBox.remove(privateScope,privateOp)
+      return {rows,wrongReceipt,retained,remaining:(await outbox.list(scope)).length,privateRows,privateRemaining:(await privateBox.list(privateScope)).length}
     },first)
     assert.deepEqual(second.rows,[first.op],browserName+': recovered exact operation in new document')
     assert.ok(second.wrongReceipt)
     assert.equal(second.retained,1);assert.equal(second.remaining,0)
+    assert.deepEqual(second.privateRows,[first.privateOp],browserName+': recovered consented intake operation after reload')
+    assert.equal(second.privateRemaining,0)
     return {label:browserName+' native encrypted outbox',ok:true,fixture:'real IndexedDB and WebCrypto; synthetic document reload; no provider'}
   }finally{await context.close()}
 }
