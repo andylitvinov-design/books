@@ -16,7 +16,7 @@ import {GEMINI_LIVE_WEBSOCKET,GEMINI_LIVE_INPUT_RATE,GEMINI_LIVE_OUTPUT_RATE,
  geminiLiveContextMessage,geminiLiveDirectorMessage,
  base64ToPcmFloats,bytesToBase64,readGeminiLiveServerMessage,
  assembleGeminiInputCaption,appendGeminiLiveTranscript} from '../lib/coaching/gemini-live-transport.mjs'
-import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,MERLIN_RU_VOCAL_DELIVERY,MERLIN_EN_LIVE_DELIVERY,coachVocalDelivery,coachLiveVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {GEMINI_COACH_VOICE_OPTIONS,lockedCoachSessionVoice,MERLIN_VOCAL_DELIVERY,MERLIN_RU_VOCAL_DELIVERY,MERLIN_EN_LIVE_DELIVERY,MERLIN_RU_LIVE_DELIVERY,coachVocalDelivery,coachLiveVocalDelivery,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {coachLiveMemoryNote,coachLiveApprovedAxes} from '../lib/coaching/coach-live-memory-note.mjs'
 import {COACH_CONTEXT_TOPIC_KEYS} from '../lib/coaching/coach-staged-memory.mjs'
 
@@ -977,14 +977,19 @@ test('continued Live setup receives the restored method position without the pri
 })
 
 
-test('English Merlin alone receives a distinct sustained Live style, without changing recorded TTS',()=>{
+test('Merlin RU and EN receive distinct sustained Live styles, without changing recorded TTS',()=>{
  for(const mode of ['coaching','therapy'])for(const id of ['merlin','mira','max','sofia','alex','harry','genie','caesar'])for(const locale of ['en','ru']){
   const voice=approvedGeminiVoice(id,locale),tts=coachVocalDelivery(id,locale,voice,mode),delivery=coachLiveVocalDelivery(id,locale,voice,mode)
-  assert.ok(!tts.includes(MERLIN_EN_LIVE_DELIVERY))
+  assert.ok(!tts.includes(MERLIN_EN_LIVE_DELIVERY));assert.ok(!tts.includes(MERLIN_RU_LIVE_DELIVERY))
   if(id==='merlin'&&locale==='en'){
    assert.ok(delivery.includes(MERLIN_EN_LIVE_DELIVERY));assert.match(delivery,/75–85 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
+  }else if(id==='merlin'&&locale==='ru'){
+   assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
   }else assert.equal(delivery,tts)
  }
+ const ruSetup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale:'ru',voiceName:'Gacrux'}))
+ assert.equal(ruSetup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Algieba')
+ assert.ok(ruSetup.systemInstruction.parts[0].text.includes(MERLIN_RU_LIVE_DELIVERY))
  const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,personaId:'merlin',locale:'en',voiceName:'Gacrux'}))
  assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Algenib')
  assert.ok(setup.systemInstruction.parts[0].text.includes(MERLIN_EN_LIVE_DELIVERY))
@@ -998,7 +1003,7 @@ test('English Merlin Live boosts quiet PCM, limits peaks and schedules the same 
  const levels=[0,3277,-3277,30000,-30000]
  for(let i=0;i<480;i++)view.setInt16(i*2,levels[i%levels.length],true)
  const encoded=bytesToBase64(pcm),raw=base64ToPcmFloats(encoded)
- for(const [personaId,locale,boost] of [['merlin','en',true],['merlin','ru',false],['mira','en',false],[undefined,undefined,false]]){
+ for(const [personaId,locale,boost] of [['merlin','en',true],['mira','en',false],['mira','ru',false],[undefined,undefined,false]]){
   let scheduled,reference,buffer,rate,started
   const gain={value:1}
   const ctx={state:'running',currentTime:0,destination:{},createGain:()=>({gain,connect(){}}),
@@ -1012,4 +1017,24 @@ test('English Merlin Live boosts quiet PCM, limits peaks and schedules the same 
   else assert.deepEqual(buffer,raw)
   player.setMuted(true);assert.equal(gain.value,0);player.setMuted(false);assert.equal(gain.value,1);player.setVolume(.4);assert.equal(gain.value,.4);player.stop();assert.equal(gain.value,1)
  }
+})
+
+
+test('Russian Merlin alone slows scheduled PCM by 8%, preserves packet continuity and echo/avatar timing',()=>{
+ const pcm=new Uint8Array(960),view=new DataView(pcm.buffer)
+ for(let i=0;i<480;i++)view.setInt16(i*2,Math.round(20000*Math.sin(i/12)),true)
+ const raw=base64ToPcmFloats(bytesToBase64(pcm)),encoded=bytesToBase64(pcm)
+ let buffers=[],mirror=[],echo=[]
+ const ctx={state:'running',currentTime:0,destination:{},createGain:()=>({gain:{value:1},connect(){}}),
+  createBuffer:(_ch,n,hz)=>{assert.equal(hz,24000);const b=new Float32Array(n);buffers.push(b);return {duration:n/hz,getChannelData:()=>b}},
+  createBufferSource:()=>({connect(){},disconnect(){},start(){},stop(){}})}
+ const player=new GeminiLivePcmPlayer(ctx,{personaId:'merlin',locale:'ru',onScheduledPcm:(s,t)=>mirror.push({s:s.slice(),t})})
+ player.reference.schedule=(s,t,hz)=>{assert.equal(hz,24000);echo.push({s:s.slice(),t})}
+ assert.equal(player.append(encoded),true);assert.equal(player.append(encoded),true)
+ assert.equal(buffers.reduce((n,b)=>n+b.length,0),Math.ceil(raw.length*2*25/23))
+ assert.ok(Math.abs(mirror[1].t-mirror[0].t-buffers[0].length/24000)<1e-9)
+ assert.deepEqual(mirror,echo);assert.deepEqual(buffers,mirror.map(x=>x.s))
+ const first=buffers[0].slice();assert.ok(first.every(x=>Number.isFinite(x)&&Math.abs(x)<=1))
+ player.stop();buffers=[];mirror=[];echo=[]
+ assert.equal(player.append(encoded),true);assert.deepEqual(buffers[0],first,'interruption resets pace state')
 })
