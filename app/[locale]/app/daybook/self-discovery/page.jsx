@@ -15,5 +15,5 @@ export default async function SelfDiscoveryPage({params,searchParams}){
  const query=await searchParams
  const session=query?.session
  if(session!==undefined&&!discoveryV4Session(session))notFound()
- return <SelfDiscovery locale={locale} initialTheme={discoveryTheme(query?.theme===undefined?'wellbeing':query.theme)} initialView={discoveryView(query?.view)} initialSession={session||null} initialV4={Boolean(session)||(!query?.theme&&!query?.view)} initialVersion={session?discoveryV4Session(session).curriculumVersion:query?.version==='6'?6:8}/>
+ return <SelfDiscovery locale={locale} initialTheme={discoveryTheme(query?.theme===undefined?'wellbeing':query.theme)} initialView={discoveryView(query?.view)} initialSession={session||null} initialV4={Boolean(session)||(!query?.theme&&!query?.view)} initialVersion={session?discoveryV4Session(session).curriculumVersion:query?.version==='6'?6:query?.version==='13'?13:8}/>
 }

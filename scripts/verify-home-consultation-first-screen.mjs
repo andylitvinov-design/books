@@ -189,7 +189,7 @@ for(const engine of [chromium,webkit]){
         }
        }else if(id==="self-discovery"){
         // The legacy public route now presents the same V13.1 preview as the
-        // canonical Personality Assessment route. Enrollment still opens V8.
+        // canonical Personality Assessment route and its rights-gated V13.1 hub.
         const overview=page.locator('[data-coach-course-launch="personality-assessment"]');
         await overview.waitFor({state:"visible"});
         assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
@@ -197,17 +197,20 @@ for(const engine of [chromium,webkit]){
         const first=overview.locator('[data-course-module="1"]');
         assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson is initially open");
         await first.locator(':scope > summary').click();
-        assert.equal(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),false);
+        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'hidden'});
+        assert.equal(await first.evaluate(el=>el.open),false);
         await first.locator(':scope > summary').click();
-        assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson unfolds again");
+        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'visible'});
+        assert.equal(await first.evaluate(el=>el.open),true);
         if(locale==='ru')assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': preserve real first lesson');
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();
-        assert.match(startLabel,/V8/,name+": accurate enrollment version");
+        assert.match(startLabel,/V13\.1/,name+": accurate enrollment version");
         const starts=overview.getByRole("link",{name:startLabel,exact:true});
         assert.equal(await starts.count(),2,name+": two primary actions");
-        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery",name+": existing protected runner");
+        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery?version=13",name+": existing protected V13 hub");
+        assert.equal(await overview.locator('[data-assessment-v13-hub]').getAttribute('href'),"/"+locale+"/app/daybook/self-discovery?version=13");
        }else{
         const overview=page.locator('[data-coach-course-launch="'+id+'"]');
         await overview.waitFor({state:"visible"});

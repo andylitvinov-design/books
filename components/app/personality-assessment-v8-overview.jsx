@@ -185,6 +185,7 @@ export default function PersonalityAssessmentV8Overview({locale,accountId,phase,
  const progress=moduleJourneyProgress(reports)
  if(selection)return <ModuleReportScreen selection={selection} reports={reports} lang={lang} j={j} t={t} entries={entries} accountId={accountId} phase={phase} failed={failed} signIn={signIn} results={results} onSessionLost={onSessionLost} onRetry={()=>setRetry(n=>n+1)}/>
  return <main className={styles.page+' '+passportStyles.journeyPage} data-personality-assessment-v8>
+  <section className={styles.panel}><h2>Personality Assessment V13.1</h2><Link className={styles.action} href={'/'+lang+'/app/daybook/self-discovery?version=13'} prefetch={false}>{({ru:'Новая программа: тесты и динамика',en:'New programme: tests and progress',es:'Nuevo programa: pruebas y evolución'})[lang]} →</Link></section>
   <div className={styles.mast}><Link href={'/'+lang+'/my-page#my-courses'} prefetch={false}>‹ {t.course}</Link></div>
   <header className={styles.hero}><h1>{PERSONALITY_ASSESSMENT_TITLE[lang]}</h1><p>{t.subtitle}</p><p>{t.intro}</p></header>
   {lang==='ru'&&<section className={styles.panel}><h2>Моё самочувствие</h2><p>Первое практическое занятие: настроение, тревога, благополучие и личная карта результатов.</p><Link className={styles.action} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Открыть занятие 1 →</Link></section>}

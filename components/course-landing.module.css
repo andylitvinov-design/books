@@ -119,3 +119,6 @@
 .v13Finish{display:grid;place-items:end center;text-align:center;min-height:270px;padding:24px 14px;color:#fff9e8;border-radius:20px;background:linear-gradient(180deg,#083e3011,#083e30d9),url('/images/holistic-house/course-focus-mountain-boy.webp') center/cover}
 .v13Finish h2{color:#fff9e8;font:italic 700 32px/1.15 Georgia,serif;text-wrap:balance}
 @media(max-width:355px){.v13ModuleHead{grid-template-columns:72px minmax(0,1fr) 24px;gap:8px;padding:10px}.v13ModuleHead img{height:116px}.v13ModuleHead strong{font-size:23px}.v13ModuleHead>span>span{font-size:16px}.v13Benefits>div{font-size:15px}}
+
+/* Explicitly hide nested content of closed native accordions; preserve the summary and its keyboard interaction. */
+.v13Module:not([open]) > :not(summary),.v13Lesson:not([open]) > :not(summary){display:none}
