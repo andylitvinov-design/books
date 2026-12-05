@@ -9,6 +9,7 @@ import {ProgramStartLink} from './clarity-program'
 import {GAD7_RU_V1} from '@/data/assessments/gad7-ru-v1'
 import {PHQ_RU,PHQ_ANCHORS_RU,sumComplete,level,importedWho,safety,ranges,wellbeingSnapshot,wellbeingReportText,WELLBEING_REPORT_TAG,previousWellbeingReport,wellbeingChanges} from '@/lib/app/wellbeing-golden.mjs'
 import styles from './discovery-golden-frame.module.css'
+import AssessmentVoice from './assessment-voice'
 
 const COURSE='/ru/app/daybook/self-discovery'
 const WHO='https://www.who.int/ru/publications/m/item/WHO-UCN-MSD-MHE-2024.01'
@@ -50,11 +51,12 @@ function advice(s,v){
 function Coach(){return <div style={{display:'flex',alignItems:'center',gap:10,color:'#07553d',margin:'10px 0'}}><span aria-hidden="true" style={{borderRadius:'50%',background:'#f7e4bc',border:'1px solid #d9b16f',width:38,height:38,display:'grid',placeItems:'center',font:'bold 20px Georgia',color:'#654520'}}>М</span><span><strong>Мира</strong><br/><small style={small}>Ваш проводник</small></span></div>}
 export default function WellbeingGolden(){
  const [auth,setAuth]=useState({status:'loading'}),[reload,setReload]=useState(0),[cursor,setCursor]=useState(0)
+ const [voiceMode,setVoiceMode]=useState('text')
  const [answers,setAnswers]=useState([Array(9).fill(null),Array(7).fill(null)]),[impact,setImpact]=useState(null),[who,setWho]=useState('')
  const [consent,setConsent]=useState(false),[safetyAck,setSafetyAck]=useState(false),[plan,setPlan]=useState(''),[observation,setObservation]=useState(''),[action,setAction]=useState('')
  const [saveConsent,setSaveConsent]=useState(false),[saveState,setSaveState]=useState('idle'),[history,setHistory]=useState({status:'idle'})
  const owner=useRef(null),panel=useRef(null),saveRef=useRef(null),historyEpoch=useRef(0)
- const reset=useCallback(()=>{setCursor(0);setAnswers([Array(9).fill(null),Array(7).fill(null)]);setImpact(null);setWho('');setConsent(false);setSafetyAck(false);setPlan('');setObservation('');setAction('');setSaveConsent(false);setSaveState('idle');setHistory({status:'idle'});saveRef.current?.saver.discard();saveRef.current=null;historyEpoch.current++},[])
+ const reset=useCallback(()=>{setVoiceMode('text');setCursor(0);setAnswers([Array(9).fill(null),Array(7).fill(null)]);setImpact(null);setWho('');setConsent(false);setSafetyAck(false);setPlan('');setObservation('');setAction('');setSaveConsent(false);setSaveState('idle');setHistory({status:'idle'});saveRef.current?.saver.discard();saveRef.current=null;historyEpoch.current++},[])
  useEffect(()=>{
   let alive=true,seq=0,channel
   const clear=(status)=>{owner.current=null;reset();setAuth({status})}
@@ -85,6 +87,9 @@ export default function WellbeingGolden(){
  const choices=risk?['Связаться с живым специалистом или кризисной службой','Попросить доверенного человека побыть рядом']:['Обсудить результат со специалистом','Выбрать время для сна и восстановления','Обратиться к близкому человеку за поддержкой','Запланировать посильную приятную активность','Повторить измерение через 14 дней','Свой небольшой шаг']
  const question=step.kind==='question',selected=question?answers[step.stage][step.i]:null
  const locked=auth.status!=='ready'
+ // Only authored static copy, never the chosen answer, result, plan or journal text.
+ const voiceText=step.kind==='cover'?'Моё самочувствие. Мне интересно, как вы себя чувствовали в последнее время. Сегодня попробуем увидеть, что требует внимания, а что помогает вам восстанавливаться.':step.kind==='intro'?s.intro:step.kind==='question'?step.q:step.kind==='impact'?'Насколько трудно было справляться с обычными делами?':step.kind==='who'?s.intro:step.kind==='summary'?'Моя карта самочувствия. Последние 14 дней. Три независимых показателя.':step.kind==='detail'?INSTRUMENTS[step.i].title:step.kind==='plan'?'Что поможет мне сейчас?':step.kind==='reflection'?'Что вы сейчас лучше понимаете о своём самочувствии?':step.kind==='end'?'Занятие завершено. Моё самочувствие.':null
+ const voiceItem=voiceText?{id:'wellbeing-v1:'+step.kind+':'+step.stage+':'+(step.i??0),locale:'ru',text:voiceText}:null
  const nextDisabled=locked||step.kind==='cover'&&!consent||question&&(selected===null||step.stage===0&&step.i===8&&risk&&!safetyAck)||step.kind==='impact'&&impact===null||step.kind==='who'&&values[2]===null
  async function saveReport(){
   const accountId=owner.current
@@ -120,6 +125,7 @@ export default function WellbeingGolden(){
  return <section className={styles.frame} data-wellbeing-golden="v1">
  <div className={styles.inner}>
   <header className={styles.header}><p>Самопознание · Моё самочувствие</p><ol className={styles.rail} style={{gridTemplateColumns:'repeat(4,minmax(0,1fr))'}}>{TITLES.map((label,i)=><li key={label} aria-current={(locked?0:step.stage)===i?'step':undefined} data-complete={!locked&&i<step.stage&&completed[i]?'true':undefined}><span>{!locked&&i<step.stage&&completed[i]?'✓':i+1}</span><small>{label}</small></li>)}</ol></header>
+  {!locked&&<AssessmentVoice locale="ru" mode={voiceMode} onModeChange={setVoiceMode} item={voiceItem} enabled={!risk&&(step.kind==='cover'||consent)}/>}
   <div ref={panel} className={styles.card} aria-live="polite">
    {step.kind==='cover'||locked?<><p className={styles.kicker}>Занятие 1 · 4 практики · 8–11 минут</p><h1>Моё самочувствие</h1><Coach/><p>Мне интересно, как вы себя чувствовали в последнее время. Сегодня попробуем увидеть, что требует внимания, а что помогает вам восстанавливаться.</p>
    {[...INSTRUMENTS,{code:'Практика 4',title:'Моя карта самочувствия'}].map((item,i)=><div key={item.code} style={{...card,display:'flex',alignItems:'center',gap:9,padding:9}}><span style={{border:'1px solid #d9b16f',background:'#f7e4bc',borderRadius:'50%',width:29,height:29,display:'grid',placeItems:'center',flexShrink:0}}>{i+1}</span><div><strong>{item.title}</strong><br/><small style={small}>{item.code}{i<2?' · '+item.questions.length+' вопросов':i===2?' · официальный бланк':' · результаты и рекомендации'}</small></div></div>)}
