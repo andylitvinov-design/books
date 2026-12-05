@@ -2768,6 +2768,15 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
               {threeJourneyLabel(path,locale)}
             </button>)}
         </div>}
+      {showLandingComposer&&<a className={styles.testLink} data-hh-ai-personality-course
+        href={"/"+locale+"/my-coach/programs/personality-assessment"}
+        style={{display:"flex",alignItems:"center",gap:12,padding:14,minHeight:60,boxSizing:"border-box",background:"#083e30",color:"#fff9e8",border:"1px solid #e5c780",borderRadius:18,textDecoration:"none"}}>
+        <img src="/images/holistic-house/magic-mirror-lotus.webp" width={72} height={72} alt="" style={{borderRadius:12,objectFit:"cover",flexShrink:0}}/>
+        <span style={{display:"grid",gap:5,minWidth:0,flex:1}}>
+          <strong style={{fontSize:20,lineHeight:1.2}}>{locale==="ru"?"Искусство познания себя":locale==="es"?"El arte de conocerte":"The art of self-discovery"}</strong>
+          <span style={{fontSize:16,lineHeight:1.3}}>{locale==="ru"?"4 модуля · 16 занятий · программа V13.1":locale==="es"?"4 módulos · 16 lecciones · programa V13.1":"4 modules · 16 lessons · V13.1 programme"}</span>
+        </span><span aria-hidden="true" style={{fontSize:24}}>→</span>
+      </a>}
       {messages.map((m,index)=>testChatOpen&&messengerView&&index<Math.max(0,messages.length-2)?null:messengerView&&m.role==="assistant"?
         <Fragment key={index}><div className={styles.messageWithAvatar} data-hh-ai-assistant-message>
           <img src={persona.image||"/images/holistic-house/reiki-approved-sunrise-v3.webp"}
