@@ -828,3 +828,5 @@
 .courseTopDetails:focus-visible,.courseRowDetails:focus-visible,.courseChoose:focus-visible{outline:2px solid #176e6e;outline-offset:2px}
 @media(min-width:600px){.courseRowActions{flex-direction:row}}
 @media(max-width:355px){.courseTopDetails,.courseRowDetails{padding-inline:6px;font-size:11px}.courseTopDetails svg{display:none}.landing .courseSelectorRow .programDetails{padding-inline:7px;gap:5px}}
+
+.courseThumb[data-art=bright-mind-coaching]{background-image:url('/images/holistic-house/course-focus-mountain-boy.webp')}
