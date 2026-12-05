@@ -173,10 +173,15 @@ test('slots, locales and entities have isolated, validated keys and real public 
   assert.notEqual(videoKey('home-intro', 'en'), videoKey('home-intro', 'ru'))
   assert.notEqual(videoKey('remedy-detail', 'en', 'arsenicum-album'), videoKey('remedy-detail', 'en', 'natrum-muriaticum'))
   assert.equal(videoPagePath('home-intro', 'en'), '/?lang=en')
-  assert.equal(videoPagePath('service-business', 'ru'), '/ru/services#business')
-  assert.equal(videoPagePath('method-hypnotherapy', 'en'), '/en/services#methods')
-  assert.equal(videoPagePath('method-constellations', 'ru'), '/ru/services#methods')
-  assert.equal(videoPagePath('consultation', 'en'), '/en/services#consultation')
+  // Support is now the programs entry. Managed videos remain in the explicit compatibility catalogue.
+  for (const locale of ['en', 'ru']) {
+    assert.equal(videoPagePath('services-intro', locale), '/' + locale + '/services?assist=quiz#meet-andrey')
+    for (const slot of ['method-hypnotherapy', 'method-constellations', 'service-business', 'service-alchemy', 'service-archetypal', 'consultation']) {
+      assert.equal(videoPagePath(slot, locale), '/' + locale + '/services?assist=quiz#method-videos')
+    }
+  }
+  // Retain the protected base's Spanish service-video allowlist regression.
+  assert.throws(() => videoPagePath('services-intro', 'es'), codeIs('validation'))
   assert.equal(videoPagePath('remedy-detail', 'ru', 'arsenicum-album'), '/ru/homeopathy/remedies/arsenicum-album')
   assert.equal(videoPagePath('book-detail', 'en', 'example-book'), '/books/example-book?lang=en')
   for (const args of [
@@ -666,7 +671,9 @@ test('read-only auth fallback retries writer only on authentication, never on ti
     return { ok:true, json:async () => ({ result:null }) };
   };
   const store = createPublicSiteVideoStore({environment:env,fetchFn});
-  assert.equal(await store.get(videoKey('home-intro', 'en')), null);
+  // After the storage read succeeds with no override, use the registered built-in video.
+  // The authorization retry itself must still use only the two expected credentials.
+  assert.equal((await store.get(videoKey('home-intro', 'en')))?.key, videoKey('home-intro', 'en'));
   assert.deepEqual(keys, ['Bearer synthetic-read-only-token','Bearer synthetic-test-token']);
   for (const code of [429,503]) {
     const seen = [];
@@ -713,4 +720,35 @@ test('Spanish public videos are enabled only for About and the registered thank-
   assert.equal(toPublishedSiteVideo(record).language, 'es')
   record.published.language = 'en'
   assert.equal(toPublishedSiteVideo(record), undefined)
+})
+
+
+test('master attribution is a verified public snapshot, not an arbitrary or private field', () => {
+  const record = published({ practitionerSlug:'andy-litvinov', practitionerName:'Andy' })
+  assert.equal(isSiteVideoRecord(record), true)
+  assert.equal(toPublishedSiteVideo(record).practitionerSlug, 'andy-litvinov')
+  assert.equal(toPublishedSiteVideo(record).practitionerName, 'Andy')
+  assert.equal(toPublishedSiteVideo(record).driveUrl, undefined)
+  assert.equal(toPublishedSiteVideo(record).youtubeVisibility, undefined)
+  assert.equal(record.draft.practitionerSlug, 'andy-litvinov')
+  assert.equal(record.published.scope, 'public')
+  const hidden = prepareVideoChange(record, {slot:'home-intro', locale:'en',intent:'hide'})
+  assert.equal(toPublishedSiteVideo(hidden),undefined)
+  assert.equal(hidden.draft.practitionerSlug,'andy-litvinov')
+  // Existing legacy publications remain readable until their next owner edit.
+  assert.equal(toPublishedSiteVideo(published()).practitionerSlug,undefined)
+  for(const change of [
+    {practitionerSlug:'andy-litvinov',practitionerName:''},
+    {practitionerSlug:'',practitionerName:'Andy'},
+    {practitionerSlug:'../admin',practitionerName:'Someone'},
+    {practitionerSlug:'andy-litvinov',practitionerName:'x'.repeat(121)},
+    {practitionerSlug:'andy-litvinov',practitionerName:'Private'+String.fromCharCode(0)+'Profile'},
+  ]) assert.throws(()=>published(change),codeIs('validation'))
+  const changed = structuredClone(record)
+  changed.published.practitionerName = ''
+  assert.equal(isSiteVideoRecord(changed),false)
+  assert.equal(toPublishedSiteVideo(changed),undefined)
+  const altered = structuredClone(record)
+  altered.published.clientId = 'not-public'
+  assert.equal(toPublishedSiteVideo(altered),undefined)
 })

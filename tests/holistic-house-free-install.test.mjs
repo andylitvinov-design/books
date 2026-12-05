@@ -1,0 +1,145 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+
+const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8')
+
+test('localized public installation uses the Holistic House manifest and a single dedicated action',()=>{
+  const page=read('app/[locale]/install/page.jsx')
+  const action=read('app/[locale]/install/install-action.jsx')
+  const css=read('app/[locale]/install/install.module.css')
+  assert.match(read('app/es/layout.tsx'),/manifest: '\/holistic-house-app-es\.webmanifest'/)
+  for(const label of ['Install Holistic House for free','Установить Holistic House бесплатно','Instala Holistic House gratis'])
+    assert.ok(page.includes(label),label)
+  assert.match(page,/notFound\(/)
+  assert.match(page,/data-hh-free-install-landing/)
+  assert.match(page,/holistic-house-app-es\.webmanifest/)
+  assert.match(page,/holistic-house-app-ru\.webmanifest/)
+  assert.match(page,/index:\s*false,\s*follow:\s*false/)
+  assert.match(page,/install-action/)
+  assert.match(action,/data-hh-install-action/)
+  assert.match(action,/data-hh-ios-quicksteps/)
+  assert.doesNotMatch(page+action,/navigator\.clipboard|settings#hh-phone-notifications|data-hh-native-(?:android|ios)-pending|data-hh-copy-status/)
+  assert.doesNotMatch(page+action,/href=["'][^"']*\.(?:apk|aab|ipa)|https:\/\/play\.google\.com\/store\/apps\//i)
+  assert.match(css,/safe-area-inset-bottom/)
+  assert.match(css,/:focus-visible/)
+})
+
+test('all three Home pages offer exactly the same free installer without duplicating app identity',()=>{
+  const home=read('components/holistic-house-home.tsx')
+  const es=read('app/es/page.tsx')
+  const banner=read('components/free-mobile-app-banner.tsx')
+  const css=read('components/free-mobile-app-banner.module.css')
+  const expanded=read('components/home-expanded-catalog.tsx')
+  assert.match(home,/<HomeDeferredSections locale=\{locale\}\s*\/>/)
+  assert.match(es,/<HomeDeferredSections locale="es"\s*\/>/)
+  assert.doesNotMatch(home,/<FreeMobileAppBanner/)
+  assert.doesNotMatch(es,/<FreeMobileAppBanner/)
+  assert.match(expanded,/<FreeMobileAppBanner locale=\{locale\}\s*\/>/)
+  assert.match(banner,/data-hh-free-app-banner/)
+  assert.match(banner,/data-hh-free-app-link/)
+  assert.match(banner,/href=\{`\/\$\{locale\}\/install`\}/)
+  for(const txt of ['Install free web app','Установить на телефон','Instalar gratis'])
+    assert.ok(banner.includes(txt),txt)
+  assert.match(css,/@media\(max-width:650px\)/)
+  assert.match(css,/min-height:50px/)
+  assert.match(css,/:focus-visible/)
+  const nav=read('components/site-navigation.tsx')
+  assert.match(nav,/data-nav-item="install"/)
+  assert.match(nav,/siteMenu\.install/)
+  const locales=read('lib/public-locales.ts')
+  assert.ok(locales.includes(String.raw`(?:en|ru|es)\/install`))
+})
+
+test('free install button uses browser PWA event, manual fallbacks and never claims install before appinstalled',()=>{
+  const ui=read('components/app/install-holistic-house.jsx')
+  const prompt=read('lib/pwa/install-prompt.js')
+  assert.match(ui,/data-hh-free-install/)
+  assert.match(ui,/data-hh-install-action/)
+  assert.match(ui,/onClick=\{install\}/)
+  assert.match(ui,/onPwaInstallPrompt\(event=>setOffer\(Boolean\(event\)\)\)/)
+  assert.match(ui,/requestPwaInstallation\(\)/)
+  assert.match(ui,/if\(!offer\)\{setInstructions\(true\);return\}/)
+  assert.match(ui,/if\(result\.accepted\) setAccepted\(true\)/)
+  assert.match(ui,/setStandalone\(true\)/)
+  assert.match(ui,/appinstalled/)
+  assert.match(ui,/navigator\.standalone===true/)
+  assert.match(ui,/window\.Capacitor\?\.isNativePlatform/)
+  assert.match(ui,/navigator\.clipboard\.writeText/)
+  assert.match(ui,/data-hh-install-guidance/)
+  assert.match(ui,/data-hh-copy-status/)
+  assert.match(ui,/https:\/\/holistichouse\.vercel\.app/)
+  assert.doesNotMatch(ui,/Notification\.requestPermission|PushManager|registerNativePushToken|localStorage|sessionStorage/)
+  assert.doesNotMatch(ui,/fetch\(|\.apk["']|\.aab["']/)
+  assert.match(prompt,/pending = null/)
+})
+
+test('same Holistic House identity starts on the public home and keeps private cache protected',()=>{
+  const manifests=[
+    ['public/holistic-house-app.webmanifest','en'],
+    ['public/holistic-house-app-ru.webmanifest','ru'],
+    ['public/holistic-house-app-es.webmanifest','es']
+  ]
+  for(const [path,locale] of manifests){
+    const m=JSON.parse(read(path))
+    assert.equal(m.id,'/en/app')
+    assert.equal(m.name,'Holistic House')
+    assert.equal(m.display,'standalone')
+    assert.equal(m.start_url,`/${locale}`)
+    assert.ok(m.icons.some(i=>i.sizes==='192x192'))
+    assert.ok(m.icons.some(i=>i.sizes==='512x512'))
+  }
+  const serviceWorker=read('public/sw.js')
+  assert.match(serviceWorker,/PRIVATE_PREFIXES/)
+  assert.match(serviceWorker,/\/es\/app/)
+  assert.match(serviceWorker,/network-only/)
+  assert.doesNotMatch(serviceWorker,/caches\.open\(.*private/)
+})
+
+test('install CI tests homepage-first manifest, EN/RU/ES server pages and icon assets',()=>{
+  const workflow=read('.github/workflows/holistic-house-mobile-install.yml')
+  const checker=read('scripts/verify-hh-mobile-head.mjs')
+  assert.match(workflow,/holistic-house-free-install\.test\.mjs/)
+  assert.match(workflow,/holistic-house-app-es\.webmanifest/)
+  assert.match(workflow,/\/es\/install/)
+  assert.match(workflow,/\/ru\/app\/messages/)
+  assert.doesNotMatch(workflow,/start_url!=='\/ru\/app\/portrait'/)
+  assert.match(workflow,/node scripts\/verify-hh-mobile-head\.mjs/)
+  assert.match(checker,/\/es\/install/)
+  assert.match(checker,/\/holistic-house-app-es\.webmanifest/)
+  assert.match(workflow,/file \/tmp\/hh-icon\.png/)
+  assert.doesNotMatch(workflow,/pull_request_target:/)
+})
+
+test('public installer reuses the tab-scoped offer without copying private Cabinet guidance',()=>{
+  const page=read('app/[locale]/install/page.jsx')
+  const action=read('app/[locale]/install/install-action.jsx')
+  assert.doesNotMatch(page,/components\/app\/install-holistic-house/)
+  assert.match(action,/onPwaInstallPrompt/)
+  assert.match(action,/requestPwaInstallation\(/)
+  assert.match(action,/appinstalled/)
+  assert.doesNotMatch(action,/navigator\.clipboard|Notification\.requestPermission|window\.open\(['"]safari/i)
+})
+
+test('a captured browser offer is consumed once even before the choice settles',async()=>{
+  const source=read('lib/pwa/install-prompt.js')
+  const {capturePwaInstallPrompt,onPwaInstallPrompt,pwaInstalled,requestPwaInstallation}=
+    await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+  const states=[]
+  let calls=0,prevented=false,resolveChoice
+  const userChoice=new Promise(resolve=>{resolveChoice=resolve})
+  capturePwaInstallPrompt({preventDefault(){prevented=true},prompt(){calls++},userChoice})
+  const unsubscribe=onPwaInstallPrompt(offer=>states.push(Boolean(offer)))
+  assert.deepEqual(states,[true],'offer is retained for a subscriber that mounts later')
+  const first=requestPwaInstallation()
+  assert.deepEqual(await requestPwaInstallation(),{available:false,accepted:false})
+  assert.equal(calls,1)
+  assert.equal(prevented,true)
+  resolveChoice({outcome:'dismissed'})
+  assert.deepEqual(await first,{available:true,accepted:false})
+  capturePwaInstallPrompt({prompt(){calls++},userChoice:Promise.resolve({outcome:'accepted'})})
+  assert.deepEqual(await requestPwaInstallation(),{available:true,accepted:true})
+  pwaInstalled()
+  assert.deepEqual(states,[true,false,true,false,false])
+  unsubscribe()
+})

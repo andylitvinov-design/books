@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {lessonFor} from '../lib/inner-growth/lesson-library.js'
 import {COURSE_ANTISTRESS_SKILLS_V7} from '../lib/inner-growth/anti-stress-skills-v7.js'
 import {oporaExperienceDepth,oporaExperienceDepthValid,oporaExperienceDay} from '../lib/inner-growth/opora-as56-experience-guides.js'
-import {oporaAs58Day} from '../lib/inner-growth/opora-as58-one-action.js'
+import {oporaAs60Day} from '../lib/inner-growth/opora-as60-experiential-practices.js'
+import {oporaAs60VariedDay,oporaAs60DailyInsight,oporaAs60SettlingCue} from '../lib/inner-growth/opora-as60-varied-content.js'
 import {oporaGentleCopy,OPORA_GENTLE_INTRO,OPORA_GENTLE_RECAP} from '../lib/inner-growth/opora-gentle-journey.js'
 import {OPORA_EXPERIENCE_PRE_SAVE_KEYS,OPORA_DAY_ONE_RESTORED_KEYS} from '../lib/inner-growth/course-slide-sequence.js'
 import {mount,findButton,nodes,textOf} from './helpers/route-pipeline-harness.mjs'
@@ -56,30 +57,36 @@ test('14 days × 3 languages reuse distinct reviewed guidance with optional non-
   assert.equal(oporaExperienceDepth(15,'ru'),null)
 })
 
-for(const lang of ['en','ru','es'])test('Day 4 '+lang+' gets four short teaching slides and four separate honest takeaway/feedback stages',async()=>{
-  const f=fixture(lang,4),h=f.h,t=labels[lang],content=oporaExperienceDepth(4,lang)
+for(const lang of ['en','ru','es'])test('Day 4 '+lang+' puts the goal ahead of practice and keeps three honest recap stages',async()=>{
+  const f=fixture(lang,4),h=f.h,t=labels[lang],content=oporaAs60VariedDay(4,lang)
   try{
     for(const [stage,source] of [
-      ['why',content.why],['story',content.scenario],
-      ['options',content.alternative],['settle',oporaGentleCopy(lang).settleLead]
+      ['why',oporaAs60DailyInsight(4,lang)],['story',content.scenario],
+      ['options',content.alternative],['settle',oporaAs60SettlingCue(4,lang)]
     ]){
       await advanceOporaTo(h,stage,t.next)
       assert.ok(textOf(screen(h,stage)).includes(source),stage+' '+lang)
       assert.equal(f.writes,0)
     }
+    await advanceOporaTo(h,'recapPractice',t.next)
+    assert.ok(textOf(screen(h,'recapPractice')).includes(oporaAs60Day(4,lang).practice))
+    assert.ok(textOf(screen(h,'recapPractice')).includes(content.result),
+      'Overview shows the practical aim rather than repeating the same paragraph')
+    assert.ok(!textOf(screen(h,'recapPractice')).includes(content.purpose))
+    assert.ok(nodes(screen(h,'recapPractice')).some(node=>
+      node.props?.['data-opora-practice-overview']===4))
     await advanceOporaTo(h,'practice',t.next)
-    assert.ok(textOf(screen(h,'practice')).includes(oporaAs58Day(4,lang).practice))
+    assert.ok(textOf(screen(h,'practice')).includes(oporaAs60Day(4,lang).practice))
     assert.equal(nodes(h.tree).filter(n=>n.type==='details'&&
       n.props?.['data-opora-inline-practice-audio']==='true').length,0,
       'Meditation moved to one visible Day 14 screen, never behind an accordion')
     await advanceOporaTo(h,'recap',t.next)
     assert.equal(nodes(screen(h,'recap')).filter(n=>n.props?.className?.includes?.('summaryItem')).length,1)
-    assert.ok(!textOf(screen(h,'recap')).includes(oporaAs58Day(4,lang).practice))
-    await advanceOporaTo(h,'recapPractice',t.next)
-    assert.ok(textOf(screen(h,'recapPractice')).includes(oporaAs58Day(4,lang).practice))
+    assert.ok(!textOf(screen(h,'recap')).includes(oporaAs60Day(4,lang).practice))
     await advanceOporaTo(h,'recapNext',t.next)
-    assert.ok(!textOf(screen(h,'recapNext')).includes(content.everyday),
-      'No action can be assumed when the learner has not chosen a plan')
+    assert.ok(!screen(h,'recapPractice'),'Introduction must not reappear in the recap')
+    assert.ok(textOf(screen(h,'recapNext')).includes(content.transfer),
+      'Daily homework remains visible without implying agreement or a completed action')
     await advanceOporaTo(h,'recapFeedback',t.next)
     assert.equal(nodes(screen(h,'recapFeedback')).filter(n=>n.props?.['data-opora-lesson-confidence']==='true').length,1)
     assert.equal(f.writes,0)
@@ -96,48 +103,33 @@ for(const lang of ['en','ru','es'])test('Day 4 '+lang+' gets four short teaching
   }finally{h.unmount()}
 })
 
-test('Day 1 connects its EN/RU/ES topic and goal to what the learner explored',async()=>{
-  const startText={en:'The goal is to learn',ru:'Цель урока',es:'La meta es aprender'}
-  const skillText={en:'external anchor',ru:'внешней опорой',es:'referencia para la atención'}
-  const methodText={en:'three ordinary objects',ru:'три обычных предмета',es:'tres objetos cotidianos'}
-  for(const lang of ['en','ru','es']){
-    const f=fixture(lang,1),h=f.h,t=labels[lang]
-    const topic=oporaExperienceDay(1,lang).title
-    const exercise=oporaAs58Day(1,lang).title
-    try{
-      assert.ok(textOf(screen(h,'welcome')).includes(topic),'Day 1 topic is visible immediately')
-      await advanceOporaTo(h,'arrive',t.next)
-      const intro=screen(h,'arrive')
-      assert.ok(textOf(intro).includes(topic),'The goal uses the same lesson name')
-      const goal=nodes(intro).find(n=>n.props?.['data-opora-lesson-goal']==='day-1')
-      assert.ok(goal)
-      assert.ok(textOf(goal).includes(startText[lang]),'The lesson says what skill the learner is practising')
-      await advanceOporaTo(h,'recap',t.next)
-      const learned=screen(h,'recap')
-      assert.ok(textOf(learned).includes(topic),'Recap matches the original lesson topic')
-      const outcome=nodes(learned).find(n=>n.props?.['data-opora-learning-outcome']==='day-1')
-      assert.ok(outcome&&textOf(outcome).includes(skillText[lang]))
-      assert.ok(textOf(learned).includes(lang==='ru'?'Сегодня только ознакомление':
-        lang==='es'?'Solo exploraste la idea':'Explored the idea only'),
-        'Reading the lesson must not be called a completed exercise')
-      await advanceOporaTo(h,'recapPractice',t.next)
-      const practice=screen(h,'recapPractice')
-      assert.ok(textOf(practice).includes(exercise),'The named exercise is in the review')
-      const explanation=nodes(practice).find(n=>n.props?.['data-opora-learning-method']==='day-1')
-      assert.ok(explanation&&textOf(explanation).includes(methodText[lang]),
-        'The method explains what the three-object exercise teaches')
-      assert.notEqual(textOf(explanation),oporaAs58Day(1,lang).practice,
-        'The review is an explanation, not the original command repeated')
-      await advanceOporaTo(h,'recapFeedback',t.next)
-      await click(h,lang==='en'?'I only explored them today':
-        lang==='ru'?'Пока только знакомлюсь':'Hoy solo las exploré')
-      await click(h,t.save)
-      assert.equal(f.writes,1)
-      assert.equal(f.payload.practiceAttempt,null,'Reading is not proof of practice')
-      assert.ok(textOf(screen(h,'receipt')).includes(topic))
-      assert.ok(nodes(screen(h,'receipt')).some(n=>n.props?.['data-opora-receipt-learning']==='day-1'))
-    }finally{h.unmount()}
-  }
+for (const lang of ['en','ru','es']) test('Day 1 '+lang+' explains the first grounding goal before practice without saving',async()=>{
+  const f=fixture(lang,1),h=f.h
+  try {
+    await advanceOporaTo(h,'recapPractice',labels[lang].next)
+    assert.ok(textOf(screen(h,'recapPractice')).includes(oporaAs60VariedDay(1,lang).purpose))
+    assert.ok(textOf(screen(h,'recapPractice')).includes(oporaAs60Day(1,lang).practice))
+    const goal=nodes(screen(h,'recapPractice')).find(node=>node.props?.['data-opora-lesson-goal']==='day-1')
+    const plan=oporaAs60VariedDay(1,lang)
+    assert.ok(goal&&textOf(goal).includes(plan.title),'Use the actual current edition topic')
+    assert.equal(f.writes,0)
+    await advanceOporaTo(h,'practice',labels[lang].next)
+    assert.ok(!screen(h,'recapPractice'),'Intro must appear exactly once before practice')
+    await advanceOporaTo(h,'recap',labels[lang].next)
+    const recap=screen(h,'recap')
+    assert.ok(textOf(recap).includes(plan.title),'Same topic appears in the recap')
+    const outcome=nodes(recap).find(node=>node.props?.['data-opora-learning-outcome']==='day-1')
+    assert.ok(outcome&&textOf(outcome).includes(plan.result))
+    assert.equal(f.writes,0)
+    await advanceOporaTo(h,'recapFeedback',labels[lang].next)
+    await click(h,labels[lang].choice)
+    await click(h,labels[lang].save)
+    assert.equal(f.writes,1)
+    assert.equal(f.payload.practiceAttempt,null,'An explored lesson does not prove a practice attempt')
+    const receipt=screen(h,'receipt')
+    const learning=nodes(receipt).find(node=>node.props?.['data-opora-receipt-learning']==='day-1')
+    assert.ok(learning&&textOf(learning).includes(plan.result),'Confirmed save retains the learning target')
+  } finally { h.unmount() }
 })
 
 test('Day 1 keeps the original five gentle introduction screens and historical server visit keys',async()=>{

@@ -8,18 +8,21 @@ const css = read("components/home-core-methods.module.css");
 const enRu = read("components/holistic-house-home.tsx");
 const es = read("app/es/page.tsx");
 
-test("the three signature approaches appear in separate stages without a duplicate top showcase", () => {
-  const feature = read("components/home-featured-workspace.tsx");
-  for (const home of [enRu, es]) {
-    assert.match(home, /<HomeFeaturedWorkspace locale=/);
-    assert.doesNotMatch(home, /<HomeCoreMethods locale=/);
+
+test("the three source-backed approaches remain accessible after optional discovery, not on first paint", () => {
+  const feature=read("components/home-featured-workspace.tsx");
+  const catalog=read("components/home-expanded-catalog.tsx");
+  for(const home of [enRu,es]){
+    assert.match(home,/<HomeDialogueEntry locale=/);
+    assert.match(home,/<HomeDeferredSections locale=/);
+    assert.doesNotMatch(home,/<HomeFeaturedWorkspace|<HomeCoreMethods/);
+    assert.ok(home.indexOf("<HomeDialogueEntry")<home.indexOf("<HomeDeferredSections"));
   }
-  for (const stage of ["coaching", "alchemy", "energy"]) {
-    assert.ok(feature.includes('"'+stage+'": {'), "Missing stage: " + stage);
-  }
-  for (const action of ["aiCoaching", "therapist", "alchemy", "energy"]) {
-    assert.ok(feature.includes('"'+action+'": "/images/holistic-house/'), "Missing method card: " + action);
-  }
+  assert.match(catalog,/<HomeFeaturedWorkspace locale=\{locale\}\s*\/>/);
+  for(const stage of ["coaching","alchemy","energy"])
+    assert.ok(feature.includes('"'+stage+'": {'),"Missing stage: "+stage);
+  for(const action of ["aiCoaching","therapist","alchemy","energy"])
+    assert.ok(feature.includes('"'+action+'": "/images/holistic-house/'),"Missing method card: "+action);
 });
 
 test("localized card copy explains methods and avoids overstating active AI or booking", () => {
@@ -43,11 +46,11 @@ test("actions use real localized routes and remain navigation only", () => {
     "/services/alchemy-of-soul",
     "/services/remote-energy-support",
     "/academy/principles-of-energywork",
-    "/app/coaching",
+    "/coaching",
     "/services/catalog#service-listings",
   ]) assert.ok(ui.includes(route), "Missing destination: " + route);
-  assert.match(ui, /method\.id === "coaching" && locale === "es" \? "\/en\/app\/coaching"/);
-  assert.match(ui, /: "\/" \+ locale \+ method\.primaryPath/);
+  assert.doesNotMatch(ui, /\/en\/app\/coaching/);
+  assert.match(ui, /href=\{"\/" \+ locale \+ method\.primaryPath\}/);
   assert.match(ui, /href=\{"\/" \+ locale \+ method\.secondaryPath\}/);
   for (const photo of [
     "hero-olive-incense.webp", "reiki-approved-sunrise-v3.webp", "course-start-heron.webp",

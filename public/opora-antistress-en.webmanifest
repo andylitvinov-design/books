@@ -1,7 +1,7 @@
 {
   "id": "/opora-antistress",
-  "name": "OPORA — Anti-Stress",
-  "short_name": "OPORA",
+  "name": "Anti-Stress: Key Skills",
+  "short_name": "Key Skills",
   "description": "Short daily anti-stress lessons",
   "start_url": "/en/app/course?program=stress",
   "scope": "/",
