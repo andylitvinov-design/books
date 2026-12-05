@@ -15,7 +15,7 @@ function Gauge({value,label,color}){
 }
 // Shared presentation only. The caller owns availability, localized offer,
 // canonical session URLs and access gates. No media playback or enrollment here.
-export default function CourseLanding({lang='en',id,title,tagline,description,badge,price,priceLabel,count,countLabel,minutes,minutesLabel,rows=[],groupByModule=false,programTitle,programSubtitle,startHref,startLabel,steps,showExample=false,archiveHref,archiveLabel,footer,art='relax',preview=false,backHref,topContent,navigation,beforeProgram,unavailableLabel}){
+export default function CourseLanding({lang='en',id,title,tagline,description,badge,price,priceLabel,count,countLabel,minutes,minutesLabel,rows=[],groupByModule=false,programTitle,programSubtitle,startHref,startLabel,steps,showExample=false,archiveHref,archiveLabel,footer,art='relax',preview=false,backHref,topContent,navigation,beforeProgram,unavailableLabel,heroExtras}){
  const t=words[lang]||words.en
  const promotion=coachPromotionalPricing(id,lang)
  const coaches=rows.filter((row,index)=>row.coachId&&rows.findIndex(item=>item.coachId===row.coachId)===index)
@@ -34,6 +34,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
     {badge&&<span className={styles.badge}>{badge}</span>}
     <h1>{title}</h1>{tagline&&<p className={styles.tagline}>{tagline}</p>}
     <p className={styles.description}>{description}</p>
+    {heroExtras}
     {(count||minutes||price||promotion)&&<div className={styles.facts}>
      {count&&<div data-course-count={count}><CalendarDays aria-hidden="true"/><strong>{count}</strong><span>{countLabel||t.sessions}</span></div>}
      {minutes&&<div data-course-minutes={minutes}><Clock3 aria-hidden="true"/><strong>{minutes}</strong><span>{minutesLabel||t.each}</span></div>}

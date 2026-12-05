@@ -52,8 +52,10 @@ test('verified WhatsApp webhook persists contact before Secretary and consent-fi
   assert.doesNotMatch(service,/insert into app\.crm_contacts|insert into app\.crm_opportunities/)
   assert.doesNotMatch(service,/body:event\.body|body:event\.rawText/)
   assert.doesNotMatch(service,/marketing_opt_in_at|sendOneMessengerMessage/)
-  // Three original branches plus the signed, owner-paused manual inbox receipt.
-  assert.equal((route.match(/recordWhatsAppInboundReceipt\(event,config\)/g)||[]).length,4)
+  // Four original receipt branches plus the two signed Express Analysis controls.
+  assert.equal((route.match(/recordWhatsAppInboundReceipt\(event,config\)/g)||[]).length,6)
+  assert.match(route.slice(drawing,consent),/if\(drawing\.handled\)\{if\(!drawing\.recorded\)await recordWhatsAppInboundReceipt\(event,config\);continue\}/)
+  assert.match(route.slice(consent,secretary),/await recordWhatsAppInboundReceipt\(event,config\)/)
   assert.match(route,/waCaptureSuppressed/)
   assert.match(route,/first.suppressed===true/)
 })
