@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ATTUNED_COACHING_EDITION,ATTUNED_COACHING_IDS,ATTUNED_COACHING_PHASES,attunedCoachingScenario,attunedCoachingInstruction} from '../lib/coaching/coach-attuned-session-20261205.mjs'
-test('seven character-specific immutable scenarios in all three locales and both modes',()=>{
+test('eight character-specific immutable scenarios in all three locales and both modes',()=>{
  assert.equal(ATTUNED_COACHING_EDITION,'hh-coaching-attuned-20261205-v1')
  assert.equal(ATTUNED_COACHING_IDS.length,8)
  for(const locale of ['en','ru','es']){
