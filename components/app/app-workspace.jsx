@@ -9,6 +9,7 @@ import {discoveryLesson,discoveryLessonTestKeys} from '@/lib/app/self-discovery-
 import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
 import AssessmentVoice from './assessment-voice'
+import useDiscoveryVoiceMode from './use-discovery-voice-mode'
 import {v13LessonForDefinition} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {assessmentAudioItem} from '@/lib/assessments/assessment-audio.mjs'
 import discoveryGoldenStyles from './discovery-golden-frame.module.css'
@@ -1783,7 +1784,8 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
 function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null }) {
   const { offerAfterCompletion } = useSubscription()
   const sourceParams=useSearchParams()
-  const [voiceMode,setVoiceMode]=useState(discoveryExercise?.audio?'audio':'text')
+  const voiceScope=discoveryExercise?.session||(discoveryExercise?.lesson?'v13.1-l'+String(discoveryExercise.lesson).padStart(2,'0'):discoveryExercise?.exercise===3?discoveryExercise.theme:null)
+  const [voiceMode,setVoiceMode]=useDiscoveryVoiceMode(voiceScope,discoveryExercise?.audio?'audio':'text')
   const c = COPY[locale],
     [run, setRun] = useState(null),
     [error, setError] = useState(null),
