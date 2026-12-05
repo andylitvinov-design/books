@@ -123,3 +123,24 @@ test('provider reads are outside the database transaction and precede original i
  const accepted=await exercise();assert.equal(accepted.result.recorded,true);assert.ok(accepted.trace.indexOf('read')<accepted.trace.indexOf('ingest'));assert.ok(accepted.trace.indexOf('ingest')<accepted.trace.indexOf('bind'));assert.equal(accepted.item.telegramPhotoPurpose,'drawing')
  assert.ok((await exercise({failBind:true})).includes('bind'))
 })
+
+
+test('protocol Telegram locator is exact, authenticated on website, expiring and never carries answers',async()=>{
+ const {createAnalysisProtocolToken,readAnalysisProtocolToken,analysisProtocolPath,analysisProtocolTelegramRequest,analysisProtocolTelegramReply}=await import('../lib/coaching/express-analysis-protocol-link.mjs')
+ const key=Buffer.alloc(32,7),now=1796430000000
+ for(const locale of ['ru','en','es'])for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
+  const scope={attemptId:'11111111-1111-4111-8111-111111111111',revision:3,locale,personaId}
+  const token=createAnalysisProtocolToken(scope,key,now)
+  assert.match(token,/^eap1_[A-Za-z0-9_-]{51}$/)
+  assert.deepEqual(readAnalysisProtocolToken(token,key,now),scope)
+  assert.equal(readAnalysisProtocolToken(token,Buffer.alloc(32,9),now),null)
+  assert.equal(readAnalysisProtocolToken(token,key,now+86401000),null)
+  assert.equal(readAnalysisProtocolToken(token.slice(0,-2)+'!!',key,now),null)
+  const update={update_id:1,message:{message_id:2,date:now/1000,text:'/start '+token,chat:{id:12345,type:'private'},from:{id:12345,is_bot:false}}}
+  assert.equal(analysisProtocolTelegramRequest(update,now).token,token)
+  assert.equal(analysisProtocolTelegramRequest({...update,message:{...update.message,chat:{id:98765,type:'private'}}},now).token,undefined)
+  assert.equal(analysisProtocolTelegramRequest({...update,message:{...update.message,forward_origin:{}}},now).token,undefined)
+  assert.ok(analysisProtocolTelegramReply(scope).endsWith('https://holistichouse.vercel.app'+analysisProtocolPath(scope)))
+ }
+ assert.equal(analysisProtocolTelegramRequest({message:{text:'/start hhreview_ru'}},now),null)
+})

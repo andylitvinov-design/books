@@ -1,6 +1,7 @@
 import {telegramSupportUnavailable} from '@/lib/crm/telegram-support-quiz.mjs'
 import { NextResponse,after } from 'next/server'
 import {analysisWaConsentLocale} from '@/lib/coaching/express-analysis-messenger.mjs'
+import {receiveAnalysisProtocolTelegram} from '@/lib/app/express-analysis-protocol-delivery'
 import { getAppConfig } from '@/lib/app/config'
 import {AppError} from '@/lib/assessments/contracts'
 import {channelTransportReady,telegramBotBusinessId,telegramBusinessTransportReady} from '@/lib/crm/messenger-policy'
@@ -63,6 +64,10 @@ export async function POST(request,{params}){
   try{
     const config=getAppConfig()
     const body=JSON.parse(raw.toString('utf8'))
+    if(provider==='telegram'){
+      const protocolRequest=await receiveAnalysisProtocolTelegram(config,body)
+      if(protocolRequest.handled)return NextResponse.json({ok:true},{headers:PRIVATE_HEADERS})
+    }
     // Quality feedback is separate from Business ordering; never infer consent
     // from a service request or collect ordinary Telegram messages.
     if(provider==='telegram'&&process.env.HH_LEARNING_OBSERVATORY_ENABLED==='true'){

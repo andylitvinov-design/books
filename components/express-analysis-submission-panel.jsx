@@ -1,6 +1,7 @@
 'use client'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import ExpressAnalysisProtocolReadyDialog from './express-analysis-protocol-ready-dialog'
 import {appFetch} from '@/lib/app/client-fetch'
 import {analysisWaConsentUrl} from '@/lib/coaching/express-analysis-messenger.mjs'
 import {analysisDrawingMessengerLinks,EXPRESS_ANALYSIS_COPY} from '@/lib/coaching/express-analysis-intake.mjs'
@@ -28,6 +29,7 @@ const safeTelegramUrl=v=>typeof v==='string'&&/^https:\/\/t\.me\/[A-Za-z][A-Za-z
 export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,revision,accountId}){
  const lang=COPY[locale]?locale:'en',t=COPY[lang],channelCopy=CHANNEL_COPY[lang],query='?attempt='+encodeURIComponent(attemptId)
  const [view,setView]=useState(null),[protocol,setProtocol]=useState(null),[notification,setNotification]=useState(null)
+ const [showCompletion,setShowCompletion]=useState(true)
  const [name,setName]=useState(''),[city,setCity]=useState(''),[consent,setConsent]=useState(false),[transcript,setTranscript]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(false),[link,setLink]=useState(''),[waLink,setWaLink]=useState(''),[waAccount,setWaAccount]=useState(null)
  const lock=useRef(false),generation=useRef(0)
@@ -48,7 +50,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
  useEffect(()=>{
   const ctl=new AbortController();generation.current++
   const stamp=generation.current
-  setView(null);setProtocol(null);setWaAccount(null);setWaLink('');setLink('');setError(false)
+  setView(null);setProtocol(null);setWaAccount(null);setWaLink('');setLink('');setError(false);setShowCompletion(true)
   appFetch('daybook-journal?id='+encodeURIComponent(attemptId),undefined,'GET',{accountId,signal:ctl.signal}).then(result=>{
    const r=readAnalysisJournal(result.entry,{id:attemptId,locale:lang})
    if(!r||r.revision!==revision||r.protocol.status!=='reviewed')throw Error('ANALYSIS_PROTOCOL_CHANGED')
@@ -114,7 +116,9 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
   </div>}
  </section>
  return <section className={styles.panel} lang={lang} data-express-analysis-submission>
-  <header><h2>{t.title}</h2><p>{t.saved}</p><h3>{t.request}</h3></header>
+  {protocol&&showCompletion&&<ExpressAnalysisProtocolReadyDialog protocol={protocol} revision={revision} accountId={accountId} onDismiss={()=>setShowCompletion(false)}/>}
+  <header><h2>{t.title}</h2><p>{protocol?t.saved:t.loading}</p><h3>{t.request}</h3></header>
+  {protocol&&<button type="button" className={styles.fallback} onClick={()=>setShowCompletion(true)}>{({ru:'Получить протокол сессии',en:'Get session protocol',es:'Recibir protocolo de sesión'})[lang]}</button>}
   {protocol&&<details><summary>{t.preview}</summary>{COACHING_FIELDS.filter(f=>protocol.answers[f.id]).map(f=><div key={f.id}><strong>{f.label[lang]}</strong><p>{protocol.answers[f.id]}</p></div>)}
    <details><summary>{t.noTranscript}</summary>{protocol.turns.map(turn=><p key={turn.id}><b>{turn.role==='client'?({ru:'Вы',en:'You',es:'Tú'})[lang]:({ru:'Коуч',en:'Coach',es:'Coach'})[lang]}: </b>{turn.text}</p>)}</details></details>}
   {!view?<p role="status">{t.loading}</p>:view.receipt?<section className={styles.review} data-express-analysis-receipt>

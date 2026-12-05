@@ -287,3 +287,19 @@ test('paid analysis and general paid Live are independently enabled, preserving 
  for(const gate of ['HH_MY_COACH_EXPRESS_ANALYSIS_LIVE_ENABLED','HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED','HH_MY_COACH_GEMINI_SPEND_APPROVED','HH_MY_COACH_GEMINI_DIRECTOR_BRIDGE_VERIFIED'])assert.equal(geminiCoachExpressAnalysisConfig({...onlyAnalysis,[gate]:'false'}),null)
  assert.equal(geminiCoachExpressAnalysisConfig({...onlyAnalysis,HH_GEMINI_FREE_API_KEY:key}),null)
 })
+
+
+test('Express Analysis retains repair turns without filling required fields and refuses false review',async()=>{
+ const {analysisReviewProblems,analysisProtocolFields}=await import('../lib/coaching/express-analysis-voice.mjs')
+ const p=newAnalysisProtocol({id,personaId:'merlin',locale:'ru'})
+ for(const value of ['да','не знаю','повторите вопрос','эм','нормально','...','не хочу отвечать'])
+  assert.equal(analysisAnswerField(value,'request','ru'),null)
+ assert.equal(analysisAnswerField('Нет','attempts','ru'),'attempts')
+ assert.equal(analysisAnswerField('Как мне найти подходящую работу?','priorityQuestion','ru'),'priorityQuestion')
+ const collected=appendAnalysisTurn(p,{id:'turn-1',role:'client',field:'request',text:'Хочу сменить работу',final:true})
+ const states=analysisProtocolFields(collected)
+ assert.equal(states.find(x=>x.id==='request').status,'collected')
+ assert.equal(states.find(x=>x.id==='idealOutcome').status,'missing')
+ assert.throws(()=>reviewAnalysisProtocol(collected,{request:'да',idealOutcome:'Хочу новую работу',priorityQuestion:'Как выбрать направление?'},true),/CLARIFICATION/)
+ assert.equal(analysisReviewProblems({request:'Хочу сменить работу',idealOutcome:'Новая работа',priorityQuestion:'Как выбрать направление?'},'ru').length,0)
+})
