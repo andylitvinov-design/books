@@ -5,6 +5,7 @@ import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {protocolCorrectionId} from '@/lib/app/protocol-correction-link.mjs'
 import styles from './my-coaching-plan.module.css'
+import DaybookCoachLink from './daybook-coach-link'
 const words={
  en:{open:'View / edit my correction',label:'My correction or updated next step',save:'Save correction',saved:'Correction saved and verified',loading:'Loading correction…',error:'Could not verify correction. Retry or reopen this page.',retry:'Retry save',note:'Your private correction is linked to this protocol as a journal note. It never replaces the verified conversation or automatically shares it.'},
  ru:{open:'Просмотреть / исправить мой итог',label:'Моя корректировка или новый следующий шаг',save:'Сохранить корректировку',saved:'Корректировка сохранена и проверена',loading:'Загрузка корректировки…',error:'Не удалось подтвердить корректировку. Повторите сохранение или откройте страницу заново.',retry:'Повторить сохранение',note:'Личная корректировка связана с протоколом через запись дневника. Она не заменяет проверенный диалог и не передаётся автоматически.'},
@@ -50,6 +51,9 @@ function Editor({accountId,protocolId,locale}){
    <label>{t.label}<textarea rows={4} maxLength={2000} value={text} disabled={status==='saving'||status==='error'||status==='limit'} onChange={e=>{setText(e.target.value);setStatus('')}}/></label>
    <button className={styles.primaryButton} type="button" disabled={status==='saving'||!text.trim()||status==='saved'||status==='limit'} onClick={()=>void save()}>{status==='error'?t.retry:t.save}</button>
    {status==='saved'&&<p role="status">{t.saved}</p>}{status==='error'&&<p role="alert">{t.error}</p>}{status==='limit'&&<p role="alert">{h.limit}</p>}
+   {state.entry&&state.entry.text===text&&!['saving','error','limit'].includes(status)&&
+    <DaybookCoachLink accountId={accountId} locale={lang} kind="journal" itemId={state.entry.id} revision={state.entry.revision}
+     onSessionLost={()=>{saver.current?.discard();pending.current=null;setText('');setState({phase:'error',id:null,entry:null})}}/>}
    {state.entry?.revision>1&&<details data-protocol-correction-history><summary>{h.title}</summary>
     {(state.entry.correctionHistory?.[0]?.revision??state.entry.revision)>1&&<p>{h.earlier}</p>}
     {[...(state.entry.correctionHistory||[])].reverse().map(row=><article key={row.revision}><strong>{h.revision} {row.revision}</strong> · <time dateTime={row.updatedAt}>{new Date(row.updatedAt).toLocaleString(lang)}</time><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.text}</p></article>)}

@@ -1,6 +1,7 @@
 import test,{before,after} from 'node:test'
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,webcrypto} from 'node:crypto'
+import {protocolCorrectionId} from '../lib/app/protocol-correction-link.mjs'
 import {readFile} from 'node:fs/promises'
 import pg from 'pg'
 import {initializeCanonicalDaybookSchema} from './helpers/daybook-canonical-schema.mjs'
@@ -217,4 +218,37 @@ test('revoked auth session fails before private reads; real account erasure casc
  assert.deepEqual((await snapshot()).items,[])
  await admin.query('delete from app.accounts where id=$1',[a.id])
  assert.equal((await admin.query('select 1 from app_private.context_cloud_grants where account_id=$1',[a.id])).rowCount,0)
+})
+
+test('client correction can enter a new coach session only by an explicit current-revision excerpt grant',async()=>{
+ const original=randomUUID(),id=await protocolCorrectionId(original,bytes=>webcrypto.subtle.digest('SHA-256',bytes))
+ const currentSession=issueCoachContextSession(config,a),topicKey='personal_growth'
+ const draft={...entry,id,operationId:randomUUID(),revision:0,kind:'note',tags:['pc:'+original],text:'I choose an earlier plan.'}
+ await journal.save(a,draft)
+ const saved=await journal.save(a,{...draft,operationId:randomUUID(),revision:1,text:'I choose a small daily action.'})
+ assert.equal(saved.entry.revision,2)
+ const source=await journal.read(a,id)
+ assert.equal(source.entry.correctionHistory[0].text,draft.text)
+ const selection={operation:'issue',kind:'journal',itemId:id,revision:2,coachId:'mira'}
+ const {token}=await handoff.handle(a,selection)
+ const resolved=await handoff.handle(a,{operation:'resolve',token,coachId:'mira',contextSessionToken:currentSession.token})
+ assert.equal(resolved.source.correction,true);assert.equal(resolved.source.text,saved.entry.text)
+ assert.doesNotMatch(JSON.stringify(resolved),/earlier plan|correctionHistory/)
+ const scope={role:'coach',provider:'groq',policyVersion:coachContextPolicy('groq',env).version,topicKey,sessionId:currentSession.sessionId,sessionOnly:true,includeJournal:true}
+ const review={operation:'review',provider:'groq',category:'journal_excerpt',itemId:id,topicKey,
+  excerpt:{revision:2,start:0,end:saved.entry.text.length},contextSessionToken:currentSession.token}
+ const checked=await manageCoachContextConsent(config,a,review,env)
+ assert.equal(checked.item.text,saved.entry.text)
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[])
+ const grant={...review,operation:'grant',confirmed:true,sourceRevision:checked.item.sourceRevision,policyVersion:checked.policyVersion,reviewToken:checked.reviewToken}
+ await manageCoachContextConsent(config,a,grant,env)
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[{kind:'journal_excerpt',sourceKind:'selected_daybook_excerpt',text:saved.entry.text}])
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,{...scope,sessionId:otherSession.sessionId})).items,[])
+ await assert.rejects(handoff.handle(b,{operation:'resolve',token,coachId:'mira',contextSessionToken:bSession.token}))
+ await journal.save(a,{...draft,operationId:randomUUID(),revision:2,text:'I choose a new small action.'})
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[])
+ await assert.rejects(handoff.handle(a,{operation:'resolve',token,coachId:'mira',contextSessionToken:currentSession.token}),{code:'DAYBOOK_COACH_SOURCE_CHANGED'})
+ await assert.rejects(manageCoachContextConsent(config,a,grant,env))
+ await journal.remove(a,{id,operationId:randomUUID(),revision:3})
+ assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[])
 })
