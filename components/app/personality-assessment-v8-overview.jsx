@@ -122,6 +122,7 @@ export default function PersonalityAssessmentV8Overview({locale,accountId,phase,
  return <main className={styles.page} data-personality-assessment-v8>
   <div className={styles.mast}><Link href={'/'+lang+'/my-page#my-courses'} prefetch={false}>‹ {t.course}</Link></div>
   <header className={styles.hero}><h1>{PERSONALITY_ASSESSMENT_TITLE[lang]}</h1><p>{t.subtitle}</p><p>{t.intro}</p></header>
+  {lang==='ru'&&<section className={styles.panel}><h2>Моё самочувствие</h2><p>Первое практическое занятие: настроение, тревога, благополучие и личная карта результатов.</p><Link className={styles.action} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Открыть занятие 1 →</Link></section>}
   {phase==='guest'&&<section className={styles.panel}><p>{t.signin}</p>{signIn}</section>}
   {(phase==='loading'||accountId&&!entries&&!failed)&&<p className={passportStyles.status} role="status">{t.loading}</p>}
   {(phase==='error'||failed)&&<section className={styles.panel}><p role="alert">{t.error}</p>{accountId&&<button type="button" className={styles.action} onClick={()=>setRetry(n=>n+1)}>{t.retry}</button>}</section>}
