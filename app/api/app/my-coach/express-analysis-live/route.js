@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server'
 import {experimental_upgradeWebSocket,getDeadline} from '@vercel/functions'
 import WebSocket from 'ws'
+import {randomUUID} from 'node:crypto'
 import {getAppConfig,requestOrigin,requireSameOrigin} from '@/lib/app/config'
 import {createRequestAuth} from '@/lib/app/session'
 import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
@@ -58,12 +59,13 @@ export async function GET(request){
    client.once('message',async raw=>{
     if(accepted||closed)return
     accepted=true
-    let upstream
+    let upstream,leaseScope=null,repository=null
     try{
      const entry=readEntry(raw,actor)
      const voice=lockedCoachSessionVoice(entry.personaId,entry.locale)
      if(!voice)throw unavailable()
-     const {entry:journal}=await createDaybookJournalRepository(config).read(actor,entry.sessionId)
+     repository=createDaybookJournalRepository(config)
+     const {entry:journal}=await repository.read(actor,entry.sessionId)
      const saved=readAnalysisJournal(journal,{id:entry.sessionId,personaId:entry.personaId,locale:entry.locale})
      if(!saved||saved.protocol.status!=='draft')throw unavailable()
      const instruction=analysisVoiceInstruction(entry.personaId,entry.locale,saved.protocol)
@@ -76,13 +78,31 @@ export async function GET(request){
       {bucket:{op:'analysis-global-hour'},limit:12,seconds:3600},
      ])
      if(closed||client.readyState!==1||deadline-Date.now()<(ANALYSIS_MAX_SECONDS+15)*1000)throw unavailable()
+     // Claim before opening a provider socket. The owner journal serializes
+     // simultaneous tabs and consumes only the remaining attempt budget.
+     leaseScope={id:entry.sessionId,personaId:entry.personaId,locale:entry.locale,leaseId:randomUUID()}
+     await repository.analysisVoiceClock(actor,leaseScope,'claim')
+     if(closed||client.readyState!==1)throw unavailable()
      clearTimeout(timer)
      upstream=new WebSocket(GEMINI_LIVE_PRIVATE_WEBSOCKET,{headers:{'x-goog-api-key':providerConfig.apiKey},handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
      bindExpressRelay({client,provider:upstream,model:providerConfig.model,entry,
       binding:{sessionId:entry.sessionId,deadlineAt:Date.now()+12000,activated:false},
       durationSeconds:ANALYSIS_MAX_SECONDS,instruction,voiceName:voice,closingCue:false,
-      activate:async()=>Math.min(deadline,Date.now()+ANALYSIS_MAX_SECONDS*1000),release:async()=>{}})
-    }catch{try{upstream?.terminate()}catch{};fail()}
+      activate:async()=>{
+       const clock=await repository.analysisVoiceClock(actor,leaseScope,'activate',deadline)
+       // Never extend the provider's clock beyond the durable DB deadline.
+       return Math.min(clock.deadlineAt,Date.now()+clock.remainingMs,deadline)
+      },release:async()=>{await repository.analysisVoiceClock(actor,leaseScope,'settle')}})
+    }catch{
+     // A failed setup with no socket can be released immediately. If a socket
+     // exists, wait for its confirmed close; otherwise expiry is conservative.
+     if(leaseScope&&repository){
+      const settle=()=>void repository.analysisVoiceClock(actor,leaseScope,'settle').catch(()=>{})
+      if(!upstream||upstream.readyState===3)settle()
+      else upstream.once('close',settle)
+     }
+     try{upstream?.terminate()}catch{};fail()
+    }
    })
   })
  }catch(error){
