@@ -49,7 +49,7 @@ export async function GET(request){
   const providerConfig=privateProvider()
   if(!providerConfig)throw unavailable()
   const deadline=Math.min(Date.now()+maxDuration*1000,getDeadline()?.getTime()??Infinity)-30000
-  if(deadline-Date.now()<(ANALYSIS_MAX_SECONDS+20)*1000)throw unavailable()
+  if(deadline-Date.now()<45000)throw unavailable()
   await consumeRate(config,{op:'express-analysis-upgrade',actor:actor.id},6,3600)
   return await experimental_upgradeWebSocket(client=>{
    let accepted=false,closed=false
@@ -77,9 +77,9 @@ export async function GET(request){
       {bucket:{op:'analysis-day',actor:actor.id},limit:6,seconds:86400},
       {bucket:{op:'analysis-global-hour'},limit:12,seconds:3600},
      ])
-     if(closed||client.readyState!==1||deadline-Date.now()<(ANALYSIS_MAX_SECONDS+15)*1000)throw unavailable()
+     if(closed||client.readyState!==1||deadline-Date.now()<30000)throw unavailable()
      // Claim before opening a provider socket. The owner journal serializes
-     // simultaneous tabs and consumes only the remaining attempt budget.
+     // simultaneous tabs; total elapsed time never limits the analysis.
      leaseScope={id:entry.sessionId,personaId:entry.personaId,locale:entry.locale,leaseId:randomUUID()}
      try{await repository.analysisVoiceClock(actor,leaseScope,'claim')}
      catch(error){
@@ -97,7 +97,7 @@ export async function GET(request){
       activate:async()=>{
        const clock=await repository.analysisVoiceClock(actor,leaseScope,'activate',deadline)
        // Never extend the provider's clock beyond the durable DB deadline.
-       return Math.min(clock.deadlineAt,Date.now()+clock.remainingMs,deadline)
+       return Math.min(clock.deadlineAt,deadline)
       },release:async()=>{await repository.analysisVoiceClock(actor,leaseScope,'settle')}})
     }catch{
      // A failed setup with no socket can be released immediately. If a socket
