@@ -6,7 +6,7 @@ create table app_private.assessment_course_releases (
  release_id text primary key,
  state text not null check(state in ('preview','active','retired')),
  created_at timestamptz not null default now(),
- unique(release_id,state)
+ check(length(trim(release_id))>0)
 );
 create table app_private.assessment_course_slots (
  release_id text not null references app_private.assessment_course_releases(release_id),
@@ -39,7 +39,6 @@ create table app_private.assessment_course_slot_versions (
  review_ref text,
  primary key(release_id,slot_id,definition_id),
  unique(release_id,slot_id,instrument_locale),
- unique(release_id,slot_id,definition_id,admitted),
  foreign key(release_id,slot_id,definition_key) references app_private.assessment_course_slots(release_id,slot_id,definition_key),
  check(not admitted or (review_ref is not null and length(trim(review_ref))>0))
 );
@@ -47,8 +46,7 @@ create table app_private.assessment_course_slot_versions (
 -- Consent event must be verified by the authenticated server; the trigger below checks owner and acceptance as defense in depth.
 create table app_private.assessment_course_attempts (
  id uuid primary key default gen_random_uuid(),
- release_id text not null,
- release_state text not null default 'active' check(release_state='active'),
+ release_id text not null references app_private.assessment_course_releases(release_id),
  account_id uuid not null references app.accounts(id) on delete cascade,
  consent_event_id uuid not null references app.consent_events(id) on delete cascade,
  operation_id uuid not null,
@@ -57,12 +55,19 @@ create table app_private.assessment_course_attempts (
  completed_at timestamptz,
  unique(id,release_id,account_id),
  unique(account_id,release_id,operation_id),
- foreign key(release_id,release_state) references app_private.assessment_course_releases(release_id,state),
  check((state='completed')=(completed_at is not null))
 );
 create function app_private.check_assessment_course_consent() returns trigger
 language plpgsql security invoker set search_path = '' as $$
 begin
+ if tg_op='UPDATE' then
+   if (old.id,old.release_id,old.account_id,old.operation_id) is distinct from
+      (new.id,new.release_id,new.account_id,new.operation_id) then
+     raise exception 'COURSE_ATTEMPT_IDENTITY_IMMUTABLE';
+   end if;
+ elsif not exists(select 1 from app_private.assessment_course_releases r where r.release_id=new.release_id and r.state='active') then
+   raise exception 'COURSE_RELEASE_NOT_ACTIVE';
+ end if;
  if not exists (select 1 from app.consent_events c where c.id=new.consent_event_id
    and c.account_id=new.account_id and c.accepted and c.purpose='necessary_app_processing') then
    raise exception 'COURSE_CONSENT_INVALID';
@@ -70,7 +75,7 @@ begin
  return new;
 end $$;
 revoke all on function app_private.check_assessment_course_consent() from public, anon, authenticated;
-create trigger assessment_course_consent_check before insert or update of account_id,consent_event_id
+create trigger assessment_course_consent_check before insert or update of id,release_id,account_id,operation_id,consent_event_id
  on app_private.assessment_course_attempts for each row execute function app_private.check_assessment_course_consent();
 -- Retests are distinct canonical assessment_runs; no duplicate answers/scores or overwriting old runs.
 create table app_private.assessment_course_run_links (
@@ -79,15 +84,36 @@ create table app_private.assessment_course_run_links (
  account_id uuid not null,
  slot_id text not null,
  definition_id uuid not null,
- admitted boolean not null default true check(admitted),
  run_id uuid not null,
  measurement_role text not null check(measurement_role in ('baseline','lesson','retest')),
  linked_at timestamptz not null default now(),
  primary key(attempt_id,slot_id,run_id),
  foreign key(attempt_id,release_id,account_id) references app_private.assessment_course_attempts(id,release_id,account_id) on delete cascade,
- foreign key(release_id,slot_id,definition_id,admitted) references app_private.assessment_course_slot_versions(release_id,slot_id,definition_id,admitted),
+ foreign key(release_id,slot_id,definition_id) references app_private.assessment_course_slot_versions(release_id,slot_id,definition_id),
  foreign key(run_id,definition_id,account_id) references app.assessment_runs(id,assessment_version_id,account_id) on delete cascade
 );
+-- Withdrawal/retirement blocks new links without invalidating or deleting historical measurements.
+create function app_private.check_assessment_course_run_admission() returns trigger
+language plpgsql security invoker set search_path = '' as $
+begin
+ if tg_op='UPDATE' then
+   raise exception 'COURSE_RUN_LINK_IMMUTABLE';
+ end if;
+ if not exists (
+   select 1 from app_private.assessment_course_releases r
+   join app_private.assessment_course_slot_versions v on v.release_id=r.release_id
+   join app_private.assessment_course_attempts a on a.release_id=r.release_id
+   join app.assessment_versions d on d.id=v.definition_id
+   where r.release_id=new.release_id and r.state='active'
+     and v.slot_id=new.slot_id and v.definition_id=new.definition_id and v.admitted
+     and d.status='published' and d.content_hash=v.content_hash
+     and a.id=new.attempt_id and a.account_id=new.account_id and a.state='in_progress'
+ ) then raise exception 'COURSE_RUN_NOT_ADMITTED'; end if;
+ return new;
+end $;
+revoke all on function app_private.check_assessment_course_run_admission() from public,anon,authenticated;
+create trigger assessment_course_run_admission before insert or update on app_private.assessment_course_run_links
+ for each row execute function app_private.check_assessment_course_run_admission();
 create unique index assessment_course_one_baseline on app_private.assessment_course_run_links(attempt_id,slot_id) where measurement_role='baseline';
 create index assessment_course_attempt_owner on app_private.assessment_course_attempts(account_id,release_id,started_at desc);
 create index assessment_course_run_owner on app_private.assessment_course_run_links(account_id,run_id);
