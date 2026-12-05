@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import CourseLanding from './course-landing'
 import {coachFormatCurriculum} from '@/lib/coaching/coach-format-curriculum.mjs'
-import {publicCoachOfferCopy} from '@/lib/coaching/public-coach-offers.mjs'
 import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import styles from './public-coach-program-landing.module.css'
