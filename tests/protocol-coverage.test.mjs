@@ -59,6 +59,7 @@ test('new offers have distinct authored draft scopes and exact localized scenari
   assert.equal(t.durationSeconds,scenario.durationSeconds)
   assert.equal(t.stages.at(-1).to,t.durationSeconds)
   assert.equal(t.stages[0].from,0)
+  assert.deepEqual(t.stages.map(({id,from,to})=>({id,from,to})),(scenario.phases||scenario.script).map(({id,from,to})=>({id,from,to})))
   assert.ok(t.fields.some(f=>f.id==='client_review'&&f.kind==='review'))
   const fields=new Set(t.fields.map(f=>f.sourceField||f.id))
   assert.ok(scenario.fields.every(f=>fields.has(f)))
@@ -99,4 +100,33 @@ test('new goal protocol uses current goal fields; draft lookup and gate pin owne
  const authored=authoredProtocolTemplates(),heads=authored.filter(e=>e.current).map(e=>head(e.template))
  const report=coverage({authored,drafts,heads:[...heads,head(basic)],validate:validateProtocolTemplate,mutableScope:isIntelligenceScope})
  assert.equal(report.summary['unexpected-draft-head'],1)
+})
+
+
+test('shared protocol gate requires confirmed rating dependencies and reopens linked values without destroying evidence',async()=>{
+ const {createCoachProtocolGate,coachProtocolGateNext,transitionCoachProtocolGate}=await import('../lib/coaching/coach-protocol-validation-gate.mjs')
+ const fields=[{id:'target',kind:'text'},{id:'before',kind:'rating',min:0,max:10,requiresConfirmed:['target']},{id:'after',kind:'rating',min:0,max:10,requiresConfirmed:['target','before']}]
+ let gate=createCoachProtocolGate({sessionId:'attempt',courseSessionId:'new_course',fields}),seq=0
+ const event=(type,fieldId,extra={})=>{
+  gate=transitionCoachProtocolGate(gate,{id:'e'+(++seq),expectedRevision:gate.revision,sessionId:'attempt',courseSessionId:'new_course',coachId:'mira',fieldId,type,...extra})
+ }
+ const answer=(field,text)=>{
+  const questionId='q'+seq
+  event('issue',field,{questionId})
+  event('delivery',field,{questionId,deliveryId:'d'+seq,final:true})
+  event('answer',field,{questionId,deliveryId:gate.pending.deliveryId,turnId:'t'+seq,final:true,text,explicitFieldEntry:true})
+  event('save_ack',field,{questionId,receipt:gate.pending.candidate.receipt,durableRevision:seq})
+ }
+ answer('target','Clarity');answer('before','0');answer('after','7')
+ assert.equal(gate.accepted.before.value,0)
+ assert.equal(gate.accepted.after.value,7)
+ const history=gate.history.length
+ event('reopen','target',{turnId:'correction',explicitCorrection:true})
+ assert.deepEqual(gate.accepted,{})
+ assert.equal(gate.history.length,history+1)
+ assert.equal(coachProtocolGateNext(gate).fieldId,'target')
+ gate=createCoachProtocolGate({sessionId:'attempt',courseSessionId:'new_course',fields})
+ answer('target','Skip')
+ assert.equal(coachProtocolGateNext(gate),null)
+ assert.throws(()=>createCoachProtocolGate({sessionId:'attempt',courseSessionId:'new_course',fields:[{id:'a',kind:'text',requiresConfirmed:['a']}]}),/COACH_PROTOCOL_GATE_INVALID/)
 })
