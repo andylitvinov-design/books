@@ -10,6 +10,7 @@ import styles from './my-coach-featured-courses.module.css'
 // Availability, price, route and selection remain in the canonical catalog.
 
 const art={
+ 'bright-mind-coaching':'course-focus-mountain-boy.webp',
  'express-relax':'reiki-approved-sunrise-v3.webp',
  'anti-stress':'magic-mirror-lotus.webp',
  clarity:'reiki-week-sunrise-approved.webp',
