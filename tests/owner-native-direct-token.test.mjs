@@ -489,3 +489,21 @@ test('private tension rating is absent from live dialogue even when protocol is 
  assert.equal(occurrences.length,1)
  assert.match(panel.slice(transcriptStart),/\{mini&&spec\.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished\/>\}/)
 })
+
+test('native Free and shared Free never use the newly configured Paid credential or fall back to it',async()=>{
+ const {configuredCoachNativeFreeProject,authorizeNativeOwnerDirectFreeProject}=await import('../lib/coaching/gemini-unbilled-project.mjs')
+ const {geminiCoachTextConfig}=await import('../lib/coaching/gemini-coach-text.mjs')
+ const free='AQ.'+'f'.repeat(50),paid='AQ.'+'p'.repeat(50)
+ const env={HH_GEMINI_FREE_API_KEY:free,HH_GEMINI_API_KEY_Paid:paid,HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true'}
+ assert.equal(configuredCoachNativeFreeProject(env,'CA','anti-stress').apiKey,free)
+ assert.equal(geminiCoachTextConfig(env,'gemini_free').apiKey,free)
+ for(const alias of ['HH_GEMINI_API_KEY_Paid','HH_GEMINI_API_KEY','HH_GEMINI_PAID_API_KEY']){
+  const overlap={...env,[alias]:free}
+  assert.equal(configuredCoachNativeFreeProject(overlap,'CA','anti-stress'),null)
+  assert.equal(geminiCoachTextConfig(overlap,'gemini_free'),null)
+  assert.throws(()=>authorizeNativeOwnerDirectFreeProject({env:overlap,country:'CA',program:'anti-stress',owner:'owner'}),/ANTI_STRESS_NATIVE_UNAVAILABLE/)
+ }
+ const noFree={...env};delete noFree.HH_GEMINI_FREE_API_KEY
+ assert.equal(configuredCoachNativeFreeProject(noFree,'CA','anti-stress'),null)
+ assert.equal(geminiCoachTextConfig(noFree,'gemini_free'),null)
+})
