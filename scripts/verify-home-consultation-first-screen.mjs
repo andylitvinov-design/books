@@ -6,7 +6,6 @@ import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../li
 import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
 import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
 import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
-import {SELF_DISCOVERY_LESSONS,discoveryLessonHref} from "../lib/app/self-discovery-lessons.mjs";
 import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
 const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
 const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseLaunchHref(locale,id);
@@ -179,7 +178,7 @@ for(const engine of [chromium,webkit]){
        }else if(id==="express-relax"){
         const overview=page.locator('[data-express-relax-course]');
         await overview.waitFor({state:"visible"});
-        assert.equal(await overview.locator("h1").innerText(),({en:"Express Relax",ru:"Антистресс Экспресс",es:"Antiestrés Exprés"})[locale],name+": "+id+" localized landing title");
+        assert.equal(await overview.locator("h1").innerText(),({en:"Basic Anti-Stress",ru:"Базовый антистресс",es:"Antiestrés básico"})[locale],name+": "+id+" localized landing title");
         const lessons=overview.locator("[data-express-relax-coach]");
         assert.equal(await lessons.count(),7,name+": seven Express lessons");
         assert.deepEqual(await lessons.evaluateAll(rows=>rows.map(row=>row.dataset.expressRelaxCoach)),EXPRESS_RELAX_LESSONS.map(row=>row.coachId),name+": coach order");
@@ -189,20 +188,29 @@ for(const engine of [chromium,webkit]){
          assert.equal(await lesson.getByRole("link").getAttribute("href"),expressRelaxSessionHref(locale,row.coachId),name+": Express activity");
         }
        }else if(id==="self-discovery"){
-        const overview=page.locator('[data-coach-course-launch="self-discovery"]');
+        // The legacy public route now presents the same V13.1 preview as the
+        // canonical Personality Assessment route and its rights-gated V13.1 hub.
+        const overview=page.locator('[data-coach-course-launch="personality-assessment"]');
         await overview.waitFor({state:"visible"});
-        assert.equal(await overview.locator("h1").innerText(),getCoachCourseLaunch(locale,id).course.title,name+": Self Discovery title");
-        const lessons=overview.locator("[data-course-session-details] li");
-        assert.equal(await lessons.count(),8,name+": eight Self Discovery lessons");
-        assert.deepEqual(await lessons.locator("h3").allTextContents(),SELF_DISCOVERY_LESSONS.map(row=>row.title[locale]),name+": ordered localized lessons");
-        for(let index=0;index<SELF_DISCOVERY_LESSONS.length;index++)assert.equal(await lessons.nth(index).getByRole("link").getAttribute("href"),discoveryLessonHref(locale,SELF_DISCOVERY_LESSONS[index].id),name+": exact Self Discovery lesson route");
+        assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
+        assert.equal(await overview.locator("[data-assessment-v13-lesson]").count(),16,name+": sixteen lessons");
+        const first=overview.locator('[data-course-module="1"]');
+        assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson is initially open");
+        await first.locator(':scope > summary').click();
+        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'hidden'});
+        assert.equal(await first.evaluate(el=>el.open),false);
+        await first.locator(':scope > summary').click();
+        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'visible'});
+        assert.equal(await first.evaluate(el=>el.open),true);
+        if(locale==='ru')assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': preserve real first lesson');
         const headerStart=overview.locator("[data-course-landing-start]");
-        assert.equal(await headerStart.count(),1,name+": Self Discovery marked header action");
+        assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();
-        assert.ok(startLabel,name+": Self Discovery localized start label");
+        assert.match(startLabel,/V13\.1/,name+": accurate enrollment version");
         const starts=overview.getByRole("link",{name:startLabel,exact:true});
-        assert.equal(await starts.count(),2,name+": Self Discovery primary actions");
-        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),discoveryLessonHref(locale,SELF_DISCOVERY_LESSONS[0].id),name+": start first lesson");
+        assert.equal(await starts.count(),2,name+": two primary actions");
+        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery?version=13",name+": existing protected V13 hub");
+        assert.equal(await overview.locator('[data-assessment-v13-hub]').getAttribute('href'),"/"+locale+"/app/daybook/self-discovery?version=13");
        }else{
         const overview=page.locator('[data-coach-course-launch="'+id+'"]');
         await overview.waitFor({state:"visible"});
