@@ -562,3 +562,39 @@ test('Seven Arts independent exercise routes have 21 authored micropractices, th
  assert.equal(expressSessionPractice('ru','caesar'),null);assert.equal(expressSessionPractice('xx','mira'),null)
  let now=0;const timer=createExpressPracticeTimer(60,{now:()=>now});assert.equal(timer.snapshot().remaining,60);timer.start();now+=1000;assert.equal(timer.sample().remaining,59);timer.pause();now+=100000;assert.equal(timer.snapshot().remaining,59);timer.start();now+=60000;assert.equal(timer.sample().remaining,59);for(let n=0;n<59;n++){now+=1000;timer.sample()}assert.deepEqual(timer.snapshot(),{running:false,remaining:0,done:true});assert.equal(timer.start().running,false)
 })
+
+test('canonical private protocol page opens exact native checkpoints, not arbitrary or changed journal notes',async()=>{
+ const {nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readNativeProtocolPageJournal}=await import('../lib/coaching/native-protocol-page.mjs')
+ const {protocolPageSelection,sameProtocolPageRevision}=await import('../lib/app/my-coach-protocol-page.mjs')
+ const id='12345678-1234-4234-8234-123456789abc',other='12345678-1234-4234-8234-123456789abd'
+ const wrap=entry=>({kind:'journal',entry})
+ const select=(entry,key=id)=>protocolPageSelection(wrap(entry),key,readNativeProtocolPageJournal)
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS)for(const compactExpress of [true,false])for(const closed of [true,false]){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress})
+  const rows=spec.fields.slice(0,1).map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[0].value}))
+  const entry={...nativeRehearsalJournalDraft({id,program:spec.program,courseSessionId:spec.courseSessionId,version:spec.version,mode:spec.mode,locale,coachId:lesson.coachId,rows,resumeCursor:closed?'complete':'start_permission'},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  const view=readNativeProtocolPageJournal(entry)
+  assert.ok(view);assert.equal(view.coachId,lesson.coachId);assert.equal(view.sessionId,lesson.id);assert.equal(view.closed,closed);assert.equal(view.courseCompletionVerified,false)
+  assert.equal(select(entry)?.entry,entry);assert.equal(select(entry,other),null)
+  assert.equal(protocolPageSelection(wrap(entry),id),null)
+  assert.equal(select({...entry,text:entry.text+'\n\nUnverified extra content'}),null)
+  assert.equal(select({...entry,tags:[...entry.tags,'fictional']}),null)
+  assert.equal(select({...entry,locale:'es'}),null)
+  assert.equal(select({...entry,revision:0}),null)
+  assert.equal(select({...entry,coachFormatProtocol:{}}),null)
+  assert.equal(sameProtocolPageRevision(wrap(entry),wrap({...entry}),id,readNativeProtocolPageJournal),true)
+  assert.equal(sameProtocolPageRevision(wrap(entry),wrap({...entry,revision:2}),id,readNativeProtocolPageJournal),false)
+ }
+ for(const locale of ['ru','en'])for(const [program,sessionId] of [['acquaintance','acquaintance_public'],...['anti_stress_ground','anti_stress_calm','anti_stress_resource'].map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])])for(const closed of [true,false]){
+  const spec=nativeRehearsalProtocolSpec(program,sessionId,locale,{personaId:'mira'})
+  const entry={...nativeRehearsalJournalDraft({id,program,courseSessionId:sessionId,locale,version:spec.version,releaseId:spec.releaseId,resumeCoachId:'mira',resumeCursor:closed?'complete':'intro',rows:[]},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  assert.deepEqual(readNativeProtocolPageJournal(entry),{variant:'generic',program,sessionId,coachId:'mira',locale,version:spec.version,closed,courseCompletionVerified:false})
+  assert.equal(select(entry)?.entry,entry)
+  assert.equal(select({...entry,tags:[...entry.tags,'native-coach-max']}),null)
+  assert.equal(select({...entry,tags:entry.tags.filter(t=>!t.startsWith('native-coach-'))}),null)
+  assert.equal(select({...entry,text:entry.text.replace(spec.version,'incorrect-version')}),null)
+  assert.equal(select({...entry,tags:[...entry.tags,'coach-format-protocol-v1']}),null)
+ }
+ assert.equal(select({id,kind:'note',locale:'ru',revision:1,tags:['note'],text:'Ordinary private note',goalId:null}),null)
+})

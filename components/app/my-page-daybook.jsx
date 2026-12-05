@@ -13,6 +13,8 @@ import {readNativeElapsedTag} from '@/lib/coaching/native-attempt-clock.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {readRelaxTensionNote} from '@/lib/coaching/relax-tension-rating.mjs'
 import ProtocolClientCorrection from './protocol-client-correction'
+import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
+import {readNativeProtocolPageJournal} from '@/lib/coaching/native-protocol-page.mjs'
 import DaybookCourseJourney,{JOURNEY_COPY} from './daybook-course-journey'
 import styles from './my-page-daybook.module.css'
 const COPY={
@@ -185,6 +187,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
       {scores&&<p className={styles.protocolScores}>{extra.before}: {scores.before===null?'—':scores.before+'/10'} · {extra.after}: {scores.after===null?'—':scores.after+'/10'}</p>}
       {used!==null&&<p>{({ru:'Оставшееся время',en:'Remaining time',es:'Tiempo restante'})[lang]}: {Math.floor((180-used)/60)}:{String((180-used)%60).padStart(2,'0')}</p>}
       <p className={styles.protocolText}>{note.text}</p>
+      {readNativeProtocolPageJournal(note)&&protocolPageHref(lang,note.id)&&<Link href={protocolPageHref(lang,note.id)} prefetch={false}>{({ru:'Открыть протокол',en:'Open protocol',es:'Abrir protocolo'})[lang]}</Link>}
       <ProtocolClientCorrection key={owner+':'+note.id} accountId={owner} protocolId={note.id} locale={lang}/>
      </details>
     })}
