@@ -1174,3 +1174,26 @@ test('All seven Express coaches follow the current-state and desired-state phase
  }
  assert.equal(expressRelaxScript('merlin','es').length,3);assert.ok(expressRelaxGuidance('merlin','es',{nonpersonal:true}).includes((await import('../lib/coaching/express-relax-attunement.mjs')).expressAttunementText('merlin','es','perspective')))
 })
+
+test('native protocol and shared live captions use identical bounded segment assembly',async()=>{
+ const {assembleObservedInputCaption}=await import('../lib/coaching/gemini-caption-assembly.mjs')
+ const {createAntiStressObservedTranscript}=await import('../lib/coaching/anti-stress-observed-transcript.mjs')
+ for(const [locale,parts,expected] of [['ru',['очень','Я','очень'],'Я очень очень'],['en',['very','I am','very'],'I am very very'],['es',['muy','Estoy','muy'],'Estoy muy muy']]){
+  const offsets=[[2,3],[1,2],[3,4]],e={},c=createAntiStressObservedTranscript()
+  let text=''
+  for(let i=0;i<parts.length;i++){
+   const [start,end]=offsets[i]
+   text=assembleObservedInputCaption(e,text,{input:parts[i],inputStart:start,inputEnd:end})
+   c.observe({inputTranscription:{text:parts[i],finished:true,startOffset:start+'s',endOffset:end+'s'}},i+1)
+  }
+  assert.equal(text,expected,locale)
+  assert.equal(c.observe({turnComplete:true},10)[0].text,expected)
+ }
+ const c=createAntiStressObservedTranscript()
+ c.observe({inputTranscription:{text:'Да',finished:true,startOffset:'1s',endOffset:'3s'}},1)
+ c.observe({inputTranscription:{text:'Нет',finished:true,startOffset:'2s',endOffset:'4s'}},2)
+ assert.equal(c.observe({turnComplete:true},3)[0].rejected,true)
+ const e={}
+ assert.equal(assembleObservedInputCaption(e,'',{input:'x'.repeat(8001)}),'')
+ assert.equal(e.captionRejected,true)
+})

@@ -537,7 +537,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }else await deliver()
   }
   function preserveUnconfirmedInput(r,offerDraft=true){
-    const text=audioTranscription(r.inputText||r.interimInput)
+    const finalText=audioTranscription(r.inputText),partialText=audioTranscription(r.interimInput)
+    // Preserve the complete available draft locally, without treating an
+    // unfinished suffix as an answer or duplicating a cumulative preview.
+    const text=partialText&&(!finalText||partialText.startsWith(finalText))?partialText:
+      finalText&&partialText&&!finalText.endsWith(partialText)?finalText+' '+partialText:finalText||partialText
     r.inputEvidence=null
     r.interimInput=''
     r.inputText=''
@@ -546,12 +550,20 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(text&&offerDraft)propsRef.current.onUnconfirmedInput?.(text)
   }
   function commitInput(r,atBoundary=false){
+    if(!atBoundary)return false
     const value=audioTranscription(r.inputText)
     const evidence=r.inputEvidence
     // Only captions tied to successfully transmitted human microphone audio
     // are allowed to reach the client history or course protocol.
     if(!evidence){preserveUnconfirmedInput(r,false);return false}
     if(Number.isFinite(evidence?.endOffset))r.lastInputEnd=Math.max(r.lastInputEnd??0,evidence.endOffset)
+    if(evidence.captionRejected===true||r.interimInput){
+      // Conflicting, overlong or unresolved captions are editable drafts,
+      // not confirmed text or protocol input.
+      preserveUnconfirmedInput(r)
+      notify(t.clarifySpeech)
+      return false
+    }
     if(suspectSpokenLanguage(value,r.locale,evidence?.inputLanguage)){
       preserveUnconfirmedInput(r,false)
       notify(t.clarifySpeech)
@@ -646,6 +658,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   // source finishes playing. Do not tell the Director it was fully heard early.
   function finishAudibleTurn(r){
     if(r.ended||!r.modelTurnComplete||r.player?.playing||r.pendingAudio?.length)return
+    // A final ASR segment can arrive after turnComplete while PCM drains.
+    // The old reply has not yet been published, so it still owns this input.
+    if(r.inputEvidence?.afterBoundary&&!r.inputEvidence.replyPublished&&!r.interimInput&&
+       (r.inputText||r.inputEvidence.captionRejected)&&commitInput(r,true))return
     // The provider turn boundary has arrived. A late local playback failure
     // must not keep the next reply behind the interrupted turn's audio gate.
     r.audioGate?.accept({turnComplete:true})
@@ -905,25 +921,29 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // mic speech that survived the playback echo gate and reached this socket
     // can supply a client turn. Interim ASR is exclusively a preview.
     const oldInput=Number.isFinite(frame.inputEnd)&&Number.isFinite(r.lastInputEnd)&&frame.inputEnd<=r.lastInputEnd
-    if((frame.input||frame.interim)&&!oldInput&&!r.paused&&r.inputEvidence&&
+    if((frame.input||frame.interim||frame.inputRejected)&&!oldInput&&!r.paused&&r.inputEvidence&&
        Date.now()-r.inputEvidence.sentAt<=MAX_INPUT_CAPTION_DELAY_MS){
+      if(frame.inputRejected)r.inputEvidence.captionRejected=true
       if(frame.input){
         r.inputText=assembleGeminiInputCaption(r.inputEvidence,r.inputText,frame)
         if(frame.inputLanguage)r.inputEvidence.inputLanguage=frame.inputLanguage
+        r.interimInput=frame.interim||''
+      }else if(frame.interim)r.interimInput=frame.interim
+      if((r.inputText||'').length+(r.interimInput||'').length>8000){
+        r.inputEvidence.captionRejected=true
         r.interimInput=''
-      }else r.interimInput=frame.interim
+      }
       if(r.postBarge){
         if(!r.awaitingBargeReply)r.replyWatch?.touch(5000)
         r.awaitingBargeReply=true
         r.lastAssistantTurnFinished=false
       }else r.replyWatch?.touch()
       const preview=appendGeminiLiveTranscript(r.inputText,r.interimInput)
-      propsRef.current.onInputInterim?.(suspectSpokenLanguage(preview,r.locale,frame.inputLanguage)?'':preview)
-      if(frame.input&&r.inputEvidence.afterBoundary){
-        // Once the response is in the protocol, appending a late answer would
-        // associate it with the next question. Offer the recognized draft.
-        if(r.inputEvidence.replyPublished)preserveUnconfirmedInput(r)
-        else if(commitInput(r))return
+      propsRef.current.onInputInterim?.(r.inputEvidence.captionRejected||suspectSpokenLanguage(preview,r.locale,frame.inputLanguage)?'':preview)
+      if(frame.input&&r.inputEvidence.afterBoundary&&r.inputEvidence.replyPublished){
+        // Late captions after the coach reply was published cannot be bound
+        // safely to another question. Preserve an editable draft instead.
+        preserveUnconfirmedInput(r)
       }
     }
     if(frame.goAway)r.reconnectSoon=true
@@ -965,13 +985,12 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     // new input, mark the assistant idle, flush Director hints or reset the
     // short reply deadline. Its PCM and captions remain discarded.
     if(!allowAudio&&r.postBarge)return
+    // First PCM or output text is not a final user-caption boundary.
     if(frame.output&&allowAudio){
-      if(r.inputText&&commitInput(r,frame.turnComplete))return
       r.outputText=appendGeminiLiveTranscript(r.outputText,frame.output)
       propsRef.current.onOutputInterim?.(r.outputText)
     }
     if(frame.audio?.length){
-      if(r.inputText&&commitInput(r,frame.turnComplete))return
       if(allowAudio){
         let outcome='dropped'
         for(const part of frame.audio){
@@ -996,12 +1015,14 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     }
     if(frame.turnComplete){
       if(r.awaitingBargeReply&&!r.hadAudio&&!r.outputText&&!r.outputWithoutAudio)return
-      if(r.inputText&&commitInput(r,frame.turnComplete))return
-      // The committed input caption may follow the model turnComplete. Give
-      // it one boundary on this socket, until fresh mic speech supersedes it.
+      if(r.inputEvidence&&(r.inputEvidence.captionRejected||r.inputText&&!r.interimInput)&&commitInput(r,true))return
+      // No final text (or an unfinished suffix) can follow a model boundary.
+      // Allow one late boundary while the current microphone turn is owned.
       if(r.inputEvidence){
-        if(r.inputEvidence.afterBoundary)preserveUnconfirmedInput(r)
-        else r.inputEvidence.afterBoundary=true
+        if(r.inputEvidence.afterBoundary){
+          preserveUnconfirmedInput(r)
+          notify(t.clarifySpeech)
+        }else r.inputEvidence.afterBoundary=true
       }
       r.modelTurnComplete=true
       finishAudibleTurn(r)
@@ -1012,8 +1033,10 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(r.ended||r.paused||!r.ready||!r.introSent||((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return
     const audio=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
     if(!audio.length)return
-    if(r.inputEvidence&&!r.inputText&&Date.now()-r.inputEvidence.sentAt>MAX_INPUT_CAPTION_DELAY_MS)
+    if(r.inputEvidence&&Date.now()-r.inputEvidence.sentAt>MAX_INPUT_CAPTION_DELAY_MS){
       preserveUnconfirmedInput(r)
+      notify(t.clarifySpeech)
+    }
     // Fail closed before resampling, VAD, speech review or provider audio.
     // Automatic loudspeaker barge-in cannot distinguish all room reflections
     // from a person. The existing explicit Interrupt control remains available.

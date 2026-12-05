@@ -1526,3 +1526,31 @@ test('speaker-safe mode retains explicit interrupt and then accepts a real answe
  assert.deepEqual(h.events.interruptions,['Coach question'])
  h.assertLive()
 })
+
+test('all common Live sessions retain final speech fragments until the provider boundary',()=>{
+ for(const [locale,a,b,expected] of [['ru','Не семь,','а четыре','Не семь, а четыре'],['en','Not seven,','but four','Not seven, but four'],['es','No siete,','sino cuatro','No siete, sino cuatro']]){
+  const h=session();h.r.locale=locale
+  humanTurn(h)
+  h.receive({input:a,inputStart:'1s',inputEnd:'2s'})
+  h.receive({output:'Acknowledge',audio:[pcm(.5)]})
+  assert.deepEqual(h.events.input,[],'first coach output must not close the client caption')
+  h.receive({input:b,inputStart:'2s',inputEnd:'3s',turnComplete:true})
+  assert.deepEqual(h.events.input,[expected])
+  assert.equal(h.r.openingHistory.at(-1),expected)
+ }
+})
+test('unfinished or contradictory common Live captions are never confirmed protocol answers',()=>{
+ const h=session();h.r.locale='ru';humanTurn(h)
+ h.receive({input:'Да',inputStart:'1s',inputEnd:'2s'})
+ h.receive({interim:'но не сейчас',output:'Wait',audio:[pcm(.5)],turnComplete:true})
+ assert.deepEqual(h.events.input,[])
+ h.receive({turnComplete:true})
+ assert.deepEqual(h.events.input,[])
+ assert.ok(h.events.drafts.at(-1).includes('но не сейчас'))
+ assert.ok(h.events.notices.includes('repeat phrase'))
+ const overlap=session();overlap.r.locale='ru';humanTurn(overlap)
+ overlap.receive({input:'Семь',inputStart:'1s',inputEnd:'3s'})
+ overlap.receive({input:'Четыре',inputStart:'2s',inputEnd:'4s',turnComplete:true})
+ assert.deepEqual(overlap.events.input,[])
+ assert.ok(overlap.events.notices.includes('repeat phrase'))
+})
