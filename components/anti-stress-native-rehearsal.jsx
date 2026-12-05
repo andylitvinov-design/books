@@ -10,6 +10,7 @@ import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
+import MyCoachEarlyExit from './my-coach-early-exit'
 import ExpressRelaxTension from './express-relax-tension'
 import SessionProgressRail from './session-progress-rail'
 import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
@@ -86,6 +87,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [captionIssue,setCaptionIssue]=useState(false),[micReady,setMicReady]=useState(false)
  const [reviewAvailable,setReviewAvailable]=useState(false),[reviewEnabled,setReviewEnabled]=useState(false),[reviewStatus,setReviewStatus]=useState(null)
  const [expanded,setExpanded]=useState(false),[protocolOpen,setProtocolOpen]=useState(false)
+ const [endActionsOpen,setEndActionsOpen]=useState(false),[endSaving,setEndSaving]=useState(false),[endError,setEndError]=useState(false)
+ const endBusyRef=useRef(false)
  const ru=locale==='ru'
  const persona=getCoachPersona(personaId)
  const name=localCoachText(persona?.name,locale)||t?.coach
@@ -126,7 +129,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   clean(r)
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
-  publish(r,{phase:next,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
+  publish(r,{phase:next,endActionsOpen:next==='ended',remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
   r.view=null
  }
  function releaseCapture(r){
@@ -138,7 +141,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(nativeWindow!==r||r.closed)return
   void r.reviewedSave?.flush()
   // Before requesting a credential there is no reservation to retain.
-  if(!r.tokenRequestStarted){stop(r);return}
+  if(!r.tokenRequestStarted){stop(r,'idle');return}
   if(r.parked&&!r.resuming)return
   r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
@@ -219,9 +222,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.outputMuted=!r.outputMuted;r.practicePacer?.reset();r.player?.setMuted(r.outputMuted);publish(r,{outputMuted:r.outputMuted})
  }
  useLayoutEffect(()=>{
+  setEndActionsOpen(false);setEndSaving(false);setEndError(false);endBusyRef.current=false
   setRecoveryChoice(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
   if(!accountId||!t||!ids?.length)return
-  const view={active,waveRef,setTopic,setters:{phase:setPhase,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus}}
+  const view={active,waveRef,setTopic,setters:{phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus}}
   viewRef.current=view
   if(nativeWindow&&nativeWindow.accountId!==accountId)nativeWindow.stop()
   if(matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic)&&ids.includes(nativeWindow.courseSessionId)&&(!nativeWindow.view||nativeWindow.parked))attachView(nativeWindow,view)
@@ -366,7 +370,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.captureSpec=captureSpec
   // No provider or microphone before the owner chooses a restored checkpoint.
   // A continued visit never inherits voice consent or a previous answer.
-  r.presentation.sampleProtocol=null
+  r.presentation.sampleProtocol=null;r.presentation.endActionsOpen=false;setEndError(false)
   r.stop=()=>stop(r);r.park=()=>park(r);r.resume=trusted=>resumeParked(r,trusted)
   nativeWindow=r;attachView(r,viewRef.current)
   const current=()=>nativeWindow===r&&!r.closed
@@ -528,6 +532,22 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    connect(r)
   }catch{stop(r,'error',step)}
  }
+ async function chooseEndAction(action){
+  if(phase!=='ended'||endBusyRef.current)return
+  if(action==='results'){
+   setEndActionsOpen(false);setProtocolOpen(true)
+   requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}));return
+  }
+  const lang=['en','ru','es'].includes(locale)?locale:'en'
+  const href={switch:'/'+lang+'/my-coach',daybook:'/'+lang+'/app/daybook',exit:'/'+lang}[action]
+  if(!href)return
+  endBusyRef.current=true;setEndSaving(true);setEndError(false)
+  const currentView=viewRef.current
+  try{
+   if(!await flushNativeReviewedScope(accountId,spec))throw Error('NATIVE_END_SAVE_UNCONFIRMED')
+   if(viewRef.current===currentView)window.location.assign(href)
+  }catch{if(viewRef.current===currentView)setEndError(true)}finally{if(viewRef.current===currentView){endBusyRef.current=false;setEndSaving(false)}}
+ }
  useImperativeHandle(ref,()=>({start:trusted=>void start(trusted)}))
  if(!t||!ids||!spec)return null
  const unavailable=Boolean(capability&&!available&&!ongoing)
@@ -574,6 +594,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended)}</p>
   </div>
   </div>
+  {phase==='ended'&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
+  {phase==='ended'&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
   {choice&&!ongoing&&<section className={styles.nativeSessionProgress} data-express-resume-choice={mini?true:undefined} data-native-resume-choice aria-label={ru?'Продолжение сессии':'Resume session'}>
    <div className={styles.nativeProgressDetails}>
     <div><strong>{ru?'Продолжим сессию?':'Continue your session?'}</strong><span>{checkpointLabel(choice.cursor)}</span></div>
