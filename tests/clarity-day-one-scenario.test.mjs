@@ -66,10 +66,10 @@ test('only confirmed valid numbers count; zero is real and no auto-priority',()=
  assert.equal(r.coverage,2);assert.deepEqual(r.lowest,['body_health']);assert.deepEqual(r.highest,['relationships']);assert.equal(r.priority,null)
 })
 test('actual shared text/live prompt and timed checkpoint consume the active Day 1 policy',()=>{
- const p=coachCourseProtocolGuidance('clarity_day_1','ru')
+ const p=coachCourseProtocolGuidance('clarity_day_1','ru',null,'clarity-20261130-timing')
  assert.match(p,/Clarity Day 1 v6.0/);assert.match(p,/Before any balance questions/);assert.match(p,/not two ratings/)
  const opening={completed:true,answers:{focus:{kind:'goal'}}}
- assert.equal(coachCourseCheckpointGuidance('clarity_day_1','ru',opening,{conversationAct:'substantive_reply',timebox:{elapsedSeconds:1020}}),clarityDayOneTimeGuidance(1020))
+ assert.equal(coachCourseCheckpointGuidance('clarity_day_1','ru',opening,{conversationAct:'substantive_reply',dialogueRelease:'clarity-20261130-timing',timebox:{elapsedSeconds:1020}}),clarityDayOneTimeGuidance(1020))
  assert.equal(coachCourseCheckpointGuidance('clarity_day_1','ru',opening,{conversationAct:'correction',timebox:{elapsedSeconds:1020}}),'')
  assert.match(coachCourseProtocolGuidance('clarity_day_2','ru'),/Shared flow/)
 })

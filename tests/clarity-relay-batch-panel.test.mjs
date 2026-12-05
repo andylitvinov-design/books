@@ -11,7 +11,7 @@ import { coachProtocolCanAppend } from '../lib/personal-coaching/protocol-captur
 const panel=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
 const callbacks=panel.slice(panel.indexOf('  function clarityBatchStillBound('),panel.indexOf('  function queuePrivateDraft('))
 const template=authoredProtocolTemplates().find(row=>row.current&&row.template.sessionId==='clarity_day_1').template
-const fields=['situation','feelings','impact'].map(id=>template.fields.find(f=>f.id===id))
+const fields=(template.schemaVersion==='hh-clarity-day-one-v8-measured'?['needs','why','goal']:['situation','feelings','impact']).map(id=>template.fields.find(f=>f.id===id))
 const quotes=['I see changes in my schedule','I feel calmer with time','I need time to prepare']
 function scenario(){
  const ref=current=>({current}),clock={accountId:'owner',runId:'run',protocolId:'archive',visitId:'visit',coachId:'mira',day:1,status:'active'}

@@ -114,10 +114,10 @@ test('archive-only query accepts the exact version and archive flag in either or
  const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
  assert.ok(match,'The archive-only branch validates the complete raw query')
  const re=new RegExp(match[1])
- for(const v of [2,3,4,5,6,7,8,9,10,11,12,13]){
+ for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14]){
   for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
  }
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=14','?v=4&archive=2',
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=15','?v=4&archive=2',
   '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
   '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34'])assert.equal(re.test(bad),false,bad)
 })
