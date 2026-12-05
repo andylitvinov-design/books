@@ -43,3 +43,33 @@ test('checkpoint CAS confirms exact readback; a false acknowledgment does not ad
  }}),/READBACK_CONFLICT/)
  assert.equal(stored.revision,1)
 })
+
+
+test('all registered draft scopes expose field-bound repair, once, from the exact replay',async()=>{
+ const {coachFormatCheckpointDirectorCommand}=await import('../lib/coaching/coach-format-runtime-checkpoint.mjs')
+ const {validateCoachProtocolFieldAnswer}=await import('../lib/coaching/coach-protocol-validation-gate.mjs')
+ for(const template of coachFormatDraftTemplates())for(const locale of ['ru','en','es']){
+  const b=bind(template,locale);let cp=createCoachFormatCheckpoint(b);let n=0
+  const unknown={ru:'не знаю',en:'not sure',es:'no sé'}[locale]
+  for(const field of template.fields){
+   const definition={id:field.id,kind:field.kind,min:field.min,max:field.max,options:field.choices}
+   assert.equal(validateCoachProtocolFieldAnswer(definition,unknown,{recognitionUncertain:true}).reason,'recognition')
+   if(field.kind==='rating')assert.equal(validateCoachProtocolFieldAnswer(definition,String(field.max+1)).status,'repair')
+   if(field.kind==='choice')assert.equal(validateCoachProtocolFieldAnswer(definition,'invalid_option').status,'repair')
+  }
+  const step=(type,extra)=>{cp=advanceCoachFormatCheckpoint(cp,b,event(b,cp.revision,'r'+(++n),type,'topic_consent',extra))}
+  const first=template.fields.find(f=>f.id==='topic_consent')
+  step('issue',{questionId:'rq1'});step('delivery',{questionId:'rq1',deliveryId:'rd1',final:true})
+  step('answer',{questionId:'rq1',deliveryId:'rd1',turnId:'rt1',final:true,text:unknown,recognitionUncertain:true})
+  const cmd=coachFormatCheckpointDirectorCommand(cp,b)
+  assert.equal(cmd.fieldId,first.id);assert.equal(cmd.action,'clarify');assert.equal(cmd.reason,'recognition');assert.equal(cmd.revision,cp.revision)
+  assert.ok(cmd.guidance.includes(first.question[locale]));assert.ok(cmd.guidance.length<=620);assert.ok(!cmd.guidance.includes(unknown))
+  assert.equal(coachFormatCheckpointView(cp,b).next.repair.fieldId,first.id)
+  assert.equal(coachFormatCheckpointView(cp,b).fields[0].status,'needs_confirmation')
+  step('issue',{questionId:'rq2'});step('delivery',{questionId:'rq2',deliveryId:'rd2',final:true})
+  step('answer',{questionId:'rq2',deliveryId:'rd2',turnId:'rt2',final:true,text:unknown})
+  assert.equal(coachFormatCheckpointDirectorCommand(cp,b).action,'leave_open')
+  assert.equal(coachFormatCheckpointView(cp,b).fields[0].status,'needs_confirmation')
+  assert.equal(coachFormatResumePlan(cp,b).mayStartPractice,false)
+ }
+})
