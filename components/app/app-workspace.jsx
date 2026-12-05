@@ -8,6 +8,8 @@ import {discoveryNavigation} from '@/lib/app/self-discovery-themes.mjs'
 import {discoveryLesson,discoveryLessonTestKeys} from '@/lib/app/self-discovery-lessons.mjs'
 import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
+import AssessmentVoice from './assessment-voice'
+import {assessmentAudioItem} from '@/lib/assessments/assessment-audio.mjs'
 import discoveryGoldenStyles from './discovery-golden-frame.module.css'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './saved-document-reader.css'
@@ -1774,6 +1776,8 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
 
 function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null }) {
   const { offerAfterCompletion } = useSubscription()
+  const sourceParams=useSearchParams()
+  const [voiceMode,setVoiceMode]=useState('text')
   const c = COPY[locale],
     [run, setRun] = useState(null),
     [error, setError] = useState(null),
@@ -2010,6 +2014,9 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
   const discoveryRow=discoveryExercise&&(discoveryExercise.session?discoveryV4Session(discoveryExercise.session):discoveryLesson(discoveryExercise.theme))
   const golden=Boolean(discoveryRow&&(discoveryExercise.session?(discoveryRow.primary?.key===def.key&&discoveryRow.primary?.version===def.version&&discoveryRow.primary?.count===def.questions.length):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
   const Body=golden?'div':Fragment
+  // Keep audio in the owned, already-admitted self-discovery runner only.
+  const voiceCatalog=monitoringCatalogItem(def.key)
+  const voiceAllowed=Boolean((discoveryExercise||sourceParams.get('from')==='self-discovery')&&voiceCatalog?.rightsStatus==='cleared'&&!voiceCatalog.explicitOptIn&&!hasTraumaAdministration(def)&&!run.safetySignal)
   const runnerDetails=(<>
       <details className="hh-secondary">
         <summary>{c.decline}</summary>
@@ -2044,7 +2051,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           </p>
           {!golden&&(!isContext || mode === 'quick') && (
             <div className="hh-test-mode-toggle" role="group" aria-label={modeCopy.switch}>
-              <button type="button" aria-pressed={mode === 'quick'} onClick={() => setMode('quick')}>
+              <button type="button" aria-pressed={mode === 'quick'} onClick={() => {setVoiceMode('text');setMode('quick')}}>
                 ⚡ {modeCopy.quick} <small>~{quickMinutes} {timeUnit}</small>
               </button>
               <button type="button" aria-pressed={mode === 'guided'} onClick={() => setMode('guided')}>
@@ -2077,6 +2084,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
       {def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
+      {voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
 
       {mode === 'quick' ? (
         <div className="hh-quick-form" aria-label={locale === 'ru' ? 'Все вопросы теста' : 'All test questions'}>
