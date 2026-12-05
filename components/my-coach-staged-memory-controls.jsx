@@ -1,8 +1,11 @@
 'use client'
 
 import {useEffect,useRef,useState} from 'react'
+import dynamic from 'next/dynamic'
 import {coachPrivateMemoryRecipient} from '@/lib/coaching/coach-staged-memory.mjs'
 import styles from './my-coach-live-dialogue.module.css'
+
+const CoachAssessmentReview=dynamic(()=>import('./app/coach-assessment-review'))
 
 export const coachContextTopicOptions=[
  ['body_health','Body & Health','Тело и здоровье','Cuerpo y salud'],
@@ -254,6 +257,7 @@ export default function MyCoachStagedMemoryControls({locale='en',provider='gemin
           lang==='es'?'No se envía a IA automáticamente. Vacío no es cero.':
           'Not sent to AI automatically. Blank is not zero.'}</small>
       </div>}
+    {allowProfile&&contextAccountId&&<CoachAssessmentReview key={contextAccountId+':'+(contextSessionToken||'')+':'+lang} accountId={contextAccountId} locale={lang}/>}
     {sharingEligible&&allowProfile&&personal?.profileAudit?.status==='available'&&
       <label data-coach-axes-provider-sharing>
         <input type="checkbox" checked={shareAxes}
