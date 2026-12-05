@@ -10,10 +10,10 @@ const critical=process.env.HH_VERIFY_CRITICAL_CSS==='true';
 const get=(path,headers={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{accept:'text/html',...headers}});
 // Fetch transparently decompresses responses. Inspect actual wire bytes with
 // Node HTTP instead, including clients that explicitly refuse compression.
-async function rawDocument(path,encoding,method='GET'){
+async function rawDocument(path,encoding,method='GET',extraHeaders={}){
  const url=new URL(base+path),request=url.protocol==='https:'?httpsRequest:httpRequest;
  return new Promise((resolve,reject)=>{
-  const req=request(url,{method,headers:{accept:'text/html','accept-encoding':encoding},agent:false},res=>{
+  const req=request(url,{method,headers:{accept:'text/html','accept-encoding':encoding,...extraHeaders},agent:false},res=>{
    const chunks=[];
    res.on('data',chunk=>chunks.push(chunk));
    res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks)}));
@@ -85,6 +85,11 @@ for(const item of PUBLIC_DOCUMENTS){
  }
  const second=await get(item.path);
  assert.equal(await second.text(),body,'static bytes changed');
+ // A plain wildcard request is deliberately not a snapshot. The explicit HTML
+ // request above already proved we can serve the same anonymous document.
+ const plain=await rawDocument(item.path,'identity','GET',{accept:'*/*'});
+ assert.equal(plain.status,200,item.path+' wildcard response');
+ assert.notEqual(plain.headers['x-hh-public-html'],'build-static-v1',item.path+' wildcard stays dynamic');
  for(const [path,headers] of [[item.path+'?__hh_dynamic=1',{}],[item.path,{cookie:'hh-cache-fixture=1'}],[item.path,{authorization:'Bearer fixture-not-a-real-token'}],[item.path,{rsc:'1',accept:'text/x-component'}]]){
   const dynamic=await get(path,headers);await dynamic.arrayBuffer();
   assert.notEqual(dynamic.headers.get('x-hh-public-html'),'build-static-v1',path);
@@ -330,6 +335,40 @@ async function compareCssDesign(browser,page,item,browserName){
   if(redraw.differentPixels!==0)visualFailures.push(item.path+' exact redrawn static-poster screenshot differs in '+browserName+': '+redraw.differentPixels+' pixels');
  }finally{await referenceContext.close();await candidateContext.close();}
 }
+
+async function verifyFirstHeroNetwork(browser,browserName){
+ // A fresh, real browser with the approved initial opening held in flight:
+ // never count a hidden HD poster or successor request as first-paint work.
+ // This is a deterministic transport assertion, not a simulated PSI result.
+ const context=await browser.newContext({...mobile,reducedMotion:'no-preference',serviceWorkers:'block'});
+ let resume;
+ const held=new Promise(resolve=>{resume=resolve;});
+ try{
+  const page=await context.newPage(),requests=new Set();
+  page.on('request',request=>requests.add(new URL(request.url()).pathname));
+  const original='/images/holistic-house/my-coach-motion/mira-natural-calm-v2.mp4';
+  const anchor='/images/holistic-house/my-coach-motion/reaction-v4/mira-original-contact-anchor-v3.png';
+  await page.route('**'+original,async route=>{await held;await route.continue().catch(()=>{});});
+  const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded'});
+  assert.equal(response?.status(),200);
+  const hero=page.locator('[data-coach-motion-context="hero"][data-coach-motion-media="mira"]');
+  await hero.locator('video[data-presentation-layer="opening"][src]').waitFor({state:'attached',timeout:15000});
+  const data=await hero.evaluate(node=>({
+   original:node.querySelector('img')?.getAttribute('src'),
+   layers:[...node.querySelectorAll('video')].map(v=>({role:v.getAttribute('data-presentation-layer'),src:v.getAttribute('src'),poster:v.getAttribute('poster'),visible:v.getAttribute('data-presentation-visible')}))
+  }));
+  assert.equal(data.original,original.replace('.mp4','.webp'));
+  assert.equal(data.layers.find(v=>v.role==='opening')?.src,original);
+  assert.ok(data.layers.length>=2,'expected distinct approved presentation layers');
+  assert.ok(data.layers.every(v=>v.poster===null),'duplicate hidden video poster');
+  assert.ok(data.layers.filter(v=>v.role!=='opening').every(v=>!v.src),'hidden video source before first frame');
+  assert.ok(data.layers.every(v=>v.visible!=='true'),'held opening cannot have a revealed frame');
+  assert.ok(!requests.has(anchor),'HD anchor requested before first hero frame');
+  assert.ok(![...requests].some(path=>/\/reaction-v4\/mir-0[12]-reaction-v4\.mp4$/.test(path)),'HD successor requested before first hero frame');
+  console.log(JSON.stringify({check:'public-hero-first-frame-network',browser:browserName,initialLayers:data.layers,hdAnchorRequested:false,hdSuccessorRequested:false}));
+ }finally{resume();await context.close();}
+}
+
 async function verifyDirectoryMedia(page,item,browserName,requests){
  // Use the actual first-screen browser request log, not just an attribute.
  // A directory poster shared by the rail or hero may already be cached.
@@ -390,6 +429,7 @@ async function verifyDirectoryModeToggle(page,item,browserName){
 for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
+  if(critical)await verifyFirstHeroNetwork(browser,browserType.name());
   for(const item of PUBLIC_DOCUMENTS){
    const context=await browser.newContext(mobile);
    try{

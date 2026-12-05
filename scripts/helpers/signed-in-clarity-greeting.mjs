@@ -5,6 +5,18 @@ import {resolveClarityDialogueRelease} from '../../lib/coaching/clarity-scenario
 import {clarityReleaseScenario} from '../../lib/coaching/clarity-scenario-releases-content.mjs'
 import {ACQUAINTANCE_TEXT_POLICY_VERSION} from '../../lib/coaching/coach-acquaintance.mjs'
 
+// Real HTMLAudioElement playback without a network archive dependency in isolated CI.
+function archivedGreetingWav(){
+ const rate=8000,seconds=12,body=Buffer.alloc(44+seconds*rate*2)
+ body.write('RIFF',0);body.writeUInt32LE(body.length-8,4)
+ body.write('WAVEfmt ',8);body.writeUInt32LE(16,16)
+ body.writeUInt16LE(1,20);body.writeUInt16LE(1,22)
+ body.writeUInt32LE(rate,24);body.writeUInt32LE(rate*2,28)
+ body.writeUInt16LE(2,32);body.writeUInt16LE(16,34)
+ body.write('data',36);body.writeUInt32LE(body.length-44,40)
+ return body
+}
+
 // This fixture uses the same migrations and owner policy as the deployed route.
 // Keep it local to the browser suite so the DB suite can exercise missing-schema behavior.
 export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
@@ -12,6 +24,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
  assert.ok(['127.0.0.1','localhost'].includes(new URL(origin).hostname))
  const coachPage=await context.newPage()
  const unexpectedVoice=[]
+ let greetingRequests=0
  try{
   for(const [table,file] of [
    ['personal_coaching_sessions','20261023183700_hh_personal_coaching_sessions.sql'],
@@ -37,6 +50,12 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await coachPage.route('**/*',route=>{
    const req=route.request(),url=new URL(req.url())
    if(url.origin!==origin)return route.abort()
+   // Only the fixed English Merlin presentation is synthesized as a local WAV fixture.
+   // All other archive requests retain the existing real route; no live provider is admitted.
+   if(req.method()==='GET'&&url.pathname==='/api/coaching/intro/en/merlin'&&url.searchParams.get('v')==='4'&&url.searchParams.get('archive')==='1'){
+    greetingRequests++
+    return route.fulfill({contentType:'audio/wav',body:archivedGreetingWav()})
+   }
    if(url.pathname.startsWith('/api/coaching/intro/')&&url.searchParams.get('archive')==='1')return route.continue()
    if(url.pathname.startsWith('/api/coaching/')||url.pathname.includes('/live-token')||
       (req.method()!=='GET'&&/^\/api\/app\/(my-coach|clarity-course)\//.test(url.pathname))){
@@ -61,10 +80,26 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const meet=slot.locator('[data-coach-greeting-quick-stack] [data-coach-greeting-acquaintance]')
   const relax=slot.locator('[data-coach-greeting-relax]')
   await expect(gate.locator('[data-coach-greeting-course]')).toHaveAttribute('data-coach-greeting-course','clarity')
-  await expect(session).toHaveCount(0)
-  await expect(meet).toHaveCount(0)
-  await expect(relax).toHaveCount(0)
-  await gate.locator('[data-coach-greeting-play]').click()
+  // Reserved portrait geometry keeps the actions mounted but inaccessible until playback.
+  const mainActions=slot.locator('[data-coach-greeting-main-actions]')
+  await expect(mainActions).toHaveAttribute('data-greeting-actions-visible','false')
+  await expect(mainActions).toHaveAttribute('aria-hidden','true')
+  await expect(mainActions).toHaveAttribute('inert','')
+  await expect(session).toBeHidden()
+  await expect(meet).toBeHidden()
+  await expect(relax).toBeHidden()
+  async function playArchivedGreeting(){
+   const previousRequests=greetingRequests
+   await gate.locator('[data-coach-greeting-play]').click()
+   await expect.poll(()=>greetingRequests,{timeout:10000}).toBeGreaterThan(previousRequests)
+   await expect(mainActions).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
+  }
+  await playArchivedGreeting()
+  await expect(mainActions).toHaveAttribute('aria-hidden','false')
+  await expect(mainActions).not.toHaveAttribute('inert','')
+  await expect(meet).toBeVisible()
+  await expect(relax).toBeVisible()
+  await expect(session).toBeVisible()
   await expect(meet).toBeEnabled()
   await expect(relax).toBeEnabled()
   await expect(session).toBeEnabled()
@@ -106,9 +141,20 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await toggle.click()
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
-   assert.ok(await protocol.locator('[data-native-protocol-field]').count()>0)
-   await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
-   await expect(protocol.getByRole('button',{name:/^(Confirm answer|Skip answer|Retry save|Save example to Daybook)(:|$)/})).toHaveCount(0)
+   if(program==='anti-stress'){
+    // Seven Arts displays only observed answers. With provider admission denied,
+    // the current coach-specific protocol must be present but entirely empty.
+    await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
+    await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
+    await expect(protocol).toContainText('Captured: 0/6')
+    await expect(protocol).toContainText('Saved: 0')
+    await expect(protocol.locator('[data-native-protocol-field]')).toHaveCount(0)
+    await expect(protocol.locator('[data-native-confirm-all]')).toHaveCount(0)
+   }else{
+    await expect(protocol.locator('[data-native-protocol-field]').first()).toBeVisible()
+    await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
+   }
+   await expect(protocol.getByRole('button',{name:/^(Confirm answer|Skip answer|Retry save|Save example to Daybook|Confirm and save)(:|$|\s)/})).toHaveCount(0)
    await toggle.click()
    await expect(protocol).toBeHidden()
    await expect(minutes).toBeVisible()
@@ -134,7 +180,8 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    return route.fulfill({response,json:{...data,native_free_owner:false}})
   })
   await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin',{waitUntil:'domcontentloaded',timeout:90000})
-  await gate.locator('[data-coach-greeting-play]').click()
+  await playArchivedGreeting()
+  await expect(session).toBeVisible({timeout:30000})
   await expect(session).toBeEnabled()
   await coachPage.evaluate(()=>{window.__hhClarityGreetingDocument='owner-main-entry'})
   await session.click()
@@ -177,7 +224,8 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    return route.fulfill({json:{recovery:{proof:'isolated-first-visit',modes:['start'],facts:[]}}})
   })
   await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&clarityDay=1',{waitUntil:'domcontentloaded',timeout:90000})
-  await gate.locator('[data-coach-greeting-play]').click()
+  await playArchivedGreeting()
+  await expect(meet).toBeVisible()
   await expect(meet).toBeEnabled()
   await meet.click()
   const s00=coachPage.locator('[data-coach-fresh-s00]')

@@ -863,7 +863,14 @@ test('thematic gate handoff is restricted to enabled consented authenticated cor
  assert.match(ui,/if\(courseGateRequired\|\|courseGateRef.current/)
  assert.match(native,/const decision=propsRef.current.onInputFinal\?\.\(value,\{source:'speech',[\s\S]*?reviewAvailable:Boolean\(audioParts\)&&propsRef.current.speechReviewConsent===true\}\)/)
   assert.match(native,/if\(decision===true\)\{stop\(\);return true\}/)
- assert.equal((native.match(/if\(r.inputText&&commitInput\(r,frame.turnComplete\)\)return/g)||[]).length,3)
+ // Speech handoff must now occur only after a completed caption boundary,
+ // not on the first partial coach output. Playback regressions exercise
+ // the actual callbacks; this contract also guards the two call sites.
+ assert.match(native,/function commitInput\(r,atBoundary=false\)\{\s*if\(!atBoundary\)return false/)
+ assert.doesNotMatch(native,/if\(r.inputText&&commitInput\(r,frame.turnComplete\)\)return/)
+ assert.equal((native.match(/commitInput\(r,true\)/g)||[]).length,2)
+ assert.match(native,/if\(frame\.turnComplete\)\{[\s\S]{0,600}commitInput\(r,true\)/)
+ assert.match(native,/r\.inputEvidence\?\.afterBoundary&&!r\.inputEvidence\.replyPublished&&!r\.interimInput&&[\s\S]{0,150}commitInput\(r,true\)/)
 })
 
 import {authoredCheckpointQuestion,checkpointAnswerMismatch,checkpointClarification,checkpointQuestionMatches,checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'

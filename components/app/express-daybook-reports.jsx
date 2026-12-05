@@ -9,6 +9,7 @@ import {tensionTopicLabel} from '@/lib/coaching/relax-tension-rating.mjs'
 import {openCoachingSessionPdf} from '@/lib/personal-coaching/session-pdf'
 import styles from './express-daybook-reports.module.css'
 import ExpressReportTarget from './express-report-target'
+import ExpressCourseProtocols from './express-course-protocols'
 import {expressRelaxJournalProgress} from '@/lib/coaching/express-relax.mjs'
 const AssignedPractice=dynamic(()=>import('./daybook-assigned-express-practice'))
 const show=n=>Number.isInteger(n)?n+'/10':'—'
@@ -46,6 +47,7 @@ export default function ExpressDaybookReports({locale='en',accountId,entries,has
    <Section title={t.passport} subtitle={t.passportSub} art="passportArt" marker="passport"><ul className={styles.items}>{r.methods.map(m=><li key={m.lesson.id}><strong>{m.lesson.title[lang]}</strong><p>{m.feedback?t[m.feedback]:t.missing}{m.localDay?' · '+m.localDay:''}{m.topic?' · '+tensionTopicLabel(m.topic,lang):''}</p></li>)}</ul></Section>
    <Section title={t.recommendations} subtitle={t.recommendationsSub} art="recommendArt" marker="recommendations" onToggle={e=>{if(e.currentTarget.open)setRecommendVisited(true)}}>{r.recommendations.length?<ul className={styles.items}>{r.recommendations.map(q=><li key={q.coachId}><strong>{name(q.coachId)}</strong><p>{t[q.kind]}</p></li>)}</ul>:<p>{r.complete?t.noAdvice:t.partial}</p>}{recommendVisited&&r.complete&&accountId&&<AssignedPractice accountId={accountId} locale={lang} progress={assignmentProgress} onSaved={onSaved}/>}<Link href={'/'+lang+'/app/daybook?program=express-relax#find-practice'} prefetch={false}>{t.find} ›</Link></Section>
    <Section title={t.sessions} subtitle={t.sessionsSub} art="sessionArt" marker="sessions"><TensionHistory rows={r.series} t={t}/><ul className={styles.items}>{r.methods.map((m,i)=><li key={m.lesson.id}><strong>{i+1}. {m.lesson.title[lang]}</strong><p>{m.attemptId?(m.closed?t.closed:t.unfinished):t.empty}</p>{m.attemptId&&<p>{t.before}: {show(m.before)} · {t.after}: {show(m.after)}{m.feedback?' · '+t[m.feedback]:''}</p>}</li>)}</ul>{r.attempts.length>0&&<><h3>{t.history}</h3><ul className={styles.items}>{r.attempts.slice().reverse().map(a=><li key={a.id}><strong>{a.day} · {name(a.coachId)}</strong><p>{a.topic?tensionTopicLabel(a.topic,lang)+' · ':''}{show(a.before)} → {show(a.after)} · {a.closed?t.closed:t.unfinished}</p></li>)}</ul></>}{r.assignedUnverified>0&&<p role="status">{t.assignedUnverified}</p>}{r.assigned.length>0&&<><h3>{t.assigned}</h3><ul className={styles.items}>{r.assigned.slice().reverse().map(a=><li key={a.id}><strong>{a.day} · {name(a.coachId)}</strong><p>{a.status==='completed'?t.completed:t.stopped} · {show(a.before)} → {show(a.after)}</p></li>)}</ul></>}</Section>
+   <ExpressCourseProtocols lang={lang} progress={assignmentProgress}/>
    <button type="button" className={styles.pdf} data-report-download disabled={!options} onClick={exportReport}><Download size={25}/>{t.pdf}</button>{!options&&<p className={styles.note}>{t.pdfWait}</p>}{pdfError&&<p role="alert">{t.pdfError}</p>}
   </>}
  </section>

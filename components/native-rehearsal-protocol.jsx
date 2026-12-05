@@ -5,13 +5,14 @@ import {createNativeJournalSaver} from '@/lib/coaching/native-journal-outbox.mjs
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import styles from './native-rehearsal-protocol.module.css'
+import {expressRelaxLesson} from '@/lib/coaching/express-relax.mjs'
 
 const copy={
  ru:{title:'Учебный протокол',notice:'Проверяйте только нейтральные вымышленные примеры. Нажатие «Подтвердить ответ» автоматически сохраняет именно этот ответ в личном Daybook. Личные сведения и непроверенные ответы не сохраняются.',remove:'Пропустить ответ',skipped:'Пропущено',saving:'Сохраняем проверенные ответы…',saved:'Проверенные примеры сохранены в Daybook.',error:'Сохранение не подтверждено. Повторите отправку; не очищайте данные сайта до подтверждения.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',reviewed:'Ответ подтверждён вами',stored:'Сохранён в Daybook',verify:'Подтвердить ответ',changed:'Новый вариант · требует подтверждения',noFields:'Нет полей учебного протокола на этом этапе.',archive:'Открыть Daybook'},
  en:{title:'Practice protocol',notice:'Review only neutral fictional examples. “Confirm answer” automatically saves that answer to your private Daybook. Do not save personal details or unreviewed answers.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed. Retry; do not clear site data until confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Answer confirmed by you',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[]}
-export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
+export default function NativeRehearsalProtocol({spec,snapshot,accountId,running=false}){
  const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
  const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Нажатие «Подтвердить ответ» сохраняет выбранный ответ в личном Daybook. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Весь разговор не сохраняется.':'Only neutral exercise choices appear here. Confirming an answer saves that choice to your private Daybook. Your optional tension rating is saved to the same entry only with your confirmation. The full conversation is not saved.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saved:ru?'Проверенные варианты сохранены в Daybook.':'Reviewed exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
  const [excluded,setExcluded]=useState([]),[status,setStatus]=useState(empty)
@@ -39,9 +40,44 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
   if(!controller.current||!snapshot||!row)return
   controller.current.approve(snapshot,row.fieldId,row.value,row.status)
  }
- return <section className={styles.panel} data-native-rehearsal-protocol aria-label={t.title}>
+ const lesson=spec.compactExpress?expressRelaxLesson(spec.coachId):null
+ const pendingRows=rows.filter(row=>!same(row,reviewed.get(row.fieldId)))
+ const storedCount=spec.fields.filter(field=>same(byField.get(field.id)||reviewed.get(field.id),saved.get(field.id))).length
+ const compactGroups=[
+  {id:'contact-state',label:ru?'Контакт и состояние':'Contact and state',fields:['start_permission','coach_reflection','opening_preference']},
+  {id:'preference',label:ru?'Потребность и опора':'Preferred support',fields:['neutral_anchor']},
+  {id:'practice',label:ru?'Практика':'Practice',fields:['practice_permission']},
+  {id:'result',label:ru?'Результат':'Result',fields:['practice_feedback']}
+ ]
+ if(lesson)return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={spec.version} aria-label={t.title}>
+  <h3 className={styles.compactTitle}>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>
+  <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{spec.fields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}</p>
+  {!rows.length&&<p>{running?(ru?'Ответы появятся здесь по ходу разговора.':'Answers will appear here during the conversation.'):(ru?'Пока нет зафиксированных ответов.':'No answers have been captured yet.')}</p>}
+  {compactGroups.map(group=>{
+   const fields=spec.fields.filter(field=>group.fields.includes(field.id)&&(byField.has(field.id)||reviewed.has(field.id)))
+   if(!fields.length)return null
+   return <section key={group.id} className={styles.stage} data-native-protocol-stage={group.id}>
+    <h3>{group.label}</h3>
+    <dl>{fields.map(field=>{
+     const approved=reviewed.get(field.id),stored=saved.get(field.id),row=byField.get(field.id)||approved
+     const checked=same(row,approved),persisted=same(row,stored)
+     return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row.status}>
+      <dt>{field.label}</dt>
+      <dd><small>{persisted?t.stored:checked?t.reviewed:row.status==='skipped'?t.skipped:t.candidate}</small>{row.status==='candidate'&&<p>{row.value}</p>}{stored&&!persisted&&<p>{t.stored}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
+      {!checked&&<button type="button" onClick={()=>setExcluded(previous=>[...previous,{fieldId:row.fieldId,value:row.value}])} aria-label={t.remove+': '+row.label}>{t.remove}</button>}
+     </div>
+    })}</dl>
+   </section>
+  })}
+  {pendingRows.length>0&&<><p className={styles.compactSummary}>{ru?'Проверьте нейтральные ответы. Личные сведения и весь разговор не сохраняются.':'Review these neutral answers. Personal details and the full conversation are not saved.'}</p><button className={styles.save} type="button" data-native-confirm-all disabled={!sessionId||!accountId} onClick={()=>controller.current?.approveMany(snapshot,pendingRows)}>{ru?'Подтвердить и сохранить':'Confirm and save'} ({pendingRows.length})</button></>}
+  {status.state==='saving'&&<p role="status">{t.saving}</p>}
+  {status.state==='saved'&&storedCount>0&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook?program=express-relax#express-protocol-'+spec.coachId}>{t.archive}</a></p>}
+  {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
+ </section>
+ return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={lesson?spec.version:undefined} aria-label={t.title}>
+  {lesson&&<h3>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>}
   <p>{t.notice}</p>
-  {spec.stages.map(stage=>{
+  {spec.stages.filter(stage=>!lesson||spec.fields.some(field=>field.stage===stage.id)).map(stage=>{
    const fields=spec.fields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>
     <h3>{stage.label} <small>{fields.filter(field=>same(byField.get(field.id)||reviewed.get(field.id),reviewed.get(field.id))).length}/{fields.length}</small></h3>
@@ -57,7 +93,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
    </section>
   })}
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
-  {status.state==='saved'&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook'}>{t.archive}</a></p>}
+  {status.state==='saved'&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook'+(lesson?'?program=express-relax#express-protocol-'+spec.coachId:'')}>{t.archive}</a></p>}
   {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
 
  </section>

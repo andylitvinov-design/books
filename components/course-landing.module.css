@@ -38,3 +38,10 @@
 :global(body):has(.page) :global([data-hh-unified-dock]){background:linear-gradient(145deg,#0b6246,#03372a)!important;border-color:#d4b16a!important}
 :global(body):has(.page) :global([data-hh-unified-dock] a){color:#fff8e8!important}
 :global(body):has(.page) :global([data-hh-unified-dock] a[aria-current=page]:not([data-unified-dock-item=ai])){background:#2a7753!important;color:#fff8e8!important}
+
+/* The six public courses share the same mobile-first landing; imagery distinguishes their topics. */
+.hero[data-art=basic-coaching]{background-image:linear-gradient(110deg,#05372a 12%,#073f30ee 65%,#0a4737aa),url('/images/holistic-house/reiki-week-sunrise-approved.webp')}
+.hero[data-art=dreams-coaching],.hero[data-art=bright-mind-coaching]{background-image:linear-gradient(110deg,#05372a 12%,#073f30e6 62%,#0a4737aa),url('/images/holistic-house/course-focus-mountain-boy.webp')}
+.hero[data-art=advanced-anti-stress]{background-image:linear-gradient(110deg,#05372a 12%,#073f30ee 65%,#0a4737aa),url('/images/holistic-house/magic-mirror-lotus.webp')}
+.facts .priceLabel{font-size:13px;line-height:1.25;text-wrap:balance}
+.moduleGroup{margin-top:25px}.moduleGroup>h3{font:700 clamp(23px,6vw,30px)/1.2 Georgia,serif;background:#e6eee0;border-radius:14px;padding:14px 16px;margin:0;color:#174c36;overflow-wrap:anywhere}.moduleGroup .lessons{margin-top:10px}

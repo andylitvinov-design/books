@@ -187,6 +187,8 @@ async function captureOpenCourseMenu(page, root, locale, screenshot) {
       const row = menu.locator('[data-my-coach-course-option="' + id + '"]')
       assert.equal(await row.getByRole('link').getAttribute('href'), '/' + locale + '/my-coach/programs/' + id)
       assert.equal(await row.locator('[data-my-coach-course-choose="' + id + '"]').count(), 1)
+      const actions=row.locator('[data-course-row-actions]')
+      assert.ok(await actions.evaluate(el=>{const a=el.children[0].getBoundingClientRect(),b=el.children[1].getBoundingClientRect();return a.bottom<=b.top+1&&Math.abs(a.left-b.left)<2&&a.height>=44&&b.height>=44}),id+' Join must be above Details')
       const copy = await row.innerText()
       assert.match(copy, /€|EUR|Free|Gratis|Бесплатно|Price pending|Цена уточняется|Precio pendiente/)
     }
