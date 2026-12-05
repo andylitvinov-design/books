@@ -85,3 +85,10 @@ test('Vercel and existing performance CI use the same fail-closed snapshot build
  assert.ok(step?.includes('HH_PUBLIC_HTML_STATIC_PILOT: \'true\''));
  assert.ok(step?.includes('run: '+command));
 });
+
+test('public snapshot requires explicit document Accept on every route',()=>{
+ for(const doc of PUBLIC_DOCUMENTS){
+  assert.equal(candidate({pathname:doc.path},{accept:'*/*'}),null,doc.path);
+  assert.equal(candidate({pathname:doc.path,method:'HEAD'},{accept:'*/*'}),null,doc.path+' HEAD');
+ }
+});
