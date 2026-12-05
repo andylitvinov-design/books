@@ -19,16 +19,16 @@ const DRAWING={
  es:{title:'Dibujo YO — META — PROBLEMA',help:'Elige Telegram o WhatsApp, envía un mensaje y adjunta el dibujo en el mismo chat. Incluye la referencia en el pie de foto si la tienes.',pending:'Abrir el chat no confirma el envío ni la recepción.',manual:'WhatsApp permite enviar el dibujo manualmente. La vinculación automática aún no está confirmada.',note:'Tu protocolo queda en tu cuenta. Tú decides qué materiales compartes.'}
 }
 const ROOT='my-coach/express-analysis-submission'
-const TELEGRAM_CHAT='https://t.me/holistichouse_bot'
 const CHANNEL_COPY={ru:{telegram:'Продолжить в Telegram',whatsapp:'Продолжить в WhatsApp',disabled:'WhatsApp пока не подключён к этой заявке.',return:'После подтверждения контакта вернитесь сюда, проверьте связь и нажмите Telegram ещё раз.'},en:{telegram:'Continue in Telegram',whatsapp:'Continue in WhatsApp',disabled:'WhatsApp is not connected to this request yet.',return:'After verifying your contact, return here, check the connection and select Telegram again.'},es:{telegram:'Continuar en Telegram',whatsapp:'Continuar en WhatsApp',disabled:'WhatsApp todavía no está conectado a esta solicitud.',return:'Después de verificar el contacto, vuelve aquí, comprueba la conexión y selecciona Telegram otra vez.'}}
 const receiptValid=(v,locale)=>v?.schema==='HH_ANALYSIS_SUBMISSION_V1'&&typeof v.ready==='boolean'&&typeof v.messengerVerified==='boolean'&&
  (v.receipt===null||v.receipt?.saved===true&&v.receipt.locale===locale&&/^HH-[A-F0-9]{12}$/.test(v.receipt.referenceCode))
+const safeWhatsAppUrl=v=>typeof v==='string'&&/^https:\/\/wa\.me\/14376066502\?text=HHWA(?:%20|\+)[A-Za-z0-9_-]{43}$/.test(v)
 const safeTelegramUrl=v=>typeof v==='string'&&/^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{4,31}\?start=[A-Za-z0-9_-]{32}$/.test(v)
 export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,revision,accountId}){
  const lang=COPY[locale]?locale:'en',t=COPY[lang],channelCopy=CHANNEL_COPY[lang],query='?attempt='+encodeURIComponent(attemptId)
  const [view,setView]=useState(null),[protocol,setProtocol]=useState(null),[notification,setNotification]=useState(null)
  const [name,setName]=useState(''),[city,setCity]=useState(''),[consent,setConsent]=useState(false),[transcript,setTranscript]=useState(false)
- const [busy,setBusy]=useState(false),[error,setError]=useState(false),[link,setLink]=useState('')
+ const [busy,setBusy]=useState(false),[error,setError]=useState(false),[link,setLink]=useState(''),[waLink,setWaLink]=useState('')
  const lock=useRef(false),generation=useRef(0)
  const refresh=useCallback(async signal=>{
   const stamp=generation.current
@@ -73,20 +73,33 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
    }else await refresh()
   })
  }
- async function submit(){
-  if(!consent||!view?.ready||!view.messengerVerified||!protocol||view.receipt)return
+ async function connectWhatsApp(){
+  if(!consent||!protocol||!view?.ready||view.messengers?.whatsapp?.available!==true)return
   await action(async stamp=>{
-   const next=await appFetch(ROOT,{attemptId,revision,name,city,shareConfirmed:true,includeTranscript:transcript},'POST',{accountId})
+   const next=await appFetch('whatsapp-link',{action:'begin',noticeVersion:'hh-whatsapp-account-link-v1',permissionAccepted:true},'POST',{accountId})
+   if(stamp!==generation.current)return
+   if(!safeWhatsAppUrl(next?.linkUrl))throw Error('UNSAFE_LINK')
+   setWaLink(next.linkUrl)
+  })
+ }
+ async function submit(channel='telegram'){
+  if(!['telegram','whatsapp'].includes(channel)||!consent||!view?.ready||!protocol||view.receipt||
+    (channel==='telegram'?!view.messengerVerified:view.messengers?.whatsapp?.verified!==true))return
+  await action(async stamp=>{
+   const next=await appFetch(ROOT,{attemptId,revision,name,city,shareConfirmed:true,includeTranscript:transcript,channel},'POST',{accountId})
    if(!receiptValid(next,lang)||!next.receipt)throw Error('ANALYSIS_RECEIPT_INVALID')
    if(stamp===generation.current){setView(next);await refresh()}
   })
  }
- const drawing=DRAWING[lang],drawingLinks=analysisDrawingMessengerLinks(lang,view?.receipt?.referenceCode??null)
+ const selectedChannel=view?.receipt?.channel??(view?.receipt?'telegram':null)
+ const waAvailable=view?.messengers?.whatsapp?.available===true,waVerified=view?.messengers?.whatsapp?.verified===true
+ const drawing=DRAWING[lang],drawingLinks=analysisDrawingMessengerLinks(lang,view?.receipt?.referenceCode??null,selectedChannel)
+ const verifiedWaCopy={ru:{verified:'WhatsApp подтверждён',open:'Открыть официальный WhatsApp для подтверждения',return:'Отправьте сообщение с кодом в WhatsApp, вернитесь сюда, проверьте связь и нажмите WhatsApp ещё раз.'},en:{verified:'WhatsApp verified',open:'Open official WhatsApp to verify',return:'Send the code in WhatsApp, return here, check the connection and select WhatsApp again.'},es:{verified:'WhatsApp verificado',open:'Abrir WhatsApp oficial para verificar',return:'Envía el código en WhatsApp, vuelve aquí, comprueba la conexión y selecciona WhatsApp otra vez.'}}[lang]
  const drawingActions=<section className={styles.review} data-express-analysis-drawing-messengers>
   <h3>{drawing.title}</h3><p>{EXPRESS_ANALYSIS_COPY[lang].drawing}</p><p>{drawing.help}</p>
   <div className={styles.mediaActions}>
-   <a data-analysis-drawing-channel="telegram" href={drawingLinks.telegram} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Telegram</a>
-   <a data-analysis-drawing-channel="whatsapp" href={drawingLinks.whatsapp} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">WhatsApp</a>
+   {(!selectedChannel||selectedChannel==='telegram')&&<a data-analysis-drawing-channel="telegram" href={drawingLinks.telegram} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Telegram</a>}
+   {(!selectedChannel||selectedChannel==='whatsapp')&&<a data-analysis-drawing-channel="whatsapp" href={drawingLinks.whatsapp} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">WhatsApp</a>}
   </div><p>{drawing.pending}</p>
  </section>
  return <section className={styles.panel} lang={lang} data-express-analysis-submission>
@@ -95,11 +108,13 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
    <details><summary>{t.noTranscript}</summary>{protocol.turns.map(turn=><p key={turn.id}><b>{turn.role==='client'?({ru:'Вы',en:'You',es:'Tú'})[lang]:({ru:'Коуч',en:'Coach',es:'Coach'})[lang]}: </b>{turn.text}</p>)}</details></details>}
   {!view?<p role="status">{t.loading}</p>:view.receipt?<section className={styles.review} data-express-analysis-receipt>
    <h3>{view.receipt.referenceCode}</h3><p>{t.received}</p><p>{view.reportReady?t.report:t.waiting}</p>
-   <a href={TELEGRAM_CHAT} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{channelCopy.telegram}</a>
+   <a href={selectedChannel==='whatsapp'?drawingLinks.whatsapp:drawingLinks.telegram} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{selectedChannel==='whatsapp'?channelCopy.whatsapp:channelCopy.telegram}</a>
    <Link href={'/'+lang+'/app/reports'}>{view.reportReady?t.report:t.cabinet}</Link>
    <Link href={'/'+lang+'/app/daybook'}>{t.daybook}</Link><Link href={'/'+lang+'/app/messages'}>{t.messages}</Link>
   </section>:!view.ready?<p role="status">{t.unavailable}</p>:<section className={styles.review}>
    <div className={styles.consent}>
+    {waVerified&&<strong role="status">{verifiedWaCopy.verified}</strong>}
+    {waLink&&consent&&waAvailable&&<><a href={waLink} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">{verifiedWaCopy.open}</a><p>{verifiedWaCopy.return}</p></>}
     {view.messengerVerified?<strong role="status">{t.telegram}</strong>:<>
      <p>{t.verifyHelp}</p>
      {link&&<a href={link} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">{t.open}</a>}
@@ -112,9 +127,9 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
    </div>
    <div className={styles.mediaActions} data-express-analysis-channel-picker>
     <button type="button" disabled={busy||!consent||!protocol||(!view.messengerVerified&&!notification?.verificationAvailable)} onClick={()=>void (view.messengerVerified?submit():connect())}>{channelCopy.telegram}</button>
-    <a href={drawingLinks.whatsapp} aria-describedby="express-analysis-whatsapp-unavailable" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className={styles.fallback}>{channelCopy.whatsapp}</a>
+    {waAvailable?<button type="button" disabled={busy||!consent||!protocol} onClick={()=>void (waVerified?submit('whatsapp'):connectWhatsApp())}>{channelCopy.whatsapp}</button>:<a href={drawingLinks.whatsapp} aria-describedby="express-analysis-whatsapp-unavailable" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className={styles.fallback}>{channelCopy.whatsapp}</a>}
    </div>
-   <p id="express-analysis-whatsapp-unavailable" role="status">{drawing.manual}</p>
+   {!waAvailable&&<p id="express-analysis-whatsapp-unavailable" role="status">{drawing.manual}</p>}
   </section>}
   {protocol&&drawingActions}
   <button type="button" className={styles.fallback} disabled={busy} onClick={()=>void action(()=>refresh())}>{busy?t.busy:t.verify}</button>

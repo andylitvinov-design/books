@@ -175,6 +175,12 @@ test('reviewed submission uses exact immutable journal revision and excludes pri
  assert.throws(()=>formatAnalysisSubmission(record,{...input,revision:4}))
  assert.throws(()=>formatAnalysisSubmission(record,{...input,shareConfirmed:false}))
  assert.throws(()=>normalizeAnalysisSubmission({...input,accountId:'someone else'}))
+ assert.equal(normalizeAnalysisSubmission(input).channel,'telegram')
+ assert.equal(normalizeAnalysisSubmission({...input,channel:'whatsapp'}).channel,'whatsapp')
+ assert.throws(()=>normalizeAnalysisSubmission({...input,channel:'email'}))
+ assert.throws(()=>normalizeAnalysisSubmission({...input,channel:null}))
+ assert.throws(()=>normalizeAnalysisSubmission({...input,channel:'whatsapp',threadId:id}))
+ assert.equal(formatAnalysisSubmission(record,{...input,channel:'whatsapp'}).description,without.description)
  const op=analysisOperationId('a'.repeat(64));assert.match(op,/^[a-f0-9-]{36}$/);assert.equal(op,analysisOperationId('a'.repeat(64)))
 })
 

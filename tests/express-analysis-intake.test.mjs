@@ -23,6 +23,14 @@ test('Express Analysis timing never finishes the attempt and drawings are sent o
   assert.ok(decodeURIComponent(links.whatsapp).includes('HH-A1B2C3D4E5F6'))
  }
  assert.throws(()=>analysisDrawingMessengerLinks('ru','private-answer'),/ANALYSIS_DRAWING_REFERENCE_INVALID/)
+ for(const locale of ['ru','en','es']){
+  const linked=analysisDrawingMessengerLinks(locale,'HH-A1B2C3D4E5F6','telegram')
+  assert.equal(new URL(linked.telegram).pathname,'/holistichouse_bot')
+  assert.equal(new URL(analysisDrawingMessengerLinks(locale).telegram).pathname,'/holistichouse')
+  assert.equal(new URL(analysisDrawingMessengerLinks(locale,'HH-A1B2C3D4E5F6','whatsapp').whatsapp).pathname,'/14376066502')
+ }
+ assert.throws(()=>analysisDrawingMessengerLinks('ru',null,'telegram'),/ANALYSIS_DRAWING_CHANNEL_INVALID/)
+ assert.throws(()=>analysisDrawingMessengerLinks('ru','HH-A1B2C3D4E5F6','email'),/ANALYSIS_DRAWING_CHANNEL_INVALID/)
  const voice=read('components/express-analysis-voice-panel.jsx'),submission=read('components/express-analysis-submission-panel.jsx')
  assert.ok(voice.includes('onExpressDeadline={onConnectionBoundary}'))
  assert.ok(!voice.includes('onExpressDeadline={openReview}'))
@@ -31,4 +39,22 @@ test('Express Analysis timing never finishes the attempt and drawings are sent o
  assert.ok(submission.includes('data-analysis-drawing-channel="whatsapp"'))
  assert.ok(!submission.includes('type="file"'))
  assert.ok(!submission.includes("ROOT+'/media'"))
+})
+
+test('Verified messenger submission uses one scoped receipt; manual WhatsApp is not verification',()=>{
+ const panel=read('components/express-analysis-submission-panel.jsx'),repo=read('lib/app/express-analysis-submission.js'),sql=read('sql/express-analysis-whatsapp-crm-proposed.sql'),owner=read('components/app/messages-simple-inbox.jsx')
+ assert.ok(panel.includes("appFetch('whatsapp-link'"))
+ assert.ok(panel.includes("waVerified?submit('whatsapp'):connectWhatsApp()"))
+ assert.ok(panel.includes("waAvailable?<button"))
+ assert.ok(repo.includes("HH_MY_COACH_EXPRESS_ANALYSIS_WHATSAPP_ENABLED==='true'"))
+ assert.ok(repo.includes("HH_CRM_WA_ACCOUNT_LINK_PILOT_ENABLED!=='true'"))
+ assert.ok(repo.includes("verifiedWhatsAppThread(db,config,env,true)"))
+ assert.ok(repo.includes("channel==='whatsapp'?'whatsapp_thread_id':'telegram_thread_id'"))
+ assert.ok(repo.includes('scopeId(config,actor,input.attemptId)'))
+ assert.ok(sql.includes('app_private.session_active()'))
+ assert.ok(sql.includes('app_private.crm_google_whatsapp_links'))
+ assert.ok(sql.includes("s.stage='stopped'"))
+ assert.ok(sql.includes('as restrictive for insert to hh_app_backend'))
+ assert.ok(sql.includes('from public,anon,authenticated'))
+ assert.ok(owner.includes('selected.item.whatsappThreadId||selected.item.telegramThreadId'))
 })
