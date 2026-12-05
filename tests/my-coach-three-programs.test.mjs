@@ -6,23 +6,24 @@ import {coachCourseLaunchHref,getCoachCourseLaunch} from '../lib/coach-course-la
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 
-test('five public products show owner-approved formats, preserve historical routes and do not grant paid enrollment',()=>{
- assert.deepEqual(COACH_VISIBLE_PROGRAM_IDS,['express-relax','basic-coaching','dreams-coaching','advanced-anti-stress','personality-assessment'])
+test('six public products show owner-approved formats, preserve historical routes and do not grant paid enrollment',()=>{
+ assert.deepEqual(COACH_VISIBLE_PROGRAM_IDS,['express-relax','basic-coaching','dreams-coaching','bright-mind-coaching','advanced-anti-stress','personality-assessment'])
  for(const lang of ['en','ru','es']){
   const {programs}=getVisibleCoachPrograms(lang)
   assert.deepEqual(programs.map(p=>p.id),COACH_VISIBLE_PROGRAM_IDS)
-  assert.deepEqual(programs.map(p=>p.count),[7,1,6,8,16])
-  assert.deepEqual(programs.map(p=>p.rows.length),[7,1,6,8,16])
-  assert.deepEqual(programs.map(p=>p.durationMinutes),[3,20,20,20,null])
-  assert.deepEqual(programs.map(p=>p.amount),[0,0,10,20,0])
-  assert.deepEqual(programs.map(p=>p.available),[true,true,false,false,true])
+  assert.deepEqual(programs.map(p=>p.count),[7,1,6,4,8,16])
+  assert.deepEqual(programs.map(p=>p.rows.length),[7,1,6,4,8,16])
+  assert.deepEqual(programs.map(p=>p.durationMinutes),[3,20,20,30,20,null])
+  assert.deepEqual(programs.map(p=>p.amount),[0,0,10,50,20,0])
+  assert.deepEqual(programs.map(p=>p.available),[true,true,false,false,false,true])
   assert.equal(programs[0].title,({en:'Basic Anti-Stress',ru:'Базовый антистресс',es:'Antiestrés básico'})[lang])
   assert.equal(programs[0].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
   assert.equal(programs[1].price,programs[0].price)
-  assert.equal(programs[4].price,programs[0].price)
+  assert.equal(programs[5].price,programs[0].price)
   assert.match(programs[2].price,/10/)
-  assert.match(programs[3].price,/20/)
-  assert.deepEqual(programs[3].variants.map(v=>[v.id,v.count,v.durationMinutes,v.amount]),[['relaxed-style',8,30,30]])
+  assert.match(programs[3].price,/50/)
+  assert.match(programs[4].price,/20/)
+  assert.deepEqual(programs[4].variants.map(v=>[v.id,v.count,v.durationMinutes,v.amount]),[['relaxed-style',8,30,30]])
   for(const p of programs){
    assert.equal(coachCourseOffer(p.id,lang),null)
    assert.equal(coachCourseLaunchHref(lang,p.id),'/'+lang+'/my-coach/programs/'+p.id)
