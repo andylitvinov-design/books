@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
 import {ProgramStartLink} from './clarity-program'
@@ -49,8 +49,8 @@ export default function WellbeingGolden(){
  const [auth,setAuth]=useState({status:'loading'}),[reload,setReload]=useState(0),[cursor,setCursor]=useState(0)
  const [answers,setAnswers]=useState([Array(9).fill(null),Array(7).fill(null)]),[impact,setImpact]=useState(null),[who,setWho]=useState('')
  const [consent,setConsent]=useState(false),[safetyAck,setSafetyAck]=useState(false),[plan,setPlan]=useState(''),[observation,setObservation]=useState(''),[action,setAction]=useState('')
- const owner=useRef(null),panel=useRef(null),heading=useRef(null)
- function reset(){setCursor(0);setAnswers([Array(9).fill(null),Array(7).fill(null)]);setImpact(null);setWho('');setConsent(false);setSafetyAck(false);setPlan('');setObservation('');setAction('')}
+ const owner=useRef(null),panel=useRef(null)
+ const reset=useCallback(()=>{setCursor(0);setAnswers([Array(9).fill(null),Array(7).fill(null)]);setImpact(null);setWho('');setConsent(false);setSafetyAck(false);setPlan('');setObservation('');setAction('')},[])
  useEffect(()=>{
   let alive=true,seq=0,channel
   const clear=(status)=>{owner.current=null;reset();setAuth({status})}
@@ -66,7 +66,7 @@ export default function WellbeingGolden(){
   try{channel=new BroadcastChannel('hh-app-session');channel.onmessage=e=>{if(e.data==='signed-out'){seq++;clear('guest')}}}catch{}
   void check();document.addEventListener('visibilitychange',changed);window.addEventListener('pagehide',hide);window.addEventListener('pageshow',changed)
   return()=>{alive=false;seq++;channel?.close();document.removeEventListener('visibilitychange',changed);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',changed)}
- },[reload])
+ },[reload,reset])
  useEffect(()=>{if(panel.current){panel.current.scrollTop=0;const h=panel.current.querySelector('h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}},[cursor])
  const step=STEPS[cursor],s=INSTRUMENTS[step.stage],risk=safety(answers[0])
  const values=[sumComplete(answers[0],9),sumComplete(answers[1],7),importedWho(who)]
@@ -92,7 +92,7 @@ export default function WellbeingGolden(){
    {[...INSTRUMENTS,{code:'Практика 4',title:'Моя карта самочувствия'}].map((item,i)=><div key={item.code} style={{...card,display:'flex',alignItems:'center',gap:9,padding:9}}><span style={{border:'1px solid #d9b16f',background:'#f7e4bc',borderRadius:'50%',width:29,height:29,display:'grid',placeItems:'center',flexShrink:0}}>{i+1}</span><div><strong>{item.title}</strong><br/><small style={small}>{item.code}{i<2?' · '+item.questions.length+' вопросов':i===2?' · официальный бланк':' · результаты и рекомендации'}</small></div></div>)}
    <p style={small}>Для взрослых 18+. Скрининг, не диагноз. Ответы в этой отдельной версии находятся только в текущей вкладке: они не сохраняются в кабинете и не контролируются специалистом в реальном времени.</p>
    {auth.status==='ready'?<label style={{display:'flex',alignItems:'flex-start',gap:9,fontSize:14,margin:'12px 0'}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>Мне 18 лет или больше; я понимаю ограничения и хочу пройти самопроверку.</span></label>:auth.status==='guest'?<><p>Для безопасности PHQ-9 доступен только в личном кабинете.</p><ProgramStartLink locale="ru" program="self-discovery" className={styles.primary}>Войти в личный кабинет</ProgramStartLink><p style={small}>После входа откройте «Моё самочувствие» в программе.</p></>:auth.status==='error'?<div role="alert"><p>Не удалось подтвердить вход. Попробуйте снова.</p><button className={styles.secondary} onClick={()=>setReload(n=>n+1)}>Повторить</button></div>:<p role="status">Проверяем вход в личный кабинет…</p>}
-   <noscript>Для интерактивного прохождения нужно включить JavaScript в браузере.</noscript></>
+   <details className={styles.introDisclosure}><summary>Методики и источники</summary><p>PHQ-9 и GAD-7: Robert L. Spitzer, Janet B. W. Williams, Kurt Kroenke и коллеги, образовательный грант Pfizer. <a href={PHQ} target="_blank" rel="noreferrer">Оригинальные формы и разрешение на использование</a>. GAD-7 — существующий русский перевод HH, отдельно не валидирован. WHO-5: <a href={WHO} target="_blank" rel="noreferrer">официальная публикация ВОЗ</a>, 2024, CC BY-NC-SA 3.0 IGO.</p></details><noscript>Для интерактивного прохождения нужно включить JavaScript в браузере.</noscript></>
    :step.kind==='intro'?<><p className={styles.kicker}>Практика {step.stage+1} · {s.code}</p><h1>{s.title}</h1><Coach/><p>{s.intro}</p><p style={small}>{s.questions.length} вопросов · последние 14 дней. Любой вопрос можно пропустить; неполная шкала не получает балл.</p></>
    :question?<><p className={styles.kicker}>{s.code} · вопрос {step.i+1}/{s.questions.length}</p><p style={small}>Как часто за последние 2 недели вас беспокоило следующее?</p><h1>{step.q}</h1><div className={styles.choices}>{s.anchors.map((a,i)=>option(a,i,selected===i,()=>pick(i)))}</div>{step.stage===0&&step.i===8&&risk&&<><Safety/><label><input type="checkbox" checked={safetyAck} onChange={e=>setSafetyAck(e.target.checked)}/> Я прочитал(а) информацию о помощи</label></>}</>
    :step.kind==='impact'?<><p className={styles.kicker}>PHQ-9 · дополнительный вопрос</p><h1>Насколько трудно было справляться с обычными делами?</h1><p>Если вы отметили какие-либо проблемы, насколько они затрудняли работу, домашние дела или общение с людьми? Ответ не входит в сумму PHQ-9.</p><div className={styles.choices}>{IMPACT.map((a,i)=>option(a,i,impact===i,()=>setImpact(i)))}</div></>
@@ -105,7 +105,7 @@ export default function WellbeingGolden(){
   </div>
   <footer className={styles.footer}>
    {step.kind==='end'?<button type="button" className={styles.primary} onClick={()=>{if(window.confirm('Удалить ответы из этой вкладки и начать заново?'))reset()}}>Пройти заново</button>:<button type="button" className={styles.primary} disabled={nextDisabled} onClick={next}>{step.kind==='cover'?'Начать занятие':step.kind==='summary'?'Разобрать результаты':step.kind==='detail'&&step.i===2?'К рекомендациям':step.kind==='reflection'?'Завершить занятие':'Далее'} →</button>}
-   <div className={styles.footerRow}><button type="button" disabled={cursor===0||locked} onClick={back}>‹ Назад</button><small>{answered}/16 ответов · {step.stage+1}/4</small>{!locked&&(question||step.kind==='impact'||step.kind==='who')&&<button type="button" disabled={question&&step.stage===0&&step.i===8&&risk&&!safetyAck} onClick={()=>{if(question){pick(null);if(step.stage===0&&step.i===8)go(cursor+1);else next()}else{if(step.kind==='who')setWho('');else setImpact(null);next()}}}>Пропустить</button>}<Link className={styles.secondary} style={{width:'auto',fontSize:13,minHeight:44,textDecoration:'none'}} href={COURSE} prefetch={false}>К курсу</Link></div>
+   <div className={styles.footerRow}><button type="button" disabled={cursor===0||locked} onClick={back}>‹ Назад</button><small>{answered}/16 ответов · {step.stage+1}/4</small>{!locked&&(question||step.kind==='impact'||step.kind==='who')&&<button type="button" disabled={question&&step.stage===0&&step.i===8&&risk} onClick={()=>{if(question){pick(null);if(step.stage===0&&step.i===8){if(answers[0].slice(0,8).some(v=>v>0))go(cursor+1);else go(cursor+2)}else next()}else{if(step.kind==='who')setWho('');else setImpact(null);next()}}}>Пропустить</button>}<Link className={styles.secondary} style={{width:'auto',fontSize:13,minHeight:44,textDecoration:'none'}} href={COURSE} prefetch={false}>К курсу</Link></div>
    <progress className={styles.progress} aria-label="Прогресс занятия" max={STEPS.length-1} value={cursor}/>
   </footer>
  </div></section>
