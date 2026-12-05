@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {COACH_PERSONAS} from '../lib/coaching/persona-registry.mjs'
 import {COACH_AUDIO_PROFILES,coachAudioDirection,coachAudioModeForCourse} from '../lib/coaching/coach-audio-profiles.mjs'
-import {approvedGeminiVoice,coachVocalDelivery} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {approvedGeminiVoice,coachVocalDelivery,coachLiveVocalDelivery,MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 test('all twelve registered personas have distinct coaching and therapy audio profiles',()=>{
  assert.deepEqual(Object.keys(COACH_AUDIO_PROFILES).sort(),COACH_PERSONAS.map(p=>p.id).sort())
  for(const p of COACH_PERSONAS){
@@ -83,4 +83,28 @@ test('exact outgoing provider JSON and browser socket agree for each approved RU
  }
  const ui=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
  assert.ok(ui.includes('geminiLiveSetupForToken(token,r)'));assert.ok(ui.includes('[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,nativeSelected]'));assert.ok(ui.includes('data-coach-audio-profile-mode={runtime.current?.ready?'))
+})
+
+
+test('Russian Mira Live alone retains Erinome and the Russian presentation voice direction',()=>{
+ for(const mode of ['coaching','therapy']){
+  const baseline=coachVocalDelivery('mira','ru','Erinome',mode)
+  const live=coachLiveVocalDelivery('mira','ru','Erinome',mode)
+  assert.ok(live.includes(baseline));assert.ok(live.includes(MIRA_RU_LIVE_DELIVERY))
+  assert.ok(!baseline.includes(MIRA_RU_LIVE_DELIVERY),'recorded TTS stays unchanged')
+  assert.match(live,/без английского или иного иностранного акцента/)
+  assert.match(live,/после переподключения/)
+  const en=coachVocalDelivery('mira','en','Sulafat',mode)
+  assert.equal(coachLiveVocalDelivery('mira','en','Sulafat',mode),en)
+  assert.equal(coachLiveVocalDelivery('mira','ru','Gacrux',mode),coachVocalDelivery('mira','ru','Gacrux',mode))
+ }
+ const start=normalizeGeminiFreeLiveStart(body)
+ assert.equal(start.voiceName,'Erinome')
+ for(const [input,trustedTherapy] of [[start,false],[{...start,courseSessionId:ANTI_STRESS_SESSION_IDS[0]},true]]){
+  const setup=geminiFreeLiveSetup(input,{trustedTherapy})
+  assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Erinome')
+  assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['ru-RU']})
+  assert.ok(setup.systemInstruction.parts[0].text.includes(MIRA_RU_LIVE_DELIVERY))
+  assert.equal(setup.speechConfig.languageCode,undefined,'no unsupported native speechConfig field')
+ }
 })
