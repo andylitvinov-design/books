@@ -9,3 +9,5 @@ P0 owner iPhone report: old coach dialogue prevents opening Express Anti-Stress;
 
 ## Integration follow-up
 Preserve merged #6284 end-actions modal and pre-token parking as idle; preserve merged #6280-era browser pending-field acceptance and Mira voice tests. The previous-session confirmation stays independent from the finished current-session modal. The direct-token reservation is not released early on client claims.
+
+Latest base integration: preserve the production tool-free Gemini setup, WebSocket stage/close-code diagnostics and all native end-actions and Mira tests; cancel the socket error timer on intentional hangup. Prior exact-head five specialists passed; new exact-head checks required after production advance.
