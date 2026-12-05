@@ -21,6 +21,7 @@ import { getSiteNavigation, getCompactNavigation } from '../lib/site-navigation-
 import { UNIFIED_DOCK_IDS, unifiedMobileDockHref } from '../lib/unified-mobile-dock.mjs'
 import { loopbackHeaders, loopbackLocation } from './ia-v2-loopback-proxy.mjs'
 import { verifySignedInClarityGreeting } from './helpers/signed-in-clarity-greeting.mjs'
+import {verifyExpressIndependentPractice} from './helpers/express-independent-practice.mjs'
 assert.equal(process.env.CI, 'true', 'Only isolated CI execution is supported')
 assert.equal(process.argv.length, 2, 'No runtime URL or live mode is accepted')
 // Only the trusted, exact-merge Messenger CI selector can request a private IA lane.
@@ -590,6 +591,8 @@ try {
   await courseDb.connect()
   try{await verifySignedInClarityGreeting(owner,origin,ownerId,courseDb)}finally{await courseDb.end()}
   console.log('PASS signed-in default Clarity: real owner catalog 200, registered Day 1 before voice')
+  await verifyExpressIndependentPractice(owner,origin)
+  pass('Seven Arts: all seven private exercise routes, mobile cards, optional timer, stop/restart, three independent practices and verified owner-journal saves; EN/ES route samples')
   const admin = await owner.newPage()
   // Isolated synthetic document: exercise the actual newly dedicated preview
   // route with the same owner permissions as the practitioner UI. Never use

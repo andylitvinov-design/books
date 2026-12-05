@@ -141,8 +141,19 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await toggle.click()
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
-   assert.ok(await protocol.locator('[data-native-protocol-field]').count()>0)
-   await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
+   if(program==='anti-stress'){
+    // Seven Arts displays only observed answers. With provider admission denied,
+    // the current coach-specific protocol must be present but entirely empty.
+    await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
+    await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
+    await expect(protocol).toContainText('Captured: 0/6')
+    await expect(protocol).toContainText('Saved: 0')
+    await expect(protocol.locator('[data-native-protocol-field]')).toHaveCount(0)
+    await expect(protocol.locator('[data-native-confirm-all]')).toHaveCount(0)
+   }else{
+    await expect(protocol.locator('[data-native-protocol-field]').first()).toBeVisible()
+    await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
+   }
    await expect(protocol.getByRole('button',{name:/^(Confirm answer|Skip answer|Retry save|Save example to Daybook)(:|$)/})).toHaveCount(0)
    await toggle.click()
    await expect(protocol).toBeHidden()
