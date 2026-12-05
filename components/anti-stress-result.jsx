@@ -6,6 +6,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {antiStressMiniJournalDraft} from '@/lib/app/anti-stress-mini-daybook.mjs'
 import styles from './anti-stress-result.module.css'
+import {ExpressRelaxNextLesson} from './express-relax-completion'
 import {validTensionRating,tensionChange} from '@/lib/coaching/relax-tension-rating.mjs'
 const copy={
  en:{stress:'Self-reported tension',before:'Before',after:'After',missing:'Not recorded',confidence:'Confidence using the skill',signal:'Signal or need',resource:'Chosen support',observation:'My observation',carryover:'My reminder',status:'Practice',partial:'Some answers were left open or skipped',states:{attempted:'Tried',adapted:'Adapted',stopped:'Stopped',declined:'Declined',not_attempted:'Not tried'}},
@@ -29,7 +30,7 @@ const daybookCopy={
  ru:['Сохранить в личный Daybook','Сохраняем…','Сохранено в Daybook','Не удалось подтвердить сохранение. Повторите попытку.','Открыть Daybook'],
  es:['Guardar en mi Daybook privado','Guardando…','Guardado en Daybook','No se pudo verificar el guardado. Inténtalo de nuevo.','Abrir Daybook'],
 }
-function MiniResultSave({receipt,locale,accountId,onSessionLost}){
+function MiniResultSave({receipt,locale,accountId,onSessionLost,completionCoachId}){
  const words=daybookCopy[locale]
  const saver=useRef(null),pending=useRef(null),inFlight=useRef(false)
  const [status,setStatus]=useState('idle')
@@ -40,7 +41,7 @@ function MiniResultSave({receipt,locale,accountId,onSessionLost}){
   return ()=>{current.discard();saver.current=null}
  },[accountId,id])
  const draft=antiStressMiniJournalDraft(receipt,locale,Intl.DateTimeFormat().resolvedOptions().timeZone)
- if(!draft)return null
+ if(!draft)return completionCoachId?<ExpressRelaxNextLesson coachId={completionCoachId} locale={locale}/>:null
  async function save(){
   const current=saver.current
   if(!current||inFlight.current)return
@@ -60,9 +61,10 @@ function MiniResultSave({receipt,locale,accountId,onSessionLost}){
  return <div data-anti-stress-mini-daybook>
   {status==='saved'?<><p role="status">{words[2]}</p><a href={'/'+locale+'/app/daybook?tab=journal'}>{words[4]}</a></>:<button type="button" disabled={status==='busy'} onClick={()=>void save()}>{status==='busy'?words[1]:words[0]}</button>}
   {status==='error'&&<p role="alert">{words[3]}</p>}
+  {completionCoachId&&<ExpressRelaxNextLesson coachId={completionCoachId} locale={locale} busy={status==='busy'||status==='error'}/>}
  </div>
 }
-export default function AntiStressResult({miniReceipt,result=miniReceipt?.result,locale='en',hideMeditation=false,accountId,onSessionLost}){
+export default function AntiStressResult({miniReceipt,result=miniReceipt?.result,locale='en',hideMeditation=false,accountId,onSessionLost,completionCoachId}){
  if(!result||result.programType!=='therapy')return null
  const t=copy[locale]||copy.en
  const rows=[[t.signal,result.signalOrNeed],[t.resource,result.chosenResource],[t.observation,result.observation],[t.carryover,result.carryover],[t.status,t.states[result.practiceStatus]]]
@@ -77,6 +79,6 @@ export default function AntiStressResult({miniReceipt,result=miniReceipt?.result
   {!hideMeditation&&['draft','saved'].includes(result.meditation?.status)&&typeof result.meditation.body==='string'&&<div><h4>{result.meditation.title}</h4>{result.meditation.body.split('\n\n').map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div>}
   {result.partial&&<p>{t.partial}</p>}
   {accountId&&miniReceipt?.binding?.protocolId&&miniReceipt.result===result&&daybookCopy[locale]&&
-   <MiniResultSave key={accountId+':'+miniReceipt.binding.protocolId} receipt={miniReceipt} locale={locale} accountId={accountId} onSessionLost={onSessionLost}/>}
+   <MiniResultSave key={accountId+':'+miniReceipt.binding.protocolId} receipt={miniReceipt} locale={locale} accountId={accountId} onSessionLost={onSessionLost} completionCoachId={completionCoachId}/>}
  </section>
 }
