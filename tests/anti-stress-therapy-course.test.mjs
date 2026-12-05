@@ -260,7 +260,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
   const capture=createNativeRehearsalCapture(id,spec)
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
-  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin'}):spec)))
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin',compactExpress:true}):spec)))
   assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
   assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
   assert.equal(capture.stageId(),field.stage)
@@ -395,10 +395,10 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
  for(const locale of ['ru','en']){
   const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
   const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
-  const greeting=locale==='ru'?'Как вы сейчас себя чувствуете?':'How are you feeling right now?'
-  const focus=locale==='ru'?'Как бы вам хотелось почувствовать себя после этих минут отдыха?':'How would you like to feel after these few minutes of rest?'
-  assert.ok(instruction.includes(greeting));assert.ok(instruction.includes(focus))
-  assert.match(instruction,/wait for a real answer/);assert.match(instruction,/clarify once/)
+  const {expressAttunementText,expressAttunementInvitation}=await import('../lib/coaching/express-relax-attunement.mjs')
+  const greeting=expressAttunementText('merlin',locale,'state'),focus=expressAttunementText('merlin',locale,'desired')
+  for(const wording of [expressAttunementText('merlin',locale,'welcome'),greeting,focus,expressAttunementInvitation('merlin',locale)])assert.ok(instruction.includes(wording))
+  assert.match(instruction,/Wait for every actual reply/);assert.match(instruction,/clarify once/i)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
   assert.match(instruction,/Never solicit real personal details/)
   assert.match(instruction,/no practice on silence or refusal/)
@@ -868,7 +868,7 @@ test('Express authorial perspective precedes state; reaction, focus, private bas
   if(locale==='en')profiles.add(expressRelaxContactBridge(coachId,locale))
   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
   assert.deepEqual(spec.fields.slice(0,6).map(f=>f.id),['start_permission','coach_reflection','opening_preference','support_focus','neutral_anchor','practice_permission'])
-  assert.equal(spec.fields[0].question,expressRelaxDialogueOpening(coachId,locale));assert.notEqual(spec.fields[0].question,expressRelaxOpening(coachId,locale));assert.match(spec.fields[0].question,locale==='ru'?/Сегодня я предлагаю исследовать/:/Today I would like us to explore/)
+  assert.equal(spec.fields[0].question,expressRelaxDialogueOpening(coachId,locale));assert.notEqual(spec.fields[0].question,expressRelaxOpening(coachId,locale));assert.match(spec.fields[0].question,locale==='ru'?/ИИ-коуч/:/AI coach/);assert.ok(spec.fields[0].question.endsWith('?'))
   const f=spec.fields,c=createNativeRehearsalCapture('reflection-fixture',spec);let at=1
   const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++)
   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
@@ -1075,14 +1075,14 @@ test('Express authorial timing preserves three minutes and closing reserve',asyn
  const {antiStressGuidedVoicePlan}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
  const {EXPRESS_RELAX_LESSONS,expressRelaxGuidance}=await import('../lib/coaching/express-relax.mjs')
  const {nativeRehearsalProtocolSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
- assert.deepEqual(p.phaseBounds,[0,25,50,55,70,80,95,105,115,155,180]);assert.equal(p.practiceEndSeconds+p.closingReserveSeconds,p.durationSeconds)
+ assert.deepEqual(p.phaseBounds,[0,22,37,42,54,60,70,73,85,160,180]);assert.equal(p.practiceEndSeconds+p.closingReserveSeconds,p.durationSeconds)
  for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['en','ru']){
   const scenario=antiStressMiniScenario(locale),plan=antiStressGuidedVoicePlan(scenario,coachId),spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
   assert.deepEqual(plan.stages.map(s=>s.from),p.stageBounds.slice(0,-1));assert.deepEqual(spec.voicePlan,plan)
-  assert.equal(plan.targetPracticeSeconds,40);assert.ok(expressRelaxGuidance(coachId,locale,{nonpersonal:true}).includes(expressDialogueTimingInstruction()))
+  assert.equal(plan.targetPracticeSeconds,75);assert.ok(expressRelaxGuidance(coachId,locale,{nonpersonal:true}).includes(expressDialogueTimingInstruction()))
  }
- assert.equal(expressPracticeBudget(115,65),40);assert.equal(expressPracticeBudget(120,60),35);assert.equal(expressPracticeBudget(125,55),30)
- for(const [elapsed,remaining] of [[126,54],[115,54],[125,54],[-1,180],[NaN,180],[0,Infinity]])assert.equal(expressPracticeBudget(elapsed,remaining),null)
+ assert.equal(expressPracticeBudget(50,130),110);assert.equal(expressPracticeBudget(75,105),85);assert.equal(expressPracticeBudget(130,50),30)
+ for(const [elapsed,remaining] of [[131,49],[50,49],[130,49],[-1,180],[NaN,180],[0,Infinity]])assert.equal(expressPracticeBudget(elapsed,remaining),null)
  assert.equal(antiStressGuidedVoicePlan(antiStressMiniScenario('en')).stages.find(s=>s.id==='ground').from,105)
 })
 
@@ -1098,10 +1098,10 @@ test('Express pacer shares the effective credential deadline and late return cue
   p.noteAudio();p.observe({outputTranscription:{text:'A quiet moment.'},turnComplete:true},3000,elapsed+1,remaining-1);p.playbackEnd(4000)
   return p
  }
- assert.equal(start(115,54).nextCue(19000,132,37),null)
- assert.equal(start(126,54).nextCue(19000,143,37),null)
- assert.match(start(115,60).nextCue(32000,145,30)?.realtimeInput.text||'',/return-to-the-room/)
- assert.match(start(125,55).nextCue(33000,156,24)?.realtimeInput.text||'',/return-to-the-room/)
+ assert.equal(start(50,49).nextCue(19000,67,32),null)
+ assert.equal(start(131,49).nextCue(19000,148,32),null)
+ assert.match(start(50,130).nextCue(105000,153,27)?.realtimeInput.text||'',/return-to-the-room/)
+ assert.match(start(130,50).nextCue(26000,154,26)?.realtimeInput.text||'',/return-to-the-room/)
 })
 
 
@@ -1169,7 +1169,7 @@ test('All seven Express coaches follow the current-state and desired-state phase
   const next=c.verifiedContinuation('opening_preference')?.realtimeInput.text;assert.ok(next?.includes(f[3].question));assert.ok(next?.includes('Verified neutral preference'))
   ask(3);reply(f[3].options[0].value);const anchor=c.verifiedContinuation('support_focus')?.realtimeInput.text
   assert.ok(anchor?.includes(relaxTransitionInstruction(coachId,'neutral_anchor',locale)));assert.ok(anchor?.includes(f[4].question));assert.equal(c.canPractice(),false)
-  assert.ok(f[5].question.includes(expressRelaxProposal(coachId,locale)));assert.equal(expressRelaxScript(coachId,locale).length,3)
+  const {expressAttunementInvitation}=await import('../lib/coaching/express-relax-attunement.mjs');assert.equal(f[5].question,expressAttunementInvitation(coachId,locale));assert.equal(expressRelaxScript(coachId,locale).length,3)
  }
- assert.equal(expressRelaxScript('merlin','es').length,3);assert.ok(expressRelaxGuidance('merlin','es',{nonpersonal:true}).includes(expressRelaxContactBridge('merlin','es')))
+ assert.equal(expressRelaxScript('merlin','es').length,3);assert.ok(expressRelaxGuidance('merlin','es',{nonpersonal:true}).includes((await import('../lib/coaching/express-relax-attunement.mjs')).expressAttunementText('merlin','es','perspective')))
 })

@@ -99,7 +99,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'Продолжите прежний разговор с тем же коучем.':'Return to the previous conversation with the same coach.'
- const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId}):null,[t,ids,program,topic,locale,mini,personaId])
+ const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId,compactExpress:true}):null,[t,ids,program,topic,locale,mini,personaId])
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
  function clean(r){
   if(!r)return
@@ -357,7 +357,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
-  const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId})
+  const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true})
   r.captureSpec=captureSpec
   // No provider or microphone before the owner chooses a restored checkpoint.
   // A continued visit never inherits voice consent or a previous answer.
@@ -385,6 +385,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!await flushNativeReviewedScope(accountId,captureSpec)||!current()){
      if(current())stop(r,'error',step)
      return
+    }
+    // Flush a previous protocol edition before opening the current one. Never silently abandon a pending encrypted write.
+    if(captureSpec.compactExpress){
+     const priorSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences:true,personaId,compactExpress:false})
+     if(!await flushNativeReviewedScope(accountId,priorSpec)||!current()){if(current())stop(r,'error',step);return}
+     await recoverNativeJournalOutbox({accountId,spec:priorSpec,fetcher:appFetch,signal:r.abort.signal})
     }
     await recoverNativeJournalOutbox({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
     const recovery=await findNativeSessionCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
@@ -596,7 +602,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
      <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
-    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
+    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.protocolSessionId||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
    </div>
   </section>
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>

@@ -5,6 +5,7 @@ import {createNativeJournalSaver} from '@/lib/coaching/native-journal-outbox.mjs
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import styles from './native-rehearsal-protocol.module.css'
+import {expressRelaxLesson} from '@/lib/coaching/express-relax.mjs'
 
 const copy={
  ru:{title:'Учебный протокол',notice:'Проверяйте только нейтральные вымышленные примеры. Нажатие «Подтвердить ответ» автоматически сохраняет именно этот ответ в личном Daybook. Личные сведения и непроверенные ответы не сохраняются.',remove:'Пропустить ответ',skipped:'Пропущено',saving:'Сохраняем проверенные ответы…',saved:'Проверенные примеры сохранены в Daybook.',error:'Сохранение не подтверждено. Повторите отправку; не очищайте данные сайта до подтверждения.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',reviewed:'Ответ подтверждён вами',stored:'Сохранён в Daybook',verify:'Подтвердить ответ',changed:'Новый вариант · требует подтверждения',noFields:'Нет полей учебного протокола на этом этапе.',archive:'Открыть Daybook'},
@@ -39,9 +40,11 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
   if(!controller.current||!snapshot||!row)return
   controller.current.approve(snapshot,row.fieldId,row.value,row.status)
  }
- return <section className={styles.panel} data-native-rehearsal-protocol aria-label={t.title}>
+ const lesson=spec.compactExpress?expressRelaxLesson(spec.coachId):null
+ return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={lesson?spec.version:undefined} aria-label={t.title}>
+  {lesson&&<h3>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>}
   <p>{t.notice}</p>
-  {spec.stages.map(stage=>{
+  {spec.stages.filter(stage=>!lesson||spec.fields.some(field=>field.stage===stage.id)).map(stage=>{
    const fields=spec.fields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>
     <h3>{stage.label} <small>{fields.filter(field=>same(byField.get(field.id)||reviewed.get(field.id),reviewed.get(field.id))).length}/{fields.length}</small></h3>
@@ -57,7 +60,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId}){
    </section>
   })}
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
-  {status.state==='saved'&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook'}>{t.archive}</a></p>}
+  {status.state==='saved'&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook'+(lesson?'?program=express-relax#express-protocol-'+spec.coachId:'')}>{t.archive}</a></p>}
   {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
 
  </section>

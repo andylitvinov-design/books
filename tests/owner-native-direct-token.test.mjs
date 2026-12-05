@@ -278,8 +278,11 @@ test('native dialogue keeps the actual chat and reveals all protocol fields with
  assert.doesNotMatch(panel,/localCoachText\(persona\?\.(role|approach|description)/)
  assert.match(panel,/spec=\{spec\} snapshot=\{sampleProtocol\}/)
  assert.doesNotMatch(protocol,/<details|<summary/)
- assert.match(protocol,/spec\.stages\.map/)
- assert.match(protocol,/spec\.fields\.filter/)
+ // Compact Express may omit only stages without protocol fields. All other stages and fields remain visible.
+ assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|spec\.fields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
+ assert.match(protocol,/const fields=spec\.fields\.filter\(field=>field\.stage===stage\.id\)/)
+ assert.match(protocol,/fields\.map\(field=>\{/)
+ assert.match(protocol,/data-native-protocol-field=\{field\.id\}/)
  assert.match(protocol,/data-native-field-status/)
  assert.match(protocol,/if\(!controller\.current\|\|!snapshot\|\|!row\)return/)
  assert.match(protocol,/controller\.current\.approve\(snapshot,row\.fieldId,row\.value,row\.status\)/)
@@ -446,7 +449,7 @@ test('practice pacing remains blocked until the locally verified start cue and i
  const d=createFreeTurnDirector({capture:{planHumanReply:()=>({instruction:'wait',awaitVerification:'practice_permission',holdAudio:true}),verifiedContinuation:()=>allowed?cue:null,canPractice:()=>allowed}})
  const call=id=>({functionCalls:[{id,name:FREE_TURN_DIRECTOR_TOOL}]})
  d.humanTurn();d.toolCall(call('one'));assert.equal(d.suppressOutput(),true);assert.equal(d.allowPacing(),false);d.complete();assert.equal(d.allowPacing(),false)
- const tooLate=d.nextContinuation({elapsedSeconds:130,remainingSeconds:50});assert.match(tooLate.realtimeInput.text,/not enough time/);d.appTurn(tooLate);assert.equal(d.allowPacing(),false);d.complete()
+ const tooLate=d.nextContinuation({elapsedSeconds:131,remainingSeconds:49});assert.match(tooLate.realtimeInput.text,/not enough time/);d.appTurn(tooLate);assert.equal(d.allowPacing(),false);d.complete()
  d.humanTurn();d.toolCall(call('two'));d.complete();assert.deepEqual(d.nextContinuation({elapsedSeconds:100,remainingSeconds:80}),cue);d.appTurn(cue);assert.equal(d.allowPacing(),true);d.complete();d.humanTurn();assert.equal(d.allowPacing(),false);d.reset();allowed=false;assert.throws(()=>d.appTurn(cue))
 })
 

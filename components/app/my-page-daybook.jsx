@@ -54,8 +54,9 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const journey=express?daybookJourneyProgress(sessions,Boolean(expressSnapshot?.progress?.complete)):null
  const journeyText=JOURNEY_COPY[lang]
  const journeyCurrent=journey?.allKnown?journey.current:course?.defaultSession
- const session=daybookSelectedSession(course,manualSession?sessionChoice.number:express?journeyCurrent:null)
- const changeSession=number=>{if(course&&sessions.some(s=>s.number===number)){setSessionChoice({owner,key:course.key,number});setProtocolOpen(null);if(express)document.getElementById('daybook-course-session-'+number)?.scrollIntoView({block:'start'})}}
+ const selectedNumber=manualSession?(express?sessions.find(s=>s.lessonId===sessionChoice.lessonId)?.number:sessionChoice.number):null
+ const session=daybookSelectedSession(course,selectedNumber??(express?journeyCurrent:null))
+ const changeSession=number=>{const chosen=sessions.find(s=>s.number===number);if(course&&chosen){setSessionChoice({owner,key:course.key,number,...(express?{lessonId:chosen.lessonId}:{})});setProtocolOpen(null);if(express)document.getElementById('daybook-course-session-'+number)?.scrollIntoView({block:'start'})}}
  useEffect(()=>{
   if(!owner)return
   let key=null
@@ -122,8 +123,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
  const practiceTitle=session?layout.practice(session.number):t.plan
  const practiceCount=express?(session?.practiceDone===null||session?.practiceDone===undefined?'—':session.practiceDone?'1':'0'):session?.done??'—'
  const reportsHref=express?root+'/app/daybook?program=express-relax&view=reports':course?.kind==='goal'&&course.goalId?appRoot+'/my-coaching-plan?tab=reports&goal='+encodeURIComponent(course.goalId):daybookRunReportHref(course,lang)||root+'/app/progress'
- const previous=session?.number>1?sessions.find(s=>s.number===session.number-1):null
- const expressProtocol=express?(manualSession||session?.notes?.length?session:previous?.notes?.length?previous:session):null
+ const expressProtocol=express?session:null
  const protocolKey=expressProtocol?owner+':'+expressProtocol.coachId:null
  const protocolHref=expressProtocol?root+'/app/my-coaching-plan?tab=reports&expressSession='+encodeURIComponent(expressProtocol.coachId):session?.number>1?appRoot+'/my-coaching-plan?tab=reports&goalSession='+(session.number-1):null
  const buttons=<div className={styles.heroActions} data-daybook-primary-actions data-session-actions={session?'true':undefined}>
@@ -165,13 +165,13 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
     </div>}
     <nav className={styles.sessionRail} style={{'--session-count':sessions.length}} aria-label={t.jump+' · '+t.practiceProgress}>
      {sessions.map(s=>{const completed=daybookRailPracticeState(s),closed=s.sessionClosed===true,journeyComplete=express?journey.rows.find(row=>row.number===s.number).complete:closed
-      return <button type="button" key={s.number} className={styles.sessionDot} data-daybook-session={s.number} data-session-closed={closed} data-journey-complete={express?String(journeyComplete):undefined} data-practices-complete={completed===null?'unknown':String(completed)} aria-pressed={s.number===session.number} aria-label={t.session+' '+s.number+' · '+s.title+' · '+(closed?layout.closed:layout.open)+' · '+(completed===null?layout.unknown:completed?t.complete:t.incomplete)} onClick={()=>changeSession(s.number)}><span className={styles.dotMark}>{journeyComplete&&(express||s.number!==session.number)?<Check size={15} strokeWidth={3} aria-hidden="true"/>:null}</span><span>{s.number}</span>{!express&&<span className={styles.railPracticeCheck} data-daybook-practice-check={completed===null?'unknown':String(completed)} aria-hidden="true">{completed===true?<Check size={12} strokeWidth={3}/>:completed===null?'–':null}</span>}</button>
+      return <button type="button" key={s.lessonId||s.number} className={styles.sessionDot} data-daybook-session={s.number} data-session-closed={closed} data-journey-complete={express?String(journeyComplete):undefined} data-practices-complete={completed===null?'unknown':String(completed)} aria-pressed={s.number===session.number} aria-label={t.session+' '+s.number+' · '+s.title+' · '+(closed?layout.closed:layout.open)+' · '+(completed===null?layout.unknown:completed?t.complete:t.incomplete)} onClick={()=>changeSession(s.number)}><span className={styles.dotMark}>{journeyComplete&&(express||s.number!==session.number)?<Check size={15} strokeWidth={3} aria-hidden="true"/>:null}</span><span>{s.number}</span>{!express&&<span className={styles.railPracticeCheck} data-daybook-practice-check={completed===null?'unknown':String(completed)} aria-hidden="true">{completed===true?<Check size={12} strokeWidth={3}/>:completed===null?'–':null}</span>}</button>
      })}
     </nav>
     {!express&&<span className={styles.railLegend}><span aria-hidden="true">☑</span> {layout.practiceLegend}</span>}
    </section>
    {express?<DaybookCourseJourney locale={lang} sessions={sessions} progress={journey} selected={session.number} active={journeyCurrent} loading={waiting} failed={failed} onRetry={()=>setExpressRetry(n=>n+1)}/>:buttons}
-   {express&&expressProtocol&&<div className={styles.journeyProtocolAccess}><button type="button" data-daybook-protocol aria-expanded={protocolOpen===protocolKey} onClick={()=>setProtocolOpen(v=>v===protocolKey?null:protocolKey)}><ClipboardList size={18} aria-hidden="true"/>{t.session} {expressProtocol.number} · {layout.protocolResult}<ChevronDown size={15} aria-hidden="true"/></button></div>}
+   {express&&expressProtocol&&<div className={styles.journeyProtocolAccess}><button type="button" data-daybook-protocol aria-expanded={protocolOpen===protocolKey} onClick={()=>setProtocolOpen(v=>v===protocolKey?null:protocolKey)}><ClipboardList size={18} aria-hidden="true"/>{t.session} {expressProtocol.number} · {expressProtocol.sessionTitle} · {layout.protocolResult}<ChevronDown size={15} aria-hidden="true"/></button></div>}
    {expressProtocol&&protocolOpen===protocolKey&&<section className={styles.panel} data-daybook-express-protocol>
     <h2><ClipboardList size={21}/>{t.protocol} · {t.session} {expressProtocol.number}</h2>
     <p>{expressProtocol.title}</p>
