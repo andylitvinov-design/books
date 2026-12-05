@@ -236,6 +236,13 @@ for(const engine of [chromium,webkit]){
       assert.equal(await view.locator('[data-course-module]').count(),4)
       assert.deepEqual(await view.locator('[data-course-module]').evaluateAll(groups=>groups.map(g=>g.querySelectorAll('li').length)),[4,4,4,4])
       assert.equal(await view.locator('[data-assessment-v13-lesson]').count(),16)
+      assert.ok(await view.locator('[data-assessment-v13-about]').isVisible())
+      const modules=view.locator('[data-course-module]')
+      for(const module of await modules.all()){
+       const summary=module.locator(':scope > summary')
+       assert.ok(await summary.evaluate(el=>{const image=el.querySelector('img').getBoundingClientRect(),text=el.querySelector('span').getBoundingClientRect();return image.right<=text.left&&image.height>60&&el.getBoundingClientRect().height>=44}))
+      }
+      await modules.first().locator(':scope > summary').click()
       const first=view.locator('[data-assessment-v13-lesson="1"]')
       assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible())
       assert.equal(await first.locator('[data-assessment-v13-test]').count(),3)

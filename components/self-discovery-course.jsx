@@ -1,6 +1,6 @@
 import CourseLanding from './course-landing'
 import {discoveryV4Locale} from '@/lib/app/self-discovery-v4-catalog.mjs'
-import {ChevronDown,Clock3} from 'lucide-react'
+import {ChevronDown,Clock3,Heart,Flower2,Compass,Layers,BookOpen,Gift,CheckCircle2} from 'lucide-react'
 import styles from './course-landing.module.css'
 
 // Editorial V13.1 programme preview only. The existing V8 runner, saved
@@ -528,15 +528,25 @@ const DISPLAY={
  en:{title:'Self-discovery',intro:'Get to know yourself',lead:'What helps you live a fulfilling life? Explore your emotions, relationships, personality and resources. Find your direction for growth.',heading:'Four areas of your life',module:'Module',lesson:'Lesson',tests:'tests',example:'Illustrative future report · not your results',resultTitle:'Your results map',resultLabels:['Mood symptoms','Anxiety','Well-being'],resultValues:['6 / 27','4 / 21','72 / 100'],sub:['Emotions, stress and recovery','Closeness, trust and communication','Self-esteem, personality and values','Motivation, resources and quality of life'],preview:'V13.1 preview'},
  es:{title:'Autoconocimiento',intro:'Conócete mejor',lead:'¿Qué te ayuda a vivir plenamente? Explora tus emociones, relaciones, personalidad y recursos. Encuentra tu dirección de crecimiento.',heading:'Cuatro ámbitos de tu vida',module:'Módulo',lesson:'Lección',tests:'tests',example:'Ejemplo del informe futuro · no son tus resultados',resultTitle:'Tu mapa de resultados',resultLabels:['Síntomas del ánimo','Ansiedad','Bienestar'],resultValues:['6 / 27','4 / 21','72 / 100'],sub:['Emociones, estrés y recuperación','Cercanía, confianza y comunicación','Autoestima, personalidad y valores','Motivación, recursos y calidad de vida'],preview:'Vista previa V13.1'}
 }
+
+const EDITORIAL={
+ ru:{title:'Искусство познания себя',eyebrow:'Курс самопознания',brand:'Personality Assessment V13.1',lead:'Познакомьтесь с собой глубже. Исследуйте свои эмоции, отношения, характер и возможности для развития.',benefits:['Понимание себя','Внутренние ресурсы','Путь развития'],about:'О курсе',aboutText:'Четыре модуля и 16 занятий помогут вам составить личную карту психологических параметров и выбрать направления развития.',stats:['модуля','занятий','бесплатно'],program:'Программа курса',sub:'Четыре искусства самопознания',receive:'Что вы получите',items:['Карту отдельных психологических показателей','Понимание своих сильных сторон и зон роста','Ориентиры для развития и дальнейших практик','Предложения для дополнительного исследования'],finish:'Ваше путешествие к себе начинается здесь',start:'Начать бесплатно · V8',access:'V13.1 — программа для ознакомления. Сейчас можно начать бесплатный действующий курс V8.'},
+ en:{title:'The art of self-discovery',eyebrow:'Self-discovery course',brand:'Personality Assessment V13.1',lead:'Get to know yourself better. Explore your emotions, relationships, personality and possibilities for growth.',benefits:['Self-understanding','Inner resources','Path to growth'],about:'About the course',aboutText:'Four modules and 16 lessons help you build a personal map of psychological measures and choose directions for growth.',stats:['modules','lessons','free'],program:'Course programme',sub:'Four arts of self-discovery',receive:'What you will receive',items:['A map of individual psychological measures','Insight into strengths and areas for growth','Directions for further practice and development','Suggestions for further exploration'],finish:'Your journey to yourself starts here',start:'Start free · V8',access:'V13.1 is a programme preview. The current free V8 course is available now.'},
+ es:{title:'El arte de conocerte',eyebrow:'Curso de autoconocimiento',brand:'Personality Assessment V13.1',lead:'Conócete mejor. Explora tus emociones, relaciones, personalidad y posibilidades de crecimiento.',benefits:['Conocerte','Recursos internos','Camino de desarrollo'],about:'Sobre el curso',aboutText:'Cuatro módulos y 16 lecciones te ayudan a crear un mapa personal de medidas psicológicas y elegir áreas de desarrollo.',stats:['módulos','lecciones','gratis'],program:'Programa del curso',sub:'Cuatro artes del autoconocimiento',receive:'Qué recibirás',items:['Un mapa de medidas psicológicas individuales','Comprensión de fortalezas y áreas de crecimiento','Orientación para prácticas y desarrollo','Sugerencias para seguir explorando'],finish:'Tu viaje hacia ti comienza aquí',start:'Empezar gratis · V8',access:'V13.1 es una vista previa del programa. El curso gratuito V8 ya está disponible.'}
+}
+const BENEFITS=[Heart,Flower2,Compass],FACTS=[Layers,BookOpen,Gift]
+
 export default function SelfDiscoveryCourse({locale='en',publicId='personality-assessment'}){
- const lang=discoveryV4Locale(locale),t=COPY[lang]||COPY.en,d=DISPLAY[lang]||DISPLAY.en
+ const lang=discoveryV4Locale(locale),t=COPY[lang]||COPY.en,d=DISPLAY[lang]||DISPLAY.en,e=EDITORIAL[lang]||EDITORIAL.en
+ const heroExtras=<><div className={styles.v13Benefits}>{e.benefits.map((label,i)=>{const Icon=BENEFITS[i];return <div key={label}><Icon size={32} aria-hidden="true"/><span>{label}</span></div>})}</div><p className={styles.v13Access}>{e.access}</p></>
+ const about=<section className={styles.v13About} data-assessment-v13-about><h2>{e.about}</h2><p>{e.aboutText}</p><div className={styles.v13Facts}>{[4,16,"0 €"].map((value,i)=>{const Icon=FACTS[i];return <div key={i} data-course-count={i===1?16:undefined} data-course-price={i===2?true:undefined}><Icon size={28} aria-hidden="true"/><strong>{value}</strong><span>{e.stats[i]}</span></div>})}</div><img src="/images/holistic-house/reiki-week-sunrise-approved.webp" alt="" width={640} height={210} loading="lazy"/></section>
  const programme=<section className={styles.program+' '+styles.v13Programme} id="assessment-v13-program" data-course-session-details aria-labelledby="assessment-v13-heading">
-   <h2 id="assessment-v13-heading">{d.heading}</h2><p className={styles.subtitle}>{t.subtitle}</p>
+   <h2 id="assessment-v13-heading">{e.program}</h2><p className={styles.subtitle}>{e.sub}</p>
    {MODULES.map((group,index)=>{
-    return <details key={index} className={styles.v13Module} data-course-module={index+1} open={index===0}>
+    return <details key={index} className={styles.v13Module} data-course-module={index+1}>
      <summary className={styles.v13ModuleHead}>
       <img src={'/images/holistic-house/'+ART[index]} alt="" width={96} height={96} loading="lazy"/>
-      <span><small>{d.module} {index+1}</small><strong>{group.title[lang]}</strong><span>{d.sub[index]}</span></span>
+      <span><small>{d.module} {index+1} · 4 {t.count}</small><strong>{group.title[lang]}</strong><span>{d.sub[index]}</span></span>
       <ChevronDown size={24} aria-hidden="true"/>
      </summary>
      <ol className={styles.v13Lessons}>
@@ -561,13 +571,13 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
    })}
    <p className={styles.subtitle}>{t.timing}</p>
  </section>
- const result=<section className={styles.v13Result} aria-label={d.resultTitle}>
+ const result=<><section className={styles.v13Result} aria-label={d.resultTitle}>
    <h2>{d.resultTitle}</h2><p>{t.outcomeText}</p>
    <div className={styles.v13ResultCard}>
-    {d.resultLabels.map((label,i)=><div key={label}><span>{label}</span><strong>{d.resultValues[i]}</strong></div>)}
+    {d.resultLabels.map((label,i)=><div key={label} className={styles.v13Measure}><div><span><b>{["PHQ-9","GAD-7","WHO-5"][i]}</b> · {label}</span><strong>{d.resultValues[i]}</strong></div><span className={styles.v13Track} aria-hidden="true"><span style={{width:[6/27*100,4/21*100,72][i]+"%",background:i===2?"#639b39":"#d98a30"}}/></span></div>)}
     <p>{d.example}</p>
    </div>
    <p>{t.notice}</p>
- </section>
- return <CourseLanding lang={lang} id={publicId} title={d.title} badge={'Personality Assessment · '+d.preview} tagline={d.intro} description={d.lead} price={t.free} count={16} countLabel={t.count+' · 4 '+(lang==='ru'?'модуля':lang==='es'?'módulos':'modules')} art="personality-v13" beforeProgram={programme} footer={result} startHref={'/'+lang+'/app/daybook/self-discovery'} startLabel={t.start} steps={t.steps} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
+ </section><section className={styles.v13Receive}><h2>{e.receive}</h2>{e.items.map(item=><p key={item}><CheckCircle2 size={24} aria-hidden="true"/><span>{item}</span></p>)}</section><section className={styles.v13Finish}><h2>{e.finish}</h2></section></>
+ return <CourseLanding lang={lang} id={publicId} title={e.title} badge={e.eyebrow} tagline={e.brand} description={e.lead} heroExtras={heroExtras} art="personality-v13" beforeProgram={<>{about}{programme}</>} footer={result} startHref={'/'+lang+'/app/daybook/self-discovery'} startLabel={e.start} steps={t.steps} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
 }
