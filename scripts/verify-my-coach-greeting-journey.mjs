@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
+import {basicGoalChecklistLabel} from '../lib/coaching/basic-coaching-measurements.mjs'
 import {clarityReleaseScenario} from '../lib/coaching/clarity-scenario-releases-content.mjs'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
 import {coachSessionDirective} from '../lib/coaching/coach-session-director.mjs'
@@ -335,7 +336,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.deepEqual(rendered,checkpoints)
     const course = resolveCoachDialogueCourseContract(tuple.courseSessionId,locale,undefined,tuple.dialogueRelease)
     const titles = await rail.locator('[data-course-field-status] > summary > b').allTextContents()
-    assert.deepEqual(titles.map(title=>title.split(' · ')[0]),course.schema.checkpoints.map(row=>row.label))
+    assert.deepEqual(titles.map(title=>title.split(' · ')[0]),course.schema.checkpoints.map(row=>basicGoalChecklistLabel(row.id,row.label,locale,tuple.courseScenarioVersion)))
     assert.ok(titles.every(title=>!/[?¿]/.test(title)),'Checklist rows must show field titles')
     const autosave = await page.locator('[data-coach-autosave-status]').count()
     assert.equal(await rail.locator('[data-coach-draft-local-note]').count(),autosave?0:1)

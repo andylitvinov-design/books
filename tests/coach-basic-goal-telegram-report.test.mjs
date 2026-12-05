@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {issueBasicGoalReportCode,readBasicGoalReportCode,basicGoalReportNotice,basicGoalTelegramStartUrl,parseBasicGoalTelegramRequest} from '../lib/app/basic-goal-telegram-code.mjs'
-import {basicGoalSavedReport} from '../lib/coaching/basic-goal-saved-report.mjs'
+import {checkpointConfirmation} from '../lib/coaching/coach-course-question-binding.mjs'
+import {normalizeCoachCourseFieldReview} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {basicGoalChecklistLabel,basicGoalMeasurements} from '../lib/coaching/basic-coaching-measurements.mjs'
+import {basicGoalSavedReport,basicGoalReportPdfOptions} from '../lib/coaching/basic-goal-saved-report.mjs'
 import {BASIC_GOAL_MEASURED_RELEASE as release,BASIC_GOAL_MEASURED_VERSION as version} from '../lib/coaching/basic-coaching-measurements.mjs'
 import {authoredProtocolTemplates} from '../lib/coaching/protocol-template-seed.mjs'
 const config={encryptionKey:Buffer.alloc(32,42)},other={encryptionKey:Buffer.alloc(32,43)}
@@ -59,4 +62,40 @@ test('completion and bot route preserve exact saved owner authorization; link is
  const webhook=read('app/api/app/notification-channels/telegram/webhook/route.js')
  assert.ok(webhook.indexOf('verifyClientTelegramSecret(request.headers')<webhook.indexOf('await receiveBasicGoalTelegramReportRequest(config,update)'))
  assert.ok(webhook.indexOf('await receiveBasicGoalTelegramReportRequest(config,update)')<webhook.indexOf('await receiveOwnerTelegramVideoWebhook'))
+})
+
+test('V8 display labels remain concise without changing authored questions or stored labels',()=>{
+ const t=authoredProtocolTemplates().find(x=>x.template.sessionId==='clarity_day_1'&&x.template.releaseId===release).template
+ for(const [locale,expected] of Object.entries({en:['Desired future','Chosen path','People and support'],ru:['Образ будущего','Выбранный путь','Люди и поддержка'],es:['Futuro deseado','Camino elegido','Personas y apoyo']})){
+  for(const [i,id] of ['vision','chosen_path','people'].entries()){
+   const f=t.fields.find(x=>x.id===id)
+   const original=f.label[locale]
+   assert.equal(basicGoalChecklistLabel(id,original,locale,version),expected[i])
+   assert.equal(basicGoalChecklistLabel(id,original,locale,'historic'),original)
+   assert.equal(f.label[locale],original)
+   assert.ok(f.question[locale].includes('?'))
+  }
+ }
+})
+test('a correctly pinned saved V8 conversation produces the exact report, before/after pairs and PDF',()=>{
+ const t=authoredProtocolTemplates().find(x=>x.template.sessionId==='clarity_day_1'&&x.template.releaseId===release).template
+ const turns=[],events=[],locale='en',session='clarity_day_1'
+ for(const [fieldId,quote] of [['goal_clarity_score_before','0'],['path_clarity_score_before','6'],['action_readiness_score_before','4'],['priority','Work'],['goal','Change roles'],['next','Write an email'],['timing','Tomorrow at four'],['goal_clarity_score_after','7'],['path_clarity_score_after','5'],['action_readiness_score_after','4']]){
+  const question=t.fields.find(f=>f.id===fieldId).question[locale],n=turns.length
+  turns.push({role:'assistant',content:question},{role:'user',content:quote},{role:'assistant',content:checkpointConfirmation(question,quote,locale)},{role:'user',content:'yes'})
+  events.push({fieldId,status:'confirmed',turnIndex:n+1,quote,revision:events.length+1,binding:{questionTurnIndex:n,confirmationTurnIndex:n+3}})
+ }
+ const review=normalizeCoachCourseFieldReview({version:'hh-coach-course-review-day-one-v8-measured',courseSessionId:session,events},session,turns,t)
+ const protocol={id,locale,personaId:'mira',courseSessionId:session,dialogueRelease:release,courseScenarioVersion:version,
+  templateVersion:t.templateVersion,template:t,provenance:'client_reviewed_dialogue',savedAt:'2026-12-05T12:20:00Z',completedAt:'2026-12-05T12:20:00Z',
+  clarityTimeLimitReached:true,durationSeconds:1200,turns,courseFieldReview:review}
+ const result=basicGoalSavedReport(protocol)
+ assert.ok(result);assert.equal(result.id,id)
+ assert.equal(result.rows.find(x=>x.id==='next').quote,'Write an email')
+ assert.deepEqual(basicGoalMeasurements(result.rows).map(m=>[m.before,m.after,m.change]),[[0,7,7],[6,5,-1],[4,4,0]])
+ const pdf=basicGoalReportPdfOptions(result)
+ assert.match(pdf.protocolOverview,/Before 0\/10/);assert.match(pdf.protocolOverview,/Change \+7/)
+ assert.match(pdf.protocolOverview,/Write an email/);assert.match(pdf.protocolOverview,/Core result still incomplete/)
+ assert.equal(basicGoalSavedReport({...protocol,courseFieldReview:null}),null)
+ assert.equal(basicGoalSavedReport({...protocol,templateVersion:'wrong'}),null)
 })
