@@ -8,7 +8,7 @@ import { COACHING_FIELDS, COACHING_GROUPS, COACHING_INTAKE_VERSION, COACHING_TOP
 import { DIAGNOSTIC_START_KEY, parseDiagnosticStart } from "@/lib/coaching/diagnostic-enquiry.mjs";
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./coaching-intake-form.module.css";
-import { EXPRESS_ANALYSIS_COPY, EXPRESS_ANALYSIS_FIELDS } from "@/lib/coaching/express-analysis-intake.mjs";
+import { EXPRESS_ANALYSIS_COPY, EXPRESS_ANALYSIS_FIELDS, analysisDrawingMessengerLinks } from "@/lib/coaching/express-analysis-intake.mjs";
 import ExpressAnalysisVoicePanel from "./express-analysis-voice-panel";
 import ExpressAnalysisSubmissionPanel from "./express-analysis-submission-panel";
 import ExpressGoogleParityForm from "./express-google-parity-form";
@@ -715,8 +715,8 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, ini
           {websiteMessengerOnlyUi() && !miniLinked && !telegramHandoff
             ? <MandatoryMessengerActions locale={locale}
                 label={locale==="ru"?"Подтвердите мессенджер":locale==="es"?"Verifica tu mensajería":"Verify your messenger"}
-                telegramUrl={"https://t.me/holistichouse_bot?start=hhreview_"+locale}
-                whatsappUrl={"https://wa.me/14376066502?text="+encodeURIComponent("Holistic House: please contact me about a written situation review.")}/> : null}
+                telegramUrl={expressMode?analysisDrawingMessengerLinks(locale).telegram:"https://t.me/holistichouse_bot?start=hhreview_"+locale}
+                whatsappUrl={expressMode?analysisDrawingMessengerLinks(locale).whatsapp:"https://wa.me/14376066502?text="+encodeURIComponent("Holistic House: please contact me about a written situation review.")}/> : null}
           {!miniLinked && !telegramHandoff && !telegramEntry && !websiteMessengerOnlyUi() ? <div className={styles.replyFields}>
             <label>{t.sendEmail}<input type="email" autoComplete="email" maxLength={254}
               disabled={leadBusy || busy || collision} value={replyContact.email}
