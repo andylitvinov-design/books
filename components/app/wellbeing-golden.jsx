@@ -11,7 +11,7 @@ import {PHQ_RU,PHQ_ANCHORS_RU,sumComplete,level,importedWho,safety,ranges,wellbe
 import styles from './discovery-golden-frame.module.css'
 import AssessmentVoice from './assessment-voice'
 
-const COURSE='/ru/app/daybook/self-discovery'
+const COURSE='/ru/app/daybook/self-discovery?version=13'
 const WHO='https://www.who.int/ru/publications/m/item/WHO-UCN-MSD-MHE-2024.01'
 const PHQ='https://www.phqscreeners.com/select-screener'
 const TITLES=['Настроение','Тревога','Ресурсы','Результаты']

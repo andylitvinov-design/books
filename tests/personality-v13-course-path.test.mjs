@@ -14,6 +14,8 @@ test('4 modules, 16 globally ordered lesson nodes; no invented completion',()=>{
  assert.equal(journeyCurrent(cards).number,1)
  assert.equal(journeyCurrent(build(ready,false)),null)
  assert.equal(journeyCurrent(build(ready,true,()=>false)),null)
+ assert.equal(build()[0].lessons[0].unavailable,0)
+ assert.equal(build(ready,true,()=>false)[0].lessons[0].unavailable,modules[0].lessons[0].tests.length)
 })
 test('only full verified, nonprovisional lessons count; active saved run takes priority',()=>{
  const p=new Map(ready)

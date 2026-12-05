@@ -26,7 +26,6 @@ const pathCopy={
  es:{back:'Mis cursos',subtitle:'4 módulos · 16 lecciones · Gratis',dialog:'Diálogo',description:'Descripción',feed:'Sesiones',results:'Resultados',module:'Módulo',current:'Actual',done:'Completada',locked:'Aún no disponible',available:'Disponible',next:'Continuar lección',openLesson:'Abrir lección',choose:'Elige una lección',practice:'Abrir práctica',partial:'Algunas pruebas aún se preparan',measured:'Medido',progress:'Lecciones completadas',pending:'Progreso aún sin confirmar',allDone:'Todas las lecciones completadas',about:'Sobre pruebas y versiones',sub:['Recursos, estrés y equilibrio','Cercanía, confianza y comunicación','Carácter, valores y apoyo interior','Trabajo, dinero, recursos y calidad de vida'],history:'Historial personal',program:'Intentos verificados del curso',nativeNote:'Práctica independiente: su informe no sustituye resultados de pruebas canónicas.'}
 }
 const art=['my-page-course-stones.webp','reiki-week-sunrise-approved.webp','my-page-mountain-sunrise.webp','reiki-week-world-tree-approved.webp']
-const nativeHref='/ru/app/daybook/self-discovery/wellbeing'
 const hero='/images/holistic-house/reiki-approved-sunrise-v3.webp'
 export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,onSessionLost,signIn}){
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
@@ -102,7 +101,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
       </button>
      })}
     </div>
-    {selected&&(()=>{const l=m.lessons[selected.index];return <section className={pathStyles.detail} aria-label={l.title[locale]}><h3>{l.title[locale]}</h3>{confirmed&&<p>{v.measured}: {selected.measured} / {l.tests.length}{selected.measured<l.tests.length?' · '+v.partial:''}</p>}
+    {selected&&(()=>{const l=m.lessons[selected.index];return <section className={pathStyles.detail} aria-label={l.title[locale]}><h3>{l.title[locale]}</h3>{confirmed&&<p>{v.measured}: {selected.measured} / {l.tests.length}{selected.unavailable>0?' · '+v.partial:''}</p>}
      {mi===0&&selected.index===0&&locale==='ru'&&<><Link className={pathStyles.primary} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>{v.practice} <ArrowRight size={19}/></Link><small>{v.nativeNote}</small></>}
      <ul className={pathStyles.tests}>{l.tests.map(s=><li key={s.slotId}><strong>{s.name}</strong><small>{s.scales[locale]} · {s.expectedQuestionCount} {t.items} · {s.min}–{s.max} {t.min}</small>
       {confirmed&&progress.get(s.slotId)?.measured.length>0&&<small data-v13-measured>{x.measured}: {progress.get(s.slotId).measured.length}</small>}{confirmed&&progress.get(s.slotId)?.started.length>0&&<small>{x.started}</small>}{confirmed&&progress.get(s.slotId)?.unverified>0&&<small>{x.unknown}</small>}
