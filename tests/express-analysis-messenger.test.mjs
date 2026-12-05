@@ -39,3 +39,12 @@ test('Express consent cannot replace an active service, completed or stopped ses
   assert.equal(whatsappIntakeEvent(null,{...event,expressAnalysisConsentAllowed:false}).handled,false)
  }
 })
+
+test('SQL proposal preserves literal PL/pgSQL delimiters and exact hash predicates',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const sql=readFileSync(new URL('../sql/express-analysis-whatsapp-crm-proposed.sql',import.meta.url),'utf8')
+ assert.equal((sql.match(/\$\$/g)||[]).length,6)
+ assert.doesNotMatch(sql,/^\$;$/m)
+ assert.doesNotMatch(sql,/\bas \$$/m)
+ assert.ok(sql.includes("p_business_hash !~ '^[a-f0-9]{64}$' or p_peer_hash !~ '^[a-f0-9]{64}$'"))
+})
