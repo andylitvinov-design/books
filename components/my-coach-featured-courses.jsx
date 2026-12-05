@@ -2,12 +2,13 @@ import Link from 'next/link'
 import {ArrowRight} from 'lucide-react'
 import CoachPromotionalPrice from './coach-promotional-price'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
-import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
+import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
+import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
 import styles from './my-coach-featured-courses.module.css'
 
 // Only featured discovery order and short editorial text live here.
 // Availability, price, route and selection remain in the canonical catalog.
-const featuredIds=['express-relax','anti-stress','clarity','psychosomatics']
+
 const art={
  'express-relax':'reiki-approved-sunrise-v3.webp',
  'anti-stress':'magic-mirror-lotus.webp',
@@ -25,7 +26,7 @@ const copy={
 
 export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,coachId,onJoin}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
- const featured=featuredIds.map(id=>courses.find(p=>p.id===id)).filter(Boolean)
+ const featured=courses
  if(!featured.length)return null
  return <section className={styles.section} id="featured-courses" aria-labelledby="featured-courses-title" data-my-coach-featured-courses>
   <div className={styles.heading}>
@@ -37,12 +38,14 @@ export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,co
    {featured.map(p=>{
     const href=coachCourseLaunchHref(lang,p.id,coachId)
     if(!href)return null
-    const title=p.id==='express-relax'?coachCourseTitle(p.id,lang):p.title
+    const title=p.title
     return <li key={p.id} className={styles.card} data-my-coach-featured-course={p.id}>
-     <img className={styles.art} src={'/images/holistic-house/'+art[p.id]} alt="" width={160} height={160} loading="lazy" decoding="async"/>
+     <img className={styles.art} src={'/images/holistic-house/'+(art[p.artId||p.id]||'messenger-zen-stones.svg')} alt="" width={160} height={160} loading="lazy" decoding="async"/>
      <div className={styles.body}>
       <h3>{title}</h3>
-      <p>{t.descriptions[p.id]}</p>
+      <p>{p.description}</p>
+      <p>{coachCourseSessionSummary(lang,p)}</p>
+      {p.variants?.map(v=><p key={v.id}>{publicCoachVariantSummary(lang,v)}</p>)}
       <div className={styles.price}>
        {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang}/>:p.price?<span>{!p.available&&<span className={styles.qualifier}>{t.planned} </span>}{p.price}</span>:t.pending}
        {p.previewOnly&&<span className={styles.qualifier}>{t.soon}</span>}

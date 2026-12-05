@@ -4,6 +4,7 @@ import Link from 'next/link'
 import {ArrowLeft,ArrowRight,CalendarDays,ChevronDown} from 'lucide-react'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
 import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
@@ -15,7 +16,7 @@ function ComparisonCard({program:p,lang,coach}){
  const paidOffer=coachCourseOffer(p.id,lang)
  const deep=deepAntiStressCopy(lang),isDeep=p.id==='anti-stress'
  return <article className={styles.card} data-coach-comparison-program={p.id} data-program-type={p.id==='antistress'||p.id==='anti-stress'?'therapy':'coaching'}>
-  <span className={styles.art} data-art={p.id} aria-hidden="true"/>
+  <span className={styles.art} data-art={p.artId||p.id} aria-hidden="true"/>
   <div className={styles.intro}>
    <Link href={coachCourseLaunchHref(lang,p.id,coach)} prefetch={false} className={styles.select} data-coach-comparison-launch={p.id}>
     <span className={styles.name}>{isDeep?deep.title:p.title}</span>
@@ -23,9 +24,10 @@ function ComparisonCard({program:p,lang,coach}){
     <ArrowRight className={styles.chevron} size={19} aria-hidden="true"/>
    </Link>
    <div className={styles.meta}>
-    {p.count&&<span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{coachCourseSessionSummary(lang,p)}</span>}
+    {(p.count||p.summary)&&<span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{coachCourseSessionSummary(lang,p)}</span>}
     {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={styles.price}/>:p.price&&<span className={styles.price}>{p.price}</span>}
-    {p.previewOnly&&<small role="status">{p.planned}</small>}
+    {p.variants?.map(v=><small key={v.id}>{publicCoachVariantSummary(lang,v)}</small>)}
+    {p.planned&&<small role="status">{p.planned}</small>}
     {paidOffer&&!p.previewOnly&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
    </div>
   </div>
