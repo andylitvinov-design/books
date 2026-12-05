@@ -12,3 +12,23 @@ test('Express Analysis uses a scoped consented recorder, with no provider activa
 test('Approved compact portrait launches the dedicated Gemini analysis intake through a full private-route navigation',()=>{const gate=read('components/my-coach-greeting-gate.jsx'),css=read('components/my-coach-greeting-gate.module.css');const stack=gate.slice(gate.indexOf('{quickLanding&&<div className={styles.approvedQuickActions}'),gate.indexOf('{!expressIntent&&!quickLanding&&'));assert.ok(stack.includes('data-coach-greeting-relax'));assert.ok(stack.includes('<a className={styles.approvedQuickButton} data-coach-greeting-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)}'));assert.ok(stack.includes('{analysis.duration}'));assert.ok(stack.includes('data-coach-quick-goal'));assert.ok(!gate.includes('data-coach-express-analysis-pending'));assert.ok(gate.includes('data-coach-greeting-tiles'));assert.ok(css.includes('.approvedQuickButton'));for(const lang of ['ru','en','es'])for(const coach of ['mira','max','sofia','alex','merlin','harry','genie'])assert.equal(expressAnalysisHref(lang,coach),'/'+lang+'/coaching/intake?express=1&coach='+coach);});
 
 test('Compact native Free relax entry discloses consent on explicit tap, before starting the microphone',()=>{const gate=read('components/my-coach-greeting-gate.jsx');assert.ok(!gate.includes('window.confirm'));assert.ok(gate.includes('setQuickVoiceConsent({accountId,personaId,locale:lang})'));assert.ok(gate.includes('quickVoiceConsent?.accountId===accountId'));assert.ok(gate.includes('quickVoiceConsent?.personaId===personaId'));assert.ok(gate.includes('quickVoiceConsent?.locale===lang'));assert.ok(gate.includes('data-coach-quick-voice-consent'));assert.ok(gate.includes('setQuickVoiceConsent(null);if(event.nativeEvent.isTrusted)void openRelax(true)'));});
+
+test('Express Analysis timing never finishes the attempt and drawings are sent only via messenger',async()=>{
+ const {analysisDrawingMessengerLinks}=await import('../lib/coaching/express-analysis-intake.mjs')
+ for(const locale of ['ru','en','es']){
+  const links=analysisDrawingMessengerLinks(locale,'HH-A1B2C3D4E5F6')
+  assert.equal(new URL(links.telegram).origin,'https://t.me')
+  assert.equal(new URL(links.whatsapp).origin,'https://wa.me')
+  assert.match(EXPRESS_ANALYSIS_COPY[locale].drawing,/Telegram.*WhatsApp/)
+  assert.ok(decodeURIComponent(links.whatsapp).includes('HH-A1B2C3D4E5F6'))
+ }
+ assert.throws(()=>analysisDrawingMessengerLinks('ru','private-answer'),/ANALYSIS_DRAWING_REFERENCE_INVALID/)
+ const voice=read('components/express-analysis-voice-panel.jsx'),submission=read('components/express-analysis-submission-panel.jsx')
+ assert.ok(voice.includes('onExpressDeadline={onConnectionBoundary}'))
+ assert.ok(!voice.includes('onExpressDeadline={openReview}'))
+ assert.ok(!voice.includes('remainingMs'))
+ assert.ok(submission.includes('data-analysis-drawing-channel="telegram"'))
+ assert.ok(submission.includes('data-analysis-drawing-channel="whatsapp"'))
+ assert.ok(!submission.includes('type="file"'))
+ assert.ok(!submission.includes("ROOT+'/media'"))
+})
