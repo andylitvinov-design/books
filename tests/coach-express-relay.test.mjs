@@ -121,7 +121,7 @@ test('Express preserves streaming speech provenance, rejects expired and duplica
   f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'I would like to discuss learning.',finished:true,languageCode:'en-US',startOffset:'1s',endOffset:'3s'}}}))
   assert.equal(f.client.sent.at(-1).serverContent.inputTranscription.text,'I would like to discuss learning.')
   const count=f.client.sent.length
-  f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'Duplicate',finished:true,startOffset:'1s',endOffset:'3s'}}}))
+  f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'I would like to discuss learning.',finished:true,startOffset:'1s',endOffset:'3s'}}}))
   assert.equal(f.client.sent.length,count)
   f.move(10001)
   f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text:'Expired',finished:true,startOffset:'4s',endOffset:'5s'},outputTranscription:{text:'Which topic?'}}}))
@@ -187,3 +187,24 @@ test('Express retains its own120 deadline and ignores stale Free allowance metad
 })
 
 import './coach-express-provider-scope.test.mjs'
+
+test('Express forwards reordered and corrected timed speech until the completed boundary',async()=>{
+ const f=setup()
+ f.provider.emit('message',JSON.stringify({setupComplete:{}}));await f.lane.settled()
+ f.client.emit('message',JSON.stringify(geminiLivePcmMessage(Uint8Array.of(1,2,3,4))))
+ const emit=(text,start,end,extra={})=>f.provider.emit('message',JSON.stringify({serverContent:{inputTranscription:{text,finished:true,startOffset:start+'s',endOffset:end+'s'},...extra}}))
+ emit('seven',2,3);emit('not',1,2);emit('four',2,3,{interimInputTranscription:{text:'please'}})
+ assert.equal(f.client.sent.at(-3).serverContent.inputTranscription.text,'seven')
+ assert.equal(f.client.sent.at(-2).serverContent.inputTranscription.text,'not')
+ assert.equal(f.client.sent.at(-1).serverContent.inputTranscription.text,'four')
+ assert.equal(f.client.sent.at(-1).serverContent.interimInputTranscription.text,'please')
+ emit('four',2,3)
+ f.provider.emit('message',JSON.stringify({serverContent:{turnComplete:true}}))
+ const n=f.client.sent.length
+ emit('old segment',1,2)
+ assert.equal(f.client.sent.length,n)
+ emit('x'.repeat(4097),4,5)
+ assert.equal(f.client.sent.at(-1).serverContent.inputRejected,true)
+ assert.equal(f.client.sent.at(-1).serverContent.inputTranscription,undefined)
+ f.lane.close()
+})
