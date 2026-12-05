@@ -324,3 +324,22 @@ test('rest-first Max and Alex use distinct restful methods, not action or task s
   assert.doesNotMatch(JSON.stringify(anchor),/open a notebook|открыть блокнот|outside control|вне контроля|sorting group/i)
  }
 })
+
+
+import {EXPRESS_RELAX_JOURNEY,expressRelaxImmersionInstruction} from '../lib/coaching/express-relax-journey.mjs'
+test('seven stages form a coherent rest journey without presuming previous attendance or consent',()=>{
+ assert.deepEqual(EXPRESS_RELAX_JOURNEY.map(s=>s.coachId),EXPRESS_RELAX_LESSONS.map(s=>s.coachId))
+ assert.deepEqual(EXPRESS_RELAX_JOURNEY.map(s=>s.number),[1,2,3,4,5,6,7])
+ for(const stage of EXPRESS_RELAX_JOURNEY){
+  const prompt=expressRelaxImmersionInstruction(stage.coachId)
+  assert.match(prompt,/Never assume previous attendance/)
+  assert.match(prompt,/after explicit practice consent/)
+  assert.match(prompt,/request no spoken response/)
+  for(const locale of ['en','ru','es']){
+   assert.ok(stage.label[locale]&&stage.description[locale])
+   assert.ok(expressRelaxGuidance(stage.coachId,locale,{nonpersonal:true}).includes(prompt))
+   assert.equal(expressRelaxScript(stage.coachId,locale).length,3)
+   assert.ok(expressRelaxScript(stage.coachId,locale).every(cue=>!cue.includes('?')))
+  }
+ }
+})
