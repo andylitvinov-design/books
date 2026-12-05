@@ -29,6 +29,8 @@ test('coverage checks identity, missing heads, draft admission, localized fields
  assert.equal(run([{...head(),payload:{...t,sessionId:'other'}}]).rows[0].status,'identity-mismatch')
  assert.equal(run([head(),head(draft)]).rows[1].status,'unexpected-draft-head')
  assert.equal(run([head()]).rows[1].status,'draft-not-admitted')
+ assert.equal(run([head()]).rows[1].draftFields[0].question.ru,L.ru)
+ assert.equal(run([head()]).rows[0].draftFields,undefined)
  assert.equal(run([head(),head({...t,sessionId:'unknown'})]).rows[2].status,'unknown-head')
  assert.throws(()=>run([head(),head()]),/DUPLICATE_SCOPE/)
 })
