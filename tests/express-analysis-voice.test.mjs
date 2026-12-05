@@ -236,3 +236,17 @@ test('private analysis budget survives disconnect, resume, duplicate tabs and lo
  assert.equal(settleAnalysisVoiceClock(shortened,b,start+20000).usedMs,10000)
  assert.throws(()=>normalizeAnalysisVoiceClock({version:1,usedMs:-1,lease:null}),/ANALYSIS_VOICE_CLOCK_INVALID/)
 })
+
+
+test('saved private protocol exposes only the validated cumulative time projection',()=>{
+ const p=appendAnalysisTurn(base(),turn('1','Запрос','request'))
+ const entry=analysisJournalDraft(p,{...day,revision:1})
+ const budget={usedMs:120000,remainingMs:240000,busy:false}
+ const read=readAnalysisJournal({...entry,analysisVoiceBudget:budget})
+ assert.deepEqual(read.voiceBudget,budget)
+ assert.equal(readAnalysisJournal({...entry,analysisVoiceBudget:{...budget,remainingMs:360000}}).voiceBudget,undefined)
+ assert.equal(readAnalysisJournal({...entry,analysisVoiceBudget:{...budget,busy:'false'}}).voiceBudget,undefined)
+ assert.deepEqual(readAnalysisJournal({...entry,analysisVoiceBudget:{...budget,leaseId:id}}).voiceBudget,budget)
+ assert.equal(readAnalysisJournal({...entry,analysisVoiceBudget:{usedMs:360000,remainingMs:0,busy:false}}).voiceBudget.remainingMs,0)
+ assert.equal(analysisJournalDraft(p,{...day,revision:1}).analysisVoiceBudget,undefined)
+})

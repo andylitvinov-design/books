@@ -81,7 +81,13 @@ export async function GET(request){
      // Claim before opening a provider socket. The owner journal serializes
      // simultaneous tabs and consumes only the remaining attempt budget.
      leaseScope={id:entry.sessionId,personaId:entry.personaId,locale:entry.locale,leaseId:randomUUID()}
-     await repository.analysisVoiceClock(actor,leaseScope,'claim')
+     try{await repository.analysisVoiceClock(actor,leaseScope,'claim')}
+     catch(error){
+      if(error?.code!=='ANALYSIS_VOICE_TIME_LIMIT')throw error
+      clearTimeout(timer)
+      if(!closed&&client.readyState===1){client.send(JSON.stringify({type:'hh_analysis_time_limit',sessionId:entry.sessionId}));client.close(1000,'analysis ended')}
+      return
+     }
      if(closed||client.readyState!==1)throw unavailable()
      clearTimeout(timer)
      upstream=new WebSocket(GEMINI_LIVE_PRIVATE_WEBSOCKET,{headers:{'x-goog-api-key':providerConfig.apiKey},handshakeTimeout:12000,maxPayload:400000,perMessageDeflate:false,followRedirects:false})
