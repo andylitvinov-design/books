@@ -96,3 +96,30 @@ test('private intake stages cumulative revisions before network ACK, resumes sam
  assert.equal(final.revision,3);assert.equal(final.protocol.turns.length,3);assert.equal(final.protocol.turns[1].field,null)
  assert.equal((await findAnalysisDraft({fetcher:async()=>({entries:[remote.get(id)],nextCursor:null}),accountId:'owner',personaId:'merlin',locale:'ru'})).protocol.id,id)
 })
+
+import {assertAnalysisJournalWrite} from '../lib/coaching/express-analysis-journal-guard.mjs'
+import {isAnalysisJournalSource} from '../lib/coaching/express-analysis-journal-identity.mjs'
+import {isPrivateProgressSource} from '../lib/app/personal-progress-events.mjs'
+test('private analysis archive cannot be treated as generic coach context or rewritten; exact attempt lookup fails closed',async()=>{
+ const first=analysisJournalDraft(base(),{...day,revision:0})
+ assert.doesNotThrow(()=>assertAnalysisJournalWrite(null,first))
+ assert.equal(isPrivateProgressSource(first),true)
+ assert.equal(isPrivateProgressSource({...first,tags:[]}),true)
+ assert.equal(isPrivateProgressSource({...first,text:'broken'}),true)
+ assert.equal(isAnalysisJournalSource({text:'ordinary',tags:[]}),false)
+ const saved={...first,revision:1}
+ const next=analysisJournalDraft(appendAnalysisTurn(base(),turn('1','личная реплика','request')),{...day,revision:1})
+ assert.doesNotThrow(()=>assertAnalysisJournalWrite(saved,next))
+ const nextSaved={...next,revision:2}
+ assert.throws(()=>assertAnalysisJournalWrite(nextSaved,{...first,revision:2}),/ANALYSIS_JOURNAL_SCOPE_INVALID/)
+ assert.throws(()=>assertAnalysisJournalWrite(nextSaved,{...next,text:'corrupted',revision:2}),/ANALYSIS_JOURNAL_SCOPE_INVALID/)
+ assert.throws(()=>assertAnalysisJournalWrite(null,{...next,tags:[]}),/ANALYSIS_JOURNAL_SCOPE_INVALID/)
+ const reviewed=analysisJournalDraft(reviewAnalysisProtocol(readAnalysisJournal(nextSaved).protocol,{request:'x',idealOutcome:'y',priorityQuestion:'z'},true),{...day,revision:2})
+ assert.doesNotThrow(()=>assertAnalysisJournalWrite(nextSaved,reviewed))
+ assert.throws(()=>assertAnalysisJournalWrite({...reviewed,revision:3},{...reviewed,revision:3}),/ANALYSIS_JOURNAL_SCOPE_INVALID/)
+ const fetcher=async(path,body,method,{accountId})=>{assert.equal(accountId,'owner');assert.equal(path,'daybook-journal?id='+id);return {entry:nextSaved}}
+ const found=await findAnalysisDraft({fetcher,accountId:'owner',personaId:'merlin',locale:'ru',attemptId:id})
+ assert.equal(found.protocol.id,id)
+ await assert.rejects(findAnalysisDraft({fetcher,accountId:'owner',personaId:'mira',locale:'ru',attemptId:id}),/ANALYSIS_RESUME_UNAVAILABLE/)
+ await assert.rejects(findAnalysisDraft({fetcher:async()=>({entry:{...reviewed,revision:3}}),accountId:'owner',personaId:'merlin',locale:'ru',attemptId:id}),/ANALYSIS_RESUME_UNAVAILABLE/)
+})
