@@ -641,7 +641,7 @@ test('chronological checkpoint and reviewed report preserve prior unanswered utt
    sessionContract:{template},restoredProfileCheckin:ref(null),profileReviewProgress:null,profileProgress:null,
    autoSaveQueueRef:ref({offer:value=>{offered=value.protocol.turns}})}
  const checkpoint=runInNewContext(ui.slice(ui.indexOf('  function queuePrivateDraft('),ui.indexOf('  function retainPendingClient('))+';queuePrivateDraft',context)
- const fields=['situation','feelings','impact'].map(id=>template.fields.find(f=>f.id===id))
+ const fields=(template.schemaVersion==='hh-clarity-day-one-v8-measured'?['needs','why','goal']:['situation','feelings','impact']).map(id=>template.fields.find(f=>f.id===id))
  const quotes=['I see changes in my schedule','I feel calmer with time','I need time to prepare']
  const source=[...obj.turns,{...scope,role:'assistant',authorPersonaId:'mira',content:fields[0].question.en},
    {...scope,role:'user',content:fields.map((f,i)=>f.label.en+': '+quotes[i]).join('; ')}]

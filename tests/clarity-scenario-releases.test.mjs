@@ -48,9 +48,9 @@ test('three dated releases preserve one exact A/B/C body and two separate openin
   assert.equal(clarityReleaseForScenarioVersion(days[0], resolveClarityDialogueRelease(days[1]).scenarioVersion), null)
 })
 
-test('new Clarity runs use the approved Day 1 timing and existing runs keep their pinned timing', () => {
+test('November 30 pinned Clarity edition retains its exact original timing', () => {
   const day = days[0]
-  const current = resolveClarityDialogueRelease(day)
+  const current = resolveClarityDialogueRelease(day,'clarity-20261130-timing')
   assert.match(clarityReleaseTimeGuidance(day, current.id, 179), /0–3 min situation/)
   assert.match(clarityReleaseTimeGuidance(day, current.id, 180), /3–9 min balance/)
   assert.match(clarityReleaseTimeGuidance(day, current.id, 1019), /14–17 min support/)

@@ -217,11 +217,12 @@ test('a published Therapy template controls the question shown, spoken and match
 test('public native voice uses the selected course protocol roadmap without private data or persistence claims',async()=>{
  const {antiStressNativeSetup,nativeRehearsalProtocolRoadmap}=await import('../lib/coaching/anti-stress-free-native.mjs')
  const {resolveClarityDialogueRelease}=await import('../lib/coaching/clarity-scenario-releases.mjs')
+ const {NATIVE_CLARITY_REHEARSAL_RELEASE}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {clarityReleaseScenario}=await import('../lib/coaching/clarity-scenario-releases-content.mjs')
  const {antiStressMiniScenario,MY_GROUND_TEMPLATE_VERSION}=await import('../lib/coaching/anti-stress-course.mjs')
  for(const locale of ['en','ru']){
   for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']){
-   const release=resolveClarityDialogueRelease(courseSessionId)
+   const release=resolveClarityDialogueRelease(courseSessionId,NATIVE_CLARITY_REHEARSAL_RELEASE)
    const scenario=clarityReleaseScenario(courseSessionId,release.id,locale)
    const instruction=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},'clarity').systemInstruction.parts[0].text
    assert.ok(instruction.includes(release.id))

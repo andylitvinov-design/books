@@ -54,6 +54,8 @@ import styles from './my-coach-live-dialogue.module.css'
 import callStyles from './my-coach-call-dock.module.css'
 import MyCoachEarlyExit from './my-coach-early-exit'
 import {coachCompletionDestination,coachEarlyExitDestination,coachShouldOfferEarlyExit} from '@/lib/coaching/coach-early-exit.mjs'
+import {BASIC_GOAL_MEASURED_RELEASE,BASIC_GOAL_MEASURED_VERSION} from '@/lib/coaching/basic-coaching-measurements.mjs'
+import BasicGoalTelegramCompletion from './basic-goal-telegram-completion'
 import MyCoachGeminiLive from './my-coach-gemini-live'
 import {shouldReviewSpeech,observeSpeechCandidate,canObserveOrdinarySpeech,visibleSpeechReview} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {addSpeechAmendment} from '@/lib/personal-coaching/speech-amendments.mjs'
@@ -4654,6 +4656,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
           <button type="button" data-coach-close-protocol disabled={protocolSaving||(protocolSaveLocked&&!protocolSaved)} onClick={closeProtocolToRating}>{protocolSaved?protocolUi.close:clarityTimeLimit.current?({en:'Daybook',ru:'В дневник',es:'Al diario'})[lang]:({en:'Cancel',ru:'Отменить',es:'Cancelar'})[lang]}</button>
         </div>
         {protocolSaved&&clarityCourseDay(selectedCourseId)&&<Link href={clarityReturnHref(lang,clarityCourseDay(selectedCourseId),activeCourseRunId)} data-clarity-return>{({en:'Return to course day',ru:'Вернуться в день курса',es:'Volver al día del curso'})[lang]}</Link>}
+        {selectedCourseId==='clarity_day_1'&&dialogueRelease===BASIC_GOAL_MEASURED_RELEASE&&courseScenarioVersion===BASIC_GOAL_MEASURED_VERSION&&clarityTimeLimit.current===true&&protocolOwnerReady&&!courseReviewInvalid&&!gateConflict&&insightRows.some(row=>row.status==='confirmed'&&['client_reviewed_quote','server_verified'].includes(row.source))&&
+          <BasicGoalTelegramCompletion key={protocolIdRef.current} locale={conversationLang} accountId={protocolOwnerRef.current} saved={protocolSaved} saving={protocolSaving} onSave={saveProtocol} readSavedId={()=>protocolSaveSnapshotRef.current?.id||protocolIdRef.current}/>}
         {protocolSaved&&<p role="status" className={styles.protocolSaved}>{protocolUi.saved} · <Link href={'/'+(lang==='es'?'en':lang)+'/app/my-coaching-plan?tab=reports'}>{lang==='ru'?'Открыть архив':lang==='es'?'Abrir archivo':'Open archive'}</Link></p>}
         {!protocolOwnerReady&&<p role="status">{({ru:'Сохранение в аккаунт недоступно: аккаунт не подтверждён до начала беседы. PDF доступен.',en:'Account saving is unavailable because the account was not verified before the conversation. PDF is available.',es:'No se puede guardar en la cuenta porque no se verificó antes del diálogo. El PDF está disponible.'})[lang]}</p>}
         {protocolError&&<p role="alert" className={styles.protocolError}>{protocolError}</p>}
