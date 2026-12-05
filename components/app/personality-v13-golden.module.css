@@ -1,0 +1,29 @@
+/* Scoped Reiki Golden course overview: no global Daybook overrides. */
+.page{color-scheme:light;gap:8px;padding:10px 11px calc(32px + env(safe-area-inset-bottom));border-radius:0;min-height:100dvh;align-content:start;max-width:760px}
+.page .back{display:flex;align-items:center;gap:8px;color:#fff4df;text-decoration:none;min-height:44px;font-size:16px;font-weight:750;padding-right:88px}
+.page .hero{min-height:76px;padding:10px 13px;background:linear-gradient(90deg,#fff5e5 0%,#fff3dbed 54%,#fff2d575 84%),url('/images/holistic-house/reiki-approved-sunrise-v3.webp') right center/cover;border:1px solid #e9c285;border-radius:19px}
+.page .hero h1{font:700 clamp(26px,7vw,39px)/1.1 Georgia,serif;color:#392313;margin:0 0 5px}
+.page .hero p{font-size:clamp(14px,3.8vw,17px);font-weight:750;color:#392313;margin:0}
+.modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.page .modules button{display:grid;justify-items:center;align-content:center;gap:3px;min-width:0;min-height:73px;border:1px solid #e3bb79;border-radius:14px;background:linear-gradient(145deg,#fff9ec,#f6e3bf);color:#392313;font:700 12px/1.15 system-ui,sans-serif;padding:6px 2px;cursor:pointer}
+.modules button strong{font-size:25px;line-height:1}.modules button span{color:inherit;font-size:11px;text-align:center}.modules button svg{color:inherit}
+.page .modules button[aria-pressed=true]{background:linear-gradient(145deg,#08734d,#004832);color:#fff8e7;border:2px solid #f4ce82;box-shadow:0 0 9px #ecb65d80}
+.module{display:grid;gap:8px;min-width:0}.module[hidden]{display:none}
+.moduleHero{border:1px solid #e0bb7a;border-radius:18px;padding:11px 13px;background:linear-gradient(90deg,#fff6e7 8%,#fff3dfdc 70%,#fff3df85),url('/images/holistic-house/reiki-approved-sunrise-v3.webp') right center/cover;color:#392313}
+.moduleHero small{font-size:14px;color:#075238;font-weight:800}.moduleHero h2{font:700 clamp(23px,6vw,33px)/1.15 Georgia,serif;margin:4px 0;color:#392313}.moduleHero span{font-size:13px;color:#624728;font-weight:650}
+.page .lessonPanel{display:grid;gap:8px;padding:12px}.lessonPanel h2{font-size:clamp(22px,5.8vw,30px);margin:0;color:#392313}.lessonPanel p{font-size:15px;line-height:1.45;margin:0;color:#392313}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #dbba80;border-radius:12px;padding:6px 0;background:#fff7e5}
+.features span{display:grid;justify-items:center;align-content:center;text-align:center;font-weight:700;font-size:12px;line-height:1.25;gap:4px;padding:3px 5px;color:#392313}.features span+span{border-left:1px solid #e2c58f}.features svg{color:#075238}
+.lesson{border:1px solid #dfc08b;border-radius:13px;background:#fff8e9;min-width:0}
+.page .lesson .lessonSummary,.page .report>summary,.page .more>summary{display:flex;align-items:center;justify-content:flex-start;gap:10px;list-style:none;min-height:54px;border:0;border-radius:12px;padding:9px 10px;background:#fff8e9;color:#392313;text-align:left;font:700 16px/1.25 system-ui,sans-serif;cursor:pointer}
+.page .lessonSummary::-webkit-details-marker,.page .report>summary::-webkit-details-marker,.page .more>summary::-webkit-details-marker{display:none}
+.lessonSummary>span:nth-child(2){flex:1;min-width:0}.lessonSummary small,.lessonSummary strong{display:block;color:#392313}.lessonSummary small{font-size:12px;color:#075238;margin-bottom:3px}.lessonSummary strong{font-size:16px;line-height:1.25;overflow-wrap:anywhere}.lessonSummary svg,.report>summary svg,.more>summary svg{color:#075238;flex:none}.lessonSummary svg:last-child,.report>summary svg:last-child,.more>summary svg:last-child{margin-left:auto}
+.number{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:#e4eee0;color:#075238;font-size:18px;font-weight:800}
+.lesson[open]{border:2px solid #176c4d}.lesson[open] .lessonSummary{background:#e4eee0}.lesson[open] .lessonSummary svg:last-child,.report[open]>summary svg:last-child,.more[open]>summary svg:last-child{transform:rotate(180deg)}
+.lesson>ul{margin:6px 8px 9px}.lesson>ul li{padding:10px}.lesson>ul small{font-size:13px;line-height:1.4;margin:4px 0}
+.page .lesson>ul a,.page .lesson>ul button{background:#075b3d;color:#fff8e7;border-color:#075b3d;min-height:44px;text-align:left;justify-content:flex-start;padding:9px 12px;white-space:normal}
+.page .primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:49px;padding:10px 14px;border-radius:999px;border:2px solid #e9c285;background:linear-gradient(145deg,#08734d,#004832);color:#fff8e7;text-decoration:none;text-align:center;font:800 17px/1.2 system-ui,sans-serif;box-shadow:0 0 8px #d9aa6266}
+.lesson>.primary{width:calc(100% - 16px);margin:7px 8px}
+.page .report,.page .more{padding:3px 8px 7px}.report>summary span{flex:1}.report p,.more p{padding:0 7px;font-size:14px;color:#392313}.more .secondary{display:flex;align-items:center;min-height:44px;color:#075238;font-weight:700;text-decoration:underline;padding:6px 8px}
+.page :is(a,button,summary):focus-visible{outline:3px solid #b68935;outline-offset:2px}
+@media(max-width:359px){.page{padding-inline:8px}.modules{gap:4px}.page .modules button{min-height:68px}.features span{font-size:11px}.page .lesson .lessonSummary{gap:7px;padding:8px}.number{width:31px;height:31px}}
