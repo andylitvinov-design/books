@@ -57,3 +57,8 @@ test('independent octants and reverse-scoring, no composite',()=>{
   assert.throws(()=>compareV13Measurements(slot.slotId,{...current,accountId:randomUUID()},prior),/OWNER_MISMATCH/)
  }
 })
+
+// Preserve actual account-only boundaries after adding source-pinned course methods.
+test('new sources remain excluded from public starter and guest administration',()=>{
+ for(const row of catalog){assert.equal(row.guestEligible,false);assert.equal(row.starterEligible,false);assert.equal(row.explicitOptIn,true)}
+})

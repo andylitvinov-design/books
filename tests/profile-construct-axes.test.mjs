@@ -275,7 +275,7 @@ test('all 73 author-owned EN/RU families have an item-level qualified-review que
   const review = buildAuthorAxisReview(report)
   assert.equal(report.counts.catalogue, 297)
   assert.equal(report.counts.scoredAccount, 149)
-  assert.equal(report.counts.scoredGuest, 40)
+  assert.equal(report.counts.scoredGuest, 43)
   assert.equal(report.counts.authorMethodsAwaitingIndependentReview, 73)
   assert.equal(report.emptyResearchFacets.length, 0)
   assert.deepEqual(report.unlinked, [])

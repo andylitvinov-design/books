@@ -2529,6 +2529,11 @@ test('guest split v2 EN/RU start-save-submit-readback retains two dimensions and
   const owner = createGuestCredential(), outsider = createGuestCredential()
   for (const credential of [owner, outsider]) await guestRepo.createSession(credential, { adult: true, necessary: true, uiLocale: 'en', timezone: 'UTC' })
   for (const def of HH_SPLIT_V2_DEFINITIONS) {
+    if (def.key === 'hh-money-pressure') {
+      // Account-only finance reflection: keep the real guest repository gate tested.
+      await assert.rejects(() => guestRepo.startRun(owner, { definitionKey: def.key, definitionVersion: def.version, instrumentLocale: def.instrumentLocale, operationId: randomUUID() }), /GUEST_TEST_UNAVAILABLE/)
+      continue
+    }
     let run = await guestRepo.startRun(owner, { definitionKey: def.key, definitionVersion: def.version, instrumentLocale: def.instrumentLocale, operationId: randomUUID() })
     const count = def.key === 'hh-money-pressure' ? 3 : 5
     run = await guestRepo.saveRun(owner, run.id, { answers: Object.fromEntries(def.questions.map((q, i) => [q.id, i < count ? 4 : 0])), context: {}, progress: 6, expectedRevision: run.revision, operationId: randomUUID() })
