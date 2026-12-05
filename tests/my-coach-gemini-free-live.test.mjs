@@ -1038,3 +1038,60 @@ test('Russian Merlin alone slows scheduled PCM by 8%, preserves packet continuit
  player.stop();buffers=[];mirror=[];echo=[]
  assert.equal(player.append(encoded),true);assert.deepEqual(buffers[0],first,'interruption resets pace state')
 })
+
+
+test('Director addresses invalid protocol answers to the same registered field, once, without leaking the reply',async()=>{
+ const {selectCourseFieldRepair,courseFieldRepairCue}=await import('../lib/coaching/coach-field-repair.mjs')
+ const {checkpointClarification,checkpointConfirmation}=await import('../lib/coaching/coach-course-question-binding.mjs')
+ const {protocolFieldNeedsDetail}=await import('../lib/coaching/coach-dialogue-clarification.mjs')
+ for(const [locale,question,other,answer,good,deny] of [
+  ['ru','Какого результата вы хотите?','Что вам мешает?','нормально','Хочу открыть студию','Нет'],
+  ['en','What outcome do you want?','What is in your way?','fine','I want to open a studio','No'],
+  ['es','¿Qué resultado quieres?','¿Qué te impide avanzar?','bien','Quiero abrir un estudio','No']]){
+  const fields=[{id:'goal',kind:'text',scenarioVersion:'test',question},{id:'obstacle',kind:'text',scenarioVersion:'test',question:other}]
+  const args={fields,locale,turns:[{role:'assistant',content:question}],message:answer}
+  const first=selectCourseFieldRepair(args)
+  assert.equal(first.fieldId,'goal');assert.equal(first.reason,'insufficient');assert.equal(first.action,'clarify')
+  assert.ok(first.guidance.includes(checkpointClarification(fields[0],locale)))
+  assert.ok(!first.guidance.includes(other));assert.ok(first.guidance.length<=620)
+  assert.equal(selectCourseFieldRepair({...args,message:good}),null)
+  assert.equal(protocolFieldNeedsDetail('wellbeing',answer),false)
+  const second=selectCourseFieldRepair({...args,turns:[...args.turns,{role:'user',content:answer},{role:'assistant',content:checkpointClarification(fields[0],locale)}]})
+  assert.equal(second.action,'leave_open')
+  const ignored=selectCourseFieldRepair({...args,turns:[...args.turns,{role:'user',content:answer},{role:'assistant',content:question}]})
+  assert.equal(ignored.action,'leave_open')
+  const echo=selectCourseFieldRepair({...args,message:deny,conversationAct:'negation',turns:[...args.turns,{role:'user',content:good},{role:'assistant',content:checkpointConfirmation(question,good,locale)}]})
+  assert.equal(echo.reason,'correction');assert.equal(echo.fieldId,'goal');assert.ok(!echo.guidance.includes(good))
+  assert.equal(selectCourseFieldRepair({...args,isEligible:()=>false}),null)
+  assert.equal(selectCourseFieldRepair({...args,turns:[{role:'assistant',content:question,interrupted:true}]}),null)
+  assert.equal(selectCourseFieldRepair({...args,conversationAct:'topic_shift'}),null)
+  assert.equal(selectCourseFieldRepair({...args,message:locale==='ru'?'Стоп':locale==='en'?'Stop':'Detente'}),null)
+  assert.equal(selectCourseFieldRepair({...args,fields:[{...fields[0],kind:'consent'}]}),null)
+ }
+ const field={id:'goal',scenarioVersion:'test',question:'x'.repeat(900)}
+ const long=courseFieldRepairCue(field,'en','recognition')
+ assert.ok(long.guidance.length<=620);assert.ok(long.guidance.endsWith('Respect refusal and safety.'))
+})
+
+test('invalid numeric field remains open in trusted protocol gate with a reason for the Director',async()=>{
+ const {createCoachProtocolGate,transitionCoachProtocolGate,coachProtocolGateNext}=await import('../lib/coaching/coach-protocol-validation-gate.mjs')
+ let state=createCoachProtocolGate({sessionId:'session',courseSessionId:'course',fields:[{id:'rating',kind:'rating',min:0,max:10},{id:'goal',kind:'text'}]})
+ let n=0
+ const go=(type,extra)=>state=transitionCoachProtocolGate(state,{type,id:'e'+(++n),sessionId:'session',courseSessionId:'course',coachId:'mira',fieldId:'rating',expectedRevision:state.revision,...extra})
+ go('issue',{questionId:'q1'});go('delivery',{questionId:'q1',deliveryId:'d1',final:true})
+ go('answer',{questionId:'q1',deliveryId:'d1',turnId:'t1',text:'11',final:true})
+ assert.deepEqual(coachProtocolGateNext(state),{fieldId:'rating',phase:'clarify'})
+ assert.equal(state.pending.repairReason,'format');assert.equal(state.pending.candidate,null);assert.deepEqual(state.accepted,{})
+ go('issue',{questionId:'q2'});go('delivery',{questionId:'q2',deliveryId:'d2',final:true})
+ go('answer',{questionId:'q2',deliveryId:'d2',turnId:'t2',text:'4',final:true})
+ assert.equal(state.pending.phase,'awaiting_save');assert.equal(state.pending.candidate.value,4)
+})
+
+test('Live Director uses a complete field-specific cue ahead of ordinary method and personality guidance',()=>{
+ const source=readFileSync(new URL('../lib/coaching/gemini-live-free.mjs',import.meta.url),'utf8')
+ assert.ok(source.includes('const fieldRepair=profile?null:geminiLiveCourseFieldRepair(parsed.input,opening,directive)'))
+ assert.ok(source.indexOf('if(fieldRepair)return {...checkpoint,guidance:fieldRepair.guidance}')<source.indexOf('// Optional fixed editorial cue only after the opening.'))
+ const native=readFileSync(new URL('../lib/coaching/relax-chat-preferences.mjs',import.meta.url),'utf8')
+ assert.ok(native.includes('correction=protocolFieldRepairReason({text:turn.text,rejected:turn.rejected===true,formatMismatch:true})'))
+ assert.ok(native.includes("' Field: '+field.id+'. Repair reason: '+reason"))
+})
