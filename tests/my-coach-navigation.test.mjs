@@ -1,6 +1,8 @@
 import test from 'node:test'
 // Keep profile contract tests inside the already-tested coaching/navigation suite.
 import './my-coach-compact-profile.test.mjs'
+import './my-coach-three-programs.test.mjs'
+import './coach-practice-review.test.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { isUnifiedMobileDockPath, unifiedMobileDockActive, unifiedMobileDockHref } from '../lib/unified-mobile-dock.mjs'
@@ -42,7 +44,7 @@ test('persona handoff keeps the existing, reviewed session runner and user conse
   assert.match(runner, /personaMethodFit/)
   assert.match(runner, /authoredFollowupFor/)
   assert.match(runner, /CoachingSessionIntroduction/)
-  assert.match(component, /coachSessionHref\(lang, selected.id, safeSettings\)/)
+  assert.match(component, /coachSessionHref\(lang, selected.id, safeSettings, safeMethod\)/)
   assert.match(component, /a generative text dialogue is offered when a verified free privacy-preserving model is configured/i)
   const reg = read('lib/coaching/persona-registry.mjs')
   assert.match(reg, /COACH_SAFETY_RULES/)
@@ -71,4 +73,80 @@ test('About coach expands inline and Start Session opens the selected persona, n
   assert.match(runner, /setEntryStep\(direct\?'questions':'intro'\)/)
   assert.match(runner, /coachingSchemeRequiresAdultConsent\(s\)/)
   assert.match(runnerCss, /prefers-reduced-motion:reduce/)
+})
+
+
+test('header Back checkpoints consented draft without opening the Insight review', () => {
+  const source=read('components/my-coach-live-dialogue.jsx')
+  const back=source.slice(source.indexOf('async function navigateBackToCoaches'),source.indexOf('function resumeFromProtocol'))
+  assert.match(back,/retainPendingClient\(\)/)
+  assert.match(back,/autoSaveRef\.current/)
+  assert.match(back,/await autoSaveQueueRef\.current\?\.flush\(\)/)
+  assert.match(back,/window\.location\.assign\(href\)/)
+  assert.doesNotMatch(back,/endWithProtocol|setProtocolOpen/)
+  assert.match(source,/className=\{styles\.chooseCoach\}[^\n]+onClick=\{navigateBackToCoaches\}/)
+})
+
+test('Insight foregrounds the normalized overview and collapses the transcript', () => {
+  const source=read('components/my-coach-live-dialogue.jsx')
+  // The result preview and PDF projection share the same immutable reviewed snapshot.
+  assert.match(source,/insightResult=protocolSaveSnapshotRef\.current\|\|currentProtocol\(\)\s*\n\s*insightOverview=myCoachProtocolPdfOptions\(insightResult,\{locale:conversationLang,template:sessionContract\.template\|\|selectedClarityTemplate\}\)\.protocolOverview/)
+  assert.match(source,/const contract=coachStoredCourseContract\(insightResult,conversationLang,sessionContract\.template\|\|selectedClarityTemplate\)/)
+  assert.match(source,/insightRows=coachCourseProtocolRows\(contract\.courseSessionId,insightResult\.turns,compatibleReview,conversationLang,contract\)/)
+  assert.match(source,/insightProfile=coachSavedProfileV3\(insightResult,conversationLang\)/)
+  const view=source.slice(source.indexOf('data-my-coach-protocol>'))
+  assert.ok(view.indexOf('data-coach-insight-overview')>=0)
+  assert.ok(view.indexOf('data-coach-insight-overview')<view.indexOf('data-coach-insight-transcript'))
+  assert.match(view,/<details data-coach-insight-transcript>/)
+})
+
+
+test('catalog method preference reaches the existing authenticated greeting, never starts a session itself',()=>{
+ const catalog=read('components/my-coach-catalog.jsx')
+ const runner=read('components/public-coaching-discovery.jsx')
+ const dialogue=read('components/my-coach-live-dialogue.jsx')
+ assert.ok(catalog.includes('data-coach-catalog-method'))
+ assert.ok(runner.includes('methodPreference={personaSelection?.methodId}'))
+ assert.ok(dialogue.includes('methodPreference&&resolveCoachMethodId(personaId,methodPreference)'))
+ assert.ok(dialogue.includes('method&&protocolOwnerRef.current?{methodId:method,methodSessionId:crypto.randomUUID()'))
+ assert.ok(dialogue.includes('methodSelectionEnabled={protocolOwnerReady}'))
+ assert.ok(dialogue.includes("protocolOwnerReady&&!greetingAccepted?selectedMethod:''"))
+})
+
+
+test('private My Page sessions link opens actual coaching protocol and unfinished draft archive',()=>{
+ const profile=read('components/app/profile-personal-summary.jsx')
+ const plan=read('components/app/my-coaching-plan.jsx')
+ const cabinet=read('components/app/my-page-client.jsx')
+ const sessions=profile.slice(profile.indexOf('data-my-page-sessions'),profile.indexOf('</section>',profile.indexOf('data-my-page-sessions')))
+ assert.ok(sessions.includes("href={'/'+appLocale+'/app/my-coaching-plan?tab=reports'}"))
+ assert.ok(sessions.includes('data-my-page-coach-protocols'))
+ assert.ok(sessions.includes("href={'/'+appLocale+'/app/portrait?space=sessions'}"))
+ for(const label of ['AI coach protocols and drafts','Протоколы и черновики AI-коуча','Protocolos y borradores del coach IA'])assert.ok(profile.includes(label))
+ assert.ok(profile.includes("const appLocale=language==='es'?'en':language"))
+ assert.ok(profile.includes('data-private-profile-only'))
+ assert.ok(cabinet.includes("status==='ready'&&data"))
+ assert.ok(cabinet.includes('<ProfilePersonalSummary'))
+ assert.ok(plan.includes("searchParams?.get('tab')"))
+ assert.ok(plan.includes("['reports','context'].includes(requestedTab)"))
+ assert.ok(plan.includes("tab==='reports'&&"))
+ // The archive must reset both on account changes and on focused-session changes.
+ assert.ok(plan.includes("<MyCoachDraftArchive key={accountId+':'+(focusedTopic||'all')} accountId={accountId} locale={lang} courseSessionId={focusedTopic}"))
+ assert.ok(plan.includes('data-my-coach-saved-protocol'))
+})
+
+
+test('My Coach prioritizes its first visible poster without eagerly loading the coach rail',()=>{
+ const catalog=read('components/my-coach-catalog.jsx')
+ const media=read('components/my-coach-motion-media.jsx')
+ assert.match(catalog, /<MyCoachMotionMedia[^>]*context="hero"/)
+ assert.ok(media.includes("loading={context==='hero'||context==='greeting'?'eager':'lazy'}"))
+ // The hero and Samir greeting retain high priority; only opted-in directory
+ // cards get low priority and defer their actual request until proximity.
+ assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':deferPoster?'low':undefined}"))
+ assert.ok(media.includes("const deferPoster=context==='card'&&deferDirectoryPoster"))
+ assert.ok(media.includes("const requestPoster=!deferPoster||directoryRequested"))
+ assert.ok(media.includes("{requestPoster&&<img src={poster}"))
+ assert.ok(media.includes("{deferPoster&&<noscript><img src={poster}"))
+ assert.ok(media.includes('preload="metadata"'))
 })

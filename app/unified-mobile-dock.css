@@ -158,28 +158,34 @@ body:has([data-hh-unified-dock]) [data-video-director-chat-details]{scroll-margi
  body:has(main[data-support-luxe="true"]){background:#1a1009!important}
  main[data-support-luxe="true"]{background:#1a1009!important;overflow-x:clip}
  main[data-support-luxe="true"] > .house-header--services{display:none!important}
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock]{
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock],
+ body:has(main[data-business-landing]) [data-hh-unified-dock]{
   border:1px solid #e2bf76a6;border-bottom:0;
   background:linear-gradient(180deg,#0b3926ed,#03291dec)!important;
   box-shadow:0 -6px 22px #0703029e,inset 0 1px 0 #f9df984d;
   -webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px)
  }
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item]{
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item],
+ body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item]{
   color:#fff0ce;white-space:normal
  }
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="ai"]){
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="ai"]),
+ body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="ai"]){
   color:#fff2cd;background:linear-gradient(#276a42,#0c462e);
   box-shadow:inset 0 1px 0 #b9df8844
  }
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item="ai"] svg{
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item="ai"] svg,
+ body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item="ai"] svg{
   border-color:#f9cf83;background:linear-gradient(160deg,#14b87b,#02674d);
   box-shadow:inset 0 1px 6px #c2f8c444,0 4px 15px #051f17,
     0 0 0 3px #d3aa6fa8
  }
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item="ai"] span{
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item="ai"] span,
+ body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item="ai"] span{
   background:linear-gradient(#087d57,#044e3b);color:#fff0d4
  }
- body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item] span{
+ body:has(main[data-support-luxe="true"]) [data-hh-unified-dock] [data-unified-dock-item] span,
+ body:has(main[data-business-landing]) [data-hh-unified-dock] [data-unified-dock-item] span{
   font-size:clamp(10px,2.6vw,12px)
  }
 }
@@ -228,13 +234,15 @@ body:has([data-hh-unified-dock]) [data-video-director-chat-details]{scroll-margi
 }
 
 /* Match the Profile chrome on every My Reiki program, without restyling other destinations. */
-body:has([data-reiki-practitioner-landing]) [data-hh-unified-dock]{
+body:has([data-reiki-practitioner-landing]) [data-hh-unified-dock],body:has([data-my-reiki-module-landing]) [data-hh-unified-dock]{
   border:1px solid #d5ad6e;border-bottom:0;border-radius:30px 30px 0 0;
   background:linear-gradient(180deg,#07523bef,#012d21f9 63%,#012117fa)!important;
   box-shadow:0 -5px 24px #070704c9,inset 0 1px #f5d58b59;
 }
-body:has([data-reiki-practitioner-landing]) [data-unified-dock-item]{color:#fff1d6;}
-body:has([data-reiki-practitioner-landing]) [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="ai"]){color:#fff8dc;background:#347c3b85;}
-body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="ai"] svg{border:2px solid #f9db94;background:radial-gradient(circle at 35% 14%,#13c88d,#00754d 60%,#004532);box-shadow:0 0 0 4px #e8ba6482,0 1px 20px 5px #e7bf6766;}
-body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="ai"] span{color:#fff7de;background:linear-gradient(#087953,#03482e);}
-@media(max-width:430px){body:has([data-reiki-practitioner-landing]) [data-hh-unified-dock]{min-height:90px;padding-top:12px;}body:has([data-reiki-practitioner-landing]) [data-unified-dock-item] span{font-size:clamp(9.5px,2.65vw,11.5px);white-space:nowrap;overflow-wrap:normal;}body:has([data-reiki-practitioner-landing]) [data-hh-ihelp-trigger]{top:auto!important;bottom:calc(var(--hh-unified-nav-height,94px) + 8px)!important;}}
+body:has([data-reiki-practitioner-landing]) [data-unified-dock-item],body:has([data-my-reiki-module-landing]) [data-unified-dock-item]{color:#fff1d6;}
+body:has([data-reiki-practitioner-landing]) [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="ai"]),body:has([data-my-reiki-module-landing]) [data-unified-dock-item][aria-current="page"]:not([data-unified-dock-item="ai"]){color:#fff8dc;background:#347c3b85;}
+body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="ai"] svg,body:has([data-my-reiki-module-landing]) [data-unified-dock-item="ai"] svg{border:2px solid #f9db94;background:radial-gradient(circle at 35% 14%,#13c88d,#00754d 60%,#004532);box-shadow:0 0 0 4px #e8ba6482,0 1px 20px 5px #e7bf6766;}
+body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="ai"] span,body:has([data-my-reiki-module-landing]) [data-unified-dock-item="ai"] span{color:#fff7de;background:linear-gradient(#087953,#03482e);}
+@media(max-width:430px){body:has([data-reiki-practitioner-landing]) [data-hh-unified-dock],body:has([data-my-reiki-module-landing]) [data-hh-unified-dock]{min-height:90px;padding-top:12px;}body:has([data-reiki-practitioner-landing]) [data-unified-dock-item] span,body:has([data-my-reiki-module-landing]) [data-unified-dock-item] span{font-size:clamp(9.5px,2.65vw,11.5px);white-space:nowrap;overflow-wrap:normal;}body:has([data-reiki-practitioner-landing]) [data-hh-ihelp-trigger],body:has([data-my-reiki-module-landing]) [data-hh-ihelp-trigger]{top:auto!important;bottom:calc(var(--hh-unified-nav-height,94px) + 8px)!important;}}
+
+@media(max-width:759px){main[data-business-landing] > .house-header--services{display:none!important}}

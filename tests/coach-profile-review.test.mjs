@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
 import {
   buildCoachProfileAudit, coachProfileReviewProgress, coachProfileReviewNextReply,
   coachProfileReviewProtocolSnapshot, coachProfileSingleScore, COACH_PROFILE_REVIEW_VERSION
@@ -8,6 +9,8 @@ import {
 import {COACH_PROFILE_AXES} from '../lib/coaching/coach-profile-intake.mjs'
 import {emptyDevelopmentVectors} from '../lib/profile/development-vectors.mjs'
 import {normalizeMyCoachProtocol,myCoachProtocolPdfOptions} from '../lib/personal-coaching/session-protocol.mjs'
+import {coachSessionAllowsProfile} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {coachExplicitRecall} from '../lib/coaching/coach-private-recall.mjs'
 
 const date='2026-11-22T12:00:00.000Z'
 const mk=(ratings,when=date,version='hh-coach-profile-intake-v1')=>({
@@ -123,7 +126,28 @@ test('owner-only staged memory and client UI do not transmit the audit to AI',()
  assert.match(privacy,/effectiveTopicKey/)
  assert.match(ui,/profileReviewStart/)
  assert.match(ui,/coachProfileReviewNextReply/)
- assert.match(ui,/const goalEligible=openingProgress.completed&&openingProgress.answers.focus\?\.kind!=='profile'/)
+ // Exercise the actual UI predicates: a selected goal cannot rewrite a
+ // profile score, missing opening consent, name correction or private recall.
+ const predicate=name=>{
+  const declarations=[...ui.matchAll(new RegExp('^\\s*const '+name+'=([^\\r\\n]+)$','gm'))]
+  assert.equal(declarations.length,1,name)
+  return declarations[0][1]
+ }
+ const profilePredicate=predicate('profileSelected'),goalPredicate=predicate('goalEligible')
+ const eligible=({selectedCourseId=null,completed=true,focus='goal',isNameCorrection=false,message='My next step'}={})=>{
+  const openingProgress={completed,answers:{focus:{kind:focus}}}
+  const profileSelected=runInNewContext('('+profilePredicate+')',{coachSessionAllowsProfile,selectedCourseId,openingProgress})
+  return runInNewContext('('+goalPredicate+')',{profileSelected,openingProgress,isNameCorrection,coachExplicitRecall,message})
+ }
+ assert.equal(eligible(),true)
+ assert.equal(eligible({completed:false}),false)
+ assert.equal(eligible({isNameCorrection:true}),false)
+ for(const selectedCourseId of [null,'introductory','meaning_axes_inner_growth']){
+  assert.equal(eligible({selectedCourseId,focus:'profile',message:'3 8'}),false)
+  assert.equal(eligible({selectedCourseId,focus:'goal'}),true)
+ }
+ for(const message of ['Напомни, на чём остановились','Where did we leave off?','¿En qué nos quedamos?'])
+  assert.equal(eligible({message}),false)
  assert.doesNotMatch(ui,/JSON.stringify\(\{[^}]*profileAudit/)
 })
 

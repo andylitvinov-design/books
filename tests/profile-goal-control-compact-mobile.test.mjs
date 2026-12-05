@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 const read = path => readFileSync(new URL('../'+path, import.meta.url), 'utf8')
 
-test('Guest and empty goal state shows all seven practice entry points without bogus progress', () => {
+test('Guest and empty goal state shows all eight practice entry points without bogus progress', () => {
   const src = read('components/app/profile-goal-console.jsx')
   assert.match(src, /const records = STEPS\.map/)
   assert.match(src, /data-goal-empty-state/)
@@ -11,7 +11,7 @@ test('Guest and empty goal state shows all seven practice entry points without b
   assert.match(src, /STEPS\.map\(\(\{ id, icon: Icon \}, index\)/)
   assert.match(src, /data-goal-step-status=\{selected && records\[index\]\?\.status \|\| 'explore'\}/)
   assert.match(src, /\{selected && value !== null && <span className=\{css\.progressTrack\}>/)
-  assert.match(src, /if \(!accountId\) return undefined/)
+  assert.match(src, /if \(!accountId \|\| cabinetSnapshot\) return undefined/)
   assert.doesNotMatch(src, /43%|68%|localStorage|sessionStorage/)
 })
 test('Compact scoped profile style preserves legible primary text and bottom-dock clearance', () => {

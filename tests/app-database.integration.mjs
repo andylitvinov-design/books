@@ -22,6 +22,7 @@ const { appHousekeepingStatus, runAppHousekeeping } = maintenance
 import { getAppConfig } from '../lib/app/config.js'
 import { closeDatabase, transaction } from '../lib/app/database.js'
 import { A, B, SB, actor, setup, adminClient, rawAs } from './helpers/app-db-setup.mjs'
+import { verifyClarityGreetingReads } from './helpers/clarity-greeting-reads.mjs'
 import { verifySnapshotDimensionIdentity } from './helpers/snapshot-dimension-identity-db.mjs'
 import { getAssessmentDefinition } from '../lib/assessments/definitions.js'
 import { MONITORING_CATALOG } from '../data/assessments/catalog.js'
@@ -34,6 +35,9 @@ import { createMemoryPrescriptionStore } from '../lib/prescriptions/store.js'
 import { createPaymentDocument } from '../lib/documents/payment.js'
 import { legacyDocumentSourceHash } from '../lib/app/legacy-document.js'
 import { seal } from '../lib/app/crypto.js'
+import {readDevelopmentGoals,saveDevelopmentGoals} from '../lib/app/development-goals.js'
+import {vectorHistoryRows} from '../lib/profile/self-discovery-vector-history.mjs'
+import {emptyDevelopmentVectors} from '../lib/profile/development-vectors.mjs'
 import { createSessionSaveIntent,commitSessionSaveIntent,readSavedSession,removeSavedSession } from '../lib/app/client-session-save-flow.js'
 const config = getAppConfig(),
   repo = createAppRepository(config),
@@ -141,6 +145,7 @@ before(async () => {
   }
 })
 after(closeDatabase)
+test('authenticated Clarity greeting reads the migrated owner catalog while writes are disabled',t=>verifyClarityGreetingReads(t,config,a,b))
 test('coaching report storage enforces owner RLS, immutable versions and deletion tombstones',async()=>{
   const db=await adminClient()
   const reportId='30000000-0000-4000-8000-000000000001',sessionId='30000000-0000-4000-8000-000000000002'
@@ -1135,6 +1140,9 @@ test('encrypted context edit and own complete export preserve privacy and revisi
   })
   assert.equal(updated.revision, 1)
   const exported = await repo.exportData(a)
+  assert.equal(exported.format,'holistic-house-app-export-v1')
+  assert.equal(exported.selectedMemory.exportStatus,'schema_unavailable')
+  assert.deepEqual(exported.selectedMemory.items,[])
   assert.ok(exported.contextEvents.some((e) => e.label === 'Synthetic new job'))
   assert.ok(exported.results.every((e) => e.accountId === A))
   assert.ok(exported.runs.length >= exported.results.length)
@@ -2617,4 +2625,170 @@ test('guest Bach v2 EN/RU lifecycle retains weighted themes and session isolatio
 // Execute only after the other fixture tests, using fresh synthetic owners.
 test('Holistic Companion memory two-owner RLS, session, consent and erase', async () => {
   await import('../scripts/verify-agent-memory-rls-ci.mjs')
+})
+
+
+// Use the existing isolated App R1 PostgreSQL runner, no additional service or
+// production data. Replay the exact released CRM schema and candidate SQL.
+test('Reiki verified registration creates a single operational CRM contact; preserves existing suppression and RLS', async () => {
+  const {readFile}=await import('node:fs/promises')
+  const {syncReikiRegistration}=await import('../lib/academy/reiki-registration-store.js')
+  const {operationHash,openSealed}=await import('../lib/app/crypto.js')
+  const {PRACTITIONER_ID}=await import('../data/app-services.js')
+  const db=await adminClient()
+  const owner=actor(randomUUID(),randomUUID())
+  const learner={...actor(randomUUID(),randomUUID()),email:'reiki-fresh@example.invalid'}
+  const existing={...actor(randomUUID(),randomUUID()),email:'reiki-existing@example.invalid'}
+  const outsider={...actor(randomUUID(),randomUUID()),email:'reiki-denied@example.invalid'}
+  const authFor=(who,verified=true)=>({auth:{getUserIdentities:async()=>({data:{identities:[{provider:'google',identity_data:{email:who.email,email_verified:verified}}]},error:null})}})
+  const run=(who,verified=true)=>syncReikiRegistration(config,who,authFor(who,verified),'es',{transact:(_config,acting,fn)=>rawAs(acting,'hh_app_backend',fn)})
+  let previousOwner
+  try{
+    // The earlier memory RLS test creates the same NOLOGIN CRM role. Reuse
+    // that verified role in this isolated database; replay every schema grant,
+    // table and policy from the original historical migration unchanged.
+    const priorRole=(await db.query("select rolcanlogin,rolsuper,rolbypassrls from pg_roles where rolname='hh_crm_backend'")).rows[0]
+    if(priorRole)assert.deepEqual(priorRole,{rolcanlogin:false,rolsuper:false,rolbypassrls:false})
+    for(const filename of [
+      '20261018122353_hh_crm_owner_contacts_secure_activation_20261018.sql',
+      '20261018123830_hh_crm_contact_lifecycle.sql',
+      '20261018183403_hh_crm_followups_activity_sources_20261018.sql',
+      '20261018184529_hh_crm_phone_first_contacts_20261018.sql',
+      '20261125215204_hh_reiki_crm_registration.sql',
+    ]){
+      let sql=await readFile(new URL('../supabase/migrations/'+filename,import.meta.url),'utf8')
+      if(priorRole&&filename==='20261018122353_hh_crm_owner_contacts_secure_activation_20261018.sql'){
+        const declaration='create role hh_crm_backend nologin nobypassrls;'
+        assert.equal(sql.split(declaration).length,2,'exact historical role declaration')
+        sql=sql.replace(declaration,'-- verified isolated role already exists')
+      }
+      await db.query(sql)
+    }
+    for(const who of [owner,learner,existing,outsider]){
+      await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.email])
+      await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
+      await repo.ensureAccount(who)
+    }
+    previousOwner=(await db.query('select trusted_auth_user_id from app.practitioners where id=$1',[PRACTITIONER_ID])).rows[0].trusted_auth_user_id
+    await db.query('update app.practitioners set trusted_auth_user_id=$2 where id=$1',[PRACTITIONER_ID,owner.id])
+    const formerId=randomUUID()
+    const formerHash=operationHash({scope:'crm-email',owner:owner.id,email:existing.email},config)
+    const formerCipher=seal({displayName:'Existing suppressed contact',email:existing.email,phone:''},{accountId:owner.id,recordId:formerId,field:'crm.contact'},config)
+    await db.query("insert into app.crm_contacts(id,owner_id,contact_ciphertext,email_hash,locale,lifecycle,source,suppressed) values($1,$2,$3,$4,'en','archived','manual',true)",[formerId,owner.id,formerCipher,formerHash])
+    assert.equal(await run(outsider,false),false)
+    await Promise.all([run(learner),run(learner)])
+    assert.equal(await run(learner),true)
+    assert.equal(await run(existing),true)
+    const contacts=(await db.query('select * from app.crm_contacts where owner_id=$1 order by created_at',[owner.id])).rows
+    assert.equal(contacts.length,2)
+    const preserved=contacts.find(c=>c.id===formerId)
+    assert.equal(preserved.suppressed,true)
+    assert.equal(preserved.lifecycle,'archived')
+    assert.equal(preserved.contact_ciphertext,formerCipher)
+    const fresh=contacts.find(c=>c.id!==formerId)
+    assert.equal(fresh.locale,'es')
+    assert.equal(fresh.source,'academy')
+    assert.equal(fresh.email_verified,false)
+    assert.equal(openSealed(fresh.contact_ciphertext,{accountId:owner.id,recordId:fresh.id,field:'crm.contact'},config).email,learner.email)
+    const links=(await db.query('select account_id,contact_id,locale from app_private.crm_reiki_registrations where owner_id=$1',[owner.id])).rows
+    assert.equal(links.length,2)
+    assert.equal(links.find(x=>x.account_id===learner.id).contact_id,fresh.id)
+    assert.equal(links.find(x=>x.account_id===existing.id).contact_id,formerId)
+    assert.equal((await db.query('select count(*)::int as n from app.crm_consent_ledger where owner_id=$1',[owner.id])).rows[0].n,0)
+    assert.equal((await rawAs(outsider,'hh_app_backend',c=>c.query('select contact_id from app_private.crm_reiki_registrations'))).rowCount,0)
+    assert.equal((await rawAs(learner,'hh_app_backend',c=>c.query('select contact_id from app_private.crm_reiki_registrations'))).rowCount,1)
+    assert.equal((await rawAs(outsider,'hh_app_backend',c=>c.query('select id from app.crm_contacts where owner_id=$1',[owner.id]))).rowCount,0)
+    await assert.rejects(rawAs(outsider,'hh_app_backend',c=>c.query("insert into app.crm_contacts(id,owner_id,contact_ciphertext,email_hash,locale,lifecycle,source) values($1,$2,'invalid',$3,'en','lead','academy')",[randomUUID(),owner.id,'a'.repeat(64)])),err=>err.code==='42501')
+    assert.equal((await db.query("select has_column_privilege('hh_app_backend','app.crm_contacts','contact_ciphertext','SELECT') as allowed")).rows[0].allowed,false)
+    assert.equal((await db.query("select has_table_privilege('authenticated','app_private.crm_reiki_registrations','SELECT') as allowed")).rows[0].allowed,false)
+    await db.query('delete from auth.sessions where id=$1',[learner.claims.session_id])
+    await assert.rejects(run(learner),err=>err.code==='ACCOUNT_UNAVAILABLE'||err.code==='SIGN_IN_REQUIRED')
+  }finally{
+    if(previousOwner!==undefined)await db.query('update app.practitioners set trusted_auth_user_id=$2 where id=$1',[PRACTITIONER_ID,previousOwner])
+    await db.end()
+  }
+})
+
+// Exercise the actual app transaction and encryption, not a fake repository.
+test('Self Discovery history: old baseline, equal retest, CAS, isolation and account cascade',async()=>{
+ const id=randomUUID(),session=randomUUID(),who=actor(id,session),db=await adminClient()
+ try{
+  await db.query('insert into auth.users(id,email) values($1,$2)',[id,'discovery-'+id+'@example.invalid'])
+  await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[session,id])
+  await repo.ensureAccount(who)
+  await repo.onboarding(who,{adult:true,necessary:true,marketing:false,displayName:'Synthetic discovery',uiLocale:'en',timezone:'America/Toronto',goal:'explore'})
+  const initial=(await readDevelopmentGoals(config,who)).goals
+  const vectors=emptyDevelopmentVectors()
+  vectors.outer.ratings.body_health={current:0,desired:8,source:'self',recordedAt:'2026-11-01T12:00:00.000Z'}
+  // Legacy pre-release baseline without a history row.
+  const original={...initial,vectors}
+  await rawAs(who,'hh_app_backend',d=>d.query('insert into app_private.development_goals(account_id,targets_ciphertext,revision) values($1,$2,1)',[id,seal(original,{accountId:id,recordId:id,field:'development.goals'},config)]))
+  assert.equal((await readDevelopmentGoals(config,who,{includeHistory:true})).vectorHistory.length,1)
+  const next=structuredClone(vectors)
+  next.outer.ratings.body_health={...next.outer.ratings.body_health,current:6,recordedAt:'2026-11-08T12:00:00.000Z'}
+  const saved=await saveDevelopmentGoals(config,who,{...initial,vectors:next,revision:1})
+  const same=structuredClone(next);same.outer.ratings.body_health.recordedAt='2026-11-15T12:00:00.000Z'
+  const race=await Promise.allSettled([1,2].map(()=>saveDevelopmentGoals(config,who,{...initial,vectors:same,revision:saved.revision})))
+  assert.equal(race.filter(v=>v.status==='fulfilled').length,1)
+  assert.equal(race.find(v=>v.status==='rejected').reason.code,'DEVELOPMENT_GOALS_CONFLICT')
+  const archived=await readDevelopmentGoals(config,who,{includeHistory:true})
+  assert.deepEqual(vectorHistoryRows(archived.vectorHistory,'outer','body_health').map(v=>v.current),[0,6,6])
+  assert.equal((await readDevelopmentGoals(config,who)).vectorHistory,undefined)
+  const raw=(await db.query('select payload_ciphertext from app_private.development_vector_history where account_id=$1',[id])).rows
+  assert.equal(raw.length,3);assert.ok(raw.every(v=>!v.payload_ciphertext.includes('body_health')))
+  assert.equal((await rawAs(b,'hh_app_backend',d=>d.query('select id from app_private.development_vector_history where account_id=$1',[id]))).rowCount,0)
+  await assert.rejects(rawAs(b,'hh_app_backend',d=>d.query('insert into app_private.development_vector_history values($1,$2,99,$3,now())',[randomUUID(),id,'synthetic'])),{code:'42501'})
+  await assert.rejects(rawAs(who,'hh_app_backend',d=>d.query('update app_private.development_vector_history set payload_ciphertext=$1 where account_id=$2',['synthetic',id])),{code:'42501'})
+  await db.query('delete from app.accounts where id=$1',[id])
+  assert.equal((await db.query('select id from app_private.development_vector_history where account_id=$1',[id])).rowCount,0)
+ }finally{await db.end()}
+})
+
+test('account export includes only owner current corrections and survives forget, revoke and missing schema', async()=>{
+ const owner=actor(randomUUID(),randomUUID()), outsider=actor(randomUUID(),randomUUID())
+ const db=await adminClient()
+ const {readFile}=await import('node:fs/promises')
+ const {projectOwnerMemoryArchiveRow,ownerMemoryFingerprint}=await import('../lib/app/my-coach-memory-source.js')
+ const {manageMyCoachMemorySelection}=await import('../lib/app/my-coach-memory-selection.js')
+ try{
+  for(const who of [owner,outsider]){
+   await db.query('insert into auth.users(id,email) values($1,$2)',[who.id,who.id+'@example.invalid'])
+   await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[who.claims.session_id,who.id])
+   await repo.ensureAccount(who)
+   await repo.onboarding(who,{adult:true,necessary:true,marketing:false,displayName:'Synthetic Memory Export',uiLocale:'en',timezone:'UTC',goal:'explore'})
+  }
+  const missing=await repo.exportData(owner)
+  assert.equal(missing.format,'holistic-house-app-export-v1');assert.equal(missing.selectedMemory.exportStatus,'schema_unavailable')
+  for(const file of ['20261129135000_hh_coach_profile_owner_consent.sql','20261122133522_hh_my_coach_durable_protocol_archive_v1_20261122.sql','20261120190000_hh_context_cloud_grants.sql','20261123023514_hh_daybook_coach_excerpt_consent_20261123.sql','20261129141636_pme_protocol_memory_corrections.sql'])
+   await db.query(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'))
+  await db.query('insert into app_private.client_ai_memory_settings(account_id,memory_enabled,sensitive_enabled) values($1,true,true)',[owner.id])
+  const make=async()=>{
+   const id=randomUUID(),ref=randomUUID(),quote='A synthetic quiet walk helps me.'
+   const protocol={id,locale:'en',provenance:'client_reviewed_dialogue',completedAt:'2026-11-22T10:00:00.000Z',courseSessionId:'clarity_support',courseFieldReview:{version:'hh-coach-course-review-v1',courseSessionId:'clarity_support',events:[{fieldId:'resources',status:'confirmed',turnIndex:0,quote,revision:1}]},turns:[{role:'user',content:quote}]}
+   const ciphertext=seal(protocol,{accountId:owner.id,recordId:id,field:'my_coach.protocol'},config)
+   const item=projectOwnerMemoryArchiveRow(config,owner,{account_id:owner.id,protocol_id:id,schema_version:1,protocol_ciphertext:ciphertext}).items[0]
+   await db.query('insert into app_private.my_coach_protocol_records(account_id,protocol_id,protocol_ciphertext) values($1,$2,$3)',[owner.id,id,ciphertext])
+   await db.query("insert into app_private.client_ai_memory_protocol_refs(account_id,id,protocol_id,field_id,field_revision,turn_index,source_hash) values($1,$2,$3,'resources',1,0,$4)",[owner.id,ref,id,ownerMemoryFingerprint(config,owner.id,item)])
+   await manageMyCoachMemorySelection(config,owner,{action:'correct',confirmed:true,operationId:randomUUID(),id:ref,expectedRevision:0,value:'Synthetic corrected answer.'})
+   return {id,ref}
+  }
+  const first=await make()
+  const oldSelectionFlag=process.env.HH_COACH_MEMORY_SELECTION_ENABLED,oldMemoryFlag=process.env.HH_CLIENT_MEMORY_ENABLED
+  process.env.HH_COACH_MEMORY_SELECTION_ENABLED='false';process.env.HH_CLIENT_MEMORY_ENABLED='false'
+  let current;try{current=await repo.exportData(owner)}finally{
+   if(oldSelectionFlag===undefined)delete process.env.HH_COACH_MEMORY_SELECTION_ENABLED;else process.env.HH_COACH_MEMORY_SELECTION_ENABLED=oldSelectionFlag
+   if(oldMemoryFlag===undefined)delete process.env.HH_CLIENT_MEMORY_ENABLED;else process.env.HH_CLIENT_MEMORY_ENABLED=oldMemoryFlag
+  }
+  assert.ok(current.account);assert.ok(Array.isArray(current.runs));assert.equal(current.selectedMemory.exportStatus,'ok')
+  assert.deepEqual(current.selectedMemory.items.map(x=>[x.value,x.valueSource,x.revision,x.source.protocolId,x.source.fieldRevision]),[['Synthetic corrected answer.','owner_correction',1,first.id,1]])
+  assert.doesNotMatch(JSON.stringify(current.selectedMemory),/ciphertext|source_hash|request_hash|operation_id|encryptionKey|synthetic quiet walk/)
+  const other=await repo.exportData(outsider);assert.doesNotMatch(JSON.stringify(other.selectedMemory),/Synthetic corrected answer/)
+  await manageMyCoachMemorySelection(config,owner,{action:'forget',confirmed:true,operationId:randomUUID(),id:first.ref,expectedRevision:1})
+  assert.equal((await repo.exportData(owner)).selectedMemory.exportStatus,'empty')
+  assert.equal((await db.query('select 1 from app_private.my_coach_protocol_records where account_id=$1 and protocol_id=$2',[owner.id,first.id])).rowCount,1)
+  await make()
+  await db.query('update app_private.client_ai_memory_settings set memory_enabled=false,sensitive_enabled=false where account_id=$1',[owner.id])
+  const revoked=await repo.exportData(owner);assert.equal(revoked.selectedMemory.exportStatus,'empty');assert.deepEqual(revoked.selectedMemory.items,[])
+  assert.equal((await db.query('select 1 from app_private.client_ai_memory_protocol_ref_versions where account_id=$1',[owner.id])).rowCount,0)
+ }finally{await db.end()}
 })

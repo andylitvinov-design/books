@@ -13,13 +13,14 @@ const expected = {
   max: ['Alnilam','Charon'],
   sofia: ['Vindemiatrix','Gacrux'],
   alex: ['Enceladus','Orus'],
-  merlin: ['Sadaltager','Algenib'],
+  merlin: ['Algieba','Algenib'],
   harry: ['Achird','Orus'],
   genie: ['Puck','Achird'],
+  caesar: ['Algenib','Alnilam'],
   meditations: ['Algieba','Algieba'],
 }
 
-test('all eight owner-approved Gemini voice profiles have exact RU/EN identities',()=>{
+test('all nine owner-approved Gemini voice profiles have exact RU/EN identities',()=>{
   assert.deepEqual(Object.keys(APPROVED_GEMINI_VOICES).sort(),Object.keys(expected).sort())
   for(const [id,[ru,en]] of Object.entries(expected)){
     assert.equal(approvedGeminiVoice(id,'ru'),ru)
@@ -45,7 +46,7 @@ test('unapproved personas and locales never receive a made-up fallback voice',()
 
 test('the running My Coach session defaults to approved voices with persona-scoped overrides',()=>{
   const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
-  assert.match(source,/approvedGeminiVoice\(personaId,conversationLang\)/)
+  assert.match(source,/selectGeminiCoachVoice\(personaId,conversationLang,geminiVoiceByLocale\[voiceSelectionKey\]\)/)
   assert.match(source,/voiceSelectionKey=personaId\+':'\+conversationLang/)
   assert.match(source,/geminiVoiceByLocale\[voiceSelectionKey\]/)
   assert.match(source,/\[voiceSelectionKey\]:event\.target\.value/)

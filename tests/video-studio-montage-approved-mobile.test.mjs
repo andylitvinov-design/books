@@ -167,6 +167,6 @@ test('Montage uses the existing private animation wizard instead of a false empt
   assert.doesNotMatch(step,/No saved animated photos yet/);
   assert.doesNotMatch(step,/fetch\s*\(|postVideoCreditAction\(/);
   const textCss=readFileSync(new URL('../components/mandala-video-ideas.module.css',import.meta.url),'utf8');
-  assert.match(textCss,/\.sizeCard\{\s*display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(80px,1fr\)/);
+  assert.match(textCss,/\.sizeCard\[data-video-ideas-size="advanced"\]\{\s*display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(80px,1fr\)/);
   assert.doesNotMatch(textCss,/\.sizeCard,\s*\n:global\(\[data-active-workspace="editor"\]\[data-montage-panel="text"\]\) \.subtitle/);
 });

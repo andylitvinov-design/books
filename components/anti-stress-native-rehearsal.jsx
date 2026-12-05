@@ -1,0 +1,633 @@
+'use client'
+import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2} from 'lucide-react'
+import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
+import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos27LiveDuplex} from '@/lib/personal-coaching/coach-ios-live-duplex.mjs'
+import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
+import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
+import MyCoachMotionMedia from './my-coach-motion-media'
+import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
+import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
+import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
+import NativeRehearsalProtocol from './native-rehearsal-protocol'
+import ExpressRelaxTension from './express-relax-tension'
+import SessionProgressRail from './session-progress-rail'
+import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
+import {createNativeAttemptClock} from '@/lib/coaching/native-attempt-clock.mjs'
+import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
+import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
+import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
+import {createAntiStressObservedTranscript,markMissingNativeCaption} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
+import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
+import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
+import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
+import {canResumeNativePractice} from '@/lib/coaching/native-practice-resume.mjs'
+import {appFetch} from '@/lib/app/client-fetch'
+import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
+import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,flushNativeReviewedScope} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeContinuitySupported,nativeInitialCursor,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
+import styles from './my-coach-greeting-gate.module.css'
+import dialogue from './my-coach-live-dialogue.module.css'
+
+const miniTopics=Object.freeze([ANTI_STRESS_MINI_SESSION_ID])
+const topics=Object.freeze({'anti-stress':ANTI_STRESS_SESSION_IDS,clarity:['clarity_day_1','clarity_day_2','clarity_day_3'],acquaintance:['acquaintance_public']})
+const words={
+ en:{titles:{'anti-stress':'Anti-Stress · Inner Balance','clarity':'Goal Clarity','acquaintance':'Meet your coach'},topics:{'anti-stress':['My Ground','My Calm','My Resource'],clarity:['Discover yourself','Find direction and support','Define a goal'],acquaintance:['General introduction']},notice:'18+ · General or fictional examples only. Google may use audio to improve models. No personal, health or confidential information. Existing Free key; billing is not checked live.',agree:'I consent to this nonpersonal voice practice.',start:'Start live microphone',stop:'End conversation',connecting:'Connecting to Gemini…',listening:'Listening',speaking:'Coach speaking',reconnecting:'Reconnecting…',ended:'Conversation ended',you:'You',coach:'Coach',transcript:'Conversation',empty:'Spoken words will appear here.',retry:'Check voice again',prior:'Previously verified practice',local:'Practice transcript is not saved.',errors:{feature_disabled:'The existing Free Gemini voice configuration is unavailable.',allowance_unavailable:'The shared Free Live allowance is unavailable.',connection_check_failed:'Could not check the voice connection.',mic:'Microphone access failed. Check browser permission.',audio:'Audio could not start on this device.',NATIVE_TOKEN_OWNER_REQUIRED:'Owner sign-in required.',NATIVE_TOKEN_CONSENT_REQUIRED:'Voice consent is required.',NATIVE_TOKEN_AUTH:'Google rejected the existing Free key or model access (G-L21).',NATIVE_TOKEN_MODEL:'The selected Gemini Live model is unavailable (G-L22).',NATIVE_TOKEN_SETUP:'Google rejected the voice setup (G-L23).',NATIVE_TOKEN_QUOTA:'Gemini Free quota is unavailable (G-L24).',COACHING_FREE_DAILY_BUSY:'A previous voice window is still reserved.',NATIVE_TOKEN_BUSY:'A previous voice window is still reserved.',COACHING_FREE_DAILY_LIMIT:'Daily Free voice allowance exhausted.',NATIVE_TOKEN_NETWORK:'The token request could not reach Gemini (G-L25).',NATIVE_TOKEN_EXPIRED:'The voice token expired before connection (G-L26).',NATIVE_TOKEN_INVALID:'Gemini returned an invalid voice credential (G-L27).',NATIVE_TOKEN_UNAVAILABLE:'The voice credential could not be issued (G-L28).',NATIVE_TOKEN_SELECTION:'Invalid selected session (G-L37).',NATIVE_TOKEN_CONFIG:'Invalid server voice configuration (G-L38).',NATIVE_TOKEN_WINDOW:'Invalid server deadline (G-L39).',NATIVE_TOKEN_WINDOW_EXPIRED:'Voice reservation expired before mint (G-L40).',NATIVE_TOKEN_WINDOW_OVER_MAX:'Reserved deadline exceeds session limit (G-L41).',NATIVE_TOKEN_ABORTED_BEFORE_MINT:'Request stopped before contacting Google (G-L42).',NATIVE_TOKEN_LOCAL_SETUP:'Server could not prepare voice configuration (G-L43).',NATIVE_TOKEN_PROVIDER_TIMEOUT:'Google token request timed out (G-L44).',NATIVE_TOKEN_PROVIDER_OUTAGE:'Google Live token service is temporarily unavailable (G-L34). No automatic paid fallback.',NATIVE_TOKEN_PROVIDER_HTTP:'Google returned an unexpected token-service status (G-L35).',ACCESS_DENIED:'The server denied access to the voice allowance (G-L36).',RATE_LIMITED:'Too many voice starts. Try again after the rate limit resets.',socket:'Gemini WebSocket connection failed (G-L29).',setup:'Gemini did not confirm audio setup (G-L30).',provider:'Gemini rejected or interrupted the connection (G-L31).',director:'The controlled voice reply could not be verified. No uncontrolled reply was played.',playback:'Gemini audio could not be played (G-L32).',buffer:'The audio connection is overloaded (G-L33).'}},
+ ru:{titles:{'anti-stress':'Антистресс · Внутренняя опора','clarity':'Ясность цели','acquaintance':'Знакомство с коучем'},topics:{'anti-stress':['Моя опора','Моё спокойствие','Мой ресурс'],clarity:['Познать себя','Понять направление и опору','Определить цель'],acquaintance:['Общее знакомство']},notice:'18+ · Только общие или вымышленные примеры. Google может использовать звук для улучшения моделей. Без личных, медицинских и конфиденциальных данных. Используется существующий Free-ключ; биллинг онлайн не проверяется.',agree:'Согласен на неперсональную голосовую практику.',start:'Начать живой разговор',stop:'Завершить диалог',connecting:'Подключение к Gemini…',listening:'Слушаю',speaking:'Коуч говорит',reconnecting:'Восстанавливаем связь…',ended:'Разговор завершён',you:'Вы',coach:'Коуч',transcript:'Диалог',empty:'Здесь появится расшифровка речи.',retry:'Проверить голос снова',prior:'Ранее подтверждённая практика',local:'Расшифровка практики не сохраняется.',errors:{feature_disabled:'Недоступна существующая конфигурация бесплатного голоса Gemini.',allowance_unavailable:'Общий бесплатный лимит Gemini Live недоступен.',connection_check_failed:'Не удалось проверить голосовое соединение.',mic:'Не удалось открыть микрофон. Проверьте разрешение браузера.',audio:'Не удалось запустить звук на устройстве.',NATIVE_TOKEN_OWNER_REQUIRED:'Требуется вход владельца.',NATIVE_TOKEN_CONSENT_REQUIRED:'Требуется согласие на голосовую практику.',NATIVE_TOKEN_AUTH:'Google отклонил существующий Free-ключ или доступ к модели (G-L21).',NATIVE_TOKEN_MODEL:'Модель Gemini Live недоступна (G-L22).',NATIVE_TOKEN_SETUP:'Google отклонил настройки голоса (G-L23).',NATIVE_TOKEN_QUOTA:'Недоступна бесплатная квота Gemini (G-L24).',COACHING_FREE_DAILY_BUSY:'Предыдущее голосовое окно ещё зарезервировано.',NATIVE_TOKEN_BUSY:'Предыдущее голосовое окно ещё зарезервировано.',COACHING_FREE_DAILY_LIMIT:'Дневной бесплатный голосовой лимит исчерпан.',NATIVE_TOKEN_NETWORK:'Не удалось получить токен Gemini (G-L25).',NATIVE_TOKEN_EXPIRED:'Токен голоса истёк до подключения (G-L26).',NATIVE_TOKEN_INVALID:'Gemini вернул некорректный токен (G-L27).',NATIVE_TOKEN_UNAVAILABLE:'Не удалось выдать токен голоса (G-L28).',NATIVE_TOKEN_SELECTION:'Неверно выбрана сессия (G-L37).',NATIVE_TOKEN_CONFIG:'Неверная конфигурация голоса (G-L38).',NATIVE_TOKEN_WINDOW:'Некорректный срок сессии (G-L39).',NATIVE_TOKEN_WINDOW_EXPIRED:'Резерв истёк до выдачи токена (G-L40).',NATIVE_TOKEN_WINDOW_OVER_MAX:'Срок резерва превышает лимит сессии (G-L41).',NATIVE_TOKEN_ABORTED_BEFORE_MINT:'Запрос прерван до обращения к Google (G-L42).',NATIVE_TOKEN_LOCAL_SETUP:'Сервер не сформировал конфигурацию голоса (G-L43).',NATIVE_TOKEN_PROVIDER_TIMEOUT:'Истекло время ответа Google (G-L44).',NATIVE_TOKEN_PROVIDER_OUTAGE:'Сервис голосовых токенов Google временно недоступен (G-L34). Платный режим не включается.',NATIVE_TOKEN_PROVIDER_HTTP:'Неожиданный статус сервиса токенов Google (G-L35).',ACCESS_DENIED:'Сервер отклонил доступ к голосовому лимиту (G-L36).',RATE_LIMITED:'Слишком много запусков. Попробуйте после сброса ограничения.',socket:'Не удалось открыть WebSocket Gemini (G-L29).',setup:'Gemini не подтвердил настройки звука (G-L30).',provider:'Gemini отклонил или прервал соединение (G-L31).',director:'Не удалось проверить управляемую голосовую реплику. Непроверенный ответ не воспроизведён.',playback:'Не удалось воспроизвести звук Gemini (G-L32).',buffer:'Голосовой канал перегружен (G-L33).'}}
+}
+const safeError=(t,code)=>code==='protocol-recovery'?(t===words.ru?'Не удалось проверить сохранённый протокол или защищённую очередь записи. Проверьте соединение и доступ браузера к хранилищу. Повторите подключение; не удаляйте данные сайта, пока запись не подтверждена.':'Could not verify the saved protocol or protected save queue. Check your connection and browser storage access, then retry. Do not clear site data while a save is unconfirmed.'):(t.errors[code]||t.errors.NATIVE_TOKEN_UNAVAILABLE)
+const clock=seconds=>Math.floor(Math.max(0,seconds)/60)+':'+String(Math.max(0,seconds)%60).padStart(2,'0')
+
+// A single bounded voice window is kept in memory across client navigation.
+// Do not persist credentials or start recording away from the call screen.
+let nativeWindow=null
+const matchesWindow=(r,accountId,personaId,locale,program,topic)=>r&&!r.closed&&r.accountId===accountId&&r.personaId===personaId&&r.locale===locale&&r.program===program&&(!topic||r.courseSessionId===topic)
+function publish(r,patch){
+ Object.assign(r.presentation,patch)
+ for(const [key,value] of Object.entries(patch))r.view?.setters[key]?.(value)
+}
+// Local presentation only: show saved answers plus fresh candidates without
+// replaying prior dialogue or handing any saved value to the provider.
+function reviewedPresentation(r,snapshot){
+ const saved=r.reviewedSave?.status().saved||[]
+ if(!saved.length)return snapshot
+ const rows=new Map(saved.map(row=>[row.fieldId,row]))
+ for(const row of snapshot.rows)rows.set(row.fieldId,row)
+ return {...snapshot,rows:[...rows.values()]}
+}
+function attachView(r,view){
+ if(r.view&&r.view!==view&&r.view.active.current===r)r.view.active.current=null
+ r.view=view;view.active.current=r
+ view.setTopic(r.courseSessionId)
+ publish(r,r.presentation)
+}
+const elapsedVoice=r=>r.attemptClock?.elapsed(performance.now())??0
+const pauseAttempt=r=>{
+ if(!r.started||!r.attemptClock)return
+ const spent=r.attemptClock.pause(performance.now())
+ if(r.protocolCapture)r.reviewedSave?.setElapsed(r.protocolCapture.snapshot(),spent)
+}
+export function nativeVoiceStartNotice(locale){
+ return locale==='ru'?'18+ · Выбор голосового формата означает согласие на передачу голоса Google Gemini Free (возможно обучение моделей). Только общие или вымышленные примеры, без личных, медицинских и конфиденциальных данных.':'18+ · Choosing live voice consents to sending audio to Google Gemini Free (may be used to train models). General or fictional examples only; no personal, health or confidential information.'
+}
+export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,onBack},ref){
+ const mini=program==='anti-stress'&&initialTopic===ANTI_STRESS_MINI_SESSION_ID
+ const t=words[locale],ids=mini?miniTopics:topics[program],active=useRef(null)
+ const title=mini?(locale==='ru'?'Антистресс Мини':'Anti-Stress Mini'):t?.titles[program]
+ const unit=locale==='ru'?'мин':'min'
+ const query='?mode='+program+'-native',path='/api/app/my-coach/live-relay'+query
+ const [attempt,setAttempt]=useState(0),[recoveryChoice,setRecoveryChoice]=useState(null)
+ const [capability,setCapability]=useState(null),[topic,setTopic]=useState(ids?.includes(initialTopic)?initialTopic:ids?.[0]),[phase,setPhase]=useState('idle')
+ const [notice,setNotice]=useState(''),[turns,setTurns]=useState([]),[drafts,setDrafts]=useState({user:'',assistant:''}),[remaining,setRemaining]=useState(null)
+ const [sampleProtocol,setSampleProtocol]=useState(null),[elapsed,setElapsed]=useState(0),[matchedStageId,setMatchedStageId]=useState(null)
+ const transcriptRef=useRef(null),waveRef=useRef(null),readinessRef=useRef(null),viewRef=useRef(null)
+ const [micMuted,setMicMuted]=useState(false),[outputMuted,setOutputMuted]=useState(false),[portraitVisible,setPortraitVisible]=useState(true)
+ const [captionIssue,setCaptionIssue]=useState(false),[micReady,setMicReady]=useState(false)
+ const [reviewAvailable,setReviewAvailable]=useState(false),[reviewEnabled,setReviewEnabled]=useState(false),[reviewStatus,setReviewStatus]=useState(null)
+ const [expanded,setExpanded]=useState(false),[protocolOpen,setProtocolOpen]=useState(false)
+ const ru=locale==='ru'
+ const persona=getCoachPersona(personaId)
+ const name=localCoachText(persona?.name,locale)||t?.coach
+ const backLabel=ru?'К выбору сессий':'Back to session selection'
+ const controls=ru?{video:'Показать видео',hideVideo:'Скрыть видео',mute:'Выключить микрофон',unmute:'Включить микрофон',speaker:'Выключить звук',speakerOn:'Включить звук',muted:'Микрофон выключен',privacy:'Условия голосового диалога'}:{video:'Show video',hideVideo:'Hide video',mute:'Mute microphone',unmute:'Unmute microphone',speaker:'Mute speaker',speakerOn:'Unmute speaker',muted:'Microphone muted',privacy:'Voice conversation terms'}
+ const progress=program==='clarity'?capability?.clarityProgress:null
+ const available=capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'
+ const running=['connecting','listening','speaking','reconnecting'].includes(phase)
+ const paused=phase==='paused',ongoing=running||paused
+ const listeningLabel=phase==='listening'&&!micReady&&!micMuted?(ru?'Микрофон готовится…':'Microphone getting ready…'):t?.[phase]
+ const continueLabel=ru?'Продолжить разговор':'Continue conversation'
+ const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
+ const busyLabel=ru?'Продолжите прежний разговор с тем же коучем.':'Return to the previous conversation with the same coach.'
+ const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId,compactExpress:true}):null,[t,ids,program,topic,locale,mini,personaId])
+ const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
+ function clean(r){
+  if(!r)return
+  r.closed=true;r.ready=false;r.abort.abort();r.protocolCapture?.resetBoundary();r.practicePacer?.reset();r.turnDirector?.reset();r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null
+  clearTimeout(r.timer);clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
+  if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
+  try{r.socket?.close(1000,'practice ended')}catch{}
+  r.token=null;r.resumeHandle=null
+  if(r.node?.port)r.node.port.onmessage=null
+  if(r.node)r.node.onaudioprocess=null
+  for(const node of [r.node,r.source,r.sink])try{node?.disconnect()}catch{}
+  r.stream?.getTracks().forEach(track=>track.stop());r.player?.stop()
+  void r.context?.close().catch(()=>{});restoreCoachIos27LiveDuplex(navigator)
+ }
+ function stop(r,next='ended',code=null,localNotice=null){
+  if(!r||nativeWindow!==r)return
+  nativeWindow=null
+  if(r.view?.active.current===r)r.view.active.current=null
+  pauseAttempt(r);void r.reviewedSave?.flush()
+  if(r.captureSpec?.compactExpress&&r.protocolCapture){
+   const shot=reviewedPresentation(r,r.protocolCapture.snapshot())
+   const reviewed=r.reviewedSave?.status().reviewed||[]
+   if(shot.rows.some(row=>!reviewed.some(saved=>saved.fieldId===row.fieldId&&saved.status===row.status&&saved.value===row.value)))publish(r,{sampleProtocol:shot,protocolOpen:true})
+  }
+  clean(r)
+  r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
+  publish(r,{phase:next,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
+  r.view=null
+ }
+ function releaseCapture(r){
+  try{r.source?.disconnect()}catch{}
+  r.source=null
+  r.stream?.getTracks().forEach(track=>track.stop());r.stream=null
+ }
+ function park(r){
+  if(nativeWindow!==r||r.closed)return
+  void r.reviewedSave?.flush()
+  // Before requesting a credential there is no reservation to retain.
+  if(!r.tokenRequestStarted){stop(r);return}
+  if(r.parked&&!r.resuming)return
+  r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
+  clearTimeout(r.reconnectTimer);r.reconnectTimer=null
+  pauseAttempt(r)
+  releaseCapture(r);r.practicePacer?.reset();r.protocolCapture?.resetBoundary();r.turnDirector?.reset();r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;r.player?.stop();r.inputGate.reset(performance.now())
+  if(r.started&&r.ready&&r.socket?.readyState===1){
+   try{r.socket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))}catch{}
+  }
+  void r.context?.suspend?.().catch(()=>{})
+  restoreCoachIos27LiveDuplex(navigator)
+  r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
+  publish(r,{phase:'paused',notice:'',captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
+ }
+ function greet(r){
+  if(r.started||!r.ready||r.parked||r.socket?.readyState!==1)return
+  r.started=true;r.attemptClock.start(performance.now())
+  publish(r,{elapsed:elapsedVoice(r),remaining:r.attemptClock.remaining(performance.now())})
+  if(r.reviewedSave)r.reviewedSave.setCursor(r.protocolCapture.snapshot(),r.resumeCursor??nativeInitialCursor(r.captureSpec),elapsedVoice(r))
+  r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveNativeResumeMessage(r.captureSpec,r.resumeCursor):geminiLiveStartMessage()))
+ }
+ async function resumeParked(r,trusted){
+  if(trusted!==true||nativeWindow!==r||!r.parked||r.closed||r.resuming||document.visibilityState==='hidden')return
+  if(r.expiresAtMs!==undefined&&Date.now()>=r.expiresAtMs){stop(r);return}
+  const generation=r.pauseGeneration;r.resuming=true
+  const current=()=>nativeWindow===r&&!r.closed&&r.pauseGeneration===generation
+  let stream
+  try{
+   prepareCoachIos27LiveDuplex(navigator)
+   const audioReady=r.context.resume();void audioReady.catch(()=>{})
+   // Recheck first-party owner admission without minting any new credential.
+   const verified=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:r.abort.signal}).then(response=>response.ok?response.json():null)
+   if(!current())return
+   if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
+   stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+   if(!current()){stream.getTracks().forEach(track=>track.stop());return}
+   await audioReady
+   if(!current()){stream.getTracks().forEach(track=>track.stop());return}
+   r.stream=stream;r.source=r.context.createMediaStreamSource(stream);r.source.connect(r.node)
+   stream.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
+   activateCoachIos27LiveDuplex(navigator)
+   r.parked=false;r.practicePacer?.reset()
+   if(r.started&&r.ready&&r.socket?.readyState===1)r.attemptClock.start(performance.now())
+   publish(r,{phase:r.ready?'listening':'connecting',notice:''})
+   if(r.token&&(!r.socket||r.socket.readyState>1)){
+    if(!r.socketAttempted&&!r.started&&Date.now()<r.token.connectUntilMs)connect(r)
+    else reconnect(r)
+   }
+   greet(r)
+  }catch{
+   stream?.getTracks().forEach(track=>track.stop())
+   if(current()){r.resuming=true;park(r);publish(r,{phase:'paused',notice:safeError(t,'mic')})}
+  }finally{if(current())r.resuming=false}
+ }
+ function toggleReview(){
+  const r=active.current
+  if(!r||r.closed||r.parked||!r.ready||!r.token?.expressReview)return
+  if(r.reviewCapture){r.reviewCapture.reset();r.reviewCapture=null;publish(r,{reviewEnabled:false,reviewStatus:null});return}
+  // Start at a clean microphone boundary, never upload a partial current reply.
+  if(r.micMuted||r.inputGate.userSpeech||r.inputGate.voicedMs>0||Date.now()>=r.token.expressReview.expiresAtMs)return
+  r.reviewCapture=createExpressReviewCapture({grant:r.token.expressReview,notify:reviewStatus=>{if(nativeWindow===r&&!r.closed&&!r.parked)publish(r,{reviewStatus})}})
+  publish(r,{reviewEnabled:Boolean(r.reviewCapture),reviewStatus:null})
+ }
+ function toggleMic(){
+  const r=active.current
+  if(!r?.ready||r.closed)return
+  r.micMuted=!r.micMuted;r.practicePacer?.reset()
+  r.stream?.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
+  if(r.micMuted){
+   r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{reviewEnabled:false,reviewStatus:null})
+   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
+   try{if(r.socket?.readyState===1)r.socket.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))}catch{stop(r,'error','socket');return}
+  }
+  publish(r,{micMuted:r.micMuted,micReady:false})
+ }
+ function toggleSpeaker(){
+  const r=active.current
+  if(!r||r.closed)return
+  r.outputMuted=!r.outputMuted;r.practicePacer?.reset();r.player?.setMuted(r.outputMuted);publish(r,{outputMuted:r.outputMuted})
+ }
+ useLayoutEffect(()=>{
+  setRecoveryChoice(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
+  if(!accountId||!t||!ids?.length)return
+  const view={active,waveRef,setTopic,setters:{phase:setPhase,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus}}
+  viewRef.current=view
+  if(nativeWindow&&nativeWindow.accountId!==accountId)nativeWindow.stop()
+  if(matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic)&&ids.includes(nativeWindow.courseSessionId)&&(!nativeWindow.view||nativeWindow.parked))attachView(nativeWindow,view)
+  const abort=new AbortController()
+  readinessRef.current=fetch(path,{credentials:'same-origin',cache:'no-store',signal:abort.signal})
+   .then(r=>r.ok?r.json():{available:false,reason:'connection_check_failed'})
+   .catch(()=>({available:false,reason:'connection_check_failed'}))
+   .then(v=>{if(!abort.signal.aborted){setCapability(v);if(!active.current&&!ids.includes(initialTopic)&&ids.includes(v?.clarityProgress?.activeSessionId))setTopic(v.clarityProgress.activeSessionId)}return v})
+  return ()=>{abort.abort();readinessRef.current=null;if(viewRef.current===view)viewRef.current=null;const r=active.current;active.current=null;if(r?.view===view){r.view=null;r.park()}}
+ },[accountId,personaId,locale,program,t,path,ids,attempt,initialTopic])
+ useEffect(()=>{if(transcriptRef.current)transcriptRef.current.scrollTop=transcriptRef.current.scrollHeight},[turns,drafts])
+ function publishCaptions(r,observed){
+  if(r.parked)return []
+  const before=r.captionCapture.snapshot()
+  const rows=r.captionCapture.observe(observed,Date.now())
+  const completed=rows.filter(row=>!row.rejected&&row.text).map(row=>({role:row.role==='client'?'user':'assistant',text:row.text}))
+  if(observed?.interrupted===true){
+   r.captionCapture.reset()
+   // A coach may be interrupted mid-sentence; display the actual fragment,
+   // but never convert incomplete human words into a confirmed answer.
+   if(before.assistant)completed.push({role:'assistant',text:before.assistant})
+  }
+  const client=rows.find(row=>row.role==='client')
+  publish(r,{...(client?{captionIssue:client.rejected===true}:{}),...(completed.length?{turns:[...r.presentation.turns,...completed].slice(-40)}:{}),drafts:r.captionCapture.snapshot()})
+  return rows
+ }
+ function reconnect(r){
+  if(!canResumeNativePractice(r)){stop(r,'error','provider');return}
+  pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.inputGate.reset(performance.now());r.protocolCapture?.resetBoundary();r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
+  const old=r.socket;r.socket=null
+  try{old?.close(1000,'resume')}catch{}
+  clearTimeout(r.setupTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
+  if(r.parked)return // reconnect only after a new trusted owner resume gesture
+  r.reconnects++;publish(r,{phase:'reconnecting'})
+  r.reconnectTimer=setTimeout(()=>{if(nativeWindow===r&&!r.closed&&!r.parked)connect(r,true)},350)
+ }
+ function connect(r,resume=false){
+  if(nativeWindow!==r||r.closed||r.parked||!r.view)return
+  if(Date.now()>=r.expiresAtMs){stop(r);return}
+  if(resume?(!r.resumeHandle||!r.token):r.socketAttempted||Date.now()>=r.token.connectUntilMs){stop(r,'error','provider');return}
+  r.socketAttempted=true
+  let socket
+  try{socket=new WebSocket(geminiLiveSocketUrl(r.token.token));socket.binaryType='arraybuffer'}
+  catch{stop(r,'error','socket');return}
+  r.socket=socket;r.ready=false
+  const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
+  socket.onopen=()=>{
+   if(!current())return
+   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null,r.token.turnDirector??null)))}
+   catch{stop(r,'error','setup')}
+  }
+  socket.onmessage=e=>{
+   if(!current())return
+   try{
+    const raw=e.data instanceof ArrayBuffer?new TextDecoder('utf-8',{fatal:true}).decode(e.data):e.data
+    if(typeof raw!=='string'||raw.length>600000)throw Error()
+    const value=JSON.parse(raw)
+    if(value.error){stop(r,'error','provider');return}
+    if(value.toolCall){
+     if(!r.turnDirector||!r.ready||r.parked||!r.inputGate.userSpeech||value.serverContent){stop(r,'error','provider');return}
+     if(r.socket.bufferedAmount>200000)throw Error()
+     const response=r.turnDirector.toolCall(value.toolCall)
+     r.reviewCapture?.freeze();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(response));return
+    }
+    if(value.toolCallCancellation){r.turnDirector?.cancel(value.toolCallCancellation.ids);r.reviewCapture?.reset();return}
+    if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale,{markRejected:true})
+    const packet=readGeminiLiveServerMessage(JSON.stringify(value))
+    if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
+    if(packet.setupComplete){
+     if(r.ready)throw Error()
+     clearTimeout(r.setupTimer);r.ready=true
+     if(!r.parked){if(r.started)r.attemptClock.start(performance.now());publish(r,{phase:'listening'});greet(r)}
+    }
+    if(!r.ready)return
+    // No app cue or genuine microphone turn: discard unsolicited model speech
+    // and its empty completion boundary; keep listening to the same question.
+    if(r.inputGate.rejectUnsolicited(packet)){
+     if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
+     return
+    }
+    // A controlled socket must obtain a local plan before any human reply is
+    // audible, or fail closed. Never silently fall back to unguided output.
+    if(r.turnDirector&&(packet.audio.length||packet.output)&&!r.turnDirector.mayOutput()){stop(r,'error','director');return}
+    if(r.turnDirector&&packet.turnComplete&&r.turnDirector.awaitingHuman()){stop(r,'error','director');return}
+    if(packet.audio.length||packet.output){if(r.inputGate.userSpeech)r.reviewCapture?.freeze();r.inputGate.beginCoachTurn()}
+    const suppressed=r.turnDirector?.suppressOutput()===true
+    const priorCaption=r.captionCapture.snapshot()
+    const inputObserved=markMissingNativeCaption(r.inputGate.observedContent(value.serverContent,priorCaption.assistant),{humanSpeech:r.inputGate.userSpeech,priorText:priorCaption.user})
+    // Verification-only consent turn: never treat withheld audio or its
+    // captions as a delivered question or play a premature exercise.
+    const safety=!r.parked?r.safetyGuard.observe(inputObserved,{humanSpeech:r.inputGate.userSpeech,atMs:Date.now()}):null
+    if(safety){stop(r,'ended',null,safety.notice);return}
+    const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
+    if(reply.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
+    const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
+    r.turnDirector?.observeInput(observed)
+    const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
+    if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r),Math.min(r.attemptClock.remaining(performance.now()),(r.expiresAtMs-Date.now())/1000))
+    if(sample)publish(r,{sampleProtocol:reviewedPresentation(r,sample)})
+    const checkpoint=!r.parked?r.protocolCapture?.checkpointCursor?.():null
+    if(checkpoint&&r.reviewedSave){
+     const changed=r.reviewedSave.status().cursor!==checkpoint
+     r.reviewedSave.setCursor(r.protocolCapture.snapshot(),checkpoint,changed?elapsedVoice(r):undefined)
+    }
+    publish(r,{matchedStageId:r.protocolCapture?.dialogueStageId?.()||r.protocolCapture?.stageId()||null})
+    // The same filtered, microphone-evidenced frames feed captions,
+    // protocol and practice pacing. A late final segment stays in its turn.
+    const captionRows=publishCaptions(r,observed)
+    if(!r.parked)r.inputGate.noteCompletedRows(captionRows,performance.now())
+    if(packet.interrupted){r.turnDirector?.reset();r.reviewCapture?.reset();r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();if(!r.parked)publish(r,{phase:'listening'})}
+    if(!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
+    if(packet.turnComplete){r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn()}
+    if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
+   }catch{stop(r,'error','provider')}
+  }
+  socket.onerror=()=>{if(current()){if(r.started&&r.resumeHandle&&r.canResume)reconnect(r);else stop(r,'error','socket')}}
+  socket.onclose=e=>{
+   if(!current())return
+   if(Date.now()>=r.expiresAtMs-1000){stop(r);return}
+   if(r.started&&r.canResume&&r.resumeHandle&&e.code!==1008){reconnect(r);return}
+   stop(r,'error',r.ready?'provider':'socket')
+  }
+  clearTimeout(r.setupTimer);r.setupTimer=setTimeout(()=>{if(current()&&!r.ready)stop(r,'error','setup')},15000)
+ }
+ async function start(trusted,selectedTopic=topic,decision=null){
+  if(trusted!==true||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
+  if(active.current){if(active.current.parked)void active.current.resume(trusted);return}
+  if(nativeWindow){
+   if(matchesWindow(nativeWindow,accountId,personaId,locale,program,selectedTopic)&&viewRef.current&&(!nativeWindow.view||nativeWindow.parked)){
+    attachView(nativeWindow,viewRef.current);void nativeWindow.resume(trusted)
+   }else setNotice(busyLabel)
+   return
+  }
+  if(capability?.available===false)return
+  if(choice&&choice.courseSessionId===selectedTopic&&(!decision||decision.id!==choice.id||decision.revision!==choice.revision))return
+  const readiness=readinessRef.current
+  if(!readiness||!viewRef.current)return
+  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
+  // Mini captures only allowlisted neutral exercise choices.
+  const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
+  const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true})
+  r.captureSpec=captureSpec
+  // No provider or microphone before the owner chooses a restored checkpoint.
+  // A continued visit never inherits voice consent or a previous answer.
+  r.presentation.sampleProtocol=null
+  r.stop=()=>stop(r);r.park=()=>park(r);r.resume=trusted=>resumeParked(r,trusted)
+  nativeWindow=r;attachView(r,viewRef.current)
+  const current=()=>nativeWindow===r&&!r.closed
+  r.visibilityHandler=event=>{if(event.type==='pagehide'||document.visibilityState==='hidden')r.park()}
+  document.addEventListener('visibilitychange',r.visibilityHandler)
+  window.addEventListener('pagehide',r.visibilityHandler)
+  let step='audio'
+  try{
+   const Audio=window.AudioContext||window.webkitAudioContext
+   if(!Audio||!navigator.mediaDevices?.getUserMedia){stop(r,'error','mic');return}
+   prepareCoachIos27LiveDuplex(navigator)
+   r.context=new Audio({latencyHint:'interactive'})
+   const resumed=r.context.resume();void resumed.catch(()=>{})
+   // Unlock playback in the trusted click, but never request microphone
+   // permission before the actual owner capability has admitted this format.
+   const verified=await readiness;if(!current())return
+   if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
+   let sessionId=crypto.randomUUID()
+   if(nativeContinuitySupported(captureSpec)){
+    step='protocol-recovery'
+    if(!await flushNativeReviewedScope(accountId,captureSpec)||!current()){
+     if(current())stop(r,'error',step)
+     return
+    }
+    // Flush a previous protocol edition before opening the current one. Never silently abandon a pending encrypted write.
+    if(captureSpec.compactExpress){
+     const priorSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences:true,personaId,compactExpress:false})
+     if(!await flushNativeReviewedScope(accountId,priorSpec)||!current()){if(current())stop(r,'error',step);return}
+     await recoverNativeJournalOutbox({accountId,spec:priorSpec,fetcher:appFetch,signal:r.abort.signal})
+    }
+    await recoverNativeJournalOutbox({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
+    const recovery=await findNativeSessionCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
+    if(!current())return
+    if(recovery.kind==='resume'&&(!decision||decision.id!==recovery.entry.id||decision.revision!==recovery.entry.revision||decision.cursor!==recovery.cursor||!['continue','restart'].includes(decision.action))){
+     stop(r,'idle')
+     setRecoveryChoice({accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining})
+     return
+    }
+    // A stale decision must never be silently applied to a different note.
+    if(decision&&recovery.kind!=='resume'){stop(r,'idle');setRecoveryChoice(null);return}
+    if(recovery.kind==='resume'&&decision?.action==='continue'&&recovery.remaining===0){stop(r,'idle');return}
+    setRecoveryChoice(null)
+    const restored=recovery.kind==='resume'&&decision?.action==='continue'?recovery.entry:null
+    if(restored){sessionId=restored.id;r.resumeCursor=recovery.cursor}
+    const timezone=restored?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
+    const localDay=restored?.localDay||localJournalDay(new Date().toISOString(),timezone)
+    r.reviewedSave=nativeReviewedSaveSession({accountId,sessionId,...(restored?{minimumRevision:restored.revision}:{}),create:()=>{
+     const saver=createNativeJournalSaver(appFetch,accountId,captureSpec)
+     return createNativeReviewedAutosave({sessionId,accountId,spec:captureSpec,timezone,localDay,restored,stage:saver.stage,save:(draft,operation)=>saver.save(draft,operation)})
+    }})
+    if(recovery.kind==='history')publish(r,{notice:ru?'Прежняя запись сохранена в Daybook; начат отдельный протокол.':'Your earlier entry remains in Daybook; starting a separate protocol.'})
+    if(restored)publish(r,{notice:ru?'Протокол восстановлен. Продолжаем с сохранённой точки.':'Protocol restored. Continuing from the saved checkpoint.'})
+   }
+   r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic),r.reviewedSave?.status().elapsed??0)
+   r.lastClockCheckpoint=elapsedVoice(r)
+   r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null})
+   if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
+   publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor?{matchedStageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
+   step='mic'
+   r.stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+   if(!current()){r.stream.getTracks().forEach(track=>track.stop());return}
+   step='audio';await resumed;if(!current())return
+   activateCoachIos27LiveDuplex(navigator)
+   let resampler=new GeminiLivePcmResampler(r.context.sampleRate)
+   let captureHeld=false,captureGeneration=r.pauseGeneration
+   r.player=new GeminiLivePcmPlayer(r.context,{
+    personaId:r.personaId,locale:r.locale,
+    onStart:()=>{if(current()&&!r.parked){r.inputGate.playbackStart();r.practicePacer?.playbackStart();publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){r.inputGate.playbackEnd(performance.now());if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:'listening'})}}},onError:()=>{if(!r.parked)stop(r,'error','playback')}
+   })
+   r.player.setMuted(r.outputMuted)
+   const capture=chunk=>{
+    if(!current()||!r.ready||r.parked||r.micMuted||r.socket?.readyState!==1)return
+    if(Date.now()>=r.expiresAtMs){stop(r);return}
+    if(captureGeneration!==r.pauseGeneration){captureGeneration=r.pauseGeneration;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
+    if(!r.inputGate.canSend(performance.now())||r.player.playing||r.player.reference.recent(r.context.currentTime)){
+     if(!captureHeld){captureHeld=true;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
+     if(r.presentation.micReady)publish(r,{micReady:false})
+     r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0');return
+    }
+    captureHeld=false
+    if(!r.presentation.micReady)publish(r,{micReady:true})
+    try{
+     if(r.socket.bufferedAmount>200000)throw Error()
+     const samples=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
+     const level=geminiLiveAudioRms(samples)
+     if(level>0.012)r.practicePacer?.cancelActive()
+     r.view?.waveRef.current?.style.setProperty('--coach-mic-level',String(Math.min(1,level*5)))
+     const pcm=resampler.push(samples)
+     if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(level,samples.length/r.context.sampleRate*1000);r.reviewCapture?.append(pcm,level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
+    }catch{stop(r,'error','buffer')}
+   }
+   if(r.context.audioWorklet?.addModule&&typeof window.AudioWorkletNode==='function'){
+    try{
+     await r.context.audioWorklet.addModule('/audio/my-coach-gemini-live-worklet.js')
+     if(!current())return
+     r.node=new window.AudioWorkletNode(r.context,'holistic-gemini-live-capture')
+     r.node.port.onmessage=e=>capture(e.data)
+    }catch{r.node=null}
+   }
+   if(!current())return
+   if(!r.node){
+    r.node=r.context.createScriptProcessor(2048,1,1)
+    r.node.onaudioprocess=e=>capture(new Float32Array(e.inputBuffer.getChannelData(0)))
+   }
+   r.sink=r.context.createGain();r.sink.gain.value=0;r.sink.connect(r.context.destination)
+   r.node.connect(r.sink);r.source=r.context.createMediaStreamSource(r.stream);r.source.connect(r.node)
+   step='NATIVE_TOKEN_NETWORK';r.tokenRequestStarted=true
+   const response=await fetch('/api/app/my-coach/native-live-token'+query,{
+    method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
+   })
+   const token=await response.json().catch(()=>null)
+   if(!current())return
+   if(!response.ok){stop(r,'error',token?.error||'NATIVE_TOKEN_UNAVAILABLE');return}
+   step='NATIVE_TOKEN_INVALID'
+   const now=Date.now()
+   if(token?.schema!=='HH_OWNER_NATIVE_DIRECT_V1'||token.model!=='gemini-3.1-flash-live-preview'||
+      token.courseSessionId!==r.courseSessionId||token.sessionSeconds!==geminiOwnerPracticeWindow(program,r.courseSessionId)||
+      !Number.isSafeInteger(token.expiresAtMs)||token.expiresAtMs<=now||token.expiresAtMs-now>token.sessionSeconds*1000||
+      !Number.isSafeInteger(token.connectUntilMs)||token.connectUntilMs<=now||token.connectUntilMs>=token.expiresAtMs)throw Error()
+   geminiLiveSocketUrl(token.token)
+   geminiOwnerPracticeSetup(token.model,token.voiceName,r.locale,r.program,r.courseSessionId,null,token.turnDirector??null)
+   if(token.turnDirector!==undefined){
+    if(token.turnDirector!==FREE_TURN_DIRECTOR_VERSION||!freeTurnDirectorEligible(r.program,r.courseSessionId,r.personaId))throw Error()
+    // Only the explicitly enabled controlled pilot reads the private history.
+    // The greeting can connect while the read is in flight; unavailable history blocks practice.
+    r.turnDirector=createFreeTurnDirector({capture:r.protocolCapture,practiceGate:timing=>r.livePracticeGate?.(timing)??null})
+    void import('@/lib/coaching/express-live-practice-selection.mjs').then(async ({loadExpressLivePracticeMemory,createExpressLivePracticeGate})=>{
+     if(!current())return
+     const memory=await loadExpressLivePracticeMemory({fetcher:appFetch,accountId:r.accountId,signal:r.abort.signal,isCurrent:current})
+     if(current()&&memory?.complete===true)r.livePracticeGate=createExpressLivePracticeGate({spec:r.captureSpec,capture:r.protocolCapture,memory})
+    }).catch(()=>{})
+   }
+   r.token=token;r.expiresAtMs=token.expiresAtMs
+   if(r.program==='anti-stress'&&r.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&token.expressReview?.model==='whisper-large-v3')publish(r,{reviewAvailable:true})
+   const tick=()=>{if(current()){
+    const now=Date.now(),remaining=r.attemptClock.remaining(performance.now())
+    publish(r,{remaining})
+    if(r.started){
+     const passed=elapsedVoice(r)
+     publish(r,{elapsed:passed})
+     if(r.reviewedSave&&passed-r.lastClockCheckpoint>=(token.sessionSeconds<=180?15:30)){
+      r.lastClockCheckpoint=passed;r.reviewedSave.setElapsed(r.protocolCapture.snapshot(),passed)
+     }
+     if(r.attemptClock.exhausted(performance.now())){stop(r);return}
+     if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
+      if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech){
+       const verified=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})
+       const correction=r.inputGate.mayRepairQuestion()&&!verified?r.protocolCapture?.nextCorrection?.():null
+       const pacing=!verified&&!correction&&!r.inputGate.waitingForAnswer()&&(!r.turnDirector||r.turnDirector.allowPacing())?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null
+       const cue=verified||correction||pacing||r.inputGate.nextQuestionReminder(performance.now())
+       if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue));r.protocolCapture?.noteApplicationCue?.(cue);publish(r,{matchedStageId:r.protocolCapture?.dialogueStageId?.()||r.protocolCapture?.stageId()||null})}catch{stop(r,'error','buffer')}
+      }
+     }else r.practicePacer?.reset()
+    }
+   }}
+   tick();r.interval=setInterval(tick,1000)
+   r.timer=setTimeout(()=>stop(r),Math.max(1,r.expiresAtMs-now))
+   connect(r)
+  }catch{stop(r,'error',step)}
+ }
+ useImperativeHandle(ref,()=>({start:trusted=>void start(trusted)}))
+ if(!t||!ids||!spec)return null
+ const unavailable=Boolean(capability&&!available&&!ongoing)
+ const previous=progress?.sessions?.some(s=>s.elapsedSeconds>0)
+ const seconds=geminiOwnerPracticeWindow(program,topic)
+ const minuteRuler=coachMinuteRuler(elapsed,seconds)
+ const stageRail=nativeRehearsalStageRail(spec,sampleProtocol,matchedStageId,program==='anti-stress'?elapsed:null)
+ const checkpointLabel=cursor=>spec.stages.find(s=>s.id===nativeCheckpointStage(spec,cursor))?.label||''
+ const sessionName=mini||program==='acquaintance'?title:t.topics[program]?.[ids.indexOf(topic)]||title
+ const protocolLabel=(mini?(ru?'Протокол релакса':'Relax protocol'):(ru?'Учебный протокол':'Practice protocol'))+' · '+stageRail.recorded+'/'+spec.fields.length
+ const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
+ // The native voice surface uses the same silent, approved reaction director as the other dialogue surface.
+ // Use local, already-filtered caption cues only; never couple decorative video to audio or send cues to a provider.
+ const lastTurn=turns[turns.length-1]
+ const lastUserTurn=[...turns].reverse().find(turn=>turn.role==='user')?.text||''
+ const clientText=drafts.user||((phase==='speaking'||phase==='thinking'||lastTurn?.role==='user')?lastUserTurn:'')
+ const coachText=drafts.assistant||(phase==='speaking'&&lastTurn?.role==='assistant'?lastTurn.text:'')
+ const reactionIntent=coachReactionIntent({phase,paused,opening:phase==='speaking'&&!turns.length,
+  micActive:phase==='listening'&&!micMuted&&Boolean(drafts.user),clientText,coachText,
+  coachScene:phase==='speaking'?(active.current?.turnDirector?.activeScene()||selectCoachVisualScene({phase,text:coachText})):selectCoachVisualScene({phase,text:coachText}),turnKey:turns.filter(turn=>turn.role==='user').length})
+ return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call>
+  {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
+  {ids.length>1&&<select value={topic} disabled={ongoing} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>
+   {ids.map((id,i)=><option key={id} value={id}>{program==='anti-stress'?(i+1)+'. ':''}{t.topics[program][i]} · {geminiOwnerPracticeWindow(program,id)/60} {unit}</option>)}
+  </select>}
+  <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
+   {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
+   <div className={styles.nativeHeroShade} aria-hidden="true"/>
+   <div className={styles.nativeHeroTop}>
+    {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={onBack} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}
+    <span className={styles.nativeHeroBadge}>{ru?'AI-КОУЧ · ЖИВОЙ ДИАЛОГ':'AI COACH · LIVE DIALOGUE'}<i data-live={phase==='listening'||phase==='speaking'?'true':'false'}/></span>
+    <button type="button" className={styles.nativeHeroIcon} data-native-hero-expand aria-label={expanded?(ru?'Свернуть видео':'Collapse video'):(ru?'Развернуть видео':'Expand video')} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={21}/>:<Maximize2 size={21}/>}</button>
+   </div>
+   <div className={styles.nativeHeroCopy}><h1>{name}</h1></div>
+   <div className={styles.nativeHeroProgram}>{sessionName} · {seconds/60} {unit}</div>
+   <time className={styles.nativePortraitStatus} role="timer">{remaining!==null?clock(remaining):clock(seconds)}</time>
+  <div className={styles.nativeCallDock} ref={waveRef} data-coach-call-dock>
+   <button type="button" className={styles.nativeCallSide} aria-label={portraitVisible?controls.hideVideo:controls.video} aria-pressed={portraitVisible} onClick={()=>setPortraitVisible(v=>!v)} data-coach-dock-video>{portraitVisible?<Video size={20}/>:<VideoOff size={20}/>}</button>
+   <div className={styles.nativeWave} data-coach-live-wave aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
+   <button type="button" className={styles.nativeCallMic} disabled={running?!['listening','speaking'].includes(phase):Boolean(choice)||!paused&&capability?.available===false} aria-label={paused?continueLabel:running?(micMuted?controls.unmute:controls.mute):t.start} aria-pressed={running&&!micMuted} onClick={e=>running?toggleMic():void start(e.nativeEvent.isTrusted)} data-coach-microphone-icon>{phase==='connecting'||phase==='reconnecting'?<LoaderCircle size={27}/>:running?(micMuted?<MicOff size={28}/>:<Mic size={28}/>):<Play size={26} fill="currentColor"/>}</button>
+   <div className={styles.nativeWave} data-coach-wave-side="right" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} style={{'--wave-gain':.45+(i%4)*.18}}/>)}</div>
+   <button type="button" className={styles.nativeCallSide} disabled={!running} aria-label={outputMuted?controls.speakerOn:controls.speaker} aria-pressed={!outputMuted} onClick={toggleSpeaker} data-coach-dock-speaker>{outputMuted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>
+   <button type="button" className={styles.nativeCallEnd} disabled={!ongoing} onClick={()=>stop(active.current)} aria-label={t.stop} data-coach-native-hangup><PhoneOff size={20}/></button>
+   <p className={styles.nativeCallStatus} role="status">{notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended)}</p>
+  </div>
+  </div>
+  {choice&&!ongoing&&<section className={styles.nativeSessionProgress} data-express-resume-choice={mini?true:undefined} data-native-resume-choice aria-label={ru?'Продолжение сессии':'Resume session'}>
+   <div className={styles.nativeProgressDetails}>
+    <div><strong>{ru?'Продолжим сессию?':'Continue your session?'}</strong><span>{checkpointLabel(choice.cursor)}</span></div>
+    <p>{ru?'Сохранённая точка: ':'Saved checkpoint: '}{checkpointLabel(choice.cursor)}. {ru?'Продолжим с этапа: ':'Continue at: '}{checkpointLabel(choice.continueAt)}.</p>
+    <small>{ru?'Предыдущие личные ответы и оценки остаются в Daybook. Коучу передаётся только этап. При возвращении к практике нужно новое согласие.':'Your previous private answers and ratings stay in Daybook. The coach receives only the checkpoint. A resumed exercise requires fresh permission.'}</small>
+    <p>{choice.remaining===null?(ru?'В старой записи время не было сохранено; точный остаток неизвестен.':'The older record has no saved timer; remaining time is unknown.'):(ru?'Оставшееся время: ':'Remaining time: ')+clock(choice.remaining)}</p>
+    <div><button type="button" data-express-resume-continue disabled={choice.remaining===0} onClick={e=>void start(e.nativeEvent.isTrusted,choice.courseSessionId,{...choice,action:'continue'})}>{ru?'Продолжить сессию':'Continue session'}</button>
+    <button type="button" data-express-resume-restart onClick={e=>void start(e.nativeEvent.isTrusted,choice.courseSessionId,{...choice,action:'restart'})}>{ru?'Начать заново':'Start again'}</button></div>
+    <small>{ru?'При новом начале предыдущая запись останется в истории.':'Starting again keeps the previous entry in history.'}</small>
+   </div>
+  </section>}
+  <section className={styles.nativeSessionProgress} data-native-session-progress
+   data-coach-stage-source={mini?'native-relax-observed':'native-example-provisional'} data-coach-stage-index={stageRail.position} aria-label={ru?'Прогресс сессии и учебного протокола':'Session and practice protocol progress'}>
+   <button type="button" className={`${styles.nativeProgressToggle} ${dialogue.sessionProgressSummary}`} aria-expanded={protocolOpen} aria-controls="native-live-protocol" onClick={()=>setProtocolOpen(v=>!v)}>
+    <div className={dialogue.sessionProgressText}>
+     <strong>{stageTitle}</strong>
+     <span>{stageRail.description} · {protocolLabel}</span>
+    </div>
+    <div className={dialogue.sessionProgressRuler} data-coach-progress-ruler>
+     <SessionProgressRail className={dialogue.sessionProgressSegments} label={ru?'Этапы сценария (учебный пример)':'Practice scenario stages'} locale={locale}
+      stages={stageRail.rows} position={stageRail.position} description={stageRail.description} dialogueProgress/>
+     <div className={dialogue.sessionMinuteDots} data-coach-minute-ruler role="progressbar"
+      aria-label={ru?'Минуты голосовой практики':'Voice practice minutes'}
+      aria-valuemin={0} aria-valuemax={minuteRuler.total} aria-valuenow={minuteRuler.completed}>
+      {Array.from({length:minuteRuler.total},(_,index)=><i key={index} aria-hidden="true"
+       data-coach-minute={index+1} data-elapsed={index<minuteRuler.completed?'true':'false'}/>)}
+     </div>
+    </div>
+    <ChevronDown className={dialogue.sessionProgressChevron} size={20} aria-hidden="true"/>
+   </button>
+   <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
+    <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
+     <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
+    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.protocolSessionId||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
+   </div>
+  </section>
+  <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
+   <div className={dialogue.transcriptHeading}><MessageCircle size={16}/><strong>{t.transcript}</strong>{running&&<span>{micMuted?controls.muted:listeningLabel}</span>}</div>
+   <div ref={transcriptRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite" aria-relevant="additions text">
+    {turns.map((turn,i)=><div key={i} className={turn.role==='user'?dialogue.transcriptUser:dialogue.transcriptCoach}><strong>{turn.role==='user'?t.you:name}</strong><p>{turn.text}</p></div>)}
+    {drafts.user&&<div className={dialogue.transcriptInterim}><strong>{t.you}</strong><p>{drafts.user}</p></div>}
+    {drafts.assistant&&<div className={dialogue.transcriptCoach}><strong>{name}</strong><p>{drafts.assistant}</p></div>}
+    {!turns.length&&!drafts.user&&!drafts.assistant&&<p>{t.empty}</p>}
+   </div>
+   {captionIssue&&ongoing&&<small className={styles.nativeLocalNotice} role="status" data-native-caption-repair>{ru?'Последняя фраза не распознана надёжно. Если коуч уточнит, повторите её.':'The last phrase was not reliably recognized. Repeat it if the coach asks.'}</small>}
+   {reviewAvailable&&running&&<div data-express-independent-review>
+    <button type="button" aria-pressed={reviewEnabled} onClick={toggleReview}>{ru?(reviewEnabled?'Отключить проверку речи':'Включить проверку речи'):(reviewEnabled?'Disable speech review':'Enable speech review')}</button>
+    <small className={styles.nativeLocalNotice}>{ru?'Whisper через Groq: только нейтральные тренировочные фразы до 12 секунд, без личных данных. Проверка не сохраняется в протоколе.':'Whisper via Groq: neutral rehearsal phrases up to 12 seconds only, no personal details. Review is not saved to the protocol.'}</small>
+    {reviewStatus&&<small role="status" className={styles.nativeLocalNotice}>{reviewStatus.kind==='checking'?(ru?'Проверяем фразу…':'Checking phrase…'):reviewStatus.kind==='match'?(ru?'Две расшифровки совпали.':'Both captions agree.'):reviewStatus.kind==='different'||reviewStatus.kind==='candidate'?(ru?'Возможная расшифровка (не подтверждена): ':'Possible transcription (not confirmed): ')+reviewStatus.text:(ru?'Независимая проверка недоступна.':'Independent review unavailable.')}</small>}
+   </div>}
+   <small className={styles.nativeLocalNotice}>{t.local}</small>
+  </section>
+  {mini&&spec.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished/>}
+  {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
+  {previous&&<details><summary>{t.prior}</summary>{progress.sessions.map((session,i)=><p key={session.id}>{t.topics.clarity[i]} · {clock(session.elapsedSeconds)} / 20:00</p>)}</details>}
+ </section>
+})

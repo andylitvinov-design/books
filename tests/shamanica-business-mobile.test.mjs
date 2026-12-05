@@ -50,9 +50,9 @@ test("Business mobile fits the approved illustrated screen with one real help tr
  assert.match(compact,/shamanic-cards-business-hd\.avif/);
  assert.match(shell,/data-shamanica-business-page/);
  assert.match(shell,/data-shamanica-ihelp-trigger/);
- assert.ok(siteBanner.includes("shamanica(?:\\/business)?"));
+ assert.match(siteBanner,/isShamanicPracticePage/);
  assert.match(help,/hh:open-ihelp/);
- assert.match(help,/hidden=\{businessShamanica\}/);
+ assert.ok(help.includes("{!inlineHelpRoute&&<button"));
  assert.match(shellCss,/--hh-unified-nav-height/);
  assert.match(compact,/max-height:885px/);
  assert.match(compact,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
@@ -60,5 +60,5 @@ test("Business mobile fits the approved illustrated screen with one real help tr
  assert.match(compact,/@media\(max-width:359px\)/);
  assert.match(compact,/focus-visible/);
  for(const id of ["express","remedies","strategy","artifacts","energy","energywork"])assert.ok(ui.includes(`id:"${id}"`),id);
- assert.match(shell,/className=\{styles\.helpButton\} data-shamanica-ihelp-trigger=\{business\|\|undefined\}/);
+ assert.match(shell,/className=\{styles\.helpButton\} data-shamanica-ihelp-trigger aria-haspopup="dialog"/);
 });

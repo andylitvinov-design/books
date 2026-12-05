@@ -3,9 +3,10 @@ import { ChevronDown } from "lucide-react";
 import { SiteNavigation } from "@/components/site-navigation";
 import type { PublicLocale } from "@/lib/public-locales";
 import type { ReikiProgram } from "./reiki-programs";
+import type { ReikiSection } from "./reiki-service-sections";
 import profile from "./app/profile-hub-tabs.module.css";
 
-export function MyReikiHeader({ locale, program }: { locale: PublicLocale; program: ReikiProgram }) {
+export function MyReikiHeader({ locale, program, modulePath, section }: { locale: PublicLocale; program: ReikiProgram; section?: ReikiSection; modulePath?: `/academy/reiki/yggdrasil/${string}` }) {
   const label = locale === "ru" ? "Выбрать язык сайта" : locale === "es" ? "Elegir idioma" : "Choose site language";
   return <div className={profile.hub} data-profile-active="today" data-my-reiki-header>
     <header className={profile.heading}>
@@ -16,7 +17,7 @@ export function MyReikiHeader({ locale, program }: { locale: PublicLocale; progr
       <div className={profile.profileHeadingActions}>
         <details className={profile.languageSwitch}>
           <summary aria-label={label}>{locale.toUpperCase()}<ChevronDown size={13} aria-hidden="true" /></summary>
-          <div className={profile.languageOptions}>{(["ru","en","es"] as const).map(language => <Link key={language} href={"/" + language + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program)} lang={language} hrefLang={language} prefetch={false} aria-current={language === locale ? "page" : undefined}>{language.toUpperCase()}</Link>)}</div>
+          <div className={profile.languageOptions}>{(["ru","en","es"] as const).map(language => <Link key={language} href={modulePath ? "/" + language + modulePath : "/" + language + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program) + (section ? (program === "free" ? "?" : "&") + "section=" + section : "")} lang={language} hrefLang={language} prefetch={false} aria-current={language === locale ? "page" : undefined}>{language.toUpperCase()}</Link>)}</div>
         </details>
         <div className={profile.headingNav}><SiteNavigation locale={locale} compact /></div>
       </div>

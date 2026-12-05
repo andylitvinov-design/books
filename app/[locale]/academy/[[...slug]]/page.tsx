@@ -31,7 +31,7 @@ import { metadataBaseFor } from "@/data/site-metadata";
 import { seoMetaForAcademyRoute } from "@/data/academy/seo-overrides";
 import type { PublicLocale } from "@/lib/public-locales";
 
-type Props = { params: Promise<{ locale: string; slug?: string[] }>; searchParams: Promise<{ view?: string | string[]; start?: string | string[]; lesson?: string | string[]; program?: string | string[] }> };
+type Props = { params: Promise<{ locale: string; slug?: string[] }>; searchParams: Promise<{ view?: string | string[]; start?: string | string[]; lesson?: string | string[]; program?: string | string[]; section?: string | string[] }> };
 
 const directionPath: Record<string, AcademyDirectionId> = { reiki: "reiki", mysteries: "mysteries", symbolic: "symbolic", applied: "applied", path: "school", archive: "archive" };
 const prefixCopy: Record<string, Record<PublicLocale, { title: string; description: string }>> = {
@@ -107,7 +107,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : ["principles-of-energywork/learn", "principles-of-energywork/daybook"].includes(routeKey(slug))
     ? locale === "ru" ? "Бесплатный интерактивный курс «Практик Рейки»: пять уроков, авторские медитации и практические задания." : locale === "es" ? "Curso interactivo gratis Reiki Practitioner: cinco lecciones, meditaciones originales y ejercicios." : "Free Reiki Practitioner study course: five lessons, original guided meditations and practical exercises."
     : routeKey(slug) === "free-ai-courses"
-    ? locale === "ru" ? "Бесплатные образовательные курсы Holistic House: ОПОРА Антистресс, 14 занятий и личный прогресс в кабинете." : locale === "es" ? "Cursos gratuitos de Holistic House: OPORA Antiestrés, 14 lecciones y seguimiento personal." : "Free Holistic House courses: OPORA Stress Relief, 14 lessons, guided practices and your private course progress."
+    ? locale === "ru" ? "Бесплатные образовательные курсы Holistic House: Антистресс: ключевые навыки, 14 занятий и личный прогресс в кабинете." : locale === "es" ? "Cursos gratuitos de Holistic House: Antiestrés: habilidades clave, 14 lecciones y seguimiento personal." : "Free Holistic House courses: Anti-Stress: Key Skills, 14 lessons, guided practices and your private course progress."
     : routeKey(slug) === "principles-of-energywork"
     ? locale === "ru" ? "Бесплатный курс «Практик Рейки»: пять уроков Тантра Рейки, Кундалини Рейки и Рейки Иггдрасиль, медитации и возможность согласовать вводную инициацию первой ступени." : locale === "es" ? "Reiki Practitioner gratis: cinco lecciones de Tantra, Kundalini y Yggdrasil Reiki y solicitud de iniciación introductoria de Nivel 1 previa confirmación." : "Free Reiki Practitioner: five lessons in Tantra, Kundalini and Yggdrasil Reiki, original meditations and a personally arranged introductory Level 1 initiation."
     : routeKey(slug) === "reiki/kundalini-reiki/free-initiation"
@@ -193,7 +193,7 @@ export default async function AcademyPage({ params, searchParams }: Props) {
   if (key === "reiki/free-practitioner-course") return <ReikiReferralLanding locale={locale} />;
   if (key === "principles-of-energywork/daybook") return <EnergyworkAiLearner locale={locale === "ru" ? "ru" : "en"} startAtExperience={query.start === "1"} layout="daybook" />;
   if (key === "principles-of-energywork/learn") return <EnergyworkAiLearner locale={locale === "ru" ? "ru" : "en"} startAtExperience={query.start === "1"} />;
-  if (key === "principles-of-energywork") return <PrinciplesOfEnergywork locale={locale} program={query.program} />;
+  if (key === "principles-of-energywork") return <PrinciplesOfEnergywork locale={locale} program={query.program} section={query.section} />;
   if (key === "reiki/kundalini-reiki/free-initiation") return <KundaliniFreeInitiation locale={locale} />;
   if (key === "temple-studies") return <TempleStudies locale={locale} />;
   if (key === "reiki/kundalini-reiki") return <KundaliniReikiCourse locale={locale} />;

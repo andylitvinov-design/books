@@ -85,5 +85,5 @@ test('approved journal excerpts reach Free Live unchanged only through the selec
  const note=coachLiveMemoryNote({personal,goalsAllowed:true,topicKey:'body_health'})
  assert.ok(note.includes(text))
  assert.ok(note.includes('selected_daybook_excerpt'))
- assert.equal(geminiLiveContextMessage(note).clientContent.turnComplete,false)
+ assert.throws(()=>geminiLiveContextMessage(note),/GEMINI_LIVE_CONTEXT_INVALID/)
 })

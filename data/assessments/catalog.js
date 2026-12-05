@@ -621,6 +621,7 @@ export const MONITORING_CATALOG = deepFreeze([
     "startable": true,
     "access": "account",
     "rightsStatus": "cleared",
+    "free": true,
     "title": {
       "en": "Recharge Decoder",
       "ru": "Декодер восстановления"
@@ -662,6 +663,7 @@ export const MONITORING_CATALOG = deepFreeze([
     "startable": true,
     "access": "account",
     "rightsStatus": "cleared",
+    "free": true,
     "title": {
       "en": "Boundary Radar",
       "ru": "Радар границ"
