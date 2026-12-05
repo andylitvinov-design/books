@@ -784,3 +784,93 @@ export const V13_ADDITIONAL_DIMENSION_ROWS = deepFreeze([
     "Исследуйте ситуации, в которых телесный опыт воспринимается безопасно; балл не требует доверять тревожащему ощущению."
   ]
 ])
+
+// Account-only opt-in; no starter recommendation or normative portrait aggregate.
+export const V13_ADDITIONAL_CATALOG = deepFreeze([
+  {
+    "key": "ipip-ipc-32",
+    "version": "v1",
+    "instrumentLocale": "en",
+    "axis": "baseline",
+    "resultAxes": [
+      "baseline"
+    ],
+    "topics": [
+      "relationships",
+      "personality"
+    ],
+    "moodAffinities": [],
+    "categoryAffinities": [
+      "relationships"
+    ],
+    "questionCount": 32,
+    "durationMinutes": 9,
+    "testStyle": "professional",
+    "testLength": "comprehensive",
+    "suggestedRepeatDays": 90,
+    "cooldownDays": 30,
+    "startable": true,
+    "access": "account",
+    "rightsStatus": "cleared",
+    "registrationRequired": true,
+    "guestEligible": false,
+    "starterEligible": false,
+    "free": true,
+    "explicitOptIn": true,
+    "analysisAxes": [],
+    "title": {
+      "en": "IPIP-IPC — interpersonal styles",
+      "ru": "IPIP-IPC — межличностные стили · EN",
+      "es": "IPIP-IPC — estilos interpersonales · EN"
+    },
+    "description": {
+      "en": "32 original English IPIP items; eight separate interpersonal-style means. Descriptive, not diagnostic.",
+      "ru": "32 оригинальных английских вопроса; восемь отдельных шкал межличностного стиля. Не диагноз.",
+      "es": "32 preguntas originales en inglés; ocho estilos interpersonales. No diagnóstico."
+    }
+  },
+  {
+    "key": "brief-maia-2",
+    "version": "v1",
+    "instrumentLocale": "en",
+    "axis": "baseline",
+    "resultAxes": [
+      "baseline"
+    ],
+    "topics": [
+      "body",
+      "emotions",
+      "personality"
+    ],
+    "moodAffinities": [],
+    "categoryAffinities": [
+      "emotions",
+      "other"
+    ],
+    "questionCount": 24,
+    "durationMinutes": 7,
+    "testStyle": "professional",
+    "testLength": "comprehensive",
+    "suggestedRepeatDays": 90,
+    "cooldownDays": 30,
+    "startable": true,
+    "access": "account",
+    "rightsStatus": "cleared",
+    "registrationRequired": true,
+    "guestEligible": false,
+    "starterEligible": false,
+    "free": true,
+    "explicitOptIn": true,
+    "analysisAxes": [],
+    "title": {
+      "en": "Brief MAIA-2 — body awareness",
+      "ru": "Brief MAIA-2 — телесная осознанность · EN",
+      "es": "Brief MAIA-2 — conciencia corporal · EN"
+    },
+    "description": {
+      "en": "24 original English MAIA-2 items selected in the 2023 study; eight descriptive subscales. The short selection was studied in Polish; English short-form equivalence is not established.",
+      "ru": "24 оригинальных английских вопроса MAIA-2 по сокращённому набору 2023 года; восемь шкал. Исследование краткой формы проведено на польском языке; эквивалентность английской краткой формы не установлена.",
+      "es": "24 preguntas originales en inglés de MAIA-2, selección de 2023; ocho escalas descriptivas. La forma breve se estudió en polaco; no se ha establecido equivalencia en inglés."
+    }
+  }
+])
