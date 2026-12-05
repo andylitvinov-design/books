@@ -363,3 +363,33 @@ test('owner-approved Seven Arts sequence, live cue and distinct Max/Harry anchor
   assert.ok(expressRelaxGuidance('merlin',locale,{nonpersonal:true}).includes('stage 7 of 7'))
  }
 })
+
+test('compact live path uses three verified pre-practice replies and no invented assessment',()=>{
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  const c=createNativeRehearsalCapture('compact-fixture',spec);let t=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},t++)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},t++)
+  ask('start_permission');assert.equal(c.canPractice(),false)
+  assert.equal(c.planHumanReply(field('start_permission').options[0].value).holdAudio,true)
+  reply(field('start_permission').options[0].value);assert.equal(c.checkpointCursor(),'neutral_anchor')
+  assert.ok(c.verifiedContinuation('start_permission').realtimeInput.text.includes(field('neutral_anchor').question))
+  ask('neutral_anchor');assert.equal(c.planHumanReply(field('neutral_anchor').options[0].value).holdAudio,true)
+  reply(field('neutral_anchor').options[0].value);assert.equal(c.checkpointCursor(),'practice_permission')
+  assert.ok(c.verifiedContinuation('neutral_anchor').realtimeInput.text.includes(field('practice_permission').question))
+  assert.equal(c.canPractice(),false)
+  ask('practice_permission');reply(field('practice_permission').options[0].value)
+  assert.equal(c.canPractice(),true);assert.match(c.verifiedContinuation('practice_permission').realtimeInput.text,/APPLICATION VERIFIED PRACTICE START/)
+  assert.deepEqual(c.snapshot().rows.map(r=>r.fieldId),['start_permission','neutral_anchor','practice_permission'])
+  ask('practice_feedback');reply(field('practice_feedback').options[0].value)
+  assert.equal(c.checkpointCursor(),'complete');assert.equal(c.canPractice(),false)
+  assert.match(c.verifiedContinuation('practice_feedback').realtimeInput.text,/No further question/)
+  assert.equal(c.snapshot().rows.length,4)
+ }
+})
+test('compact resume reselects the practice, never restores old consent',async()=>{
+ const {expressRelaxResumeField}=await import('../lib/coaching/express-relax-resume.mjs')
+ for(const id of ['coach_reflection','opening_preference','support_focus','neutral_anchor','practice_permission'])assert.equal(expressRelaxResumeField(id,{compactExpress:true}),'neutral_anchor')
+ assert.equal(expressRelaxResumeField('practice_feedback',{compactExpress:true}),'practice_feedback')
+})
