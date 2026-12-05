@@ -473,3 +473,14 @@ test('missing native captions trigger repair only for a voiced completed turn',a
  const capture=createAntiStressObservedTranscript()
  assert.deepEqual(capture.observe(markMissingNativeCaption(frame,{humanSpeech:true}),1),[{role:'client',text:'',atMs:1,rejected:true},{role:'coach',text:'Please continue',atMs:1}])
 })
+
+test('private tension rating is absent from live dialogue even when protocol is expanded; only the finished result can render it',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const protocolStart=panel.indexOf('<div id="native-live-protocol"')
+ const transcriptStart=panel.indexOf('<section className={dialogue.liveTranscript}')
+ assert.ok(protocolStart>=0&&transcriptStart>protocolStart)
+ assert.doesNotMatch(panel.slice(protocolStart,transcriptStart),/<ExpressRelaxTension/)
+ const occurrences=panel.match(/<ExpressRelaxTension\b/g)||[]
+ assert.equal(occurrences.length,1)
+ assert.match(panel.slice(transcriptStart),/\{mini&&spec\.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished\/>\}/)
+})
