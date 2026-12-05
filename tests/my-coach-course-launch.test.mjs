@@ -426,7 +426,7 @@ test('a late Mini result cannot reopen an outline or alter a new owner after req
 })
 test('compact acquaintance and Relax stack alongside the coaching session in one portrait row',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
- const visible=greeting.indexOf('{greetingStarted&&!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions>')
+ const visible=greeting.indexOf('{!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>')
  const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
  const relax=greeting.indexOf('data-coach-greeting-relax',visible)
  const main=greeting.indexOf('data-coach-greeting-live-start',visible)
@@ -532,4 +532,15 @@ test('all My Coach launch modes render one shared Express visual system while pr
   assert.ok(launch?.course.title,lang+'/'+id)
   assert.ok(Array.isArray(launch.course.rows),lang+'/'+id)
  }
+})
+
+test('portrait actions require eight seconds of actual greeting playback and reserve their geometry',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const css=read('components/my-coach-greeting-gate.module.css')
+ assert.match(greeting,/const GREETING_ACTION_DELAY_SECONDS = 8/)
+ const play=greeting.slice(greeting.indexOf(' function playGreeting()'),greeting.indexOf(' function toggleGreeting()'))
+ assert.match(play,/seconds>=GREETING_ACTION_DELAY_SECONDS\)setGreetingStarted\(true\)/)
+ assert.match(play,/!audio\.seeking&&!audio\.paused\)revealAtPosition\(audio\.currentTime\)/)
+ assert.match(greeting,/data-greeting-actions-visible=\{greetingStarted\?'true':'false'\} aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
+ assert.match(css,/\[data-greeting-actions-visible=false\]\{visibility:hidden;pointer-events:none\}/)
 })
