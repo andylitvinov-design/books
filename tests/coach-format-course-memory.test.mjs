@@ -102,3 +102,51 @@ test('authenticated course reader checks AES-GCM source identity, exact replay, 
  anchor=null;await assert.rejects(read,/MY_COACH_PROTOCOL_NOT_FOUND/)
  anchor=second.row;active=false;await assert.rejects(read,/ACCOUNT_REQUIRED/)
 })
+
+test('course memory invalidation is owner-neutral, covers uncertain writes and cancels stale previews',async()=>{
+ const code=readFileSync(new URL('../lib/app/client-fetch.js',import.meta.url),'utf8').replace(/^export /gm,'')
+ const peers=new Set(),messages=[]
+ class FakeChannel{
+  constructor(name){this.name=name;peers.add(this)}
+  postMessage(data){messages.push({name:this.name,data});for(const peer of [...peers])if(peer!==this&&peer.name===this.name)peer.onmessage?.({data})}
+  close(){peers.delete(this)}
+ }
+ let settle,fail=false
+ const request=()=>new Promise((resolve,reject)=>{settle=()=>fail?reject(Error('response lost')):resolve({ok:true,status:200,json:async()=>({saved:true})})})
+ const make=fetch=>new Function('fetch','window',code+'\nreturn {appFetch,subscribeProtocolMemoryInvalidation,protocolMemoryWritePending}')(fetch,{BroadcastChannel:FakeChannel})
+ const a=make(request),b=make(()=>{throw Error('no cross-tab request')})
+ let local=0,remote=0
+ const stopA=a.subscribeProtocolMemoryInvalidation(()=>local++),stopB=b.subscribeProtocolMemoryInvalidation(()=>remote++)
+ try{
+  const first=a.appFetch('daybook-journal',{text:'synthetic private correction'},'PATCH',{accountId:id(1)})
+  assert.equal(a.protocolMemoryWritePending(),true)
+  assert.equal(local,1);assert.equal(remote,1)
+  settle();assert.deepEqual(await first,{saved:true})
+  assert.equal(a.protocolMemoryWritePending(),false)
+  assert.equal(local,2);assert.equal(remote,2)
+  for(const [path,verb] of [['daybook-journal?id='+id(1),'DELETE'],['client-memory/settings','PATCH'],['my-coach/protocol','POST'],['my-coach/draft','PATCH']]){
+   fail=true
+   const mutation=a.appFetch(path,undefined,verb,{accountId:id(1)})
+   assert.equal(a.protocolMemoryWritePending(),true)
+   settle();await assert.rejects(mutation,/response lost/)
+   assert.equal(a.protocolMemoryWritePending(),false)
+  }
+  assert.equal(local,10);assert.equal(remote,10)
+  assert.ok(messages.every(x=>x.name==='hh-protocol-memory-v1'&&x.data==='invalidate'))
+  fail=false
+  for(const [path,verb] of [['daybook-journal?id='+id(1),'GET'],['unrelated','POST'],['daybook-journal-unrelated','PATCH']]){
+   const ordinary=a.appFetch(path,undefined,verb)
+   settle();await ordinary
+  }
+  assert.equal(local,10);assert.equal(remote,10)
+  stopB()
+  const last=a.appFetch('daybook-journal',{},'POST');settle();await last
+  assert.equal(local,12);assert.equal(remote,10)
+ }finally{stopA();stopB()}
+ assert.equal(peers.size,0)
+ const ui=readFileSync(new URL('../components/app/coach-format-course-memory.jsx',import.meta.url),'utf8')
+ assert.match(ui,/subscribeProtocolMemoryInvalidation\(clear\)/)
+ assert.match(ui,/const clear=\(\)=>\{active\.current\?\.abort\(\);active\.current=null;setState\(\{phase:'idle'\}\)\}/)
+ assert.match(ui,/if\(active\.current!==c\|\|c\.signal\.aborted\|\|protocolMemoryWritePending\(\)\)return/)
+ assert.match(ui,/unsubscribe\(\)/)
+})
