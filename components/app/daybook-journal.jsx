@@ -28,6 +28,8 @@ import {goalV2Week} from '@/lib/coaching/my-goal-v2.mjs'
 import {GUIDE_WEEKS,guideReadable,parseGuideEntry} from '@/lib/app/daybook-guide.mjs'
 import {progressEventReadable,isPersonalProgressNote,isPrivateProgressSource,readProgressEvent} from '@/lib/app/personal-progress-events.mjs'
 import PersonalProgressCorrectionFields from './personal-progress-correction-fields'
+import {isCoachFormatJournalSource} from '@/lib/coaching/coach-format-journal-contract.mjs'
+const CoachFormatJournalCard=dynamic(()=>import('./coach-format-journal-card'))
 import {daybookRunReportSelection} from '@/lib/app/daybook-report-route.mjs'
 const DaybookRunReports=dynamic(()=>import('./daybook-run-reports'))
 const ExpressRelaxDaybook=dynamic(()=>import('./express-relax-daybook'))
@@ -133,6 +135,7 @@ export default function DaybookJournal({locale,...serverRoute}){
   return ()=>{guard.dispose();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('focus',focus)}
  },[account,wipe])
  function open(entry){
+  if(isCoachFormatJournalSource(entry))return
   if(draft&&status!=='saved'&&!window.confirm(c.discard))return
   saver.current?.discard();saver.current=createJournalSaver(appFetch,account)
   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -263,7 +266,7 @@ export default function DaybookJournal({locale,...serverRoute}){
     {next&&<button disabled={busy} onClick={()=>void collect(false)}>{exportCopy[locale].all}</button>}
     <p role="status">{exportCopy[locale][exportStatus]||''}</p>
     {!visible.length&&<p>{c.empty}</p>}
-    {visible.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time><h2>{c[entry.kind]}</h2><p className={styles.entry}>{progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text}</p><p>{entry.tags.join(' · ')}</p>{parseStageEntry(entry)||parseGuideEntry(entry)?<Link href={entryHref(entry)} prefetch={false} onClick={event=>openGuideEntry(event,entry)}>{stageLabel}</Link>:entry.tags?.includes('native-practice')?<ProtocolClientCorrection accountId={account} protocolId={entry.id} locale={locale}/>:<button disabled={busy||status==='failed'} onClick={()=>open(entry)}>{c.edit}</button>}<button disabled={busy||status==='failed'} onClick={()=>void remove(entry)}>{c.remove}</button>{!isPrivateProgressSource(entry)&&<DaybookCoachLink accountId={account} locale={locale} kind="journal" itemId={entry.id} revision={entry.revision} disabled={busy||status==='failed'} onSessionLost={sessionLost}/>}</article>)}
+    {visible.map(entry=><article key={entry.id}><time dateTime={entry.localDay}>{entry.localDay}</time>{isCoachFormatJournalSource(entry)?<CoachFormatJournalCard entry={entry} locale={locale}/>:<><h2>{c[entry.kind]}</h2><p className={styles.entry}>{progressEventReadable(entry,locale)??guideReadable(entry,locale)??stageReadable(entry,locale)??entry.text}</p><p>{entry.tags.join(' · ')}</p></>}{isCoachFormatJournalSource(entry)?null:parseStageEntry(entry)||parseGuideEntry(entry)?<Link href={entryHref(entry)} prefetch={false} onClick={event=>openGuideEntry(event,entry)}>{stageLabel}</Link>:entry.tags?.includes('native-practice')?<ProtocolClientCorrection accountId={account} protocolId={entry.id} locale={locale}/>:<button disabled={busy||status==='failed'} onClick={()=>open(entry)}>{c.edit}</button>}<button disabled={busy||status==='failed'} onClick={()=>void remove(entry)}>{c.remove}</button>{!isPrivateProgressSource(entry)&&<DaybookCoachLink accountId={account} locale={locale} kind="journal" itemId={entry.id} revision={entry.revision} disabled={busy||status==='failed'} onSessionLost={sessionLost}/>}</article>)}
     {next&&<button disabled={busy} onClick={()=>void more()}>{c.more}</button>}
    </>}
   </>}

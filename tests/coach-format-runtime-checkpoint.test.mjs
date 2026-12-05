@@ -1,3 +1,4 @@
+import './coach-format-journal.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {coachFormatDraftTemplates} from '../lib/coaching/coach-format-draft-templates.mjs'
