@@ -10,6 +10,7 @@ import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./coaching-intake-form.module.css";
 import { EXPRESS_ANALYSIS_COPY, EXPRESS_ANALYSIS_FIELDS } from "@/lib/coaching/express-analysis-intake.mjs";
 import ExpressAnalysisVoicePanel from "./express-analysis-voice-panel";
+import ExpressAnalysisSubmissionPanel from "./express-analysis-submission-panel";
 import ExpressGoogleParityForm from "./express-google-parity-form";
 import {MandatoryMessengerActions} from "@/components/mandatory-messenger-actions";
 import {websiteMessengerOnlyUi} from "@/lib/crm/website-messenger-only.mjs";
@@ -273,6 +274,7 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, ini
   const [leadReceipt, setLeadReceipt] = useState("");
   const [expressStep, setExpressStep] = useState(-1);
   const [expressVoiceFinished,setExpressVoiceFinished] = useState(false);
+  const [analysisSubmission,setAnalysisSubmission]=useState<{attemptId:string;revision:number;accountId:string}|null>(null);
   const expressCopy = EXPRESS_ANALYSIS_COPY[locale];
   const expressMode = initialExpressMode && !privateCopyMode && !telegramEntry && !telegramHandoff;
   const expressDone = expressStep > EXPRESS_ANALYSIS_FIELDS.length;
@@ -551,8 +553,9 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, ini
   if(freeDiagnosticLinked&&telegramHandoff&&(locale==="ru"||locale==="en"))
     return <ExpressGoogleParityForm locale={locale} handoff={telegramHandoff}/>;
 
+  if(expressMode&&analysisSubmission)return <ExpressAnalysisSubmissionPanel key={analysisSubmission.attemptId} locale={locale} {...analysisSubmission}/>;
   if(expressMode&&!expressVoiceFinished)return <ExpressAnalysisVoicePanel key={locale+':'+initialCoachId+':'+(initialAnalysisAttempt||'new')} locale={locale} personaId={initialCoachId} attemptId={initialAnalysisAttempt}
-    onComplete={(answers: Record<string,string>)=>{edit(previous=>({...previous,answers:{...previous.answers,...answers}}));setExpressStep(EXPRESS_ANALYSIS_FIELDS.length);setExpressVoiceFinished(true);}}
+    onComplete={(_answers: Record<string,string>,scope: {attemptId:string;revision:number;accountId:string})=>{setAnalysisSubmission(scope);}}
     onTextFallback={()=>{setExpressStep(-1);setExpressVoiceFinished(true);}}/>;
   return <section className={styles.form} aria-labelledby="coaching-form-title" data-coaching-intake lang={locale}>
     <header className={styles.intro}>

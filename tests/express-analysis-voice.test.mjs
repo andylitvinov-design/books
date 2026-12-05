@@ -147,3 +147,33 @@ test('reviewed analysis reopens exact attempt without new speech; enquiry handof
  await assert.rejects(readReviewedAnalysisForHandoff({fetcher:async()=>{throw Error('ACCOUNT_CHANGED')},accountId:'owner',protocol,revision:2}),/ACCOUNT_CHANGED/)
  await assert.rejects(readReviewedAnalysisForHandoff({fetcher,accountId:'owner',protocol:base(),revision:2}),/ANALYSIS_HANDOFF_UNAVAILABLE/)
 })
+
+import {analysisAnswerField} from '../lib/coaching/express-analysis-voice.mjs'
+import {EXPRESS_ANALYSIS_OPTIONAL_QUESTIONS,EXPRESS_ANALYSIS_REVIEW_FIELDS} from '../lib/coaching/express-analysis-intake.mjs'
+import {formatAnalysisSubmission,normalizeAnalysisSubmission,analysisOperationId} from '../lib/coaching/express-analysis-submission.mjs'
+test('optional original form questions remain optional and short acknowledgements never fill diagnostic fields',()=>{
+ for(const locale of ['ru','en','es']){
+  for(const [field,q] of Object.entries(EXPRESS_ANALYSIS_OPTIONAL_QUESTIONS[locale])){
+   assert.equal(analysisQuestionField(q,locale),field)
+   assert.ok(EXPRESS_ANALYSIS_REVIEW_FIELDS.includes(field))
+  }
+ }
+ assert.equal(analysisAnswerField('да','request','ru'),null)
+ assert.equal(analysisAnswerField('I agree','request','en'),null)
+ assert.equal(analysisAnswerField('no sé','request','es'),null)
+ assert.equal(analysisAnswerField('Я хочу сменить работу','request','ru'),'request')
+})
+test('reviewed submission uses exact immutable journal revision and excludes private dialogue unless explicitly shared',()=>{
+ const p=reviewAnalysisProtocol(appendAnalysisTurn(base(),turn('1','unassigned-private-marker')), {request:'x',idealOutcome:'y',priorityQuestion:'z',resources:'r'},true)
+ const record={protocol:p,revision:3,...day}
+ const input={attemptId:id,revision:3,shareConfirmed:true,includeTranscript:false,name:'Test',city:''}
+ const without=formatAnalysisSubmission(record,input)
+ assert.ok(without.description.includes('Подтверждённые ответы'))
+ assert.ok(without.description.includes('На какие свои сильные стороны'))
+ assert.ok(!without.description.includes('unassigned-private-marker'))
+ assert.ok(formatAnalysisSubmission(record,{...input,includeTranscript:true}).description.includes('unassigned-private-marker'))
+ assert.throws(()=>formatAnalysisSubmission(record,{...input,revision:4}))
+ assert.throws(()=>formatAnalysisSubmission(record,{...input,shareConfirmed:false}))
+ assert.throws(()=>normalizeAnalysisSubmission({...input,accountId:'someone else'}))
+ const op=analysisOperationId('a'.repeat(64));assert.match(op,/^[a-f0-9-]{36}$/);assert.equal(op,analysisOperationId('a'.repeat(64)))
+})

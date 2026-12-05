@@ -6,9 +6,9 @@ import MyCoachMotionMedia from './my-coach-motion-media'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createAnalysisJournalSaver,recoverAnalysisJournalOutbox} from '@/lib/coaching/express-analysis-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {ANALYSIS_SESSION_ID,ANALYSIS_COACHES,newAnalysisProtocol,analysisQuestionField,provisionalAnalysisAnswers} from '@/lib/coaching/express-analysis-voice.mjs'
+import {ANALYSIS_SESSION_ID,ANALYSIS_COACHES,newAnalysisProtocol,analysisQuestionField,analysisAnswerField,provisionalAnalysisAnswers} from '@/lib/coaching/express-analysis-voice.mjs'
 import {createAnalysisRecorder,findLatestAnalysisProtocol,readReviewedAnalysisForHandoff} from '@/lib/coaching/express-analysis-recording.mjs'
-import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_FIELDS} from '@/lib/coaching/express-analysis-intake.mjs'
+import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_REVIEW_FIELDS} from '@/lib/coaching/express-analysis-intake.mjs'
 import {COACHING_FIELDS} from '@/lib/coaching/intake-model.js'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -33,7 +33,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  const [loading,setLoading]=useState(true),[owner,setOwner]=useState(null),[ready,setReady]=useState(false),[restored,setRestored]=useState(null)
  const [loadError,setLoadError]=useState(false),[loadAttempt,setLoadAttempt]=useState(0),[voiceConsent,setVoiceConsent]=useState(false),[storageConsent,setStorageConsent]=useState(false)
  const [snapshot,setSnapshot]=useState(null),[saveState,setSaveState]=useState('idle'),[phase,setPhase]=useState('idle'),[review,setReview]=useState(false)
- const [answers,setAnswers]=useState({}),[reviewError,setReviewError]=useState(false),[handoffError,setHandoffError]=useState(false)
+ const [answers,setAnswers]=useState({}),[reviewError,setReviewError]=useState(false),[handoffError,setHandoffError]=useState(false),[unconfirmed,setUnconfirmed]=useState([])
  const recorder=useRef(null),voiceRef=useRef(null),field=useRef(null),alive=useRef(true),busy=useRef(false),completed=useRef(false)
  useEffect(()=>{
   alive.current=true
@@ -115,7 +115,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  }
  function onClient(text,meta){
   if(meta?.source!=='speech'||meta.final!==true||!meta.turnId||!meta.encounterId)return false
-  return !record({id:meta.encounterId+':'+meta.turnId,role:'client',text,field:field.current,final:true})
+  return !record({id:meta.encounterId+':'+meta.turnId,role:'client',text,field:analysisAnswerField(text,field.current,lang),final:true})
  }
  function openReview(){
   voiceRef.current?.stop()
@@ -136,7 +136,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     // Recheck exact owner and saved revision before preparing the enquiry.
     // No CRM submission occurs here.
     const checked=await readReviewedAnalysisForHandoff({fetcher:appFetch,accountId:owner,protocol,revision})
-    if(alive.current&&recorder.current===current){completed.current=true;onComplete?.(checked)}
+    if(alive.current&&recorder.current===current){completed.current=true;onComplete?.(checked,{attemptId:protocol.id,revision,accountId:owner})}
    }
   }catch{if(alive.current&&recorder.current===current)setHandoffError(true)}
   finally{busy.current=false}
@@ -144,7 +144,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  const protocol=snapshot?.protocol
  const turns=protocol?.turns||[]
  const clientTurns=turns.filter(turn=>turn.role==='client')
- const reviewFields=COACHING_FIELDS.filter(item=>EXPRESS_ANALYSIS_FIELDS.includes(item.id)||item.id==='extraContext')
+ const reviewFields=COACHING_FIELDS.filter(item=>EXPRESS_ANALYSIS_REVIEW_FIELDS.includes(item.id))
  const missing=COACHING_FIELDS.some(item=>item.required&&!answers[item.id]?.trim())
  const canVoice=Boolean(protocol&&owner&&ready&&voiceConsent&&storageConsent&&voice&&saveState!=='error'&&saveState!=='idle'&&protocol.status==='draft'&&!review)
  const selection=protocol&&owner?{mode:'analysis',sessionId:protocol.id,accountId:owner,personaId:coach,locale:lang,consent:true,voiceConsent,storageConsent}:null
@@ -167,7 +167,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     <MyCoachGeminiLive ref={voiceRef} locale={lang} personaId={coach} voiceName={voice} courseSessionId={ANALYSIS_SESSION_ID}
      expressIntro analysisSelection={selection} enabled={canVoice} canStart={canVoice&&snapshot.saved===true}
      playNoticeId="hh-analysis-voice-note" onVoiceStateChange={v=>setPhase(v.phase)}
-     onInputFinal={onClient} onOutputFinal={onCoach} onExpressDeadline={openReview}/>
+     onInputFinal={onClient} onOutputFinal={onCoach} onUnconfirmedInput={value=>{if(typeof value==='string'&&value.trim())setUnconfirmed(old=>[...old,value.trim()].slice(-20))}} onExpressDeadline={openReview}/>
     <p id="hh-analysis-voice-note">{t.contact}</p>
     <button type="button" disabled={!clientTurns.length||saveState==='error'} onClick={openReview}>{t.stop}</button>
    </div>}
@@ -177,6 +177,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
      {turn.role==='client'&&!turn.field&&<small>{t.unassigned}</small>}<p>{turn.text}</p></li>)}</ol>}
    </section>
    {review&&<section className={styles.review}><h3>{t.review}</h3>
+    {unconfirmed.length>0&&<details><summary>{({ru:'Реплики, требующие уточнения',en:'Speech fragments to check',es:'Fragmentos por comprobar'})[lang]}</summary><p>{({ru:'Если здесь есть важные слова, внесите их сами в подходящее поле. Эти фрагменты не считаются подтверждёнными ответами.',en:'If anything here matters, add it yourself to the appropriate field. These fragments are not confirmed answers.',es:'Si algo importa, añádelo tú al campo adecuado. No son respuestas confirmadas.'})[lang]}</p>{unconfirmed.map((value,i)=><p key={i}>{value}</p>)}</details>}
     {reviewFields.map(item=><label key={item.id}>{item.label[lang]}{item.required?' *':''}
      <textarea rows={3} maxLength={item.max} value={answers[item.id]||''} disabled={protocol.status==='reviewed'} onChange={e=>setAnswers(value=>({...value,[item.id]:e.target.value}))}/></label>)}
     {(missing||reviewError)&&<p role="alert">{t.missing}</p>}
