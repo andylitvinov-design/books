@@ -420,3 +420,18 @@ test('seven distinct localized warm invitations and an exact, separately verifie
   assert.equal(welcomes.size,7)
  }
 })
+
+test('a rejected tentative hypothesis is not repeated and an open alternative cannot bind a bare yes',()=>{
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  const c=createNativeRehearsalCapture('declined-hypothesis',spec);let at=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const ask=q=>c.observe({outputTranscription:{text:q},turnComplete:true},at++)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+  for(const id of ['start_permission','coach_reflection','opening_preference']){ask(field(id).question);reply(field(id).options[0].value)}
+  const a=field('neutral_anchor');ask(a.question);reply(locale==='ru'?'нет':'no')
+  const correction=c.verifiedContinuation('neutral_anchor');assert.ok(correction?.realtimeInput.text.includes(a.questionVariants.at(-1)))
+  ask(a.questionVariants.at(-1));assert.equal(reply(locale==='ru'?'да':'yes'),null);assert.equal(c.canPractice(),false)
+  assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='neutral_anchor'))
+ }
+})
