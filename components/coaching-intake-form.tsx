@@ -9,6 +9,7 @@ import { DIAGNOSTIC_START_KEY, parseDiagnosticStart } from "@/lib/coaching/diagn
 import type { PublicLocale } from "@/lib/public-locales";
 import styles from "./coaching-intake-form.module.css";
 import { EXPRESS_ANALYSIS_COPY, EXPRESS_ANALYSIS_FIELDS } from "@/lib/coaching/express-analysis-intake.mjs";
+import ExpressAnalysisVoicePanel from "./express-analysis-voice-panel";
 import ExpressGoogleParityForm from "./express-google-parity-form";
 import {MandatoryMessengerActions} from "@/components/mandatory-messenger-actions";
 import {websiteMessengerOnlyUi} from "@/lib/crm/website-messenger-only.mjs";
@@ -243,7 +244,7 @@ function formatAnswers(draft: Draft, locale: PublicLocale) {
   return lines.join("\n");
 }
 
-export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, initialExpressMode = false }: { locale: PublicLocale; initialPrivateCopyMode?: boolean; initialExpressMode?: boolean }) {
+export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, initialExpressMode = false, initialCoachId = "mira" }: { locale: PublicLocale; initialPrivateCopyMode?: boolean; initialExpressMode?: boolean; initialCoachId?: string }) {
   const t = copy[locale];
   const [draft, setDraft] = useState<Draft>(blank);
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -271,6 +272,7 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, ini
   const [leadError, setLeadError] = useState("");
   const [leadReceipt, setLeadReceipt] = useState("");
   const [expressStep, setExpressStep] = useState(-1);
+  const [expressVoiceFinished,setExpressVoiceFinished] = useState(false);
   const expressCopy = EXPRESS_ANALYSIS_COPY[locale];
   const expressMode = initialExpressMode && !privateCopyMode && !telegramEntry && !telegramHandoff;
   const expressDone = expressStep > EXPRESS_ANALYSIS_FIELDS.length;
@@ -549,6 +551,9 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, ini
   if(freeDiagnosticLinked&&telegramHandoff&&(locale==="ru"||locale==="en"))
     return <ExpressGoogleParityForm locale={locale} handoff={telegramHandoff}/>;
 
+  if(expressMode&&!expressVoiceFinished)return <ExpressAnalysisVoicePanel locale={locale} personaId={initialCoachId}
+    onComplete={(answers: Record<string,string>)=>{edit(previous=>({...previous,answers:{...previous.answers,...answers}}));setExpressStep(EXPRESS_ANALYSIS_FIELDS.length);setExpressVoiceFinished(true);}}
+    onTextFallback={()=>{setExpressStep(-1);setExpressVoiceFinished(true);}}/>;
   return <section className={styles.form} aria-labelledby="coaching-form-title" data-coaching-intake lang={locale}>
     <header className={styles.intro}>
       <div className={styles.introCopy}>

@@ -501,7 +501,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
         </div>
 
-        <Link href={expressAnalysisHref(lang)} prefetch={false} className={heroStyles.talkButton} data-my-coach-express-analysis><Search size={19} aria-hidden="true"/>{EXPRESS_ANALYSIS_COPY[lang].title} · {EXPRESS_ANALYSIS_COPY[lang].duration}<ArrowRight size={17} aria-hidden="true"/></Link>
+        <Link href={expressAnalysisHref(lang,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-express-analysis><Search size={19} aria-hidden="true"/>{EXPRESS_ANALYSIS_COPY[lang].title} · {EXPRESS_ANALYSIS_COPY[lang].duration}<ArrowRight size={17} aria-hidden="true"/></Link>
         <div className={heroStyles.coachRailHeading}>
           <h2>{hw.choose}</h2>
           <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>

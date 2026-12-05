@@ -178,7 +178,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const [relaxBusy,setRelaxBusy]=useState(false)
  const actions=greetingActions[lang]
  const analysis=EXPRESS_ANALYSIS_COPY[lang]
- const analysisLink=<Link className={`${styles.meetAction} ${styles.analysisAction}`} data-coach-greeting-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang)} prefetch={false}><Search size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{analysis.title}</strong><small>{analysis.duration}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>
+ const analysisLink=<Link className={`${styles.meetAction} ${styles.analysisAction}`} data-coach-greeting-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)} prefetch={false}><Search size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{analysis.title}</strong><small>{analysis.duration}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>
  const entryInput=id=>({accountSaving,ready:resumeLookupReady,busy:resumeBusy,error:resumeError,cursor:resumeCursor,items:savedSessions,topic:id,personaId,courseRunId,boundStart,canResume})
  const [expanded,setExpanded]=useState(false)
  const [acquaintanceRequest,setAcquaintanceRequest]=useState(null)
