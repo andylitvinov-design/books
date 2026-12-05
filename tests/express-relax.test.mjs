@@ -44,8 +44,8 @@ import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-prot
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
  const order=['mira','harry','sofia','alex','merlin','genie','max']
  assert.deepEqual(EXPRESS_RELAX_LESSONS.map(x=>x.coachId),order)
- assert.equal(expressRelaxLesson('harry').title.en,'My Strength')
- assert.equal(expressRelaxLesson('max').title.en,'My Next Step')
+ assert.equal(expressRelaxLesson('harry').title.en,'Body Relaxation')
+ assert.equal(expressRelaxLesson('max').title.en,'Permission to Rest')
  const templates=expressRelaxPrivateTemplates()
  assert.equal(templates.length,7)
  assert.equal(new Set(templates.map(t=>t.templateVersion)).size,7)
@@ -90,7 +90,7 @@ test('confirmed before/after ratings preserve one explicit private topic and zer
 
 test('v2 private templates keep two affirmative gates and preserve historical versions',()=>{
  const all=expressRelaxPrivateTemplates({includeLegacy:true})
- assert.equal(all.length,14)
+ assert.equal(all.length,21)
  const intros=new Set(),offers=new Set()
  for(const t of expressRelaxPrivateTemplates()){
   const id=x=>t.fields.findIndex(f=>f.id===x)
@@ -305,5 +305,22 @@ test('Living Coach: confirmed reflection and feedback determine distinct reactio
    ask(target);assert.equal(reply(locale==='ru'?'стоп':'please stop'),null)
    assert.ok(c.verifiedContinuation(f[target].id)?.realtimeInput.text.includes('Respect the stop'))
   }
+ }
+})
+
+
+test('rest-first Max and Alex use distinct restful methods, not action or task sorting',()=>{
+ assert.equal(expressRelaxLesson('max').methodId,'permission-to-rest')
+ assert.equal(expressRelaxLesson('alex').methodId,'cognitive-rest')
+ for(const locale of ['en','ru','es']){
+  assert.doesNotMatch(expressRelaxScript('max',locale).join(' '),/staircase|notebook|лестниц|блокнот|escalera|cuaderno/i)
+  assert.doesNotMatch(expressRelaxScript('alex',locale).join(' '),/outside my control|вне моего контроля|fuera de mi control/i)
+ }
+ const all=expressRelaxPrivateTemplates({includeLegacy:true})
+ assert.equal(all.find(t=>t.schemaVersion==='hh-express-relax-private-v2-max').methodId,'small-voluntary-action')
+ assert.equal(all.find(t=>t.schemaVersion==='hh-express-relax-private-v3-max').methodId,'permission-to-rest')
+ for(const locale of ['ru','en'])for(const id of ['max','alex']){
+  const anchor=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:id}).fields.find(f=>f.id==='neutral_anchor')
+  assert.doesNotMatch(JSON.stringify(anchor),/open a notebook|открыть блокнот|outside control|вне контроля|sorting group/i)
  }
 })
