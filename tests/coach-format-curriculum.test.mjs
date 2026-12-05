@@ -77,6 +77,10 @@ test('landing, catalog counts and preview prices are consistent without granting
   for(const p of programs.filter(p=>p.amount>0))assert.equal(p.available,false)
  }
  const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
- assert.ok(page.includes('rows={course.rows}'));assert.ok(page.includes('legacyNote'))
- assert.ok(page.includes('coachFormatCurriculum(program,locale,v.id)'))
+ assert.ok(page.includes('<PublicCoachProgramLanding'))
+ const landing=readFileSync(new URL('../components/public-coach-program-landing.jsx',import.meta.url),'utf8')
+ assert.ok(landing.includes('rows={rows}'));assert.ok(landing.includes('legacyNote'))
+ assert.ok(landing.includes("coachFormatCurriculum(course.id,lang,selectedVariant?.id||'standard')"))
+ assert.ok(landing.includes('groupByModule={isAssessment}'))
+ assert.ok(landing.includes('data-course-pace-options'))
 })

@@ -14,6 +14,8 @@ const art={
  'express-relax':'reiki-approved-sunrise-v3.webp',
  'anti-stress':'magic-mirror-lotus.webp',
  clarity:'reiki-week-sunrise-approved.webp',
+ goal:'course-focus-mountain-boy.webp',
+ 'self-discovery':'magic-mirror-lotus.webp',
  psychosomatics:'messenger-zen-stones.svg',
 }
 const copy={
