@@ -1,0 +1,11 @@
+# Shared course source registry — final readback after PVQ and PROMIS review (2026-12-05)
+
+## Applied in the existing Supabase ledger
+- PVQ-21: four separate candidate editions from OpenScales source blob 891a95a93fa1c85acfd9e6d4fe9ac7524f9508a8. EN and RU, male and female portrait wording, 84 question entries, 840 coefficients, 40 guidance rows. Exact 21-item group mapping, 4,098 arithmetic/structural checks. Six response anchors in each edition. Reverse 7-x, person mean centering; no overall score. Source claims CC BY-SA 4.0 but Schwartz repository NC-ND conflicts; keep rights HOLD, no runtime release. ES source lacks portrait item texts. No fabricated ES translation.
+- PROMIS SexFS: page 27 official 04 Nov 2024 manual independently visually checked against existing oral dryness and anal discomfort lookup tables. Verified four male-profile routes; female equality not assumed. The v2 route record corrects previous overbroad item-set mapping: 42/64 candidate routes, 22 unresolved, all HOLD. Other table pages could not be rendered; no fabricated values. No clinical or participant scoring activated.
+- Checked 1,086 centered-mean and facet-sum-domain-mean weights against exact formulas, no mismatch. Every declared dimension has nonempty guidance.
+
+## Readback
+87 unique methods (85 in two main courses); 44 complete linked or draft forms (44 main courses); 86 method-level numeric key/guidance contracts. 122 contracts, 339 scale rows, 2595 weight rows, 339 guidance rows, 12 separate candidate interpretation records. All 122 course review contracts held. Counts include independent versions and are not a claim of psychometric validation or release readiness.
+
+Still missing complete source forms: 43. Remaining approved canonical EN/RU interpretation sets: ipip-empathic-concern-10, ipip-ipc-32, ipip-responsive-distress-10, maia-2-brief-24. See machine-readable gap inventory; exact digital permissions, translations, source wording, context/scorer verification and release process remain mandatory. New registered forms PR #6252 passed seven specialist workflows but final gate rejected base advance; no bypass or manual merge. No changes to participant records or production release in this audit.

@@ -1,0 +1,2110 @@
+{
+  "date": "2026-12-05",
+  "scope": "Source metadata only; no participant records",
+  "totalMethods": 87,
+  "courseMethods": 85,
+  "forms": 44,
+  "formsMain": 44,
+  "linked": 33,
+  "keyGuidance": 86,
+  "counts": {
+    "contracts": 122,
+    "held": 122,
+    "dimensions": 339,
+    "weights": 2595,
+    "guidance": 339,
+    "candidate_reports": 12
+  },
+  "pvq": [
+    {
+      "contract_id": "review:pvq-21:ess-pvq21-openscales-1.0-en-f",
+      "locale": "en",
+      "question_count": 21,
+      "scales": 10,
+      "weights": 210,
+      "guides": 10,
+      "release_enabled": false
+    },
+    {
+      "contract_id": "review:pvq-21:ess-pvq21-openscales-1.0-en-m",
+      "locale": "en",
+      "question_count": 21,
+      "scales": 10,
+      "weights": 210,
+      "guides": 10,
+      "release_enabled": false
+    },
+    {
+      "contract_id": "review:pvq-21:ess-pvq21-openscales-1.0-ru-f",
+      "locale": "ru",
+      "question_count": 21,
+      "scales": 10,
+      "weights": 210,
+      "guides": 10,
+      "release_enabled": false
+    },
+    {
+      "contract_id": "review:pvq-21:ess-pvq21-openscales-1.0-ru-m",
+      "locale": "ru",
+      "question_count": 21,
+      "scales": 10,
+      "weights": 210,
+      "guides": 10,
+      "release_enabled": false
+    }
+  ],
+  "promis": {
+    "summary": {
+      "tables": 14,
+      "matched": 42,
+      "profiles": 10,
+      "unresolved": 22,
+      "profile_domain_occurrences": 64,
+      "structural_and_visual_checks": 36,
+      "independently_verified_male_routes": 4
+    },
+    "verified": [
+      {
+        "key": "full_oral_dryness",
+        "domain": "oral_dryness",
+        "source_page": 27,
+        "release_enabled": false,
+        "verification_method": "independent visual comparison with official 04Nov2024 manual page 27; no assumption of female table equality",
+        "verified_profile_keys": [
+          "full_male",
+          "full_active_male"
+        ],
+        "standard_errors_confirmed": true,
+        "exact_manual_values_confirmed": true
+      },
+      {
+        "key": "full_anal_discomfort",
+        "domain": "anal_discomfort",
+        "source_page": 27,
+        "release_enabled": false,
+        "verification_method": "independent visual comparison with official 04Nov2024 manual page 27; no assumption of female table equality",
+        "verified_profile_keys": [
+          "full_male",
+          "full_active_male"
+        ],
+        "standard_errors_confirmed": false,
+        "exact_manual_values_confirmed": true
+      }
+    ],
+    "release_enabled": false
+  },
+  "missingForm": [
+    {
+      "key": "asrm-5",
+      "tiers": [
+        "specialist"
+      ],
+      "rights": "professional_only_HOLD",
+      "source": "https://doi.org/10.1016/S0006-3223(97)00083-8"
+    },
+    {
+      "key": "audit-c",
+      "tiers": [
+        "specialist"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://sbi.euro.who.int/tools/audit"
+    },
+    {
+      "key": "b-iri-16",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/27050826/"
+    },
+    {
+      "key": "bpnsfs-24",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://selfdeterminationtheory.org/basic-psychological-need-satisfaction-and-frustration-scale/"
+    },
+    {
+      "key": "bscs-13",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1111/j.0022-3506.2004.00263.x"
+    },
+    {
+      "key": "csi-4",
+      "tiers": [
+        "advanced",
+        "basic"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://couples-research.com/measures/"
+    },
+    {
+      "key": "ders-16",
+      "tiers": [
+        "basic"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1007/S10862-015-9514-X"
+    },
+    {
+      "key": "ecr-rs-9",
+      "tiers": [
+        "advanced",
+        "basic"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://labs.psychology.illinois.edu/~rcfraley/measures/relstructures.htm"
+    },
+    {
+      "key": "flourishing-scale",
+      "tiers": [
+        "basic"
+      ],
+      "rights": "NC_scope_HOLD",
+      "source": "https://eddiener.com/scales/"
+    },
+    {
+      "key": "fse-6",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://eric.ed.gov/?id=EJ952966"
+    },
+    {
+      "key": "gasp-16",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "APA_HOLD",
+      "source": "https://doi.org/10.1037/a0022641"
+    },
+    {
+      "key": "icq-15",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1027/1015-5759/a000234"
+    },
+    {
+      "key": "ipip-aspect-assertiveness-10",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "item_origin_HOLD",
+      "source": "https://ipip.ori.org/BFASKeys.htm"
+    },
+    {
+      "key": "iri-28",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1037/0022-3514.44.1.113"
+    },
+    {
+      "key": "isi-7",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "Mapi_HOLD",
+      "source": "https://eprovide.mapi-trust.org/"
+    },
+    {
+      "key": "ius-12",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1016/j.janxdis.2006.03.014"
+    },
+    {
+      "key": "loneliness-hughes-3",
+      "tiers": [
+        "basic"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1177/0164027504268574"
+    },
+    {
+      "key": "mlq-10",
+      "tiers": [
+        "basic"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1037/0022-0167.53.1.80"
+    },
+    {
+      "key": "mzq-15",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://www.mdpi.com/2075-4418/13/1/135"
+    },
+    {
+      "key": "mzq-6",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://www.mdpi.com/2075-4418/13/1/135"
+    },
+    {
+      "key": "oci-r-18",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1037/1040-3590.14.4.485"
+    },
+    {
+      "key": "opd-kf36",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/40577562/"
+    },
+    {
+      "key": "opd-sqs-12",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://strukturdiagnostik.de/international-versions/"
+    },
+    {
+      "key": "pdss-sr-7",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1016/S0887-6185(02)00210-7"
+    },
+    {
+      "key": "picd-60",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://www.oltmannsj.com/measures"
+    },
+    {
+      "key": "pid5bf-m-36",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "APA_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/40022307/"
+    },
+    {
+      "key": "pps-12",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1016/j.paid.2010.02.025"
+    },
+    {
+      "key": "promis-anger-5a",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "HEAP_HOLD",
+      "source": "https://www.healthmeasures.net/explore-measurement-systems/promis/obtain-administer-measures"
+    },
+    {
+      "key": "promis-sexfs-v2",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "HEAP_HOLD",
+      "source": "https://www.healthmeasures.net/explore-measurement-systems/promis/obtain-administer-measures"
+    },
+    {
+      "key": "pss-10",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "Mapi_HOLD",
+      "source": "https://www.cmu.edu/dietrich/psychology/stress-immunity-disease-lab/scales/index.html"
+    },
+    {
+      "key": "psy-flex-6",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1016/j.jcbs.2021.09.001"
+    },
+    {
+      "key": "req-16",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/17638488/"
+    },
+    {
+      "key": "rpt-30",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/12584069/"
+    },
+    {
+      "key": "rtq-10",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.5127/jep.037813"
+    },
+    {
+      "key": "sccs-12",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1037/0022-3514.70.1.141"
+    },
+    {
+      "key": "shaps-14",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "rights_HOLD",
+      "source": "https://datashare.nida.nih.gov/instrument/snaith-hamilton-pleasure-scale"
+    },
+    {
+      "key": "spin-17",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "written_permission_HOLD",
+      "source": "https://doi.org/10.1192/bjp.176.4.379"
+    },
+    {
+      "key": "swls",
+      "tiers": [
+        "basic"
+      ],
+      "rights": "NC_scope_HOLD",
+      "source": "https://eddiener.com/scales/"
+    },
+    {
+      "key": "uwes-3",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "contract_HOLD",
+      "source": "https://www.wilmarschaufeli.nl/downloads/"
+    },
+    {
+      "key": "uwes-9",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "contract_HOLD",
+      "source": "https://www.wilmarschaufeli.nl/downloads/"
+    },
+    {
+      "key": "vq-10",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1016/j.jcbs.2014.06.001"
+    },
+    {
+      "key": "w-bns-18",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1348/096317909X481382"
+    },
+    {
+      "key": "whodas-12",
+      "tiers": [
+        "advanced"
+      ],
+      "rights": "electronic_license_HOLD",
+      "source": "https://www.who.int/classifications/international-classification-of-functioning-disability-and-health/who-disability-assessment-schedule"
+    }
+  ],
+  "missingCanonicalReports": [
+    "ipip-empathic-concern-10",
+    "ipip-ipc-32",
+    "ipip-responsive-distress-10",
+    "maia-2-brief-24"
+  ],
+  "all": [
+    {
+      "instrument_key": "asrm-5",
+      "tiers": [
+        "specialist"
+      ],
+      "expected_scored_items": 5,
+      "import_state": "blocked_pending",
+      "rights_status": "professional_only_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1016/S0006-3223(97)00083-8",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "asrs-6",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 2,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 2,
+      "linked_missing_reports": 0,
+      "linked_questions": 12,
+      "linked_dims": 2,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "audit-c",
+      "tiers": [
+        "specialist"
+      ],
+      "expected_scored_items": 3,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://sbi.euro.who.int/tools/audit",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "b-iri-16",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 16,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/27050826/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "bpnsfs-24",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 24,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://selfdeterminationtheory.org/basic-psychological-need-satisfaction-and-frustration-scale/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "brief-cope",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 28,
+      "import_state": "draft_content",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1207/s15327558ijbm0401_6",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 28
+    },
+    {
+      "instrument_key": "brs",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "draft_content",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1080/10705500802222972",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 6
+    },
+    {
+      "instrument_key": "bscs-13",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 13,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1111/j.0022-3506.2004.00263.x",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "cbi-client",
+      "tiers": [
+        "advanced",
+        "basic"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 6,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "cbi-personal",
+      "tiers": [
+        "advanced",
+        "basic"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 6,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "cbi-work",
+      "tiers": [
+        "advanced",
+        "basic"
+      ],
+      "expected_scored_items": 7,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 7,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "cdc-healthy-days-symptoms",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 5,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 5,
+      "linked_dims": 5,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "cdc-hrqol-4",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 4,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 4,
+      "linked_dims": 6,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "cfpb-financial-wellbeing-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "draft_content",
+      "rights_status": "official_public_form_QA_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.consumerfinance.gov/data-research/research-reports/financial-well-being-scale/",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 12
+    },
+    {
+      "instrument_key": "cfpb-financial-wellbeing-5",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 5,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 7,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "csi-4",
+      "tiers": [
+        "advanced",
+        "basic"
+      ],
+      "expected_scored_items": 4,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://couples-research.com/measures/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ders-16",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 16,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1007/S10862-015-9514-X",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "dss-b-8",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 8,
+      "import_state": "draft_content",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.ptsd.va.gov/professional/assessment/adult-sr/dss.asp",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 8
+    },
+    {
+      "instrument_key": "ecr-rs-9",
+      "tiers": [
+        "advanced",
+        "basic"
+      ],
+      "expected_scored_items": 9,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://labs.psychology.illinois.edu/~rcfraley/measures/relstructures.htm",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "erq",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 2,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "flourishing-scale",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 8,
+      "import_state": "blocked_pending",
+      "rights_status": "NC_scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://eddiener.com/scales/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "fse-6",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://eric.ed.gov/?id=EJ952966",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "gad-7",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 7,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 2,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 2,
+      "linked_missing_reports": 0,
+      "linked_questions": 14,
+      "linked_dims": 2,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "gasp-16",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 16,
+      "import_state": "blocked_pending",
+      "rights_status": "APA_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1037/a0022641",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "gse-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "draft_content",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://userpage.fu-berlin.de/~health/selfscal.htm",
+      "linked_versions": 0,
+      "draft_versions": 4,
+      "numeric_guided_contracts": 5,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 30
+    },
+    {
+      "instrument_key": "icq-15",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 15,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1027/1015-5759/a000234",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-aspect-assertiveness-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "blocked_pending",
+      "rights_status": "item_origin_HOLD",
+      "release_enabled": false,
+      "source_url": "https://ipip.ori.org/BFASKeys.htm",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-aspect-compassion-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-aspect-industriousness-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-aspect-intellect-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-aspect-openness-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-aspect-orderliness-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-aspect-volatility-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-aspect-withdrawal-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-attending-to-emotions-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-big-five-50",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 50,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 50,
+      "linked_dims": 5,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-empathic-concern-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 1,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-ipc-32",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 32,
+      "import_state": "linked_existing",
+      "rights_status": "public_domain_draft",
+      "release_enabled": false,
+      "source_url": "https://ipip.ori.org/newIPIP-IPCSurvey.htm",
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 1,
+      "linked_questions": 32,
+      "linked_dims": 8,
+      "candidate_question_rows": 32
+    },
+    {
+      "instrument_key": "ipip-locus-of-control-internality-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-optimism-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ipip-responsive-distress-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 1,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "iri-28",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 28,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1037/0022-3514.44.1.113",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "isi-7",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 7,
+      "import_state": "blocked_pending",
+      "rights_status": "Mapi_HOLD",
+      "release_enabled": false,
+      "source_url": "https://eprovide.mapi-trust.org/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "itq-adult",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 18,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 18,
+      "linked_dims": 8,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "ius-12",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 12,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1016/j.janxdis.2006.03.014",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "k6",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 6,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "loneliness-hughes-3",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 3,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1177/0164027504268574",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "maia-2-37",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 37,
+      "import_state": "draft_content",
+      "rights_status": "scope_and_locale_HOLD",
+      "release_enabled": false,
+      "source_url": "https://osher.ucsf.edu/research/maia",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 37
+    },
+    {
+      "instrument_key": "maia-2-brief-24",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 24,
+      "import_state": "linked_existing",
+      "rights_status": "locale_and_scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10693589/",
+      "linked_versions": 1,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 1,
+      "linked_questions": 24,
+      "linked_dims": 8,
+      "candidate_question_rows": 24
+    },
+    {
+      "instrument_key": "mini-ipip-20",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 20,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 20,
+      "linked_dims": 5,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "mlq-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1037/0022-0167.53.1.80",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "mspss",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 12,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 12,
+      "linked_dims": 4,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "mzq-15",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 15,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.mdpi.com/2075-4418/13/1/135",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "mzq-6",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.mdpi.com/2075-4418/13/1/135",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "oci-r-18",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 18,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1037/1040-3590.14.4.485",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "opd-kf36",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 36,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/40577562/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "opd-sqs-12",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 12,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://strukturdiagnostik.de/international-versions/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "paq-24",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 24,
+      "import_state": "draft_content",
+      "rights_status": "professional_interpretation_HOLD",
+      "release_enabled": false,
+      "source_url": "https://psychologywa.com/questionnaires/",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 24
+    },
+    {
+      "instrument_key": "paq-s-6",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "draft_content",
+      "rights_status": "professional_interpretation_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1016/j.jad.2023.01.036",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 6
+    },
+    {
+      "instrument_key": "pcl-5",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 20,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 20,
+      "linked_dims": 5,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "pdss-sr-7",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 7,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1016/S0887-6185(02)00210-7",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "phq-15",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 15,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 15,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "phq-9",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 9,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 9,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "picd-60",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 60,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.oltmannsj.com/measures",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "pid5bf-m-36",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 36,
+      "import_state": "blocked_pending",
+      "rights_status": "APA_HOLD",
+      "release_enabled": false,
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/40022307/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "pps-12",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 12,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1016/j.paid.2010.02.025",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "promis-anger-5a",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 5,
+      "import_state": "blocked_pending",
+      "rights_status": "HEAP_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.healthmeasures.net/explore-measurement-systems/promis/obtain-administer-measures",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "promis-sexfs-v2",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": null,
+      "import_state": "blocked_pending",
+      "rights_status": "HEAP_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.healthmeasures.net/explore-measurement-systems/promis/obtain-administer-measures",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 0,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "pss-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "blocked_pending",
+      "rights_status": "Mapi_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.cmu.edu/dietrich/psychology/stress-immunity-disease-lab/scales/index.html",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "psy-flex-6",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 6,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1016/j.jcbs.2021.09.001",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "pvq-21",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 21,
+      "import_state": "draft_content",
+      "rights_status": "NC_ND_scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://scholarworks.gvsu.edu/orpc/vol2/iss2/9/",
+      "linked_versions": 0,
+      "draft_versions": 4,
+      "numeric_guided_contracts": 5,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 84
+    },
+    {
+      "instrument_key": "req-16",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 16,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/17638488/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "rpt-30",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 30,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/12584069/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "rses-10",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 10,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "rtq-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.5127/jep.037813",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "saps-8",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 8,
+      "import_state": "draft_content",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://sites.gsu.edu/cpyricelab/almost-perfect-scale-revised-aps-r-and-short-almost-perfect-scale-saps/",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 2,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 8
+    },
+    {
+      "instrument_key": "sccs-12",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 12,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1037/0022-3514.70.1.141",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "scs-sf",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 12,
+      "import_state": "linked_existing",
+      "rights_status": "existing_reuse_review",
+      "release_enabled": false,
+      "source_url": null,
+      "linked_versions": 1,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 1,
+      "linked_missing_reports": 0,
+      "linked_questions": 12,
+      "linked_dims": 1,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "shaps-14",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 14,
+      "import_state": "blocked_pending",
+      "rights_status": "rights_HOLD",
+      "release_enabled": false,
+      "source_url": "https://datashare.nida.nih.gov/instrument/snaith-hamilton-pleasure-scale",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "spin-17",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 17,
+      "import_state": "blocked_pending",
+      "rights_status": "written_permission_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1192/bjp.176.4.379",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "swls",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 5,
+      "import_state": "blocked_pending",
+      "rights_status": "NC_scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://eddiener.com/scales/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "uwes-3",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 3,
+      "import_state": "blocked_pending",
+      "rights_status": "contract_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.wilmarschaufeli.nl/downloads/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "uwes-9",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 9,
+      "import_state": "blocked_pending",
+      "rights_status": "contract_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.wilmarschaufeli.nl/downloads/",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "vq-10",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 10,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1016/j.jcbs.2014.06.001",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "w-bns-18",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 18,
+      "import_state": "blocked_pending",
+      "rights_status": "scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://doi.org/10.1348/096317909X481382",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    },
+    {
+      "instrument_key": "who-5",
+      "tiers": [
+        "basic"
+      ],
+      "expected_scored_items": 5,
+      "import_state": "draft_content",
+      "rights_status": "NC_scope_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.who.int/publications/m/item/WHO-UCN-MSD-MHE-2024.01",
+      "linked_versions": 0,
+      "draft_versions": 1,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 5
+    },
+    {
+      "instrument_key": "whodas-12",
+      "tiers": [
+        "advanced"
+      ],
+      "expected_scored_items": 12,
+      "import_state": "blocked_pending",
+      "rights_status": "electronic_license_HOLD",
+      "release_enabled": false,
+      "source_url": "https://www.who.int/classifications/international-classification-of-functioning-disability-and-health/who-disability-assessment-schedule",
+      "linked_versions": 0,
+      "draft_versions": 0,
+      "numeric_guided_contracts": 1,
+      "linked_report_en_ru": 0,
+      "linked_missing_reports": 0,
+      "linked_questions": 0,
+      "linked_dims": 0,
+      "candidate_question_rows": 0
+    }
+  ]
+}
