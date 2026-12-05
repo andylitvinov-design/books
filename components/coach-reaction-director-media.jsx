@@ -1,6 +1,6 @@
 'use client'
 
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createReactionPlayback} from '@/lib/coaching/coach-reaction-playback.mjs'
 import {coachVideoDocumentOrigin} from '@/lib/coaching/coach-video-sources.mjs'
 import styles from './my-coach-motion-media.module.css'
@@ -19,7 +19,7 @@ export default function CoachReactionDirectorMedia({media,intent,enabled,onReady
   unavailableRef.current=onUnavailable
   const [visible,setVisible]=useState(null)
   const [activeBlock,setActiveBlock]=useState(null)
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const a=firstRef.current,b=secondRef.current
     if(!a||!b||!media)return
     setVisible(null);setActiveBlock(null);readyRef.current?.(false)
