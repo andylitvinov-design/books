@@ -1,0 +1,256 @@
+{
+  "kind": "hh-source-candidate",
+  "key": "gse",
+  "candidateOnly": true,
+  "registered": false,
+  "activation": "blocked-exact-edition-review",
+  "source": {
+    "title": "General Self-Efficacy Scale",
+    "authors": "Ralf Schwarzer & Matthias Jerusalem (1995)",
+    "citation": "Schwarzer, R., & Jerusalem, M. (1995). Generalized Self-Efficacy scale. In J. Weinman, S. Wright, & M. Johnston (Eds.), Measures in health psychology: A user's portfolio. Causal and control beliefs (pp. 35–37). Windsor, UK: NFER-NELSON.",
+    "edition": "OpenScales 1.0, June 2026 encoding",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "licenseRecord": "Licensed to the OpenScales project under CC BY 4.0 by the author, Ralf Schwarzer (permission granted June 2026), who authorized inclusion of the General Self-Efficacy Scale (Schwarzer & Jerusalem, 1995) and his other scales. Multilingual items are reproduced from the authors' official translation pages (userpage.fu-berlin.de/~health/selfscal.htm) and aligned BY MEANING to the canonical English item order (built from GSE_translations.csv).",
+    "sourceUrl": "https://github.com/stmueller/OpenScales/blob/main/scales/openscales/GSE/GSE.osd",
+    "sourceGitBlob": "47f797c577cafbbc2ebc98c4ef4d4b465394bce0",
+    "permissionEvidenceUrl": "https://github.com/stmueller/OpenScales/blob/main/permissions/schwarzer_june172026.pdf",
+    "permissionEvidenceStatus": "public archive file exists; document contents not independently rendered in this review",
+    "encodingAttribution": "Shane T. Mueller / OpenScales Project; conversion to HH candidate JSON, preserving exact source item order, wording and labels",
+    "originalReference": "https://userpage.fu-berlin.de/~health/engscal.htm",
+    "originalEnglishDifferences": [
+      2,
+      3,
+      5,
+      8,
+      9,
+      10
+    ],
+    "limitations": [
+      "OpenScales English differs from author 1995 appendix; do not label it as verbatim original.",
+      "Russian and Spanish translations are aligned by meaning in the OSD; exact item-order equivalence and independent validity require separate review.",
+      "Older implementation notes reference research-only usage; reconcile with the later explicit CC BY 4.0 author grant and any third-party translation rights.",
+      "Spanish is not yet admitted by the current app.assessment_versions locale constraint."
+    ]
+  },
+  "score": {
+    "kind": "sum",
+    "itemIds": [
+      "gse1",
+      "gse2",
+      "gse3",
+      "gse4",
+      "gse5",
+      "gse6",
+      "gse7",
+      "gse8",
+      "gse9",
+      "gse10"
+    ],
+    "range": [
+      10,
+      40
+    ],
+    "responseRange": [
+      1,
+      4
+    ],
+    "reverseItems": [],
+    "missingPolicy": "reject",
+    "interpretation": "Higher scores describe greater self-reported generalized coping confidence; no clinical threshold, diagnosis or automatic judgment of competence."
+  },
+  "editions": [
+    {
+      "editionId": "gse-openscales-1.0-202606-en",
+      "locale": "en",
+      "language": "English",
+      "instruction": "Please indicate your level of agreement with each of the following statements.",
+      "anchors": [
+        "not at all true",
+        "barely true",
+        "moderately true",
+        "exactly true"
+      ],
+      "items": [
+        {
+          "id": "gse1",
+          "text": "I can always manage to solve difficult problems if I try hard enough.",
+          "required": true
+        },
+        {
+          "id": "gse2",
+          "text": "If someone opposes me, I can find the ways and means to get what I want.",
+          "required": true
+        },
+        {
+          "id": "gse3",
+          "text": "I am certain that I can accomplish my goals.",
+          "required": true
+        },
+        {
+          "id": "gse4",
+          "text": "I am confident that I could deal efficiently with unexpected events.",
+          "required": true
+        },
+        {
+          "id": "gse5",
+          "text": "Thanks to my resourcefulness, I can handle unforeseen situations.",
+          "required": true
+        },
+        {
+          "id": "gse6",
+          "text": "I can solve most problems if I invest the necessary effort.",
+          "required": true
+        },
+        {
+          "id": "gse7",
+          "text": "I can remain calm when facing difficulties because I can rely on my coping abilities.",
+          "required": true
+        },
+        {
+          "id": "gse8",
+          "text": "When I am confronted with a problem, I can find several solutions.",
+          "required": true
+        },
+        {
+          "id": "gse9",
+          "text": "If I am in trouble, I can think of a good solution.",
+          "required": true
+        },
+        {
+          "id": "gse10",
+          "text": "I can handle whatever comes my way.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "editionId": "gse-openscales-1.0-202606-ru",
+      "locale": "ru",
+      "language": "Русский",
+      "instruction": null,
+      "anchors": [
+        "абсолютно неверно",
+        "едва ли это верно",
+        "скорее всего - верно",
+        "совершенно верно"
+      ],
+      "items": [
+        {
+          "id": "gse1",
+          "text": "Если я как следует постараюсь, то я всегда найду решение даже сложным проблемам.",
+          "required": true
+        },
+        {
+          "id": "gse2",
+          "text": "Если мне что-либо мешает, то я всё же нахожу пути достижения своей цели.",
+          "required": true
+        },
+        {
+          "id": "gse3",
+          "text": "Мне довольно просто удается достичь своих целей.",
+          "required": true
+        },
+        {
+          "id": "gse4",
+          "text": "В неожиданных ситуациях я всегда знаю, как я должен себя вести.",
+          "required": true
+        },
+        {
+          "id": "gse5",
+          "text": "При непредвиденно возникающих трудностях я верю, что смогу с ними справиться.",
+          "required": true
+        },
+        {
+          "id": "gse6",
+          "text": "Если я приложу достаточно усилий, то смогу справиться с большинством проблем.",
+          "required": true
+        },
+        {
+          "id": "gse7",
+          "text": "Я готов к любым трудностям, поскольку полагаюсь на собственные способности.",
+          "required": true
+        },
+        {
+          "id": "gse8",
+          "text": "Если передо мной встает какая-либо проблема, то я обычно нахожу несколько вариантов её решения.",
+          "required": true
+        },
+        {
+          "id": "gse9",
+          "text": "Я могу что-либо придумать даже в безвыходных на первый взгляд ситуациях.",
+          "required": true
+        },
+        {
+          "id": "gse10",
+          "text": "Я обычно способен держать ситуацию под контролем.",
+          "required": true
+        }
+      ]
+    },
+    {
+      "editionId": "gse-openscales-1.0-202606-es",
+      "locale": "es",
+      "language": "Español",
+      "instruction": "Por favor, indique su nivel de acuerdo con cada una de las siguientes afirmaciones.",
+      "anchors": [
+        "incorrecto",
+        "apenas cierto",
+        "más bien cierto",
+        "cierto"
+      ],
+      "items": [
+        {
+          "id": "gse1",
+          "text": "Puedo resolver problemas difíciles si me esfuerzo lo suficiente.",
+          "required": true
+        },
+        {
+          "id": "gse2",
+          "text": "Puedo encontrar la manera de obtener lo que quiero aunque alguien se me oponga.",
+          "required": true
+        },
+        {
+          "id": "gse3",
+          "text": "Me es fácil persistir en lo que me he propuesto hasta llegar a alcanzar mis metas.",
+          "required": true
+        },
+        {
+          "id": "gse4",
+          "text": "Tengo confianza en que podría manejar eficazmente acontecimientos inesperados.",
+          "required": true
+        },
+        {
+          "id": "gse5",
+          "text": "Gracias a mis cualidades y recursos puedo superar situaciones imprevistas.",
+          "required": true
+        },
+        {
+          "id": "gse6",
+          "text": "Puedo resolver la mayoría de los problemas si me esfuerzo lo necesario.",
+          "required": true
+        },
+        {
+          "id": "gse7",
+          "text": "Cuando me encuentro en dificultades puedo permanecer tranquilo/a porque cuento con las habilidades necesarias para manejar situaciones difíciles.",
+          "required": true
+        },
+        {
+          "id": "gse8",
+          "text": "Al tener que hacer frente a un problema, generalmente se me ocurren varias alternativas de cómo resolverlo.",
+          "required": true
+        },
+        {
+          "id": "gse9",
+          "text": "Si me encuentro en una situación difícil, generalmente se me ocurre qué debo hacer.",
+          "required": true
+        },
+        {
+          "id": "gse10",
+          "text": "Venga lo que venga, por lo general soy capaz de manejarlo.",
+          "required": true
+        }
+      ]
+    }
+  ]
+}
