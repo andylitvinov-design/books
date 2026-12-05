@@ -13,7 +13,9 @@ test('eight distinct resource motifs and localized preview do not grant AI acces
   assert.ok(INNER_POWER_SESSIONS.every((_,i)=>innerPowerPractice(lang,i).questions.length===3))
   assert.deepEqual(getCoachCourseLaunch(lang,p.id).course,p)
   assert.equal(coachCourseLaunchHref(lang,p.id),'/'+lang+'/my-coach/programs/inner-power')
-  assert.ok(getVisibleCoachPrograms(lang).programs.some(p=>p.id==='inner-power'))
+  // The owner-approved five-offer catalog does not list historical courses.
+  // The direct localized launch and preview contracts above remain mandatory.
+  assert.equal(getVisibleCoachPrograms(lang).programs.some(p=>p.id==='inner-power'),false)
  }
 })
 test('private workbook distinguishes missing scores, stopped attempts and completed practices',()=>{

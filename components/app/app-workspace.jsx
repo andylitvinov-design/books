@@ -6,6 +6,7 @@ import { canAutoContinueSave, savedResourcePath } from '@/lib/app/client-handoff
 import {consumeSessionSaveTarget} from '@/lib/app/session-exit-navigation'
 import {discoveryNavigation} from '@/lib/app/self-discovery-themes.mjs'
 import {discoveryLesson,discoveryLessonTestKeys} from '@/lib/app/self-discovery-lessons.mjs'
+import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import DiscoveryGoldenFrame from './discovery-golden-frame'
 import discoveryGoldenStyles from './discovery-golden-frame.module.css'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -769,7 +770,7 @@ export default function AppWorkspace({ locale, path = [] }) {
     <SubscriptionProvider key={data.account.id} accountId={data.account.id} locale={locale}>
       <Runner key={recordId} id={recordId} locale={locale} initialMode="guided" discoveryExercise={discoveryExercise}
         onExit={async()=>{await load();router.push(discoveryExercise.practiceHref)}}
-        onComplete={async(result,destination)=>{await completePlan(result,destination)}}/>
+        onComplete={async(result,destination)=>{if(discoveryExercise.session){router.push(discoveryExercise.practiceHref)}else await completePlan(result,destination)}}/>
     </SubscriptionProvider>
   )
   const documentReader = Boolean(recordId) &&
@@ -1922,7 +1923,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       const result = pending.result || await appFetch(`runs/${id}/submit`, { expectedRevision: pending.revision })
       pending.result = result
       // The offer is queued only after server persistence. Course sequencing stays nonblocking.
-      if (result?.id) offerAfterCompletion(`test:${result.id}`)
+      if (result?.id&&!discoveryExercise?.session) offerAfterCompletion(`test:${result.id}`)
       await onComplete(result, pending.destination)
     } catch (e) {
       setError(e)
@@ -1965,6 +1966,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         <Link href={`/${locale}/app/history`} prefetch={false}>
           {c.history}
         </Link>
+        {discoveryExercise?.session&&<Link href={discoveryExercise.practiceHref} prefetch={false}>{c.back}</Link>}
       </section>
     )
 
@@ -2005,8 +2007,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       return names[section] || ''
     }
 
-  const discoveryRow=discoveryExercise&&discoveryLesson(discoveryExercise.theme)
-  const golden=Boolean(discoveryRow&&discoveryLessonTestKeys(discoveryRow).includes(def.key))
+  const discoveryRow=discoveryExercise&&(discoveryExercise.session?discoveryV4Session(discoveryExercise.session):discoveryLesson(discoveryExercise.theme))
+  const golden=Boolean(discoveryRow&&(discoveryExercise.session?(discoveryRow.primary?.key===def.key&&discoveryRow.primary?.version===def.version&&discoveryRow.primary?.count===def.questions.length):discoveryLessonTestKeys(discoveryRow).includes(def.key)))
   const Body=golden?'div':Fragment
   const runnerDetails=(<>
       <details className="hh-secondary">

@@ -127,7 +127,7 @@ for(const engine of [chromium,webkit]){
     assert.ok(await page.locator('[data-my-coach-real-people]').isVisible())
     assert.equal(await page.locator('[data-my-coach-free-course]').count(),0)
     const programs=page.locator('[data-my-coach-program-details]')
-    assert.equal(await programs.innerText(),({en:'Anti-Stress Express',ru:'Антистресс Экспресс',es:'Antiestrés Exprés'})[lang])
+    assert.equal(await programs.innerText(),({en:'Basic Anti-Stress',ru:'Базовый антистресс',es:'Antiestrés básico'})[lang])
     assert.equal(await page.locator('[data-my-coach-selected-course-details]').getAttribute('href'),'/'+lang+'/my-coach/programs/express-relax')
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
     assert.ok(await page.locator('[data-my-coach-hero]').evaluate(hero=>{
@@ -148,7 +148,7 @@ for(const engine of [chromium,webkit]){
     const before=await hero.boundingBox()
     await programs.click()
     const options=page.locator('[data-my-coach-course-option]')
-    const courseIds=['express-relax','clarity','self-discovery','anti-stress','psychosomatics','inner-power']
+    const courseIds=['express-relax','basic-coaching','dreams-coaching','advanced-anti-stress','personality-assessment']
     assert.deepEqual(await options.evaluateAll(entries=>entries.map(entry=>entry.dataset.myCoachCourseOption)),courseIds)
     assert.equal(await programs.getAttribute('aria-expanded'),'true')
     const after=await hero.boundingBox()
@@ -158,22 +158,22 @@ for(const engine of [chromium,webkit]){
     for(const id of courseIds){
      assert.equal(await page.locator('[data-my-coach-course-details="'+id+'"]').getAttribute('href'),'/'+lang+'/my-coach/programs/'+id+coachQuery)
     }
-    for(const id of ['express-relax','clarity','anti-stress']){
+    for(const id of ['express-relax']){
      const price=options.locator('[data-my-coach-course-option="'+id+'"] [data-coach-promotional-price]')
      assert.equal(await price.count(),1,'introductory price retained for '+id)
      assert.match(await price.innerText(),/99/)
     }
     const originalURL=page.url()
-    await page.locator('[data-my-coach-course-choose="clarity"]').click()
+    await page.locator('[data-my-coach-course-choose="basic-coaching"]').click()
     assert.equal(page.url(),originalURL)
-    assert.equal(await programs.innerText(),({en:'Express Coaching',ru:'Экспресс-коучинг',es:'Coaching exprés'})[lang])
+    assert.equal(await programs.innerText(),({en:'Basic Coaching',ru:'Базовый коучинг',es:'Coaching básico'})[lang])
     await programs.click()
-    await page.locator('[data-my-coach-course-choose="anti-stress"]').click()
+    await page.locator('[data-my-coach-course-choose="advanced-anti-stress"]').click()
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
     assert.equal(page.url(),originalURL)
-    assert.equal(await page.locator('[data-my-coach-selected-course-details]').getAttribute('href'),'/'+lang+'/my-coach/programs/anti-stress'+coachQuery)
+    assert.equal(await page.locator('[data-my-coach-selected-course-details]').getAttribute('href'),'/'+lang+'/my-coach/programs/advanced-anti-stress'+coachQuery)
     await programs.click()
-    assert.equal(await page.locator('[data-my-coach-course-choose="anti-stress"]').getAttribute('aria-pressed'),'true')
+    assert.equal(await page.locator('[data-my-coach-course-choose="advanced-anti-stress"]').getAttribute('aria-pressed'),'true')
     await page.keyboard.press('Escape')
     assert.equal(await programs.getAttribute('aria-expanded'),'false')
     await page.goto(origin+'/'+lang+'/my-coach/programs'+coachQuery,{waitUntil:'domcontentloaded'})
@@ -187,7 +187,11 @@ for(const engine of [chromium,webkit]){
     assert.equal(await page.locator('[data-hh-unified-dock] [data-unified-dock-item="coach"]').getAttribute('aria-current'),'page')
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await page.screenshot({path:out+'/'+engine.name()+'-'+lang+'-'+width+'.png',fullPage:true})
-    await cards.locator('[data-coach-comparison-launch="clarity"]').click()
+    await cards.locator('[data-coach-comparison-launch="basic-coaching"]').click()
+    await page.waitForURL('**/'+lang+'/my-coach/programs/basic-coaching'+coachQuery)
+    await page.locator('[data-coach-course-launch="basic-coaching"]').waitFor()
+    assert.match(await page.locator('[data-course-landing-start]').first().getAttribute('href'),/clarityDay=1/)
+    await page.goto(origin+'/'+lang+'/my-coach/programs/clarity'+coachQuery,{waitUntil:'domcontentloaded'})
     await page.waitForURL('**/'+lang+'/my-coach/programs/clarity'+coachQuery)
     const launch=page.locator('[data-coach-course-launch="clarity"]')
     await launch.waitFor()
