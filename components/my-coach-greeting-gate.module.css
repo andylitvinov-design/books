@@ -253,3 +253,24 @@
 .nativeSessionProgress .nativeProgressDetails[hidden]{display:none}
 .nativeSessionProgress .nativeProgressDetails:not([hidden]){display:grid;overflow-wrap:anywhere}
 @media(max-width:355px){.nativeRehearsal[data-native-immersive-call] .nativeProgressToggle{padding-inline:8px;gap:5px}}
+
+/* Owner 04 Dec: Play/Replay reveal actions, not a larger camera. The
+   preview's measured ratios remain authoritative while the card can grow
+   below the portrait. Only the explicit expand button changes its framing. */
+.cinema[data-expanded='false'][data-coach-greeting-frame-locked='true']{
+  background:#041e18;
+}
+.cinema[data-expanded='false'][data-coach-greeting-frame-locked='true'] :is(.cinemaMedia,.cinemaShade){
+  inset:0 0 auto;
+  width:100%;
+  height:auto;
+  aspect-ratio:var(--hh-greeting-media-ratio);
+}
+.cinema[data-expanded='false'][data-coach-greeting-frame-locked='true'] .portraitSpace{
+  box-sizing:border-box;
+  flex:0 0 auto;
+  width:100%;
+  min-height:0;
+  height:auto;
+  aspect-ratio:var(--hh-greeting-portrait-ratio);
+}
