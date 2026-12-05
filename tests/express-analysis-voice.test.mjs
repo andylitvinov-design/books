@@ -49,3 +49,50 @@ test('serialized save, readback, retry and recovery preserve every reply and ori
  assert.equal(found.protocol.id,id)
  assert.equal(found.revision,2)
 })
+
+import {createAnalysisJournalSaver,recoverAnalysisJournalOutbox} from '../lib/coaching/express-analysis-outbox.mjs'
+test('private intake stages cumulative revisions before network ACK, resumes same scope, and preserves unassigned turns',async()=>{
+ const ops=new Map(),remote=new Map(),receipts=new Map()
+ let counter=0,unblock,blocked=true
+ const wait=new Promise(resolve=>{unblock=resolve})
+ const outbox={
+  async stage(scope,draft){
+   const recordKey=JSON.stringify([scope,draft.id,draft.revision]),old=ops.get(recordKey)
+   if(old){assert.deepEqual(old.draft,draft);return old}
+   const op={scope,recordKey,operationId:'aaaaaaaa-aaaa-4aaa-8aaa-'+String(++counter).padStart(12,'0'),draft:structuredClone(draft)}
+   ops.set(recordKey,op);return op
+  },
+  async list(scope){return [...ops.values()].filter(op=>op.scope===scope)},
+  async remove(scope,op){assert.equal(op.scope,scope);assert.equal(ops.get(op.recordKey)?.operationId,op.operationId);ops.delete(op.recordKey)}
+ }
+ const fetcher=async(path,body,method,{accountId})=>{
+  assert.equal(accountId,'owner')
+  if(method==='GET')return {entry:remote.get(id)}
+  if(blocked){await wait;throw Error('lost connection')}
+  const previous=receipts.get(body.operationId)
+  if(previous){assert.deepEqual(previous.body,body);return {saved:true,entry:previous.entry}}
+  assert.equal(body.revision,remote.get(id)?.revision??0)
+  const entry={...body,revision:body.revision+1};delete entry.operationId
+  receipts.set(body.operationId,{body,entry});remote.set(id,entry)
+  return {saved:true,entry}
+ }
+ const saver=createAnalysisJournalSaver(fetcher,'owner','merlin','ru',{outbox})
+ const recorder=createAnalysisRecorder({protocol:base(),...day,stage:saver.stage,save:saver.save})
+ recorder.append(turn('1','первый','request'));const pending=recorder.flush()
+ recorder.append(turn('2','второй'));void recorder.flush().catch(()=>{})
+ recorder.append(turn('3','третий'));void recorder.flush().catch(()=>{})
+ // Await independent local staging without resolving the network.
+ for(let i=0;i<30&&ops.size<3;i++)await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(ops.size,3);assert.equal(recorder.state().saved,false)
+ assert.deepEqual([...ops.values()].map(op=>op.draft.revision),[0,1,2])
+ assert.equal(readAnalysisJournal({...Array.from(ops.values()).at(-1).draft,revision:3}).protocol.turns.length,3)
+ unblock();await assert.rejects(pending,/lost connection/);blocked=false
+ assert.equal(await recoverAnalysisJournalOutbox({fetcher,accountId:'other-owner',personaId:'merlin',locale:'ru',outbox}),0)
+ assert.equal(await recoverAnalysisJournalOutbox({fetcher,accountId:'owner',personaId:'mira',locale:'ru',outbox}),0)
+ assert.equal(await recoverAnalysisJournalOutbox({fetcher,accountId:'owner',personaId:'merlin',locale:'en',outbox}),0)
+ assert.equal(await recoverAnalysisJournalOutbox({fetcher,accountId:'owner',personaId:'merlin',locale:'ru',outbox}),3)
+ assert.equal(ops.size,0)
+ const final=readAnalysisJournal(remote.get(id),{personaId:'merlin',locale:'ru'})
+ assert.equal(final.revision,3);assert.equal(final.protocol.turns.length,3);assert.equal(final.protocol.turns[1].field,null)
+ assert.equal((await findAnalysisDraft({fetcher:async()=>({entries:[remote.get(id)],nextCursor:null}),accountId:'owner',personaId:'merlin',locale:'ru'})).protocol.id,id)
+})
