@@ -26,7 +26,7 @@ export default function ProtocolCoverage(){
  const rows=data?.rows.filter(r=>all||r.status!=='compatible')||[]
  return <section aria-labelledby="protocol-coverage" data-protocol-coverage>
   <h2 id="protocol-coverage">Protocol coverage · published registry audit</h2>
-  <p>Read-only comparison of actual published heads and authored session templates, including unadmitted draft templates. This checks template structure and presence of EN/RU/ES copy, not live speech quality, access, translation accuracy or client session persistence.</p>
+  <p>Read-only comparison of actual published heads and authored session templates, including unadmitted draft templates. This checks template structure and presence of EN/RU/ES copy, not live speech quality, access, translation accuracy or client session persistence. New course templates are authoring candidates only; Inner Power displays the Mira example, not an approved binding for every coach. Self-paced assessment activities are tracked in their own assessment/workbook registry.</p>
   <button type="button" onClick={run} disabled={busy}>{busy?'Checking…':'Check protocol coverage'}</button>
   {error&&<p role="alert">Coverage could not be verified. No successful result is assumed.</p>}
   {data&&<>
@@ -35,6 +35,7 @@ export default function ProtocolCoverage(){
    {rows.length===0&&<p>No exceptions in this structural audit.</p>}
    <ul>{rows.map(r=><li key={JSON.stringify([r.sessionId,r.releaseId])}>
     <strong>{r.sessionId}</strong>{r.releaseId?' · '+r.releaseId:''} — {statusLabels[r.status]}
+    <p>{[r.programId,r.variant,r.coachId,r.guide,r.durationSeconds?String(r.durationSeconds/60)+' min':null].filter(Boolean).join(' · ')}</p>
     <p>Authored: {r.sourceVersion??'—'} · Published: {r.publishedVersion??'—'}{r.publishedSchema?' · Schema: '+r.publishedSchema:''}</p>
     {r.fields!==null&&<details><summary>{r.stages} stages · {r.fields} fields · {r.locales.join('/').toUpperCase()} source copy</summary>
      <p>Stage IDs: {r.stageIds.join(', ')}</p><p>Field IDs: {r.fieldIds.join(', ')}</p>
