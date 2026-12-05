@@ -598,3 +598,45 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
  }
  assert.equal(select({id,kind:'note',locale:'ru',revision:1,tags:['note'],text:'Ordinary private note',goalId:null}),null)
 })
+
+
+test('compact living dialogue: seven coaches, 168 short localized strings, exact six checkpoints and separate consent',async()=>{
+ const {EXPRESS_DIALOGUE_TIMING:p,expressPracticeBudget}=await import('../lib/coaching/express-dialogue-timing.mjs')
+ const {EXPRESS_PROTOCOL_FIELD_IDS}=await import('../lib/coaching/express-relax-protocol-identity.mjs')
+ const {matchNativeRehearsalQuestion,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const expected={mira:0,max:1,harry:0,genie:0,alex:0,sofia:0,merlin:2}
+ const textKeys=['welcome','perspective','resonance','state','desired','repair','permission','closing']
+ for(const {coachId} of EXPRESS_RELAX_LESSONS){
+  assert.equal(expressAttunementAnchor(coachId),expected[coachId])
+  for(const locale of ['en','ru','es']){
+   for(const key of textKeys){
+    const s=expressAttunementText(coachId,locale,key)
+    assert.ok(s.split(/\s+/u).length<=18)
+    assert.equal((s.match(/\?/g)||[]).length,key==='perspective'?0:1)
+    if(key!=='perspective')assert.ok(s.endsWith('?'))
+   }
+   if(locale==='es')continue // localized editorial coverage only; native voice admission is RU/EN
+   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+   assert.deepEqual(spec.fields.map(f=>f.id),EXPRESS_PROTOCOL_FIELD_IDS)
+   const c=createNativeRehearsalCapture('00000000-0000-4000-8000-000000000001',spec)
+   let at=1
+   const field=id=>spec.fields.find(f=>f.id===id)
+   const ask=(id,prefix='')=>{const q=prefix+field(id).question;assert.equal(matchNativeRehearsalQuestion(spec,q)?.id,id);c.observe({outputTranscription:{text:q},turnComplete:true},at++)}
+   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+   const yes=locale==='ru'?'Да':'Yes'
+   ask('start_permission');assert.ok(reply(yes))
+   ask('coach_reflection');assert.ok(reply(field('coach_reflection').options[1].value))
+   ask('opening_preference',locale==='ru'?'Хорошо, не будем настаивать. ':'Of course, no need to agree. ');assert.ok(reply(field('opening_preference').options.at(-1).value))
+   ask('neutral_anchor');assert.ok(reply(yes));assert.equal(c.snapshot().rows.at(-1).value,field('neutral_anchor').options[expected[coachId]].value)
+   assert.equal(c.canPractice(),false)
+   const cue=c.verifiedContinuation('neutral_anchor')?.realtimeInput.text
+   assert.ok(cue?.includes('without a spoken prefix'));assert.ok(cue.includes(field('practice_permission').question))
+   ask('practice_permission');assert.equal(reply(locale==='ru'?'Да, но не хочу.':'Yes, but not now.'),null);assert.equal(c.canPractice(),false)
+   ask('practice_permission');assert.ok(reply(yes));assert.equal(c.canPractice(),true)
+   const note=nativeRehearsalJournalDraft({...c.snapshot(),resumeCursor:'practice_feedback'},{timezone:'UTC',localDay:'2026-12-05'})
+   assert.ok(note.tags.includes(spec.protocolSessionId));assert.ok(!note.tags.includes('express-relax-reviewed'))
+  }
+ }
+ assert.deepEqual(p.blockBounds,[0,25,50,160,180]);assert.equal(p.targetPracticeSeconds,110)
+ for(const [elapsed,remaining,expected] of [[50,130,110],[65,115,95],[85,95,75],[130,50,30],[131,49,null],[50,49,null]])assert.equal(expressPracticeBudget(elapsed,remaining),expected)
+})
