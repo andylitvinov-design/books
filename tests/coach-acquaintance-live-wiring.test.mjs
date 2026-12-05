@@ -108,7 +108,7 @@ test('native acquaintance admission is dispatched by the standard session API be
 test('portrait exposes separate acquaintance and course actions after Play and preserves both canonical IDs',async()=>{
  const source=await read('components/my-coach-greeting-gate.jsx')
  const slot=source.slice(source.indexOf('data-coach-greeting-cta-slot'),source.indexOf('data-coach-greeting-course={program}'))
- assert.match(slot,/greetingStarted&&/)
+ assert.match(slot,/data-greeting-actions-visible=\{greetingStarted\?'true':'false'\} aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
  // Read actual opening button tags: JSX arrow functions also contain ">".
  // Attribute order and unrelated duration/identity attributes are immaterial.
  const buttons=slot.match(/<button\b(?:\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|'[^']*'|[^{}"'<>])*>/g)||[]
@@ -118,7 +118,7 @@ test('portrait exposes separate acquaintance and course actions after Play and p
  assert.match(primary[0],/\bonClick=\{event=>choosePrimarySession\(event\.nativeEvent\.isTrusted\)\}/)
  assert.equal(slot.split('data-coach-greeting-live-start').length-1,1)
  assert.equal(slot.split('data-coach-greeting-acquaintance').length-1,1)
- assert.match(slot,/greetingStarted&&[\s\S]*?data-coach-greeting-acquaintance/)
+ assert.match(slot,/data-greeting-actions-visible=\{greetingStarted\?'true':'false'\} aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}[\s\S]*?data-coach-greeting-acquaintance/)
  const acquaintance=buttons.filter(tag=>/\sdata-coach-greeting-acquaintance(?:\s|>)/.test(tag))
  assert.equal(acquaintance.length,1)
  assert.match(acquaintance[0],/\bonClick=\{event=>openAcquaintance\(event\.nativeEvent\.isTrusted\)\}/)
