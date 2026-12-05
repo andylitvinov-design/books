@@ -5,7 +5,7 @@ import {consumeRate} from '@/lib/app/database'
 import {PRIVATE_HEADERS,readBody,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {projectSpeechDictionary} from '@/lib/personal-coaching/speech-dictionary.mjs'
-import {readMyCoachGreetingIdentity,readMyCoachPreviousContext,saveMyCoachGreetingName,listMyCoachProtocols,saveMyCoachProtocol,deleteMyCoachProtocol} from '@/lib/app/personal-coaching'
+import {readMyCoachGreetingIdentity,readMyCoachPreviousContext,saveMyCoachGreetingName,listMyCoachProtocols,saveMyCoachProtocol,deleteMyCoachProtocol,readMyCoachProtocolPage} from '@/lib/app/personal-coaching'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -25,6 +25,13 @@ export async function GET(request){
     const provided=request.headers.get('x-hh-account-id')
     if(provided&&provided!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
     const params=new URL(request.url).searchParams
+    if(params.get('view')==='page'){
+      if(provided!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
+      if([...params.keys()].length!==2||params.getAll('view').length!==1||params.getAll('id').length!==1)
+        throw new AppError('MY_COACH_PROTOCOL_CURSOR_INVALID',400)
+      await consumeRate(config,{op:'my-coach-protocol-page',actor:actor.id},60,60)
+      return auth.apply(NextResponse.json(await readMyCoachProtocolPage(config,actor,params.get('id')),{headers:PRIVATE_HEADERS}))
+    }
     if(params.get('view')==='previous-context'){
       if(provided!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)
       if([...params.keys()].some(key=>!['view','exclude'].includes(key))||params.getAll('view').length!==1||params.getAll('exclude').length>1)

@@ -178,7 +178,7 @@ for(const engine of [chromium,webkit]){
        }else if(id==="express-relax"){
         const overview=page.locator('[data-express-relax-course]');
         await overview.waitFor({state:"visible"});
-        assert.equal(await overview.locator("h1").innerText(),({en:"Express Relax",ru:"Антистресс Экспресс",es:"Antiestrés Exprés"})[locale],name+": "+id+" localized landing title");
+        assert.equal(await overview.locator("h1").innerText(),({en:"Basic Anti-Stress",ru:"Базовый антистресс",es:"Antiestrés básico"})[locale],name+": "+id+" localized landing title");
         const lessons=overview.locator("[data-express-relax-coach]");
         assert.equal(await lessons.count(),7,name+": seven Express lessons");
         assert.deepEqual(await lessons.evaluateAll(rows=>rows.map(row=>row.dataset.expressRelaxCoach)),EXPRESS_RELAX_LESSONS.map(row=>row.coachId),name+": coach order");
@@ -195,8 +195,12 @@ for(const engine of [chromium,webkit]){
         assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
         assert.equal(await overview.locator("[data-assessment-v13-lesson]").count(),16,name+": sixteen lessons");
         const first=overview.locator('[data-course-module="1"]');
+        assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson is initially open");
         await first.locator(':scope > summary').click();
-        assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson unfolds");
+        assert.equal(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),false);
+        await first.locator(':scope > summary').click();
+        assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson unfolds again");
+        if(locale==='ru')assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': preserve real first lesson');
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();

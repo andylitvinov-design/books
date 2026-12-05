@@ -238,13 +238,17 @@ for(const engine of [chromium,webkit]){
       assert.equal(await view.locator('[data-assessment-v13-lesson]').count(),16)
       assert.ok(await view.locator('[data-assessment-v13-about]').isVisible())
       const modules=view.locator('[data-course-module]')
-      for(const module of await modules.all()){
-       const summary=module.locator(':scope > summary')
+      for(const moduleCard of await modules.all()){
+       const summary=moduleCard.locator(':scope > summary')
        assert.ok(await summary.evaluate(el=>{const image=el.querySelector('img').getBoundingClientRect(),text=el.querySelector('span').getBoundingClientRect();return image.right<=text.left&&image.height>60&&el.getBoundingClientRect().height>=44}))
       }
-      await modules.first().locator(':scope > summary').click()
       const first=view.locator('[data-assessment-v13-lesson="1"]')
       assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible())
+      await modules.first().locator(':scope > summary').click()
+      assert.equal(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),false)
+      await modules.first().locator(':scope > summary').click()
+      assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible())
+      if(lang==='ru')assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing')
       assert.equal(await first.locator('[data-assessment-v13-test]').count(),3)
       assert.ok(await first.locator('summary').evaluate(el=>el.getBoundingClientRect().height>=44))
       await first.locator('summary').click()

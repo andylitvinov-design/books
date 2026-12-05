@@ -12,6 +12,7 @@ import CoachSessionArchiveHeader from './coach-session-archive-header'
 import CoachArchiveTranscript from './coach-archive-transcript'
 import CourseArchiveReview from './course-archive-review'
 import ProtocolClientCorrection from './protocol-client-correction'
+import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
 import {daybookGoalProtocolTopic,daybookExpressProtocolTopic,daybookExpressCourse} from '@/lib/app/my-page-daybook.mjs'
 import MyCoachSavedProfileV3 from './my-coach-saved-profile-v3'
 import CoachRatingRadar from '../coach-rating-radar'
@@ -508,6 +509,7 @@ export default function MyCoachingPlan({accountId,locale='en'}){
     if(!recordLocale)return <p key={protocol.id} role="status">{protocolCopy[lang].error}</p>
     return ((lang)=><article key={protocol.id} lang={lang} className={styles.reportCard} data-my-coach-saved-protocol={protocol.id} data-protocol-locale={lang}>
     <CoachSessionArchiveHeader protocol={protocol} locale={lang} reviewed/>
+    {protocolPageHref(lang,protocol.id)&&<Link className={styles.primaryButton} href={protocolPageHref(lang,protocol.id)} prefetch={false}>{({ru:'Открыть протокол',en:'Open protocol',es:'Abrir protocolo'})[lang]}</Link>}
     {isGoalReviewedResult(protocol.courseSessionId)?<><SavedGoalResults protocol={protocol} locale={lang} onDownload={()=>exportProtocol(protocol,false,'results')}/><details className={styles.reportDetails}><summary>{protocolCopy[lang].title} <ChevronDown size={16}/></summary><SavedProtocolOverview protocol={protocol} locale={lang}/></details></>:<SavedProtocolOverview protocol={protocol} locale={lang}/>} 
    <SavedProtocolCheckin protocol={protocol} locale={lang}/>
     {protocol.clientSummary&&<div className={styles.reportSection}><b>{lang==='ru'?'Мой итог':lang==='es'?'Mi conclusión':'My takeaway'}</b><p>{protocol.clientSummary}</p></div>}

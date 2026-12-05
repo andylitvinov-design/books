@@ -1,4 +1,5 @@
 import CourseLanding from './course-landing'
+import Link from 'next/link'
 import {discoveryV4Locale} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import {ChevronDown,Clock3,Heart,Flower2,Compass,Layers,BookOpen,Gift,CheckCircle2} from 'lucide-react'
 import styles from './course-landing.module.css'
@@ -543,7 +544,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
  const programme=<section className={styles.program+' '+styles.v13Programme} id="assessment-v13-program" data-course-session-details aria-labelledby="assessment-v13-heading">
    <h2 id="assessment-v13-heading">{e.program}</h2><p className={styles.subtitle}>{e.sub}</p>
    {MODULES.map((group,index)=>{
-    return <details key={index} className={styles.v13Module} data-course-module={index+1}>
+    return <details key={index} className={styles.v13Module} data-course-module={index+1} open={index===0}>
      <summary className={styles.v13ModuleHead}>
       <img src={'/images/holistic-house/'+ART[index]} alt="" width={96} height={96} loading="lazy"/>
       <span><small>{d.module} {index+1} · 4 {t.count}</small><strong>{group.title[lang]}</strong><span>{d.sub[index]}</span></span>
@@ -559,6 +560,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
           <ChevronDown size={24} aria-hidden="true"/>
          </summary>
          {lesson.provisional&&<p className={styles.question}>{t.provisional}</p>}
+         {lang==='ru'&&n===1&&<Link className={styles.lessonLink} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Начать занятие →</Link>}
          {lesson.tests.map(test=><div className={styles.v13Test} key={test.name} data-assessment-v13-test={test.name}>
           <div><strong>{test.name}</strong><span className={styles.v13Time}><Clock3 size={16} aria-hidden="true"/> {time(test.min,test.max)} {t.min}</span></div>
           <p>{test.scales[lang]}</p>
@@ -578,6 +580,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
     <p>{d.example}</p>
    </div>
    <p>{t.notice}</p>
+   {lang==='ru'&&<><p>Первое занятие V13.1 уже доступно отдельно: PHQ-9, GAD-7, WHO-5 (перенос результата из официального бланка) и карта самочувствия.</p><Link className={styles.cta} data-assessment-v13-first-start href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Пройти занятие 1 · Моё самочувствие →</Link></>}
  </section><section className={styles.v13Receive}><h2>{e.receive}</h2>{e.items.map(item=><p key={item}><CheckCircle2 size={24} aria-hidden="true"/><span>{item}</span></p>)}</section><section className={styles.v13Finish}><h2>{e.finish}</h2></section></>
  return <CourseLanding lang={lang} id={publicId} title={e.title} badge={e.eyebrow} tagline={e.brand} description={e.lead} heroExtras={heroExtras} art="personality-v13" beforeProgram={<>{about}{programme}</>} footer={result} startHref={'/'+lang+'/app/daybook/self-discovery'} startLabel={e.start} steps={t.steps} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
 }
