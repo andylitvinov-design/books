@@ -244,7 +244,7 @@ function formatAnswers(draft: Draft, locale: PublicLocale) {
   return lines.join("\n");
 }
 
-export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, initialExpressMode = false, initialCoachId = "mira" }: { locale: PublicLocale; initialPrivateCopyMode?: boolean; initialExpressMode?: boolean; initialCoachId?: string }) {
+export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, initialExpressMode = false, initialCoachId = "mira", initialAnalysisAttempt = null }: { locale: PublicLocale; initialPrivateCopyMode?: boolean; initialExpressMode?: boolean; initialCoachId?: string; initialAnalysisAttempt?: string | null }) {
   const t = copy[locale];
   const [draft, setDraft] = useState<Draft>(blank);
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -551,7 +551,7 @@ export function CoachingIntakeForm({ locale, initialPrivateCopyMode = false, ini
   if(freeDiagnosticLinked&&telegramHandoff&&(locale==="ru"||locale==="en"))
     return <ExpressGoogleParityForm locale={locale} handoff={telegramHandoff}/>;
 
-  if(expressMode&&!expressVoiceFinished)return <ExpressAnalysisVoicePanel key={locale+':'+initialCoachId} locale={locale} personaId={initialCoachId}
+  if(expressMode&&!expressVoiceFinished)return <ExpressAnalysisVoicePanel key={locale+':'+initialCoachId+':'+(initialAnalysisAttempt||'new')} locale={locale} personaId={initialCoachId} attemptId={initialAnalysisAttempt}
     onComplete={(answers: Record<string,string>)=>{edit(previous=>({...previous,answers:{...previous.answers,...answers}}));setExpressStep(EXPRESS_ANALYSIS_FIELDS.length);setExpressVoiceFinished(true);}}
     onTextFallback={()=>{setExpressStep(-1);setExpressVoiceFinished(true);}}/>;
   return <section className={styles.form} aria-labelledby="coaching-form-title" data-coaching-intake lang={locale}>
