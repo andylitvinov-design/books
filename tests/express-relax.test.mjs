@@ -492,3 +492,44 @@ test('profile course journey follows the Seven Arts catalog with stable lesson i
   assert.equal(daybookJourneyProgress(course.sessions,true).rows.length,7)
  }
 })
+
+
+test('compact Express accepts bounded natural neutral phrases without guessing or widening consent',()=>{
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const setup=()=>{const c=createNativeRehearsalCapture('neutral-phrase-fixture',spec);let at=1
+   const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},at++)
+   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+   ask('start_permission');reply(field('start_permission').options[0].value)
+   ask('coach_reflection');reply(field('coach_reflection').options[0].value)
+   ask('opening_preference');return {c,ask,reply}
+  }
+  const {c,reply,ask}=setup()
+  assert.ok(reply(locale==='ru'?'Ну, если честно, я немного устал.':"Well, honestly, I'm a little tired."))
+  assert.equal(c.snapshot().rows.at(-1).value,locale==='ru'?'Усталость':'Tired')
+  ask('neutral_anchor');reply(field('neutral_anchor').options[0].value)
+  ask('practice_permission')
+  assert.equal(reply(locale==='ru'?'Да, но не хочу.':'Yes, but not now.'),null)
+  assert.equal(c.canPractice(),false)
+  for(const bad of (locale==='ru'?['Я не устал','Я устал, но уже спокойно','Я устал из-за личных обстоятельств']:['I am not tired','I am tired but already calm','I am tired because of private circumstances'])){
+   const attempt=setup();assert.equal(attempt.reply(bad),null);assert.equal(attempt.c.checkpointCursor(),'opening_preference')
+  }
+ }
+})
+
+test('batch review validates all rows before one cumulative save and rejects cross-session or changed evidence',async()=>{
+ const {createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'mira',compactExpress:true})
+ const id='11111111-1111-4111-8111-111111111111',base=createNativeRehearsalCapture(id,spec).snapshot()
+ const rows=spec.fields.slice(0,3).map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[0].value}))
+ const snapshot={...base,rows},writes=[]
+ const saver=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'UTC',localDay:'2026-12-05',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}})
+ assert.equal(saver.approveMany(snapshot,[rows[0],{...rows[1],value:'unreviewed'}]),false)
+ assert.equal(saver.approveMany({...snapshot,id:'other'},rows),false)
+ assert.equal(saver.approveMany(snapshot,[rows[0],rows[0]]),false)
+ assert.equal(saver.status().reviewed.length,0);assert.equal(writes.length,0)
+ assert.equal(saver.approveMany(snapshot,rows),true)
+ assert.equal(await saver.flush(),true)
+ assert.equal(writes.length,1);assert.equal(saver.status().saved.length,3)
+})
