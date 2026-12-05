@@ -619,3 +619,44 @@ test('Express protocol renders its full selected schema even with no captured an
   assert.equal(createNativeRehearsalCapture('empty-ui-fixture',spec).snapshot().rows.length,0)
  }
 })
+
+test('standalone Caesar native Mini uses the warm v4 flow, independent protocol and no Seven Arts credit',async()=>{
+ const {nativeMiniRelaxLesson,expressRelaxJournalProgress}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeMiniProtocolIdentity,currentNativeMiniProtocolFromNote,currentExpressProtocolFromNote,EXPRESS_PROTOCOL_FIELD_IDS}=await import('../lib/coaching/express-relax-protocol-identity.mjs')
+ const {nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {readNativeProtocolPageJournal}=await import('../lib/coaching/native-protocol-page.mjs')
+ const {antiStressGuidedVoicePlan}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const {antiStressMiniScenario}=await import('../lib/coaching/anti-stress-course.mjs')
+ assert.equal(expressRelaxLesson('caesar'),null);assert.equal(EXPRESS_RELAX_LESSONS.length,7)
+ assert.equal(nativeMiniRelaxLesson('caesar').durationSeconds,180)
+ for(const locale of ['ru','en']){
+  const setup=antiStressNativeSetup({personaId:'caesar',locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'caesar',compactExpress:true})
+  assert.equal(spec.coachId,'caesar');assert.equal(spec.version,nativeMiniProtocolIdentity('caesar').version)
+  assert.deepEqual(spec.fields.map(f=>f.id),EXPRESS_PROTOCOL_FIELD_IDS)
+  assert.ok(setup.includes(spec.fields[0].question));assert.ok(setup.includes(expressAttunementText('caesar',locale,'perspective')))
+  assert.match(setup,/STANDALONE ANTI-STRESS MINI/);assert.doesNotMatch(setup,/What would you most like from these minutes of rest: quiet, calm, or a sense of support|Чего вам хотелось бы от этих минут отдыха: тишины, спокойствия или ощущения опоры|first mandatory unscoped Relax Chat question/)
+  const c=createNativeRehearsalCapture('00000000-0000-4000-8000-000000000008',spec);let t=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},t++)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},t++)
+  ask('start_permission');reply(field('start_permission').options[0].value)
+  assert.match(c.verifiedContinuation('start_permission').realtimeInput.text,/authorial perspective/)
+  ask('coach_reflection');reply(field('coach_reflection').options[0].value)
+  assert.ok(c.verifiedContinuation('coach_reflection').realtimeInput.text.includes(field('opening_preference').question))
+  ask('opening_preference');reply(locale==='ru'?'восстановиться':'recharge')
+  assert.equal(c.checkpointCursor(),'neutral_anchor');assert.equal(c.canPractice(),false)
+  assert.ok(c.verifiedContinuation('opening_preference').realtimeInput.text.includes(field('neutral_anchor').question))
+  ask('neutral_anchor');reply(field('neutral_anchor').options[0].value);assert.equal(c.canPractice(),false)
+  ask('practice_permission');reply(field('practice_permission').options[0].value);assert.equal(c.canPractice(),true)
+  const note={...nativeRehearsalJournalDraft({...c.snapshot(),resumeCursor:'practice_feedback'},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  assert.equal(currentNativeMiniProtocolFromNote(note)?.coachId,'caesar');assert.equal(currentExpressProtocolFromNote(note),null)
+  assert.ok(readExpressRelaxCheckpoint(note,spec));assert.equal(readNativeProtocolPageJournal(note)?.coachId,'caesar')
+  assert.equal(expressRelaxJournalProgress([note]).count,0);assert.ok(!note.tags.includes('express-relax'))
+  assert.equal(readExpressRelaxCheckpoint(note,nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira',compactExpress:true})),null)
+  assert.equal(antiStressGuidedVoicePlan(antiStressMiniScenario(locale),'caesar').targetPracticeSeconds,75)
+  const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'caesar',compactExpress:false})
+  assert.equal(legacy.coachId,undefined);assert.notEqual(legacy.version,spec.version)
+ }
+})
