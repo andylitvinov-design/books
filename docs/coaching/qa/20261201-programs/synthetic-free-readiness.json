@@ -1,0 +1,473 @@
+{
+  "schema": "HH_MY_COACH_SYNTHETIC_FREE_READINESS_V1",
+  "recordedAt": "2026-12-01T17:59:02Z",
+  "status": "SOURCE_VERIFIED_NATIVE_PROVIDER_AND_LIVE_ACCEPTANCE_PENDING",
+  "parent": "fee7d6cd92d4513fb8847a795a3cd59957d4883c",
+  "parentTree": "2b66fd382519177f3c6e83ccc92daba39e5c5373",
+  "sourceWriter": "/root/programs",
+  "lease": 7309481873,
+  "sourceAuthority": "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7319551436",
+  "scope": "One structural readiness projection for the existing fixed-synthetic Free PCM pilot. No new transport, UI, provider/key/account, model allowlist or arbitrary private microphone admission.",
+  "confirmedExistingUIPath": [
+    "MyCoachGreetingGate trusted Chat action uses the existing acquaintance intent/navigation handler.",
+    "offerFreshSession enters native acquaintance setup; prepareTrainingPilot reads the owner-bound free-pilot GET independently of legacy gemini_live_free metadata.",
+    "A positive GET sets freshRecovery.status=training; the existing S00/entry-recovery panel renders AcquaintanceFreePilot.",
+    "Its explicit test button presents the synthetic-audio notice, creates playback AudioContext and POSTs exactly locale/personaId/syntheticAudioConsent.",
+    "The existing POST/proof/allowance/duplex chain accepts fixed bundled PCM, emits NDJSON audio; GeminiLivePcmPlayer drives real PCM playback and the existing portrait playbackPhase.",
+    "This is an existing source path, not a real provider or signed-in browser acceptance result."
+  ],
+  "gap": "Old GET checked owner/rollout/shared flag/region but could advertise the pilot despite missing or aliased Free key, invalid model/project identity or absent request WIF reader. Both engine metadata routes lacked a separately scoped description of this existing training path.",
+  "capability": {
+    "field": "gemini_live_free_training",
+    "publicKeys": [
+      "available",
+      "model",
+      "reason"
+    ],
+    "positiveReason": "configured_pending_server_proof",
+    "meaning": "Server configuration is structurally ready for the existing synthetic entry. This is not a verified billing/project proof, current balance, provider response or PCM receipt.",
+    "model": "Taken from configuredAcquaintanceFreeProject without relabeling. Root owns any later authorized change of the existing production override to gemini-3.1-flash-live-preview.",
+    "legacyDirectFields": "gemini_live_free=false and live=false remain unchanged; the arbitrary private live-token veto is byte-identical."
+  },
+  "structuralChecks": [
+    "verified actor with matching supplied account header",
+    "existing owner authorization",
+    "existing acquaintance/pilot rollout",
+    "sharedFreeCoachingAllowanceEnabled(config,env)",
+    "trusted request country and public-audio region",
+    "existing configuredAcquaintanceFreeProject key/model/no-paid-alias rules",
+    "validGoogleProjectIdentity",
+    "existing request WIF reader factory returns a function"
+  ],
+  "io": "The new readiness function exchanges no token, contacts no provider, reads no private memory and does not read/reserve/settle the allowance. Existing metadata authentication/rate behavior remains unchanged; the whole metadata endpoint is not claimed to be database-I/O-free.",
+  "preservation": {
+    "postHandler": true,
+    "postRoute": true,
+    "directToken": true,
+    "sourceProofUnchanged": true,
+    "hostUnchanged": true,
+    "enginesOnlyProjectionDelta": true,
+    "catchallOnlyProjectionDelta": true
+  },
+  "unchangedPost": "Actual project/key lookup, ACTIVE project, disabled billing, fresh one-use proof, staff and exact three-field consent body, daily owner ledger/exclusion, first-PCM activation, confirmed-close settlement and private input rejection remain in the unchanged POST/engine chain.",
+  "files": [
+    {
+      "path": "lib/app/acquaintance-free-pilot-readiness.js",
+      "base": null,
+      "sha": "cc29bc5366f07c453db3dfaeaec3f5ed64b32797",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "lib/app/acquaintance-free-pilot-route.mjs",
+      "base": "a2866d0989e5e62c466f49260bdf891d8c2f95f0",
+      "sha": "22130de0277f4ec3d1cb88ddeb1ce8cb1bc79612",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "app/api/app/my-coach/acquaintance/free-pilot/route.js",
+      "base": "e7569ec20d140015b37cc5e114aa641de149a6eb",
+      "sha": "6748323909c51c7694ad7f52c9777bab748693e2",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "app/api/app/my-coach/engines/route.js",
+      "base": "c542831460f381b094b6a229085e21a43a9b5558",
+      "sha": "79fc11598fa482168af72a53f17935a9fd05a73f",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "app/api/app/[...path]/route.js",
+      "base": "75d970d2f30a8d9237e2a04fb90f1606307ef3b3",
+      "sha": "d89166edfd555bd77246771228ea9fcc7d5f3eda",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/acquaintance-free-pilot-availability.test.mjs",
+      "base": "16483a3e3fb874269f9682660294283353e4745b",
+      "sha": "e0f2a006c69f5f459a260163981640f1bf6c0f83",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/coach-gemini-speech-review.test.mjs",
+      "base": "6ac4a51fd74e57b61e0fafa5ecc41ab49603ba19",
+      "sha": "06c5b5e8332321e9990dfc87c52708e6122d0986",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "tests/acquaintance-free-pilot-readiness.test.mjs",
+      "base": null,
+      "sha": "e0122d3e740e7d3034a458626150e6d41db6236b",
+      "mode": "100644",
+      "type": "blob"
+    }
+  ],
+  "verification": {
+    "portable": {
+      "tests": 12,
+      "passed": 12,
+      "assertions": 856,
+      "results": [
+        {
+          "name": "existing configured owner training is discoverable without claiming proof or contacting Google",
+          "status": "PASS",
+          "assertions": 21
+        },
+        {
+          "name": "readiness rejects absent or aliased Free keys and unsupported models using actual provider configuration",
+          "status": "PASS",
+          "assertions": 84
+        },
+        {
+          "name": "readiness requires existing project identity and structurally valid request workload identity",
+          "status": "PASS",
+          "assertions": 156
+        },
+        {
+          "name": "actor rollout region and shared allowance gates cannot be replaced by client hints",
+          "status": "PASS",
+          "assertions": 105
+        },
+        {
+          "name": "configured model is reported truthfully and no proof object is cached or serialized",
+          "status": "PASS",
+          "assertions": 38
+        },
+        {
+          "name": "both actual metadata branches expose only the isolated training capability and keep private/direct audio closed",
+          "status": "PASS",
+          "assertions": 293
+        },
+        {
+          "name": "only authorized enabled regional training is discoverable",
+          "status": "PASS",
+          "assertions": 7
+        },
+        {
+          "name": "structural configuration is required even after owner rollout and region checks pass",
+          "status": "PASS",
+          "assertions": 7
+        },
+        {
+          "name": "identity is rechecked after async authentication before evaluating training readiness",
+          "status": "PASS",
+          "assertions": 3
+        },
+        {
+          "name": "private runtime stays disabled even with every flag; payload helpers remain testable",
+          "status": "PASS",
+          "assertions": 14
+        },
+        {
+          "name": "separate consent, same quota and cancellation; no runtime fallback",
+          "status": "PASS",
+          "assertions": 11
+        },
+        {
+          "name": "dedicated engine capability route preserves exact URL, authentication, rate and default-off provider",
+          "status": "PASS",
+          "assertions": 115
+        }
+      ],
+      "runtime": "V8 portable actual module/callback execution; explicit Node filesystem/assert and browser media adapters; not native Node/TypeScript/browser",
+      "adapters": "Actual unchanged source modules and whole test callbacks; explicit filesystem/assert, UTF-8/Blob/AbortController, Buffer/WAV adapters. Server-only readiness uses the native suite actual-source injection seam. Config/key/model/region/project/WIF functions are actual source; owner/shared-setting/geo/request identity are explicit fixture dependencies. No provider request.",
+      "driverBlob": "0892a83b553af929c3e71d3b9aea12aab0de5f1d"
+    },
+    "executedSources": [
+      {
+        "path": "tests/acquaintance-free-pilot-readiness.test.mjs",
+        "sha": "e0122d3e740e7d3034a458626150e6d41db6236b",
+        "expected": "e0122d3e740e7d3034a458626150e6d41db6236b"
+      },
+      {
+        "path": "lib/coaching/gemini-coach-text.mjs",
+        "sha": "2b1df95454449545437b7b125f05b3f59f9fe757",
+        "expected": "2b1df95454449545437b7b125f05b3f59f9fe757"
+      },
+      {
+        "path": "lib/coaching/gemini-live-provider.mjs",
+        "sha": "34fbfcc475323876338d7904c4cbcf04c8401036",
+        "expected": "34fbfcc475323876338d7904c4cbcf04c8401036"
+      },
+      {
+        "path": "lib/coaching/google-unbilled-project.mjs",
+        "sha": "a524f88bb85c4dca20c5e24409ca42aff1c95764",
+        "expected": "a524f88bb85c4dca20c5e24409ca42aff1c95764"
+      },
+      {
+        "path": "lib/coaching/gemini-free-project-read-token.mjs",
+        "sha": "146e7c7e76aed3099d0fb1d4e438e15939114c49",
+        "expected": "146e7c7e76aed3099d0fb1d4e438e15939114c49"
+      },
+      {
+        "path": "lib/coaching/gemini-public-audio-regions.mjs",
+        "sha": "7de75722e1636fc7a69951994a0f5dd5f203a200",
+        "expected": "7de75722e1636fc7a69951994a0f5dd5f203a200"
+      },
+      {
+        "path": "lib/assessments/contracts.js",
+        "sha": "a40fe093e4a226af2f88286427d1cbf722166055",
+        "expected": "a40fe093e4a226af2f88286427d1cbf722166055"
+      },
+      {
+        "path": "tests/acquaintance-free-pilot-availability.test.mjs",
+        "sha": "e0f2a006c69f5f459a260163981640f1bf6c0f83",
+        "expected": "e0f2a006c69f5f459a260163981640f1bf6c0f83"
+      },
+      {
+        "path": "lib/app/acquaintance-free-pilot-route.mjs",
+        "sha": "22130de0277f4ec3d1cb88ddeb1ce8cb1bc79612",
+        "expected": "22130de0277f4ec3d1cb88ddeb1ce8cb1bc79612"
+      },
+      {
+        "path": "lib/app/http.js",
+        "sha": "343f685ecfb3b09ce5b13e9922331f5ada956a02",
+        "expected": "343f685ecfb3b09ce5b13e9922331f5ada956a02"
+      },
+      {
+        "path": "lib/coaching/public-persona-ids.mjs",
+        "sha": "82a73012d924afdd7439e00f18540f64e52cdf19",
+        "expected": "82a73012d924afdd7439e00f18540f64e52cdf19"
+      },
+      {
+        "path": "lib/coaching/coach-acquaintance.mjs",
+        "sha": "dedd737f2a4e9a6196935751e8d2b18fcbaa52b7",
+        "expected": "dedd737f2a4e9a6196935751e8d2b18fcbaa52b7"
+      },
+      {
+        "path": "lib/coaching/course-catalog.mjs",
+        "sha": "68969fccb050bb354a849a19c23035816def7e21",
+        "expected": "68969fccb050bb354a849a19c23035816def7e21"
+      },
+      {
+        "path": "lib/coaching/acquaintance-v5-scenario.mjs",
+        "sha": "b6d893d1a2d7eae96f7bc38d2e18abc43e049ca5",
+        "expected": "b6d893d1a2d7eae96f7bc38d2e18abc43e049ca5"
+      },
+      {
+        "path": "lib/coaching/coach-scenario-contract.mjs",
+        "sha": "e7e4b029c7bbba09e38e1c1e2a4cd76c42759603",
+        "expected": "e7e4b029c7bbba09e38e1c1e2a4cd76c42759603"
+      },
+      {
+        "path": "lib/coaching/coaching-allowance-presentation.mjs",
+        "sha": "37743a186a4ab89deda506b8df8cf66b4de6b056",
+        "expected": "37743a186a4ab89deda506b8df8cf66b4de6b056"
+      },
+      {
+        "path": "tests/coach-gemini-speech-review.test.mjs",
+        "sha": "06c5b5e8332321e9990dfc87c52708e6122d0986",
+        "expected": "06c5b5e8332321e9990dfc87c52708e6122d0986"
+      },
+      {
+        "path": "lib/coaching/gemini-speech-review-provider.mjs",
+        "sha": "43ca9037c05e7c4bf41add957632a3877b87a278",
+        "expected": "43ca9037c05e7c4bf41add957632a3877b87a278"
+      },
+      {
+        "path": "lib/coaching/coach-speech-review.mjs",
+        "sha": "6f771ba7fcac384f602bac411bb567fa11baf28a",
+        "expected": "6f771ba7fcac384f602bac411bb567fa11baf28a"
+      },
+      {
+        "path": "lib/coaching/gemini-unbilled-project.mjs",
+        "sha": "bb5af26cbe8365af0592984fee91761bd5b7a66d",
+        "expected": "bb5af26cbe8365af0592984fee91761bd5b7a66d"
+      },
+      {
+        "path": "lib/coaching/gemini-live-free.mjs",
+        "sha": "a1a98b6b12367393b2a8b7386cd4ac1e9274730b",
+        "expected": "a1a98b6b12367393b2a8b7386cd4ac1e9274730b"
+      },
+      {
+        "path": "lib/app/acquaintance-free-pilot-readiness.js",
+        "sha": "cc29bc5366f07c453db3dfaeaec3f5ed64b32797",
+        "expected": "cc29bc5366f07c453db3dfaeaec3f5ed64b32797"
+      },
+      {
+        "path": "app/api/app/my-coach/engines/route.js",
+        "sha": "79fc11598fa482168af72a53f17935a9fd05a73f",
+        "expected": "79fc11598fa482168af72a53f17935a9fd05a73f"
+      },
+      {
+        "path": "app/api/app/[...path]/route.js",
+        "sha": "d89166edfd555bd77246771228ea9fcc7d5f3eda",
+        "expected": "d89166edfd555bd77246771228ea9fcc7d5f3eda"
+      },
+      {
+        "path": "app/api/coaching/speech-review-gemini/route.js",
+        "sha": "a187a0523e46fbb5e83596b72fa77a2fdad31f60",
+        "expected": "a187a0523e46fbb5e83596b72fa77a2fdad31f60"
+      },
+      {
+        "path": "components/my-coach-gemini-live.jsx",
+        "sha": "a980b4cb1a990a4f9fbcceecfb6de834e4697991",
+        "expected": "a980b4cb1a990a4f9fbcceecfb6de834e4697991"
+      },
+      {
+        "path": "components/my-coach-live-dialogue.jsx",
+        "sha": "db183c8fa232acc67d03e10911b5810279ea22ba",
+        "expected": "db183c8fa232acc67d03e10911b5810279ea22ba"
+      }
+    ],
+    "mutationTests": [
+      {
+        "name": "missing-owner-denial",
+        "caught": true,
+        "failingCallbacks": [
+          "actor rollout region and shared allowance gates cannot be replaced by client hints"
+        ]
+      },
+      {
+        "name": "missing-workload-reader-denial",
+        "caught": true,
+        "failingCallbacks": [
+          "readiness requires existing project identity and structurally valid request workload identity"
+        ]
+      },
+      {
+        "name": "credential-leak",
+        "caught": true,
+        "failingCallbacks": [
+          "existing configured owner training is discoverable without claiming proof or contacting Google",
+          "configured model is reported truthfully and no proof object is cached or serialized",
+          "both actual metadata branches expose only the isolated training capability and keep private/direct audio closed"
+        ]
+      },
+      {
+        "name": "legacy-direct-voice-enabled",
+        "caught": true,
+        "failingCallbacks": [
+          "both actual metadata branches expose only the isolated training capability and keep private/direct audio closed"
+        ]
+      },
+      {
+        "name": "unexpected-network-request",
+        "caught": true,
+        "failingCallbacks": [
+          "existing configured owner training is discoverable without claiming proof or contacting Google",
+          "readiness rejects absent or aliased Free keys and unsupported models using actual provider configuration",
+          "readiness requires existing project identity and structurally valid request workload identity",
+          "actor rollout region and shared allowance gates cannot be replaced by client hints",
+          "configured model is reported truthfully and no proof object is cached or serialized",
+          "both actual metadata branches expose only the isolated training capability and keep private/direct audio closed"
+        ]
+      }
+    ],
+    "syntax": [
+      {
+        "path": "lib/app/acquaintance-free-pilot-readiness.js",
+        "pass": true
+      },
+      {
+        "path": "lib/app/acquaintance-free-pilot-route.mjs",
+        "pass": true
+      },
+      {
+        "path": "app/api/app/my-coach/acquaintance/free-pilot/route.js",
+        "pass": true
+      },
+      {
+        "path": "app/api/app/my-coach/engines/route.js",
+        "pass": true
+      },
+      {
+        "path": "app/api/app/[...path]/route.js",
+        "pass": true
+      },
+      {
+        "path": "tests/acquaintance-free-pilot-availability.test.mjs",
+        "pass": true
+      },
+      {
+        "path": "tests/coach-gemini-speech-review.test.mjs",
+        "pass": true
+      },
+      {
+        "path": "tests/acquaintance-free-pilot-readiness.test.mjs",
+        "pass": true
+      }
+    ],
+    "readback": "All eight source/test blobs read back byte-identically with independently computed Git blob hashes.",
+    "native": "No Node/TypeScript/browser/PG execution available for these final bytes. Mandatory native CI remains required.",
+    "provider": "No real project proof/provider PCM/portrait LIVE test was performed by this work."
+  },
+  "integration": {
+    "newMandatorySuite": "tests/acquaintance-free-pilot-readiness.test.mjs",
+    "aggregateWriter": "/root/programs to add exactly one import through the existing mandatory release chain",
+    "updatedExistingSuites": [
+      "tests/acquaintance-free-pilot-availability.test.mjs",
+      "tests/coach-gemini-speech-review.test.mjs"
+    ],
+    "unchangedPostSuite": "tests/my-coach-acquaintance-free-pilot-route.test.mjs remains exact because POST body/imports are unchanged",
+    "finalParity": "Overlay does not intersect 68 seed inputs, the four initial pending migrations, historical bc6a, new FORCE SQL, host, portrait, publisher, protection, AGENTS or any workflow."
+  },
+  "baseParity": {
+    "candidate": "fee7d6cd92d4513fb8847a795a3cd59957d4883c",
+    "protectedBase": "8ffe8259db8c91a3b5ee9ae50b5397d91e0eb444",
+    "totalMapEntries": 12393,
+    "mapMismatch": [],
+    "seedInputs": 68,
+    "seedMismatch": [],
+    "protectedFiles": 14,
+    "protectedMismatch": [],
+    "changedPaths": 277,
+    "listedSourcePaths": 276,
+    "unlisted": [
+      "docs/coaching/qa/20261201-programs/provider-only-recovery.json"
+    ],
+    "listedWrong": [],
+    "controlsChecked": 123,
+    "controlsChanged": [
+      ".github/workflows/hh-app-browser.yml",
+      ".github/workflows/hh-app-r1.yml",
+      ".github/workflows/hh-coach-audio-contract.yml",
+      ".github/workflows/hh-personal-coaching-session.yml"
+    ],
+    "sqlMismatch": [],
+    "historicalUnchanged": true
+  },
+  "constraints": {
+    "branchWrites": 0,
+    "ciDispatches": 0,
+    "deployments": 0,
+    "productionDdl": 0,
+    "envChanges": 0,
+    "secretReads": 0,
+    "providerCalls": 0,
+    "newAccountsOrKeys": 0
+  },
+  "baseParityQualification": {
+    "fourExistingTestWorkflows": "The four workflow differences against protected 8ffe are all byte-identical to the already frozen b841 baseline. They add existing required test coverage/manual-isolation guards; this overlay changes none.",
+    "workflowEquality": [
+      {
+        "path": ".github/workflows/hh-app-browser.yml",
+        "sha": "38ade5e049847973aea5f22eccea952bc574f785",
+        "sameAsFrozenB841": true
+      },
+      {
+        "path": ".github/workflows/hh-app-r1.yml",
+        "sha": "264e4a7a08c0e6fa0033740e817dc47c3cbfa501",
+        "sameAsFrozenB841": true
+      },
+      {
+        "path": ".github/workflows/hh-coach-audio-contract.yml",
+        "sha": "8967aa4715920196287af6e42249d1dd72c0a18e",
+        "sameAsFrozenB841": true
+      },
+      {
+        "path": ".github/workflows/hh-personal-coaching-session.yml",
+        "sha": "08d24927b89498e99a73134da7272973198a83d9",
+        "sameAsFrozenB841": true
+      }
+    ],
+    "inventorySelfReference": "The only path omitted by the 276-entry source inventory is its own provider-only-recovery.json; all other actual delta hashes/modes match.",
+    "publisherProtectionAgents": "No changed publisher/protection/AGENTS file was found in the checked set; no new changes to these or workflow paths are introduced here."
+  }
+}

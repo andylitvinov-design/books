@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { getSunTzuStrategy, sunTzuHexagramStrategies, sunTzuPassages } from "../data/dao-sunzi-strategies.mjs";
-import { getDaoEditorialHexagramText } from "../data/dao-hexagrams-editorial.mjs";
+import { getDaoEditorialHexagramText, daoEditorialHexagramNumbers } from "../data/dao-hexagrams-editorial.mjs";
+import { getDaoEnglishHexagramText } from "../data/dao-hexagrams-en.mjs";
 import { prepareDaoReadingForSunTzu, SUN_TZU_PLACEHOLDER } from "../data/dao-sunzi-display.mjs";
 
 test("all 64 numbered King Wen hexagrams have a curated sourced strategy in RU/EN/ES",()=>{
@@ -40,11 +41,24 @@ test("display removes original unverified pastiche but does not rewrite source r
     assert.ok(displayed.length>350,"keep full author reading "+entry.number);
   }
   assert.ok(prepareDaoReadingForSunTzu(original.find(x=>x.number===9).text).includes("🧠 Смысл:"));
-  for(const n of [1,33,36,64]){
+  for(const n of daoEditorialHexagramNumbers){
     const text=getDaoEditorialHexagramText(n);
-    if(text){
-      assert.ok(text.includes(SUN_TZU_PLACEHOLDER),`missing slot ${n}`);
-      assert.ok(!text.includes("Стратегия в духе Сунь-цзы"),`old label ${n}`);
-    }
+    assert.ok(text.includes("Стратегия в духе Сунь-цзы"),"retain raw editorial text");
+    assert.ok(!text.includes(SUN_TZU_PLACEHOLDER),"no presentation token in raw API");
+    const displayed=prepareDaoReadingForSunTzu(text);
+    assert.equal(displayed.split(SUN_TZU_PLACEHOLDER).length,2,"one slot "+n);
+    assert.ok(displayed.split(/\n\n+/).some(part=>part.trim()===SUN_TZU_PLACEHOLDER));
+    assert.ok(!displayed.includes("Стратегия в духе Сунь-цзы"));
+    assert.ok(displayed.includes("🧬 Психотерапевтический смысл:"));
+    assert.ok(displayed.includes("🪞 Аффирмации:"));
+  }
+  for(let n=1;n<=64;n++){
+    const text=getDaoEnglishHexagramText(n);
+    assert.equal(prepareDaoReadingForSunTzu(text),text+"\n\n"+SUN_TZU_PLACEHOLDER);
+  }
+  for(const file of ["components/dao-divination-panel.tsx","components/dao-hexagram-pages.tsx"]){
+    const source=readFileSync(new URL("../"+file,import.meta.url),"utf8");
+    assert.equal((source.match(/prepareDaoReadingForSunTzu\(/g)||[]).length,2);
+    assert.equal((source.match(/<DaoSunTzuStrategy key=\{index\}/g)||[]).length,2);
   }
 });

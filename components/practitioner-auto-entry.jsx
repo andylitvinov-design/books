@@ -29,9 +29,14 @@ const copy = {
 
 const ADMIN_DESTINATIONS = Object.freeze({
   cabinet: '/admin',
+  tools: '/admin/tools',
   growth: '/admin/growth-studio',
   seo: '/admin/seo',
   acquisition: '/admin/acquisition',
+  caesarCapture: '/admin/coach-live-avatar?caesar=1',
+  youtube: '/admin/youtube-upload',
+  youtubeConnect: '/api/admin/telegram-video/youtube/start',
+  youtubeConnectEn: '/api/admin/telegram-video/youtube/start?target=en',
 })
 
 export function PractitionerAutoEntry({ locale = 'en', authFailed = false, destination = 'cabinet' }) {

@@ -1,0 +1,237 @@
+.root{display:grid;gap:12px;color:#153e37;font-family:system-ui,-apple-system,sans-serif}
+.root *{box-sizing:border-box;min-width:0}
+.hero,.card{background:#fffcf7;border:1px solid #e4e2d7;border-radius:23px;overflow:hidden;box-shadow:0 8px 20px #1d46351a}
+.cover{height:145px;background:linear-gradient(180deg,#163f321a,#173c326a),url('/images/holistic-house/reiki-approved-sunrise-v3.webp') center 49%/cover no-repeat}
+.identity{display:flex;align-items:flex-start;gap:12px;padding:0 18px 14px}
+.avatar{flex:none;margin-top:-42px;width:96px;height:96px;border:5px solid #fffdf8;border-radius:50%;display:grid;place-items:center;font-family:Georgia,serif;font-weight:800;font-size:43px;background:linear-gradient(150deg,#b2e0cf,#f3edd7);box-shadow:0 5px 15px #132e2430}
+.identityText{padding-top:8px;min-width:0}.identityText h1{font:700 clamp(26px,6.5vw,34px)/1.1 Georgia,serif;margin:4px 0 7px;color:#153e37;overflow-wrap:anywhere}.identityText strong{font-size:15px}.identityText p{font-size:15px;line-height:1.4;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.eyebrow{color:#147961;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800}
+.heroActions{padding:2px 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.primary,.outline{min-height:48px;border-radius:15px;padding:9px 12px;display:flex;gap:7px;align-items:center;justify-content:center;text-decoration:none;font-size:15px;font-weight:800;cursor:pointer}
+.primary{background:#087d66;border:1px solid #087d66;color:#fff}.outline{background:#edf7f2;color:#075845;border:1px solid #cfe4db}
+.card{padding:16px;overflow:visible}.heading{display:flex;gap:10px;align-items:center;margin:0 0 12px;color:#087861}.heading h2{margin:0;flex:1;color:#183e36;font:700 clamp(21px,5vw,25px)/1.16 Georgia,serif}.heading a{height:36px;width:36px;display:grid;place-items:center;background:#eaf6ee;border-radius:50%;color:#087861}
+.goalEmpty,.empty{padding:12px;background:#f9f5ed;border-radius:12px;margin:5px 0;color:#65716b;font-size:15px;line-height:1.45}
+.ratings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}.rating{border:1px solid #d6e9dd;background:#eff9f1;border-radius:15px;padding:10px;display:grid;gap:5px}.rating span{font-size:12px;line-height:1.3}.rating strong{font-size:19px}
+.hint{font-size:12px;color:#687a72;line-height:1.4;margin:12px 0 0}.measures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.measure{display:grid;gap:6px;padding:12px;border-radius:15px;background:#f8faf4;border:1px solid #e4ebdf;text-decoration:none;color:#193e38}.measureTop{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;font-size:13px}.measureTop strong{font-size:14px;font-variant-numeric:tabular-nums}.measure small{font-size:11px;color:#657971}.track{height:9px;width:100%;border-radius:8px;display:block;background:#e6e2dc;overflow:hidden}.track>span{height:100%;display:block;background:linear-gradient(90deg,#6fcd3d,#008e70);border-radius:8px}
+.more{display:inline-flex;align-items:center;gap:4px;color:#08755e;text-decoration:none;margin-top:10px;font-size:14px;font-weight:800;min-height:32px}
+.videos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.video{border:1px solid #e7e6da;border-radius:17px;overflow:hidden;background:#fff}.poster{position:relative;aspect-ratio:1.65;display:grid;place-items:center;background-size:cover;background-position:center}.imageSea{background-image:linear-gradient(0deg,#182c2933,#182c2910),url('/images/holistic-house/reiki-approved-sunrise-v3.webp')}.imageForest{background-image:linear-gradient(0deg,#182c2933,#182c2910),url('/images/holistic-house/books-library.webp')}.imageLotus{background-image:linear-gradient(0deg,#182c2933,#182c2910),url('/images/holistic-house/support-mock-hero.webp')}
+.play{height:52px;width:52px;border-radius:50%;display:grid;place-items:center;color:#fff;background:#043e32b5;border:2px solid #fff;font:inherit;cursor:pointer}.player{width:100%;height:100%;object-fit:contain;background:#0b2322}.duration{position:absolute;right:8px;bottom:7px;color:#fff;background:#183a34c9;padding:2px 6px;border-radius:6px;font-size:12px}.video>strong{display:block;font-size:15px;line-height:1.3;padding:9px 10px 0}.videoFooter{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:8px 9px}.videoFooter span{display:inline-flex;gap:3px;align-items:center;color:#69796f;font-size:11px}.videoFooter button{min-height:37px;border:1px solid #c7e8d9;border-radius:11px;background:#ebf8f0;color:#07664e;padding:5px 8px;cursor:pointer;font-size:11px;font-weight:750}.videoFooter button:disabled{opacity:.5;cursor:default}.alert{color:#a23c3c}
+.root :is(button,a):focus-visible{outline:3px solid #e6a34e;outline-offset:3px}
+@media(max-width:430px){.cover{height:128px}.identity{padding:0 13px 11px}.avatar{width:79px;height:79px;margin-top:-34px;font-size:37px}.identityText{padding-top:9px}.identityText h1{font-size:27px}.card{padding:13px}.heroActions{padding:4px 13px 13px}.measures{grid-template-columns:1fr}.ratings{grid-template-columns:repeat(3,minmax(0,1fr))}.rating{padding:7px}.rating strong{font-size:16px}.videoFooter{flex-wrap:wrap}}
+@media(max-width:345px){.videos{grid-template-columns:1fr}.heroActions{grid-template-columns:1fr}.rating span{font-size:11px}.identityText h1{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.root *{scroll-behavior:auto!important}}
+
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .root { color:var(--hh-cabinet-ink);gap:14px; }
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .hero,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .card {
+  border-color:var(--hh-cabinet-border);background:linear-gradient(135deg,#fffaef,var(--hh-cabinet-surface-soft));
+}
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .avatar {
+  border-color:var(--hh-cabinet-surface);color:var(--hh-cabinet-primary);background:var(--hh-cabinet-surface-soft);
+}
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .identityText h1,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .heading h2 { color:var(--hh-cabinet-ink); }
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .eyebrow,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .heading,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .more { color:var(--hh-cabinet-primary); }
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .primary {
+  background:linear-gradient(140deg,var(--hh-cabinet-primary),var(--hh-cabinet-primary-hover));border-color:var(--hh-cabinet-border);color:#fff6e3;
+}
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .outline,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .rating,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .measure,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .video {
+  background:var(--hh-cabinet-surface);border-color:var(--hh-cabinet-border);color:var(--hh-cabinet-ink);
+}
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .goalEmpty,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .empty { background:var(--hh-cabinet-surface);color:var(--hh-cabinet-muted); }
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .hint,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .measure small,
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .videoFooter span { color:var(--hh-cabinet-muted);font-size:14px; }
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .rating span { font-size:14px; }
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .heading a {
+  min-height:44px;min-width:44px;background:var(--hh-cabinet-selected);color:var(--hh-cabinet-primary);
+}
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .more { min-height:44px; }
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .videoFooter button {
+  min-height:44px;background:var(--hh-cabinet-selected);border-color:var(--hh-cabinet-border);color:var(--hh-cabinet-primary);font-size:13px;
+}
+:global(:is(.hh-app, [data-universal-my-page])[data-cabinet-theme="daybook"]) .root :is(button,a):focus-visible { outline-color:var(--hh-cabinet-primary); }
+
+/* Signed-in My Page dashboard. Individual data sections are addressed by their URL fragment. */
+.root [hidden] { display:none; }
+.root [id], .root a { scroll-margin-block:12px; }
+:global([data-universal-my-page][data-cabinet-theme="daybook"]) .root { gap:clamp(6px,1.5vw,12px); }
+:global([data-universal-my-page][data-cabinet-theme="daybook"]) .hero,
+:global([data-universal-my-page][data-cabinet-theme="daybook"]) .card {
+  border:1px solid #d6b478;
+  border-radius:clamp(14px,3.4vw,23px);
+  background:var(--hh-cabinet-card);
+}
+.intro {
+  position:relative; isolation:isolate; display:grid;
+  grid-template-columns:auto minmax(0,1fr); align-items:start;
+  gap:clamp(7px,1.8vw,16px); padding:clamp(10px,2.4vw,22px);
+  background:#fae9cc;
+}
+.intro .cover {
+  position:absolute; z-index:-1; inset:0 0 0 auto; width:72%; height:auto;
+  background:url('/images/holistic-house/my-page-mountain-sunrise.webp') 58% center / cover no-repeat;
+  mask-image:linear-gradient(to right,transparent 0%,#0005 24%,#000 61%);
+}
+.intro .avatar {
+  margin:0; width:clamp(44px,10vw,78px); height:auto; aspect-ratio:1; border-width:3px;
+  font:700 clamp(26px,6vw,44px)/1 Georgia,serif; box-shadow:0 3px 9px #46341124;
+}
+.intro .identityText { padding:0; }
+.intro .eyebrow { font-size:clamp(10px,2.5vw,14px); color:#005039; }
+.intro .identityText h1 {
+  width:fit-content; max-width:90%; margin:3px 0 0;
+  font:700 clamp(22px,5.4vw,36px)/1.08 Georgia,serif;
+  color:var(--hh-cabinet-ink); text-shadow:0 0 8px #fff2dd;
+}
+.focusLine {
+  display:inline-flex; align-items:center; min-height:32px; max-width:94%;
+  color:#263d2d; font-size:clamp(12px,3vw,16px); font-weight:600;
+  text-decoration:none; overflow-wrap:anywhere; text-shadow:0 0 6px #ffefd7;
+}
+.focusLine:hover { text-decoration:underline; }
+.intro .heroActions {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:min(100%,420px);
+  margin:2px 0 0; padding:0; gap:clamp(5px,1.4vw,10px);
+}
+.intro :is(.primary,.outline), .panel .primary {
+  gap:5px; min-height:44px; padding:5px 8px; border-radius:999px;
+  font:700 clamp(12px,3vw,16px)/1.2 system-ui,sans-serif; text-align:center;
+}
+.intro :is(.primary,.outline) svg { flex:none; }
+.shortcuts{grid-template-columns:repeat(5,minmax(0,1fr));display:grid;
+  margin:0 clamp(5px,1.5vw,10px) clamp(5px,1.5vw,10px); padding:4px 1px;
+  border:1px solid #dfc18a; border-radius:13px; background:#fbeed7;
+}
+.shortcuts a {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  min-height:44px; padding:1px; color:#00533e; font:700 clamp(10px,2.6vw,14px)/1.18 system-ui,sans-serif;
+  text-align:center; text-decoration:none; hyphens:auto;
+}
+.shortcuts a+a { border-left:1px solid #dcc297; }
+.shortcuts a svg { flex:none; }
+.todayBanner {
+  isolation:isolate; position:relative; overflow:hidden;
+  padding:clamp(10px,2.6vw,22px) clamp(14px,4vw,32px); color:#fff9e9;
+  background:linear-gradient(110deg,#245a49,#103f30); border:1px solid #debd82;
+  border-radius:clamp(14px,3.4vw,23px); box-shadow:var(--hh-cabinet-shadow);
+}
+.todayBanner::before {
+  content:''; position:absolute; z-index:-1; inset:0 0 0 auto; width:64%;
+  background:url('/images/holistic-house/my-page-dew-leaves.webp') 69% 48% / cover no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#0008 30%,black 60%);
+}
+.root .todayBanner h2 { color:inherit; font:700 clamp(22px,5.2vw,34px)/1.1 Georgia,serif; margin:0; }
+.root .todayBanner p { width:fit-content; max-width:70%; margin:3px 0 8px; color:#fff9e9; font-size:clamp(12px,2.9vw,16px); line-height:1.25; text-shadow:0 1px 3px #183e2c; }
+.coachLink {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px;
+  padding:6px clamp(12px,3vw,24px); border-radius:999px; background:linear-gradient(115deg,#ffe789,#fac042);
+  color:#302311; font-size:clamp(13px,3.2vw,17px); text-decoration:none; font-weight:750;
+}
+.dashboardGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,1vw,9px);}
+.dashboardTile {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:clamp(4px,1.2vw,13px);
+  min-height:clamp(56px,12vw,78px); padding:clamp(6px,1.8vw,15px);
+  border:1px solid #d6b478; border-radius:clamp(12px,2.8vw,18px);
+  background:var(--hh-cabinet-card); color:var(--hh-cabinet-primary); text-decoration:none;
+}
+.dashboardTile[aria-current],.dashboardTile:hover { background:#fff5dd; border-color:#ae823d; }
+.dashboardTile strong { display:block; font:700 clamp(15px,3.5vw,23px)/1.12 Georgia,serif; color:var(--hh-cabinet-ink); }
+.dashboardTile small { display:block; color:#3c4033; font-size:clamp(10px,2.4vw,14px); line-height:1.25; margin-top:2px; }
+.panel { display:grid; gap:8px; }
+.biography { white-space:pre-wrap; overflow-wrap:anywhere; }
+.settingsGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr)); gap:6px; }
+.settingsGrid :is(a,button),.tileLink,.todayList a {
+  display:flex; align-items:center; gap:7px; min-height:44px; padding:7px;
+  text-decoration:none; font:650 14px/1.3 system-ui,sans-serif; color:#075b47;
+}
+.settingsGrid :is(a,button) { border:1px solid #dec697; background:var(--hh-cabinet-surface); border-radius:10px; cursor:pointer; }
+.settingsGrid svg,.tileLink svg,.todayList svg { flex:none; }
+.progressBody,.sessionBody { display:flex; align-items:center; gap:10px; font-size:14px; }
+.overallRing { display:grid; place-items:center; flex:none; width:52px; height:52px; border-radius:50%; background:conic-gradient(#08765b calc(var(--completed)*1%),#d9bf8d 0); position:relative; color:#075c48; }
+.overallRing::before { content:''; position:absolute; inset:5px; background:#fff4dc; border-radius:50%; }
+.overallRing strong { position:relative; }
+.coachPortrait { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:50%; background:#e5e9cd center/cover; color:#086b55; }
+.sessionBody small { display:block; }
+@media(max-width:370px) {
+  .dashboardTile { grid-template-columns:auto minmax(0,1fr) 10px; gap:4px; }
+  .dashboardTile>svg:first-child { width:20px; }
+  .dashboardTile>svg:last-child { width:11px; }
+  .shortcuts a { font-size:10px; }
+}
+@media (max-width:600px) {
+  .intro { padding:8px 10px 6px; }
+  .intro .identityText { line-height:1.15; }
+  .intro .eyebrow { display:flex; align-items:center; min-height:15px; }
+  .intro .identityText h1 { margin:2px 0; }
+  .focusLine { min-height:23px; }
+  .intro .heroActions { margin-top:1px; }
+  .shortcuts { padding-block:1px; margin-bottom:5px; }
+  .todayBanner { padding:7px clamp(13px,3.7vw,20px); }
+  .root .todayBanner p { margin:1px 0 3px; max-width:78%; }
+  .coachLink { display:flex; width:fit-content; min-height:40px; }
+  .dashboardTile { min-height:53px; padding-block:5px; }
+}
+
+/* Mobile profile hub: full-width data-backed navigation, secondary cards in two columns. */
+.profileCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.profileCard{grid-column:1/-1;display:grid;grid-template-columns:76px minmax(0,1fr) 18px;align-items:center;gap:10px;padding:10px;border:1px solid #d6b478;border-radius:17px;color:#064d3a;background:linear-gradient(120deg,#fff9ed,#f9e8c7);text-decoration:none;min-height:82px}
+.profileCard strong{display:block;color:#302719;font:700 clamp(18px,4.8vw,25px)/1.15 Georgia,serif;overflow-wrap:anywhere}
+.profileCard small{display:block;color:#413e33;font:400 14px/1.3 system-ui;margin-top:3px}
+.profileArt{display:grid;place-items:center;color:#fff7df;background:#12533e center/cover;border-radius:12px;aspect-ratio:1.2}
+.profileArt[data-art="courses"]{background-image:url('/images/holistic-house/reiki-week-lotus-approved.webp')}
+.profileArt[data-art="goals"]{background-image:url('/images/holistic-house/my-page-mountain-sunrise.webp')}
+.profileArt[data-art="reports"]{background-image:url('/images/holistic-house/my-page-course-stones.webp')}
+.profileArt[data-art="sessions"]{background-image:linear-gradient(135deg,#175940,#4e6947)}
+.profileArt svg{filter:drop-shadow(0 1px 3px #13291c)}
+.profileCard .track{margin-top:7px}
+.profileCard[data-profile-card="resources"],.profileCard[data-profile-card="settings"]{grid-column:auto;grid-template-columns:26px minmax(0,1fr) 12px;padding:10px;min-height:82px}
+.profileCard[data-profile-card="resources"] .profileArt,.profileCard[data-profile-card="settings"] .profileArt{background:none;color:#08674e}
+.profileCard[data-profile-card="resources"] .profileArt svg,.profileCard[data-profile-card="settings"] .profileArt svg{filter:none}
+.profileCard[data-profile-card="resources"] small,.profileCard[data-profile-card="settings"] small{font-size:12px}
+.shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:355px){.profileCard{grid-template-columns:58px minmax(0,1fr) 14px;gap:7px}.profileCard[data-profile-card="resources"],.profileCard[data-profile-card="settings"]{grid-template-columns:22px minmax(0,1fr);gap:5px}.profileCard[data-profile-card="resources"]>svg:last-child,.profileCard[data-profile-card="settings"]>svg:last-child{display:none}}
+
+/* Approved personal profile: photo-first identity, separate scenic artwork and compact mobile cards. */
+.intro{grid-template-columns:clamp(76px,25vw,132px) minmax(0,1fr);align-items:center;gap:clamp(9px,2.6vw,17px);padding:clamp(9px,2.5vw,16px);min-height:128px}
+.intro .cover{width:78%;background-position:62% center;mask-image:linear-gradient(to right,transparent 0%,#0002 22%,#000 84%)}
+.intro .avatar{width:100%;height:auto;aspect-ratio:4/5;border-radius:clamp(15px,4vw,24px);overflow:hidden;border:2px solid #fffaf0;background:linear-gradient(145deg,#e5e8d3,#f7e8c6);box-shadow:0 3px 10px #523a2528;font-size:clamp(37px,10vw,64px)}
+.intro .avatar img{width:100%;height:100%;display:block;object-fit:cover}
+.intro .identityText h1{max-width:100%;width:auto;margin:2px 0 3px;font:700 clamp(21px,5.2vw,33px)/1.06 Georgia,serif;overflow-wrap:anywhere}
+.identityLink{display:block;color:inherit;text-decoration:none;min-height:44px}
+.identityLink:hover h1{text-decoration:underline}
+.intro .eyebrow{font-size:clamp(11px,3vw,14px);font-weight:750}
+.intro .focusLine{min-height:26px;max-width:100%;font-size:clamp(12px,3.1vw,15px);line-height:1.25}
+.intro .identityText .bioPreview{font:italic 400 clamp(12px,3.15vw,15px)/1.3 system-ui,sans-serif;margin:2px 0 4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;color:#302719;text-shadow:0 0 6px #fff9ea}
+.intro .heroActions{display:flex;margin-top:5px;width:auto}
+.intro .primary{min-height:44px;width:fit-content;max-width:100%;padding:6px 14px;font-size:clamp(12px,3.4vw,15px)}
+.panel .shortcuts{margin:0}
+.profileCards{gap:6px}
+.profileCard{grid-template-columns:clamp(62px,20vw,110px) minmax(0,1fr) 15px;gap:clamp(6px,2vw,12px);padding:7px 9px;min-height:70px;border-radius:clamp(14px,3.8vw,20px);box-shadow:0 2px 5px #120b0624,inset 0 1px 0 #fffdf2;background:linear-gradient(116deg,#fff9ed,#fae9c9)}
+.profileCard[data-profile-card="courses"],.profileCard[data-profile-card="goals"]{min-height:81px}
+.profileArt{width:100%;aspect-ratio:1.24;align-self:center;border-radius:clamp(10px,2.8vw,14px)}
+.profileArt[data-art="goals"]{background-image:url('/images/holistic-house/profile-card-photos.webp');background-size:400% 100%;background-position:0% center}
+.profileArt[data-art="sessions"]{background-image:url('/images/holistic-house/profile-card-photos.webp');background-size:400% 100%;background-position:100% center}
+.profileBody{display:grid;gap:3px;min-width:0}
+.profileHeading{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.profileHeading>svg{flex:none;color:#09644b}
+.profileHeading>strong{flex:0 1 auto;max-width:100%;font:700 clamp(17px,4.6vw,24px)/1.07 Georgia,serif}
+.profileCount{display:inline-block;border-radius:999px;background:#e0edca;color:#17482f;padding:3px 7px;font:700 clamp(10px,2.8vw,13px)/1.2 system-ui,sans-serif;white-space:nowrap}
+.profileCard small{font:400 clamp(12px,3.1vw,15px)/1.25 system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
+.profileProgress{display:flex;align-items:center;gap:7px}
+.profileProgress .track{margin:0;height:8px;background:#dfd0ae;flex:1}
+.profileProgress .track>span{background:linear-gradient(90deg,#0a5a43,#0a8462)}
+.percent{font:700 12px/1.1 system-ui,sans-serif;color:#302719;white-space:nowrap}
+.achievement{display:flex;align-items:center;gap:4px;justify-self:start;background:#f5df9c;border-radius:999px;padding:3px 7px;color:#684610;font:650 11px/1.2 system-ui,sans-serif}
+.profileCard[data-profile-card="resources"],.profileCard[data-profile-card="settings"]{grid-template-columns:clamp(22px,7vw,35px) minmax(0,1fr) 12px;gap:5px;padding:8px;min-height:77px}
+.profileCard[data-profile-card="resources"] .profileArt,.profileCard[data-profile-card="settings"] .profileArt{aspect-ratio:1}
+.profileCard[data-profile-card="resources"] .profileHeading>strong,.profileCard[data-profile-card="settings"] .profileHeading>strong{font-size:clamp(16px,4.1vw,21px)}
+.profileCard[data-profile-card="resources"] small,.profileCard[data-profile-card="settings"] small{font-size:clamp(11px,2.9vw,13px)}
+.settingsExtra{margin-top:12px;color:#254c3b}
+@media(max-width:355px){.intro{grid-template-columns:76px minmax(0,1fr);gap:8px;padding:8px}.intro .primary{padding-inline:8px}.profileCard{grid-template-columns:58px minmax(0,1fr) 12px;gap:5px;padding:7px}.profileHeading>svg{width:17px;height:17px}.profileCard[data-profile-card="resources"],.profileCard[data-profile-card="settings"]{grid-template-columns:22px minmax(0,1fr);gap:4px}.profileCard[data-profile-card="resources"] .profileArt svg,.profileCard[data-profile-card="settings"] .profileArt svg{width:22px;height:22px}}

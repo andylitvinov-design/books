@@ -1,5 +1,7 @@
 "use client";
 
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
+import { isShamanicPracticePage } from "@/lib/shamanica-personal-catalog";
 import Link from "next/link";
 import Image from "next/image";
 import { cardArtworkUrl } from "@/lib/public-card-artwork";
@@ -19,7 +21,7 @@ const copy = {
 
 const courseCopy = {
   ru: {
-    eyebrow: "ОПОРА · 14 ДНЕЙ",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'ru'),
     title: "Пройдите курс «Антистресс»",
     intro: "14 дней коротких практик, чтобы замечать напряжение и постепенно находить внутреннюю опору.",
     cta: "Пройти курс бесплатно",
@@ -29,7 +31,7 @@ const courseCopy = {
     photoAlt: "Горный пейзаж — обложка курса «Антистресс»",
   },
   en: {
-    eyebrow: "OPORA · 14 DAYS",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'en'),
     title: "Take the free Anti-Stress course",
     intro: "14 days of short practices to notice tension and find more steadiness in daily life.",
     cta: "Start the free course",
@@ -39,7 +41,7 @@ const courseCopy = {
     photoAlt: "Quiet mountain scene from the Anti-Stress course",
   },
   es: {
-    eyebrow: "OPORA · 14 DÍAS",
+    eyebrow: coachCourseTitle('anti-stress-skills', 'es'),
     title: "Haz el curso gratuito «Antiestrés»",
     intro: "14 días de prácticas breves para reconocer la tensión y encontrar más estabilidad.",
     cta: "Empezar el curso en inglés",
@@ -84,8 +86,46 @@ const reviewCopy = {
 // questionnaire execution, private results, sensitive reports or admin workflows.
 /** Restore the original top navy/burgundy bar independently of the compact course offers. */
 const isDistractionSensitivePage = (pathname: string) =>
+  /^\/(?:ru|en|es)\/install\/?$/.test(pathname) ||
+  // My Space replaces the public homepage header and review ribbon on all locales.
+  pathname === "/" || /^\/(?:ru|en|es)\/?$/.test(pathname) ||
+  // Shamanic and its business page have their own compact hero and guided quiz.
+  isShamanicPracticePage(pathname) ||
+  // My Reiki is a course-first app destination, with the same chrome as Profile.
+  /^\/(?:ru|en|es)\/academy\/principles-of-energywork(?:\/|$)/.test(pathname) ||
+  /^\/(?:ru|en|es)\/academy\/reiki\/yggdrasil\/higher-magic\/?$/.test(pathname) ||
+  // MyTube is a video-first dark destination; no generic review promotion over the feed.
+  /^\/(?:ru|en|es)\/mytube\/?$/.test(pathname) ||
+  // Both program-first destinations have their own compact branded header.
+  /^\/(?:ru|en|es)\/(?:services|business)\/?$/.test(pathname) ||
+  // The alternative Support screen is an immersive mobile application.
+  // Suppress the sitewide promo ribbon only there; standard Support keeps it.
+  /^\/(?:ru|en|es)\/holistic-support\/mobile(?:\/|$)/.test(pathname) ||
+  // Video Studio has an approved compact header and six-tab top player.
+  // Do not displace its first viewport with the global free-review ribbon.
+  /^\/(?:ru|en|es)\/holistic-support\/mandala\/?$/.test(pathname) ||
+  // The standalone practitioner mockup has its own hero and must open at the header.
+  /^\/(?:ru|en|es)\/practice\/?$/.test(pathname) ||
+  // The private practitioner editor shares the new minimal header and dock.
+  /^\/(?:ru|en|es)\/app\/practice\/?$/.test(pathname) ||
+  // My Space is video-first: leave its first viewport for the player and real actions.
+  /^\/(?:ru|en|es)\/app\/portrait\/?$/.test(pathname) ||
+  // The signed-in Orders / Clients Messenger is an app, not a marketing page.
+  /^\/(?:ru|en|es)\/app\/messages\/?$/.test(pathname) ||
   /^\/(?:admin|api|document-preview|privacy|terms)(?:\/|$)/.test(pathname) ||
   /^\/(?:ru|en|es)\/academy\/reiki\/yggdrasil\/free-initiation\/?$/.test(pathname) ||
+  // Keep the fire landing hero and its CTA inside the first phone viewport.
+  /^\/(?:ru|en|es)\/academy\/reiki\/kundalini-reiki\/?$/.test(pathname) ||
+  // A referral ribbon pointing to this same free-review page wastes the first mobile viewport.
+  /^\/(?:ru|en|es)\/services\/free-situation-review\/?$/.test(pathname) ||
+  // Coaching can enter a safety hold; keep promotional offers out of the private session.
+  /^\/(?:ru|en|es)\/app\/coaching(?:\/|$)/.test(pathname) ||
+  /^\/(?:ru|en|es)\/coaching\/?$/.test(pathname) ||
+  /^\/(?:ru|en|es)\/my-coach\/?$/.test(pathname) ||
+  /^\/(?:ru|en|es)\/my-coach\/programs(?:\/|$)/.test(pathname) ||
+  /^\/(?:ru|en|es)\/coaching\/sessions\/?$/.test(pathname) ||
+  // Human coaching dialogue is first-screen video + chat, not a marketing landing.
+  /^\/(?:ru|en|es)\/my-coach\/real\/[a-z0-9-]+\/?$/.test(pathname) ||
   (/^\/(?:ru|en|es)\/client(?:\/|$)/.test(pathname) && !/^\/(?:en|ru)\/client(?:\/tests)?\/?$/.test(pathname)) ||
   /^\/(?:ru|en|es)\/(?:report|prescriptions)(?:\/|$)/.test(pathname) ||
   /^\/(?:ru|en|es)\/app\/(?:course|runs|results|documents|settings|privacy)(?:\/|$)/.test(pathname);
@@ -111,7 +151,7 @@ export function SitewideAntistressBanner({ initialLocale = "en" }: { initialLoca
 
 
 /** Academy-style compact recommendations below the public test explorer. */
-export function TestSelectionCourseBanner({ locale, showReview = false }: { locale: Locale; showReview?: boolean }) {
+export function TestSelectionCourseBanner({ locale, showReview = false, showCourse = true }: { locale: Locale; showReview?: boolean; showCourse?: boolean }) {
   const t = courseCopy[locale] || courseCopy.en;
   const review = reviewCopy[locale] || reviewCopy.en;
   const courseLocale = locale === "es" ? "en" : locale;
@@ -126,7 +166,8 @@ export function TestSelectionCourseBanner({ locale, showReview = false }: { loca
   const lessLabel = locale === "ru" ? "Свернуть" : locale === "es" ? "Ocultar" : "Less details";
 
   return (
-    <section className={styles.testOffers + (showReview ? " " + styles.testOffersPair : "")} data-test-selection-offers aria-label={locale === "ru" ? "Что можно сделать дальше" : locale === "es" ? "Siguientes pasos" : "Your next steps"}>
+    <section className={styles.testOffers + (showReview && showCourse ? " " + styles.testOffersPair : "")} data-test-selection-offers aria-label={locale === "ru" ? "Что можно сделать дальше" : locale === "es" ? "Siguientes pasos" : "Your next steps"}>
+      {showCourse && (
       <aside className={styles.courseCard} data-tests-course-banner aria-label={t.eyebrow}>
         <div className={styles.courseCardInner}>
           <Link className={styles.courseVisual} href={courseLanding} aria-label={t.more} prefetch={false}>
@@ -158,6 +199,7 @@ export function TestSelectionCourseBanner({ locale, showReview = false }: { loca
           </Link>
         </div>
       </aside>
+      )}
       {showReview && (
         <aside className={styles.reviewCard} data-tests-review-banner aria-label={review.eyebrow}>
           <div className={styles.courseCardInner}>

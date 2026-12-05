@@ -1,0 +1,829 @@
+{
+  "schema": "HH_MY_COACH_FREE_ONLY_TEST_REPAIR_V1",
+  "issue": 6022,
+  "packagePullRequest": 6026,
+  "createdAt": "2026-12-01T15:11:36Z",
+  "scope": "Isolated test-only overlay for sole Programs writer; immutable checkpoint, no refs/PR updates or CI/deploy.",
+  "ownerDecisions": [
+    "https://github.com/andylitvinov-design/books/issues/5708#issuecomment-7314053083",
+    "https://github.com/andylitvinov-design/books/issues/5708#issuecomment-7314116721"
+  ],
+  "anchorParent": "1a7daaa990e29be9834b3ae4f47987dee80f812a",
+  "actualComposedHost": "67c3ff2f68758d101717f323ded0454a428bf596",
+  "files": [
+    {
+      "path": "tests/coach-call-dock.test.mjs",
+      "baseSha": "01c43694b6950796eb9ff7ca445c28a17e13a62b",
+      "sha": "7cab9ca29dd6fc106d3c5e19e2eae1d76e8804f3",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/coach-reaction-director.test.mjs",
+      "baseSha": "7d9ced3ebc358684ddb8e4c0e6c7dc69812e88b5",
+      "sha": "4602f045723a3f8d400ed4886616287bc9b4c150",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/coach-session-director.test.mjs",
+      "baseSha": "d40ca915d03ccaad11d5b881c70beb8fa8f3e3a7",
+      "sha": "61d7632c1f1e6737092bf86bdc717cba9cc94208",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/my-coach-dictation.test.mjs",
+      "baseSha": "ffa4a90272e334a25cd79ba1157c742952d4217c",
+      "sha": "f8e5561199c4a4460eefdaec288166a80a85176c",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/my-coach-five-turn-flow.test.mjs",
+      "baseSha": "79db336db80c008ea676d868745c2a2cdfb35e17",
+      "sha": "e39bbc04be516f9b5b9bf0a2c1729606e88da871",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/my-coach-google-chirp.test.mjs",
+      "baseSha": "c8e02991239cc7a323c06342186bf61a49950997",
+      "sha": "4094a93b2c1f2e3b9c182c5ba6aca2ea9ada19b6",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/my-coach-early-stream.test.mjs",
+      "baseSha": "354c2a64e51d77f0e574cd8a744f2a5d0d7df30c",
+      "sha": "cec03f579c5acc5b39c378d2a46a652441f82cd7",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/my-coach-personas.test.mjs",
+      "baseSha": "4688013e8cab467e6fa70a7c7f24970a4f11166f",
+      "sha": "aee369114ab3d01817ffe24cd0f8a7a0cf08ac0a",
+      "mode": "100644"
+    },
+    {
+      "path": "tests/coach-acquaintance-live-wiring.test.mjs",
+      "baseSha": "49291b3f58bb67110f448e4ce63917ecb9ebdd10",
+      "sha": "2eedbf86f241a48cef863fa004b88a51db84e1f9",
+      "mode": "100644"
+    }
+  ],
+  "preserved": [
+    "sole admitted Gemini Live microphone owner",
+    "explicit Play consent and accepted setup/recovery callback",
+    "canonical owner/template/recovery scope and positive active ACK",
+    "locale pin and unconfirmed input stays editable",
+    "captured full utterances separate from model window",
+    "archived public greeting/device accessibility",
+    "private and dynamic replay stays text; no provider invocation",
+    "independent legacy provider/codec pure tests remain; no current host fallback"
+  ],
+  "actualRuntimeFinding": {
+    "path": "components/my-coach-live-dialogue.jsx",
+    "finding": "replayCoachReply still allowed dynamic Chirp/Fish/Gemini TTS after SpeechLoop mount removal",
+    "owner": "Programs",
+    "resolution": "Programs corrected its host to exact authored archive-only replay and unavailable+text for dynamic/private replies; actual whole handler tested on 67c3ff2f"
+  },
+  "nativeHistorical": {
+    "runtime": "Node v24.22.3",
+    "command": "node --test tests/coach-call-dock.test.mjs tests/coach-reaction-director.test.mjs tests/coach-session-director.test.mjs tests/my-coach-dictation.test.mjs tests/my-coach-five-turn-flow.test.mjs tests/my-coach-google-chirp.test.mjs tests/my-coach-early-stream.test.mjs tests/my-coach-personas.test.mjs tests/coach-acquaintance-live-wiring.test.mjs",
+    "tests": 305,
+    "passed": 298,
+    "failed": 7,
+    "uniqueFailures": 4,
+    "skipped": 0,
+    "durationMs": 1851.992775,
+    "meaning": "First scoped run after initial repair. Its 7 failures were obsolete expectations for the simultaneously removed dynamic replay/locale TTS wire and a parenthesized readiness guard. These were corrected afterward. This is not a final native PASS."
+  },
+  "finalNative": {
+    "status": "PENDING",
+    "reason": "Executor disconnected before the second command started: exec-server transport disconnected; recovery timed out after 45s. Environment subsequently unavailable. Do not infer full native/PG/browser/CI/LIVE success."
+  },
+  "portable": {
+    "runtime": "pure V8, actual module and test bodies with explicit mocked Node/DOM adapters; not native Node/browser/DB",
+    "tests": 20,
+    "passed": 20,
+    "assertions": 454,
+    "bodyAssertions": 448,
+    "adapterAssertions": 6,
+    "syntaxFiles": 9,
+    "parsedModules": 88,
+    "unclosedMockTimers": 0,
+    "results": [
+      {
+        "path": "tests/portable-coach-call-dock.test.mjs",
+        "name": "shared call dock keeps microphone, speaker and explicit end actions separate",
+        "status": "PASS",
+        "assertions": 34
+      },
+      {
+        "path": "tests/portable-coach-reaction-director.test.mjs",
+        "name": "canonical session wires the sole admitted Live engine to the local director without another voice owner",
+        "status": "PASS",
+        "assertions": 13
+      },
+      {
+        "path": "tests/portable-coach-session-director.test.mjs",
+        "name": "The large photo, avatar style and low-distraction closure remain in the single iPhone screen",
+        "status": "PASS",
+        "assertions": 21
+      },
+      {
+        "path": "tests/portable-my-coach-dictation.test.mjs",
+        "name": "explicit spoken locale beats wrong-script ASR and the live session keeps its pinned locale",
+        "status": "PASS",
+        "assertions": 17
+      },
+      {
+        "path": "tests/portable-my-coach-dictation.test.mjs",
+        "name": "the live microphone displays interim words in transcript only",
+        "status": "PASS",
+        "assertions": 18
+      },
+      {
+        "path": "tests/portable-my-coach-dictation.test.mjs",
+        "name": "recorded-audio uploads and extra consent gates are removed only from My Coach",
+        "status": "PASS",
+        "assertions": 14
+      },
+      {
+        "path": "tests/portable-my-coach-dictation.test.mjs",
+        "name": "toolbar language setting controls transcription, response, persona intro and natural voice",
+        "status": "PASS",
+        "assertions": 27
+      },
+      {
+        "path": "tests/portable-my-coach-dictation.test.mjs",
+        "name": "My Coach entry inherits the site locale, with a visible manual RU/EN/ES override",
+        "status": "PASS",
+        "assertions": 17
+      },
+      {
+        "path": "tests/portable-my-coach-dictation.test.mjs",
+        "name": "Gemini retry waits for actual eligibility and prefers admitted Live while retaining text access",
+        "status": "PASS",
+        "assertions": 15
+      },
+      {
+        "path": "tests/portable-my-coach-five-turn-flow.test.mjs",
+        "name": "full captured utterances remain separate from the bounded model window",
+        "status": "PASS",
+        "assertions": 11
+      },
+      {
+        "path": "tests/portable-my-coach-five-turn-flow.test.mjs",
+        "name": "manual replay preserves the authored archive but keeps dynamic and private replies as text",
+        "status": "PASS",
+        "assertions": 40
+      },
+      {
+        "path": "tests/portable-my-coach-five-turn-flow.test.mjs",
+        "name": "unavailable course voice shows the authored replay only before a fresh reply and never mounts a duplex Play for text or restored sessions",
+        "status": "PASS",
+        "assertions": 18
+      },
+      {
+        "path": "tests/portable-my-coach-google-chirp.test.mjs",
+        "name": "legacy Chirp keeps its hard cost boundary while My Coach mounts only admitted Live",
+        "status": "PASS",
+        "assertions": 33
+      },
+      {
+        "path": "tests/portable-my-coach-google-chirp.test.mjs",
+        "name": "the explicit Live Play keeps visible consent and static greeting accessibility without mounting legacy TTS",
+        "status": "PASS",
+        "assertions": 23
+      },
+      {
+        "path": "tests/portable-my-coach-early-stream.test.mjs",
+        "name": "early text remains Director-gated and cannot attach the legacy speech fallback to My Coach",
+        "status": "PASS",
+        "assertions": 13
+      },
+      {
+        "path": "tests/portable-my-coach-personas.test.mjs",
+        "name": "legacy Fish validates its persona payload while My Coach does not request a Fish fallback",
+        "status": "PASS",
+        "assertions": 32
+      },
+      {
+        "path": "tests/portable-my-coach-personas.test.mjs",
+        "name": "the single admitted Live Play preserves persona and local greeting without recording or an extra checkbox",
+        "status": "PASS",
+        "assertions": 25
+      },
+      {
+        "path": "tests/portable-my-coach-personas.test.mjs",
+        "name": "the twelve registered presentations flow directly into the same live dialogue",
+        "status": "PASS",
+        "assertions": 24
+      },
+      {
+        "path": "tests/portable-coach-acquaintance-live-wiring.test.mjs",
+        "name": "the same session screen mounts one common Live transport and keeps course accounting separate",
+        "status": "PASS",
+        "assertions": 20
+      },
+      {
+        "path": "tests/portable-coach-acquaintance-live-wiring.test.mjs",
+        "name": "the shared acquaintance and Mini relay retains issued owner bindings and waits for accepted active ACK",
+        "status": "PASS",
+        "assertions": 33
+      }
+    ],
+    "mutants": [
+      {
+        "name": "unavailable Live mount made permissive",
+        "caught": true,
+        "failures": [
+          {
+            "name": "shared call dock keeps microphone, speaker and explicit end actions separate",
+            "error": "Error: match: /liveVoiceSelected&&liveVoiceReady\\?<MyCoachGeminiLive/"
+          }
+        ]
+      },
+      {
+        "name": "public greeting allowed to generate missing audio",
+        "caught": true,
+        "failures": [
+          {
+            "name": "manual replay preserves the authored archive but keeps dynamic and private replies as text",
+            "error": "Error: no missing-recording generation from the session"
+          }
+        ]
+      },
+      {
+        "name": "rejected owner clock ACK accepted",
+        "caught": true,
+        "failures": [
+          {
+            "name": "the shared acquaintance and Mini relay retains issued owner bindings and waits for accepted active ACK",
+            "error": "Error: equal: true != false"
+          }
+        ]
+      }
+    ],
+    "sourceInputs": [
+      {
+        "path": "lib/coaching/clarity-dialogue-scope.mjs",
+        "sha": "267e28fc29e895a5ef8136992b862eb495cfd59c"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases.mjs",
+        "sha": "0655b699c0d48f025eeca237917aa5cbf2e4196e"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/active.mjs",
+        "sha": "c8e6bacc15dfe97caaebc08cf1d9986062b5288d"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/catalog.mjs",
+        "sha": "3dd912a73895ad510c46a0853e018af4af0be792"
+      },
+      {
+        "path": "lib/coaching/protocol-template-contract.mjs",
+        "sha": "54b4f8ffcf9c86b3f4cdf0e8486aea895c868a32"
+      },
+      {
+        "path": "lib/assessments/contracts.js",
+        "sha": "a40fe093e4a226af2f88286427d1cbf722166055"
+      },
+      {
+        "path": "lib/coaching/clarity-protocol-template.mjs",
+        "sha": "e58235cc13b1da0054514e4c235660a7eadf7d68"
+      },
+      {
+        "path": "components/my-coach-live-dialogue.jsx",
+        "sha": "67c3ff2f68758d101717f323ded0454a428bf596"
+      },
+      {
+        "path": "components/my-coach-greeting-gate.jsx",
+        "sha": "ce224c32d633296b4a566269a7a63ff5b6eb5e3a"
+      },
+      {
+        "path": "scripts/verify-my-coach-greeting-journey.mjs",
+        "sha": "00d77508b70d47addc7df892d2b7c08c8176c2de"
+      },
+      {
+        "path": "lib/app/personal-coaching.js",
+        "sha": "b61fdd48cb0c321ec00a3638555577fc00551ce1"
+      },
+      {
+        "path": "lib/coaching/anti-stress-mini-live.mjs",
+        "sha": "9c7d50b3aa0883833e608bc596d23cd60afd63ed"
+      },
+      {
+        "path": "lib/coaching/anti-stress-mini.mjs",
+        "sha": "d8cc324724a4e1118575a45ccfdfaa2d36d515c0"
+      },
+      {
+        "path": "lib/coaching/anti-stress-mini-live-service.mjs",
+        "sha": "c116eff793d9fe888c0829581ef6122397469d81"
+      },
+      {
+        "path": "lib/coaching/acquaintance-live-connection.mjs",
+        "sha": "f0c9a34acfd59331dc0fb912554d7b2c07fb66d5"
+      },
+      {
+        "path": "lib/app/anti-stress-mini-live.js",
+        "sha": "bb48063d1049ecc6f840423f4b2c3b0cf264a8ad"
+      },
+      {
+        "path": "lib/coaching/anti-stress-mini-live-view.mjs",
+        "sha": "76d85256e55a2cb14213a7a3c85bceb894ec11ee"
+      },
+      {
+        "path": "lib/coaching/clarity-relay-client.mjs",
+        "sha": "99a7d03374c813d6b5f42bc3b4d1da25798709fa"
+      },
+      {
+        "path": "lib/coaching/clarity-relay-entry.mjs",
+        "sha": "8ccd32e14ed8ec232d48c40c527abf22976cf10f"
+      },
+      {
+        "path": "lib/app/clarity-live-upgrade.js",
+        "sha": "ff631ea2e740e147938f56a45540b9f048989819"
+      },
+      {
+        "path": "lib/app/anti-stress-mini-read.mjs",
+        "sha": "023f7c90d09ae77e092cc0fc8a8f5f11a5ce897a"
+      },
+      {
+        "path": "app/api/app/my-coach/anti-stress-mini/route.js",
+        "sha": "5a458089fe150157139ff86ed2ed1563d54ef4bb"
+      },
+      {
+        "path": "components/my-coach-gemini-live.jsx",
+        "sha": "a980b4cb1a990a4f9fbcceecfb6de834e4697991"
+      },
+      {
+        "path": "components/anti-stress-mini-live.jsx",
+        "sha": "ffdbd418306b3fc94fcf3d199c9c9609ef6b455a"
+      },
+      {
+        "path": "lib/coaching/protocol-template-seed.mjs",
+        "sha": "d45466bc18d35a2fd3dea45f10857928e7f798b3"
+      },
+      {
+        "path": "lib/coaching/coach-course-protocol-schema.mjs",
+        "sha": "981cd9dfd6704310cb88c64105041a4240733716"
+      },
+      {
+        "path": "lib/coaching/anti-stress-course.mjs",
+        "sha": "753dfe5d4dbf778c371686dcaddad7c71102e659"
+      },
+      {
+        "path": "lib/coaching/coach-acquaintance.mjs",
+        "sha": "dedd737f2a4e9a6196935751e8d2b18fcbaa52b7"
+      },
+      {
+        "path": "lib/coaching/clarity-course.mjs",
+        "sha": "db222eec0ee46fda4adbc018570b00b50f06ea67"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases-content.mjs",
+        "sha": "f71c38cde0e7d822cdf2bbf3e330a3c736d0eb44"
+      },
+      {
+        "path": "lib/coaching/acquaintance-v5-scenario.mjs",
+        "sha": "b6d893d1a2d7eae96f7bc38d2e18abc43e049ca5"
+      },
+      {
+        "path": "lib/coaching/coach-course-journey.mjs",
+        "sha": "0bc87266c5486bac85f60ad80374df33a6e4c201"
+      },
+      {
+        "path": "lib/coaching/coach-speech-evidence.mjs",
+        "sha": "84e22c7b8a4b1744ffa9b3ddfe10dbd21d5ecdb8"
+      },
+      {
+        "path": "lib/coaching/business-daybook-coach-scenarios.mjs",
+        "sha": "31e730e30d27f44c1cd51e13c5a000042845f06d"
+      },
+      {
+        "path": "lib/coaching/persona-registry.mjs",
+        "sha": "8bde4e26029b583f6067a142ad87ceb9b70e11f8"
+      },
+      {
+        "path": "lib/coaching/session-blueprint.mjs",
+        "sha": "33045fe029c212ad488d59436afbf69a9f578a2f"
+      },
+      {
+        "path": "lib/coaching/coach-relay-provider-close.mjs",
+        "sha": "cde7e979ecc2144c5bde873a8be704179787f592"
+      },
+      {
+        "path": "lib/coaching/anti-stress-mini-session.mjs",
+        "sha": "84aa8f24eb872aae37859f89b22eca69d562a467"
+      },
+      {
+        "path": "lib/coaching/coach-program-mode.mjs",
+        "sha": "c532924894630796acf7103704d0bfae9c7bdea6"
+      },
+      {
+        "path": "lib/personal-coaching/coach-barge-in.mjs",
+        "sha": "164cd20b8c19f077016b4eda4cc69541ca91a23b"
+      },
+      {
+        "path": "lib/coaching/anti-stress-observed-review.mjs",
+        "sha": "fa84c914aa36b8427717affb9f7864f0a90bb808"
+      },
+      {
+        "path": "lib/personal-coaching/coaching-brain.mjs",
+        "sha": "57669453696c1a251638d0f7b71dc8969f84cc96"
+      },
+      {
+        "path": "lib/coaching/gemini-live-transport.mjs",
+        "sha": "d333f43e19c63c957171d1943d6938228bf9cf68"
+      },
+      {
+        "path": "lib/coaching/coaching-allowance-live.mjs",
+        "sha": "5decb5ed794a8280a1a59bea8e922d784b680c17"
+      },
+      {
+        "path": "lib/coaching/coach-program-topics.mjs",
+        "sha": "c440e53546d7a214440b702258c2eda781dd2fcd"
+      },
+      {
+        "path": "lib/coaching/coach-protocol-relevance.mjs",
+        "sha": "fa672412ae49dec7217e00d50e5979cb2f7b8317"
+      },
+      {
+        "path": "lib/coaching/coach-information-checklist.mjs",
+        "sha": "369cbad692937efd9afa34b5dc748c822e4fd51a"
+      },
+      {
+        "path": "lib/coaching/course-template-view.mjs",
+        "sha": "c20d0b8f492a98a93ca44fd7261d3398e6d3f53d"
+      },
+      {
+        "path": "lib/coaching/clarity-session-fields.mjs",
+        "sha": "3113d1745cec2c178d6141d640519935be511148"
+      },
+      {
+        "path": "lib/coaching/coach-protocol-validation-gate.mjs",
+        "sha": "89f3b3ab56b18501849fe5ff8c0fdd9202c56cc0"
+      },
+      {
+        "path": "lib/coaching/course-batch-review.mjs",
+        "sha": "28bdb36c46dc359c668afb1fd19f810ac06565a5"
+      },
+      {
+        "path": "lib/coaching/goal-first-session.mjs",
+        "sha": "95db54ca8fe7b3aabba38e12b40897a2275f0a24"
+      },
+      {
+        "path": "lib/coaching/clarity-day-one-scenario.mjs",
+        "sha": "5c52f2abc468224dcf5ed75ce8cff734a62dbb8a"
+      },
+      {
+        "path": "lib/coaching/goal-session-scenarios.mjs",
+        "sha": "c52828fbe2761308c048ea38877121b8176cb670"
+      },
+      {
+        "path": "lib/coaching/coach-course-question-binding.mjs",
+        "sha": "7ccc59402daedcf655ac70c25696b0dd86b562c6"
+      },
+      {
+        "path": "lib/app/business-daybook.mjs",
+        "sha": "87ffd54a669ccd3953fab8005cfc221b5b82d967"
+      },
+      {
+        "path": "lib/coaching/coach-profile-session-v3.mjs",
+        "sha": "25c6fcd55812a2c5c9ab52182ba1f7b4e2d08541"
+      },
+      {
+        "path": "lib/coaching/clarity-course-clock.mjs",
+        "sha": "d688ec0537bfb7bf8cbe591c556d13061bd6381e"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies.mjs",
+        "sha": "e9161a1503aaa6f9b4371fdbcae69288bcb77f04"
+      },
+      {
+        "path": "lib/coaching/clarity-resume-scope.mjs",
+        "sha": "d598e78d8a46602577bf7aec7a6ec98f86e4b4b3"
+      },
+      {
+        "path": "lib/coaching/public-persona-ids.mjs",
+        "sha": "82a73012d924afdd7439e00f18540f64e52cdf19"
+      },
+      {
+        "path": "lib/coaching/coach-scenario-contract.mjs",
+        "sha": "e7e4b029c7bbba09e38e1c1e2a4cd76c42759603"
+      },
+      {
+        "path": "lib/coaching/course-catalog.mjs",
+        "sha": "68969fccb050bb354a849a19c23035816def7e21"
+      },
+      {
+        "path": "lib/app/clarity-program.mjs",
+        "sha": "8fe4640a432ef20fe7e9ef638b626c88fdc34cc0"
+      },
+      {
+        "path": "lib/coaching/acquaintance-v5-migration.mjs",
+        "sha": "e555743f13781fe701e280b2275bb412a41c55df"
+      },
+      {
+        "path": "lib/coaching/clarity-course-scenarios.mjs",
+        "sha": "acfa50e3b0f4713031ce8b2e4b579aeac6e41c4f"
+      },
+      {
+        "path": "lib/coaching/persona-presentations.mjs",
+        "sha": "f03e69a7c1c304b3a290df3009772d4dc70fbe25"
+      },
+      {
+        "path": "lib/coaching/unified-coach-policy.mjs",
+        "sha": "58e69c733c85918e190ca223b4d2a26290c3054a"
+      },
+      {
+        "path": "lib/coaching/coach-progress-feed.mjs",
+        "sha": "089ddd6ab2cd113efdce1d8a7b7f7978d0648df5"
+      },
+      {
+        "path": "lib/coaching/coach-biographies.mjs",
+        "sha": "82f75837ee27be60676ec5c00a3b93b8ad8229cf"
+      },
+      {
+        "path": "lib/coaching/coach-style-passports.mjs",
+        "sha": "5f82a9ebcc787e21f107501af94d8fe1347a6d61"
+      },
+      {
+        "path": "lib/coaching/gemini-live-echo.mjs",
+        "sha": "84b15723d9f9c24efad86a48c9971ba95ea60261"
+      },
+      {
+        "path": "lib/personal-coaching/coaching-turn-understanding.mjs",
+        "sha": "3038552094acfeabe3eaa3e6238b1762937f1d97"
+      },
+      {
+        "path": "lib/coaching/coach-personality-dialogue.mjs",
+        "sha": "038afb6e5a5a3f2bf79fd25d2c87e67768e5af4c"
+      },
+      {
+        "path": "lib/coaching/genie-coach-identity.mjs",
+        "sha": "3ff3ca305ee71be36eb978c220c13738ccf76146"
+      },
+      {
+        "path": "lib/personal-coaching/coaching-session-protocol.mjs",
+        "sha": "709de5d3f780acbf65c3f2053e075a8abe3ab11b"
+      },
+      {
+        "path": "lib/coaching/coach-personality-memory.mjs",
+        "sha": "17adbb2dcd469be34dd5235cf708304c20928515"
+      },
+      {
+        "path": "lib/coaching/coach-audio-wire.mjs",
+        "sha": "eca78fcd1d3677f83c5364ab3996401e6cec667d"
+      },
+      {
+        "path": "lib/coaching/coach-private-recall.mjs",
+        "sha": "716eea4d580bfd79a24c73886a5a242a742c693d"
+      },
+      {
+        "path": "lib/coaching/coach-profile-intake.mjs",
+        "sha": "573c4782d35c33dcea03d4d7fae55b37f328c106"
+      },
+      {
+        "path": "lib/profile/development-vectors.mjs",
+        "sha": "87d658b0dfd8ec02ec4d615f68d6ee2ad9ec7921"
+      },
+      {
+        "path": "lib/coaching/coach-profile-review.mjs",
+        "sha": "82baf39b0ef50b62cf63361a2f1d17b7739d2014"
+      },
+      {
+        "path": "lib/coaching/logical-course-clock-engine.mjs",
+        "sha": "c3447f3ededfe1d1af0abecbd08d6285dbbc88b1"
+      },
+      {
+        "path": "lib/coaching/coach-signature-speech.mjs",
+        "sha": "3c5d8bc3e890693a9c3fbe9139ad375a23b15e68"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/coaching/clarity-course-scenarios.mjs",
+        "sha": "36acb179c68e3b1ad4683a9d0421a1c06a4472ee"
+      },
+      {
+        "path": "lib/coaching/coach-personality-matrix.mjs",
+        "sha": "9b15ea196994c5eb3ebd45a49e8b823a2d026510"
+      },
+      {
+        "path": "lib/coaching/coach-opening-questions-20261128/genie.mjs",
+        "sha": "c33f52e78812999579c964ef607eb0d7c524daa4"
+      },
+      {
+        "path": "lib/coaching/coach-character-signature.mjs",
+        "sha": "f2b690d1de63894b053384441e5d92872c053e56"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-day-one-scenario.mjs",
+        "sha": "5c52f2abc468224dcf5ed75ce8cff734a62dbb8a"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/coaching/clarity-day-one-scenario.mjs",
+        "sha": "c8747804e7a216513940f0f4f7c89ffaa18a2159"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-course-scenarios.mjs",
+        "sha": "acfa50e3b0f4713031ce8b2e4b579aeac6e41c4f"
+      },
+      {
+        "path": "lib/coaching/anti-stress-progress.mjs",
+        "sha": "0f835af9f7b80bc2e960f93a04a07006c3219fb9"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/profile/development-vectors.mjs",
+        "sha": "169bcee4f7fec5f291bf7097a8e06843a9fdcbea"
+      },
+      {
+        "path": "lib/coaching/coach-personal-example.mjs",
+        "sha": "85613c9a858d1ef00d04ce69126e0c4dbed5e308"
+      },
+      {
+        "path": "lib/coaching/coach-personality-reference.mjs",
+        "sha": "38957d8e9b4deffee9d1cd93f1274a398a8c683b"
+      },
+      {
+        "path": "lib/coaching/coach-audio-profiles.mjs",
+        "sha": "c4d0e0fbb2f6fd88842f3b100d1a1f0a8d5962f7"
+      },
+      {
+        "path": "lib/coaching/coach-personality-core.mjs",
+        "sha": "1d4e21d7a1b1c68390582635027c1700b3c9db88"
+      },
+      {
+        "path": "lib/coaching/coach-personality-memory-retrieval.mjs",
+        "sha": "a8fdda7d5766573d06624b2118558fcd9256d3a8"
+      },
+      {
+        "path": "lib/holistic-support/mind-role-router.mjs",
+        "sha": "8b24d4bc59c2a80ef3c6ca5175fd92239b6e7787"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/profile/development-vectors.mjs",
+        "sha": "169bcee4f7fec5f291bf7097a8e06843a9fdcbea"
+      },
+      {
+        "path": "lib/coaching/coach-session-recovery.mjs",
+        "sha": "4c5c1d0c190ed3aede72401f4177f25d76223226"
+      },
+      {
+        "path": "lib/coaching/gemini-live-provider.mjs",
+        "sha": "d3a70ede19335c111be7ecd9d903555f6312a4a8"
+      },
+      {
+        "path": "lib/coaching/gemini-public-audio-regions.mjs",
+        "sha": "7de75722e1636fc7a69951994a0f5dd5f203a200"
+      },
+      {
+        "path": "lib/coaching/coach-session-stage-view.mjs",
+        "sha": "8d19cfd47c68b4abb1ea63c6df38589da11aa9c4"
+      },
+      {
+        "path": "lib/holistic-support/ali-mode-switch.mjs",
+        "sha": "0988af71a77ee3dd7b5cd2bd0b6d5bf0e44be2b8"
+      },
+      {
+        "path": "lib/coaching/coach-early-contact.mjs",
+        "sha": "29a094b8717ab3e674cb49cac25b09d313e1dc55"
+      },
+      {
+        "path": "lib/coaching/coach-opening-revisions.mjs",
+        "sha": "f6bdafa4ddafd8bd15a90dbbc9be3109ae0a9b3e"
+      },
+      {
+        "path": "lib/coaching/coach-opening-protocol.mjs",
+        "sha": "002a256696fbe75945be1c2a27a331f19f804c7d"
+      },
+      {
+        "path": "lib/coaching/gemini-voice-catalog.mjs",
+        "sha": "8023cf950298e9fad1629bd5abcc4c71ce20c9e5"
+      },
+      {
+        "path": "lib/coaching/coach-opening-questions-20261128/index.mjs",
+        "sha": "e4084107e68103cd4dde0b76520f034e9a62a998"
+      },
+      {
+        "path": "lib/coaching/coach-opening-questions-20261128/personas.mjs",
+        "sha": "7783f6d5d1736c00c93689c854c40b8f0651f690"
+      },
+      {
+        "path": "lib/coaching/clarity-course-runs.mjs",
+        "sha": "df32582250a972053dd66e20b582b8d718068c89"
+      },
+      {
+        "path": "lib/app/http.js",
+        "sha": "343f685ecfb3b09ce5b13e9922331f5ada956a02"
+      },
+      {
+        "path": "lib/app/anti-stress-mini-daybook.mjs",
+        "sha": "8d0a62a5227c9c811d96f3466fb2a2c87db0f9f5"
+      },
+      {
+        "path": "lib/app/daybook-journal-contract.mjs",
+        "sha": "9dcdb7a3b9605106a854ac4011fe98d322826af2"
+      },
+      {
+        "path": "lib/app/client-video-photo-contract.mjs",
+        "sha": "80615a1a5a363c12d403d69fd36e71163b2cd37d"
+      },
+      {
+        "path": "components/my-coach-speech-loop.jsx",
+        "sha": "8fab9882a13a8d7a93e843a3ded42e8ff78f40fa"
+      },
+      {
+        "path": "components/my-coach-call-dock.module.css",
+        "sha": "2aed2e5eae8a6e5ec9c159763bc9f9b294a9d77e"
+      },
+      {
+        "path": "components/my-coach-live-dialogue.module.css",
+        "sha": "6b7411de132d287a17d62b9f86e4501aa1eb03df"
+      },
+      {
+        "path": "components/my-coach-motion-media.jsx",
+        "sha": "a8a14e99c2fbbafcc70f0d612ec2474af9dd148c"
+      },
+      {
+        "path": "components/coach-reaction-director-media.jsx",
+        "sha": "0aa986595b91494779c7b634c76e6fd9e2fc4e79"
+      },
+      {
+        "path": "lib/app/coaching-brain.js",
+        "sha": "869c8bbb0e2281e558f38b9d99e448902deb79d5"
+      },
+      {
+        "path": "app/api/app/my-coach/voice/synthesize/route.js",
+        "sha": "f17640b87a0cac46f34727be3e2b3633ff8813b8"
+      },
+      {
+        "path": "components/my-coach-voice-introduction.jsx",
+        "sha": "ba76597f136b2b4fab071760856826b67d0a5297"
+      },
+      {
+        "path": "components/my-coach-voice-introduction.module.css",
+        "sha": "c9883fd1b50b8446794f0b7a7a80da61c665588d"
+      },
+      {
+        "path": "lib/personal-coaching/my-coach-dictation.mjs",
+        "sha": "7610cbbad97dc9815c048d9f3bdec87b6ac76ce7"
+      },
+      {
+        "path": "lib/coaching/my-coach-google-chirp.mjs",
+        "sha": "3648a64c7ef3f52f502c214804035c4b1653d29a"
+      },
+      {
+        "path": "lib/personal-coaching/speech-text.js",
+        "sha": "85ae86217a8b31e572f0eb2e1db4b3bdb2884915"
+      },
+      {
+        "path": "lib/coaching/coach-reaction-director.mjs",
+        "sha": "4a784104b2d5ce3da5a74af6c1e1e9d9aa4b852b"
+      },
+      {
+        "path": "lib/personal-coaching/session-protocol.mjs",
+        "sha": "5bf105167481da600c55826572b392f71419265e"
+      },
+      {
+        "path": "lib/coaching/my-coach-fish-voice.mjs",
+        "sha": "31fd9fc330abbd93bda4839abdd00955ec2396f3"
+      },
+      {
+        "path": "lib/coaching/coach-information-coverage.mjs",
+        "sha": "658195d8595a0b69a7a62af83837fe013144a05e"
+      },
+      {
+        "path": "lib/coaching/coach-ephemeral-context.mjs",
+        "sha": "6e57a8369b20d61b357a9296684fc33082489038"
+      },
+      {
+        "path": "lib/coaching/goal-reviewed-results.mjs",
+        "sha": "cba9a4430631bb97fcbd5109130f237bddcf9192"
+      },
+      {
+        "path": "lib/coaching/coach-profile-archive-v3.mjs",
+        "sha": "e23c98253c389e9b95aaca2abc052a1bd9d073d2"
+      },
+      {
+        "path": "lib/coaching/coach-profile-report-v3.mjs",
+        "sha": "b47afe0f71aea684567692f7771c8e1b42febcc3"
+      },
+      {
+        "path": "lib/personal-coaching/protocol-quality.mjs",
+        "sha": "54dde5610b801bf343197b3670e68b357e4a24f7"
+      },
+      {
+        "path": "lib/personal-coaching/speech-amendments.mjs",
+        "sha": "5597d29431c3ab76bd409d8ce7883724930cac21"
+      },
+      {
+        "path": "lib/personal-coaching/protocol-evidence-audit.mjs",
+        "sha": "34f16844b6615d6bdf6b6a57d58fea5504e7425c"
+      },
+      {
+        "path": "lib/personal-coaching/coach-quality-rubric.mjs",
+        "sha": "333c170ba94db81bc3ff4e58b46c785df0eb05cd"
+      }
+    ]
+  },
+  "sourceRecovery": "Final test text was deterministically rebuilt from independently fetched exact baseline blobs and recorded hunks after scratch was lost. All 9 resulting Git blobs were independently re-read byte-for-byte; V8 syntax checked. No shared checkout file was edited by this agent.",
+  "requiredNext": "Programs applies these 9 paths against the stated composed baseline SHAs; re-run native 305-case subset/full release and remaining mandatory native gates when the runtime is available."
+}

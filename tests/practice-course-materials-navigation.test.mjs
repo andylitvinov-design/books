@@ -14,9 +14,12 @@ const middleware=source('middleware.ts')
 const audio=source('components/admin-reiki-audio.jsx')
 
 test('My Practice Materials offers Reiki course recordings only to the owner',()=>{
-  assert.match(workspace,/isOwner=\{isOwner\} onOpenReikiCourse=\{lesson=>openOwner\('reikiCourse',undefined,lesson\)\}/)
-  assert.match(materialTab,/\{isOwner&&<button[\s\S]{0,200}data-practice-materials-courses-tab/)
-  assert.match(materialTab,/tab==='courses'&&isOwner\?<section/)
+  assert.match(workspace,/isOwner=\{isOwner\} onOpenReikiCourse=\{\(lesson,mode\)=>openOwner\('reikiCourse',undefined,lesson,mode\)\}/)
+  assert.match(materialTab,/<button type="button" role="tab"[\s\S]{0,200}data-practice-materials-courses-tab/)
+  assert.match(materialTab,/tab==='courses'\?<section/)
+  // The universal authoring tool is visible to masters, but Reiki recordings
+  // and owner-only lesson shortcuts are still guarded separately.
+  assert.match(materialTab,/\{isOwner&&<div\b/)
   assert.match(materialTab,/onClick=\{\(\)=>onOpenReikiCourse\?\.\(\)\} data-open-reiki-course-audio/)
   assert.match(materialTab,/Практик Рейки/)
   assert.match(materialTab,/Reiki Practitioner/)
@@ -35,7 +38,7 @@ test('New Routes reuse protected audio editor without spawning duplicate media s
   assert.match(ownerPage,/requireAdminRequest\(\)/)
   assert.match(ownerPage,/REIKI_INTRO_LESSONS\.includes\(query\?\.lesson\)/)
   assert.match(ownerPage,/\['ru','en'\]\.includes\(query\?\.lang\)/)
-  assert.match(ownerPage,/<AdminReikiAudio initialLocale=\{language\} initialLesson=\{lesson\}\/>/)
+  assert.match(ownerPage,/<AdminReikiAudio initialLocale=\{language\} initialLesson=\{lesson\} initialMode=/)
   assert.match(audio,/uploadToSignedUrl/)
   assert.match(audio,/action:'publish'/)
   assert.match(audio,/action:'preview'/)
@@ -45,7 +48,10 @@ test('New Routes reuse protected audio editor without spawning duplicate media s
 
 test('Canonical course editor CSP permits scoped private draft upload and preview',()=>{
   assert.match(middleware,/reikiIntroAudioManager = .*courses/)
-  assert.match(middleware,/reikiIntroAudioManager \? reikiIntroAudioOrigin/)
+  assert.match(middleware,/\(\(reikiIntroAudioManager\|\|coachingOwnerAudioManager\) \? reikiIntroAudioOrigin : ''\)/)
+  assert.match(middleware,/if \(!reikiIntroAudioManager && !reikiLessonAudioPage && !coachingOwnerAudioManager && !coachingLearnerAudioPlayer\) return ''/)
+  assert.match(middleware,/practitionerCourseMediaOrigin/)
+  assert.match(middleware,/frame-src 'none'/)
   assert.match(middleware,/media-src 'self'/)
   assert.match(middleware,/connect-src 'self'/)
 })

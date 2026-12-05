@@ -1,0 +1,37 @@
+{
+  "schema": "HH_COMPACT_PROFILE_STAGE_ASSERTION_REPAIR_V1",
+  "at": "2026-12-01 18:16:44 UTC",
+  "base": "d2394264a6a83ef1343fef9902f1d62bf4e0c770",
+  "sourceHead": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+  "path": "tests/my-coach-compact-profile.test.mjs",
+  "changedLines": 1,
+  "assertionsBefore": 67,
+  "assertionsAfter": 67,
+  "allOtherBytesExact": true,
+  "originalNativeFailedJobs": [
+    142871971015,
+    142871973023
+  ],
+  "nativeActual": "1779 tests /1777 passed /2 failed (progress + compact profile); production build/browser not executed",
+  "newAssertionActualSource": true,
+  "negativeMutants": [
+    {
+      "name": "old-no-acquaintance",
+      "caught": true
+    },
+    {
+      "name": "clarity-before-acquaintance",
+      "caught": true
+    },
+    {
+      "name": "no-generic-fallback",
+      "caught": true
+    }
+  ],
+  "syntax": "V8 parse after stripping imports/import.meta only; native pending",
+  "runtimeChanged": false,
+  "otherProfilesAndLoopsChanged": false,
+  "newBlob": "55451a705c4c8fb5efd5b3ef9829b80f90466ab0",
+  "scope": "Update the single actual failing wiring expectation to the reviewed canonical Acquaintance → approved Clarity → generic stage selection. Keep all 67 assertions and all persona/locale/course/profile checks. Actual behavioral priority/lazy-fallback and real template render regressions remain in the existing mandatory suites.",
+  "gate": "New exact-head native Core, Site Video, IA and all mandatory checks remain required. Do not call old build/browser stages passed."
+}

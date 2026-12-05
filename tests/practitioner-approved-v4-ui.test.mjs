@@ -37,10 +37,11 @@ test('My Practice surfaces actual working tools before a collapsed community sec
 
 test('owner receives one compact Materials switcher for five actual resource types',()=>{
  assert.match(workspace,/isOwner=\{isOwner\}/)
- assert.match(workspace,/onOpenReikiCourse=\{lesson=>openOwner\('reikiCourse',undefined,lesson\)\}/)
+ assert.match(workspace,/onOpenReikiCourse=\{\(lesson,mode\)=>openOwner\('reikiCourse',undefined,lesson,mode\)\}/)
  assert.match(hub,/data-unified-material-nav/)
  for (const name of ['articles','services','courses','audio','videos']) assert.match(hub,new RegExp("chooseTab\\('"+name+"'\\)"))
- assert.match(hub,/tab==='courses'&&isOwner\?<section/)
+ assert.match(hub,/tab==='courses'\?<section/)
+ assert.match(hub,/\{isOwner&&<div\b/)
  assert.match(hub,/tab==='audio'&&isOwner\?<section/)
  assert.match(hub,/tab==='services'\?<section/)
  assert.match(hub,/tab==='articles'\?<PractitionerArticles/)
