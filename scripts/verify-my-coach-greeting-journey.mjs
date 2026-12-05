@@ -219,6 +219,18 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       })
     })
     const previewGeometry=await greetingGeometry()
+    const expectedPortraitHeight=await page.evaluate(()=>{
+      const probe=document.createElement('div')
+      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:clamp(390px,60svh,560px)'
+      document.body.append(probe)
+      const height=probe.getBoundingClientRect().height
+      probe.remove()
+      return height
+    })
+    assert.ok(Math.abs(previewGeometry[0][3]-expectedPortraitHeight)<=1.5,
+      'Initial greeting uses native live portrait height, not the height of the entire course card')
+    assert.ok(Math.abs(previewGeometry[2][3]-expectedPortraitHeight)<=1.5,
+      'The actual motion-media element fills only the standard frame')
     const assertStableGreetingGeometry=async()=>{
       const actual=await greetingGeometry()
       for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){
@@ -237,6 +249,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     releaseRecording()
     await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
     assert.equal(await meet.isVisible(),false,'Actions stay hidden during the first eight seconds')
+    await assertStableGreetingGeometry() // Also check the initial decoded-video handoff, before CTA reveal.
     await primary.waitFor({timeout:20000})
     await assertStableGreetingGeometry()
     assert.equal(await primary.count(),1)
