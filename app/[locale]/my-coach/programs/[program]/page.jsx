@@ -1,3 +1,4 @@
+import BrightMindCourse from '@/components/bright-mind-course'
 import {coachFormatCurriculum} from '@/lib/coaching/coach-format-curriculum.mjs'
 import CourseLanding from '@/components/course-landing'
 import {NEW_COACH_OFFER_IDS,publicCoachOfferCopy,publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
@@ -25,6 +26,7 @@ export default async function CoachCourseLaunchPage({params,searchParams}){
  const launch=getCoachCourseLaunch(locale,program)
  if(!launch)notFound()
  const query=await searchParams
+ if(program==='bright-mind-coaching')return <BrightMindCourse locale={locale} tradition={query?.tradition} course={launch.course}/>
  if(NEW_COACH_OFFER_IDS.includes(program)){
  const course=launch.course,t=publicCoachOfferCopy(locale),coach=normalizeLaunchCoach(query?.coach)
  const startHref=program==='basic-coaching'?coachCourseEntryHref(locale,'clarity',coach):program==='personality-assessment'?coachCourseEntryHref(locale,'self-discovery',coach):null

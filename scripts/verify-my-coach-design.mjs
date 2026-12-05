@@ -181,7 +181,7 @@ async function captureOpenCourseMenu(page, root, locale, screenshot) {
     assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
     await screenshot()
     const entries = menu.locator('[data-my-coach-course-option]')
-    const ids = ['express-relax','basic-coaching','dreams-coaching','advanced-anti-stress','personality-assessment']
+    const ids = ['express-relax','basic-coaching','dreams-coaching','bright-mind-coaching','advanced-anti-stress','personality-assessment']
     assert.deepEqual(await entries.evaluateAll(rows => rows.map(row => row.dataset.myCoachCourseOption)), ids)
     for (const id of ids) {
       const row = menu.locator('[data-my-coach-course-option="' + id + '"]')
