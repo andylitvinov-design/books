@@ -42,7 +42,8 @@ test('account-bound entry projection is awaited before Play and kept out of prov
   assert.match(bootstrap,/accountId:id/)
   assert.match(bootstrap,/setGreetingIdentity\(\{status:'ready',[\s\S]*entryContext:value.entryContext/)
   assert.match(route,/readMyCoachGreetingIdentity\(config,actor,\{includeContext\}\)/)
-  assert.match(storage,/includeContext\?\{entryContext:projectCoachEntryContext/)
+  assert.match(storage,/const blocked=protocol&&!hasNewerDraft&&protocolMemoryBlocked\(await readProtocolMemoryBarriers\(db,actor,\[protocol\.id\]\),protocol\.id\)/)
+  assert.match(storage,/includeContext\?\{entryContext:blocked\?\{kind:'correction_pending'\}:projectCoachEntryContext\(protocol,hasNewerDraft\)/)
   const enter=ui.slice(ui.indexOf('function enterCoachingFromGreeting'),ui.indexOf('const motionPhase'))
   assert.match(enter,/if\(greetingIdentity.status==='loading'(?:\|\|entryMemoryGrant\?\.status==='loading')?(?:\|\|courseRunId)?\)return/)
   assert.doesNotMatch(enter,/loadPrivateRecall|captureBasicIntroduction/)
@@ -154,4 +155,22 @@ test('entry consent binds the approved provider, blocks Gemini Free, and discard
       sessionAccepted:true,priorSessions:true,providerSharing:true,
     }},
   }])
+})
+
+test('corrected memory shows a private notice without exposing old or corrected content in any locale',()=>{
+  const blocked={kind:'correction_pending',value:'Synthetic previous step',topic:'Synthetic focus',conclusions:'Synthetic conclusion',nextStep:'Synthetic next step'}
+  const notices=[]
+  for(const locale of ['en','ru','es']){
+    const notice=recall.privateCoachEntryText(blocked,locale)
+    assert.ok(notice.length>20)
+    assert.doesNotMatch(notice,/Synthetic/)
+    assert.equal(recall.privateCoachRecallText(blocked,locale),notice)
+    assert.equal(recall.coachReturningEntryRecall({
+      identity:{owner:'synthetic-owner',status:'ready',entryMemoryEnabled:true,entryContext:blocked},
+      grant:{owner:'synthetic-owner',status:'ready',provider:'groq',reviewedEntry:{provenance:'client_reviewed_dialogue',date:'2026-11-25T00:00:00Z',topic:'Synthetic focus',clientNextStep:'Synthetic next step'}},
+      owner:'synthetic-owner',provider:'groq',
+    },locale),'')
+    notices.push(notice)
+  }
+  assert.equal(new Set(notices).size,3)
 })
