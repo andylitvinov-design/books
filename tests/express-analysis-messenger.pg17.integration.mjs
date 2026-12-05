@@ -19,8 +19,8 @@ const roles=['anon','authenticated','service_role','hh_app_backend','hh_app_inbo
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const fn={
  target:'app_private.hh_express_analysis_drawing_target_v1(text,text,text,text,timestamptz)',
- bind:'app_private.hh_express_analysis_drawing_bind_v1(text,text,text,text,timestamptz,text,uuid)',
- received:'app_private.hh_express_analysis_drawing_received_v1(uuid)',
+ bind:'app_private.hh_express_analysis_drawing_bind_v1(text,text,text,text,timestamptz,text,uuid,text)',
+ received:'app_private.hh_express_analysis_drawing_received_v1(uuid,text)',
  peer:'app_private.hh_express_whatsapp_peer_verified_v1(text,text)'
 }
 if(!isolated){
@@ -116,9 +116,9 @@ if(!isolated){
   }
   const sent=new Date().toISOString()
   const tg=['telegram',tgBusiness,tgPeer,tgRef,sent],wa=['whatsapp',waBusiness,waPeer,waRef,sent]
-  const target=async args=>(await db.query('select * from app_private.hh_express_analysis_drawing_target_v1($1,$2,$3,$4,$5)',args)).rows
-  const bind=async(args,provider,item=null)=>(await db.query('select app_private.hh_express_analysis_drawing_bind_v1($1,$2,$3,$4,$5,$6,$7) as ok',[...args,provider,item])).rows[0].ok
-  const received=async e=>(await db.query('select app_private.hh_express_analysis_drawing_received_v1($1) as ok',[e])).rows[0].ok
+  const target=async args=>(await db.query('select enquiry_id,thread_id,locale from app_private.hh_express_analysis_drawing_target_v1($1,$2,$3,$4,$5)',args)).rows
+  const bind=async(args,provider,item=null,kind='drawing')=>(await db.query('select app_private.hh_express_analysis_drawing_bind_v1($1,$2,$3,$4,$5,$6,$7,$8) as ok',[...args,provider,item,kind])).rows[0].ok
+  const received=async(e,kind='drawing')=>(await db.query('select app_private.hh_express_analysis_drawing_received_v1($1,$2) as ok',[e,kind])).rows[0].ok
   // Authenticated receipt guard: a public reference or UUID is not authority.
   await role('hh_app_backend',A,async()=>{
    assert.equal(await received(tgEnquiry),false)
@@ -141,8 +141,9 @@ if(!isolated){
    assert.equal(await bind(wa,hash('1'),tgItem),false,'wrong thread')
    assert.equal(await bind(tg,hash('1'),tgItem),true)
    assert.equal(await bind(tg,hash('1')),true,'verified duplicate')
-   assert.equal(await bind(wa,hash('2'),waItem),true)
-   assert.equal(await bind(wa,hash('2')),true)
+   assert.equal(await bind(wa,hash('2'),waItem,'portrait'),true)
+   assert.equal(await bind(wa,hash('2'),null,'portrait'),true)
+   assert.equal(await bind(wa,hash('2'),null,'drawing'),false)
    assert.equal(await bind(['whatsapp',waBusiness,waPeer,otherRef,sent],hash('2'),waItem),false,'same file cannot be assigned twice')
    // Target holds the exact thread lock until ingestion/binding transaction ends.
    await second.query('begin')
@@ -152,7 +153,7 @@ if(!isolated){
    }finally{await second.query('rollback')}
   })
   await role('hh_app_backend',A,async()=>{assert.equal(await received(tgEnquiry),true);assert.equal(await received(waEnquiry),false)})
-  await role('hh_app_backend',B,async()=>{assert.equal(await received(waEnquiry),true);assert.equal(await received(tgEnquiry),false);assert.equal(await received(otherEnquiry),false)})
+  await role('hh_app_backend',B,async()=>{assert.equal(await received(waEnquiry),false);assert.equal(await received(waEnquiry,'portrait'),true);assert.equal(await received(tgEnquiry,'portrait'),false);assert.equal(await received(tgEnquiry),false);assert.equal(await received(otherEnquiry),false)})
   await role('hh_app_backend',null,async()=>assert.equal(await received(waEnquiry),false))
   // Legacy insert stays possible; the new restrictive insert policy refuses a
   // wrong account's WhatsApp thread even with the legacy operation GUC.

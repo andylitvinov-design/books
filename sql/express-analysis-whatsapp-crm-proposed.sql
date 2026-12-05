@@ -109,10 +109,11 @@ grant execute on function app_private.hh_express_whatsapp_peer_verified_v1(text,
 
 
 -- One immutable, narrow receipt for the already stored inbound CRM item.
--- It records metadata acceptance, NOT downloaded or verified image bytes.
+-- Separate typed attachment receipts; private storage remains independent of this proof.
 create table app_private.express_analysis_drawing_receipts (
  message_id uuid primary key references app.crm_msg_items(id) on delete cascade,
  enquiry_id uuid not null references app.public_service_enquiries(id) on delete cascade,
+ media_kind text not null default 'drawing' check(media_kind in ('drawing','portrait')),
  created_at timestamptz not null default now()
 );
 create index express_analysis_drawing_receipts_enquiry on app_private.express_analysis_drawing_receipts(enquiry_id);
@@ -126,7 +127,7 @@ revoke all on app_private.express_analysis_drawing_receipts
 create function app_private.hh_express_analysis_drawing_target_v1(
  p_channel text,p_business text,p_peer text,p_reference text,p_sent_at timestamptz
 )
-returns table(enquiry_id uuid,thread_id uuid,locale text)
+returns table(enquiry_id uuid,thread_id uuid,locale text,enquiry_created_at timestamptz)
 language plpgsql security definer set search_path='' as $ea$
 declare v_client uuid;v_thread uuid;v_owner uuid;
 begin
@@ -168,7 +169,7 @@ begin
  end if;
  if v_client is null or v_thread is null or v_owner is null then return;end if;
  return query
- select e.id,v_thread,e.locale
+ select e.id,v_thread,e.locale,e.created_at
  from app.public_service_enquiries e
  join app_private.free_express_account_links el on el.enquiry_id=e.id and el.account_id=v_client
   and el.recipient_practitioner_id=e.recipient_practitioner_id and el.reference_code=e.reference_code and el.locale=e.locale
@@ -194,12 +195,12 @@ grant execute on function app_private.hh_express_analysis_drawing_target_v1(text
 -- to a drawing. The provider hash and CRM message ID are server-derived.
 create function app_private.hh_express_analysis_drawing_bind_v1(
  p_channel text,p_business text,p_peer text,p_reference text,p_sent_at timestamptz,
- p_provider_hash text,p_new_message uuid
+ p_provider_hash text,p_new_message uuid,p_kind text default 'drawing'
 )
 returns boolean language plpgsql security definer set search_path='' as $ea$
 declare v_target record;v_message uuid;
 begin
- if p_provider_hash is null or p_provider_hash !~ '^[a-f0-9]{64}$' then return false;end if;
+ if p_provider_hash is null or p_provider_hash !~ '^[a-f0-9]{64}$' or p_kind is null or p_kind not in ('drawing','portrait') then return false;end if;
  select * into v_target from app_private.hh_express_analysis_drawing_target_v1(p_channel,p_business,p_peer,p_reference,p_sent_at);
  if not found then return false;end if;
  select i.id into v_message from app.crm_msg_items i
@@ -208,29 +209,29 @@ begin
  for share;
  if v_message is null then return false;end if;
  if p_new_message is not null then
-  insert into app_private.express_analysis_drawing_receipts(message_id,enquiry_id)
-   values(v_message,v_target.enquiry_id) on conflict(message_id) do nothing;
+  insert into app_private.express_analysis_drawing_receipts(message_id,enquiry_id,media_kind)
+   values(v_message,v_target.enquiry_id,p_kind) on conflict(message_id) do nothing;
  end if;
  return exists(select 1 from app_private.express_analysis_drawing_receipts r
-   where r.message_id=v_message and r.enquiry_id=v_target.enquiry_id);
+   where r.message_id=v_message and r.enquiry_id=v_target.enquiry_id and r.media_kind=p_kind);
 end;
 $ea$;
-revoke all on function app_private.hh_express_analysis_drawing_bind_v1(text,text,text,text,timestamptz,text,uuid)
+revoke all on function app_private.hh_express_analysis_drawing_bind_v1(text,text,text,text,timestamptz,text,uuid,text)
  from public,anon,authenticated,service_role,hh_app_backend,hh_crm_backend;
-grant execute on function app_private.hh_express_analysis_drawing_bind_v1(text,text,text,text,timestamptz,text,uuid) to hh_app_inbox;
+grant execute on function app_private.hh_express_analysis_drawing_bind_v1(text,text,text,text,timestamptz,text,uuid,text) to hh_app_inbox;
 
 -- Only the linked signed-in client sees a coarse receipt; never media IDs,
 -- provider hashes, another client's request, or the practitioner's inbox.
-create function app_private.hh_express_analysis_drawing_received_v1(p_enquiry uuid)
+create function app_private.hh_express_analysis_drawing_received_v1(p_enquiry uuid,p_kind text default 'drawing')
 returns boolean language sql stable security definer set search_path='' as $ea$
  select coalesce(auth.uid() is not null and app_private.session_active() and exists(
   select 1 from app_private.free_express_account_links l
   join app_private.express_analysis_drawing_receipts r on r.enquiry_id=l.enquiry_id
-  where l.account_id=auth.uid() and l.enquiry_id=p_enquiry
+  where l.account_id=auth.uid() and l.enquiry_id=p_enquiry and r.media_kind=p_kind
  ),false)
 $ea$;
-revoke all on function app_private.hh_express_analysis_drawing_received_v1(uuid)
+revoke all on function app_private.hh_express_analysis_drawing_received_v1(uuid,text)
  from public,anon,authenticated,service_role,hh_app_inbox,hh_crm_backend;
-grant execute on function app_private.hh_express_analysis_drawing_received_v1(uuid) to hh_app_backend;
+grant execute on function app_private.hh_express_analysis_drawing_received_v1(uuid,text) to hh_app_backend;
 
 commit;

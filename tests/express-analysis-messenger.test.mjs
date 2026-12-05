@@ -103,7 +103,7 @@ test('provider reads are outside the database transaction and precede original i
    webhookTransaction:async(config,work)=>{assert.equal(inTransaction,false);inTransaction=true;transactions++;try{return await work({query:async(sql,params)=>{
     if(sql.includes('to_regprocedure'))return {rows:[{ready:installed}]}
     if(sql.includes('drawing_target_v1')){trace.push('target');return {rows:(transactions===1?first:second)?[{enquiry_id:'request',thread_id:'thread',locale:'en'}]:[]}}
-    if(sql.includes('drawing_bind_v1')){trace.push(params.at(-1)?'bind':'replay');return {rows:[{recorded:params.at(-1)?!failBind:replayed&&transactions===1}]}}
+    if(sql.includes('drawing_bind_v1')){trace.push(params[6]?'bind':'replay');return {rows:[{recorded:params[6]?!failBind:replayed&&transactions===1}]}}
     throw Error('unexpected query')
    }})}finally{inTransaction=false}},
    ingestMessengerEventInTransaction:async(db,provider,event,config,digest,stored)=>{assert.equal(inTransaction,true);trace.push('ingest');item=event;stored('item');return true},
@@ -143,4 +143,19 @@ test('protocol Telegram locator is exact, authenticated on website, expiring and
   assert.ok(analysisProtocolTelegramReply(scope).endsWith('https://holistichouse.vercel.app'+analysisProtocolPath(scope)))
  }
  assert.equal(analysisProtocolTelegramRequest({message:{text:'/start hhreview_ru'}},now),null)
+})
+
+
+test('typed media captions never confuse portrait and drawing; archive consent is explicit',async()=>{
+ const {analysisMediaCaption,analysisDrawingEnvelope}=await import('../lib/coaching/express-analysis-messenger.mjs')
+ const ref='HH-ABCDEF123456',now=1796430000000
+ for(const [caption,kind,archive] of [[ref,'drawing',false],[ref+' DRAWING','drawing',true],[ref+' PORTRAIT','portrait',true],['Drawing '+ref,'drawing',false]]){
+  const c=analysisMediaCaption(caption);assert.deepEqual(c,{reference:ref,kind,archive})
+  const event={type:'incoming',userId:'12345',eventId:'tg:1',messageId:'tg:12345:2',sentAt:now,photoFileId:'synthetic_file_id_123',analysisDirectPeer:true,analysisDrawingReference:c.reference,analysisMediaKind:c.kind,analysisMediaArchive:c.archive}
+  assert.equal(analysisDrawingEnvelope('telegram',event,now).kind,kind)
+  assert.equal(analysisDrawingEnvelope('telegram',{...event,analysisMediaKind:'other'},now),null)
+  assert.equal(analysisDrawingEnvelope('telegram',{...event,analysisMediaKind:'portrait',analysisMediaArchive:false},now),null)
+ }
+ assert.equal(analysisMediaCaption(ref+' HH-123456ABCDEF').reference,null)
+ assert.equal(analysisMediaCaption(ref+' PORTRAIT extra').archive,false)
 })
