@@ -3,6 +3,7 @@ import {notFound} from 'next/navigation'
 import SelfDiscovery from '@/components/app/self-discovery'
 import {discoveryTheme,discoveryView} from '@/lib/app/self-discovery-themes.mjs'
 import {discoveryV4Session} from '@/lib/app/self-discovery-v4-catalog.mjs'
+import {parseV13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 export const dynamic='force-dynamic'
 export const revalidate=0
 export async function generateMetadata({params}){
@@ -14,6 +15,8 @@ export default async function SelfDiscoveryPage({params,searchParams}){
  if(!['en','ru','es'].includes(locale))notFound()
  const query=await searchParams
  const session=query?.session
+ const v13Lesson=query?.version==='13'?parseV13Lesson(query?.lesson):null
+ if(query?.version==='13'&&query?.lesson!==undefined&&!v13Lesson)notFound()
  if(session!==undefined&&!discoveryV4Session(session))notFound()
- return <SelfDiscovery locale={locale} initialTheme={discoveryTheme(query?.theme===undefined?'wellbeing':query.theme)} initialView={discoveryView(query?.view)} initialSession={session||null} initialV4={Boolean(session)||(!query?.theme&&!query?.view)} initialVersion={session?discoveryV4Session(session).curriculumVersion:query?.version==='6'?6:query?.version==='13'?13:8}/>
+ return <SelfDiscovery locale={locale} initialTheme={discoveryTheme(query?.theme===undefined?'wellbeing':query.theme)} initialView={discoveryView(query?.view)} initialSession={session||null} initialV13Lesson={v13Lesson} initialV13Practice={query?.phase==='practice'&&Boolean(v13Lesson)} initialV13Audio={query?.audio==='1'&&Boolean(v13Lesson)} initialV4={Boolean(session)||(!query?.theme&&!query?.view)} initialVersion={session?discoveryV4Session(session).curriculumVersion:query?.version==='6'?6:query?.version==='13'?13:8}/>
 }
