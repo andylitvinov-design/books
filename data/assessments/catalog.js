@@ -722,7 +722,7 @@ export const MONITORING_CATALOG = deepFreeze([
       description: {
         en: 'Original non-clinical reflection: difficulty and coping or context are shown separately. No validated cutoffs.',
         ru: 'Авторская неклиническая саморефлексия: трудности и совладание или контекст показаны отдельно. Без валидированных порогов.',
-      } } : item),
+      }, ...(item.key === 'hh-money-pressure' ? { guestEligible: false } : {}) } : item),
   ...EXPANDED_CATALOG_V3,
   ...EXPANDED_CATALOG_V4,
   ...RELATIONSHIPS_INTIMACY_CATALOG,

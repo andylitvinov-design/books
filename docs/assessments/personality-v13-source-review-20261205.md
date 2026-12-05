@@ -23,3 +23,8 @@ Both account-only explicit opt-in; no automatic starter recommendation or aggreg
 - Flourishing and SWLS: https://eddiener.com/ ; author site noncommercial permission only.
 
 No placeholder questionnaire, fabricated translated adaptation, or synthetic score. Candidate inventory: 19/31 pinned instruments; 20 language-specific versions; 226 item records. Twelve slots remain blocked; two provisional lessons remain provisional.
+
+## Follow-up evidence, 2026-12-05
+- General Self-Efficacy Scale (GSE): the original author site https://userpage.fu-berlin.de/~health/engscal.htm specifies 10 items, four response points, 10–40 and no reversals. OpenScales https://openscales.net/scale.php?code=GSE reports a June 2026 author CC BY 4.0 grant. Earlier author documentation https://userpage.fu-berlin.de/health/faq_gse.pdf limits its separate permission to noncommercial research and restricted online surveys. Reconcile scope and edition of the newer grant (including coauthor rights and any translation rights) before copying the full form. Keep GSE blocked until that review is complete.
+- Brief MAIA-2: UCSF official page https://osher.ucsf.edu/research/maia confirms the short-form evidence is from a Polish nonclinical sample. The selected English items use the original MAIA-2 long-form wording and original item IDs, not a new translation or a claim of validated short English equivalence.
+- Manual course entry for only the two pinned added source IDs may use the explicit opt-in path, and only if the library marks them account-only and excluded from starter sets. All other managed-safety and opt-in exclusions remain unchanged.
