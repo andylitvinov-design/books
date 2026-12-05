@@ -32,7 +32,7 @@ async function handle(request){
    // Existing one-shot durable owner notification dispatcher, no client
    // data in Telegram. Retry may claim a previously unclaimed intent.
    after(async()=>{try{await dispatchPublicServiceEnquiryTelegram(config,value.id,value.operationId)}catch{}})
-   result={schema:'HH_ANALYSIS_SUBMISSION_V1',receipt:value.receipt,reportReady:false,mediaEnabled:process.env.HH_FREE_EXPRESS_V2_ENABLED==='true',ready:false,messengerVerified:true}
+   result={schema:'HH_ANALYSIS_SUBMISSION_V1',receipt:value.receipt,reportReady:false,mediaEnabled:false,ready:false,messengerVerified:true}
   }
   return auth.apply(NextResponse.json(result,{headers:PRIVATE_HEADERS}))
  }catch(error){
