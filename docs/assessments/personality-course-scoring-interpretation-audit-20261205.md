@@ -1,0 +1,15 @@
+# Shared Personality Assessment — scoring and interpretation audit, 5 Dec 2026
+
+This continues the same private Supabase review ledger. No client data, no altered immutable assessment definitions or prior reports, no public API or new backend grants. The added table is candidate-only; it is not approved runtime interpretation storage.
+
+## Exact database readback
+- Basic + advanced: 85 distinct methods, 84 with numeric contracts and per-scale guidance, 41 with linked or complete draft forms; 33 linked instruments, 35 exact registered versions, 419 question records and 81 scales. 459 item-weight rows.
+- Corrected six Brief MAIA-2 reverse coefficients in the private linked contract: coefficient +1 after reverse transform (never double reverse); 438 linear weights audited against exact canonical formula, no remaining mismatch. Remaining 21 non-linear mappings use their separate source scorers, not the linear formula.
+- All 284 stored dimension guidance rows nonblank; no declared dimension without guidance in existing nonempty contracts.
+- 62 current approved database interpretation rows (31 source versions, EN/RU): canonical JSON/digest and finite variant coverage checked, all 62 digests match the approved source list at 679c7c9bf52b808c07e92208aed5aefdbcf8d6b1.
+- Four missing exact-version interpretation sets: IPIP empathic concern, responsive distress, IPC, Brief MAIA-2. Stored 12 review-only payloads, 54 localized scale records, 1038 exact score/language cases, 230 isolated source-domain checks. No invented cutoffs, no clinical diagnosis, no claim of validated ES/RU instrument forms. RLS enabled, no anon/authenticated/service_role/hh_app_backend access. Source approval pipeline still required; never relabel these as approved v3/v4 rows.
+- PROMIS SexFS v2 review: official manual 4 Nov 2024 (https://healthmeasures.net/wp-content/uploads/2026/05/PROMIS-Sexual-Function-and-Satisfaction-Scoring-Manual_04Nov2024.pdf); modular profiles, not one total. Latest review spec inspected: 10 profiles, 12 lookup tables; structural checks pass, 40/64 profile-domain occurrences had unique item-set matches; full vaginal discomfort identity ambiguity and missing full profile tables remain. Independent value, form, license and consent verification still required. No new clinical score.
+- 44 methods without complete forms remain held for exact wording/anchors/digital rights and other source-specific evidence; 85 course-method metadata rows do not imply 85 runnable questionnaires.
+
+## Reproduce
+`pa-v13-interpretation-candidates-schema.sql` and `pa-v13-interpretation-candidates-seed.sql` record the actual additive schema and source-only data update. Already applied in the shared database. These require existing exact private ledger and source rows, abort on mismatch, no client records. Do not bypass the existing verified interpretation compiler or source proof/approval manifest. Existing canonical assessment run/result repository remains the only participant scoring/storage path. No UI or production release changed in this task.
