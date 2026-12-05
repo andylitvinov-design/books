@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newAnalysisProtocol,appendAnalysisTurn,analysisQuestionField,provisionalAnalysisAnswers,reviewAnalysisProtocol,analysisJournalDraft,readAnalysisJournal,analysisVoiceInstruction} from '../lib/coaching/express-analysis-voice.mjs'
-import {createAnalysisRecorder,findAnalysisDraft} from '../lib/coaching/express-analysis-recording.mjs'
+import {createAnalysisRecorder,findAnalysisDraft,findLatestAnalysisProtocol,readReviewedAnalysisForHandoff} from '../lib/coaching/express-analysis-recording.mjs'
 import {EXPRESS_ANALYSIS_COPY} from '../lib/coaching/express-analysis-intake.mjs'
 const id='11111111-1111-4111-8111-111111111111'
 const base=()=>newAnalysisProtocol({id,personaId:'merlin',locale:'ru'})
@@ -122,4 +122,28 @@ test('private analysis archive cannot be treated as generic coach context or rew
  assert.equal(found.protocol.id,id)
  await assert.rejects(findAnalysisDraft({fetcher,accountId:'owner',personaId:'mira',locale:'ru',attemptId:id}),/ANALYSIS_RESUME_UNAVAILABLE/)
  await assert.rejects(findAnalysisDraft({fetcher:async()=>({entry:{...reviewed,revision:3}}),accountId:'owner',personaId:'merlin',locale:'ru',attemptId:id}),/ANALYSIS_RESUME_UNAVAILABLE/)
+})
+
+test('reviewed analysis reopens exact attempt without new speech; enquiry handoff rechecks owner and revision',async()=>{
+ const protocol=reviewAnalysisProtocol(appendAnalysisTurn(base(),turn('1','Запрос','request')),{request:'Запрос',idealOutcome:'Цель',priorityQuestion:'Вопрос'},true)
+ const saved=analysisJournalDraft(protocol,{...day,revision:2})
+ const olderId='33333333-3333-4333-8333-333333333333'
+ const old=analysisJournalDraft(newAnalysisProtocol({id:olderId,personaId:'merlin',locale:'ru'}),{...day,revision:1})
+ const other=analysisJournalDraft(newAnalysisProtocol({id:'44444444-4444-4444-8444-444444444444',personaId:'mira',locale:'ru'}),{...day,revision:3})
+ const scope={accountId:'owner',personaId:'merlin',locale:'ru'}
+ const fetcher=async(path,body,method,opts)=>{
+  assert.equal(opts.accountId,'owner');assert.equal(method,'GET');assert.equal(body,undefined)
+  if(path.startsWith('daybook-journal?id=')){assert.equal(path,'daybook-journal?id='+id);return {entry:saved}}
+  return {entries:[other,saved,old],nextCursor:null}
+ }
+ assert.equal((await findLatestAnalysisProtocol({fetcher,...scope})).protocol.status,'reviewed')
+ assert.equal((await findLatestAnalysisProtocol({fetcher,...scope,attemptId:id})).protocol.id,id)
+ assert.equal((await findAnalysisDraft({fetcher,...scope})).protocol.id,olderId)
+ await assert.rejects(findAnalysisDraft({fetcher,...scope,attemptId:id}),/ANALYSIS_RESUME_UNAVAILABLE/)
+ await assert.rejects(findLatestAnalysisProtocol({fetcher,...scope,locale:'en',attemptId:id}),/ANALYSIS_RESUME_UNAVAILABLE/)
+ assert.deepEqual(await readReviewedAnalysisForHandoff({fetcher,accountId:'owner',protocol,revision:2}),protocol.answers)
+ await assert.rejects(readReviewedAnalysisForHandoff({fetcher,accountId:'owner',protocol,revision:1}),/ANALYSIS_HANDOFF_CHANGED/)
+ await assert.rejects(readReviewedAnalysisForHandoff({fetcher:async()=>({entry:other}),accountId:'owner',protocol,revision:2}),/ANALYSIS_HANDOFF_CHANGED/)
+ await assert.rejects(readReviewedAnalysisForHandoff({fetcher:async()=>{throw Error('ACCOUNT_CHANGED')},accountId:'owner',protocol,revision:2}),/ACCOUNT_CHANGED/)
+ await assert.rejects(readReviewedAnalysisForHandoff({fetcher,accountId:'owner',protocol:base(),revision:2}),/ANALYSIS_HANDOFF_UNAVAILABLE/)
 })
