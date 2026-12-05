@@ -1,0 +1,10 @@
+# HH Living Dialogue — runtime integration (5 December 2026)
+Owner request: apply the 2.0–10.0 work to real My Coach, not a second engine. Base 679c7c9bf52b808c07e92208aed5aefdbcf8d6b1. Shared personality core, all eight expanded characters, one-question post-generation guard, current-context guidance, native Free reflection hold, controlled local Director suppress-output plan and private transcript observations. No new provider, service, environment variable, storage or workflow. No change to authored Express timing (#6259), private Express Analysis (#6229) or Course Memory (#6256).
+
+## Evidence and limits
+The live personality setup consumes the core through existing policy, while Express Relax consumes its existing living-relax instruction. Native Free pause uses exact recognized requests, not inferred emotion. Existing safety evaluation, microphone and explicit consent remain prior. Controlled socket waits silently; uncontrolled direct duplex may already have spoken, and a reconnect resets transient state. Do not claim universal barge-in or voice quality until real authenticated RU/EN device tests. Spanish wording and text contract included; no new ES native voice approval. The post-generation question guard is deliberately lexical and scoped; it does not guarantee one semantic question or retract an already streamed prefix.
+
+Private existing transcript export adds descriptive question/interruption-context observations with original indexes, not a psychological grade, telemetry or extra provider inference. Existing rubric/permissions unchanged. Durable communication preferences, authorized independent semantic dialogue reviewer, real A/B and feedback dashboard still need trusted storage/reviewer/UI work. Do not persist inferred traits or use customer transcripts for training. No activation of new provider or paid route.
+
+## Release
+Existing protected Core/Specialist/hh-merge-check; exact-head CI, authenticated voice acceptance, and canonical hourly publisher only. No independent Vercel deployment. Actual website behavior is not established by source or CI alone.

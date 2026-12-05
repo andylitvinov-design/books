@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFile} from 'node:fs/promises'
+import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {authoredAcquaintanceOpening, privateAcquaintanceGeminiConfig, decodeAcquaintancePcm, acquaintanceGeminiLiveTurn} from '../lib/coaching/acquaintance-gemini-live.mjs'
 
 const env = {
@@ -154,4 +155,16 @@ test('unpaid course voice uses only the authored question catalog and carries no
  for(const country of ['GB','CH','FR','RU',null])await assert.rejects(authoredAcquaintanceOpening(config,{...fixture,country}))
  assert.equal(frames.length,2)
  await assert.rejects(acquaintanceGeminiLiveTurn(config,options))
+})
+
+
+test('Mira Russian acquaintance live turn uses the same voice direction before any user input',async()=>{
+ const frames=[]
+ await assert.rejects(acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{...options,personaId:'mira',locale:'ru',
+  authorizeTransport:async()=>{throw Error('CONSENT_REVOKED')},signal:AbortSignal.timeout(2000),
+  connectGemini:()=>connection(frame=>frames.push(frame))}))
+ assert.equal(frames.length,1)
+ assert.equal(frames[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Erinome')
+ assert.ok(frames[0].setup.systemInstruction.parts[0].text.includes(MIRA_RU_LIVE_DELIVERY))
+ assert.deepEqual(frames[0].setup.inputAudioTranscription,{languageCodes:['ru-RU']})
 })

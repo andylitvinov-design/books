@@ -77,3 +77,11 @@ test('reviewed prior fields exclude private recall and private greeting provenan
  for(const flag of ['requestedSavedContext','privateGreetingPrefix'])for(const target of ['question','answer'])
   assert.equal(projectCoachReviewedFields(make(flag,target)),null,flag+' '+target)
 })
+
+test('Living Dialogue memory remains historical, optional and never current consent',()=>{
+ assert.match(COACH_PRECONSULTING_GUIDANCE,/Never treat an old preference as current consent/)
+ assert.match(COACH_PRECONSULTING_GUIDANCE,/Honor current correction, new topic and refusal before history/)
+ const prior=projectCoachPriorSessions([record])
+ assert.equal(coachLiveMemoryNote({prior,priorAllowed:false,continuity:'previous'}),'')
+ assert.doesNotMatch(coachLiveMemoryNote({prior,priorAllowed:true,continuity:'new'}),/Рабочие границы|Обсудить расписание/)
+})

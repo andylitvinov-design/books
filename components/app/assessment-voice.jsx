@@ -9,7 +9,7 @@ const COPY={
  en:{group:'Presentation format',text:'Text',audio:'Audio',replay:'Listen / replay',stop:'Stop',speed:'Speed',playing:'Playing…',ready:'You can listen again.',blocked:'Tap Listen to enable sound.',missing:'No recording or local voice is available. Continue using the text.',local:'Until a recording is available, use the device’s local voice. The question text is unchanged.',inactive:'Audio is not available on this screen.'},
  es:{group:'Formato',text:'Texto',audio:'Audio',replay:'Escuchar / repetir',stop:'Detener',speed:'Velocidad',playing:'Reproduciendo…',ready:'Puedes escuchar de nuevo.',blocked:'Pulsa Escuchar para activar el sonido.',missing:'No hay grabación ni voz local. Continúa con el texto.',local:'Hasta que haya una grabación, se usa la voz local del dispositivo. El texto no cambia.',inactive:'El audio no está disponible en esta pantalla.'}
 }
-export default function AssessmentVoice({item,locale='en',mode='text',onModeChange,enabled=true}) {
+export default function AssessmentVoice({item,locale='en',mode='text',onModeChange,enabled=true,variant='default'}) {
  const t=COPY[locale]||COPY.en
  const [speed,setSpeed]=useState(1),[status,setStatus]=useState('idle'),[source,setSource]=useState(null)
  const active=useRef(null),epoch=useRef(0)
@@ -60,6 +60,11 @@ export default function AssessmentVoice({item,locale='en',mode='text',onModeChan
   document.addEventListener('visibilitychange',hidden);window.addEventListener('pagehide',leave)
   return()=>{document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',leave);stop()}
  },[stop])
+ if(variant==='portrait')return <div className={styles.portrait} data-assessment-voice={mode}>
+  <button type="button" className={styles.play} disabled={!enabled||!id} aria-label={status==='playing'?t.stop:t.replay} onClick={()=>{if(status==='playing'){stop();setStatus('ready')}else if(mode==='text')onModeChange('audio');else void play()}}>{status==='playing'?'■':'▶'}</button>
+  <div className={styles.audioLabel}><strong>{t.audio}</strong><small role="status">{t[status]||t.replay}</small>{source==='local'&&<small>{t.local}</small>}</div>
+  {mode==='audio'&&<button type="button" className={styles.portraitText} onClick={()=>{stop();onModeChange('text')}}>{t.text}</button>}
+ </div>
  return <div className={styles.panel} data-assessment-voice={mode}>
   <div className={styles.switch} role="group" aria-label={t.group}>
    <button type="button" aria-pressed={mode==='text'} onClick={()=>{stop();onModeChange('text')}}>{t.text}</button>
