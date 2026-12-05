@@ -291,20 +291,27 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!r.parked){if(r.started)r.attemptClock.start(performance.now());publish(r,{phase:'listening'});greet(r)}
     }
     if(!r.ready)return
+    // No app cue or genuine microphone turn: discard unsolicited model speech
+    // and its empty completion boundary; keep listening to the same question.
+    if(r.inputGate.rejectUnsolicited(packet)){
+     if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
+     return
+    }
     // A controlled socket must obtain a local plan before any human reply is
     // audible, or fail closed. Never silently fall back to unguided output.
     if(r.turnDirector&&(packet.audio.length||packet.output)&&!r.turnDirector.mayOutput()){stop(r,'error','director');return}
     if(r.turnDirector&&packet.turnComplete&&r.turnDirector.awaitingHuman()){stop(r,'error','director');return}
     if(packet.audio.length||packet.output){if(r.inputGate.userSpeech)r.reviewCapture?.freeze();r.inputGate.beginCoachTurn()}
     const suppressed=r.turnDirector?.suppressOutput()===true
-    if(packet.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
     const priorCaption=r.captionCapture.snapshot()
     const inputObserved=markMissingNativeCaption(r.inputGate.observedContent(value.serverContent,priorCaption.assistant),{humanSpeech:r.inputGate.userSpeech,priorText:priorCaption.user})
     // Verification-only consent turn: never treat withheld audio or its
     // captions as a delivered question or play a premature exercise.
     const safety=!r.parked?r.safetyGuard.observe(inputObserved,{humanSpeech:r.inputGate.userSpeech,atMs:Date.now()}):null
     if(safety){stop(r,'ended',null,safety.notice);return}
-    const observed=suppressed&&inputObserved?{...inputObserved,outputTranscription:undefined,modelTurn:undefined}:inputObserved
+    const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
+    if(reply.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
+    const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
     if(!r.parked)r.practicePacer?.observe(observed,Date.now(),elapsedVoice(r),Math.min(r.attemptClock.remaining(performance.now()),(r.expiresAtMs-Date.now())/1000))
@@ -318,8 +325,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     // The same filtered, microphone-evidenced frames feed captions,
     // protocol and practice pacing. A late final segment stays in its turn.
     const captionRows=publishCaptions(r,observed)
+    if(!r.parked)r.inputGate.noteCompletedRows(captionRows,performance.now())
     if(packet.interrupted){r.turnDirector?.reset();r.reviewCapture?.reset();r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();if(!r.parked)publish(r,{phase:'listening'})}
-    if(!r.parked&&!suppressed)for(const data of packet.audio)if(!r.player.append(data))throw Error()
+    if(!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
     if(packet.turnComplete){r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn()}
     if(packet.goAway){if(r.canResume&&r.resumeHandle)reconnect(r);else stop(r)}
    }catch{stop(r,'error','provider')}
@@ -501,7 +509,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.attemptClock.exhausted(performance.now())){stop(r);return}
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech){
-       const cue=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})||r.protocolCapture?.nextCorrection?.()||(!r.turnDirector||r.turnDirector.allowPacing()?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null)
+       const verified=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})
+       const correction=r.inputGate.mayRepairQuestion()&&!verified?r.protocolCapture?.nextCorrection?.():null
+       const pacing=!verified&&!correction&&!r.inputGate.waitingForAnswer()&&(!r.turnDirector||r.turnDirector.allowPacing())?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null
+       const cue=verified||correction||pacing||r.inputGate.nextQuestionReminder(performance.now())
        if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue));r.protocolCapture?.noteApplicationCue?.(cue);publish(r,{matchedStageId:r.protocolCapture?.dialogueStageId?.()||r.protocolCapture?.stageId()||null})}catch{stop(r,'error','buffer')}
       }
      }else r.practicePacer?.reset()
