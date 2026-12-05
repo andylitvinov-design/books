@@ -142,13 +142,16 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
    if(program==='anti-stress'){
-    // Compact Express shows actual captured rows, not an empty questionnaire.
-    // Denied microphone/provider cannot create any captured or saved evidence.
+    // Seven Arts displays only observed answers. With provider admission denied,
+    // the current coach-specific protocol must be present but entirely empty.
+    await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
+    await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
+    await expect(protocol).toContainText('Captured: 0/6')
+    await expect(protocol).toContainText('Saved: 0')
     await expect(protocol.locator('[data-native-protocol-field]')).toHaveCount(0)
-    await expect(protocol.getByText('No answers have been captured yet.',{exact:true})).toBeVisible()
     await expect(protocol.locator('[data-native-confirm-all]')).toHaveCount(0)
    }else{
-    assert.ok(await protocol.locator('[data-native-protocol-field]').count()>0)
+    await expect(protocol.locator('[data-native-protocol-field]').first()).toBeVisible()
     await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
    }
    await expect(protocol.getByRole('button',{name:/^(Confirm answer|Skip answer|Retry save|Save example to Daybook|Confirm and save)(:|$|\s)/})).toHaveCount(0)
