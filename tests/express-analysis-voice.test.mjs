@@ -303,3 +303,16 @@ test('Express Analysis retains repair turns without filling required fields and 
  assert.throws(()=>reviewAnalysisProtocol(collected,{request:'да',idealOutcome:'Хочу новую работу',priorityQuestion:'Как выбрать направление?'},true),/CLARIFICATION/)
  assert.equal(analysisReviewProblems({request:'Хочу сменить работу',idealOutcome:'Новая работа',priorityQuestion:'Как выбрать направление?'},'ru').length,0)
 })
+
+
+test('server journal and submission reject a structurally valid but unchecked acknowledgement',async()=>{
+ const draft=newAnalysisProtocol({id,personaId:'merlin',locale:'ru'})
+ const previous=analysisJournalDraft(draft,{...day,revision:1})
+ const bad={...draft,status:'reviewed',answers:{request:'да',idealOutcome:'Найти работу',priorityQuestion:'Как выбрать направление?'}}
+ // A crafted client can bypass the browser reducer; the server must still fail.
+ const forged=analysisJournalDraft(bad,{...day,revision:1})
+ assert.throws(()=>assertAnalysisJournalWrite(previous,forged),/ANALYSIS_JOURNAL_SCOPE_INVALID/)
+ assert.throws(()=>formatAnalysisSubmission({protocol:bad,revision:2,localDay:day.localDay},{attemptId:id,revision:2,shareConfirmed:true,includeTranscript:false,name:'',city:''}),/ANALYSIS_SUBMISSION_INVALID/)
+ const good=reviewAnalysisProtocol(draft,{request:'Хочу сменить работу',idealOutcome:'Найти работу',priorityQuestion:'Как выбрать направление?'},true)
+ assert.doesNotThrow(()=>assertAnalysisJournalWrite(previous,analysisJournalDraft(good,{...day,revision:1})))
+})

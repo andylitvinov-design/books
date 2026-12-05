@@ -6,7 +6,7 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {analysisWaConsentUrl} from '@/lib/coaching/express-analysis-messenger.mjs'
 import {analysisDrawingMessengerLinks,EXPRESS_ANALYSIS_COPY} from '@/lib/coaching/express-analysis-intake.mjs'
 import {MESSENGER_CONTACT_NOTICE_VERSION,CRM_ACCOUNT_LINK_NOTICE_VERSION} from '@/lib/app/messenger-notification-policy'
-import {readAnalysisJournal} from '@/lib/coaching/express-analysis-voice.mjs'
+import {readAnalysisJournal,analysisReviewProblems} from '@/lib/coaching/express-analysis-voice.mjs'
 import {COACHING_FIELDS} from '@/lib/coaching/intake-model.js'
 import styles from './express-analysis-voice-panel.module.css'
 
@@ -53,7 +53,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
   setView(null);setProtocol(null);setWaAccount(null);setWaLink('');setLink('');setError(false);setShowCompletion(true)
   appFetch('daybook-journal?id='+encodeURIComponent(attemptId),undefined,'GET',{accountId,signal:ctl.signal}).then(result=>{
    const r=readAnalysisJournal(result.entry,{id:attemptId,locale:lang})
-   if(!r||r.revision!==revision||r.protocol.status!=='reviewed')throw Error('ANALYSIS_PROTOCOL_CHANGED')
+   if(!r||r.revision!==revision||r.protocol.status!=='reviewed'||analysisReviewProblems(r.protocol.answers,r.protocol.locale).length)throw Error('ANALYSIS_PROTOCOL_CHANGED')
    if(!ctl.signal.aborted&&generation.current===stamp)setProtocol(r.protocol)
   }).catch(()=>{if(!ctl.signal.aborted)setError(true)})
   refresh(ctl.signal).catch(()=>{if(!ctl.signal.aborted)setError(true)})
