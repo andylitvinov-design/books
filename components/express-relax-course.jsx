@@ -10,7 +10,7 @@ const copy={
     "title": "Basic Anti-Stress",
     "badge": "Free course",
     "tagline": "Seven Arts of Relaxation",
-    "description": "Seven AI coaches, seven facets of rest. Enter a welcoming space, set down the armor of the day, rediscover carefree lightness and sensory pleasure, then ease into clarity, tenderness and inner stillness. Three minutes at a time. Listen, feel and follow your coach at your own pace.",
+    "description": "Seven AI coaches invite you to discover seven arts of relaxation. A warm conversation, gentle guidance and vivid images help you make room for rest — from comfort and playful lightness to tenderness and inner stillness. Each session takes just three minutes. There is nothing you have to achieve.",
     "program": "Seven Arts of Relaxation",
     "subtitle": "A gentle journey from vivid playful images to deep contemplative rest.",
     "start": "Start free course",
@@ -18,16 +18,16 @@ const copy={
     "archive": "My relaxation notes & progress",
     "steps": [
       {
-        "title": "Settle in",
-        "description": "Make yourself comfortable. If you wish, privately rate your tension from 0 to 10."
+        "title": "A warm welcome",
+        "description": "Meet your coach. Share as much or as little as feels comfortable."
       },
       {
         "title": "Listen and feel",
-        "description": "Follow a distinctive guided practice at your own pace, with gentle invitations and quiet moments."
+        "description": "Allow yourself to be guided at your own pace, with sensory images and genuine quiet."
       },
       {
         "title": "Return gently",
-        "description": "Notice how you feel. No particular result or change is required."
+        "description": "Return gently. If you wish, privately notice and compare how you feel. No particular change is required."
       }
     ]
   },
@@ -35,7 +35,7 @@ const copy={
     "title": "Базовый антистресс",
     "badge": "Бесплатный курс",
     "tagline": "Семь искусств расслабления",
-    "description": "Семь ИИ-коучей — семь граней отдыха. Откройте пространство уюта, снимите невидимые доспехи дня, верните лёгкость и беззаботность, погрузитесь в мир приятных ощущений, ясности, нежности и внутреннего покоя. Всего три минуты на занятие. Меньше думайте, больше чувствуйте и мягко следуйте за коучем в своём ритме.",
+    "description": "Семь ИИ-коучей приглашают вас открыть семь искусств расслабления. Тёплый диалог, мягкое голосовое сопровождение и яркие образы помогут найти пространство для отдыха — от уюта и беззаботной лёгкости до нежности и внутреннего покоя. Всего три минуты на занятие. Здесь не нужно ничего достигать: можно просто слушать и чувствовать.",
     "program": "Семь искусств расслабления",
     "subtitle": "От ярких игровых образов к тонким переживаниям и глубокому созерцательному покою.",
     "start": "Начать бесплатно",
@@ -43,16 +43,16 @@ const copy={
     "archive": "Мои записи и прогресс релакса",
     "steps": [
       {
-        "title": "Устройтесь удобно",
-        "description": "Найдите комфортное положение. При желании отметьте уровень напряжения в личной форме от 0 до 10."
+        "title": "Тёплая встреча",
+        "description": "Познакомьтесь с коучем. Можно поделиться настроением или просто настроиться на отдых."
       },
       {
         "title": "Слушайте и чувствуйте",
-        "description": "Коуч мягко ведёт вас через уникальную практику с естественными паузами, в вашем ритме."
+        "description": "Когда вы будете готовы, коуч мягко проведёт вас через образную или созерцательную практику с естественными паузами."
       },
       {
         "title": "Мягко возвращайтесь",
-        "description": "Заметьте своё состояние. Не нужно добиваться определённого результата или изменения."
+        "description": "Мягко возвращайтесь. При желании сравните своё состояние до и после. Не нужно добиваться определённого результата."
       }
     ]
   },
@@ -60,7 +60,7 @@ const copy={
     "title": "Antiestrés básico",
     "badge": "Curso gratuito",
     "tagline": "Siete artes de la relajación",
-    "description": "Siete coaches de IA, siete facetas del descanso. Encuentra un espacio acogedor, deja la armadura del día, recupera la ligereza y el disfrute sensorial, y pasa suavemente a la claridad, la ternura y la quietud interior. Tres minutos por sesión. Escucha, siente y sigue a tu coach a tu ritmo.",
+    "description": "Siete coaches de IA te invitan a descubrir siete artes de la relajación. Una conversación cálida, una guía suave e imágenes vivas dejan espacio para el descanso: del confort y la ligereza a la ternura y la quietud interior. Solo tres minutos por sesión. No tienes que alcanzar ningún resultado.",
     "program": "Siete artes de la relajación",
     "subtitle": "Un recorrido suave desde las imágenes lúdicas y vivas hasta el descanso contemplativo.",
     "start": "Empezar gratis",
@@ -68,16 +68,16 @@ const copy={
     "archive": "Mis notas y progreso",
     "steps": [
       {
-        "title": "Acomódate",
-        "description": "Busca una postura cómoda. Si quieres, valora tu tensión en privado del 0 al 10."
+        "title": "Una bienvenida cálida",
+        "description": "Conoce a tu coach. Comparte solo lo que te resulte cómodo."
       },
       {
         "title": "Escucha y siente",
-        "description": "Sigue una práctica guiada a tu ritmo, con invitaciones suaves y momentos de silencio."
+        "description": "Cuando estés listo, sigue una práctica sensorial o contemplativa con momentos de silencio, a tu ritmo."
       },
       {
         "title": "Regresa suavemente",
-        "description": "Nota cómo te sientes. No hace falta alcanzar un resultado ni notar un cambio."
+        "description": "Regresa suavemente. Si quieres, compara cómo te sientes antes y después. No hace falta notar un cambio."
       }
     ]
   }

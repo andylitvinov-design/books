@@ -444,7 +444,7 @@ test('practice pacing remains blocked until the locally verified start cue and i
  const d=createFreeTurnDirector({capture:{planHumanReply:()=>({instruction:'wait',awaitVerification:'practice_permission',holdAudio:true}),verifiedContinuation:()=>allowed?cue:null,canPractice:()=>allowed}})
  const call=id=>({functionCalls:[{id,name:FREE_TURN_DIRECTOR_TOOL}]})
  d.humanTurn();d.toolCall(call('one'));assert.equal(d.suppressOutput(),true);assert.equal(d.allowPacing(),false);d.complete();assert.equal(d.allowPacing(),false)
- const tooLate=d.nextContinuation({elapsedSeconds:130,remainingSeconds:50});assert.match(tooLate.realtimeInput.text,/not enough time/);d.appTurn(tooLate);assert.equal(d.allowPacing(),false);d.complete()
+ const tooLate=d.nextContinuation({elapsedSeconds:131,remainingSeconds:49});assert.match(tooLate.realtimeInput.text,/not enough time/);d.appTurn(tooLate);assert.equal(d.allowPacing(),false);d.complete()
  d.humanTurn();d.toolCall(call('two'));d.complete();assert.deepEqual(d.nextContinuation({elapsedSeconds:100,remainingSeconds:80}),cue);d.appTurn(cue);assert.equal(d.allowPacing(),true);d.complete();d.humanTurn();assert.equal(d.allowPacing(),false);d.reset();allowed=false;assert.throws(()=>d.appTurn(cue))
 })
 

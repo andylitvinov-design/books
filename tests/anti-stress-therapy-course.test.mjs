@@ -260,7 +260,7 @@ test('all eight Free rehearsal formats capture only exact completed fictional ex
   const field=spec.fields[0],answer=field.kind==='rating'?'4':locale==='ru'?'Тихий сад':'A quiet garden'
   const capture=createNativeRehearsalCapture(id,spec)
   const prompt=antiStressNativeSetup({personaId:'merlin',locale,courseSessionId},program).systemInstruction.parts[0].text
-  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin'}):spec)))
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(courseSessionId==='anti_stress_mini'?nativeRehearsalProtocolSpec(program,courseSessionId,locale,{relaxPreferences:true,personaId:'merlin',compactExpress:true}):spec)))
   assert.ok(spec.fields.every(f=>!f.id.includes('consent')&&f.id!=='name'))
   assert.equal(capture.observe({outputTranscription:{text:field.question},turnComplete:true},1),null)
   assert.equal(capture.stageId(),field.stage)
@@ -395,10 +395,10 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
  for(const locale of ['ru','en']){
   const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
   const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
-  const greeting=locale==='ru'?'Как вы сейчас себя чувствуете?':'How are you feeling right now?'
-  const focus=locale==='ru'?'Как бы вам хотелось почувствовать себя после этих минут отдыха?':'How would you like to feel after these few minutes of rest?'
-  assert.ok(instruction.includes(greeting));assert.ok(instruction.includes(focus))
-  assert.match(instruction,/wait for a real answer/);assert.match(instruction,/clarify once/)
+  const {expressAttunementText,expressAttunementInvitation}=await import('../lib/coaching/express-relax-attunement.mjs')
+  const greeting=expressAttunementText('merlin',locale,'state'),focus=expressAttunementText('merlin',locale,'desired')
+  for(const wording of [expressAttunementText('merlin',locale,'welcome'),greeting,focus,expressAttunementInvitation('merlin',locale)])assert.ok(instruction.includes(wording))
+  assert.match(instruction,/Wait for every actual reply/);assert.match(instruction,/clarify once/i)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
   assert.match(instruction,/Never solicit real personal details/)
   assert.match(instruction,/no practice on silence or refusal/)
@@ -868,7 +868,7 @@ test('Express authorial perspective precedes state; reaction, focus, private bas
   if(locale==='en')profiles.add(expressRelaxContactBridge(coachId,locale))
   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
   assert.deepEqual(spec.fields.slice(0,6).map(f=>f.id),['start_permission','coach_reflection','opening_preference','support_focus','neutral_anchor','practice_permission'])
-  assert.equal(spec.fields[0].question,expressRelaxDialogueOpening(coachId,locale));assert.notEqual(spec.fields[0].question,expressRelaxOpening(coachId,locale));assert.match(spec.fields[0].question,locale==='ru'?/Сегодня я предлагаю исследовать/:/Today I would like us to explore/)
+  assert.equal(spec.fields[0].question,expressRelaxDialogueOpening(coachId,locale));assert.notEqual(spec.fields[0].question,expressRelaxOpening(coachId,locale));assert.match(spec.fields[0].question,locale==='ru'?/ИИ-коуч/:/AI coach/);assert.ok(spec.fields[0].question.endsWith('?'))
   const f=spec.fields,c=createNativeRehearsalCapture('reflection-fixture',spec);let at=1
   const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++)
   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
@@ -1169,7 +1169,7 @@ test('All seven Express coaches follow the current-state and desired-state phase
   const next=c.verifiedContinuation('opening_preference')?.realtimeInput.text;assert.ok(next?.includes(f[3].question));assert.ok(next?.includes('Verified neutral preference'))
   ask(3);reply(f[3].options[0].value);const anchor=c.verifiedContinuation('support_focus')?.realtimeInput.text
   assert.ok(anchor?.includes(relaxTransitionInstruction(coachId,'neutral_anchor',locale)));assert.ok(anchor?.includes(f[4].question));assert.equal(c.canPractice(),false)
-  assert.ok(f[5].question.includes(expressRelaxProposal(coachId,locale)));assert.equal(expressRelaxScript(coachId,locale).length,3)
+  const {expressAttunementInvitation}=await import('../lib/coaching/express-relax-attunement.mjs');assert.equal(f[5].question,expressAttunementInvitation(coachId,locale));assert.equal(expressRelaxScript(coachId,locale).length,3)
  }
- assert.equal(expressRelaxScript('merlin','es').length,3);assert.ok(expressRelaxGuidance('merlin','es',{nonpersonal:true}).includes(expressRelaxContactBridge('merlin','es')))
+ assert.equal(expressRelaxScript('merlin','es').length,3);assert.ok(expressRelaxGuidance('merlin','es',{nonpersonal:true}).includes((await import('../lib/coaching/express-relax-attunement.mjs')).expressAttunementText('merlin','es','perspective')))
 })
