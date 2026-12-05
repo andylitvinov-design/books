@@ -133,7 +133,7 @@ export default function MyPageDaybook({locale='en',summary,actions,loading,unava
     {sessionHref?<Link className={styles.primary} data-daybook-resume data-daybook-session-kind={course?.sessionKind||'course'} href={sessionHref} prefetch={false}>{session&&<Headphones size={21} aria-hidden="true"/>}{course?.kind==='catalog'?extra.details:sessionLabel}<ArrowRight size={17} aria-hidden="true"/></Link>:<Link className={styles.primary} href={chooseHref} prefetch={false}>{t.all}<ArrowRight size={17} aria-hidden="true"/></Link>}
    </div>
  return <div className={styles.root} data-my-page-daybook>
-  <section className={styles.hero} data-my-page-today data-my-page-personal-guidance>
+  <section className={styles.hero} data-express-journey-hero={express?'true':undefined} data-my-page-today data-my-page-personal-guidance>
    <div ref={courseMenuRef}>
      <div className={styles.heroTop}>
       <span className={styles.eyebrow}>{t.current}</span>
