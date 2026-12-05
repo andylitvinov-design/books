@@ -52,19 +52,20 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
  if(lesson)return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={spec.version} aria-label={t.title}>
   <h3 className={styles.compactTitle}>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{spec.fields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}</p>
-  {!rows.length&&<p>{running?(ru?'Ответы появятся здесь по ходу разговора.':'Answers will appear here during the conversation.'):(ru?'Пока нет зафиксированных ответов.':'No answers have been captured yet.')}</p>}
+  {!rows.length&&<p>{running?(ru?'Ответы появятся в полях по ходу разговора.':'Answers will appear in these fields during the conversation.'):(ru?'Шаблон занятия загружен. Ответы появятся после начала диалога.':'Session template loaded. Answers will appear once the conversation begins.')}</p>}
   {compactGroups.map(group=>{
-   const fields=spec.fields.filter(field=>group.fields.includes(field.id)&&(byField.has(field.id)||reviewed.has(field.id)))
+   // Render the exact selected lesson template independently of speech capture.
+   const fields=spec.fields.filter(field=>group.fields.includes(field.id))
    if(!fields.length)return null
    return <section key={group.id} className={styles.stage} data-native-protocol-stage={group.id}>
     <h3>{group.label}</h3>
     <dl>{fields.map(field=>{
      const approved=reviewed.get(field.id),stored=saved.get(field.id),row=byField.get(field.id)||approved
      const checked=same(row,approved),persisted=same(row,stored)
-     return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row.status}>
+     return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
       <dt>{field.label}</dt>
-      <dd><small>{persisted?t.stored:checked?t.reviewed:row.status==='skipped'?t.skipped:t.candidate}</small>{row.status==='candidate'&&<p>{row.value}</p>}{stored&&!persisted&&<p>{t.stored}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
-      {!checked&&<button type="button" onClick={()=>setExcluded(previous=>[...previous,{fieldId:row.fieldId,value:row.value}])} aria-label={t.remove+': '+row.label}>{t.remove}</button>}
+      <dd><small>{persisted?t.stored:checked?t.reviewed:row?.status==='skipped'?t.skipped:row?.status==='candidate'?t.candidate:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{stored&&!persisted&&<p>{t.stored}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
+      {row&&!checked&&<button type="button" onClick={()=>setExcluded(previous=>[...previous,{fieldId:row.fieldId,value:row.value}])} aria-label={t.remove+': '+row.label}>{t.remove}</button>}
      </div>
     })}</dl>
    </section>

@@ -150,3 +150,32 @@ test('My Coach prioritizes its first visible poster without eagerly loading the 
  assert.ok(media.includes("{deferPoster&&<noscript><img src={poster}"))
  assert.ok(media.includes('preload="metadata"'))
 })
+
+import {normalizeCoachCommunicationStyle,readCoachCommunicationStyle,nextCoachCommunicationStyle,normalizeCoachCommunicationWrite} from '../lib/personal-coaching/coach-communication-style.mjs'
+test('explicit communication preferences are versioned, strict, and clearable without storing personal words',()=>{
+ const style={warmth:5,directness:2,pace:'slow',depth:'balanced'}
+ const version='a8fbd691-e870-4d4a-86e2-cbc68ebd3182',second='7b5dd81a-d12e-4ac2-bd24-d5a12c76fe01'
+ const request={action:'save',confirmed:true,expectedVersion:null,settings:style}
+ assert.deepEqual(readCoachCommunicationStyle(undefined),{version:null,settings:null})
+ const saved=nextCoachCommunicationStyle(undefined,request,version)
+ assert.deepEqual(readCoachCommunicationStyle(saved),{version,settings:style})
+ assert.throws(()=>nextCoachCommunicationStyle(saved,request,second),/MY_COACH_STYLE_CONFLICT/)
+ const cleared=nextCoachCommunicationStyle(saved,{action:'clear',confirmed:true,expectedVersion:version},second)
+ assert.deepEqual(readCoachCommunicationStyle(cleared),{version:second,settings:null})
+ assert.throws(()=>nextCoachCommunicationStyle(cleared,request,version),/MY_COACH_STYLE_CONFLICT/)
+ for(const value of [{...style,notes:'private'},{...style,warmth:0},{...style,pace:'invented'},{...style,depth:'deep',questionsPerTurn:1},null])
+  assert.throws(()=>normalizeCoachCommunicationStyle(value),/MY_COACH_STYLE_INVALID/)
+ for(const value of [{...request,confirmed:false},{...request,accountId:version},{...request,expectedVersion:'wrong'}])
+  assert.throws(()=>normalizeCoachCommunicationWrite(value),/MY_COACH_STYLE_INVALID/)
+ const component=read('components/my-coach-communication-style.jsx')
+ const catalog=read('components/my-coach-catalog.jsx')
+ const route=read('app/api/app/my-coach/communication-style/route.js')
+ assert.match(component,/expectedVersion:current.version/)
+ assert.match(component,/accountId:current.accountId/)
+ assert.doesNotMatch(component,/localStorage|sessionStorage/)
+ assert.match(catalog,/<MyCoachCommunicationStyle/)
+ assert.match(catalog,/onApply=\{value=>setSettings\(normalizeCoachSettings/)
+ assert.match(route,/auth.verified\(\)/)
+ assert.match(route,/expected!==actor.id/)
+ assert.match(route,/PRIVATE_HEADERS/)
+})
