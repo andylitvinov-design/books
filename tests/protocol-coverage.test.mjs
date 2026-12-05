@@ -1,3 +1,4 @@
+import './coach-format-course-memory.test.mjs'
 import './coach-format-runtime-checkpoint.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
