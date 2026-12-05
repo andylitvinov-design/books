@@ -205,6 +205,26 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await slot.locator('[data-coach-greeting-live-start]').isVisible(),false,'Both portrait actions must wait for Play')
     assert.equal(await primary.count(),0,'The visible Clarity greeting must wait for Play')
     assert.equal(await slot.locator('#hh-greeting-acquaintance-consent').count(),0)
+    // Compare layout coordinates relative to the card (clicks may scroll).
+    // The actual media, portrait space and coach name must not jump when
+    // the previously absent session actions and disclosures appear.
+    const greetingGeometry = () => gate.locator('[data-coach-greeting-cinema]').evaluate(card=>{
+      const origin=card.getBoundingClientRect()
+      return ['[data-coach-greeting-media-frame]','[data-coach-greeting-portrait-space]','[data-coach-motion-context="greeting"]'].map(selector=>{
+        const element=card.querySelector(selector)
+        if(!element)throw Error('Missing greeting geometry: '+selector)
+        const r=element.getBoundingClientRect()
+        return [r.x-origin.x,r.y-origin.y,r.width,r.height]
+      })
+    })
+    const previewGeometry=await greetingGeometry()
+    const assertStableGreetingGeometry=async()=>{
+      const actual=await greetingGeometry()
+      for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){
+        assert.ok(Math.abs(actual[i][j]-previewGeometry[i][j])<=1.5,
+          'Play must preserve greeting media and portrait geometry: '+JSON.stringify({preview:previewGeometry,actual}))
+      }
+    }
     const recording = page.waitForRequest(request=>new URL(request.url()).pathname.startsWith('/api/coaching/intro/'))
     await gate.locator('[data-coach-greeting-play]').click()
     const recordingUrl = new URL((await recording).url())
@@ -212,10 +232,12 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.ok(recordingUrl.pathname.includes('/'+locale+'/'))
     await assertCleanPortrait()
     assert.equal(await meet.isVisible(),false,'A Play tap while audio is loading cannot reveal actions')
+    await assertStableGreetingGeometry()
     releaseRecording()
     await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
     assert.equal(await meet.isVisible(),false,'Actions stay hidden during the first eight seconds')
     await primary.waitFor({timeout:20000})
+    await assertStableGreetingGeometry()
     assert.equal(await primary.count(),1)
     assert.equal(await meet.count(),1)
     assert.equal(await relax.count(),1)
@@ -248,6 +270,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       }
       await page.setViewportSize({width:390,height:844})
     }
+    await assertStableGreetingGeometry()
     const beforeMini=page.url()
     await relax.click()
     await slot.locator('[data-coach-greeting-mini-unavailable="true"]').waitFor()

@@ -315,7 +315,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const changed=r.reviewedSave.status().cursor!==checkpoint
      r.reviewedSave.setCursor(r.protocolCapture.snapshot(),checkpoint,changed?elapsedVoice(r):undefined)
     }
-    publish(r,{matchedStageId:r.protocolCapture?.stageId()||null})
+    publish(r,{matchedStageId:r.protocolCapture?.dialogueStageId?.()||r.protocolCapture?.stageId()||null})
     // The same filtered, microphone-evidenced frames feed captions,
     // protocol and practice pacing. A late final segment stays in its turn.
     const captionRows=publishCaptions(r,observed)
@@ -497,7 +497,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech){
        const cue=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})||r.protocolCapture?.nextCorrection?.()||(!r.turnDirector||r.turnDirector.allowPacing()?r.practicePacer?.nextCue(now,passed,Math.min(remaining,(r.expiresAtMs-now)/1000)):null)
-       if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))}catch{stop(r,'error','buffer')}
+       if(cue)try{if(r.socket.bufferedAmount>200000)throw Error();r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue));r.protocolCapture?.noteApplicationCue?.(cue);publish(r,{matchedStageId:r.protocolCapture?.dialogueStageId?.()||r.protocolCapture?.stageId()||null})}catch{stop(r,'error','buffer')}
       }
      }else r.practicePacer?.reset()
     }
@@ -573,7 +573,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     </div>
     <div className={dialogue.sessionProgressRuler} data-coach-progress-ruler>
      <SessionProgressRail className={dialogue.sessionProgressSegments} label={ru?'Этапы сценария (учебный пример)':'Practice scenario stages'} locale={locale}
-      stages={stageRail.rows} position={stageRail.position} description={stageRail.description}/>
+      stages={stageRail.rows} position={stageRail.position} description={stageRail.description} dialogueProgress/>
      <div className={dialogue.sessionMinuteDots} data-coach-minute-ruler role="progressbar"
       aria-label={ru?'Минуты голосовой практики':'Voice practice minutes'}
       aria-valuemin={0} aria-valuemax={minuteRuler.total} aria-valuenow={minuteRuler.completed}>
@@ -585,12 +585,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </button>
    <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
-    <small>{mini?(ru?'Контур — последний распознанный этап диалога; жёлтый — ответы, ожидающие проверки. Таймер не заполняет протокол.':'Outline: last observed dialogue stage; yellow: preferences awaiting review. The timer does not fill the protocol.'):(ru?'Контур — последний распознанный этап диалога или сохранённая стадия; жёлтый — ответы учебного примера, ожидающие проверки. Таймер не заполняет протокол.':'Outline: last observed dialogue stage or saved checkpoint; yellow: example answers awaiting review. The timer does not fill the protocol.')}</small>
+     <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
     <NativeRehearsalProtocol key={sampleProtocol?.id||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
+     {protocolOpen&&mini&&spec.coachId&&sampleProtocol&&ongoing&&elapsed<EXPRESS_DIALOGUE_TIMING.latestPracticeStartSeconds&&stageRail.position<5&&sampleProtocol.rows.some(row=>row.fieldId==='support_focus'&&['candidate','skipped','confirmed'].includes(row.status))&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen afterOpen={false} finished={false}/>}
    </div>
   </section>
-  {mini&&spec.coachId&&sampleProtocol&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={ongoing&&elapsed<EXPRESS_DIALOGUE_TIMING.latestPracticeStartSeconds&&stageRail.position<5} afterOpen={phase==='ended'||(ongoing&&stageRail.position===6)} finished={phase==='ended'||phase==='error'}/>}
-  {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
    <div className={dialogue.transcriptHeading}><MessageCircle size={16}/><strong>{t.transcript}</strong>{running&&<span>{micMuted?controls.muted:listeningLabel}</span>}</div>
    <div ref={transcriptRef} className={`${dialogue.transcriptFeed} ${styles.nativePracticeFeed}`} role="log" aria-live="polite" aria-relevant="additions text">
@@ -607,6 +606,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    </div>}
    <small className={styles.nativeLocalNotice}>{t.local}</small>
   </section>
+  {mini&&spec.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension key={accountId+':'+sampleProtocol.id} spec={spec} snapshot={sampleProtocol} accountId={accountId} beforeOpen={false} afterOpen finished/>}
+  {unavailable&&<button type="button" onClick={()=>setAttempt(n=>n+1)}>{t.retry}</button>}
   {previous&&<details><summary>{t.prior}</summary>{progress.sessions.map((session,i)=><p key={session.id}>{t.topics.clarity[i]} · {clock(session.elapsedSeconds)} / 20:00</p>)}</details>}
  </section>
 })

@@ -267,7 +267,8 @@ test('immersive owner call keeps both real waves inside the portrait and the exi
  assert.match(css,/nativeCallDock\{position:absolute;z-index:3;inset:auto 8px 8px/)
  assert.match(css,/--coach-mic-level:inherit/)
  assert.ok(panel.indexOf('data-native-session-progress')<panel.indexOf('data-coach-live-transcript'))
- assert.match(panel,/publish\(r,\{matchedStageId:r\.protocolCapture\?\.stageId\(\)\|\|null\}\)/)
+ // Navigation prefers accepted dialogue progress; generic protocols retain the evidence-stage fallback.
+ assert.match(panel,/publish\(r,\{matchedStageId:r\.protocolCapture\?\.dialogueStageId\?\.\(\)\|\|r\.protocolCapture\?\.stageId\(\)\|\|null\}\)/)
 })
 
 

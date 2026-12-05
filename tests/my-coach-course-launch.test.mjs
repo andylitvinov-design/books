@@ -426,7 +426,7 @@ test('a late Mini result cannot reopen an outline or alter a new owner after req
 })
 test('compact acquaintance and Relax stack alongside the coaching session in one portrait row',()=>{
  const greeting=read('components/my-coach-greeting-gate.jsx')
- const visible=greeting.indexOf('{!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>')
+ const visible=greeting.indexOf(`{!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>`)
  const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
  const relax=greeting.indexOf('data-coach-greeting-relax',visible)
  const main=greeting.indexOf('data-coach-greeting-live-start',visible)
