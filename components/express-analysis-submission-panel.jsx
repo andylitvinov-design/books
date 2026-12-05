@@ -14,11 +14,13 @@ const COPY={
  es:{title:'¡Gracias por la conversación!',saved:'Tu protocolo está guardado en tu cuenta privada.',request:'Revisión personal escrita gratuita de Andrey',name:'Nombre (opcional)',city:'País y ciudad (opcional)',share:'Acepto compartir las respuestas revisadas con Andrey para una revisión personal. No es una cita ni una suscripción comercial.',transcript:'Compartir también todo el diálogo reconocido, incluidas las intervenciones sin asignar.',preview:'Leer el protocolo',connect:'Conectar Telegram',link:'Vincular Telegram verificado con CRM',open:'Abrir Telegram oficial',verify:'Comprobar conexión',verifyHelp:'Verifica Telegram en el bot oficial y regresa aquí. Si ya está vinculado, envía un mensaje neutro en el chat privado de Holistic House. Abrir un enlace no verifica el contacto.',wa:'WhatsApp — el envío de esta solicitud aún no está disponible',telegram:'Telegram verificado',send:'Enviar solicitud a Andrey',received:'La solicitud está guardada en ambas cuentas privadas.',waiting:'Pendiente de la revisión escrita del profesional.',report:'Abrir el informe listo',cabinet:'Mis informes',daybook:'Mi protocolo en Daybook',messages:'Mensajes privados',media:'Materiales adicionales',drawing:'Dibujo YO — META — PROBLEMA',portrait:'Foto personal (opcional)',draw:'Dibuja tu persona, tu meta y el obstáculo. Puedes usar círculos o símbolos. Fotografía toda la hoja.',imageConsent:'Acepto compartir esta imagen con Andrey en privado. No se publicará.',upload:'Subir en privado',remove:'Eliminar',download:'Descargar',uploaded:'Imagen guardada',mediaOff:'La carga protegida aún no está disponible. Conserva la foto en tu dispositivo.',unavailable:'El envío aún no está disponible. Tu protocolo está guardado.',error:'No se pudo confirmar la acción. Tu protocolo está guardado. Reintenta.',loading:'Comprobando datos guardados…',busy:'Guardando…',notice:'Los datos personales quedan en la cuenta protegida. Los avisos externos no incluyen el protocolo. No se garantiza la entrega al dispositivo.',noTranscript:'Intervenciones reconocidas',confirmDelete:'¿Eliminar esta imagen de la solicitud?'}
 }
 const ROOT='my-coach/express-analysis-submission'
+const TELEGRAM_CHAT='https://t.me/holistichouse_bot'
+const CHANNEL_COPY={ru:{telegram:'Продолжить в Telegram',whatsapp:'Продолжить в WhatsApp',disabled:'WhatsApp пока не подключён к этой заявке.',return:'После подтверждения контакта вернитесь сюда, проверьте связь и нажмите Telegram ещё раз.'},en:{telegram:'Continue in Telegram',whatsapp:'Continue in WhatsApp',disabled:'WhatsApp is not connected to this request yet.',return:'After verifying your contact, return here, check the connection and select Telegram again.'},es:{telegram:'Continuar en Telegram',whatsapp:'Continuar en WhatsApp',disabled:'WhatsApp todavía no está conectado a esta solicitud.',return:'Después de verificar el contacto, vuelve aquí, comprueba la conexión y selecciona Telegram otra vez.'}}
 const receiptValid=(v,locale)=>v?.schema==='HH_ANALYSIS_SUBMISSION_V1'&&typeof v.ready==='boolean'&&typeof v.messengerVerified==='boolean'&&
  (v.receipt===null||v.receipt?.saved===true&&v.receipt.locale===locale&&/^HH-[A-F0-9]{12}$/.test(v.receipt.referenceCode))
 const safeTelegramUrl=v=>typeof v==='string'&&/^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{4,31}\?start=[A-Za-z0-9_-]{32}$/.test(v)
 export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,revision,accountId}){
- const lang=COPY[locale]?locale:'en',t=COPY[lang],query='?attempt='+encodeURIComponent(attemptId)
+ const lang=COPY[locale]?locale:'en',t=COPY[lang],channelCopy=CHANNEL_COPY[lang],query='?attempt='+encodeURIComponent(attemptId)
  const [view,setView]=useState(null),[protocol,setProtocol]=useState(null),[notification,setNotification]=useState(null)
  const [name,setName]=useState(''),[city,setCity]=useState(''),[consent,setConsent]=useState(false),[transcript,setTranscript]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(false),[link,setLink]=useState('')
@@ -60,6 +62,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
   finally{lock.current=false;if(stamp===generation.current)setBusy(false)}
  }
  async function connect(){
+  if(!consent||!protocol||!view?.ready||!notification?.verificationAvailable)return
   await action(async stamp=>{
    const result=notification?.channels?.telegram?.status==='connected'?
     await appFetch('notification-channels',{action:'link_crm',channel:'telegram',noticeVersion:CRM_ACCOUNT_LINK_NOTICE_VERSION,permissionAccepted:true},'POST',{accountId}):
@@ -111,6 +114,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
    <details><summary>{t.noTranscript}</summary>{protocol.turns.map(turn=><p key={turn.id}><b>{turn.role==='client'?({ru:'Вы',en:'You',es:'Tú'})[lang]:({ru:'Коуч',en:'Coach',es:'Coach'})[lang]}: </b>{turn.text}</p>)}</details></details>}
   {!view?<p role="status">{t.loading}</p>:view.receipt?<section className={styles.review} data-express-analysis-receipt>
    <h3>{view.receipt.referenceCode}</h3><p>{t.received}</p><p>{view.reportReady?t.report:t.waiting}</p>
+   <a href={TELEGRAM_CHAT} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{channelCopy.telegram}</a>
    <Link href={'/'+lang+'/app/reports'}>{view.reportReady?t.report:t.cabinet}</Link>
    <Link href={'/'+lang+'/app/daybook'}>{t.daybook}</Link><Link href={'/'+lang+'/app/messages'}>{t.messages}</Link>
    <h3>{t.media}</h3><p>{t.draw}</p>
@@ -125,16 +129,19 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
    <div className={styles.consent}>
     {view.messengerVerified?<strong role="status">{t.telegram}</strong>:<>
      <p>{t.verifyHelp}</p>
-     <button type="button" disabled={busy||!notification?.verificationAvailable} onClick={()=>void connect()}>{notification?.channels?.telegram?.status==='connected'?t.link:t.connect}</button>
      {link&&<a href={link} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">{t.open}</a>}
      {notification?.crmLinked&&<a href="https://t.me/holistichouse_bot" target="_blank" rel="noopener noreferrer">{t.open}</a>}
-     <button type="button" disabled className={styles.fallback}>{t.wa}</button></>}
+     <p>{channelCopy.return}</p></>}
     <label>{t.name}<input value={name} maxLength={120} autoComplete="name" disabled={busy} onChange={e=>setName(e.target.value)}/></label>
     <label>{t.city}<input value={city} maxLength={150} autoComplete="address-level2" disabled={busy} onChange={e=>setCity(e.target.value)}/></label>
     <label><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>{t.share}</label>
     <label><input type="checkbox" checked={transcript} disabled={busy||!consent} onChange={e=>setTranscript(e.target.checked)}/>{t.transcript}</label>
    </div>
-   <button type="button" disabled={busy||!consent||!view.messengerVerified||!protocol} onClick={()=>void submit()}>{t.send}</button>
+   <div className={styles.mediaActions} data-express-analysis-channel-picker>
+    <button type="button" disabled={busy||!consent||!protocol||(!view.messengerVerified&&!notification?.verificationAvailable)} onClick={()=>void (view.messengerVerified?submit():connect())}>{channelCopy.telegram}</button>
+    <button type="button" disabled aria-describedby="express-analysis-whatsapp-unavailable" className={styles.fallback}>{channelCopy.whatsapp}</button>
+   </div>
+   <p id="express-analysis-whatsapp-unavailable" role="status">{channelCopy.disabled}</p>
   </section>}
   <button type="button" className={styles.fallback} disabled={busy} onClick={()=>void action(()=>refresh())}>{busy?t.busy:t.verify}</button>
   {error&&<p role="alert">{t.error}</p>}<p>{t.notice}</p>
