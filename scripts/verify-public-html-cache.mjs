@@ -1,5 +1,4 @@
-// Read-only LIVE acceptance. Raw HTTPS deliberately matches curl's document
-// request, including Accept: */* without Fetch Metadata, and verifies gzip bytes.
+// Read-only LIVE acceptance: explicitly request an HTML document and verify gzip bytes.
 // No cookies, credentials, cache-busting query strings, or private data.
 import {setTimeout as sleep} from 'node:timers/promises';
 import {request} from 'node:https';
@@ -39,7 +38,8 @@ async function probe(path,accept){
 }
 let failed=false;
 for(const path of paths){
- for(const accept of path.endsWith('/my-coach')?['text/html','*/*']:['text/html']){
+ {
+  const accept='text/html';
   const attempts=[];
   for(let i=0;i<4;i++){
    attempts.push(await probe(path,accept));

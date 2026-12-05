@@ -86,16 +86,9 @@ test('Vercel and existing performance CI use the same fail-closed snapshot build
  assert.ok(step?.includes('run: '+command));
 });
 
-test('plain anonymous curl can reach only canonical My Coach snapshots',()=>{
+test('public snapshot requires explicit document Accept on every route',()=>{
  for(const doc of PUBLIC_DOCUMENTS){
-  assert.equal(candidate({pathname:doc.path},{accept:'*/*'}),doc.page==='my-coach'?doc:null);
+  assert.equal(candidate({pathname:doc.path},{accept:'*/*'}),null,doc.path);
+  assert.equal(candidate({pathname:doc.path,method:'HEAD'},{accept:'*/*'}),null,doc.path+' HEAD');
  }
- assert.equal(candidate({method:'HEAD'},{accept:'*/*'}),item);
- assert.equal(candidate({}, {accept:'*/*','sec-fetch-dest':'document','sec-fetch-mode':'navigate'}),item);
- for(const accept of ['','application/json','text/x-component','application/json, */*','*/*;q=0'])assert.equal(candidate({}, {accept}),null,accept);
- for(const name of ['cookie','authorization','rsc','next-router-state-tree','next-router-prefetch','next-router-segment-prefetch','next-url','x-nextjs-data','next-action','range','x-hh-snapshot-source']) assert.equal(candidate({}, {accept:'*/*',[name]:'1'}),null,name);
- for(const headers of [{'sec-fetch-dest':'empty'},{'sec-fetch-dest':'script'},{'sec-fetch-mode':'cors'},{'sec-fetch-mode':'no-cors'},{'cache-control':'no-cache'},{pragma:'no-cache'}])assert.equal(candidate({}, {accept:'*/*',...headers}),null);
- assert.equal(candidate({search:'?_rsc=fixture'},{accept:'*/*'}),null);
- assert.equal(candidate({method:'POST'},{accept:'*/*'}),null);
- assert.equal(candidate({pathname:'/en/app'},{accept:'*/*'}),null);
 });

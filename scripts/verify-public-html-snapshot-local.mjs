@@ -85,19 +85,11 @@ for(const item of PUBLIC_DOCUMENTS){
  }
  const second=await get(item.path);
  assert.equal(await second.text(),body,'static bytes changed');
- if(item.page==='my-coach'){
-  // Node fetch adds Sec-Fetch-Mode: cors; raw HTTP reproduces plain curl.
-  const plain=await rawDocument(item.path,'identity','GET',{accept:'*/*'});
-  assert.equal(plain.status,200);
-  assert.equal(plain.headers['x-hh-public-html'],'build-static-v1',item.path+' plain curl document');
-  assert.equal(plain.headers['content-security-policy'],csp);
-  assert.equal(plain.headers['set-cookie'],undefined);
-  assert.deepEqual(plain.body,Buffer.from(body),item.path+' plain curl body changed');
-  for(const headers of [{cookie:'hh-cache-fixture=1'},{authorization:'Bearer fixture-not-a-real-token'},{rsc:'1'},{'sec-fetch-dest':'empty','sec-fetch-mode':'cors'}]){
-   const excluded=await rawDocument(item.path,'identity','GET',{accept:'*/*',...headers});
-   assert.notEqual(excluded.headers['x-hh-public-html'],'build-static-v1',item.path+' wildcard isolation');
-  }
- }
+ // A plain wildcard request is deliberately not a snapshot. The explicit HTML
+ // request above already proved we can serve the same anonymous document.
+ const plain=await rawDocument(item.path,'identity','GET',{accept:'*/*'});
+ assert.equal(plain.status,200,item.path+' wildcard response');
+ assert.notEqual(plain.headers['x-hh-public-html'],'build-static-v1',item.path+' wildcard stays dynamic');
  for(const [path,headers] of [[item.path+'?__hh_dynamic=1',{}],[item.path,{cookie:'hh-cache-fixture=1'}],[item.path,{authorization:'Bearer fixture-not-a-real-token'}],[item.path,{rsc:'1',accept:'text/x-component'}]]){
   const dynamic=await get(path,headers);await dynamic.arrayBuffer();
   assert.notEqual(dynamic.headers.get('x-hh-public-html'),'build-static-v1',path);
