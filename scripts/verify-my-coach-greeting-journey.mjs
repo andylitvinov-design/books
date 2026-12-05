@@ -91,7 +91,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         this.addEventListener('playing',()=>{
           if (this.currentSrc) {
             const url=new URL(this.currentSrc)
-            if (url.pathname.startsWith('/api/coaching/intro/')&&['8','12'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') window.__hhPlayedSessionAudio.push(url.pathname+url.search)
+            if (url.pathname.startsWith('/api/coaching/intro/')&&['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') window.__hhPlayedSessionAudio.push(url.pathname+url.search)
           }
         },{once:true})
         return play.apply(this,args)
@@ -109,9 +109,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const url = new URL(request.url())
       if (url.origin!==origin) return route.abort()
       if (url.pathname.startsWith('/api/coaching/intro/')) {
-        if (['8','12'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
+        if (['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
         await recordingReady
-        return route.fulfill({contentType:'audio/wav',body:greetingWav(['8','12'].includes(url.searchParams.get('v'))?4:12)})
+        return route.fulfill({contentType:'audio/wav',body:greetingWav(['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))?4:12)})
       }
       if (!url.pathname.startsWith('/api/')) return request.method()==='GET'?route.continue():route.abort()
       requests.push(url.pathname + url.search)
@@ -283,7 +283,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     const entryDocumentTime=await page.evaluate(()=>performance.timeOrigin)
     const expectSessionAudio=!explicit && (locale!=='en' || routeLocale!==locale)
-    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v='+(locale==='ru'?12:8)+'&archive=1'
+    // The measured-goal release has its own editorial recording, never an old fallback.
+    const openingVersion=['clarity-20261204-goal','clarity-20261205-measured-goal'].includes(clarityRelease.id)?14:(locale==='ru'?12:8)
+    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v='+openingVersion+'&archive=1'
     const shortRequest=expectSessionAudio?page.waitForRequest(request=>{
       const url=new URL(request.url())
       return url.pathname+url.search===shortAudio && request.method()==='GET'
