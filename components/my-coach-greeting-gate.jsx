@@ -11,7 +11,7 @@ import MyCoachCoursePurchaseModal,{isPaidCoursePreview} from './my-coach-course-
 import AntiStressNativeRehearsal,{nativeVoiceStartNotice} from './anti-stress-native-rehearsal'
 import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
-import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,RotateCcw,Maximize,Minimize} from 'lucide-react'
+import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,Search,Target,RotateCcw,Maximize,Minimize} from 'lucide-react'
 import {getCoachPersona,localCoachText,PUBLIC_COACH_RAIL_IDS,coachSessionHref,COACH_METHOD_CODES} from '@/lib/coaching/persona-registry.mjs'
 import {expressRelaxCompletion} from '@/lib/coaching/express-relax-completion.mjs'
 import {nativeCourseSessionIds} from '@/lib/coaching/native-session-continuity.mjs'
@@ -205,6 +205,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const businessLesson=businessRunId?businessDaybookCoachSession(initialBusinessCourseId):null
  const launchIntent=coachGreetingIntent({program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic,accountSaving,lookup:courseLookup})
  const selectedTopic=launchIntent.topic
+ // Unbound public portrait: independent quick offers; saved/bound entries keep their original launch contracts.
+ const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'
+ const quickTitle=({ru:'Курс: Экспресс релакс',en:'Course: Express Relax',es:'Curso: Relajación exprés'})[lang]
+ const quickDuration=({ru:'7 сессий по 3 мин',en:'7 sessions of 3 min',es:'7 sesiones de 3 min'})[lang]
+ const quickLabels=({ru:['Экспресс релакс','Экспресс анализ','Коучинг цели'],en:['Express Relax','Express Analysis','Goal Coaching'],es:['Relajación exprés','Análisis exprés','Coaching de metas']})[lang]
+ const analysisUnavailable=({ru:'Сценарий экспресс-анализа пока не подключён.',en:'Express analysis is not connected yet.',es:'El escenario de análisis exprés aún no está conectado.'})[lang]
  // Only explicit sequential Express or exact bound Clarity sessions offer a private pre-session review.
  const reviewCoachId=expressIntent?.position>1?personaId:null
  const reviewDay=clarityCourseDay(selectedTopic)
@@ -552,12 +558,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    {!selectedNative&&<>
    <div className={styles.firstView}>
      <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}
-       data-coach-greeting-frame-locked={greetingFrame?'true':undefined}
+       data-coach-greeting-frame-locked={greetingFrame?'true':undefined} data-approved-quick-layout={quickLanding?'true':undefined}
        style={greetingFrame?{'--hh-greeting-media-ratio':greetingFrame.media,'--hh-greeting-portrait-ratio':greetingFrame.portrait}:undefined}>
        <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
-         <span className={styles.videoLabel} data-coach-greeting-course-badge><GraduationCap size={19} aria-hidden="true"/><span>{presentation.title}</span></span>
+         {quickLanding?<div className={styles.courseHeading}><button type="button" className={styles.videoLabel} data-coach-greeting-course-badge aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('courses');setSheetOpen(true)}}><GraduationCap size={19} aria-hidden="true"/><span>{quickTitle}</span></button><span className={styles.courseDuration} data-coach-greeting-course-duration><CalendarDays size={16} aria-hidden="true"/>{quickDuration}</span></div>:<span className={styles.videoLabel} data-coach-greeting-course-badge><GraduationCap size={19} aria-hidden="true"/><span>{presentation.title}</span></span>}
          {accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)&&<button type="button" className={styles.resumeTrigger} data-coach-resume-trigger aria-haspopup="dialog" aria-label={ui.resume} onClick={()=>setResumePickerOpen(true)}><RotateCcw size={18} aria-hidden="true"/></button>}
        </div>
        <div ref={portraitSpaceRef} className={styles.portraitSpace} data-coach-greeting-portrait-space data-coach-greeting-swipe={canSwitch?'true':undefined}
@@ -576,7 +582,12 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
          <div className={styles.ctaArea} data-coach-greeting-cta-slot>
            {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(3)}</small></span><ChevronRight size={23} aria-hidden="true"/></button></div>}
-           {!expressIntent&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
+           {quickLanding&&<div className={styles.approvedQuickActions} data-coach-approved-quick-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
+            <button type="button" className={styles.approvedQuickButton} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} onClick={event=>{if(nativeOwner&&!window.confirm(nativeVoiceStartNotice(lang)))return;void openRelax(event.nativeEvent.isTrusted)}}><Flower2 size={21} aria-hidden="true"/><strong>{quickLabels[0]}</strong><small>{actions.minutes(3)}</small><ChevronRight size={19} aria-hidden="true"/></button>
+            <button type="button" className={styles.approvedQuickButton} data-coach-express-analysis-pending disabled title={analysisUnavailable} aria-label={quickLabels[1]+' · '+actions.minutes(3)+'. '+analysisUnavailable}><Search size={21} aria-hidden="true"/><strong>{quickLabels[1]}</strong><small>{actions.minutes(3)}</small><ChevronRight size={19} aria-hidden="true"/></button>
+            <Link className={styles.approvedQuickButton} data-coach-quick-goal href={coachCourseEntryHref(lang,'clarity',personaId)} prefetch={false}><Target size={21} aria-hidden="true"/><strong>{quickLabels[2]}</strong><small>{actions.minutes(20)}</small><ChevronRight size={19} aria-hidden="true"/></Link>
+          </div>}
+          {!expressIntent&&!quickLanding&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
            <div className={styles.quickStack} data-coach-greeting-quick-stack>
            <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
              <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.chat}</strong></span>
@@ -612,14 +623,14 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            {primaryNotice&&<p role="status" data-coach-greeting-mini-unavailable={primaryNotice===actions.miniUnavailable?true:undefined} className={styles.mediaError}>{primaryNotice}</p>}
            {speechReviewControl&&<div className={styles.speechReviewSlot} data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>{speechReviewControl}</div>}
          </div>
-         <div className={styles.courseSelector} data-coach-greeting-course={program}>
+         {!quickLanding&&<><div className={styles.courseSelector} data-coach-greeting-course={program}>
            <button type="button" className={styles.courseArrow} data-coach-greeting-course-previous disabled={Boolean(clarityDay||courseRunId||businessRunId||goalTopic)} aria-label={ui.previousCourse} onClick={()=>selectProgram(courseLaunchNeighbor(program,-1))}><ChevronLeft size={19} aria-hidden="true"/></button>
            <h1>{ui.course}: {presentation.title}</h1>
            <button type="button" className={styles.courseArrow} data-coach-greeting-course-next disabled={Boolean(clarityDay||courseRunId||businessRunId||goalTopic)} aria-label={ui.nextCourse} onClick={()=>selectProgram(courseLaunchNeighbor(program,1))}><ChevronRight size={19} aria-hidden="true"/></button>
          </div>
          {!businessRunId&&<div className={styles.offer}>{(presentation.duration||presentation.price)&&<span><CalendarDays size={17} aria-hidden="true"/><span>{presentation.duration}{presentation.duration&&presentation.price?' · ':''}<strong>{presentation.price}</strong>{presentation.price&&!course.available&&<small> · {ui.planned}</small>}</span></span>}
            {presentation.bonus&&<span><Gift size={18} aria-hidden="true"/><span>{presentation.bonus}</span></span>}
-         </div>}
+         </div>}</>}
          <div className={styles.tiles} data-coach-greeting-tiles>
            <button type="button" className={styles.tile} data-coach-greeting-thematic disabled={Boolean(courseRunId||businessRunId)} ref={topicTrigger} aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('sessions');setSheetOpen(true)}}><List size={25} aria-hidden="true"/><span>{ui.sessions}</span></button>
            <button type="button" className={styles.tile} data-coach-greeting-courses disabled={Boolean(businessRunId)} aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('courses');setSheetOpen(true)}}><BookOpen size={25} aria-hidden="true"/><span>{ui.courses}</span></button>
