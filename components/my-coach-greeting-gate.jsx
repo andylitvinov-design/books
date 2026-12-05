@@ -208,7 +208,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const launchIntent=coachGreetingIntent({program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic,accountSaving,lookup:courseLookup})
  const selectedTopic=launchIntent.topic
  // Unbound public portrait: independent quick offers; saved/bound entries keep their original launch contracts.
- const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'
+ const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&!query?.has('greetingProgram')
  const quickVoiceConsentOpen=quickLanding&&nativeOwner&&quickVoiceConsent?.accountId===accountId&&quickVoiceConsent?.personaId===personaId&&quickVoiceConsent?.locale===lang
  const quickTitle=({ru:'Курс: Экспресс релакс',en:'Course: Express Relax',es:'Curso: Relajación exprés'})[lang]
  const quickDuration=({ru:'7 сессий по 3 мин',en:'7 sessions of 3 min',es:'7 sesiones de 3 min'})[lang]

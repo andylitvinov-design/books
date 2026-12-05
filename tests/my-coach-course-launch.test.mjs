@@ -435,7 +435,7 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  assert.match(approved,/href=\{expressAnalysisHref\(lang,personaId\)\}/)
  assert.match(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
  assert.match(approved,/aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
- assert.match(greeting,/const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'/)
+ assert.match(greeting,/const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&!query\?\.has\('greetingProgram'\)/)
  const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
  const relax=greeting.indexOf('data-coach-greeting-relax',visible)
  const main=greeting.indexOf('data-coach-greeting-live-start',visible)

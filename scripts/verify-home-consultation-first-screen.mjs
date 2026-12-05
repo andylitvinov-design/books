@@ -6,7 +6,8 @@ import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../li
 import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
 import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
 import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
-import {SELF_DISCOVERY_LESSONS,discoveryLessonHref} from "../lib/app/self-discovery-lessons.mjs";
+import {PERSONALITY_ASSESSMENT_V8,PERSONALITY_ASSESSMENT_TITLE,PERSONALITY_MODULES} from "../lib/app/personality-assessment-v8.mjs";
+import {discoveryV4Href} from "../lib/app/self-discovery-v4-catalog.mjs";
 import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
 const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
 const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseLaunchHref(locale,id);
@@ -189,20 +190,23 @@ for(const engine of [chromium,webkit]){
          assert.equal(await lesson.getByRole("link").getAttribute("href"),expressRelaxSessionHref(locale,row.coachId),name+": Express activity");
         }
        }else if(id==="self-discovery"){
-        const overview=page.locator('[data-coach-course-launch="self-discovery"]');
+        const overview=page.locator('[data-coach-course-launch="personality-assessment"]');
         await overview.waitFor({state:"visible"});
-        assert.equal(await overview.locator("h1").innerText(),getCoachCourseLaunch(locale,id).course.title,name+": Self Discovery title");
+        assert.equal(await overview.locator("h1").innerText(),PERSONALITY_ASSESSMENT_TITLE[locale],name+": Personality Assessment title");
+        const modules=overview.locator("[data-course-module]");
+        assert.equal(await modules.count(),4,name+": four independent modules");
+        for(let index=0;index<4;index++)assert.equal(await modules.nth(index).locator(":scope > h3").innerText(),PERSONALITY_MODULES[index].title[locale],name+": module title");
         const lessons=overview.locator("[data-course-session-details] li");
-        assert.equal(await lessons.count(),8,name+": eight Self Discovery lessons");
-        assert.deepEqual(await lessons.locator("h3").allTextContents(),SELF_DISCOVERY_LESSONS.map(row=>row.title[locale]),name+": ordered localized lessons");
-        for(let index=0;index<SELF_DISCOVERY_LESSONS.length;index++)assert.equal(await lessons.nth(index).getByRole("link").getAttribute("href"),discoveryLessonHref(locale,SELF_DISCOVERY_LESSONS[index].id),name+": exact Self Discovery lesson route");
+        assert.equal(await lessons.count(),16,name+": sixteen Personality Assessment lessons");
+        assert.deepEqual(await lessons.locator("h3").allTextContents(),PERSONALITY_ASSESSMENT_V8.map(row=>row.title[locale]),name+": ordered localized lessons");
+        for(let index=0;index<PERSONALITY_ASSESSMENT_V8.length;index++)assert.equal(await lessons.nth(index).getByRole("link").getAttribute("href"),discoveryV4Href(locale,PERSONALITY_ASSESSMENT_V8[index].id),name+": exact Personality Assessment lesson route");
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": Self Discovery marked header action");
         const startLabel=(await headerStart.innerText()).trim();
         assert.ok(startLabel,name+": Self Discovery localized start label");
         const starts=overview.getByRole("link",{name:startLabel,exact:true});
         assert.equal(await starts.count(),2,name+": Self Discovery primary actions");
-        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),discoveryLessonHref(locale,SELF_DISCOVERY_LESSONS[0].id),name+": start first lesson");
+        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery",name+": start module dashboard");
        }else{
         const overview=page.locator('[data-coach-course-launch="'+id+'"]');
         await overview.waitFor({state:"visible"});
