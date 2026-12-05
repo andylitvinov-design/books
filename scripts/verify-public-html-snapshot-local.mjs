@@ -10,10 +10,10 @@ const critical=process.env.HH_VERIFY_CRITICAL_CSS==='true';
 const get=(path,headers={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(20000),headers:{accept:'text/html',...headers}});
 // Fetch transparently decompresses responses. Inspect actual wire bytes with
 // Node HTTP instead, including clients that explicitly refuse compression.
-async function rawDocument(path,encoding,method='GET'){
+async function rawDocument(path,encoding,method='GET',extraHeaders={}){
  const url=new URL(base+path),request=url.protocol==='https:'?httpsRequest:httpRequest;
  return new Promise((resolve,reject)=>{
-  const req=request(url,{method,headers:{accept:'text/html','accept-encoding':encoding},agent:false},res=>{
+  const req=request(url,{method,headers:{accept:'text/html','accept-encoding':encoding,...extraHeaders},agent:false},res=>{
    const chunks=[];
    res.on('data',chunk=>chunks.push(chunk));
    res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(chunks)}));
@@ -85,6 +85,19 @@ for(const item of PUBLIC_DOCUMENTS){
  }
  const second=await get(item.path);
  assert.equal(await second.text(),body,'static bytes changed');
+ if(item.page==='my-coach'){
+  // Node fetch adds Sec-Fetch-Mode: cors; raw HTTP reproduces plain curl.
+  const plain=await rawDocument(item.path,'identity','GET',{accept:'*/*'});
+  assert.equal(plain.status,200);
+  assert.equal(plain.headers['x-hh-public-html'],'build-static-v1',item.path+' plain curl document');
+  assert.equal(plain.headers['content-security-policy'],csp);
+  assert.equal(plain.headers['set-cookie'],undefined);
+  assert.deepEqual(plain.body,Buffer.from(body),item.path+' plain curl body changed');
+  for(const headers of [{cookie:'hh-cache-fixture=1'},{authorization:'Bearer fixture-not-a-real-token'},{rsc:'1'},{'sec-fetch-dest':'empty','sec-fetch-mode':'cors'}]){
+   const excluded=await rawDocument(item.path,'identity','GET',{accept:'*/*',...headers});
+   assert.notEqual(excluded.headers['x-hh-public-html'],'build-static-v1',item.path+' wildcard isolation');
+  }
+ }
  for(const [path,headers] of [[item.path+'?__hh_dynamic=1',{}],[item.path,{cookie:'hh-cache-fixture=1'}],[item.path,{authorization:'Bearer fixture-not-a-real-token'}],[item.path,{rsc:'1',accept:'text/x-component'}]]){
   const dynamic=await get(path,headers);await dynamic.arrayBuffer();
   assert.notEqual(dynamic.headers.get('x-hh-public-html'),'build-static-v1',path);
