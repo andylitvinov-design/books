@@ -659,4 +659,4 @@ test('standalone Caesar native Mini uses the warm v4 flow, independent protocol 
   const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'caesar',compactExpress:false})
   assert.equal(legacy.coachId,undefined);assert.notEqual(legacy.version,spec.version)
  }
-}
+})
