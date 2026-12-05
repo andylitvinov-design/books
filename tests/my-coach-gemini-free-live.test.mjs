@@ -1092,6 +1092,23 @@ test('Live Director uses a complete field-specific cue ahead of ordinary method 
  assert.ok(source.includes('const fieldRepair=profile?null:geminiLiveCourseFieldRepair(parsed.input,opening,directive)'))
  assert.ok(source.indexOf('if(fieldRepair)return {...checkpoint,guidance:fieldRepair.guidance}')<source.indexOf('// Optional fixed editorial cue only after the opening.'))
  const native=readFileSync(new URL('../lib/coaching/relax-chat-preferences.mjs',import.meta.url),'utf8')
- assert.ok(native.includes('correction=protocolFieldRepairReason({text:turn.text,rejected:turn.rejected===true,formatMismatch:true})'))
+ assert.ok(native.includes('correction=protocolFieldRepairReason({text:turn.text,rejected:turn.rejected===true,formatMismatch:true,neutralChoice:true})'))
  assert.ok(native.includes("' Field: '+field.id+'. Repair reason: '+reason"))
+})
+
+
+test('neutral choice repair preserves conversational reasons instead of treating vague speech as a numerical format failure',async()=>{
+ const {protocolFieldRepairReason,dialogueRepairPrefix}=await import('../lib/coaching/coach-dialogue-clarification.mjs')
+ for(const [locale,cases] of [
+  ['ru',[['не расслышал','repeat'],['сложно сказать','uncertain'],['как обычно','vague'],['тишина или спокойствие','multiple'],['нет, не так','correction'],['???','recognition'],['другое','other']]],
+  ['en',[["I didn't hear",'repeat'],['hard to say','uncertain'],['as usual','vague'],['quiet or calm','multiple'],["that's not what i meant",'correction'],['???','recognition'],['something else','other']]],
+  ['es',[['otra vez','repeat'],['no sé','uncertain'],['más o menos','vague'],['calma o silencio','multiple'],['no, no es eso','correction'],['???','recognition'],['algo diferente','other']]]]){
+  for(const [text,reason] of cases){
+   assert.equal(protocolFieldRepairReason({text,formatMismatch:true,neutralChoice:true}),reason)
+   assert.ok(dialogueRepairPrefix(reason,locale))
+  }
+ }
+ assert.equal(protocolFieldRepairReason({text:'11',formatMismatch:true}),'format')
+ assert.equal(protocolFieldRepairReason({text:'как обычно',incomplete:true}),'insufficient')
+ assert.equal(protocolFieldRepairReason({text:'Да',rejected:true,formatMismatch:true,neutralChoice:true}),'recognition')
 })
