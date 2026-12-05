@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
+import {analysisWaConsentUrl} from '@/lib/coaching/express-analysis-messenger.mjs'
 import {analysisDrawingMessengerLinks,EXPRESS_ANALYSIS_COPY} from '@/lib/coaching/express-analysis-intake.mjs'
 import {MESSENGER_CONTACT_NOTICE_VERSION,CRM_ACCOUNT_LINK_NOTICE_VERSION} from '@/lib/app/messenger-notification-policy'
 import {readAnalysisJournal} from '@/lib/coaching/express-analysis-voice.mjs'
@@ -28,7 +29,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
  const lang=COPY[locale]?locale:'en',t=COPY[lang],channelCopy=CHANNEL_COPY[lang],query='?attempt='+encodeURIComponent(attemptId)
  const [view,setView]=useState(null),[protocol,setProtocol]=useState(null),[notification,setNotification]=useState(null)
  const [name,setName]=useState(''),[city,setCity]=useState(''),[consent,setConsent]=useState(false),[transcript,setTranscript]=useState(false)
- const [busy,setBusy]=useState(false),[error,setError]=useState(false),[link,setLink]=useState(''),[waLink,setWaLink]=useState('')
+ const [busy,setBusy]=useState(false),[error,setError]=useState(false),[link,setLink]=useState(''),[waLink,setWaLink]=useState(''),[waAccount,setWaAccount]=useState(null)
  const lock=useRef(false),generation=useRef(0)
  const refresh=useCallback(async signal=>{
   const stamp=generation.current
@@ -36,6 +37,9 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
   if(!receiptValid(next,lang))throw Error('ANALYSIS_RECEIPT_INVALID')
   if(signal?.aborted||generation.current!==stamp)return
   setView(next)
+  if(!next.receipt&&next.ready&&next.messengers?.whatsapp?.available===true){
+   try{const state=await appFetch('whatsapp-link',undefined,'GET',{accountId,signal});if(!signal?.aborted&&generation.current===stamp){setWaAccount(state);if(state?.linked===true)setWaLink('')}}catch{if(!signal?.aborted&&generation.current===stamp)setWaAccount(null)}
+  }
   if(!next.receipt&&next.ready&&!next.messengerVerified){
    try{const state=await appFetch('notification-channels',undefined,'GET',{accountId,signal});if(!signal?.aborted&&generation.current===stamp)setNotification(state)}catch{}
   }
@@ -44,7 +48,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
  useEffect(()=>{
   const ctl=new AbortController();generation.current++
   const stamp=generation.current
-  setView(null);setProtocol(null);setError(false)
+  setView(null);setProtocol(null);setWaAccount(null);setWaLink('');setLink('');setError(false)
   appFetch('daybook-journal?id='+encodeURIComponent(attemptId),undefined,'GET',{accountId,signal:ctl.signal}).then(result=>{
    const r=readAnalysisJournal(result.entry,{id:attemptId,locale:lang})
    if(!r||r.revision!==revision||r.protocol.status!=='reviewed')throw Error('ANALYSIS_PROTOCOL_CHANGED')
@@ -76,6 +80,8 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
  async function connectWhatsApp(){
   if(!consent||!protocol||!view?.ready||view.messengers?.whatsapp?.available!==true)return
   await action(async stamp=>{
+   if(waAccount?.available!==true)throw Error('WHATSAPP_STATUS_UNAVAILABLE')
+   if(waAccount.linked===true){setWaLink(analysisWaConsentUrl(lang,'14376066502')||'');return}
    const next=await appFetch('whatsapp-link',{action:'begin',noticeVersion:'hh-whatsapp-account-link-v1',permissionAccepted:true},'POST',{accountId})
    if(stamp!==generation.current)return
    if(!safeWhatsAppUrl(next?.linkUrl))throw Error('UNSAFE_LINK')
@@ -94,6 +100,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
  const selectedChannel=view?.receipt?.channel??(view?.receipt?'telegram':null)
  const waAvailable=view?.messengers?.whatsapp?.available===true,waVerified=view?.messengers?.whatsapp?.verified===true
  const drawing=DRAWING[lang],drawingLinks=analysisDrawingMessengerLinks(lang,view?.receipt?.referenceCode??null,selectedChannel)
+ const waConsentHelp={ru:'Отправьте предложенное сообщение о согласии в WhatsApp, затем вернитесь, проверьте связь и отправьте заявку. Повторная анкета не нужна.',en:'Send the prepared consent message in WhatsApp, return here, check the connection, and submit the request. No second questionnaire.',es:'Envía el mensaje de consentimiento en WhatsApp, vuelve aquí, comprueba la conexión y envía la solicitud. No hace falta otro cuestionario.'}[lang]
  const verifiedWaCopy={ru:{verified:'WhatsApp подтверждён',open:'Открыть официальный WhatsApp для подтверждения',return:'Отправьте сообщение с кодом в WhatsApp, вернитесь сюда, проверьте связь и нажмите WhatsApp ещё раз.'},en:{verified:'WhatsApp verified',open:'Open official WhatsApp to verify',return:'Send the code in WhatsApp, return here, check the connection and select WhatsApp again.'},es:{verified:'WhatsApp verificado',open:'Abrir WhatsApp oficial para verificar',return:'Envía el código en WhatsApp, vuelve aquí, comprueba la conexión y selecciona WhatsApp otra vez.'}}[lang]
  const drawingActions=<section className={styles.review} data-express-analysis-drawing-messengers>
   <h3>{drawing.title}</h3><p>{EXPRESS_ANALYSIS_COPY[lang].drawing}</p><p>{drawing.help}</p>
@@ -114,7 +121,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
   </section>:!view.ready?<p role="status">{t.unavailable}</p>:<section className={styles.review}>
    <div className={styles.consent}>
     {waVerified&&<strong role="status">{verifiedWaCopy.verified}</strong>}
-    {waLink&&consent&&waAvailable&&<><a href={waLink} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">{verifiedWaCopy.open}</a><p>{verifiedWaCopy.return}</p></>}
+    {waLink&&consent&&waAvailable&&<><a href={waLink} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">{verifiedWaCopy.open}</a><p>{waAccount?.linked===true?waConsentHelp:verifiedWaCopy.return}</p></>}
     {view.messengerVerified?<strong role="status">{t.telegram}</strong>:<>
      <p>{t.verifyHelp}</p>
      {link&&<a href={link} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">{t.open}</a>}
@@ -127,7 +134,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
    </div>
    <div className={styles.mediaActions} data-express-analysis-channel-picker>
     <button type="button" disabled={busy||!consent||!protocol||(!view.messengerVerified&&!notification?.verificationAvailable)} onClick={()=>void (view.messengerVerified?submit():connect())}>{channelCopy.telegram}</button>
-    {waAvailable?<button type="button" disabled={busy||!consent||!protocol} onClick={()=>void (waVerified?submit('whatsapp'):connectWhatsApp())}>{channelCopy.whatsapp}</button>:<a href={drawingLinks.whatsapp} aria-describedby="express-analysis-whatsapp-unavailable" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className={styles.fallback}>{channelCopy.whatsapp}</a>}
+    {waAvailable?<button type="button" disabled={busy||!consent||!protocol||(!waVerified&&waAccount?.available!==true)} onClick={()=>void (waVerified?submit('whatsapp'):connectWhatsApp())}>{channelCopy.whatsapp}</button>:<a href={drawingLinks.whatsapp} aria-describedby="express-analysis-whatsapp-unavailable" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className={styles.fallback}>{channelCopy.whatsapp}</a>}
    </div>
    {!waAvailable&&<p id="express-analysis-whatsapp-unavailable" role="status">{drawing.manual}</p>}
   </section>}

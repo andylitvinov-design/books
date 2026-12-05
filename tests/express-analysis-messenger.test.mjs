@@ -1,0 +1,29 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {ANALYSIS_WA_CONSENT,analysisWaConsentLocale,analysisWaConsentUrl,analysisDrawingReference,analysisWaContinuationEnabled} from '../lib/coaching/express-analysis-messenger.mjs'
+import {whatsappIntakeEvent} from '../lib/crm/whatsapp-intake.mjs'
+test('explicit messenger consent bypasses only the repeated questionnaire, never STOP',()=>{
+ for(const lang of ['ru','en','es']){
+  const value=ANALYSIS_WA_CONSENT[lang]
+  assert.equal(analysisWaConsentLocale(value),lang)
+  assert.equal(new URL(analysisWaConsentUrl(lang,'14376066502')).searchParams.get('text'),value)
+  assert.equal(analysisWaConsentLocale(value.split(' — ')[0]),null)
+  assert.equal(analysisWaConsentLocale(value+' extra'),null)
+  assert.equal(analysisWaConsentLocale(analysisWaConsentUrl(lang,'14376066502')),null)
+  const next=whatsappIntakeEvent(null,{rawText:value,expressAnalysisConsentAllowed:true})
+  assert.equal(next.stage,'done');assert.equal(next.consent,true);assert.equal(next.locale,lang)
+  assert.equal(next.reply,null);assert.equal(next.serviceKey,null)
+  assert.notEqual(whatsappIntakeEvent(null,{rawText:value}).consent,true)
+  assert.notEqual(whatsappIntakeEvent({stage:'stopped',locale:lang},{rawText:value,expressAnalysisConsentAllowed:true}).consent,true)
+  assert.notEqual(whatsappIntakeEvent(null,{rawText:value,photoFileId:'123456789012',expressAnalysisConsentAllowed:true}).consent,true)
+ }
+ assert.equal(analysisWaConsentUrl('ru','bad'),null)
+ assert.equal(analysisDrawingReference('Drawing HH-ABCDEF123456'),'HH-ABCDEF123456')
+ assert.equal(analysisDrawingReference('HH-ABCDEF123456 HH-123456ABCDEF'),null)
+})
+test('only approved public non-pilot delivery can enable the new consent',()=>{
+ const env=Object.fromEntries(['HH_MY_COACH_EXPRESS_ANALYSIS_SUBMISSION_ENABLED','HH_MY_COACH_EXPRESS_ANALYSIS_WHATSAPP_ENABLED','HH_CRM_WA_ACCOUNT_LINK_PUBLIC_ENABLED','HH_CRM_MSG_PRODUCTION_APPROVED','HH_CRM_WA_DIAGNOSTIC_ENABLED','HH_CRM_WA_DIAGNOSTIC_PUBLIC_ENABLED','HH_CRM_MSG_WHATSAPP_ENABLED'].map(key=>[key,'true']))
+ assert.equal(analysisWaContinuationEnabled(env),true)
+ for(const key of Object.keys(env))assert.equal(analysisWaContinuationEnabled({...env,[key]:'false'}),false)
+ for(const key of ['HH_CRM_WA_ACCOUNT_LINK_PILOT_ENABLED','HH_CRM_MSG_WHATSAPP_PILOT_ENABLED'])assert.equal(analysisWaContinuationEnabled({...env,[key]:'true'}),false)
+})
