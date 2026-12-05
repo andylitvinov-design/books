@@ -68,3 +68,58 @@ test('only a timely direct provider photo can be a candidate for exact drawing r
  assert.equal(analysisDrawingEnvelope('telegram',{...tg,photoBytes:6*1024*1024},now),null)
  assert.equal(analysisDrawingEnvelope('whatsapp',{...wa,waProviderSentAt:now-1000},now),null)
 })
+
+
+test('express drawing requires actual bounded provider bytes before receipt',async()=>{
+ const {verifiedExpressAnalysisDrawing,analysisDrawingEnvelope}=await import('../lib/coaching/express-analysis-messenger.mjs')
+ const jpeg=new Uint8Array(128);jpeg.set([255,216,255])
+ const png=new Uint8Array(128);png.set([137,80,78,71,13,10,26,10])
+ assert.equal(verifiedExpressAnalysisDrawing({bytes:jpeg,contentType:'image/jpeg'}),true)
+ assert.equal(verifiedExpressAnalysisDrawing({bytes:png,contentType:'image/png'}),true)
+ assert.equal(verifiedExpressAnalysisDrawing({bytes:png,contentType:'image/jpeg'}),false)
+ assert.equal(verifiedExpressAnalysisDrawing({bytes:new Uint8Array(127),contentType:'image/jpeg'}),false)
+ assert.equal(verifiedExpressAnalysisDrawing({bytes:new Uint8Array(5*1024*1024+1),contentType:'image/jpeg'}),false)
+ const now=1796430000000,event={type:'incoming',userId:'12345',eventId:'tg:1',messageId:'tg:12345:2',sentAt:now+60001,photoFileId:'synthetic_file_id_123',analysisDirectPeer:true,analysisDrawingReference:'HH-ABCDEF123456'}
+ assert.equal(analysisDrawingEnvelope('telegram',event,now),null)
+})
+
+test('provider reads are outside the database transaction and precede original item binding',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const {verifiedExpressAnalysisDrawing}=await import('../lib/coaching/express-analysis-messenger.mjs')
+ const source=readFileSync(new URL('../lib/crm/messenger-webhook.js',import.meta.url),'utf8')
+ const start=source.indexOf('export async function processExpressAnalysisDrawing(')
+ const end=source.indexOf('// A Telegram /start deep link opts into this path',start)
+ assert.ok(start>=0&&end>start)
+ const code=source.slice(start,end).replace('export async function','async function')
+ async function exercise({installed=true,first=true,second=true,replayed=false,valid=true,failBind=false}={}){
+  const trace=[];let transactions=0,inTransaction=false,item=null
+  const jpeg=new Uint8Array(128);jpeg.set([255,216,255])
+  const deps={
+   analysisDrawingEnvelope:()=>({reference:'HH-ABCDEF123456',sentAt:'2026-12-05T00:00:00Z'}),
+   channelTransportReady:()=>true,telegramPilotReady:()=>false,telegramBotBusinessId:()=> '123456789',
+   businessHash:()=> 'business',operationHash:()=> 'peer',providerMessageHash:()=> 'hash',
+   consumeRate:async()=>{assert.equal(inTransaction,false);trace.push('quota')},
+   verifiedExpressAnalysisDrawing,readExpressAnalysisDrawing:async()=>{assert.equal(inTransaction,false);trace.push('read');return {bytes:jpeg,contentType:valid?'image/jpeg':'image/png'}},
+   webhookTransaction:async(config,work)=>{assert.equal(inTransaction,false);inTransaction=true;transactions++;try{return await work({query:async(sql,params)=>{
+    if(sql.includes('to_regprocedure'))return {rows:[{ready:installed}]}
+    if(sql.includes('drawing_target_v1')){trace.push('target');return {rows:(transactions===1?first:second)?[{enquiry_id:'request',thread_id:'thread',locale:'en'}]:[]}}
+    if(sql.includes('drawing_bind_v1')){trace.push(params.at(-1)?'bind':'replay');return {rows:[{recorded:params.at(-1)?!failBind:replayed&&transactions===1}]}}
+    throw Error('unexpected query')
+   }})}finally{inTransaction=false}},
+   ingestMessengerEventInTransaction:async(db,provider,event,config,digest,stored)=>{assert.equal(inTransaction,true);trace.push('ingest');item=event;stored('item');return true},
+   AppError:class extends Error{}
+  }
+  const run=Function(...Object.keys(deps),code+'\nreturn processExpressAnalysisDrawing')(...Object.values(deps))
+  const env={HH_MY_COACH_EXPRESS_ANALYSIS_SUBMISSION_ENABLED:'true',HH_CRM_MSG_TELEGRAM_USERNAME:'holistichouse_bot'}
+  const event={userId:'12345',messageId:'tg:12345:2',photoFileId:'synthetic_file_id_123'}
+  if(failBind){await assert.rejects(run('telegram',event,{},env),/ANALYSIS_DRAWING_NOT_SAVED/);return trace}
+  return {result:await run('telegram',event,{},env),trace,item}
+ }
+ for(const opts of [{installed:false},{first:false},{replayed:true}]){
+  const r=await exercise(opts);assert.ok(!r.trace.includes('read'));assert.ok(!r.trace.includes('ingest'))
+ }
+ const invalid=await exercise({valid:false});assert.equal(invalid.result.recorded,false);assert.ok(!invalid.trace.includes('ingest'))
+ const revoked=await exercise({second:false});assert.equal(revoked.result.recorded,false);assert.ok(!revoked.trace.includes('ingest'))
+ const accepted=await exercise();assert.equal(accepted.result.recorded,true);assert.ok(accepted.trace.indexOf('read')<accepted.trace.indexOf('ingest'));assert.ok(accepted.trace.indexOf('ingest')<accepted.trace.indexOf('bind'));assert.equal(accepted.item.telegramPhotoPurpose,'drawing')
+ assert.ok((await exercise({failBind:true})).includes('bind'))
+})

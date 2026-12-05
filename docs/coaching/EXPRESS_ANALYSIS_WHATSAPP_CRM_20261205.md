@@ -17,3 +17,7 @@ A signed, timely provider photo with a single public request reference in its ca
 
 ### Registered database acceptance
 The existing Free Express PostgreSQL 17 job now runs the exact SQL proposal on a second synthetic fixture database (hard-coded localhost/CI identity, no production credentials). Covers SQL compilation, restricted function grants, cross-account/peer/channel/reference, neutral-receipt replay, duplicate binding, thread-lock versus suppression, STOP/unlink, legacy insert, and receipt deletion via retention. The existing Draft CI gate is unchanged. No actual PG17 run is claimed until this job passes.
+
+
+### Provider byte verification before binding
+The same existing receipt schema and PG17 fixture are preserved. Resolve exact verified sender/request and check replay before a bounded official provider image read; validate returned JPEG/PNG bytes and re-check the same request after I/O. Original encrypted CRM item and receipt commit together. Missing migration keeps legacy intake intact. Quotas bound new reads. No network call occurs while a database transaction is held; invalid/unavailable images and revoked consent do not create a receipt. The client-visible receipt is still a registered CRM reference, not a promise of permanent file storage. No live provider calls, flags, schema or production change.
