@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
 import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
+import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 const project={apiKey:'AIza'+ 'f'.repeat(36),model:'gemini-3.1-flash-live-preview'}
 const credential='auth_tokens/fixture-only-token'
@@ -488,4 +489,45 @@ test('private tension rating is absent from live dialogue even when protocol is 
  const occurrences=panel.match(/<ExpressRelaxTension\b/g)||[]
  assert.equal(occurrences.length,1)
  assert.match(panel.slice(transcriptStart),/\{mini&&spec\.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished\/>\}/)
+})
+
+test('native Free and shared Free never use the newly configured Paid credential or fall back to it',async()=>{
+ const {configuredCoachNativeFreeProject,authorizeNativeOwnerDirectFreeProject}=await import('../lib/coaching/gemini-unbilled-project.mjs')
+ const {geminiCoachTextConfig}=await import('../lib/coaching/gemini-coach-text.mjs')
+ const free='AQ.'+'f'.repeat(50),paid='AQ.'+'p'.repeat(50)
+ const env={HH_GEMINI_FREE_API_KEY:free,HH_GEMINI_API_KEY_Paid:paid,HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true'}
+ assert.equal(configuredCoachNativeFreeProject(env,'CA','anti-stress').apiKey,free)
+ assert.equal(geminiCoachTextConfig(env,'gemini_free').apiKey,free)
+ for(const alias of ['HH_GEMINI_API_KEY_Paid','HH_GEMINI_API_KEY','HH_GEMINI_PAID_API_KEY']){
+  const overlap={...env,[alias]:free}
+  assert.equal(configuredCoachNativeFreeProject(overlap,'CA','anti-stress'),null)
+  assert.equal(geminiCoachTextConfig(overlap,'gemini_free'),null)
+  assert.throws(()=>authorizeNativeOwnerDirectFreeProject({env:overlap,country:'CA',program:'anti-stress',owner:'owner'}),/ANTI_STRESS_NATIVE_UNAVAILABLE/)
+ }
+ const noFree={...env};delete noFree.HH_GEMINI_FREE_API_KEY
+ assert.equal(configuredCoachNativeFreeProject(noFree,'CA','anti-stress'),null)
+ assert.equal(geminiCoachTextConfig(noFree,'gemini_free'),null)
+})
+
+
+test('Mira Russian native Free token preserves presentation identity through reconnects across programs',async()=>{
+ for(const [program,courseSessionId,seconds] of samples){
+  const now=Date.now(),selection={personaId:'mira',locale:'ru',courseSessionId}
+  let locked
+  const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher:async(_url,options)=>{
+   const request=JSON.parse(options.body);locked=request.bidiGenerateContentSetup
+   assert.ok(request.fieldMask.split(',').includes('systemInstruction'))
+   assert.ok(locked.systemInstruction.parts[0].text.includes(MIRA_RU_LIVE_DELIVERY))
+   assert.deepEqual(locked.inputAudioTranscription,{languageCodes:['ru-RU']})
+   assert.equal(locked.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Erinome')
+   assert.deepEqual(locked.tools,[])
+   return {ok:true,json:async()=>({name:credential})}
+  }})
+  assert.equal(token.voiceName,'Erinome')
+  for(const handle of geminiOwnerPracticeCanResume(program,courseSessionId)?[null,'fixture-resume']:[null]){
+   const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,'ru',program,courseSessionId,handle)
+   assert.deepEqual(setup.generationConfig.speechConfig,locked.generationConfig.speechConfig)
+   assert.deepEqual(setup.inputAudioTranscription,locked.inputAudioTranscription)
+  }
+ }
 })
