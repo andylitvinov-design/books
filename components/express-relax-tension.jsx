@@ -61,6 +61,6 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   {state.state==='saving'&&<p role="status">{t.saving}</p>}
   {state.state==='saved'&&(validTensionRating(state.savedTension.before)||validTensionRating(state.savedTension.after))&&<p role="status">{t.saved}</p>}
   {state.state==='error'&&<><p role="alert">{t.error}</p><button type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
-  {finished&&<a href={'/'+spec.locale+'/app/daybook?program=express-relax'}>{t.archive}</a>}
+  {finished&&<a href={'/'+spec.locale+'/app/daybook'+(spec.coachId==='caesar'?'':'?program=express-relax')}>{t.archive}</a>}
  </section>
 }
