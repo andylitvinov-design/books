@@ -486,7 +486,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
         </div>
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
           <div className={heroStyles.heroPortrait} data-persona={selected.id} aria-hidden="true">
-            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} />
+            <MyCoachMotionMedia personaId={selected.id} phase="greeting" context="hero" pilotActivated={activatedCoach===selected.id} deferHiddenHeroMedia />
           </div>
           <div className={heroStyles.stageGreeting}>
             <h2>{selectedName}</h2>
@@ -531,6 +531,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                     height={320}
                     loading="lazy"
                     decoding="async"
+                    fetchPriority="low"
                   />
                 </picture>
               </span>
