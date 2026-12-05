@@ -7,13 +7,18 @@ import {appFetch} from '@/lib/app/client-fetch'
 import {createAnalysisJournalSaver,recoverAnalysisJournalOutbox} from '@/lib/coaching/express-analysis-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {ANALYSIS_SESSION_ID,ANALYSIS_COACHES,newAnalysisProtocol,analysisQuestionField,provisionalAnalysisAnswers} from '@/lib/coaching/express-analysis-voice.mjs'
-import {createAnalysisRecorder,findAnalysisDraft} from '@/lib/coaching/express-analysis-recording.mjs'
+import {createAnalysisRecorder,findLatestAnalysisProtocol,readReviewedAnalysisForHandoff} from '@/lib/coaching/express-analysis-recording.mjs'
 import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_FIELDS} from '@/lib/coaching/express-analysis-intake.mjs'
 import {COACHING_FIELDS} from '@/lib/coaching/intake-model.js'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
 import styles from './express-analysis-voice-panel.module.css'
 
+const REVIEW_RESUME={
+ ru:{open:'Открыть сохранённый протокол',fresh:'Начать новую сессию',checked:'Ответы уже проверены. Продолжите оформление заявки без повторного разговора.',handoff:'Не удалось проверить сохранённый протокол. Повторите проверку или откройте актуальную запись.'},
+ en:{open:'Open saved protocol',fresh:'Start a new session',checked:'Your answers have been reviewed. Continue preparing your request without repeating the conversation.',handoff:'The saved protocol could not be verified. Retry or open the current record.'},
+ es:{open:'Abrir protocolo guardado',fresh:'Iniciar otra sesión',checked:'Tus respuestas ya están revisadas. Continúa con la solicitud sin repetir la conversación.',handoff:'No se pudo verificar el protocolo guardado. Reintenta o abre el registro actual.'}
+}
 const COPY={
  ru:{loading:'Проверяем голосовой канал и сохранённый протокол…',unavailable:'Защищённый голосовой диалог пока недоступен.',login:'Войдите в My Coach, чтобы сохранить личный протокол.',go:'Открыть My Coach',voice:'Я согласен на передачу речи в одобренный приватный Gemini Live для этой сессии.',store:'Я согласен сохранять распознанные реплики и ответы в моём защищённом кабинете; до подтверждения отправки они могут временно храниться зашифрованными в этом браузере.',prepare:'Подготовить голосовую сессию',resume:'Продолжить незавершённую сессию',protocol:'Протокол разговора',saved:'Протокол сохранён',saving:'Сохраняем…',failed:'Не удалось подтвердить сохранение. Голосовой диалог остановлен; повторите сохранение и не очищайте данные сайта.',retry:'Повторить сохранение',stop:'Завершить разговор и проверить ответы',fallback:'Текстовый вариант (по желанию)',review:'Проверьте и при необходимости исправьте ответы',confirm:'Подтвердить протокол и перейти к заявке',missing:'Заполните обязательные поля перед отправкой. Можно вернуться к разговору.',back:'Вернуться к разговору',client:'Вы',coach:'Коуч',unassigned:'Нераспределённый ответ',note:'Распознанные реплики сохраняются в вашем кабинете, но не отправляются Андрею автоматически. Это предварительный сбор материалов, а не медицинская диагностика.',return:'К разговору',contact:'Сохранение реплик не означает отправку заявки.'},
  en:{loading:'Checking voice access and your saved protocol…',unavailable:'Protected voice conversation is not available yet.',login:'Sign in to My Coach to save your private protocol.',go:'Open My Coach',voice:'I consent to sending my speech to the approved private Gemini Live service for this session.',store:'I consent to storing recognized turns and answers in my protected account; pending saves may be temporarily encrypted on this browser.',prepare:'Prepare voice session',resume:'Resume unfinished session',protocol:'Conversation protocol',saved:'Protocol saved',saving:'Saving…',failed:'Saving could not be confirmed. Voice is stopped; retry saving and do not clear site data.',retry:'Retry save',stop:'Finish conversation and review answers',fallback:'Text version (optional)',review:'Check and correct your answers if needed',confirm:'Confirm protocol and continue to request',missing:'Fill the required fields before sending. You can return to the conversation.',back:'Return to conversation',client:'You',coach:'Coach',unassigned:'Unassigned answer',note:'Recognized turns are stored in your account but not automatically sent to Andrey. This is preparation for a review, not a medical diagnosis.',return:'Return to conversation',contact:'Saving turns does not submit a request.'},
@@ -21,17 +26,18 @@ const COPY={
 }
 
 export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',attemptId=null,onComplete,onTextFallback}){
- const lang=COPY[locale]?locale:'en',t=COPY[lang],copy=EXPRESS_ANALYSIS_COPY[lang]
+ const lang=COPY[locale]?locale:'en',t=COPY[lang],copy=EXPRESS_ANALYSIS_COPY[lang],resumeCopy=REVIEW_RESUME[lang]
  const coach=ANALYSIS_COACHES.includes(personaId)?personaId:null
  const voice=coach&&lockedCoachSessionVoice(coach,lang)
  const persona=coach&&getCoachPersona(coach)
  const [loading,setLoading]=useState(true),[owner,setOwner]=useState(null),[ready,setReady]=useState(false),[restored,setRestored]=useState(null)
- const [loadError,setLoadError]=useState(false),[voiceConsent,setVoiceConsent]=useState(false),[storageConsent,setStorageConsent]=useState(false)
+ const [loadError,setLoadError]=useState(false),[loadAttempt,setLoadAttempt]=useState(0),[voiceConsent,setVoiceConsent]=useState(false),[storageConsent,setStorageConsent]=useState(false)
  const [snapshot,setSnapshot]=useState(null),[saveState,setSaveState]=useState('idle'),[phase,setPhase]=useState('idle'),[review,setReview]=useState(false)
- const [answers,setAnswers]=useState({}),[reviewError,setReviewError]=useState(false)
+ const [answers,setAnswers]=useState({}),[reviewError,setReviewError]=useState(false),[handoffError,setHandoffError]=useState(false)
  const recorder=useRef(null),voiceRef=useRef(null),field=useRef(null),alive=useRef(true),busy=useRef(false),completed=useRef(false)
  useEffect(()=>{
   alive.current=true
+  setLoading(true);setLoadError(false);setReady(false);setRestored(null);setOwner(null)
   const abort=new AbortController()
   let local=true
   async function load(){
@@ -41,17 +47,20 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     if(!id)throw Error('ACCOUNT_REQUIRED')
     if(!local)return
     setOwner(id)
-    if(!coach||!voice)return
+    if(!coach)return
     await recoverAnalysisJournalOutbox({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal})
-    const previous=await findAnalysisDraft({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal,attemptId})
+    const previous=await findLatestAnalysisProtocol({fetcher:appFetch,accountId:id,personaId:coach,locale:lang,signal:abort.signal,attemptId})
+    if(!local)return
+    setRestored(previous)
+    if(!voice)return
     const capability=await appFetch('my-coach/express-analysis-live',undefined,'GET',{accountId:id,signal:abort.signal})
-    if(local){setRestored(previous);setReady(capability?.schema==='HH_EXPRESS_ANALYSIS_LIVE_V1'&&capability.ready===true)}
+    if(local)setReady(capability?.schema==='HH_EXPRESS_ANALYSIS_LIVE_V1'&&capability.ready===true)
    }catch(error){if(local&&error?.status!==401)setLoadError(true)}
    finally{if(local)setLoading(false)}
   }
   void load()
   return()=>{local=false;alive.current=false;abort.abort();voiceRef.current?.stop()}
- },[coach,lang,voice,attemptId])
+ },[coach,lang,voice,attemptId,loadAttempt])
  async function persist(){
   const current=recorder.current
   if(!current)return false
@@ -65,16 +74,28 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
    return false
   }
  }
+ function installRecord(record){
+  const timezone=record?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
+  const localDay=record?.localDay||localJournalDay(new Date().toISOString(),timezone)
+  const protocol=record?.protocol||newAnalysisProtocol({id:crypto.randomUUID(),personaId:coach,locale:lang})
+  const saver=createAnalysisJournalSaver(appFetch,owner,coach,lang)
+  recorder.current=createAnalysisRecorder({protocol,revision:record?.revision??0,timezone,localDay,stage:saver.stage,save:saver.save})
+  setSnapshot(recorder.current.state())
+  return protocol
+ }
+ function openSavedReview(){
+  if(busy.current||recorder.current||!owner||loading||restored?.protocol.status!=='reviewed')return
+  try{
+   const protocol=installRecord(restored)
+   setAnswers(protocol.answers);setReview(true);setReviewError(false);setHandoffError(false);setSaveState('saved')
+  }catch{setLoadError(true)}
+ }
  async function prepare(){
-  if(busy.current||recorder.current||!owner||!ready||!voiceConsent||!storageConsent||!coach)return
+  if(busy.current||recorder.current||!owner||!ready||!voiceConsent||!storageConsent||!coach||
+     (attemptId!==null&&restored?.protocol.status!=='draft'))return
   busy.current=true
   try{
-   const timezone=restored?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
-   const localDay=restored?.localDay||localJournalDay(new Date().toISOString(),timezone)
-   const protocol=restored?.protocol||newAnalysisProtocol({id:crypto.randomUUID(),personaId:coach,locale:lang})
-   const saver=createAnalysisJournalSaver(appFetch,owner,coach,lang)
-   recorder.current=createAnalysisRecorder({protocol,revision:restored?.revision??0,timezone,localDay,stage:saver.stage,save:saver.save})
-   setSnapshot(recorder.current.state())
+   installRecord(restored?.protocol.status==='draft'?restored:null)
    await persist()
   }catch{setSaveState('error')}
   finally{busy.current=false}
@@ -104,14 +125,20 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  }
  async function confirm(){
   if(busy.current||!recorder.current||completed.current)return
-  busy.current=true;setReviewError(false)
+  busy.current=true;setReviewError(false);setHandoffError(false)
+  const current=recorder.current
   try{
-   if(recorder.current.state().protocol.status==='draft')setSnapshot(recorder.current.review(answers,true))
+   if(current.state().protocol.status==='draft')setSnapshot(current.review(answers,true))
+  }catch{setReviewError(true);busy.current=false;return}
+  try{
    if(await persist()){
-    const result=recorder.current.state().protocol
-    if(result.status==='reviewed'){completed.current=true;onComplete?.(result.answers)}
+    const {protocol,revision}=current.state()
+    // Recheck exact owner and saved revision before preparing the enquiry.
+    // No CRM submission occurs here.
+    const checked=await readReviewedAnalysisForHandoff({fetcher:appFetch,accountId:owner,protocol,revision})
+    if(alive.current&&recorder.current===current){completed.current=true;onComplete?.(checked)}
    }
-  }catch{setReviewError(true)}
+  }catch{if(alive.current&&recorder.current===current)setHandoffError(true)}
   finally{busy.current=false}
  }
  const protocol=snapshot?.protocol
@@ -124,11 +151,12 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
  return <section className={styles.panel} data-express-analysis-voice lang={lang}>
   <header><h2>{copy.title} · {copy.duration}</h2><p>{copy.intro}</p><p>{t.note}</p></header>
   {loading?<p role="status">{t.loading}</p>:!owner?<div><p>{t.login}</p><Link href={'/'+lang+'/my-coach'}>{t.go}</Link></div>:!ready&&!protocol?<p role="status">{t.unavailable}</p>:null}
-  {loadError&&<p role="alert">{t.unavailable}</p>}
-  {!snapshot&&owner&&ready&&!loading&&<div className={styles.consent}>
+  {loadError&&<div role="alert"><p>{t.unavailable}</p>{!snapshot&&<button type="button" onClick={()=>setLoadAttempt(n=>n+1)}>{t.retry}</button>}</div>}
+  {!snapshot&&owner&&!loading&&restored?.protocol.status==='reviewed'&&<section className={styles.review}><p>{resumeCopy.checked}</p><button type="button" data-express-analysis-open-reviewed onClick={openSavedReview}>{resumeCopy.open}</button></section>}
+  {!snapshot&&owner&&ready&&!loading&&(attemptId===null||restored?.protocol.status==='draft')&&<div className={styles.consent}>
    <label><input type="checkbox" checked={voiceConsent} onChange={e=>setVoiceConsent(e.target.checked)}/>{t.voice}</label>
    <label><input type="checkbox" checked={storageConsent} onChange={e=>setStorageConsent(e.target.checked)}/>{t.store}</label>
-   <button type="button" disabled={!voiceConsent||!storageConsent||busy.current} onClick={()=>void prepare()}>{restored?t.resume:t.prepare}</button>
+   <button type="button" disabled={!voiceConsent||!storageConsent||busy.current} onClick={()=>void prepare()}>{restored?.protocol.status==='draft'?t.resume:restored?.protocol.status==='reviewed'?resumeCopy.fresh:t.prepare}</button>
   </div>}
   {protocol&&<div>
    <div className={styles.saveStatus} role="status">{saveState==='saved'?t.saved:saveState==='saving'?t.saving:saveState==='error'?t.failed:''}</div>
@@ -152,6 +180,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     {reviewFields.map(item=><label key={item.id}>{item.label[lang]}{item.required?' *':''}
      <textarea rows={3} maxLength={item.max} value={answers[item.id]||''} disabled={protocol.status==='reviewed'} onChange={e=>setAnswers(value=>({...value,[item.id]:e.target.value}))}/></label>)}
     {(missing||reviewError)&&<p role="alert">{t.missing}</p>}
+    {handoffError&&<p role="alert">{resumeCopy.handoff}</p>}
     <p>{copy.drawing}</p>
     <button type="button" disabled={missing||busy.current} onClick={()=>void confirm()}>{t.confirm}</button>
     {protocol.status==='draft'&&<button type="button" onClick={()=>setReview(false)}>{t.back}</button>}
