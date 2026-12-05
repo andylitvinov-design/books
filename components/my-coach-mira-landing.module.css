@@ -826,7 +826,16 @@
 .courseRowActions .courseChoose{background:#125a43;color:#fffdf5;border-color:#125a43}
 .courseRowActions .courseChoose[aria-pressed=true]{background:#e0e9db;color:#164532;border-color:#75947d}
 .courseTopDetails:focus-visible,.courseRowDetails:focus-visible,.courseChoose:focus-visible{outline:2px solid #176e6e;outline-offset:2px}
-@media(min-width:600px){.courseRowActions{flex-direction:row}}
+/* Join is always above Details, including desktop. */
 @media(max-width:355px){.courseTopDetails,.courseRowDetails{padding-inline:6px;font-size:11px}.courseTopDetails svg{display:none}.landing .courseSelectorRow .programDetails{padding-inline:7px;gap:5px}}
 
 .courseThumb[data-art=bright-mind-coaching]{background-image:url('/images/holistic-house/course-focus-mountain-boy.webp')}
+
+.courseDropdown li{grid-template-columns:48px minmax(0,1fr) minmax(78px,auto);gap:9px;min-height:104px;padding:9px 7px}
+.courseDropdown .courseText strong{font-size:clamp(17px,4.2vw,21px);line-height:1.14}
+.courseDropdown .coursePrice{font-size:13px;line-height:1.3}
+.courseDropdown .courseRowActions{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:78px}
+.courseDropdown .courseRowActions :is(.courseChoose,.courseRowDetails){min-height:44px;padding:6px 10px;font-size:14px;line-height:1.12;white-space:normal;text-align:center;box-sizing:border-box}
+.courseDropdown .courseRowActions .courseChoose[aria-pressed=true]{background:#125a43;color:#fffdf5;border-color:#125a43}
+.courseStatus{font:650 12px/1.25 system-ui;color:#65776a}
+@media(max-width:355px){.courseDropdown li{grid-template-columns:40px minmax(0,1fr) minmax(70px,auto);gap:5px;padding-inline:3px}.courseDropdown .courseRowActions{min-width:70px}.courseDropdown .courseRowActions :is(.courseChoose,.courseRowDetails){padding-inline:5px;font-size:13px}.courseDropdown .courseText strong{font-size:17px}}

@@ -1,5 +1,5 @@
 'use client'
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {PUBLIC_COACH_PERSONA_IDS} from '@/lib/coaching/persona-registry.mjs'
 import {coachVisualClip,normalizeCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {coachNaturalTake,coachNaturalVideoPath,coachVideoPosterPath} from '@/lib/coaching/coach-natural-motion.mjs'
@@ -11,6 +11,7 @@ import {releasedReactionMedia,protectedCoachPresence,isCoachPresentationContext,
 import {REACTION_V4_RELEASED,REACTION_V5_CAMERA_GROUPS} from '@/lib/coaching/coach-reaction-v4-release.mjs'
 import dynamic from 'next/dynamic'
 // Session-only playback stays outside the public card/homepage critical chunk.
+const loadReactionDirector=()=>import('./coach-reaction-director-media')
 const CoachReactionDirectorMedia=dynamic(()=>import('./coach-reaction-director-media'),{ssr:false})
 import CoachPresentationLayers from './coach-presentation-layers'
 import {selectCoachReactionCameraGroup,ownerSessionCameraPreference} from '@/lib/coaching/coach-reaction-director.mjs'
@@ -51,6 +52,9 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const hasVideo=VIDEO_PERSONAS.has(personaId)
   const sessionContext=context==='session'
   const directorActive=sessionContext&&Boolean(reactionIntent)
+  // Warm only the selected coach's call renderer, not the public directory.
+  // The actual MP4 is still selected by the verified camera controller.
+  useEffect(()=>{if(sessionContext||context==='greeting')void loadReactionDirector().catch(()=>{})},[sessionContext,context])
   const presentationActive=isCoachPresentationContext(context,presentationLoop)
   const pinnedPresentation=useMemo(()=>presentationActive?protectedCoachPresence(personaId,REACTION_V4_RELEASED):null,[presentationActive,personaId])
   const presentation=useMemo(()=>stagedV8Presentation(personaId,REACTION_V4_RELEASED,qualityScreenedPublicPresence(personaId,REACTION_V4_RELEASED,pinnedPresentation)),[pinnedPresentation,personaId])
@@ -72,7 +76,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   // A device-local, non-personal alternating preference makes both original
   // camera groups reachable across distinct visual visits. Lock on mount,
   // including StrictMode effect replay. No mid-dialogue camera switching.
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(!sessionContext){cameraVisitRef.current=null;setSessionCamera(null);return}
     if(cameraVisitRef.current?.persona===personaId)return
     let visit=0
@@ -128,7 +132,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
   const poster=preferredPoster&&preferredPoster!==missingPoster?preferredPoster:largeHarryFallback
   const mediaIdentity=presentationActive?personaId+'-presentation':released?.anchorHash||src
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const preference=window.matchMedia?.('(prefers-reduced-motion: reduce)')
     const sync=()=>setMotionAllowed(!preference?.matches)
     sync()
@@ -145,9 +149,12 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     document.addEventListener('visibilitychange',onVisibility)
     return()=>document.removeEventListener('visibilitychange',onVisibility)
   },[])
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const node=containerRef.current
     if(!node)return
+    // Avoid waiting for the first asynchronous IntersectionObserver callback
+    // when the immersive call is already on screen.
+    if(sessionContext){const rect=node.getBoundingClientRect();setInViewport(rect.width>0&&rect.height>0&&rect.bottom>0&&rect.right>0&&rect.top<window.innerHeight&&rect.left<window.innerWidth)}
     if(typeof IntersectionObserver==='undefined'){
       setInViewport(true)
       return
@@ -157,7 +164,7 @@ export default function MyCoachMotionMedia({personaId,phase='idle',context='card
     },{rootMargin:'60px',threshold:0.05})
     observer.observe(node)
     return()=>observer.disconnect()
-  },[personaId,supported])
+  },[personaId,supported,sessionContext])
   useEffect(()=>{setVideoReady(false)},[mediaIdentity,personaId])
   useEffect(()=>{setOpeningDone(null);setReturnDone(null);setUnavailableCamera(null)},[personaId,presentationActive])
   const shouldPlay=requestPoster&&supported&&hasVideo&&motionAllowed&&inViewport&&pageVisible&&

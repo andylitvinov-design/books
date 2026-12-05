@@ -14,8 +14,9 @@ const art={
  'express-relax':'reiki-approved-sunrise-v3.webp',
  'anti-stress':'magic-mirror-lotus.webp',
  clarity:'reiki-week-sunrise-approved.webp',
+ goal:'course-focus-mountain-boy.webp',
+ 'self-discovery':'magic-mirror-lotus.webp',
  psychosomatics:'messenger-zen-stones.svg',
- 'self-discovery':'reiki-week-sunrise-approved.webp',
 }
 const copy={
  en:{heading:'Find your course',all:'All courses',subtitle:'Personal guidance for your next step.',join:'Join',details:'Details',planned:'Planned price',pending:'Price pending',soon:'Coming soon',

@@ -32,5 +32,5 @@ export default function BrightMindCourse({locale='en',tradition,course}){
   <div className={styles.profile}>{BRIGHT_MIND_PROFILE.map((id,i)=><span key={id}>{t.dimensions[i]}</span>)}</div>
   <p>{t.safety}</p>
  </div>
- return <CourseLanding lang={lang} id="bright-mind-coaching" title={course.title} tagline={t.tagline} description={course.description} price={course.price} count={4} minutes={30} badge={t.perModule} rows={brightMindRows(lang,selected.id)} programTitle={t.program} programSubtitle={selected.title} beforeProgram={modulePicker} footer={footer} preview unavailableLabel={t.preview}/>
+ return <CourseLanding lang={lang} id="bright-mind-coaching" title={course.title} tagline={t.tagline} description={course.description} price={course.price} priceLabel={t.perModule} count={course.count} minutes={course.durationMinutes} art="bright-mind-coaching" rows={brightMindRows(lang,selected.id)} programTitle={t.program} programSubtitle={selected.title} beforeProgram={modulePicker} footer={footer} preview unavailableLabel={t.preview}/>
 }

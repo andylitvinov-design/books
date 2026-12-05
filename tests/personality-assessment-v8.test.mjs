@@ -41,8 +41,8 @@ test('V8 has four independent modules, 16 localized lessons, 48 activities and 2
    assert.equal(discoveryV4FullSession(row.id),personalitySession(row.id))
    assert.equal(discoveryNavigation(new URLSearchParams(discoveryV4SourceQuery(row.id,locale)),locale==='es'?'en':locale).practiceHref,discoveryV4Href(locale,row.id))
   }
-  for(const module of PERSONALITY_MODULES){assert.ok(module.axisFocus[locale]);assert.equal(module.aspects.length,6);assert.equal(module.practices.length,4);assert.equal(PERSONALITY_ASSESSMENT_V8.filter(r=>r.module===module.id).length,4)
-   for(const a of module.aspects)for(const [n,field] of a.sources){const row=PERSONALITY_ASSESSMENT_V8[n-1];assert.equal(row.module,module.id);assert.ok(row.stages[1].questions.some(q=>q.id===field))}
+  for(const moduleDef of PERSONALITY_MODULES){assert.ok(moduleDef.axisFocus[locale]);assert.equal(moduleDef.aspects.length,6);assert.equal(moduleDef.practices.length,4);assert.equal(PERSONALITY_ASSESSMENT_V8.filter(r=>r.module===moduleDef.id).length,4)
+   for(const a of moduleDef.aspects)for(const [n,field] of a.sources){const row=PERSONALITY_ASSESSMENT_V8[n-1];assert.equal(row.module,moduleDef.id);assert.ok(row.stages[1].questions.some(q=>q.id===field))}
   }
  }
 })
@@ -75,12 +75,12 @@ test('the original free instrument retains its version, item count and exact sav
  assert.equal(v4Result(state,[result],()=>false),null);assert.equal(v4Result(state,[{...result,runId:id(93)}],()=>true),null);assert.deepEqual(v4Result(state,[result],()=>true),result)
 })
 test('seven-day plans are privately versioned per module and retain dates across year boundaries',()=>{
- for(const module of PERSONALITY_MODULES){
-  const plan={version:8,moduleId:module.id,locale:'ru',practiceId:'p1',backupId:'p2',startDay:'2026-12-29'}
-  assert.ok(personalityPlanValid(plan,module.id));assert.equal(personalityPlanValid({...plan,backupId:'p1'},module.id),false)
-  const days=personalityPlanDays(plan);assert.equal(days.length,7);assert.equal(days[6].date,'2027-01-04');assert.equal(days[5].practice,module.practices[1].title.ru)
-  const draft=personalityPlanDraft({plan,id:id(100+module.id),timezone:'UTC',localDay:day})
-  const entry={...draft,revision:1};assert.deepEqual(personalityPlanLatest([entry],module.id).plan,plan);assert.equal(personalityPlanLatest([entry],module.id===4?1:module.id+1).plan,null)
+ for(const moduleDef of PERSONALITY_MODULES){
+  const plan={version:8,moduleId:moduleDef.id,locale:'ru',practiceId:'p1',backupId:'p2',startDay:'2026-12-29'}
+  assert.ok(personalityPlanValid(plan,moduleDef.id));assert.equal(personalityPlanValid({...plan,backupId:'p1'},moduleDef.id),false)
+  const days=personalityPlanDays(plan);assert.equal(days.length,7);assert.equal(days[6].date,'2027-01-04');assert.equal(days[5].practice,moduleDef.practices[1].title.ru)
+  const draft=personalityPlanDraft({plan,id:id(100+moduleDef.id),timezone:'UTC',localDay:day})
+  const entry={...draft,revision:1};assert.deepEqual(personalityPlanLatest([entry],moduleDef.id).plan,plan);assert.equal(personalityPlanLatest([entry],moduleDef.id===4?1:moduleDef.id+1).plan,null)
  }
 })
 
@@ -101,25 +101,25 @@ test('seven development themes and eleven ego functions have traceable sources o
  assert.equal(new Set(topics.map(t=>t.id)).size,topics.length)
  assert.ok(['C1','C2','C3','C4','C5','C6','C7'].every(id=>topics.some(t=>t.id===id)))
  const entries=PERSONALITY_ASSESSMENT_V8.map(row=>completed(row).entry)
- for(const module of PERSONALITY_MODULES){
-  const report=personalityPassport(module.id,entries)
-  for(const topic of PERSONALITY_PASSPORT_TOPICS[module.id]){
+ for(const moduleDef of PERSONALITY_MODULES){
+  const report=personalityPassport(moduleDef.id,entries)
+  for(const topic of PERSONALITY_PASSPORT_TOPICS[moduleDef.id]){
    const view=report.topics.find(t=>t.id===topic.id)
    assert.ok(view)
    for(const [n,field,kind] of topic.sources){
     const row=PERSONALITY_ASSESSMENT_V8[n-1]
-    assert.equal(row.module,module.id)
+    assert.equal(row.module,moduleDef.id)
     assert.ok(row.stages[1].questions.some(q=>q.id===field),topic.id+' '+field)
     assert.ok(kind===undefined||['practice','intention'].includes(kind))
    }
    if(topic.specialist){assert.equal(view.status,'specialist-only');assert.equal(view.sources.length,0)}
    else assert.ok(view.sources.length>0,topic.id)
   }
-  const draftRows=PERSONALITY_ASSESSMENT_V8.filter(r=>r.module===module.id).map(row=>{
+  const draftRows=PERSONALITY_ASSESSMENT_V8.filter(r=>r.module===moduleDef.id).map(row=>{
    const {state}=completed(row)
    return {...v4Draft({row,state:{...state,finished:false},id:id(row.number),timezone:'UTC',localDay:day}),revision:1}
   })
-  const partial=personalityPassport(module.id,draftRows)
+  const partial=personalityPassport(moduleDef.id,draftRows)
   assert.equal(partial.finished,0)
   assert.ok([...partial.aspects,...partial.topics].every(t=>t.sources.length===0))
  }
