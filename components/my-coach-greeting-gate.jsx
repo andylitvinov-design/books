@@ -183,6 +183,8 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const [audioActive,setAudioActive]=useState(false)
  const [phase,setPhase]=useState('preview')
  const [greetingStarted,setGreetingStarted]=useState(false)
+ const cinemaMediaRef=useRef(null),portraitSpaceRef=useRef(null)
+ const [greetingFrame,setGreetingFrame]=useState(null)
  const [error,setError]=useState('')
  const [expandedGroup,setExpandedGroup]=useState(null)
  const topicDialog=useRef(null)
@@ -302,7 +304,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  },[personaId,lang,accountId])
  useEffect(()=>{audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null;
    topicDialog.current?.close();setSheetOpen(false);chosen.current=false;switching.current=false;touchOrigin.current=null;setExpandedGroup(null);
-   setGreetingStarted(false);setPhase('preview');setError('');setExpressNotice('');setPrimaryNotice('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false)},[personaId,lang])
+   setGreetingStarted(false);setPhase('preview');setError('');setExpressNotice('');setPrimaryNotice('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false);setGreetingFrame(null)},[personaId,lang])
  useEffect(()=>{
    const pending=pendingAcquaintanceNavigation
    if(!pending||courseRunId||clarityDay||goalTopic||businessRunId)return
@@ -361,8 +363,22 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    const direction=greetingSwipeDirection(touch.clientX-origin.x,touch.clientY-origin.y)
    if(direction)switchCoach(direction)
  }
+ // Snapshot the actual preview before revealing the session actions. Ratios
+ // preserve the framing on rotation/resize without pinning desktop pixel sizes.
+ function captureGreetingFrame(){
+   const media=cinemaMediaRef.current?.getBoundingClientRect()
+   const portrait=portraitSpaceRef.current?.getBoundingClientRect()
+   if(media?.width>0&&media.height>0&&portrait?.width>0&&portrait.height>0){
+     setGreetingFrame({media:media.width/media.height,portrait:portrait.width/portrait.height})
+   }
+ }
+ function toggleExpanded(){
+   if(!expanded&&!greetingStarted)captureGreetingFrame()
+   setExpanded(previous=>!previous)
+ }
  function playGreeting(){
    if(switching.current||chosen.current)return
+   if(!greetingStarted&&!expanded)captureGreetingFrame()
    setGreetingStarted(true)
    const url=coachIntroAudioPath(personaId,lang)
    if(!url){setError(ui.error);setPhase('preview');return}
@@ -529,14 +545,16 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    {selectedNative&&<div ref={nativePanel} data-coach-native-entry-panel><button type="button" className={styles.nativeCallBack} onClick={()=>setNativeRequest(null)}><ArrowLeft size={18} aria-hidden="true"/>{({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a elegir sesión'})[lang]}</button><AntiStressNativeRehearsal ref={nativeStartRef} key={accountId+':'+personaId+':'+lang+':'+selectedNative.program+':'+(selectedNative.topic||'')} accountId={accountId} personaId={personaId} locale={lang} program={selectedNative.program} initialTopic={selectedNative.topic} onBack={()=>setNativeRequest(null)}/></div>}
    {!selectedNative&&<>
    <div className={styles.firstView}>
-     <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}>
-       <div className={styles.cinemaMedia} aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
+     <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}
+       data-coach-greeting-frame-locked={greetingStarted&&greetingFrame?'true':undefined}
+       style={greetingFrame?{'--hh-greeting-media-ratio':greetingFrame.media,'--hh-greeting-portrait-ratio':greetingFrame.portrait}:undefined}>
+       <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
          <span className={styles.videoLabel} data-coach-greeting-course-badge><GraduationCap size={19} aria-hidden="true"/><span>{presentation.title}</span></span>
          {accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)&&<button type="button" className={styles.resumeTrigger} data-coach-resume-trigger aria-haspopup="dialog" aria-label={ui.resume} onClick={()=>setResumePickerOpen(true)}><RotateCcw size={18} aria-hidden="true"/></button>}
        </div>
-       <div className={styles.portraitSpace} data-coach-greeting-swipe={canSwitch?'true':undefined}
+       <div ref={portraitSpaceRef} className={styles.portraitSpace} data-coach-greeting-portrait-space data-coach-greeting-swipe={canSwitch?'true':undefined}
          onTouchStart={beginSwipe} onTouchEnd={endSwipe}
          onTouchMove={event=>{if(event.touches.length!==1)touchOrigin.current=null}}
          onTouchCancel={()=>{touchOrigin.current=null}}
@@ -606,7 +624,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            <span className={styles.time}>{clockText(time)} / {clockText(duration)}</span>
            <input type="range" aria-label={ui.seek} min="0" max={duration||1} step="0.1" value={duration?Math.min(time,duration):0} disabled={!duration||!player.current} onChange={e=>seek(e.target.value)}/>
            <button type="button" aria-label={muted?ui.unmute:ui.mute} onClick={toggleMute}>{muted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>
-           <button type="button" aria-label={expanded?ui.collapse:ui.expand} aria-expanded={expanded} onClick={()=>setExpanded(p=>!p)}>{expanded?<Minimize size={19}/>:<Maximize size={19}/>}</button>
+           <button type="button" aria-label={expanded?ui.collapse:ui.expand} aria-expanded={expanded} onClick={toggleExpanded}>{expanded?<Minimize size={19}/>:<Maximize size={19}/>}</button>
          </div>
          {error&&<p className={styles.mediaError} role="status">{error}</p>}
        </fieldset>
