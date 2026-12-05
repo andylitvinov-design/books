@@ -243,3 +243,35 @@ test('private journal elapsed projection accepts time beyond six minutes and no 
  assert.deepEqual(readAnalysisJournal({...entry,analysisVoiceBudget:{...budget,leaseId:id}}).voiceBudget,budget)
  assert.equal(analysisJournalDraft(p,{...day,revision:1}).analysisVoiceBudget,undefined)
 })
+
+import {geminiCoachLiveConfig,createGeminiCoachEphemeralToken} from '../lib/coaching/gemini-live-provider.mjs'
+test('private Gemini Live accepts the exact production Paid key name and current AQ credentials without enabling any gate',async()=>{
+ const credential='AQ.'+'p'.repeat(50),old='AIza'+'q'.repeat(35),free='AQ.'+'f'.repeat(50)
+ const flags={HH_MY_COACH_GEMINI_LIVE_ENABLED:'true',HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'true',HH_MY_COACH_GEMINI_SPEND_APPROVED:'true',HH_MY_COACH_GEMINI_DIRECTOR_BRIDGE_VERIFIED:'true'}
+ const env={...flags,HH_GEMINI_API_KEY_Paid:credential,HH_GEMINI_FREE_API_KEY:free}
+ const config=geminiCoachLiveConfig(env)
+ assert.equal(config.apiKey,credential)
+ assert.equal(config.provider,'gemini_live')
+ assert.equal(config.model,'gemini-3.8-live')
+ for(const flag of Object.keys(flags))assert.equal(geminiCoachLiveConfig({...env,[flag]:'false'}),null)
+ assert.equal(geminiCoachLiveConfig({HH_GEMINI_API_KEY_Paid:credential}),null)
+ assert.equal(geminiCoachLiveConfig({...flags,HH_GEMINI_API_KEY_paid:credential}),null,'environment names are case sensitive')
+ assert.equal(geminiCoachLiveConfig({...env,HH_GEMINI_FREE_API_KEY:credential}),null)
+ assert.equal(geminiCoachLiveConfig({...flags,HH_GEMINI_FREE_API_KEY:free}),null)
+ for(const name of ['HH_GEMINI_API_KEY','HH_GEMINI_PAID_API_KEY']){
+  assert.equal(geminiCoachLiveConfig({...flags,[name]:old})?.apiKey,old)
+  assert.equal(geminiCoachLiveConfig({...env,[name]:credential})?.apiKey,credential)
+  assert.equal(geminiCoachLiveConfig({...env,[name]:old}),null)
+ }
+ for(const bad of ['AQ.'+'p'.repeat(49),'AQ.'+'p'.repeat(51),' '+credential,credential+'\n','bad'])assert.equal(geminiCoachLiveConfig({...env,HH_GEMINI_API_KEY_Paid:bad}),null)
+ let called=0
+ const token=await createGeminiCoachEphemeralToken(config,{now:1796430000000,fetcher:async(url,request)=>{
+  called++
+  assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/auth_tokens')
+  assert.equal(request.headers['x-goog-api-key'],credential)
+  assert.equal(request.headers.Authorization,undefined)
+  return {ok:true,json:async()=>({name:'auth_tokens/synthetic-test'})}
+ }})
+ assert.equal(called,1)
+ assert.equal(token.model,config.model)
+})
