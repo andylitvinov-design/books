@@ -395,8 +395,8 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
  for(const locale of ['ru','en']){
   const selection={personaId:'merlin',locale,courseSessionId:'anti_stress_mini'}
   const instruction=antiStressNativeSetup(selection,'anti-stress').systemInstruction.parts[0].text
-  const greeting=locale==='ru'?'Здравствуйте! Как вы сейчас — хочется немного отдохнуть, расслабиться или собраться?':'Hello! How are you doing right now — would you like to rest, relax, or feel a little more grounded?'
-  const focus=locale==='ru'?'Чего вам сейчас больше хотелось бы от этой короткой паузы: тишины, спокойствия или ощущения опоры?':'What would you most like from this short pause: quiet, calm, or a sense of support?'
+  const greeting=locale==='ru'?'Какой паузы вам сейчас хотелось бы?':'What kind of pause would you welcome right now?'
+  const focus=locale==='ru'?'Чего вам хотелось бы от этой короткой паузы?':'What would you most like this short pause to offer?'
   assert.ok(instruction.includes(greeting));assert.ok(instruction.includes(focus))
   assert.match(instruction,/wait for a real answer/);assert.match(instruction,/clarify once/)
   assert.match(instruction,/Do not start a sample unless explicitly requested/)
@@ -645,16 +645,16 @@ test('Express continuation carries only a stage, persists stage-only drafts, and
   const fresh=createNativeRehearsalCapture(id,spec)
   assert.equal(fresh.checkpointCursor(),null)
   send(fresh,'coach',spec.fields[0].question);assert.equal(fresh.checkpointCursor(),'start_permission')
-  send(fresh,'client',yes);assert.equal(fresh.checkpointCursor(),'opening_preference')
+  send(fresh,'client',yes);assert.equal(fresh.checkpointCursor(),'coach_reflection')
   send(fresh,'coach',spec.fields[1].question);send(fresh,'client',spec.fields[1].options[0].value)
-  assert.equal(fresh.checkpointCursor(),'support_focus')
+  assert.equal(fresh.checkpointCursor(),'opening_preference')
   const writes=[],opts={sessionId:id,accountId:'owner',spec,timezone:'America/Toronto',localDay:'2026-12-04',save:async draft=>{writes.push(draft);return {id,revision:draft.revision+1}}}
   const queue=createNativeReviewedAutosave(opts)
   assert.equal(queue.setCursor(fresh.snapshot(),fresh.checkpointCursor()),true);await queue.flush()
   const saved={...writes.at(-1),revision:1};assert.equal(readExpressRelaxCheckpoint(saved,spec).rows.length,0)
   assert.equal(expressRelaxNoteClosed(saved),false);queue.close()
   const recovery=await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[saved],nextCursor:null})})
-  assert.equal(recovery.cursor,'support_focus');assert.equal(recovery.continueAt,'support_focus')
+  assert.equal(recovery.cursor,'opening_preference');assert.equal(recovery.continueAt,'opening_preference')
   for(const cursor of ['opening_preference','support_focus','coach_reflection','neutral_anchor','practice_permission','practice_feedback','practice_followup','complete']){
    const c=createNativeRehearsalCapture(id,spec,{resumeCursor:cursor}),target=expressRelaxResumeField(cursor),field=spec.fields.find(x=>x.id===target)
    assert.equal(c.canPractice(),false);assert.equal(c.snapshot().rows.length,0)
@@ -859,42 +859,43 @@ test('Free Director resumes the exact checkpoint only after fresh completed read
  }
 })
 
-test('Express personal reflection is an ordered, coach-specific verified phase before the practice',async()=>{
- const {EXPRESS_RELAX_LESSONS,expressRelaxReflectionInstruction,expressRelaxGuidance}=await import('../lib/coaching/express-relax.mjs')
+test('Express authorial perspective precedes state; reaction, focus, private baseline invitation and separate consent follow',async()=>{
+ const {EXPRESS_RELAX_LESSONS,expressRelaxContactBridge,expressRelaxBaselineInvitation,expressRelaxGuidance,expressRelaxDialogueOpening,expressRelaxOpening}=await import('../lib/coaching/express-relax.mjs')
  const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {expressRelaxResumeField,expressRelaxCursorStage}=await import('../lib/coaching/express-relax-resume.mjs')
  const profiles=new Set()
  for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['ru','en']){
-  const instruction=expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true})
-  if(locale==='en')profiles.add(instruction)
-  assert.ok(expressRelaxGuidance(coachId,locale,{nonpersonal:true}).includes(instruction))
+  if(locale==='en')profiles.add(expressRelaxContactBridge(coachId,locale))
   const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
-  assert.deepEqual(spec.fields.slice(1,6).map(f=>f.id),['opening_preference','support_focus','coach_reflection','neutral_anchor','practice_permission'])
+  assert.deepEqual(spec.fields.slice(0,6).map(f=>f.id),['start_permission','coach_reflection','opening_preference','support_focus','neutral_anchor','practice_permission'])
+  assert.equal(spec.fields[0].question,expressRelaxDialogueOpening(coachId,locale));assert.notEqual(spec.fields[0].question,expressRelaxOpening(coachId,locale));assert.match(spec.fields[0].question,locale==='ru'?/Сегодня я предлагаю исследовать/:/Today I would like us to explore/)
   const f=spec.fields,c=createNativeRehearsalCapture('reflection-fixture',spec);let at=1
   const ask=i=>c.observe({outputTranscription:{text:f[i].question},turnComplete:true},at++)
   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
-  for(let i=0;i<2;i++){ask(i);reply(f[i].options[0].value)}
-  ask(2)
-  const early=c.planHumanReply(f[2].options[0].value)
-  assert.equal(early.holdAudio,true);assert.equal(early.awaitVerification,'support_focus');assert.equal(c.canPractice(),false)
-  reply(f[2].options[1].value)
-  const cue=c.verifiedContinuation('support_focus')?.realtimeInput.text
-  const contextual=expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true,supportContext:'calm'})
-  assert.notEqual(contextual,instruction)
-  assert.ok(!cue?.includes(expressRelaxReflectionInstruction(coachId,locale,{nonpersonal:true,supportContext:'quiet'})))
-  assert.ok(cue?.includes(contextual));assert.ok(cue?.includes(JSON.stringify(f[2].options[1].value)));assert.ok(!cue?.includes('support_focus='+JSON.stringify(f[2].options[0].value)))
-  assert.ok(cue?.includes(f[3].question));assert.equal(c.checkpointCursor(),'coach_reflection')
-  ask(4);assert.equal(reply(f[4].options[0].value),null);assert.equal(c.canPractice(),false)
-  ask(3);const disagreement=c.planHumanReply(f[3].options[0].value);assert.equal(disagreement.holdAudio,true);assert.equal(disagreement.awaitVerification,'coach_reflection');reply(f[3].options[1].value);assert.ok(c.verifiedContinuation('coach_reflection')?.realtimeInput.text.includes('do not defend a disagreement'))
-  assert.equal(c.canPractice(),false);ask(4);reply(f[4].options[0].value);assert.equal(c.canPractice(),false);ask(5);reply(f[5].options[0].value);assert.equal(c.canPractice(),true)
-  const snapshot=c.snapshot()
-  assert.equal(snapshot.rows.find(row=>row.fieldId==='coach_reflection').value,f[3].options[1].value)
+  ask(0);reply(f[0].options[0].value)
+  const opening=c.verifiedContinuation('start_permission')?.realtimeInput.text
+  assert.ok(opening?.includes(expressRelaxContactBridge(coachId,locale)));assert.ok(opening?.includes(f[1].question))
+  ask(2);assert.equal(reply(f[2].options[0].value),null);assert.equal(c.canPractice(),false)
+  ask(1);const disagreement=c.planHumanReply(f[1].options[0].value);assert.equal(disagreement.holdAudio,true);assert.equal(disagreement.awaitVerification,'coach_reflection')
+  reply(f[1].options[1].value)
+  const reaction=c.verifiedContinuation('coach_reflection')?.realtimeInput.text
+  assert.ok(reaction?.includes('do not defend a disagreement'));assert.ok(reaction?.includes(f[2].question))
+  ask(2);const empathy=c.planHumanReply(f[2].options[0].value);assert.ok(empathy.instruction.includes(f[3].question));assert.ok(empathy.instruction.includes('Reflect the meaning'))
+  reply(f[2].options[0].value);ask(3)
+  assert.equal(c.planHumanReply(f[3].options[0].value).holdAudio,true)
+  reply(f[3].options[1].value)
+  const baseline=c.verifiedContinuation('support_focus')?.realtimeInput.text
+  assert.ok(baseline?.includes(expressRelaxBaselineInvitation(locale)));assert.ok(baseline?.includes(f[4].question));assert.equal(c.canPractice(),false)
+  ask(4);reply(f[4].options[0].value);assert.equal(c.canPractice(),false);ask(5);reply(f[5].options[0].value);assert.equal(c.canPractice(),true)
+  const snapshot=c.snapshot();assert.equal(snapshot.rows.find(row=>row.fieldId==='coach_reflection').value,f[1].options[1].value)
   const draft=nativeRehearsalJournalDraft(snapshot,{timezone:'America/Toronto',localDay:'2026-12-04'})
-  assert.ok(draft.text.includes(f[3].label+': '+f[3].options[1].value));assert.ok(!draft.text.includes(instruction));assert.ok(!draft.text.includes(contextual))
+  assert.ok(draft.text.includes(f[1].label+': '+f[1].options[1].value));assert.ok(!draft.text.includes(expressRelaxContactBridge(coachId,locale)))
+  const privateGuide=expressRelaxGuidance(coachId,locale)
+  assert.match(privateGuide,/7 Ask for the intensity/);assert.match(privateGuide,/8 Explain the technique/);assert.match(privateGuide,/9 Guide only after consent/)
  }
  assert.equal(profiles.size,7)
- assert.equal(expressRelaxResumeField('coach_reflection'),'support_focus')
- assert.equal(expressRelaxCursorStage('coach_reflection'),'need')
+ assert.equal(expressRelaxResumeField('coach_reflection'),'coach_reflection')
+ assert.equal(expressRelaxCursorStage('coach_reflection'),'contact')
 })
 
 
@@ -1038,4 +1039,66 @@ test('scoped generic native dialogue keeps observed stage, rejects opposite-scri
   const rail=nativeRehearsalStageRail(spec,c.snapshot(),c.stageId(),899);assert.equal(rail.rows[rail.position-1].id,field.stage)
   const asr=createNativeRehearsalCapture('asr',spec);asr.observe({outputTranscription:{text:field.question},turnComplete:true},1);assert.equal(asr.observe({inputRejected:true,turnComplete:true},2),null);assert.ok(asr.nextCorrection());assert.equal(asr.snapshot().rows.length,0)
  }
+})
+
+test('Express voice uses open spoken questions, personal purpose and internal-only choice categories',async()=>{
+ const {EXPRESS_RELAX_LESSONS,expressRelaxContactBridge}=await import('../lib/coaching/express-relax.mjs')
+ const {relaxChatFlowInstruction}=await import('../lib/coaching/relax-chat-preferences.mjs')
+ const {nativeRehearsalProtocolSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const locale of ['ru','en'])for(const {coachId} of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId}),f=spec.fields,c=createNativeRehearsalCapture('living-dialogue',spec)
+  const prompt=relaxChatFlowInstruction(locale,coachId)
+  assert.ok(prompt.includes('LIVE CONVERSATION, NOT A QUESTIONNAIRE'))
+  assert.ok(!prompt.includes('Choices:'))
+  assert.ok(prompt.includes(expressRelaxContactBridge(coachId,locale)))
+  for(const field of f.filter(x=>['opening_preference','support_focus','coach_reflection','neutral_anchor','practice_feedback'].includes(x.id))){
+   assert.ok(field.question.endsWith('?'));assert.ok(!field.question.includes(':'));assert.ok(!/[,;].*(?: или | or )/iu.test(field.question))
+   assert.ok(field.options.length>=2);assert.ok(field.questionVariants.length>0)
+  }
+  c.observe({outputTranscription:{text:f[0].question},turnComplete:true},1)
+  c.observe({inputTranscription:{text:f[0].options[0].value},turnComplete:true},2)
+  assert.ok(c.verifiedContinuation('start_permission')?.realtimeInput.text.includes(expressRelaxContactBridge(coachId,locale)))
+  c.observe({outputTranscription:{text:f[1].question},turnComplete:true},3)
+  c.observe({inputTranscription:{text:f[1].options[0].value},turnComplete:true},4)
+  c.observe({outputTranscription:{text:f[2].question},turnComplete:true},5)
+  assert.ok(c.planHumanReply(locale==='ru'?'мне нужна пауза':'i need a break').instruction.includes(f[3].question))
+  c.observe({inputTranscription:{text:locale==='ru'?'мне нужна пауза':'i need a break'},turnComplete:true},6)
+  assert.equal(c.snapshot().rows.at(-1).value,f[2].options[0].value)
+  assert.equal(c.canPractice(),false)
+ }
+})
+
+test('Express authorial timing preserves three minutes and closing reserve',async()=>{
+ const {EXPRESS_DIALOGUE_TIMING:p,expressPracticeBudget,expressDialogueTimingInstruction}=await import('../lib/coaching/express-dialogue-timing.mjs')
+ const {antiStressMiniScenario}=await import('../lib/coaching/anti-stress-course.mjs')
+ const {antiStressGuidedVoicePlan}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const {EXPRESS_RELAX_LESSONS,expressRelaxGuidance}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeRehearsalProtocolSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ assert.deepEqual(p.phaseBounds,[0,25,50,55,70,80,95,105,115,155,180]);assert.equal(p.practiceEndSeconds+p.closingReserveSeconds,p.durationSeconds)
+ for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['en','ru']){
+  const scenario=antiStressMiniScenario(locale),plan=antiStressGuidedVoicePlan(scenario,coachId),spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
+  assert.deepEqual(plan.stages.map(s=>s.from),p.stageBounds.slice(0,-1));assert.deepEqual(spec.voicePlan,plan)
+  assert.equal(plan.targetPracticeSeconds,40);assert.ok(expressRelaxGuidance(coachId,locale,{nonpersonal:true}).includes(expressDialogueTimingInstruction()))
+ }
+ assert.equal(expressPracticeBudget(115,65),40);assert.equal(expressPracticeBudget(120,60),35);assert.equal(expressPracticeBudget(125,55),30)
+ for(const [elapsed,remaining] of [[126,54],[115,54],[125,54],[-1,180],[NaN,180],[0,Infinity]])assert.equal(expressPracticeBudget(elapsed,remaining),null)
+ assert.equal(antiStressGuidedVoicePlan(antiStressMiniScenario('en')).stages.find(s=>s.id==='ground').from,105)
+})
+
+test('Express pacer shares the effective credential deadline and late return cue',async()=>{
+ const {createAntiStressGuidedVoicePacer}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const {nativeRehearsalProtocolSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'merlin'})
+ const invite=spec.fields.find(f=>f.id==='practice_permission').question
+ const start=(elapsed,remaining)=>{
+  const p=createAntiStressGuidedVoicePacer('anti_stress_mini','en',{coachId:'merlin',canStart:()=>true})
+  p.noteAudio();p.observe({outputTranscription:{text:invite},turnComplete:true},1000,elapsed-1,remaining+1);p.playbackEnd(1200)
+  p.observe({inputTranscription:{text:'Yes'},turnComplete:true},2000,elapsed,remaining)
+  p.noteAudio();p.observe({outputTranscription:{text:'A quiet moment.'},turnComplete:true},3000,elapsed+1,remaining-1);p.playbackEnd(4000)
+  return p
+ }
+ assert.equal(start(115,54).nextCue(19000,132,37),null)
+ assert.equal(start(126,54).nextCue(19000,143,37),null)
+ assert.match(start(115,60).nextCue(32000,145,30)?.realtimeInput.text||'',/return-to-the-room/)
+ assert.match(start(125,55).nextCue(33000,156,24)?.realtimeInput.text||'',/return-to-the-room/)
 })

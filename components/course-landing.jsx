@@ -34,7 +34,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
      {(price||promotion)&&<div>{id==='express-relax'?<Gift aria-hidden="true"/>:<Tag aria-hidden="true"/>}{promotion?<CoachPromotionalPrice id={id} locale={lang}/>:<strong>{price}</strong>}</div>}
     </div>}
     {coaches.length>0&&<nav className={styles.rail} aria-label={t.coaches} data-course-landing-coaches>{coaches.map(row=><a href={'#course-session-'+row.id} className={styles.portrait} key={row.id}><img src={landingPortrait(row.coachId)} alt="" width={104} height={112} loading="lazy" decoding="async"/><span>{row.coachName}</span></a>)}</nav>}
-    {startHref&&!preview&&<Link href={startHref} prefetch={false} className={styles.cta} data-course-landing-start data-course-self-guided={['anti-stress','anti-stress-skills','self-discovery'].includes(id)?id:undefined}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></Link>}
+    {startHref&&!preview&&<Link href={startHref} prefetch={false} className={styles.cta} data-course-landing-start data-course-self-guided={['anti-stress','anti-stress-skills','self-discovery','personality-assessment'].includes(id)?id:undefined}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></Link>}
     {unavailableLabel&&<p className={styles.availability} role="status">{unavailableLabel}</p>}
    </header>
    {beforeProgram}

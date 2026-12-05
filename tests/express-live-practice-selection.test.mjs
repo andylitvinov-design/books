@@ -20,7 +20,7 @@ test('all 126 coach/voice language/variant/goal cases; no private history in cue
   const cue=makeExpressLiveCue(selected).realtimeInput.text
   assert.match(cue,/APPLICATION VERIFIED PRACTICE START/);assert.ok(cue.includes(selected.steps[1]))
   for(const secret of ['synthetic-attempt','discomfortPracticeIds','ownerId','support_focus'])assert.ok(!cue.includes(secret))
-  for(const patch of [{memory:null},{memory:{complete:false,discomfortPracticeIds:[]}},{memory:{complete:true,discomfortPracticeIds:[r.practiceId]}},{canPractice:false},{remainingSeconds:44},{elapsedSeconds:121},{snapshot:{...input.snapshot,rows:input.snapshot.rows.filter(x=>x.fieldId!=='practice_permission')}},{snapshot:{...input.snapshot,coachId:'caesar'}}])assert.equal(resolveExpressLiveSelection({...input,...patch}),null)
+  for(const patch of [{memory:null},{memory:{complete:false,discomfortPracticeIds:[]}},{memory:{complete:true,discomfortPracticeIds:[r.practiceId]}},{canPractice:false},{remainingSeconds:54},{elapsedSeconds:126},{snapshot:{...input.snapshot,rows:input.snapshot.rows.filter(x=>x.fieldId!=='practice_permission')}},{snapshot:{...input.snapshot,coachId:'caesar'}}])assert.equal(resolveExpressLiveSelection({...input,...patch}),null)
  }
 })
 test('controlled Director requires exact issued cue and blocks pacing on denied selection',()=>{
@@ -140,4 +140,11 @@ test('assigned history preserves protected voice-history worsening and never rev
  const combined=await mergeAssignedExpressPracticeMemory({entries:[note,row],accountId:owner,memory:voice,deriveId:(a,o)=>expressPracticeId(a,o,digest)})
  assert.deepEqual(combined,{complete:true,discomfortPracticeIds:['express_relax_mira','express_relax_sofia'],avoidRepeatPracticeIds:['express_relax_harry']})
  assert.equal(resolveExpressLiveSelection({...fixture('sofia','en',1,1),memory:combined}),null)
+})
+
+test('Express live selection shares late boundary and reserves closing',()=>{
+ const input=fixture('merlin','en',0,1)
+ for(const [elapsedSeconds,remainingSeconds,allowed] of [[115,65,true],[125,55,true],[126,54,false],[115,54,false],[120,60,true],[120,49,false]]){
+  assert.equal(Boolean(resolveExpressLiveSelection({...input,elapsedSeconds,remainingSeconds})),allowed)
+ }
 })
