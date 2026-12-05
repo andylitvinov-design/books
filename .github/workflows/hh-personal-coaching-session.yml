@@ -196,7 +196,8 @@ jobs:
       - name: Verify course relay, trusted clock and independent results
         run: |
           node scripts/clarity-scenario-release.mjs verify
-          node --conditions=react-server --test tests/basic-coaching-goal-release.test.mjs tests/clarity-scenario-releases.test.mjs tests/coach-format-curriculum.test.mjs
+          node scripts/basic-goal-template-digests.mjs
+          node --conditions=react-server --test tests/basic-coaching-goal-release.test.mjs tests/coach-basic-goal-measurements.test.mjs tests/clarity-scenario-releases.test.mjs tests/coach-format-curriculum.test.mjs
           node --conditions=react-server --test tests/clarity-trusted-live-connection.test.mjs tests/clarity-relay-entry.test.mjs tests/clarity-course-clock.test.mjs tests/clarity-course-runs.test.mjs tests/clarity-repeat-payment.test.mjs tests/clarity-resume-scope.test.mjs tests/clarity-journal-scope.test.mjs tests/goal-course-runs.test.mjs tests/goal-course-result-document.test.mjs
           node --conditions=react-server --test tests/anti-stress-mini*.test.mjs tests/acquaintance-gemini-live.test.mjs
       # Drafts normally defer the costly full App database matrix. Rehearse

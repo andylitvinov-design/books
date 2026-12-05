@@ -367,7 +367,7 @@ test('pinned Clarity closes a same-visit mixed review in EN/RU/ES across all thr
  let cases=0
  for(const {template:t} of authoredProtocolTemplates().filter(item=>ids[item.template.sessionId])){
   for(const [locale,quotes] of Object.entries(copy)){
-   const scenarioIds=t.sessionId==='clarity_day_1'&&t.releaseId==='clarity-20261204-goal'?['needs','why','goal']:ids[t.sessionId]
+   const scenarioIds=t.sessionId==='clarity_day_1'&&['clarity-20261204-goal','clarity-20261205-measured-goal'].includes(t.releaseId)?['needs','why','goal']:ids[t.sessionId]
    const fields=scenarioIds.map(id=>t.fields.find(f=>f.id===id))
    assert.ok(fields.every(Boolean),t.sessionId+'/'+t.releaseId)
    const turn=(role,content)=>({role,content,coachId:'mira',visitId:'visit-1',...(role==='assistant'?{authorPersonaId:'mira'}:{})})
@@ -393,5 +393,5 @@ test('pinned Clarity closes a same-visit mixed review in EN/RU/ES across all thr
    ++cases
   }
  }
- assert.equal(cases,45)
+ assert.equal(cases,54)
 })
