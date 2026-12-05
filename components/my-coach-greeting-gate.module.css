@@ -253,3 +253,7 @@
 .nativeSessionProgress .nativeProgressDetails[hidden]{display:none}
 .nativeSessionProgress .nativeProgressDetails:not([hidden]){display:grid;overflow-wrap:anywhere}
 @media(max-width:355px){.nativeRehearsal[data-native-immersive-call] .nativeProgressToggle{padding-inline:8px;gap:5px}}
+
+/* Reserve the exact action row before playback; revealing it cannot resize the portrait. */
+.ctaArea [data-greeting-actions-visible=false]{visibility:hidden;pointer-events:none}
+.speechReviewSlot{display:contents}
