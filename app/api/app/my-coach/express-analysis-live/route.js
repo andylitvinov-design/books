@@ -8,7 +8,7 @@ import {PRIVATE_HEADERS,safeError} from '@/lib/app/http'
 import {AppError} from '@/lib/assessments/contracts'
 import {consumeRate,consumeRateBatch} from '@/lib/app/database'
 import {createDaybookJournalRepository} from '@/lib/app/daybook-journal'
-import {geminiCoachLiveConfig,GEMINI_LIVE_PRIVATE_WEBSOCKET} from '@/lib/coaching/gemini-live-provider.mjs'
+import {geminiCoachExpressAnalysisConfig,GEMINI_LIVE_PRIVATE_WEBSOCKET} from '@/lib/coaching/gemini-live-provider.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {bindExpressRelay} from '@/lib/coaching/coach-express-relay.mjs'
 import {ANALYSIS_COACHES,ANALYSIS_MAX_SECONDS,analysisVoiceInstruction,readAnalysisJournal} from '@/lib/coaching/express-analysis-voice.mjs'
@@ -21,7 +21,7 @@ const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
 const unavailable=()=>new AppError('EXPRESS_ANALYSIS_LIVE_UNAVAILABLE',503)
 function privateProvider(){
  // Never silently turn a nonpersonal free key into a private voice channel.
- return process.env.HH_MY_COACH_EXPRESS_ANALYSIS_LIVE_ENABLED==='true'?geminiCoachLiveConfig(process.env):null
+ return geminiCoachExpressAnalysisConfig(process.env)
 }
 function readEntry(raw,actor){
  const text=typeof raw==='string'?raw:Buffer.isBuffer(raw)?raw.toString('utf8'):null
@@ -75,7 +75,8 @@ export async function GET(request){
      await consumeRateBatch(config,[
       {bucket:{op:'analysis-hour',actor:actor.id},limit:2,seconds:3600},
       {bucket:{op:'analysis-day',actor:actor.id},limit:6,seconds:86400},
-      {bucket:{op:'analysis-global-hour'},limit:12,seconds:3600},
+      // Initial paid pilot: ten connection admissions globally per day, not a currency cap.
+      {bucket:{op:'analysis-paid-pilot-day-v1'},limit:10,seconds:86400},
      ])
      if(closed||client.readyState!==1||deadline-Date.now()<30000)throw unavailable()
      // Claim before opening a provider socket. The owner journal serializes

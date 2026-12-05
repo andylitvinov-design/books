@@ -275,3 +275,15 @@ test('private Gemini Live accepts the exact production Paid key name and current
  assert.equal(called,1)
  assert.equal(token.model,config.model)
 })
+
+import {geminiCoachExpressAnalysisConfig} from '../lib/coaching/gemini-live-provider.mjs'
+test('paid analysis and general paid Live are independently enabled, preserving common approval gates',()=>{
+ const key='AQ.'+'p'.repeat(50)
+ const common={HH_GEMINI_API_KEY_Paid:key,HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED:'true',HH_MY_COACH_GEMINI_SPEND_APPROVED:'true',HH_MY_COACH_GEMINI_DIRECTOR_BRIDGE_VERIFIED:'true'}
+ const onlyAnalysis={...common,HH_MY_COACH_EXPRESS_ANALYSIS_LIVE_ENABLED:'true'}
+ assert.equal(geminiCoachExpressAnalysisConfig(onlyAnalysis)?.apiKey,key)
+ assert.equal(geminiCoachLiveConfig(onlyAnalysis),null)
+ assert.equal(geminiCoachExpressAnalysisConfig({...common,HH_MY_COACH_GEMINI_LIVE_ENABLED:'true'}),null)
+ for(const gate of ['HH_MY_COACH_EXPRESS_ANALYSIS_LIVE_ENABLED','HH_MY_COACH_GEMINI_PAID_PRIVACY_APPROVED','HH_MY_COACH_GEMINI_SPEND_APPROVED','HH_MY_COACH_GEMINI_DIRECTOR_BRIDGE_VERIFIED'])assert.equal(geminiCoachExpressAnalysisConfig({...onlyAnalysis,[gate]:'false'}),null)
+ assert.equal(geminiCoachExpressAnalysisConfig({...onlyAnalysis,HH_GEMINI_FREE_API_KEY:key}),null)
+})
