@@ -1,6 +1,10 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
+import {useSearchParams} from 'next/navigation'
+import {verifiedPreviousResult} from '@/lib/assessments/verified-history'
+import {moduleScoreRows,moduleJourneyProgress,moduleRadarPoints,personalityReportSelection} from '@/lib/app/personality-module-visuals.mjs'
+import {labelFor} from './copy'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
@@ -109,8 +113,66 @@ function Passport({report,entries,accountId,locale,t,onSessionLost}){
   {report.complete&&accountId?<DevelopmentPlan key={accountId+':'+module.id} module={module} entries={entries} accountId={accountId} locale={locale} t={t} onSessionLost={onSessionLost}/>:<p>{t.notReady}</p>}
  </section>
 }
+const JOURNEY={
+ ru:{kicker:'КУРС САМОПОЗНАНИЯ · V8',journey:'Ваш путь к себе',reports:'Мои отчёты',progress:'Прогресс курса',module:'Модуль',current:'СЕЙЧАС',practice:'Практики и тесты',inside:'Внутри занятия',reflection:'Практика самопознания',ready:'Готово к началу',report:'Отчёт по модулю',view:'Открыть отчёт',back:'К прохождению курса',all:'Все отчёты',map:'Ваша карта результатов',mapNote:'Положение на исходных шкалах, не оценка здоровья или личности. У разных шкал разный смысл; высокий балл не всегда лучше.',axes:'Оси карты',noScores:'Подтверждённых измерений пока нет. Пройдите занятие и сохраните оригинальный тест.',noRepeat:'Пока нет сопоставимого предыдущего замера',before:'Ранее',now:'Сейчас',date:'Измерение',notMeasured:'Ещё не измерено',available:'Подтверждённые шкалы',next:'Рекомендуемый следующий шаг',retake:'Динамика доступна при повторе той же версии теста. Подробная интерпретация и рекомендации — в отчёте каждого теста.',continue:'Продолжить занятие',start:'Начать занятие',finished:'Повторить просмотр занятия',private:'Личные результаты доступны после входа и проверки сохранённых данных.',courseName:'Personality Assessment',unconfirmed:'Прогресс пока не подтверждён',noMaterial:'Здесь появятся ваши наблюдения и результаты после прохождения модуля.'},
+ en:{kicker:'SELF-DISCOVERY COURSE · V8',journey:'Your journey to yourself',reports:'My reports',progress:'Course progress',module:'Module',current:'CURRENT',practice:'Practices & tests',inside:'Inside this lesson',reflection:'Self-discovery practice',ready:'Ready to start',report:'Module report',view:'Open report',back:'Back to course',all:'All reports',map:'Your results map',mapNote:'Positions on original scales, not a health or personality rating. Scales have different meanings; a higher score is not always better.',axes:'Map axes',noScores:'No verified measurements yet. Complete a lesson and save its original questionnaire.',noRepeat:'No comparable earlier measurement yet',before:'Earlier',now:'Now',date:'Measurement',notMeasured:'Not measured yet',available:'Verified scales',next:'Suggested next step',retake:'Compare results when repeating the same test version. See each test report for detailed interpretation and recommendations.',continue:'Continue lesson',start:'Start lesson',finished:'Review lesson',private:'Personal results are available after sign-in and saved-data verification.',courseName:'Personality Assessment',unconfirmed:'Progress not confirmed yet',noMaterial:'Your observations and results will appear here after completing the module.'},
+ es:{kicker:'CURSO DE AUTOCONOCIMIENTO · V8',journey:'Tu camino hacia ti',reports:'Mis informes',progress:'Progreso del curso',module:'Módulo',current:'ACTUAL',practice:'Prácticas y pruebas',inside:'Dentro de la lección',reflection:'Práctica de autoconocimiento',ready:'Lista para empezar',report:'Informe del módulo',view:'Abrir informe',back:'Volver al curso',all:'Todos los informes',map:'Tu mapa de resultados',mapNote:'Posiciones en las escalas originales, no una valoración de salud o personalidad. Las escalas tienen significados distintos; más alto no siempre es mejor.',axes:'Ejes del mapa',noScores:'Aún no hay mediciones verificadas. Completa una lección y guarda su cuestionario original.',noRepeat:'Aún no hay una medición anterior comparable',before:'Anterior',now:'Actual',date:'Medición',notMeasured:'Aún sin medir',available:'Escalas verificadas',next:'Siguiente paso sugerido',retake:'Compara resultados al repetir la misma versión. Consulta el informe de cada prueba para ver interpretación y recomendaciones.',continue:'Continuar lección',start:'Empezar lección',finished:'Revisar lección',private:'Los resultados personales requieren iniciar sesión y verificar los datos guardados.',courseName:'Personality Assessment',unconfirmed:'Progreso aún sin confirmar',noMaterial:'Tus observaciones y resultados aparecerán aquí al completar el módulo.'}
+}
+const portrait=id=>'/images/holistic-house/my-coach-motion/'+(id==='harry'?'harry-soft-still.webp':id==='genie'?'genie-natural-opening-v2.webp':id+'-still.webp')
+const reportHref=(locale,id)=>'/'+locale+'/app/daybook/self-discovery?report='+id
+function JourneyLesson({lesson,lang,t,j,current,confirmed}){
+ const {row,status}=lesson,done=confirmed&&status==='finished',active=confirmed&&row.id===current
+ const href=discoveryV4Href(lang,row.id)
+ const action=done?j.finished:status==='draft'&&confirmed?j.continue:j.start
+ return <li className={passportStyles.journeyLesson} data-journey-lesson={row.id}>
+  <div className={passportStyles.lessonHeading}><h3>{t.lesson} {row.number} · {row.title[lang]}</h3>{active&&<span>{j.current}</span>}</div>
+  <Link href={href} prefetch={false} className={passportStyles.lessonPair} aria-label={action+' · '+row.title[lang]}>
+   <div className={passportStyles.lessonMain} data-current={active?'true':undefined}><img src={portrait(row.coach)} alt="" width={104} height={112} loading="lazy" decoding="async"/><div><strong>{action}</strong><small>{confirmed?(done?t.done:status==='unknown'?EXTRA[lang].unknown:status==='draft'?t.resume:j.ready):j.reflection}</small></div><span aria-hidden="true" className={passportStyles.play}>{done?'✓':'▶'}</span></div>
+   <div className={passportStyles.lessonPractice}><div aria-hidden="true" className={passportStyles.practiceImage}/><div><strong>{j.practice}</strong><small>{row.stages.map(s=>s.title[lang]).join(' · ')}</small><small>{j.inside}</small></div><span aria-hidden="true">{done?'✓':'→'}</span></div>
+  </Link>
+ </li>
+}
+function ReportMap({report,results,lang,j,t}){
+ const rows=moduleScoreRows(report,results,verifiedHistoryResult,verifiedPreviousResult)
+ const points=moduleRadarPoints(rows),format=n=>new Intl.NumberFormat(lang,{maximumFractionDigits:2}).format(n)
+ const date=value=>Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(lang,{dateStyle:'medium'}).format(new Date(value)):'—'
+ const title=r=>{const label=labelFor(r.key,lang==='es'?'en':lang);return label&&label!==r.key?label:r.label}
+ const polygon=(items,scale=1)=>items.map(p=>(100+(p.outer.x-100)*scale)+','+(100+(p.outer.y-100)*scale)).join(' ')
+ return <section className={passportStyles.resultMap} data-module-result-map>
+  <h2>{j.map}</h2>
+  {rows.length===0?<p>{j.noScores}</p>:<>
+   {points.length>=3&&<div className={passportStyles.radarLayout}><svg viewBox="0 0 200 200" role="img" aria-label={j.axes}>
+    {[.25,.5,.75,1].map(s=><polygon key={s} points={polygon(points,s)} fill="none" stroke="#fff4cf" strokeOpacity=".35"/>)}
+    {points.map(p=><line key={p.id} x1="100" y1="100" x2={p.outer.x} y2={p.outer.y} stroke="#fff4cf" strokeOpacity=".45"/>)}
+    <polygon points={points.map(p=>p.point.x+','+p.point.y).join(' ')} fill="#f4c35e" fillOpacity=".48" stroke="#ffdb88" strokeWidth="2"/>
+    {points.map((p,i)=><g key={p.id}><circle cx={p.point.x} cy={p.point.y} r="3.5" fill="#fff4c9"/><text x={p.label.x} y={p.label.y} dominantBaseline="central" textAnchor="middle" fill="#fff9e8" fontSize="10">{i+1}</text></g>)}
+   </svg><ol>{rows.slice(0,6).map(r=><li key={r.id}>{title(r)}</li>)}</ol></div>}
+   <p className={passportStyles.mapNote}>{j.mapNote}</p>
+   <h3>{j.available} · {rows.length}</h3>
+   {rows.map(r=><div className={passportStyles.scaleCard} key={r.id} data-module-scale={r.key}><div className={passportStyles.scaleTitle}><strong>{title(r)}</strong><b>{format(r.value)}</b></div><small>{r.lesson[lang]} · {j.date}: {date(r.date)}</small><div role="meter" aria-label={title(r)} aria-valuemin={r.min} aria-valuemax={r.max} aria-valuenow={r.value} className={passportStyles.scaleTrack}><span style={{width:(r.position*100)+'%'}}/></div><div className={passportStyles.scaleBounds}><span>{format(r.min)}</span><span>{format(r.max)}</span></div>
+    {r.previous===null?<small>{j.noRepeat}</small>:<div className={passportStyles.comparison}><span>{j.before}: <b>{format(r.previous)}</b> · {date(r.previousDate)}</span><span>{j.now}: <b>{format(r.value)}</b> · {date(r.date)}</span></div>}
+    <Link prefetch={false} href={'/'+(r.locale==='es'?'en':r.locale)+'/app/results/'+encodeURIComponent(r.resultId)}>{t.result} →</Link>
+   </div>)}
+   <p className={passportStyles.mapNote}>{j.retake}</p>
+  </>}
+ </section>
+}
+function ModuleReportScreen({selection,reports,lang,j,t,entries,accountId,phase,failed,signIn,results,onSessionLost,onRetry}){
+ const confirmed=phase==='ready'&&Boolean(accountId&&entries)&&!failed
+ const list=selection==='all',selected=reports.filter(r=>list||r.module.id===selection)
+ return <main className={styles.page+' '+passportStyles.journeyPage} data-personality-module-reports={selection}>
+  <nav className={passportStyles.reportNav}><Link href={'/'+lang+'/app/daybook/self-discovery'} prefetch={false}>‹ {j.back}</Link>{!list&&<Link href={reportHref(lang,'all')} prefetch={false}>{j.all} →</Link>}</nav>
+  <header className={passportStyles.reportHero}><small>{j.kicker}</small><h1>{list?j.reports:selected[0]?.module.passport[lang]}</h1><p>{list?t.intro:selected[0]?.module.title[lang]}</p></header>
+  {!confirmed&&<section className={styles.panel}><p role="status">{phase==='guest'?j.private:failed||phase==='error'?t.error:t.loading}</p>{phase==='guest'?signIn:failed&&accountId?<button className={styles.action} onClick={onRetry}>{t.retry}</button>:null}</section>}
+  {selected.map(report=><section key={report.module.id} className={passportStyles.moduleCard} data-report-module={report.module.id}>
+   {list?<><div className={passportStyles.moduleHeader}><span>0{report.module.id}</span><div><h2>{report.module.passport[lang]}</h2><p>{report.module.title[lang]}</p><small>{confirmed?report.finished+'/4 · '+t.completeCount:j.unconfirmed}</small></div></div><Link className={passportStyles.goldButton} href={reportHref(lang,report.module.id)} prefetch={false}>{j.view} →</Link></>:confirmed?<><ReportMap report={report} results={results} lang={lang} j={j} t={t}/><div className={passportStyles.nextSteps}><h3>{j.next}</h3>{report.complete?<p>{t.noPlan}</p>:<><p>{t.notReady}</p>{report.lessons.filter(x=>x.status==='draft'||x.status==='not-started').slice(0,1).map(x=><Link className={passportStyles.goldButton} key={x.row.id} href={discoveryV4Href(lang,x.row.id)} prefetch={false}>{x.row.title[lang]} →</Link>)}</>}</div>{report.hasMaterial?<Passport report={report} entries={entries} accountId={accountId} locale={lang} t={t} onSessionLost={onSessionLost}/>:<p>{j.noMaterial}</p>}</>:null}
+  </section>)}
+  <section className={styles.panel}><p>{t.disclaimer}</p><p>{t.legacy}</p></section>
+ </main>
+}
 export default function PersonalityAssessmentV8Overview({locale,accountId,phase,signIn,onSessionLost,results=[]}){
- const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang]
+ const lang=Object.hasOwn(COPY,locale)?locale:'en',t=COPY[lang],j=JOURNEY[lang]
+ const params=useSearchParams(),selection=personalityReportSelection(params?.get('report'))
  const [entries,setEntries]=useState(null),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0)
  useEffect(()=>{
   let live=true;setEntries(null);setFailed(false)
@@ -119,16 +181,22 @@ export default function PersonalityAssessmentV8Overview({locale,accountId,phase,
   return()=>{live=false}
  },[accountId,onSessionLost,retry])
  const reports=PERSONALITY_MODULES.map(m=>personalityPassport(m.id,entries||[],results,verifiedHistoryResult))
- return <main className={styles.page} data-personality-assessment-v8>
+ const confirmed=phase==='ready'&&Boolean(accountId&&entries)&&!failed
+ const progress=moduleJourneyProgress(reports)
+ if(selection)return <ModuleReportScreen selection={selection} reports={reports} lang={lang} j={j} t={t} entries={entries} accountId={accountId} phase={phase} failed={failed} signIn={signIn} results={results} onSessionLost={onSessionLost} onRetry={()=>setRetry(n=>n+1)}/>
+ return <main className={styles.page+' '+passportStyles.journeyPage} data-personality-assessment-v8>
   <div className={styles.mast}><Link href={'/'+lang+'/my-page#my-courses'} prefetch={false}>‹ {t.course}</Link></div>
   <header className={styles.hero}><h1>{PERSONALITY_ASSESSMENT_TITLE[lang]}</h1><p>{t.subtitle}</p><p>{t.intro}</p></header>
+  {lang==='ru'&&<section className={styles.panel}><h2>Моё самочувствие</h2><p>Первое практическое занятие: настроение, тревога, благополучие и личная карта результатов.</p><Link className={styles.action} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Открыть занятие 1 →</Link></section>}
   {phase==='guest'&&<section className={styles.panel}><p>{t.signin}</p>{signIn}</section>}
   {(phase==='loading'||accountId&&!entries&&!failed)&&<p className={passportStyles.status} role="status">{t.loading}</p>}
   {(phase==='error'||failed)&&<section className={styles.panel}><p role="alert">{t.error}</p>{accountId&&<button type="button" className={styles.action} onClick={()=>setRetry(n=>n+1)}>{t.retry}</button>}</section>}
-  {reports.map(report=><section key={report.module.id} className={styles.panel} data-personality-module={report.module.id}>
-   <header className={passportStyles.moduleHeader}><span>0{report.module.id}</span><div><h2>{report.module.title[lang]}</h2><p>{report.module.functions[lang]}</p><small>{entries?report.finished+'/4 · '+t.completeCount:'4 · '+t.lesson}</small></div></header>
-   <ul className={styles.catalog}>{report.lessons.map(x=><li key={x.row.id}><div><strong>{t.lesson} {x.row.number}. {x.row.title[lang]}</strong><small>{x.row.stages.map(s=>s.title[lang]).join(' · ')}</small>{entries&&x.status==='finished'&&<small>✓ {t.done}</small>}{entries&&x.status==='unknown'&&<small role="alert">{EXTRA[lang].unknown}</small>}</div><Link href={discoveryV4Href(lang,x.row.id)} prefetch={false}>{x.status==='draft'?t.resume:t.open} →</Link></li>)}</ul>
-   {accountId&&entries&&report.hasMaterial?<Passport report={report} entries={entries} accountId={accountId} locale={lang} t={t} onSessionLost={onSessionLost}/>:<div className={passportStyles.passport} id={'passport-'+report.module.id}><h3>{report.module.passport[lang]}</h3><p>{t.waiting}</p></div>}
+  <div className={passportStyles.progressCard} data-course-journey-progress><div><strong>{j.progress}</strong><b>{confirmed?progress.done+'/'+progress.total+' · '+progress.percent+'%':'—'}</b></div>{confirmed?<progress max={progress.total} value={progress.done} aria-label={j.progress}/>:<small>{j.unconfirmed}</small>}</div>
+  <div className={passportStyles.journeyNav}><h2>{j.journey}</h2><Link href={reportHref(lang,'all')} prefetch={false}>{j.reports} →</Link></div>
+  {reports.map(report=><section key={report.module.id} className={passportStyles.moduleCard} data-personality-module={report.module.id}>
+   <header className={passportStyles.moduleHeader}><span>0{report.module.id}</span><div><small>{j.module} {report.module.id}</small><h2>{report.module.title[lang]}</h2><p>{report.module.functions[lang]}</p><small>{confirmed?report.finished+'/4 · '+t.completeCount:'4 · '+t.lesson}</small></div></header>
+   <ul className={passportStyles.journeyList}>{report.lessons.map(lesson=><JourneyLesson key={lesson.row.id} lesson={lesson} lang={lang} t={t} j={j} current={progress.current} confirmed={confirmed}/>)}</ul>
+   <div className={passportStyles.moduleReportLink} id={'passport-'+report.module.id}><strong>{j.report}</strong><p>{report.module.passport[lang]}</p><Link href={reportHref(lang,report.module.id)} className={passportStyles.goldButton} prefetch={false}>{j.view} →</Link></div>
   </section>)}
   <section className={styles.panel}><p>{t.disclaimer}</p><p>{t.legacy}</p><Link className={styles.action} href={'/'+lang+'/app/daybook/self-discovery?version=6'} prefetch={false}>{t.old}</Link><Link className={styles.action} href={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} prefetch={false}>{t.archive}</Link></section>
  </main>

@@ -151,7 +151,7 @@ test('Messages uses the current seven-destination My Coach and Services global d
     assert.equal(unifiedMobileDockHref(locale,'practice'),'/'+locale+'/shamanica')
     assert.equal(unifiedMobileDockHref(locale,'coach'),'/'+locale+'/my-coach')
     assert.equal(unifiedMobileDockHref(locale,'master'),null,'removed master alias must not be exposed')
-    assert.equal(unifiedMobileDockHref(locale,'reiki'),null)
+    assert.equal(unifiedMobileDockHref(locale,'reiki'),null,'Reiki is now under the approved Practice navigation')
     assert.equal(unifiedMobileDockHref(locale,'business'),'/'+locale+'/business')
     assert.equal(unifiedMobileDockHref(locale,'video'),null)
     assert.ok(unifiedMobileDockHref(locale,'mytube'))
