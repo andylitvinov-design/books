@@ -42,10 +42,10 @@ test('native Relax Chat receives its assigned practice and keeps its nonpersonal
 import {expressRelaxPrivateTemplates,expressRelaxPrivateResult} from '../lib/coaching/express-relax-private-template.mjs'
 import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
- const order=['mira','harry','sofia','alex','merlin','genie','max']
+ const order=['mira','max','harry','genie','alex','sofia','merlin']
  assert.deepEqual(EXPRESS_RELAX_LESSONS.map(x=>x.coachId),order)
- assert.equal(expressRelaxLesson('harry').title.en,'Body Relaxation')
- assert.equal(expressRelaxLesson('max').title.en,'Permission to Rest')
+ assert.equal(expressRelaxLesson('harry').title.en,'The Art of Carefreeness')
+ assert.equal(expressRelaxLesson('max').title.en,'The Art of Letting Go')
  const templates=expressRelaxPrivateTemplates()
  assert.equal(templates.length,7)
  assert.equal(new Set(templates.map(t=>t.templateVersion)).size,7)
@@ -90,7 +90,7 @@ test('confirmed before/after ratings preserve one explicit private topic and zer
 
 test('v2 private templates keep two affirmative gates and preserve historical versions',()=>{
  const all=expressRelaxPrivateTemplates({includeLegacy:true})
- assert.equal(all.length,21)
+ assert.equal(all.length,28)
  const intros=new Set(),offers=new Set()
  for(const t of expressRelaxPrivateTemplates()){
   const id=x=>t.fields.findIndex(f=>f.id===x)
@@ -310,7 +310,7 @@ test('Living Coach: confirmed reflection and feedback determine distinct reactio
 
 
 test('rest-first Max and Alex use distinct restful methods, not action or task sorting',()=>{
- assert.equal(expressRelaxLesson('max').methodId,'permission-to-rest')
+ assert.equal(expressRelaxLesson('max').methodId,'armor-release')
  assert.equal(expressRelaxLesson('alex').methodId,'cognitive-rest')
  for(const locale of ['en','ru','es']){
   assert.doesNotMatch(expressRelaxScript('max',locale).join(' '),/staircase|notebook|лестниц|блокнот|escalera|cuaderno/i)
@@ -341,5 +341,25 @@ test('seven stages form a coherent rest journey without presuming previous atten
    assert.equal(expressRelaxScript(stage.coachId,locale).length,3)
    assert.ok(expressRelaxScript(stage.coachId,locale).every(cue=>!cue.includes('?')))
   }
+ }
+})
+
+
+test('owner-approved Seven Arts sequence, live cue and distinct Max/Harry anchors',()=>{
+ const order=['mira','max','harry','genie','alex','sofia','merlin']
+ assert.deepEqual(EXPRESS_RELAX_LESSONS.map(l=>l.coachId),order)
+ assert.deepEqual(EXPRESS_RELAX_LESSONS.map(l=>l.title.ru),['Искусство уюта','Искусство освобождения','Искусство беззаботности','Искусство наслаждения','Искусство ясности','Искусство нежности','Искусство покоя'])
+ assert.equal(expressRelaxLesson('harry').methodId,'playful-ease')
+ const all=expressRelaxPrivateTemplates({includeLegacy:true})
+ assert.equal(all.find(t=>t.schemaVersion==='hh-express-relax-private-v3-harry').methodId,'gentle-muscle-release')
+ assert.equal(all.find(t=>t.schemaVersion==='hh-express-relax-private-v4-max').methodId,'armor-release')
+ assert.equal(all.find(t=>t.schemaVersion==='hh-express-relax-private-v4-harry').methodId,'playful-ease')
+ for(const [locale,max,harry] of [['ru',['Кисти','Плечи','Челюсть'],['Каникулы','Свободный день','Дружеская компания']],['en',['Hands','Shoulders','Jaw'],['Holiday','Free day','Friendly company']]]){
+  const values=personaId=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId}).fields.find(f=>f.id==='neutral_anchor').options.map(o=>o.value)
+  assert.deepEqual(values('max'),max);assert.deepEqual(values('harry'),harry)
+ }
+ for(const locale of ['ru','en','es']){
+  assert.deepEqual(getCoachProgramComparison(locale).programs.find(p=>p.id==='express-relax').rows.map(row=>row.title),EXPRESS_RELAX_LESSONS.map(row=>row.title[locale]))
+  assert.ok(expressRelaxGuidance('merlin',locale,{nonpersonal:true}).includes('stage 7 of 7'))
  }
 })

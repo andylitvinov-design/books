@@ -6,9 +6,81 @@ import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mj
 import CourseLanding from './course-landing'
 
 const copy={
- en:{title:'Basic Anti-Stress',badge:'Free course',tagline:'Find your way back to calm',description:'A gentle journey through seven stages of rest, with seven AI coaches. Three minutes at a time.',program:'Seven stages of relaxation',subtitle:'From support and body rest to inner silence and freedom from effort.',start:'Start free course',open:'Open coach',archive:'My relaxation notes & progress',steps:[{title:'Check in',description:'If you wish, privately notice and rate your tension from 0 to 10.'},{title:'Relax',description:'A short guided practice in a live dialogue with your AI coach.'},{title:'Check out',description:'If you wish, notice how you feel now; no change is required.'}]},
- ru:{title:'Базовый антистресс',badge:'Бесплатный курс',tagline:'Найди путь к спокойствию',description:'Мягкое путешествие через семь граней расслабления с семью ИИ-коучами. Три минуты на занятие.',program:'Семь этапов расслабления',subtitle:'От ощущения опоры и отдыха тела к внутренней тишине и свободе от усилия.',start:'Начать бесплатно',open:'Открыть коуча',archive:'Мои записи и прогресс релакса',steps:[{title:'До практики',description:'Если хочется, оцени своё напряжение в личной форме по шкале от 0 до 10.'},{title:'Расслабление',description:'Короткая практика в живом диалоге с ИИ-коучем.'},{title:'После практики',description:'Если хочется, заметь своё состояние. Необязательно чувствовать изменение.'}]},
- es:{title:'Antiestrés básico',badge:'Curso gratuito',tagline:'Encuentra tu camino hacia la calma',description:'Un recorrido suave por siete etapas de descanso con siete coaches de IA. Tres minutos por sesión.',program:'Siete etapas de relajación',subtitle:'Del apoyo y el descanso corporal al silencio interior y la libertad del esfuerzo.',start:'Empezar gratis',open:'Abrir coach',archive:'Mis notas y progreso',steps:[{title:'Antes',description:'Si quieres, valora tu tensión en privado del 0 al 10.'},{title:'Relajación',description:'Una práctica breve en diálogo en directo con tu coach de IA.'},{title:'Después',description:'Si quieres, nota cómo te sientes ahora; no es necesario notar un cambio.'}]}
+  "en": {
+    "title": "Basic Anti-Stress",
+    "badge": "Free course",
+    "tagline": "Seven Arts of Relaxation",
+    "description": "Seven AI coaches, seven facets of rest. Enter a welcoming space, set down the armor of the day, rediscover carefree lightness and sensory pleasure, then ease into clarity, tenderness and inner stillness. Three minutes at a time. Listen, feel and follow your coach at your own pace.",
+    "program": "Seven Arts of Relaxation",
+    "subtitle": "A gentle journey from vivid playful images to deep contemplative rest.",
+    "start": "Start free course",
+    "open": "Open coach",
+    "archive": "My relaxation notes & progress",
+    "steps": [
+      {
+        "title": "Settle in",
+        "description": "Make yourself comfortable. If you wish, privately rate your tension from 0 to 10."
+      },
+      {
+        "title": "Listen and feel",
+        "description": "Follow a distinctive guided practice at your own pace, with gentle invitations and quiet moments."
+      },
+      {
+        "title": "Return gently",
+        "description": "Notice how you feel. No particular result or change is required."
+      }
+    ]
+  },
+  "ru": {
+    "title": "Базовый антистресс",
+    "badge": "Бесплатный курс",
+    "tagline": "Семь искусств расслабления",
+    "description": "Семь ИИ-коучей — семь граней отдыха. Откройте пространство уюта, снимите невидимые доспехи дня, верните лёгкость и беззаботность, погрузитесь в мир приятных ощущений, ясности, нежности и внутреннего покоя. Всего три минуты на занятие. Меньше думайте, больше чувствуйте и мягко следуйте за коучем в своём ритме.",
+    "program": "Семь искусств расслабления",
+    "subtitle": "От ярких игровых образов к тонким переживаниям и глубокому созерцательному покою.",
+    "start": "Начать бесплатно",
+    "open": "Открыть коуча",
+    "archive": "Мои записи и прогресс релакса",
+    "steps": [
+      {
+        "title": "Устройтесь удобно",
+        "description": "Найдите комфортное положение. При желании отметьте уровень напряжения в личной форме от 0 до 10."
+      },
+      {
+        "title": "Слушайте и чувствуйте",
+        "description": "Коуч мягко ведёт вас через уникальную практику с естественными паузами, в вашем ритме."
+      },
+      {
+        "title": "Мягко возвращайтесь",
+        "description": "Заметьте своё состояние. Не нужно добиваться определённого результата или изменения."
+      }
+    ]
+  },
+  "es": {
+    "title": "Antiestrés básico",
+    "badge": "Curso gratuito",
+    "tagline": "Siete artes de la relajación",
+    "description": "Siete coaches de IA, siete facetas del descanso. Encuentra un espacio acogedor, deja la armadura del día, recupera la ligereza y el disfrute sensorial, y pasa suavemente a la claridad, la ternura y la quietud interior. Tres minutos por sesión. Escucha, siente y sigue a tu coach a tu ritmo.",
+    "program": "Siete artes de la relajación",
+    "subtitle": "Un recorrido suave desde las imágenes lúdicas y vivas hasta el descanso contemplativo.",
+    "start": "Empezar gratis",
+    "open": "Abrir coach",
+    "archive": "Mis notas y progreso",
+    "steps": [
+      {
+        "title": "Acomódate",
+        "description": "Busca una postura cómoda. Si quieres, valora tu tensión en privado del 0 al 10."
+      },
+      {
+        "title": "Escucha y siente",
+        "description": "Sigue una práctica guiada a tu ritmo, con invitaciones suaves y momentos de silencio."
+      },
+      {
+        "title": "Regresa suavemente",
+        "description": "Nota cómo te sientes. No hace falta alcanzar un resultado ni notar un cambio."
+      }
+    ]
+  }
 }
 export default function ExpressRelaxCourse({locale='en'}){
  const lang=Object.hasOwn(copy,locale)?locale:'en',t=copy[lang]
