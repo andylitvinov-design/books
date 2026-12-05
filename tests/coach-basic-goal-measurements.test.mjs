@@ -7,6 +7,9 @@ import {checkpointAnswerMismatch} from '../lib/coaching/coach-course-question-bi
 import {clarityMethodOutcome,claritySemanticResult} from '../lib/coaching/clarity-session-fields.mjs'
 import {authoredProtocolTemplates} from '../lib/coaching/protocol-template-seed.mjs'
 import {coachSessionOpeningLine} from '../lib/coaching/coach-opening-protocol.mjs'
+import {coachSessionOpeningAudioPath} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
+import {coachGreetingObjectKey} from '../lib/coaching/coach-greeting-mp3-store.mjs'
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE,resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
 const session='clarity_day_1'
 const row=(id,quote,turnIndex,extra={})=>({id,quote,turnIndex,scenarioVersion:version,status:'confirmed',source:'client_reviewed_quote',...extra})
 test('V8 exact localized fields, consent and timebox keep eight canonical wheel axes and six optional scores',()=>{
@@ -66,4 +69,15 @@ test('measured outcome is independently reviewed; high score is not a plan or co
  assert.equal(clarityMethodOutcome(1,incomplete).outcome,'partial')
  assert.equal(claritySemanticResult(1,full,'ru').measurements.length,3)
  assert.equal(claritySemanticResult(1,full,'ru').nodes.find(n=>n.id==='next').value,'confirmed content next')
+})
+
+test('new runs select the database-staged measured edition, and a separate opening audio cache cannot replay the old generic line',()=>{
+ assert.equal(ACTIVE_CLARITY_DIALOGUE_RELEASE,release)
+ assert.equal(resolveClarityDialogueRelease(session).scenarioVersion,version)
+ for(const locale of ['en','ru','es'])for(const coach of ['mira','max','merlin','caesar']){
+  const scope={courseSessionId:session,dialogueRelease:release,openingPolicy:'contact-first'}
+  assert.equal(coachSessionOpeningAudioPath(coach,locale,scope),'/api/coaching/intro/'+locale+'/'+coach+'?v=14')
+  assert.equal(coachGreetingObjectKey(coach,locale,'v14'),'v14/'+locale+'/'+coach+'.mp3')
+  assert.notEqual(coachSessionOpeningAudioPath(coach,locale,{...scope,dialogueRelease:'clarity-20261130-timing'}),coachSessionOpeningAudioPath(coach,locale,scope))
+ }
 })

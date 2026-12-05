@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import CourseLanding from './course-landing'
 import {coachFormatCurriculum} from '@/lib/coaching/coach-format-curriculum.mjs'
+import {ACTIVE_CLARITY_DIALOGUE_RELEASE} from '@/lib/coaching/clarity-scenario-releases.mjs'
+import {BASIC_GOAL_MEASURED_RELEASE} from '@/lib/coaching/basic-coaching-measurements.mjs'
 import {coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import styles from './public-coach-program-landing.module.css'
@@ -43,8 +45,9 @@ export default function PublicCoachProgramLanding({locale='en',course,coach,vari
  const modePicker=isAdvanced?<section className={styles.section} aria-labelledby="course-pace-heading"><h2 id="course-pace-heading">{t.pace}</h2><div className={styles.options} data-course-pace-options>
   {[{id:'standard',title:t.standard,price:course.price,count:course.count,durationMinutes:course.durationMinutes},...course.variants].map(v=><Link key={v.id} href={modeHref(v.id)} prefetch={false} className={styles.option} data-course-pace={v.id} aria-current={(selectedVariant?.id||'standard')===v.id?'page':undefined}><strong>{v.title}</strong><span>{v.count} × {v.durationMinutes} {t.minutes}</span><b>{v.price}</b></Link>)}
  </div></section>:null
- const before=<>{href&&<p className={styles.note}>{t.legacyNote}</p>}{modePicker}<section className={styles.section}><h2>{t.result}</h2><p>{plan.result}</p></section></>
+ const activeBasic=course.id==='basic-coaching'&&ACTIVE_CLARITY_DIALOGUE_RELEASE===BASIC_GOAL_MEASURED_RELEASE
+ const before=<>{href&&!activeBasic&&<p className={styles.note}>{t.legacyNote}</p>}{modePicker}<section className={styles.section}><h2>{t.result}</h2><p>{plan.result}</p></section></>
  const phases=course.id==='basic-coaching'?basicPhases(lang):curriculum.phases
  const footer=<>{phases&&<section className={styles.timing}><h2>{t.timing} · {minutes} {t.minutes}</h2><ol data-public-coach-timing>{phases.map(p=><li key={p.id}><strong>{time(p.from)}–{time(p.to)}</strong><span>{p.title}</span></li>)}</ol></section>}{isAssessment&&<p>{t.selfPaced} · 2 + 5 + 3 {t.minutes}</p>}</>
- return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={plan.tagline} description={course.description} price={price} priceLabel={t.coursePrice} count={course.count} countLabel={isAssessment?t.lessons:undefined} minutes={minutes} rows={rows} groupByModule={isAssessment} programSubtitle={isAssessment?t.selfPaced:undefined} startHref={href} startLabel={isAssessment?t.legacyAssessment:t.legacyCoach} preview={!href} unavailableLabel={!href?t.preview:undefined} art={isAssessment?'body':course.id} beforeProgram={before} steps={plan.steps.map(([title,description])=>({title,description}))} footer={footer}/>
+ return <CourseLanding lang={lang} id={course.id} title={course.title} tagline={plan.tagline} description={course.description} price={price} priceLabel={t.coursePrice} count={course.count} countLabel={isAssessment?t.lessons:undefined} minutes={minutes} rows={rows} groupByModule={isAssessment} programSubtitle={isAssessment?t.selfPaced:undefined} startHref={href} startLabel={activeBasic?({en:'Start free goal session',ru:'Начать бесплатную сессию к цели',es:'Iniciar sesión gratuita de meta'})[lang]:isAssessment?t.legacyAssessment:t.legacyCoach} preview={!href} unavailableLabel={!href?t.preview:undefined} art={isAssessment?'body':course.id} beforeProgram={before} steps={plan.steps.map(([title,description])=>({title,description}))} footer={footer}/>
 }
