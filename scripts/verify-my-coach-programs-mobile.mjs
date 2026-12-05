@@ -156,7 +156,12 @@ for(const engine of [chromium,webkit]){
     const overlay=await page.locator('#my-coach-course-options').boundingBox()
     assert.ok(overlay.y<after.y+after.height&&overlay.y+overlay.height>after.y&&overlay.width>=after.width-4,'menu overlays the full portrait width')
     for(const id of courseIds){
-     assert.equal(await page.locator('[data-my-coach-course-details="'+id+'"]').getAttribute('href'),'/'+lang+'/my-coach/programs/'+id+coachQuery)
+     const row=options.locator('[data-course-row-actions]').filter({has:page.locator('[data-my-coach-course-choose="'+id+'"]')})
+     const join=row.locator('[data-my-coach-course-choose="'+id+'"]'),detail=row.locator('[data-my-coach-course-details="'+id+'"]')
+     assert.equal(await detail.getAttribute('href'),'/'+lang+'/my-coach/programs/'+id+coachQuery)
+     assert.match(await join.innerText(),({en:/Join/,ru:/Начать/,es:/Unirse/})[lang])
+     assert.ok(await row.evaluate(el=>{const a=el.children[0].getBoundingClientRect(),b=el.children[1].getBoundingClientRect();return a.bottom<=b.top+1&&Math.abs(a.left-b.left)<2&&Math.abs(a.width-b.width)<2&&a.height>=44&&b.height>=44}))
+
     }
     for(const id of ['express-relax']){
      const price=options.locator('[data-my-coach-course-option="'+id+'"] [data-coach-promotional-price]')
@@ -208,6 +213,31 @@ for(const engine of [chromium,webkit]){
     await page.waitForURL('**/'+lang+'/my-coach/programs/basic-coaching'+coachQuery)
     await page.locator('[data-coach-course-launch="basic-coaching"]').waitFor()
     assert.match(await page.locator('[data-course-landing-start]').first().getAttribute('href'),/clarityDay=1/)
+    for(const [id,count,minutes,price] of [['express-relax',7,3,null],['dreams-coaching',6,20,10],['advanced-anti-stress',8,20,20],['personality-assessment',16,null,null]]){
+     await page.goto(origin+'/'+lang+'/my-coach/programs/'+id+coachQuery,{waitUntil:'domcontentloaded'})
+     const view=page.locator('[data-coach-course-launch="'+id+'"]')
+     await view.waitFor()
+     assert.equal(await view.locator('[data-course-count]').getAttribute('data-course-count'),String(count))
+     assert.equal(await view.locator('[data-course-session-details] li').count(),count)
+     if(minutes)assert.equal(await view.locator('[data-course-minutes]').getAttribute('data-course-minutes'),String(minutes))
+     if(price){assert.match(await view.locator('[data-course-price]').innerText(),new RegExp(String(price)));assert.equal(await view.locator('[data-course-landing-start]').count(),0)}
+     if(id==='advanced-anti-stress'){
+      await view.locator('[data-course-pace="relaxed-style"]').click()
+      await view.locator('[data-course-pace="relaxed-style"][aria-current="page"]').waitFor()
+      assert.equal(await view.locator('[data-course-minutes]').getAttribute('data-course-minutes'),'30')
+      assert.match(await view.locator('[data-course-price]').innerText(),/30/)
+      assert.equal(await view.locator('[data-course-session-details] li').count(),8)
+      assert.match(await view.locator('[data-public-coach-timing] li').last().innerText(),/30:00/)
+      await view.locator('[data-course-pace="standard"]').click()
+      await view.locator('[data-course-pace="standard"][aria-current="page"]').waitFor()
+      assert.equal(await view.locator('[data-course-minutes]').getAttribute('data-course-minutes'),'20')
+     }
+     if(id==='personality-assessment'){
+      assert.equal(await view.locator('[data-course-module]').count(),4)
+      assert.deepEqual(await view.locator('[data-course-module]').evaluateAll(groups=>groups.map(g=>g.querySelectorAll('li').length)),[4,4,4,4])
+     }
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+' landing must fit viewport')
+    }
     await page.goto(origin+'/'+lang+'/my-coach/programs/clarity'+coachQuery,{waitUntil:'domcontentloaded'})
     await page.waitForURL('**/'+lang+'/my-coach/programs/clarity'+coachQuery)
     const launch=page.locator('[data-coach-course-launch="clarity"]')
