@@ -30,7 +30,7 @@ export default function DaybookCourseJourney({locale,sessions,progress,selected,
     </Link>
     <span className={styles.journeyConnector} aria-hidden="true"/>
     {exercise?.href&&<Link href={exercise.href} prefetch={false} aria-label={s.title+' · '+t.practice+' · '+practiceStatus} className={styles.journeyCard+' '+styles.journeyExercise} data-journey-step="practice" data-coach={s.coachId} data-complete={status.practice===null?'unknown':String(status.practice)} data-active-step={isCurrent&&status.live===true&&status.practice!==true} data-daybook-task={isSelected?'exercise':undefined} data-goal-practice={exercise.number} data-practice-complete={status.practice===null?'unknown':String(status.practice)}>
-     <span className={styles.journeyArt} aria-hidden="true"/><span className={styles.journeyCopy}><strong>{exercise.title||sessionTitle}</strong><span>{t.practice}</span><small>{practiceStatus}</small></span><JourneyMark done={status.practice}/>
+     <span className={styles.journeyArt} aria-hidden="true"/><span className={styles.journeyCopy}><strong>{exercise.title||sessionTitle}</strong><span>{t.practice}{exercise.exerciseCount?' · '+exercise.exerciseCount+' '+({ru:'упр.',en:'exercises',es:'ejercicios'})[locale]:''}</span><small>{practiceStatus}</small></span><JourneyMark done={status.practice}/>
     </Link>}
    </article>
   })}

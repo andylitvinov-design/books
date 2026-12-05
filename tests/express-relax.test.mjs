@@ -533,3 +533,32 @@ test('batch review validates all rows before one cumulative save and rejects cro
  assert.equal(await saver.flush(),true)
  assert.equal(writes.length,1);assert.equal(saver.status().saved.length,3)
 })
+
+
+test('Seven Arts independent exercise routes have 21 authored micropractices, three localized minutes per lesson, separate from live speech',async()=>{
+ const {expressSessionPractice,initialExpressPractice,moveExpressPractice,createExpressPracticeTimer}=await import('../lib/coaching/express-relax-practice.mjs')
+ const {expressRelaxExercisesHref}=await import('../lib/coaching/express-relax-completion.mjs')
+ const {EXPRESS_INDEPENDENT_EDITION}=await import('../lib/coaching/express-relax-independent-practices.mjs')
+ const {daybookExpressCourse}=await import('../lib/app/my-page-daybook.mjs')
+ const {progressJournalDraft,readProgressEvent,progressEventReadable,assertProgressJournalWrite,progressEventCorrection}=await import('../lib/app/personal-progress-events.mjs')
+ for(const lang of ['en','ru','es']){
+  const ids=new Set(),titles=new Set(),instructions=new Set(),course=daybookExpressCourse(lang)
+  for(const [i,lesson] of EXPRESS_RELAX_LESSONS.entries()){
+   const module=expressSessionPractice(lang,lesson.coachId)
+   assert.equal(module.edition,EXPRESS_INDEPENDENT_EDITION);assert.equal(module.id,lesson.id);assert.equal(module.number,i+1);assert.equal(module.title,lesson.title[lang]);assert.equal(module.durationSeconds,180);assert.equal(module.slides.length,3)
+   assert.equal(course.sessions[i].practices[0].exerciseCount,3);assert.equal(course.sessions[i].practices[0].href,expressRelaxExercisesHref(lang,lesson.coachId))
+   for(const slide of module.slides){assert.equal(slide.seconds,60);assert.ok(slide.title&&slide.instruction.length>40);assert.ok(!expressRelaxScript(lesson.coachId,lang).includes(slide.instruction));ids.add(slide.id);titles.add(slide.title);instructions.add(slide.instruction)}
+   const first=initialExpressPractice();assert.equal(moveExpressPractice(first,'previous',3).index,0);assert.equal(moveExpressPractice(first,'stop',3).phase,'stopped')
+   const second=moveExpressPractice(first,'next',3),third=moveExpressPractice(second,'next',3),finished=moveExpressPractice(third,'next',3)
+   assert.equal(second.index,1);assert.equal(third.index,2);assert.equal(finished.phase,'finished');assert.deepEqual(moveExpressPractice(finished,'restart',3),first)
+   const draft=progressJournalDraft({type:'practice',coachId:lesson.coachId,practiceEdition:module.edition,minutes:null,usefulness:7},{id:'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'),locale:lang,timezone:'UTC',localDay:'2026-12-05'})
+   const saved={...draft,revision:1},event=readProgressEvent(saved)
+   assert.equal(event.coachId,lesson.coachId);assert.equal(event.practiceEdition,module.edition);assert.ok(progressEventReadable(saved,lang).includes(lesson.title[lang]));assert.equal(event.minutes,null)
+   const corrected={...saved,text:progressEventCorrection(saved,{usefulness:8})};assert.equal(readProgressEvent(corrected).practiceEdition,module.edition);assert.doesNotThrow(()=>assertProgressJournalWrite(saved,corrected))
+   const legacy={...saved,text:JSON.stringify({format:'hh-personal-progress-v1',type:'practice',coachId:lesson.coachId,minutes:null,usefulness:null})};assert.ok(readProgressEvent(legacy));assert.throws(()=>assertProgressJournalWrite(legacy,saved))
+  }
+  assert.equal(ids.size,21);assert.equal(titles.size,21);assert.equal(instructions.size,21)
+ }
+ assert.equal(expressSessionPractice('ru','caesar'),null);assert.equal(expressSessionPractice('xx','mira'),null)
+ let now=0;const timer=createExpressPracticeTimer(60,{now:()=>now});assert.equal(timer.snapshot().remaining,60);timer.start();now+=1000;assert.equal(timer.sample().remaining,59);timer.pause();now+=100000;assert.equal(timer.snapshot().remaining,59);timer.start();now+=60000;assert.equal(timer.sample().remaining,59);for(let n=0;n<59;n++){now+=1000;timer.sample()}assert.deepEqual(timer.snapshot(),{running:false,remaining:0,done:true});assert.equal(timer.start().running,false)
+})
