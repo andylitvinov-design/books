@@ -212,14 +212,6 @@ test('a material note bound to a private portrait stops projecting if storage re
  await assert.rejects(manageCoachContextConsent(storageConfig,a,review,env),{code:'CONTEXT_ITEM_UNAVAILABLE'})
 })
 
-test('revoked auth session fails before private reads; real account erasure cascades consent metadata',async()=>{
- await admin.query('delete from auth.sessions where id=$1',[a.claims.session_id])
- await assert.rejects(manageCoachContextConsent(config,a,reviewInput,env),{code:'SIGN_IN_REQUIRED'})
- assert.deepEqual((await snapshot()).items,[])
- await admin.query('delete from app.accounts where id=$1',[a.id])
- assert.equal((await admin.query('select 1 from app_private.context_cloud_grants where account_id=$1',[a.id])).rowCount,0)
-})
-
 test('client correction can enter a new coach session only by an explicit current-revision excerpt grant',async()=>{
  const original=randomUUID(),id=await protocolCorrectionId(original,bytes=>webcrypto.subtle.digest('SHA-256',bytes))
  const currentSession=issueCoachContextSession(config,a),topicKey='personal_growth'
@@ -251,4 +243,12 @@ test('client correction can enter a new coach session only by an explicit curren
  await assert.rejects(manageCoachContextConsent(config,a,grant,env))
  await journal.remove(a,{id,operationId:randomUUID(),revision:3})
  assert.deepEqual((await buildCoachContextSnapshot(config,a,scope)).items,[])
+})
+
+test('revoked auth session fails before private reads; real account erasure cascades consent metadata',async()=>{
+ await admin.query('delete from auth.sessions where id=$1',[a.claims.session_id])
+ await assert.rejects(manageCoachContextConsent(config,a,reviewInput,env),{code:'SIGN_IN_REQUIRED'})
+ assert.deepEqual((await snapshot()).items,[])
+ await admin.query('delete from app.accounts where id=$1',[a.id])
+ assert.equal((await admin.query('select 1 from app_private.context_cloud_grants where account_id=$1',[a.id])).rowCount,0)
 })
