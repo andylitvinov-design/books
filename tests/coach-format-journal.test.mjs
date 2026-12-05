@@ -30,7 +30,7 @@ test('owner journal projection of all 35 scope templates is private, version-pin
  }
 })
 test('generic journal cannot write or hand off the reserved record; repository requires actual admission and server ACK',()=>{
- const server=readFileSync(new URL('../lib/app/coach-format-journal-repository.js',import.meta.url),'utf8')
+ const server=readFileSync(new URL('../lib/app/coach-format-journal-repository-core.mjs',import.meta.url),'utf8')
  const journal=readFileSync(new URL('../lib/app/daybook-journal.js',import.meta.url),'utf8')
  const ui=readFileSync(new URL('../components/app/daybook-journal.jsx',import.meta.url),'utf8')
  assert.match(server,/authorizeRun\(db,actor,b,action\)!==true/)
@@ -40,4 +40,56 @@ test('generic journal cannot write or hand off the reserved record; repository r
  assert.match(journal,/if\(isCoachFormatJournalSource\(input\)\)throw/)
  assert.match(journal,/payload\?\.coachFormatCheckpoint!==undefined\|\|isCoachFormatJournalSource\(payload\)/)
  assert.match(ui,/if\(isCoachFormatJournalSource\(entry\)\)return/)
+})
+
+import {createCoachFormatJournalRepositoryCore} from '../lib/app/coach-format-journal-repository-core.mjs'
+import {openSealed} from '../lib/app/crypto.js'
+
+test('encrypted repository transaction: admitted pin, exact revision, server-derived ACK, retry and rollback',async()=>{
+ const template=coachFormatDraftTemplates()[0],binding=bFor(template,'ru'),actor={id:binding.accountId}
+ const config={encryptionKey:Buffer.alloc(32,19),encryptionKeyId:'test-key'},meta={timezone:'America/Toronto',localDay:'2026-12-05'}
+ let row=null,allowed=false,deleted=false,wrongPin=false,wrongTemplate=false,staleWrite=false
+ const transaction=async(_config,owner,fn)=>{
+  assert.equal(owner.id,actor.id)
+  const before=row?structuredClone(row):null
+  try{return await fn({query:async(sql,args)=>{
+   if(sql.includes('from app.accounts')){assert.equal(args[0],actor.id);return {rows:[{id:actor.id}]}}
+   if(sql.includes('from app_private.protocol_template_run_bindings')){assert.deepEqual(args,[actor.id,binding.protocolId]);return {rows:[{course_run_id:wrongPin?'bad':binding.courseRunId,session_id:binding.sessionId,release_id:binding.variant,template_version:binding.templateVersion}]}}
+   if(sql.includes('from app_private.daybook_entry_receipts'))return {rows:deleted?[{ok:1}]:[]}
+   if(sql.startsWith('select ')&&sql.includes('from app_private.daybook_entries'))return {rows:row?[structuredClone(row)]:[]}
+   if(sql.startsWith('insert into app_private.daybook_entries')){assert.equal(args[0],binding.protocolId);assert.equal(args[1],actor.id);if(row)return {rows:[]};row={id:args[0],payload_ciphertext:args[2],revision:1};return {rows:[structuredClone(row)]}}
+   if(sql.startsWith('update app_private.daybook_entries')){assert.equal(args[0],actor.id);assert.equal(args[1],binding.protocolId);if(row.revision!==args[3])return {rows:[]};if(staleWrite)return {rows:[structuredClone(row)]};row={...row,revision:row.revision+1,payload_ciphertext:args[2]};return {rows:[structuredClone(row)]}}
+   throw Error('UNEXPECTED_SQL')
+  }})}catch(e){row=before;throw e}
+ }
+ const repository=createCoachFormatJournalRepositoryCore(config,{authorizeRun:async()=>allowed,transaction,resolveTemplate:async()=>wrongTemplate?{...template,durationSeconds:999}:template})
+ await assert.rejects(repository.initialize(actor,binding,meta),/RUN_NOT_ADMITTED/)
+ allowed=true;wrongPin=true;await assert.rejects(repository.initialize(actor,binding,meta),/JOURNAL_CONFLICT/);wrongPin=false
+ wrongTemplate=true;await assert.rejects(repository.initialize(actor,binding,meta),/JOURNAL_CONFLICT/);wrongTemplate=false
+ deleted=true;await assert.rejects(repository.initialize(actor,binding,meta),/JOURNAL_ENTRY_DELETED/);deleted=false
+ assert.equal((await repository.initialize(actor,binding,meta)).revision,0)
+ assert.equal((await repository.initialize(actor,binding,meta)).revision,0)
+ await assert.rejects(repository.read({id:'44444444-4444-4444-8444-444444444444'},binding),/JOURNAL_CONFLICT/)
+ await assert.rejects(repository.read(actor,{...binding,locale:'en'}))
+ const event=(revision,id,type,extra)=>({id,type,expectedRevision:revision,sessionId:binding.protocolId,courseSessionId:binding.sessionId,coachId:binding.coachId,fieldId:'topic_consent',...extra})
+ const issue=event(0,'issue','issue',{questionId:'q'})
+ assert.equal((await repository.step(actor,binding,{expectedRevision:0,event:issue})).revision,1)
+ assert.equal((await repository.step(actor,binding,{expectedRevision:0,event:issue})).revision,1)
+ await assert.rejects(repository.step(actor,binding,{expectedRevision:1,event:{...issue,type:'save_ack'}}),/JOURNAL_CONFLICT/)
+ const delivery=event(1,'delivery','delivery',{questionId:'q',deliveryId:'d',final:true})
+ staleWrite=true;await assert.rejects(repository.step(actor,binding,{expectedRevision:1,event:delivery}));staleWrite=false
+ assert.equal((await repository.read(actor,binding)).revision,1)
+ assert.equal((await repository.step(actor,binding,{expectedRevision:1,event:delivery})).revision,2)
+ const candidate=await repository.step(actor,binding,{expectedRevision:2,event:event(2,'answer','answer',{questionId:'q',deliveryId:'d',turnId:'t',final:true,text:'Да'})})
+ assert.equal(candidate.fields[0].status,'awaiting_save');assert.equal(candidate.fields[0].value,undefined)
+ const acknowledged=await repository.acknowledge(actor,binding,{expectedRevision:3,eventId:'ack'})
+ assert.equal(acknowledged.fields[0].value,'accepted');assert.equal(row.revision,5)
+ assert.deepEqual(await repository.acknowledge(actor,binding,{expectedRevision:3,eventId:'ack'}),acknowledged)
+ assert.equal(acknowledged.courseCompletionVerified,false)
+ assert.equal(Object.hasOwn(acknowledged,'events'),false)
+ const payload=openSealed(row.payload_ciphertext,{accountId:actor.id,recordId:binding.protocolId,field:'daybook.entry'},config)
+ assert.equal(payload.coachFormatCheckpoint.events.length,4)
+ assert.equal(payload.coachFormatCheckpoint.events[3].durableRevision,4)
+ assert.equal(payload.coachFormatView.fields[0].value,'accepted')
+ assert.throws(()=>openSealed(row.payload_ciphertext,{accountId:'44444444-4444-4444-8444-444444444444',recordId:binding.protocolId,field:'daybook.entry'},config))
 })
