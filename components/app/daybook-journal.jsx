@@ -137,7 +137,8 @@ export default function DaybookJournal({locale,...serverRoute}){
   return ()=>{guard.dispose();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('focus',focus)}
  },[account,wipe])
  function open(entry){
-  if(isCoachFormatJournalSource(entry)||isAnalysisJournalSource(entry))return
+  if(isCoachFormatJournalSource(entry))return
+  if(isAnalysisJournalSource(entry))return
   if(draft&&status!=='saved'&&!window.confirm(c.discard))return
   saver.current?.discard();saver.current=createJournalSaver(appFetch,account)
   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
