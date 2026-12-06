@@ -27,9 +27,9 @@ test("one seven-button dock includes Services and My Coach on existing destinati
 test("shared seven-tab dock has the approved labels in every language",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  const expected={
-  en:{mytube:"MyTube",business:"Business",coach:"My Coach",ai:"AI/Chat",services:"Support",practice:"Academy",profile:"Profile"},
-  ru:{mytube:"MyTube",business:"Бизнес",coach:"Мой коуч",ai:"ИИ/Чат",services:"Поддержка",practice:"Академия",profile:"Профиль"},
-  es:{mytube:"MyTube",business:"Negocios",coach:"Mi coach",ai:"IA/Chat",services:"Apoyo",practice:"Academia",profile:"Perfil"}
+  en:{mytube:"MyTube",business:"Consulting",coach:"My Coach",ai:"AI/Chat",services:"Resources",practice:"Academy",profile:"Profile"},
+  ru:{mytube:"MyTube",business:"Консалтинг",coach:"Мой коуч",ai:"ИИ/Чат",services:"Ресурсы",practice:"Академия",profile:"Профиль"},
+  es:{mytube:"MyTube",business:"Consultoría",coach:"Mi coach",ai:"IA/Chat",services:"Recursos",practice:"Academia",profile:"Perfil"}
  };
  for(const [locale,names] of Object.entries(expected)){
   const row=dock.split("\n").find(line=>line.trimStart().startsWith(locale+": {"));
