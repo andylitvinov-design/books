@@ -1,74 +1,90 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_AXES} from '../lib/app/personality-star.mjs'
-import {PERSONALITY_ASSESSMENT_V13_SLOTS as slots} from '../lib/app/personality-assessment-v13.mjs'
 import {getDefinitionById,provenance} from '../lib/assessments/definitions.js'
 import {scoreAssessment} from '../lib/assessments/scoring.js'
-import {v13Progress,v13ReceiptDraft} from '../lib/app/personality-v13-progress.mjs'
 import {verifiedHistoryResult} from '../lib/assessments/verified-history.js'
 const owner='10000000-0000-4000-8000-000000000001'
-const runId='20000000-0000-4000-8000-000000000001'
-const id='30000000-0000-4000-8000-000000000001'
-const slot=slots.find(s=>s.definitionKey==='gad-7')
-const pin=slot.pins.find(p=>p.locale==='en')
-const definition=getDefinitionById(pin.id)
-const run={id:runId,accountId:owner,...provenance(definition),status:'completed',timezone:'UTC',startedAt:'2026-12-05T12:00:00.000Z'}
-const receipt={...v13ReceiptDraft(slot,pin,run,owner),revision:1}
-function scored(value){
- const score=scoreAssessment(definition,Object.fromEntries(definition.questions.map(q=>[q.id,value])))
- return {...score,...provenance(definition),id,runId,accountId:owner,measurementAt:'2026-12-05T12:10:00.000Z'}
+const current=PERSONALITY_STAR_AXES.find(a=>a.key==='ipip-via-r-zest-4')
+function scored(axis,answer='min',overrides={}){
+ const def=getDefinitionById(axis.pins[0].id)
+ const responses=Object.fromEntries(def.questions.map(q=>[q.id,answer==='min'?(q.min??def.answerScale.min):(q.max??def.answerScale.max)]))
+ const score=scoreAssessment(def,responses)
+ return {...score,...provenance(def),id:'result-'+axis.key,runId:'run-'+axis.key,accountId:owner,measurementAt:'2026-12-06T12:00:00.000Z',...overrides}
 }
-const progress=(results,entries=[receipt])=>v13Progress(entries,results,[],owner,verifiedHistoryResult)
-test('fixed 16/48 axes, identical main rays, balanced groups and no fabricated scores',()=>{
- const basic=buildPersonalityStar(null),full=buildPersonalityStar(null,{expanded:true})
+const opts={owner,verify:verifiedHistoryResult,expanded:true}
+const project=(rows,extra={})=>buildPersonalityStar(rows,{...opts,...extra})
+const zest=rows=>project(rows).find(a=>a.id===current.id)
+test('exact V14.1 named 16/48 rays, same primary IDs, four balanced groups, no fake values',()=>{
+ const basic=buildPersonalityStar(null),full=project(null)
  assert.equal(basic.length,16);assert.equal(full.length,48)
  assert.equal(new Set(full.map(a=>a.id)).size,48)
  assert.deepEqual(full.filter(a=>a.main),basic)
  for(let i=0;i<4;i++)assert.equal(full.filter(a=>a.group===i).length,12)
- assert.ok(full.every(a=>a.value===null&&a.raw===null))
+ assert.ok(full.every(a=>a.value===null&&a.raw===null&&a.populationMean===null&&a.key&&a.dimension&&a.label.ru&&a.label.en&&a.label.es))
+ assert.equal(full.filter(a=>a.status==='registered').length,18)
+ assert.equal(full.filter(a=>a.main&&a.status==='registered').length,8)
  assert.equal(starGeometry(full).segments.length,0)
  assert.equal(starGeometry(full).complete,false)
 })
-test('canonical real scored GAD result only enters same-owner receipt-bound star, with reverse direction',()=>{
- const result=scored(1)
- assert.equal(verifiedHistoryResult(result),true)
- const run=(rows,entries)=>buildPersonalityStar(progress(rows,entries),{expanded:true}).find(a=>a.key==='gad-7')
- assert.ok(Math.abs(run([result]).value-100*(1-7/21))<1e-9)
- assert.equal(run([result]).raw.value,7)
- assert.equal(run([result]).reference,50)
- assert.equal(run([scored(3)]).value,0)
- assert.equal(run([scored(0)]).value,100)
- assert.equal(run([result],[]).value,null)
- assert.equal(run([{...result,accountId:'other'}]).value,null)
- assert.equal(run([{...result,contentHash:'bad'}]).value,null)
- assert.equal(run([{...result,dimensions:[{...result.dimensions[0],value:99}]}]).value,null)
- const russian=buildPersonalityStar(progress([result]),{expanded:true,instrumentLocale:'ru'})
- assert.ok(russian.every(a=>a.value===null))
-})
-test('latest verified attempt, native scale and missing breaks in polygon',()=>{
- const p=new Map([[slot.slotId,{measured:[scored(3),{...scored(1),id:'new',measurementAt:'2026-12-06T10:00:00Z'}]}]])
- const rows=buildPersonalityStar(p,{expanded:true})
- assert.equal(rows.find(a=>a.key==='gad-7').source.id,'new')
- const g=starGeometry(rows)
- assert.equal(g.segments.length,0);assert.equal(g.points.filter(a=>a.point!==null).length,1)
- const filled=rows.map(a=>({...a,value:50}))
- assert.equal(starGeometry(filled).segments.length,48)
- assert.equal(starGeometry(filled).complete,true)
-})
-test('each configured source belongs to its own curriculum lesson',()=>{
- for(const a of PERSONALITY_STAR_AXES.filter(a=>a.key)){
-  assert.ok(a.slotId,a.id+' '+a.key)
-  assert.ok(slots.some(s=>s.slotId===a.slotId&&s.definitionKey===a.key))
+test('all 18 registered rays resolve exact source pin, scorer-produced dimension and range',()=>{
+ const axes=PERSONALITY_STAR_AXES.filter(a=>a.status==='registered')
+ const rows=new Map()
+ for(const axis of axes){
+  assert.ok(axis.pins.length,axis.key)
+  const result=scored(axis)
+  const d=result.dimensions.find(d=>d.key===axis.dimension)
+  assert.ok(d,axis.key+'/'+axis.dimension)
+  assert.equal(d.min,axis.min);assert.equal(d.max,axis.max)
+  assert.equal(verifiedHistoryResult(result),true,axis.key)
+  rows.set(axis.key,result)
+ }
+ const result=project([...rows.values()])
+ assert.equal(result.filter(a=>a.value!==null).length,18)
+ assert.ok(result.filter(a=>a.status!=='registered').every(a=>!a.pins.length&&a.value===null))
+ for(const a of result.filter(a=>a.source)){
+  assert.equal(a.value,100*(a.raw.value-a.raw.min)/(a.raw.max-a.raw.min))
+  assert.equal(a.source.origin,'history')
  }
 })
-
-test('personal mean excludes current score, incomparable versions and single prior observations',()=>{
- const latest={...scored(1),id:'latest',measurementAt:'2026-12-06T12:00:00Z'}
- const first={...scored(0),id:'first',measurementAt:'2026-12-04T12:00:00Z'}
- const second={...scored(3),id:'second',measurementAt:'2026-12-05T12:00:00Z'}
- const wrong={...first,id:'wrong',contentHash:'different'}
- const get=measured=>buildPersonalityStar(new Map([[slot.slotId,{measured}]]),{expanded:true}).find(a=>a.key==='gad-7')
- assert.equal(get([latest,first]).personalMean,null)
- assert.equal(get([latest,first,second,wrong]).personalMean,50)
- assert.equal(get([latest,first,second,wrong]).meanCount,2)
+test('owner, exact immutable version, malformed latest, language and course marker isolation',()=>{
+ const result=scored(current)
+ assert.ok(zest([result]).value!==null)
+ assert.equal(zest([{...result,accountId:'other'}]).value,null)
+ assert.equal(zest([{...result,contentHash:'bad'}]).value,null)
+ assert.equal(zest([{...result,dimensions:[{...result.dimensions[0],value:999}]}]).value,null)
+ assert.equal(zest([result,{...result,id:'new',measurementAt:'2026-12-07T00:00:00Z',contentHash:'bad'}]).value,null)
+ assert.equal(project([result],{instrumentLocale:'ru'}).find(a=>a.id===current.id).value,null)
+ assert.equal(project([result],{owner:null}).find(a=>a.id===current.id).value,null)
+ assert.equal(project([result],{courseResultIds:new Set([result.id])}).find(a=>a.id===current.id).source.origin,'course')
+})
+test('historical mean uses at least two unique strictly older comparable measurements',()=>{
+ const latest=scored(current)
+ const first=scored(current,'min',{id:'first',measurementAt:'2026-12-04T12:00:00Z'})
+ const second=scored(current,'max',{id:'second',measurementAt:'2026-12-05T12:00:00Z'})
+ const bad={...first,id:'bad',contentHash:'different'}
+ assert.equal(zest([latest,first]).personalMean,null)
+ const result=zest([latest,first,second,second,bad])
+ assert.equal(result.meanCount,2)
+ const f=zest([first]).value,s=zest([second]).value
+ assert.equal(result.personalMean,(f+s)/2)
+ assert.equal(result.populationMean,null)
+})
+test('missing breaks polygon; 0 is a measurement, not missing',()=>{
+ const rows=project(null)
+ const single=rows.map((a,i)=>i===0?{...a,value:0}:a)
+ const g=starGeometry(single)
+ assert.equal(g.points.filter(p=>p.point!==null).length,1)
+ assert.equal(g.segments.length,0)
+ const full=starGeometry(rows.map(a=>({...a,value:50})))
+ assert.equal(full.segments.length,48)
+ assert.equal(full.complete,true)
+})
+test('course Results mounts actual star, not static example',()=>{
+ const ui=readFileSync(new URL('../components/app/personality-assessment-v13-hub.jsx',import.meta.url),'utf8')
+ assert.match(ui,/results=\{state.results\} owner=\{state.id\} verify=\{verifiedHistoryResult\}/)
+ const chart=readFileSync(new URL('../components/app/personality-star.jsx',import.meta.url),'utf8')
+ assert.match(chart,/buildPersonalityStar\(results/)
+ assert.match(chart,/window\.print|\.print\(\)/)
 })
