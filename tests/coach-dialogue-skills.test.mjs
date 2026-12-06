@@ -34,19 +34,27 @@ test('format, validation and safety remain independent',()=>{
  assert.match(instruction,/action 10\/10/)
  for(const k of COACH_SKILL_KEYS)assert.ok(instruction.includes(k+' '))
 })
-test('saved full snapshot survives another persona or format; clear and stale version are isolated',()=>{
+test('saved full snapshot is shared across formats, isolated by character, clear and stale version are global',()=>{
  const v1='11111111-1111-4111-8111-111111111111',v2='22222222-2222-4222-8222-222222222222',v3='33333333-3333-4333-8333-333333333333'
  const settings=resolveCoachSkills('mira','relax',{empathy:4})
  const req={action:'save',confirmed:true,personaId:'mira',mode:'relax',expectedVersion:null,settings}
  let r=nextCoachSkillPreferences(undefined,req,v1)
  assert.deepEqual(readCoachSkillPreference(r,'mira','relax'),{version:v1,settings})
- assert.equal(readCoachSkillPreference(r,'mira','money').settings,null)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachSkillPreference(r,'mira',mode),{version:v1,settings})
+ assert.throws(()=>nextCoachSkillPreferences(r,{...req,mode:'money'},v3),/CONFLICT/)
+ const legacy={schema:r.schema,profiles:{'mira:relax':r.profiles['mira:relax']}}
+ assert.deepEqual(readCoachSkillPreference(legacy,'mira','money'),{version:v1,settings})
+ const ambiguous={schema:r.schema,profiles:{...legacy.profiles,'mira:money':{version:v2,settings:resolveCoachSkills('mira','money',{empathy:10})}}}
+ assert.equal(readCoachSkillPreference(ambiguous,'mira','balanced').settings,null)
+ assert.equal(readCoachSkillPreference(ambiguous,'mira','relax').settings.empathy,4)
+ const unified=nextCoachSkillPreferences(ambiguous,{...req,expectedVersion:v2,mode:'money'},v3)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachSkillPreference(unified,'mira',mode),{version:v3,settings})
  r=nextCoachSkillPreferences(r,{...req,personaId:'caesar',mode:'money',settings:resolveCoachSkills('caesar','money')},v2)
  assert.deepEqual(readCoachSkillPreference(r,'mira','relax').settings,settings)
  assert.throws(()=>nextCoachSkillPreferences(r,req,v3),/CONFLICT/)
  assert.throws(()=>normalizeCoachSkillWrite({...req,settings:{empathy:5}}),/INVALID/)
  r=nextCoachSkillPreferences(r,{action:'clear',confirmed:true,personaId:'mira',mode:'relax',expectedVersion:v1},v3)
- assert.equal(readCoachSkillPreference(r,'mira','relax').settings,null)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachSkillPreference(r,'mira',mode),{version:v3,settings:null})
  assert.ok(readCoachSkillPreference(r,'caesar','money').settings)
 })
 
