@@ -180,6 +180,7 @@ jobs:
           done
           node --check lib/app/personal-coaching-catalog.js
           node --check lib/app/personal-coaching.js
+          node --test tests/coach-dialogue-skills.test.mjs
           node --check lib/app/coaching-report-v2.js
           node --check lib/app/coaching-life-plan.js
           node --check lib/personal-coaching/session-protocol.mjs
