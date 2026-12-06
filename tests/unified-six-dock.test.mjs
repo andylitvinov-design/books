@@ -14,7 +14,7 @@ test("one seven-button dock includes Services and My Coach on existing destinati
    "/"+locale+"/mytube",
    "/"+locale+"/my-coach",
    "/"+locale+"/shamanica",
-   "/"+locale+"/app/messages?section=ai",
+   "/"+locale+"/my-coach/programs/personality-assessment",
    "/"+locale+"/business",
    "/"+locale+"/services",
    "/"+locale+"/my-page"
@@ -416,4 +416,23 @@ test("standalone Business has three formats and preserves real Consulting and Ex
  assert.match(read("components/app/profile-space-dashboard.jsx"),/data-business-book-consultation/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/Extra Help/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/!embeddedSection && !supportLanding && <nav className=\{styles.courseCatalog\}/);
+});
+
+test("central green AI/Chat opens self-discovery while iHelp keeps the real chatbot",()=>{
+ for(const locale of ["en","ru","es"]){
+  const href=unifiedMobileDockHref(locale,"ai");
+  assert.equal(href,"/"+locale+"/my-coach/programs/personality-assessment");
+  assert.equal(isUnifiedMobileDockAppPath(href),true);
+  assert.equal(unifiedMobileDockActive(href),"ai");
+  assert.equal(unifiedMobileDockActive(href+"/"),"ai");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/my-coach/programs/self-discovery"),"ai");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/my-coach"),"coach");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),"ai");
+ }
+ const page=read("app/[locale]/my-coach/programs/[program]/page.jsx");
+ assert.ok(page.includes("if(program==='personality-assessment')return <SelfDiscoveryCourse"));
+ const help=read("components/sitewide-ihelp.tsx");
+ assert.match(help,/data-hh-ihelp-trigger/);
+ assert.match(help,/<HolisticAgentChat locale=\{locale\} compact messengerView/);
+ assert.match(help,/onClick=\{show\}/);
 });

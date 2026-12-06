@@ -312,6 +312,7 @@ async function inspect(browserType,locale,width){
       ["business",prefix+"/business","business"],
       ["reiki-legacy",prefix+"/academy/principles-of-energywork","practice"],
       ["video-profile",prefix+"/holistic-support/mandala","profile"],
+      ["self-discovery",prefix+"/my-coach/programs/personality-assessment","ai"],
       ["ai",prefix+"/app/messages?section=ai","ai"],
       ["coach",prefix+"/my-coach","coach"],
       ["profile",prefix+"/my-page","profile"],
@@ -789,8 +790,29 @@ try{
  await iHelpDialog.locator('[data-video-ihelp-header] button').click();
  await iHelpDialog.waitFor({state:'hidden',timeout:15000});
  results.push({journey:"Owner iHelp screenshot → visible composer and category chips at 320/390/430 → real Director choices",passed:true});
+ await page.goto(origin+"/ru/my-coach",{waitUntil:"domcontentloaded",timeout:75000});
+ // My Coach deliberately hides the duplicate floating launcher; its header opens the same chat.
+ const coachHelp=page.locator('[data-my-coach-catalog] header').getByRole('button',{name:'iHelp',exact:true});
+ await expect(coachHelp).toHaveCount(1);
+ await expect(coachHelp).toBeVisible();
+ await expect(page.locator('[data-hh-ihelp-trigger]')).toHaveCount(1);
+ await expect(page.locator('[data-hh-ihelp-trigger]')).toBeHidden();
+ await coachHelp.click();
+ const coachHelpDialog=page.locator('[data-hh-ihelp-dialog]:visible');
+ await expect(coachHelpDialog).toBeVisible({timeout:30000});
+ await expect(coachHelpDialog.locator('[data-hh-agent-preview] textarea')).toBeVisible({timeout:30000});
+ await coachHelpDialog.locator('header button').click();
+ await expect(coachHelpDialog).toBeHidden();
  await page.locator('[data-unified-dock-item="ai"]').click();
- await page.waitForURL(/\/ru\/app\/messages\?section=ai/,{timeout:30000});
+ await page.waitForURL(/\/ru\/my-coach\/programs\/personality-assessment\/?$/,{timeout:30000});
+ const selfDiscovery=page.locator('[data-course-landing="personality-assessment"]');
+ await expect(selfDiscovery).toBeVisible({timeout:30000});
+ await expect(selfDiscovery.locator('[data-course-module]')).toHaveCount(4);
+ await expect(selfDiscovery.locator('[data-assessment-v13-lesson]')).toHaveCount(16);
+ await expect(page.locator('[data-unified-dock-item="ai"]')).toHaveAttribute("aria-current","page");
+ results.push({journey:"My Coach → iHelp real chat → central AI/Chat → self-discovery V13.1",passed:true});
+ // Keep coverage of the legacy direct Messenger URL; it is no longer the dock target.
+ await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
  // On the shared welcome the section bar exposes AI, Orders and Clients.
  // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");
