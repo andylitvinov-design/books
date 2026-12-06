@@ -22,7 +22,10 @@ import ProfileGoalConsole from './profile-goal-console'
 import { ClarityStartLink } from './clarity-program'
 import { ReikiProfileCourseCard, reikiLandingPath } from '@/components/reiki-practitioner-entry'
 
-const AlchemyHomeopathySlides = dynamic(() => import('@/components/alchemy-soul-landing').then(mod => mod.AlchemyHomeopathySlides))
+// The optional therapy catalogue is loaded by the trusted client runtime only
+// after its disclosure is opened. Do not emit lazy SSR script tags for a
+// collapsed panel in the per-request nonce document.
+const AlchemyHomeopathySlides = dynamic(() => import('@/components/alchemy-soul-landing').then(mod => mod.AlchemyHomeopathySlides), {ssr:false})
 
 const TEXT = {
   en: {
@@ -241,11 +244,11 @@ const GOAL_FORMATS = [
     en:['8 Sessions — Goal Program','Situation review, clarity, action and progress.'],
     ru:['8 сессий — программа к цели','Анализ ситуации, ясность, план и движение к цели.'],
     es:['8 sesiones — programa de metas','Revisión de la situación, claridad, acción y progreso.']},
-  {id:'advanced', title:{en:'Therapy',ru:'Терапия',es:'Terapia'}, Icon:Heart, art:'magic-mirror-lotus.webp',
+  {id:'advanced', title:{en:'Soul Alchemy',ru:'Алхимия души',es:'Alquimia del alma'}, Icon:Heart, art:'magic-mirror-lotus.webp',
     en:[potentialProgramCopy.en.title,potentialProgramCopy.en.intro],
     ru:[potentialProgramCopy.ru.title,potentialProgramCopy.ru.intro],
     es:[potentialProgramCopy.es.title,potentialProgramCopy.es.intro]},
-  {id:'pro', title:{en:'Extra help',ru:'Экстра помощь',es:'Ayuda extra'}, Icon:Sparkles, art:'homepage-constellations.svg',
+  {id:'pro', title:{en:'Rituals & Initiations',ru:'Ритуалы и инициации',es:'Rituales e iniciaciones'}, Icon:Sparkles, art:'homepage-constellations.svg',
     en:['Archetypal Support','Constellations, energy practices and symbolic artifacts.'],
     ru:['Архетипическая поддержка','Расстановки, энергопрактики и символические артефакты.'],
     es:['Apoyo arquetípico','Constelaciones, prácticas energéticas y artefactos simbólicos.']},
@@ -281,9 +284,9 @@ function ImageryTherapySlides({locale}) {
   </section>
 }
 
-function GoalFormatCards({locale,format,onChange}) {
+function GoalFormatCards({locale,format,onChange,formats=GOAL_FORMATS}) {
   return <section className={styles.goalFormatCards} data-goal-format-cards aria-label={GOAL_FORMAT_LABEL[locale]}>
-    {GOAL_FORMATS.map(({id,title,Icon,art,...copy})=><button key={id} type="button"
+    {formats.map(({id,title,Icon,art,...copy})=><button key={id} type="button"
       className={styles.goalFormatCard} data-goal-format-card={id}
       aria-pressed={format===id} onClick={()=>onChange(id)}>
       <span className={styles.goalFormatPhoto} aria-hidden="true" style={{backgroundImage:'url(/images/holistic-house/'+art+')'}}/>
@@ -294,13 +297,14 @@ function GoalFormatCards({locale,format,onChange}) {
   </section>
 }
 
-export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null }) {
+export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, personalGoalStandalone = false, businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null }) {
   const selected = Object.hasOwn(TEXT, locale) ? locale : 'en'
   const t = TEXT[selected]
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]
   const [localSection, setSection] = useState('clarity')
-  const [goalFormat,setGoalFormat] = useState('basic')
+  const [goalFormat,setGoalFormat] = useState(personalGoalStandalone?'basic':supportLanding?'advanced':'basic')
   const [serviceScrollRequest,setServiceScrollRequest] = useState(null)
+  const [therapyCatalogueRequested,setTherapyCatalogueRequested] = useState(false)
   function openGoalFormatDetails(id) {
     setGoalFormat(id)
     setServiceScrollRequest({id})
@@ -373,6 +377,9 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   }
 
   const goalFormatsActive = supportLanding && !embeddedSection
+  const visibleGoalFormats = personalGoalStandalone
+    ? GOAL_FORMATS.filter(item=>item.id==='basic')
+    : supportLanding ? GOAL_FORMATS.filter(item=>item.id!=='basic') : GOAL_FORMATS
   const currentFormat = GOAL_FORMATS.find(item=>item.id===goalFormat)
   const supportNavigation = !embeddedSection && !supportLanding && <nav className={styles.profileTabs} aria-label={navigation.label} data-goal-profile-tabs data-profile-mode-switch>
     {tabs.map(({ id, title, icon: Icon }) => <button key={id} type="button"
@@ -392,8 +399,8 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       </Link>)}
     </nav>}
     {!goalFormatsActive && supportNavigation}
-    {goalFormatsActive && <nav className={styles.profileTabs} aria-label={GOAL_FORMAT_LABEL[selected]} data-goal-format-tabs>
-      {GOAL_FORMATS.map(({id,title,Icon})=><button key={id} type="button" data-goal-format-tab={id}
+    {goalFormatsActive && !personalGoalStandalone && <nav className={styles.profileTabs} aria-label={GOAL_FORMAT_LABEL[selected]} data-goal-format-tabs>
+      {visibleGoalFormats.map(({id,title,Icon})=><button key={id} type="button" data-goal-format-tab={id}
         aria-pressed={goalFormat===id} className={goalFormat===id?styles.profileTabActive:styles.profileTab}
         onClick={()=>setGoalFormat(id)}><Icon size={23} aria-hidden="true"/><strong>{title[selected]}</strong></button>)}
     </nav>}
@@ -495,16 +502,17 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       </section>}
       <ProfileProgramRequest locale={selected} program="business" open={businessContactOpen} onOpenChange={setBusinessContactOpen} request={businessFormat==='basic'?{en:'I would like more details about the 8-session business program.',ru:'Хочу узнать подробности о бизнес-программе из 8 сессий.',es:'Quiero conocer los detalles del programa empresarial de 8 sesiones.'}[selected]:bp.request} option={businessFormat?b.program+' · '+businessFormat:b.program} showTrigger={false} detailsOnly={businessFormat==='basic'}/>
       </>}
-      {(!businessFormat || businessFormat==='basic') && <Link href={'/' + selected + (businessStandalone ? '/business?tab=extra-support' : '/shamanica/business')} className={styles.profileInsight} prefetch={false}>
+      {(!businessFormat || businessFormat==='basic') && <Link href={'/' + selected + '/shamanica/business'} className={styles.profileInsight} prefetch={false}>
         <Compass size={23} aria-hidden="true"/>{b.tools}<ArrowRight size={19} aria-hidden="true"/>
       </Link>}
     </section>}
     {section === 'goals' && <ProfileGoalConsole locale={selected} root={root} accountId={accountId}
       supportFormat={goalFormatsActive?goalFormat:null}
       supportLabel={goalFormatsActive?currentFormat.title[selected]:null}
-      supportTitle={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][0]:null}
+      supportContext={personalGoalStandalone?"consulting":"support"}
+      supportTitle={goalFormatsActive && goalFormat!=='basic'?currentFormat.title[selected]:null}
       supportIntro={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][1]:null}
-      formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails}/>:null}
+      formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails} formats={visibleGoalFormats}/>:null}
       supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="diagnostics"/>
         <ClarityStartLink locale={selected} className={styles.clarityPersonal}>
@@ -512,9 +520,10 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         </ClarityStartLink>
       </>:goalFormat==='advanced'?<>
         <PotentialProgram locale={selected}/>
-        <details data-support-individual-therapy className={styles.expressOverview}>
+        <details data-support-individual-therapy className={styles.expressOverview}
+          onToggle={event=>{if(event.currentTarget.open)setTherapyCatalogueRequested(true)}}>
           <summary className={styles.expressLink}>{potentialProgramCopy[selected].extra}</summary>
-          <AlchemyHomeopathySlides locale={selected}/>
+          {therapyCatalogueRequested && <AlchemyHomeopathySlides locale={selected}/>}
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="homeopathy"/>
         <Link className={styles.profileInsight} href={'/'+selected+'/services/psychohomeopathy'} prefetch={false}><Leaf size={23} aria-hidden="true"/>{{en:'Explore psycho-homeopathy consultation',ru:'Консультация по психогомеопатии',es:'Consulta de psico-homeopatía'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>
           <ImageryTherapySlides locale={selected}/>
@@ -613,4 +622,9 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
 /** @param {{locale?: string, businessFormat?: 'basic'|'advanced'|'pro'|null, formatTitle?: string|null, formatIntro?: string|null, formatRequest?: string|null, businessOverview?: import('react').ReactNode, businessSupplement?: import('react').ReactNode}} props */
 export function StandaloneBusinessProgram({locale = "en",businessFormat=null,formatTitle=null,formatIntro=null,formatRequest=null,businessOverview=null,businessSupplement=null}) {
   return <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} embeddedSection="business" homeDiscovery={true} businessStandalone={true} businessFormat={businessFormat} formatTitle={formatTitle} formatIntro={formatIntro} formatRequest={formatRequest} businessOverview={businessOverview} businessSupplement={businessSupplement} />
+}
+
+/** The original My Goal landing, without the unrelated Support tabs. */
+export function StandalonePersonalGoalProgram({locale = "en"}) {
+  return <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} personalGoalStandalone={true}/>;
 }

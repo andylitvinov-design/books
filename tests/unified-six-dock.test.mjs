@@ -384,18 +384,19 @@ test("MyVideo is one visible Profile tool with the original public Studio destin
  assert.ok(!read("components/unified-mobile-dock.tsx").includes('video: "MyVideo"'));
 });
 
-test("standalone Business has three formats and preserves real Consulting and Extra Support destinations",()=>{
+test("Consulting has two goal destinations and reuses the original My Goal program",()=>{
  const route=read("app/[locale]/business/page.tsx");
  assert.match(route,/tab:"consulting", query:""/);
- assert.match(route,/tab:"extra-support", query:"\?tab=extra-support"/);
- assert.match(route,/tab:"advanced", query:"\?tab=advanced"/);
+ assert.doesNotMatch(route,/tab:"extra-support"/);
+ assert.match(route,/tab:"personal-goal", query:"\?tab=personal-goal"/);
  assert.match(route,/data-business-format-tab=\{id\}/);
  assert.match(route,/StandaloneBusinessProgram locale=\{locale\}/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/embeddedSection="business" homeDiscovery=\{true\} businessStandalone=\{true\}/);
- assert.match(route,/BusinessArtifactSlides locale=\{locale\}/);
- assert.match(route,/id:"pro", title:"Extra"/);
+ assert.match(route,/StandalonePersonalGoalProgram locale=\{locale\}/);
+ assert.doesNotMatch(route,/BusinessArtifactSlides|id:"pro"/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/supportLanding=\{true\} personalGoalStandalone=\{true\}/);
  const potential=read("components/potential-program.tsx");
- assert.match(route,/<PotentialProgram locale=\{locale\}/);
+ assert.doesNotMatch(route,/<PotentialProgram/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/<PotentialProgram locale=\{selected\}/);
  assert.match(potential,/data-potential-program/);
  assert.match(potential,/data-business-pro-wu-xing=/);
@@ -416,7 +417,8 @@ test("standalone Business has three formats and preserves real Consulting and Ex
  assert.match(artifacts,/MandatoryMessengerActions/);
  assert.match(read("components/services-assist-quiz.tsx"),/supportLanding=\{true\}/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/data-business-book-consultation/);
- assert.match(read("components/app/profile-space-dashboard.jsx"),/Extra Help/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/Soul Alchemy/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/Rituals & Initiations/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/!embeddedSection && !supportLanding && <nav className=\{styles.courseCatalog\}/);
 });
 
