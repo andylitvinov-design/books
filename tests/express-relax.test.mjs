@@ -660,3 +660,21 @@ test('standalone Caesar native Mini uses the warm v4 flow, independent protocol 
   assert.equal(legacy.coachId,undefined);assert.notEqual(legacy.version,spec.version)
  }
 })
+
+test('Compact Express exact non-consent question suffix survives missing ASR punctuation without widening consent',()=>{
+ const spec={mode:'relax-preferences',compactExpress:true,fields:[
+  {id:'opening_preference',question:'Как вы себя чувствуете?'},
+  {id:'practice_permission',question:'Хотите попробовать практику?'},
+  {id:'start_permission',question:'Готовы начать?'}
+ ]}
+ const match=text=>matchNativeRehearsalQuestion(spec,text)?.id
+ assert.equal(match('Понимаю. Как вы себя чувствуете'),'opening_preference')
+ assert.equal(match('Понимаю. Как вы себя чувствуете.'),'opening_preference')
+ assert.equal(match('Понимаю. Как вы себя чувствуете?'),'opening_preference')
+ assert.equal(match('Понимаю. Хотите попробовать практику'),undefined)
+ assert.equal(match('Понимаю. Готовы начать'),undefined)
+ assert.equal(match('Хотите попробовать практику? Как вы себя чувствуете'),undefined)
+ assert.equal(match('Понимаю. «Как вы себя чувствуете»'),undefined)
+ assert.equal(match('Как вы себя чувствуете и хотите ли попробовать практику'),undefined)
+ assert.equal(matchNativeRehearsalQuestion({...spec,compactExpress:false},'Понимаю. Как вы себя чувствуете'),null)
+})
