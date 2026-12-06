@@ -471,15 +471,15 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={heroStyles.coursePrice}/>:<span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>}
                   {p.variants?.map(v=><span key={v.id} className={heroStyles.coursePrice}>{publicCoachVariantSummary(lang,v)}</span>)}
                   {!p.available&&<span className={heroStyles.courseStatus}>{courseCopy.soon}</span>}
+                  <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+                    className={heroStyles.courseRowDetails} data-my-coach-course-details={p.id}
+                    aria-label={courseCopy.details+' · '+p.title} onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}<ArrowRight size={15} aria-hidden="true"/></Link>
                 </div>
                 <div className={heroStyles.courseRowActions} data-course-row-actions>
                   <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
                     aria-label={courseCopy.join+' · '+p.title} aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
                     {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{courseCopy.join}
                   </button>
-                  <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
-                    className={heroStyles.courseRowDetails} data-my-coach-course-details={p.id}
-                    aria-label={courseCopy.details+' · '+p.title} onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}</Link>
                 </div>
               </li>)}
             </ul>
