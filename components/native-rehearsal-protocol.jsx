@@ -6,6 +6,8 @@ import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import styles from './native-rehearsal-protocol.module.css'
 import {expressRelaxLesson} from '@/lib/coaching/express-relax.mjs'
+import {nativeEntryCheckLabel} from '@/lib/coaching/native-resume-voice-choice.mjs'
+import {nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 
 const copy={
  ru:{title:'Учебный протокол',notice:'Проверяйте только нейтральные вымышленные примеры. Нажатие «Подтвердить ответ» автоматически сохраняет именно этот ответ в личном Daybook. Личные сведения и непроверенные ответы не сохраняются.',remove:'Пропустить ответ',skipped:'Пропущено',saving:'Сохраняем проверенные ответы…',saved:'Проверенные примеры сохранены в Daybook.',error:'Сохранение не подтверждено. Повторите отправку; не очищайте данные сайта до подтверждения.',retry:'Повторить сохранение',pending:'Ожидает ответа',candidate:'Учебный ответ · не проверен',reviewed:'Ответ подтверждён вами',stored:'Сохранён в Daybook',verify:'Подтвердить ответ',changed:'Новый вариант · требует подтверждения',noFields:'Нет полей учебного протокола на этом этапе.',archive:'Открыть Daybook'},
@@ -43,6 +45,11 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
  const lesson=spec.compactExpress?expressRelaxLesson(spec.coachId):null
  const pendingRows=rows.filter(row=>!same(row,reviewed.get(row.fieldId)))
  const storedCount=spec.fields.filter(field=>same(byField.get(field.id)||reviewed.get(field.id),saved.get(field.id))).length
+ const entryCheck=status.savedEntryCheck
+ const previousCursor=entryCheck?.previousCursor
+ const previousStage=previousCursor?nativeCheckpointStage(spec,previousCursor):null
+ const previousLabel=spec.stages.find(stage=>stage.id===previousStage)?.label??spec.fields.find(field=>field.id===previousCursor)?.label??(previousCursor==='intro'?(ru?'Введение':'Introduction'):previousCursor)
+ const entrySection=entryCheck?<section className={styles.stage} data-native-protocol-stage="session-entry"><h3>{ru?'Фаза 0 · Проверка сессии':'Phase 0 · Session entry'}</h3><p>{nativeEntryCheckLabel(entryCheck,spec.locale)}</p>{entryCheck.previousCursor&&<p><small>{ru?'Сохранённая точка: ':'Saved checkpoint: '}{previousLabel}</small></p>}</section>:null
  const compactGroups=[
   {id:'contact-state',label:ru?'Контакт и состояние':'Contact and state',fields:['start_permission','coach_reflection','opening_preference']},
   {id:'preference',label:ru?'Потребность и опора':'Preferred support',fields:['neutral_anchor']},
@@ -53,6 +60,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   <h3 className={styles.compactTitle}>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{spec.fields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}</p>
   {!rows.length&&<p>{running?(ru?'Ответы появятся в полях по ходу разговора.':'Answers will appear in these fields during the conversation.'):(ru?'Шаблон занятия загружен. Ответы появятся после начала диалога.':'Session template loaded. Answers will appear once the conversation begins.')}</p>}
+  {entrySection}
   {compactGroups.map(group=>{
    // Render the exact selected lesson template independently of speech capture.
    const fields=spec.fields.filter(field=>group.fields.includes(field.id))
@@ -78,6 +86,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
  return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={lesson?spec.version:undefined} aria-label={t.title}>
   {lesson&&<h3>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>}
   <p>{t.notice}</p>
+  {entrySection}
   {spec.stages.filter(stage=>!lesson||spec.fields.some(field=>field.stage===stage.id)).map(stage=>{
    const fields=spec.fields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>

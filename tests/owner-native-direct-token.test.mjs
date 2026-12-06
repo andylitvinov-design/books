@@ -304,11 +304,16 @@ test('native call does not duplicate the pre-entry disclosure or mint another to
  assert.match(gate,/nativeVoiceStartNotice\(lang\)/)
  assert.match(panel,/if\(active\.current\)\{if\(active\.current\.parked\)void active\.current\.resume\(trusted\);return\}/)
  assert.match(panel,/if\(r\?\.view===view\)\{r\.view=null;r\.park\(\)\}/)
- assert.match(panel,/if\(!current\(\)\|\|!r\.ready\|\|r\.parked\|\|r\.micMuted/)
+ assert.match(panel,/if\(!current\(\)\|\|!r\.ready\|\|r\.parked\|\|r\.resolvingRecovery\|\|\(!r\.entryReady&&!r\.pendingRecovery\)\|\|r\.micMuted/)
  assert.match(panel,/const suppressed=r\.turnDirector\?\.suppressOutput\(\)===true/)
  assert.match(panel,/const reply=r\.turnDirector\?\{content:inputObserved,audio:packet\.audio\}:r\.inputGate\.filterHumanReply\(inputObserved,packet\.audio,Date\.now\(\)\)/)
  assert.match(panel,/if\(!r\.parked&&!suppressed\)for\(const data of reply\.audio\)/)
- assert.doesNotMatch(panel,/for\(const data of packet\.audio\).*r\.player\.append/)
+ const navigation=panel.slice(panel.indexOf('// Preliminary speech never enters substantive capture'),panel.indexOf('const reply=r.turnDirector?'))
+ assert.match(navigation,/if\(r\.pendingRecovery\)/)
+ assert.match(navigation,/if\(!r\.parked&&!human&&!suppressed\)for\(const data of packet\.audio\)/)
+ assert.match(navigation,/chooseResume\(row\?\.text,r\.locale,\{humanSpeech:human/)
+ assert.match(navigation,/if\(action\)void r\.resolveRecovery\(action,'voice'\)/)
+ assert.doesNotMatch(panel.replace(navigation,''),/for\(const data of packet\.audio\).*r\.player\.append/)
  assert.equal((panel.match(/native-live-token/g)||[]).length,1)
  assert.match(panel,/running=\{ongoing\}/)
 })
@@ -317,6 +322,7 @@ test('park and resume the same bounded microphone session after the view is unmo
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const vm=await import('node:vm')
  const {createNativeAttemptClock}=await import('../lib/coaching/native-attempt-clock.mjs')
+ const {createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId}=await import('../lib/coaching/native-practice-resume.mjs')
  const helpers=panel.slice(panel.indexOf('let nativeWindow=null'),panel.indexOf('export function nativeVoiceStartNotice'))
  const lifecycle=panel.slice(panel.indexOf(" function stop(r,next='ended'"),panel.indexOf(' function toggleMic()'))
  assert.ok(helpers.includes('function attachView'))
@@ -326,10 +332,10 @@ test('park and resume the same bounded microphone session after the view is unmo
  const track=()=>({enabled:true,stop(){events.push('track stopped')}})
  const stream=()=>{const mic=track();return {getTracks:()=>[mic],getAudioTracks:()=>[mic]}}
  const view=()=>({active:{current:null},waveRef:{current:null},setTopic:()=>{},setters:{phase:value=>events.push(value)}})
- const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,attemptClock:createNativeAttemptClock(180),pauseGeneration:0,reconnectTimer:77,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
+ const r={accountId:'owner',personaId:'harry',locale:'ru',program:'acquaintance',courseSessionId:'acquaintance_public',started:true,entryReady:true,entrySaved:true,ready:true,closed:false,tokenRequestStarted:true,parked:false,token:{token:'test credential'},expiresAtMs:Date.now()+90000,attemptClock:createNativeAttemptClock(180),pauseGeneration:0,reconnectTimer:77,micMuted:false,inputGate:new NativeCoachInputGate(),presentation:{turns:history,sampleProtocol:protocol,phase:'listening'},view:view(),abort:new AbortController(),
   stream:stream(),source:{disconnect:()=>events.push('source disconnected')},node:{},socket:{readyState:1,send:value=>sent.push(JSON.parse(value))},player:{stop:()=>events.push('playback stopped')},context:{suspend:async()=>events.push('context suspended'),resume:async()=>events.push('context resumed'),createMediaStreamSource:()=>({connect:()=>events.push('source connected'),disconnect:()=>{}})}}
  r.attemptClock.start(10000)
- const context={r,Date,clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
+ const context={r,Date,createNativeRecoveryFence,nativePendingChoiceAction,nativeInterruptedAttemptId,clearTimeout:id=>{if(id!=null)events.push('cancel reconnect:'+id)},performance:{now:()=>now},document:{visibilityState:'visible'},navigator:{mediaDevices:{getUserMedia:async()=>{events.push('mic requested');return stream()}}},path:'/api/app/my-coach/live-relay?mode=acquaintance-native',fetch:async url=>{events.push(url);return {ok:true,json:async()=>({available:permission,model:'gemini-3.1-flash-live-preview'})}},t:{},safeError:(_,code)=>code,prepareCoachIos27LiveDuplex:()=>{},activateCoachIos27LiveDuplex:()=>{},restoreCoachIos27LiveDuplex:()=>{},clean:runtime=>{runtime.closed=true;events.push('cleaned')},geminiLiveStartMessage:()=>({greeting:true})}
  const api=vm.runInNewContext(helpers+'\n'+lifecycle+'\nnativeWindow=r;({park,resumeParked,attachView,matchesWindow,elapsedVoice})',context)
  const originalSocket=r.socket,originalToken=r.token
  const oldView=r.view
@@ -558,4 +564,34 @@ test('Mira Russian native Free token preserves presentation identity through rec
    assert.deepEqual(setup.inputAudioTranscription,locked.inputAudioTranscription)
   }
  }
+})
+
+test('voice-window countdown uses trusted boundaries and rejects stale switches',async()=>{
+ const {nativeVoiceWindowSnapshot,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds,canEndPreviousNativeWindow}=await import('../lib/coaching/native-voice-window.mjs')
+ const now=100000
+ assert.deepEqual(nativeVoiceWindowSnapshot(now,[null,now-1,null]),{busy:false,retryAfterSeconds:0})
+ assert.deepEqual(nativeVoiceWindowSnapshot(now,[now+1001,String(now+2000),now+3001]),{busy:true,retryAfterSeconds:4})
+ for(const bad of [undefined,NaN,-1,'',true,'NaN',Infinity])assert.throws(()=>nativeVoiceWindowSnapshot(now,[bad]))
+ const deadline=nativeVoiceWaitDeadline({busy:true,retryAfterSeconds:4},200)
+ assert.equal(deadline,4200);assert.equal(nativeVoiceWaitSeconds(deadline,201),4)
+ assert.equal(nativeVoiceWaitSeconds(deadline,4200),0);assert.equal(nativeVoiceWaitSeconds(deadline,100000),0)
+ assert.equal(nativeVoiceWaitDeadline({busy:true,retryAfterSeconds:-1},200),null)
+ assert.equal(nativeVoiceWaitDeadline({busy:false,retryAfterSeconds:4},200),null)
+ const old={accountId:'owner',closed:false},next={accountId:'owner',closed:false}
+ assert.equal(canEndPreviousNativeWindow(old,old,'owner'),true)
+ assert.equal(canEndPreviousNativeWindow(old,next,'owner'),false)
+ assert.equal(canEndPreviousNativeWindow(old,old,'other'),false)
+ old.closed=true;assert.equal(canEndPreviousNativeWindow(old,old,'owner'),false)
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const quota=readFileSync(new URL('../lib/app/coaching-free-day-quota.js',import.meta.url),'utf8')
+ const capability=readFileSync(new URL('../lib/app/anti-stress-native-upgrade.js',import.meta.url),'utf8')
+ assert.ok(panel.includes('data-native-end-previous'))
+ assert.ok(panel.includes('canEndPreviousNativeWindow(previous,nativeWindow,accountId)'))
+ assert.ok(panel.includes('r.view?.refreshWindow?.()'))
+ assert.ok(panel.includes('if(r?.view===view){r.view=null;r.park()}'))
+ assert.ok(capability.includes('voiceWindow:await readTrustedVoiceWindow(config,actor)'))
+ const read=quota.slice(quota.indexOf('export async function readTrustedVoiceWindow'),quota.indexOf('const date=value=>'))
+ assert.ok(read.includes('statement_timestamp()'))
+ assert.ok(read.includes('verified_seconds is null'))
+ assert.ok(!/\b(update|insert|delete|settleTrustedFreeCoachingTime)\b/i.test(read))
 })

@@ -1,7 +1,7 @@
 'use client'
 import CoachPromotionalPrice from './coach-promotional-price'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
-import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
+import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {getVisibleCoachPrograms,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
