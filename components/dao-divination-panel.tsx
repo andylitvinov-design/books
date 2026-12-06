@@ -6,6 +6,8 @@ import { getHexagram, hexagramEssence, hexagramTitle, archivePhotoFor, trigramIn
 import { drawRandomHexagram, validHexagramNumber } from "@/lib/dao-divination.mjs";
 import authorRecords from "@/data/dao-hexagram-author.json";
 import { DaoHexagramGlyph } from "./dao-hexagram-glyph";
+import { DaoSunTzuStrategy } from "./dao-sunzi-strategy";
+import { prepareDaoReadingForSunTzu, SUN_TZU_PLACEHOLDER } from "@/data/dao-sunzi-display.mjs";
 import styles from "./dao-divination.module.css";
 
 type Locale = "en" | "ru" | "es";
@@ -165,7 +167,7 @@ export function DaoDivinationPanel({ locale }: { locale: Locale }) {
                   <summary>{t.authorFull} <span aria-hidden="true">⌄</span></summary>
                   {(locale === "en" ? localizedEditorial?.text : author.text) ? (
                     <div lang={locale === "en" ? "en" : "ru"} className={styles.authorText}>
-                      {(locale === "en" ? localizedEditorial?.text ?? "" : author.text).split(/\n\n+/).filter(Boolean).map((part, index) => <p key={index}>{part}</p>)}
+                      {prepareDaoReadingForSunTzu((locale === "en" ? localizedEditorial?.text ?? "" : author.text)).split(/\n\n+/).filter(Boolean).map((part, index) => part.trim() === SUN_TZU_PLACEHOLDER ? <DaoSunTzuStrategy key={index} number={item.number} locale={locale} /> : <p key={index}>{part}</p>)}
                     </div>
                   ) : <p className={styles.languageNote}>{localizedEditorial?.text === null ? t.noAuthor : t.loading}</p>}
                   <p className={styles.languageNote}>{t.originalLanguage}</p>
@@ -177,7 +179,7 @@ export function DaoDivinationPanel({ locale }: { locale: Locale }) {
                   <p className={styles.languageNote}>{t.newNote}</p>
                   {localizedEditorial?.text ? (
                     <div lang={locale === "en" ? "en" : "ru"} className={styles.authorText}>
-                      {localizedEditorial.text.split(/\n\n+/).filter(Boolean).map((part, index) => <p key={index}>{part}</p>)}
+                      {prepareDaoReadingForSunTzu(localizedEditorial.text).split(/\n\n+/).filter(Boolean).map((part, index) => part.trim() === SUN_TZU_PLACEHOLDER ? <DaoSunTzuStrategy key={index} number={item.number} locale={locale} /> : <p key={index}>{part}</p>)}
                     </div>
                   ) : (
                     <p className={styles.languageNote}>{localizedEditorial?.text === null ? t.noAuthor : t.loading}</p>

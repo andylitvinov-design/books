@@ -32,6 +32,9 @@ test("CSP class boundary reloads only cross-policy client navigation", async () 
   ]);
   assert.match(middleware, /requestHeaders\.set\('x-csp-class', cspClass\)/);
   assert.match(layout, /<body className="font-sans" data-csp-class=\{cspClass\}>/);
+  assert.match(layout, /standaloneCommander \? children :/);
+  assert.match(layout, /data-csp-class=\{cspClass\}/);
+  assert.match(layout, /standaloneCommander \? children/);
   assert.match(layout, /<CspNavigationBoundary \/>/);
   assert.match(boundary, /window\.location\.assign\(url\.href\)/);
   assert.match(boundary, /window\.location\.replace\(window\.location\.href\)/);
@@ -75,7 +78,19 @@ test("client CSP classification exactly follows middleware including encoded and
   const clientPrivate = boundary.slice(boundary.indexOf("function privatePath("), boundary.indexOf("function cspClassForPath("));
   assert.equal(clientPrivate.trim(), serverPrivate.trim(), "Private-path rules must stay identical; never widen private CSP");
   const classifySource = boundary.slice(boundary.indexOf("function privatePath("), boundary.indexOf("/**")).replaceAll(": string", "");
-  const classify = new Function(classifySource + "; return cspClassForPath;")();
+  const { coachVideoPilotPath } = await import('../lib/coaching/coach-video-sources.mjs');
+  const makeClassify = new Function('coachVideoPilotPath', 'configuredCoachVideoOrigin', classifySource + "; return cspClassForPath;");
+  const classify = makeClassify(coachVideoPilotPath, () => '');
+  const enabled = makeClassify(coachVideoPilotPath, () => 'https://media.example.com');
+  assert.equal(enabled('/en/my-coach'), 'public-coach-r2');
+  assert.equal(enabled('/es/coaching/sessions'), 'public-coach-r2');
+  assert.equal(enabled('/en/app/messages'), 'private');
+  assert.equal(enabled('/ru/my-coach/real/someone'), 'public-video');
+  assert.match(middleware, /coachVideoOrigin \? 'public-coach-r2'/);
+  const policies = middleware.slice(middleware.indexOf('const csp = [')).split('\n');
+  const mediaPolicy = policies.find(line => line.includes('"media-src'));
+  assert.match(mediaPolicy, /coachVideoOrigin/);
+  assert.doesNotMatch(policies.find(line => line.includes('"connect-src')), /coachVideoOrigin/);
   const isPrivate = new Function(serverPrivate.replaceAll(": string", "") + "; return privatePath;")();
   const paths = ["/", "/en/about", "/ru/services", "/es/about", "/admin", "/admin/videos", "/admin/videos/", "/document-preview", "/document-preview/example", "/api", "/api/", "/api/client", "/api/client-example", "/api/admin", "/api/admin/example", "/api/prescriptions", "/api/prescriptions/example", "/api/prescription-access", "/api/app", "/api/app/me"];
   for (const locale of ["en", "ru", "es"]) {
@@ -115,7 +130,7 @@ test('parser-time history guard pins the destination before hydration and can ha
     addEventListener: (type, handler, capture) => listeners.set(type, { handler, capture }),
     removeEventListener: (type, handler, capture) => { assert.equal(listeners.get(type).handler, handler); assert.equal(capture, true); listeners.delete(type); },
   };
-  runInNewContext(CSP_PREHYDRATION_SCRIPT, { window });
+  runInNewContext(CSP_PREHYDRATION_SCRIPT, { window, document: { readyState: 'loading' } });
   assert.equal(listeners.get('popstate').capture, true);
   let stopped = false;
   listeners.get('popstate').handler({ stopImmediatePropagation() { stopped = true; } });

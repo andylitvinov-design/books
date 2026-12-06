@@ -1,7 +1,7 @@
 {
   "id": "/opora-antistress",
-  "name": "OPORA — Antiestrés",
-  "short_name": "OPORA",
+  "name": "Antiestrés: habilidades clave",
+  "short_name": "Habilidades clave",
   "description": "Lecciones breves de antiestrés",
   "start_url": "/en/app/course?program=stress",
   "scope": "/",

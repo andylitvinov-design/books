@@ -1,4 +1,9 @@
 import test from 'node:test'
+import './crm-telegram-direct-chat.test.mjs'
+import './crm-telegram-direct-flow.test.mjs'
+import './crm-wave-continuity.test.mjs'
+import './telegram-service-ai-intake.test.mjs'
+import './crm-telegram-service-ai-finalize.test.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
@@ -23,13 +28,28 @@ test('new chats use natural first-person consent and no slash command buttons',(
   assert.equal(first.body,null)
   assert.match(first.reply,/Приветствую! Спасибо за интерес к экспресс-диагностике/)
   assert.match(first.reply,/в течение трех дней/)
-  assert.match(first.reply,/соглашаетесь/)
-  assert.deepEqual(first.keyboard,[['Да, начинаем','Не сейчас']])
+  assert.match(first.reply,/Подходит, начинаем\?$/)
+  assert.doesNotMatch(first.reply,/Нажимая «Да, начинаем»/)
+  assert.deepEqual(first.keyboard,[['Да, начинаем']])
   assert.equal(first.keyboard.flat().some(x=>x.startsWith('/')),false)
   const random=transitionTelegramDiagnostic(null,msg('some personal story'))
   assert.equal(random.body,null,'no unsolicited personal text can enter CRM')
   assert.equal(random.stage,'consent')
   assert.equal(random.consent,false)
+})
+test('localized intros end with a question and no duplicate disclaimer',()=>{
+  for(const [locale,end,removed] of [
+    ['ru','Подходит, начинаем?','Нажимая «Да, начинаем»'],
+    ['en','Shall we begin?','By choosing'],
+    ['es','¿Empezamos?','Al elegir «Sí, empezamos»'],
+  ]){
+    const first=transitionTelegramDiagnostic(null,{rawText:'/start hhreview_'+locale,locale})
+    assert.equal(first.stage,'consent',locale)
+    assert.equal(first.body,null,locale+' starts without a private lead')
+    assert.ok(first.reply.endsWith(end),locale+' question terminates greeting')
+    assert.equal(first.reply.includes(removed),false,locale+' excludes the redundant paragraph')
+    assert.equal(first.consent,false,locale+' requires an affirmative action')
+  }
 })
 test('six exact owner-authored RU messages are sent in order; photo and drawing remain separate',()=>{
   const steps=[]
@@ -40,7 +60,7 @@ test('six exact owner-authored RU messages are sent in order; photo and drawing 
   r=transitionTelegramDiagnostic(state(r),msg('Цель: деньги, сложность: выбор, подробности: тестовая цель.'));steps.push(r)
   r=transitionTelegramDiagnostic(state(r),msg('',PHOTO));steps.push(r)
   const expected=[
-    "Приветствую! Спасибо за интерес к экспресс-диагностике.\n\nБуду рад помочь.\n\nМы можем провести блиц диагностику текущей ситуации.\nЭто могут быть деньги, работа, отношения, переезд и тп.\n\nВ блиц-формате я могу дать обратную связь:\n- что сейчас происходит\n- в чем причина (где внутренний ступор)\n- что можно сделать с этим.\n\nЧерез этот бот я задам пару вопросов и потом в течение трех дней сделаю личный разбор.\n\nПодходит, начинаем?\n\nНажимая «Да, начинаем», вы соглашаетесь прислать ответы и фото для одного личного разбора без рекламы. Не отправляйте сюда медицинские документы и результаты тестов. В любой момент можно написать «Стоп».",
+    "Приветствую! Спасибо за интерес к экспресс-диагностике.\n\nБуду рад помочь.\n\nМы можем провести блиц диагностику текущей ситуации.\nЭто могут быть деньги, работа, отношения, переезд и тп.\n\nВ блиц-формате я могу дать обратную связь:\n- что сейчас происходит\n- в чем причина (где внутренний ступор)\n- что можно сделать с этим.\n\nЧерез этот бот я задам пару вопросов и потом в течение трех дней сделаю личный разбор.\n\nПодходит, начинаем?",
     "Выбери, пожалуйста, с какой темой сейчас хотелось бы поработать:\n- деньги/ работа\n- энергия/ здоровье\n- отношения\n- другое.",
     "Вышли, пожалуйста, свое фото (лучше недавнее, за последний год, чтобы четко было видно лицо, в полный рост - ну или любое которое есть).",
     "Спасибо. Фото принял.\n\nНапиши, пожалуйста,\n1) в чем ключевая задача (цель)\n2) в чем сложность\n3) любые подробности, которые стоило бы добавить.",
@@ -58,22 +78,61 @@ test('six exact owner-authored RU messages are sent in order; photo and drawing 
   assert.equal(steps.some(x=>x.keyboard.flat().some(k=>k.startsWith('/'))),false)
   assert.equal(steps.some(x=>x.reply?.includes('/agree')||x.reply?.includes('/stop')),false)
 })
-test('only explicit natural Yes or retained legacy /agree creates consent record',()=>{
+test('typed yes/да/sí and clear affirmative variants go directly to step 2 without a button',()=>{
+  for(const [locale,answers] of [
+    ['ru',['Да','ДА!','да, начинаем','Ага','Конечно, давайте','Согласен','Я согласна',
+      'Хорошо','ОК','Да, хочу поработать с отношениями','Хочу начать']],
+    ['en',['yes','YES!','Yes, let’s begin','yes please','yep','sure','okay',
+      'I agree',"Let's begin",'Yes, I want to discuss work']],
+    ['es',['sí','SI!','Sí, empezamos','claro','de acuerdo','vale',
+      'Sí, quiero hablar de relaciones']],
+  ]){
+    const intro=transitionTelegramDiagnostic(null,msg('/start hhreview_'+locale,{locale}))
+    for(const answer of answers){
+      const next=transitionTelegramDiagnostic(state(intro,false),msg(answer,{locale}))
+      assert.equal(next.stage,'focus',locale+': '+answer)
+      assert.equal(next.consent,true,locale+': '+answer)
+      assert.match(next.body,/consent/,locale+': '+answer)
+      assert.notEqual(next.reply,intro.reply,'never repeat the greeting: '+answer)
+      assert.equal(next.reply,transitionTelegramDiagnostic(state(intro,false),
+        msg('/agree',{locale})).reply,'same unchanged second message: '+answer)
+      assert.equal(next.keyboard.length,2,locale+': '+answer)
+      assert.equal(next.topic,null,'topic is selected only in the NEXT step')
+    }
+  }
+})
+test('only a clear first-step affirmative grants consent; declines, ambiguity and unsolicited yes do not',()=>{
   const first=transitionTelegramDiagnostic(null,msg('/start'))
-  const declined=transitionTelegramDiagnostic(state(first,false),msg('Не сейчас'))
-  assert.equal(declined.stage,'consent')
-  assert.equal(declined.body,null)
-  assert.deepEqual(declined.keyboard,[])
-  const unclear=transitionTelegramDiagnostic(state(first,false),msg('Да'))
-  assert.equal(unclear.consent,false)
-  const accepted=transitionTelegramDiagnostic(state(first,false),msg('Да, начинаем'))
+  for(const reply of ['Не сейчас','Нет','no','Not now','Ahora no','later']){
+    const declined=transitionTelegramDiagnostic(state(first,false),msg(reply))
+    assert.equal(declined.stage,'consent',reply)
+    assert.equal(declined.consent,false,reply)
+    assert.equal(declined.body,null,reply)
+    assert.deepEqual(declined.keyboard,[],reply)
+  }
+  for(const reply of ['Да, но не сейчас','yes but not now','sí, pero no','maybe yes',
+    'сначала объясните','Хочу уточнить','отношения','money','hello','no, yes','что это?',
+    'yes'.repeat(100)]){
+    const unclear=transitionTelegramDiagnostic(state(first,false),msg(reply))
+    assert.equal(unclear.stage,'consent',reply)
+    assert.equal(unclear.consent,false,reply)
+    assert.equal(unclear.body,null,reply)
+  }
+  const unsolicited=transitionTelegramDiagnostic(null,msg('yes'))
+  assert.equal(unsolicited.stage,'consent')
+  assert.equal(unsolicited.consent,false,'no state means no consented lead')
+  assert.equal(unsolicited.body,null)
+  const accepted=transitionTelegramDiagnostic(state(first,false),msg('/agree'))
   assert.equal(accepted.stage,'focus')
   assert.equal(accepted.consent,true)
-  assert.match(accepted.body,/consent/)
   assert.deepEqual(accepted.keyboard,[
     ['деньги/ работа','энергия/ здоровье'],['отношения','другое'],
   ])
   assert.equal(accepted.keyboard.flat().some(x=>x.startsWith('/')),false)
+  const stageTwo=transitionTelegramDiagnostic(state(accepted),msg('yes'))
+  assert.equal(stageTwo.stage,'focus','yes at topic step does not skip topic')
+  assert.equal(stageTwo.consent,false,'no duplicated consent write')
+  assert.notEqual(stageTwo.reply,first.reply,'topic prompt never replays greeting')
 })
 test('six-step journey captures the portrait, three-part goal and drawing separately in same CRM flow',()=>{
   let flow=transitionTelegramDiagnostic(null,msg('/start hhreview_ru'))
@@ -150,6 +209,7 @@ test('English and Spanish are equal flows and coaching links only allow canonica
   ]){
     const first=transitionTelegramDiagnostic(null,msg('/start hhreview_'+lang))
     assert.equal(first.locale,lang)
+    assert.deepEqual(first.keyboard,[[yes]],lang+' shows one full-row consent action')
     const agreed=transitionTelegramDiagnostic(state(first,false),msg(yes,{locale:lang}))
     assert.equal(agreed.stage,'focus')
     const selection=transitionTelegramDiagnostic(state(agreed),msg(topic,{locale:lang}))
@@ -165,6 +225,25 @@ test('English and Spanish are equal flows and coaching links only allow canonica
   assert.equal(TELEGRAM_DIAGNOSTIC_V2_BUTTONS.some(x=>x.startsWith('/')),false)
   assert.equal(new Set(TELEGRAM_DIAGNOSTIC_V2_BUTTONS).size,TELEGRAM_DIAGNOSTIC_V2_BUTTONS.length)
 })
+test('existing V1 consent sessions also accept natural text without a button; no auto-consent for unknown chats',()=>{
+  for(const [locale,reply] of [['ru','Да'],['en','yes'],['es','Sí'],['ru','согласна']]){
+    const old={stage:'consent',locale,consentAt:null,flowVersion:1}
+    const next=transitionTelegramDiagnostic(old,msg(reply,{locale}))
+    assert.equal(next.stage,'focus',reply)
+    assert.equal(next.consent,true,reply)
+    assert.match(next.body,/consent/,reply)
+    assert.notEqual(next.reply,null,'the legacy second prompt is shown')
+    assert.equal(next.flowVersion,undefined,'in-progress V1 does not silently migrate')
+  }
+  const old={stage:'consent',locale:'ru',consentAt:null,flowVersion:1}
+  for(const reply of ['нет','yes but not now','Да, но не сейчас','отношения']){
+    const next=transitionTelegramDiagnostic(old,msg(reply))
+    assert.equal(next.stage,'consent',reply)
+    assert.equal(next.consent,false,reply)
+    assert.equal(next.body,null,reply)
+  }
+})
+
 test('legacy V1 in-progress question remains intact until an explicit new /start',()=>{
   const prior={stage:'question',locale:'ru',consentAt:'2026-10-26T12:00:00Z',flowVersion:1}
   const text=transitionTelegramDiagnostic(prior,msg('Старый ответ по существующей заявке'))
@@ -299,4 +378,57 @@ test('expired-pilot STOP remains terminal even for legacy sessions',()=>{
   assert.match(webhook,/rawText:isStop\?'\/stop':invite\?'\/start hhreview_'/)
   assert.match(webhook,/if\(restricted&&!ownerChat&&!activeGuest&&!invite&&!isStop\)return \{handled:true\}/)
   assert.match(webhook,/approvedPilotGuest:restricted&&!ownerChat/)
+})
+
+test('completed V2 can renew an expired signed questionnaire link without creating a duplicate CRM request',()=>{
+  for(const [locale,command] of [['ru','/form'],['en','questionnaire'],['es','formulario']]){
+    const done={stage:'done',locale,topic:'business',flowVersion:2,
+      consentAt:'2026-11-16T12:00:00Z'}
+    const resumed=transitionTelegramDiagnostic(done,{rawText:command,locale})
+    assert.equal(resumed.stage,'done')
+    assert.equal(resumed.topic,'business')
+    assert.equal(resumed.refreshHandoff,true)
+    assert.equal(resumed.body,null,'renewal must not create another CRM message')
+    assert.equal(resumed.consent,false,'renewal never grants new consent')
+    assert.deepEqual(resumed.keyboard,[])
+    assert.match(resumed.reply,/https:\/\/holistichouse\.vercel\.app\/.*\/coaching\/intake\?topic=business/)
+    const ordinary=transitionTelegramDiagnostic(done,{rawText:'A separate follow-up',locale})
+    assert.equal(ordinary.refreshHandoff,undefined)
+    assert.equal(ordinary.body,'A separate follow-up')
+    assert.equal(ordinary.reply,null)
+    const noConsent=transitionTelegramDiagnostic({...done,consentAt:null},{rawText:command,locale})
+    assert.equal(noConsent.refreshHandoff,undefined,'a missing consent cannot renew the handoff')
+    const stopped=transitionTelegramDiagnostic({...done,stage:'stopped'},{rawText:command,locale})
+    assert.equal(stopped.reply,null,'STOP is permanent for this session')
+  }
+  const hook=read('lib/crm/messenger-webhook.js')
+  assert.match(hook,/next\.refreshHandoff===true/)
+  assert.match(hook,/issueTelegramCoachingHandoff/)
+  assert.match(hook,/next\.stage==='done'/)
+  assert.match(hook,/reply=null/)
+})
+test('completed V2 /help renews a signed form link rather than exposing a public, unlinked questionnaire',()=>{
+  for(const locale of ['ru','en','es']){
+    const done={stage:'done',locale,topic:'business',flowVersion:2,consentAt:'2026-11-16T13:00:00Z'}
+    const help=transitionTelegramDiagnostic(done,{rawText:'/help',locale})
+    assert.equal(help.stage,'done')
+    assert.equal(help.topic,'business')
+    assert.equal(help.body,null,'help cannot create a second CRM message')
+    assert.equal(help.refreshHandoff,true,'signed webhook must reissue a protected handoff')
+    assert.equal(help.consent,false,'help cannot create or extend consent')
+    assert.match(help.reply,/\/coaching\/intake\?topic=business/)
+    assert.deepEqual(help.keyboard,[])
+    const revoked=transitionTelegramDiagnostic({...done,consentAt:null},{rawText:'/help',locale})
+    assert.equal(revoked.reply,null,'revoked consent receives no unsigned public form')
+    assert.equal(revoked.refreshHandoff,undefined)
+    const stopped=transitionTelegramDiagnostic({...done,stage:'stopped'},{rawText:'/help',locale})
+    assert.equal(stopped.reply,null,'STOP blocks reissue')
+    const active=transitionTelegramDiagnostic({...done,stage:'question'},{rawText:'/help',locale})
+    assert.equal(active.stage,'question','earlier interview stages keep their existing help')
+    assert.equal(active.refreshHandoff,undefined)
+  }
+  const webhook=read('lib/crm/messenger-webhook.js')
+  assert.match(webhook,/next\.refreshHandoff===true/)
+  assert.match(webhook,/issueTelegramCoachingHandoff/)
+  assert.match(webhook,/else if\(next\.refreshHandoff\)/)
 })

@@ -109,12 +109,12 @@ test('public and signed-in routes share the complete Test Explorer rather than a
 
 test('active assessment inventory is classified for style and length filters', () => {
   const active = MONITORING_CATALOG.filter((item) => item.startable)
-  assert.equal(active.length, 145)
+  assert.equal(active.length, 152)
   assert.equal(active.filter((item) => item.testStyle === 'engaging').length, 73)
-  assert.equal(active.filter((item) => item.testStyle === 'professional').length, 72)
-  assert.equal(active.filter((item) => item.testLength === 'short').length, 59)
-  assert.equal(active.filter((item) => item.testLength === 'medium').length, 65)
-  assert.equal(active.filter((item) => item.testLength === 'comprehensive').length, 21)
+  assert.equal(active.filter((item) => item.testStyle === 'professional').length, 79)
+  assert.equal(active.filter((item) => item.testLength === 'short').length, 60)
+  assert.equal(active.filter((item) => item.testLength === 'medium').length, 69)
+  assert.equal(active.filter((item) => item.testLength === 'comprehensive').length, 23)
   assert.ok(active.every((item) => TEST_STYLE_FILTERS.some((filter) => filter.key === item.testStyle)))
   assert.ok(active.every((item) => TEST_LENGTH_FILTERS.some((filter) => filter.key === item.testLength)))
 })
@@ -154,7 +154,7 @@ test('style and length filters combine before recommendation ranking', () => {
 test('shared explorer exposes style, length, depth, area, free, search, and sort controls', async () => {
   const [explorer, recommendationLabels] = await Promise.all([
     readFile('components/app/test-explorer.jsx', 'utf8'),
-    readFile('lib/assessments/test-recommendations.js', 'utf8'),
+    readFile('lib/assessments/test-selection-options.js', 'utf8'),
   ])
   for (const token of ['TEST_STYLE_FILTERS', 'TEST_LENGTH_FILTERS', 'MONITOR_AREAS', 'freeOnly', 'setQuery', 'setSort', 'depthOptions']) assert.match(explorer, new RegExp(token))
   assert.match(recommendationLabels, /Funny \/ light/)
@@ -232,4 +232,18 @@ test('advanced controls are included on the embedded client page and in shared e
   for (const token of ['TEST_EXPLORER_DETAIL_TOPICS', 'TEST_EXPLORER_AXES', 'detailCounts', 'setMaxMinutes', 'setLanguage', 'setTracking', 'coverageForFilters', 'const matchCount =']) {
     assert.ok(source.includes(token), token)
   }
+})
+
+
+test('navigation filter metadata preserves legacy exports without loading scoring', async () => {
+  const options = await import('../lib/assessments/test-selection-options.js')
+  for (const [name, previous] of Object.entries({ TEST_RECOMMENDATION_FOCUS, TEST_STYLE_FILTERS, TEST_LENGTH_FILTERS })) {
+    assert.equal(options[name], previous, name)
+    assert.ok(Object.isFrozen(options[name]), name)
+  }
+  const source = await readFile('lib/assessments/test-selection-options.js', 'utf8')
+  assert.doesNotMatch(source, /\bimport\s|\brequire\s*\(|\bfrom\s*['"]/ )
+  const topics = await readFile('lib/assessments/topic-journeys.js', 'utf8')
+  assert.match(topics, /from '\.\/test-selection-options\.js'/)
+  assert.doesNotMatch(topics, /from '\.\/test-recommendations\.js'/)
 })

@@ -1,0 +1,307 @@
+{
+  "schema": 1,
+  "scopes": [
+    {
+      "id": "express-antistress",
+      "paths": [
+        "lib/coaching/express-dialogue-timing.mjs",
+        "lib/coaching/express-relax-attunement.mjs",
+        "lib/coaching/express-relax.mjs",
+        "lib/coaching/relax-chat-preferences.mjs"
+      ]
+    },
+    {
+      "id": "basic-coaching",
+      "paths": [
+        "lib/coaching/clarity-scenario-releases/",
+        "lib/coaching/clarity-course-scenarios.mjs",
+        "lib/coaching/clarity-session-fields.mjs"
+      ]
+    },
+    {
+      "id": "goal-coaching",
+      "paths": [
+        "lib/coaching/my-goal-v2.mjs",
+        "lib/coaching/goal-session-scenarios.mjs",
+        "lib/coaching/goal-first-session.mjs"
+      ]
+    },
+    {
+      "id": "deep-antistress",
+      "paths": [
+        "lib/coaching/anti-stress-course.mjs",
+        "docs/design/DEEP_ANTI_STRESS_METHODOLOGY_20261204.md"
+      ]
+    },
+    {
+      "id": "advanced-antistress",
+      "paths": [
+        "lib/coaching/coach-format-curriculum.mjs"
+      ]
+    },
+    {
+      "id": "dreams-coaching",
+      "paths": [
+        "lib/coaching/coach-format-curriculum.mjs",
+        "lib/coaching/dreams-landing-copy.mjs"
+      ]
+    },
+    {
+      "id": "bright-mind",
+      "paths": [
+        "lib/coaching/bright-mind-coaching.mjs",
+        "lib/coaching/coach-format-curriculum.mjs"
+      ]
+    },
+    {
+      "id": "psychosomatics",
+      "paths": [
+        "lib/coaching/psychosomatics-draft-templates.mjs",
+        "docs/design/PSYCHOSOMATICS_METHODOLOGY_20261204.md"
+      ]
+    },
+    {
+      "id": "business-coaching",
+      "paths": [
+        "lib/coaching/business-daybook-coach-scenarios.mjs"
+      ]
+    },
+    {
+      "id": "acquaintance",
+      "paths": [
+        "lib/coaching/coach-acquaintance.mjs",
+        "lib/coaching/acquaintance-v5-scenario.mjs"
+      ]
+    },
+    {
+      "id": "all-coaching-source",
+      "paths": [
+        "lib/coaching/",
+        "lib/personal-coaching/",
+        "docs/coaching/",
+        "docs/design/"
+      ],
+      "inspectionOnly": true
+    }
+  ],
+  "selected": {
+    "express-antistress": "express-antistress-20261205-original"
+  },
+  "releases": [
+    {
+      "id": "express-antistress-20261205-original",
+      "scope": "express-antistress",
+      "state": "selected",
+      "commit": "8eaad9bf5f480f1135add849c80e837e71c16ff8",
+      "note": "Owner-selected exact pre-edit edition; separate welcome and authorial perspective; original 75 s nominal practice and 30–110 s adaptive window.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "e1ebbf9311163d65b4bcd31c8f4147b3f947e8bc",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-original/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "d359803169bdf13fddb6d68b9abcf4213d7db1e8",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-original/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "23cc422016e472318108bc171e51530ff1f7a19c",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-original/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "79cd8f661957caabf3af53a341cf9aced6a06582",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-original/relax-chat-preferences.mjs.txt"
+        }
+      ]
+    },
+    {
+      "id": "express-antistress-20261205-condensed",
+      "scope": "express-antistress",
+      "state": "rejected",
+      "commit": "aa508fe6bd054ee0438400b4df43ebdd88776c0b",
+      "note": "Rejected condensed version; history only, not eligible for activation.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "9e6355bc6e9b2fb24ab05a8ce6d9bf6e2a756eb7",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-condensed/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "07268e9414227cf086035ef018caf1a8e6025827",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-condensed/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "067d3c2872ae902af09565865ab2e307d1a6aa8e",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-condensed/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "89addc6e88c94aa4c8839aec55ce9878f26ce53d",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-condensed/relax-chat-preferences.mjs.txt"
+        }
+      ]
+    },
+    {
+      "id": "express-antistress-20261205-partial-restore",
+      "scope": "express-antistress",
+      "state": "rejected",
+      "commit": "b4a03898ce0f23371832663ba68be712c140536c",
+      "note": "Rejected partial welcome restoration; history only, not eligible for activation.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "e40553772fcd3f66fc5ba6fd9c6783890d967870",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-partial-restore/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "3721932868d8a409212295a3cc17d74bcfb9a465",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-partial-restore/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "067d3c2872ae902af09565865ab2e307d1a6aa8e",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-partial-restore/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "4c1e9f8ffc25a9b73bd98dc131678e47775ed0ca",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-partial-restore/relax-chat-preferences.mjs.txt"
+        }
+      ]
+    },
+    {
+      "id": "basic-coaching-20261205-baseline",
+      "scope": "basic-coaching",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "goal-coaching-20261205-baseline",
+      "scope": "goal-coaching",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "deep-antistress-20261205-baseline",
+      "scope": "deep-antistress",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "advanced-antistress-20261205-baseline",
+      "scope": "advanced-antistress",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "dreams-coaching-20261205-baseline",
+      "scope": "dreams-coaching",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "bright-mind-20261205-baseline",
+      "scope": "bright-mind",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "psychosomatics-20261205-baseline",
+      "scope": "psychosomatics",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "business-coaching-20261205-baseline",
+      "scope": "business-coaching",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "acquaintance-20261205-baseline",
+      "scope": "acquaintance",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "all-coaching-source-20261205-baseline",
+      "scope": "all-coaching-source",
+      "state": "baseline",
+      "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
+      "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "express-antistress-20261205-runtime-compatible",
+      "scope": "express-antistress",
+      "state": "baseline",
+      "commit": "87c67da2a0055801f21813baae277116f9c51140",
+      "note": "Runtime source checkpoint with the approved standalone Caesar Mini (#6285) and clean transport question preservation (#6289). Original seven-coach editorial selection remains unchanged; this is not a new authored dialogue edition.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "e1ebbf9311163d65b4bcd31c8f4147b3f947e8bc",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "6c719e357dc4b42867deb1ed5c621387d67a5787",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "57d61a153873cd840437e341a8dab6085a5c1ec0",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "1bf41454defc0b336c430803c20b0fb5bbfb43b1",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/relax-chat-preferences.mjs.txt"
+        }
+      ]
+    },
+    {
+      "id": "express-antistress-20261206-harry-responsive",
+      "scope": "express-antistress",
+      "state": "baseline",
+      "commit": "f9d95fb6d5883400dd1cd245281eaa7714806d80",
+      "note": "Owner-requested Harry practical relaxation and responsive dialogue. Separate readiness and practice consent and original 75-second nominal practice unchanged. Original approved source and rejected versions retained; current runtime archived exactly.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "e1ebbf9311163d65b4bcd31c8f4147b3f947e8bc",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "a43fd71bb1eb49e0bcf223d40cc87f61997e7ef7",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "008c7738f174092d788c1d57001278ca4fa5783a",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "2afc7591cbbd7ee819d0c8ab07efbe8609cfa0eb",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/relax-chat-preferences.mjs.txt"
+        }
+      ]
+    }
+  ]
+}

@@ -5,15 +5,23 @@ import test from 'node:test'
 import ts from 'typescript'
 import { NextRequest, NextResponse } from 'next/server.js'
 import * as redirects from '../lib/canonical-redirect.js'
+import * as publicHtmlSnapshotPolicy from '../lib/public-html-snapshot-policy.mjs'
+import { personalVideoStorageCsp } from '../lib/app/personal-video-storage-csp.mjs'
+import { coachVideoPilotPath, configuredCoachVideoOrigin } from '../lib/coaching/coach-video-sources.mjs'
 
 function middlewareModule(refreshAdminAuth) {
   const source = readFileSync(new URL('../middleware.ts', import.meta.url), 'utf8')
   const modules = {
     'next/server': { NextResponse },
+    './lib/public-html-snapshot-policy.mjs': publicHtmlSnapshotPolicy,
     './lib/canonical-redirect': redirects,
     './lib/app/admin-auth-refresh': { refreshAdminAuth },
+    './lib/app/personal-video-storage-csp.mjs': { personalVideoStorageCsp },
+    './lib/coaching/coach-video-sources.mjs': { coachVideoPilotPath, configuredCoachVideoOrigin: () => configuredCoachVideoOrigin('', '') },
+    // The public-only static router is inert on these protected auth paths.
+    './lib/instant-home-policy.mjs': { instantHomeLocale: () => null },
   }
-  const runtime = { exports: {}, Headers, crypto: globalThis.crypto, process: { env: {} }, require(name) {
+  const runtime = { exports: {}, Headers, crypto: globalThis.crypto, process: { env: { HH_PUBLIC_HTML_STATIC_PILOT: 'true' } }, require(name) {
     assert.ok(Object.hasOwn(modules, name), name)
     return modules[name]
   } }

@@ -7,15 +7,15 @@ import { metadataBaseFor } from "@/data/site-metadata";
 type Props = { params: Promise<{ locale: string }> };
 const seo = {
   ru: {
-    title: "ОПОРА Антистресс — 14 занятий · 6 маршрутов | Holistic House",
-    description: "ОПОРА Антистресс: персональный маршрут из шести вариантов, 14 занятий, бережные интерактивные упражнения и добровольная обратная связь. Клинический маршрут — только со специалистом."
+    title: "Антистресс: ключевые навыки — 14 занятий · 6 маршрутов | Holistic House",
+    description: "Антистресс: ключевые навыки. Персональный маршрут из шести вариантов, 14 занятий, бережные интерактивные упражнения и добровольная обратная связь. Клинический маршрут — только со специалистом."
   },
   en: {
-    title: "OPORA Anti-Stress — 14 Days & 6 Learning Paths | Holistic House",
+    title: "Anti-Stress: Key Skills — 14 Days & 6 Learning Paths | Holistic House",
     description: "One adaptive 14-day Anti-Stress programme with six learning paths, gentle interactive exercises and optional progress reflection. The clinical path requires a professional."
   },
   es: {
-    title: "OPORA Antiestrés — 14 días y 6 rutas | Holistic House",
+    title: "Antiestrés: habilidades clave — 14 días y 6 rutas | Holistic House",
     description: "Programa personalizado de Antiestrés de 14 días con seis rutas, ejercicios suaves y reflexión opcional. La ruta clínica requiere un profesional."
   }
 } as const;

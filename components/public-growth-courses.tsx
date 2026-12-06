@@ -1,3 +1,4 @@
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import Link from "next/link";
 import { ArrowRight, BookOpenCheck, CheckCircle2, CircleHelp, Clock3, ShieldCheck, SlidersHorizontal, Sparkles, Target, Waves } from "lucide-react";
 import { PublicSiteHeader } from "@/components/public-site-header";
@@ -18,12 +19,12 @@ const copy = {
     visualText: "Один урок, одна практика, один небольшой шаг.",
     badge: "Первый курс бесплатно",
     eyebrowPrograms: "ВЫБЕРИТЕ СВОЁ НАПРАВЛЕНИЕ",
-    programsTitle: "ОПОРА — Антистресс", programsIntro: "Сейчас открыт один 14-дневный курс: семь навыков для работы с повседневным стрессом.",
+    programsTitle: coachCourseTitle('anti-stress-skills', 'ru'), programsIntro: "Сейчас открыт один 14-дневный курс: семь навыков для работы с повседневным стрессом.",
     cardAction: "Выбрать программу", days: "14-дневная программа",
-    stress: { title: "Антистресс", pain: "Трудно расслабиться и выключить напряжение", description: "Наблюдаем свои реакции, находим короткие паузы и способы восстановления.", result: "Спокойствие · устойчивость · восстановление" },
+    stress: { title: coachCourseTitle('anti-stress-skills', 'ru'), pain: "Трудно расслабиться и выключить напряжение", description: "Наблюдаем свои реакции, находим короткие паузы и способы восстановления.", result: "Спокойствие · устойчивость · восстановление" },
     stressSkills: {
       "title": "Антистресс · 7 навыков за 14 занятий",
-      "kicker": "ОПОРА · АНТИСТРЕСС",
+      "kicker": coachCourseTitle('anti-stress-skills', 'ru'),
       "intro": "В первую неделю осваиваем семь навыков, во вторую повторяем каждый глубже и самостоятельнее.",
       "skills": [
         "Замечать стресс вовремя",
@@ -62,12 +63,12 @@ const copy = {
     visualText: "One lesson, one practice, one small step.",
     badge: "Your first course is free",
     eyebrowPrograms: "FIND YOUR STARTING POINT",
-    programsTitle: "OPORA — Stress Relief", programsIntro: "One programme is open now: 14 lessons and seven practical skills for everyday stress.",
+    programsTitle: coachCourseTitle('anti-stress-skills', 'en'), programsIntro: "One programme is open now: 14 lessons and seven practical skills for everyday stress.",
     cardAction: "Choose programme", days: "14-day programme",
-    stress: { title: "Stress Relief", pain: "It's hard to switch off and unwind", description: "Notice reactions, practise small pauses and make space for recovery.", result: "Calm · steadiness · recovery" },
+    stress: { title: coachCourseTitle('anti-stress-skills', 'en'), pain: "It's hard to switch off and unwind", description: "Notice reactions, practise small pauses and make space for recovery.", result: "Calm · steadiness · recovery" },
     stressSkills: {
       "title": "Stress Relief · 7 skills across 14 lessons",
-      "kicker": "OPORA · STRESS RELIEF",
+      "kicker": coachCourseTitle('anti-stress-skills', 'en'),
       "intro": "Week one introduces seven skills; week two revisits them with more independent practice.",
       "skills": [
         "Notice stress signals early",
@@ -106,12 +107,12 @@ const copy = {
     visualText: "Una lección, una práctica, un pequeño paso.",
     badge: "Tu primer curso es gratis",
     eyebrowPrograms: "ELIGE TU CAMINO",
-    programsTitle: "OPORA — Antiestrés", programsIntro: "Un único curso disponible: 14 lecciones y siete habilidades prácticas para el estrés cotidiano.",
+    programsTitle: coachCourseTitle('anti-stress-skills', 'es'), programsIntro: "Un único curso disponible: 14 lecciones y siete habilidades prácticas para el estrés cotidiano.",
     cardAction: "Elegir programa", days: "Programa de 14 días",
-    stress: { title: "Menos estrés", pain: "Cuesta desconectar y relajarte", description: "Observa tus reacciones y encuentra pausas para recuperarte.", result: "Calma · estabilidad · recuperación" },
+    stress: { title: coachCourseTitle('anti-stress-skills', 'es'), pain: "Cuesta desconectar y relajarte", description: "Observa tus reacciones y encuentra pausas para recuperarte.", result: "Calma · estabilidad · recuperación" },
     stressSkills: {
       "title": "Menos estrés · 7 habilidades en 14 lecciones",
-      "kicker": "OPORA · MENOS ESTRÉS",
+      "kicker": coachCourseTitle('anti-stress-skills', 'es'),
       "intro": "La primera semana presenta las siete habilidades. La segunda las practica con mayor autonomía.",
       "skills": [
         "Reconocer a tiempo las señales de estrés",

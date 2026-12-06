@@ -1,0 +1,172 @@
+.page{min-height:100vh;background:#f8f2e4;color:#103b2d;width:100%;box-sizing:border-box;padding-bottom:calc(116px + env(safe-area-inset-bottom,0px));font-family:system-ui,sans-serif}
+.page *{box-sizing:border-box;min-width:0}.frame{max-width:780px;margin:auto}.hero{position:relative;color:#fff9e8;border-radius:0 0 26px 26px;padding:18px 20px 24px;background:linear-gradient(110deg,#05372a 12%,#073f30ee 63%,#0a4737aa),url('/images/holistic-house/reiki-approved-sunrise-v3.webp') center/cover;overflow:hidden}
+.hero[data-art=body]{background-image:linear-gradient(110deg,#05372a 12%,#073f30ed 70%,#0a4737aa),url('/images/holistic-house/magic-mirror-lotus.webp')}
+.back{display:flex;align-items:center;gap:8px;color:#f9d984;min-height:44px;text-decoration:underline;font-size:18px;width:fit-content;margin-bottom:12px}
+.badge{display:inline-block;font-size:14px;font-weight:750;letter-spacing:.035em;text-transform:uppercase;padding:7px 15px;background:linear-gradient(#fff1b3,#e5b74d);color:#103b2d;border-radius:999px;margin:0 0 12px}
+.hero h1{font:700 clamp(36px,9vw,54px)/1.05 Georgia,serif;letter-spacing:-.035em;margin:0 0 10px;color:#fff9e8;overflow-wrap:anywhere}
+.tagline{font:italic 600 25px/1.2 Georgia,serif;color:#ffe09a;margin:0 0 13px}
+.description{font-size:19px;line-height:1.45;margin:0 0 20px;max-width:35ch;color:#fff9e8}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));align-items:stretch;margin:0 0 22px;gap:0;border-top:1px solid #f3d69a55;border-bottom:1px solid #f3d69a55;padding:15px 0}
+.facts>div{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;text-align:center;padding:0 5px;line-height:1.2}.facts>div+div{border-left:1px solid #f3d69a55}.facts svg{width:26px;height:26px;color:#f7d782}.facts strong{font-size:20px;color:#fff9e8;overflow-wrap:anywhere}.facts span{font-size:15px;color:#fff9e8}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#d5c08c transparent;margin:0 -20px 21px;padding:0 20px 12px;overscroll-behavior-inline:contain}
+.portrait{flex:0 0 104px;display:flex;flex-direction:column;gap:6px;text-align:center;text-decoration:none;color:#fff9e8;scroll-snap-align:start;scroll-margin-inline-start:20px;font-size:16px;font-weight:650;line-height:1.25}
+.portrait img{width:104px;height:112px;object-fit:cover;border-radius:14px;border:1px solid #e5c780aa;background:#265b49}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;padding:13px 16px;border:1px solid #ffe5a0;border-radius:999px;background:linear-gradient(175deg,#fff2af,#efbf4e);color:#103b2d;text-align:center;text-decoration:none;font-size:21px;font-weight:780;line-height:1.2;box-shadow:0 4px 12px #082b2150;width:100%}.cta svg{flex-shrink:0}
+.program{padding:30px 16px 26px}.program h2,.how h2,.footer h2{font:700 clamp(29px,7.5vw,39px)/1.12 Georgia,serif;letter-spacing:-.02em;text-align:center;margin:0 0 10px}.subtitle{font-size:18px;line-height:1.4;margin:0 0 22px;text-align:center}
+.lessons{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:14px}.lesson{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:start;gap:13px;background:#fffaf0;border:1px solid #e2d0a9;border-radius:19px;padding:14px;box-shadow:0 3px 6px #7c5b1910;scroll-margin-top:24px}.lessonPhoto{width:104px;height:126px;object-fit:cover;border-radius:13px;background:#d4dfca}.lessonNumber{display:grid;place-items:center;border-radius:14px;background:#e2ead6;font:700 35px Georgia,serif;min-height:100px}
+.meta{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;justify-content:space-between;color:#436353;font-size:14px;line-height:1.25}.meta span+span{background:#e7ecd7;border-radius:999px;padding:3px 8px;color:#274b35;font-weight:650;white-space:nowrap}
+.lesson h3{font:700 24px/1.12 Georgia,serif;margin:7px 0;color:#103b2d;overflow-wrap:anywhere}.lesson p{font-size:17px;line-height:1.42;margin:5px 0;color:#203c32}.lesson p.question{font-style:italic}.lesson p.result{font-weight:650;color:#25593f}.lessonLink{display:flex;align-items:center;gap:8px;color:#155c42;text-decoration:none;font-weight:700;font-size:16px;min-height:44px;margin-top:4px}
+.how{margin:0 10px 20px;border-radius:23px;background:#083e30;color:#fff9e8;padding:25px 19px}.how h2{color:#fff9e8}.steps{list-style:none;margin:22px 0;padding:0;display:grid;gap:20px}.steps li{display:flex;align-items:center;gap:15px}.stepIcon{display:grid;place-items:center;width:58px;height:58px;flex:0 0 58px;background:#f9f0d8;color:#174b37;border-radius:50%}.steps h3{font-size:21px;line-height:1.2;margin:0 0 4px;color:#fff9e8}.steps p{font-size:17px;line-height:1.4;margin:0;color:#fff9e8}
+.example{background:#fff7e5;color:#123b30;border-radius:18px;padding:15px 10px}.gauges{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:6px;align-items:center}.gauge{text-align:center;font-weight:700;font-size:15px;line-height:1.2}.gauge svg{display:block;width:100%;max-width:130px;margin:4px auto 0}.example>p{font-size:14px;line-height:1.4;margin:10px 0 0;text-align:center}
+.footer{margin:20px 16px;background:#fffaf0;border-radius:18px;border:1px solid #e2d0a9;padding:18px}.footer p{font-size:17px;line-height:1.5;margin:10px 0}.finalCta{width:calc(100% - 32px);margin:24px 16px 12px}.archive{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:650;text-decoration:underline;color:#174b37;padding:14px 16px;min-height:48px;text-align:center}
+.page :is(a,button):focus-visible{outline:3px solid #c38a24;outline-offset:3px}
+@media(max-width:355px){.hero{padding-inline:16px}.rail{margin-inline:-16px;padding-inline:16px}.lesson{grid-template-columns:84px minmax(0,1fr);gap:10px;padding:11px}.lessonPhoto{width:84px;height:110px}.program{padding-inline:10px}.hero h1{font-size:34px}.facts strong{font-size:18px}}
+@media(min-width:700px){.hero{padding:30px 36px}.rail{margin-inline:-36px;padding-inline:36px}.program{padding-inline:28px}.lessons{grid-template-columns:repeat(2,minmax(0,1fr))}.how{margin-inline:28px}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.steps li{align-items:center;flex-direction:column;text-align:center}.example{max-width:460px;margin:auto}}
+
+/* Compact metadata and full-width readable curriculum cards for every course. */
+.navigation{margin-bottom:12px}
+.navigation a{color:#f9d984;font-size:17px;line-height:1.2;white-space:normal!important;text-decoration:underline}
+.navigation a svg{flex-shrink:0}
+.availability{font-size:17px;line-height:1.4;color:#fff9e8;margin:16px 0 0}
+.lesson:has(.lessonNumber){grid-template-columns:48px minmax(0,1fr)}
+.lessonNumber{min-height:48px;font-size:25px}
+.hero h1{text-wrap:balance}
+.hero .facts>div>span[data-coach-promotional-price]{justify-content:center;text-align:center}
+.hero .facts>div>span[data-coach-promotional-price] strong{font-size:18px;line-height:1.2}
+@media(max-width:355px){.lesson:has(.lessonNumber){grid-template-columns:40px minmax(0,1fr)}.lessonNumber{min-height:40px;font-size:21px}.navigation a{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.page *{scroll-behavior:auto!important}}
+:global(body):has(.page) :global([data-hh-unified-dock]){background:linear-gradient(145deg,#0b6246,#03372a)!important;border-color:#d4b16a!important}
+:global(body):has(.page) :global([data-hh-unified-dock] a){color:#fff8e8!important}
+:global(body):has(.page) :global([data-hh-unified-dock] a[aria-current=page]:not([data-unified-dock-item=ai])){background:#2a7753!important;color:#fff8e8!important}
+
+/* The six public courses share the same mobile-first landing; imagery distinguishes their topics. */
+.hero[data-art=basic-coaching]{background-image:linear-gradient(110deg,#05372a 12%,#073f30ee 65%,#0a4737aa),url('/images/holistic-house/reiki-week-sunrise-approved.webp')}
+.hero[data-art=dreams-coaching],.hero[data-art=bright-mind-coaching]{background-image:linear-gradient(110deg,#05372a 12%,#073f30e6 62%,#0a4737aa),url('/images/holistic-house/course-focus-mountain-boy.webp')}
+.hero[data-art=advanced-anti-stress]{background-image:linear-gradient(110deg,#05372a 12%,#073f30ee 65%,#0a4737aa),url('/images/holistic-house/magic-mirror-lotus.webp')}
+.facts .priceLabel{font-size:13px;line-height:1.25;text-wrap:balance}
+.moduleGroup{margin-top:25px}.moduleGroup>h3{font:700 clamp(23px,6vw,30px)/1.2 Georgia,serif;background:#e6eee0;border-radius:14px;padding:14px 16px;margin:0;color:#174c36;overflow-wrap:anywhere}.moduleGroup .lessons{margin-top:10px}
+
+/* Owner-approved Personality Assessment mobile mock: separate readable lesson
+   and module accordions; no compact multi-column table on phone. */
+.hero[data-art="personality-v13"]{background-image:linear-gradient(90deg,#05372af5 6%,#073f30dd 46%,#073f3066 100%),url('/images/holistic-house/my-coach-motion/mira-still.webp');background-position:center,center 26%;background-size:cover;min-height:380px}
+.hero[data-art="personality-v13"] h1{font-size:clamp(38px,10vw,54px)}
+.hero[data-art="personality-v13"] .description{max-width:30ch;font-size:20px;line-height:1.5}
+.hero[data-art="personality-v13"] .badge{font-size:13px;white-space:normal}
+.v13Programme{padding:28px 16px}
+.v13Programme h2{font-size:clamp(30px,8vw,40px);text-wrap:balance}
+.v13Programme .subtitle{font-size:18px;line-height:1.45}
+.v13Module{margin:16px 0;border:1px solid #e2d0a9;border-radius:22px;background:#fffaf0;overflow:hidden}
+.v13ModuleHead,.v13LessonHead{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:64px}
+.v13ModuleHead::-webkit-details-marker,.v13LessonHead::-webkit-details-marker{display:none}
+.v13ModuleHead{padding:14px;background:#083e30;color:#fff9e8}
+.v13ModuleHead img{width:84px;height:100px;object-fit:cover;border-radius:13px;flex:none}
+.v13ModuleHead>span,.v13LessonHead>span{display:grid;gap:6px;flex:1;min-width:0}
+.v13ModuleHead small{font-size:16px;color:#ffe09a;font-weight:700}
+.v13ModuleHead strong{font:700 25px/1.12 Georgia,serif;overflow-wrap:anywhere}
+.v13ModuleHead>span>span{font-size:17px;line-height:1.35}
+.v13ModuleHead>svg,.v13LessonHead>svg{flex:none}
+.v13Module[open]>.v13ModuleHead>svg,.v13Lesson[open]>.v13LessonHead>svg{transform:rotate(180deg)}
+.v13Lessons{list-style:none;margin:0;padding:12px;display:grid;gap:10px}
+.v13Lesson{border:1px solid #e2d0a9;border-radius:16px;padding:12px;background:#fffdf6}
+.v13LessonHead small{color:#476a58;font-size:16px;font-weight:700}
+.v13LessonHead strong{font:700 25px/1.15 Georgia,serif;color:#103b2d;overflow-wrap:anywhere}
+.v13Time{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:16px;color:#315d47;font-weight:650}
+.v13Time svg{flex:none}
+.v13Test{border-top:1px solid #e2d0a9;padding:14px 0 4px;margin-top:12px}
+.v13Test>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.v13Test strong{font-size:20px;color:#103b2d}
+.v13Test p,.v13Lesson>p{font-size:18px;line-height:1.45;margin:8px 0;color:#203c32}
+.v13ModuleHead:focus-visible,.v13LessonHead:focus-visible{outline:3px solid #c38a24;outline-offset:-3px}
+.v13Result{background:#083e30;color:#fff9e8;border-radius:18px;padding:20px}
+.v13Result h2{color:#fff9e8}.v13Result p{font-size:18px;line-height:1.5}
+.v13ResultCard{border-radius:16px;padding:16px;background:#fff7e5;color:#103b2d}
+.v13ResultCard>div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e2d0a9;font-size:19px}
+.v13ResultCard p{font-size:16px}
+@media(max-width:355px){.v13Programme{padding-inline:10px}.v13ModuleHead{padding:12px;gap:9px}.v13ModuleHead img{width:65px;height:84px}.v13ModuleHead strong,.v13LessonHead strong{font-size:23px}.v13Lessons{padding:8px}.v13Lesson{padding:10px}}
+
+/* Final owner reference: editorial portrait hero, cream side-photo cards,
+   and native-scale example rather than an invented composite score. */
+.hero[data-art="personality-v13"]{padding-top:clamp(230px,70vw,390px);background:#083e30;isolation:isolate}
+.hero[data-art="personality-v13"]::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:clamp(290px,86vw,480px);background:linear-gradient(180deg,#083e3022 5%,transparent 40%,#083e30 100%),url('/images/holistic-house/my-coach-motion/mira-still.webp') center 24%/cover no-repeat}
+.hero[data-art="personality-v13"] .back{position:absolute;top:16px;left:20px;padding:0 12px;background:#083e30c9;border-radius:999px}
+.hero[data-art="personality-v13"] .badge{background:none;color:#f4d58a;padding:0;letter-spacing:.13em}
+.hero[data-art="personality-v13"] h1{font-size:clamp(38px,10vw,60px);text-align:left;text-wrap:balance}
+.hero[data-art="personality-v13"] .tagline{font-size:25px}
+.v13Benefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:22px 0}
+.v13Benefits>div{display:grid;justify-items:center;align-content:start;gap:9px;padding:0 6px;text-align:center;font-size:16px;line-height:1.25;color:#fff9e8}
+.v13Benefits>div+div{border-left:1px solid #d9ba7380}.v13Benefits svg{color:#f5d477}
+.v13Access{font-size:16px;line-height:1.4;color:#fff9e8;margin:12px 0}
+.v13About{margin:18px 12px 8px;padding:22px 16px 0;border:1px solid #e2d0a9;background:#fffaf0;border-radius:24px;overflow:hidden}
+.v13About h2,.v13Receive h2{font:700 34px/1.13 Georgia,serif;margin:0 0 12px;color:#103b2d}
+.v13About p,.v13Receive p{font-size:18px;line-height:1.45}
+.v13Facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:22px 0;gap:0;padding:15px 0;background:#fffdf6;border-radius:18px}
+.v13Facts>div{display:grid;justify-items:center;gap:5px;padding:0 4px;text-align:center}
+.v13Facts>div+div{border-left:1px solid #e2d0a9}.v13Facts svg{color:#956322}
+.v13Facts strong{font:700 30px/1.1 Georgia,serif;color:#103b2d}.v13Facts span{font-size:16px}
+.v13About>img{display:block;width:calc(100% + 32px);max-width:none;margin:0 -16px;height:170px;object-fit:cover}
+.v13ModuleHead{background:#fffaf0;color:#103b2d;display:grid;grid-template-columns:96px minmax(0,1fr) 26px;gap:10px;align-items:center;padding:12px}
+.v13ModuleHead img{width:100%;height:132px;object-fit:cover;border-radius:13px}
+.v13ModuleHead small{color:#895c25;font-size:14px;line-height:1.3}
+.v13ModuleHead strong{font-size:25px;line-height:1.13}
+.v13ModuleHead>svg{color:#956322;background:#fae9bb;border-radius:50%;padding:4px;width:26px;height:26px}
+.v13Module[open]>.v13ModuleHead{border-bottom:1px solid #e2d0a9}
+.v13ResultCard>.v13Measure{display:grid;gap:7px}
+.v13Measure>div{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.v13Track{display:block;width:100%;height:10px;border-radius:999px;background:#dedbd1;overflow:hidden}
+.v13Track>span{display:block;height:100%;border-radius:inherit}
+.v13Receive{padding:22px 16px;margin:16px 0;background:#e6eee0;border-radius:20px}
+.v13Receive p{display:flex;gap:10px;align-items:flex-start;margin:14px 0}.v13Receive svg{flex:none;color:#427039}
+.v13Finish{display:grid;place-items:end center;text-align:center;min-height:270px;padding:24px 14px;color:#fff9e8;border-radius:20px;background:linear-gradient(180deg,#083e3011,#083e30d9),url('/images/holistic-house/course-focus-mountain-boy.webp') center/cover}
+.v13Finish h2{color:#fff9e8;font:italic 700 32px/1.15 Georgia,serif;text-wrap:balance}
+@media(max-width:355px){.v13ModuleHead{grid-template-columns:72px minmax(0,1fr) 24px;gap:8px;padding:10px}.v13ModuleHead img{height:116px}.v13ModuleHead strong{font-size:23px}.v13ModuleHead>span>span{font-size:16px}.v13Benefits>div{font-size:15px}}
+
+/* Explicitly hide nested content of closed native accordions; preserve the summary and its keyboard interaction. */
+.v13Module:not([open]) > :not(summary),.v13Lesson:not([open]) > :not(summary){display:none}
+
+/* Express editorial v2: owner reference 2026-12-05. Scoped to the canonical
+   Express page; other course landings and all launch contracts stay unchanged. */
+.srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.expressEditorial .frame{max-width:600px}
+.expressEditorial .hero{isolation:isolate;background:#093d2d;padding:22px 20px 28px;overflow:hidden;border-radius:0 0 28px 28px}
+.expressEditorial .hero::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:470px;background:linear-gradient(90deg,#083b2ded 0%,#083b2dc4 43%,#083b2d22 100%),linear-gradient(0deg,#093d2d 0%,transparent 42%),url('/images/holistic-house/my-coach-mira-hires.webp') right 25%/cover no-repeat}
+.expressEditorial .hero .back{margin-bottom:22px}
+.expressEditorial .badge{background:none;color:#ffdf83;padding:0;letter-spacing:.16em;font-size:14px;margin-bottom:18px}
+.expressEditorial .badge::after{content:"";display:block;width:48px;height:3px;background:#f5d17a;margin-top:13px;border-radius:4px}
+.expressEditorial .hero h1{font-size:clamp(39px,10.5vw,58px);text-align:left;text-wrap:balance;max-width:11ch}
+.expressEditorial .tagline{font-size:clamp(26px,7vw,34px);max-width:16ch;line-height:1.13}
+.expressEditorial .description{max-width:27ch;font-size:19px;line-height:1.42;margin:20px 0 28px}
+.expressBenefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:28px 0;gap:0}
+.expressBenefits>div{display:grid;justify-items:center;align-content:start;gap:8px;text-align:center;padding:0 7px;color:#fff9e8;font-size:16px;line-height:1.25}
+.expressBenefits>div+div{border-left:1px solid #e3c17488}.expressBenefits svg{color:#f7d47a}
+.expressEditorial .cta{min-height:64px;font-size:clamp(20px,5.6vw,27px);font-weight:800}
+.expressAbout{margin:16px 12px 6px;background:#fff9ed;border-radius:24px;overflow:hidden;padding:24px 16px 0;border:1px solid #e8d5af}
+.expressAbout h2{font:700 36px/1.12 Georgia,serif;margin:0 0 10px;color:#103b2d}
+.expressAbout>p{font-size:18px;line-height:1.45;margin:0 0 18px}
+.expressAbout .facts{background:#fffdf6;border:0;border-radius:18px;padding:16px 0;margin-bottom:18px}
+.expressAbout .facts>div+div{border-left-color:#e5d2ae}
+.expressAbout .facts svg{color:#956322}.expressAbout .facts strong,.expressAbout .facts span{color:#103b2d}
+.expressAbout .facts strong{font-size:26px}.expressAbout .facts span{font-size:15px}
+.expressAbout>img{display:block;width:calc(100% + 32px);max-width:none;height:180px;margin:0 -16px;object-fit:cover}
+.expressEditorial .program{padding:28px 12px}
+.expressEditorial .program h2{font-size:clamp(34px,9vw,44px);text-wrap:balance}
+.expressEditorial .subtitle{font-size:18px;line-height:1.4}
+.expressEditorial .lessons{grid-template-columns:1fr;gap:11px}
+.expressEditorial .lesson{position:relative;grid-template-columns:88px minmax(0,1fr);align-items:center;padding:11px;gap:11px;border-radius:19px;background:#fffaf0}
+.expressEditorial .lessonPhoto{width:88px;height:122px;border-radius:13px}
+.expressEditorial .lessonBody{padding-right:0}
+.expressEditorial .lesson h3{font-size:25px;line-height:1.1;margin:6px 0;letter-spacing:-.02em}
+.expressEditorial .lesson p{font-size:16px;line-height:1.35;margin-right:43px}
+.expressEditorial .meta{font-size:14px}
+.expressEditorial .lessonLink{position:absolute;right:9px;bottom:12px;width:44px;height:44px;min-height:44px;margin:0;justify-content:center;color:#654712;background:linear-gradient(#fff0b3,#e9ba53);border-radius:50%}
+.expressEditorial .how{margin:0 10px 16px;padding:142px 12px 20px;position:relative;isolation:isolate;overflow:hidden;background:#083e30}
+.expressEditorial .how::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:190px;background:linear-gradient(0deg,#083e30,transparent 62%),url('/images/holistic-house/reiki-week-lotus-approved.webp') center/cover no-repeat}
+.expressEditorial .how h2{font-size:clamp(32px,8vw,42px)}
+.expressEditorial .steps{grid-template-columns:1fr;gap:0;background:#fff9ed;border-radius:20px;padding:8px 14px;margin:20px 0}
+.expressEditorial .steps li{display:flex;flex-direction:row;align-items:center;text-align:left;padding:14px 0;gap:12px}
+.expressEditorial .steps li+li{border-top:1px solid #e8d9ba}
+.expressEditorial .steps h3{font:700 24px/1.15 Georgia,serif;color:#103b2d}.expressEditorial .steps p{color:#203c32;font-size:16px;line-height:1.4}
+.expressEditorial .stepIcon{width:50px;height:50px;flex-basis:50px}
+.expressEditorial .example{max-width:none;padding:17px 12px}
+.expressFinish{min-height:320px;border-radius:23px;overflow:hidden;margin:0 10px;display:flex;align-items:flex-end;background:linear-gradient(0deg,#083e30b0,transparent 75%),url('/images/holistic-house/my-page-mountain-sunrise.webp') center/cover no-repeat}
+.expressFinish .finalCta{margin:16px;width:calc(100% - 32px)}
+@media(max-width:355px){.expressEditorial .hero{padding-inline:16px}.expressEditorial .lesson{grid-template-columns:70px minmax(0,1fr);gap:9px;padding:9px}.expressEditorial .lessonPhoto{width:70px;height:112px}.expressEditorial .lesson h3{font-size:22px}.expressEditorial .lesson p{font-size:15px}.expressEditorial .meta{font-size:13px}.expressBenefits>div{font-size:15px}}

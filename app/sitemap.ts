@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
+import { COACH_COURSE_IDS, coachCourseDetailsHref } from "@/lib/coaching/course-catalog.mjs";
 import { academyPublicBlocks, mediaForRecord, preferredAcademyRecords, youtubeIdFromUrl } from "@/data/academy/catalog";
 import type { PublicLocale } from "@/lib/public-locales";
 import { getPrioritySitemapEntries } from '@/data/seo-priority-paths';
 import { PUBLIC_EVENTS } from '@/data/public-events';
 import { TOPIC_JOURNEYS } from '@/lib/assessments/topic-journeys';
 import { metadataBaseFor } from '@/data/site-metadata';
+import { getAttunementRouteParams } from '@/data/remedy-attunements';
 import { getAppConfig } from '@/lib/app/config';
 import { createPractitionerRepository } from '@/lib/practitioners/repository';
 import { createArticleRepository } from '@/lib/practitioners/article-repository';
@@ -55,14 +57,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     [...coreServicePaths.map(slug => "/" + locale + "/services/" + slug), "/" + locale + "/shop"]);
   const topicJourneys = (['en','ru','es'] as const).flatMap(locale => TOPIC_JOURNEYS.map(journey => `/${locale}/explore/${journey.id}`));
   const personalityProfileUrls = (['en','ru','es'] as const).map(locale => `/${locale}/personality-profiles`);
-  const addedVisitorJourneys = (['en','ru','es'] as const).flatMap(locale => [`/${locale}/temple-insights`, `/${locale}/tests`]);
+  const addedVisitorJourneys = (['en','ru','es'] as const).flatMap(locale => [`/${locale}/temple-insights`, `/${locale}/tests`, `/${locale}/mytube`]);
   const verifiedEventPages = (['en', 'ru', 'es'] as const).flatMap(locale =>
     PUBLIC_EVENTS.filter(event => event.status === 'published'
       && Number.isFinite(Date.parse(event.startsAt))
       && Date.parse(event.startsAt) >= Date.now()
       && (event.registrationHref.startsWith('https://') || event.registrationHref.startsWith('/')))
       .map(event => '/' + locale + '/events/' + encodeURIComponent(event.id)));
-  const publicPaths = [...(['en','ru','es'] as const).map(locale => '/' + locale + '/events'), ...verifiedEventPages, ...topicJourneys, ...personalityProfileUrls, ...addedVisitorJourneys, ...(['en','ru','es'] as const).map(locale => '/' + locale + '/holistic-support'), '/en/toronto', '/ru/toronto', '/es/toronto', '/en/courses/antistress', '/ru/courses/antistress', '/es/courses/antistress', '/en/courses/methodology', '/ru/courses/methodology', '/es/courses/methodology', '/en/explore/relationships', '/ru/explore/relationships', '/en/books', '/ru/books', '/en/library', '/ru/library', '/es/library', '/en/library/distance-homeopathy', '/ru/library/distance-homeopathy', '/es/library/distance-homeopathy', '/en/wu-xing', '/ru/wu-xing', '/es/wu-xing', '/es', '/es/about', '/es/services', '/es/books', '/es/homeopathy', '/es/homeopathy/remedies', ...spanishRemedyPaths,  ...coreServiceUrls, ...(['en','ru','es'] as const).flatMap(locale => [`/${locale}/services/business-consulting`, ...['psychohomeopathy', 'imagery-therapy', 'systemic-constellations'].map(slug => `/${locale}/services/${slug}`)]), ...academyPaths];
+  const poemPaths = ["/ru/homeopathy/attunements", "/en/homeopathy/attunements",
+    ...getAttunementRouteParams().map(({locale,slug}) => `/${locale}/homeopathy/attunements/${slug}`)];
+  const publicPaths = [...poemPaths, ...(['en','ru','es'] as const).map(locale => '/' + locale + '/events'), ...verifiedEventPages, ...topicJourneys, ...personalityProfileUrls, ...addedVisitorJourneys, ...(['en','ru','es'] as const).map(locale => '/' + locale + '/holistic-support'), '/en/toronto', '/ru/toronto', '/es/toronto', '/en/courses/antistress', '/ru/courses/antistress', '/es/courses/antistress', '/en/courses/methodology', '/ru/courses/methodology', '/es/courses/methodology', '/en/explore/relationships', '/ru/explore/relationships', '/en/books', '/ru/books', '/en/library', '/ru/library', '/es/library', '/en/library/distance-homeopathy', '/ru/library/distance-homeopathy', '/es/library/distance-homeopathy', '/en/wu-xing', '/ru/wu-xing', '/es/wu-xing', '/es', '/es/about', '/es/services', '/es/books', '/es/homeopathy', '/es/homeopathy/remedies', ...spanishRemedyPaths,  ...coreServiceUrls, ...(['en','ru','es'] as const).flatMap(locale => [`/${locale}/services/business-consulting`, ...['psychohomeopathy', 'imagery-therapy', 'systemic-constellations'].map(slug => `/${locale}/services/${slug}`)]), ...academyPaths];
   const entries: MetadataRoute.Sitemap = publicPaths.map(path => ({
     url: base + path, changeFrequency: path.includes('/explore/') ? 'weekly' : 'monthly',
     priority: path === '/es' ? 0.8 : 0.6,
@@ -89,6 +93,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch {
     // Keep the static sitemap healthy during a temporary app-database outage.
   }
+  const courseCatalog: MetadataRoute.Sitemap = (['en', 'ru', 'es'] as const).flatMap(locale => {
+    const paths = ['/' + locale + '/my-coach/programs', ...COACH_COURSE_IDS.map(id => coachCourseDetailsHref(locale, id))];
+    return paths.filter((path): path is string => Boolean(path)).map(path => ({
+      url: base + path, lastModified: new Date('2026-11-29T00:00:00Z'), changeFrequency: 'weekly' as const,
+    }));
+  });
   const priorityEntries = getPrioritySitemapEntries(base);
   const homepageLanguages = { en: base + '/', ru: base + '/ru', es: base + '/es', 'x-default': base + '/' };
   const homes: MetadataRoute.Sitemap = (['en', 'ru', 'es'] as const).map(locale => ({
@@ -104,7 +114,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/ru/services/andy-litvinov/homeopathy-consultation',
   ]);
   const unique: MetadataRoute.Sitemap = [...new Map(
-    [...existing, ...entries, ...priorityEntries, ...network, ...homes]
+    [...existing, ...entries, ...priorityEntries, ...network, ...homes, ...courseCatalog]
       .filter(entry => {
         const pathname = new URL(entry.url).pathname;
         return pathname !== '/books' && !pathname.startsWith('/books/') && !knownServiceRedirects.has(pathname);

@@ -30,7 +30,10 @@ test('single public canonical with reciprocal locale links and localized OG/Twit
   assert.match(page, /robots: \{ index: false \}/)
 })
 test('one real tariff chooser; free written report separate; enquiry not payment', () => {
-  assert.match(landing, /<PersonalConsultationForm locale=\{locale\} service=\{t\.orderLabel\}/)
+  assert.match(landing, /<CompactLeadCapture\s+locale=\{locale\}\s+serviceTitle=\{t\.orderLabel\}/)
+  assert.match(landing, /\{ value: "30-min", label: facts\.short \}/)
+  assert.match(landing, /\{ value: "60-min", label: facts\.full \}/)
+  assert.match(landing, /disclaimer=\{ui\.requestNote\}/)
   assert.match(landing, /href=\{\`\/\$\{locale\}\/services\/free-situation-review\`\}/)
   assert.match(landing, /href="#request-session"/)
   assert.match(chooser, /const isPaidRequest = isService && serviceChoice !== "free"/)

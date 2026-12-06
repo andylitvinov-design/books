@@ -1,0 +1,574 @@
+// Exercise the shipped route, React event handlers and pre-answer rail with an
+// isolated account fixture. No customer record, microphone or provider is used.
+import assert from 'node:assert/strict'
+import {mkdir,writeFile} from 'node:fs/promises'
+import {resolve} from 'node:path'
+import {resolveClarityDialogueRelease} from '../lib/coaching/clarity-scenario-releases.mjs'
+import {basicGoalChecklistLabel} from '../lib/coaching/basic-coaching-measurements.mjs'
+import {clarityReleaseScenario} from '../lib/coaching/clarity-scenario-releases-content.mjs'
+import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
+import {coachSessionDirective} from '../lib/coaching/coach-session-director.mjs'
+import {resolveCoachDialogueCourseContract} from '../lib/coaching/coach-course-protocol-schema.mjs'
+import {createClarityRun,clarityRunSummary} from '../lib/coaching/clarity-course-runs.mjs'
+import {claritySessionProtocol} from '../lib/coaching/clarity-course-protocol.mjs'
+import {authoredProtocolTemplates} from '../lib/coaching/protocol-template-seed.mjs'
+import {claritySessionTemplate} from '../lib/coaching/clarity-protocol-template.mjs'
+
+const account = '12345678-1234-4234-8234-123456789012'
+const runId = '12345678-1234-4234-8234-123456789010'
+const protocolIds = [1,2,3].map(day=>'12345678-1234-4234-8234-12345678900'+day)
+const sessionLabel = {en:/^Coaching session/i, ru:/^Коучинг сессия/i, es:/^Sesión de coaching/i}
+const acquaintanceLabel = {en:'Meet me', ru:'Знакомство', es:'Conóceme'}
+const relaxLabel = {en:'Relax chat', ru:'Релакс-чат', es:'Chat de relajación'}
+const clarityRelease=resolveClarityDialogueRelease('clarity_day_1')
+const clarityTemplate=authoredProtocolTemplates().find(({current,template})=>current&&template.sessionId==='clarity_day_1'&&template.releaseId===clarityRelease.id)?.template
+assert.ok(claritySessionTemplate('clarity_day_1',clarityTemplate,clarityRelease.id),'Browser fixture uses the exact authored Clarity template')
+
+function greetingWav(seconds=12) {
+  const rate = 8000
+  const body = Buffer.alloc(44 + seconds * rate * 2)
+  body.write('RIFF', 0)
+  body.writeUInt32LE(body.length - 8, 4)
+  body.write('WAVEfmt ', 8)
+  body.writeUInt32LE(16, 16)
+  body.writeUInt16LE(1, 20)
+  body.writeUInt16LE(1, 22)
+  body.writeUInt32LE(rate, 24)
+  body.writeUInt32LE(rate * 2, 28)
+  body.writeUInt16LE(2, 32)
+  body.writeUInt16LE(16, 34)
+  body.write('data', 36)
+  body.writeUInt32LE(body.length - 44, 40)
+  return body
+}
+
+function assertDirectorAndDaybook(tuple, personaId, locale, checkpoints) {
+  const {input, persona} = normalizeGenerativeCoachInput({
+    courseSessionId:tuple.courseSessionId, dialogueRelease:tuple.dialogueRelease, personaId, locale, message:{ru:'Здравствуйте.',en:'Hello.',es:'Hola.'}[locale],
+    consent:true, turns:[],
+  })
+  const directive = coachSessionDirective(input, persona)
+  assert.equal(directive.courseScenarioFirst, true)
+  assert.equal(directive.courseSessionId,tuple.courseSessionId)
+  assert.equal(directive.dialogueRelease,tuple.dialogueRelease)
+  // Clarity transport carries its release; the server resolves the scenario version from it.
+  const directorContract = resolveCoachDialogueCourseContract(directive.courseSessionId,locale,directive.courseScenarioVersion,directive.dialogueRelease)
+  assert.equal(directorContract.scenarioVersion,tuple.courseScenarioVersion)
+  const snapshot = {
+    ...tuple, id:protocolIds[0], courseRunId:runId, personaId, turns:[],
+    provenance:'client_reviewed_dialogue', savedAt:'2026-11-30T12:00:00Z',
+  }
+  const daybook = claritySessionProtocol(snapshot, 1, locale)
+  assert.equal(daybook.courseSessionId, tuple.courseSessionId)
+  assert.equal(daybook.scenarioVersion, tuple.courseScenarioVersion)
+  assert.equal(daybook.dialogueRelease, tuple.dialogueRelease)
+  assert.deepEqual(daybook.rows.map(row=>row.id), checkpoints)
+  assert.ok(daybook.rows.every(row=>row.status==='not_explored'))
+  return daybook
+}
+
+export async function verifyMyCoachGreetingJourney(browser, origin, locale, {explicit=false,routeLocale=locale}={}) {
+  const context = await browser.newContext({
+    viewport:{width:390,height:844}, isMobile:true, hasTouch:true, serviceWorkers:'block',
+  })
+  const requests = []
+  const starts = []
+  const sessionAudioRequests=[]
+  const acquaintancePreviews=[]
+  const voice = []
+  const errors = []
+  let page
+  let savedView = null
+  let releaseRecording
+  const recordingReady = new Promise(resolve=>{releaseRecording=resolve})
+  try {
+    // Catch acquisition even if the product swallows a rejected permission request.
+    await context.addInitScript(()=>{
+      window.__hhCaptureAttempts = 0
+      window.__hhPlayedSessionAudio = []
+      const play=HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play=function(...args){
+        this.addEventListener('playing',()=>{
+          if (this.currentSrc) {
+            const url=new URL(this.currentSrc)
+            if (url.pathname.startsWith('/api/coaching/intro/')&&['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') window.__hhPlayedSessionAudio.push(url.pathname+url.search)
+          }
+        },{once:true})
+        return play.apply(this,args)
+      }
+      if (navigator.mediaDevices) Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value:async()=>{ window.__hhCaptureAttempts++; window.__hhMicGesture=navigator.userActivation?.isActive; throw new Error('Synthetic fixture has no microphone') },
+      })
+    })
+    await context.routeWebSocket('**/*', socket=>{
+      if (!socket.url().includes('/_next/')) voice.push(socket.url())
+      socket.close()
+    })
+    await context.route('**/*', async route=>{
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.origin!==origin) return route.abort()
+      if (url.pathname.startsWith('/api/coaching/intro/')) {
+        if (['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))&&url.searchParams.get('archive')==='1') sessionAudioRequests.push(url.pathname+url.search)
+        await recordingReady
+        return route.fulfill({contentType:'audio/wav',body:greetingWav(['7','8','9','11','12','13','14'].includes(url.searchParams.get('v'))?4:12)})
+      }
+      if (!url.pathname.startsWith('/api/')) return request.method()==='GET'?route.continue():route.abort()
+      requests.push(url.pathname + url.search)
+      if (request.method()==='POST' && url.pathname==='/api/app/my-coach/session') {
+        const body=request.postDataJSON()
+        if (body.entryKind==='acquaintance' && body.action==='prepare-text') {
+          assert.equal(request.headers()['x-hh-account-id'],account)
+          assert.equal(body.personaId,'merlin')
+          assert.equal(body.locale,locale)
+          acquaintancePreviews.push(body.action)
+          return route.fulfill({json:{recovery:{proof:'isolated-preview',modes:['start'],facts:[]}}})
+        }
+      }
+      if (request.method()==='POST' && ['/api/app/clarity-course/runs','/api/app/my-coach/session'].includes(url.pathname)) starts.push(url.pathname)
+      if(url.pathname==='/api/app/my-coach/engines'){
+        // This journey exercises the ordinary private client, not the
+        // separately tested owner-only native rehearsal.
+        return route.fulfill({json:{schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,clarity_live_ready:false,gemini_tts_free:routeLocale!==locale}})
+      }
+      if (url.pathname==='/api/app/bootstrap') {
+        return route.fulfill({json:{account:{id:account,onboardingState:'active'},results:[],runs:[],requests:[],consents:[],services:[]}})
+      }
+      if (savedView && ['/api/app/daybook-journal','/api/app/clarity-course','/api/app/clarity-course/runs'].includes(url.pathname)) {
+        assert.equal(request.headers()['x-hh-account-id'],account)
+        const run = savedView.run
+        if (url.pathname.endsWith('/daybook-journal')) return route.fulfill({json:{entries:[],nextCursor:null}})
+        if (url.pathname.endsWith('/clarity-course')) return route.fulfill({json:{results:[],grant:{},complete:false,runCatalog:{runs:[run],hasMore:false}}})
+        assert.equal(url.searchParams.get('id'),runId)
+        if (!url.searchParams.has('day')) return route.fulfill({json:{run}})
+        assert.equal(url.searchParams.get('day'),'1')
+        assert.equal(url.searchParams.get('locale'),locale)
+        return route.fulfill({json:{courseRunId:runId,day:1,protocolId:protocolIds[0],
+          sessionProtocol:savedView.protocol,transcript:{id:protocolIds[0],courseRunId:runId,turns:[],personaId:'merlin',reviewed:true,updatedAt:savedView.protocol.updatedAt}}})
+      }
+      if (url.pathname==='/api/app/clarity-course/runs') {
+        assert.equal(request.headers()['x-hh-account-id'], account)
+        return route.fulfill({json:{runs:[],hasMore:false}})
+      }
+      if (url.pathname==='/api/app/my-coach/protocol' && url.searchParams.get('view')==='greeting-identity') {
+        assert.equal(request.headers()['x-hh-account-id'], account)
+        return route.fulfill({json:{preferredName:'',hasPreviousProtocol:false,entryContext:{},entryMemoryEnabled:false}})
+      }
+      if (url.pathname==='/api/app/my-coach/draft' && request.method()==='GET') {
+        assert.equal(request.headers()['x-hh-account-id'],account)
+        const selected=url.searchParams.get('courseSessionId')
+        if(selected){assert.equal(selected,'clarity_day_1');assert.equal(url.searchParams.get('personaId'),personaId)}
+        return route.fulfill({json:url.searchParams.get('view')==='summary'?{
+          drafts:[],nextCursor:null,...(selected?{clarityRegistryRequired:true,clarityProtocolTemplate:clarityTemplate}:{}),
+        }:{}})
+      }
+      if (url.pathname==='/api/app/my-coach/acquaintance' && request.method()==='GET') {
+        assert.equal(request.headers()['x-hh-account-id'], account)
+        return route.fulfill({json:{encounter:null}})
+      }
+      if (/\/(?:live-token|acquaintance|live-context|live-checkpoint|session)$/.test(url.pathname)) voice.push(url.pathname)
+      return route.fulfill({status:503,json:{error:'SYNTHETIC_OFFLINE'}})
+    })
+    page = await context.newPage()
+    page.on('pageerror',error=>errors.push(error.message))
+    const personaId = 'merlin'
+    // The unbound portrait is a distinct public quick-action entry. Retain the
+    // full course journey below by opening its explicit program selection.
+    if(!explicit){
+      await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      const quick=page.locator('[data-my-coach-greeting-gate="'+personaId+'"] [data-coach-approved-quick-actions]')
+      await quick.waitFor({state:'attached'})
+      assert.equal(await quick.locator('[data-coach-greeting-relax]').count(),1)
+      assert.equal(await quick.locator('[data-coach-express-analysis-pending]').isDisabled(),true)
+      assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&clarityDay=1')
+      assert.equal(await quick.getAttribute('aria-hidden'),'true')
+      assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    }
+    await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
+    const gate = page.locator('[data-my-coach-greeting-gate="'+personaId+'"]')
+    await gate.locator('[data-coach-greeting-play]:enabled').waitFor()
+    assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'clarity')
+    const language = page.locator('[data-coach-language-control] select')
+    if (routeLocale!==locale) await language.selectOption(locale)
+    const badge = gate.locator('[data-coach-greeting-course-badge]')
+    const title = gate.locator('[data-coach-greeting-course] h1')
+    const coursePrefix = {en:'Course: ',ru:'Курс: ',es:'Curso: '}[locale]
+    assert.equal(await badge.innerText(),(await title.innerText()).slice(coursePrefix.length),'Badge uses the actual selected course title')
+    const assertCleanPortrait = async()=>{
+      assert.equal(await gate.locator('[data-coach-express-start]').count(),0,'No duplicate Free chat badge')
+      assert.equal(await gate.getByText({en:'The greeting is free.',ru:'Приветствие бесплатно.',es:'La bienvenida es gratuita.'}[locale],{exact:false}).count(),0,'No duplicate greeting notice')
+      assert.equal(await gate.locator('[data-anti-stress-mini-preview]').count(),0,'No duplicate Mini preview card')
+      assert.equal(await gate.locator('[data-coach-resume-choices]:visible').count(),0,'No unsolicited saved-session form')
+      assert.equal(await gate.locator('[data-coach-method-choice]:visible').count(),0,'No unsolicited method form')
+    }
+    await assertCleanPortrait()
+    if(explicit){
+      await gate.locator('[data-coach-greeting-course-next]').click()
+      assert.equal(await badge.innerText(),(await title.innerText()).slice(coursePrefix.length))
+      await gate.locator('[data-coach-greeting-course-previous]').click()
+      assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'clarity')
+      assert.equal(await badge.innerText(),(await title.innerText()).slice(coursePrefix.length))
+    }
+    const slot = gate.locator('[data-coach-greeting-cta-slot]')
+    const primary = slot.getByRole('button',{name:sessionLabel[locale]})
+    const meet = slot.locator('[data-coach-greeting-quick-stack] [data-coach-greeting-acquaintance]')
+    const relax = slot.locator('[data-coach-greeting-relax]')
+    assert.equal(await meet.isVisible(),false)
+    assert.equal(await relax.isVisible(),false)
+    assert.equal(await slot.locator('[data-coach-greeting-live-start]').isVisible(),false,'Both portrait actions must wait for Play')
+    assert.equal(await primary.count(),0,'The visible Clarity greeting must wait for Play')
+    assert.equal(await slot.locator('#hh-greeting-acquaintance-consent').count(),0)
+    // Compare layout coordinates relative to the card (clicks may scroll).
+    // The actual media, portrait space and coach name must not jump when
+    // the previously absent session actions and disclosures appear.
+    const greetingGeometry = () => gate.locator('[data-coach-greeting-cinema]').evaluate(card=>{
+      const origin=card.getBoundingClientRect()
+      return ['[data-coach-greeting-media-frame]','[data-coach-greeting-portrait-space]','[data-coach-motion-context="greeting"]'].map(selector=>{
+        const element=card.querySelector(selector)
+        if(!element)throw Error('Missing greeting geometry: '+selector)
+        const r=element.getBoundingClientRect()
+        return [r.x-origin.x,r.y-origin.y,r.width,r.height]
+      })
+    })
+    const previewGeometry=await greetingGeometry()
+    const expectedPortraitHeight=await page.evaluate(()=>{
+      const probe=document.createElement('div')
+      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:clamp(230px,40svh,420px)'
+      document.body.append(probe)
+      const height=probe.getBoundingClientRect().height
+      probe.remove()
+      return height
+    })
+    assert.ok(Math.abs(previewGeometry[0][3]-expectedPortraitHeight)<=1.5,
+      'Initial greeting uses compact independent portrait height, not the entire course card')
+    assert.ok(Math.abs(previewGeometry[2][3]-expectedPortraitHeight)<=1.5,
+      'The actual motion-media element fills only the standard frame')
+    const assertStableGreetingGeometry=async()=>{
+      const actual=await greetingGeometry()
+      for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){
+        assert.ok(Math.abs(actual[i][j]-previewGeometry[i][j])<=1.5,
+          'Play must preserve greeting media and portrait geometry: '+JSON.stringify({preview:previewGeometry,actual}))
+      }
+    }
+    const recording = page.waitForRequest(request=>new URL(request.url()).pathname.startsWith('/api/coaching/intro/'))
+    await gate.locator('[data-coach-greeting-play]').click()
+    const recordingUrl = new URL((await recording).url())
+    assert.equal(recordingUrl.searchParams.get('archive'),'1','Play must use only the prerecorded archive')
+    assert.ok(recordingUrl.pathname.includes('/'+locale+'/'))
+    await assertCleanPortrait()
+    assert.equal(await meet.isVisible(),false,'A Play tap while audio is loading cannot reveal actions')
+    await assertStableGreetingGeometry()
+    releaseRecording()
+    await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
+    assert.equal(await meet.isVisible(),false,'Actions stay hidden during the first eight seconds')
+    await assertStableGreetingGeometry() // Also check the initial decoded-video handoff, before CTA reveal.
+    assert.equal(await gate.locator('[data-coach-greeting-cinema]').evaluate(el=>getComputedStyle(el.querySelector('[aria-hidden="true"] + [aria-hidden="true"]')).backgroundImage),'none','Playing greeting must not tint the portrait')
+    assert.equal(await slot.evaluate(el=>Math.round(el.getBoundingClientRect().height)),0,'Hidden actions must not reserve an empty panel')
+    await primary.waitFor({timeout:20000})
+    await assertStableGreetingGeometry()
+    assert.equal(await primary.count(),1)
+    assert.equal(await meet.count(),1)
+    assert.equal(await relax.count(),1)
+    assert.ok(await meet.isVisible())
+    assert.ok(await relax.isVisible())
+    assert.equal(await meet.locator('strong').innerText(),acquaintanceLabel[locale])
+    assert.equal(await relax.locator('strong').innerText(),relaxLabel[locale])
+    assert.equal(await meet.getAttribute('data-coach-greeting-action-seconds'),'180')
+    assert.equal(await relax.getAttribute('data-coach-greeting-action-seconds'),'180')
+    assert.equal(await relax.getAttribute('data-coach-greeting-action-session'),'anti_stress_mini')
+    assert.equal(await relax.getAttribute('data-coach-greeting-action-version'),'hh-anti-stress-mini-v1')
+    assert.equal(await relax.getAttribute('data-coach-greeting-action-mode'),'therapy')
+    if(!explicit&&routeLocale===locale){
+      for(const width of [320,390,430]){
+        await page.setViewportSize({width,height:844})
+        const [meetBox,chatBox,mainBox]=await Promise.all([meet.boundingBox(),relax.boundingBox(),primary.boundingBox()])
+        assert.ok(meetBox&&chatBox&&mainBox)
+        assert.equal(await slot.locator('[data-coach-greeting-quick-stack] > button').count(),2)
+        assert.equal(await slot.locator('[data-coach-greeting-main-actions] > :is(button,a)').count(),1)
+        assert.match(await primary.locator('small').innerText(),/20\s*(min|мин)/i)
+        for(const b of [meetBox,chatBox,mainBox]){
+          assert.ok(b.height>=44,'Each action remains usable')
+          assert.ok(Math.abs(b.x-meetBox.x)<=1&&Math.abs(b.width-meetBox.width)<=1,'All three actions have identical column width')
+          assert.ok(b.x>=0&&b.x+b.width<=width+1)
+        }
+        assert.ok(chatBox.y>=meetBox.y+meetBox.height+5,'Relax follows acquaintance')
+        assert.ok(mainBox.y>=chatBox.y+chatBox.height+5,'Coaching follows Relax')
+      }
+      await page.setViewportSize({width:390,height:844})
+    }
+    await assertStableGreetingGeometry()
+    const beforeMini=page.url()
+    await relax.click()
+    await slot.locator('[data-coach-greeting-mini-unavailable="true"]').waitFor()
+    await assertCleanPortrait() // The concise unavailable notice is sufficient; never recreate the removed card.
+    assert.equal(page.url(),beforeMini,'Unavailable Mini must not navigate into a full course or generic chat')
+    assert.equal(await slot.locator('[data-coach-greeting-live-start]').getAttribute('data-coach-greeting-session-id'),'clarity_day_1')
+    assert.deepEqual(starts,[])
+    assert.deepEqual(voice,[])
+    assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    const entryDocumentTime=await page.evaluate(()=>performance.timeOrigin)
+    const expectSessionAudio=!explicit && (locale!=='en' || routeLocale!==locale)
+    const openingVersion=['clarity-20261204-goal','clarity-20261205-measured-goal'].includes(clarityRelease.id)?14:(locale==='ru'?12:8)
+    const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v='+openingVersion+'&archive=1'
+    const shortRequest=expectSessionAudio?page.waitForRequest(request=>{
+      const url=new URL(request.url())
+      return url.pathname+url.search===shortAudio && request.method()==='GET'
+    }):null
+    if (explicit) {
+      await gate.locator('[data-coach-greeting-thematic]').click()
+      await gate.locator('[data-coach-course-sheet="sessions"]').getByRole('button',{name:'Elige el tema de tu sesión'}).click()
+      await gate.locator('[data-coach-topic-dialog] [data-coach-greeting-start]').click()
+    } else if (locale==='en' && routeLocale===locale) {
+      await slot.getByRole('button',{name:sessionLabel.en,disabled:false}).waitFor()
+      // Deliver both clicks in one JS turn, before any asynchronous guard settles.
+      await primary.evaluate(button=>{button.click();button.click()})
+    } else {
+      await primary.click()
+    }
+    if (shortRequest) {
+      await shortRequest
+      await page.waitForFunction(path=>window.__hhPlayedSessionAudio.includes(path),shortAudio,{timeout:15000})
+    }
+    assert.deepEqual(sessionAudioRequests,expectSessionAudio?[shortAudio]:[])
+    const rail = page.locator('[data-coach-progress-accordion]')
+    await rail.waitFor({timeout:15000})
+    assert.equal(await page.evaluate(()=>performance.timeOrigin),entryDocumentTime,'The one main action must not reload the document')
+    assert.equal(new URL(page.url()).pathname,'/'+routeLocale+'/coaching/sessions','The main tap must retain the current document and selected language')
+    assert.equal(new URL(page.url()).searchParams.has('clarityDay'),false,'Prepared generic entry must not reload through a second greeting')
+    assert.ok(requests.some(path=>path.startsWith('/api/app/my-coach/draft?')&&new URL(path,origin).searchParams.get('courseSessionId')==='clarity_day_1'),'Selected Clarity template is read before entry')
+    assert.ok(requests.includes('/api/app/clarity-course/runs'),'Private run catalog must settle before launch')
+    assert.equal(await page.locator('[data-coach-greeting-stage="session"]').count(),1)
+    assert.equal(await rail.count(),1)
+    assert.deepEqual(starts,[],'Selecting a protocol must not allocate a second run or start a provider')
+    assert.equal(await rail.getAttribute('data-coach-contract-kind'),'course-ready')
+    const tuple = {
+      courseSessionId:await rail.getAttribute('data-coach-course-session-id'),
+      courseScenarioVersion:await rail.getAttribute('data-coach-scenario-version'),
+      dialogueRelease:await rail.getAttribute('data-coach-dialogue-release'),
+    }
+    assert.equal(tuple.courseSessionId,'clarity_day_1')
+    const release = resolveClarityDialogueRelease(tuple.courseSessionId)
+    assert.equal(tuple.dialogueRelease,release.id)
+    const scenario = clarityReleaseScenario(tuple.courseSessionId,release.id,locale)
+    assert.equal(tuple.courseScenarioVersion,scenario.version)
+    const stages = await rail.locator('[data-group-progress]').evaluateAll(nodes=>nodes.map(node=>({
+      id:node.dataset.stageId,label:node.title.split(' · ')[0],
+    })))
+    assert.deepEqual(stages,scenario.stages.map(({id,label})=>({id,label})))
+    const opening = await rail.locator('[data-opening-step]').evaluateAll(nodes=>nodes.map(node=>node.dataset.openingStep))
+    assert.deepEqual(opening,['invitation','name','continuity','focus','feelings','confirmation'])
+    const checkpoints = scenario.fields.filter(field=>field.stage!=='contact').map(field=>field.id)
+    const rendered = await rail.locator('[data-coach-course-progress] [data-course-field-status]').evaluateAll(nodes=>nodes.map(node=>node.dataset.stageId))
+    assert.deepEqual(rendered,checkpoints)
+    const course = resolveCoachDialogueCourseContract(tuple.courseSessionId,locale,undefined,tuple.dialogueRelease)
+    const titles = await rail.locator('[data-course-field-status] > summary > b').allTextContents()
+    assert.deepEqual(titles.map(title=>title.split(' · ')[0]),course.schema.checkpoints.map(row=>basicGoalChecklistLabel(row.id,row.label,locale,tuple.courseScenarioVersion)))
+    assert.ok(titles.every(title=>!/[?¿]/.test(title)),'Checklist rows must show field titles')
+    const autosave = await page.locator('[data-coach-autosave-status]').count()
+    assert.equal(await rail.locator('[data-coach-draft-local-note]').count(),autosave?0:1)
+    assert.equal(await rail.locator('[data-client-evidence]').count(),0,'Generic Key information must be absent')
+    assert.equal(await rail.locator('[data-evidence-checked="true"]').count(),0,'No speech has been captured or verified')
+    assert.equal(await rail.locator('[data-coach-minute-ruler]').getAttribute('aria-valuenow'),'0')
+    if (routeLocale!==locale) {
+      assert.ok(await language.isDisabled())
+      assert.equal(await rail.getAttribute('lang'),locale)
+    }
+    assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    const protocol = assertDirectorAndDaybook(tuple,personaId,locale,checkpoints)
+    if(locale==='ru'&&routeLocale===locale&&!explicit){
+      const dock=page.locator('[data-coach-call-dock]')
+      assert.equal(await dock.locator('[data-coach-course-opening-replay]').count(),1)
+      assert.equal(await page.locator('[data-coach-hero-play]').count(),0)
+      const composer=page.locator('[data-coach-composer-field]')
+      await composer.fill('Да, я готов начать.')
+      await composer.locator('..').locator('button[type=submit]').click()
+      const textMode=dock.locator('[data-coach-course-text-only]')
+      await textMode.waitFor({state:'attached'})
+      // The mobile composer retains focus after Send and hides the voice
+      // controls while typing. Dismiss it before checking the visible dock.
+      await composer.blur()
+      await textMode.waitFor()
+      assert.equal(await dock.locator('[data-coach-course-opening-replay], [data-gemini-free-live-audio]').count(),0)
+      assert.equal(await page.locator('[data-coach-hero-play]').count(),0)
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    }
+
+    savedView = {protocol,run:clarityRunSummary(createClarityRun({
+      id:runId,ordinal:1,access:'free',protocolIds,createdAt:Date.parse(protocol.updatedAt),dialogueRelease:tuple.dialogueRelease,
+    }))}
+    await page.goto(origin+'/'+locale+'/app/daybook?program=clarity&courseRunId='+runId+'&clarityDay=1',{waitUntil:'domcontentloaded',timeout:90000})
+    const document = page.locator('[data-clarity-run="'+runId+'"] [data-clarity-structured-protocol]')
+    await document.waitFor({timeout:20000})
+    assert.deepEqual(await document.locator('[data-clarity-protocol-status] dt strong').allTextContents(),protocol.rows.map(row=>row.label))
+    assert.equal(await document.locator('[data-clarity-protocol-status="not_explored"]').count(),checkpoints.length)
+    if (routeLocale===locale && !explicit) {
+      savedView=null
+      // An unavailable private voice offer keeps the same coach and exposes
+      // the explicit working text path; it cannot silently change providers.
+      await page.goto(origin+'/'+locale+'/coaching/sessions?coach='+personaId+'&clarityDay=1',{waitUntil:'domcontentloaded',timeout:90000})
+      await gate.locator('[data-coach-greeting-play]').click()
+      await meet.click()
+      const setup=page.locator('[data-coach-fresh-s00]')
+      const chooseText=setup.getByRole('button',{name:{en:'Choose text mode',ru:'Выбрать текстовый режим',es:'Elegir modo de texto'}[locale],exact:true})
+      await chooseText.waitFor({timeout:15000})
+      assert.equal(await setup.locator('[role="alert"]').count(),1,'Unavailable voice must be explicit')
+      assert.deepEqual(acquaintancePreviews,[],'A voice request must not initialize a private text encounter')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.deepEqual(starts,[])
+      await chooseText.click()
+      const startAcquaintance=page.locator('[data-coach-fresh-s00]').getByRole('button',{
+        name:{en:'Start introduction',ru:'Начать знакомство',es:'Comenzar presentación'}[locale],exact:true,
+      })
+      await startAcquaintance.waitFor({timeout:15000})
+      assert.deepEqual(acquaintancePreviews,['prepare-text'])
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.deepEqual(starts,[])
+      await startAcquaintance.click()
+      await page.locator('[data-coach-session-kind="acquaintance"]').waitFor({timeout:15000})
+      assert.equal(await gate.count(),0)
+      const destination=new URL(page.url())
+      assert.equal(destination.searchParams.get('coach'),personaId)
+      assert.equal(destination.searchParams.get('greetingProgram'),'acquaintance')
+      assert.equal(destination.searchParams.has('clarityDay'),false)
+      // A clean URL or reload carries no authority to reopen acquaintance
+      // or the microphone. Its other button still identifies Goal Clarity.
+      await page.reload({waitUntil:'domcontentloaded'})
+      await gate.locator('[data-coach-greeting-play]:enabled').waitFor()
+      assert.equal(await meet.isVisible(),false)
+      assert.equal(await relax.isVisible(),false)
+      assert.equal(await slot.locator('[data-coach-greeting-live-start]').isVisible(),false)
+      assert.equal(await page.locator('[data-coach-session-kind="acquaintance"]').count(),0)
+      await gate.locator('[data-coach-greeting-play]').click()
+      await primary.waitFor()
+      assert.equal(await primary.getAttribute('data-coach-greeting-session-id'),'clarity_day_1')
+      assert.match(await primary.getAttribute('aria-label'),sessionLabel[locale])
+      assert.equal(await relax.count(),1)
+      assert.equal(await meet.count(),1)
+      assert.deepEqual(starts,[])
+    }
+    assert.deepEqual(errors,[])
+    assert.deepEqual(voice,[])
+    assert.ok(!requests.some(path=>path.startsWith('/api/app/my-coach/voice/synthesize')),'No stale TTS capability may generate dynamic My Coach speech')
+    assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    if(locale==='en'&&routeLocale===locale&&!explicit){
+      // The isolated server offers only the course relay. Its ordinary token
+      // path stays disabled. Deny the synthetic mic before any external I/O.
+      savedView=null
+      await page.route('**/api/app/my-coach/engines',route=>route.fulfill({json:{
+        schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,gemini_live_free:false,clarity_live_ready:true,
+      }}))
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
+      await gate.locator('[data-coach-greeting-play]').click()
+      await gate.locator('#hh-greeting-course-voice').waitFor()
+      assert.equal(await primary.getAttribute('aria-describedby'),'hh-greeting-course-voice')
+      const voiceTerms=gate.locator('#hh-greeting-course-voice')
+      assert.equal(await voiceTerms.getAttribute('open'),null,'Terms remain collapsed by default')
+      await voiceTerms.locator('summary').click()
+      assert.match(await voiceTerms.innerText(),/Google Free may use inputs/)
+      await voiceTerms.locator('summary').click()
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      await primary.click()
+      await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
+      assert.notEqual(await page.evaluate(()=>window.__hhMicGesture),false,'Capture must start in the session tap')
+      assert.equal(await rail.getAttribute('data-coach-course-session-id'),'clarity_day_1')
+      assert.equal(await rail.locator('[data-coach-minute-ruler]').getAttribute('aria-valuenow'),'0')
+      assert.deepEqual(starts,[])
+      assert.deepEqual(voice,[])
+      assert.deepEqual(errors,[])
+
+      // Mini uses the existing private audio control after owner S00. This
+      // fixture admits metadata only; the real denied mic prevents any start,
+      // socket, provider credential or durable server clock.
+      const miniRequests=[]
+      const miniTemplate=authoredProtocolTemplates().find(row=>row.current&&row.template.sessionId==='anti_stress_mini').template
+      await page.route('**/api/app/my-coach/anti-stress-mini',async route=>{
+        assert.equal(route.request().method(),'POST')
+        assert.equal(route.request().headers()['x-hh-account-id'],account)
+        const body=route.request().postDataJSON();miniRequests.push(body.action)
+        assert.equal(body.action,'prepare','Denied mic must precede durable Mini start')
+        assert.deepEqual(body,{action:'prepare',personaId,locale:'en'})
+        return route.fulfill({json:{recovery:{
+          runId:'12345678-1234-4234-8234-123456789091',
+          protocolId:'12345678-1234-4234-8234-123456789092',
+          personaId,locale:'en',templateVersion:miniTemplate.templateVersion,mode:'start',
+          expectedRevision:null,remainingSeconds:180,proof:Date.now()+'.'+'a'.repeat(64),
+        }}})
+      })
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
+      await gate.locator('[data-coach-greeting-play]').click()
+      const miniDocument=await page.evaluate(()=>performance.timeOrigin)
+      await relax.click()
+      const mini=page.locator('[data-coach-mini-live]')
+      await mini.locator('[data-coach-mini-s00-confirm]').waitFor({timeout:15000})
+      assert.deepEqual(miniRequests,['prepare'])
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.equal(await mini.locator('[data-gemini-private-live-audio]').count(),0)
+      assert.equal(await page.evaluate(()=>performance.timeOrigin),miniDocument)
+      const miniConfirm=mini.locator('[data-coach-mini-s00-confirm]')
+      await miniConfirm.evaluate(button=>button.click())
+      assert.equal(await miniConfirm.count(),1,'Untrusted confirmation must not arm voice')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.deepEqual(miniRequests,['prepare'])
+      await miniConfirm.click()
+      const miniAudio=mini.locator('[data-gemini-private-live-audio="true"]')
+      await miniAudio.waitFor()
+      assert.match(await mini.locator('#coach-mini-private-notice').innerText(),/private-memory, sensitive-data and provider permissions/)
+      await page.waitForFunction(()=>window.__hhCaptureAttempts===1)
+      assert.notEqual(await page.evaluate(()=>window.__hhMicGesture),false,'Mini capture must use the actual trusted S00 consent without a second Play')
+      assert.deepEqual(miniRequests,['prepare'],'Denied capture cannot allocate Mini or consume allowance')
+      assert.deepEqual(starts,[],'Relax cannot fall through to Clarity or Acquaintance')
+      assert.deepEqual(voice,[],'Denied capture cannot open a provider or same-origin relay')
+      assert.equal(await mini.locator('[data-anti-stress-progress]').count(),0,'No ACK means no fabricated server progress')
+      await mini.getByRole('button',{name:'Close',exact:true}).click()
+      await mini.waitFor({state:'detached'})
+      await primary.waitFor()
+      assert.deepEqual(errors,[])
+
+      // A failed catalog lookup and a confirmed saved draft each have their
+      // own action. Retrying must not start a new session or touch the mic.
+      let catalogReady=false
+      const run=clarityRunSummary(createClarityRun({id:runId,ordinal:1,access:'free',
+        protocolIds,createdAt:Date.parse(protocol.updatedAt),dialogueRelease:tuple.dialogueRelease}))
+      await page.route('**/api/app/clarity-course/runs',route=>{
+        assert.equal(route.request().headers()['x-hh-account-id'],account)
+        return catalogReady?route.fulfill({json:{runs:[run],hasMore:false}}):
+          route.fulfill({status:503,json:{error:'SYNTHETIC_OFFLINE'}})
+      })
+      await page.route('**/api/app/my-coach/draft?view=summary*',route=>route.fulfill({json:{
+        drafts:[{id:protocolIds[0],courseRunId:runId,courseSessionId:'clarity_day_1',personaId,turnCount:2,updatedAt:protocol.updatedAt}],
+        nextCursor:null,
+      }}))
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
+      await gate.locator('[data-coach-greeting-play]').click()
+      const retry=slot.getByRole('button',{name:/^Retry session lookup/i})
+      await retry.waitFor()
+      catalogReady=true
+      await retry.click()
+      await slot.getByRole('button',{name:/^Continue session/i}).waitFor()
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+      assert.equal(await gate.locator('#hh-greeting-course-voice').isVisible(),false)
+      assert.deepEqual(starts,[])
+    }
+    return tuple
+  } catch(error) {
+    // Preserve the actual failed synthetic document before context cleanup.
+    // The existing Design Guard artifact step already uploads this directory.
+    if(page&&!page.isClosed()){
+      const output=resolve(process.env.HH_DESIGN_ARTIFACTS||'artifacts/my-coach-design')
+      const id=['greeting-failure',routeLocale,locale,explicit?'explicit':'default'].join('-')
+      await mkdir(output,{recursive:true}).then(()=>Promise.allSettled([
+        page.screenshot({path:resolve(output,id+'.png'),animations:'disabled',caret:'hide',timeout:5000}),
+        page.content().then(html=>writeFile(resolve(output,id+'.html'),html)),
+        writeFile(resolve(output,id+'.json'),JSON.stringify({
+          locale,routeLocale,explicit,url:page.url(),error:{name:error?.name,message:error?.message,stack:error?.stack},
+          requests,starts,voice,errors,
+        },null,2)+'\n'),
+      ])).catch(()=>{})
+    }
+    throw error
+  } finally {
+    releaseRecording()
+    await context.close()
+  }
+}

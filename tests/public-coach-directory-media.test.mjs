@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {clarityDay,clarityCoachHref} from '../lib/coaching/clarity-entry-link.mjs';
+import {observeDirectoryMedia,DIRECTORY_MEDIA_MARGIN_PX,publicHeroLayerRequested} from '../lib/public-coach-directory-media.mjs';
+function directoryObserverFixture(){
+ const element={},other={};let notify,observed,options,disconnects=0,requests=0;
+ class Observer{
+  constructor(callback,config){notify=callback;options=config;}
+  observe(node){observed=node;}
+  disconnect(){disconnects++;}
+ }
+ const stop=observeDirectoryMedia(element,()=>requests++,Observer);
+ const entry=(target=element,isIntersecting=true,width=100,height=130)=>({target,isIntersecting,boundingClientRect:{width,height}});
+ return {element,other,entry,notify,stop,observed,options,requests:()=>requests,disconnects:()=>disconnects};
+}
+test('directory media requests exactly once, only for its near and sized card',()=>{
+ const f=directoryObserverFixture();
+ assert.equal(f.observed,f.element);
+ assert.deepEqual(f.options,{rootMargin:DIRECTORY_MEDIA_MARGIN_PX+'px 0px',threshold:0});
+ f.notify([f.entry(f.other),f.entry(f.element,false),f.entry(f.element,true,0,0)]);
+ assert.equal(f.requests(),0);
+ f.notify([f.entry()]);f.notify([f.entry()]);
+ assert.equal(f.requests(),1);assert.equal(f.disconnects(),1);
+});
+test('unmounted directory media cannot request a late poster',()=>{
+ const f=directoryObserverFixture();f.stop();f.notify([f.entry()]);
+ assert.equal(f.requests(),0);assert.equal(f.disconnects(),1);
+});
+test('unsupported observer fails open to the original visible media',()=>{
+ let requests=0;
+ const stop=observeDirectoryMedia({},()=>requests++,null);
+ stop();assert.equal(requests,1);
+ assert.throws(()=>observeDirectoryMedia(null,()=>{},null),/target required/);
+});
+
+test('initial public hero loads only the active original, not hidden HD roles',()=>{
+ const requested=(role,visibleRole,hasReturn=true)=>['opening','return','presence'].filter(videoRole=>publicHeroLayerRequested({role,videoRole,visibleRole,hasReturn}));
+ assert.deepEqual(requested('opening',null),['opening']);
+ assert.deepEqual(requested('opening','opening'),['opening','return']);
+ assert.deepEqual(requested('return','opening'),['opening','return']);
+ assert.deepEqual(requested('return','return'),['return','presence']);
+ assert.deepEqual(requested('presence','return'),['return','presence']);
+ assert.deepEqual(requested('presence','presence'),['presence']);
+ assert.deepEqual(requested('opening','opening',false),['opening','presence']);
+ assert.deepEqual(requested('presence',null,false),['presence']);
+ assert.equal(publicHeroLayerRequested({role:'invalid',videoRole:'invalid',visibleRole:null}),false);
+});
+
+test('public Clarity entry keeps the exact resume route without importing private protocol construction',()=>{
+ const id='12345678-1234-1234-1234-123456789abc';
+ for(const day of [1,2,3,'1','2','3']) assert.equal(clarityDay(day),Number(day));
+ for(const invalid of [null,undefined,0,4,'01','1.0',[],{},true]) assert.equal(clarityDay(invalid),null);
+ for(const locale of ['en','ru','es']){
+  const href='/'+locale+'/coaching/sessions?coach=mira&courseRunId=old&clarityDay=3';
+  assert.equal(clarityCoachHref(href,2,id),'/'+locale+'/coaching/sessions?coach=mira&clarityDay=2&courseRunId='+id);
+  assert.equal(clarityCoachHref(href,2,'bad'),'/'+locale+'/coaching/sessions?coach=mira&clarityDay=2');
+  assert.equal(clarityCoachHref(href,0,id),href);
+  assert.equal(clarityCoachHref('/'+locale+'/my-coach',1,id),'/'+locale+'/my-coach?clarityDay=1&courseRunId='+id);
+ }
+ for(const href of ['https://example.invalid/en/my-coach','//example.invalid/en/my-coach','/en/app','/fr/my-coach',null]){
+  assert.equal(clarityCoachHref(href,1,id),href);
+ }
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ for(const path of ['components/my-coach-catalog.jsx','app/[locale]/my-coach/page.jsx']){
+  assert.match(read(path),/clarity-entry-link\.mjs/);
+  assert.doesNotMatch(read(path),/from ['"][^'"]*clarity-course\.mjs['"]/);
+ }
+ const entry=read('lib/coaching/clarity-entry-link.mjs');
+ assert.deepEqual([...entry.matchAll(/^import .* from ['"](.+)['"]/gm)].map(m=>m[1]),['./clarity-resume-scope.mjs']);
+ assert.match(read('lib/coaching/clarity-course.mjs'),/export \{clarityDay,clarityCoachHref\} from '\.\/clarity-entry-link\.mjs'/);
+});
+
+test('public catalog and featured cards do not import full course/session metadata engines',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ for(const path of ['components/my-coach-catalog.jsx','components/my-coach-featured-courses.jsx']){
+  const client=read(path);
+  assert.match(client,/from ['"][^'"]*my-coach-catalog-view\.mjs['"]/);
+  assert.doesNotMatch(client,/from ['"][^'"]*(?:coach-program-comparison|public-coach-offers|course-session-display|coach-course-launch|my-coach-catalog-data)\.mjs['"]/);
+ }
+ const page=read('app/[locale]/my-coach/page.jsx');
+ assert.match(page,/catalogData=\{getMyCoachCatalogData\(locale,goalCourseId\?'goal':day\?'clarity':null\)\}/);
+ assert.doesNotMatch(read('lib/my-coach-catalog-view.mjs'),/^import /m);
+});

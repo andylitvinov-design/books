@@ -1,0 +1,38 @@
+.page{min-height:100dvh;background:#fff5e2;color:#123e32;padding-bottom:calc(118px + env(safe-area-inset-bottom));font:500 17px/1.55 system-ui,sans-serif;box-sizing:border-box}
+.shell{width:min(100%,820px);margin:auto;padding:16px;box-sizing:border-box;display:grid;gap:16px;min-width:0}
+.shell *{box-sizing:border-box;min-width:0;overflow-wrap:break-word}
+.back{display:flex;align-items:center;min-height:44px;color:#174b35;text-decoration:none;font-weight:700}
+.hero{padding:28px 20px;border:1px solid #d6b17a;border-radius:24px;color:#fffaf0;background:linear-gradient(110deg,#132d24f5,#173b31b8),url('/images/holistic-house/my-page-mountain-sunrise.webp') center/cover}
+.hero h1{font:700 clamp(30px,7vw,48px)/1.12 Georgia,serif;margin:12px 0;color:inherit}
+.hero p{margin:10px 0;color:inherit}
+.kicker{font-size:13px;font-weight:800;letter-spacing:.08em;color:#f3d698!important}
+.duration{font-weight:700}
+.cta,.pdf{display:flex;justify-content:center;align-items:center;min-height:52px;text-align:center;border-radius:14px;padding:10px 15px;text-decoration:none;font-weight:750;margin-top:14px}
+.cta{color:#21362c;background:#eed299;border:1px solid #d4b46c}
+.pdf{color:#174b35;background:#fffaf0;border:1px solid #e1c48d}
+.checkpoint{margin:0;font-weight:750;font-size:15px;text-align:center;color:#74521c}
+.panel{border:1px solid #e1c48d;background:#fffaf0;border-radius:22px;padding:20px;min-width:0}
+.panel h2{font:700 clamp(25px,5.8vw,34px)/1.2 Georgia,serif;margin:0 0 14px;color:#123e32}
+.panel h3{font:700 20px/1.25 Georgia,serif;margin:0 0 8px;color:#123e32}
+.panel p{margin:0 0 10px}
+.panel p:last-child{margin-bottom:0}
+.results,.questions,.directions,.steps,.path,.roadmap{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.results li{position:relative;padding-left:24px}
+.results li::before{content:'✓';position:absolute;left:0;color:#146444;font-weight:800}
+.path li,.questions li,.directions li{background:#f6ead0;border:1px solid #e8cfa0;border-radius:14px;padding:13px;font-weight:650;text-align:center}
+.path li:nth-child(2){background:#184e3a;color:#fff7e5;border-color:#184e3a}
+.grid{display:grid;gap:12px}
+.card,.step{border:1px solid #e9d7b3;background:#fffdf7;border-radius:17px;padding:15px}
+.stepTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}
+.number{background:#184e3a;color:#fff8e9;border-radius:12px;padding:6px 12px;font-weight:800}
+.time{font-size:14px;font-weight:700;color:#765321}
+.outcome{background:#eaf3e8;border-left:3px solid #31704b;border-radius:10px;padding:12px;color:#184e3a}
+.outcome strong{display:block;font-size:14px;margin-bottom:3px}
+.roadmap li{display:grid;grid-template-columns:66px minmax(0,1fr);gap:14px;align-items:start;border-bottom:1px solid #e9d7b3;padding:12px 0}
+.roadmap li:last-child{border:0;padding-bottom:0}
+.day{display:grid;justify-items:center;color:#174b35}
+.day strong{font:700 38px/1 Georgia,serif}
+.day span{font-size:14px}
+.page a:focus-visible{outline:3px solid #0b7560;outline-offset:3px}
+@media(min-width:700px){.shell{padding:24px;gap:20px}.hero{padding:42px 32px}.panel{padding:26px}.grid,.directions{grid-template-columns:repeat(2,minmax(0,1fr))}.path{grid-template-columns:repeat(3,minmax(0,1fr))}.cta,.pdf{max-width:420px}}
+@media(max-width:360px){.shell{padding:12px}.panel,.hero{padding:16px}.page{font-size:16px}}

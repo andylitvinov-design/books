@@ -342,7 +342,6 @@ const featuredIntroVideoRu = {
 
 export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
   const t = copy[locale];
-  const report = reportCopy[locale];
   // Both service routes resolve here. Only /ru uses the Russian video; EN/ES keep the approved English master.
   const featuredIntroVideo = locale === "ru" ? featuredIntroVideoRu : featuredIntroVideoEn;
   const video = getServiceVideoMedia("alchemy", locale);
@@ -421,77 +420,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
           </details>
         </section>
 
-        <section className={[styles.panel, styles.painSection].join(" ")} data-alchemy-panel="situations" data-alchemy-visual="photo" aria-labelledby="alchemy-situations-title">
-          <div className={styles.panelPhoto}><Image src="/images/holistic-house/hero-olive-incense.webp" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
-          <header className={styles.sectionHeading}>
-            <span className={styles.eyebrow}><Heart size={14} aria-hidden="true" />{t.painKicker}</span>
-            <h2 id="alchemy-situations-title">{t.painTitle}</h2>
-            <p>{t.painIntro}</p>
-          </header>
-          <div className={styles.painGrid}>
-            <article className={styles.painCard}>
-              <span className={styles.iconCircle} aria-hidden="true"><Heart size={20} /></span>
-              <h3>{t.pains[0].title}</h3><p>{t.pains[0].text}</p>
-            </article>
-          </div>
-          <Link className={styles.chapterAction} href="#alchemy-options-title">{t.cta}<ArrowRight size={17} aria-hidden="true" /></Link>
-          <details className={styles.chapterMore}>
-            <summary>{locale === "ru" ? "Другие запросы" : locale === "es" ? "Otros motivos" : "Other situations"}</summary>
-            <div className={styles.moreGrid}>
-              {t.pains.slice(1).map((item) => <article className={styles.painCard} key={item.title}><h3>{item.title}</h3><p>{item.text}</p></article>)}
-            </div>
-            <p className={styles.sectionClosing}>{t.painEnd}</p>
-          </details>
-        </section>
-
-        <section className={[styles.panel, styles.methodSection].join(" ")} data-alchemy-panel="method" data-alchemy-visual="photo" aria-labelledby="alchemy-method-title">
-          <div className={styles.panelPhoto}><Image src="/images/holistic-house/report-lighthouse-coast.webp" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
-          <header className={styles.sectionHeading}>
-            <span className={styles.eyebrow}><Layers3 size={14} aria-hidden="true" />{t.methodKicker}</span>
-            <h2 id="alchemy-method-title">{t.methodTitle}</h2>
-            <p>{t.methodIntro}</p>
-          </header>
-          <ol className={styles.methodJourney} data-alchemy-method-sequence aria-label={t.methodTitle}>
-            {t.steps.map((item, index) => (
-              <li key={item.title} title={item.title}>
-                <span>{stageLabels[locale][index]}</span>
-              </li>
-            ))}
-          </ol>
-          <Link className={styles.chapterAction} href="#alchemy-options-title">{t.cta}<ArrowRight size={17} aria-hidden="true"/></Link>
-          <details className={styles.chapterMore}>
-            <summary>{locale === "ru" ? "Остальные этапы" : locale === "es" ? "Otras etapas" : "Explore the next steps"}</summary>
-            <div className={styles.moreGrid}>
-              {t.steps.map((item, index) => (
-                <article className={styles.methodStep} key={item.title}>
-                  <span className={styles.methodNumber}>{"0" + (index + 1)}</span>
-                  <div><h3>{item.title}</h3><p>{item.text}</p></div>
-                </article>
-              ))}
-            </div>
-            <p className={styles.methodNote}><ShieldCheck size={17} aria-hidden="true" />{t.methodNote}</p>
-          </details>
-        </section>
-
-
-        <section className={[styles.panel, styles.reportSection].join(" ")} data-alchemy-panel="report" data-alchemy-visual="photo" aria-labelledby="alchemy-report-title">
-          <div className={styles.panelPhoto}><Image src="/images/holistic-house/report-lighthouse-coast.avif" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
-          <header className={styles.sectionHeading}>
-            <span className={styles.eyebrow}><ShieldCheck size={14} aria-hidden="true" />{report.kicker}</span>
-            <h2 id="alchemy-report-title">{report.title}</h2>
-            <p>{report.intro}</p>
-          </header>
-          <div className={styles.reportPreview} data-alchemy-report-example>
-            <span className={styles.reportLabel}>{report.label}</span>
-            {report.rows.map(row => (
-              <div className={styles.reportRow} key={row.key}><strong>{row.key}</strong><span>{row.value}</span></div>
-            ))}
-          </div>
-          <Link className={styles.chapterAction} href={"/" + locale + "/services/alchemy-of-soul/example-report"}>
-            {report.action}<ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
-          <p className={styles.reportNote}>{report.note}</p>
-        </section>
+        <AlchemyMethodSlides locale={locale} />
 
         <section className={[styles.panel, styles.videoSection].join(" ")} id="service-video" data-alchemy-panel="video" data-alchemy-visual="video" aria-labelledby="alchemy-video-title">
           <div className={styles.videoText}>
@@ -511,7 +440,8 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
             <h2 id="alchemy-reviews-title">{t.reviewsTitle}</h2>
             <p>{t.reviewsIntro}</p>
           </header>
-          <div className={styles.reviewStack} data-alchemy-review-stack data-vertical-review-list>
+          <div className={styles.reviewStack} data-alchemy-review-stack data-vertical-review-list
+            role="region" aria-label={t.reviewsTitle} tabIndex={0}>
             {reviews.map((review) => (
               <article className={styles.reviewCard} key={review.id}
                 data-testimonial-video-id={review.id} data-testimonial-original-audio={review.language}>
@@ -543,7 +473,7 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
           <p className={styles.reviewNote} data-alchemy-review-note>{t.reviewsNote}</p>
         </section>
 
-        <section className={[styles.panel, styles.optionsSection].join(" ")} data-alchemy-panel="formats" data-alchemy-visual="photo" aria-labelledby="alchemy-options-title">
+        <section className={[styles.panel, styles.optionsSection].join(" ")} data-alchemy-panel="formats" data-alchemy-visual="photo" role="region" tabIndex={0} aria-labelledby="alchemy-options-title">
           <div className={styles.panelPhoto}><Image src="/images/holistic-house/andy-about.png" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
           <header className={styles.sectionHeading}>
             <span className={styles.eyebrow}>{t.optionsKicker}</span>
@@ -577,4 +507,91 @@ export function AlchemySoulLanding({ locale }: { locale: AlchemyLocale }) {
       </div>
     </main>
   );
+}
+
+function AlchemyMethodSlides({locale,embedded=false}: {locale:AlchemyLocale;embedded?:boolean}) {
+  const t=copy[locale];
+  const report=reportCopy[locale];
+  const optionsHref=embedded?"/"+locale+"/services/alchemy-of-soul#alchemy-options-title":"#alchemy-options-title";
+  return <>
+        <section className={[styles.panel, styles.painSection].join(" ")} data-alchemy-panel="situations" data-alchemy-visual="photo" aria-labelledby="alchemy-situations-title">
+          <div className={styles.panelPhoto}><Image src="/images/holistic-house/hero-olive-incense.webp" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
+          <header className={styles.sectionHeading}>
+            <span className={styles.eyebrow}><Heart size={14} aria-hidden="true" />{t.painKicker}</span>
+            <h2 id="alchemy-situations-title">{t.painTitle}</h2>
+            <p>{t.painIntro}</p>
+          </header>
+          <div className={styles.painGrid}>
+            <article className={styles.painCard}>
+              <span className={styles.iconCircle} aria-hidden="true"><Heart size={20} /></span>
+              <h3>{t.pains[0].title}</h3><p>{t.pains[0].text}</p>
+            </article>
+          </div>
+          <Link className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true" /></Link>
+          <details className={styles.chapterMore}>
+            <summary>{locale === "ru" ? "Другие запросы" : locale === "es" ? "Otros motivos" : "Other situations"}</summary>
+            <div className={styles.moreGrid}>
+              {t.pains.slice(1).map((item) => <article className={styles.painCard} key={item.title}><h3>{item.title}</h3><p>{item.text}</p></article>)}
+            </div>
+            <p className={styles.sectionClosing}>{t.painEnd}</p>
+          </details>
+        </section>
+
+        <section className={[styles.panel, styles.methodSection].join(" ")} data-alchemy-panel="method" data-alchemy-visual="photo" aria-labelledby="alchemy-method-title">
+          <div className={styles.panelPhoto}><Image src="/images/holistic-house/report-lighthouse-coast.webp" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
+          <header className={styles.sectionHeading}>
+            <span className={styles.eyebrow}><Layers3 size={14} aria-hidden="true" />{t.methodKicker}</span>
+            <h2 id="alchemy-method-title">{t.methodTitle}</h2>
+            <p>{t.methodIntro}</p>
+          </header>
+          <ol className={styles.methodJourney} data-alchemy-method-sequence aria-label={t.methodTitle}>
+            {t.steps.map((item, index) => (
+              <li key={item.title} title={item.title}>
+                <span>{stageLabels[locale][index]}</span>
+              </li>
+            ))}
+          </ol>
+          <Link className={styles.chapterAction} href={optionsHref}>{t.cta}<ArrowRight size={17} aria-hidden="true"/></Link>
+          <details className={styles.chapterMore}>
+            <summary>{locale === "ru" ? "Остальные этапы" : locale === "es" ? "Otras etapas" : "Explore the next steps"}</summary>
+            <div className={styles.moreGrid}>
+              {t.steps.map((item, index) => (
+                <article className={styles.methodStep} key={item.title}>
+                  <span className={styles.methodNumber}>{"0" + (index + 1)}</span>
+                  <div><h3>{item.title}</h3><p>{item.text}</p></div>
+                </article>
+              ))}
+            </div>
+            <p className={styles.methodNote}><ShieldCheck size={17} aria-hidden="true" />{t.methodNote}</p>
+          </details>
+        </section>
+
+
+        <section className={[styles.panel, styles.reportSection].join(" ")} data-alchemy-panel="report" data-alchemy-visual="photo" aria-labelledby="alchemy-report-title">
+          <div className={styles.panelPhoto}><Image src="/images/holistic-house/report-lighthouse-coast.avif" alt="" fill sizes="(max-width:680px) 100vw, 540px" /></div>
+          <header className={styles.sectionHeading}>
+            <span className={styles.eyebrow}><ShieldCheck size={14} aria-hidden="true" />{report.kicker}</span>
+            <h2 id="alchemy-report-title">{report.title}</h2>
+            <p>{report.intro}</p>
+          </header>
+          <div className={styles.reportPreview} data-alchemy-report-example>
+            <span className={styles.reportLabel}>{report.label}</span>
+            {report.rows.map(row => (
+              <div className={styles.reportRow} key={row.key}><strong>{row.key}</strong><span>{row.value}</span></div>
+            ))}
+          </div>
+          <Link className={styles.chapterAction} href={"/" + locale + "/services/alchemy-of-soul/example-report"}>
+            {report.action}<ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+          <p className={styles.reportNote}>{report.note}</p>
+        </section>
+  </>;
+}
+
+/** Existing service slides reused by the Advanced My Goal format, without a second page, header or pricing. */
+export function AlchemyHomeopathySlides({locale}: {locale:AlchemyLocale}) {
+  return <section className={styles.page+" "+styles.embedded} lang={locale} data-goal-homeopathy-slides>
+    <AlchemyMethodSlides locale={locale} embedded/>
+    <p className={styles.safety}><ShieldCheck size={16} aria-hidden="true"/>{copy[locale].safety}</p>
+  </section>;
 }
