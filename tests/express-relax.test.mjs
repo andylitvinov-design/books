@@ -432,6 +432,7 @@ test('a rejected tentative hypothesis is not repeated and an open alternative ca
   const a=field('neutral_anchor');ask(a.question);reply(locale==='ru'?'нет':'no')
   const correction=c.verifiedContinuation('neutral_anchor');assert.ok(correction?.realtimeInput.text.includes(a.questionVariants.at(-1)))
   ask(a.questionVariants.at(-1));assert.equal(reply(locale==='ru'?'да':'yes'),null);assert.equal(c.canPractice(),false)
+  if(lesson.coachId==='harry'){ask(a.questionVariants.at(-1));assert.equal(reply(locale==='ru'?'ну да':'well yes'),null);assert.equal(c.canPractice(),false)}
   assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='neutral_anchor'))
  }
 })
