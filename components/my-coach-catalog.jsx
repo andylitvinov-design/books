@@ -4,10 +4,7 @@ import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {getVisibleCoachPrograms,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
-import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
-import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
-import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
+import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
@@ -289,7 +286,7 @@ const COURSE_PREFERENCE_KEY = 'hh-my-coach-course-choice-v1'
 
 const normalizeSearch = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ё/g, 'е').trim()
 
-export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null }) {
+export default function MyCoachCatalog({ locale = 'en', clarityDay = null, courseRunId = null, goalCourseId = null, catalogData }) {
   const lang = words[locale] ? locale : 'en'
   const t = words[lang]
   const categories = topicText[lang]
@@ -297,7 +294,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const hw = miraCopy[lang]
   const programs = programLandingCopy[lang]
   const courseCopy = courseSelectorCopy[lang]
-  const courseOptions = useMemo(() => getVisibleCoachPrograms(lang).programs.filter(p => p.id !== 'acquaintance'), [lang])
+  const {courseOptions,legacyOptions} = catalogData
   const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
   const [courseMenuOpen, setCourseMenuOpen] = useState(false)
   const [courseJoined,setCourseJoined]=useState(false)
@@ -318,7 +315,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
   }, [courseMenuOpen])
-  const selectedCourse = courseOptions.find(p => p.id === courseChoice) ?? ((goalCourseId || clarityDay) ? getCoachProgramComparison(lang).programs.find(p => p.id === courseChoice) : null)
+  const selectedCourse = courseOptions.find(p => p.id === courseChoice) ?? legacyOptions.find(p => p.id === courseChoice) ?? null
   const chooseCourse = id => {
     if (!courseOptions.some(p => p.id === id)) return
     setCourseChoice(id)
@@ -458,7 +455,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             <ChevronDown size={18} aria-hidden="true"/>
           </button>
           {selectedCourse && <Link className={heroStyles.courseTopDetails} data-my-coach-selected-course-details
-            href={coachCourseLaunchHref(lang,selectedCourse.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+            href={catalogCourseHref(selectedCourse,selected.id==='mira'?null:selected.id)} prefetch={false}
             onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}<ArrowRight size={16} aria-hidden="true"/></Link>}
           </div>
           <div id="my-coach-course-options" className={heroStyles.courseDropdown} hidden={!courseMenuOpen}>
@@ -467,18 +464,18 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                 <span className={heroStyles.courseThumb} data-art={p.artId||p.id} aria-hidden="true"/>
                 <div className={heroStyles.courseText}>
                   <strong>{p.title}</strong>
-                  <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{coachCourseSessionSummary(lang,p)}</span>
+                  <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{p.sessionSummary}</span>
                   {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={heroStyles.coursePrice}/>:<span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>}
-                  {p.variants?.map(v=><span key={v.id} className={heroStyles.coursePrice}>{publicCoachVariantSummary(lang,v)}</span>)}
+                  {p.variants?.map(v=><span key={v.id} className={heroStyles.coursePrice}>{v.summary}</span>)}
                   {!p.available&&<span className={heroStyles.courseStatus}>{courseCopy.soon}</span>}
-                  <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+                  <Link href={catalogCourseHref(p,selected.id==='mira'?null:selected.id)} prefetch={false}
                     className={heroStyles.courseRowDetails} data-my-coach-course-details={p.id}
                     aria-label={courseCopy.details+' · '+p.title} onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}<ArrowRight size={15} aria-hidden="true"/></Link>
                 </div>
                 <div className={heroStyles.courseRowActions} data-course-row-actions>
                   {p.id === 'personality-assessment' ?
                     <Link className={heroStyles.courseChoose} data-my-coach-self-discovery-landing
-                      href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+                      href={catalogCourseHref(p,selected.id==='mira'?null:selected.id)} prefetch={false}
                       aria-label={courseCopy.join+' · '+p.title} onClick={() => chooseCourse(p.id)}>
                       {courseCopy.join}
                     </Link> :
@@ -502,7 +499,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           {/* Session anchors load a new document for its microphone and Gemini CSP. */}
           <div className={heroStyles.stageActions}>
             {selectedCourse?.publicFormat && (courseJoined||selectedCourse.id!=='express-relax') && !goalCourseId && !clarityDay
-              ? <Link href={coachCourseLaunchHref(lang,selectedCourse.id,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-hero-start={selected.id}>{selectedCourse.available?courseCopy.begin:courseCopy.details} · {selectedCourse.title}<ArrowRight size={17} aria-hidden="true"/></Link>
+              ? <Link href={catalogCourseHref(selectedCourse,selected.id)} prefetch={false} className={heroStyles.talkButton} data-my-coach-hero-start={selected.id}>{selectedCourse.available?courseCopy.begin:courseCopy.details} · {selectedCourse.title}<ArrowRight size={17} aria-hidden="true"/></Link>
               : selected.id === 'mira' && !safeMethod
               ? <MyCoachExpressStart locale={lang} href={startHref} embedded data-my-coach-hero-start={selected.id} />
               : <MyCoachExpressStart locale={lang} className={heroStyles.talkButton} href={startHref}

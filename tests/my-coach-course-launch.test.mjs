@@ -49,7 +49,7 @@ test('course entry, selector, details below rail and private Daybook handoff are
  assert.match(landing,/data-my-coach-program-details aria-expanded=\{courseMenuOpen\} aria-controls="my-coach-course-options"/)
  assert.match(landing,/id="my-coach-course-options"[^>]*hidden=\{!courseMenuOpen\}/)
  assert.match(landing,/courseOptions\.map\(p =>/)
- assert.match(landing,/href=\{coachCourseLaunchHref\(lang,p\.id,selected\.id==='mira'\?null:selected\.id\)\}/)
+ assert.match(landing,/href=\{catalogCourseHref\(p,selected\.id==='mira'\?null:selected\.id\)\}/)
  assert.match(landing,/data-my-coach-course-choose=\{p\.id\}/)
  assert.match(landing,/aria-pressed=\{p\.id === courseChoice\} onClick=\{\(\) => chooseCourse\(p\.id\)\}/)
  assert.ok(landing.indexOf('data-my-coach-program-details')<landing.indexOf('data-my-coach-hero='))

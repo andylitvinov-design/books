@@ -243,11 +243,14 @@ async function measureColdPair(browser){
       lcpResourceDurationMs:res?res.responseEnd-res.startTime:null,
       lcpRenderDelayMs:res&&lcp?Math.max(0,lcp.ms-res.responseEnd):null,
       cssResources:performance.getEntriesByType('resource').filter(e=>new URL(e.name).pathname.endsWith('.css')).map(e=>({name:new URL(e.name).pathname,startTime:e.startTime,responseEnd:e.responseEnd,encodedBodySize:e.encodedBodySize})),
+      jsResources:performance.getEntriesByType('resource').filter(e=>new URL(e.name).origin===location.origin&&new URL(e.name).pathname.startsWith('/_next/static/')&&new URL(e.name).pathname.endsWith('.js')).map(e=>({name:new URL(e.name).pathname,encodedBodySize:e.encodedBodySize,decodedBodySize:e.decodedBodySize,transferSize:e.transferSize})),
       viewport:[innerWidth,innerHeight]};
     });
     assert.ok(Number.isFinite(m.lcpMs)&&Number.isFinite(m.fcpMs),'missing actual browser paint timings');
-    records.push({pass,stage,documentBytes,...m});
-    console.log(JSON.stringify({check:'local-applied-slow4g',pass,stage,lcpMs:m.lcpMs,fcpMs:m.fcpMs,lcpRenderDelayMs:m.lcpRenderDelayMs,cls:m.cls,documentBytes}));
+    const jsEncodedBytes=m.jsResources.reduce((sum,e)=>sum+e.encodedBodySize,0),jsDecodedBytes=m.jsResources.reduce((sum,e)=>sum+e.decodedBodySize,0);
+    assert.ok(m.jsResources.length>0&&jsDecodedBytes>0,'missing first-load JS resource evidence');
+    records.push({pass,stage,documentBytes,jsEncodedBytes,jsDecodedBytes,...m});
+    console.log(JSON.stringify({check:'local-applied-slow4g',pass,stage,lcpMs:m.lcpMs,fcpMs:m.fcpMs,lcpRenderDelayMs:m.lcpRenderDelayMs,cls:m.cls,documentBytes,jsEncodedBytes,jsDecodedBytes,jsRequests:m.jsResources.length}));
    }finally{await context.close();}
   }
  }
