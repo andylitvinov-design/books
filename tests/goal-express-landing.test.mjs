@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {getGoalLanding} from '../lib/goal-landing.mjs'
 import {STAGES} from '../lib/app/daybook-stages.mjs'
+import {GOAL_V2_GROUP} from '../lib/coaching/my-goal-v2.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 test('eight localized goal screens correspond exactly to existing Daybook weeks and review',()=>{
  for(const lang of ['en','ru','es']){
@@ -10,6 +11,8 @@ test('eight localized goal screens correspond exactly to existing Daybook weeks 
   assert.equal(t.benefitsList.length,4)
   assert.deepEqual(t.lessons.map(x=>x.id),[...STAGES.map(x=>x.id),'review'])
   assert.deepEqual(t.lessons.map(x=>x.number),[1,2,3,4,5,6,7,8])
+  assert.deepEqual(t.lessons.map(x=>x.sessionId),GOAL_V2_GROUP.sessions.map(x=>x.id))
+  assert.equal(new Set(t.lessons.map(x=>x.sessionId)).size,8)
   for(const lesson of t.lessons){
    assert.ok(lesson.title&&lesson.subtitle&&lesson.outcome)
    assert.equal(lesson.points.length,3)
@@ -28,7 +31,10 @@ test('public and guest goal brochures share eight independent screens; active ca
  assert.match(css,/min-height:min\(700px,calc\(100svh - 112px\)\)/)
  assert.doesNotMatch(css,/height:100dvh|overflow-y:hidden/)
  assert.match(publicPage,/<GoalLandingBenefits locale=\{p.locale\}\/><GoalLandingSections locale=\{p.locale\}\/>/)
- assert.match(profile,/\{showLanding && showGoalCourse && <GoalLandingSections locale=\{lang\} showHeading=\{false\}\/>/)
+ assert.match(profile,/\{showLanding && showGoalCourse && <GoalLandingSections locale=\{lang\} showHeading=\{false\} stageStartHref=/)
+ assert.ok(ui.includes("id={stageStartHref ? 'goal-stage-description-' + lesson.sessionId : undefined}"))
+ assert.ok(ui.includes('href={stageStartHref(lesson.number)}'))
+ assert.ok(css.includes('scroll-margin-top:96px'))
  assert.match(profile,/data-goal-public-details/)
  assert.match(profile,/goalV2DaybookHref\(root, goalId, next.week, next.step\)/)
  for(const id of [...STAGES.map(s=>s.id),'review'])assert.ok(css.includes('data-goal-art="'+id+'"'))

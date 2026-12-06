@@ -1,7 +1,7 @@
 'use client'
 import CoachPromotionalPrice from './coach-promotional-price'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
-import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
+import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {getVisibleCoachPrograms,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
@@ -20,6 +20,7 @@ import {getCoachStylePassport} from '@/lib/coaching/coach-style-passports.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
+import MyCoachCommunicationStyle from './my-coach-communication-style'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import { HeaderCreditProfile } from './header-credit-profile'
@@ -753,6 +754,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           </div>
           <button type="button" className={styles.reset} onClick={() => setSettings(normalizeCoachSettings(selected.id))}>
             <RotateCcw size={16} aria-hidden="true" /> {t.reset}</button>
+          <MyCoachCommunicationStyle key={selected.id} locale={lang} settings={safeSettings}
+            onApply={value=>setSettings(normalizeCoachSettings(selected.id,value))}/>
         </div>
         <div className={styles.preview}>
           <span>{t.preview}</span><p>{followupPreview}</p>

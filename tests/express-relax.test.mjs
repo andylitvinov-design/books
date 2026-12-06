@@ -599,46 +599,84 @@ test('canonical private protocol page opens exact native checkpoints, not arbitr
  assert.equal(select({id,kind:'note',locale:'ru',revision:1,tags:['note'],text:'Ordinary private note',goalId:null}),null)
 })
 
-
-test('Express executable scenario release is pinned to exact protocol on every native session and legacy v4 stays readable',async()=>{
- const {ORIGINAL_EXPRESS_SCENARIO_RELEASE:id,resolveExpressScenarioRelease,readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
- const {nativeRehearsalProtocolSpec,nativeScenarioReleaseId,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
- const {readExpressRelaxCheckpoint,findNativeSessionCheckpoint,createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
- const {assertNativeJournalScopeUnchanged}=await import('../lib/coaching/native-journal-scope.mjs')
- const {readAntiStressNativeEntry,antiStressNativeSetup}=await import('../lib/coaching/anti-stress-free-native.mjs')
- const opts={timezone:'UTC',localDay:'2026-12-05'},sessionId='00000000-0000-4000-8000-000000000001'
- for(const locale of ['en','ru'])for(const {coachId} of EXPRESS_RELAX_LESSONS){
-  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,compactExpress:true,personaId:coachId})
-  assert.equal(nativeScenarioReleaseId(spec),id)
-  assert.equal(resolveExpressScenarioRelease(coachId,locale,id).protocolEdition+'-'+coachId,spec.version)
-  const c=createNativeRehearsalCapture(sessionId,spec),snap=c.snapshot()
-  assert.equal(snap.releaseId,id)
-  const draft=nativeRehearsalJournalDraft({...snap,resumeCursor:'start_permission'},opts)
-  const entry={...draft,revision:1},legacy={...snap};delete legacy.releaseId
-  const old={...nativeRehearsalJournalDraft({...legacy,resumeCursor:'start_permission'},opts),revision:1}
-  assert.equal(readExpressScenarioReleaseMarker(entry),id)
-  assert.ok(readExpressRelaxCheckpoint(entry,spec));assert.ok(readExpressRelaxCheckpoint(old,spec))
-  const legacySpec={...spec};delete legacySpec.releaseId
-  assert.ok(readExpressRelaxCheckpoint(old,legacySpec));assert.equal(readExpressRelaxCheckpoint(entry,legacySpec),null)
-  assert.doesNotThrow(()=>assertNativeJournalScopeUnchanged(old,entry))
-  assert.throws(()=>assertNativeJournalScopeUnchanged(entry,old))
-  const wrong={...entry,text:entry.text.replace(id,'express-antistress-20261205-condensed')}
-  assert.equal(readExpressRelaxCheckpoint(wrong,spec),null)
-  assert.throws(()=>assertNativeJournalScopeUnchanged(entry,wrong))
-  assert.equal((await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[wrong],nextCursor:null})})).kind,'version-unavailable')
-  const recovery=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[entry],nextCursor:null})})
-  assert.equal(recovery.kind,'resume')
-  const input={type:'hh_anti_stress_native_enter',accountId:'owner',personaId:coachId,locale,courseSessionId:'anti_stress_mini',adult:true,nonpersonalOnly:true,voiceConsent:true,scenarioReleaseId:id}
-  const selection=readAntiStressNativeEntry(JSON.stringify(input),'owner')
-  assert.equal(selection.scenarioReleaseId,id)
-  assert.ok(antiStressNativeSetup(selection).systemInstruction.parts[0].text.includes(spec.fields[0].question))
-  for(const bad of ['express-antistress-20261205-condensed','express-antistress-20261205-partial-restore','missing',null]){
-   assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...input,scenarioReleaseId:bad}),'owner'))
-   assert.throws(()=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,compactExpress:true,personaId:coachId,scenarioReleaseId:bad}))
-  }
-  const saver=createNativeReviewedAutosave({sessionId,accountId:'owner',spec,...opts,save:async draft=>({id:sessionId,revision:draft.revision+1})})
-  assert.equal(saver.setCursor({...snap,releaseId:'wrong'},'start_permission',0),false)
-  saver.close()
+test('Express protocol renders its full selected schema even with no captured answers',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const component=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
+ const compact=component.slice(component.indexOf('if(lesson)return'),component.indexOf('\n return <section',component.indexOf('if(lesson)return')))
+ assert.ok(compact.length>0)
+ assert.match(compact,/const fields=spec\.fields\.filter\(field=>group\.fields\.includes\(field\.id\)\)/)
+ assert.doesNotMatch(compact,/group\.fields\.includes\(field\.id\)\s*&&/)
+ assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
+ assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
+ assert.match(compact,/\{row&&!checked&&<><button[^>]*onClick=\{\(\)=>confirm\(row\)\}/)
+ assert.match(compact,/<button[^>]*onClick=\{\(\)=>setExcluded\(previous=>/)
+ assert.match(compact,/\{row&&<p data-native-field-checks>/)
+ assert.match(compact,/pendingRows\.length>0&&/)
+ const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  assert.deepEqual(spec.fields.map(field=>field.id),ids)
+  assert.ok(spec.fields.every(field=>field.label&&field.question))
+  assert.equal(spec.coachId,lesson.coachId)
+  assert.equal(createNativeRehearsalCapture('empty-ui-fixture',spec).snapshot().rows.length,0)
  }
- assert.equal(resolveExpressScenarioRelease('mira','es',id),null)
+})
+
+test('standalone Caesar native Mini uses the warm v4 flow, independent protocol and no Seven Arts credit',async()=>{
+ const {nativeMiniRelaxLesson,expressRelaxJournalProgress}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeMiniProtocolIdentity,currentNativeMiniProtocolFromNote,currentExpressProtocolFromNote,EXPRESS_PROTOCOL_FIELD_IDS}=await import('../lib/coaching/express-relax-protocol-identity.mjs')
+ const {nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {readNativeProtocolPageJournal}=await import('../lib/coaching/native-protocol-page.mjs')
+ const {antiStressGuidedVoicePlan}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const {antiStressMiniScenario}=await import('../lib/coaching/anti-stress-course.mjs')
+ assert.equal(expressRelaxLesson('caesar'),null);assert.equal(EXPRESS_RELAX_LESSONS.length,7)
+ assert.equal(nativeMiniRelaxLesson('caesar').durationSeconds,180)
+ for(const locale of ['ru','en']){
+  const setup=antiStressNativeSetup({personaId:'caesar',locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'caesar',compactExpress:true})
+  assert.equal(spec.coachId,'caesar');assert.equal(spec.version,nativeMiniProtocolIdentity('caesar').version)
+  assert.deepEqual(spec.fields.map(f=>f.id),EXPRESS_PROTOCOL_FIELD_IDS)
+  assert.ok(setup.includes(spec.fields[0].question));assert.ok(setup.includes(expressAttunementText('caesar',locale,'perspective')))
+  assert.match(setup,/STANDALONE ANTI-STRESS MINI/);assert.doesNotMatch(setup,/What would you most like from these minutes of rest: quiet, calm, or a sense of support|Чего вам хотелось бы от этих минут отдыха: тишины, спокойствия или ощущения опоры|first mandatory unscoped Relax Chat question/)
+  const c=createNativeRehearsalCapture('00000000-0000-4000-8000-000000000008',spec);let t=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},t++)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},t++)
+  ask('start_permission');reply(field('start_permission').options[0].value)
+  assert.match(c.verifiedContinuation('start_permission').realtimeInput.text,/authorial perspective/)
+  ask('coach_reflection');reply(field('coach_reflection').options[0].value)
+  assert.ok(c.verifiedContinuation('coach_reflection').realtimeInput.text.includes(field('opening_preference').question))
+  ask('opening_preference');reply(locale==='ru'?'восстановиться':'recharge')
+  assert.equal(c.checkpointCursor(),'neutral_anchor');assert.equal(c.canPractice(),false)
+  assert.ok(c.verifiedContinuation('opening_preference').realtimeInput.text.includes(field('neutral_anchor').question))
+  ask('neutral_anchor');reply(field('neutral_anchor').options[0].value);assert.equal(c.canPractice(),false)
+  ask('practice_permission');reply(field('practice_permission').options[0].value);assert.equal(c.canPractice(),true)
+  const note={...nativeRehearsalJournalDraft({...c.snapshot(),resumeCursor:'practice_feedback'},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  assert.equal(currentNativeMiniProtocolFromNote(note)?.coachId,'caesar');assert.equal(currentExpressProtocolFromNote(note),null)
+  assert.ok(readExpressRelaxCheckpoint(note,spec));assert.equal(readNativeProtocolPageJournal(note)?.coachId,'caesar')
+  assert.equal(expressRelaxJournalProgress([note]).count,0);assert.ok(!note.tags.includes('express-relax'))
+  assert.equal(readExpressRelaxCheckpoint(note,nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira',compactExpress:true})),null)
+  assert.equal(antiStressGuidedVoicePlan(antiStressMiniScenario(locale),'caesar').targetPracticeSeconds,75)
+  const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'caesar',compactExpress:false})
+  assert.equal(legacy.coachId,undefined);assert.notEqual(legacy.version,spec.version)
+ }
+})
+
+test('Compact Express exact non-consent question suffix survives missing ASR punctuation without widening consent',()=>{
+ const spec={mode:'relax-preferences',compactExpress:true,fields:[
+  {id:'opening_preference',question:'Как вы себя чувствуете?'},
+  {id:'practice_permission',question:'Хотите попробовать практику?'},
+  {id:'start_permission',question:'Готовы начать?'}
+ ]}
+ const match=text=>matchNativeRehearsalQuestion(spec,text)?.id
+ assert.equal(match('Понимаю. Как вы себя чувствуете'),'opening_preference')
+ assert.equal(match('Понимаю. Как вы себя чувствуете.'),'opening_preference')
+ assert.equal(match('Понимаю. Как вы себя чувствуете?'),'opening_preference')
+ assert.equal(match('Понимаю. Хотите попробовать практику'),undefined)
+ assert.equal(match('Понимаю. Готовы начать'),undefined)
+ assert.equal(match('Хотите попробовать практику? Как вы себя чувствуете'),undefined)
+ assert.equal(match('Понимаю. «Как вы себя чувствуете»'),undefined)
+ assert.equal(match('Как вы себя чувствуете и хотите ли попробовать практику'),undefined)
+ assert.equal(matchNativeRehearsalQuestion({...spec,compactExpress:false},'Понимаю. Как вы себя чувствуете'),null)
 })

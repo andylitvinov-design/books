@@ -21,9 +21,11 @@ test('every immutable prior interpretation release keeps exactly 230 approved or
  }
 })
 
-test('the five newly registered source questionnaires cannot borrow older C3 receipt rows',()=>{
+test('newly registered source questionnaires cannot borrow older C3 receipt rows',()=>{
  const result=historicalInterpretationCoverage(ASSESSMENT_DEFINITIONS,digestRows('2026-10-17.v3'),'2026-10-17.v3')
  assert.deepEqual(result.newer.map(row=>row.key).sort(),[
+   'brief-maia-2',
+   'ipip-ipc-32',
    'ipip-emotion-decision-making-9',
    'ipip-empathic-concern-10',
    'ipip-responsive-distress-10',

@@ -172,7 +172,20 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     page = await context.newPage()
     page.on('pageerror',error=>errors.push(error.message))
     const personaId = 'merlin'
-    await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+(explicit?'&greetingProgram=clarity':''),{waitUntil:'domcontentloaded',timeout:90000})
+    // The unbound portrait is a distinct public quick-action entry. Retain the
+    // full course journey below by opening its explicit program selection.
+    if(!explicit){
+      await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      const quick=page.locator('[data-my-coach-greeting-gate="'+personaId+'"] [data-coach-approved-quick-actions]')
+      await quick.waitFor({state:'attached'})
+      assert.equal(await quick.locator('[data-coach-greeting-relax]').count(),1)
+      assert.equal(await quick.locator('[data-coach-express-analysis-pending]').isDisabled(),true)
+      assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&clarityDay=1')
+      assert.equal(await quick.getAttribute('aria-hidden'),'true')
+      assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
+      assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
+    }
+    await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
     const gate = page.locator('[data-my-coach-greeting-gate="'+personaId+'"]')
     await gate.locator('[data-coach-greeting-play]:enabled').waitFor()
     assert.equal(await gate.locator('[data-coach-greeting-course]').getAttribute('data-coach-greeting-course'),'clarity')
@@ -219,6 +232,18 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       })
     })
     const previewGeometry=await greetingGeometry()
+    const expectedPortraitHeight=await page.evaluate(()=>{
+      const probe=document.createElement('div')
+      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:clamp(230px,40svh,420px)'
+      document.body.append(probe)
+      const height=probe.getBoundingClientRect().height
+      probe.remove()
+      return height
+    })
+    assert.ok(Math.abs(previewGeometry[0][3]-expectedPortraitHeight)<=1.5,
+      'Initial greeting uses compact independent portrait height, not the entire course card')
+    assert.ok(Math.abs(previewGeometry[2][3]-expectedPortraitHeight)<=1.5,
+      'The actual motion-media element fills only the standard frame')
     const assertStableGreetingGeometry=async()=>{
       const actual=await greetingGeometry()
       for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){
@@ -237,6 +262,9 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     releaseRecording()
     await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
     assert.equal(await meet.isVisible(),false,'Actions stay hidden during the first eight seconds')
+    await assertStableGreetingGeometry() // Also check the initial decoded-video handoff, before CTA reveal.
+    assert.equal(await gate.locator('[data-coach-greeting-cinema]').evaluate(el=>getComputedStyle(el.querySelector('[aria-hidden="true"] + [aria-hidden="true"]')).backgroundImage),'none','Playing greeting must not tint the portrait')
+    assert.equal(await slot.evaluate(el=>Math.round(el.getBoundingClientRect().height)),0,'Hidden actions must not reserve an empty panel')
     await primary.waitFor({timeout:20000})
     await assertStableGreetingGeometry()
     assert.equal(await primary.count(),1)
@@ -259,15 +287,13 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         assert.equal(await slot.locator('[data-coach-greeting-quick-stack] > button').count(),2)
         assert.equal(await slot.locator('[data-coach-greeting-main-actions] > :is(button,a)').count(),1)
         assert.match(await primary.locator('small').innerText(),/20\s*(min|мин)/i)
-        assert.ok(Math.abs(meetBox.y-mainBox.y)<=1,'Acquaintance aligns with the top of coaching')
-        assert.ok(Math.abs(chatBox.y+chatBox.height-mainBox.y-mainBox.height)<=1,'Relax aligns with the bottom of coaching')
-        assert.ok(Math.abs(meetBox.x-chatBox.x)<=1&&Math.abs(meetBox.width-chatBox.width)<=1)
-        assert.ok(meetBox.height>=44&&chatBox.height>=44,'Both compact actions remain usable')
-        assert.ok(chatBox.y-meetBox.y-meetBox.height>=5)
-        assert.ok(mainBox.width>chatBox.width)
-        const gap=mainBox.x-chatBox.x-chatBox.width
-        assert.ok(gap>=7.5&&gap<=12.5,'Controls retain the approved gap')
-        assert.ok(chatBox.x>=0&&mainBox.x+mainBox.width<=width+1,'Actions remain within the mobile viewport')
+        for(const b of [meetBox,chatBox,mainBox]){
+          assert.ok(b.height>=44,'Each action remains usable')
+          assert.ok(Math.abs(b.x-meetBox.x)<=1&&Math.abs(b.width-meetBox.width)<=1,'All three actions have identical column width')
+          assert.ok(b.x>=0&&b.x+b.width<=width+1)
+        }
+        assert.ok(chatBox.y>=meetBox.y+meetBox.height+5,'Relax follows acquaintance')
+        assert.ok(mainBox.y>=chatBox.y+chatBox.height+5,'Coaching follows Relax')
       }
       await page.setViewportSize({width:390,height:844})
     }
@@ -283,7 +309,6 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     const entryDocumentTime=await page.evaluate(()=>performance.timeOrigin)
     const expectSessionAudio=!explicit && (locale!=='en' || routeLocale!==locale)
-    // The measured-goal release has its own editorial recording, never an old fallback.
     const openingVersion=['clarity-20261204-goal','clarity-20261205-measured-goal'].includes(clarityRelease.id)?14:(locale==='ru'?12:8)
     const shortAudio='/api/coaching/intro/'+locale+'/'+personaId+'?v='+openingVersion+'&archive=1'
     const shortRequest=expectSessionAudio?page.waitForRequest(request=>{
@@ -433,7 +458,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       await page.route('**/api/app/my-coach/engines',route=>route.fulfill({json:{
         schema:'HH_MY_COACH_ENGINES_V1',native_free_owner:false,gemini_live_free:false,clarity_live_ready:true,
       }}))
-      await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
       await gate.locator('[data-coach-greeting-play]').click()
       await gate.locator('#hh-greeting-course-voice').waitFor()
       assert.equal(await primary.getAttribute('aria-describedby'),'hh-greeting-course-voice')
@@ -470,7 +495,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
           expectedRevision:null,remainingSeconds:180,proof:Date.now()+'.'+'a'.repeat(64),
         }}})
       })
-      await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
       await gate.locator('[data-coach-greeting-play]').click()
       const miniDocument=await page.evaluate(()=>performance.timeOrigin)
       await relax.click()
@@ -514,7 +539,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         drafts:[{id:protocolIds[0],courseRunId:runId,courseSessionId:'clarity_day_1',personaId,turnCount:2,updatedAt:protocol.updatedAt}],
         nextCursor:null,
       }}))
-      await page.goto(origin+'/en/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+      await page.goto(origin+'/en/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
       await gate.locator('[data-coach-greeting-play]').click()
       const retry=slot.getByRole('button',{name:/^Retry session lookup/i})
       await retry.waitFor()
