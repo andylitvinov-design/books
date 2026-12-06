@@ -1,5 +1,5 @@
 'use client'
-import {useState,useMemo} from 'react'
+import {useState,useMemo,useRef} from 'react'
 import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_VERSION} from '@/lib/app/personality-star.mjs'
 import styles from './personality-star.module.css'
 const copy={
@@ -21,14 +21,44 @@ export default function PersonalityStar({locale='en',progress,confirmed,results,
  }[locale]||{}
  const eligible=a=>{const pin=a.pins.find(p=>p.locale===language),e=entries?.[language]?.find(e=>e.key===a.key),d=e?.definition;return pin&&e?.selectable&&e.free===true&&e.rightsStatus==='cleared'&&!e.managedSafety&&!e.explicitOptIn&&d?.id===pin.id&&d.contentHash===pin.contentHash&&d.instrumentLocale===language&&d.version===pin.version&&d.translationVersion===pin.translationVersion&&d.scoringVersion===pin.scoringVersion}
  const [detailOpen,setDetailOpen]=useState(false)
+ const cardRef=useRef(null)
  function printReport(){
-  setDetailOpen(true)
-  // Print the same on-screen SVG and complete data table, without a server upload.
-  requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()))
+  // A local print document contains only this report, never the surrounding private cabinet.
+  const card=cardRef.current
+  if(!card)return
+  const w=window.open('','_blank')
+  if(!w){setDetailOpen(true);requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()));return}
+  w.opener=null
+  const doc=w.document
+  doc.title=t.title+' — Holistic House'
+  doc.documentElement.lang=locale
+  const style=doc.createElement('style')
+  style.textContent='@page{margin:15mm}body{font:14px system-ui,sans-serif;color:#24382d;margin:20px}h2{font-size:22px}h3{margin-top:18px}svg{display:block;width:100%;max-width:330px;height:auto;margin:0 auto}p{line-height:1.5}table{border-collapse:collapse;width:100%}td,th{padding:7px;text-align:left;border-bottom:1px solid #ddd;vertical-align:top}tr{break-inside:avoid}small{display:block;color:#526155}button{padding:8px 15px}@media print{button{display:none}body{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}'
+  doc.head.append(style)
+  const append=(tag,value,parent=doc.body)=>{const el=doc.createElement(tag);el.textContent=value;parent.append(el);return el}
+  append('h2',t.title+' — '+(expanded?t.expanded:t.basic))
+  append('p',messages.version+' · '+language.toUpperCase()+' · '+t.count+': '+count+'/'+axes.length)
+  const svg=card.querySelector('svg')
+  if(svg)doc.body.append(doc.importNode(svg,true))
+  append('p',t.current+' · '+t.mean+' · '+t.reference)
+  append('p',t.note+' '+messages.norm+' '+messages.origin)
+  const table=doc.createElement('table');doc.body.append(table)
+  for(const [i,group] of t.groups.entries()){
+   const row=table.insertRow();const title=doc.createElement('th');title.colSpan=2;title.textContent=group;row.append(title)
+   for(const a of axes.filter(a=>a.group===i)){
+    const row=table.insertRow(),left=row.insertCell(),right=row.insertCell()
+    append('strong',name(a),left)
+    append('small',a.source?messages[a.source.origin]+' · '+a.key+' · '+a.raw.value+' ('+a.raw.min+'–'+a.raw.max+') · '+new Date(a.source.date).toLocaleDateString(locale):a.key+' · '+messages[a.status],left)
+    append('strong',a.value===null?t.unmeasured:Math.round(a.value)+'/100',right)
+    if(a.personalMean!==null)append('small',t.mean+': '+Math.round(a.personalMean)+'/100 · n='+a.meanCount,right)
+   }
+  }
+  const print=append('button',messages.export);print.type='button';print.onclick=()=>w.print()
+  w.focus();w.print()
  }
  const g=starGeometry(axes),count=axes.filter(a=>a.value!==null).length
  const name=a=>a.label?.[locale]||a.label?.en||t.reserved
- return <section className={styles.card} data-personality-star={PERSONALITY_STAR_VERSION}>
+ return <section ref={cardRef} className={styles.card} data-personality-star={PERSONALITY_STAR_VERSION}>
   <h2>{t.title}</h2><p className={styles.note}>{messages.version}</p>
   <div className={styles.switch}><button type="button" aria-pressed={!expanded} onClick={()=>setExpanded(false)}>{t.basic}</button><button type="button" aria-pressed={expanded} onClick={()=>setExpanded(true)}>{t.expanded}</button></div>
   <label className={styles.language}>{t.lang}<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="ru">Русский</option></select></label>
