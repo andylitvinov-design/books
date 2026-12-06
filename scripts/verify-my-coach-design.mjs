@@ -187,8 +187,17 @@ async function captureOpenCourseMenu(page, root, locale, screenshot) {
       const row = menu.locator('[data-my-coach-course-option="' + id + '"]')
       assert.equal(await row.getByRole('link').getAttribute('href'), '/' + locale + '/my-coach/programs/' + id)
       assert.equal(await row.locator('[data-my-coach-course-choose="' + id + '"]').count(), 1)
-      const actions=row.locator('[data-course-row-actions]')
-      assert.ok(await actions.evaluate(el=>{const a=el.children[0].getBoundingClientRect(),b=el.children[1].getBoundingClientRect();return a.bottom<=b.top+1&&Math.abs(a.left-b.left)<2&&a.height>=44&&b.height>=44}),id+' Join must be above Details')
+      assert.ok(await row.evaluate(el=>{
+        const details=el.querySelector('[data-my-coach-course-details]')
+        const start=el.querySelector('[data-my-coach-course-choose]')
+        const summary=el.querySelector('[data-my-coach-course-session-summary]')
+        const actions=el.querySelector('[data-course-row-actions]')
+        if(!details||!start||!summary||!actions||actions.contains(details)||!actions.contains(start))return false
+        const a=start.getBoundingClientRect(),b=details.getBoundingClientRect(),c=summary.getBoundingClientRect(),r=el.getBoundingClientRect()
+        return details.parentElement===summary.parentElement&&b.top>=c.bottom-1&&Math.abs(b.left-c.left)<=2&&
+          a.left>=c.right-1&&a.left>=b.right-1&&a.height>=44&&b.height>=44&&
+          a.right<=r.right+1&&b.left>=r.left-1&&getComputedStyle(details).textDecorationLine.includes('underline')
+      }),id+' Details must sit beneath course information, with a separate right-side Start action and accessible targets')
       const copy = await row.innerText()
       assert.match(copy, /€|EUR|Free|Gratis|Бесплатно|Price pending|Цена уточняется|Precio pendiente/)
     }
