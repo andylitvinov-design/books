@@ -1,6 +1,7 @@
 'use client'
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {connectSimliAvatar} from '@/lib/coaching/live-avatar-renderers.mjs'
+import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
 import {createSimliSpeechRelay} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
 const endpoint='/api/admin/coach-live-avatar'
@@ -25,6 +26,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     current.stopped=true
     clearTimeout(current.timer);clearInterval(current.pacer)
     current.relay?.close()
+    current.videoEvidence?.stop()
     // Cut off the returned media immediately, before async SDK cleanup.
     try{if(audio.current){audio.current.pause();audio.current.srcObject=null}}catch{}
     try{if(video.current){video.current.pause();video.current.srcObject=null}}catch{}
@@ -90,10 +92,15 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       const renderer=await connectSimliAvatar({sdk,sessionToken:session.sessionToken,video:video.current,audio:audio.current,signal,onDisconnect:()=>stop(current,'failed')})
       current.renderer=renderer
       if(current.stopped)return
-      report('playing')
       if(target==='coach'){
+        // A token and SDK connection are not evidence of moving video frames.
         current.relay=createSimliSpeechRelay(renderer,{onFailure:()=>stop(current,'failed')})
+        current.videoEvidence=watchLukasVideo(video.current,{signal,onFailure:()=>stop(current,'failed')})
+        await current.videoEvidence.ready
+        if(current.stopped||run.current!==current)return
+        report('playing')
       }else{
+        report('playing')
         const samples=sample.getChannelData(0),resampler=new GeminiLivePcmResampler(sample.sampleRate)
         let offset=0
         const send=()=>{

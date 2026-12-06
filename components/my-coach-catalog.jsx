@@ -1,14 +1,13 @@
 'use client'
-import CoachPromotionalPrice from './coach-promotional-price'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic, ChevronDown, Check } from 'lucide-react'
+import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, MoreHorizontal, Zap, Leaf, Flower2, Target, ClipboardCheck, Mic } from 'lucide-react'
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
@@ -168,11 +167,11 @@ const miraCopy = {
   },
 }
 
-// Compact landing filters share the existing directory mode (no second filter state).
-const landingCoachKinds = {
-  en: { all: 'All', ai: 'AI', human: 'Human' },
-  ru: { all: 'Все', ai: 'AI', human: 'Люди' },
-  es: { all: 'Todos', ai: 'IA', human: 'Humano' },
+// Course direction is separate from the lower coach directory filter.
+const landingCoachKinds = { relax: 'Relax Coach', money: 'Money Coach' }
+const landingCourseGroups = {
+  relax: [{id:'express-relax',label:'Express Relax',Icon:Leaf},{id:'advanced-anti-stress',label:'Advanced Relax',Icon:Flower2}],
+  money: [{id:'basic-coaching',label:'Express Analysis',bonus:true,Icon:Target},{id:'dreams-coaching',label:'Dreams Coaching',Icon:Sparkles}],
 }
 
 const humanCopy = {
@@ -296,10 +295,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const courseCopy = courseSelectorCopy[lang]
   const {courseOptions,legacyOptions} = catalogData
   const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
-  const [courseMenuOpen, setCourseMenuOpen] = useState(false)
+  const [courseDirection, setCourseDirection] = useState('relax')
   const [courseJoined,setCourseJoined]=useState(false)
-  const courseMenuRef = useRef(null)
-  const courseTriggerRef = useRef(null)
   useEffect(() => {
     if (goalCourseId || clarityDay) return
     try {
@@ -307,22 +304,12 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       if (courseOptions.some(p => p.id === saved)) { setCourseChoice(saved);setCourseJoined(true) }
     } catch { /* Browser preference only, never enrollment. */ }
   }, [goalCourseId, clarityDay, courseOptions])
-  useEffect(() => {
-    if (!courseMenuOpen) return
-    const outside = event => { if (!courseMenuRef.current?.contains(event.target)) setCourseMenuOpen(false) }
-    const escape = event => { if (event.key === 'Escape') { setCourseMenuOpen(false); courseTriggerRef.current?.focus() } }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', escape)
-    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
-  }, [courseMenuOpen])
   const selectedCourse = courseOptions.find(p => p.id === courseChoice) ?? legacyOptions.find(p => p.id === courseChoice) ?? null
   const chooseCourse = id => {
     if (!courseOptions.some(p => p.id === id)) return
     setCourseChoice(id)
-    setCourseMenuOpen(false)
     setCourseJoined(true)
     try { window.sessionStorage.setItem(COURSE_PREFERENCE_KEY, id) } catch { /* Choice remains in memory. */ }
-    courseTriggerRef.current?.focus()
   }
   const h = humanCopy[lang]
   const extra = discoveryExtras[lang]
@@ -433,10 +420,10 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <div className={heroStyles.titleRow}>
             <h1 id="my-coach-heading">My Coach</h1>
             <div className={heroStyles.landingKindSwitch} role="group" aria-label={h.chooser} data-my-coach-landing-kind-switch>
-              {Object.entries(landingCoachKinds[lang]).map(([mode, label]) => (
+              {Object.entries(landingCoachKinds).map(([mode, label]) => (
                 <button type="button" key={mode} className={heroStyles.landingKindButton}
-                  data-my-coach-landing-mode={mode} aria-pressed={directoryMode === mode}
-                  onClick={() => { setDirectoryMode(mode); setHumanContactOpen(false); setCourseMenuOpen(false) }}>
+                  data-my-coach-landing-mode={mode} aria-pressed={courseDirection === mode}
+                  onClick={() => { setCourseDirection(mode); setDirectoryMode('all') }}>
                   <span>{label}</span>
                 </button>
               ))}
@@ -445,47 +432,19 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           {directoryMode === 'human' && <p className={heroStyles.tagline}>{h.intro}</p>}
         </div>
         {directoryMode !== 'human' && <>
-        <div className={heroStyles.programPanel} data-my-coach-program-panel ref={courseMenuRef}>
-          <div className={heroStyles.courseSelectorRow}>
-          <button type="button" ref={courseTriggerRef} className={heroStyles.programDetails}
-            data-my-coach-program-details aria-expanded={courseMenuOpen} aria-controls="my-coach-course-options"
-            onClick={() => setCourseMenuOpen(open => !open)}>
-            <Target size={20} aria-hidden="true"/>
-            <span>{selectedCourse ? selectedCourse.title : courseCopy.all}</span>
-            <ChevronDown size={18} aria-hidden="true"/>
-          </button>
-          {selectedCourse && <Link className={heroStyles.courseTopDetails} data-my-coach-selected-course-details
-            href={catalogCourseHref(selectedCourse,selected.id==='mira'?null:selected.id)} prefetch={false}
-            onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}<ArrowRight size={16} aria-hidden="true"/></Link>}
-          </div>
-          <div id="my-coach-course-options" className={heroStyles.courseDropdown} hidden={!courseMenuOpen}>
-            <ul aria-label={courseCopy.all}>
-              {courseOptions.map(p => <li key={p.id} data-my-coach-course-option={p.id} data-selected={p.id === courseChoice}>
-                <span className={heroStyles.courseThumb} data-art={p.artId||p.id} aria-hidden="true"/>
-                <div className={heroStyles.courseText}>
-                  <strong>{p.title}</strong>
-                  <span className={heroStyles.coursePrice} data-my-coach-course-session-summary>{p.sessionSummary}</span>
-                  {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={heroStyles.coursePrice}/>:<span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>}
-                  {p.variants?.map(v=><span key={v.id} className={heroStyles.coursePrice}>{v.summary}</span>)}
-                  {!p.available&&<span className={heroStyles.courseStatus}>{courseCopy.soon}</span>}
-                  <Link href={catalogCourseHref(p,selected.id==='mira'?null:selected.id)} prefetch={false}
-                    className={heroStyles.courseRowDetails} data-my-coach-course-details={p.id}
-                    aria-label={courseCopy.details+' · '+p.title} onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}<ArrowRight size={15} aria-hidden="true"/></Link>
-                </div>
-                <div className={heroStyles.courseRowActions} data-course-row-actions>
-                  {p.id === 'personality-assessment' ?
-                    <Link className={heroStyles.courseChoose} data-my-coach-self-discovery-landing
-                      href={catalogCourseHref(p,selected.id==='mira'?null:selected.id)} prefetch={false}
-                      aria-label={courseCopy.join+' · '+p.title} onClick={() => chooseCourse(p.id)}>
-                      {courseCopy.join}
-                    </Link> :
-                    <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
-                      aria-label={courseCopy.join+' · '+p.title} aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
-                      {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{courseCopy.join}
-                    </button>}
-                </div>
-              </li>)}
-            </ul>
+        <div className={heroStyles.programPanel} data-my-coach-program-panel>
+          <div className={heroStyles.compactCourseRow} data-my-coach-course-direction={courseDirection}>
+            {landingCourseGroups[courseDirection].map(({id,label,bonus,Icon}) => {
+              const p = courseOptions.find(course => course.id === id)
+              if (!p) return null
+              return <Link key={id} className={heroStyles.compactCourseCard}
+                data-my-coach-course-link={id} href={catalogCourseHref(p,selected.id==='mira'?null:selected.id)}
+                prefetch={false} aria-label={label+' · '+p.sessionSummary}>
+                <Icon size={19} aria-hidden="true"/>
+                <span><strong>{label}</strong><small>{bonus ? 'Bonus session · ' : ''}{p.sessionSummary}</small></span>
+                <ArrowRight size={15} aria-hidden="true"/>
+              </Link>
+            })}
           </div>
         </div>
         <div className={heroStyles.heroStage} data-my-coach-hero={selected.id}>
