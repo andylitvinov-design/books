@@ -234,14 +234,14 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     const previewGeometry=await greetingGeometry()
     const expectedPortraitHeight=await page.evaluate(()=>{
       const probe=document.createElement('div')
-      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:clamp(390px,60svh,560px)'
+      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:clamp(230px,40svh,420px)'
       document.body.append(probe)
       const height=probe.getBoundingClientRect().height
       probe.remove()
       return height
     })
     assert.ok(Math.abs(previewGeometry[0][3]-expectedPortraitHeight)<=1.5,
-      'Initial greeting uses native live portrait height, not the height of the entire course card')
+      'Initial greeting uses compact independent portrait height, not the entire course card')
     assert.ok(Math.abs(previewGeometry[2][3]-expectedPortraitHeight)<=1.5,
       'The actual motion-media element fills only the standard frame')
     const assertStableGreetingGeometry=async()=>{
@@ -263,6 +263,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await page.waitForFunction(()=>Number(document.querySelector('[data-coach-greeting-player] input')?.value)>=2)
     assert.equal(await meet.isVisible(),false,'Actions stay hidden during the first eight seconds')
     await assertStableGreetingGeometry() // Also check the initial decoded-video handoff, before CTA reveal.
+    assert.equal(await gate.locator('[data-coach-greeting-cinema]').evaluate(el=>getComputedStyle(el.querySelector('[aria-hidden="true"] + [aria-hidden="true"]')).backgroundImage),'none','Playing greeting must not tint the portrait')
+    assert.equal(await slot.evaluate(el=>Math.round(el.getBoundingClientRect().height)),0,'Hidden actions must not reserve an empty panel')
     await primary.waitFor({timeout:20000})
     await assertStableGreetingGeometry()
     assert.equal(await primary.count(),1)
@@ -285,15 +287,13 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
         assert.equal(await slot.locator('[data-coach-greeting-quick-stack] > button').count(),2)
         assert.equal(await slot.locator('[data-coach-greeting-main-actions] > :is(button,a)').count(),1)
         assert.match(await primary.locator('small').innerText(),/20\s*(min|мин)/i)
-        assert.ok(Math.abs(meetBox.y-mainBox.y)<=1,'Acquaintance aligns with the top of coaching')
-        assert.ok(Math.abs(chatBox.y+chatBox.height-mainBox.y-mainBox.height)<=1,'Relax aligns with the bottom of coaching')
-        assert.ok(Math.abs(meetBox.x-chatBox.x)<=1&&Math.abs(meetBox.width-chatBox.width)<=1)
-        assert.ok(meetBox.height>=44&&chatBox.height>=44,'Both compact actions remain usable')
-        assert.ok(chatBox.y-meetBox.y-meetBox.height>=5)
-        assert.ok(mainBox.width>chatBox.width)
-        const gap=mainBox.x-chatBox.x-chatBox.width
-        assert.ok(gap>=7.5&&gap<=12.5,'Controls retain the approved gap')
-        assert.ok(chatBox.x>=0&&mainBox.x+mainBox.width<=width+1,'Actions remain within the mobile viewport')
+        for(const b of [meetBox,chatBox,mainBox]){
+          assert.ok(b.height>=44,'Each action remains usable')
+          assert.ok(Math.abs(b.x-meetBox.x)<=1&&Math.abs(b.width-meetBox.width)<=1,'All three actions have identical column width')
+          assert.ok(b.x>=0&&b.x+b.width<=width+1)
+        }
+        assert.ok(chatBox.y>=meetBox.y+meetBox.height+5,'Relax follows acquaintance')
+        assert.ok(mainBox.y>=chatBox.y+chatBox.height+5,'Coaching follows Relax')
       }
       await page.setViewportSize({width:390,height:844})
     }
