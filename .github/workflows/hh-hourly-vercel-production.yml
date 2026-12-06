@@ -3,11 +3,13 @@ on:
   schedule:
     - cron: '13,43 * * * *' # off-peak wakeups only; Toronto release window and rolling 90m cap
     - cron: '11 05 * * *' # one daily safe storage prune; NEVER run a production build
-  # GitHub can drop schedule ticks under load. Reuse this SAME publisher after a
-  # trusted closed-PR cleanup completes; this is NOT another deploy workflow.
-  # The existing rolling-90-minute, Toronto window and UTC-hour and exact-SHA guards apply equally.
+  # GitHub can drop schedule ticks under load. The former cleanup-only
+  # callback never started jobs for production close events. Reuse the
+  # existing trusted native merge controller as a wakeup, NOT as release
+  # authorization. The publisher still reads the protected production HEAD.
+  # The rolling-90-minute, Toronto window, UTC-hour and exact-SHA guards apply.
   workflow_run:
-    workflows: ['HH closed PR Actions cleanup']
+    workflows: ['HH native auto-merge']
     types: [completed]
   # Trusted default-branch release; PR source code is never checked out here.
   workflow_dispatch:
@@ -34,8 +36,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    # Off-peak schedule plus a trusted merged-PR completion event tolerate missed
-    # GitHub cron ticks; the same Vercel history, rolling-90-minute, Toronto window and UTC-hour
+    # Off-peak schedule plus a trusted native merge-controller completion
+    # tolerate missed cron ticks; the same Vercel history, rolling-90-minute, Toronto window and UTC-hour
     # guards allow at most one normal paid build.
     # Explicit emergency=true bypasses cadence only, NEVER the Toronto night window.
     # Manual dry-run/apply cleanup remains separate and never starts a build.
@@ -45,9 +47,12 @@ jobs:
       (github.event_name == 'schedule' && github.event.schedule == '13,43 * * * *' &&
        vars.HH_VERCEL_HOURLY_ENABLED == 'true') ||
       (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.name == 'HH closed PR Actions cleanup' &&
-       github.event.workflow_run.event == 'pull_request_target' &&
+       github.event.workflow_run.name == 'HH native auto-merge' &&
+       github.event.workflow_run.event == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'codex/bootstrap-books' &&
+       github.event.workflow_run.path == '.github/workflows/hh-native-auto-merge.yml' &&
+       github.event.workflow_run.repository.full_name == github.repository &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
        vars.HH_VERCEL_HOURLY_ENABLED == 'true') ||
       (github.event_name == 'workflow_dispatch' &&
