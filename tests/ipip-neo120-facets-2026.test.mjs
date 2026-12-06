@@ -1,3 +1,5 @@
+import { assessmentValidity } from '../lib/assessments/psychometric-validity-2026.js'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -51,5 +53,18 @@ test('six independent source-English facets: immutable identity, exact published
     assert.ok(entry?.selectable&&entry.explicitOptIn&&entry.free)
     assert.equal(entry.starterEligible,false)
     assert.equal(entry.guestEligible,false)
+  }
+})
+
+test('source evidence and DB migration remain exact, independent validation is not inferred',()=>{
+  const migration=readFileSync(new URL('../supabase/migrations/20261206212815_hh_ipip_neo120_facets_2026.sql',import.meta.url),'utf8')
+  assert.deepEqual(JSON.parse(migration.split('$hh_neo120$')[1]),defs)
+  for(const item of catalog){
+    const evidence=assessmentValidity(item,{locale:'en'})
+    assert.equal(evidence.group,'published_source_pending')
+    assert.equal(evidence.grade,null)
+    assert.equal(evidence.priority,0)
+    assert.equal(evidence.sourceUrl,defs.find(d=>d.key===item.key).source.url)
+    assert.equal(buildExplorerEntries({locale:'en',audience:'guest'}).find(e=>e.key===item.key)?.selectable,false)
   }
 })
