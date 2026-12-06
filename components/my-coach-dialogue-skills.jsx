@@ -6,7 +6,7 @@ const copy={
  ru:{title:'Личность и навыки диалога',note:'Настройте персонажа и формат. Сохраните, чтобы настройки автоматически применялись в следующий раз в вашем аккаунте. Это предпочтения, а не клинические оценки.',base:'Персонаж',mode:'Формат',reset:'Сбросить текущие изменения',save:'Сохранить для персонажа и формата',clear:'Удалить сохранённый профиль',loading:'Загружаем сохранённые настройки…',error:'Не удалось загрузить настройки.',retry:'Повторить',fallback:'Начать с базовыми настройками',saved:'Настройки сохранены приватно.',cleared:'Сохранённый профиль удалён.',conflict:'Настройки изменились в другом окне. Перезагрузите их.',active:'Сохранённый профиль активен',groups:['Контакт и эмпатия','Рефлексия и творчество','Стратегия и действия','Ресурсные практики','Манера речи']},
  es:{title:'Personalidad y habilidades',note:'Ajusta este personaje y formato. Guarda para aplicar automáticamente la próxima vez en tu cuenta. Son preferencias, no puntuaciones clínicas.',base:'Personaje',mode:'Formato',reset:'Restaurar cambios actuales',save:'Guardar personaje y formato',clear:'Eliminar perfil guardado',loading:'Cargando ajustes…',error:'No se pudieron cargar los ajustes.',retry:'Reintentar',fallback:'Usar valores predeterminados',saved:'Guardado de forma privada.',cleared:'Perfil eliminado.',conflict:'Los ajustes cambiaron. Recarga antes de guardar.',active:'Perfil guardado activo',groups:['Conexión y empatía','Reflexión y creatividad','Estrategia y acción','Prácticas de recursos','Estilo y voz']}
 }
-export default function MyCoachDialogueSkills({locale='en',personaId,mode,overrides,onChange,preference}){
+export default function MyCoachDialogueSkills({locale='en',personaId,mode,overrides,onChange,preference,savedOnly=false}){
  const t=copy[locale]||copy.en,lang=copy[locale]?locale:'en',values=resolveCoachSkills(personaId,mode,overrides)
  if(!values)return null
  const base=COACH_SKILL_BASE[personaId],mods=COACH_SKILL_MODIFIERS[mode]||COACH_SKILL_MODIFIERS.balanced
@@ -14,6 +14,7 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
  return <details data-coach-dialogue-skills open={preference?.status==='error'||undefined} style={{marginBlock:'12px',padding:'12px',border:'1px solid currentColor',borderRadius:'12px'}}>
   <summary style={{cursor:'pointer',fontWeight:600}}>{t.title} · {mode==='relax'?'Relax Coach':mode==='money'?'Money Coach':t.base}</summary>
   <p>{t.note}</p>
+  {savedOnly&&<p>{({ru:'Для этого формата применяются сохранённые значения. Сохраните изменения до начала разговора.',en:'This format uses saved values. Save your changes before starting.',es:'Este formato usa los valores guardados. Guarda los cambios antes de empezar.'})[lang]}</p>}
   {preference?.status==='loading'&&<p role="status">{t.loading}</p>}
   {preference?.status==='error'&&<p role="alert">{t.error} <button type="button" onClick={preference.reload}>{t.retry}</button> <button type="button" onClick={preference.useDefaults}>{t.fallback}</button></p>}
   {preference?.status==='fallback'&&<button type="button" onClick={preference.reload}>{t.retry}</button>}

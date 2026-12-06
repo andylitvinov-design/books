@@ -76,3 +76,20 @@ test('saved settings fit native entry and become locked Gemini behavioral instru
  }})
  assert.equal(called,1)
 })
+
+import {coachSkillsCompactInstruction,coachSkillsModeForCourse,withCoachSkillPolicy} from '../lib/coaching/coach-dialogue-skills.mjs'
+test('compact profile retains all axes, preserves non-style prompt, and routes the course format',()=>{
+ const baseline=coachSkillsCompactInstruction('genie')
+ assert.ok(baseline.length<1400)
+ for(const key of COACH_SKILL_KEYS)assert.ok(baseline.includes(key+' '))
+ const original={personaId:'genie',systemInstructions:'required-before\n'+baseline+'\nrequired-after'}
+ const next=withCoachSkillPolicy(original,'money',{empathy:2,action:10})
+ assert.match(next.systemInstructions,/empathy 2 respect/)
+ assert.match(next.systemInstructions,/action 10 measurable test/)
+ assert.ok(next.systemInstructions.startsWith('required-before'))
+ assert.ok(next.systemInstructions.endsWith('required-after'))
+ assert.equal(next.systemInstructions.split('SKILL PROFILE:').length,2)
+ assert.equal(coachSkillsModeForCourse('anti_stress_mini'),'relax')
+ assert.equal(coachSkillsModeForCourse('business_strategy'),'money')
+ assert.equal(coachSkillsModeForCourse('goal_result'),'money')
+})
