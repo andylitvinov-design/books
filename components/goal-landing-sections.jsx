@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import {Target,Flame,ClipboardList,Leaf,ShieldCheck,Compass,Rocket,Gem} from 'lucide-react'
 import {getGoalLanding} from '@/lib/goal-landing.mjs'
 import styles from './goal-landing-sections.module.css'
@@ -13,13 +14,13 @@ export function GoalLandingBenefits({locale='en'}){
   </div>)}</div>
  </section>
 }
-export default function GoalLandingSections({locale='en',showHeading=true}){
+export default function GoalLandingSections({locale='en',showHeading=true,stageStartHref,startLabel}){
  const t=getGoalLanding(locale)
  return <section className={styles.overview} data-goal-landing-overview aria-label={t.heading}>
   {showHeading&&<header className={styles.sectionHeading}><h2>{t.heading}</h2><p>{t.subtitle}</p></header>}
   {t.lessons.map((lesson,index)=>{
    const Icon=icons[index]
-   return <article key={lesson.id} className={styles.screen} data-goal-landing-screen={lesson.id} data-program-session={index+1} aria-label={t.week+' '+lesson.number+': '+lesson.title}>
+   return <article key={lesson.id} id={stageStartHref ? 'goal-stage-description-' + lesson.sessionId : undefined} className={styles.screen} data-goal-landing-screen={lesson.id} data-program-session={index+1} aria-label={t.week+' '+lesson.number+': '+lesson.title}>
     <div className={styles.artwork} data-goal-art={lesson.id} aria-hidden="true"/>
     <div className={styles.content}>
      <div className={styles.eyebrow}><span>{lesson.number}</span>{t.week} {lesson.number} / 8</div>
@@ -30,6 +31,7 @@ export default function GoalLandingSections({locale='en',showHeading=true}){
       <ul>{lesson.points.map((point,i)=><li key={point}><span aria-hidden="true">{i+1}</span>{point}</li>)}</ul>
      </div>
      <div className={styles.result}><strong>{t.result}</strong><p>{lesson.outcome}</p></div>
+     {stageStartHref && <Link href={stageStartHref(lesson.number)} prefetch={false} className={styles.stageStart} data-goal-description-start={lesson.number}>{startLabel}</Link>}
     </div>
    </article>
   })}

@@ -609,7 +609,9 @@ test('Express protocol renders its full selected schema even with no captured an
  assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
  assert.match(compact,/\{row&&!checked&&<><button[^>]*onClick=\{\(\)=>confirm\(row\)\}/)
+ assert.match(compact,/<button[^>]*onClick=\{\(\)=>setExcluded\(previous=>/)
  assert.match(compact,/aria-label=\{t\.remove\+': '\+row\.label\}/)
+ assert.match(compact,/\{row&&<p data-native-field-checks>/)
  assert.match(compact,/pendingRows\.length>0&&/)
  const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
