@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
-import {appFetch} from '@/lib/app/client-fetch'
+import {appFetch,subscribeProtocolMemoryInvalidation,protocolMemoryWritePending} from '@/lib/app/client-fetch'
 import {protocolPageHref} from '@/lib/app/my-coach-protocol-page.mjs'
 import styles from './my-coaching-plan.module.css'
 const COPY={
@@ -13,17 +13,19 @@ export default function CoachFormatCourseMemory({accountId,anchor}){
  const [state,setState]=useState({phase:'idle'}),active=useRef(null),t=COPY[anchor.locale]||COPY.en
  useEffect(()=>{
   const clear=()=>{active.current?.abort();active.current=null;setState({phase:'idle'})}
+  const unsubscribe=subscribeProtocolMemoryInvalidation(clear)
   const hidden=()=>{if(document.visibilityState==='hidden')clear()}
   let channel
   try{channel=new BroadcastChannel('hh-app-session');channel.onmessage=e=>{if(e.data==='signed-out')clear()}}catch{}
   document.addEventListener('visibilitychange',hidden);window.addEventListener('pagehide',clear)
-  return()=>{active.current?.abort();active.current=null;channel?.close();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',clear)}
+  return()=>{unsubscribe();active.current?.abort();active.current=null;channel?.close();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',clear)}
  },[])
  async function load(){
+  if(protocolMemoryWritePending()){active.current?.abort();active.current=null;setState({phase:'idle'});return}
   active.current?.abort();const c=new AbortController();active.current=c;setState({phase:'loading'})
   try{
    const value=await appFetch('my-coach/protocol?view=course-memory&id='+encodeURIComponent(anchor.protocolId),undefined,'GET',{accountId,signal:c.signal})
-   if(active.current!==c||c.signal.aborted)return
+   if(active.current!==c||c.signal.aborted||protocolMemoryWritePending())return
    if(value?.version!==1||value.anchorProtocolId!==anchor.protocolId||value.anchorRevision!==anchor.revision||value.courseRunId!==anchor.courseRunId||
     value.programId!==anchor.programId||value.variant!==anchor.variant||value.locale!==anchor.locale||value.coachId!==anchor.coachId||
     value.providerShareable!==false||value.courseCompletionVerified!==false||!Array.isArray(value.chapters))throw Error('COURSE_MEMORY_SCOPE')
@@ -34,7 +36,7 @@ export default function CoachFormatCourseMemory({accountId,anchor}){
  const book=state.value
  return <section className={styles.reportSection} data-coach-format-course-memory>
   <h2>{anchor.programId==='dreams-coaching'?t.dream:t.title}</h2><p>{t.notice}</p>
-  <button type="button" className={styles.primaryButton} disabled={state.phase==='loading'} onClick={()=>void load()}>{state.phase==='ready'?t.refresh:t.open}</button>
+  <button type="button" className={styles.primaryButton} disabled={state.phase==='loading'||protocolMemoryWritePending()} onClick={()=>void load()}>{state.phase==='ready'?t.refresh:t.open}</button>
   {state.phase==='loading'&&<p role="status">{t.loading}</p>}{state.phase==='error'&&<p role="alert">{t.error}</p>}
   {book&&<><p>{t.reviewed}: {book.reviewed}/{book.chapters.length}</p>
    {book.previous&&<p><strong>{t.prev} {book.previous.number}</strong> · {t[book.previous.status]}</p>}
