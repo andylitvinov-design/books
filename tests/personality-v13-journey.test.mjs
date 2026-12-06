@@ -37,3 +37,12 @@ test('native first lesson, old course, V13 hub and private history remain separa
  assert.match(hub,/\/ru\/app\/daybook\/self-discovery\/wellbeing/)
  assert.doesNotMatch(hub,/localStorage|sessionStorage|appFetch\('runs'/)
 })
+
+test('only the two pinned non-managed account-only additions can be opened by explicit course choice',()=>{
+ for(const key of ['ipip-ipc-32','brief-maia-2']){
+  const s=slots.find(s=>s.definitionKey===key),p=s.pins[0]
+  const e={key,selectable:true,free:true,rightsStatus:'cleared',definition:getDefinitionById(p.id),explicitOptIn:true,guestEligible:false,starterEligible:false}
+  assert.ok(v13LibraryHref(s,p,'ru',[e])?.startsWith('/en/app/tests?'))
+  for(const change of [{guestEligible:true},{starterEligible:true},{managedSafety:true},{rightsStatus:'review_required'},{selectable:false}])assert.equal(v13LibraryHref(s,p,'ru',[{...e,...change}]),null)
+ }
+})

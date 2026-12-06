@@ -18,9 +18,9 @@ test('V13.1 preserves 4 modules, 16 lessons and 31 distinct slots',()=>{
   assert.ok(modules.every(m=>m.lessons.length===4))
   assert.equal(slots.length,31)
   assert.equal(new Set(slots.map(s=>s.slotId)).size,31)
-  assert.equal(slots.filter(s=>s.pins.length).length,17)
-  assert.equal(slots.flatMap(s=>s.pins).length,18)
-  assert.equal(slots.flatMap(s=>s.pins).reduce((n,p)=>n+p.questionCount,0),170)
+  assert.equal(slots.filter(s=>s.pins.length).length,19)
+  assert.equal(slots.flatMap(s=>s.pins).length,20)
+  assert.equal(slots.flatMap(s=>s.pins).reduce((n,p)=>n+p.questionCount,0),226)
   assert.ok(slots.every(s=>s.admission==='review-required'))
 })
 test('all pinned source forms have exact registered questions and valid response ranges',()=>{
