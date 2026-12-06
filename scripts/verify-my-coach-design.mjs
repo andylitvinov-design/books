@@ -185,11 +185,19 @@ async function captureOpenCourseMenu(page, root, locale, screenshot) {
     assert.deepEqual(await entries.evaluateAll(rows => rows.map(row => row.dataset.myCoachCourseOption)), ids)
     for (const id of ids) {
       const row = menu.locator('[data-my-coach-course-option="' + id + '"]')
-      assert.equal(await row.getByRole('link').getAttribute('href'), '/' + locale + '/my-coach/programs/' + id)
-      assert.equal(await row.locator('[data-my-coach-course-choose="' + id + '"]').count(), 1)
+      const details = row.locator('[data-my-coach-course-details="' + id + '"]')
+      const start = id === 'personality-assessment'
+        ? row.locator('a[data-my-coach-self-discovery-landing]')
+        : row.locator('button[data-my-coach-course-choose="' + id + '"]')
+      assert.equal(await details.count(), 1)
+      assert.equal(await details.getAttribute('href'), '/' + locale + '/my-coach/programs/' + id)
+      assert.equal(await start.count(), 1)
+      if (id === 'personality-assessment') {
+        assert.equal(await start.getAttribute('href'), '/' + locale + '/my-coach/programs/' + id)
+      }
       assert.ok(await row.evaluate(el=>{
         const details=el.querySelector('[data-my-coach-course-details]')
-        const start=el.querySelector('[data-my-coach-course-choose]')
+        const start=el.querySelector('[data-my-coach-course-choose], a[data-my-coach-self-discovery-landing]')
         const summary=el.querySelector('[data-my-coach-course-session-summary]')
         const actions=el.querySelector('[data-course-row-actions]')
         if(!details||!start||!summary||!actions||actions.contains(details)||!actions.contains(start))return false
