@@ -26,7 +26,7 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
   {preference?.settings&&<p>{t.active}</p>}
   {COACH_SKILL_GROUPS.map((group,i)=><details key={group} open={i===0||undefined}><summary>{t.groups[i]}</summary>
    {COACH_SKILL_KEYS.filter(k=>COACH_SKILL_CATALOG[k].group===group).map(key=>{const meaning=coachSkillMeaning(key,values[key]);return <label key={key} style={{display:'grid',gap:'4px',marginBlock:'12px'}}>
-    <span style={{display:'flex',justifyContent:'space-between',gap:'8px'}}><strong>{COACH_SKILL_CATALOG[key].labels[lang]}</strong><output>{panel?values[key]*10+' / 100':values[key]+' / 10'}</output></span>
+    <span style={{display:'flex',justifyContent:'space-between',gap:'8px'}}><strong>{COACH_SKILL_CATALOG[key].labels[lang]}</strong><output>{values[key]+' / 10'}</output></span>
     <input type="range" min="1" max="10" step="1" disabled={disabled} value={values[key]} onChange={event=>onChange({...overrides,[key]:Number(event.target.value)})}/>
     <small>{COACH_SKILL_CATALOG[key].description[lang]}</small>
     <small>{meaning.band.labels[lang]} · {t.base}: {base[key]} · {t.mode}: {mods[key]>0?'+':''}{mods[key]}</small>

@@ -303,10 +303,11 @@
    The archived media is independent of the natural-height information panel. */
 
 /* 06 Dec: immersive coach presentation, shared by all personas. */
-.cinema[data-expanded='false']{display:flex;flex-direction:column;min-height:calc(var(--hh-coach-visible-height,100dvh) - 56px);padding:12px 14px 16px;background:#041e18;color:#fff7e8}
-.cinema[data-expanded='false'] :is(.cinemaMedia,.cinemaShade){inset:0;width:100%;height:100%;aspect-ratio:auto}
+.cinema[data-expanded='false']{--hh-coach-greeting-height:calc(var(--hh-coach-visible-height,100dvh) - 56px);display:flex;flex-direction:column;min-height:calc(var(--hh-coach-visible-height,100dvh) - 56px);padding:12px 14px 16px;background:#041e18;color:#fff7e8}
+.cinema[data-expanded='false'] :is(.cinemaMedia,.cinemaShade){inset:0 0 auto;width:100%;height:var(--hh-coach-greeting-height);aspect-ratio:auto}
 .cinema[data-expanded='false'] .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){object-position:center 25%!important}
 .cinema[data-expanded='false'] .cinemaShade{background:linear-gradient(180deg,#031b1370 0%,transparent 20%,transparent 47%,#08271d45 62%,#041e18c9 100%)}
+.screen[data-greeting-phase='playing'] .cinemaShade{background:none}
 .cinema[data-expanded='false'] .cinemaTop{align-items:flex-start;gap:6px;color:#fff7e8;position:relative;z-index:2}
 .cinema[data-expanded='false'] .portraitSpace{flex:1 0 auto;height:auto;min-height:clamp(285px,43svh,560px);margin:0}
 .cinema[data-expanded='false'] .overlay{gap:9px;padding:4px 0 0}

@@ -566,7 +566,8 @@ test('portrait actions require eight seconds of actual greeting playback and res
 
 test('greeting video remains bright and hidden actions collapse without changing its frame',()=>{
  const css=read('components/my-coach-greeting-gate.module.css')
- assert.match(css,/--hh-coach-greeting-height:clamp\(230px,40svh,420px\)/)
+ assert.match(css,/--hh-coach-greeting-height:calc\(var\(--hh-coach-visible-height,100dvh\) - 56px\)/)
+ assert.match(css,/\.cinema\[data-expanded='false'\] :is\(\.cinemaMedia,\.cinemaShade\)\{inset:0 0 auto;width:100%;height:var\(--hh-coach-greeting-height\)/)
  assert.match(css,/\.screen\[data-greeting-phase='playing'\] \.cinemaShade\{background:none\}/)
  assert.match(css,/\.cinema\[data-expanded='false'\] \.ctaArea \[data-greeting-actions-visible=false\]\{display:none\}/)
  assert.match(css,/\.approvedQuickActions\{display:grid;gap:7px;width:100%/)
