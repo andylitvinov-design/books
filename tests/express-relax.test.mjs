@@ -608,7 +608,14 @@ test('Express protocol renders its full selected schema even with no captured an
  assert.doesNotMatch(compact,/group\.fields\.includes\(field\.id\)\s*&&/)
  assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
- assert.match(compact,/\{row&&!checked&&<button/)
+ assert.match(compact,/\{row&&!checked&&<><button[^>]*disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
+ assert.match(compact,/\{row&&!checked&&<>[\s\S]*?aria-label=\{t\.remove\+': '\+row\.label\}/)
+ assert.match(compact,/\{row&&<p data-native-field-checks>/)
+ assert.match(compact,/data-native-capture-check="true"/)
+ assert.match(compact,/data-native-review-check=\{checked\?'true':'false'\}/)
+ assert.match(compact,/data-native-save-check=\{persisted\?'true':'false'\}/)
+ assert.match(compact,/entrySection\|\|<p[^>]*data-native-entry-check-pending>/)
+ assert.match(compact,/const checked=same\(row,approved\),persisted=same\(row,stored\)/)
  assert.match(compact,/pendingRows\.length>0&&/)
  const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
