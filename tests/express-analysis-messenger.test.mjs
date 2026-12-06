@@ -159,3 +159,27 @@ test('typed media captions never confuse portrait and drawing; archive consent i
  assert.equal(analysisMediaCaption(ref+' HH-123456ABCDEF').reference,null)
  assert.equal(analysisMediaCaption(ref+' PORTRAIT extra').archive,false)
 })
+
+
+test('automatic client notice is independent, one-shot and reports provider acceptance only',async()=>{
+ const {dispatchAnalysisClientNotice,analysisClientNoticeState}=await import('../lib/coaching/express-analysis-client-notice.mjs')
+ const actor={id:'owner'},attempt='attempt',peerHash='verified-peer',scope={attemptId:attempt}
+ for(const scenario of ['accepted','revoked','unknown','wrong_receipt','finish_failed','no_claim']){
+  let state='pending',sends=0,finishes=0
+  const repo={
+   async claimClientNotice(a,id){assert.equal(a,actor);assert.equal(id,attempt);if(state!=='pending'||scenario==='no_claim')return null;state='claimed';return {peerHash,chatId:'12345',scope}},
+   async confirmClientNotice(a,id,peer){assert.equal(peer,peerHash);return scenario!=='revoked'},
+   async finishClientNotice(a,id,peer,next,providerId){finishes++;assert.equal(peer,peerHash);assert.equal(providerId,next==='accepted'?'42':null);if(scenario==='finish_failed')return false;state=next;return true}
+  }
+  const send=async input=>{sends++;assert.deepEqual(input,{chatId:'12345',scope});if(scenario==='unknown')throw Error('timeout');return {accepted:true,providerMessageId:scenario==='wrong_receipt'?'bad':'42'}}
+  const result=await dispatchAnalysisClientNotice(repo,actor,attempt,send)
+  const expected={accepted:'accepted',revoked:'suppressed',unknown:'unconfirmed',wrong_receipt:'unconfirmed',finish_failed:'unconfirmed',no_claim:'not_claimed'}[scenario]
+  assert.equal(result.state,expected)
+  await dispatchAnalysisClientNotice(repo,actor,attempt,send)
+  assert.equal(sends,['revoked','no_claim'].includes(scenario)?0:1)
+  assert.equal(finishes,scenario==='no_claim'?0:1)
+ }
+ assert.equal(analysisClientNoticeState(undefined,'id'),'pending')
+ assert.equal(analysisClientNoticeState({schema:'HH_ANALYSIS_CLIENT_NOTICE_V1',enquiryId:'other',state:'accepted'},'id'),'unconfirmed')
+ assert.equal(analysisClientNoticeState({schema:'HH_ANALYSIS_CLIENT_NOTICE_V1',enquiryId:'id',state:'accepted'},'id'),'accepted')
+})
