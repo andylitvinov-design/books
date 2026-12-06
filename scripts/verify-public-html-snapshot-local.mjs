@@ -426,10 +426,73 @@ async function verifyDirectoryModeToggle(page,item,browserName){
   console.error(JSON.stringify({check:'directory-mode-real-click',path:item.path,browser:browserName,mode,details}));throw error;
  }
 }
+// The actual server-rendered portrait must stay visible even when hydration
+// never starts. Separate true no-JS and network chunk-failure cases.
+async function verifyHeroWithoutHydration(browser,browserName){
+ for(const mode of ['no-js','blocked-chunks']){
+  const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
+  try{
+   const page=await context.newPage();
+   let blocked=0;
+   if(mode==='blocked-chunks'){
+    // Playwright routing disables the browser HTTP cache. Chromium may add
+    // Cache-Control: no-cache, which correctly bypasses the public snapshot.
+    // Fetch the actual anonymous snapshot via the same raw HTTP helper used
+    // above, then relay its unmodified bytes and CSP to the browser. Do not
+    // fabricate the snapshot marker or weaken the production cache policy.
+    await page.route(base+'/en/my-coach',async route=>{
+     assert.ok(route.request().isNavigationRequest(),'expected document navigation');
+     const raw=await rawDocument('/en/my-coach','identity');
+     assert.equal(raw.status,200);
+     assert.equal(raw.headers['x-hh-public-html'],'build-static-v1');
+     assert.equal(raw.headers['set-cookie'],undefined);
+     assert.equal(raw.headers['content-encoding']||'identity','identity');
+     assert.match(raw.headers['content-security-policy']||'',/'strict-dynamic'/);
+     const headers=Object.fromEntries(Object.entries(raw.headers)
+      .filter(([key,value])=>value!==undefined&&!['connection','transfer-encoding','keep-alive'].includes(key))
+      .map(([key,value])=>[key,Array.isArray(value)?value.join(', '):value]));
+     await route.fulfill({status:raw.status,headers,body:raw.body});
+    });
+    await page.route('**/_next/static/**',route=>{
+     if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
+      blocked++;return route.abort();
+     }
+     return route.continue();
+    });
+   }
+   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+   assert.equal(response?.status(),200);
+   assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
+   const hero=page.locator('[data-my-coach-hero="mira"]');
+   const poster=hero.locator('[data-coach-motion-context="hero"] img[fetchpriority="high"]');
+   await poster.waitFor({state:'visible',timeout:15000});
+   await poster.evaluate(img=>img.decode());
+   const visible=await poster.evaluate(img=>{
+    const rect=img.getBoundingClientRect(),stage=img.closest('[data-my-coach-hero]');
+    const x=Math.max(1,Math.min(innerWidth-1,rect.x+rect.width/2));
+    const y=Math.max(1,Math.min(innerHeight-1,rect.y+rect.height/3));
+    const hit=document.elementFromPoint(x,y);
+    const ancestors=[];
+    for(let el=img;el;el=el.parentElement){
+     const css=getComputedStyle(el);
+     ancestors.push(!el.hidden&&css.display!=='none'&&css.visibility==='visible'&&Number(css.opacity)>0);
+    }
+    return {src:img.getAttribute('src'),decoded:img.complete&&img.naturalWidth>0,
+     inViewport:rect.width>0&&rect.height>0&&rect.right>0&&rect.bottom>0&&rect.x<innerWidth&&rect.y<innerHeight,
+     ancestorsVisible:ancestors.every(Boolean),uncovered:!!(stage&&hit&&stage.contains(hit))};
+   });
+   assert.match(visible.src||'',/mira-natural-calm-v2\.webp$/);
+   assert.ok(visible.decoded&&visible.inViewport&&visible.ancestorsVisible&&visible.uncovered,JSON.stringify({mode,...visible}));
+   if(mode==='blocked-chunks')assert.ok(blocked>0,'the failure fixture must actually block JS');
+   await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
+   console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
+  }finally{await context.close();}
+ }
+}
 for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
-  if(critical)await verifyFirstHeroNetwork(browser,browserType.name());
+  if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
   for(const item of PUBLIC_DOCUMENTS){
    const context=await browser.newContext(mobile);
    try{
