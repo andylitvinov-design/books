@@ -93,3 +93,9 @@ test('compact profile retains all axes, preserves non-style prompt, and routes t
  assert.equal(coachSkillsModeForCourse('business_strategy'),'money')
  assert.equal(coachSkillsModeForCourse('goal_result'),'money')
 })
+
+import {normalizePublishedCoachSkillRows} from '../lib/coaching/coach-dialogue-skills.mjs'
+test('a DB editorial projection cannot override the reviewed catalogue with missing or altered data',()=>{
+ assert.equal(normalizePublishedCoachSkillRows([], 'mira','relax'),null)
+ assert.equal(normalizePublishedCoachSkillRows(Array(24).fill({skill_key:'empathy',score:10,delta:0}), 'mira','relax'),null)
+})
