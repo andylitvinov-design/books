@@ -69,7 +69,7 @@ test('catalog dropdown places the localized landing link under course text and k
  assert.match(text,/data-my-coach-course-session-summary/)
  assert.match(text,/CoachPromotionalPrice/)
  assert.match(text,/data-my-coach-course-details=\{p.id\}/)
- assert.match(text,/href=\{coachCourseLaunchHref\(lang,p.id,selected.id==='mira'\?null:selected.id\)\}/)
+ assert.match(text,/href=\{catalogCourseHref\(p,selected.id==='mira'\?null:selected.id\)\}/)
  assert.ok(text.indexOf('data-my-coach-course-session-summary')<text.indexOf('data-my-coach-course-details'))
  assert.match(row.slice(row.indexOf('heroStyles.courseRowActions')),/onClick=\{\(\) => chooseCourse\(p.id\)\}/)
  assert.doesNotMatch(row.slice(row.indexOf('heroStyles.courseRowActions')),/data-my-coach-course-details/)
@@ -81,7 +81,7 @@ test('catalog dropdown places the localized landing link under course text and k
 test('self-discovery Start and Details both open the existing localized V13.1 landing',()=>{
  const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
  const row=jsx.slice(jsx.indexOf('{courseOptions.map(p =>'),jsx.indexOf('</li>)}',jsx.indexOf('{courseOptions.map(p =>')))
- assert.match(row,/p.id === 'personality-assessment' \?\s*<Link[^>]+data-my-coach-self-discovery-landing[^>]+href=\{coachCourseLaunchHref\(lang,p.id,selected.id==='mira'\?null:selected.id\)\}/)
+ assert.match(row,/p.id === 'personality-assessment' \?\s*<Link[^>]+data-my-coach-self-discovery-landing[^>]+href=\{catalogCourseHref\(p,selected.id==='mira'\?null:selected.id\)\}/)
  for(const lang of ['en','ru','es']){
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
