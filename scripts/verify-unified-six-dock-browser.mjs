@@ -12,11 +12,11 @@ if(!["localhost","127.0.0.1"].includes(url.hostname)||
 const folder="artifacts/unified-six-dock";
 mkdirSync(folder,{recursive:true});
 const results=[];
-const ids=["mytube","coach","practice","ai","business","services","profile"];
+const ids=["business","services","coach","tests","practice","mytube","profile"];
 const labels={
-  en:["MyTube","My Coach","Academy","AI/Chat","Business","Support","Profile"],
-  ru:["MyTube","Мой коуч","Академия","ИИ/Чат","Бизнес","Поддержка","Профиль"],
-  es:["MyTube","Mi coach","Academia","IA/Chat","Negocios","Apoyo","Perfil"],
+  en:["Consulting","Resources","AI Coach","My Tests","Academy","MyTube","Profile"],
+  ru:["Консалтинг","Ресурсы","ИИ-коуч","Мои тесты","Академия","MyTube","Профиль"],
+  es:["Consultoría","Recursos","Coach IA","Mis tests","Academia","MyTube","Perfil"],
 };
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
@@ -93,7 +93,7 @@ async function inspect(browserType,locale,width){
     return page && getComputedStyle(page).backgroundColor==="rgb(15, 15, 15)";
   },null,{timeout:20000});
   const dockPalette=await dock.evaluate(el=>{
-    const ai=el.querySelector('[data-unified-dock-item="ai"] svg');
+    const ai=el.querySelector('[data-unified-dock-item="tests"] svg');
     const current=getComputedStyle(el);
     return {background:current.backgroundImage,
       aiBackground:ai?getComputedStyle(ai).backgroundImage:""};
@@ -101,7 +101,7 @@ async function inspect(browserType,locale,width){
   assert.match(dockPalette.background,/radial-gradient/,
     id+" approved mint waves on the shared ivory dock");
   assert.match(dockPalette.aiBackground,/radial-gradient/,
-    id+" teal illuminated AI button visible above the dock");
+    id+" teal illuminated My Tests button visible above the dock");
   const moreFilters=page.locator("[data-mytube-filter-toggle]");
   const rail=page.locator("[data-mytube-category-rail]");
   const refined=page.locator("#mytube-refine-controls");
@@ -312,7 +312,9 @@ async function inspect(browserType,locale,width){
       ["business",prefix+"/business","business"],
       ["reiki-legacy",prefix+"/academy/principles-of-energywork","practice"],
       ["video-profile",prefix+"/holistic-support/mandala","profile"],
-      ["ai",prefix+"/app/messages?section=ai","ai"],
+      ["ai",prefix+"/app/messages?section=ai",null],
+      ["tests",prefix+"/my-coach/programs/personality-assessment","tests"],
+      ["test-catalog",prefix+"/client/tests","tests"],
       ["coach",prefix+"/my-coach","coach"],
       ["profile",prefix+"/my-page","profile"],
       ["legacy-profile","/"+(locale==="es"?"en":locale)+"/app/portrait","profile"],
@@ -375,7 +377,7 @@ async function inspect(browserType,locale,width){
       for(const section of ["about","library","tests",...(locale==="es"?[]:["client"])]){
         const route=prefix+"/"+section;
         await page.goto(origin+route,{waitUntil:"domcontentloaded",timeout:75000});
-        await assertPinnedSixDock(page,id+":editorial:"+section,null);
+        await assertPinnedSixDock(page,id+":editorial:"+section,section==="tests"?"tests":null);
         assert.equal(await page.locator("[data-hh-unified-dock]").getAttribute("data-hh-editorial-dock"),"true");
         results.push({id:id+":editorial:"+section,pinned:true,route,authenticated:false});
       }
@@ -648,31 +650,20 @@ try{
  await expect(page.locator("[data-business-landing] [data-profile-business]")).toBeVisible({timeout:30000});
  await expect(page.locator("[data-business-report-pdf]")).toBeVisible();
  await expect(page.locator("[data-business-book-consultation]")).toBeVisible();
- await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Basic","Pro","Extra"]);
+ await expect(page.locator("[data-business-top-tabs] a")).toHaveText(["Бизнес-цель","Личная цель"]);
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await page.locator('[data-business-format-tab="advanced"]').click();
  await expect(page.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
- await expect(page.locator("[data-business-pro-landing]")).toBeVisible();
- await expect(page.locator("[data-potential-program]")).toHaveCount(1);
- await expect(page.locator("[data-business-pro-slide]")).toHaveCount(8);
- await expect(page.locator("[data-business-pro-part]")).toHaveCount(0);
- await expect(page.locator("[data-business-pro-outcome]")).toHaveCount(8);
- for(const [track,count] of [["wu-xing",2],["personality",2],["goal",4]]) await expect(page.locator('[data-business-pro-track="'+track+'"]')).toHaveCount(count);
- for(let session=1;session<=8;session++) await expect(page.locator('[data-business-pro-slide="'+session+'"]')).toBeVisible();
- await expect(page.locator("[data-business-pro-wu-xing]")).toBeVisible();
- await expect(page.locator("[data-business-pro-wu-xing-cta]")).toHaveAttribute("href", /\/services\/dao-health-profile$/);
- await page.locator('[data-business-tab="extra-support"]').click();
- await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","pro");
- await expect(page.locator('[data-business-tab="extra-support"]')).toHaveAttribute("aria-current","page");
- const artifactSlides=page.locator("[data-business-extra-support] [data-business-artifact-slide]");
- await expect(artifactSlides).toHaveCount(4);
- assert.deepEqual(await artifactSlides.evaluateAll(nodes=>nodes.map(node=>node.dataset.businessArtifactSlide)),["daoist","egyptian","norse","greek"]);
- await expect(page.locator("[data-business-extra-catalogue]")).toHaveCount(0);
+ await expect(page.locator("[data-goal-program-landing]")).toBeVisible();
+ await expect(page.locator("[data-goal-landing-screen]")).toHaveCount(8);
+ await expect(page.locator("[data-goal-format-tabs]")).toHaveCount(0);
+ await expect(page.locator("[data-potential-program]")).toHaveCount(0);
+ await expect(page.locator('[data-business-tab="extra-support"]')).toHaveCount(0);
  await page.locator('[data-business-tab="consulting"]').click();
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await expect(page.locator("[data-profile-business]")).toBeVisible();
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
- await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Моя цель","Терапия","Экстра помощь"]);
+ await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Алхимия души","Ритуалы и инициации"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
  await page.locator('[data-goal-format-tab="advanced"]').click();
  await expect(page.locator("[data-potential-program]")).toHaveCount(1);
@@ -704,7 +695,7 @@ try{
  await page.waitForURL(/\/ru\/holistic-support\/mandala\/?$/,{timeout:45000});
  await expect(page.locator('[data-unified-dock-item="profile"]')).toHaveAttribute("aria-current","page");
  assert.equal(await page.locator('dialog[data-profile-auth-dialog]:visible').count(),0);
- results.push({journey:"MyTube → Business Basic/Pro/Extra → Support three tabs → legacy Reiki → Profile → MyVideo",passed:true});
+ results.push({journey:"MyTube → Consulting Business Goal/Personal Goal → Support two tabs → legacy Reiki → Profile → MyVideo",passed:true});
  await page.locator("[data-hh-unified-dock]").waitFor({state:"visible"});
  const videoHeader=page.locator("[data-video-hypno-scroll-start]");
  await videoHeader.waitFor({state:"visible",timeout:45000});
@@ -789,8 +780,15 @@ try{
  await iHelpDialog.locator('[data-video-ihelp-header] button').click();
  await iHelpDialog.waitFor({state:'hidden',timeout:15000});
  results.push({journey:"Owner iHelp screenshot → visible composer and category chips at 320/390/430 → real Director choices",passed:true});
- await page.locator('[data-unified-dock-item="ai"]').click();
- await page.waitForURL(/\/ru\/app\/messages\?section=ai/,{timeout:30000});
+ await page.locator('[data-unified-dock-item="tests"]').click();
+ await page.waitForURL(/\/ru\/my-coach\/programs\/personality-assessment\/?$/,{timeout:30000});
+ const selfDiscovery=page.locator('[data-course-landing="personality-assessment"]');
+ await expect(selfDiscovery).toBeVisible({timeout:30000});
+ await expect(selfDiscovery.locator('[data-course-module]')).toHaveCount(4);
+ await expect(selfDiscovery.locator('[data-assessment-v13-lesson]')).toHaveCount(16);
+ await expect(page.locator('[data-unified-dock-item="tests"]')).toHaveAttribute("aria-current","page");
+ // The old AI dock entry is removed; exercise the existing Messenger route independently.
+ await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
  // On the shared welcome the section bar exposes AI, Orders and Clients.
  // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");
@@ -1692,8 +1690,13 @@ try{
  await expect(courseCatalog).toBeVisible({timeout:45000});
  const courseCards=courseCatalog.locator('[data-coach-comparison-program]');
  const expectedPrograms=getVisibleCoachPrograms('ru').programs;
- await expect(courseCards).toHaveCount(4);
- assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),['express-relax','clarity','anti-stress','psychosomatics']);
+ // The catalogue is independently source-reviewed; exercise every currently
+ // approved offer instead of freezing the retired four-programme snapshot.
+ const expectedProgramIds=expectedPrograms.map(program=>program.id);
+ assert.ok(expectedProgramIds.length>0,'public course catalogue must not be empty');
+ assert.equal(new Set(expectedProgramIds).size,expectedProgramIds.length,'public course IDs must be unique');
+ await expect(courseCards).toHaveCount(expectedProgramIds.length);
+ assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),expectedProgramIds);
  for(const program of expectedPrograms){
   const card=courseCatalog.locator('[data-coach-comparison-program="'+program.id+'"]');
   await expect(card).toContainText(program.title);
