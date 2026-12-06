@@ -410,6 +410,11 @@ async function verifyDirectoryModeToggle(page,item,browserName){
  const mode=await page.locator('[data-my-coach-mode="ai"]').first().getAttribute('aria-pressed')==='true'?'all':'ai';
  const selector='[data-my-coach-mode="'+mode+'"]';
  const target=page.locator(selector).first();
+ // Directory filters and the Relax/Money landing direction are independent.
+ const activeDirection=page.locator('[data-my-coach-landing-mode][aria-pressed="true"]');
+ assert.equal(await activeDirection.count(),1);
+ const direction=await activeDirection.getAttribute('data-my-coach-landing-mode');
+ assert.ok(['relax','money'].includes(direction));
  await target.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
  try{
   await page.waitForFunction(async selector=>{
@@ -424,7 +429,7 @@ async function verifyDirectoryModeToggle(page,item,browserName){
    const after=locate();return !!after&&before.every((v,i)=>Math.abs(v-after[i])<1);
   },selector);
   await target.click();
-  await page.waitForFunction(mode=>document.querySelector('[data-my-coach-mode="'+mode+'"]')?.getAttribute('aria-pressed')==='true'&&document.querySelector('[data-my-coach-landing-mode="'+mode+'"]')?.getAttribute('aria-pressed')==='true',mode);
+  await page.waitForFunction(({mode,direction})=>document.querySelector('[data-my-coach-mode="'+mode+'"]')?.getAttribute('aria-pressed')==='true'&&document.querySelector('[data-my-coach-landing-mode="'+direction+'"]')?.getAttribute('aria-pressed')==='true'&&document.querySelectorAll('[data-my-coach-mode][aria-pressed="true"]').length===1&&document.querySelectorAll('[data-my-coach-landing-mode][aria-pressed="true"]').length===1,{mode,direction});
  }catch(error){
   const details=await page.evaluate(selector=>{const n=document.querySelector(selector),r=n?.getBoundingClientRect(),hit=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {scrollX,scrollY,pressed:n?.getAttribute('aria-pressed'),bounds:r?.toJSON(),hit:hit?.closest('[data-my-coach-mode]')?.getAttribute('data-my-coach-mode')||hit?.tagName||null};},selector).catch(()=>null);
   console.error(JSON.stringify({check:'directory-mode-real-click',path:item.path,browser:browserName,mode,details}));throw error;
