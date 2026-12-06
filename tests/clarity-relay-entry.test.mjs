@@ -712,7 +712,7 @@ test('owner-native relay opens without Cloud OAuth and retains owner, consent/al
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(panel,/google-free-proof|google_read_authorization_required|project_reader_unavailable/)
  assert.match(panel,/getUserMedia/)
- const load=new Function('process','requireSameOrigin','createRequestAuth','practitionerEmailAllowed','acquaintanceCountry','sharedFreeCoachingAllowanceEnabled','createAcquaintanceFreeAllowance','consumeRate','consumeRateBatch','AppError','configuredCoachNativeFreeProject','authorizeNativeOwnerDirectFreeProject','geminiLiveTokenQuota','openGeminiLiveUpstream','attachAntiStressNative','CLARITY_NATIVE_SEGMENT_SECONDS','readClarityNativeProgress','randomUUID',source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn prepareCoachNativeRehearsal')
+ const load=new Function('process','requireSameOrigin','createRequestAuth','verifiedCoachingQuotaOwner','acquaintanceCountry','sharedFreeCoachingAllowanceEnabled','createAcquaintanceFreeAllowance','consumeRate','consumeRateBatch','AppError','configuredCoachNativeFreeProject','authorizeNativeOwnerDirectFreeProject','geminiLiveTokenQuota','openGeminiLiveUpstream','attachAntiStressNative','CLARITY_NATIVE_SEGMENT_SECONDS','readClarityNativeProgress','randomUUID',source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn prepareCoachNativeRehearsal')
  class ErrorStub extends Error{}
  const env={HH_GEMINI_FREE_API_KEY:'fixture-only'},config={},programs=['anti-stress','clarity','acquaintance'],model='gemini-3.1-flash-live-preview'
  for(const program of programs){
@@ -733,6 +733,8 @@ test('owner-native relay opens without Cloud OAuth and retains owner, consent/al
    const prepared=await prepare(request,config,{program,upgrade:true,segmentDeadlineMs:Date.now()+60000})
    prepared.attach('socket');assert.ok(attached)
    assert.equal(admitted,0);assert.equal(reserved,0);assert.equal(provider,0)
+   await attached.attempt();await attached.delivered()
+   assert.equal(reserved,0);assert.equal(provider,0)
    assert.equal((await attached.verifyProject({signal:new AbortController().signal})).apiKey,'fixture-only')
    assert.equal(admitted,1);assert.equal(provider,0)
   }
