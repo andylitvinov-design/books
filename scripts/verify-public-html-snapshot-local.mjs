@@ -434,12 +434,32 @@ async function verifyHeroWithoutHydration(browser,browserName){
   try{
    const page=await context.newPage();
    let blocked=0;
-   if(mode==='blocked-chunks')await page.route('**/_next/static/**',route=>{
-    if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
-     blocked++;return route.abort();
-    }
-    return route.continue();
-   });
+   if(mode==='blocked-chunks'){
+    // Playwright routing disables the browser HTTP cache. Chromium may add
+    // Cache-Control: no-cache, which correctly bypasses the public snapshot.
+    // Fetch the actual anonymous snapshot via the same raw HTTP helper used
+    // above, then relay its unmodified bytes and CSP to the browser. Do not
+    // fabricate the snapshot marker or weaken the production cache policy.
+    await page.route(base+'/en/my-coach',async route=>{
+     assert.ok(route.request().isNavigationRequest(),'expected document navigation');
+     const raw=await rawDocument('/en/my-coach','identity');
+     assert.equal(raw.status,200);
+     assert.equal(raw.headers['x-hh-public-html'],'build-static-v1');
+     assert.equal(raw.headers['set-cookie'],undefined);
+     assert.equal(raw.headers['content-encoding']||'identity','identity');
+     assert.match(raw.headers['content-security-policy']||'',/'strict-dynamic'/);
+     const headers=Object.fromEntries(Object.entries(raw.headers)
+      .filter(([key,value])=>value!==undefined&&!['connection','transfer-encoding','keep-alive'].includes(key))
+      .map(([key,value])=>[key,Array.isArray(value)?value.join(', '):value]));
+     await route.fulfill({status:raw.status,headers,body:raw.body});
+    });
+    await page.route('**/_next/static/**',route=>{
+     if(route.request().resourceType()==='script'||/\.js(?:\?|$)/.test(route.request().url())){
+      blocked++;return route.abort();
+     }
+     return route.continue();
+    });
+   }
    const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
    assert.equal(response?.status(),200);
    assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');

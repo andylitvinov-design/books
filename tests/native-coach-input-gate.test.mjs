@@ -79,3 +79,59 @@ test('ASR rejection marker requires actual microphone evidence even with speaker
  gate.finishCoachTurn()
  assert.equal(gate.observedContent(rejected).inputRejected,undefined)
 })
+
+test('native replies release on complete caption segments without waiting for turnComplete',()=>{
+ const voice=()=>{const g=new NativeCoachInputGate();g.noteSentFrame(.02,64);return g}
+ const g=voice()
+ assert.deepEqual(g.filterHumanReply({outputTranscription:{text:'Хорошо'}},['first'],1000).audio,[])
+ assert.deepEqual(g.filterHumanReply({inputTranscription:{text:'Да, подходит'}},['second'],1100).audio,['first','second'])
+ const explicit=voice()
+ assert.deepEqual(explicit.filterHumanReply({inputTranscription:{text:'Да, подходит',finished:true}},['a'],1000).audio,['a'])
+ for(const content of [
+  {inputTranscription:{text:'Да, подходит',finished:false}},
+  {inputTranscription:{text:'Да, подходит',finished:null}},
+  {inputTranscription:{text:'Да, подходит'},interimInputTranscription:{text:'Да'}},
+  {inputTranscription:{text:'Да, подходит'},inputRejected:true}
+ ]){
+  const rejected=voice()
+  assert.deepEqual(rejected.filterHumanReply(content,['held'],1000).audio,[])
+ }
+ // Early audible output is not a verified protocol answer or consent.
+ const unfinished=voice()
+ unfinished.filterHumanReply({inputTranscription:{text:'Да, подходит',finished:false}},['held'],1000)
+ assert.deepEqual(unfinished.filterHumanReply({turnComplete:true},[],1100).audio,[])
+})
+
+test('transport resume preserves only the completed unanswered question',()=>{
+ const g=new NativeCoachInputGate()
+ g.noteCompletedRows([{role:'coach',text:'Хотите продолжить?'}],1000)
+ assert.equal(g.resetTransport(3000),true)
+ assert.equal(g.waitingForAnswer(),true)
+ assert.equal(g.canSend(3649),false)
+ assert.equal(g.canSend(3650),true)
+ assert.equal(g.nextQuestionReminder(17999),null)
+ assert.ok(g.nextQuestionReminder(18650))
+ g.noteSentFrame(.02,64)
+ assert.equal(g.resetTransport(19000),false)
+ assert.equal(g.waitingForAnswer(),false)
+ assert.equal(g.userSpeech,false)
+ const interrupted=new NativeCoachInputGate()
+ interrupted.noteCompletedRows([{role:'coach',text:'Хотите продолжить?'}],1000)
+ interrupted.beginCoachTurn();interrupted.playbackStart()
+ assert.equal(interrupted.resetTransport(2000),false)
+ assert.equal(interrupted.waitingForAnswer(),false)
+})
+
+test('native panel validates approved voice and preserves only clean protocol questions on reconnect and park',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(panel,/token\.voiceName!==lockedCoachSessionVoice\(r\.personaId,r\.locale\)/)
+ assert.match(panel,/r\.token=Object\.freeze\(token\)/)
+ assert.equal((panel.match(/r\.inputGate\.resetTransport\(performance\.now\(\)\)/g)||[]).length,2)
+ assert.equal((panel.match(/resetBoundary\(\{preserveQuestion\}\)/g)||[]).length,2)
+ for(const path of ['native-rehearsal-protocol','relax-chat-preferences']){
+  const protocol=readFileSync(new URL('../lib/coaching/'+path+'.mjs',import.meta.url),'utf8')
+  assert.match(protocol,/function resetBoundary\(\{preserveQuestion=false\}=\{\}\)\{if\(!preserveQuestion\)/)
+ }
+ const token=readFileSync(new URL('../lib/coaching/owner-native-direct-token.mjs',import.meta.url),'utf8')
+ assert.match(token,/continue from the last completed exchange without greeting/)
+})
