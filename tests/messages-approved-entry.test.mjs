@@ -41,9 +41,10 @@ test('approved Messenger preserves existing CRM plus direct and client request a
 test('new mobile labels and compact orders escape are correct for RU/EN/ES',()=>{
   for(const label of ['Переписка','Заявки','Conversations','Requests','Conversaciones','Solicitudes'])
     assert.ok((simple+hub).includes(label),label)
-  for(const label of ['ИИ/Чат','AI/Chat','IA/Chat'])
+  // The approved dock now exposes My Tests and AI Coach; Messenger remains an independent route.
+  for(const label of ['Мои тесты','My Tests','Mis tests','ИИ-коуч','AI Coach','Coach IA'])
     assert.ok(nav.includes(label),label)
-  assert.ok(nav.includes('ai: MessageCircle'))
+  assert.ok(nav.includes('tests: ClipboardCheck'))
   assert.match(page,/<MessagesHub locale=\{locale\} embedded\/>/)
   for(const label of ['Мои заказы','Мои клиенты','Mis pedidos','My orders'])
     assert.ok(orders.includes(label),label)
