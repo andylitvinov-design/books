@@ -93,7 +93,7 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const legacy=readFileSync(new URL('../app/api/app/[...path]/route.js',import.meta.url),'utf8')
  assert.match(legacy,/const eligibleTrainingEntry=false/)
- for(const word of ['requireSameOrigin(request,config)','practitionerEmailAllowed(actor)','readAntiStressNativeEntry','consumeNativeOwnerDirectAdmission','reserveTrustedFreeCoachingTime','lockCourseOwner','directCoachingWindowActive','quota.attempts','quota.successful'])assert.ok(source.includes(word),word)
+ for(const word of ['requireSameOrigin(request,config)','verifiedCoachingQuotaOwner(actor)','readAntiStressNativeEntry','consumeNativeOwnerDirectAdmission','reserveUnlimitedOwnerCoachingTime','lockCourseOwner','directCoachingWindowActive'])assert.ok(source.includes(word),word)
  assert.doesNotMatch(source,/clarityNativeProtocolIds|authorizedCoachNativeFreeProject|googleFreeProjectReader/)
  assert.match(panel,/new WebSocket\(geminiLiveSocketUrl\(r.token.token\)\)/)
  assert.match(panel,/socket.binaryType='arraybuffer'/)
@@ -104,7 +104,8 @@ test('private ordinary mint stays closed; new owner direct route uses same-origi
  assert.match(panel,/ids.length>1&&<select/)
  assert.match(panel,/token.courseSessionId!==r.courseSessionId/)
  assert.match(source,/geminiOwnerPracticeWindow\(program,selection.courseSessionId\)/)
- assert.match(source,/reserveTrustedFreeCoachingTime\(db,operationId,protocolId,maxSeconds/)
+ assert.match(source,/reserveUnlimitedOwnerCoachingTime\(db,actor,operationId,protocolId,maxSeconds/)
+ assert.doesNotMatch(source,/consumeRate|geminiLiveTokenQuota/)
  assert.match(panel,/if\(!current\(\)\|\|!r.ready/)
  assert.doesNotMatch(panel,/localStorage|sessionStorage|live-checkpoint|hh_anti_stress_native_ready|new WebSocket\(url\)/)
 })
@@ -597,4 +598,26 @@ test('voice-window countdown uses trusted boundaries and rejects stale switches'
  assert.ok(read.includes('statement_timestamp()'))
  assert.ok(read.includes('verified_seconds is null'))
  assert.ok(!/\b(update|insert|delete|settleTrustedFreeCoachingTime)\b/i.test(read))
+})
+
+
+test('verified administrator receives explicit unlimited status, ordinary clients keep 45 minutes',async()=>{
+ const {coachingAllowancePresentation,COACHING_FREE_DAILY_SECONDS}=await import('../lib/coaching/coaching-allowance-presentation.mjs')
+ const id='owner',owner={accountId:id,available:true,unlimited:true,remainingSeconds:null}
+ for(const locale of ['ru','en','es']){
+  assert.equal(coachingAllowancePresentation(owner,id,locale).level,'unlimited')
+  assert.equal(coachingAllowancePresentation(owner,'other',locale),null)
+ }
+ assert.equal(COACHING_FREE_DAILY_SECONDS,2700)
+ const regular={accountId:'client',available:true,remainingSeconds:0,busy:false,resetAt:'2026-12-07T05:00:00Z',timezone:'America/Toronto'}
+ assert.equal(coachingAllowancePresentation(regular,'client','ru').level,'empty')
+ const source=readFileSync(new URL('../lib/app/coaching-free-day-quota.js',import.meta.url),'utf8')
+ const helper=source.slice(source.indexOf('export async function reserveUnlimitedOwnerCoachingTime'),source.indexOf('export async function settleTrustedFreeCoachingTime'))
+ assert.match(helper,/if\(!verifiedCoachingQuotaOwner\(actor\)\)/)
+ assert.match(helper,/await lockCourseOwner\(db,actor\)/)
+ assert.match(helper,/insert into app_private.coaching_free_allowance_leases/)
+ assert.doesNotMatch(helper,/balance\.remaining_seconds|reserve_coaching_free_allowance\(/)
+ assert.match(helper,/expires_at>clock_timestamp\(\)/)
+ const relay=readFileSync(new URL('../lib/app/anti-stress-native-upgrade.js',import.meta.url),'utf8')
+ assert.doesNotMatch(relay,/consumeRate|geminiLiveTokenQuota/)
 })
