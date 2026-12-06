@@ -116,3 +116,26 @@ test('Living Dialogue export observations report only eligible literal evidence,
  assert.doesNotMatch(JSON.stringify(result),/Private recalled reference text|What matters/)
  assert.equal(observeCoachDialogueQuality([]).status,'not_assessed')
 })
+
+import {coachDeliveryFeedback,createCoachDeliveryMonitor} from '../lib/personal-coaching/coach-quality-rubric.mjs'
+test('adaptive delivery uses only completed bounded pairs and fixed guidance',()=>{
+ const u=content=>({role:'user',content}),a=content=>({role:'assistant',content})
+ const turns=[u('I want to discuss my project'),a('What matters?'),u('I want a different approach'),a('What matters?')]
+ assert.deepEqual(coachDeliveryFeedback(turns).flags,['possible_repeat','question_only_streak'])
+ const feedback=coachDeliveryFeedback([u('A private sentence'),a('First? Second?')])
+ assert.match(feedback.instruction,/Do not stack questions/)
+ assert.doesNotMatch(feedback.instruction,/private sentence|First\?|Second\?/)
+ for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected'])assert.deepEqual(coachDeliveryFeedback([u('Private'),{...a('First? Second?'),[flag]:true}]).flags,[])
+ assert.deepEqual(coachDeliveryFeedback([u('Private'),{...a('First? Second?'),final:false}]).flags,[])
+ for(const phrase of ['I understand.','Понимаю вас.','Te entiendo.'])assert.deepEqual(coachDeliveryFeedback([u('A detail'),a(phrase)]).flags,['generic_acknowledgment'])
+ const monitor=createCoachDeliveryMonitor()
+ const rows=[{role:'client',text:'A detail'},{role:'coach',text:'First? Second?'}]
+ monitor.observe(rows)
+ assert.deepEqual(monitor.feedback().flags,[])
+ monitor.observe(rows,{humanSpeech:true})
+ assert.deepEqual(monitor.feedback().flags,['multiple_questions'])
+ monitor.observe([{role:'client',text:'',rejected:true}],{humanSpeech:true})
+ assert.deepEqual(monitor.feedback().flags,[])
+ monitor.observe(rows,{humanSpeech:true});monitor.reset()
+ assert.deepEqual(monitor.feedback().flags,[])
+})
