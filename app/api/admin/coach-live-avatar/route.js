@@ -6,6 +6,7 @@ import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachT
 import {aliGeminiGreetingVoice} from '@/lib/holistic-support/ali-gemini-free-tts.mjs'
 import {PRIVATE_HEADERS,readBody} from '@/lib/app/http'
 import {startOwnerAvatarPilot,endOwnerSequencerPilot,startOwnerSimliDialogue} from '@/lib/coaching/live-avatar-pilot-server.mjs'
+import {inspectOwnerSimliSetup} from '@/lib/coaching/simli-owner-setup.mjs'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -13,6 +14,10 @@ export const maxDuration=60
 function json(body,status=200){return Response.json(body,{status,headers:PRIVATE_HEADERS})}
 export async function GET(request){
   if(request.headers.get('sec-fetch-site')==='cross-site'||(request.headers.has('origin')&&request.headers.get('origin')!=='https://holistichouse.vercel.app'))return json({error:'ACCESS_DENIED'},403)
+  if(new URL(request.url).searchParams.get('setup')==='simli'){
+    if(!await requireAdminRequest())return json({error:'ACCESS_DENIED'},403)
+    return json(await inspectOwnerSimliSetup())
+  }
   const dialogue=ownerSimliDialogueReady(),check=ownerLukasVideoCheckReady()
   if((!dialogue&&!check)||!await requireAdminRequest())return json({error:'ACCESS_DENIED'},403)
   const tts=Boolean(geminiCoachTtsConfig(process.env,'gemini_tts_free'))
