@@ -1545,3 +1545,6 @@ test('canonical page accepts only the exact reserved verified journal projection
  const next={kind:'journal',entry:{...entry,revision:3,coachFormatProtocol:{...view,revision:2}}}
  assert.equal(sameProtocolPageRevision(result,next,id),false)
 })
+
+// Verify the immutable source archive and separately pinned compatible runtime.
+import './coach-scenario-source-releases.test.mjs'
