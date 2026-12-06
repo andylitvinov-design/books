@@ -398,7 +398,7 @@ async function verifyPublicDiscoveryNavigation(page, engine, locales = ['en', 'r
         await expect(page.locator('body')).toHaveAttribute('data-csp-class', 'private')
         // Guest /client and /client/tests keep private CSP and the one global
         // dock. Opening the public test catalogue is not a signed-in Profile.
-        const bottom=await assertUnifiedBottomNavigation(page,{locale,label,visible:width<760})
+        const bottom=await assertUnifiedBottomNavigation(page,{locale,label,active:suffix==="client/tests"?"tests":null,visible:width<760})
         await expect(bottom.locator('[data-unified-dock-item="profile"]')).toHaveAttribute(
           'href','/'+locale+'/my-page')
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label + ': discovery overflow')
