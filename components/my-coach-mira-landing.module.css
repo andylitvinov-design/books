@@ -862,7 +862,7 @@
 .courseDropdown .courseRowActions .courseChoose{
   min-height:44px;padding:7px 11px;gap:4px;box-sizing:border-box;
   border:1px solid #145b45;border-radius:999px;background:#145b45;color:#fffdf5;
-  box-shadow:none;font:650 14px/1.15 system-ui;white-space:normal;text-align:center;
+  box-shadow:none;font:650 14px/1.15 system-ui;white-space:normal;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;
 }
 .courseDropdown .courseRowActions .courseChoose[aria-pressed=true]{background:#145b45;color:#fffdf5;border-color:#145b45}
 @media(max-width:355px){
