@@ -559,3 +559,33 @@ test('Mira Russian native Free token preserves presentation identity through rec
   }
  }
 })
+
+test('voice-window countdown uses trusted boundaries and rejects stale switches',async()=>{
+ const {nativeVoiceWindowSnapshot,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds,canEndPreviousNativeWindow}=await import('../lib/coaching/native-voice-window.mjs')
+ const now=100000
+ assert.deepEqual(nativeVoiceWindowSnapshot(now,[null,now-1,null]),{busy:false,retryAfterSeconds:0})
+ assert.deepEqual(nativeVoiceWindowSnapshot(now,[now+1001,String(now+2000),now+3001]),{busy:true,retryAfterSeconds:4})
+ for(const bad of [undefined,NaN,-1,'',true,'NaN',Infinity])assert.throws(()=>nativeVoiceWindowSnapshot(now,[bad]))
+ const deadline=nativeVoiceWaitDeadline({busy:true,retryAfterSeconds:4},200)
+ assert.equal(deadline,4200);assert.equal(nativeVoiceWaitSeconds(deadline,201),4)
+ assert.equal(nativeVoiceWaitSeconds(deadline,4200),0);assert.equal(nativeVoiceWaitSeconds(deadline,100000),0)
+ assert.equal(nativeVoiceWaitDeadline({busy:true,retryAfterSeconds:-1},200),null)
+ assert.equal(nativeVoiceWaitDeadline({busy:false,retryAfterSeconds:4},200),null)
+ const old={accountId:'owner',closed:false},next={accountId:'owner',closed:false}
+ assert.equal(canEndPreviousNativeWindow(old,old,'owner'),true)
+ assert.equal(canEndPreviousNativeWindow(old,next,'owner'),false)
+ assert.equal(canEndPreviousNativeWindow(old,old,'other'),false)
+ old.closed=true;assert.equal(canEndPreviousNativeWindow(old,old,'owner'),false)
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const quota=readFileSync(new URL('../lib/app/coaching-free-day-quota.js',import.meta.url),'utf8')
+ const capability=readFileSync(new URL('../lib/app/anti-stress-native-upgrade.js',import.meta.url),'utf8')
+ assert.ok(panel.includes('data-native-end-previous'))
+ assert.ok(panel.includes('canEndPreviousNativeWindow(previous,nativeWindow,accountId)'))
+ assert.ok(panel.includes('r.view?.refreshWindow?.()'))
+ assert.ok(panel.includes('if(r?.view===view){r.view=null;r.park()}'))
+ assert.ok(capability.includes('voiceWindow:await readTrustedVoiceWindow(config,actor)'))
+ const read=quota.slice(quota.indexOf('export async function readTrustedVoiceWindow'),quota.indexOf('const date=value=>'))
+ assert.ok(read.includes('statement_timestamp()'))
+ assert.ok(read.includes('verified_seconds is null'))
+ assert.ok(!/\b(update|insert|delete|settleTrustedFreeCoachingTime)\b/i.test(read))
+})

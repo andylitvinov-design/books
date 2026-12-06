@@ -3,3 +3,6 @@ Builds on merged #6215 and #6232. Existing owner-scoped daybook_entries, encrypt
 Remaining: actual trusted runtime admission/voice integration and authorized real DB/browser acceptance. Isolated tests must not be represented as production RLS verification. The card shows the saved field and current stage; no false continue link while no runtime route exists.
 
 The core regression uses actual AES-GCM sealing/opening, the actual runtime reducer and a synthetic transaction/SQL fixture. It checks rollback, admission denial, mismatched pins and templates, deletion tombstones, exact duplicate retry, server-only acknowledgement and encrypted owner isolation. Hosted PostgreSQL and actual microphone admission are still separate acceptance gates.
+
+## Clarification durability
+Keep Director commands out of the exact owner projection. Internal admitted `readRuntime` reconstructs the command and resume plan from the durable revision and exact owner/run/template pin. Uncertain recognition persists; exhausted repair restores `leave_field_open`; stop restores `stop`. No practice permission is inferred. This is not yet a connected live provider. Regression tests cover all 35 × 3 scope/locale combinations and encrypted repair/retry/ack transaction fixtures. No new schema or provider admission.
