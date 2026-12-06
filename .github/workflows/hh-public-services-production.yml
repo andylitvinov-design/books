@@ -50,7 +50,10 @@ on:
       - 'scripts/verify-academy-messenger-order.mjs'
       - 'scripts/verify-direction-focus-mobile.mjs'
       - 'scripts/verify-home-consultation-first-screen.mjs'
-      - 'scripts/verify-ideas-mobile-browser.mjs'
+      # The isolated Ideas harness has a mandatory real browser owner in
+      # library-public-feed.yml. Do not start a second workflow on that file
+      # alone. Mixed public-service edits still select this workflow and retain
+      # its existing browser case planner, including Ideas where applicable.
       - 'scripts/verify-reiki-mobile-order-browser.mjs'
       - 'scripts/verify-service-cart-browser.mjs'
       - 'scripts/verify-storefront-shop-browser.mjs'
