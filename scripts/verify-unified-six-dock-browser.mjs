@@ -1681,8 +1681,8 @@ try{
  await expect(courseCatalog).toBeVisible({timeout:45000});
  const courseCards=courseCatalog.locator('[data-coach-comparison-program]');
  const expectedPrograms=getVisibleCoachPrograms('ru').programs;
- await expect(courseCards).toHaveCount(4);
- assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),['express-relax','clarity','anti-stress','psychosomatics']);
+ await expect(courseCards).toHaveCount(6);
+ assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),['express-relax','basic-coaching','dreams-coaching','bright-mind-coaching','advanced-anti-stress','personality-assessment']);
  for(const program of expectedPrograms){
   const card=courseCatalog.locator('[data-coach-comparison-program="'+program.id+'"]');
   await expect(card).toContainText(program.title);
