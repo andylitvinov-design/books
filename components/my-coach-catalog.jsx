@@ -1,7 +1,7 @@
 'use client'
 import CoachPromotionalPrice from './coach-promotional-price'
 import {goalCoachHref, introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
-import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
+import {clarityCoachHref} from '@/lib/coaching/clarity-entry-link.mjs'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {getVisibleCoachPrograms,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
@@ -471,15 +471,21 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                   {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={heroStyles.coursePrice}/>:<span className={heroStyles.coursePrice}>{p.price ? (p.available ? p.price : courseCopy.planned + ': ' + p.price) : courseCopy.unknown}</span>}
                   {p.variants?.map(v=><span key={v.id} className={heroStyles.coursePrice}>{publicCoachVariantSummary(lang,v)}</span>)}
                   {!p.available&&<span className={heroStyles.courseStatus}>{courseCopy.soon}</span>}
-                </div>
-                <div className={heroStyles.courseRowActions} data-course-row-actions>
-                  <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
-                    aria-label={courseCopy.join+' · '+p.title} aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
-                    {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{courseCopy.join}
-                  </button>
                   <Link href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
                     className={heroStyles.courseRowDetails} data-my-coach-course-details={p.id}
-                    aria-label={courseCopy.details+' · '+p.title} onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}</Link>
+                    aria-label={courseCopy.details+' · '+p.title} onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}<ArrowRight size={15} aria-hidden="true"/></Link>
+                </div>
+                <div className={heroStyles.courseRowActions} data-course-row-actions>
+                  {p.id === 'personality-assessment' ?
+                    <Link className={heroStyles.courseChoose} data-my-coach-self-discovery-landing
+                      href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+                      aria-label={courseCopy.join+' · '+p.title} onClick={() => chooseCourse(p.id)}>
+                      {courseCopy.join}
+                    </Link> :
+                    <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
+                      aria-label={courseCopy.join+' · '+p.title} aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
+                      {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{courseCopy.join}
+                    </button>}
                 </div>
               </li>)}
             </ul>
