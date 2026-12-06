@@ -3,20 +3,20 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BriefcaseBusiness, Clapperboard, HandHeart, Leaf, MessageCircle, UserRound } from "lucide-react";
+import { BriefcaseBusiness, Clapperboard, HandHeart, Leaf, ClipboardCheck, UserRound } from "lucide-react";
 import { isPublicInstallPath, type PublicLocale } from "@/lib/public-locales";
 import { UNIFIED_DOCK_IDS, isUnifiedMobileDockHomePath, isUnifiedMobileDockPath, isUnifiedMobileDockAppPath, isUnifiedMobileDockEditorialPath, unifiedMobileDockActive, unifiedMobileDockHref } from "@/lib/unified-mobile-dock.mjs";
 import styles from "./unified-mobile-dock.module.css";
 import { visualDockBottomOffset, visualKeyboardOpen } from "@/lib/mobile-visual-bottom.mjs";
 
 const icons = {
-  mytube: Clapperboard, business: BriefcaseBusiness, ai: MessageCircle,
+  mytube: Clapperboard, business: BriefcaseBusiness, tests: ClipboardCheck,
   practice: Leaf, coach: UserRound, services: HandHeart, profile: UserRound,
 } as const;
 const labels = {
-  ru: { mytube: "MyTube", business: "Бизнес", ai: "ИИ/Чат", practice: "Академия", coach: "Мой коуч", services: "Поддержка", profile: "Профиль" },
-  en: { mytube: "MyTube", business: "Business", ai: "AI/Chat", practice: "Academy", coach: "My Coach", services: "Support", profile: "Profile" },
-  es: { mytube: "MyTube", business: "Negocios", ai: "IA/Chat", practice: "Academia", coach: "Mi coach", services: "Apoyo", profile: "Perfil" },
+  ru: { mytube: "MyTube", business: "Консалтинг", tests: "Мои тесты", practice: "Академия", coach: "ИИ-коуч", services: "Ресурсы", profile: "Профиль" },
+  en: { mytube: "MyTube", business: "Consulting", tests: "My Tests", practice: "Academy", coach: "AI Coach", services: "Resources", profile: "Profile" },
+  es: { mytube: "MyTube", business: "Consultoría", tests: "Mis tests", practice: "Academia", coach: "Coach IA", services: "Recursos", profile: "Perfil" },
 } as const;
 
 /** Exactly one screenshot-1 inspired fixed dock on app journeys, for guests and accounts.
@@ -166,7 +166,7 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
         aria-label={ariaLabel} aria-current={active === id ? "page" : undefined}
         onClick={event => {
           // Keep public tabs in an installed iPhone app's current document.
-          // AI and Profile retain their separate private CSP reload.
+          // Tests and Profile retain their separate private CSP reload.
           if (!["mytube", "business", "practice", "coach", "services"].includes(id) ||
               event.defaultPrevented || event.button !== 0 || event.metaKey ||
               event.ctrlKey || event.shiftKey || event.altKey) return;

@@ -91,7 +91,7 @@ try {
         assert.ok(await start.isVisible())
         assert.ok(await rail.getByRole('button', { name: /\S/, pressed: true }).count() === 1)
         assert.equal(await modes.getByRole('button', { name: /\S/ }).count(), await modes.getByRole('button').count())
-        for (const control of [root.locator('header select'), start, root.locator('[data-my-coach-program-details]')]) {
+        for (const control of [root.locator('header select'), start, root.locator('[data-my-coach-course-link]').first()]) {
           await control.focus()
           assert.ok(await control.evaluate(element => element === document.activeElement && element.matches(':focus-visible')),
             'Primary control must support visible keyboard focus')
@@ -110,7 +110,7 @@ try {
         await screenshot(actual)
         // Keep unnormalized screenshots of both real menu states for review.
         try {
-          await captureOpenCourseMenu(page, root, locale, () => screenshot(resolve(output, id + '-menu-open.png')))
+          await verifyCourseDirections(page, root, locale, () => screenshot(resolve(output, id + '-money.png')))
         } catch (error) {
           recordFailure(id + ' course selector', error)
         }
@@ -121,7 +121,7 @@ try {
         }
         const style = await root.evaluate(node => {
           const selectors = ['[data-my-coach-hero]', '[data-my-coach-hero-start]',
-            '[data-my-coach-program-details]', '[data-my-coach-rail]']
+            '[data-my-coach-course-link]', '[data-my-coach-rail]']
           return Object.fromEntries(selectors.map(selector => {
             const css = getComputedStyle(node.querySelector(selector))
             return [selector, [css.color, css.backgroundColor, css.borderRadius, css.fontSize, css.fontFamily]]
@@ -169,43 +169,30 @@ try {
 }
 assert.equal(failures.length, 0, 'My Coach Design Guard: ' + failures.join(' | '))
 
-async function captureOpenCourseMenu(page, root, locale, screenshot) {
-  const trigger = root.locator('[data-my-coach-program-details]')
+async function verifyCourseDirections(page, root, locale, screenshot) {
   const hero = root.locator('[data-my-coach-hero]')
-  const menu = root.locator('#my-coach-course-options')
+  const links = root.locator('[data-my-coach-course-link]')
+  const relax = root.locator('[data-my-coach-landing-mode="relax"]')
+  const money = root.locator('[data-my-coach-landing-mode="money"]')
   const before = await hero.boundingBox()
-  assert.ok(before, 'Visible portrait before opening course menu')
-  try {
-    await trigger.click()
-    await menu.waitFor({state:'visible'})
-    assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
-    await screenshot()
-    const entries = menu.locator('[data-my-coach-course-option]')
-    const ids = ['express-relax','basic-coaching','dreams-coaching','bright-mind-coaching','advanced-anti-stress','personality-assessment']
-    assert.deepEqual(await entries.evaluateAll(rows => rows.map(row => row.dataset.myCoachCourseOption)), ids)
+  assert.ok(before, 'Visible portrait')
+  for (const [button, ids] of [[relax,['express-relax','advanced-anti-stress']],[money,['basic-coaching','dreams-coaching']]]) {
+    await button.click()
+    assert.equal(await button.getAttribute('aria-pressed'),'true')
+    assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(n=>n.dataset.myCoachCourseLink)),ids)
     for (const id of ids) {
-      const row = menu.locator('[data-my-coach-course-option="' + id + '"]')
-      assert.equal(await row.getByRole('link').getAttribute('href'), '/' + locale + '/my-coach/programs/' + id)
-      assert.equal(await row.locator('[data-my-coach-course-choose="' + id + '"]').count(), 1)
-      const actions=row.locator('[data-course-row-actions]')
-      assert.ok(await actions.evaluate(el=>{const a=el.children[0].getBoundingClientRect(),b=el.children[1].getBoundingClientRect();return a.bottom<=b.top+1&&Math.abs(a.left-b.left)<2&&a.height>=44&&b.height>=44}),id+' Join must be above Details')
-      const copy = await row.innerText()
-      assert.match(copy, /€|EUR|Free|Gratis|Бесплатно|Price pending|Цена уточняется|Precio pendiente/)
+      const link = root.locator('[data-my-coach-course-link="'+id+'"]')
+      assert.equal(await link.getAttribute('href'),'/'+locale+'/my-coach/programs/'+id)
+      const box = await link.boundingBox()
+      assert.ok(box && box.height>=44 && box.y+box.height<=before.y+12, 'Compact accessible course link above portrait')
     }
-    const after = await hero.boundingBox()
-    const overlay = await menu.boundingBox()
-    assert.ok(after && overlay && ['x','y','width','height'].every(key => Math.abs(before[key]-after[key]) < 2),
-      'Opening the menu must not move or resize the portrait')
-    assert.ok(overlay.width >= after.width - 4 && overlay.y < after.y + after.height &&
-      overlay.y + overlay.height > after.y, 'Full-width menu must overlay the portrait')
-    await page.keyboard.press('Escape')
-    assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
-    assert.ok(await trigger.evaluate(node => node === document.activeElement), 'Escape restores keyboard focus')
-  } finally {
-    if (await trigger.getAttribute('aria-expanded') === 'true') await page.keyboard.press('Escape')
-    await trigger.blur()
-    await page.evaluate(() => window.scrollTo(0, 0))
+    if (button === money) await screenshot()
   }
+  await relax.click()
+  await relax.blur()
+  await page.evaluate(()=>window.scrollTo(0,0))
+  const after = await hero.boundingBox()
+  assert.ok(after && ['x','y','width','height'].every(key=>Math.abs(before[key]-after[key])<2),'Returning to Relax restores portrait geometry')
 }
 
 async function compare(page, reference, candidate, id) {

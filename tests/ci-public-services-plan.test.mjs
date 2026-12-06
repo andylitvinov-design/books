@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { matchesGlob } from 'node:path';
-import { parsePrTrigger } from '../lib/ci/specialist-aggregate.mjs';
+import { parsePrTrigger, matchesTrigger, expectedWorkflows } from '../lib/ci/specialist-aggregate.mjs';
 import { requiresRealMediaWebKit } from '../lib/ci/merge-check-light.mjs';
 import test from 'node:test';
 import { approvedTelegramPresentation } from '../lib/crm/telegram-presentation.mjs';
@@ -522,12 +522,35 @@ test('only proven alternative owner suites exclude unrelated full Public Service
     'components/holistic-support-mobile.tsx',
     'components/mandala-meditation-client.tsx',
     'scripts/verify-holistic-master-browser.mjs',
-    'scripts/verify-ideas-mobile-browser.mjs',
     'app/api/payments/talismans/checkout/route.js',
     'tests/temple-support-hub.test.mjs',
     'scripts/ci-public-services-plan.mjs',
     'tests/ci-public-services-plan.test.mjs',
   ]) assert.equal(covers(pub,file),true,'production-impact path must trigger Public Services: '+file);
+});
+
+test('isolated Ideas browser harness has one mandatory Library owner, without losing mixed Public Services coverage', () => {
+  const libraryPath='.github/workflows/library-public-feed.yml';
+  const publicPath='.github/workflows/hh-public-services-production.yml';
+  const library=workflow('library-public-feed.yml');
+  const services=workflow('hh-public-services-production.yml');
+  const file='scripts/verify-ideas-mobile-browser.mjs';
+  const catalog=new Map([[libraryPath,library],[publicPath,services]]);
+  const baseRef='codex/public-book-library';
+  assert.equal(matchesTrigger(parsePrTrigger(library,libraryPath),[file],baseRef),true);
+  assert.equal(matchesTrigger(parsePrTrigger(services,publicPath),[file],baseRef),false);
+  const selected=changed=>expectedWorkflows({base:catalog,current:catalog,changed,target:baseRef});
+  assert.deepEqual([...selected([file])],[libraryPath]);
+  for(const critical of ['app/api/payments/talismans/checkout/route.js','components/contact-channel-chooser.tsx','components/holistic-support-mobile.tsx','middleware.ts']) {
+    const mixed=selected([file,critical]);
+    assert.ok(mixed.includes(libraryPath),critical+' must preserve Ideas browser owner');
+    assert.ok(mixed.includes(publicPath),critical+' must preserve Public Services owner');
+  }
+  assert.ok(library.includes('node scripts/verify-ideas-mobile-browser.mjs ||'));
+  assert.ok(library.includes('await engine.launch('));
+  assert.ok(library.includes('run: npm run build -- --no-lint'));
+  assert.doesNotMatch(library,/continue-on-error:\s*true/);
+  assert.ok(services.includes('run_case "verify-ideas-mobile-browser.mjs" node scripts/verify-ideas-mobile-browser.mjs || failed=1'));
 });
 
 test('workflow-only policy changes are enforced by actionlint and Core without extra Public Services E2E', () => {

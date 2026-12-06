@@ -59,3 +59,28 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
  assert.match(css,/\.lesson\{[^}]+grid-template-columns:104px minmax\(0,1fr\)/)
  assert.match(css,/@media\(min-width:700px\)/)
 })
+
+test('compact course direction cards preserve canonical landing links and access',()=>{
+ const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-mira-landing.module.css',import.meta.url),'utf8')
+ assert.ok(jsx.includes("relax: [{id:'express-relax',label:'Express Relax',Icon:Leaf},{id:'advanced-anti-stress',label:'Advanced Relax'"))
+ assert.ok(jsx.includes("money: [{id:'basic-coaching',label:'Express Analysis',bonus:true,Icon:Target},{id:'dreams-coaching',label:'Dreams Coaching'"))
+ assert.ok(jsx.includes('data-my-coach-course-link={id} href={catalogCourseHref(p,'))
+ assert.ok(jsx.includes('courses={courseOptions}'))
+ assert.ok(css.includes('.compactCourseRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'))
+ assert.match(css,/\.compactCourseCard\{[^}]*min-height:44px/)
+})
+
+test('self-discovery remains in the existing full course catalog and localized V13.1 landing',()=>{
+ const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ assert.ok(jsx.includes('courses={courseOptions}'))
+ for(const lang of ['en','ru','es']){
+  assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
+  assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
+ }
+ const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
+ assert.ok(page.includes("if(program==='personality-assessment')return <SelfDiscoveryCourse"))
+ const landing=readFileSync(new URL('../components/self-discovery-course.jsx',import.meta.url),'utf8')
+ assert.match(landing,/data-assessment-v13-lesson/)
+ assert.match(landing,/startHref=\{.*self-discovery\?version=13/)
+})

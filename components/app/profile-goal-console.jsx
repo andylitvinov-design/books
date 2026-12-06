@@ -73,7 +73,7 @@ function getStatus(step, value, t) {
   if (value === 100) return t.done
   return t.ready
 }
-export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null, supportIntro = null, supportLabel = null, supportTitle = null }) {
+export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null, supportIntro = null, supportLabel = null, supportTitle = null, supportContext = "support" }) {
   const lang = Object.hasOwn(COPY, locale) ? locale : 'en'
   const t = COPY[lang]
   const landing = LANDING[lang]
@@ -120,7 +120,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const startHref = root + '/daybook?start=vector&goalVersion=2'
   return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)}>
     {showLanding && <header className={css.programHero} data-goal-program-landing data-profile-space-scenic>
-      <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?({en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'}[lang]+' · '+supportLabel):landing.label}</p>
+      <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
       <h1>{supportTitle||coachCourseTitle('goal',lang)}</h1><p className={css.programIntro}>{supportIntro||landing.intro}</p>
       <ProfileProgramRequest locale={lang} program="goal" option={supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
     </header>}
@@ -159,7 +159,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
           <Link href={coachCourseDetailsHref(lang,'goal')} prefetch={false} data-goal-public-details><Info size={20} aria-hidden="true"/>{landing.details}</Link>
         </div>
       </>}
-    {showLanding && showGoalCourse && <section className={css.benefits} aria-label={landing.benefits}>
+    {showLanding && showGoalCourse && <section className={css.benefits} id={supportFormat==='basic'?'support-service-details-basic':undefined} aria-label={landing.benefits}>
       <h2>{landing.benefits}</h2>
       <div className={css.benefitGrid}>{landing.items.map(([title,detail],index)=><div key={title} className={css.benefit}>
         <span className={css.benefitPhoto} data-benefit-photo={index} aria-hidden="true"/>
@@ -190,10 +190,13 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
               </button>
               <div id={'goal-stage-options-' + id} role="region" aria-labelledby={'goal-stage-button-' + id}
                 className={css.stageOptions} hidden={!expanded} data-goal-stage-options={id}>
-                <Link href={goalV2DaybookHref(root, goalId, index + 1)} prefetch={false}
+                {showLanding ? <a href={'#goal-stage-description-' + id}
+                  className={css.stageStart} data-goal-stage-start={index + 1} data-goal-stage-description-link>
+                  <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
+                </a> : <Link href={goalV2DaybookHref(root, goalId, index + 1)} prefetch={false}
                   className={css.stageStart} data-goal-stage-start={index + 1}>
                   <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
-                </Link>
+                </Link>}
               </div>
             </div>
           })}
@@ -201,7 +204,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     {selected && <p className={css.disclaimer}>{t.noStages} <Link href={profileDaybookHref(root,goalId)} prefetch={false}>{({en:'Open earlier workbook',ru:'Открыть прежний дневник',es:'Abrir diario anterior'})[lang]}</Link></p>}
     {selected && children && <div className={css.focusDetails}>{children}</div>}
     </div>}
-    {showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false}/> }
-    {showLanding && supportFormat && supportSlides && <div data-goal-format-slides={supportFormat}>{supportSlides}</div>}
+    {showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false} stageStartHref={number => goalV2DaybookHref(root, goalId, number)} startLabel={t.start}/> }
+    {showLanding && supportFormat && supportSlides && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
   </section>
 }

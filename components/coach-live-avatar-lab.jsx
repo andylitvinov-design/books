@@ -33,8 +33,10 @@ export default function CoachLiveAvatarLab({status}){
     window.addEventListener('pagehide',leave)
     return()=>{mounted.current=false;document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave);cancel()}
   },[])
+  const caesarPreview=provider==='simli'&&target==='coach'
+  const caesarLocaleAllowed=!caesarPreview||locale==='ru'||locale==='en'
   async function start(){
-    if(!confirmed||!status[provider]?.allowed||run.current||document.visibilityState==='hidden')return
+    if(!confirmed||!caesarLocaleAllowed||!status[provider]?.allowed||run.current||document.visibilityState==='hidden')return
     const current={cancelled:false,controller:new AbortController(),timer:null,pcmTimer:null}
     run.current=current;report('connecting')
     let failed=false,failureState='unavailable'
@@ -42,9 +44,11 @@ export default function CoachLiveAvatarLab({status}){
       const Audio=window.AudioContext||window.webkitAudioContext
       current.context=new Audio()
       await current.context.resume()
-      const url=coachIntroAudioPath('mira',locale)
-      const sampleResponse=await fetch(url,{signal:current.controller.signal})
-      if(!sampleResponse.ok)throw Error('SAMPLE_UNAVAILABLE')
+      const url=coachIntroAudioPath(caesarPreview?'caesar':'mira',locale)
+      if(!url)throw Error('SAMPLE_UNAVAILABLE')
+      // Caesar uses only his approved saved recording; never generate a new voice here.
+      const sampleResponse=await fetch(caesarPreview?url+'&archive=1':url,{signal:current.controller.signal})
+      if(!sampleResponse.ok||(caesarPreview&&!/^audio\/mpeg\b/i.test(sampleResponse.headers.get('content-type')||'')))throw Error('SAMPLE_UNAVAILABLE')
       const sample=await current.context.decodeAudioData(await sampleResponse.arrayBuffer())
       const sdk=provider==='simli'?await import('simli-client'):await import('livekit-client')
       if(current.cancelled)return
@@ -83,22 +87,22 @@ export default function CoachLiveAvatarLab({status}){
   const busy=['connecting','playing','stopping'].includes(state)
   return <main style={{maxWidth:680,margin:'24px auto',padding:20}}>
     <p>MY COACH · OWNER ONLY</p><h1>Live Avatar Lab</h1>
-    <p>До 60 секунд на тест. Только готовое приветствие Мирры (до 15 секунд аудио), без микрофона, истории или клиентских данных. Платные вызовы запрещены.</p>
+    <p>До 60 секунд на тест. Только готовое приветствие (до 15 секунд аудио), без микрофона, истории или клиентских данных. Caesar использует собственную утверждённую озвучку RU/EN. Платные вызовы запрещены.</p>
     <fieldset disabled={busy}><legend>Видеопровайдер</legend>
       <label><input type="radio" name="provider" checked={provider==='simli'} onChange={()=>{setProvider('simli');setConfirmed(false)}}/> Simli</label>{' '}
       <label><input type="radio" name="provider" checked={provider==='sequencer'} onChange={()=>{setProvider('sequencer');setConfirmed(false)}}/> Sequencer Anima 2</label>
     </fieldset>
     <section><h2>Simli</h2><p>{status.simli.allowed?'Подтверждён тестовый аккаунт.':'API-запуск отключён до проверки бесплатного аккаунта.'} Бесплатный план: готовые Trinity-2 персонажи, не собственные портреты.</p><a href="https://www.simli.com/" target="_blank" rel="noreferrer">Бесплатная демонстрация Simli</a></section>
     <section><h2>Sequencer · Anima 2</h2><p>{status.sequencer.allowed?'Подтверждён тестовый аккаунт.':'Бесплатный API-доступ не подтверждён. Вызовы отключены.'}</p><a href="https://sequencer.media/live-avatar" target="_blank" rel="noreferrer">Демонстрация Sequencer</a></section>
-    <section>{provider==='simli'&&<p><label>Роль аватара <select value={target} disabled={busy} onChange={e=>{setTarget(e.target.value);setConfirmed(false)}}><option value="chatbot">Чат-бот Ali — {status.simli.avatars.chatbot}</option><option value="coach">AI-коуч — {status.simli.avatars.coach}</option></select></label></p>}<p><label>Язык приветствия <select value={locale} disabled={busy} onChange={e=>setLocale(e.target.value)}><option value="ru">Русский</option><option value="en">English</option><option value="es">Español</option></select></label></p>
+    <section>{provider==='simli'&&<p><label>Роль аватара <select value={target} disabled={busy} onChange={e=>{setTarget(e.target.value);setConfirmed(false)}}><option value="chatbot">Чат-бот Ali — {status.simli.avatars.chatbot}</option><option value="coach">AI-коуч — {status.simli.avatars.coach}</option></select></label></p>}<p><label>Язык приветствия <select value={locale} disabled={busy} onChange={e=>setLocale(e.target.value)}><option value="ru">Русский</option><option value="en">English</option><option value="es" disabled={caesarPreview}>Español</option></select></label></p>{caesarPreview&&<p role="status">{caesarLocaleAllowed?(locale==='ru'?'Caesar · Algenib (RU)':'Caesar · Alnilam (EN)'):'Для Caesar выберите русский или английский: испанская озвучка ещё не утверждена.'}</p>}
       <video ref={video} autoPlay playsInline muted style={{width:'100%',maxHeight:'52vh',objectFit:'contain',background:'#222'}}/>
       <audio ref={audio} autoPlay controls/>
       <p><label><input type="checkbox" checked={confirmed} disabled={busy} onChange={e=>setConfirmed(e.target.checked)}/> Только готовое тестовое приветствие; бесплатный аккаунт проверен.</label></p>
-      <button type="button" onClick={start} disabled={!confirmed||!status[provider]?.allowed||busy||state==='end-unconfirmed'}>Начать бесплатный тест</button>{' '}
+      <button type="button" onClick={start} disabled={!confirmed||!caesarLocaleAllowed||!status[provider]?.allowed||busy||state==='end-unconfirmed'}>Начать бесплатный тест</button>{' '}
       <button type="button" disabled={!busy||state==='stopping'} onClick={()=>cancel()}>Остановить</button>
       <p role="status">{words[state]}</p>
     </section>
-    <section><h2>Клиентский режим пока выключен</h2><p>€3 / 20 минут; до двух видеосессий в неделю на клиента (предлагаемый лимит). Lukas предназначен для Ali, Caesar — для коучинга. Здесь оба используют только фиксированное тестовое аудио Мирры; живые диалоги, нынешние видео и Gemini не изменены.</p></section>
+    <section><h2>Клиентский режим пока выключен</h2><p>€3 / 20 минут; до двух видеосессий в неделю на клиента (предлагаемый лимит). Lukas предназначен для Ali, Caesar — для коучинга. Caesar использует свою сохранённую озвучку, остальные тестовые аватары — прежнее фиксированное аудио Мирры; живые диалоги, нынешние видео и Gemini не изменены.</p></section>
     <CaesarStaticVideoLab/>
     <CaesarWebRtcCaptureLab allowed={status.simli.allowed}/>
   </main>

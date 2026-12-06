@@ -1,0 +1,102 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {chooseResume as choose,resumeChoiceCue as cue,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
+test('explicit microphone evidence is required',()=>{
+ for(const [locale,phrase,expected] of [['ru','Продолжим!','continue'],['ru','Начнём заново','restart'],['en','Continue please','continue'],['en',"Let's start over",'restart']]){
+  assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
+  assert.equal(choose(phrase,locale),null)
+  assert.equal(choose(phrase,locale,{humanSpeech:true,rejected:true}),null)
+ }
+ for(const text of ['да','не продолжим','продолжим или начнем заново','не знаю',''])assert.equal(choose(text,'ru',{humanSpeech:true}),null)
+ assert.equal(choose('продолжим','ru',{humanSpeech:true,allowContinue:false}),null)
+ assert.equal(choose('начнем заново','ru',{humanSpeech:true,allowContinue:false}),'restart')
+})
+test('application-owned localized cue',()=>{
+ for(const locale of ['ru','en'])for(const coach of ['mira','harry','sofia','alex','merlin','genie','max']){
+  const packet=cue(locale,coach)
+  assert.equal(packet.clientContent.turnComplete,true)
+  assert.match(packet.clientContent.turns[0].parts[0].text,/NOT HUMAN SPEECH OR CONSENT/)
+ }
+ assert.match(cue('ru','mira').clientContent.turns[0].parts[0].text,/Рада вас видеть/)
+})
+test('stale checkpoint does not match',()=>{
+ const x={kind:'resume',entry:{id:'a',revision:2},cursor:'start_permission',remaining:96}
+ assert.equal(same(x,JSON.parse(JSON.stringify(x))),true)
+ assert.equal(same(x,{...x,entry:{id:'a',revision:3}}),false)
+ assert.equal(same(x,{...x,remaining:95}),false)
+})
+
+test('Phase 0 is canonical first-party navigation metadata, not a client answer',()=>{
+ const id='12345678-1234-1234-1234-123456789abc',old='abcdefab-1234-1234-1234-123456789abc'
+ const fresh=entry({sessionId:id,action:'new',source:'automatic'})
+ const checkpoint={entry:{id,revision:4},cursor:'neutral_anchor',elapsed:36}
+ const continued=entry({sessionId:id,action:'continue',source:'voice',checkpoint,previous:fresh})
+ assert.equal(continued.first,'new');assert.equal(continued.visits,2);assert.equal(continued.previousCursor,'neutral_anchor');assert.equal(continued.previousElapsed,36)
+ const restarted=entry({sessionId:id,action:'restart',source:'manual',checkpoint:{...checkpoint,entry:{id:old,revision:3}}})
+ assert.equal(restarted.first,'restart');assert.equal(restarted.visits,1)
+ const legacy=entry({sessionId:id,action:'continue',source:'voice',checkpoint})
+ assert.equal(legacy.first,'legacy')
+ for(const locale of ['ru','en'])for(const value of [fresh,continued,restarted,legacy]){
+  const prefix=line(value,id,locale),body='header\n\nanswer'
+  assert.deepEqual(read('header\n\n'+prefix+'\n\nanswer',id,locale),{check:value,text:body})
+  assert.ok(label(value,locale))
+  assert.throws(()=>read(body+'\n\n'+prefix,id,locale))
+  assert.throws(()=>read('header\n\n'+prefix+'\n\n'+prefix+'\n\nanswer',id,locale))
+  assert.throws(()=>read('header\n\n'+prefix.replace('"visits":','"unexpected":')+'\n\nanswer',id,locale))
+ }
+ assert.deepEqual(read('legacy note',id,'ru'),{check:null,text:'legacy note'})
+ assert.throws(()=>entry({sessionId:id,action:'continue',source:'automatic',checkpoint}))
+ assert.throws(()=>entry({sessionId:id,action:'restart',source:'voice',checkpoint}))
+ assert.throws(()=>entry({sessionId:id,action:'new',source:'voice'}))
+ assert.throws(()=>entry({sessionId:old,action:'continue',source:'voice',checkpoint}))
+ assert.match(cue('ru','mira',false).clientContent.turns[0].parts[0].text,/скажите «начать заново»/)
+ assert.match(cue('en','mira',false).clientContent.turns[0].parts[0].text,/please say “start again”/)
+})
+
+test('entry check is persisted with the exact native checkpoint before later capture',async()=>{
+ const {createNativeReviewedAutosave,readNativeGenericCheckpoint,findNativeSessionCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {geminiOwnerPracticeWindow}=await import('../lib/coaching/gemini-live-transport.mjs')
+ const id='12345678-1234-1234-1234-123456789abc',newId='abcdefab-1234-1234-1234-123456789abc'
+ const spec={program:'clarity',courseSessionId:'clarity_day_1',locale:'ru',version:'entry-test-v1',resumeCoachId:'mira',fields:[{id:'example',label:'Пример',stage:'intro'},{id:'goal',label:'Цель',stage:'goal'}],stages:[{id:'intro'},{id:'goal'}]}
+ const snapshot={id,program:spec.program,courseSessionId:spec.courseSessionId,locale:spec.locale,version:spec.version,resumeCoachId:spec.resumeCoachId,rows:[]}
+ let note=null,staged=0,saved=0
+ const config={sessionId:id,accountId:'entry-test',spec,timezone:'UTC',localDay:'2026-12-05',stage:async draft=>{staged++;return {id:draft.id,revision:draft.revision}},save:async(draft,operation)=>{assert.equal(operation.id,draft.id);assert.equal(operation.revision,draft.revision);saved++;note={...draft,revision:draft.revision+1};return {id:note.id,revision:note.revision}}}
+ const initial=createNativeReviewedAutosave(config)
+ assert.equal(initial.setEntryCheck(snapshot,{action:'new',source:'automatic'}),true)
+ assert.equal(await initial.flush(),true)
+ assert.equal(initial.status().savedEntryCheck.action,'new')
+ assert.match(note.text.split('\n\n')[1],/^Фаза 0/)
+ assert.equal(readNativeGenericCheckpoint(note,spec).entryCheck.action,'new')
+ assert.equal(initial.setCursor(snapshot,'f1',27),true)
+ assert.equal(await initial.flush(),true)
+ const first=note
+ const checkpoint=await findNativeSessionCheckpoint({accountId:'entry-test',spec,fetcher:async()=>({entries:[first],nextCursor:null})})
+ assert.equal(checkpoint.kind,'resume')
+ assert.equal(checkpoint.cursor,'f1')
+ assert.equal(checkpoint.elapsed,27)
+ assert.equal(checkpoint.remaining,geminiOwnerPracticeWindow(spec.program,spec.courseSessionId)-27)
+ const resumed=createNativeReviewedAutosave({...config,restored:first})
+ assert.equal(resumed.setEntryCheck(snapshot,{action:'continue',source:'voice',checkpoint:{...checkpoint,entry:{...checkpoint.entry,revision:99}}}),false)
+ assert.equal(resumed.setEntryCheck(snapshot,{action:'continue',source:'automatic',checkpoint}),false)
+ assert.equal(resumed.setEntryCheck(snapshot,{action:'continue',source:'voice',checkpoint}),true)
+ assert.equal(await resumed.flush(),true)
+ const restored=readNativeGenericCheckpoint(note,spec)
+ assert.equal(restored.id,id)
+ assert.equal(restored.cursor,'f1')
+ assert.equal(restored.elapsed,27)
+ assert.equal(restored.entryCheck.visits,2)
+ assert.equal(restored.entryCheck.previousRevision,first.revision)
+ const tampered={...note,text:note.text.replace('"source":"voice"','"source":"automatic"')}
+ assert.equal(readNativeGenericCheckpoint(tampered,spec),null)
+ await assert.rejects(findNativeSessionCheckpoint({accountId:'entry-test',spec,fetcher:async()=>({entries:[tampered],nextCursor:null})}),/NATIVE_ENTRY_CHECK_UNVERIFIED/)
+ const restarted=createNativeReviewedAutosave({...config,sessionId:newId})
+ assert.equal(restarted.setEntryCheck({...snapshot,id:newId},{action:'restart',source:'manual',checkpoint}),true)
+ assert.equal(await restarted.flush(),true)
+ assert.equal(readNativeGenericCheckpoint(note,spec).entryCheck.previousId,id)
+ assert.equal(readNativeGenericCheckpoint(note,spec).elapsed,0)
+ assert.equal(staged,saved)
+ const offline=createNativeReviewedAutosave({...config,sessionId:newId,save:async()=>{throw Error('offline')}})
+ assert.equal(offline.setEntryCheck({...snapshot,id:newId},{action:'new',source:'automatic'}),true)
+ assert.equal(await offline.flush(),false)
+ assert.equal(offline.status().savedEntryCheck,null)
+})

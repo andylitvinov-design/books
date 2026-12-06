@@ -821,21 +821,83 @@
 .courseTopDetails,.courseRowDetails{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:5px 10px;border:1px solid #8da895;border-radius:999px;background:#fffcf6;color:#164532;text-decoration:none;font:650 12px/1.1 system-ui;white-space:nowrap}
 .courseTopDetails{flex:none;border-radius:16px}
 .courseTopDetails svg{flex:none}
-.courseText strong{font:700 clamp(15px,3.8vw,19px)/1.16 Georgia,'Times New Roman',serif;color:#124532;overflow-wrap:anywhere}
+.courseText > strong{font:700 clamp(15px,3.8vw,19px)/1.16 Georgia,'Times New Roman',serif;color:#124532;overflow-wrap:anywhere}
 .courseRowActions{display:flex;flex-direction:column;gap:4px;align-items:stretch}
 .courseRowActions .courseChoose{background:#125a43;color:#fffdf5;border-color:#125a43}
 .courseRowActions .courseChoose[aria-pressed=true]{background:#e0e9db;color:#164532;border-color:#75947d}
 .courseTopDetails:focus-visible,.courseRowDetails:focus-visible,.courseChoose:focus-visible{outline:2px solid #176e6e;outline-offset:2px}
-/* Join is always above Details, including desktop. */
+/* The top-level details link stays next to the collapsed picker. */
 @media(max-width:355px){.courseTopDetails,.courseRowDetails{padding-inline:6px;font-size:11px}.courseTopDetails svg{display:none}.landing .courseSelectorRow .programDetails{padding-inline:7px;gap:5px}}
 
 .courseThumb[data-art=bright-mind-coaching]{background-image:url('/images/holistic-house/course-focus-mountain-boy.webp')}
 
-.courseDropdown li{grid-template-columns:48px minmax(0,1fr) minmax(78px,auto);gap:9px;min-height:104px;padding:9px 7px}
-.courseDropdown .courseText strong{font-size:clamp(17px,4.2vw,21px);line-height:1.14}
-.courseDropdown .coursePrice{font-size:13px;line-height:1.3}
-.courseDropdown .courseRowActions{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:78px}
-.courseDropdown .courseRowActions :is(.courseChoose,.courseRowDetails){min-height:44px;padding:6px 10px;font-size:14px;line-height:1.12;white-space:normal;text-align:center;box-sizing:border-box}
-.courseDropdown .courseRowActions .courseChoose[aria-pressed=true]{background:#125a43;color:#fffdf5;border-color:#125a43}
-.courseStatus{font:650 12px/1.25 system-ui;color:#65776a}
-@media(max-width:355px){.courseDropdown li{grid-template-columns:40px minmax(0,1fr) minmax(70px,auto);gap:5px;padding-inline:3px}.courseDropdown .courseRowActions{min-width:70px}.courseDropdown .courseRowActions :is(.courseChoose,.courseRowDetails){padding-inline:5px;font-size:13px}.courseDropdown .courseText strong{font-size:17px}}
+/* Owner-approved compact mobile course dropdown, 2026-12-06.
+   Three columns: artwork, course information + landing link, select action.
+   Keep the popup out of flow and preserve the existing catalog behavior. */
+.landing .courseDropdown:not([hidden]){
+  border:1px solid #d8ded1;border-radius:18px;background:#fffcf6;
+  box-shadow:0 8px 24px #263c2824;padding:7px;
+  max-height:min(62dvh,510px);
+}
+.courseDropdown li{
+  grid-template-columns:58px minmax(0,1fr) auto;gap:10px;
+  min-height:0;padding:10px 7px;border-bottom:1px solid #e5dfd3;
+  box-sizing:border-box;
+}
+.courseDropdown li[data-selected=true]{background:#edf1e7;border-radius:12px}
+.courseDropdown .courseThumb{width:58px;height:58px;min-height:58px;border-radius:12px}
+.courseDropdown .courseText{gap:3px;align-content:center}
+.courseDropdown .courseText > strong{font:700 clamp(17px,4.4vw,21px)/1.18 Georgia,'Times New Roman',serif;color:#164532;overflow-wrap:anywhere}
+.courseDropdown .coursePrice{font:500 13px/1.35 system-ui;color:#526357}
+.courseDropdown .coursePrice strong{font:650 13px/1.35 system-ui;color:#24634b}
+.courseStatus{font:600 12px/1.3 system-ui;color:#65776a}
+.courseDropdown .courseRowDetails{
+  justify-self:start;justify-content:flex-start;gap:5px;min-height:44px;
+  padding:0;border:0;border-radius:4px;background:none;
+  color:#165c45;font:600 14px/1.2 system-ui;
+  text-decoration:underline;text-underline-offset:3px;white-space:normal;
+}
+.courseDropdown .courseRowDetails svg{flex:none}
+.courseDropdown .courseRowActions{display:flex;align-items:center;min-width:0}
+.courseDropdown .courseRowActions .courseChoose{
+  min-height:44px;padding:7px 11px;gap:4px;box-sizing:border-box;
+  border:1px solid #145b45;border-radius:999px;background:#145b45;color:#fffdf5;
+  box-shadow:none;font:650 14px/1.15 system-ui;white-space:normal;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;
+}
+.courseDropdown .courseRowActions .courseChoose[aria-pressed=true]{background:#145b45;color:#fffdf5;border-color:#145b45}
+@media(max-width:355px){
+  .courseDropdown li{grid-template-columns:44px minmax(0,1fr) auto;gap:6px;padding-inline:4px}
+  .courseDropdown .courseThumb{width:44px;height:44px;min-height:44px;border-radius:9px}
+  .courseDropdown .courseRowActions .courseChoose{padding-inline:7px;font-size:13px}
+  .courseDropdown .courseText > strong{font-size:17px}
+}
+
+/* Approved compact My Coach course switch: keep the portrait and six
+   coach thumbnails in the first mobile viewport. */
+.landing .landingKindSwitch{gap:4px}
+.landing .landingKindButton{min-height:44px;font:700 clamp(11px,2.9vw,15px)/1.05 Georgia,'Times New Roman',serif}
+.landing .landingKindButton span{min-height:32px;padding:5px 8px;border:1px solid #a8b69b;background:#fffcf4}
+.landing .landingKindButton[aria-pressed=true] span{background:#07513d;color:#fffcf3;border-color:#d9b45e;box-shadow:0 2px 5px #214b3520}
+.compactCourseRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+.compactCourseCard{display:flex;align-items:center;gap:6px;min-width:0;min-height:44px;padding:4px 8px;border:1px solid #a4b698;border-radius:12px;background:#fffcf5;color:#164532;text-decoration:none;box-sizing:border-box}
+.compactCourseCard>svg{flex:none}
+.compactCourseCard>span{display:grid;gap:2px;flex:1;min-width:0}
+.compactCourseCard strong{font:700 clamp(13px,3.55vw,19px)/1.12 Georgia,'Times New Roman',serif;overflow-wrap:anywhere}
+.compactCourseCard small{font:500 10px/1.1 system-ui;color:#40564b;overflow-wrap:anywhere}
+.compactCourseCard:focus-visible{outline:2px solid #176e6e;outline-offset:2px}
+@media(max-width:540px){
+ .landing .heroHeading .titleRow h1{font-size:clamp(23px,7.5vw,34px)!important}
+ .landing .titleRow{gap:4px;flex-wrap:nowrap}
+ .landing .landingKindButton span{padding-inline:6px}
+ .landing .programPanel{margin:0 0 4px}
+ .landing .heroStage[data-my-coach-hero]{border-color:#d7b86e}
+ .compactCourseCard{padding-inline:6px;gap:4px}
+ .compactCourseCard>svg:first-child{width:17px;height:17px}
+ .compactCourseCard>svg:last-child{width:13px;height:13px}
+}
+@media(max-width:355px){
+ .landing .heroHeading .titleRow h1{font-size:23px!important}
+ .landing .landingKindButton{font-size:10px}
+ .landing .landingKindButton span{padding-inline:5px}
+ .compactCourseCard strong{font-size:12px}
+}

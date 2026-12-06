@@ -990,7 +990,7 @@ export function SupportBrandBar({ locale, destination = "services", extraSupport
   const v = supportVisualCopy[locale];
   const homeHref = locale === "en" ? "/" : "/" + locale;
   const pagePath = "/" + locale + "/" + destination;
-  const tabQuery = destination === "business" ? (extraSupport ? "?tab=extra-support" : businessAdvanced ? "?tab=advanced" : "") : "";
+  const tabQuery = destination === "business" ? (extraSupport ? "?tab=extra-support" : businessAdvanced ? "?tab=personal-goal" : "") : "";
   const helpReady = useSyncExternalStore(subscribeInlineHelp, () => inlineHelpReady(pagePath), () => false);
   return (
     <div className={styles.brandBar} data-hh-program-brand>
