@@ -685,8 +685,16 @@ try {
       await expect(programs.locator("[data-express-part]")).toHaveCount(1);
       await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), { timeout: 30000 }).toBe(true);
       if(width===390)await page.screenshot({path:output+"/support-goal-basic-"+locale+"-390.png",fullPage:false});
-      await formatTabs.locator('[data-goal-format-tab="advanced"]').click();
-      await expect(dashboard).toHaveAttribute("data-support-format","advanced");
+      const openServiceCard = async (id) => {
+        const card = programs.locator('[data-goal-format-card="'+id+'"]');
+        await card.click();
+        await expect(dashboard).toHaveAttribute("data-support-format",id);
+        await expect(formatTabs.locator('[data-goal-format-tab="'+id+'"]')).toHaveAttribute("aria-pressed","true");
+        await expect.poll(async () => page.locator("#support-service-details-"+id).evaluate(el => { const top = el.getBoundingClientRect().top; return top >= 0 && top <= 150; })).toBe(true);
+      };
+      for (const card of await programs.locator("[data-goal-format-card]").all()) assert.ok((await card.boundingBox()).height <= 110, "Support overview cards must stay compact");
+      await openServiceCard("basic"); // Already active: still navigates to its details.
+      await openServiceCard("advanced");
       await expect(programs.locator("[data-potential-program]")).toHaveCount(1);
       await expect(programs.locator("[data-business-pro-slide]")).toHaveCount(8);
       await expect(programs.locator("[data-business-pro-part]")).toHaveCount(0);
@@ -707,7 +715,7 @@ try {
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
       await programs.locator("[data-support-individual-therapy] > summary").click();
       await assertScenicGutter(page, programs, width, locale + "/support-goal-advanced");
-      await programs.locator('[data-goal-format-card="pro"]').click();
+      await openServiceCard("pro");
       await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","pro");
       await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
@@ -735,7 +743,7 @@ try {
         await detail.locator('a[href="#extra-help-overview"]').click();
       }
       await assertScenicGutter(page, programs, width, locale + "/support-goal-pro");
-      await formatTabs.locator('[data-goal-format-tab="basic"]').click();
+      await openServiceCard("basic");
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(8);
       await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);

@@ -44,7 +44,7 @@ import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-prot
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
  const order=['mira','max','harry','genie','alex','sofia','merlin']
  assert.deepEqual(EXPRESS_RELAX_LESSONS.map(x=>x.coachId),order)
- assert.equal(expressRelaxLesson('harry').title.en,'The Art of Carefreeness')
+ assert.equal(expressRelaxLesson('harry').title.en,'The Art of Lightness')
  assert.equal(expressRelaxLesson('max').title.en,'The Art of Letting Go')
  const templates=expressRelaxPrivateTemplates()
  assert.equal(templates.length,7)
@@ -345,16 +345,16 @@ test('seven stages form a coherent rest journey without presuming previous atten
 })
 
 
-test('owner-approved Seven Arts sequence, live cue and distinct Max/Harry anchors',()=>{
+test('Seven Arts sequence, live cue and updated distinct Max/Harry anchors',()=>{
  const order=['mira','max','harry','genie','alex','sofia','merlin']
  assert.deepEqual(EXPRESS_RELAX_LESSONS.map(l=>l.coachId),order)
- assert.deepEqual(EXPRESS_RELAX_LESSONS.map(l=>l.title.ru),['Искусство уюта','Искусство освобождения','Искусство беззаботности','Искусство наслаждения','Искусство ясности','Искусство нежности','Искусство покоя'])
+ assert.deepEqual(EXPRESS_RELAX_LESSONS.map(l=>l.title.ru),['Искусство уюта','Искусство освобождения','Искусство лёгкости','Искусство наслаждения','Искусство ясности','Искусство нежности','Искусство покоя'])
  assert.equal(expressRelaxLesson('harry').methodId,'playful-ease')
  const all=expressRelaxPrivateTemplates({includeLegacy:true})
  assert.equal(all.find(t=>t.schemaVersion==='hh-express-relax-private-v3-harry').methodId,'gentle-muscle-release')
  assert.equal(all.find(t=>t.schemaVersion==='hh-express-relax-private-v4-max').methodId,'armor-release')
  assert.equal(all.find(t=>t.schemaVersion==='hh-express-relax-private-v4-harry').methodId,'playful-ease')
- for(const [locale,max,harry] of [['ru',['Кисти','Плечи','Челюсть'],['Каникулы','Свободный день','Дружеская компания']],['en',['Hands','Shoulders','Jaw'],['Holiday','Free day','Friendly company']]]){
+ for(const [locale,max,harry] of [['ru',['Кисти','Плечи','Челюсть'],['Кисти','Плечи','Покой без усилия']],['en',['Hands','Shoulders','Jaw'],['Hands','Shoulders','Passive rest']]]){
   const values=personaId=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId}).fields.find(f=>f.id==='neutral_anchor').options.map(o=>o.value)
   assert.deepEqual(values('max'),max);assert.deepEqual(values('harry'),harry)
  }
@@ -432,6 +432,7 @@ test('a rejected tentative hypothesis is not repeated and an open alternative ca
   const a=field('neutral_anchor');ask(a.question);reply(locale==='ru'?'нет':'no')
   const correction=c.verifiedContinuation('neutral_anchor');assert.ok(correction?.realtimeInput.text.includes(a.questionVariants.at(-1)))
   ask(a.questionVariants.at(-1));assert.equal(reply(locale==='ru'?'да':'yes'),null);assert.equal(c.canPractice(),false)
+  if(lesson.coachId==='harry'){ask(a.questionVariants.at(-1));assert.equal(reply(locale==='ru'?'ну да':'well yes'),null);assert.equal(c.canPractice(),false)}
   assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='neutral_anchor'))
  }
 })
@@ -475,7 +476,7 @@ test('profile course journey follows the Seven Arts catalog with stable lesson i
  const {daybookExpressCourse,daybookJourneyProgress}=await import('../lib/app/my-page-daybook.mjs')
  const {EXPRESS_RELAX_LESSONS}=await import('../lib/coaching/express-relax.mjs')
  const order=['mira','max','harry','genie','alex','sofia','merlin']
- const names=['Искусство уюта','Искусство освобождения','Искусство беззаботности','Искусство наслаждения','Искусство ясности','Искусство нежности','Искусство покоя']
+ const names=['Искусство уюта','Искусство освобождения','Искусство лёгкости','Искусство наслаждения','Искусство ясности','Искусство нежности','Искусство покоя']
  const marker={id:'saved-harry'}
  const progress={complete:true,lessons:[{lesson:EXPRESS_RELAX_LESSONS.find(l=>l.coachId==='harry'),reviewed:marker,notes:[marker]}]}
  for(const lang of ['ru','en','es']){
@@ -608,8 +609,11 @@ test('Express protocol renders its full selected schema even with no captured an
  assert.doesNotMatch(compact,/group\.fields\.includes\(field\.id\)\s*&&/)
  assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
- assert.match(compact,/\{row&&!checked&&<><button[^>]*onClick=\{\(\)=>confirm\(row\)\}/)
- assert.match(compact,/<button[^>]*onClick=\{\(\)=>setExcluded\(previous=>/)
+ assert.match(compact,/\{row&&!checked&&<><button type="button" disabled=\{!sessionId\|\|!accountId\} onClick=\{\(\)=>confirm\(row\)\}/)
+ assert.match(compact,/onClick=\{\(\)=>setExcluded\(previous=>\[\.\.\.previous,\{fieldId:row\.fieldId,value:row\.value\}\]\)\}/)
+ assert.match(compact,/data-native-capture-check="true"/)
+ assert.match(compact,/data-native-review-check=\{checked\?'true':'false'\}/)
+ assert.match(compact,/data-native-save-check=\{persisted\?'true':'false'\}/)
  assert.match(compact,/\{row&&<p data-native-field-checks>/)
  assert.match(compact,/pendingRows\.length>0&&/)
  const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
@@ -661,6 +665,65 @@ test('standalone Caesar native Mini uses the warm v4 flow, independent protocol 
   const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'caesar',compactExpress:false})
   assert.equal(legacy.coachId,undefined);assert.notEqual(legacy.version,spec.version)
  }
+})
+
+test('Harry responds to confusion concretely and waits rather than advancing or replaying the greeting',()=>{
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ const c=createNativeRehearsalCapture('harry-confusion',spec);let at=1
+ const f=id=>spec.fields.find(field=>field.id===id)
+ const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
+ const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+ ask(f('start_permission').question);reply('да')
+ assert.equal(c.checkpointCursor(),'coach_reflection')
+ ask(f('coach_reflection').question)
+ assert.equal(c.planHumanReply('Я не понял.').holdAudio,true)
+ assert.equal(reply('Я не понял.'),null)
+ assert.equal(c.checkpointCursor(),'coach_reflection')
+ assert.equal(c.snapshot().rows.length,1)
+ const repair=c.verifiedContinuation('coach_reflection').realtimeInput.text
+ assert.match(repair,/согнуть пальцы/)
+ assert.ok(repair.includes(f('coach_reflection').questionVariants[0]))
+ assert.ok(!repair.includes(f('opening_preference').question))
+ assert.ok(!repair.includes(f('start_permission').question))
+ assert.equal(c.canPractice(),false)
+ ask(f('coach_reflection').questionVariants[0]);reply('да')
+ assert.equal(c.checkpointCursor(),'opening_preference')
+ ask(f('opening_preference').question);reply('Я очень устал.')
+ assert.equal(c.snapshot().rows.at(-1).value,'Усталость')
+ const suggestion=c.verifiedContinuation('opening_preference').realtimeInput.text
+ const anchor=f('neutral_anchor')
+ assert.ok(suggestion.includes(anchor.alternativeHypothesis.question))
+ ask(anchor.alternativeHypothesis.question);reply('да')
+ assert.equal(c.snapshot().rows.at(-1).value,'Покой без усилия')
+ assert.equal(c.canPractice(),false)
+ ask(f('practice_permission').question);reply('да')
+ assert.equal(c.canPractice(),true)
+ assert.match(c.verifiedContinuation('practice_permission').realtimeInput.text,/Покой без усилия/)
+})
+
+test('Harry live and independent exercises use concrete rest, not an imaginary holiday',async()=>{
+ const {expressIndependentModule}=await import('../lib/coaching/express-relax-independent-practices.mjs')
+ for(const locale of ['ru','en','es']){
+  const texts=[expressRelaxGuidance('harry',locale,{nonpersonal:true}),...expressRelaxScript('harry',locale),...expressIndependentModule('harry',locale).exercises.flatMap(e=>[e.title,e.instruction])]
+  assert.doesNotMatch(texts.join(' '),/каникул|vacaciones|holiday|vacation/i)
+  assert.ok(texts.some(t=>/пальц|кист|hands|dedos|manos/i.test(t)))
+ }
+})
+
+test('Harry historical choice and title remain readable but are not offered or approved as a fresh exercise',async()=>{
+ const {nativeRehearsalJournalDraft,nativeRehearsalReviewedRow}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ const field=spec.fields.find(f=>f.id==='neutral_anchor')
+ const row={fieldId:field.id,label:field.label,status:'candidate',value:'Каникулы'}
+ assert.ok(!field.options.some(o=>o.value===row.value))
+ assert.equal(nativeRehearsalReviewedRow(spec,row),null)
+ const snapshot={id:'00000000-0000-4000-8000-000000000012',program:spec.program,courseSessionId:spec.courseSessionId,locale:spec.locale,version:spec.version,mode:spec.mode,coachId:spec.coachId,rows:[row],resumeCursor:'practice_permission'}
+ const draft=nativeRehearsalJournalDraft(snapshot,{timezone:'UTC',localDay:'2026-12-04'})
+ const old={...draft,revision:1,text:draft.text.replace('Искусство лёгкости','Искусство беззаботности')}
+ assert.equal(readExpressRelaxCheckpoint(old,spec)?.rows[0].value,'Каникулы')
+ const capture=createNativeRehearsalCapture('old-harry',spec,{resumeCursor:'practice_permission'})
+ assert.equal(capture.canPractice(),false)
 })
 
 test('Compact Express exact non-consent question suffix survives missing ASR punctuation without widening consent',()=>{
