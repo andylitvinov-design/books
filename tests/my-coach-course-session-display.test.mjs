@@ -1,7 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {getVisibleCoachPrograms} from '../lib/coach-program-comparison.mjs'
+import {getVisibleCoachPrograms,getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
+import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
+import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
+import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
+import {publicCoachVariantSummary} from '../lib/coaching/public-coach-offers.mjs'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 
 const expected={
@@ -24,7 +29,42 @@ test('unconfigured future courses never inherit a generic coach timer',()=>{
 test('course selector displays session metadata between title and price for each course',()=>{
  const source=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
  const menu=source.slice(source.indexOf('{courseOptions.map(p =>'),source.indexOf('data-my-coach-course-choose={p.id}'))
- assert.match(menu,/data-my-coach-course-session-summary>\{coachCourseSessionSummary\(lang,p\)\}/)
+ assert.match(menu,/data-my-coach-course-session-summary>\{p\.sessionSummary\}/)
  assert.ok(menu.indexOf('>{p.title}</strong>')<menu.indexOf('data-my-coach-course-session-summary'))
  assert.ok(menu.indexOf('data-my-coach-course-session-summary')<menu.indexOf('{p.price ?'))
+})
+
+test('localized server projection preserves every visible and validated legacy card, price and exact launch route',()=>{
+ for(const lang of ['en','ru','es']){
+  const expected=getVisibleCoachPrograms(lang).programs.filter(p=>p.id!=='acquaintance')
+  const plain=getMyCoachCatalogData(lang)
+  assert.deepEqual(plain.legacyOptions,[])
+  assert.deepEqual(plain.courseOptions.map(p=>p.id),expected.map(p=>p.id))
+  const check=(row,original)=>{
+   assert.deepEqual(Object.keys(row).sort(),['id','title','description','price','available','artId','publicFormat','previewOnly','promotion','sessionSummary','variants','href','coachHrefs'].sort())
+   assert.equal(row.title,original.title)
+   assert.equal(row.description,original.description??'')
+   assert.equal(row.price,original.price??null)
+   assert.equal(row.available,Boolean(original.available))
+   assert.equal(row.artId,original.artId??null)
+   assert.equal(row.publicFormat,Boolean(original.publicFormat))
+   assert.equal(row.previewOnly,Boolean(original.previewOnly))
+   assert.equal(row.promotion,Boolean(original.promotion))
+   assert.equal(row.sessionSummary,coachCourseSessionSummary(lang,original))
+   assert.deepEqual(row.variants,(original.variants??[]).map(v=>({id:v.id,summary:publicCoachVariantSummary(lang,v)})))
+   for(const coach of [null,...PUBLIC_COACH_PERSONA_IDS,'invalid','constructor','__proto__']){
+    assert.equal(catalogCourseHref(row,coach),coachCourseLaunchHref(lang,original.id,coach))
+   }
+   assert.deepEqual(JSON.parse(JSON.stringify(row)),row)
+   assert.ok(!('rows' in row)&&!('traditions' in row))
+  }
+  plain.courseOptions.forEach((row,i)=>check(row,expected[i]))
+  for(const id of ['clarity','goal']){
+   const resumed=getMyCoachCatalogData(lang,id)
+   assert.equal(resumed.legacyOptions.length,1)
+   assert.deepEqual(resumed.courseOptions,plain.courseOptions)
+   check(resumed.legacyOptions[0],getCoachProgramComparison(lang).programs.find(p=>p.id===id))
+  }
+  assert.deepEqual(getMyCoachCatalogData(lang,'business').legacyOptions,[])
+ }
 })
