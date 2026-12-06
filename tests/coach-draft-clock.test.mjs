@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,randomBytes} from 'node:crypto'
+import {verifyCoachDraftReadback} from '../lib/app/my-coach-draft-readback.mjs'
+import {seal,openSealed} from '../lib/app/crypto.js'
 import {readFileSync} from 'node:fs'
 import {coachDraftClockPolicy,coachDraftClockEngine,createCoachDraftClock,coachDraftLogicalTime,pauseCoachDraftClock,validateCoachDraftClock} from '../lib/coaching/coach-draft-clock.mjs'
 import {createCoachDraftClockClient} from '../lib/personal-coaching/protocol-draft-clock-client.mjs'
@@ -169,4 +171,58 @@ test('a failed observation pauses without credit; a committed lost response is r
   assert.deepEqual(sent.map(input=>input.operation),committed?['start','observe','pause','observe','pause']:['start','observe','pause'])
   client.close()
  }
+})
+
+test('encrypted draft readback covers every stored field, evidence and server ledger',()=>{
+ const id=randomUUID(),accountId=randomUUID(),revision=4
+ const context={accountId,recordId:id,field:'my_coach.draft'}
+ const config={encryptionKey:randomBytes(32),encryptionKeyId:'test'}
+ const expected={courseSessionId:'goal_result',protocol:{id,provenance:'client_autosaved_unreviewed_draft',locale:'ru',
+  turns:[{role:'user',content:'Семь'},{role:'assistant',content:'Семь?'},{role:'user',content:'Да'}],
+  opening:{name:'Synthetic'},courseScenarioVersion:'test',durationSeconds:21},
+  draftCourseReview:{events:[{fieldId:'rating',quote:'Семь'}]},courseGate:{review:{value:7}},
+  profileDirectorV3:{pending:'goal'},sessionClock:{clock:{revision:2}},traversal:{startTurnIndex:0},
+  recoveryDecision:{mode:'continue'},optional:undefined}
+ const json=JSON.parse(JSON.stringify(expected))
+ const row=(actual=json,metadata={})=>({protocol_id:id,revision,state:'active',payload_ciphertext:seal(actual,context,config),...metadata})
+ const read=saved=>verifyCoachDraftReadback(saved,{id,revision,expected},r=>openSealed(r.payload_ciphertext,context,config))
+ assert.deepEqual(read(row()),json)
+ assert.deepEqual(read(row(Object.fromEntries(Object.entries(json).reverse()))),json)
+ for(const change of [
+  value=>{value.protocol.turns[0].content='Восемь'},
+  value=>{value.protocol.turns.reverse()},
+  value=>{value.protocol.opening.name='Other'},
+  value=>{value.protocol.locale='en'},
+  value=>{value.protocol.courseScenarioVersion='wrong'},
+  value=>{value.protocol.durationSeconds=0},
+  value=>{value.draftCourseReview.events[0].quote='Восемь'},
+  value=>{value.courseGate.review.value=8},
+  value=>{value.profileDirectorV3.pending='other'},
+  value=>{value.sessionClock.clock.revision++},
+  value=>{value.traversal.startTurnIndex++},
+  value=>{value.recoveryDecision.mode='restart'},
+  value=>{delete value.courseGate},
+  value=>{value.unexpected=true},
+  value=>{value.protocol.id=randomUUID()},
+  value=>{value.protocol.provenance='client_reviewed'}
+ ]){
+  const actual=JSON.parse(JSON.stringify(json));change(actual)
+  assert.throws(()=>read(row(actual)),/MY_COACH_DRAFT_CONFLICT/)
+ }
+ for(const metadata of [{revision:3},{revision:5},{state:'finalized'},{protocol_id:randomUUID()}]){
+  assert.throws(()=>read(row(json,metadata)),/MY_COACH_DRAFT_CONFLICT/)
+ }
+ assert.throws(()=>read(null),/MY_COACH_DRAFT_CONFLICT/)
+ assert.throws(()=>read(row(json,{payload_ciphertext:seal(json,{...context,accountId:randomUUID()},config)})),/PRIVATE_DATA_UNAVAILABLE/)
+ assert.throws(()=>read(row(json,{payload_ciphertext:'broken'})),/PRIVATE_DATA_UNAVAILABLE/)
+})
+test('each mutable draft payload write uses full readback before acknowledgement',()=>{
+ const source=readFileSync(new URL('../lib/app/my-coach-protocol-drafts.js',import.meta.url),'utf8')
+ const checkpoint=source.slice(source.indexOf('export async function saveCoachDraftInTransaction'),source.indexOf('export async function listCoachDrafts'))
+ assert.match(checkpoint,/seal\(persistedPayload,context\(actor,id\),config\)/)
+ assert.match(checkpoint,/const acknowledged=await readVerifiedCoachDraft\(db,actor,config,id,input\.revision,persistedPayload\)/)
+ assert.match(source,/value=await readVerifiedCoachDraft\(db,actor,config,id,revision\+1,next\)/)
+ assert.match(source,/return readVerifiedCoachDraft\(db,actor,config,row\.protocol_id,row\.revision,payload\)/)
+ assert.equal(source.match(/const acknowledged=await readVerifiedCoachDraft\(db,actor,config,id,revision,value\)/g)?.length,2)
+ assert.match(source,/verifyCoachDraftReadback\(savedRow,\{id,revision,expected\},row=>\s+openSealed\(row\.payload_ciphertext,context\(actor,row\.protocol_id\),config\)\)/)
 })
