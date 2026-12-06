@@ -672,12 +672,12 @@ try {
       }
       const formatTabs=programs.locator("[data-goal-format-tabs]");
       await expect(formatTabs).toHaveCount(1);
-      await expect(formatTabs.locator("button strong")).toHaveText({en:["Therapy","Extra help"],ru:["Терапия","Экстра помощь"],es:["Terapia","Ayuda extra"]}[locale]);
+      await expect(formatTabs.locator("button strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
       await expect(formatTabs.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","advanced");
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(programs.locator("[data-goal-format-card]")).toHaveCount(2);
-      await expect(programs.locator("[data-goal-format-card] strong")).toHaveText({en:["Therapy","Extra help"],ru:["Терапия","Экстра помощь"],es:["Terapia","Ayuda extra"]}[locale]);
+      await expect(programs.locator("[data-goal-format-card] strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
       await expect(programs.locator('[data-goal-format-tab="basic"]')).toHaveCount(0);
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => history.pushState.toString().includes("__NA")), { timeout: 30000 }).toBe(true);
@@ -996,7 +996,7 @@ try {
     assert.equal(new URL(page.url()).hash,"#support-programs");
     const programScreen=quiz.locator("[data-support-program-screen]");
     await expect(programScreen.locator("[data-goal-profile-tab]")).toHaveCount(0);
-    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText({en:["Therapy","Extra help"],ru:["Терапия","Экстра помощь"],es:["Terapia","Ayuda extra"]}[locale]);
+    await expect(programScreen.locator("[data-goal-format-tabs] button strong")).toHaveText({en:["Soul Alchemy","Rituals & Initiations"],ru:["Алхимия души","Ритуалы и инициации"],es:["Alquimia del alma","Rituales e iniciaciones"]}[locale]);
     await expect(programScreen.locator('[data-goal-format-tab="advanced"]')).toHaveAttribute("aria-pressed","true");
     await expect(programScreen.locator("[data-profile-my-video]")).toHaveCount(0);
     await page.evaluate(()=>window.scrollTo(0,0));

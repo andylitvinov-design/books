@@ -661,7 +661,7 @@ try{
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await expect(page.locator("[data-profile-business]")).toBeVisible();
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
- await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Терапия","Экстра помощь"]);
+ await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Алхимия души","Ритуалы и инициации"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
  await page.locator('[data-goal-format-tab="advanced"]').click();
  await expect(page.locator("[data-potential-program]")).toHaveCount(1);

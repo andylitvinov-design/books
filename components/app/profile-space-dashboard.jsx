@@ -241,11 +241,11 @@ const GOAL_FORMATS = [
     en:['8 Sessions — Goal Program','Situation review, clarity, action and progress.'],
     ru:['8 сессий — программа к цели','Анализ ситуации, ясность, план и движение к цели.'],
     es:['8 sesiones — programa de metas','Revisión de la situación, claridad, acción y progreso.']},
-  {id:'advanced', title:{en:'Therapy',ru:'Терапия',es:'Terapia'}, Icon:Heart, art:'magic-mirror-lotus.webp',
+  {id:'advanced', title:{en:'Soul Alchemy',ru:'Алхимия души',es:'Alquimia del alma'}, Icon:Heart, art:'magic-mirror-lotus.webp',
     en:[potentialProgramCopy.en.title,potentialProgramCopy.en.intro],
     ru:[potentialProgramCopy.ru.title,potentialProgramCopy.ru.intro],
     es:[potentialProgramCopy.es.title,potentialProgramCopy.es.intro]},
-  {id:'pro', title:{en:'Extra help',ru:'Экстра помощь',es:'Ayuda extra'}, Icon:Sparkles, art:'homepage-constellations.svg',
+  {id:'pro', title:{en:'Rituals & Initiations',ru:'Ритуалы и инициации',es:'Rituales e iniciaciones'}, Icon:Sparkles, art:'homepage-constellations.svg',
     en:['Archetypal Support','Constellations, energy practices and symbolic artifacts.'],
     ru:['Архетипическая поддержка','Расстановки, энергопрактики и символические артефакты.'],
     es:['Apoyo arquetípico','Constelaciones, prácticas energéticas y artefactos simbólicos.']},
@@ -506,7 +506,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       supportFormat={goalFormatsActive?goalFormat:null}
       supportLabel={goalFormatsActive?currentFormat.title[selected]:null}
       supportContext={personalGoalStandalone?"consulting":"support"}
-      supportTitle={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][0]:null}
+      supportTitle={goalFormatsActive && goalFormat!=='basic'?currentFormat.title[selected]:null}
       supportIntro={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][1]:null}
       formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails} formats={visibleGoalFormats}/>:null}
       supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>

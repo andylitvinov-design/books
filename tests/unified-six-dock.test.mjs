@@ -415,6 +415,7 @@ test("Consulting has two goal destinations and reuses the original My Goal progr
  assert.match(artifacts,/MandatoryMessengerActions/);
  assert.match(read("components/services-assist-quiz.tsx"),/supportLanding=\{true\}/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/data-business-book-consultation/);
- assert.match(read("components/app/profile-space-dashboard.jsx"),/Extra Help/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/Soul Alchemy/);
+ assert.match(read("components/app/profile-space-dashboard.jsx"),/Rituals & Initiations/);
  assert.match(read("components/app/profile-space-dashboard.jsx"),/!embeddedSection && !supportLanding && <nav className=\{styles.courseCatalog\}/);
 });
