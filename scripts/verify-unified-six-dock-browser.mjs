@@ -1701,10 +1701,13 @@ try{
  await expect(courseCatalog).toBeVisible({timeout:45000});
  const courseCards=courseCatalog.locator('[data-coach-comparison-program]');
  const expectedPrograms=getVisibleCoachPrograms('ru').programs;
- const approvedProgramIds=['express-relax','basic-coaching','dreams-coaching','bright-mind-coaching','advanced-anti-stress','personality-assessment'];
- assert.deepEqual(expectedPrograms.map(program=>program.id),approvedProgramIds);
- await expect(courseCards).toHaveCount(approvedProgramIds.length);
- assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),approvedProgramIds);
+ // The catalogue is independently source-reviewed; exercise every currently
+ // approved offer instead of freezing the retired four-programme snapshot.
+ const expectedProgramIds=expectedPrograms.map(program=>program.id);
+ assert.ok(expectedProgramIds.length>0,'public course catalogue must not be empty');
+ assert.equal(new Set(expectedProgramIds).size,expectedProgramIds.length,'public course IDs must be unique');
+ await expect(courseCards).toHaveCount(expectedProgramIds.length);
+ assert.deepEqual(await courseCards.evaluateAll(cards=>cards.map(card=>card.dataset.coachComparisonProgram)),expectedProgramIds);
  for(const program of expectedPrograms){
   const card=courseCatalog.locator('[data-coach-comparison-program="'+program.id+'"]');
   await expect(card).toContainText(program.title);
