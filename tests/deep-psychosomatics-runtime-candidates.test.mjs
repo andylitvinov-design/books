@@ -86,3 +86,29 @@ test('all ten therapy scenarios prioritize stop, distress and connection before 
   }
  }
 })
+
+
+test('Deep RESET keeps the chosen symptom, evidence and transfer in live guidance without changing safety gates',()=>{
+ const lessons=[
+  ['anti_stress_ground',MY_GROUND_TEMPLATE_VERSION,130, /recent manageable episode/,/посильный эпизод/,/episodio reciente manejable/],
+  ['anti_stress_calm',undefined,130,/same symptom/,/того же симптома/,/mismo síntoma/],
+  ['anti_stress_resource',undefined,130,/upcoming ordinary situation/,/ближайшую обычную ситуацию/,/situación cotidiana próxima/]
+ ]
+ const locales=['en','ru','es']
+ for(const [id,version,elapsedSeconds,...patterns] of lessons){
+  for(const [i,locale] of locales.entries()){
+   const p=patterns[i],options={version}
+   const instruction=antiStressLiveInstruction(id,locale,options)
+   assert.match(instruction,p)
+   assert.match(instruction, [/client-confirmed answers/,/только подтверждённые ответы клиента/,/respuestas confirmadas de la persona/][i])
+   assert.match(antiStressTimeGuidance(id,elapsedSeconds,locale,options),p)
+   const ctx={scenarioVersion:version,safetyState:'clear',connected:true,sessionConsent:'accepted',elapsedSeconds}
+   const d=antiStressDirective(id,ctx,locale)
+   assert.equal(d.maxQuestions,1)
+   assert.match(d.instruction,p)
+   assert.equal(antiStressDirective(id,{...ctx,distressIncreased:true},locale).maxQuestions,0)
+   assert.equal(antiStressDirective(id,{...ctx,paused:true},locale).action,'hold')
+   assert.equal(antiStressDirective(id,{...ctx,elapsedSeconds:900},locale).action,'gentle-close')
+  }
+ }
+})
