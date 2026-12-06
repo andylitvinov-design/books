@@ -12,11 +12,11 @@ if(!["localhost","127.0.0.1"].includes(url.hostname)||
 const folder="artifacts/unified-six-dock";
 mkdirSync(folder,{recursive:true});
 const results=[];
-const ids=["mytube","coach","practice","ai","business","services","profile"];
+const ids=["business","services","coach","tests","practice","mytube","profile"];
 const labels={
-  en:["MyTube","My Coach","Academy","AI/Chat","Business","Support","Profile"],
-  ru:["MyTube","Мой коуч","Академия","ИИ/Чат","Бизнес","Поддержка","Профиль"],
-  es:["MyTube","Mi coach","Academia","IA/Chat","Negocios","Apoyo","Perfil"],
+  en:["Consulting","Resources","AI Coach","My Tests","Academy","MyTube","Profile"],
+  ru:["Консалтинг","Ресурсы","ИИ-коуч","Мои тесты","Академия","MyTube","Профиль"],
+  es:["Consultoría","Recursos","Coach IA","Mis tests","Academia","MyTube","Perfil"],
 };
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
@@ -93,7 +93,7 @@ async function inspect(browserType,locale,width){
     return page && getComputedStyle(page).backgroundColor==="rgb(15, 15, 15)";
   },null,{timeout:20000});
   const dockPalette=await dock.evaluate(el=>{
-    const ai=el.querySelector('[data-unified-dock-item="ai"] svg');
+    const ai=el.querySelector('[data-unified-dock-item="tests"] svg');
     const current=getComputedStyle(el);
     return {background:current.backgroundImage,
       aiBackground:ai?getComputedStyle(ai).backgroundImage:""};
@@ -101,7 +101,7 @@ async function inspect(browserType,locale,width){
   assert.match(dockPalette.background,/radial-gradient/,
     id+" approved mint waves on the shared ivory dock");
   assert.match(dockPalette.aiBackground,/radial-gradient/,
-    id+" teal illuminated AI button visible above the dock");
+    id+" teal illuminated My Tests button visible above the dock");
   const moreFilters=page.locator("[data-mytube-filter-toggle]");
   const rail=page.locator("[data-mytube-category-rail]");
   const refined=page.locator("#mytube-refine-controls");
@@ -312,7 +312,9 @@ async function inspect(browserType,locale,width){
       ["business",prefix+"/business","business"],
       ["reiki-legacy",prefix+"/academy/principles-of-energywork","practice"],
       ["video-profile",prefix+"/holistic-support/mandala","profile"],
-      ["ai",prefix+"/app/messages?section=ai","ai"],
+      ["ai",prefix+"/app/messages?section=ai",null],
+      ["tests",prefix+"/my-coach/programs/personality-assessment","tests"],
+      ["test-catalog",prefix+"/client/tests","tests"],
       ["coach",prefix+"/my-coach","coach"],
       ["profile",prefix+"/my-page","profile"],
       ["legacy-profile","/"+(locale==="es"?"en":locale)+"/app/portrait","profile"],
@@ -375,7 +377,7 @@ async function inspect(browserType,locale,width){
       for(const section of ["about","library","tests",...(locale==="es"?[]:["client"])]){
         const route=prefix+"/"+section;
         await page.goto(origin+route,{waitUntil:"domcontentloaded",timeout:75000});
-        await assertPinnedSixDock(page,id+":editorial:"+section,null);
+        await assertPinnedSixDock(page,id+":editorial:"+section,section==="tests"?"tests":null);
         assert.equal(await page.locator("[data-hh-unified-dock]").getAttribute("data-hh-editorial-dock"),"true");
         results.push({id:id+":editorial:"+section,pinned:true,route,authenticated:false});
       }
@@ -789,8 +791,15 @@ try{
  await iHelpDialog.locator('[data-video-ihelp-header] button').click();
  await iHelpDialog.waitFor({state:'hidden',timeout:15000});
  results.push({journey:"Owner iHelp screenshot → visible composer and category chips at 320/390/430 → real Director choices",passed:true});
- await page.locator('[data-unified-dock-item="ai"]').click();
- await page.waitForURL(/\/ru\/app\/messages\?section=ai/,{timeout:30000});
+ await page.locator('[data-unified-dock-item="tests"]').click();
+ await page.waitForURL(/\/ru\/my-coach\/programs\/personality-assessment\/?$/,{timeout:30000});
+ const selfDiscovery=page.locator('[data-course-landing="personality-assessment"]');
+ await expect(selfDiscovery).toBeVisible({timeout:30000});
+ await expect(selfDiscovery.locator('[data-course-module]')).toHaveCount(4);
+ await expect(selfDiscovery.locator('[data-assessment-v13-lesson]')).toHaveCount(16);
+ await expect(page.locator('[data-unified-dock-item="tests"]')).toHaveAttribute("aria-current","page");
+ // The old AI dock entry is removed; exercise the existing Messenger route independently.
+ await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
  // On the shared welcome the section bar exposes AI, Orders and Clients.
  // The header disclosure adds News; the global dock stays hidden.
  const messengerTabs=page.locator("[data-chat-top-tabs]");

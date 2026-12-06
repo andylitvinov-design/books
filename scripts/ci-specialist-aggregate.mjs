@@ -1063,9 +1063,14 @@ export async function verify(api,ctx,files,options={}) {
           const match=/^(\d{6}) (blob) ([0-9a-f]{40})\t([^\0]+)\0$/.exec(raw);
           return match&&match[4]===path?{mode:match[1],type:match[2],sha:match[3]}:null;
         } : null);
-      const normalized=live.mergeable===true&&typeof api.entry==='function'
+      // Exact blob identity may be established before GitHub finishes computing
+      // mergeability. Use that evidence only to request a bounded refresh; the
+      // protected delta must remain unfiltered until affirmative mergeability.
+      const overlapProof=(live.mergeable===true||(allowMergeabilityRetry&&live.mergeable===null&&
+          typeof api.target==='function'&&maxWait>0))&&typeof api.entry==='function'
         ? await normalizeIdenticalProtectedOverlap(originalDiff,ctx.base,liveBaseSha,changedRows,localEntry,api.entry)
         : {compare:originalDiff,identical:[]};
+      const normalized=live.mergeable===true?overlapProof:{compare:originalDiff,identical:[]};
       const diff=normalized.compare;
       const identicalOnly=normalized.identical.length>0&&diff.files.length===0;
       if(normalized.identical.length)
@@ -1169,11 +1174,13 @@ export async function verify(api,ctx,files,options={}) {
           !isolatedCiPolicy && !unrelatedCiMaintenance && !inertPublicImages &&
           !independentPresentation && !disjointPublicSource && !independentQa &&
           !independentDomainTest && !composedIndependent && !scopedDisjoint && !mixedProtected && !detachedCi && !isolatedFeature && !unrelatedPublicLeaves && !nonOverlappingProduct) {
-        // Retry only an existing positive-only compatibility proof, not actual
-        // overlap or an unproven compare. Null never authorizes reuse.
+        // Retry only a positive-only compatibility proof or independently
+        // verified identical regular blobs. Differing overlaps and unproven
+        // comparisons stay blocked. Null never authorizes reuse.
         const positiveOnlyProof = allowMergeabilityRetry && live.mergeable === null &&
           typeof api.target === 'function' && maxWait > 0 &&
-          (safeComposedIndependentAdvance(diff, ctx.base, liveBaseSha, changed) ||
+          (overlapProof.identical.length>0 ||
+           safeComposedIndependentAdvance(diff, ctx.base, liveBaseSha, changed) ||
            safeDetachedCiSourceAdvance(diff, ctx.base, liveBaseSha, changed) ||
            safeNonOverlappingProductAdvance(diff, ctx.base, liveBaseSha, changed, files) ||
            safeIsolatedFeatureAdvance(diff, ctx.base, liveBaseSha, changed, true) ||
