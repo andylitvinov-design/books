@@ -61,3 +61,14 @@ test('each configured source belongs to its own curriculum lesson',()=>{
   assert.ok(slots.some(s=>s.slotId===a.slotId&&s.definitionKey===a.key))
  }
 })
+
+test('personal mean excludes current score, incomparable versions and single prior observations',()=>{
+ const latest={...scored(1),id:'latest',measurementAt:'2026-12-06T12:00:00Z'}
+ const first={...scored(0),id:'first',measurementAt:'2026-12-04T12:00:00Z'}
+ const second={...scored(3),id:'second',measurementAt:'2026-12-05T12:00:00Z'}
+ const wrong={...first,id:'wrong',contentHash:'different'}
+ const get=measured=>buildPersonalityStar(new Map([[slot.slotId,{measured}]]),{expanded:true}).find(a=>a.key==='gad-7')
+ assert.equal(get([latest,first]).personalMean,null)
+ assert.equal(get([latest,first,second,wrong]).personalMean,50)
+ assert.equal(get([latest,first,second,wrong]).meanCount,2)
+})
