@@ -871,3 +871,33 @@
   .courseDropdown .courseRowActions .courseChoose{padding-inline:7px;font-size:13px}
   .courseDropdown .courseText > strong{font-size:17px}
 }
+
+/* Approved compact My Coach course switch: keep the portrait and six
+   coach thumbnails in the first mobile viewport. */
+.landing .landingKindSwitch{gap:4px}
+.landing .landingKindButton{min-height:44px;font:700 clamp(11px,2.9vw,15px)/1.05 Georgia,'Times New Roman',serif}
+.landing .landingKindButton span{min-height:32px;padding:5px 8px;border:1px solid #a8b69b;background:#fffcf4}
+.landing .landingKindButton[aria-pressed=true] span{background:#07513d;color:#fffcf3;border-color:#d9b45e;box-shadow:0 2px 5px #214b3520}
+.compactCourseRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+.compactCourseCard{display:flex;align-items:center;gap:6px;min-width:0;min-height:44px;padding:4px 8px;border:1px solid #a4b698;border-radius:12px;background:#fffcf5;color:#164532;text-decoration:none;box-sizing:border-box}
+.compactCourseCard>svg{flex:none}
+.compactCourseCard>span{display:grid;gap:2px;flex:1;min-width:0}
+.compactCourseCard strong{font:700 clamp(13px,3.55vw,19px)/1.12 Georgia,'Times New Roman',serif;overflow-wrap:anywhere}
+.compactCourseCard small{font:500 10px/1.1 system-ui;color:#40564b;overflow-wrap:anywhere}
+.compactCourseCard:focus-visible{outline:2px solid #176e6e;outline-offset:2px}
+@media(max-width:540px){
+ .landing .heroHeading .titleRow h1{font-size:clamp(23px,7.5vw,34px)!important}
+ .landing .titleRow{gap:4px;flex-wrap:nowrap}
+ .landing .landingKindButton span{padding-inline:6px}
+ .landing .programPanel{margin:0 0 4px}
+ .landing .heroStage[data-my-coach-hero]{border-color:#d7b86e}
+ .compactCourseCard{padding-inline:6px;gap:4px}
+ .compactCourseCard>svg:first-child{width:17px;height:17px}
+ .compactCourseCard>svg:last-child{width:13px;height:13px}
+}
+@media(max-width:355px){
+ .landing .heroHeading .titleRow h1{font-size:23px!important}
+ .landing .landingKindButton{font-size:10px}
+ .landing .landingKindButton span{padding-inline:5px}
+ .compactCourseCard strong{font-size:12px}
+}

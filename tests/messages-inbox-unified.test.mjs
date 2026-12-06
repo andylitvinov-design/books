@@ -144,10 +144,11 @@ test('Messages uses the current seven-destination My Coach and Services global d
   assert.match(oldNav,/className="hh-mobile-app-nav"/)
   assert.match(workspace,/const mobileNav = \[/)
   assert.match(css,/data-keyboard-open="true"/)
-  assert.deepEqual(UNIFIED_DOCK_IDS,['mytube','coach','practice','ai','business','services','profile'])
+  assert.deepEqual(UNIFIED_DOCK_IDS,['business','services','coach','tests','practice','mytube','profile'])
   for(const locale of ['en','ru','es']){
     assert.equal(isUnifiedMobileDockPath('/'+locale+'/app/messages'),true)
-    assert.equal(unifiedMobileDockHref(locale,'ai'),'/'+locale+'/app/messages?section=ai')
+    assert.equal(unifiedMobileDockHref(locale,'tests'),'/'+locale+'/my-coach/programs/personality-assessment')
+    assert.equal(unifiedMobileDockHref(locale,'ai'),null,'removed AI/Chat dock alias stays unmounted')
     assert.equal(unifiedMobileDockHref(locale,'practice'),'/'+locale+'/shamanica')
     assert.equal(unifiedMobileDockHref(locale,'coach'),'/'+locale+'/my-coach')
     assert.equal(unifiedMobileDockHref(locale,'master'),null,'removed master alias must not be exposed')
