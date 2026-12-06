@@ -1388,11 +1388,13 @@ test('authenticated draft continuation remains accessible before greeting playba
  assert.match(greeting,/<div className=\{styles\.resumeBelow\}>\{resumeControl\}/)
  assert.doesNotMatch(greeting,/\{resumeControl&&<div ref=\{resumePanel\}/)
  const resumeTrigger=greeting.indexOf('data-coach-resume-trigger')
+ const quickActions=greeting.indexOf('data-coach-approved-quick-actions')
  const regularActions=greeting.indexOf('data-coach-greeting-main-actions')
  const expressActions=greeting.indexOf('data-express-relax-entry')
- assert.match(greeting,/\{!expressIntent&&<div[^>]*data-coach-greeting-main-actions data-greeting-actions-visible=\{greetingStarted\?'true':'false'\} aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
+ assert.match(greeting,/\{!expressIntent&&!quickLanding&&<div[^>]*data-coach-greeting-main-actions data-greeting-actions-visible=\{greetingStarted\?'true':'false'\} aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
+ assert.match(greeting,/\{quickLanding&&<div[^>]*data-coach-approved-quick-actions data-greeting-actions-visible=\{greetingStarted\?'true':'false'\} aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
  assert.match(greeting,/\{expressIntent&&<div[^>]*data-express-relax-entry/)
- assert.ok(resumeTrigger>=0&&regularActions>resumeTrigger&&expressActions>resumeTrigger)
+ assert.ok(resumeTrigger>=0&&quickActions>resumeTrigger&&regularActions>quickActions&&expressActions>resumeTrigger)
  assert.match(greeting,/onResumeSession\(entry\.item\)/)
 })
 
@@ -1543,3 +1545,6 @@ test('canonical page accepts only the exact reserved verified journal projection
  const next={kind:'journal',entry:{...entry,revision:3,coachFormatProtocol:{...view,revision:2}}}
  assert.equal(sameProtocolPageRevision(result,next,id),false)
 })
+
+// Verify the immutable source archive and separately pinned compatible runtime.
+import './coach-scenario-source-releases.test.mjs'

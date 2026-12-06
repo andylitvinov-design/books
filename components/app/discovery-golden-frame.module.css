@@ -73,3 +73,29 @@
 .answerLabel{margin:10px 0}.introDisclosure{padding:8px 10px;background:#f6ead2;border-radius:12px;border:1px solid #e1ca9e;margin:6px 0}.introDisclosure summary{min-height:38px;font-weight:700;cursor:pointer;color:#6c4c28}.introDisclosure p{font-size:14px}
 .footer .primary{min-height:48px}.footer .footerRow{gap:5px}.footerRow button{padding:5px 9px}.footerRow button:disabled{opacity:.55}.card h1:focus{outline:none}.card .insightLabel{display:grid;gap:5px;margin:12px 0}.card .insightLabel textarea{min-height:82px}.progressCaption{font-size:11px;color:#f7e1b7;text-align:center}.card .mutedNotice{background:#f7ead6;padding:10px;border-radius:11px;color:#654829}
 @media(max-width:350px){.cardChoices .optionCard{font-size:13px;padding:6px}.choiceIcon{width:24px;height:24px}.cardChoices{gap:5px}}@media(max-height:700px){.visualPanel{padding:5px;margin:4px 0}.bodySide svg,.wheel{height:93px}.scene{height:75px}.cardChoices .optionCard{min-height:46px}.practiceArt{padding:7px}.triad>div{min-height:57px}}
+
+/* Native wellbeing only: approved Reiki one-screen controls. */
+.frame[data-wellbeing-golden] .kicker{color:#075238!important;text-transform:none;letter-spacing:.02em;font-size:14px!important}
+.frame[data-wellbeing-golden] .choices button{min-height:48px;font-weight:700;border-color:#d8b87f}
+.frame[data-wellbeing-golden] .choices button[aria-pressed=true]{background:#e5eedb;color:#075238;border:2px solid #08734d}
+.frame[data-wellbeing-golden] .footer .primary{border:2px solid #e6c17d;border-radius:999px;background:linear-gradient(145deg,#08734d,#004832);color:#fff8e7;min-height:48px}
+.frame[data-wellbeing-golden] .footer .progress{accent-color:#36a85b;order:-1;height:7px}
+.frame[data-wellbeing-golden] .footerRow small{color:#fff4df;font-weight:700}
+
+/* Owner-approved mobile lesson: portrait greeting and one-question cream card. */
+.frame[data-discovery-mobile-v2]{background:radial-gradient(ellipse at 70% 0,#7a5830 0,#442a16 45%,#291a0e 100%);padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+.frame[data-discovery-mobile-v2] .inner{max-width:480px;gap:7px}
+.mobileBrand{display:flex;align-items:center;justify-content:center;gap:7px;font:700 20px/1.12 Georgia,serif;color:#fff5df;margin:0 0 5px}.mobileBrand svg{color:#edca81;flex:none}
+.frame[data-discovery-mobile-v2] .header>p{font-size:13px;line-height:1.25;margin:3px 0 7px}
+.frame[data-discovery-mobile-v2] .rail{gap:4px}.frame[data-discovery-mobile-v2] .rail li>span{width:34px;height:34px;font:800 16px system-ui,sans-serif}
+.frame[data-discovery-mobile-v2] .rail li[aria-current=step]>span{box-shadow:0 0 0 2px #f4cf8477,0 0 12px #f6c76e}.frame[data-discovery-mobile-v2] .rail small{font-size:11px;line-height:1.1}
+.frame[data-discovery-mobile-v2] .card{padding:12px;background:linear-gradient(155deg,#fffaf0,#fff0d5);border-radius:20px}.frame[data-discovery-mobile-v2] .runnerCard{padding:0}
+.frame[data-discovery-mobile-v2] .card h1{font:700 clamp(25px,7vw,34px)/1.15 Georgia,serif;letter-spacing:-.025em}
+.frame[data-discovery-mobile-v2] .choices button{min-height:52px;font-size:17px;font-weight:650;line-height:1.3}.frame[data-discovery-mobile-v2] .choices button[aria-pressed=true]{background:#e3eedb;border-color:#08734d;color:#075238}
+.frame[data-discovery-mobile-v2] .footer .primary,.frame[data-discovery-mobile-v2] .runner :global(.hh-runner-actions .hh-primary){min-height:52px!important;border:2px solid #e8c77e!important;border-radius:999px!important;background:linear-gradient(140deg,#087853,#004832)!important;color:#fff8e7!important;font:800 18px/1.2 system-ui,sans-serif!important}
+.frame[data-discovery-mobile-v2] .footer .progress{order:-1;accent-color:#35aa62;height:7px}.frame[data-discovery-mobile-v2] .footerRow small{color:#fff5e1;font-weight:700}
+.frame[data-discovery-mobile-v2] .runner :global(.hh-runner-question h1){font-size:clamp(25px,7vw,34px)!important}.frame[data-discovery-mobile-v2] .runner :global(.hh-scale.hh-scale-words button){min-height:52px!important;justify-content:flex-start;text-align:left;padding:11px!important}.frame[data-discovery-mobile-v2] .runner :global(.hh-scale button span){font-size:16px!important;line-height:1.3!important}
+.welcome{display:grid;gap:12px}.coachPortrait{position:relative;isolation:isolate;min-height:205px;aspect-ratio:1.48;border:1px solid #e3bf78;border-radius:17px;overflow:hidden;background:linear-gradient(0deg,#102b20ba,transparent 75%),url('/images/holistic-house/my-coach-mira-hires.webp') center 36%/cover no-repeat,#44684b;display:flex;flex-direction:column;justify-content:flex-end;padding:10px;gap:8px}
+.coachName{display:grid;gap:4px;color:#fff7e4;text-shadow:0 1px 5px #10251c}.coachName small{color:#fff7e4;font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.coachName strong{font:700 29px/1 Georgia,serif;color:#fff7e4}.portraitAudio{min-width:0}
+.welcomeText{display:grid;gap:5px;padding:0 2px}.welcomeText .welcomeKicker{display:flex;align-items:center;gap:7px;color:#075238;font:800 15px/1.2 system-ui,sans-serif;margin:0}.welcomeText h1{margin:3px 0 5px!important}.welcomeText>p:not(.welcomeKicker){font-size:17px;line-height:1.42;color:#392313;margin:0;white-space:pre-line}
+@media(max-height:740px){.frame[data-discovery-mobile-v2] .inner{gap:5px}.frame[data-discovery-mobile-v2] .card{padding:9px}.frame[data-discovery-mobile-v2] .runnerCard{padding:0}.coachPortrait{min-height:170px;aspect-ratio:1.75}.welcome{gap:9px}.frame[data-discovery-mobile-v2] .card h1{font-size:25px}.welcomeText>p:not(.welcomeKicker){font-size:16px}.frame[data-discovery-mobile-v2] .choices button{min-height:48px}.frame[data-discovery-mobile-v2] .rail li>span{width:29px;height:29px}.frame[data-discovery-mobile-v2] .rail li:not(:last-child)::after{top:14px}}

@@ -296,6 +296,13 @@ const sessionRatingCopy={
   es:{title:'Valora a tu coach',subtitle:'Tu opinión ayuda a mejorar las sesiones.',character:'Carácter',intelligence:'Inteligencia',impression:'Impresión general',send:'Enviar valoración',sending:'Guardando…',saved:'Gracias. Se guardó tu valoración de forma privada.',error:'No se pudo guardar. Puedes reintentar u omitir.',skip:'Omitir',done:'Listo',stars:'Valoración del coach',privacy:'Solo se guardan números en tu cuenta privada; no se envían conversaciones ni audio.'},
 }
 
+const connectionRatingCopy={
+ en:{title:'Quality of contact (optional)',unanswered:'Not answered',heard:'I felt heard',understood:'The coach understood me',comfort:'I felt comfortable speaking openly',pace:'The coach respected my pace and choices',useful:'The conversation was useful'},
+ ru:{title:'Качество контакта (необязательно)',unanswered:'Без оценки',heard:'Меня услышали',understood:'Коуч правильно понял меня',comfort:'Мне было комфортно говорить открыто',pace:'Коуч уважал мой темп и выбор',useful:'Разговор был полезным'},
+ es:{title:'Calidad del contacto (opcional)',unanswered:'Sin respuesta',heard:'Me sentí escuchado/a',understood:'El coach me comprendió',comfort:'Me sentí a gusto hablando',pace:'El coach respetó mi ritmo y elección',useful:'La conversación fue útil'}
+}
+const connectionRatingKeys=['heard','understood','comfort','pace','useful']
+
 const checkpointMemoryCopy={
   en:{show:'View saved answer',label:'Saved answer from an earlier session',no_match:'No saved answer for this checkpoint.',not_authorized:'Allow sensitive memory in Memory permissions to view saved answers.',partial:'Only part of your selected memory could be checked.',unavailable:'The saved answer is unavailable.'},
   ru:{show:'Посмотреть сохранённый ответ',label:'Сохранённый ответ из прошлой сессии',no_match:'Для этого пункта нет сохранённого ответа.',not_authorized:'Разрешите чувствительную память в настройках, чтобы просматривать сохранённые ответы.',partial:'Удалось проверить только часть выбранной памяти.',unavailable:'Сохранённый ответ недоступен.'},
@@ -487,7 +494,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const earlyExitBusyRef=useRef(false)
   const [protocolEditing,setProtocolEditing]=useState(false)
   const [ratingOpen,setRatingOpen]=useState(false)
-  const [rating,setRating]=useState({stars:0,character:3,intelligence:3,impression:3})
+  const [rating,setRating]=useState({stars:0,character:3,intelligence:3,impression:3,connection:{}})
   const [ratingSaving,setRatingSaving]=useState(false)
   const [ratingSaved,setRatingSaved]=useState(false)
   const [ratingError,setRatingError]=useState(false)
@@ -2891,19 +2898,23 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   }
   async function submitSessionRating(){
     if(ratingSaving||ratingSaved||rating.stars<1||!protocolIdRef.current)return
+    const ratingOwner=protocolOwnerRef.current
+    const ratingSession=protocolIdRef.current
+    if(!ratingOwner){setRatingError(true);return}
     setRatingSaving(true)
     setRatingError(false)
     try{
       const response=await fetch('/api/app/my-coach/rating',{
         method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({sessionId:protocolIdRef.current,personaId,
+        headers:{'Content-Type':'application/json','X-HH-Account-ID':ratingOwner},
+        body:JSON.stringify({sessionId:ratingSession,personaId,
           stars:rating.stars,character:rating.character,
-          intelligence:rating.intelligence,impression:rating.impression}),
+          intelligence:rating.intelligence,impression:rating.impression,
+          ...(Object.keys(rating.connection).length?{connection:rating.connection}:{})}),
       })
       const data=await response.json().catch(()=>null)
       if(!response.ok||data?.saved!==true||
-        data.sessionId!==protocolIdRef.current)throw Error('RATING_NOT_SAVED')
+        data.sessionId!==ratingSession||protocolIdRef.current!==ratingSession||protocolOwnerRef.current!==ratingOwner)throw Error('RATING_NOT_SAVED')
       setRatingSaved(true)
     }catch{setRatingError(true)}
     finally{setRatingSaving(false)}
@@ -4699,6 +4710,22 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
               onChange={event=>setRating(v=>({...v,impression:Number(event.target.value)}))}/>
           </label>
         </div>}
+        {rating.stars>0&&<details data-coach-connection-feedback>
+          <summary>{connectionRatingCopy[lang].title}</summary>
+          <div className={styles.ratingExtra}>
+            {connectionRatingKeys.map(key=><label className={styles.ratingScale} key={key}>
+              <span>{connectionRatingCopy[lang][key]}</span>
+              <select value={rating.connection[key]??''} disabled={ratingSaving||ratingSaved}
+                onChange={event=>{const value=event.target.value;setRating(v=>{
+                  const connection={...v.connection};if(value==='')delete connection[key];else connection[key]=Number(value)
+                  return {...v,connection}
+                })}}>
+                <option value="">{connectionRatingCopy[lang].unanswered}</option>
+                {[1,2,3,4,5].map(n=><option key={n} value={n}>{n} / 5</option>)}
+              </select>
+            </label>)}
+          </div>
+        </details>}
         <p className={styles.ratingPrivacy}>{ratingUi.privacy}</p>
         {ratingSaved&&<p role="status" className={styles.ratingSaved}>{ratingUi.saved}</p>}
         {ratingError&&<p role="alert" className={styles.ratingError}>{ratingUi.error}</p>}

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {issueOwnerNativeDirectToken,ownerNativeMintDeadline} from '../lib/coaching/owner-native-direct-token.mjs'
 import {geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveSocketUrl,readGeminiLiveServerMessage,filterGeminiSessionInput} from '../lib/coaching/gemini-live-transport.mjs'
 import {readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
+import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 const project={apiKey:'AIza'+ 'f'.repeat(36),model:'gemini-3.1-flash-live-preview'}
 const credential='auth_tokens/fixture-only-token'
@@ -214,7 +215,7 @@ test('invalid or already expired reservation never becomes a fresh token window'
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
- assert.match(server,/now:mintNow,enableTurnDirector:process\.env\.HH_MY_COACH_FREE_TURN_DIRECTOR_ENABLED==='true',signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
+ assert.match(server,/now:mintNow,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
  assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
 
@@ -488,4 +489,103 @@ test('private tension rating is absent from live dialogue even when protocol is 
  const occurrences=panel.match(/<ExpressRelaxTension\b/g)||[]
  assert.equal(occurrences.length,1)
  assert.match(panel.slice(transcriptStart),/\{mini&&spec\.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension[^>]*beforeOpen=\{false\} afterOpen finished\/>\}/)
+})
+
+test('native Free and shared Free never use the newly configured Paid credential or fall back to it',async()=>{
+ const {configuredCoachNativeFreeProject,authorizeNativeOwnerDirectFreeProject}=await import('../lib/coaching/gemini-unbilled-project.mjs')
+ const {geminiCoachTextConfig}=await import('../lib/coaching/gemini-coach-text.mjs')
+ const free='AQ.'+'f'.repeat(50),paid='AQ.'+'p'.repeat(50)
+ const env={HH_GEMINI_FREE_API_KEY:free,HH_GEMINI_API_KEY_Paid:paid,HH_MY_COACH_GEMINI_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true'}
+ assert.equal(configuredCoachNativeFreeProject(env,'CA','anti-stress').apiKey,free)
+ assert.equal(geminiCoachTextConfig(env,'gemini_free').apiKey,free)
+ for(const alias of ['HH_GEMINI_API_KEY_Paid','HH_GEMINI_API_KEY','HH_GEMINI_PAID_API_KEY']){
+  const overlap={...env,[alias]:free}
+  assert.equal(configuredCoachNativeFreeProject(overlap,'CA','anti-stress'),null)
+  assert.equal(geminiCoachTextConfig(overlap,'gemini_free'),null)
+  assert.throws(()=>authorizeNativeOwnerDirectFreeProject({env:overlap,country:'CA',program:'anti-stress',owner:'owner'}),/ANTI_STRESS_NATIVE_UNAVAILABLE/)
+ }
+ const noFree={...env};delete noFree.HH_GEMINI_FREE_API_KEY
+ assert.equal(configuredCoachNativeFreeProject(noFree,'CA','anti-stress'),null)
+ assert.equal(geminiCoachTextConfig(noFree,'gemini_free'),null)
+})
+
+
+test('Express production native mint restores original tool-free setup for every admitted coach and locale',async()=>{
+ const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
+ assert.match(server,/now:mintNow,enableTurnDirector:false,signal:/)
+ for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en']){
+  const now=Date.now(),selection={personaId,locale,courseSessionId:'anti_stress_mini'};let body
+  const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:false,fetcher:async(_url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
+  assert.equal(token.turnDirector,undefined)
+  assert.deepEqual(body.bidiGenerateContentSetup.tools,[])
+  assert.ok(body.fieldMask.includes('tools'))
+  const setup=geminiOwnerPracticeSetup(token.model,token.voiceName,locale,'anti-stress','anti_stress_mini').setup
+  assert.equal(setup.tools,undefined)
+  assert.deepEqual(setup.generationConfig,body.bidiGenerateContentSetup.generationConfig)
+  assert.deepEqual(setup.realtimeInputConfig,body.bidiGenerateContentSetup.realtimeInputConfig)
+  assert.deepEqual(setup.inputAudioTranscription,body.bidiGenerateContentSetup.inputAudioTranscription)
+  assert.equal(token.sessionSeconds,180)
+ }
+})
+test('native socket failure waits briefly for real close code and never logs credential or provider reason',()=>{
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const section=panel.slice(panel.indexOf('const finishSocketFailure='),panel.indexOf('async function start('))
+ assert.match(section,/console\.warn\('HH_NATIVE_FREE_SOCKET_CLOSE',stage,safeCode\)/)
+ assert.match(section,/setTimeout\(\(\)=>finishSocketFailure\(\),750\)/)
+ assert.match(section,/finishSocketFailure\(e\.code\)/)
+ assert.match(section,/safeCode!==1008/)
+ assert.doesNotMatch(section,/e\.reason|socket\.url|r\.token|fetch\(/)
+})
+
+
+test('Mira Russian native Free token preserves presentation identity through reconnects across programs',async()=>{
+ for(const [program,courseSessionId,seconds] of samples){
+  const now=Date.now(),selection={personaId:'mira',locale:'ru',courseSessionId}
+  let locked
+  const token=await issueOwnerNativeDirectToken(project,selection,program,now+seconds*1000,{now,fetcher:async(_url,options)=>{
+   const request=JSON.parse(options.body);locked=request.bidiGenerateContentSetup
+   assert.ok(request.fieldMask.split(',').includes('systemInstruction'))
+   assert.ok(locked.systemInstruction.parts[0].text.includes(MIRA_RU_LIVE_DELIVERY))
+   assert.deepEqual(locked.inputAudioTranscription,{languageCodes:['ru-RU']})
+   assert.equal(locked.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Erinome')
+   assert.deepEqual(locked.tools,[])
+   return {ok:true,json:async()=>({name:credential})}
+  }})
+  assert.equal(token.voiceName,'Erinome')
+  for(const handle of geminiOwnerPracticeCanResume(program,courseSessionId)?[null,'fixture-resume']:[null]){
+   const {setup}=geminiOwnerPracticeSetup(token.model,token.voiceName,'ru',program,courseSessionId,handle)
+   assert.deepEqual(setup.generationConfig.speechConfig,locked.generationConfig.speechConfig)
+   assert.deepEqual(setup.inputAudioTranscription,locked.inputAudioTranscription)
+  }
+ }
+})
+
+test('voice-window countdown uses trusted boundaries and rejects stale switches',async()=>{
+ const {nativeVoiceWindowSnapshot,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds,canEndPreviousNativeWindow}=await import('../lib/coaching/native-voice-window.mjs')
+ const now=100000
+ assert.deepEqual(nativeVoiceWindowSnapshot(now,[null,now-1,null]),{busy:false,retryAfterSeconds:0})
+ assert.deepEqual(nativeVoiceWindowSnapshot(now,[now+1001,String(now+2000),now+3001]),{busy:true,retryAfterSeconds:4})
+ for(const bad of [undefined,NaN,-1,'',true,'NaN',Infinity])assert.throws(()=>nativeVoiceWindowSnapshot(now,[bad]))
+ const deadline=nativeVoiceWaitDeadline({busy:true,retryAfterSeconds:4},200)
+ assert.equal(deadline,4200);assert.equal(nativeVoiceWaitSeconds(deadline,201),4)
+ assert.equal(nativeVoiceWaitSeconds(deadline,4200),0);assert.equal(nativeVoiceWaitSeconds(deadline,100000),0)
+ assert.equal(nativeVoiceWaitDeadline({busy:true,retryAfterSeconds:-1},200),null)
+ assert.equal(nativeVoiceWaitDeadline({busy:false,retryAfterSeconds:4},200),null)
+ const old={accountId:'owner',closed:false},next={accountId:'owner',closed:false}
+ assert.equal(canEndPreviousNativeWindow(old,old,'owner'),true)
+ assert.equal(canEndPreviousNativeWindow(old,next,'owner'),false)
+ assert.equal(canEndPreviousNativeWindow(old,old,'other'),false)
+ old.closed=true;assert.equal(canEndPreviousNativeWindow(old,old,'owner'),false)
+ const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const quota=readFileSync(new URL('../lib/app/coaching-free-day-quota.js',import.meta.url),'utf8')
+ const capability=readFileSync(new URL('../lib/app/anti-stress-native-upgrade.js',import.meta.url),'utf8')
+ assert.ok(panel.includes('data-native-end-previous'))
+ assert.ok(panel.includes('canEndPreviousNativeWindow(previous,nativeWindow,accountId)'))
+ assert.ok(panel.includes('r.view?.refreshWindow?.()'))
+ assert.ok(panel.includes('if(r?.view===view){r.view=null;r.park()}'))
+ assert.ok(capability.includes('voiceWindow:await readTrustedVoiceWindow(config,actor)'))
+ const read=quota.slice(quota.indexOf('export async function readTrustedVoiceWindow'),quota.indexOf('const date=value=>'))
+ assert.ok(read.includes('statement_timestamp()'))
+ assert.ok(read.includes('verified_seconds is null'))
+ assert.ok(!/\b(update|insert|delete|settleTrustedFreeCoachingTime)\b/i.test(read))
 })

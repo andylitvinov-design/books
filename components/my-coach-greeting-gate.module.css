@@ -224,7 +224,7 @@
 
 /* Immersive call view: preserve the live PCM transport and provisional protocol below. */
 .screen > [data-coach-native-entry-panel]:has([data-native-hero-back]) > .nativeCallBack{display:none}
-.nativeRehearsal[data-native-immersive-call] .nativePracticePortrait{isolation:isolate;height:clamp(390px,60svh,560px);min-height:390px;border-radius:24px;background:#183c32;color:#fff}
+.nativeRehearsal[data-native-immersive-call] .nativePracticePortrait{isolation:isolate;height:clamp(390px,60svh,560px);min-height:390px;border-radius:24px;background:#183c32;color:#fff;height:var(--hh-coach-standard-portrait-height,clamp(390px,60svh,560px))}
 .nativeRehearsal[data-native-immersive-call] .nativePracticePortrait[data-native-hero-expanded='true']{height:clamp(460px,78svh,740px)}
 .nativeHeroShade{position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,#05291e55 0%,#05291e24 21%,transparent 48%),linear-gradient(90deg,#061d1680 0%,#061d1630 36%,transparent 72%);pointer-events:none}
 .nativeHeroTop{position:absolute;inset:10px 10px auto;display:flex;gap:5px;align-items:center;z-index:3}
@@ -258,23 +258,43 @@
 .ctaArea [data-greeting-actions-visible=false]{visibility:hidden;pointer-events:none}
 .speechReviewSlot{display:contents}
 
-/* Owner 04 Dec: Play/Replay reveal actions, not a larger camera. The
-   preview's measured ratios remain authoritative while the card can grow
-   below the portrait. Only the explicit expand button changes its framing. */
-.cinema[data-expanded='false'][data-coach-greeting-frame-locked='true']{
+/* The normal portrait is the native live-dialogue frame from first paint.
+   Course content, async account recovery, and playback must never size it. */
+.cinema,.nativeRehearsal{--hh-coach-standard-portrait-height:clamp(390px,60svh,560px)}
+.cinema[data-expanded='false']{
+  min-height:0;
   background:#041e18;
 }
-.cinema[data-expanded='false'][data-coach-greeting-frame-locked='true'] :is(.cinemaMedia,.cinemaShade){
+.cinema[data-expanded='false'] :is(.cinemaMedia,.cinemaShade){
   inset:0 0 auto;
   width:100%;
-  height:auto;
-  aspect-ratio:var(--hh-greeting-media-ratio);
+  height:var(--hh-coach-standard-portrait-height);
+  aspect-ratio:auto;
 }
-.cinema[data-expanded='false'][data-coach-greeting-frame-locked='true'] .portraitSpace{
+.cinema[data-expanded='false'] .portraitSpace{
   box-sizing:border-box;
   flex:0 0 auto;
   width:100%;
   min-height:0;
-  height:auto;
-  aspect-ratio:var(--hh-greeting-portrait-ratio);
+  height:calc(var(--hh-coach-standard-portrait-height) - 116px);
+  aspect-ratio:auto;
 }
+.cinema[data-expanded='false'] .cinemaMedia :global([data-coach-motion-context=greeting]) :is(img,video){
+  object-position:center 30%!important;
+}
+
+/* 05 Dec owner-approved quick-offer mockup. Bound sessions keep their layouts. */
+.cinema[data-approved-quick-layout=true] .cinemaTop{align-items:flex-start}
+.courseHeading{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.courseHeading .videoLabel{color:#fff9e8;cursor:pointer;text-align:start}
+.courseDuration{display:flex;align-items:center;gap:6px;padding-inline:10px;color:#fff7e8;font:500 clamp(12px,3.2vw,15px)/1.25 system-ui;text-shadow:0 1px 4px #001c13}
+.courseDuration svg{color:#f7dfaa;flex:none}
+.approvedQuickActions{display:grid;gap:7px;width:min(84%,390px);margin-inline:auto;min-width:0}
+.approvedQuickButton{box-sizing:border-box;display:grid;grid-template-columns:21px minmax(0,1fr) auto 16px;align-items:center;gap:7px;min-height:44px;padding:6px 12px;border:1px solid #b4e9d0;border-radius:999px;background:linear-gradient(160deg,#08765b,#054532);color:#fff9e8;cursor:pointer;text-decoration:none;text-align:start;min-width:0}
+.approvedQuickButton strong{font:700 clamp(12px,3.25vw,16px)/1.2 system-ui;overflow-wrap:anywhere}
+.approvedQuickButton small{font:500 clamp(11px,3vw,14px)/1.2 system-ui;white-space:nowrap}
+.approvedQuickButton>svg:first-child{color:#f7dfaa}
+.approvedQuickButton>svg:last-child{width:16px;height:16px}
+.approvedQuickButton:disabled{opacity:.6;cursor:not-allowed}
+.cinema[data-approved-quick-layout=true] .tiles{margin-top:8px;padding-top:12px;border-top:1px solid #dcebdc65}
+@media(max-width:355px){.approvedQuickActions{width:95%}.approvedQuickButton{gap:5px;padding-inline:8px}}

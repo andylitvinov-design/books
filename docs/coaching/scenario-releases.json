@@ -244,6 +244,35 @@
       "state": "baseline",
       "commit": "679c7c9bf52b808c07e92208aed5aefdbcf8d6b1",
       "note": "Source checkpoint; not a runtime admission or new protocol release."
+    },
+    {
+      "id": "express-antistress-20261205-runtime-compatible",
+      "scope": "express-antistress",
+      "state": "baseline",
+      "commit": "87c67da2a0055801f21813baae277116f9c51140",
+      "note": "Runtime source checkpoint with the approved standalone Caesar Mini (#6285) and clean transport question preservation (#6289). Original seven-coach editorial selection remains unchanged; this is not a new authored dialogue edition.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "e1ebbf9311163d65b4bcd31c8f4147b3f947e8bc",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "6c719e357dc4b42867deb1ed5c621387d67a5787",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "57d61a153873cd840437e341a8dab6085a5c1ec0",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "1bf41454defc0b336c430803c20b0fb5bbfb43b1",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/relax-chat-preferences.mjs.txt"
+        }
+      ]
     }
   ]
 }
