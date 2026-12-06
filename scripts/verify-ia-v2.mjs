@@ -589,9 +589,11 @@ try {
   await authenticateOwner(owner)
   const courseDb=new pg.Client({connectionString:adminDb.toString()})
   await courseDb.connect()
-  try{await verifySignedInClarityGreeting(owner,origin,ownerId,courseDb)}finally{await courseDb.end()}
-  console.log('PASS signed-in default Clarity: real owner catalog 200, registered Day 1 before voice')
-  await verifyExpressIndependentPractice(owner,origin)
+  try{
+   await verifySignedInClarityGreeting(owner,origin,ownerId,courseDb)
+   console.log('PASS signed-in default Clarity: real owner catalog 200, registered Day 1 before voice')
+   await verifyExpressIndependentPractice(owner,origin,ownerId,courseDb)
+  }finally{await courseDb.end()}
   pass('Seven Arts: all seven private exercise routes, mobile cards, optional timer, stop/restart, three independent practices and verified owner-journal saves; EN/ES route samples')
   const admin = await owner.newPage()
   // Isolated synthetic document: exercise the actual newly dedicated preview

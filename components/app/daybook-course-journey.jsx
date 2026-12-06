@@ -32,11 +32,12 @@ export default function DaybookCourseJourney({locale,sessions,progress,selected,
    const practiceAction=status.practice===true?c.review:c.open
    return <article className={styles.journeySession} id={'daybook-course-session-'+s.number} key={s.lessonId||s.coachId||s.number} data-journey-session={s.number} data-journey-lesson={s.lessonId} data-journey-coach={s.coachId} data-current={isCurrent}>
     <div className={styles.journeySessionHeading}><h3>{t.session} {s.number} · {sessionTitle}</h3>{isCurrent&&<small>{t.current}</small>}</div>
-    <Link href={s.sessionHref} prefetch={false} aria-label={s.title+' · '+t.live+' · '+liveStatus} className={styles.journeyCard+' '+styles.journeyLive} data-journey-step="live" data-complete={status.live===null?'unknown':String(status.live)} data-active-step={liveActive} data-daybook-resume={isSelected?'true':undefined} data-daybook-session-kind="live">
+    {/* Fresh document required for the destination's route-scoped Gemini CSP. */}
+    <a href={s.sessionHref} data-express-live-document-entry aria-label={s.title+' · '+t.live+' · '+liveStatus} className={styles.journeyCard+' '+styles.journeyLive} data-journey-step="live" data-complete={status.live===null?'unknown':String(status.live)} data-active-step={liveActive} data-daybook-resume={isSelected?'true':undefined} data-daybook-session-kind="live">
      <span className={styles.journeyPhoto} aria-hidden="true">{portrait&&<img alt="" src={'/images/holistic-house/my-coach-motion/'+portrait} loading={s.number===1?'eager':'lazy'} decoding="async"/>}<JourneyMark done={status.live}/></span>
      <span className={styles.journeyCopy}><strong>{s.coachName||t.coach}</strong><span>{t.live} · {c.minutes}</span><small>{status.live===null?c.unknown:liveStatus}</small></span>
      <span className={styles.journeyAction}>{liveAction}<ChevronRight size={18} aria-hidden="true"/></span>
-    </Link>
+    </a>
     {exercise?.href&&<Link href={exercise.href} prefetch={false} aria-label={s.title+' · '+t.practice+' · '+practiceStatus} className={styles.journeyCard+' '+styles.journeyExercise} data-journey-step="practice" data-coach={s.coachId} data-complete={status.practice===null?'unknown':String(status.practice)} data-active-step={practiceActive} data-daybook-task={isSelected?'exercise':undefined} data-goal-practice={exercise.number} data-practice-complete={status.practice===null?'unknown':String(status.practice)}>
      <span className={styles.journeyArt} aria-hidden="true"><JourneyMark done={status.practice} practice/></span>
      <span className={styles.journeyCopy}><strong>{c.practice}</strong><span>{Number.isInteger(exercise.exerciseCount)?c.exercises(exercise.exerciseCount):t.guided}</span><small>{status.practice===null?c.unknown:practiceStatus}</small></span>
