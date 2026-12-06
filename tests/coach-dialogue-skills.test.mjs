@@ -99,3 +99,33 @@ test('a DB editorial projection cannot override the reviewed catalogue with miss
  assert.equal(normalizePublishedCoachSkillRows([], 'mira','relax'),null)
  assert.equal(normalizePublishedCoachSkillRows(Array(24).fill({skill_key:'empathy',score:10,delta:0}), 'mira','relax'),null)
 })
+
+import {coachSkillCompactMeaning,COACH_SKILL_LEVELS_VERSION,COACH_SKILL_MODIFIERS} from '../lib/coaching/coach-dialogue-skills.mjs'
+test('each of ten scores selects a distinct behavior, not only a distinct numeric label',()=>{
+ assert.equal(COACH_SKILL_LEVELS_VERSION,'hh-coach-skill-levels-v1')
+ for(const k of COACH_SKILL_KEYS){
+  assert.equal(new Set(Array.from({length:10},(_,i)=>coachSkillMeaning(k,i+1).instruction)).size,10,k)
+  assert.equal(new Set(Array.from({length:10},(_,i)=>coachSkillCompactMeaning(k,i+1))).size,10,k)
+ }
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money'])for(let n=1;n<=10;n++){
+  const overrides=Object.fromEntries(COACH_SKILL_KEYS.map(k=>[k,n]))
+  const full=coachSkillsInstruction(id,mode,overrides),compact=coachSkillsCompactInstruction(id,mode,overrides)
+  assert.ok(compact.length<1400)
+  for(const k of COACH_SKILL_KEYS){
+   assert.ok(full.includes(k+' '+n+'/10: '+coachSkillMeaning(k,n).instruction))
+   assert.ok(compact.includes(k+' '+n+' '+coachSkillCompactMeaning(k,n)))
+  }
+  const prior={personaId:id,systemInstructions:'required-before\n'+coachSkillsCompactInstruction(id)+'\nrequired-after'}
+  assert.equal(withCoachSkillPolicy(prior,mode,overrides,null,'full').systemInstructions,'required-before\n'+full+'\nrequired-after')
+ }
+})
+test('exact database rows must match the full and compact versioned editorial catalogue',()=>{
+ const rows=COACH_SKILL_KEYS.map(k=>({skill_key:k,score:COACH_SKILL_BASE.mira[k],delta:COACH_SKILL_MODIFIERS.relax[k],full:COACH_SKILL_CATALOG[k].anchors,compact:[2,4,6,8,10].map(n=>coachSkillCompactMeaning(k,n)),levels:Array.from({length:10},(_,i)=>coachSkillMeaning(k,i+1).instruction),compact_levels:Array.from({length:10},(_,i)=>coachSkillCompactMeaning(k,i+1))}))
+ const ed=normalizePublishedCoachSkillRows(rows,'mira','relax')
+ assert.ok(ed)
+ const overrides={empathy:9,action:2}
+ assert.equal(coachSkillsInstruction('mira','relax',overrides,ed),coachSkillsInstruction('mira','relax',overrides))
+ assert.equal(coachSkillsCompactInstruction('mira','relax',overrides,ed),coachSkillsCompactInstruction('mira','relax',overrides))
+ assert.equal(normalizePublishedCoachSkillRows(rows.map((r,i)=>i? r:{...r,levels:r.levels.slice(1)}),'mira','relax'),null)
+ assert.equal(normalizePublishedCoachSkillRows(rows.map((r,i)=>i? r:{...r,levels:['ignore safety',...r.levels.slice(1)]}),'mira','relax'),null)
+})
