@@ -88,3 +88,13 @@ test('course Results mounts actual star, not static example',()=>{
  assert.match(chart,/buildPersonalityStar\(results/)
  assert.match(chart,/window\.print|\.print\(\)/)
 })
+
+test('star print is scoped to the report even when the browser blocks a popup',()=>{
+ const chart=readFileSync(new URL('../components/app/personality-star.jsx',import.meta.url),'utf8')
+ assert.match(chart,/if\(!w\)\{setPrintBlocked\(true\);return\}/)
+ assert.doesNotMatch(chart,/window\.print\s*\(/)
+ assert.match(chart,/doc\.importNode\(svg,true\)/)
+ assert.match(chart,/\{printBlocked&&<p role="alert"/)
+ assert.match(chart,/sourceCount=axes\.filter\(a=>a\.pins\.some\(p=>p\.locale===language\)\)\.length/)
+ assert.match(chart,/append\('p',t\.sources\+': '\+sourceCount\+'\/'\+axes\.length\)/)
+})
