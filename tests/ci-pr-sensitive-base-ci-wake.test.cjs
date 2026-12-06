@@ -20,9 +20,11 @@ function world(opts={}){
    list:async()=>({data:[]}),
    listCommits:async({per_page,page})=>{
     if(opts.commitsApiFailure)throw Error('READ_HISTORY_FAILED');
-    if(per_page!==100||page!==Math.ceil((opts.commitsCount??2)/100))
+    const count=opts.commitsCount??2;
+    if(per_page!==100||!Number.isSafeInteger(page)||page<1||page>Math.ceil(count/100))
      throw Error('UNBOUNDED_HISTORY_QUERY');
-    return {data:opts.historyPage??[]};
+    return {data:opts.historyPages?.[page]??opts.historyPage??
+     (count===2?[sourceCommit('a'.repeat(40)),sourceCommit(HEAD)]:[])};
    }},
   repos:{getBranch:async()=>({data:{protected:true,commit:{sha:opts.movedBase?'f'.repeat(40):NEW}}}),
    compareCommits:async ({base,head})=>{
@@ -255,6 +257,7 @@ test('successful Core base recovery holds on incomplete, changed or unverifiable
    reason:'BASE_SYNC_HISTORY_HEAD_CHANGED'},
   {commitsCount:3,historyPage:[null,...complete.slice(1)],reason:'BASE_SYNC_HISTORY_MALFORMED'},
   {commitsCount:3,commitsApiFailure:true,reason:'PREFLIGHT_EVIDENCE_UNAVAILABLE'},
+  {commitsCount:251,reason:'BASE_SYNC_HISTORY_COUNT_UNVERIFIED'},
   {commitsCount:1001,reason:'BASE_SYNC_HISTORY_COUNT_UNVERIFIED'},
   {commitsCount:0,reason:'BASE_SYNC_HISTORY_COUNT_UNVERIFIED'},
  ];
@@ -266,6 +269,31 @@ test('successful Core base recovery holds on incomplete, changed or unverifiable
   assert.equal(w.updates.length,0);
   assert.equal(w.comments.length,0);
  }
+});
+test('successful Core sees repeat synchronizations across the 100-commit boundary',async()=>{
+ const first=Array.from({length:99},(_,i)=>sourceCommit((i+1).toString(16).padStart(40,'0')));
+ first.push(syncCommit('d'.repeat(40),'2026-11-11T00:10:00Z'));
+ const last=[syncCommit(HEAD,'2026-11-11T00:30:00Z')];
+ const w=world({commitsCount:101,historyPages:{1:first,2:last}});
+ const result=await run(w.args);
+ assert.equal(result.reason,'BASE_SYNC_REPEAT_BURST_HOLD');
+ assert.equal(result.recentSyncs,2);
+ assert.deepEqual(w.updates,[]);
+ assert.deepEqual(w.comments,[]);
+ const incomplete=world({commitsCount:101,historyPages:{1:first.slice(1),2:last}});
+ assert.equal((await run(incomplete.args)).reason,'BASE_SYNC_HISTORY_INCOMPLETE');
+ assert.deepEqual(incomplete.updates,[]);
+});
+test('successful Core sees two sync commits even in a two-commit PR',async()=>{
+ const w=world({commitsCount:2,historyPage:[
+  syncCommit('d'.repeat(40),'2026-11-11T00:10:00Z'),
+  syncCommit(HEAD,'2026-11-11T00:30:00Z')
+ ]});
+ const result=await run(w.args);
+ assert.equal(result.reason,'BASE_SYNC_REPEAT_BURST_HOLD');
+ assert.equal(result.recentSyncs,2);
+ assert.deepEqual(w.updates,[]);
+ assert.deepEqual(w.comments,[]);
 });
 test('source already contains protected BASE: signed Ready does not consume a source-sync budget',async()=>{
  const w=world({alreadyCurrent:true,commitsCount:1001});
