@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {expressRelaxCompletion,expressRelaxSessionHref,expressRelaxExercisesHref,validCoachRating} from '../lib/coaching/express-relax-completion.mjs'
+import {existsSync,readFileSync} from 'node:fs'
+import {expressRelaxCompletion,expressRelaxSessionHref,expressRelaxExercisesHref,expressRelaxCompletionTarget,validCoachRating} from '../lib/coaching/express-relax-completion.mjs'
 import {EXPRESS_RELAX_LESSONS} from '../lib/coaching/express-relax.mjs'
 import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {createNativeReviewedAutosave} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
@@ -68,4 +69,30 @@ test('practice player advances only on deliberate clicks, supports back, stop an
  assert.deepEqual(state,{index:2,phase:'finished'})
  assert.equal(moveExpressPractice(state,'next',3),state)
  assert.deepEqual(moveExpressPractice(state,'restart',3),initialExpressPractice())
+})
+
+test('continuation has the next canonical coach, a real portrait, and a final results link in every locale',()=>{
+ for(const locale of ['ru','en','es'])for(const [i,lesson] of EXPRESS_RELAX_LESSONS.entries()){
+  const target=expressRelaxCompletionTarget(locale,lesson.coachId),next=EXPRESS_RELAX_LESSONS[i+1]
+  if(!next){assert.deepEqual(target,{kind:'results',href:'/'+locale+'/app/daybook?program=express-relax'});continue}
+  assert.equal(target.kind,'next')
+  assert.equal(target.coachId,next.coachId);assert.equal(target.position,i+2);assert.equal(target.total,7)
+  assert.equal(target.minutes,3);assert.equal(target.title,next.title[locale]);assert.equal(target.description,next.description[locale]);assert.ok(target.name)
+  assert.equal(target.href,expressRelaxSessionHref(locale,next.coachId))
+  assert.ok(existsSync(new URL('../public'+target.portrait,import.meta.url)),target.portrait)
+  if(next.coachId==='genie')assert.ok(target.portrait.endsWith('/genie-calm-loop-poster.webp'))
+ }
+ assert.equal(expressRelaxCompletionTarget('bad','mira'),null)
+ assert.equal(expressRelaxCompletionTarget('ru','caesar'),null)
+})
+test('next lesson stays inside feedback and is reused only on terminal Express private results',()=>{
+ const ui=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
+ const privateLive=readFileSync(new URL('../components/anti-stress-mini-live.jsx',import.meta.url),'utf8')
+ const result=readFileSync(new URL('../components/anti-stress-result.jsx',import.meta.url),'utf8')
+ assert.ok(ui.includes('href:busy?undefined:target.href'))
+ const feedback=ui.slice(ui.indexOf('export default function ExpressRelaxCompletion'))
+ assert.ok(feedback.indexOf('className={styles.rating}')>=0)
+ assert.ok(feedback.indexOf('<ExpressRelaxNextLesson coachId={current.coachId}')>feedback.indexOf('className={styles.rating}'))
+ assert.ok(privateLive.includes("completionCoachId={terminal&&searchParams?.get('expressRelax')===personaId?personaId:undefined}"))
+ assert.ok(result.includes("busy={status==='busy'||status==='error'}"))
 })

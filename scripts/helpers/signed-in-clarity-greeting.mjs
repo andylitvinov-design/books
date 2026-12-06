@@ -89,6 +89,9 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(quick).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
   await expect(quick).not.toHaveAttribute('inert','')
+  const offerBoxes=await quick.locator(':scope > button, :scope > a').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
+  assert.equal(offerBoxes.length,3,'exactly three quick offers')
+  for(let i=0;i<offerBoxes.length;i++){assert.ok(offerBoxes[i].height>=44);assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2);assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2);if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers')}
   await quick.locator('[data-coach-greeting-relax]').click()
   const consent=quick.locator('[data-coach-quick-voice-consent]')
   await expect(consent).toBeVisible()
@@ -165,13 +168,27 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
    if(program==='anti-stress'){
-    // Seven Arts displays only observed answers. With provider admission denied,
-    // the current coach-specific protocol must be present but entirely empty.
+    // The current compact Express protocol renders all six authored fields
+    // before the first turn. Admission denial must leave every value empty,
+    // every field pending, and every confirmation/write action unavailable.
     await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
     await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
     await expect(protocol).toContainText('Captured: 0/6')
     await expect(protocol).toContainText('Saved: 0')
-    await expect(protocol.locator('[data-native-protocol-field]')).toHaveCount(0)
+    const fields=protocol.locator('[data-native-protocol-field]')
+    await expect(fields).toHaveCount(6)
+    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),
+      ['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback'])
+    assert.deepEqual(await protocol.locator('[data-native-protocol-stage]').evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolStage)),
+      ['contact-state','preference','practice','result'])
+    await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)
+    await expect(fields.locator('dd > p')).toHaveCount(0)
+    for(const field of await fields.all()){
+      await expect(field).toBeVisible()
+      await expect(field.locator('dt')).not.toHaveText('')
+      await expect(field.locator('dd')).toHaveText('Awaiting answer')
+      await expect(field.locator('button')).toHaveCount(0)
+    }
     await expect(protocol.locator('[data-native-confirm-all]')).toHaveCount(0)
    }else{
     await expect(protocol.locator('[data-native-protocol-field]').first()).toBeVisible()

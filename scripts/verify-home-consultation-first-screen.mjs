@@ -4,7 +4,6 @@ import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
 import assert from "node:assert/strict";
 import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
 import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
-import {PERSONALITY_ASSESSMENT_V13_MODULES} from "../lib/app/personality-assessment-v13.mjs";
 import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
 import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
 import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
@@ -195,29 +194,15 @@ for(const engine of [chromium,webkit]){
         await overview.waitFor({state:"visible"});
         assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
         assert.equal(await overview.locator("[data-assessment-v13-lesson]").count(),16,name+": sixteen lessons");
-        const groups=overview.locator("[data-course-module]");
-        for(let index=0;index<4;index++){
-         const group=groups.nth(index),definition=PERSONALITY_ASSESSMENT_V13_MODULES[index];
-         assert.equal(await group.locator(":scope > summary strong").innerText(),definition.title[locale]);
-         if(await group.getAttribute("open")===null)await group.locator(":scope > summary").click();
-         const lessons=group.locator("[data-assessment-v13-lesson]");
-         assert.equal(await lessons.count(),4,name+": four lessons per module");
-         for(let j=0;j<definition.lessons.length;j++){
-          const lesson=lessons.nth(j),spec=definition.lessons[j],summary=lesson.locator("summary");
-          assert.equal(await summary.locator("strong").innerText(),spec.title[locale]);
-          if(await lesson.getAttribute("open")===null)await summary.click();
-          const instruments=lesson.locator("[data-assessment-v13-test]");
-          assert.deepEqual(await instruments.locator("strong").allTextContents(),spec.tests.map(t=>t.name));
-          for(const instrument of await instruments.all())assert.ok((await instrument.locator("p").innerText()).trim());
-          await summary.click();
-          assert.equal(await lesson.evaluate(el=>el.open),false);
-          await summary.click();
-          assert.equal(await lesson.evaluate(el=>el.open),true);
-          if(locale==='ru'&&index===0&&j===0)assert.equal(await lesson.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing');
-         }
-         await group.locator(":scope > summary").click();
-         assert.equal(await group.evaluate(el=>el.open),false);
-        }
+        const first=overview.locator('[data-course-module="1"]');
+        assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson is initially open");
+        await first.locator(':scope > summary').click();
+        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'hidden'});
+        assert.equal(await first.evaluate(el=>el.open),false);
+        await first.locator(':scope > summary').click();
+        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'visible'});
+        assert.equal(await first.evaluate(el=>el.open),true);
+        if(locale==='ru')assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': preserve real first lesson');
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();

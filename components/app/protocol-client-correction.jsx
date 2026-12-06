@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
+import {protocolCorrectionId} from '@/lib/app/protocol-correction-link.mjs'
 import styles from './my-coaching-plan.module.css'
 const words={
  en:{open:'View / edit my correction',label:'My correction or updated next step',save:'Save correction',saved:'Correction saved and verified',loading:'Loading correction…',error:'Could not verify correction. Retry or reopen this page.',retry:'Retry save',note:'Your private correction is linked to this protocol as a journal note. It never replaces the verified conversation or automatically shares it.'},
@@ -11,12 +12,6 @@ const words={
 }
 const historyCopy={ru:{title:'История коррекций',revision:'Версия',earlier:'Более ранние версии не были сохранены до обновления системы.',limit:'Достигнут предел истории коррекций. Предыдущие версии сохранены; новая запись не сохранена.'},en:{title:'Correction history',revision:'Revision',earlier:'Earlier revisions were not retained before the system update.',limit:'Correction history limit reached. Earlier revisions are preserved; the new change was not saved.'},es:{title:'Historial de correcciones',revision:'Versión',earlier:'Las versiones anteriores no se conservaron antes de la actualización.',limit:'Se alcanzó el límite del historial. Las versiones anteriores se conservan; el cambio nuevo no se guardó.'}}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-async function noteId(protocolId){
- const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('hh:protocol-correction:v1:'+protocolId.toLowerCase()))).slice(0,16)
- bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128
- const s=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
- return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join('-')
-}
 function Editor({accountId,protocolId,locale}){
  const lang=Object.hasOwn(words,locale)?locale:'en',t=words[lang],h=historyCopy[lang],tag='pc:'+protocolId.toLowerCase()
  const [state,setState]=useState({phase:'loading',id:null,entry:null}),[text,setText]=useState(''),[status,setStatus]=useState('')
@@ -26,7 +21,7 @@ function Editor({accountId,protocolId,locale}){
   active.current=true;saver.current=instance;pending.current=null
   ;(async()=>{
    try{
-    const id=await noteId(protocolId)
+    const id=await protocolCorrectionId(protocolId)
     let entry=null
     try{const result=await appFetch('daybook-journal?id='+id,undefined,'GET',{accountId,signal:controller.signal});if(!result?.entry)throw Error('CORRECTION_READ');entry=result.entry}
     catch(error){if(error.status!==404||error.code!=='NOT_FOUND')throw error}

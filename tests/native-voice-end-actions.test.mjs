@@ -1,0 +1,34 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+
+const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
+
+test('native hangup and natural end open the same actions dialog, independent of coach and protocol',()=>{
+ assert.match(native,/onClick=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
+ assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{stop\(r\);return\}/)
+ assert.match(native,/r\.timer=setTimeout\(\(\)=>stop\(r\)/)
+ assert.match(native,/phase:next,endActionsOpen:next==='ended'/)
+ assert.match(native,/endActionsOpen:setEndActionsOpen/)
+ assert.match(native,/phase==='ended'&&endActionsOpen&&<MyCoachEarlyExit[^\n]+nativeEnd/)
+ assert.match(native,/data-native-reopen-end-actions/)
+})
+
+test('parking and a new attempt do not trigger an end dialog',()=>{
+ const park=native.slice(native.indexOf(' function park(r)'),native.indexOf(' function greet(r)'))
+ assert.match(park,/stop\(r,'idle'\)/)
+ assert.match(park,/phase:'paused'/)
+ assert.doesNotMatch(park,/endActionsOpen:true/)
+ assert.match(native,/r\.presentation\.endActionsOpen=false/)
+})
+
+test('shared native modal has actionable controls and true duration',()=>{
+ assert.match(modal,/el\.showModal\(\)/)
+ for(const marker of ['data-native-end-results','data-native-end-switch','data-native-end-daybook','data-native-end-home'])assert.ok(modal.includes(marker),marker)
+ assert.match(modal,/formatNativeTime\(spent\).*formatNativeTime\(total\)/)
+ assert.match(native,/sessionSeconds=\{seconds\}/)
+ assert.match(native,/setProtocolOpen\(true\)/)
+ assert.match(native,/switch:'\/'\+lang\+'\/my-coach',daybook:'\/'\+lang\+'\/app\/daybook',exit:'\/'\+lang/)
+ assert.ok(native.indexOf('await flushNativeReviewedScope(accountId,spec)',native.indexOf('async function chooseEndAction'))<native.indexOf('window.location.assign(href)',native.indexOf('async function chooseEndAction')))
+})

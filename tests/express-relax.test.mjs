@@ -562,3 +562,101 @@ test('Seven Arts independent exercise routes have 21 authored micropractices, th
  assert.equal(expressSessionPractice('ru','caesar'),null);assert.equal(expressSessionPractice('xx','mira'),null)
  let now=0;const timer=createExpressPracticeTimer(60,{now:()=>now});assert.equal(timer.snapshot().remaining,60);timer.start();now+=1000;assert.equal(timer.sample().remaining,59);timer.pause();now+=100000;assert.equal(timer.snapshot().remaining,59);timer.start();now+=60000;assert.equal(timer.sample().remaining,59);for(let n=0;n<59;n++){now+=1000;timer.sample()}assert.deepEqual(timer.snapshot(),{running:false,remaining:0,done:true});assert.equal(timer.start().running,false)
 })
+
+test('canonical private protocol page opens exact native checkpoints, not arbitrary or changed journal notes',async()=>{
+ const {nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readNativeProtocolPageJournal}=await import('../lib/coaching/native-protocol-page.mjs')
+ const {protocolPageSelection,sameProtocolPageRevision}=await import('../lib/app/my-coach-protocol-page.mjs')
+ const id='12345678-1234-4234-8234-123456789abc',other='12345678-1234-4234-8234-123456789abd'
+ const wrap=entry=>({kind:'journal',entry})
+ const select=(entry,key=id)=>protocolPageSelection(wrap(entry),key,readNativeProtocolPageJournal)
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS)for(const compactExpress of [true,false])for(const closed of [true,false]){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress})
+  const rows=spec.fields.slice(0,1).map(f=>({fieldId:f.id,label:f.label,status:'candidate',value:f.options[0].value}))
+  const entry={...nativeRehearsalJournalDraft({id,program:spec.program,courseSessionId:spec.courseSessionId,version:spec.version,mode:spec.mode,locale,coachId:lesson.coachId,rows,resumeCursor:closed?'complete':'start_permission'},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  const view=readNativeProtocolPageJournal(entry)
+  assert.ok(view);assert.equal(view.coachId,lesson.coachId);assert.equal(view.sessionId,lesson.id);assert.equal(view.closed,closed);assert.equal(view.courseCompletionVerified,false)
+  assert.equal(select(entry)?.entry,entry);assert.equal(select(entry,other),null)
+  assert.equal(protocolPageSelection(wrap(entry),id),null)
+  assert.equal(select({...entry,text:entry.text+'\n\nUnverified extra content'}),null)
+  assert.equal(select({...entry,tags:[...entry.tags,'fictional']}),null)
+  assert.equal(select({...entry,locale:'es'}),null)
+  assert.equal(select({...entry,revision:0}),null)
+  assert.equal(select({...entry,coachFormatProtocol:{}}),null)
+  assert.equal(sameProtocolPageRevision(wrap(entry),wrap({...entry}),id,readNativeProtocolPageJournal),true)
+  assert.equal(sameProtocolPageRevision(wrap(entry),wrap({...entry,revision:2}),id,readNativeProtocolPageJournal),false)
+ }
+ for(const locale of ['ru','en'])for(const [program,sessionId] of [['acquaintance','acquaintance_public'],...['anti_stress_ground','anti_stress_calm','anti_stress_resource'].map(x=>['anti-stress',x]),...['clarity_day_1','clarity_day_2','clarity_day_3'].map(x=>['clarity',x])])for(const closed of [true,false]){
+  const spec=nativeRehearsalProtocolSpec(program,sessionId,locale,{personaId:'mira'})
+  const entry={...nativeRehearsalJournalDraft({id,program,courseSessionId:sessionId,locale,version:spec.version,releaseId:spec.releaseId,resumeCoachId:'mira',resumeCursor:closed?'complete':'intro',rows:[]},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  assert.deepEqual(readNativeProtocolPageJournal(entry),{variant:'generic',program,sessionId,coachId:'mira',locale,version:spec.version,closed,courseCompletionVerified:false})
+  assert.equal(select(entry)?.entry,entry)
+  assert.equal(select({...entry,tags:[...entry.tags,'native-coach-max']}),null)
+  assert.equal(select({...entry,tags:entry.tags.filter(t=>!t.startsWith('native-coach-'))}),null)
+  assert.equal(select({...entry,text:entry.text.replace(spec.version,'incorrect-version')}),null)
+  assert.equal(select({...entry,tags:[...entry.tags,'coach-format-protocol-v1']}),null)
+ }
+ assert.equal(select({id,kind:'note',locale:'ru',revision:1,tags:['note'],text:'Ordinary private note',goalId:null}),null)
+})
+
+test('Express protocol renders its full selected schema even with no captured answers',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const component=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
+ const compact=component.slice(component.indexOf('if(lesson)return'),component.indexOf('\n return <section',component.indexOf('if(lesson)return')))
+ assert.ok(compact.length>0)
+ assert.match(compact,/const fields=spec\.fields\.filter\(field=>group\.fields\.includes\(field\.id\)\)/)
+ assert.doesNotMatch(compact,/group\.fields\.includes\(field\.id\)\s*&&/)
+ assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
+ assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
+ assert.match(compact,/\{row&&!checked&&<button/)
+ assert.match(compact,/pendingRows\.length>0&&/)
+ const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  assert.deepEqual(spec.fields.map(field=>field.id),ids)
+  assert.ok(spec.fields.every(field=>field.label&&field.question))
+  assert.equal(spec.coachId,lesson.coachId)
+  assert.equal(createNativeRehearsalCapture('empty-ui-fixture',spec).snapshot().rows.length,0)
+ }
+})
+
+test('standalone Caesar native Mini uses the warm v4 flow, independent protocol and no Seven Arts credit',async()=>{
+ const {nativeMiniRelaxLesson,expressRelaxJournalProgress}=await import('../lib/coaching/express-relax.mjs')
+ const {nativeMiniProtocolIdentity,currentNativeMiniProtocolFromNote,currentExpressProtocolFromNote,EXPRESS_PROTOCOL_FIELD_IDS}=await import('../lib/coaching/express-relax-protocol-identity.mjs')
+ const {nativeRehearsalJournalDraft}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {readNativeProtocolPageJournal}=await import('../lib/coaching/native-protocol-page.mjs')
+ const {antiStressGuidedVoicePlan}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
+ const {antiStressMiniScenario}=await import('../lib/coaching/anti-stress-course.mjs')
+ assert.equal(expressRelaxLesson('caesar'),null);assert.equal(EXPRESS_RELAX_LESSONS.length,7)
+ assert.equal(nativeMiniRelaxLesson('caesar').durationSeconds,180)
+ for(const locale of ['ru','en']){
+  const setup=antiStressNativeSetup({personaId:'caesar',locale,courseSessionId:'anti_stress_mini'},'anti-stress').systemInstruction.parts[0].text
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'caesar',compactExpress:true})
+  assert.equal(spec.coachId,'caesar');assert.equal(spec.version,nativeMiniProtocolIdentity('caesar').version)
+  assert.deepEqual(spec.fields.map(f=>f.id),EXPRESS_PROTOCOL_FIELD_IDS)
+  assert.ok(setup.includes(spec.fields[0].question));assert.ok(setup.includes(expressAttunementText('caesar',locale,'perspective')))
+  assert.match(setup,/STANDALONE ANTI-STRESS MINI/);assert.doesNotMatch(setup,/What would you most like from these minutes of rest: quiet, calm, or a sense of support|Чего вам хотелось бы от этих минут отдыха: тишины, спокойствия или ощущения опоры|first mandatory unscoped Relax Chat question/)
+  const c=createNativeRehearsalCapture('00000000-0000-4000-8000-000000000008',spec);let t=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},t++)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},t++)
+  ask('start_permission');reply(field('start_permission').options[0].value)
+  assert.match(c.verifiedContinuation('start_permission').realtimeInput.text,/authorial perspective/)
+  ask('coach_reflection');reply(field('coach_reflection').options[0].value)
+  assert.ok(c.verifiedContinuation('coach_reflection').realtimeInput.text.includes(field('opening_preference').question))
+  ask('opening_preference');reply(locale==='ru'?'восстановиться':'recharge')
+  assert.equal(c.checkpointCursor(),'neutral_anchor');assert.equal(c.canPractice(),false)
+  assert.ok(c.verifiedContinuation('opening_preference').realtimeInput.text.includes(field('neutral_anchor').question))
+  ask('neutral_anchor');reply(field('neutral_anchor').options[0].value);assert.equal(c.canPractice(),false)
+  ask('practice_permission');reply(field('practice_permission').options[0].value);assert.equal(c.canPractice(),true)
+  const note={...nativeRehearsalJournalDraft({...c.snapshot(),resumeCursor:'practice_feedback'},{timezone:'UTC',localDay:'2026-12-05'}),revision:1}
+  assert.equal(currentNativeMiniProtocolFromNote(note)?.coachId,'caesar');assert.equal(currentExpressProtocolFromNote(note),null)
+  assert.ok(readExpressRelaxCheckpoint(note,spec));assert.equal(readNativeProtocolPageJournal(note)?.coachId,'caesar')
+  assert.equal(expressRelaxJournalProgress([note]).count,0);assert.ok(!note.tags.includes('express-relax'))
+  assert.equal(readExpressRelaxCheckpoint(note,nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira',compactExpress:true})),null)
+  assert.equal(antiStressGuidedVoicePlan(antiStressMiniScenario(locale),'caesar').targetPracticeSeconds,75)
+  const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'caesar',compactExpress:false})
+  assert.equal(legacy.coachId,undefined);assert.notEqual(legacy.version,spec.version)
+ }
+})

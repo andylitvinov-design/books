@@ -1,3 +1,4 @@
+import { V13_ADDITIONAL_CATALOG } from '../data/assessments/personality-v13-source-additions.js'
 import { IPIP_FIVE_CATALOG } from '../data/assessments/ipip-five-2026.js'
 import { IPIP_THREE_CATALOG } from '../data/assessments/ipip-three-2026.js'
 import { syntheticTraumaContext } from './helpers/trauma-context-fixtures.mjs'
@@ -112,6 +113,7 @@ test('monitoring catalog exposes the cleared active checks and keeps uncleared m
     ...IPIP_FIVE_CATALOG.map((item) => item.key),
     ...OPEN_PROFESSIONAL_2026_CATALOG.map((item) => item.key),
     ...ADDITIONAL_PROFESSIONAL_CATALOG.map((item) => item.key),
+    ...V13_ADDITIONAL_CATALOG.map((item) => item.key),
   ].sort())
   for (const key of ['functioning-review'])
     assert.equal(monitoringCatalogItem(key).startable, false)
