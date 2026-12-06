@@ -1155,3 +1155,32 @@ test('shared Live output compensates quiet speech without clipping, silence pump
  const bytes=new Uint8Array(960),view=new DataView(bytes.buffer);for(let i=0;i<480;i++)view.setInt16(i*2,Math.round(1000*Math.sin(i/10)),true)
  const processed=levelCoachLivePcm16(bytes,'mira','ru');assert.equal(processed.length,bytes.length);assert.notDeepEqual(processed,bytes);assert.equal(levelCoachLivePcm16(bytes,'mira','es'),bytes)
 })
+
+test('Gemini voice checkpoint retains whole corrective guidance under a tight budget',()=>{
+ const review={signal:'red',codes:['question_overload','possible_repeated_question']}
+ for(let remaining=0;remaining<=620;remaining++){
+  const base='X'.repeat(620-remaining)
+  const result=appendScenarioDriftGuidance(base,review)
+  assert.ok(result.startsWith(base))
+  assert.ok(result.length<=620)
+  if(remaining>=' One question at most.'.length)assert.notEqual(result,base)
+ }
+ const required='X'.repeat(595)
+ const result=appendScenarioDriftGuidance(required,review)
+ assert.equal(result,required+' One question at most.')
+ assert.equal(appendScenarioDriftGuidance(required,{signal:'unknown',codes:['question_overload']}),required)
+})
+test('interrupted, private or unfinished pairs never become voice drift signals',()=>{
+ const u={role:'user',content:'I would like to discuss my project'}
+ const a={role:'assistant',content:'What matters? What holds you back?'}
+ const review=turns=>inspectScenarioDrift({turns,conversationAct:'substantive_reply',previousAct:'substantive_reply'})
+ assert.ok(review([u,a]).codes.includes('question_overload'))
+ for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected']){
+  assert.equal(review([{...u,[flag]:true},a]).signal,'unknown')
+  assert.equal(review([u,{...a,[flag]:true}]).signal,'unknown')
+ }
+ assert.equal(review([u,{...a,final:false}]).signal,'unknown')
+ const older={role:'assistant',content:'What matters?',requestedSavedContext:true}
+ const latest={role:'assistant',content:'What matters?'}
+ assert.equal(review([older,u,latest]).codes.includes('possible_repeated_question'),false)
+})
