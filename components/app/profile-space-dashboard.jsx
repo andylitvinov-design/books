@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
@@ -287,8 +287,8 @@ function GoalFormatCards({locale,format,onChange}) {
       className={styles.goalFormatCard} data-goal-format-card={id}
       aria-pressed={format===id} onClick={()=>onChange(id)}>
       <span className={styles.goalFormatPhoto} aria-hidden="true" style={{backgroundImage:'url(/images/holistic-house/'+art+')'}}/>
-      <span className={styles.goalFormatCopy}><strong><Icon size={23} aria-hidden="true"/>{title[locale]}</strong>
-        <b>{copy[locale][0]}</b><small>{copy[locale][1]}</small></span>
+      <span className={styles.goalFormatCopy}><strong><Icon size={18} aria-hidden="true"/>{title[locale]}</strong>
+        <b>{copy[locale][0]}</b></span>
       <span className={styles.goalFormatArrow} aria-hidden="true"><ArrowRight size={21}/></span>
     </button>)}
   </section>
@@ -300,6 +300,18 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]
   const [localSection, setSection] = useState('clarity')
   const [goalFormat,setGoalFormat] = useState('basic')
+  const [serviceScrollRequest,setServiceScrollRequest] = useState(null)
+  function openGoalFormatDetails(id) {
+    setGoalFormat(id)
+    setServiceScrollRequest({id})
+  }
+  useEffect(() => {
+    if (!serviceScrollRequest) return
+    const target = document.getElementById('support-service-details-'+serviceScrollRequest.id)
+    if (!target) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    target.scrollIntoView({block:'start',behavior:reducedMotion?'instant':'smooth'})
+  }, [serviceScrollRequest])
   const section = embeddedSection || (supportLanding?'goals':localSection)
   const [openedStage, setOpenedStage] = useState(null)
   const [selectedNeed, setSelectedNeed] = useState(null)
@@ -492,7 +504,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       supportLabel={goalFormatsActive?currentFormat.title[selected]:null}
       supportTitle={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][0]:null}
       supportIntro={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][1]:null}
-      formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={setGoalFormat}/>:null}
+      formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails}/>:null}
       supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="diagnostics"/>
         <ClarityStartLink locale={selected} className={styles.clarityPersonal}>
