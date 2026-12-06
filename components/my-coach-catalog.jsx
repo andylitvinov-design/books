@@ -476,10 +476,16 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
                     aria-label={courseCopy.details+' · '+p.title} onClick={() => setCourseMenuOpen(false)}>{courseCopy.details}<ArrowRight size={15} aria-hidden="true"/></Link>
                 </div>
                 <div className={heroStyles.courseRowActions} data-course-row-actions>
-                  <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
-                    aria-label={courseCopy.join+' · '+p.title} aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
-                    {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{courseCopy.join}
-                  </button>
+                  {p.id === 'personality-assessment' ?
+                    <Link className={heroStyles.courseChoose} data-my-coach-self-discovery-landing
+                      href={coachCourseLaunchHref(lang,p.id,selected.id==='mira'?null:selected.id)} prefetch={false}
+                      aria-label={courseCopy.join+' · '+p.title} onClick={() => chooseCourse(p.id)}>
+                      {courseCopy.join}
+                    </Link> :
+                    <button type="button" className={heroStyles.courseChoose} data-my-coach-course-choose={p.id}
+                      aria-label={courseCopy.join+' · '+p.title} aria-pressed={p.id === courseChoice} onClick={() => chooseCourse(p.id)}>
+                      {p.id === courseChoice && <Check size={14} aria-hidden="true"/>}{courseCopy.join}
+                    </button>}
                 </div>
               </li>)}
             </ul>
