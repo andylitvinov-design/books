@@ -4,9 +4,9 @@ import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {COACH_SKILL_KEYS,COACH_SKILL_BASE,resolveCoachSkills,coachSkillsInstruction,validCoachSkillOverrides,coachSkillsModeForNative} from '../lib/coaching/coach-dialogue-skills.mjs'
 import {COACH_SKILL_CATALOG,COACH_SKILL_GROUPS,coachSkillMeaning} from '../lib/coaching/coach-skill-catalog.mjs'
 import {readCoachSkillPreference,nextCoachSkillPreferences,normalizeCoachSkillWrite} from '../lib/personal-coaching/coach-skill-preferences.mjs'
-test('24 traits, 120 distinct editorial anchors, all ten scores, eight complete character profiles',()=>{
- assert.equal(COACH_SKILL_KEYS.length,24)
- assert.equal(new Set(Object.values(COACH_SKILL_CATALOG).flatMap(v=>v.anchors)).size,120)
+test('25 traits, 125 distinct editorial anchors, all ten scores, eight complete character profiles',()=>{
+ assert.equal(COACH_SKILL_KEYS.length,25)
+ assert.equal(new Set(Object.values(COACH_SKILL_CATALOG).flatMap(v=>v.anchors)).size,125)
  for(const k of COACH_SKILL_KEYS){
   assert.ok(COACH_SKILL_GROUPS.includes(COACH_SKILL_CATALOG[k].group))
   for(const lang of ['en','ru','es']){assert.ok(COACH_SKILL_CATALOG[k].labels[lang]);assert.ok(COACH_SKILL_CATALOG[k].description[lang])}
@@ -102,7 +102,7 @@ test('a DB editorial projection cannot override the reviewed catalogue with miss
 
 import {coachSkillCompactMeaning,COACH_SKILL_LEVELS_VERSION,COACH_SKILL_MODIFIERS} from '../lib/coaching/coach-dialogue-skills.mjs'
 test('each of ten scores selects a distinct behavior, not only a distinct numeric label',()=>{
- assert.equal(COACH_SKILL_LEVELS_VERSION,'hh-coach-skill-levels-v1')
+ assert.equal(COACH_SKILL_LEVELS_VERSION,'hh-coach-skill-levels-v2')
  for(const k of COACH_SKILL_KEYS){
   assert.equal(new Set(Array.from({length:10},(_,i)=>coachSkillMeaning(k,i+1).instruction)).size,10,k)
   assert.equal(new Set(Array.from({length:10},(_,i)=>coachSkillCompactMeaning(k,i+1))).size,10,k)
@@ -139,7 +139,7 @@ test('13 groups cover every axis exactly once and preserve exact level behavior'
   const overrides=Object.fromEntries(COACH_SKILL_KEYS.map(k=>[k,n]))
   const d=buildCoachSkillPromptDocument(id,mode,overrides),full=coachSkillsInstruction(id,mode,overrides)
   assert.equal(d.schema,COACH_SKILL_PROMPT_SCHEMA)
-  assert.equal(d.dimensions.length,24)
+  assert.equal(d.dimensions.length,25)
   assert.ok(Object.isFrozen(d)&&Object.isFrozen(d.dimensions)&&Object.isFrozen(d.scores))
   for(const g of COACH_LIVE_BEHAVIOR_GROUPS)assert.ok(full.split('\n').some(l=>l.startsWith(g.label+': ')))
   for(const a of d.dimensions){assert.equal(a.source,'selected');assert.equal(a.instruction,coachSkillMeaning(a.key,n).instruction);assert.ok(full.includes(a.key+' '+n+'/10: '+a.instruction))}
@@ -168,4 +168,19 @@ test('only exact DB editorial bound to its character and mode can supply instruc
   assert.equal(d.catalogSource,'reviewed_bundle')
   assert.equal(coachSkillsInstruction(id,mode,{},obj),coachSkillsInstruction(id,mode))
  }
+})
+
+test('25th axis is distinct from structure, legacy 24-value preferences remain usable',()=>{
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money']){
+  const previous=Object.fromEntries(Object.entries(resolveCoachSkills(id,mode)).filter(([k])=>k!=='session_flexibility'))
+  assert.equal(Object.keys(previous).length,24)
+  const resolved=resolveCoachSkills(id,mode,previous)
+  for(const [k,v] of Object.entries(previous))assert.equal(resolved[k],v)
+  assert.ok(Number.isInteger(resolved.session_flexibility))
+  assert.equal(resolveCoachSkills(id,mode,{...previous,session_flexibility:10}).structure,previous.structure)
+ }
+ const strict=coachSkillsInstruction('mira','balanced',{session_flexibility:1}),flex=coachSkillsInstruction('mira','balanced',{session_flexibility:10})
+ assert.match(strict,/Follow approved stage order closely/)
+ assert.match(flex,/Maximize client-led conversation/)
+ for(const prompt of [strict,flex]){assert.match(prompt,/never override safety/);assert.match(prompt,/never mandatory stages or verification/);assert.match(prompt,/Preserve separate verification/)}
 })
