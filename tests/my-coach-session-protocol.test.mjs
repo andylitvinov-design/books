@@ -1,3 +1,6 @@
+import './express-analysis-intake.test.mjs'
+import './express-analysis-voice.test.mjs'
+import './express-analysis-messenger.test.mjs'
 import './protocol-coverage.test.mjs'
 import './coach-draft-clock.test.mjs'
 import './coach-profile-intake.test.mjs'

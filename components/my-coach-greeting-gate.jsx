@@ -10,6 +10,7 @@ import MyCoachCourseSheet from './my-coach-course-sheet'
 import MyCoachCoursePurchaseModal,{isPaidCoursePreview} from './my-coach-course-purchase-modal'
 import AntiStressNativeRehearsal,{nativeVoiceStartNotice} from './anti-stress-native-rehearsal'
 import Link from 'next/link'
+import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_SECONDS,expressAnalysisHref} from '@/lib/coaching/express-analysis-intake.mjs'
 import {useRouter,useSearchParams} from 'next/navigation'
 import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,Search,Target,RotateCcw,Maximize,Minimize} from 'lucide-react'
 import {getCoachPersona,localCoachText,PUBLIC_COACH_RAIL_IDS,coachSessionHref,COACH_METHOD_CODES} from '@/lib/coaching/persona-registry.mjs'
@@ -212,8 +213,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const quickTitle=({ru:'Курс: Экспресс релакс',en:'Course: Express Relax',es:'Curso: Relajación exprés'})[lang]
  const quickDuration=({ru:'7 сессий по 3 мин',en:'7 sessions of 3 min',es:'7 sesiones de 3 min'})[lang]
  const quickLabels=({ru:['Экспресс релакс','Экспресс анализ','Коучинг цели'],en:['Express Relax','Express Analysis','Goal Coaching'],es:['Relajación exprés','Análisis exprés','Coaching de metas']})[lang]
- const analysisPending=({ru:'Недоступно',en:'Unavailable',es:'No disponible'})[lang]
- const analysisPendingReason=({ru:'Голосовой экспресс-анализ ещё не подключён.',en:'Voice express analysis is not connected yet.',es:'El análisis exprés por voz aún no está conectado.'})[lang]
+ const analysis=EXPRESS_ANALYSIS_COPY[lang]
  // Only explicit sequential Express or exact bound Clarity sessions offer a private pre-session review.
  const reviewCoachId=expressIntent?.position>1?personaId:null
  const reviewDay=clarityCourseDay(selectedTopic)
@@ -587,7 +587,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
            {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(3)}</small></span><ChevronRight size={23} aria-hidden="true"/></button></div>}
            {quickLanding&&<div className={styles.approvedQuickActions} data-coach-approved-quick-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
             <button type="button" className={styles.approvedQuickButton} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} onClick={event=>{if(nativeOwner){if(event.nativeEvent.isTrusted)setQuickVoiceConsent({accountId,personaId,locale:lang});return}void openRelax(event.nativeEvent.isTrusted)}}><Flower2 size={21} aria-hidden="true"/><strong>{quickLabels[0]}</strong><small>{actions.minutes(3)}</small><ChevronRight size={19} aria-hidden="true"/></button>
-            <button type="button" className={styles.approvedQuickButton} data-coach-express-analysis-pending disabled title={analysisPendingReason} aria-label={quickLabels[1]+'. '+analysisPendingReason}><Search size={21} aria-hidden="true"/><strong>{quickLabels[1]}</strong><small>{analysisPending}</small><ChevronRight size={19} aria-hidden="true"/></button>
+            <a className={styles.approvedQuickButton} data-coach-greeting-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)}><Search size={21} aria-hidden="true"/><strong>{analysis.title}</strong><small>{analysis.duration}</small><ChevronRight size={19} aria-hidden="true"/></a>
             <Link className={styles.approvedQuickButton} data-coach-quick-goal href={coachCourseEntryHref(lang,'clarity',personaId)} prefetch={false}><Target size={21} aria-hidden="true"/><strong>{quickLabels[2]}</strong><small>{actions.minutes(20)}</small><ChevronRight size={19} aria-hidden="true"/></Link>
             {quickVoiceConsentOpen&&<section className={styles.entryVoiceNotice} data-coach-quick-voice-consent aria-label={lang==='ru'?'Условия голосовой практики':'Voice practice terms'}><p>{nativeVoiceStartNotice(lang)}</p><button type="button" disabled={entryPending||gate.busy||relaxBusy} onClick={event=>{setQuickVoiceConsent(null);if(event.nativeEvent.isTrusted)void openRelax(true)}}>{lang==='ru'?'Согласен, начать':'Agree and start'}</button><button type="button" onClick={()=>setQuickVoiceConsent(null)}>{lang==='ru'?'Отмена':'Cancel'}</button></section>}
           </div>}

@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {EXPRESS_ANALYSIS_FIELDS,EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_SECONDS,expressAnalysisHref} from '../lib/coaching/express-analysis-intake.mjs';
+import {COACHING_FIELDS} from '../lib/coaching/intake-model.js';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('Express analysis uses the existing intake, with mandatory fields and three locales',()=>{assert.equal(EXPRESS_ANALYSIS_SECONDS,340);for(const field of COACHING_FIELDS.filter(f=>f.required))assert.ok(EXPRESS_ANALYSIS_FIELDS.includes(field.id));for(const id of EXPRESS_ANALYSIS_FIELDS)assert.ok(COACHING_FIELDS.some(f=>f.id===id));for(const lang of ['ru','en','es']){assert.equal(EXPRESS_ANALYSIS_COPY[lang].questions.length,EXPRESS_ANALYSIS_FIELDS.length);assert.equal(expressAnalysisHref(lang),'/'+lang+'/coaching/intake?express=1');}assert.equal(expressAnalysisHref('invalid'),'/en/coaching/intake?express=1');});
+test('Express analysis enters the existing form, preserves required answers and explicit private voice entry',()=>{const gate=read('components/my-coach-greeting-gate.jsx'),catalog=read('components/my-coach-catalog.jsx'),form=read('components/coaching-intake-form.tsx'),page=read('app/[locale]/coaching/intake/page.tsx');assert.ok(gate.includes('href={expressAnalysisHref(lang,personaId)}'));assert.ok(!catalog.includes('data-my-coach-express-analysis'),'No duplicate main portrait CTA; Express Analysis remains in coach greeting');assert.ok(page.includes('initialExpressMode={query?.express === "1" && !privateCopyMode}'));assert.ok(form.includes('expressField?.required'));assert.ok(form.includes('(!expressMode || expressDone) && <section'));assert.ok(form.includes('(!freeDiagnosticLinked&&!expressMode)||option'));assert.ok(form.includes('void submitDiagnostic()'));assert.ok(!read('lib/coaching/express-analysis-intake.mjs').includes('fetch('));});
+
+test('Express Analysis uses a scoped consented recorder, with no provider activation by draft review',()=>{const form=read('components/coaching-intake-form.tsx'),panel=read('components/express-analysis-voice-panel.jsx');assert.ok(form.includes('<ExpressAnalysisVoicePanel'));assert.ok(panel.includes('createAnalysisJournalSaver(appFetch,owner,coach,lang)'));assert.ok(panel.includes('recoverAnalysisJournalOutbox({fetcher:appFetch,accountId:id,personaId:coach,locale:lang'));assert.ok(panel.includes('voiceConsent&&storageConsent'));});
+
+test('Approved compact portrait launches the dedicated Gemini analysis intake through a full private-route navigation',()=>{const gate=read('components/my-coach-greeting-gate.jsx'),css=read('components/my-coach-greeting-gate.module.css');const stack=gate.slice(gate.indexOf('{quickLanding&&<div className={styles.approvedQuickActions}'),gate.indexOf('{!expressIntent&&!quickLanding&&'));assert.ok(stack.includes('data-coach-greeting-relax'));assert.ok(stack.includes('<a className={styles.approvedQuickButton} data-coach-greeting-express-analysis data-coach-greeting-action-seconds={EXPRESS_ANALYSIS_SECONDS} href={expressAnalysisHref(lang,personaId)}'));assert.ok(stack.includes('{analysis.duration}'));assert.ok(stack.includes('data-coach-quick-goal'));assert.ok(!gate.includes('data-coach-express-analysis-pending'));assert.ok(gate.includes('data-coach-greeting-tiles'));assert.ok(css.includes('.approvedQuickButton'));for(const lang of ['ru','en','es'])for(const coach of ['mira','max','sofia','alex','merlin','harry','genie'])assert.equal(expressAnalysisHref(lang,coach),'/'+lang+'/coaching/intake?express=1&coach='+coach);});
+
+test('Compact native Free relax entry discloses consent on explicit tap, before starting the microphone',()=>{const gate=read('components/my-coach-greeting-gate.jsx');assert.ok(!gate.includes('window.confirm'));assert.ok(gate.includes('setQuickVoiceConsent({accountId,personaId,locale:lang})'));assert.ok(gate.includes('quickVoiceConsent?.accountId===accountId'));assert.ok(gate.includes('quickVoiceConsent?.personaId===personaId'));assert.ok(gate.includes('quickVoiceConsent?.locale===lang'));assert.ok(gate.includes('data-coach-quick-voice-consent'));assert.ok(gate.includes('setQuickVoiceConsent(null);if(event.nativeEvent.isTrusted)void openRelax(true)'));});
+
+test('Express Analysis timing never finishes the attempt and drawings are sent only via messenger',async()=>{
+ const {analysisDrawingMessengerLinks}=await import('../lib/coaching/express-analysis-intake.mjs')
+ for(const locale of ['ru','en','es']){
+  const links=analysisDrawingMessengerLinks(locale,'HH-A1B2C3D4E5F6')
+  assert.equal(new URL(links.telegram).origin,'https://t.me')
+  assert.equal(new URL(links.whatsapp).origin,'https://wa.me')
+  assert.match(EXPRESS_ANALYSIS_COPY[locale].drawing,/Telegram.*WhatsApp/)
+  assert.ok(decodeURIComponent(links.whatsapp).includes('HH-A1B2C3D4E5F6'))
+ }
+ assert.throws(()=>analysisDrawingMessengerLinks('ru','private-answer'),/ANALYSIS_DRAWING_REFERENCE_INVALID/)
+ for(const locale of ['ru','en','es']){
+  const linked=analysisDrawingMessengerLinks(locale,'HH-A1B2C3D4E5F6','telegram')
+  assert.equal(new URL(linked.telegram).pathname,'/holistichouse_bot')
+  assert.equal(new URL(analysisDrawingMessengerLinks(locale).telegram).pathname,'/holistichouse')
+  assert.equal(new URL(analysisDrawingMessengerLinks(locale,'HH-A1B2C3D4E5F6','whatsapp').whatsapp).pathname,'/14376066502')
+ }
+ assert.throws(()=>analysisDrawingMessengerLinks('ru',null,'telegram'),/ANALYSIS_DRAWING_CHANNEL_INVALID/)
+ assert.throws(()=>analysisDrawingMessengerLinks('ru','HH-A1B2C3D4E5F6','email'),/ANALYSIS_DRAWING_CHANNEL_INVALID/)
+ const voice=read('components/express-analysis-voice-panel.jsx'),submission=read('components/express-analysis-submission-panel.jsx')
+ assert.ok(voice.includes('onExpressDeadline={onConnectionBoundary}'))
+ assert.ok(!voice.includes('onExpressDeadline={openReview}'))
+ assert.ok(!voice.includes('remainingMs'))
+ assert.ok(submission.includes('data-analysis-drawing-channel="telegram"'))
+ assert.ok(submission.includes('data-analysis-drawing-channel="whatsapp"'))
+ assert.ok(!submission.includes('type="file"'))
+ assert.ok(!submission.includes("ROOT+'/media'"))
+})
+
+test('Verified messenger submission uses one scoped receipt; manual WhatsApp is not verification',()=>{
+ const panel=read('components/express-analysis-submission-panel.jsx'),repo=read('lib/app/express-analysis-submission.js'),sql=read('sql/express-analysis-whatsapp-crm-proposed.sql'),owner=read('components/app/messages-simple-inbox.jsx')
+ assert.ok(panel.includes("appFetch('whatsapp-link'"))
+ assert.ok(panel.includes("waVerified?submit('whatsapp'):connectWhatsApp()"))
+ assert.ok(panel.includes("waAvailable?<button"))
+ assert.ok(repo.includes("HH_MY_COACH_EXPRESS_ANALYSIS_WHATSAPP_ENABLED==='true'"))
+ assert.ok(repo.includes("HH_CRM_WA_ACCOUNT_LINK_PILOT_ENABLED!=='true'"))
+ assert.ok(repo.includes("verifiedWhatsAppThread(db,config,env,true)"))
+ assert.ok(repo.includes("channel==='whatsapp'?'whatsapp_thread_id':'telegram_thread_id'"))
+ assert.ok(repo.includes('scopeId(config,actor,input.attemptId)'))
+ assert.ok(sql.includes('app_private.session_active()'))
+ assert.ok(sql.includes('app_private.crm_google_whatsapp_links'))
+ assert.ok(sql.includes("s.stage='stopped'"))
+ assert.ok(sql.includes('as restrictive for insert to hh_app_backend'))
+ assert.ok(sql.includes('from public,anon,authenticated'))
+ assert.ok(owner.includes('selected.item.whatsappThreadId||selected.item.telegramThreadId'))
+})

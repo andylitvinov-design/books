@@ -1,5 +1,7 @@
 import {telegramSupportUnavailable} from '@/lib/crm/telegram-support-quiz.mjs'
 import { NextResponse,after } from 'next/server'
+import {analysisWaConsentLocale} from '@/lib/coaching/express-analysis-messenger.mjs'
+import {receiveAnalysisProtocolTelegram} from '@/lib/app/express-analysis-protocol-delivery'
 import { getAppConfig } from '@/lib/app/config'
 import {AppError} from '@/lib/assessments/contracts'
 import {channelTransportReady,telegramBotBusinessId,telegramBusinessTransportReady} from '@/lib/crm/messenger-policy'
@@ -8,7 +10,7 @@ import { PRIVATE_HEADERS, safeError } from '@/lib/app/http'
 import { MESSENGER_CHANNELS } from '@/lib/crm/messenger-policy'
 import { operationHash } from '@/lib/app/crypto'
 import { telegramPromptFailureEvidence } from '@/lib/crm/telegram-prompt-diagnostics.mjs'
-import { verifyMessengerWebhook,verifyMessengerChallenge,normalizeMessengerUpdates,ingestMessengerUpdate,processTelegramDiagnostic,processWhatsAppAccountLink,processWhatsAppDiagnostic } from '@/lib/crm/messenger-webhook'
+import { verifyMessengerWebhook,verifyMessengerChallenge,normalizeMessengerUpdates,ingestMessengerUpdate,processTelegramDiagnostic,processWhatsAppAccountLink,processWhatsAppDiagnostic,processExpressAnalysisDrawing } from '@/lib/crm/messenger-webhook'
 import { sendTelegramDiagnosticPrompt, sendWhatsAppDiagnosticPrompt, ensureTelegramInlineWebhookUpdates, acknowledgeTelegramInlineCallback, sendTelegramCompanionMessage, sendHolisticBusinessRequestReply, sendHolisticBusinessWelcomePhoto, acknowledgeHolisticBusinessWelcomeCallback, assertHolisticBusinessConnection } from '@/lib/crm/messenger-provider'
 import { telegramPresentationOnStart } from '@/lib/crm/telegram-presentation.mjs'
 import {processTelegramCompanion} from '@/lib/crm/telegram-companion-service'
@@ -62,6 +64,10 @@ export async function POST(request,{params}){
   try{
     const config=getAppConfig()
     const body=JSON.parse(raw.toString('utf8'))
+    if(provider==='telegram'){
+      const protocolRequest=await receiveAnalysisProtocolTelegram(config,body)
+      if(protocolRequest.handled)return NextResponse.json({ok:true},{headers:PRIVATE_HEADERS})
+    }
     // Quality feedback is separate from Business ordering; never infer consent
     // from a service request or collect ordinary Telegram messages.
     if(provider==='telegram'&&process.env.HH_LEARNING_OBSERVATORY_ENABLED==='true'){
@@ -351,6 +357,15 @@ export async function POST(request,{params}){
         }
         if(event.type==='incoming'){
           if(waCaptureSuppressed)continue
+          const drawing=await processExpressAnalysisDrawing('whatsapp',event,config)
+          if(drawing.handled){if(!drawing.recorded)await recordWhatsAppInboundReceipt(event,config);continue}
+          // Explicit account-linked consent is a neutral CRM control, not an
+          // AI reply. It must not be swallowed by the human-takeover pause.
+          if(analysisWaConsentLocale(event.rawText)){
+            await processWhatsAppDiagnostic(event,config)
+            await recordWhatsAppInboundReceipt(event,config)
+            continue
+          }
           // When the owner takes this WhatsApp thread, Ali must not speak
           // over the human. Preserve one neutral CRM receipt for the inbound.
           // STOP deliberately bypasses the pause and remains suppressible.
@@ -445,6 +460,8 @@ export async function POST(request,{params}){
             botLeadCapturePendingRetry=true
           }
         }
+        const drawing=await processExpressAnalysisDrawing('telegram',event,config)
+        if(drawing.handled)continue
         // After the owner manually replies in CRM, keep later client messages
         // encrypted in the same inbox and do NOT let AI interrupt the human.
         // STOP and explicit bot/menu restarts remain serviced normally.

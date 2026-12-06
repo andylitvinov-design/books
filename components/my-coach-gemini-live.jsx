@@ -143,7 +143,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   restoredConversation=false,localRecoveryTurns=[],onUnconfirmedInput,
   privateGreetingText='',onPrivateGreeting,onPrivateRecallRequest,
   methodSession=null,prepareMethodSession,getRecoveryHeaders,clarityRelaySelection=null,onClarityRelayClock,therapyRelaySelection=null,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent=false,speechReviewProvider='groq',speechReviewAll=false,onSpeechReviewCandidate,
-  expressIntro=false,onExpressDeadline,allowAcousticBargeIn=false,
+  expressIntro=false,analysisSelection=null,onExpressDeadline,allowAcousticBargeIn=false,
 },ref){
   const lang=safeLocale(locale),t=ui[lang]
   const [phase,setPhase]=useState('idle')
@@ -158,7 +158,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     elapsedSeconds,contactElapsedSeconds,outputMuted,onSessionStart,onVoiceStateChange,onMicLevel,onInputInterim,
     onInputFinal,onOutputInterim,onOutputFinal,onInterrupted,
     onDirectorProgress,onEmotionProgress,onOpeningProgress,onNotice,nativeAcquaintance:nativeMini||nativeAcquaintance,
-    restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate,expressIntro,onExpressDeadline,allowAcousticBargeIn}
+    restoredConversation,localRecoveryTurns,onUnconfirmedInput,methodSession,prepareMethodSession,getRecoveryHeaders,privateGreetingText,onPrivateGreeting,onPrivateRecallRequest,clarityRelaySelection,onClarityRelayClock,therapyRelaySelection,onTherapyRelayClock,onTherapyRelayClosed,speechReviewConsent,speechReviewProvider,speechReviewAll,onSpeechReviewCandidate,expressIntro,analysisSelection,onExpressDeadline,allowAcousticBargeIn}
 
   const notify=text=>{
     setNotice(text)
@@ -1426,12 +1426,12 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
   }
 
   async function connectExpressRelay(r){
-    const headers=await r.getRecoveryHeaders?.({personaId:r.personaId})
+    const headers=r.analysisSelection?null:await r.getRecoveryHeaders?.({personaId:r.personaId})
     if(r.ended||runtime.current!==r)return
-    if(!headers)throw Error('GEMINI_LIVE_UNAVAILABLE')
-    const sessionId=headers['X-HH-Coach-Session-ID'],recoveryProof=headers['X-HH-Coach-Recovery']
+    if(!r.analysisSelection&&!headers)throw Error('GEMINI_LIVE_UNAVAILABLE')
+    const selection=r.analysisSelection||{mode:'express',sessionId:headers['X-HH-Coach-Session-ID'],recoveryProof:headers['X-HH-Coach-Recovery'],personaId:r.personaId,locale:r.locale,consent:true}
     r.clarityRelay=connectClarityBrowserRelay({
-      selection:{mode:'express',sessionId,recoveryProof,personaId:r.personaId,locale:r.locale,consent:true},
+      selection,
       explicitPlay:true,isForeground:()=>!r.ended&&runtime.current===r&&document.visibilityState==='visible',
       onClock:ack=>{
         if(r.ended||runtime.current!==r)return false
@@ -1606,7 +1606,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       pendingDirectorHint:'',latestDirectorHint:'',sidebandTimer:null,
       bargeDetector:new GeminiLiveBargeDetector(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,allowAcousticBargeIn:p.allowAcousticBargeIn===true,
       reconnects:0,voiceName:p.voiceName,locale:p.locale,personaId:p.personaId,
-      settings:p.settings,courseSessionId:p.courseSessionId,courseScenarioVersion:p.courseScenarioVersion,dialogueRelease:p.dialogueRelease,expressIntro:p.expressIntro,
+      settings:p.settings,courseSessionId:p.courseSessionId,courseScenarioVersion:p.courseScenarioVersion,dialogueRelease:p.dialogueRelease,expressIntro:p.expressIntro,analysisSelection:p.analysisSelection,
       methodSession:p.methodSession,prepareMethodSession:p.prepareMethodSession,getRecoveryHeaders:p.getRecoveryHeaders,methodCheckpointQueue:Promise.resolve(),
       speechReviewBuffer:createSpeechReviewBuffer({long:process.env.NEXT_PUBLIC_HH_MY_COACH_STT_LONG_REVIEW_ENABLED==='true'&&p.speechReviewProvider!=='gemini'}),speechReviewQueue:null,
       abort:new AbortController(),timer:null,reconnectTimer:null,
@@ -1718,11 +1718,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     const r=runtime.current
     if(r&&(!enabled||r.personaId!==personaId||r.locale!==lang||r.voiceName!==voiceName||
       r.courseSessionId!==courseSessionId||r.courseScenarioVersion!==courseScenarioVersion||r.dialogueRelease!==dialogueRelease||
-      Boolean(r.expressIntro)!==expressIntro||Boolean(r.nativeAcquaintance)!==nativeSelected))stop()
-  },[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,nativeSelected])
+      Boolean(r.expressIntro)!==expressIntro||r.analysisSelection?.sessionId!==analysisSelection?.sessionId||Boolean(r.nativeAcquaintance)!==nativeSelected))stop()
+  },[personaId,lang,voiceName,courseSessionId,courseScenarioVersion,dialogueRelease,enabled,expressIntro,analysisSelection?.sessionId,nativeSelected])
   const label=phase==='paused'?t.continue:phase==='speaking'?t.interrupt:phase==='idle'?t.start:
     phase==='loading'?t.connecting:phase==='thinking'?t.thinking:({ru:'Пауза',en:'Pause',es:'Pausa'})[lang]
-  const privateVoice=Boolean(therapyRelaySelection||nativeMini||nativeAcquaintance)
+  const privateVoice=Boolean(therapyRelaySelection||nativeMini||nativeAcquaintance||analysisSelection)
   return <div className={styles.root} data-my-coach-voice={phase}
     data-gemini-free-live-audio={privateVoice?undefined:"true"}
     data-gemini-private-live-audio={privateVoice?"true":undefined}

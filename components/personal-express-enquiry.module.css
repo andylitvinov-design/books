@@ -149,3 +149,8 @@
  .safetyDetails summary{min-height:44px}
  .safetyDetails p{font-size:14px;line-height:1.55}
 }
+
+/* Keep native focus targets clear of the fixed mobile bottom navigation when scrolled into view. */
+@media(max-width:720px){
+ .capture[data-expanded="true"] .choice{scroll-margin-block:12px calc(100px + env(safe-area-inset-bottom))}
+}

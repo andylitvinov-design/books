@@ -179,7 +179,7 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const quick=page.locator('[data-my-coach-greeting-gate="'+personaId+'"] [data-coach-approved-quick-actions]')
       await quick.waitFor({state:'attached'})
       assert.equal(await quick.locator('[data-coach-greeting-relax]').count(),1)
-      assert.equal(await quick.locator('[data-coach-express-analysis-pending]').isDisabled(),true)
+      assert.equal(await quick.locator('[data-coach-greeting-express-analysis]').getAttribute('href'),'/'+routeLocale+'/coaching/intake?express=1&coach='+personaId)
       assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&clarityDay=1')
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')

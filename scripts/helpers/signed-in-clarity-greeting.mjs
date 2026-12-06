@@ -83,7 +83,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quick).toHaveAttribute('aria-hidden','true')
   await expect(quick).toHaveAttribute('inert','')
   await expect(quick.locator('[data-coach-greeting-relax]')).toHaveCount(1)
-  await expect(quick.locator('[data-coach-express-analysis-pending]')).toBeDisabled()
+  await expect(quick.locator('[data-coach-greeting-express-analysis]')).toHaveAttribute('href','/en/coaching/intake?express=1&coach=merlin')
   await expect(quick.locator('[data-coach-quick-goal]')).toHaveAttribute('href','/en/coaching/sessions?coach=merlin&clarityDay=1')
   await expect(gate.locator('[data-coach-greeting-play]')).toBeEnabled()
   await gate.locator('[data-coach-greeting-play]').click()
