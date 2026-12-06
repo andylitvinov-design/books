@@ -515,7 +515,7 @@ test('release audit retains real default Support and compatibility Reiki outage 
   const s = read('scripts/verify-release-reaudit.mjs');
   for (const marker of ["'services', 'services?assist=quiz'", "main[data-support-programs-only] [data-support-program-screen] [data-profile-space-dashboard]", "locator('[data-assist-reiki-session]')).toHaveCount(0)", "if (path.endsWith('/services?assist=quiz'))", "locator('[data-assist-reiki-session] [role=\"status\"] button')"]) assert.ok(s.includes(marker), marker);
 });
-test('CSP journey follows real Support diagnostics and About navigation in both history directions', () => {
+test('CSP journey follows real Resources Soul Alchemy and About navigation in both history directions', () => {
   const s = read('scripts/verify-release-reaudit.mjs');
-  for (const marker of ["[data-express-part=\"diagnostics\"] a[href=\"/en/services/free-situation-review\"]", "await diagnosticsLink.click()", "main[data-free-entry-landing=\"situation\"]", "actualAboutClick?.trusted, true", "historyPhase = 'back-to-diagnostics'", "historyPhase = 'forward-to-diagnostics'", "Support diagnostics stays same-policy"]) assert.ok(s.includes(marker), marker);
+  for (const marker of ["[data-express-part=\"homeopathy\"] a[href=\"/en/services/alchemy-of-soul\"]", "await diagnosticsLink.click()", "main[data-core-service-detail=\"alchemy\"]", "actualAboutClick?.trusted, true", "historyPhase = 'back-to-alchemy'", "historyPhase = 'forward-to-alchemy'", "Resources Soul Alchemy stays same-policy"]) assert.ok(s.includes(marker), marker);
 });
