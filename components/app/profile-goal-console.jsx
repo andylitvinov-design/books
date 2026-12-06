@@ -159,7 +159,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
           <Link href={coachCourseDetailsHref(lang,'goal')} prefetch={false} data-goal-public-details><Info size={20} aria-hidden="true"/>{landing.details}</Link>
         </div>
       </>}
-    {showLanding && showGoalCourse && <section className={css.benefits} aria-label={landing.benefits}>
+    {showLanding && showGoalCourse && <section className={css.benefits} id={supportFormat==='basic'?'support-service-details-basic':undefined} aria-label={landing.benefits}>
       <h2>{landing.benefits}</h2>
       <div className={css.benefitGrid}>{landing.items.map(([title,detail],index)=><div key={title} className={css.benefit}>
         <span className={css.benefitPhoto} data-benefit-photo={index} aria-hidden="true"/>
@@ -205,6 +205,6 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     {selected && children && <div className={css.focusDetails}>{children}</div>}
     </div>}
     {showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false} stageStartHref={number => goalV2DaybookHref(root, goalId, number)} startLabel={t.start}/> }
-    {showLanding && supportFormat && supportSlides && <div data-goal-format-slides={supportFormat}>{supportSlides}</div>}
+    {showLanding && supportFormat && supportSlides && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
   </section>
 }
