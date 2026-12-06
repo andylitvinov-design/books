@@ -9,6 +9,8 @@ import MyCoachMotionMedia from './my-coach-motion-media'
 import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
+import {coachSkillsModeForNative,resolveCoachSkills} from '@/lib/coaching/coach-dialogue-skills.mjs'
+import MyCoachDialogueSkills from './my-coach-dialogue-skills'
 import NativeRehearsalProtocol from './native-rehearsal-protocol'
 import MyCoachEarlyExit from './my-coach-early-exit'
 import ExpressRelaxTension from './express-relax-tension'
@@ -83,6 +85,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const title=mini?(locale==='ru'?'Антистресс Мини':'Anti-Stress Mini'):t?.titles[program]
  const unit=locale==='ru'?'мин':'min'
  const query='?mode='+program+'-native',path='/api/app/my-coach/live-relay'+query
+ const [skillChoice,setSkillChoice]=useState(null)
+ const skillMode=coachSkillsModeForNative(program)
+ const skillOverrides=skillChoice?.personaId===personaId&&skillChoice?.mode===skillMode?skillChoice.values:{}
  const [attempt,setAttempt]=useState(0),[recoveryChoice,setRecoveryChoice]=useState(null)
  const [switchOpen,setSwitchOpen]=useState(false),[waitDeadline,setWaitDeadline]=useState(null),[waitSeconds,setWaitSeconds]=useState(0),[checkingWindow,setCheckingWindow]=useState(false)
  const switchRef=useRef(null),windowCheckRef=useRef(null),waitRef=useRef(null)
@@ -530,6 +535,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   let captureSpec=preferredSpec
   const previousSpec=selectedEdition?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{personaId}):null
   r.captureSpec=captureSpec
+  r.dialogueSkills=resolveCoachSkills(personaId,skillMode,skillOverrides)
   const matchesRecoveryFence=recovery=>interruptedAttempts.matches({...r,captureSpec:preferredSpec},recovery)&&(!previousSpec||interruptedAttempts.matches({...r,captureSpec:previousSpec},recovery))
   // Admission before microphone; no checkpoint is bound before explicit choice.
   // A continued visit never inherits voice consent or a previous answer.
@@ -688,7 +694,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_NETWORK';r.tokenRequestStarted=true
    const response=await fetch('/api/app/my-coach/native-live-token'+query,{
     method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true,...(captureSpec.releaseId===NATIVE_ATTUNED_CLARITY_EDITION?{dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}:{})})
+    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true,dialogueSkills:r.dialogueSkills,...(captureSpec.releaseId===NATIVE_ATTUNED_CLARITY_EDITION?{dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}:{})})
    })
    const token=await response.json().catch(()=>null)
    if(!current())return
@@ -814,6 +820,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{!ongoing&&!switchOpen&&waitSeconds>0?waitLabel+' '+clock(waitSeconds):notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended)}</p>
   </div>
   </div>
+  {!ongoing&&!choice&&!switchOpen&&<MyCoachDialogueSkills locale={locale} personaId={personaId} mode={skillMode} overrides={skillOverrides} onChange={values=>setSkillChoice({personaId,mode:skillMode,values})}/>}
   {(phase==='ended'||paused)&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
   {(phase==='ended'||phase==='paused'||phase==='error')&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd nativePaused={paused} nativeInterrupted={phase==='error'} resumeDisabled={phase==='error'&&(checkingWindow||waitSeconds>0||capability?.available===false)} onResume={e=>void start(e.nativeEvent.isTrusted)} onFinish={()=>{if(active.current)stop(active.current)}} saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
   {switchOpen&&!ongoing&&<section className={styles.nativeSessionProgress} data-native-session-switch aria-label={ru?'Переход к другой сессии':'Switch conversation'}>
