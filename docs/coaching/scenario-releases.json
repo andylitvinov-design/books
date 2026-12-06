@@ -273,6 +273,35 @@
           "archive": "docs/coaching/scenario-archive/express-antistress-20261205-runtime-compatible/relax-chat-preferences.mjs.txt"
         }
       ]
+    },
+    {
+      "id": "express-antistress-20261206-harry-responsive",
+      "scope": "express-antistress",
+      "state": "baseline",
+      "commit": "f9d95fb6d5883400dd1cd245281eaa7714806d80",
+      "note": "Owner-requested Harry practical relaxation and responsive dialogue. Separate readiness and practice consent and original 75-second nominal practice unchanged. Original approved source and rejected versions retained; current runtime archived exactly.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "e1ebbf9311163d65b4bcd31c8f4147b3f947e8bc",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "a43fd71bb1eb49e0bcf223d40cc87f61997e7ef7",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "008c7738f174092d788c1d57001278ca4fa5783a",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "2afc7591cbbd7ee819d0c8ab07efbe8609cfa0eb",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/relax-chat-preferences.mjs.txt"
+        }
+      ]
     }
   ]
 }
