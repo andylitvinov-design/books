@@ -21,12 +21,23 @@ async function project(){
     {name:'projects/'+projectId+'/billingInfo',projectId,billingEnabled:false})
   }})
 }
-function fixture({remaining=2700,onReserve,reservationSnapshot={}}={}){
+function fixture({remaining=2700,onReserve,reservationSnapshot={},administrator=false}={}){
  let time=1000000
  const calls=[],leases=new Map(),actor={id:randomUUID(),claims:{}}
  actor.claims.sub=actor.id
  const db={query:async(sql,params)=>{
   calls.push({sql,params})
+  if(sql.startsWith('select clock_timestamp() as now_at'))return {rows:[{now_at:new Date(time),timezone:'UTC',busy:[...leases.values()].some(row=>row.verified===null&&row.expires>time)}]}
+  if(sql.startsWith('select possible_expires_at_ms'))return {rows:[]}
+  if(sql.startsWith('insert into app_private.coaching_free_allowance_accounts'))return {rows:[]}
+  if(sql.startsWith('insert into app_private.coaching_free_allowance_leases')){
+   assert.equal(params[0],actor.id)
+   const [accountId,operationId,protocol,startedAt,zone,seconds,delay]=params
+   assert.equal(startedAt.getTime(),time);assert.equal(zone,'UTC')
+   const expires=time+(seconds+delay)*1000
+   leases.set(operationId,{protocol,seconds,expires,verified:null,unlimited:true})
+   return {rows:[{expires_ms:expires,reserved_seconds:seconds}]}
+  }
   if(sql.includes('reserve_coaching_free_allowance')){
    if([...leases.values()].some(row=>row.verified===null))return{rows:[{result:'busy'}]}
    if(remaining<=0)return{rows:[{result:'exhausted'}]}
@@ -41,7 +52,7 @@ function fixture({remaining=2700,onReserve,reservationSnapshot={}}={}){
    const row=leases.get(params[0])
    assert.equal(row.protocol,params[1])
    assert.ok(params[2]>=0&&params[2]<=row.seconds)
-   row.verified=params[2];remaining+=row.seconds-params[2]
+   row.verified=params[2];if(!row.unlimited)remaining+=row.seconds-params[2]
    return{rows:[{result:'settled'}]}
   }
   assert.fail('unexpected SQL')
@@ -56,11 +67,12 @@ function fixture({remaining=2700,onReserve,reservationSnapshot={}}={}){
    throw error
   }
  }
+ const verifiedCoachingQuotaOwner=selected=>administrator&&selected===actor&&selected.claims.sub===selected.id
  const quota=loadSourceModule('lib/app/coaching-free-day-quota.js',
-  ['sharedFreeCoachingAllowanceEnabled','reserveTrustedFreeCoachingTime','settleTrustedFreeCoachingTime'],
-  {AppError,isMyCoachProtocolId,transaction,COACHING_FREE_DAILY_SECONDS:2700,process:{env:{}}})
+  ['sharedFreeCoachingAllowanceEnabled','reserveTrustedFreeCoachingTime','reserveUnlimitedOwnerCoachingTime','settleTrustedFreeCoachingTime'],
+  {AppError,isMyCoachProtocolId,transaction,verifiedCoachingQuotaOwner,lockCourseOwner:async(_db,selected)=>assert.equal(selected,actor),COACHING_FREE_DAILY_SECONDS:2700,process:{env:{}}})
  const adapter=loadSourceModule('lib/app/acquaintance-free-allowance.js',['createAcquaintanceFreeAllowance'],{
-  randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,consumeNativeOwnerDirectAdmission,transaction,...quota,process:{env:{}}})
+  randomUUID,AppError,isMyCoachProtocolId,consumeVerifiedAcquaintanceFreeProject,consumeNativeOwnerDirectAdmission,transaction,verifiedCoachingQuotaOwner,...quota,process:{env:{}}})
  const config={test:true},env={HH_COACH_SHARED_FREE_ALLOWANCE_ENABLED:'true'}
  return {calls,leases,actor,config,env,adapter,lane:adapter.createAcquaintanceFreeAllowance(config,actor,{env}),
   now:()=>time,move:value=>{time=value},remaining:()=>remaining,rollbacks:()=>rollbacks}
@@ -210,10 +222,12 @@ test('missing allowance schema fails before a connection can be admitted',async(
 })
 
 
-test('direct owner-native admission reserves the existing daily allowance without Cloud and cannot cross lanes',async()=>{
- const f=fixture(),owner=f.actor.id,program='anti-stress'
+test('direct owner-native admission ignores exhausted daily allowance without Cloud and cannot cross lanes',async()=>{
+ const f=fixture({administrator:true,remaining:0}),owner=f.actor.id,program='anti-stress'
  const env={...f.env,HH_GEMINI_FREE_API_KEY:'AIza'+'x'.repeat(35),HH_MY_COACH_GEMINI_LIVE_FREE_ENABLED:'true',HH_MY_COACH_GEMINI_FREE_TIER_CONFIRMED:'true',HH_MY_COACH_GEMINI_FREE_DATA_APPROVED:'true',HH_MY_COACH_ANTI_STRESS_PUBLIC_LIVE_ENABLED:'true'}
  const direct=()=>authorizeNativeOwnerDirectFreeProject({env,country:'CA',program,owner})
+ const ordinary=fixture({remaining:0})
+ assert.throws(()=>ordinary.adapter.createAcquaintanceFreeAllowance(ordinary.config,ordinary.actor,{env,nativeProgram:program}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
  const lane=f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:program})
  const protocolId=randomUUID()
  await assert.rejects(f.lane.reserveConnection({project:direct(),protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
@@ -222,9 +236,18 @@ test('direct owner-native admission reserves the existing daily allowance withou
  await assert.rejects(lane.reserveConnection({project:authorizeNativeOwnerDirectFreeProject({env,country:'CA',program,owner:'another-owner'}),protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
  assert.equal(f.calls.length,0)
  const receipt=direct(),binding=await lane.reserveConnection({project:receipt,protocolId,maxSeconds:180})
- assert.equal(binding.reservedSeconds,180);assert.equal(f.remaining(),2520)
+ assert.equal(binding.reservedSeconds,180);assert.equal(f.remaining(),0)
+ assert.deepEqual(lane.snapshot(),{accountId:owner,available:true,unlimited:true,remainingSeconds:null,busy:true})
  await lane.settleConnection(binding,{elapsedMs:1000,observedEndMs:f.now()+1000})
- assert.equal(f.remaining(),2699)
+ assert.equal(f.remaining(),0)
+ assert.equal(lane.snapshot().unlimited,true)
+ for(let i=0;i<21;i++){
+  f.move(f.now()+2000)
+  const next=await lane.reserveConnection({project:direct(),protocolId,maxSeconds:180})
+  assert.equal(next.reservedSeconds,180)
+  await lane.settleConnection(next,{elapsedMs:1000,observedEndMs:f.now()+1000})
+ }
+ assert.equal(f.remaining(),0)
  await assert.rejects(lane.reserveConnection({project:receipt,protocolId,maxSeconds:180}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
  assert.throws(()=>f.adapter.createAcquaintanceFreeAllowance(f.config,f.actor,{env,nativeProgram:'clarity',nativeClarity:false}),{code:'COACHING_FREE_DAY_UNAVAILABLE'})
 })

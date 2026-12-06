@@ -22,7 +22,7 @@ async function assertCoachFirstFold(page,label) {
  const fold=await page.evaluate(()=>{
   const rail=document.querySelector('[data-my-coach-rail]')
   const dock=document.querySelector('[data-hh-unified-dock]')
-  const ai=dock?.querySelector('[data-unified-dock-item="ai"] svg')
+  const ai=dock?.querySelector('[data-unified-dock-item="tests"] svg')
   const r=rail.getBoundingClientRect()
   const vv=window.visualViewport
   const bottom=Math.min((vv?.offsetTop??0)+(vv?.height??innerHeight),dock?.getBoundingClientRect().top??innerHeight,ai?.getBoundingClientRect().top??innerHeight)

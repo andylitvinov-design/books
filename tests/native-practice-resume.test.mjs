@@ -21,12 +21,12 @@ test('native reconnect preserves parked window and defers media until trusted re
  assert.match(source,/continueConnection\(r\)/)
  assert.doesNotMatch(source,/localStorage|sessionStorage/)
 })
-test('occupied window precedes attempt charge and pre-mint rejection retires only unused lease',()=>{
+test('occupied window precedes mint, administrator has no product quota, definitive rejection retires unused lease',()=>{
  const source=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
  const prepare=source.slice(source.indexOf('export async function prepareOwnerNativeDirectToken'))
- assert.ok(prepare.indexOf('await reserve(')<prepare.indexOf('await consumeRate('))
- assert.ok(prepare.indexOf('await consumeRateBatch(config,quota.attempts)')<prepare.indexOf('await issueOwnerNativeDirectToken('))
- assert.match(prepare,/catch\(error\)\{\s*await retireRejected\(config,actor,grant\)\.catch\(\(\)=>\{\}\)\s*throw error/)
+ assert.ok(prepare.indexOf('await reserve(')>=0&&prepare.indexOf('await reserve(')<prepare.indexOf('await issueOwnerNativeDirectToken('))
+ assert.doesNotMatch(prepare,/consumeRate|geminiLiveTokenQuota/)
+ assert.match(prepare,/if\(error\?\.definitive===true&&definitiveCodes\.has\(error\.message\)\)\{\s*await retireRejected\(config,actor,grant\)\.catch\(\(\)=>\{\}\)/)
 })
 
 // Exercise the actual browser callbacks without credentials or network. Keep the

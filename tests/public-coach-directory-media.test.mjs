@@ -70,3 +70,15 @@ test('public Clarity entry keeps the exact resume route without importing privat
  assert.deepEqual([...entry.matchAll(/^import .* from ['"](.+)['"]/gm)].map(m=>m[1]),['./clarity-resume-scope.mjs']);
  assert.match(read('lib/coaching/clarity-course.mjs'),/export \{clarityDay,clarityCoachHref\} from '\.\/clarity-entry-link\.mjs'/);
 });
+
+test('public catalog and featured cards do not import full course/session metadata engines',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ for(const path of ['components/my-coach-catalog.jsx','components/my-coach-featured-courses.jsx']){
+  const client=read(path);
+  assert.match(client,/from ['"][^'"]*my-coach-catalog-view\.mjs['"]/);
+  assert.doesNotMatch(client,/from ['"][^'"]*(?:coach-program-comparison|public-coach-offers|course-session-display|coach-course-launch|my-coach-catalog-data)\.mjs['"]/);
+ }
+ const page=read('app/[locale]/my-coach/page.jsx');
+ assert.match(page,/catalogData=\{getMyCoachCatalogData\(locale,goalCourseId\?'goal':day\?'clarity':null\)\}/);
+ assert.doesNotMatch(read('lib/my-coach-catalog-view.mjs'),/^import /m);
+});

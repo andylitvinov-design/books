@@ -1,9 +1,7 @@
 import Link from 'next/link'
 import {ArrowRight} from 'lucide-react'
 import CoachPromotionalPrice from './coach-promotional-price'
-import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
-import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
-import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
+import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
 import styles from './my-coach-featured-courses.module.css'
 
 // Only featured discovery order and short editorial text live here.
@@ -39,7 +37,7 @@ export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,co
   <p className={styles.subtitle}>{t.subtitle}</p>
   <ul className={styles.list}>
    {featured.map(p=>{
-    const href=coachCourseLaunchHref(lang,p.id,coachId)
+    const href=catalogCourseHref(p,coachId)
     if(!href)return null
     const title=p.title
     return <li key={p.id} className={styles.card} data-my-coach-featured-course={p.id}>
@@ -47,8 +45,8 @@ export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,co
      <div className={styles.body}>
       <h3>{title}</h3>
       <p>{p.description}</p>
-      <p>{coachCourseSessionSummary(lang,p)}</p>
-      {p.variants?.map(v=><p key={v.id}>{publicCoachVariantSummary(lang,v)}</p>)}
+      <p>{p.sessionSummary}</p>
+      {p.variants?.map(v=><p key={v.id}>{v.summary}</p>)}
       <div className={styles.price}>
        {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang}/>:p.price?<span>{!p.available&&<span className={styles.qualifier}>{t.planned} </span>}{p.price}</span>:t.pending}
        {p.previewOnly&&<span className={styles.qualifier}>{t.soon}</span>}
