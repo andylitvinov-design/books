@@ -1,0 +1,2259 @@
+{
+  "date": "2026-12-05",
+  "scope": "no participant records; shared Supabase source registry, candidate review only",
+  "allMethods": 87,
+  "courseMethods": 85,
+  "completeForms": 44,
+  "linkedMethods": 33,
+  "keysAndGuidance": 86,
+  "counts": {
+    "contracts": 122,
+    "held": 122,
+    "dimensions": 339,
+    "weights": 2595,
+    "guidance": 339,
+    "review_interpretations": 12
+  },
+  "missingCanonicalReports": [
+    "ipip-empathic-concern-10",
+    "ipip-ipc-32",
+    "ipip-responsive-distress-10",
+    "maia-2-brief-24"
+  ],
+  "missingForms": [
+    {
+      "key": "asrm-5",
+      "rights": "professional_only_HOLD",
+      "source": "https://doi.org/10.1016/S0006-3223(97)00083-8"
+    },
+    {
+      "key": "audit-c",
+      "rights": "scope_HOLD",
+      "source": "https://sbi.euro.who.int/tools/audit"
+    },
+    {
+      "key": "b-iri-16",
+      "rights": "rights_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/27050826/"
+    },
+    {
+      "key": "bpnsfs-24",
+      "rights": "scope_HOLD",
+      "source": "https://selfdeterminationtheory.org/basic-psychological-need-satisfaction-and-frustration-scale/"
+    },
+    {
+      "key": "bscs-13",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1111/j.0022-3506.2004.00263.x"
+    },
+    {
+      "key": "csi-4",
+      "rights": "scope_HOLD",
+      "source": "https://couples-research.com/measures/"
+    },
+    {
+      "key": "ders-16",
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1007/S10862-015-9514-X"
+    },
+    {
+      "key": "ecr-rs-9",
+      "rights": "scope_HOLD",
+      "source": "https://labs.psychology.illinois.edu/~rcfraley/measures/relstructures.htm"
+    },
+    {
+      "key": "flourishing-scale",
+      "rights": "NC_scope_HOLD",
+      "source": "https://eddiener.com/scales/"
+    },
+    {
+      "key": "fse-6",
+      "rights": "rights_HOLD",
+      "source": "https://eric.ed.gov/?id=EJ952966"
+    },
+    {
+      "key": "gasp-16",
+      "rights": "APA_HOLD",
+      "source": "https://doi.org/10.1037/a0022641"
+    },
+    {
+      "key": "icq-15",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1027/1015-5759/a000234"
+    },
+    {
+      "key": "ipip-aspect-assertiveness-10",
+      "rights": "item_origin_HOLD",
+      "source": "https://ipip.ori.org/BFASKeys.htm"
+    },
+    {
+      "key": "iri-28",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1037/0022-3514.44.1.113"
+    },
+    {
+      "key": "isi-7",
+      "rights": "Mapi_HOLD",
+      "source": "https://eprovide.mapi-trust.org/"
+    },
+    {
+      "key": "ius-12",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1016/j.janxdis.2006.03.014"
+    },
+    {
+      "key": "loneliness-hughes-3",
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1177/0164027504268574"
+    },
+    {
+      "key": "mlq-10",
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1037/0022-0167.53.1.80"
+    },
+    {
+      "key": "mzq-15",
+      "rights": "rights_HOLD",
+      "source": "https://www.mdpi.com/2075-4418/13/1/135"
+    },
+    {
+      "key": "mzq-6",
+      "rights": "rights_HOLD",
+      "source": "https://www.mdpi.com/2075-4418/13/1/135"
+    },
+    {
+      "key": "oci-r-18",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1037/1040-3590.14.4.485"
+    },
+    {
+      "key": "opd-kf36",
+      "rights": "rights_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/40577562/"
+    },
+    {
+      "key": "opd-sqs-12",
+      "rights": "scope_HOLD",
+      "source": "https://strukturdiagnostik.de/international-versions/"
+    },
+    {
+      "key": "pdss-sr-7",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1016/S0887-6185(02)00210-7"
+    },
+    {
+      "key": "picd-60",
+      "rights": "scope_HOLD",
+      "source": "https://www.oltmannsj.com/measures"
+    },
+    {
+      "key": "pid5bf-m-36",
+      "rights": "APA_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/40022307/"
+    },
+    {
+      "key": "pps-12",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1016/j.paid.2010.02.025"
+    },
+    {
+      "key": "promis-anger-5a",
+      "rights": "HEAP_HOLD",
+      "source": "https://www.healthmeasures.net/explore-measurement-systems/promis/obtain-administer-measures"
+    },
+    {
+      "key": "promis-sexfs-v2",
+      "rights": "HEAP_HOLD",
+      "source": "https://www.healthmeasures.net/explore-measurement-systems/promis/obtain-administer-measures"
+    },
+    {
+      "key": "pss-10",
+      "rights": "Mapi_HOLD",
+      "source": "https://www.cmu.edu/dietrich/psychology/stress-immunity-disease-lab/scales/index.html"
+    },
+    {
+      "key": "psy-flex-6",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1016/j.jcbs.2021.09.001"
+    },
+    {
+      "key": "req-16",
+      "rights": "rights_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/17638488/"
+    },
+    {
+      "key": "rpt-30",
+      "rights": "rights_HOLD",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/12584069/"
+    },
+    {
+      "key": "rtq-10",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.5127/jep.037813"
+    },
+    {
+      "key": "sccs-12",
+      "rights": "rights_HOLD",
+      "source": "https://doi.org/10.1037/0022-3514.70.1.141"
+    },
+    {
+      "key": "shaps-14",
+      "rights": "rights_HOLD",
+      "source": "https://datashare.nida.nih.gov/instrument/snaith-hamilton-pleasure-scale"
+    },
+    {
+      "key": "spin-17",
+      "rights": "written_permission_HOLD",
+      "source": "https://doi.org/10.1192/bjp.176.4.379"
+    },
+    {
+      "key": "swls",
+      "rights": "NC_scope_HOLD",
+      "source": "https://eddiener.com/scales/"
+    },
+    {
+      "key": "uwes-3",
+      "rights": "contract_HOLD",
+      "source": "https://www.wilmarschaufeli.nl/downloads/"
+    },
+    {
+      "key": "uwes-9",
+      "rights": "contract_HOLD",
+      "source": "https://www.wilmarschaufeli.nl/downloads/"
+    },
+    {
+      "key": "vq-10",
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1016/j.jcbs.2014.06.001"
+    },
+    {
+      "key": "w-bns-18",
+      "rights": "scope_HOLD",
+      "source": "https://doi.org/10.1348/096317909X481382"
+    },
+    {
+      "key": "whodas-12",
+      "rights": "electronic_license_HOLD",
+      "source": "https://www.who.int/classifications/international-classification-of-functioning-disability-and-health/who-disability-assessment-schedule"
+    }
+  ],
+  "sourceReview": [
+    {
+      "instrument_key": "mzq-15",
+      "contract_id": "review:mzq-15:20261205-v1",
+      "evidence": {
+        "scope": "Original instrument/translated form rights remain to be confirmed; numerical research reference data only; no new runnable questionnaire.",
+        "status": "review_only",
+        "version": "2026-12-05.source-reference-review.v1",
+        "citation": "Riedl D, Kampling H, Nolte T, et al. Diagnostics 2023;13:135. doi:10.3390/diagnostics13010135. Table 2 and Table 5; article CC BY 4.0. Original instrument Hausberg et al. 2012.",
+        "response": {
+          "max": 5,
+          "min": 1,
+          "intermediate_labels": "not established from Table 2/Methods; do not invent",
+          "original_article_endpoints": {
+            "1": "no agreement at all",
+            "5": "total agreement"
+          }
+        },
+        "item_order": {
+          "source": "Table 2, sort by original item number; do not use factor-grouped display order",
+          "original_source_ordinals": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        "source_url": "https://www.mdpi.com/2075-4418/13/1/135",
+        "calculation": {
+          "range": [
+            15,
+            75
+          ],
+          "method": "sum",
+          "direction": "higher_self_reported_difficulty",
+          "item_count": 15,
+          "reverse_items": [],
+          "allowed_values": [
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75
+          ],
+          "no_subscale_scores_general_population": true
+        },
+        "interpretation": {
+          "en": "Higher total scores describe more self-reported mentalization difficulties, not an objective ability or diagnosis. General-population interpretation should use the total, not unsupported subscale scores.",
+          "es": "Una puntuación total más alta refleja mayores dificultades de mentalización autoinformadas, no una capacidad objetiva ni un diagnóstico. En población general se debe utilizar el total, no subescalas sin respaldo suficiente.",
+          "ru": "Более высокий итоговый балл отражает больше самоотчётных затруднений в понимании психических состояний. Он не определяет способность человека объективно и не устанавливает диагноз. Для общей популяции использовать только итоговую шкалу; отдельные подшкалы не получили достаточного подтверждения."
+        },
+        "recommendation": {
+          "en": "If desired, explore concrete situations where recognizing emotions, understanding others, or checking assumptions feels difficult. Seek professional assessment if these difficulties persist and interfere with daily life.",
+          "es": "Si se desea, explorar situaciones concretas en las que cuesta reconocer emociones, comprender a otras personas o revisar suposiciones. Si las dificultades persisten e interfieren con la vida diaria, buscar valoración profesional.",
+          "ru": "При желании обсудить конкретные ситуации, в которых сложно распознать чувства, понять намерения других или проверить свои предположения. При устойчивом влиянии на жизнь предложить профессиональную оценку."
+        },
+        "article_license": "CC BY 4.0",
+        "release_enabled": false,
+        "reference_statistics": {
+          "rows": [
+            [
+              "under30",
+              "M",
+              306,
+              34.5,
+              9.55
+            ],
+            [
+              "under30",
+              "F",
+              306,
+              37.8,
+              10.39
+            ],
+            [
+              "30-39",
+              "M",
+              163,
+              34.9,
+              10.69
+            ],
+            [
+              "30-39",
+              "F",
+              196,
+              35.6,
+              10.89
+            ],
+            [
+              "40-49",
+              "M",
+              181,
+              34.5,
+              10.41
+            ],
+            [
+              "40-49",
+              "F",
+              188,
+              34.4,
+              10.7
+            ],
+            [
+              "50-59",
+              "M",
+              242,
+              34.6,
+              9.56
+            ],
+            [
+              "50-59",
+              "F",
+              286,
+              33,
+              10.18
+            ],
+            [
+              "60-69",
+              "M",
+              175,
+              31.8,
+              8.57
+            ],
+            [
+              "60-69",
+              "F",
+              206,
+              33.6,
+              9.94
+            ],
+            [
+              "70plus",
+              "M",
+              98,
+              33.6,
+              9.64
+            ],
+            [
+              "70plus",
+              "F",
+              140,
+              35.2,
+              9.76
+            ],
+            [
+              "all",
+              "M",
+              1165,
+              34.6,
+              9.8
+            ],
+            [
+              "all",
+              "F",
+              1322,
+              35,
+              10.46
+            ],
+            [
+              "all",
+              "all",
+              2488,
+              34.8,
+              10.17
+            ]
+          ],
+          "source": "Table 5",
+          "columns": [
+            "published_age_group",
+            "published_sex_category",
+            "published_n",
+            "mean",
+            "sd"
+          ],
+          "population": "German-language general-population survey, May–June 2020, inclusion age >=14; not a clinical threshold or a validated reference for other languages/countries",
+          "use_policy": "Research reference only. No automatic z-score, percentile, group assignment, diagnosis or individual interpretation; do not infer participant sex or use adolescent-inclusive references as adult-only norms.",
+          "sample_note": "Table 5 prints total n=2488; abstract reports n=2487. Retain published counts verbatim; no silent correction."
+        }
+      },
+      "exact_match": true,
+      "release_enabled": false
+    },
+    {
+      "instrument_key": "mzq-6",
+      "contract_id": "review:mzq-6:20261205-v1",
+      "evidence": {
+        "scope": "Original instrument/translated form rights remain to be confirmed; numerical research reference data only; no new runnable questionnaire.",
+        "status": "review_only",
+        "version": "2026-12-05.source-reference-review.v1",
+        "citation": "Riedl D, Kampling H, Nolte T, et al. Diagnostics 2023;13:135. doi:10.3390/diagnostics13010135. Table 2 and Table 5; article CC BY 4.0. Original instrument Hausberg et al. 2012.",
+        "response": {
+          "max": 5,
+          "min": 1,
+          "intermediate_labels": "not established from Table 2/Methods; do not invent",
+          "original_article_endpoints": {
+            "1": "no agreement at all",
+            "5": "total agreement"
+          }
+        },
+        "item_order": {
+          "source": "Table 2, sort by original item number; do not use factor-grouped display order",
+          "original_source_ordinals": [
+            4,
+            6,
+            9,
+            11,
+            12,
+            15
+          ]
+        },
+        "source_url": "https://www.mdpi.com/2075-4418/13/1/135",
+        "calculation": {
+          "range": [
+            6,
+            30
+          ],
+          "method": "sum",
+          "direction": "higher_self_reported_difficulty",
+          "item_count": 6,
+          "reverse_items": [],
+          "allowed_values": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30
+          ],
+          "no_subscale_scores_general_population": true
+        },
+        "interpretation": {
+          "en": "Higher total scores describe more self-reported mentalization difficulties, not an objective ability or diagnosis. General-population interpretation should use the total, not unsupported subscale scores.",
+          "es": "Una puntuación total más alta refleja mayores dificultades de mentalización autoinformadas, no una capacidad objetiva ni un diagnóstico. En población general se debe utilizar el total, no subescalas sin respaldo suficiente.",
+          "ru": "Более высокий итоговый балл отражает больше самоотчётных затруднений в понимании психических состояний. Он не определяет способность человека объективно и не устанавливает диагноз. Для общей популяции использовать только итоговую шкалу; отдельные подшкалы не получили достаточного подтверждения."
+        },
+        "recommendation": {
+          "en": "If desired, explore concrete situations where recognizing emotions, understanding others, or checking assumptions feels difficult. Seek professional assessment if these difficulties persist and interfere with daily life.",
+          "es": "Si se desea, explorar situaciones concretas en las que cuesta reconocer emociones, comprender a otras personas o revisar suposiciones. Si las dificultades persisten e interfieren con la vida diaria, buscar valoración profesional.",
+          "ru": "При желании обсудить конкретные ситуации, в которых сложно распознать чувства, понять намерения других или проверить свои предположения. При устойчивом влиянии на жизнь предложить профессиональную оценку."
+        },
+        "article_license": "CC BY 4.0",
+        "release_enabled": false,
+        "reference_statistics": {
+          "rows": [
+            [
+              "under30",
+              "M",
+              306,
+              14,
+              4.29
+            ],
+            [
+              "under30",
+              "F",
+              306,
+              14.8,
+              5.13
+            ],
+            [
+              "30-39",
+              "M",
+              163,
+              13.1,
+              4.62
+            ],
+            [
+              "30-39",
+              "F",
+              196,
+              13.9,
+              5.14
+            ],
+            [
+              "40-49",
+              "M",
+              181,
+              12.9,
+              4.54
+            ],
+            [
+              "40-49",
+              "F",
+              188,
+              12.8,
+              4.81
+            ],
+            [
+              "50-59",
+              "M",
+              242,
+              12.9,
+              4.24
+            ],
+            [
+              "50-59",
+              "F",
+              286,
+              12.1,
+              4.5
+            ],
+            [
+              "60-69",
+              "M",
+              175,
+              12,
+              3.96
+            ],
+            [
+              "60-69",
+              "F",
+              206,
+              12.5,
+              4.5
+            ],
+            [
+              "70plus",
+              "M",
+              98,
+              12.6,
+              4.38
+            ],
+            [
+              "70plus",
+              "F",
+              140,
+              13,
+              4.65
+            ],
+            [
+              "all",
+              "M",
+              1165,
+              13.1,
+              4.37
+            ],
+            [
+              "all",
+              "F",
+              1322,
+              13.3,
+              4.9
+            ],
+            [
+              "all",
+              "all",
+              2488,
+              13.2,
+              4.66
+            ]
+          ],
+          "source": "Table 5",
+          "columns": [
+            "published_age_group",
+            "published_sex_category",
+            "published_n",
+            "mean",
+            "sd"
+          ],
+          "population": "German-language general-population survey, May–June 2020, inclusion age >=14; not a clinical threshold or a validated reference for other languages/countries",
+          "use_policy": "Research reference only. No automatic z-score, percentile, group assignment, diagnosis or individual interpretation; do not infer participant sex or use adolescent-inclusive references as adult-only norms.",
+          "sample_note": "Table 5 prints total n=2488; abstract reports n=2487. Retain published counts verbatim; no silent correction."
+        }
+      },
+      "exact_match": true,
+      "release_enabled": false
+    },
+    {
+      "instrument_key": "psy-flex-6",
+      "contract_id": "review:psy-flex-6:20261205-v1",
+      "evidence": {
+        "status": "review_only",
+        "version": "2026-12-05.source-reference-review.v1",
+        "citation": "Gloster AT et al. Journal of Contextual Behavioral Science 2021;22:13–23. doi:10.1016/j.jcbs.2021.09.001, Appendix.",
+        "response": {
+          "max": 5,
+          "min": 1,
+          "anchors": [
+            {
+              "value": 1,
+              "frequency": "very seldom"
+            },
+            {
+              "value": 2,
+              "frequency": "seldom"
+            },
+            {
+              "value": 3,
+              "frequency": "from time to time"
+            },
+            {
+              "value": 4,
+              "frequency": "often"
+            },
+            {
+              "value": 5,
+              "frequency": "very often"
+            }
+          ]
+        },
+        "timeframe": "last-7-days",
+        "source_url": "https://doi.org/10.1016/j.jcbs.2021.09.001",
+        "calculation": {
+          "range": [
+            6,
+            30
+          ],
+          "method": "sum",
+          "direction": "higher_reported_flexibility",
+          "item_count": 6,
+          "only_total": true,
+          "reverse_items": [],
+          "allowed_values": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30
+          ]
+        },
+        "official_form": "https://psychologie.unibas.ch/fileadmin/user_upload/psychologie/Abteilungen/Clinical_Psychology_and_Intervention_Science/docs/psy-flex/psy-flex-eng.pdf",
+        "rights_policy": "Commercial digital administration and translated redistribution not established; no original item wording copied; no release.",
+        "interpretation": {
+          "en": "The total describes self-reported psychological flexibility over seven days. Higher scores reflect more frequent use of relevant skills, not a diagnosis or universal threshold. The six items are not six separately established subscales.",
+          "es": "El total describe la flexibilidad psicológica autoinformada en siete días. Una puntuación mayor refleja un uso más frecuente de las habilidades, no un diagnóstico ni un umbral universal. Los seis ítems no son seis subescalas establecidas.",
+          "ru": "Итоговая сумма отражает самоотчётную психологическую гибкость за последние семь дней. Более высокий результат указывает на более частое применение соответствующих навыков; не диагноз и не универсальный порог. Шесть пунктов не образуют шесть надёжных отдельных шкал."
+        },
+        "recommendation": {
+          "en": "Choose a specific situation where greater flexibility would be helpful and consider one feasible small step. Do not require enduring unsafe or painful experiences.",
+          "es": "Elegir una situación concreta en la que resulte útil una mayor flexibilidad y considerar un pequeño paso viable. No exigir soportar experiencias peligrosas o dolorosas.",
+          "ru": "Выбрать конкретную ситуацию, в которой хочется действовать гибче, и обсудить доступный небольшой шаг. Не требовать терпеть опасные или болезненные переживания."
+        },
+        "article_license": "CC BY-NC-ND 4.0",
+        "item_constructs": [
+          "present-moment attention",
+          "openness to experience",
+          "distance from unhelpful thoughts",
+          "stable perspective",
+          "awareness of personal values",
+          "meaningful action"
+        ],
+        "release_enabled": false,
+        "license_evidence": "https://edoc.unibas.ch/84813/1/1-s2.0-S2212144721000909-main.pdf"
+      },
+      "exact_match": true,
+      "release_enabled": false
+    }
+  ],
+  "promisRouteReview": {
+    "manual": "https://healthmeasures.net/wp-content/uploads/2026/05/PROMIS-Sexual-Function-and-Satisfaction-Scoring-Manual_04Nov2024.pdf",
+    "status": "review_only",
+    "summary": {
+      "profiles": 10,
+      "unresolved": 22,
+      "lookup_tables": 14,
+      "matched_candidates": 42,
+      "numeric_cells_checked": 358,
+      "new_independent_tables": 12,
+      "profile_domain_occurrences": 64,
+      "independently_numeric_verified_profile_routes": 36
+    },
+    "version": "2026-12-05.lookup-route-review.v3",
+    "limitations": "Numeric verification does not approve exact questionnaire response encoding or digital use. Missing pages 20-26 and 28 inaccessible as images; no inference, no participant data export. Full female vaginal discomfort item ID remains contradictory; no clinical scoring or overall score.",
+    "profile_routes": [
+      {
+        "domains": [
+          {
+            "domain": "interest",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "meaning_ru": "Интерес к сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_interest",
+            "lookup_item_order": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "recommendation_ru": "Само по себе различие интереса не является нарушением; обсудить личные предпочтения и наличие беспокойства.",
+            "verified_manual_pages": [
+              13,
+              16,
+              18
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16_18"
+          },
+          {
+            "domain": "satisfaction",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFSAT101",
+              "SFSAT102r"
+            ],
+            "meaning_ru": "Удовлетворенность сексуальной жизнью",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_satisfaction",
+            "lookup_item_order": [
+              "SFSAT101",
+              "SFSAT102r"
+            ],
+            "recommendation_ru": "Обсудить личное понимание удовлетворенности, безопасность, согласие и запрос.",
+            "verified_manual_pages": [
+              14,
+              17
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_14_17"
+          },
+          {
+            "domain": "orgasm_ability",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGA201"
+            ],
+            "meaning_ru": "Способность к удовлетворяющему оргазму",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_orgasm_ability",
+            "lookup_item_order": [
+              "SFOGA201"
+            ],
+            "recommendation_ru": "При запросе и дискомфорте обсуждать с профильным специалистом без универсальных требований.",
+            "verified_manual_pages": [
+              13,
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16"
+          },
+          {
+            "domain": "orgasm_pleasure",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGP203"
+            ],
+            "meaning_ru": "Удовлетворение от оргазма",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_orgasm_pleasure",
+            "lookup_item_order": [
+              "SFOGP203"
+            ],
+            "recommendation_ru": "Интерпретировать в контексте субъективных предпочтений и условий; при беспокойстве предложить консультацию.",
+            "verified_manual_pages": [
+              13,
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16"
+          },
+          {
+            "domain": "vaginal_discomfort",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFVAG202",
+              "SFVAG206"
+            ],
+            "meaning_ru": "Вагинальный дискомфорт",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_vaginal_discomfort",
+            "lookup_item_order": [
+              "SFVAG202",
+              "SFVAG206"
+            ],
+            "recommendation_ru": "При боли и стойком дискомфорте предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              15
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_15"
+          },
+          {
+            "domain": "vaginal_lubrication",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFLUB001r",
+              "SFLUB004r"
+            ],
+            "meaning_ru": "Вагинальная лубрикация",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_lubrication",
+            "lookup_item_order": [
+              "SFLUB004r",
+              "SFLUB001r"
+            ],
+            "recommendation_ru": "При сухости и дискомфорте предложить профильную медицинскую консультацию.",
+            "verified_manual_pages": [
+              14
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_14"
+          },
+          {
+            "domain": "vulvar_labial_discomfort",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFVUL203"
+            ],
+            "meaning_ru": "Дискомфорт в области половых губ",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_labial_discomfort",
+            "lookup_item_order": [
+              "SFVUL203"
+            ],
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              15
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_15"
+          },
+          {
+            "domain": "vulvar_clitoral_discomfort",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFVUC203"
+            ],
+            "meaning_ru": "Дискомфорт в области клитора",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_clitoral_discomfort",
+            "lookup_item_order": [
+              "SFVUC203"
+            ],
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              15
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_15"
+          }
+        ],
+        "profile": "brief_female",
+        "screeners": [
+          "SFSCR202",
+          "SFSCR204bpf"
+        ],
+        "descriptive_only": false
+      },
+      {
+        "domains": [
+          {
+            "domain": "interest",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "meaning_ru": "Интерес к сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_interest",
+            "lookup_item_order": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "recommendation_ru": "Само по себе различие интереса не является нарушением; обсудить личные предпочтения и наличие беспокойства.",
+            "verified_manual_pages": [
+              13,
+              16,
+              18
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16_18"
+          },
+          {
+            "domain": "satisfaction",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFSAT101",
+              "SFSAT102r"
+            ],
+            "meaning_ru": "Удовлетворенность сексуальной жизнью",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_satisfaction",
+            "lookup_item_order": [
+              "SFSAT101",
+              "SFSAT102r"
+            ],
+            "recommendation_ru": "Обсудить личное понимание удовлетворенности, безопасность, согласие и запрос.",
+            "verified_manual_pages": [
+              14,
+              17
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_14_17"
+          },
+          {
+            "domain": "orgasm_ability",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGA201"
+            ],
+            "meaning_ru": "Способность к удовлетворяющему оргазму",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_orgasm_ability",
+            "lookup_item_order": [
+              "SFOGA201"
+            ],
+            "recommendation_ru": "При запросе и дискомфорте обсуждать с профильным специалистом без универсальных требований.",
+            "verified_manual_pages": [
+              13,
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16"
+          },
+          {
+            "domain": "orgasm_pleasure",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGP203"
+            ],
+            "meaning_ru": "Удовлетворение от оргазма",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_orgasm_pleasure",
+            "lookup_item_order": [
+              "SFOGP203"
+            ],
+            "recommendation_ru": "Интерпретировать в контексте субъективных предпочтений и условий; при беспокойстве предложить консультацию.",
+            "verified_manual_pages": [
+              13,
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16"
+          },
+          {
+            "domain": "vaginal_discomfort",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFVAG202",
+              "SFVAG206"
+            ],
+            "meaning_ru": "Вагинальный дискомфорт",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_vaginal_discomfort",
+            "lookup_item_order": [
+              "SFVAG202",
+              "SFVAG206"
+            ],
+            "recommendation_ru": "При боли и стойком дискомфорте предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              15
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_15"
+          },
+          {
+            "domain": "vaginal_lubrication",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFLUB001r",
+              "SFLUB004r"
+            ],
+            "meaning_ru": "Вагинальная лубрикация",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_lubrication",
+            "lookup_item_order": [
+              "SFLUB004r",
+              "SFLUB001r"
+            ],
+            "recommendation_ru": "При сухости и дискомфорте предложить профильную медицинскую консультацию.",
+            "verified_manual_pages": [
+              14
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_14"
+          },
+          {
+            "domain": "vulvar_labial_discomfort",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFVUL203"
+            ],
+            "meaning_ru": "Дискомфорт в области половых губ",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_labial_discomfort",
+            "lookup_item_order": [
+              "SFVUL203"
+            ],
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              15
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_15"
+          },
+          {
+            "domain": "vulvar_clitoral_discomfort",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFVUC203"
+            ],
+            "meaning_ru": "Дискомфорт в области клитора",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_clitoral_discomfort",
+            "lookup_item_order": [
+              "SFVUC203"
+            ],
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              15
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_15"
+          }
+        ],
+        "profile": "brief_active_female",
+        "screeners": [],
+        "descriptive_only": false
+      },
+      {
+        "domains": [
+          {
+            "domain": "interest",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "meaning_ru": "Интерес к сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_interest",
+            "lookup_item_order": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "recommendation_ru": "Само по себе различие интереса не является нарушением; обсудить личные предпочтения и наличие беспокойства.",
+            "verified_manual_pages": [
+              13,
+              16,
+              18
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16_18"
+          },
+          {
+            "domain": "satisfaction",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFSAT101",
+              "SFSAT102r"
+            ],
+            "meaning_ru": "Удовлетворенность сексуальной жизнью",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_satisfaction",
+            "lookup_item_order": [
+              "SFSAT101",
+              "SFSAT102r"
+            ],
+            "recommendation_ru": "Обсудить личное понимание удовлетворенности, безопасность, согласие и запрос.",
+            "verified_manual_pages": [
+              14,
+              17
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_14_17"
+          },
+          {
+            "domain": "orgasm_ability",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGA201"
+            ],
+            "meaning_ru": "Способность к удовлетворяющему оргазму",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_orgasm_ability",
+            "lookup_item_order": [
+              "SFOGA201"
+            ],
+            "recommendation_ru": "При запросе и дискомфорте обсуждать с профильным специалистом без универсальных требований.",
+            "verified_manual_pages": [
+              13,
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16"
+          },
+          {
+            "domain": "orgasm_pleasure",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGP203"
+            ],
+            "meaning_ru": "Удовлетворение от оргазма",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_orgasm_pleasure",
+            "lookup_item_order": [
+              "SFOGP203"
+            ],
+            "recommendation_ru": "Интерпретировать в контексте субъективных предпочтений и условий; при беспокойстве предложить консультацию.",
+            "verified_manual_pages": [
+              13,
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16"
+          },
+          {
+            "domain": "erectile_function",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFEFN005r",
+              "SFEFN008r"
+            ],
+            "meaning_ru": "Эректильная функция",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_erectile_function",
+            "lookup_item_order": [
+              "SFEFN005r",
+              "SFEFN008r"
+            ],
+            "recommendation_ru": "При беспокоящих стойких изменениях предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_16"
+          }
+        ],
+        "profile": "brief_male",
+        "screeners": [
+          "SFSCR202",
+          "SFSCR204bpm"
+        ],
+        "descriptive_only": false
+      },
+      {
+        "domains": [
+          {
+            "domain": "interest",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "meaning_ru": "Интерес к сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_interest",
+            "lookup_item_order": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "recommendation_ru": "Само по себе различие интереса не является нарушением; обсудить личные предпочтения и наличие беспокойства.",
+            "verified_manual_pages": [
+              13,
+              16,
+              18
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16_18"
+          },
+          {
+            "domain": "satisfaction",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFSAT101",
+              "SFSAT102r"
+            ],
+            "meaning_ru": "Удовлетворенность сексуальной жизнью",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_satisfaction",
+            "lookup_item_order": [
+              "SFSAT101",
+              "SFSAT102r"
+            ],
+            "recommendation_ru": "Обсудить личное понимание удовлетворенности, безопасность, согласие и запрос.",
+            "verified_manual_pages": [
+              14,
+              17
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_14_17"
+          },
+          {
+            "domain": "orgasm_ability",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGA201"
+            ],
+            "meaning_ru": "Способность к удовлетворяющему оргазму",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_orgasm_ability",
+            "lookup_item_order": [
+              "SFOGA201"
+            ],
+            "recommendation_ru": "При запросе и дискомфорте обсуждать с профильным специалистом без универсальных требований.",
+            "verified_manual_pages": [
+              13,
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16"
+          },
+          {
+            "domain": "orgasm_pleasure",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGP203"
+            ],
+            "meaning_ru": "Удовлетворение от оргазма",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_orgasm_pleasure",
+            "lookup_item_order": [
+              "SFOGP203"
+            ],
+            "recommendation_ru": "Интерпретировать в контексте субъективных предпочтений и условий; при беспокойстве предложить консультацию.",
+            "verified_manual_pages": [
+              13,
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16"
+          },
+          {
+            "domain": "erectile_function",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFEFN005r",
+              "SFEFN008r"
+            ],
+            "meaning_ru": "Эректильная функция",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "brief_erectile_function",
+            "lookup_item_order": [
+              "SFEFN005r",
+              "SFEFN008r"
+            ],
+            "recommendation_ru": "При беспокоящих стойких изменениях предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              16
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_16"
+          }
+        ],
+        "profile": "brief_active_male",
+        "screeners": [],
+        "descriptive_only": false
+      },
+      {
+        "domains": [
+          {
+            "domain": "interest",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "meaning_ru": "Интерес к сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_interest",
+            "lookup_item_order": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "recommendation_ru": "Само по себе различие интереса не является нарушением; обсудить личные предпочтения и наличие беспокойства.",
+            "verified_manual_pages": [
+              13,
+              16,
+              18
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16_18"
+          },
+          {
+            "domain": "oral_dryness",
+            "method": null,
+            "item_ids": [
+              "SFODR202",
+              "SFODR203"
+            ],
+            "meaning_ru": "Сухость во рту при сексуальной активности",
+            "review_state": "exact_profile_table_unverified",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При устойчивом симптоме обсудить медицинскую оценку; не считать его психологической причиной.",
+            "candidate_table_key": "full_oral_dryness"
+          },
+          {
+            "domain": "satisfaction",
+            "method": null,
+            "item_ids": [
+              "SFSAT101",
+              "SFSAT102r",
+              "SFSAT103",
+              "SFSAT201"
+            ],
+            "meaning_ru": "Удовлетворенность сексуальной жизнью",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "Обсудить личное понимание удовлетворенности, безопасность, согласие и запрос."
+          },
+          {
+            "domain": "orgasm_ability",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGA201"
+            ],
+            "meaning_ru": "Способность к удовлетворяющему оргазму",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_orgasm_ability",
+            "lookup_item_order": [
+              "SFOGA201"
+            ],
+            "recommendation_ru": "При запросе и дискомфорте обсуждать с профильным специалистом без универсальных требований.",
+            "verified_manual_pages": [],
+            "manual_value_verification": "profile_page_not_rendered; do not assume matching values"
+          },
+          {
+            "domain": "anal_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFANA102r",
+              "SFANA202"
+            ],
+            "meaning_ru": "Анальный дискомфорт при сексуальной активности",
+            "review_state": "exact_profile_table_unverified",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли, кровотечении или стойком симптоме предложить медицинскую оценку.",
+            "candidate_table_key": "full_anal_discomfort"
+          },
+          {
+            "domain": "oral_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFODS201",
+              "SFODS202"
+            ],
+            "meaning_ru": "Дискомфорт при оральной сексуальной активности",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку."
+          },
+          {
+            "domain": "orgasm_pleasure",
+            "method": null,
+            "item_ids": [
+              "SFOGP203",
+              "SFOGP201"
+            ],
+            "meaning_ru": "Удовлетворение от оргазма",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "Интерпретировать в контексте субъективных предпочтений и условий; при беспокойстве предложить консультацию."
+          },
+          {
+            "domain": "vaginal_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFVAG202",
+              "SFVAG206"
+            ],
+            "meaning_ru": "Вагинальный дискомфорт",
+            "review_state": "item_identity_conflict",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли и стойком дискомфорте предложить медицинскую оценку."
+          },
+          {
+            "domain": "vaginal_lubrication",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFLUB001r",
+              "SFLUB002r",
+              "SFLUB004r"
+            ],
+            "meaning_ru": "Вагинальная лубрикация",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "full_lubrication",
+            "lookup_item_order": [
+              "SFLUB001r",
+              "SFLUB002r",
+              "SFLUB004r"
+            ],
+            "recommendation_ru": "При сухости и дискомфорте предложить профильную медицинскую консультацию.",
+            "verified_manual_pages": [
+              18
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_18"
+          },
+          {
+            "domain": "vulvar_labial_discomfort",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFVUL203",
+              "SFVUL204"
+            ],
+            "meaning_ru": "Дискомфорт в области половых губ",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "full_labial_discomfort",
+            "lookup_item_order": [
+              "SFVUL203",
+              "SFVUL204"
+            ],
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              19
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_19"
+          },
+          {
+            "domain": "vulvar_clitoral_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFVUC203",
+              "SFVUC204"
+            ],
+            "meaning_ru": "Дискомфорт в области клитора",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку."
+          }
+        ],
+        "profile": "full_female",
+        "screeners": [
+          "SFSCR202",
+          "SFSCR204bpf"
+        ],
+        "descriptive_only": false
+      },
+      {
+        "domains": [
+          {
+            "domain": "interest",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "meaning_ru": "Интерес к сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_interest",
+            "lookup_item_order": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "recommendation_ru": "Само по себе различие интереса не является нарушением; обсудить личные предпочтения и наличие беспокойства.",
+            "verified_manual_pages": [
+              13,
+              16,
+              18
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_13_16_18"
+          },
+          {
+            "domain": "oral_dryness",
+            "method": null,
+            "item_ids": [
+              "SFODR202",
+              "SFODR203"
+            ],
+            "meaning_ru": "Сухость во рту при сексуальной активности",
+            "review_state": "exact_profile_table_unverified",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При устойчивом симптоме обсудить медицинскую оценку; не считать его психологической причиной.",
+            "candidate_table_key": "full_oral_dryness"
+          },
+          {
+            "domain": "satisfaction",
+            "method": null,
+            "item_ids": [
+              "SFSAT101",
+              "SFSAT102r",
+              "SFSAT103",
+              "SFSAT201"
+            ],
+            "meaning_ru": "Удовлетворенность сексуальной жизнью",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "Обсудить личное понимание удовлетворенности, безопасность, согласие и запрос."
+          },
+          {
+            "domain": "orgasm_ability",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGA201"
+            ],
+            "meaning_ru": "Способность к удовлетворяющему оргазму",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_orgasm_ability",
+            "lookup_item_order": [
+              "SFOGA201"
+            ],
+            "recommendation_ru": "При запросе и дискомфорте обсуждать с профильным специалистом без универсальных требований.",
+            "verified_manual_pages": [],
+            "manual_value_verification": "profile_page_not_rendered; do not assume matching values"
+          },
+          {
+            "domain": "anal_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFANA102r",
+              "SFANA202"
+            ],
+            "meaning_ru": "Анальный дискомфорт при сексуальной активности",
+            "review_state": "exact_profile_table_unverified",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли, кровотечении или стойком симптоме предложить медицинскую оценку.",
+            "candidate_table_key": "full_anal_discomfort"
+          },
+          {
+            "domain": "oral_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFODS201",
+              "SFODS202"
+            ],
+            "meaning_ru": "Дискомфорт при оральной сексуальной активности",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку."
+          },
+          {
+            "domain": "orgasm_pleasure",
+            "method": null,
+            "item_ids": [
+              "SFOGP203",
+              "SFOGP201"
+            ],
+            "meaning_ru": "Удовлетворение от оргазма",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "Интерпретировать в контексте субъективных предпочтений и условий; при беспокойстве предложить консультацию."
+          },
+          {
+            "domain": "vaginal_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFVAG202",
+              "SFVAG206"
+            ],
+            "meaning_ru": "Вагинальный дискомфорт",
+            "review_state": "item_identity_conflict",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли и стойком дискомфорте предложить медицинскую оценку."
+          },
+          {
+            "domain": "vaginal_lubrication",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFLUB001r",
+              "SFLUB002r",
+              "SFLUB004r"
+            ],
+            "meaning_ru": "Вагинальная лубрикация",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "full_lubrication",
+            "lookup_item_order": [
+              "SFLUB001r",
+              "SFLUB002r",
+              "SFLUB004r"
+            ],
+            "recommendation_ru": "При сухости и дискомфорте предложить профильную медицинскую консультацию.",
+            "verified_manual_pages": [
+              18
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_18"
+          },
+          {
+            "domain": "vulvar_labial_discomfort",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFVUL203",
+              "SFVUL204"
+            ],
+            "meaning_ru": "Дискомфорт в области половых губ",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "full_labial_discomfort",
+            "lookup_item_order": [
+              "SFVUL203",
+              "SFVUL204"
+            ],
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку.",
+            "verified_manual_pages": [
+              19
+            ],
+            "manual_value_verification": "independent_numeric_match_pages_19"
+          },
+          {
+            "domain": "vulvar_clitoral_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFVUC203",
+              "SFVUC204"
+            ],
+            "meaning_ru": "Дискомфорт в области клитора",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку."
+          }
+        ],
+        "profile": "full_active_female",
+        "screeners": [],
+        "descriptive_only": false
+      },
+      {
+        "domains": [
+          {
+            "domain": "interest",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "meaning_ru": "Интерес к сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_interest",
+            "lookup_item_order": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "recommendation_ru": "Само по себе различие интереса не является нарушением; обсудить личные предпочтения и наличие беспокойства.",
+            "verified_manual_pages": [],
+            "manual_value_verification": "profile_page_not_rendered; do not assume matching values"
+          },
+          {
+            "domain": "oral_dryness",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFODR202",
+              "SFODR203"
+            ],
+            "meaning_ru": "Сухость во рту при сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "full_oral_dryness",
+            "lookup_item_order": [
+              "SFODR202",
+              "SFODR203"
+            ],
+            "recommendation_ru": "При устойчивом симптоме обсудить медицинскую оценку; не считать его психологической причиной.",
+            "manual_value_verification": "male_page_27_verified"
+          },
+          {
+            "domain": "satisfaction",
+            "method": null,
+            "item_ids": [
+              "SFSAT101",
+              "SFSAT102r",
+              "SFSAT103",
+              "SFSAT201"
+            ],
+            "meaning_ru": "Удовлетворенность сексуальной жизнью",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "Обсудить личное понимание удовлетворенности, безопасность, согласие и запрос."
+          },
+          {
+            "domain": "orgasm_ability",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGA201"
+            ],
+            "meaning_ru": "Способность к удовлетворяющему оргазму",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_orgasm_ability",
+            "lookup_item_order": [
+              "SFOGA201"
+            ],
+            "recommendation_ru": "При запросе и дискомфорте обсуждать с профильным специалистом без универсальных требований.",
+            "verified_manual_pages": [],
+            "manual_value_verification": "profile_page_not_rendered; do not assume matching values"
+          },
+          {
+            "domain": "anal_discomfort",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFANA102r",
+              "SFANA202"
+            ],
+            "meaning_ru": "Анальный дискомфорт при сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "full_anal_discomfort",
+            "lookup_item_order": [
+              "SFANA102r",
+              "SFANA202"
+            ],
+            "recommendation_ru": "При боли, кровотечении или стойком симптоме предложить медицинскую оценку.",
+            "manual_value_verification": "male_page_27_verified"
+          },
+          {
+            "domain": "oral_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFODS201",
+              "SFODS202"
+            ],
+            "meaning_ru": "Дискомфорт при оральной сексуальной активности",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку."
+          },
+          {
+            "domain": "orgasm_pleasure",
+            "method": null,
+            "item_ids": [
+              "SFOGP203",
+              "SFOGP201"
+            ],
+            "meaning_ru": "Удовлетворение от оргазма",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "Интерпретировать в контексте субъективных предпочтений и условий; при беспокойстве предложить консультацию."
+          },
+          {
+            "domain": "erectile_function",
+            "method": null,
+            "item_ids": [
+              "SFEFN005r",
+              "SFEFN006",
+              "SFEFN008r"
+            ],
+            "meaning_ru": "Эректильная функция",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При беспокоящих стойких изменениях предложить медицинскую оценку."
+          }
+        ],
+        "profile": "full_male",
+        "screeners": [
+          "SFSCR202",
+          "SFSCR204bpm"
+        ],
+        "descriptive_only": false
+      },
+      {
+        "domains": [
+          {
+            "domain": "interest",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "meaning_ru": "Интерес к сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_interest",
+            "lookup_item_order": [
+              "SFINT101",
+              "SFINT201"
+            ],
+            "recommendation_ru": "Само по себе различие интереса не является нарушением; обсудить личные предпочтения и наличие беспокойства.",
+            "verified_manual_pages": [],
+            "manual_value_verification": "profile_page_not_rendered; do not assume matching values"
+          },
+          {
+            "domain": "oral_dryness",
+            "method": "pattern_lookup",
+            "item_ids": [
+              "SFODR202",
+              "SFODR203"
+            ],
+            "meaning_ru": "Сухость во рту при сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "full_oral_dryness",
+            "lookup_item_order": [
+              "SFODR202",
+              "SFODR203"
+            ],
+            "recommendation_ru": "При устойчивом симптоме обсудить медицинскую оценку; не считать его психологической причиной.",
+            "manual_value_verification": "male_page_27_verified"
+          },
+          {
+            "domain": "satisfaction",
+            "method": null,
+            "item_ids": [
+              "SFSAT101",
+              "SFSAT102r",
+              "SFSAT103",
+              "SFSAT201"
+            ],
+            "meaning_ru": "Удовлетворенность сексуальной жизнью",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "Обсудить личное понимание удовлетворенности, безопасность, согласие и запрос."
+          },
+          {
+            "domain": "orgasm_ability",
+            "method": "single_lookup",
+            "item_ids": [
+              "SFOGA201"
+            ],
+            "meaning_ru": "Способность к удовлетворяющему оргазму",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "common_orgasm_ability",
+            "lookup_item_order": [
+              "SFOGA201"
+            ],
+            "recommendation_ru": "При запросе и дискомфорте обсуждать с профильным специалистом без универсальных требований.",
+            "verified_manual_pages": [],
+            "manual_value_verification": "profile_page_not_rendered; do not assume matching values"
+          },
+          {
+            "domain": "anal_discomfort",
+            "method": "sum_lookup",
+            "item_ids": [
+              "SFANA102r",
+              "SFANA202"
+            ],
+            "meaning_ru": "Анальный дискомфорт при сексуальной активности",
+            "review_state": "exact_item_set_candidate",
+            "release_enabled": false,
+            "lookup_table_key": "full_anal_discomfort",
+            "lookup_item_order": [
+              "SFANA102r",
+              "SFANA202"
+            ],
+            "recommendation_ru": "При боли, кровотечении или стойком симптоме предложить медицинскую оценку.",
+            "manual_value_verification": "male_page_27_verified"
+          },
+          {
+            "domain": "oral_discomfort",
+            "method": null,
+            "item_ids": [
+              "SFODS201",
+              "SFODS202"
+            ],
+            "meaning_ru": "Дискомфорт при оральной сексуальной активности",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При боли или стойком дискомфорте предложить медицинскую оценку."
+          },
+          {
+            "domain": "orgasm_pleasure",
+            "method": null,
+            "item_ids": [
+              "SFOGP203",
+              "SFOGP201"
+            ],
+            "meaning_ru": "Удовлетворение от оргазма",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "Интерпретировать в контексте субъективных предпочтений и условий; при беспокойстве предложить консультацию."
+          },
+          {
+            "domain": "erectile_function",
+            "method": null,
+            "item_ids": [
+              "SFEFN005r",
+              "SFEFN006",
+              "SFEFN008r"
+            ],
+            "meaning_ru": "Эректильная функция",
+            "review_state": "missing_exact_lookup",
+            "release_enabled": false,
+            "lookup_table_key": null,
+            "lookup_item_order": null,
+            "recommendation_ru": "При беспокоящих стойких изменениях предложить медицинскую оценку."
+          }
+        ],
+        "profile": "full_active_male",
+        "screeners": [],
+        "descriptive_only": false
+      },
+      {
+        "domains": [],
+        "profile": "full_inactive_female",
+        "screeners": [
+          "SFINT101",
+          "SFINT201",
+          "SFSCR204bpf"
+        ],
+        "descriptive_only": true
+      },
+      {
+        "domains": [],
+        "profile": "full_inactive_male",
+        "screeners": [
+          "SFINT101",
+          "SFINT201",
+          "SFSCR204bpm"
+        ],
+        "descriptive_only": true
+      }
+    ],
+    "release_enabled": false,
+    "source_reference": "Table 3 page 10 and Appendix A pages 13-19, plus prior independent page 27 verification",
+    "verified_numeric_tables": [
+      {
+        "key": "common_interest",
+        "pages": [
+          13,
+          16,
+          18
+        ],
+        "matches": true,
+        "header_note": null,
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_female",
+          "brief_active_female",
+          "brief_male",
+          "brief_active_male",
+          "full_female",
+          "full_active_female"
+        ],
+        "confirmed_numeric_cells": 9
+      },
+      {
+        "key": "common_orgasm_ability",
+        "pages": [
+          13,
+          16
+        ],
+        "matches": true,
+        "header_note": null,
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_female",
+          "brief_active_female",
+          "brief_male",
+          "brief_active_male"
+        ],
+        "confirmed_numeric_cells": 5
+      },
+      {
+        "key": "brief_orgasm_pleasure",
+        "pages": [
+          13,
+          16
+        ],
+        "matches": true,
+        "header_note": null,
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_female",
+          "brief_active_female",
+          "brief_male",
+          "brief_active_male"
+        ],
+        "confirmed_numeric_cells": 10
+      },
+      {
+        "key": "brief_satisfaction",
+        "pages": [
+          14,
+          17
+        ],
+        "matches": true,
+        "header_note": "Appendix labels SFSAT102 without r; Table 3 labels SFSAT102r. Use official form-coded responses, not automatic reversal.",
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_female",
+          "brief_active_female",
+          "brief_male",
+          "brief_active_male"
+        ],
+        "confirmed_numeric_cells": 50
+      },
+      {
+        "key": "brief_lubrication",
+        "pages": [
+          14
+        ],
+        "matches": true,
+        "header_note": "Appendix omits r on both item labels; Table 3 specifies r. Exact response coding pending.",
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_female",
+          "brief_active_female"
+        ],
+        "confirmed_numeric_cells": 50
+      },
+      {
+        "key": "brief_vaginal_discomfort",
+        "pages": [
+          15
+        ],
+        "matches": true,
+        "header_note": null,
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_female",
+          "brief_active_female"
+        ],
+        "confirmed_numeric_cells": 50
+      },
+      {
+        "key": "brief_labial_discomfort",
+        "pages": [
+          15
+        ],
+        "matches": true,
+        "header_note": null,
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_female",
+          "brief_active_female"
+        ],
+        "confirmed_numeric_cells": 10
+      },
+      {
+        "key": "brief_clitoral_discomfort",
+        "pages": [
+          15
+        ],
+        "matches": true,
+        "header_note": "Top two response categories combined at coded 4; exact response option coding must be checked.",
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_female",
+          "brief_active_female"
+        ],
+        "confirmed_numeric_cells": 8
+      },
+      {
+        "key": "brief_erectile_function",
+        "pages": [
+          16
+        ],
+        "matches": true,
+        "header_note": null,
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "brief_male",
+          "brief_active_male"
+        ],
+        "confirmed_numeric_cells": 50
+      },
+      {
+        "key": "full_lubrication",
+        "pages": [
+          18
+        ],
+        "matches": true,
+        "header_note": null,
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "full_female",
+          "full_active_female"
+        ],
+        "confirmed_numeric_cells": 26
+      },
+      {
+        "key": "full_labial_discomfort",
+        "pages": [
+          19
+        ],
+        "matches": true,
+        "header_note": null,
+        "release_enabled": false,
+        "exact_profile_keys": [
+          "full_female",
+          "full_active_female"
+        ],
+        "confirmed_numeric_cells": 40
+      },
+      {
+        "key": "full_vaginal_discomfort_unresolved_id",
+        "pages": [
+          19
+        ],
+        "matches": true,
+        "header_note": "Table 3 lists SFVAG206 while Appendix A page 19 explicitly lists SFVAG203. Quarantine; never substitute the brief table.",
+        "release_enabled": false,
+        "exact_profile_keys": [],
+        "confirmed_numeric_cells": 50
+      }
+    ]
+  }
+}
