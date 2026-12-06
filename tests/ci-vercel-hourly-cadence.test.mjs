@@ -137,13 +137,17 @@ test('hourly 400 diagnostics preserve fields without leaking error text or retry
   assert.doesNotMatch(workflow,/skipAutoDetectionConfirmation|forceNew=1.*cron/);
 });
 
-test('trusted closed-PR cleanup wakes the SAME guarded publisher',()=>{
+test('trusted native merge-controller completion wakes the SAME guarded publisher',()=>{
   const top=workflow.slice(0,workflow.indexOf('jobs:'))
   const pub=workflow.slice(workflow.indexOf('  publish:'),workflow.indexOf('  cleanup:'))
   assert.match(top,/workflow_run:/)
-  assert.match(top,/HH closed PR Actions cleanup/)
+  assert.match(top,/workflows: \['HH native auto-merge'\]/)
+  assert.doesNotMatch(top,/workflows:.*HH closed PR Actions cleanup/)
   assert.match(pub,/github\.event_name == 'workflow_run'/)
-  assert.match(pub,/github\.event\.workflow_run\.event == 'pull_request_target'/)
+  assert.match(pub,/github\.event\.workflow_run\.event == 'workflow_run'/)
+  assert.match(pub,/github\.event\.workflow_run\.head_branch == 'codex\/bootstrap-books'/)
+  assert.match(pub,/github\.event\.workflow_run\.path == '\.github\/workflows\/hh-native-auto-merge\.yml'/)
+  assert.match(pub,/github\.event\.workflow_run\.repository\.full_name == github\.repository/)
   assert.match(pub,/github\.event\.workflow_run\.conclusion == 'success'/)
   assert.match(pub,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/)
   assert.match(pub,/vars\.HH_VERCEL_HOURLY_ENABLED == 'true'/)
