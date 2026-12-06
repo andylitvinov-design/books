@@ -100,3 +100,95 @@ test('entry check is persisted with the exact native checkpoint before later cap
  assert.equal(await offline.flush(),false)
  assert.equal(offline.status().savedEntryCheck,null)
 })
+
+test('seven native Express scenarios keep the exact selected release through entry, client capture, save, readback and recovery',async()=>{
+ const {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture,nativeScenarioReleaseId}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {ORIGINAL_EXPRESS_SCENARIO_RELEASE:release,readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const {createNativeReviewedAutosave,readExpressRelaxCheckpoint,findNativeSessionCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {assertNativeJournalScopeUnchanged,assertNativeJournalScenarioMarker}=await import('../lib/coaching/native-journal-scope.mjs')
+ const {readNativeProtocolPageJournal}=await import('../lib/coaching/native-protocol-page.mjs')
+ const id='12345678-1234-4234-8234-123456789abc',opts={timezone:'UTC',localDay:'2026-12-06'}
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin']){
+  const options={personaId,relaxPreferences:true,compactExpress:true}
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,options)
+  const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,options)
+  assert.equal(nativeScenarioReleaseId(spec),release)
+  assert.equal(legacy.releaseId,undefined)
+  assert.throws(()=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:'rejected-edition'}))
+  const cap=createNativeRehearsalCapture(id,spec),snapshot=cap.snapshot()
+  assert.equal(snapshot.releaseId,release)
+  let note=null
+  const saver=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,...opts,save:async draft=>{note={...draft,revision:draft.revision+1};return {id,revision:note.revision}}})
+  assert.equal(saver.setEntryCheck(snapshot,{action:'new',source:'automatic'}),true)
+  assert.equal(await saver.flush(),true)
+  assert.equal(readExpressRelaxCheckpoint(note,spec).entryCheck.action,'new')
+  const f=spec.fields[0]
+  cap.observe({outputTranscription:{text:f.question},turnComplete:true},1)
+  assert.equal(cap.snapshot().rows.length,0)
+  cap.observe({inputTranscription:{text:f.options[0].value},turnComplete:true},2)
+  const captured=cap.snapshot(),answer=captured.rows[0]
+  assert.equal(captured.releaseId,release)
+  assert.equal(answer.fieldId,f.id)
+  assert.equal(saver.approve(captured,answer.fieldId,answer.value,answer.status),true)
+  assert.equal(await saver.flush(),true)
+  assert.equal(readExpressScenarioReleaseMarker(note),release)
+  assert.equal(readExpressRelaxCheckpoint(note,spec).rows[0].value,answer.value)
+  assert.equal(readNativeProtocolPageJournal(note).scenarioReleaseId,release)
+  assert.equal(assertNativeJournalScenarioMarker(note),note)
+  assert.equal(readExpressRelaxCheckpoint(note,legacy),null)
+  const recovery=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[note],nextCursor:null})})
+  assert.equal(recovery.kind,'resume');assert.equal(recovery.scenarioReleaseId,release)
+  const oldSnapshot={...captured,resumeCursor:'start_permission'};delete oldSnapshot.releaseId
+  const old={...nativeRehearsalJournalDraft(oldSnapshot,opts),revision:1}
+  const upgraded={...nativeRehearsalJournalDraft({...oldSnapshot,releaseId:release},opts),revision:2}
+  assert.ok(readExpressRelaxCheckpoint(old,spec))
+  assert.equal(assertNativeJournalScopeUnchanged(old,upgraded),upgraded)
+  assert.throws(()=>assertNativeJournalScopeUnchanged(upgraded,old))
+  const wrong={...note,text:note.text.replace(release,'rejected-edition')}
+  assert.equal(readExpressRelaxCheckpoint(wrong,spec),null)
+  assert.equal((await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[wrong],nextCursor:null})})).kind,'version-unavailable')
+  assert.throws(()=>assertNativeJournalScenarioMarker(wrong))
+  saver.close()
+ }
+ for(const locale of ['ru','en']){
+  const options={personaId:'caesar',relaxPreferences:true,compactExpress:true}
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,options)
+  assert.equal(spec.releaseId,undefined);assert.equal(nativeScenarioReleaseId(spec),spec.version)
+  const snapshot=createNativeRehearsalCapture(id,spec).snapshot()
+  const note={...nativeRehearsalJournalDraft({...snapshot,resumeCursor:'start_permission'},opts),revision:1}
+  assert.ok(readExpressRelaxCheckpoint(note,spec));assert.ok(!note.tags.includes('express-relax'))
+  assert.throws(()=>assertNativeJournalScenarioMarker({...note,text:note.text+'\n\nScenario release: '+release}))
+  assert.throws(()=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:release}))
+ }
+})
+
+test('scenario-pinned Harry can read old title and anchor without allowing a fresh historical approval',async()=>{
+ const {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,nativeRehearsalReviewedRow}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {readExpressRelaxCheckpoint,createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const opts={personaId:'harry',relaxPreferences:true,compactExpress:true}
+ for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,opts)
+  const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,opts)
+  const field=spec.fields.find(f=>f.id==='neutral_anchor')
+  const value=field.historicalValues[0]
+  const row={fieldId:field.id,label:field.label,status:'candidate',value}
+  const id='00000000-0000-4000-8000-000000000012'
+  const snapshot={id,program:spec.program,courseSessionId:spec.courseSessionId,locale,version:spec.version,mode:spec.mode,coachId:spec.coachId,rows:[row],resumeCursor:'practice_permission'}
+  assert.equal(nativeRehearsalReviewedRow(spec,row),null)
+  assert.deepEqual(nativeRehearsalReviewedRow(spec,row,{allowHistorical:true}),row)
+  const draft=nativeRehearsalJournalDraft(snapshot,{timezone:'UTC',localDay:'2026-12-04'})
+  const old={...draft,revision:1,text:draft.text.replace(locale==='ru'?'Искусство лёгкости':'The Art of Lightness',locale==='ru'?'Искусство беззаботности':'The Art of Carefreeness')}
+  assert.notEqual(old.text,draft.text)
+  assert.equal(readExpressScenarioReleaseMarker(old),undefined)
+  assert.equal(readExpressRelaxCheckpoint(old,legacy)?.rows[0].value,value)
+  assert.equal(readExpressRelaxCheckpoint(old,spec)?.rows[0].value,value)
+  const pinned={...nativeRehearsalJournalDraft({...snapshot,releaseId:spec.releaseId},{timezone:'UTC',localDay:'2026-12-04'}),revision:2}
+  assert.equal(readExpressScenarioReleaseMarker(pinned),spec.releaseId)
+  assert.equal(readExpressRelaxCheckpoint(pinned,spec)?.rows[0].value,value)
+  const saver=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'UTC',localDay:'2026-12-04',restored:old,save:async()=>{throw Error('unexpected write')}})
+  assert.equal(saver.status().saved[0].value,value)
+  assert.equal(saver.approve({...snapshot,releaseId:spec.releaseId},row.fieldId,value,row.status),false)
+  saver.close()
+ }
+})

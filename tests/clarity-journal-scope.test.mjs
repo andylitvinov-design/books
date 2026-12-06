@@ -44,7 +44,7 @@ test('server binds ownership and installed schema before content writes independ
 
 test('native journal attempts cannot be reassigned to another coach, course or language',async()=>{
  const {assertNativeJournalScopeUnchanged}=await import('../lib/coaching/native-journal-scope.mjs')
- const previous={kind:'note',locale:'ru',goalId:null,timezone:'UTC',localDay:'2026-12-04',tags:['native-practice','relax-preferences','anti_stress_mini','express-relax','express_relax_mira','relax-cursor-start_permission']}
+ const previous={kind:'note',locale:'ru',goalId:null,timezone:'UTC',localDay:'2026-12-04',text:'Legacy reviewed neutral practice',tags:['native-practice','relax-preferences','anti_stress_mini','express-relax','express_relax_mira','relax-cursor-start_permission']}
  const next={...previous,tags:[...previous.tags.slice(0,-1),'relax-cursor-support_focus','native-elapsed-v1-105']}
  assert.equal(assertNativeJournalScopeUnchanged(previous,next),next)
  for(const changed of [{...next,locale:'en'},{...next,kind:'morning'},{...next,localDay:'2026-12-05'},{...next,tags:next.tags.map(t=>t==='express_relax_mira'?'express_relax_harry':t)},{...next,tags:next.tags.filter(t=>t!=='native-practice')},{...next,tags:next.tags.map(t=>t==='anti_stress_mini'?'anti_stress_calm':t)}])assert.throws(()=>assertNativeJournalScopeUnchanged(previous,changed),/NATIVE_JOURNAL_SCOPE_INVALID/)

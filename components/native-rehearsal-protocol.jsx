@@ -21,7 +21,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
  const sessionId=snapshot?.id
  useEffect(()=>{
   if(!sessionId||!accountId){setStatus(empty);return}
-  const item=nativeReviewedSaveSession({sessionId,accountId,create:()=>{
+  const item=nativeReviewedSaveSession({sessionId,accountId,spec,create:()=>{
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
    const localDay=localJournalDay(new Date().toISOString(),timezone)
    const saver=createNativeJournalSaver(appFetch,accountId,spec)
