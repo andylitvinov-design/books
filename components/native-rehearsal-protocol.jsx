@@ -60,7 +60,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   <h3 className={styles.compactTitle}>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>
   <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{spec.fields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}</p>
   {!rows.length&&<p>{running?(ru?'Ответы появятся в полях по ходу разговора.':'Answers will appear in these fields during the conversation.'):(ru?'Шаблон занятия загружен. Ответы появятся после начала диалога.':'Session template loaded. Answers will appear once the conversation begins.')}</p>}
-  {entrySection}
+  {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
   {compactGroups.map(group=>{
    // Render the exact selected lesson template independently of speech capture.
    const fields=spec.fields.filter(field=>group.fields.includes(field.id))
@@ -73,7 +73,8 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
       <dt>{field.label}</dt>
       <dd><small>{persisted?t.stored:checked?t.reviewed:row?.status==='skipped'?t.skipped:row?.status==='candidate'?t.candidate:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{stored&&!persisted&&<p>{t.stored}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
-      {row&&!checked&&<button type="button" onClick={()=>setExcluded(previous=>[...previous,{fieldId:row.fieldId,value:row.value}])} aria-label={t.remove+': '+row.label}>{t.remove}</button>}
+      {row&&<p data-native-field-checks><small data-native-capture-check="true">✓ {ru?'Зафиксирован':'Captured'}</small>{' · '}<small data-native-review-check={checked?'true':'false'}>{checked?'✓':'○'} {ru?(checked?'Проверен вами':'Ожидает проверки'):(checked?'Reviewed by you':'Awaiting review')}</small>{' · '}<small data-native-save-check={persisted?'true':'false'}>{persisted?'✓':'○'} {ru?(persisted?'Сохранён':'Не сохранён'):(persisted?'Saved':'Not saved')}</small></p>}
+      {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>setExcluded(previous=>[...previous,{fieldId:row.fieldId,value:row.value}])} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
     })}</dl>
    </section>
