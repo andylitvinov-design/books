@@ -8,15 +8,15 @@ import {requiresRealMediaWebKit} from "../lib/ci/merge-check-light.mjs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 test("one seven-button dock includes Services and My Coach on existing destinations",()=>{
- assert.deepEqual(UNIFIED_DOCK_IDS,["mytube","coach","practice","ai","business","services","profile"]);
+ assert.deepEqual(UNIFIED_DOCK_IDS,["business","services","coach","tests","practice","mytube","profile"]);
  for(const locale of ["en","ru","es"]){
   assert.deepEqual(UNIFIED_DOCK_IDS.map(id=>unifiedMobileDockHref(locale,id)),[
-   "/"+locale+"/mytube",
-   "/"+locale+"/my-coach",
-   "/"+locale+"/shamanica",
-   "/"+locale+"/app/messages?section=ai",
    "/"+locale+"/business",
    "/"+locale+"/services",
+   "/"+locale+"/my-coach",
+   "/"+locale+"/client/tests",
+   "/"+locale+"/shamanica",
+   "/"+locale+"/mytube",
    "/"+locale+"/my-page"
   ]);
   for(const id of UNIFIED_DOCK_IDS)assert.ok(unifiedMobileDockHref(locale,id));
@@ -27,9 +27,9 @@ test("one seven-button dock includes Services and My Coach on existing destinati
 test("shared seven-tab dock has the approved labels in every language",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  const expected={
-  en:{mytube:"MyTube",business:"Consulting",coach:"My Coach",ai:"AI/Chat",services:"Resources",practice:"Academy",profile:"Profile"},
-  ru:{mytube:"MyTube",business:"Консалтинг",coach:"Мой коуч",ai:"ИИ/Чат",services:"Ресурсы",practice:"Академия",profile:"Профиль"},
-  es:{mytube:"MyTube",business:"Consultoría",coach:"Mi coach",ai:"IA/Chat",services:"Recursos",practice:"Academia",profile:"Perfil"}
+  en:{mytube:"MyTube",business:"Consulting",coach:"AI Coach",tests:"My Tests",services:"Resources",practice:"Academy",profile:"Profile"},
+  ru:{mytube:"MyTube",business:"Консалтинг",coach:"ИИ-коуч",tests:"Мои тесты",services:"Ресурсы",practice:"Академия",profile:"Профиль"},
+  es:{mytube:"MyTube",business:"Consultoría",coach:"Coach IA",tests:"Mis tests",services:"Recursos",practice:"Academia",profile:"Perfil"}
  };
  for(const [locale,names] of Object.entries(expected)){
   const row=dock.split("\n").find(line=>line.trimStart().startsWith(locale+": {"));
@@ -48,7 +48,7 @@ test("standalone public tabs bypass native link handoff but not private CSP",()=
  assert.ok(dock.includes('(window.navigator as Navigator & {standalone?: boolean}).standalone'));
  assert.ok(dock.includes("event.preventDefault();"));
  assert.ok(dock.includes("router.push(href);"));
- assert.ok(!dock.includes('"ai", "profile"].includes(id)'));
+ assert.ok(!dock.includes('"tests", "profile"].includes(id)'));
  assert.ok(!dock.includes("window.open("));
  const csp=read("components/csp-navigation-boundary.tsx");
  assert.ok(csp.includes("window.location.assign(url.href)"));
@@ -99,18 +99,20 @@ test("route-aware single dock, guest/signed-in consistency and private pages exc
   assert.equal(unifiedMobileDockActive("/"+locale+"/services/business-consulting"),"business");
   assert.equal(unifiedMobileDockHref(locale,"reiki"),null);
   assert.equal(unifiedMobileDockHref(locale,"video"),null,"MyVideo no longer belongs to the dock");
-  assert.equal(unifiedMobileDockActive("/"+locale+"/holistic-support/mandala","#video-director-chat"),"ai");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/holistic-support/mandala","#video-director-chat"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/holistic-support/mobile"),"practice");
   assert.equal(unifiedMobileDockActive("/"+locale+"/shamanica"),"practice");
   // Public Work is the second Profile mode; only the protected editor is Study.
   assert.equal(unifiedMobileDockActive("/"+locale+"/practice"),"profile");
   assert.equal(unifiedMobileDockActive("/"+locale+"/app/practice"),"practice");
-  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),"ai");
+  assert.equal(unifiedMobileDockActive("/"+locale+"/app/messages"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/app/portrait"),"profile");
   assert.equal(unifiedMobileDockActive("/"+locale+"/my-page"),"profile");
   assert.equal(isUnifiedMobileDockPath("/"+locale+"/my-page"),true);
   assert.equal(unifiedMobileDockActive("/"+locale+"/masters"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/my-coach"),"coach");
+  for(const suffix of ["/tests","/client/tests","/app/tests"])assert.equal(unifiedMobileDockActive("/"+locale+suffix),"tests");
+  assert.equal(unifiedMobileDockHref(locale,"ai"),null);
    assert.equal(unifiedMobileDockActive("/"+locale+"/masters"),null);
   assert.equal(unifiedMobileDockActive("/"+locale+"/services"),"services");
   assert.equal(unifiedMobileDockActive("/"+locale+"/services/free-situation-review"),"services");
@@ -188,7 +190,7 @@ test("one screenshot-1 style seven-button dock and protected old docks removed v
   ".hh-mobile-app-nav",".hh-practice-inner-dock","data-legacy-practice-bottom-nav",".mobile-bottom-navigation"])
   assert.ok(hide.includes(former),former);
 });
-test("center AI opens the existing Messenger agent; Video Director is a separate real action",()=>{
+test("Messenger and Video Director remain separate real actions after removing the old dock tab",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  assert.match(dock,/data-video-director-chat-details/);
  assert.match(dock,/detail.open = true/);
@@ -261,7 +263,7 @@ test("MyTube unified dock media changes require BASE-trusted WebKit without hidi
 });
 
 
-test("central AI navigates to the single Messenger, original video deep link remains available",()=>{
+test("original Messenger and Video Director deep links remain available",()=>{
  const dock=read("components/unified-mobile-dock.tsx");
  const agent=read("components/app/messenger-ai-workspace.jsx");
  assert.match(dock,/data-hh-unified-dock/);

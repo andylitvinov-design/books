@@ -161,7 +161,7 @@ for(const engine of [chromium,webkit]){
      const dock=page.locator("[data-hh-unified-dock]");
      await dock.waitFor({state:"visible",timeout:30000});
      assert.deepEqual(await dock.locator("[data-unified-dock-item]").evaluateAll(xs=>xs.map(x=>x.getAttribute("data-unified-dock-item"))),
-       ["mytube","coach","practice","ai","business","services","profile"],name+": seven dock targets");
+       ["business","services","coach","tests","practice","mytube","profile"],name+": seven dock targets");
      assert.equal(await dock.locator('[data-unified-dock-item="coach"]').getAttribute('aria-current'),'page');
      assert.deepEqual(errors,[],name+": no script errors");
      evidence.push({engine:engine.name(),locale,width,myCoachHome:true});
