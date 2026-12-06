@@ -9,18 +9,23 @@ test('native hangup and natural end open the same actions dialog, independent of
  assert.match(native,/onClick=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
  assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{stop\(r\);return\}/)
  assert.match(native,/r\.timer=setTimeout\(\(\)=>finishProviderWindow\(r\)/)
- assert.match(native,/if\(nativeInterruptedAttemptId\(r\)&&!r\.attemptClock\?\.exhausted\(performance\.now\(\)\)\)interruptTransport\(r\)\s*else stop\(r\)/)
+ assert.match(native,/if\(!r\.attemptClock\?\.exhausted\(performance\.now\(\)\)\)interruptTransport\(r\)\s*else stop\(r\)/)
  assert.match(native,/phase:next,endActionsOpen:next==='ended'/)
  assert.match(native,/endActionsOpen:setEndActionsOpen/)
- assert.match(native,/phase==='ended'&&endActionsOpen&&<MyCoachEarlyExit[^\n]+nativeEnd/)
+ assert.match(native,/\(phase==='ended'\|\|phase==='paused'\|\|phase==='error'\)&&endActionsOpen&&<MyCoachEarlyExit[^\n]+nativeEnd/)
  assert.match(native,/data-native-reopen-end-actions/)
 })
 
-test('parking and a new attempt do not trigger an end dialog',()=>{
- const park=native.slice(native.indexOf(' function park(r)'),native.indexOf(' function greet(r)'))
+test('parking opens a distinct pause dialog and a new attempt clears it',()=>{
+ const park=native.slice(native.indexOf(' function park(r)'),native.indexOf(' async function persistEntry(r)'))
  assert.match(park,/stop\(r,'idle'\)/)
  assert.match(park,/phase:'paused'/)
- assert.doesNotMatch(park,/endActionsOpen:true/)
+ assert.match(park,/phase:'paused',endActionsOpen:true/)
+ assert.match(park,/r\.pauseTimer=setTimeout\(/)
+ assert.match(native,/r\.parked=false;clearTimeout\(r\.pauseTimer\)/)
+ assert.match(native,/onResume=\{e=>void start\(e\.nativeEvent\.isTrusted\)\}/)
+ assert.match(modal,/data-native-resume-session/)
+ assert.match(modal,/data-native-finish-paused/)
  assert.match(native,/r\.presentation\.endActionsOpen=false/)
 })
 
@@ -38,7 +43,7 @@ test('shared native modal has actionable controls and true duration',()=>{
 test('provider expiry preserves an unfinished attempt while a completed clock may end normally',()=>{
  const body=native.slice(native.indexOf('function finishProviderWindow(r)'),native.indexOf('function releaseCapture(r)'))
  const finish=new Function('nativeInterruptedAttemptId','performance','interruptTransport','stop',body+';return finishProviderWindow')
- for(const [id,exhausted,expected] of [['attempt',false,'interrupted'],['attempt',true,'ended'],[null,false,'ended']]){
+ for(const [id,exhausted,expected] of [['attempt',false,'interrupted'],['attempt',true,'ended'],[null,false,'interrupted']]){
   const events=[];const r={attemptClock:{exhausted:()=>exhausted}}
   finish(()=>id,{now:()=>1000},()=>events.push('interrupted'),()=>events.push('ended'))(r)
   assert.deepEqual(events,[expected])
