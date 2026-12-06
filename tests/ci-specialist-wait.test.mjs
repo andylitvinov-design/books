@@ -1326,6 +1326,31 @@ test('same regular protected blob is not a conflicting change; unknown or differ
   assert.equal((await verify(api,ctx,files,{maxWaitMs:0,readTestedEntry:async()=>entry})).head,head);
   await assert.rejects(()=>verify({...api,entry:async()=>({...entry,mode:'100755'})},ctx,files,{maxWaitMs:0,readTestedEntry:async()=>entry}),/PRODUCTION_BASE_CHANGED/);
   await assert.rejects(()=>verify({...api,pr:async()=>({...exact,mergeable:false})},ctx,files,{maxWaitMs:0,readTestedEntry:async()=>entry}),/MERGE_CONFLICT/);
+
+  // The API can return null just after production changes. Blob proof is
+  // already available, but MUST NOT authorize reuse until the native status
+  // is affirmative and the exact protected delta is checked again.
+  let waits=[],ready=false;
+  const pending={...exact,mergeable:null};
+  const delayed={...api,pr:async()=>ready?exact:pending};
+  const options={maxWaitMs:10000,readTestedEntry:async()=>entry,
+    sleep:async ms=>{waits.push(ms);ready=true;}};
+  assert.equal((await verify(delayed,ctx,files,options)).head,head);
+  assert.deepEqual(waits,[1000]);
+  ready=false;waits=[];
+  await assert.rejects(()=>verify({...delayed,entry:async()=>({...entry,sha:'f'.repeat(40)})},
+    ctx,files,options),/PRODUCTION_BASE_CHANGED/);
+  assert.deepEqual(waits,[],'different blobs must not request a retry');
+  await assert.rejects(()=>verify({...delayed,pr:async()=>pending},ctx,files,
+    {...options,sleep:async ms=>{waits.push(ms);}}),/PRODUCTION_BASE_CHANGED/);
+  assert.deepEqual(waits,[1000,2000,4000],'unknown native status never authorizes reuse');
+  ready=false;waits=[];
+  await assert.rejects(()=>verify({...delayed,compare:async()=>({...delta,files:[row,
+    {filename:'package-lock.json',status:'modified'}]})},ctx,files,options),/PRODUCTION_BASE_CHANGED/);
+  assert.deepEqual(waits,[1000],'remaining unsafe delta must still fail after refresh');
+  ready=false;waits=[];
+  await assert.rejects(()=>verify({...delayed,pr:async()=>ready?{...exact,mergeable:false}:pending},
+    ctx,files,options),/MERGE_CONFLICT/);
 });
 
 
