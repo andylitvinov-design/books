@@ -143,3 +143,28 @@ test('bounded Live sideband keeps the current reaction and restrictions ahead of
   assert.ok(coachLivePersonalityGuidance(roomy,turn).includes(signature))
  }
 })
+
+import {coachAdaptiveReaction} from '../lib/coaching/coach-adaptive-reaction.mjs'
+test('adaptive reactions carry concrete behavior on existing Director paths without changing authority',()=>{
+ const modes=['repair','answer','close','listen','contact','support','action','review','explore'];
+ assert.equal(new Set(modes.map(m=>coachAdaptiveReaction(m))).size,9)
+ for(const mode of modes){
+  const style={warmth:4,directness:2,pace:'slow',depth:'light'};
+  const mandatory='AUTHORIZED consent, evidence and stage. ';
+  const turn={mode,style,humorAllowed:false,metaphorAllowed:false};
+  const roomy=coachLivePersonalityGuidance(mandatory,turn);
+  assert.ok(roomy.includes(coachAdaptiveReaction(mode)),mode)
+  for(let n=0;n<=620;n++){
+   const prefix='X'.repeat(n),out=coachLivePersonalityGuidance(prefix,turn);
+   assert.ok(out.startsWith(prefix)&&out.length<=620,mode+' '+n)
+  }
+ }
+ for(const x of [null,undefined,'__proto__','constructor','PRIVATE_SENTINEL'])assert.equal(coachAdaptiveReaction(x),'')
+ for(const personaId of ids)for(const locale of locales){
+  const distressed=coachPersonalityTurn({personaId,locale,stage:'action',empathy:mood('fear')});
+  assert.equal(distressed.mode,'support')
+  assert.equal(distressed.style.pace,'slow')
+  assert.ok(coachPersonalityTurnGuidance(distressed).includes(coachAdaptiveReaction('support')))
+  assert.ok(coachLivePersonalityGuidance('Required current stage.',distressed).includes(coachAdaptiveReaction('support')))
+ }
+})
