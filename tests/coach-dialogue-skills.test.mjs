@@ -99,3 +99,16 @@ test('a DB editorial projection cannot override the reviewed catalogue with miss
  assert.equal(normalizePublishedCoachSkillRows([], 'mira','relax'),null)
  assert.equal(normalizePublishedCoachSkillRows(Array(24).fill({skill_key:'empathy',score:10,delta:0}), 'mira','relax'),null)
 })
+
+import {readFileSync as readGreetingLayout} from 'node:fs'
+test('greeting uses one immersive portrait and account-scoped settings dialog',()=>{
+ const gate=readGreetingLayout(new URL('../components/my-coach-greeting-gate.jsx',import.meta.url),'utf8')
+ const css=readGreetingLayout(new URL('../components/my-coach-greeting-gate.module.css',import.meta.url),'utf8')
+ const editor=readGreetingLayout(new URL('../components/my-coach-dialogue-skills.jsx',import.meta.url),'utf8')
+ assert.match(gate,/data-coach-settings-trigger/)
+ assert.match(gate,/<MyCoachSettingsDialog[^>]*personaId=\{personaId\}/)
+ assert.match(editor,/useCoachSkillPreference\(accountId,personaId,mode\)/)
+ assert.match(editor,/panel readOnly/)
+ assert.match(css,/min-height:calc\(var\(--hh-coach-visible-height,100dvh\) - 56px\)/)
+ assert.doesNotMatch(css,/--hh-coach-greeting-height:clamp\(230px,40svh,420px\)/)
+})
