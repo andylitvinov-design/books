@@ -16,6 +16,7 @@ import SessionProgressRail from './session-progress-rail'
 import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {createNativeAttemptClock} from '@/lib/coaching/native-attempt-clock.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClarityNewEdition} from '@/lib/coaching/native-attuned-clarity.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
 import {createAntiStressObservedTranscript,markMissingNativeCaption} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
@@ -30,7 +31,7 @@ import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coachin
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,flushNativeReviewedScope} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
-import {chooseResume,resumeChoiceCue,sameResume} from '@/lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,resumeChoiceCue,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -109,7 +110,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'У вас есть незавершённый разговор.':'You have an unfinished conversation.'
  const waitLabel=ru?'Голосовой канал ещё зарезервирован. Новая беседа будет доступна после освобождения.':'The voice window is still reserved. You can start a new conversation after it is released.'
- const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId,compactExpress:true}):null,[t,ids,program,topic,locale,mini,personaId])
+ const activeDialogueRelease=sampleProtocol?.courseSessionId===topic&&sampleProtocol?.locale===locale&&sampleProtocol?.resumeCoachId===personaId?sampleProtocol.releaseId:null
+ const preferredDialogueEdition=nativeAttunedClarityNewEdition(program,topic,personaId,locale)
+ const dialogueEdition=activeDialogueRelease?activeDialogueRelease===NATIVE_ATTUNED_CLARITY_EDITION?activeDialogueRelease:null:preferredDialogueEdition
+ const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId,compactExpress:true,dialogueEdition}):null,[t,ids,program,topic,locale,mini,personaId,dialogueEdition])
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
  function clean(r){
   if(!r)return
@@ -513,14 +517,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   if(checkingWindow||nativeVoiceWaitSeconds(waitRef.current,performance.now())>0)return
   if(capability?.available===false)return
-  if(decision&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision))return
+  if(decision&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision||decision.releaseId!==choice.releaseId))return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
-  const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true})
+  const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)
+  const preferredSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,dialogueEdition:selectedEdition})
+  let captureSpec=preferredSpec
+  const previousSpec=selectedEdition?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{personaId}):null
   r.captureSpec=captureSpec
+  const matchesRecoveryFence=recovery=>interruptedAttempts.matches({...r,captureSpec:preferredSpec},recovery)&&(!previousSpec||interruptedAttempts.matches({...r,captureSpec:previousSpec},recovery))
   // Admission before microphone; no checkpoint is bound before explicit choice.
   // A continued visit never inherits voice consent or a previous answer.
   r.presentation.sampleProtocol=null;r.presentation.endActionsOpen=false;setEndError(false)
@@ -551,7 +559,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      r.entryData={action:action??'new',source,checkpoint:action?recovery:null}
      if(nativeContinuitySupported(captureSpec)){
       const restored=recovery?.kind==='resume'&&action==='continue'?recovery.entry:null
-    if(restored){sessionId=restored.id;r.resumeCursor=recovery.cursor}
+    if(restored){sessionId=restored.id;r.resumeCursor=recovery.cursor;if(nativeEditionChoiceRequired(recovery,preferredSpec,previousSpec)){if(r.token)throw Error('NATIVE_RECOVERY_EDITION_LOCKED');captureSpec=previousSpec;r.captureSpec=captureSpec}}
     const timezone=restored?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
     const localDay=restored?.localDay||localJournalDay(new Date().toISOString(),timezone)
     r.reviewedSave=nativeReviewedSaveSession({accountId,sessionId,...(restored?{minimumRevision:restored.revision}:{}),create:()=>{
@@ -567,7 +575,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null})
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
    publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor?{matchedStageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
-     interruptedAttempts.clear(r)
+     interruptedAttempts.clear({...r,captureSpec:preferredSpec})
+     if(previousSpec)interruptedAttempts.clear({...r,captureSpec:previousSpec})
     }
     if(nativeContinuitySupported(captureSpec)){
     step='protocol-recovery'
@@ -581,16 +590,25 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!await flushNativeReviewedScope(accountId,priorSpec)||!current()){if(current())stop(r,'error',step);return}
      await recoverNativeJournalOutbox({accountId,spec:priorSpec,fetcher:appFetch,signal:r.abort.signal})
     }
+    if(previousSpec){
+     if(!await flushNativeReviewedScope(accountId,previousSpec)||!current()){if(current())stop(r,'error',step);return}
+     await recoverNativeJournalOutbox({accountId,spec:previousSpec,fetcher:appFetch,signal:r.abort.signal})
+    }
     await recoverNativeJournalOutbox({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
-    const recovery=await findNativeSessionCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
+    const recovery=await findNativeSessionCheckpoint({accountId,spec:preferredSpec,previousSpec,fetcher:appFetch,signal:r.abort.signal})
     if(!current())return
     
-     if(!interruptedAttempts.matches(r,recovery)){stop(r,'error','protocol-recovery',ru?'Не удалось подтвердить прежнюю точку остановки. Новая сессия не начата.':'Could not verify the previous checkpoint. No new session was started.');return}
-     if(decision&&(recovery.kind!=='resume'||decision.id!==recovery.entry.id||decision.revision!==recovery.entry.revision||decision.cursor!==recovery.cursor||!['continue','restart'].includes(decision.action))){publish(r,{recoveryChoice:null});stop(r,'idle');return}
+     if(!matchesRecoveryFence(recovery)){stop(r,'error','protocol-recovery',ru?'Не удалось подтвердить прежнюю точку остановки. Новая сессия не начата.':'Could not verify the previous checkpoint. No new session was started.');return}
+     if(decision&&(recovery.kind!=='resume'||decision.id!==recovery.entry.id||decision.revision!==recovery.entry.revision||decision.cursor!==recovery.cursor||decision.releaseId!==recovery.releaseId||decision.remaining!==recovery.remaining||!['continue','restart'].includes(decision.action))){publish(r,{recoveryChoice:null});stop(r,'idle');return}
      if(recovery.kind==='resume'&&decision?.action==='continue'&&recovery.remaining===0){stop(r,'idle');return}
      if(recovery.kind==='resume'&&!decision){
+      const requiresEditionChoice=nativeEditionChoiceRequired(recovery,preferredSpec,previousSpec)
+      publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,requiresEditionChoice}})
+      // A historical Clarity attempt is bound to a different server-locked
+      // prompt. Resolve continue/restart before mint rather than swap the
+      // edition after opening the voice window or consume a second mint.
+      if(requiresEditionChoice){stop(r,'idle');return}
       r.pendingRecovery=recovery
-      publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining}})
       r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic))
       r.resolveRecovery=async (action,source=r.recoverySource??'manual')=>{
        if(!current()||r.parked||!r.ready||r.resolvingRecovery||!r.pendingRecovery||r.socket?.readyState!==1||!['continue','restart'].includes(action)||action==='continue'&&r.pendingRecovery.remaining===0||r.recoveryAction&&r.recoveryAction!==action)return
@@ -601,9 +619,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        const socket=r.socket,generation=r.pauseGeneration
        const sameConnection=()=>current()&&!r.parked&&r.ready&&r.socket===socket&&socket.readyState===1&&r.pauseGeneration===generation
        try{
-        const latest=await findNativeSessionCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
+        const latest=await findNativeSessionCheckpoint({accountId,spec:preferredSpec,previousSpec,fetcher:appFetch,signal:r.abort.signal})
         if(!sameConnection())return
-        if(!sameResume(r.pendingRecovery,latest)||!interruptedAttempts.matches(r,latest)){interruptTransport(r,'protocol-recovery');return}
+        if(!sameResume(r.pendingRecovery,latest)||!matchesRecoveryFence(latest)){interruptTransport(r,'protocol-recovery');return}
         bindSession(latest,action,r.recoverySource);r.pendingRecovery=null;r.recoveryAction=null;r.recoverySource=null;publish(r,{recoveryChoice:null})
          r.configureDirector?.()
          r.inputGate.reset(performance.now());r.captionCapture.reset()
@@ -668,7 +686,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_NETWORK';r.tokenRequestStarted=true
    const response=await fetch('/api/app/my-coach/native-live-token'+query,{
     method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
+    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true,...(captureSpec.releaseId===NATIVE_ATTUNED_CLARITY_EDITION?{dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}:{})})
    })
    const token=await response.json().catch(()=>null)
    if(!current())return
@@ -676,7 +694,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_INVALID'
    const now=Date.now()
    if(token?.schema!=='HH_OWNER_NATIVE_DIRECT_V1'||token.model!=='gemini-3.1-flash-live-preview'||
-      token.courseSessionId!==r.courseSessionId||token.sessionSeconds!==geminiOwnerPracticeWindow(program,r.courseSessionId)||
+      token.courseSessionId!==r.courseSessionId||token.dialogueEdition!==(captureSpec.releaseId===NATIVE_ATTUNED_CLARITY_EDITION?NATIVE_ATTUNED_CLARITY_EDITION:undefined)||token.sessionSeconds!==geminiOwnerPracticeWindow(program,r.courseSessionId)||
       !Number.isSafeInteger(token.expiresAtMs)||token.expiresAtMs<=now||token.expiresAtMs-now>token.sessionSeconds*1000||
       !Number.isSafeInteger(token.connectUntilMs)||token.connectUntilMs<=now||token.connectUntilMs>=token.expiresAtMs)throw Error()
    // Both the selected persona and its approved locale voice are immutable
@@ -812,9 +830,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <button type="button" disabled={checkingWindow} data-native-voice-window-check onClick={refreshWindow}>{ru?'Проверить доступность':'Check availability'}</button>
    </div>
   </section>}
-  {choice&&(!ongoing||phase==='listening')&&<details className={styles.nativeSessionProgress} data-express-resume-choice={mini?true:undefined} data-native-resume-choice>
-    <summary>{ru?'Выбрать без голоса':'Choose without voice'}</summary>
+  {choice&&(!ongoing||phase==='listening')&&<details className={styles.nativeSessionProgress} data-express-resume-choice={mini?true:undefined} data-native-resume-choice open={choice.requiresEditionChoice||undefined}>
+    <summary>{choice.requiresEditionChoice?(ru?'Продолжить прежнюю версию или начать новую':'Continue the previous edition or start a new one'):(ru?'Выбрать без голоса':'Choose without voice')}</summary>
     <div className={styles.nativeProgressDetails}>
+     {choice.requiresEditionChoice&&<p>{ru?'Предыдущий диалог сохранён в другой версии сценария. Выберите действие до подключения голоса.':'Your previous conversation uses a different scenario edition. Choose before connecting voice.'}</p>}
      <button type="button" data-express-resume-continue disabled={choice.remaining===0||ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'continue')}>{ru?'Продолжить сессию':'Continue session'}</button>
      <button type="button" data-express-resume-restart disabled={ongoing&&!micReady} onClick={e=>chooseRecoveryManually(e,'restart')}>{ru?'Начать заново':'Start again'}</button>
     </div>

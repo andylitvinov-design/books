@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction} from '../lib/coaching/native-practice-resume.mjs'
-import {chooseResume} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,sameResume,nativeEditionChoiceRequired} from '../lib/coaching/native-resume-voice-choice.mjs'
 const scope={accountId:'owner',personaId:'sofia',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',captureSpec:{version:4,releaseId:'original'}}
 test('interruption cannot silently bind a new or different attempt',()=>{
  const fence=createNativeRecoveryFence()
@@ -43,5 +43,18 @@ test('yes is restart only for an expired single-choice checkpoint, never a two-w
 })
 test('real native component routes transport failure and expiry through recovery without cold mint',()=>{
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
- for(const anchor of ['if(!canResumeNativePractice(r)){interruptTransport(r);return}','r.timer=setTimeout(()=>finishProviderWindow(r)','if(!interruptedAttempts.matches(r,recovery))','if(!sameConnection())return','nativePendingChoiceAction(r)','recoveryChoice:setRecoveryChoice','continueConnection(r)','r.recoveryAction=action','interruptedAttempts.remember(r,id)'])assert.ok(source.includes(anchor),anchor)
+ for(const anchor of ['if(!canResumeNativePractice(r)){interruptTransport(r);return}','r.timer=setTimeout(()=>finishProviderWindow(r)','if(!matchesRecoveryFence(recovery))','if(!sameConnection())return','nativePendingChoiceAction(r)','recoveryChoice:setRecoveryChoice','continueConnection(r)','r.recoveryAction=action','interruptedAttempts.remember(r,id)'])assert.ok(source.includes(anchor),anchor)
+})
+
+test('cross-edition return is resolved before mint and stale editions never match',()=>{
+ const preferred={releaseId:'new'},previous={releaseId:'old'}
+ const r={kind:'resume',entry:{id:'A',revision:2},cursor:'f2',remaining:70,releaseId:'old'}
+ assert.equal(nativeEditionChoiceRequired(r,preferred,previous),true)
+ assert.equal(nativeEditionChoiceRequired({...r,releaseId:'new'},preferred,previous),false)
+ assert.equal(nativeEditionChoiceRequired(r,preferred,null),false)
+ assert.equal(nativeEditionChoiceRequired({kind:'new'},preferred,previous),false)
+ assert.equal(sameResume(r,{...r}),true)
+ assert.equal(sameResume(r,{...r,releaseId:'new'}),false)
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ for(const anchor of ['if(requiresEditionChoice){stop(r,\'idle\');return}','captureSpec=previousSpec;r.captureSpec=captureSpec','token.dialogueEdition!==','spec:preferredSpec,previousSpec,fetcher:appFetch','decision.releaseId!==recovery.releaseId'])assert.ok(source.includes(anchor),anchor)
 })

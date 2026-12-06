@@ -255,3 +255,7 @@ test('real messenger layout docks message editing below the timeline across all 
   }
   assert.doesNotMatch(guest+personal+tradition+thread,/dangerouslySetInnerHTML|sendBeacon|localStorage|sessionStorage/)
 })
+
+// Keep the attuned scenario regressions in the existing protected coaching release suite.
+import './my-coach-attuned-session.test.mjs'
+import './my-coach-native-attuned-clarity.test.mjs'
