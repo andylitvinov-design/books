@@ -133,6 +133,29 @@ function classifyRecentBaseSyncs(commits,sourceSha,now=Date.now()){
    [recent.length-BASE_SYNC_MAX_RECENT_MERGES]+BASE_SYNC_LOOKBACK_MS+1).toISOString():null};
 }
 
+// Both successful-Core and failed-Core recovery must use identical, complete
+// bounded history. GitHub's PR-commits endpoint exposes at most 250 commits.
+// A final page alone can miss earlier synchronization merges within 90 minutes.
+async function readCompleteBaseSyncBudget(github,{owner,repo,number,head,count,now}){
+ const unknown=reason=>({verified:false,hold:true,reason,count:null,retryAt:null});
+ if(!Number.isSafeInteger(count)||count<1||count>250||
+    !Number.isSafeInteger(number)||number<1||!SHA.test(head||'')||
+    !Number.isFinite(now))
+  return unknown('BASE_SYNC_HISTORY_COUNT_UNVERIFIED');
+ if(count===1)return {verified:true,hold:false,reason:'BELOW_SYNC_BURST_BUDGET',count:null,retryAt:null};
+ const listed=[];
+ for(let page=1;page<=Math.ceil(count/100);page++){
+  const rows=(await github.rest.pulls.listCommits({
+   owner,repo,pull_number:number,per_page:100,page
+  })).data;
+  const expected=Math.min(100,count-100*(page-1));
+  if(!Array.isArray(rows)||rows.length!==expected)
+   return unknown('BASE_SYNC_HISTORY_INCOMPLETE');
+  listed.push(...rows);
+ }
+ return classifyRecentBaseSyncs(listed,head,now);
+}
+
 // Never cancel required exact-HEAD macOS acceptance after early BASE_ADVANCED:
 // owner update-branch used to replace the PR source before WebKit completed.
 async function holdPendingExactMedia(github,{owner,repo,number,head,branch}){
@@ -372,28 +395,12 @@ async function recoverBaseAdvanced({github,context,hasOwnerToken=false,
   if(!sourceContainsLiveBase){
    // Avoid repeated new source HEADs: retain the existing bounded history
    // budget only when update-branch will actually be necessary.
-   const commitsTotal=pr.commits;
-   // GitHub's PR commits endpoint is bounded to 250 commits. A partial
-   // trailing page can hide recent synchronization commits on earlier pages.
-   // Read the complete bounded history or hold; never infer zero repeats.
-   if(!Number.isSafeInteger(commitsTotal)||commitsTotal<1||commitsTotal>250)
-    return outcome('SKIPPED','BASE_SYNC_HISTORY_COUNT_UNVERIFIED',number);
-   if(commitsTotal>=2){
-    const listed=[];
-    for(let page=1;page<=Math.ceil(commitsTotal/100);page++){
-     const rows=(await github.rest.pulls.listCommits({
-      owner,repo,pull_number:number,per_page:100,page
-     })).data;
-     const expected=Math.min(100,commitsTotal-100*(page-1));
-     if(!Array.isArray(rows)||rows.length!==expected)
-      return outcome('SKIPPED','BASE_SYNC_HISTORY_INCOMPLETE',number);
-     listed.push(...rows);
-    }
-    const burst=classifyRecentBaseSyncs(listed,sourceSha,now);
-    if(!burst.verified)return outcome('SKIPPED',burst.reason,number);
-    if(burst.hold)return {...outcome('SKIPPED',burst.reason,number),
-     recentSyncs:burst.count,retryAt:burst.retryAt};
-   }
+   const burst=await readCompleteBaseSyncBudget(github,{
+    owner,repo,number,head:sourceSha,count:pr.commits,now
+   });
+   if(!burst.verified)return outcome('SKIPPED',burst.reason,number);
+   if(burst.hold)return {...outcome('SKIPPED',burst.reason,number),
+    recentSyncs:burst.count,retryAt:burst.retryAt};
   }
   // Native update-branch is non-force and rejects a conflict. Do not overwrite
   // another owner/Repair worker's concurrent head while it holds a lease.
@@ -504,4 +511,4 @@ async function recoverBaseAdvanced({github,context,hasOwnerToken=false,
  }
 }
 module.exports={holdPendingExactMedia,isTrustedFailure,validatedJobEvidence,isActualBaseAdvancedLog,
- isVerifiedAdvance,verifiedSourceContainsBase,classifyRecentBaseSyncs,sameSource,ownerProtectedUpdate,ownerProtectedReadyRevalidation,recoverBaseAdvanced};
+ isVerifiedAdvance,verifiedSourceContainsBase,classifyRecentBaseSyncs,readCompleteBaseSyncBudget,sameSource,ownerProtectedUpdate,ownerProtectedReadyRevalidation,recoverBaseAdvanced};
