@@ -987,11 +987,12 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
    assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
   }else if(id==='caesar'){
    assert.ok(!tts.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
-   assert.equal(delivery,[tts,'Keep the approved '+voice+' voice.',CAESAR_LIVE_VOCAL_CONTINUITY].join(' '))
+   assert.ok(delivery.startsWith(tts+' '));assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
    assert.match(delivery,/low-register resonant baritone/);assert.match(delivery,/after reconnecting/)
   }else if(id==='mira'&&locale==='ru'){
-   assert.equal(delivery,[tts,MIRA_RU_LIVE_DELIVERY].join(' '))
-  }else assert.equal(delivery,tts)
+   assert.ok(delivery.startsWith(tts+' '));assert.ok(delivery.includes(MIRA_RU_LIVE_DELIVERY))
+  }else assert.ok(delivery.startsWith(tts+' '))
+  assert.match(delivery,/PRESENTATION VOICE CONTINUITY/)
   assert.ok(!tts.includes(MIRA_RU_LIVE_DELIVERY))
   if(id!=='mira'||locale!=='ru')assert.ok(!delivery.includes(MIRA_RU_LIVE_DELIVERY))
   if(id!=='caesar')assert.ok(!delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
@@ -1023,6 +1024,7 @@ test('English Merlin Live boosts quiet PCM, limits peaks and schedules the same 
   assert.equal(player.append(encoded),true);assert.equal(rate,24000);assert.equal(buffer.length,raw.length)
   assert.deepEqual(buffer,scheduled);assert.deepEqual(buffer,reference)
   if(boost){assert.equal(buffer[0],0);assert.ok(Math.abs(buffer[1]-raw[1]*3)<1e-6);assert.ok(Math.abs(buffer[2]-raw[2]*3)<1e-6);assert.ok(Math.abs(buffer[3])<.95);assert.ok(Math.abs(buffer[4])<.95)}
+  else if(personaId==='mira'){assert.ok(buffer.every(x=>Number.isFinite(x)&&Math.abs(x)<.98));assert.equal(buffer[0],0)}
   else assert.deepEqual(buffer,raw)
   player.setMuted(true);assert.equal(gain.value,0);player.setMuted(false);assert.equal(gain.value,1);player.setVolume(.4);assert.equal(gain.value,.4);player.stop();assert.equal(gain.value,1)
  }
@@ -1135,4 +1137,21 @@ test('shared protocol validation differentiates text, exact choices, ratings, co
   assert.equal(v(review,yes).status,'confirmed');assert.equal(v(text,no,{confirmation:true}).reason,'correction')
   assert.equal(v(text,good,{relevance:'mismatch'}).reason,'mismatch')
  }
+})
+
+
+test('shared Live output compensates quiet speech without clipping, silence pumping, packet-dependent gain or changing pitch',async()=>{
+ const {CoachLiveOutputLevel,usesCoachLiveOutput,levelCoachLivePcm16}=await import('../lib/coaching/coach-live-output.mjs')
+ for(const id of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en'])assert.equal(usesCoachLiveOutput(id,locale),true)
+ for(const [id,locale] of [['lea','ru'],['mira','es'],[undefined,undefined]])assert.equal(usesCoachLiveOutput(id,locale),false)
+ const input=Float32Array.from({length:24000},(_,i)=>.035*Math.sin(i/10))
+ const whole=new CoachLiveOutputLevel().push(input.slice()),split=input.slice(),state=new CoachLiveOutputLevel()
+ for(let i=0;i<split.length;i+=137)state.push(split.subarray(i,i+137))
+ assert.deepEqual(whole,split);assert.ok(Math.max(...whole)>.08);assert.ok(Math.max(...whole)<=.10501)
+ assert.ok(whole.every((x,i)=>Math.sign(x)===Math.sign(input[i])))
+ const loud=Float32Array.from({length:24000},(_,i)=>.95*Math.sin(i/10));state.push(loud);assert.ok(loud.every(x=>Math.abs(x)<.98))
+ const silence=new Float32Array(24000);state.push(silence);assert.ok(silence.every(x=>x===0))
+ state.reset();assert.deepEqual(state.push(input.slice()),whole)
+ const bytes=new Uint8Array(960),view=new DataView(bytes.buffer);for(let i=0;i<480;i++)view.setInt16(i*2,Math.round(1000*Math.sin(i/10)),true)
+ const processed=levelCoachLivePcm16(bytes,'mira','ru');assert.equal(processed.length,bytes.length);assert.notDeepEqual(processed,bytes);assert.equal(levelCoachLivePcm16(bytes,'mira','es'),bytes)
 })
