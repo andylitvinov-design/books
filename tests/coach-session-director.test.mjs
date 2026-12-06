@@ -610,3 +610,13 @@ for(const [locale,request,bad,good] of [
  const valid=reply(good)
  assert.equal(enforceCoachSessionDirective(valid,directive),valid)
 })
+
+test('ordinary Director adapts delivery with no new provider request',()=>{
+ const turns=[user('Я хочу обсудить свою работу'),coach('Что важно? Что мешает?')]
+ const {input,persona}=inputFor('mira','Мне сложно выбрать направление',turns)
+ const d=coachSessionDirective(input,persona)
+ assert.match(d.deliveryFeedback,/Do not stack questions/)
+ assert.match(coachSessionDirectivePrompt(d),/Delivery feedback only/)
+ assert.equal(d.methodLocked,true)
+ assert.equal(d.canOfferAction,false)
+})

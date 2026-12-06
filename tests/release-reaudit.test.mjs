@@ -519,3 +519,27 @@ test('CSP journey follows real Resources Soul Alchemy and About navigation in bo
   const s = read('scripts/verify-release-reaudit.mjs');
   for (const marker of ["[data-express-part=\"homeopathy\"] a[href=\"/en/services/alchemy-of-soul\"]", "await diagnosticsLink.click()", "main[data-core-service-detail=\"alchemy\"]", "actualAboutClick?.trusted, true", "historyPhase = 'back-to-alchemy'", "historyPhase = 'forward-to-alchemy'", "Resources Soul Alchemy stays same-policy"]) assert.ok(s.includes(marker), marker);
 });
+
+
+test('Resources navigation waits for the lazy catalogue and a stable real link click without weakening rapid-history coverage', () => {
+  const s = read('scripts/verify-release-reaudit.mjs');
+  const start = s.indexOf("const diagnosticsLink = therapy.locator(");
+  const end = s.indexOf("Resources Soul Alchemy stays same-policy", start);
+  assert.ok(start >= 0 && end > start);
+  const step = s.slice(start, end);
+  for (const marker of [
+    "therapy.locator('[data-goal-homeopathy-slides]')",
+    "toHaveAttribute('open', '')",
+    "scrollIntoView({ block: 'center'",
+    "requestAnimationFrame(() => requestAnimationFrame",
+    "el.contains(document.elementFromPoint(b.x, b.y))",
+    "window.__hhAlchemyClickEvidence",
+    "actualAlchemyClick?.trusted, true",
+    "actualAlchemyClick?.href, '/en/services/alchemy-of-soul'",
+    "toHaveURL(origin + '/en/services/alchemy-of-soul', { timeout: 20000 })",
+  ]) assert.ok(step.includes(marker), marker);
+  assert.equal(step.split('await diagnosticsLink.click()').length - 1, 1);
+  assert.doesNotMatch(step, /force\s*:\s*true|dispatchEvent\(|\.goto\(|waitForTimeout\(/);
+  assert.ok(step.indexOf("therapy.locator('[data-goal-homeopathy-slides]')") < step.indexOf('await diagnosticsLink.click()'));
+  assert.ok(step.indexOf('await diagnosticsLink.click()') < step.indexOf('actualAlchemyClick?.trusted'));
+});

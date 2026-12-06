@@ -856,9 +856,44 @@ async function exercise(engine, browserType, width) {
           await therapy.locator('summary').click();
           const diagnosticsLink = therapy.locator('[data-express-part="homeopathy"] a[href="/en/services/alchemy-of-soul"]');
           await expect(diagnosticsLink).toHaveCount(1);
+          await expect(therapy).toHaveAttribute('open', '');
+          // The opened disclosure inserts a lazy catalogue ABOVE this link.
+          // On rapid WebKit navigation, mere visibility can precede that layout change.
+          await expect(therapy.locator('[data-goal-homeopathy-slides]')).toBeVisible({ timeout: 20000 });
           await expect(diagnosticsLink).toBeVisible();
+          await diagnosticsLink.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+          await expect.poll(() => diagnosticsLink.evaluate(el => new Promise(resolve => {
+            const hit = () => {
+              const r = el.getBoundingClientRect();
+              return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
+            };
+            const a = hit();
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              const b = hit();
+              resolve(el.isConnected && b.width > 0 && b.height > 0 &&
+                Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 &&
+                Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 &&
+                b.x >= 0 && b.x < innerWidth && b.y >= 0 && b.y < innerHeight &&
+                el.contains(document.elementFromPoint(b.x, b.y)));
+            }));
+          })), { timeout: 20000, message: 'Soul Alchemy link must settle after lazy layout and receive the click' }).toBe(true);
+          await cspPage.evaluate(() => {
+            window.__hhAlchemyClickEvidence = null;
+            document.addEventListener('click', event => {
+              const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+              window.__hhAlchemyClickEvidence = { href: link?.getAttribute('href') || null, trusted: event.isTrusted };
+            }, { capture: true, once: true });
+          });
           await diagnosticsLink.click();
-          await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
+          try {
+            await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul', { timeout: 20000 });
+          } catch (error) {
+            const clickEvidence = await cspPage.evaluate(() => window.__hhAlchemyClickEvidence).catch(() => null);
+            throw new Error(`${error.message}; alchemyClick=${JSON.stringify(clickEvidence)}`);
+          }
+          const actualAlchemyClick = await cspPage.evaluate(() => window.__hhAlchemyClickEvidence);
+          assert.equal(actualAlchemyClick?.href, '/en/services/alchemy-of-soul');
+          assert.equal(actualAlchemyClick?.trusted, true);
           await expect(cspPage.locator('main[data-core-service-detail="alchemy"]')).toBeVisible();
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
