@@ -22,7 +22,24 @@ async function tapFocusAndVerify(page, enquiry, focus) {
   // Real touch users scroll before selecting: settle the viewport-aware target
   // once, without repeating any tap or changing consent on their behalf.
   await card.evaluate(node => node.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
-  await card.scrollIntoViewIfNeeded({timeout:15000});
+  // A disclosure/hash scroll may still be settling. Center in the usable
+  // viewport above the fixed menu, using only ordinary scrolling; never
+  // force-click, hide the menu, or retry the actual radio tap.
+  await page.waitForFunction(target => {
+    const node = document.querySelector('[data-express-focus="' + target + '"]');
+    if (!node) return false;
+    const rect = node.getBoundingClientRect();
+    const menu = document.querySelector('nav.mobile-bottom-navigation');
+    const bar = menu?.getBoundingClientRect();
+    const usableBottom = bar && bar.height > 0 && bar.top > 0 && bar.top < innerHeight ? bar.top : innerHeight;
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    if (y < 12 || y > usableBottom - 12) {
+      window.scrollBy({top:y-usableBottom/2,behavior:"instant"});
+      return false;
+    }
+    const hit = document.elementFromPoint(x,y);
+    return !!hit && (hit === node || node.contains(hit));
+  }, focus, {timeout:10000});
   const targetHit = await card.evaluate(node => {
     const rect = node.getBoundingClientRect();
     const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;

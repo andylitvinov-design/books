@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {NATIVE_ATTUNED_CLARITY_EDITION as edition,compileNativeAttunedClaritySpec,nativeAttunedClarityInstruction,createNativeAttunedOpeningGate} from '../lib/coaching/native-attuned-clarity.mjs'
+import {attunedCoachingScenario} from '../lib/coaching/coach-attuned-session-20261205.mjs'
+import {nativeRehearsalProtocolSpec,matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {antiStressNativeSetup,readAntiStressNativeEntry} from '../lib/coaching/anti-stress-free-native.mjs'
+import {nativeRehearsalJournalDraft} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeContinueAt} from '../lib/coaching/native-session-continuity.mjs'
+import {nativeAttunedClarityNoteEdition,NATIVE_ATTUNED_CLARITY_TAG} from '../lib/coaching/native-attuned-clarity.mjs'
+import {assertNativeJournalScopeUnchanged} from '../lib/coaching/native-journal-scope.mjs'
+import {findNativeSessionCheckpoint,readNativeGenericCheckpoint} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
+const coaches=['mira','max','sofia','harry','alex','merlin','genie','caesar']
+test('exact explicit native edition across the eight authored coaches and three sessions; legacy unchanged',()=>{
+ for(const personaId of coaches)for(const locale of ['ru','en'])for(const courseSessionId of ['clarity_day_1','clarity_day_2','clarity_day_3']){
+  const legacy=nativeRehearsalProtocolSpec('clarity',courseSessionId,locale,{personaId})
+  const spec=nativeRehearsalProtocolSpec('clarity',courseSessionId,locale,{personaId,dialogueEdition:edition})
+  assert.equal(legacy.releaseId,'clarity-20261130-timing')
+  assert.equal(spec.releaseId,edition)
+  assert.equal(spec.version,legacy.version)
+  assert.deepEqual(spec.fields.map(({id,stage,label,kind})=>({id,stage,label,kind})),legacy.fields.map(({id,stage,label,kind})=>({id,stage,label,kind})))
+  for(const field of spec.fields){
+   assert.doesNotMatch(field.question,/участник|вымышленн|participant|fictional/iu)
+   assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
+  }
+  const prompt=antiStressNativeSetup({personaId,locale,courseSessionId,dialogueEdition:edition},'clarity').systemInstruction.parts[0].text
+  assert.ok(prompt.includes(attunedCoachingScenario(personaId,locale,'nonpersonal').welcome))
+  assert.ok(prompt.includes(nativeAttunedClarityInstruction(spec,personaId)))
+  assert.doesNotMatch(prompt,/Ask the third-person sample questions exactly/)
+ }
+})
+test('observed separate permission gate, including disagreement and early topic',()=>{
+ const s=attunedCoachingScenario('genie','ru','nonpersonal'),g=createNativeAttunedOpeningGate('genie','ru')
+ const c=text=>g.observe({role:'coach',text}),u=text=>g.observe({role:'client',text})
+ u('Да');assert.equal(g.ready(),false)
+ c(s.welcome);u('Да');assert.equal(g.ready(),false)
+ c(s.perspective);u('Нет, мне ближе другой взгляд');assert.equal(g.ready(),false)
+ c(s.permission);u('Деньги');assert.equal(g.ready(),false)
+ c(s.permission);u('Да, давайте');assert.equal(g.ready(),true)
+})
+test('unknown edition and non-Clarity scope fail closed',()=>{
+ assert.throws(()=>nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'genie',dialogueEdition:'unknown'}))
+ assert.throws(()=>nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{personaId:'genie',dialogueEdition:edition}))
+ assert.throws(()=>compileNativeAttunedClaritySpec({program:'clarity',courseSessionId:'clarity_day_1',locale:'ru',releaseId:'unknown',fields:[]},'genie',edition))
+})
+
+test('new and historical native edition admission and journal identity',async()=>{
+ const base={type:'hh_anti_stress_native_enter',accountId:'owner',personaId:'genie',locale:'ru',courseSessionId:'clarity_day_1',adult:true,nonpersonalOnly:true,voiceConsent:true}
+ assert.equal(readAntiStressNativeEntry(JSON.stringify(base),'owner','clarity').dialogueEdition,undefined)
+ assert.equal(readAntiStressNativeEntry(JSON.stringify({...base,dialogueEdition:edition}),'owner','clarity').dialogueEdition,edition)
+ assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...base,dialogueEdition:'unknown'}),'owner','clarity'))
+ const spec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'genie',dialogueEdition:edition})
+ const previousSpec=nativeRehearsalProtocolSpec('clarity','clarity_day_1','ru',{personaId:'genie'})
+ assert.equal(nativeContinueAt(spec,'intro'),'attuned_intro')
+ const draftFor=s=>({...nativeRehearsalJournalDraft({id:'00000000-0000-4000-8000-000000000001',program:'clarity',courseSessionId:s.courseSessionId,locale:'ru',version:s.version,releaseId:s.releaseId,resumeCoachId:'genie',resumeCursor:'intro',rows:[]},{timezone:'America/Toronto',localDay:'2026-12-05'}),revision:1})
+ const draft=draftFor(spec),prior=draftFor(previousSpec)
+ assert.equal(nativeAttunedClarityNoteEdition(draft.tags),edition)
+ assert.ok(NATIVE_ATTUNED_CLARITY_TAG.length<=40)
+ assert.throws(()=>assertNativeJournalScopeUnchanged(draft,{...draft,tags:draft.tags.filter(tag=>tag!==NATIVE_ATTUNED_CLARITY_TAG)}))
+ assert.ok(readNativeGenericCheckpoint(draft,spec))
+ assert.equal(readNativeGenericCheckpoint(draft,previousSpec),null)
+ assert.ok(readNativeGenericCheckpoint(prior,previousSpec))
+ assert.equal(readNativeGenericCheckpoint(prior,spec),null)
+ for(const entry of [draft,prior]){
+  const result=await findNativeSessionCheckpoint({accountId:'owner',spec,previousSpec,fetcher:async()=>({entries:[entry],nextCursor:null})})
+  assert.equal(result.kind,'resume')
+  assert.equal(result.releaseId,entry===draft?edition:previousSpec.releaseId)
+ }
+ const g=createNativeAttunedOpeningGate('genie','ru',{resumedIntro:true}),s=attunedCoachingScenario('genie','ru','nonpersonal')
+ g.observe({role:'coach',text:s.permission});g.observe({role:'client',text:'Да'});assert.equal(g.ready(),false)
+ g.observe({role:'coach',text:s.perspective});g.observe({role:'client',text:'Да'})
+ g.observe({role:'coach',text:s.permission});g.observe({role:'client',text:'Да'});assert.equal(g.ready(),true)
+})

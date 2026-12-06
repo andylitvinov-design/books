@@ -11,6 +11,7 @@ import {PHQ_RU,PHQ_ANCHORS_RU,sumComplete,level,importedWho,safety,ranges,wellbe
 import styles from './discovery-golden-frame.module.css'
 import AssessmentVoice from './assessment-voice'
 import DiscoveryWelcome from './discovery-welcome'
+import {DISCOVERY_WELLBEING_WELCOME} from '@/lib/app/discovery-coach-profile.mjs'
 import {Flower2} from 'lucide-react'
 
 const COURSE='/ru/app/daybook/self-discovery?version=13'
@@ -130,7 +131,7 @@ export default function WellbeingGolden(){
 
   <div ref={panel} className={styles.card} aria-live="polite">
    {!locked&&step.kind!=='cover'&&<AssessmentVoice locale="ru" mode={voiceMode} onModeChange={setVoiceMode} item={voiceItem} enabled={!risk&&consent}/> }
-   {step.kind==='cover'||locked?<><DiscoveryWelcome locale="ru" itemId="wellbeing-v1:welcome" text="Мне интересно, как вы себя чувствовали в последнее время. Сегодня попробуем увидеть, что требует внимания, а что помогает вам восстанавливаться." mode={voiceMode} onModeChange={setVoiceMode} enabled={!locked}/>
+   {step.kind==='cover'||locked?<><DiscoveryWelcome coachId="mira" locale="ru" itemId="wellbeing-v1:welcome" text={DISCOVERY_WELLBEING_WELCOME} mode={voiceMode} onModeChange={setVoiceMode} enabled={!locked}/>
    <details className={styles.introDisclosure}><summary>Практики занятия · 8–11 минут</summary>{[...INSTRUMENTS,{code:'Практика 4',title:'Моя карта самочувствия'}].map((item,i)=><div key={item.code} style={{...card,display:'flex',alignItems:'center',gap:9,padding:9}}><span style={{border:'1px solid #d9b16f',background:'#f7e4bc',borderRadius:'50%',width:29,height:29,display:'grid',placeItems:'center',flexShrink:0}}>{i+1}</span><div><strong>{item.title}</strong><br/><small style={small}>{item.code}{i<2?' · '+item.questions.length+' вопросов':i===2?' · официальный бланк':' · результаты и рекомендации'}</small></div></div>)}</details>
    <p style={small}>Для взрослых 18+. Скрининг, не диагноз. Отдельные ответы остаются в текущей вкладке. После занятия вы можете по своему выбору сохранить суммы баллов и личное открытие в закрытом дневнике кабинета. Ответы не контролируются специалистом в реальном времени.</p>
    {auth.status==='ready'?<label style={{display:'flex',alignItems:'flex-start',gap:9,fontSize:14,margin:'12px 0'}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>Мне 18 лет или больше; я понимаю ограничения и хочу пройти самопроверку.</span></label>:auth.status==='guest'?<><p>Для безопасности PHQ-9 доступен только в личном кабинете.</p><ProgramStartLink locale="ru" program="self-discovery" className={styles.primary}>Войти в личный кабинет</ProgramStartLink><p style={small}>После входа откройте «Моё самочувствие» в программе.</p></>:auth.status==='error'?<div role="alert"><p>Не удалось подтвердить вход. Попробуйте снова.</p><button className={styles.secondary} onClick={()=>setReload(n=>n+1)}>Повторить</button></div>:<p role="status">Проверяем вход в личный кабинет…</p>}
