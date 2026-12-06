@@ -70,7 +70,7 @@ async function verify(engine, locale, width) {
     await dock.waitFor({state:"visible",timeout:30000});
     const dockIds=await dock.locator('[data-unified-dock-item]').evaluateAll(nodes=>
       nodes.map(node=>node.getAttribute('data-unified-dock-item')));
-    assert.deepEqual(dockIds,["mytube","coach","practice","ai","business","services","profile"],
+    assert.deepEqual(dockIds,["business","services","coach","tests","practice","mytube","profile"],
       label+": one original seven-destination navigation");
     assert.equal(await page.locator('.mobile-bottom-navigation:visible').count(),0,
       label+": no duplicate legacy mobile navigation");

@@ -1,4 +1,4 @@
-export type UnifiedDockId = "mytube"|"business"|"ai"|"practice"|"coach"|"services"|"profile";
+export type UnifiedDockId = "mytube"|"business"|"tests"|"practice"|"coach"|"services"|"profile";
 export declare const UNIFIED_DOCK_IDS: readonly UnifiedDockId[];
 export declare function isUnifiedMobileDockHomePath(pathname?:string):boolean;
 export declare function isUnifiedMobileDockAppPath(pathname?:string):boolean;
