@@ -117,3 +117,29 @@ test('once-per-session signature opportunity is localized, history-aware and nev
  const samir=coachPersonalityTurn({personaId:'genie',stage:'goal',settings:{warmth:1,directness:5,depth:'deep'}})
  assert.ok(samir.style.warmth>=4&&samir.style.directness<=3&&samir.style.depth==='balanced')
 })
+
+test('bounded Live sideband keeps the current reaction and restrictions ahead of optional signatures',()=>{
+ const style={warmth:4,directness:4,pace:'balanced',depth:'deep'}
+ for(const [mode,cue] of [['answer','Answer briefly.'],['repair','Clarify gently.'],['listen','Listen.'],['support','Support gently.']]){
+  const required='X'.repeat(590)
+  const out=coachLivePersonalityGuidance(required,{mode,style})
+  assert.ok(out.startsWith(required)&&out.length<=620)
+  assert.ok(out.includes(cue),mode)
+ }
+ const required='X'.repeat(601)
+ const restricted=coachLivePersonalityGuidance(required,{mode:'support',style,humorAllowed:false,metaphorAllowed:false})
+ assert.ok(restricted.startsWith(required)&&restricted.length<=620)
+ assert.match(restricted,/No jokes\./)
+ for(const personaId of ids)for(const locale of locales){
+  const turn=coachPersonalityTurn({personaId,locale,stage:'reality',sessionSignature:true})
+  assert.ok(turn.signatureDue&&turn.signatureReply)
+  const signature=' Due once if still welcome: '+JSON.stringify(turn.signatureReply.text)+'.'
+  const prefix='X'.repeat(619-signature.length)
+  const limited=coachLivePersonalityGuidance(prefix,turn)
+  assert.ok(limited.startsWith(prefix)&&limited.length<=620)
+  assert.ok(!limited.includes(signature),personaId+' '+locale)
+  assert.ok(limited.length>prefix.length)
+  const roomy='Required consent and current stage.'
+  assert.ok(coachLivePersonalityGuidance(roomy,turn).includes(signature))
+ }
+})
