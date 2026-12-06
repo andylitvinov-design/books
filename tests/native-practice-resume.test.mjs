@@ -15,7 +15,10 @@ test('native reconnect preserves parked window and defers media until trusted re
  assert.match(source,/r\.socketAttempted=true/)
  assert.match(source,/safeCode!==1008/)
  assert.match(source,/finishSocketFailure\(e\.code\)/)
- assert.match(source,/if\(r\.started\|\|!r\.ready\|\|r\.parked/)
+ assert.match(source,/if\(r\.entryReady\|\|!r\.ready\|\|r\.parked/)
+ assert.match(source,/if\(!r\.entrySaved\)\{void persistEntry\(r\);return\}/)
+ assert.match(source,/if\(r\.started\)return/)
+ assert.match(source,/continueConnection\(r\)/)
  assert.doesNotMatch(source,/localStorage|sessionStorage/)
 })
 test('occupied window precedes attempt charge and pre-mint rejection retires only unused lease',()=>{
@@ -32,11 +35,11 @@ test('socket error retains provider close evidence and never resumes a policy de
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const section=source.slice(source.indexOf('const finishSocketFailure='),source.indexOf('  clearTimeout(r.setupTimer);r.setupTimer=setTimeout'))
  assert.ok(section.length>0)
- const install=new Function('r','opened','setupSent','current','socket','console','stop','reconnect','safeError','t','setTimeout','clearTimeout',section)
+ const install=new Function('r','opened','setupSent','current','socket','console','stop','interruptTransport','finishProviderWindow','reconnect','safeError','t','setTimeout','clearTimeout',section)
  for(const [opened,setupSent,ready,code,started,expected] of [[false,false,false,1006,false,'socket'],[true,true,false,1006,false,'setup'],[true,true,false,1008,true,'provider'],[true,true,true,1008,true,'provider'],[true,true,true,1011,false,'provider'],[true,true,true,1006,true,'resume'],[false,false,false,0,false,'socket']]){
-  let current=true,timer=null,reconnects=0,stopped=null;const warnings=[],socket={}
+  let current=true,timer=null,reconnects=0,stopped=null,interruptions=0;const warnings=[],socket={}
   const r={ready,started,canResume:true,resumeHandle:'fixture-handle',expiresAtMs:Date.now()+60000}
-  install(r,opened,setupSent,()=>current,socket,{warn:(...args)=>warnings.push(args)},(_r,_phase,kind,notice)=>{stopped={kind,notice};current=false},()=>{reconnects++;current=false},(_t,kind)=>kind,{},fn=>{timer=fn;return 1},()=>{timer=null})
+  install(r,opened,setupSent,()=>current,socket,{warn:(...args)=>warnings.push(args)},(_r,_phase,kind,notice)=>{stopped={kind,notice};current=false},(_r,kind)=>{interruptions++;stopped={kind};current=false},()=>{throw Error('unexpected expiry')},()=>{reconnects++;current=false},(_t,kind)=>kind,{},fn=>{timer=fn;return 1},()=>{timer=null})
   socket.onerror()
   assert.equal(stopped,null);assert.equal(reconnects,0);assert.equal(warnings.length,0);assert.equal(typeof timer,'function')
   const fallback=timer
@@ -44,6 +47,7 @@ test('socket error retains provider close evidence and never resumes a policy de
   else timer()
   assert.equal(reconnects,expected==='resume'?1:0)
   if(expected!=='resume')assert.equal(stopped.kind,expected)
+  assert.equal(interruptions,started&&expected!=='resume'?1:0)
   assert.deepEqual(warnings,[['HH_NATIVE_FREE_SOCKET_CLOSE',ready?'LIVE':setupSent?'SETUP_SENT':opened?'OPEN':'CONNECT',code]])
   assert.doesNotMatch(JSON.stringify({warnings,stopped}),/sensitive provider detail|fixture-handle/)
   fallback();assert.equal(warnings.length,1)
