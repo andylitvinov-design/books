@@ -69,9 +69,28 @@ test('visual identity is honest and existing owner video pilot is Caesar-only',(
  const live=read('components/my-coach-gemini-live.jsx')
  assert.match(live,/personaId\s*===\s*['"]caesar['"]/)
  assert.ok(live.includes('NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT'))
+ const dialogue=read('components/my-coach-live-dialogue.jsx')
+ assert.match(dialogue,/<MyCoachGeminiLive\b[^>]*\bcontextRevision=\{contextRevision\}/u)
+ assert.match(live,/forwardRef\(function MyCoachGeminiLive\(\{[\s\S]*?\bcontextRevision\s*=\s*0\b[\s\S]*?\},ref\)/u)
+ assert.match(live,/revision=\{personaId\+'\|'\+lang\+'\|'\+voiceName\+'\|'\+contextRevision\}/u)
  assert.ok(read('public/images/holistic-house/my-coach-motion/caesar-emblem.svg').includes('<svg'))
  assert.ok(read('components/my-coach-motion-media.jsx').includes('caesar-emblem.svg'))
 })
 
 // Execute the bounded static-video checks in the existing coaching release suite.
 import './coach-caesar-static-video.test.mjs'
+import './caesar-webrtc-capture.test.mjs'
+import './caesar-capture-ui.test.mjs'
+import './coach-caesar-greeting-video.test.mjs'
+import './caesar-capture-archive.test.mjs'
+import './caesar-capture-start.test.mjs'
+import './caesar-video-http.test.mjs'
+import './caesar-video-service.test.mjs'
+import './caesar-simli-provider-state.test.mjs'
+import './caesar-simli-session.test.mjs'
+import './caesar-video-reconcile.test.mjs'
+import './caesar-video-session-client.test.mjs'
+import './lukas-simli-lifecycle.test.mjs'
+import './lukas-video-quota-store.test.mjs'
+import './lukas-video-session-db.test.mjs'
+import './caesar-video-dialogue-binding.test.mjs'

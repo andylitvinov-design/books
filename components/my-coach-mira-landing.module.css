@@ -641,3 +641,201 @@
 @media(max-width:355px){
  .coachRail{grid-auto-columns:minmax(72px,calc((100% - 18px)/4))}
 }
+
+/* Catalog only. The course-launch screen reuses the portrait components. */
+.landing .railCard {
+  text-align: center;
+}
+.landing .railPortrait {
+  height: auto !important;
+  aspect-ratio: 1;
+}
+@media (max-width: 540px) {
+  .landing:has(> .heroStage) {
+    /* Fit the first fold to the usable viewport, including the raised AI action.
+       The intrinsic minimum is a scrollable fallback for extreme heights/zoom. */
+    --coach-header-budget: 54px;
+    --coach-dock-clearance: 34px;
+    min-height: calc(100svh - var(--coach-header-budget) - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - var(--coach-dock-clearance)) !important;
+    min-height: calc(100dvh - var(--coach-header-budget) - var(--hh-unified-nav-height, calc(94px + env(safe-area-inset-bottom, 0px))) - var(--coach-dock-clearance)) !important;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(min-content, 1fr) auto auto;
+  }
+  .landing .heroStage[data-my-coach-hero] {
+    height: auto;
+    min-height: min-content;
+    aspect-ratio: auto;
+  }
+  .landing .heroStage[data-my-coach-hero] .stageActions {
+    margin-bottom: clamp(3px, 1svh, 10px);
+  }
+  .landing .coachRail {
+    grid-auto-columns: max(44px, calc((100% - 20px) / 6));
+    gap: 4px;
+    min-width: 0;
+    padding: 3px 1px 5px;
+  }
+  .landing .railCard {
+    padding: 2px;
+    border-radius: 12px;
+  }
+  .landing .railCard[aria-pressed=true] {
+    padding: 1px;
+  }
+  .landing .railPortrait {
+    border-radius: 9px;
+  }
+  .landing .railCard strong {
+    font-size: clamp(11px, 3.1vw, 15px);
+    line-height: 1.15;
+    margin: 3px 0 2px;
+  }
+  .landing + .benefitTiles {
+    margin-top: 36px;
+  }
+}
+
+/* Preserve the approved expanded-viewport portrait geometry; short mobile
+   viewports reserve the extra 4px for the raised dock action. */
+@media (max-width: 540px) and (min-height: 781px) {
+  .landing:has(> .heroStage) { --coach-dock-clearance: 30px; }
+}
+
+/* On short phones the two navigation links share a row, so the portrait
+   and its conversation action still have room above the coach picker. */
+@media (max-width: 540px) and (max-height: 620px) {
+  .stickyHeader {
+    min-height: 48px !important;
+  }
+  .landing .heroHeading {
+    padding-block: 0 !important;
+  }
+  .landing:has(> .heroStage) {
+    --coach-header-budget: 48px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(min-content, 1fr) auto auto;
+  }
+  .landing .heroHeading,
+  .landing .heroStage,
+  .landing .coachRail {
+    grid-column: 1 / -1;
+  }
+  .landing .programPanel {
+    justify-self: start;
+    margin: 2px 0;
+  }
+  .landing .coachRailHeading {
+    align-self: center;
+    margin: 0;
+  }
+  .landing .coachRailHeading h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* 2026-12-04: preserve the six coach cards when browser chrome is open.
+   Allocate the remaining viewport to the portrait rather than a vw floor. */
+@media (max-width: 540px) and (min-height: 621px) and (max-height: 780px) {
+  .landing:has(> .heroStage) .heroHeading {
+    padding-bottom: 2px !important;
+  }
+  .landing:has(> .heroStage) .programPanel {
+    margin-top: 3px;
+  }
+  .landing:has(> .heroStage) .coachRailHeading {
+    margin-block: 3px 2px;
+  }
+}
+
+/* 2026-12-02: approved full-width sage course picker above the existing
+   portrait. The list is out of flow, so opening it never resizes the hero. */
+.landing .programPanel{
+  z-index:12;width:100%;max-width:100%;margin:0 0 8px;
+  align-self:start;justify-self:stretch;grid-column:1 / -1;
+}
+.landing .programDetails{
+  width:100%;min-height:44px;justify-content:space-between;text-align:left;
+  background:#e8ede2;border:1px solid #9cae95;border-radius:16px;
+  color:#164532;padding:8px 14px;gap:10px;
+  font:700 clamp(16px,4.1vw,23px)/1.16 Georgia,'Times New Roman',serif;
+  box-shadow:0 3px 8px #304b2714;backdrop-filter:none;
+}
+.landing .programDetails span{flex:1;min-width:0}
+.landing .programDetails svg:first-child{width:22px;height:22px}
+.landing .programDetails svg:last-child{width:18px;height:18px;transition:transform .15s}
+.landing .programDetails[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.landing .programDetails:hover{background:#e0e8d9}
+.courseDropdown:not([hidden]){
+  position:absolute;display:block;top:calc(100% + 4px);left:0;right:0;
+  z-index:13;max-height:min(56svh,440px);overflow-y:auto;overscroll-behavior:contain;
+  border:1px solid #c2ccba;border-radius:17px;background:#fffcf6;
+  box-shadow:0 9px 24px #1f362b35;padding:5px;box-sizing:border-box;
+}
+.courseDropdown ul{list-style:none;margin:0;padding:0}
+.courseDropdown li{
+  display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:9px;
+  align-items:center;padding:6px;min-height:59px;border-bottom:1px solid #e5dfd3;
+}
+.courseDropdown li:last-child{border-bottom:0}
+.courseDropdown li[data-selected=true]{background:#e8ede2;border-radius:10px}
+.courseDropdown .courseThumb{display:block;width:48px;height:48px;min-height:48px;align-self:center;border-radius:9px;background:#e7d6b7 center/cover no-repeat}
+.courseThumb[data-art=acquaintance]{background-image:url('/images/holistic-house/my-coach-motion/mira-still.webp')}
+.courseThumb[data-art=clarity]{background-image:url('/images/holistic-house/reiki-week-sunrise-approved.webp')}
+.courseThumb[data-art=goal]{background-image:url('/images/holistic-house/messenger-zen-stones.svg')}
+.courseThumb[data-art=anti-stress]{background-image:url('/images/holistic-house/reiki-approved-sunrise-v3.webp')}
+.courseThumb[data-art=anti-stress-skills]{background-image:url('/images/holistic-house/reiki-week-sunrise-approved.webp')}
+.courseThumb[data-art=self-discovery]{background-image:url('/images/holistic-house/magic-mirror-lotus.webp')}
+.courseText{display:grid;gap:3px;min-width:0}
+.courseText a{font:700 clamp(15px,3.8vw,19px)/1.16 Georgia,'Times New Roman',serif;color:#124532;text-decoration:none;overflow-wrap:anywhere}
+.coursePrice{font:600 11px/1.25 system-ui;color:#4d5f53;overflow-wrap:anywhere}
+.courseChoose{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:44px;padding:5px 10px;border:1px solid #8da895;border-radius:999px;
+  background:#fffcf6;color:#164532;font:650 12px/1.1 system-ui;cursor:pointer;
+}
+.courseChoose[aria-pressed=true]{background:#e0e9db;border-color:#75947d}
+@media(max-width:540px){
+ .landing:has(> .heroStage) > .programPanel{margin:0 0 5px}
+ .landing:has(> .heroStage) > .coachRailHeading{grid-column:1 / -1}
+}
+@media(max-width:355px){
+ .courseDropdown li{grid-template-columns:40px minmax(0,1fr) auto;gap:5px;padding-inline:3px}
+ .courseDropdown .courseThumb{width:40px;height:40px;min-height:40px}
+ .courseChoose{padding-inline:6px;font-size:11px}
+}
+
+.courseThumb[data-art=express-relax]{background-image:url('/images/holistic-house/messenger-zen-stones.svg')}
+
+.courseThumb[data-art=psychosomatics]{background-image:url('/images/holistic-house/magic-mirror-lotus.webp')}
+.courseChoose:disabled{opacity:.65;cursor:default}
+
+/* Course selection is independent of landing-page navigation. */
+.courseSelectorRow{display:flex;align-items:stretch;gap:6px;min-width:0}
+.landing .courseSelectorRow .programDetails{flex:1;min-width:0;width:auto}
+.landing .courseSelectorRow .programDetails span{overflow-wrap:anywhere}
+.courseTopDetails,.courseRowDetails{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:5px 10px;border:1px solid #8da895;border-radius:999px;background:#fffcf6;color:#164532;text-decoration:none;font:650 12px/1.1 system-ui;white-space:nowrap}
+.courseTopDetails{flex:none;border-radius:16px}
+.courseTopDetails svg{flex:none}
+.courseText strong{font:700 clamp(15px,3.8vw,19px)/1.16 Georgia,'Times New Roman',serif;color:#124532;overflow-wrap:anywhere}
+.courseRowActions{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.courseRowActions .courseChoose{background:#125a43;color:#fffdf5;border-color:#125a43}
+.courseRowActions .courseChoose[aria-pressed=true]{background:#e0e9db;color:#164532;border-color:#75947d}
+.courseTopDetails:focus-visible,.courseRowDetails:focus-visible,.courseChoose:focus-visible{outline:2px solid #176e6e;outline-offset:2px}
+/* Join is always above Details, including desktop. */
+@media(max-width:355px){.courseTopDetails,.courseRowDetails{padding-inline:6px;font-size:11px}.courseTopDetails svg{display:none}.landing .courseSelectorRow .programDetails{padding-inline:7px;gap:5px}}
+
+.courseThumb[data-art=bright-mind-coaching]{background-image:url('/images/holistic-house/course-focus-mountain-boy.webp')}
+
+.courseDropdown li{grid-template-columns:48px minmax(0,1fr) minmax(78px,auto);gap:9px;min-height:104px;padding:9px 7px}
+.courseDropdown .courseText strong{font-size:clamp(17px,4.2vw,21px);line-height:1.14}
+.courseDropdown .coursePrice{font-size:13px;line-height:1.3}
+.courseDropdown .courseRowActions{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:78px}
+.courseDropdown .courseRowActions :is(.courseChoose,.courseRowDetails){min-height:44px;padding:6px 10px;font-size:14px;line-height:1.12;white-space:normal;text-align:center;box-sizing:border-box}
+.courseDropdown .courseRowActions .courseChoose[aria-pressed=true]{background:#125a43;color:#fffdf5;border-color:#125a43}
+.courseStatus{font:650 12px/1.25 system-ui;color:#65776a}
+@media(max-width:355px){.courseDropdown li{grid-template-columns:40px minmax(0,1fr) minmax(70px,auto);gap:5px;padding-inline:3px}.courseDropdown .courseRowActions{min-width:70px}.courseDropdown .courseRowActions :is(.courseChoose,.courseRowDetails){padding-inline:5px;font-size:13px}.courseDropdown .courseText strong{font-size:17px}}

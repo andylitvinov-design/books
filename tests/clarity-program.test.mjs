@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {goalTopicById} from '../lib/coaching/coach-program-topics.mjs'
 import {clarityDaybookPath,clarityOnboardingPath,savedClarityReflection,CLARITY_SYLLABUS,CLARITY_FREE_REFLECTION_TAG,CLARITY_TASKS,CLARITY_DAY_COUNT,clarityDayTag,clarityDayNotes,clarityRecordedDays,clarityLegacyNotes} from '../lib/app/clarity-program.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('fixed route keeps locale and never accepts an arbitrary OAuth return',()=>{
@@ -59,7 +60,7 @@ test('three independent notes, legacy isolation, duplicate protection and no fak
  const entries=[legacy,e(1),e(2,{revision:0}),e(3),e(1,{id:'duplicate'}),e(2,{goalId:'foreign'})]
  assert.deepEqual(clarityRecordedDays(entries),[1,3]);assert.equal(clarityDayNotes(entries,1).length,2)
  assert.deepEqual(clarityLegacyNotes(entries),[legacy]);assert.deepEqual(clarityRecordedDays([legacy]),[])
- const ui=read('components/app/clarity-program.jsx');assert.match(ui,/CoachingCourseDashboard/);assert.match(ui,/tags:entry\?\.tags\|\|\[clarityDayTag\(day\)\]/)
+ const ui=read('components/app/clarity-program.jsx');assert.match(ui,/CoachingCourseDashboard/);assert.match(ui,/tags:entry\?\.tags\|\|\(homework\?clarityHomeworkTags\(homework.reportId,homework.row.id\):\[clarityDayTag\(day\)\]/)
  assert.match(ui,/if\(!draft.current\)/);assert.match(ui,/hasMore\?/);assert.match(ui,/await saver.current.save/)
  const pub=read('lib/public-coaching-programs.mjs');assert.match(pub,/id==='clarity'\?CLARITY_SYLLABUS\[locale\]/)
 })
@@ -98,7 +99,11 @@ test('shared coaching dashboard uses real practice progress, portrait and distin
  assert.match(goal,/program="goal"/)
  assert.match(goal,/sessionCounts/)
  assert.match(goal,/guideRecords\(entries,goalId,'review',1,'summary'\)/)
- assert.match(read('app/[locale]/coaching/sessions/page.jsx'),/group.id==='goal'/)
+ const route=read('app/[locale]/coaching/sessions/page.jsx')
+ assert.match(route,/goalTopicById\(query\?\.goalCourse\)/)
+ assert.match(route,/goalCourseId=\{goalCourseId\}/)
+ assert.equal(goalTopicById('goal_result')?.programId,'goal')
+ assert.equal(goalTopicById('clarity'),null)
 })
 
 test('session one workbook opens a dedicated golden flow without changing the other sessions',()=>{
@@ -129,3 +134,17 @@ test('coach selection is a scoped device preference and unavailable Clarity does
 
 import {daybookGames,gameTag,gameNotes,gameProgress,validGameAnswer,gameResult} from '../lib/app/daybook-games.mjs'
 test('three days, nine tap-first games, localized steps and explicit review',()=>{for(const locale of ['ru','en','es'])for(const day of [1,2,3]){const games=daybookGames(locale,day);assert.equal(games.length,3);for(const g of games){assert.equal(g.steps.length,4);assert.ok(g.steps.every(s=>s.prompt&&['scale','pick','multi'].includes(s.kind)));assert.throws(()=>gameResult(g,{}));const answers=g.steps.map(s=>s.kind==='multi'?[0]:0);assert.ok(gameResult(g,answers).includes(g.title));assert.ok(g.steps.every(s=>!validGameAnswer(s,undefined)))}}assert.throws(()=>gameTag(4,1));assert.equal(gameProgress([],1).done,0);const n={id:'1',revision:1,kind:'note',goalId:null,text:'result',tags:[gameTag(1,1)]};assert.equal(gameProgress([n],1).done,1);assert.equal(gameProgress([n,n],1).done,0);assert.equal(gameNotes([n],2,1).length,0);assert.equal(gameProgress([{...n,revision:0}],1).done,0);assert.equal(gameProgress([{...n,tags:['clarity-practice-v1-step-1']}],1).done,0)})
+
+test('day two places eight meaning axes before the three independent support games',()=>{
+ for(const locale of ['ru','en','es']){
+  assert.equal(CLARITY_TASKS[locale][1][0][2],'vectors')
+  assert.equal(CLARITY_TASKS[locale][1].length,3)
+  assert.match(CLARITY_SYLLABUS[locale][1][1],/eight|восемь|ocho/i)
+ }
+ const source=read('components/app/daybook-games.jsx')
+ const block=source.indexOf('data-day-two-meaning-axes'),games=source.indexOf('{games.map(g=>')
+ assert.ok(block>=0&&block<games)
+ assert.match(source,/development-vectors\?track=inner/)
+ assert.match(source,/day===2&&<div data-day-two-meaning-axes/)
+ assert.match(source,/Independent ratings do not change your coaching protocol/)
+})

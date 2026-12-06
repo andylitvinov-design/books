@@ -1,39 +1,41 @@
 'use client'
 
 import Link from 'next/link'
-import {useState} from 'react'
-import {ArrowLeft,ArrowRight,CalendarDays,ChevronDown,Sparkles} from 'lucide-react'
+import {ArrowLeft,ArrowRight,CalendarDays,ChevronDown} from 'lucide-react'
 import {coachCourseLaunchHref} from '@/lib/coach-course-launch.mjs'
 import {COACH_COMPARISON_LOCALES,getVisibleCoachPrograms} from '@/lib/coach-program-comparison.mjs'
+import {publicCoachVariantSummary} from '@/lib/coaching/public-coach-offers.mjs'
+import {coachCourseSessionSummary} from '@/lib/coaching/course-session-display.mjs'
 import {CourseCartButton} from './commerce/course-cart-button'
 import {coachCourseOffer} from '@/lib/commerce/course-cart.mjs'
+import CoachPromotionalPrice from './coach-promotional-price'
 import styles from './my-coach-program-comparison.module.css'
+import {deepAntiStressCopy} from '@/lib/coaching/deep-anti-stress-product.mjs'
 
-function ComparisonCard({program:p,copy,lang,selected,onSelect}){
- const selectLabel=p.title
+function ComparisonCard({program:p,lang,coach}){
  const paidOffer=coachCourseOffer(p.id,lang)
- return <article className={styles.card} data-coach-comparison-program={p.id} data-selected={selected}>
-  <span className={styles.art} data-art={p.id} aria-hidden="true"/>
+ const deep=deepAntiStressCopy(lang),isDeep=p.id==='anti-stress'
+ return <article className={styles.card} data-coach-comparison-program={p.id} data-program-type={p.id==='antistress'||p.id==='anti-stress'?'therapy':'coaching'}>
+  <span className={styles.art} data-art={p.artId||p.id} aria-hidden="true"/>
   <div className={styles.intro}>
-   <button type="button" className={styles.select} onClick={onSelect} aria-pressed={selected} aria-label={selectLabel}>
-    {p.tag&&<span className={styles.startHere}><Sparkles size={13} aria-hidden="true"/>{p.tag}</span>}
-    <span className={styles.name}>{p.title}</span>
-    <span className={styles.description}>{p.description}</span>
-    <ChevronDown className={styles.chevron} size={19} aria-hidden="true"/>
-   </button>
+   <Link href={coachCourseLaunchHref(lang,p.id,coach)} prefetch={false} className={styles.select} data-coach-comparison-launch={p.id}>
+    <span className={styles.name}>{isDeep?deep.title:p.title}</span>
+    <span className={styles.description}>{isDeep?deep.tagline:p.description}</span>
+    <ArrowRight className={styles.chevron} size={19} aria-hidden="true"/>
+   </Link>
    <div className={styles.meta}>
-    <span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{p.count} {copy.sessions}</span>
-    <span className={styles.price}>{p.price}</span>
-    {!paidOffer&&<>{selected&&<Link href={coachCourseLaunchHref(lang,p.id)} prefetch={false} className={styles.start} data-coach-comparison-launch={p.id} aria-label={copy.start+' · '+p.title}>{copy.start}<ArrowRight size={15} aria-hidden="true"/></Link>}</>}
-    {selected&&paidOffer&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
+    {(p.count||p.summary)&&<span className={styles.count}><CalendarDays size={15} aria-hidden="true"/>{coachCourseSessionSummary(lang,p)}</span>}
+    {p.promotion?<CoachPromotionalPrice id={p.id} locale={lang} className={styles.price}/>:p.price&&<span className={styles.price}>{p.price}</span>}
+    {p.variants?.map(v=><small key={v.id}>{publicCoachVariantSummary(lang,v)}</small>)}
+    {p.planned&&<small role="status">{p.planned}</small>}
+    {paidOffer&&!p.previewOnly&&<CourseCartButton sku={paidOffer.id} locale={lang} className={styles.start}/>}
    </div>
   </div>
  </article>
 }
 
-export default function CoachProgramComparison({locale='en'}){
+export default function CoachProgramComparison({locale='en',coach=null}){
  const {lang,copy,programs}=getVisibleCoachPrograms(locale)
- const [selected,setSelected]=useState(null)
  return <main className={styles.page} data-my-coach-program-comparison lang={lang}>
   <div className={styles.frame}>
    <header className={styles.header}>
@@ -43,7 +45,7 @@ export default function CoachProgramComparison({locale='en'}){
     <div className={styles.headerActions}>
      <details className={styles.languages}>
       <summary aria-label={copy.language}>{lang.toUpperCase()}<ChevronDown size={14} aria-hidden="true"/></summary>
-      <div>{COACH_COMPARISON_LOCALES.map(l=><Link key={l} href={'/'+l+'/my-coach/programs'} prefetch={false} hrefLang={l} aria-current={l===lang?'page':undefined}>{l.toUpperCase()}</Link>)}</div>
+      <div>{COACH_COMPARISON_LOCALES.map(l=><Link key={l} href={'/'+l+'/my-coach/programs'+(coach?'?coach='+coach:'')} prefetch={false} hrefLang={l} aria-current={l===lang?'page':undefined}>{l.toUpperCase()}</Link>)}</div>
      </details>
      <button type="button" className={styles.help} onClick={()=>{
       const nativeHelp=document.querySelector('[data-hh-ihelp-trigger]')
@@ -57,7 +59,7 @@ export default function CoachProgramComparison({locale='en'}){
     <div><h1>{copy.title}</h1><p>{copy.subtitle}</p></div>
    </div>
    <section className={styles.cards} aria-label={copy.title}>
-    {programs.map(p=><ComparisonCard key={p.id} program={p} copy={copy} lang={lang} selected={selected===p.id} onSelect={()=>setSelected(previous=>previous===p.id?null:p.id)}/>)}
+    {programs.map(p=><ComparisonCard key={p.id} program={p} lang={lang} coach={coach}/>)}
    </section>
   </div>
  </main>

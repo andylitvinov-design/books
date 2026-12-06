@@ -4,6 +4,7 @@ import {
   COACH_OPENING_IDS,COACH_OPENING_PUBLIC_IDS,COACH_OPENING_QUESTION_BANK,
   coachOpeningIntro,coachOpeningProgress,coachOpeningNextReply,coachOpeningProtocolSnapshot,coachOpeningLiveInstruction,coachOpeningQuestion,
 } from '../lib/coaching/coach-opening-protocol.mjs'
+import {COACH_PERSONALITY_OPENING_QUESTIONS} from '../lib/coaching/coach-opening-questions-20261128/personas.mjs'
 import {coachOpeningTurn} from '../lib/coaching/coach-opening-entry.mjs'
 import {GENIE_OPENING_QUESTIONS,GENIE_OPENING_REASSURANCE,GENIE_BEHAVIOR_STANDARDS,GENIE_PROFILE,genieOpeningReassurance} from '../lib/coaching/genie-coach-identity.mjs'
 
@@ -126,7 +127,6 @@ test('Samir has 72 original full questions — four for each of six steps in RU/
   for(const lang of ['ru','en','es']){
    const questions=GENIE_OPENING_QUESTIONS[stage][lang]
    assert.equal(questions.length,4)
-   assert.deepEqual(COACH_OPENING_QUESTION_BANK.genie[stage][lang],questions)
    assert.ok(Object.isFrozen(questions))
    for(const q of questions){
     assert.ok(q.length>=40&&q.length<230,stage+'/'+lang)
@@ -148,7 +148,7 @@ test('Samir follows consent, optional memory and resistance boundaries without m
  const maybe=coachOpeningProgress({personaId:'genie',locale:'ru',turns:['возможно']})
  assert.equal(maybe.current,'invitation')
  assert.equal(maybe.checkmarks.invitation,false)
- assert.match(coachOpeningNextReply(maybe),/Никаких уговоров/)
+ assert.equal(coachOpeningNextReply(maybe),'Готовы начать сессию сейчас?')
  const repeated=coachOpeningProgress({personaId:'genie',locale:'ru',turns:['возможно','не знаю','может быть']})
  assert.equal(repeated.current,'invitation')
  assert.equal(repeated.checkmarks.invitation,false)
@@ -169,7 +169,7 @@ test('Samir follows consent, optional memory and resistance boundaries without m
  assert.ok(coachOpeningNextReply(feelings).includes(GENIE_OPENING_REASSURANCE.feelings.ru))
  const live=coachOpeningLiveInstruction('genie','ru')
  for(const stage of ['name','continuity','focus','feelings','confirmation'])
-  assert.ok(live.includes(GENIE_OPENING_QUESTIONS[stage].ru[0]),stage)
+  assert.ok(live.includes(coachOpeningQuestion('genie',stage,'ru')),stage)
  assert.match(live,/One question per spoken turn/)
  assert.match(live,/never ask|Never ask|Do not recite/)
 })
@@ -226,8 +226,20 @@ test('speech repair requests do not complete the name gate, including capitalize
 
 test('all eight public coaches have 576 original full opening questions, not a shared stem with a cadence prefix',()=>{
  const publicQuestions=[]
+ const focusTerms={
+  en:[/goal/i,/difficulty/i,/yourself/i],
+  ru:[/цел/iu,/трудност/iu,/себ[яе]/iu],
+  es:[/meta/i,/dificultad/i,/conocerte|entenderte/i],
+ }
  for(const id of COACH_OPENING_PUBLIC_IDS)for(const gate of COACH_OPENING_IDS)for(const locale of ['en','ru','es']){
-  const variants=COACH_OPENING_QUESTION_BANK[id][gate][locale]
+  const editorial=id==='genie'?GENIE_OPENING_QUESTIONS:COACH_PERSONALITY_OPENING_QUESTIONS[id]
+  const variants=editorial[gate][locale]
+  const active=COACH_OPENING_QUESTION_BANK[id][gate][locale]
+  if(gate==='focus'){
+   for(const question of active)for(const term of focusTerms[locale])assert.match(question,term)
+  }else{
+   assert.deepEqual(active,variants,id+'/'+gate+'/'+locale)
+  }
   assert.equal(variants.length,4)
   assert.ok(Object.isFrozen(variants))
   for(const question of variants){
@@ -247,7 +259,9 @@ test('Gemini Live receives the same six localized personality questions without 
   const live=coachOpeningLiveInstruction(id,lang)
   for(const gate of COACH_OPENING_IDS)assert.ok(live.includes(coachOpeningQuestion(id,gate,lang)),id+'/'+lang+'/'+gate)
   assert.match(live,/One question per spoken turn/)
-  assert.match(live,/Wait for a clear client yes/)
+  assert.match(live,/A clear yes or explicit request to continue, proceed, or resume/)
+  assert.match(live,/Maybe, silence or a question is NOT yes/)
+  assert.match(live,/Respect explicit NO; stop invitation/)
  }
 })
 
@@ -271,4 +285,70 @@ test('Gemini Live receives the same six localized personality questions without 
   const reactions=['mira','max','sofia','alex','merlin','harry','caesar'].map(personaId=>coachOpeningNextReply({personaId,locale,current:'feelings',attempts:0,answers:{focus:{kind:'goal'}}}))
   assert.equal(new Set(reactions.map(r=>r.split('. ')[0])).size,7)
  }
+})
+
+
+test('delay replies never complete preferred name or restore a corrupt prior name',()=>{
+ for(const [locale,yes,reply,name] of [['en','yes','Not yet.','Noria'],['ru','да','Пока нет.','Анна'],['es','sí','Todavía no.','María']]){
+  let p=coachOpeningProgress({locale,turns:[yes,reply]})
+  assert.equal(p.current,'name')
+  assert.equal(p.checkmarks.name,false)
+  assert.equal(p.answers.name,undefined)
+  p=coachOpeningProgress({locale,turns:[yes,reply,name]})
+  assert.equal(p.answers.name.value,name)
+  p=coachOpeningProgress({locale,turns:[yes],allowPrior:true,priorSession:{name:reply.replace(/\.$/,'')}})
+  assert.equal(p.prior.name,'')
+ }
+})
+
+test('recognized wrong-gate question cannot turn its response into preferred name or bypass feelings',()=>{
+ const question=gate=>({role:'assistant',content:coachOpeningQuestion('mira',gate,'en')})
+ const user=content=>({role:'user',content})
+ const turns=[question('invitation'),user('yes'),question('name'),user('Not yet.'),
+  question('focus'),user('Noria')]
+ let p=coachOpeningProgress({turns,locale:'en'})
+ assert.equal(p.current,'name')
+ assert.equal(p.checkmarks.name,false)
+ turns.push(question('name'),user('Noria'),question('focus'),user('goal'),question('confirmation'),user('yes'))
+ p=coachOpeningProgress({turns,locale:'en'})
+ assert.equal(p.answers.name.value,'Noria')
+ assert.equal(p.current,'feelings')
+ assert.equal(p.completed,false)
+ turns.push(question('feelings'),user('I feel anxious'),question('confirmation'),user('yes'))
+ p=coachOpeningProgress({turns,locale:'en'})
+ assert.equal(p.completed,true)
+ assert.equal(p.answers.feelings.quote,'I feel anxious')
+})
+
+
+test('first-party initial name echo holds identity until the client confirms the actual echo',async()=>{
+ const {coachOpeningFirstNameCandidate,coachNameCorrectionQuestion}=await import('../lib/coaching/coach-opening-protocol.mjs')
+ const assistant=content=>({role:'assistant',content})
+ const user=content=>({role:'user',content})
+ for(const [locale,yes,name,invalid] of [['en','Yes','Maya','Not yet'],['ru','Да','Анна','Пока нет'],['es','Sí','María','Todavía no']]){
+  const scope={locale,personaId:'mira'}
+  const turns=[assistant(coachOpeningQuestion('mira','invitation',locale)),user(yes),assistant(coachOpeningQuestion('mira','name',locale))]
+  assert.equal(coachOpeningFirstNameCandidate({...scope,turns,message:invalid}),'')
+  assert.equal(coachOpeningFirstNameCandidate({...scope,turns,message:name}),name)
+  turns.push(user(name),assistant(coachNameCorrectionQuestion(name,locale)))
+  let p=coachOpeningProgress({...scope,turns})
+  assert.equal(p.current,'name')
+  assert.equal(p.checkmarks.name,false)
+  assert.equal(p.pendingNameCorrection.name,name)
+  const wrong=[...turns,assistant(coachOpeningQuestion('mira','focus',locale)),user(yes)]
+  assert.equal(coachOpeningProgress({...scope,turns:wrong}).checkmarks.name,false)
+  turns.push(user(yes))
+  p=coachOpeningProgress({...scope,turns})
+  assert.equal(p.answers.name.value,name)
+  assert.equal(p.current,'focus')
+  assert.equal(p.pendingNameCorrection,null)
+ }
+})
+
+test('first-party opening uses local full question evidence rather than lossy client-only history',()=>{
+ const turns=[{role:'assistant',content:coachOpeningQuestion('mira','invitation','en')},{role:'user',content:'Yes'},
+  {role:'assistant',content:coachOpeningQuestion('mira','focus','en')}]
+ const reply=coachOpeningTurn({locale:'en',openingHistory:['Yes'],openingTurns:turns,message:'Maya'},'mira')
+ assert.equal(reply.openingProgress.current,'name')
+ assert.equal(reply.openingProgress.checkmarks.name,false)
 })

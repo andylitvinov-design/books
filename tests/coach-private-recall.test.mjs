@@ -29,7 +29,7 @@ assert.ok(ui.includes("if(sessionId)query.set('exclude',sessionId)"))
 assert.ok(ui.includes('protocolOwnerRef.current!==owner||protocolIdRef.current!==sessionId'))
 assert.ok(ui.includes('privateRecall.sessionId===protocolIdRef.current'))
 assert.ok(ui.includes('recallRequestRef.current?.abort();setPrivateRecall(null)'))
-assert.ok(ui.includes('onPrivateRecallRequest={handlePrivateLiveRecall}'))
+assert.ok(ui.includes('onPrivateRecallRequest={acquaintanceEntry?undefined:handlePrivateLiveRecall}'))
 assert.ok(ui.includes('!isNameCorrection&&!coachExplicitRecall(message)'))
 assert.ok(api.includes("if(provided!==actor.id)throw new AppError('ACCOUNT_CHANGED',409)"))
 assert.ok(storage.includes("where account_id=$1'+(excludeId?' and protocol_id<>$2::uuid':''"))
@@ -53,11 +53,15 @@ for(const order of ['archive-first','boundary-first']){
 assert.equal(resolvePrivateCoachRecallTurn(createPrivateCoachRecallTurn(false),'local'),true)
 assert.ok(privateCoachRecallText(reviewed&&projectPrivateCoachRecall(reviewed,null),'fr').includes('Topic: Work'))
 const transport=readFileSync(new URL('../components/my-coach-gemini-live.jsx',import.meta.url),'utf8')
-assert.ok(transport.includes("startPrivateRecall(r,decision.privateRecall,!atBoundary)"))
-assert.ok(transport.includes("startPrivateRecall(r,decision.privateRecall,false)"))
-assert.ok(transport.includes("r.paused||r.privateRecallTurn||!r.ready"))
+assert.doesNotMatch(transport,/privateRecallTurn|startPrivateRecall|finishPrivateRecall|beginPrivateCoachRecallSpeech/)
+assert.ok(transport.includes("if(r.ended||r.paused||!r.ready||!r.introSent||((r.claritySelection||r.nativeAcquaintance||r.expressIntro)?!r.clarityRelay?.snapshot().canSendAudio:r.socket?.readyState!==1))return"))
 assert.ok(transport.indexOf("if(coachExplicitRecall(body))")<transport.indexOf("sendSocket(r,geminiLiveTextMessage(body))"))
-assert.ok(transport.includes("if(observePrivateCoachRecallFrame(r.privateRecallTurn,frame))"))
+const typedRecall=transport.slice(transport.indexOf('if(coachExplicitRecall(body))'),transport.indexOf('    interrupt()',transport.indexOf('if(coachExplicitRecall(body))')))
+assert.match(typedRecall,/onPrivateRecallRequest\?\.\(body\)===true\)return true/)
+assert.doesNotMatch(typedRecall,/await |stop\(|interrupt\(|canSendSideband/)
+const recallHandler=ui.slice(ui.indexOf('function handlePrivateLiveRecall('),ui.indexOf('function captureBasicIntroduction('))
+assert.match(recallHandler,/void loadPrivateRecall\(conversationLang\)/)
+assert.doesNotMatch(recallHandler,/await |setBusy|setTurns|setStreamingPreview|setSpeechPreview|\.stop\(|\.interrupt\(/)
 assert.ok(!ui.includes("return true // stop Live before accepting an ungrounded reply"))
 
 const record=projectPrivateCoachRecall(reviewed,null)
@@ -77,13 +81,42 @@ assert.equal(structured.record,null)
 for(const locale of ['ru','en','es']){assert.ok(coachReturningSalutation('Hello Ada.',true,locale).startsWith('Hello Ada. '));assert.equal(coachReturningSalutation('Hello Ada.',false,locale),'Hello Ada.')}
 assert.equal(projectPrivateCoachRecall(null,{...draft,protocol:{...draft.protocol,turns:[{role:'user',content:'I want to rest today'},{role:'user',content:'Remember our previous session'}]}}).lastWords,'I want to rest today')
 assert.ok(storage.includes('hasPreviousProtocol:Boolean(record||draft)'))
-assert.ok(ui.includes('if(saveToAccount&&greetingIdentity.hasPreviousProtocol)'))
-assert.ok(ui.includes('const livePriorApproved=Boolean(memorySharePrior&&'))
-assert.ok(transport.includes("'X-HH-Account-ID':turn.owner"))
-assert.ok(transport.includes('coachApprovedRecallMatches(data,turn.record)'))
-assert.ok(transport.includes('sendSocket(r,geminiLiveReviewedRecallMessage())'))
-assert.ok(transport.includes('data?.fingerprint!==r.contextSentFingerprint'))
-assert.ok(transport.includes('requestedSavedContext:Boolean(r.contextSentKey)'))
+assert.ok(ui.includes('view=greeting-identity&includeContext=true'))
+assert.ok(ui.includes('if(!clarityCourseDay(id)&&saveToAccount&&greetingIdentity.hasPreviousProtocol&&!protocolIdRef.current)'))
+assert.equal((ui.match(/void loadPrivateRecall\(conversationLang\)/g)||[]).length,1)
+assert.ok(!ui.includes('[turns,speechPreview,streamingPreview,privateRecall]'))
+const transcriptStart=ui.indexOf('data-coach-live-transcript')
+const transcriptEnd=ui.indexOf('</section>',transcriptStart)
+const archivePreview=ui.indexOf('data-coach-private-recall')
+assert.ok(transcriptStart>=0&&transcriptEnd>transcriptStart&&archivePreview>transcriptEnd)
+assert.ok(ui.slice(archivePreview-100,archivePreview).includes('<details'))
+assert.ok(!ui.includes('liveContextAccess={liveContextAccess}'))
+assert.ok(ui.includes("'X-HH-Account-ID':owner"))
+assert.ok(!transport.includes('geminiLiveReviewedRecallMessage'))
+assert.ok(!transport.includes('loadApprovedContext'))
+assert.ok(!transport.includes('geminiLiveContextMessage'))
+// All authorized memory sources are restrictive, including trusted course relay.
+const outputCommit=transport.slice(transport.indexOf('  function commitOutput(r){'),transport.indexOf('  function canSendSideband('))
+assert.match(outputCommit,/const requestedSavedContext=Boolean\(r\.contextSentKey\|\|r\.claritySelection\?\.memorySelection\|\|r\.claritySelection\?\.materialSelection\|\|r\.clarityOpeningMemoryStageToken\)/)
+assert.match(outputCommit,/if\(!r\.interrupted&&!requestedSavedContext\)\{r\.history\.push/)
+assert.match(outputCommit,/onOutputFinal\?\.\(value,\{interrupted:r\.interrupted,requestedSavedContext\}\)/)
+// Execute the actual output commit, with local callback stubs; no provider.
+const outputFunction=new Function('audioTranscription','propsRef','coachCharacterObservedIds',outputCommit.slice(0,outputCommit.lastIndexOf('  }')+3)+';return commitOutput')
+for(const extra of [{},{contextSentKey:'private'},{claritySelection:{memorySelection:'approved'}},{claritySelection:{materialSelection:'approved'}},{clarityOpeningMemoryStageToken:'approved'}]){
+ const output=[]
+ const runtime={outputText:'A completed answer',history:[],characterSeenIds:new Set(),interrupted:false,...extra}
+ outputFunction(v=>v,{current:{onOutputFinal:(value,meta)=>output.push({value,meta})}},()=>[])(runtime)
+ const privateContext=Object.keys(extra).length>0
+ assert.equal(output[0].meta.requestedSavedContext,privateContext)
+ assert.equal(runtime.history.length,privateContext?0:1)
+}
+{
+ const output=[]
+ const runtime={outputText:'A partly heard answer',history:[],characterSeenIds:new Set(),interrupted:true}
+ outputFunction(v=>v,{current:{onOutputFinal:(value,meta)=>output.push({value,meta})}},()=>[])(runtime)
+ assert.deepEqual(output,[{value:'A partly heard answer',meta:{interrupted:true,requestedSavedContext:false}}])
+ assert.deepEqual(runtime.history,[])
+}
 
 import {coachTranscriptQualityFields,coachTranscriptQualityExtends} from '../lib/personal-coaching/protocol-quality.mjs'
 import {coachProtocolEvidenceVeto} from '../lib/coaching/coach-protocol-relevance.mjs'
@@ -107,6 +140,27 @@ assert.equal(clock.setRunning(5000,false),424)
 assert.equal(clock.sample(60000),424)
 clock.setRunning(60000,true)
 assert.equal(clock.sample(63000),427)
-assert.ok(ui.includes('turnsRef.current!==requestRows'))
+assert.ok(ui.includes('if(!recallRequested&&'))
 assert.ok(ui.includes("stage:'memory',requestedSavedContext:true"))
 assert.ok(ui.includes('recallRequestRef.current!==controller'))
+
+// Returning greeting speaks only the approved reviewed anchor, never a draft.
+import {coachReturningEntryRecall} from '../lib/coaching/coach-private-recall.mjs'
+{
+ const owner='test-owner',provider='groq'
+ const identity={owner,status:'ready',entryMemoryEnabled:true,entryContext:{kind:'next_step',value:'Walk'}}
+ const grant={owner,provider,status:'ready',reviewedEntry:{provenance:'client_reviewed_dialogue',date:'2026-11-25',topic:'Work',clientNextStep:'Walk'}}
+ const input={identity,grant,owner,provider}
+ for(const locale of ['ru','en','es']){
+   const speech=coachReturningEntryRecall(input,locale)
+   assert.ok(speech.includes('Work')&&speech.includes('Walk'))
+   assert.ok(!speech.includes('?'))
+ }
+ for(const change of [{owner:'other'},{provider:'gemini_free'},{grant:null},{paused:true},{identity:{...identity,entryMemoryEnabled:false}},{identity:{...identity,entryContext:{kind:'next_step',value:'Different'}}},{grant:{...grant,reviewedEntry:{...grant.reviewedEntry,provenance:'client_autosaved_unreviewed_draft'}}}])assert.equal(coachReturningEntryRecall({...input,...change}), '')
+ assert.equal(coachReturningEntryRecall({...input,identity:{...identity,entryContext:{kind:'none'}}}), '')
+ assert.match(coachReturningEntryRecall({...input,grant:null,identity:{...identity,entryContext:{kind:'unfinished'}}},'ru'),/незавершённая/)
+ assert.ok(!coachReturningEntryRecall({...input,identity:{...identity,entryContext:{kind:'unfinished'}}},'en').includes('Work'))
+ assert.ok(ui.includes('entryRecall].filter(Boolean).join'))
+ assert.ok(ui.includes('privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation:'))
+ assert.ok(ui.includes('privateEntry&&!entryRecall'))
+}

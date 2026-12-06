@@ -11,3 +11,10 @@ test('explicit denial returns known safe code; unknown errors stay uncertain',as
 test('unavailable requires explicit proof of no allocation before retry',async()=>{const f=fixture({allowed:false,code:'UNAVAILABLE',allocation:'none'},false);assert.deepEqual(await f.api.requestStart(start),{allowed:false,code:'UNAVAILABLE'})})
 
 test('every start denial needs explicit no-allocation proof; end never claims settlement on missing lease',async()=>{for(const code of ['BUSY','AUTH_REQUIRED','CONSENT_REQUIRED','PERSONAL_QUOTA_EXHAUSTED','GLOBAL_QUOTA_EXHAUSTED','INVALID_REQUEST','ACCESS_DENIED']){await assert.rejects(fixture({allowed:false,code},false).api.requestStart(start),/UNCERTAIN/);assert.deepEqual(await fixture({allowed:false,code,allocation:'none'},false).api.requestStart(start),{allowed:false,code})}await assert.rejects(fixture({allowed:false,code:'NOT_FOUND',allocation:'none'},false).api.requestStart(start),/UNCERTAIN/);assert.deepEqual(await fixture({allowed:false,code:'NOT_FOUND'},false).api.requestEnd(end),{allowed:false,code:'NOT_FOUND'})})
+
+test('readiness sends only the fixed status operation without allocating a token',async()=>{
+  const f=fixture({allowed:true,approvedForConsent:true})
+  assert.deepEqual(await f.api.requestStatus(),{allowed:true,approvedForConsent:true})
+  assert.equal(f.calls.length,1)
+  assert.deepEqual(JSON.parse(f.calls[0].init.body),{action:'status'})
+})

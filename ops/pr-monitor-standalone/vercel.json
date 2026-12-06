@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "codex/goal-6022-life-registry": false,
+      "codex/goal-6022-persona-wisdom": false,
+      "codex/**": false,
+      "chatgpt/**": false,
+      "feat/anti-stress-therapy-program-20261127": false,
+      "codex/bootstrap-books": true,
+      "feat/business-daybook-eight-coach-scenarios-20261128": false,
+      "feat/coach-two-minute-intro-chat-20261127": false,
+      "feat/coach-personality-composer-v2-20261128": false
+    }
+  }
+}

@@ -217,3 +217,29 @@ test("Owner's November 25 cleanup removes duplicate screens and keeps exact pric
  assert.ok(css.includes('width:100%;max-width:100%;min-width:0;aspect-ratio:auto'));
  assert.ok(css.includes('grid-template-columns:minmax(0,33%) minmax(0,1fr) 17px'));
 });
+
+
+test("My Reiki four service tabs share the same landing, localized content and real destinations", () => {
+  const landing = read("components/principles-of-energywork.tsx");
+  const page = read("app/[locale]/academy/[[...slug]]/page.tsx");
+  const chrome = read("components/my-reiki-header.tsx");
+  const source = read("components/reiki-service-sections.tsx");
+  const css = read("components/reiki-service-sections.module.css");
+  assert.deepEqual([...source.matchAll(/id: "(ai-advice|readings|rituals|artifacts)", label: "([^"]+)"/g)].map(m=>m.slice(1)), [["ai-advice","AI Advice"],["readings","Readings"],["rituals","Rituals"],["artifacts","Artifacts"]]);
+  assert.ok(landing.indexOf("<ReikiProgramNavigation") < landing.indexOf("<ReikiServiceNavigation"));
+  assert.ok(landing.indexOf("<ReikiServiceNavigation") < landing.indexOf("<ReikiServicePanel"));
+  assert.ok(landing.includes('section ? <ReikiServicePanel locale={locale} section={section} /> : program !== "free"'));
+  assert.ok(landing.includes("active={section ? undefined : program}"));
+  assert.ok(page.includes("section={query.section}"));
+  assert.ok(chrome.includes('"section=" + section'));
+  assert.ok(source.includes('aria-current={active === id ? "page" : undefined}'));
+  assert.ok(source.includes('data-reiki-service-panel={section}'));
+  assert.ok(source.includes('personalSubcategories.guidance') && source.includes('personalSubcategories.rituals'));
+  for (const path of ["app/messages?section=ai","my-coach","shamanica/rituals","shamanica/results?category=artifacts"]) assert.ok(source.includes('path: "' + path + '"'));
+  assert.ok(css.includes("repeat(4, minmax(0, 1fr))") && css.includes("min-height: 44px"));
+  const resolve = source.match(/export function resolveReikiSection[^\n]*\{\n([^}]+)\n\}/);
+  assert.ok(resolve);
+  const evaluate = new Function("raw", resolve[1]);
+  for (const id of ["ai-advice","readings","rituals","artifacts"]) assert.equal(evaluate(id), id);
+  for (const invalid of [undefined, "", "free", "unknown", ["readings"]]) assert.equal(evaluate(invalid), undefined);
+});

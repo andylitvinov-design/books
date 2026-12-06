@@ -1,6 +1,14 @@
+import {verifyMyCoachHome} from './verify-my-coach-home-entry.mjs'
 // Real production-build first-screen acceptance for the owner-approved Samir homepage.
 // Only synthetic text; no external chat providers, bookings or payments.
 import assert from "node:assert/strict";
+import {COACH_COURSE_IDS,coachCourseDefinition,coachCourseEntryHref} from "../lib/coaching/course-catalog.mjs";
+import {coachCourseLaunchHref,getCoachCourseLaunch} from "../lib/coach-course-launch.mjs";
+import {deepAntiStressCopy} from "../lib/coaching/deep-anti-stress-product.mjs";
+import {EXPRESS_RELAX_LESSONS} from "../lib/coaching/express-relax.mjs";
+import {expressRelaxSessionHref} from "../lib/coaching/express-relax-completion.mjs";
+const homeProgramIds=[...COACH_COURSE_IDS,"psychosomatics","reiki"];
+const detailHref=(locale,id)=>id==="reiki"?"/"+locale+"/programs/reiki":coachCourseLaunchHref(locale,id);
 import { createRequire } from "node:module";
 import { mkdir,writeFile } from "node:fs/promises";
 const require=createRequire(import.meta.url);
@@ -57,6 +65,7 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
  await input.blur();
  await page.evaluate(()=>window.scrollTo(0,0));
  const initialCalls=calls.count;
+ let agentTurns=0;
  await mic.click();
  try{await phase.waitFor({state:"visible",timeout:10000});}catch(error){
   console.error("dictation first click diagnostic",await page.evaluate(()=>({fixture:window.__hhDictationQA,hidden:document.hidden,phase:document.querySelector("[data-hh-dictation-phase]")?.getAttribute("data-hh-dictation-phase"),alert:document.querySelector("[data-hh-dictation-active] [role=alert]")?.textContent,button:document.querySelector("[data-hh-composer-dictation-mic]")?.outerHTML})));
@@ -73,7 +82,10 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
  const sendLabel=instant?"Отправить голосовое сообщение":"Распознать запись";
  assert.equal(await panel.getByRole("button",{name:sendLabel,exact:true}).isEnabled(),true);
  if(instant){
-  await page.route("**/api/holistic-agent/turn",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Тестовый ответ без внешней модели.",recommendations:[]})}));
+  await page.route("**/api/holistic-agent/turn",route=>{
+   agentTurns++;
+   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Тестовый ответ без внешней модели.",recommendations:[]})});
+  });
   await panel.getByRole("button",{name:"Остановить запись",exact:true}).click();
   await form.locator('[data-hh-dictation-phase="ready"]').waitFor({state:"visible"});
   assert.equal(calls.count,initialCalls,"stop alone does not upload");
@@ -108,11 +120,22 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
   await page.mouse.up();
   await readyMic.waitFor({state:"visible"});
   assert.equal(calls.count,initialCalls+1,"slide-to-cancel sends nothing");
+  const turnsBeforeGoal=agentTurns;
   await holdMic();
   await page.mouse.up();
   await mic.waitFor({state:"visible",timeout:15000});
   assert.equal(calls.count,initialCalls+2,"hold release uploads exactly once");
+  // The standalone dictated goal enters Wave. Sending the recording and
+  // choosing a new guest coaching conversation are separate user decisions.
+  const recovery=page.locator("[data-hh-wave-recovery]");
+  await recovery.waitFor({state:"visible",timeout:15000});
+  assert.equal(agentTurns,turnsBeforeGoal,"no model turn before the guest chooses to start");
+  await recovery.getByRole("button",{name:"Начать без истории",exact:true}).click();
+  await recovery.waitFor({state:"hidden"});
   await page.getByText("Я хочу больше денег",{exact:true}).waitFor({state:"visible",timeout:15000});
+  assert.equal(await page.getByText("Я хочу больше денег",{exact:true}).count(),1,"the goal is not duplicated after consent");
+  await page.getByText("Что сейчас важнее для достижения цели?",{exact:false}).waitFor({state:"visible"});
+  assert.equal(calls.count,initialCalls+2,"starting the goal conversation does not upload the recording again");
   assert.equal(await input.inputValue(),"","hold release auto-sends without confirmation");
  }else assert.equal(await input.inputValue(),baseText+" Я хочу больше денег","home transcription remains editable");
  const stats=await page.evaluate(()=>window.__hhDictationQA);
@@ -124,11 +147,7 @@ async function verifyDictation(page,form,marker,calls,baseText,instant=false){
 for(const engine of [chromium,webkit]){
  const browser=await engine.launch();
  try{
-  for(const [locale,path,labels] of [
-   ["en","/",["Clarity & Stress Relief","Achieving My Goal","Business Support","Reiki Practic"]],
-   ["ru","/ru",["Ясность и снятие стресса","Достижение моей цели","Поддержка бизнеса","Reiki Practic"]],
-   ["es","/es",["Claridad y alivio del estrés","Alcanzar mi meta","Apoyo empresarial","Reiki Practic"]]
-  ]){
+  for(const [locale,path] of [["en","/"],["ru","/ru"],["es","/es"]]){
    for(const width of [320,354,390,430]){
     const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:"reduce",serviceWorkers:"block"});
     const name=engine.name()+":"+locale+":"+width;const errors=[];
@@ -138,77 +157,101 @@ for(const engine of [chromium,webkit]){
      const dictationCalls=locale==="ru"&&width===390?await installDictationMock(page):null;
      const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
      assert.equal(response?.status(),200,name);
-     const root=page.locator("[data-home-dialogue-entry]");
-     await root.waitFor({state:"visible",timeout:30000});
-     await page.locator('[data-home-dialogue-entry][data-home-interactive="true"]').waitFor({state:"visible",timeout:20000});
-     const head=root.locator("[data-home-dialogue-header]");
-     assert.equal((await head.locator("h1").innerText()).trim(),"Holistic House",name);
-     assert.equal(await root.locator('[data-home-mode-button]').count(),0,name+": no audience tabs");
-     assert.equal(await root.locator("[data-home-intent-form]").count(),1,name+": one composer");
-     assert.equal(await root.locator("[data-home-stage-option]").count(),0,name+": no homepage seven-step panel");
-     assert.equal(await root.locator("[data-home-intent-option]").count(),4,name+": four program entries");
-     for(const [i,id] of ["clarity","goal","business","reiki"].entries()){
-       const card=root.locator('[data-home-intent-option="'+id+'"]');
-       assert.equal(await card.count(),1,name+": "+id);
-       assert.ok((await card.innerText()).includes(labels[i]),name+": localized "+id);
-     }
-     assert.equal(await root.locator("[data-home-ali-greeting-play]").count(),1,name+": real greeting control");
-     const hitTargets=await root.locator('[data-home-intent-form] button').evaluateAll(buttons=>buttons.map(button=>{const r=button.getBoundingClientRect();return {width:r.width,height:r.height}}));
-     assert.ok(hitTargets.length===2&&hitTargets.every(r=>r.width>=44&&r.height>=44),name+": safe 44px mobile input controls "+JSON.stringify(hitTargets));
-     const input=root.locator("[data-home-intent-composer]"),send=root.locator("[data-home-send-to-ali]");
-     await input.fill(locale==="ru"?"Хочу разобраться":locale==="es"?"Quiero comprender":"I want clarity");
-     assert.equal(await send.isEnabled(),true,name+": editable send");
-     await input.blur();
-     await page.evaluate(()=>window.scrollTo(0,0));
-     const layout=await root.evaluate(element=>{
-      const keys=["[data-home-dialogue-hero]","[data-home-intent-form]","[data-home-focus-grid]","[data-home-methods]"];
-      return keys.map(key=>{const el=element.querySelector(key);if(!el)return null;const r=el.getBoundingClientRect();return {x:r.x,width:r.width,top:r.top,bottom:r.bottom}})});
-     assert.ok(layout.every(Boolean),name+": all graphic sections rendered");
-     assert.ok(layout[0].top<layout[1].top&&layout[1].top<layout[2].top&&layout[2].top<layout[3].top,name+": hierarchy");
-
-     assert.ok(layout.every(box=>box.x>=-2&&box.x+box.width<=width+2),name+": sections fit");
-     const cards=await root.locator('[data-home-intent-option]').evaluateAll(items=>items.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,right:r.right,top:r.top,bottom:r.bottom,width:r.width,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}}));
-     assert.equal(cards.length,4,name+": four rows");
-     assert.ok(cards.every((s,i)=>s.x>=0&&s.right<=width+2&&s.width>=width*.85&&s.scrollWidth<=s.clientWidth+2&&(i===0||s.top>=cards[i-1].bottom)),name+": full width horizontal cards, no overflow");
-     const copyFits=await root.locator('[data-home-intent-option] strong, [data-home-intent-option] small').evaluateAll(items=>items.every(el=>el.scrollWidth<=el.clientWidth+2));
-     assert.ok(copyFits,name+": no clipped copy");
-     const graphics=await root.locator('img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{try{await img.decode()}catch{}return {url:img.getAttribute("src"),width:img.naturalWidth}})));
-     assert.ok(graphics.every(img=>img.width>0),name+": real photo assets loaded "+JSON.stringify(graphics));
-     assert.equal(await page.locator("iframe").count(),0,name+": no video iframe");
+     await verifyMyCoachHome(page,locale,{checkPortraits:true});
      const dock=page.locator("[data-hh-unified-dock]");
      await dock.waitFor({state:"visible",timeout:30000});
      assert.deepEqual(await dock.locator("[data-unified-dock-item]").evaluateAll(xs=>xs.map(x=>x.getAttribute("data-unified-dock-item"))),
-       ["mytube","reiki","coach","ai","services","practice","profile"],name+": seven dock targets");
-     await root.locator("[data-home-methods]").evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
-     const fold=await page.evaluate(()=>{
-       const methods=document.querySelector('[data-home-methods]');
-       const nav=document.querySelector('[data-hh-unified-dock]');
-       const orb=nav?.querySelector('[data-unified-dock-item="ai"] svg');
-       return {methodsBottom:methods?.getBoundingClientRect().bottom,dockTop:nav?.getBoundingClientRect().top,orbTop:orb?.getBoundingClientRect().top};
-     });
-     assert.ok(fold.methodsBottom<=Math.min(fold.dockTop,fold.orbTop)+2,name+": all five method icons reachable above existing dock "+JSON.stringify(fold));
-     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,name+": zero horizontal overflow");
+       ["mytube","coach","practice","ai","business","services","profile"],name+": seven dock targets");
+     assert.equal(await dock.locator('[data-unified-dock-item="coach"]').getAttribute('aria-current'),'page');
      assert.deepEqual(errors,[],name+": no script errors");
-     evidence.push({engine:engine.name(),locale,width,heroY:Math.round(layout[0].top),programWidth:Math.round(layout[2].width)});
-     if(engine===webkit&&width===390){await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:output+"/samir-"+locale+"-webkit-390.png",fullPage:false});}
+     evidence.push({engine:engine.name(),locale,width,myCoachHome:true});
+     if(engine===webkit&&width===390)await page.screenshot({path:output+"/my-coach-"+locale+"-webkit-390.png",fullPage:false});
      if(width===390){
-      for(const [id,count] of [["clarity",3],["goal",8],["business",8],["reiki",5]]){
-       await root.locator('[data-home-intent-option="'+id+'"]').click();
-       await page.waitForURL(origin+"/"+locale+"/programs/"+id);
-       const overview=page.locator('[data-public-program="'+id+'"]');
-       await overview.waitFor({state:"visible"});
-       assert.equal(await overview.locator("[data-program-session]").count(),count,name+": "+id+" sessions");
-       const start=overview.locator(id==="reiki"?"[data-reiki-start-free]":"[data-program-start]");
-       assert.equal(await start.count(),1,name+": "+id+" primary start");
+      for(const id of homeProgramIds){
+       await page.goto(origin+detailHref(locale,id),{waitUntil:'domcontentloaded',timeout:60000});
+       await page.waitForURL(origin+detailHref(locale,id));
+       if(id==="reiki"){
+        const overview=page.locator('[data-public-program="reiki"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("[data-program-session]").count(),5,name+": Reiki weeks");
+        assert.equal(await overview.locator("[data-reiki-start-free]").count(),1,name+": Reiki start");
+       }else if(id==="express-relax"){
+        const overview=page.locator('[data-express-relax-course]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("h1").innerText(),({en:"Basic Anti-Stress",ru:"Базовый антистресс",es:"Antiestrés básico"})[locale],name+": "+id+" localized landing title");
+        const lessons=overview.locator("[data-express-relax-coach]");
+        assert.equal(await lessons.count(),7,name+": seven Express lessons");
+        assert.deepEqual(await lessons.evaluateAll(rows=>rows.map(row=>row.dataset.expressRelaxCoach)),EXPRESS_RELAX_LESSONS.map(row=>row.coachId),name+": coach order");
+        for(const row of EXPRESS_RELAX_LESSONS){
+         const lesson=overview.locator('[data-express-relax-coach="'+row.coachId+'"]');
+         assert.equal(await lesson.getAttribute("data-express-relax-method"),row.methodId,name+": Express method");
+         assert.equal(await lesson.getByRole("link").getAttribute("href"),expressRelaxSessionHref(locale,row.coachId),name+": Express activity");
+        }
+       }else if(id==="self-discovery"){
+        // The legacy public route now presents the same V13.1 preview as the
+        // canonical Personality Assessment route and its rights-gated V13.1 hub.
+        const overview=page.locator('[data-coach-course-launch="personality-assessment"]');
+        await overview.waitFor({state:"visible"});
+        assert.equal(await overview.locator("[data-course-module]").count(),4,name+": four modules");
+        assert.equal(await overview.locator("[data-assessment-v13-lesson]").count(),16,name+": sixteen lessons");
+        const first=overview.locator('[data-course-module="1"]');
+        assert.ok(await first.locator('[data-assessment-v13-test="PHQ-9"]').isVisible(),name+": first lesson is initially open");
+        await first.locator(':scope > summary').click();
+        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'hidden'});
+        assert.equal(await first.evaluate(el=>el.open),false);
+        await first.locator(':scope > summary').click();
+        await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'visible'});
+        assert.equal(await first.evaluate(el=>el.open),true);
+        if(locale==='ru')assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': preserve real first lesson');
+        const headerStart=overview.locator("[data-course-landing-start]");
+        assert.equal(await headerStart.count(),1,name+": marked header action");
+        const startLabel=(await headerStart.innerText()).trim();
+        assert.match(startLabel,/V13\.1/,name+": accurate enrollment version");
+        const starts=overview.getByRole("link",{name:startLabel,exact:true});
+        assert.equal(await starts.count(),2,name+": two primary actions");
+        for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery?version=13",name+": existing protected V13 hub");
+        assert.equal(await overview.locator('[data-assessment-v13-hub]').getAttribute('href'),"/"+locale+"/app/daybook/self-discovery?version=13");
+       }else{
+        const overview=page.locator('[data-coach-course-launch="'+id+'"]');
+        await overview.waitFor({state:"visible"});
+        const {course}=getCoachCourseLaunch(locale,id);
+        assert.equal(await overview.locator("h1").innerText(),course.title,name+": "+id+" title");
+        if(id==="anti-stress"){
+         const plan=overview.locator("[data-deep-antistress-session-plan]");
+         await plan.waitFor({state:"visible"});
+         const cards=plan.locator(":scope > li");
+         const deep=deepAntiStressCopy(locale);
+         assert.equal(await cards.count(),3,name+": authored Deep sessions");
+         assert.deepEqual(await cards.evaluateAll(nodes=>nodes.map(node=>node.id)),["course-session-deep-1","course-session-deep-2","course-session-deep-3"],name+": Deep session order");
+         assert.deepEqual(await cards.locator("h3").allTextContents(),deep.sessions.map(session=>session.title),name+": localized Deep session titles");
+         const minuteLabel=locale==="ru"?"15 мин":"15 min";
+         for(let i=0;i<deep.sessions.length;i++){
+          const card=cards.nth(i),session=deep.sessions[i];
+          assert.equal(await card.getByText(minuteLabel,{exact:true}).count(),1,name+": Deep duration "+(i+1));
+          for(const content of [session.question,session.description,session.result])assert.equal(await card.getByText(content,{exact:true}).count(),1,name+": Deep authored content");
+         }
+         const actions=overview.getByRole("link",{name:deep.start,exact:true});
+         assert.equal(await actions.count(),2,name+": Deep Daybook actions");
+         for(const action of await actions.all())assert.equal(await action.getAttribute("href"),coachCourseEntryHref(locale,id),name+": Deep Daybook route");
+        }else if(id==="anti-stress-skills"){
+         // The catalogue deliberately has no fixed live session count for the 14 self-paced OPORA lessons.
+         const lessons=overview.locator("[data-course-session-details] li");
+         assert.equal(await lessons.count(),14,name+": fourteen self-guided OPORA lessons");
+         assert.deepEqual(await lessons.evaluateAll(nodes=>nodes.map(node=>node.id)),Array.from({length:14},(_,index)=>"course-session-day-"+(index+1)),name+": OPORA lesson order");
+        }else assert.equal(await overview.locator("[data-course-session-details] li").count(),course.previewOnly?course.rows.length:coachCourseDefinition(id).sessionCount??0,name+": "+id+" authored sessions");
+        const start=overview.locator("[data-course-greeting-start], [data-course-self-guided]");
+        if(course.previewOnly){
+         assert.equal(course.rows.length,7,name+": seven preview sessions");
+         assert.equal(await start.count(),0,name+": preview has no enrollment action");
+        }else{
+         assert.equal(await start.count(),1,name+": "+id+" primary action");
+         assert.equal(await start.getAttribute("href"),coachCourseEntryHref(locale,id),name+": "+id+" activity");
+        }
+       }
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,name+": "+id+" no overflow");
-       if(engine===webkit)await page.screenshot({path:output+"/program-"+id+"-"+locale+"-webkit-390.png",fullPage:true});
-       await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
-       await page.locator('[data-home-dialogue-entry][data-home-interactive="true"]').waitFor({state:"visible",timeout:20000});
       }
      }
      if(dictationCalls){
-      await verifyDictation(page,root.locator("[data-home-intent-form]"),"[data-home-intent-mic]",dictationCalls,"Хочу разобраться");
-      assert.equal(new URL(page.url()).pathname,path,"dictation alone does not navigate");
       await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:60000});
       const form=page.locator("[data-hh-ai-chat-composer]");
       await verifyDictation(page,form,"[data-hh-conversation-mic]",dictationCalls,"Моя цель",true);
@@ -222,4 +265,4 @@ for(const engine of [chromium,webkit]){
  }finally{await browser.close()}
 }
 await writeFile(output+"/samir-first-screen-results.json",JSON.stringify(evidence,null,2));
-console.log("Samir Home Chromium/WebKit first-screen PASS",evidence.length);
+console.log("My Coach Home Chromium/WebKit first-screen PASS",evidence.length);

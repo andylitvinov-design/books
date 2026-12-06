@@ -1,29 +1,147 @@
-.list{display:grid;gap:9px}
-.row{display:grid;grid-template-columns:44px minmax(0,1fr) 54px;align-items:center;gap:10px;min-height:84px;padding:10px;border:1px solid var(--hh-cabinet-border,#d6c7a8);border-radius:16px;background:var(--hh-cabinet-surface,#fffaef);color:var(--hh-cabinet-ink,#35261d);text-decoration:none}
-.icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--hh-cabinet-selected,#e5f1e5);color:var(--hh-cabinet-primary,#006b53)}
-.description{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.description>strong{font-size:16px;line-height:1.25}.description>small{font-size:12px;line-height:1.35;color:var(--hh-cabinet-muted,#625344)}
-.action{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--hh-cabinet-primary,#006b53)}
-.ring{position:relative;display:grid;place-items:center;width:54px;height:54px;color:var(--hh-cabinet-primary,#006b53);font-size:13px;font-variant-numeric:tabular-nums}.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:4.5}.track{stroke:var(--hh-cabinet-border,#d6c7a8)}.fill{stroke:currentColor;stroke-linecap:round}.ring strong{z-index:1}
-.notice{font-size:13px;color:var(--hh-cabinet-muted,#625344);margin:10px 0}.notice button{min-height:44px;background:none;border:0;text-decoration:underline;color:var(--hh-cabinet-primary,#006b53);font:inherit;cursor:pointer}
-.row:focus-visible{outline:3px solid var(--hh-cabinet-primary,#006b53);outline-offset:2px}
-@media(max-width:360px){.row{grid-template-columns:36px minmax(0,1fr) 48px;gap:7px;padding:8px}.icon{width:36px;height:36px}.ring{width:48px;height:48px}.description>strong{font-size:15px}}
+.courseCard {
+  padding: 4px clamp(8px, 2vw, 14px) 10px;
+  scroll-margin-top: 16px;
+  border: 1px solid #d4b47f;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fff8e9, #f9eaca);
+  color: #35261d;
+}
 
-.item{min-width:0;border:1px solid var(--hh-cabinet-border,#d6c7a8);border-radius:16px;background:var(--hh-cabinet-surface,#fffaef);overflow:hidden}.item .row{width:100%;border:0;border-radius:0;text-align:left;font:inherit;cursor:pointer}.item .row[aria-expanded="true"]{background:var(--hh-cabinet-selected,#e5f1e5)}.item .row:focus-visible{outline-offset:-3px}.panel{padding:8px;min-width:0}.panel[hidden]{display:none}.panel>div,.panel>section{max-width:100%;min-width:0}.rotated{transform:rotate(180deg)}.resume,.secondary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:10px 12px;border-radius:12px;text-decoration:none;font-weight:750;font-size:14px;margin:0 0 8px}.resume{background:#ffcf43;border:1px solid #d7b25e;color:#332718}.secondary{background:var(--hh-cabinet-surface-soft,#f9f1df);border:1px solid var(--hh-cabinet-border,#d6c7a8);color:var(--hh-cabinet-primary,#006b53)}.discovery{display:grid;gap:8px;margin-top:14px}.discovery h3{font:700 18px/1.2 Georgia,serif;margin:2px 0;color:var(--hh-cabinet-ink,#35261d)}#my-courses{scroll-margin-top:16px}
+.courseHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 3px;
+  color: #075b47;
+}
 
-/* Photo-led, single-column course cards. Rings remain the authoritative progress display. */
-:global([data-universal-my-page]) .list{gap:9px}
-:global([data-universal-my-page]) .item{border:1px solid #d2b479;border-radius:17px;background:linear-gradient(125deg,#fffaf0,#f8e9c9)}
-:global([data-universal-my-page]) .row{grid-template-columns:72px minmax(0,1fr) 56px;gap:10px;padding:10px;min-height:98px;background:transparent}
-:global([data-universal-my-page]) .icon{width:72px;height:74px;background:linear-gradient(0deg,#104c3c55,#104c3c05),url('/images/holistic-house/course-focus-mountain-boy.webp') center/cover no-repeat;color:#fff9e9;border-radius:13px;text-shadow:0 1px 5px #000}
-:global([data-universal-my-page]) .icon svg{filter:drop-shadow(0 1px 4px #0009)}
-:global([data-universal-my-page]) .icon[data-course-art="goal"]{background-image:linear-gradient(0deg,#104c3c55,transparent),url('/images/holistic-house/ready-save-sunrise-portrait.jpg')}
-:global([data-universal-my-page]) .icon[data-course-art="reiki"]{background-image:linear-gradient(0deg,#104c3c55,transparent),url('/images/holistic-house/reiki-practitioner-sunrise.webp')}
-:global([data-universal-my-page]) .icon[data-course-art="business"]{background-image:linear-gradient(0deg,#104c3c55,transparent),url('/images/holistic-house/ideas-pine-reference.webp')}
-:global([data-universal-my-page]) .icon[data-course-art="growth"]{background-image:linear-gradient(0deg,#104c3c55,transparent),url('/images/holistic-house/reiki-approved-sunrise-v3.webp')}
-:global([data-universal-my-page]) .description>strong{font:700 20px/1.15 Georgia,serif;color:#35261d}
-:global([data-universal-my-page]) .description>small,:global([data-universal-my-page]) .action{font-size:14px}
-:global([data-universal-my-page]) .ring{width:56px;height:56px;font-size:15px;color:#067057}
-:global([data-universal-my-page]) .track{stroke:#d9bc81}
-.linear{height:7px;border-radius:8px;background:#dec79d;overflow:hidden;display:block}
-.linear>span{height:100%;display:block;background:linear-gradient(90deg,#00664f,#25ad80);border-radius:8px}
-@media(max-width:360px){:global([data-universal-my-page]) .row{grid-template-columns:58px minmax(0,1fr) 48px;gap:7px;padding:8px}:global([data-universal-my-page]) .icon{width:58px;height:68px}:global([data-universal-my-page]) .ring{width:48px;height:48px;font-size:14px}:global([data-universal-my-page]) .description>strong{font-size:18px}}
+.courseCard .courseHeading h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 clamp(20px, 4.6vw, 26px)/1.12 Georgia, serif;
+  color: #35261d;
+}
+
+.courseHeading > svg, .seeAll svg { flex: none; }
+.seeAll {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  max-width: 50%;
+  min-height: 44px;
+  padding: 2px 0 2px 5px;
+  border: 0;
+  background: transparent;
+  color: #075b47;
+  font: 700 clamp(12px, 2.6vw, 14px)/1.2 system-ui, sans-serif;
+  text-align: end;
+  cursor: pointer;
+}
+
+.list { display: grid; gap: 5px; }
+.item {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #d7b77f;
+  border-radius: 12px;
+  background: linear-gradient(112deg, #fff9ec, #f9ebcf);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: clamp(48px, 14vw, 82px) minmax(0, 1fr) clamp(35px, 8.6vw, 46px) 15px;
+  align-items: center;
+  gap: clamp(5px, 1.4vw, 12px);
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 7px 4px 5px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: #35261d;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.row[aria-expanded="true"] { background: #f1e5cb; }
+.courseCard .row:focus-visible { outline: 3px solid #08674e; outline-offset: -3px; }
+.rotated { transform: rotate(90deg); }
+
+.icon {
+  width: 100%;
+  aspect-ratio: 1.7;
+  align-self: stretch;
+  min-height: 38px;
+  border-radius: 7px;
+  background: #e0d0ad url('/images/holistic-house/course-focus-mountain-boy.webp') center/cover no-repeat;
+}
+.icon svg { display: none; }
+.icon[data-course-art="growth"] { background-image: url('/images/holistic-house/reiki-week-sunrise-approved.webp'); }
+.icon[data-course-art="reiki"] { background-image: url('/images/holistic-house/my-page-course-stones.webp'); }
+.icon[data-course-art="health"] { background-image: url('/images/holistic-house/reiki-week-lotus-approved.webp'); }
+.icon[data-course-art="money"] { background-image: url('/images/holistic-house/reiki-week-world-tree-approved.webp'); }
+.icon[data-course-art="business"] { background-image: url('/images/holistic-house/shamanic-cards-business-hd.avif'); }
+.icon[data-course-art="antistress"] { background-image: url('/images/holistic-house/messenger-zen-stones.svg'); }
+
+.description { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.description > strong { font: 700 clamp(15px, 3.5vw, 19px)/1.1 Georgia, serif; }
+.description > small { font: 400 clamp(11px, 2.75vw, 14px)/1.22 system-ui, sans-serif; }
+.linear { display: block; height: 5px; margin-top: 2px; overflow: hidden; border-radius: 9px; background: #e4cba3; }
+.linear > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #00503e, #087259); }
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  color: #00634c;
+  font: 750 clamp(11px, 2.4vw, 14px)/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 5; }
+.track { stroke: #dcbd84; }
+.fill { stroke: currentColor; stroke-linecap: round; }
+
+.panel { min-width: 0; padding: 8px; }
+.panel[hidden], .discovery[hidden] { display: none; }
+.panel > div, .panel > section { max-width: 100%; min-width: 0; }
+.resume, .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font: 700 14px/1.25 system-ui, sans-serif;
+  text-decoration: none;
+}
+.resume { background: #ffcf43; border: 1px solid #d7b25e; color: #332718; }
+.secondary { background: #f9f1df; border: 1px solid #d6c7a8; color: #00634c; }
+.discovery { display: grid; gap: 7px; margin-top: 10px; }
+.discovery h3 { margin: 2px 0; color: #35261d; font: 700 18px/1.2 Georgia, serif; }
+.notice { margin-top: 6px; color: #625344; font-size: 13px; }
+.notice button { min-height: 44px; padding-inline: 4px; border: 0; background: none; color: #00634c; font: inherit; text-decoration: underline; cursor: pointer; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (min-width: 600px) {
+  .row { min-height:62px; }
+  .courseHeading { min-height: 49px; }
+}
+@media (max-width: 345px) {
+  .row { grid-template-columns: 44px minmax(0, 1fr) 34px 12px; padding-inline: 4px; gap: 4px; }
+  .courseHeading { gap: 4px; }
+  .courseHeading > svg { width: 19px; }
+}
+@media (max-width: 600px) {
+  .courseCard { padding-block:1px 6px; }
+  .courseHeading, .seeAll { min-height:40px; }
+  .row { min-height:46px; padding-block:3px; }
+  .icon { min-height:34px; }
+  .list { gap:4px; }
+}

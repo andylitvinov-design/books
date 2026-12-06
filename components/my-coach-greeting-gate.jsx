@@ -1,38 +1,68 @@
 'use client'
+import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
 
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useRef,useState,useSyncExternalStore} from 'react'
+import dynamic from 'next/dynamic'
+import {flushSync} from 'react-dom'
+import {COACH_ACQUAINTANCE_ID,COACH_ACQUAINTANCE_TARGET_SECONDS} from '@/lib/coaching/coach-acquaintance.mjs'
+import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '@/lib/coaching/anti-stress-course.mjs'
+import MyCoachCourseSheet from './my-coach-course-sheet'
+import MyCoachCoursePurchaseModal,{isPaidCoursePreview} from './my-coach-course-purchase-modal'
+import AntiStressNativeRehearsal,{nativeVoiceStartNotice} from './anti-stress-native-rehearsal'
 import Link from 'next/link'
 import {useRouter,useSearchParams} from 'next/navigation'
-import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,Info,BookOpen,CalendarDays,Gift,GraduationCap,RotateCcw,Maximize,Minimize} from 'lucide-react'
+import {ArrowLeft,Play,Pause,Volume2,VolumeX,List,ChevronDown,ChevronLeft,ChevronRight,X,BookOpen,CalendarDays,Gift,GraduationCap,MessageCircle,Flower2,Search,Target,RotateCcw,Maximize,Minimize} from 'lucide-react'
 import {getCoachPersona,localCoachText,PUBLIC_COACH_RAIL_IDS,coachSessionHref,COACH_METHOD_CODES} from '@/lib/coaching/persona-registry.mjs'
+import {expressRelaxCompletion} from '@/lib/coaching/express-relax-completion.mjs'
+import {nativeCourseSessionIds} from '@/lib/coaching/native-session-continuity.mjs'
+import {goalCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
 import {greetingSwipeDirection,greetingCoachNeighbor} from '@/lib/coaching/coach-greeting-swipe.mjs'
 import {coachIntroAudioPath,startDirectCoachIntroAudio} from '@/lib/personal-coaching/direct-coach-intro-audio.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import CaesarGreetingMedia from './caesar-greeting-media'
+import {CaesarVideoEntry} from './caesar-video-layer'
+import {caesarPresentation,startCaesarGreetingVideo} from '@/lib/coaching/caesar-greeting-video.mjs'
 import {MyCoachInlineProfile} from './my-coach-compact-profile'
+import {businessDaybookCoachSession,businessDaybookCoachBlueprint} from '@/lib/coaching/business-daybook-coach-scenarios.mjs'
 import {COACH_PROGRAM_GROUPS,INTRODUCTORY_COACH_SESSION_ID,coachCourseLocal} from '@/lib/coaching/coach-course-journey.mjs'
 import {MEANING_AXES_COACH_SESSION_ID} from '@/lib/coaching/coach-profile-session-v3.mjs'
-import {COACH_COMPARISON_IDS,getCoachProgramComparison} from '@/lib/coach-program-comparison.mjs'
-import {courseLaunchNeighbor,courseLaunchPresentation} from '@/lib/coach-course-launch.mjs'
+import {canonicalCoachCourseId,coachCourseEntryHref} from '@/lib/coaching/course-catalog.mjs'
+import {courseLaunchNeighbor,courseLaunchPresentation,getCoachCourseLaunch} from '@/lib/coach-course-launch.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
-import {projectCourseSession} from '@/lib/coach-course-session-progress.mjs'
+import {coachGreetingIntent,projectClarityCard,projectPrimarySessionProgress,resolvePrimaryCoachEntry} from '@/lib/coach-course-session-progress.mjs'
 import {ClarityStartLink} from './app/clarity-program'
 import styles from './my-coach-greeting-gate.module.css'
 import {ReikiJoinDialog} from './reiki-join-dialog'
+import CoachingDailyAllowance,{useCoachingDailyAllowance} from './coaching-daily-allowance'
 import {useGooglePageAction} from './use-google-page-action'
+import {expressCopy} from '@/lib/coaching/coach-express-intro.mjs'
+const CoachPracticeReview=dynamic(()=>import('./coach-practice-review'))
+
+// A tap before React attaches the media handlers cannot unlock audio on iOS.
+const subscribeToHydration = () => () => {}
+const playerIsReadyInBrowser = () => true
+const playerIsPendingOnServer = () => false
+// Count the archived greeting's actual playback, not the initial Play tap.
+const GREETING_ACTION_DELAY_SECONDS = 8
+
+// Replacing a bound course with the ordinary acquaintance route remounts
+// this gate. Carry just the in-tab selection until the destination revalidates
+// its owner. Reload, a different owner or an expired selection requires a tap.
+let pendingAcquaintanceNavigation = null
 
 const words={
- en:{eyebrow:'MEET YOUR AI COACH',play:'Hear my greeting',playing:'Your coach is speaking…',
+ en:{eyebrow:'MEET YOUR AI COACH',play:'Hear my greeting',loading:'Loading player…',playing:'Your coach is speaking…',
     start:'Introductory session with',thematic:'Thematic session',choose:'Choose your session topic',hint:'Choose a program, then a session.',close:'Close topic selection',again:'Listen to the greeting again',
     failed:'The greeting audio could not play. You can try again or start the session.',
     free:'The introduction is free. Live voice starts only when you choose a session.',
     back:'Choose a different coach',previous:'Previous coach',next:'Next coach'},
- ru:{eyebrow:'ЗНАКОМСТВО С AI-КОУЧЕМ',play:'Послушать приветствие',
+ ru:{eyebrow:'ЗНАКОМСТВО С AI-КОУЧЕМ',play:'Послушать приветствие',loading:'Загрузка плеера…',
     playing:'Коуч приветствует вас…',start:'Вводная сессия с',
     thematic:'Тематическая сессия',choose:'Выберите тему сессии',hint:'Выберите программу, затем занятие.',close:'Закрыть выбор темы',again:'Прослушать приветствие ещё раз',
     failed:'Приветствие не удалось воспроизвести. Повторите попытку или начните сессию.',
     free:'Приветствие бесплатно. Живой разговор начинается только по вашему выбору.',
     back:'Выбрать другого коуча',previous:'Предыдущий коуч',next:'Следующий коуч'},
- es:{eyebrow:'CONOCE A TU COACH DE IA',play:'Escuchar la bienvenida',
+ es:{eyebrow:'CONOCE A TU COACH DE IA',play:'Escuchar la bienvenida',loading:'Cargando audio…',
     playing:'Tu coach te está saludando…',start:'Sesión introductoria con',
     thematic:'Sesión temática',choose:'Elige el tema de la sesión',hint:'Elige un programa y después una sesión.',close:'Cerrar selección de tema',again:'Volver a escuchar la presentación',
     failed:'No se pudo reproducir la bienvenida. Puedes intentarlo otra vez o iniciar la sesión.',
@@ -45,22 +75,30 @@ const progressWords={
  ru:{unknown:'Прогресс сессии недоступен',known:(n,p)=>'Сессия '+n+': '+p+'% от 20 минут',complete:'Время курса пройдено',resume:'Продолжить сессию {session} · {name}'},
  es:{unknown:'Progreso de sesión no disponible',known:(n,p)=>'Sesión '+n+': '+p+'% de 20 minutos',complete:'Tiempo del curso completado',resume:'Continuar sesión {session} con {name}'}
 }
-function useCourseSessionProgress(courseId,count,available,accountSaving){
+function useCourseSessionProgress(courseId,count,available,accountSaving,courseRunId,accountId){
  const [value,setValue]=useState(null)
+ const [attempt,setAttempt]=useState(0)
  useEffect(()=>{
   setValue(null)
-  if(courseId!=='clarity'||!available||!accountSaving)return
+  if(courseId!=='clarity'||!available||!accountSaving||!accountId)return
   let stopped=false,controller
   async function load(){
    controller?.abort()
    const request=new AbortController();controller=request
    setValue(null)
-   try{
-    const boot=await appFetch('bootstrap?view=portrait',undefined,'GET',{signal:request.signal})
+   const deadline=window.setTimeout(()=>{
     if(stopped||request.signal.aborted)return
-    const data=await appFetch('clarity-course/clock',undefined,'GET',{accountId:boot.account.id,signal:request.signal})
-    if(!stopped&&!request.signal.aborted&&Object.hasOwn(data,'clock'))setValue(projectCourseSession(data.clock,count))
-   }catch{/* Guest, gated clock or unreadable status: unknown, not fabricated progress. */}
+    request.abort()
+    setValue({accountId,courseRunId,card:null,status:'error'})
+   },10000)
+   try{
+    const endpoint='clarity-course/runs'+(courseRunId?'?id='+encodeURIComponent(courseRunId):'')
+    const data=await appFetch(endpoint,undefined,'GET',{accountId,signal:request.signal})
+    const card=projectClarityCard(data,courseRunId,count)
+    if(!stopped&&!request.signal.aborted)setValue({accountId,courseRunId,card,status:card?'ready':'error'})
+   }catch(error){
+    if(!stopped&&!request.signal.aborted)setValue({accountId,courseRunId,card:null,status:error.code==='CLARITY_RUN_UNAVAILABLE'?'unavailable':'error'})
+   }finally{window.clearTimeout(deadline)}
   }
   function visibility(){if(document.visibilityState==='hidden'){controller?.abort();setValue(null)}else void load()}
   function restore(e){if(e.persisted)void load()}
@@ -68,13 +106,20 @@ function useCourseSessionProgress(courseId,count,available,accountSaving){
   document.addEventListener('visibilitychange',visibility)
   window.addEventListener('pageshow',restore)
   return()=>{stopped=true;controller?.abort();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pageshow',restore)}
- },[courseId,count,available,accountSaving])
- return courseId==='clarity'&&available&&accountSaving?value:null
+ },[courseId,count,available,accountSaving,courseRunId,accountId,attempt])
+ const applicable=courseId==='clarity'&&available&&accountSaving&&accountId
+ const current=applicable&&value?.accountId===accountId&&value?.courseRunId===courseRunId?value:null
+ return {card:current?.card||null,status:applicable?(current?.status||'loading'):'unavailable',retry:()=>setAttempt(n=>n+1)}
 }
 const screenWords={
  en:{video:'Coaching course',previousCoach:'Previous coach',nextCoach:'Next coach',previousCourse:'Previous course',nextCourse:'Next course',course:'Course',start:'Start course',resume:'Continue session',done:'Open My Daybook',progress:p=>p+'% completed',sessions:'Sessions',courses:'Courses',replay:'Replay greeting',play:'Play greeting',pause:'Pause greeting',mute:'Mute greeting',unmute:'Unmute greeting',seek:'Greeting position',expand:'Expand video',collapse:'Exit expanded view',error:'Recorded greeting unavailable. Please try again.',planned:'Planned price'},
  ru:{video:'Коучинг-курс',previousCoach:'Предыдущий коуч',nextCoach:'Следующий коуч',previousCourse:'Предыдущий курс',nextCourse:'Следующий курс',course:'Курс',start:'Пройти курс',resume:'Продолжить сессию',done:'Открыть дневник',progress:p=>p+'% пройдено',sessions:'Сессии',courses:'Курсы',replay:'Повторить приветствие',play:'Воспроизвести приветствие',pause:'Пауза приветствия',mute:'Выключить звук',unmute:'Включить звук',seek:'Позиция приветствия',expand:'Развернуть видео',collapse:'Свернуть видео',error:'Записанное приветствие недоступно. Повторите попытку.',planned:'Плановая цена'},
  es:{video:'Curso de coaching',previousCoach:'Coach anterior',nextCoach:'Coach siguiente',previousCourse:'Curso anterior',nextCourse:'Curso siguiente',course:'Curso',start:'Empezar curso',resume:'Continuar sesión',done:'Abrir Mi diario',progress:p=>p+'% completado',sessions:'Sesiones',courses:'Cursos',replay:'Repetir bienvenida',play:'Reproducir bienvenida',pause:'Pausar bienvenida',mute:'Silenciar bienvenida',unmute:'Activar sonido',seek:'Posición de bienvenida',expand:'Ampliar video',collapse:'Cerrar vista ampliada',error:'La bienvenida grabada no está disponible. Inténtalo de nuevo.',planned:'Precio previsto'}
+}
+const greetingActions={
+ en:{chat:'Meet me',relax:'Relax chat',start:'Coaching session',minutes:n=>n+' min',remaining:t=>t+' remaining',unknown:'Progress unavailable',miniUnavailable:'Relax voice is in closed testing.'},
+ ru:{chat:'Знакомство',relax:'Релакс-чат',start:'Коучинг сессия',minutes:n=>n+' мин',remaining:t=>'Осталось '+t,unknown:'Прогресс недоступен',miniUnavailable:'Голосовой релакс пока в закрытом тестировании.'},
+ es:{chat:'Conóceme',relax:'Chat de relajación',start:'Sesión de coaching',minutes:n=>n+' min',remaining:t=>t+' restantes',unknown:'Progreso no disponible',miniUnavailable:'La voz de relajación está en prueba cerrada.'}
 }
 function clockText(seconds){
  if(!Number.isFinite(seconds))return '--:--'
@@ -82,73 +127,248 @@ function clockText(seconds){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
 function CourseProgress({progress,lang}){
- const t=screenWords[lang],label=progress?progressWords[lang].known(progress.session,progress.percent):progressWords[lang].unknown
+ if(progress&&'elapsedSeconds' in progress){
+  const phrases={en:['Saved messages','Timed coaching'],ru:['Сохранено реплик','Время коучинга'],es:['Mensajes guardados','Tiempo de coaching']}[lang]
+  const labels=[]
+  if(progress.turnCount!==null)labels.push(phrases[0]+': '+progress.turnCount)
+  if(progress.elapsedSeconds!==null)labels.push(phrases[1]+': '+clockText(progress.elapsedSeconds))
+  return <span className={styles.ctaProgress} data-course-saved-turns={progress.turnCount}>{labels.join(' · ')}</span>
+ }
+ const label=progress?progressWords[lang].known(progress.session,progress.percent):progressWords[lang].unknown
  return <span className={styles.ctaProgress} data-course-session-progress={progress?.percent??'unknown'} aria-label={label}>
-  <span>{progress?t.progress(progress.percent):progressWords[lang].unknown}</span>
+  <span>{progress?screenWords[lang].progress(progress.percent):greetingActions[lang].unknown}</span>
   {progress&&<span className={styles.progressTrack} aria-hidden="true"><span style={{width:progress.percent+'%'}}/></span>}
  </span>
 }
 
 // Audio is the existing public, first-party recorded welcome MP3. The video
 // portrait is silent; no fake lip-sync or Gemini/TTS billing is involved.
-export default function MyCoachGreetingGate({personaId,locale='en',name,methodId,onStart,accountSaving=false,entryPending=false,resumeControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,draftCourses=[]}){
+export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en',pageLocale=locale,onRestoreLocale,name,methodId,onStart,onExpressStart,onRelaxStart,expressAvailable=false,accountSaving=false,accountId=null,entryPending=false,onRetryGreetingIdentity,onRequestCaesarVideo,caesarVideoNotice='',resumeControl,speechReviewControl,selectedMethod='',onMethodSelect,methodSelectionEnabled=false,privateProfileEnabled=false,clarityDay=null,initialBusinessCourseId=null,businessRunId=null,draftCourses=[],courseRunId=null,boundStart=null,savedSessions=[],resumeLookupReady=false,resumeBusy=false,resumeError=false,resumeCursor=null,onResumeSession,onReloadSessions,canResume,clarityLiveReady=false,clarityPreparation=null,onPrepareClaritySession,nativeFreeOwner=null}){
  const lang=words[locale]?locale:'en',t=words[lang]
+ const playerReady=useSyncExternalStore(subscribeToHydration,playerIsReadyInBrowser,playerIsPendingOnServer)
  const router=useRouter(),query=useSearchParams()
  const persona=getCoachPersona(personaId)
- const [program,setProgram]=useState(()=>COACH_COMPARISON_IDS.includes(query?.get('greetingProgram'))?query.get('greetingProgram'):'clarity')
- const course=getCoachProgramComparison(lang).programs.find(item=>item.id===program)
+ const caesarMedia=caesarPresentation(personaId,lang)
+ const greetingVideoRef=useRef(null)
+ const [videoVisible,setVideoVisible]=useState(false)
+ const expressIntent=query?.get('expressRelax')===personaId&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId?expressRelaxCompletion(personaId):null
+ const [browsedProgram,setProgram]=useState(()=>clarityDay||courseRunId?'clarity':businessDaybookCoachSession(initialBusinessCourseId)?'goal':canonicalCoachCourseId(query?.get('greetingProgram'))||'clarity')
+ const program=goalTopic?'goal':browsedProgram
+ const {course,copy:launchCopy}=getCoachCourseLaunch(lang,program)
  const ui=screenWords[lang],presentation=courseLaunchPresentation(lang,course)
- const progress=useCourseSessionProgress(program,course.count,course.available,accountSaving)
+ const allowance=useCoachingDailyAllowance(accountSaving?accountId:null,locale)
+ // Meeting the coach is independent of the session button, even when the
+ // carousel shows the acquaintance card. The regular session still needs
+ // the same authenticated Clarity catalog as the default portrait.
+ const sessionProgram=program==='acquaintance'?'clarity':program
+ const sessionCourse=program==='acquaintance'?getCoachCourseLaunch(lang,sessionProgram).course:course
+ const courseLookup=useCourseSessionProgress(sessionProgram,sessionCourse.count,sessionCourse.available,accountSaving,courseRunId,accountId)
+ const card=courseLookup.card
+ const progress=card?.progress||null
+ const [primaryNotice,setPrimaryNotice]=useState('')
+ const [quickVoiceConsent,setQuickVoiceConsent]=useState(null)
+ const [nativeRequest,setNativeRequest]=useState(null),nativePanel=useRef(null),nativeStartRef=useRef(null)
+ const nativeOwner=accountSaving&&accountId&&nativeFreeOwner===true&&['ru','en'].includes(lang)
+ const nativeOwnerPending=accountSaving&&Boolean(accountId)&&nativeFreeOwner===null&&['ru','en'].includes(lang)
+ const requestedNativeResume=query?.get('nativeResumeSession')
+ const archiveResumeTopic=nativeOwner&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&nativeCourseSessionIds(program).includes(requestedNativeResume)?requestedNativeResume:null
+ const selectedNative=nativeOwner&&nativeRequest?.accountId===accountId&&nativeRequest?.personaId===personaId&&nativeRequest?.locale===lang?nativeRequest:null
+ useEffect(()=>{if(selectedNative)nativePanel.current?.scrollIntoView?.({block:'start'})},[selectedNative])
+ const resumePanel=useRef(null)
+ const [resumePickerOpen,setResumePickerOpen]=useState(false)
+ const relaxRequest=useRef(null)
+ useEffect(()=>{
+   const dialog=resumePanel.current
+   if(resumePickerOpen&&dialog&&!dialog.open)dialog.showModal()
+ },[resumePickerOpen])
+ const [relaxBusy,setRelaxBusy]=useState(false)
+ const actions=greetingActions[lang]
+ const entryInput=id=>({accountSaving,ready:resumeLookupReady,busy:resumeBusy,error:resumeError,cursor:resumeCursor,items:savedSessions,topic:id,personaId,courseRunId,boundStart,canResume})
  const [expanded,setExpanded]=useState(false)
+ const [acquaintanceRequest,setAcquaintanceRequest]=useState(null)
  const [dialogMode,setDialogMode]=useState('sessions')
  const [time,setTime]=useState(0),[duration,setDuration]=useState(null),[muted,setMuted]=useState(false)
  const muteRef=useRef(false),detachAudio=useRef(()=>{})
  const [audioActive,setAudioActive]=useState(false)
  const [phase,setPhase]=useState('preview')
  const [greetingStarted,setGreetingStarted]=useState(false)
+ const cinemaMediaRef=useRef(null),portraitSpaceRef=useRef(null)
+ const [greetingFrame,setGreetingFrame]=useState(null)
  const [error,setError]=useState('')
  const [expandedGroup,setExpandedGroup]=useState(null)
  const topicDialog=useRef(null)
  const topicTrigger=useRef(null)
+ const [sheetOpen,setSheetOpen]=useState(false)
+ const [purchaseCourse,setPurchaseCourse]=useState(null)
+ const sheetTrigger=useRef(null),profileBelow=useRef(null)
  const chosen=useRef(false)
  const player=useRef(null)
  const audioRun=useRef(0)
+ const shortGreetingReveal=useRef(null)
  const touchOrigin=useRef(null)
  const switching=useRef(false)
  const canSwitch=PUBLIC_COACH_RAIL_IDS.includes(personaId)&&PUBLIC_COACH_RAIL_IDS.length>1
- const [readyTopic,setReadyTopic]=useState(null)
+ const [restoredTopic,setReadyTopic]=useState(()=>query?.get('greetingProgram')==='clarity'?query.get('greetingTopic'):null)
+ const businessLesson=businessRunId?businessDaybookCoachSession(initialBusinessCourseId):null
+ const launchIntent=coachGreetingIntent({program:sessionProgram,goalTopic,businessLesson,clarityDay,courseRunId,restoredTopic,accountSaving,lookup:courseLookup})
+ const selectedTopic=launchIntent.topic
+ // Unbound public portrait: independent quick offers; saved/bound entries keep their original launch contracts.
+ const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&!query?.has('greetingProgram')
+ const quickVoiceConsentOpen=quickLanding&&nativeOwner&&quickVoiceConsent?.accountId===accountId&&quickVoiceConsent?.personaId===personaId&&quickVoiceConsent?.locale===lang
+ const quickTitle=({ru:'Курс: Экспресс релакс',en:'Course: Express Relax',es:'Curso: Relajación exprés'})[lang]
+ const quickDuration=({ru:'7 сессий по 3 мин',en:'7 sessions of 3 min',es:'7 sesiones de 3 min'})[lang]
+ const quickLabels=({ru:['Экспресс релакс','Экспресс анализ','Коучинг цели'],en:['Express Relax','Express Analysis','Goal Coaching'],es:['Relajación exprés','Análisis exprés','Coaching de metas']})[lang]
+ const analysisPending=({ru:'Недоступно',en:'Unavailable',es:'No disponible'})[lang]
+ const analysisPendingReason=({ru:'Голосовой экспресс-анализ ещё не подключён.',en:'Voice express analysis is not connected yet.',es:'El análisis exprés por voz aún no está conectado.'})[lang]
+ // Only explicit sequential Express or exact bound Clarity sessions offer a private pre-session review.
+ const reviewCoachId=expressIntent?.position>1?personaId:null
+ const reviewDay=clarityCourseDay(selectedTopic)
+ const showPracticeReview=accountSaving&&accountId&&!entryPending&&(reviewCoachId||sessionProgram==='clarity'&&courseRunId&&[2,3].includes(reviewDay))
+ const selectedCard=card&&selectedTopic===clarityCourseId(card.progress.session)?card:null
+ const freshIntroduction=launchIntent.entryKind==='free-method'
+ const mainEntry=launchIntent.kind==='session'?resolvePrimaryCoachEntry({...entryInput(selectedTopic),freshIntroduction},selectedCard):null
+ // Only a fresh unbound entry is a native rehearsal. Saved sessions, catalog
+ // retries and private preparations keep their own existing action.
+ const nativeClarityEntry=Boolean(nativeOwner&&!businessRunId&&!goalTopic&&!courseRunId&&sessionProgram==='clarity'&&launchIntent.kind==='session'&&mainEntry?.kind==='new')
+ const needsClarityPreparation=mainEntry?.kind==='new'&&accountSaving&&Boolean(clarityCourseDay(selectedTopic))&&!clarityDay&&!courseRunId
+ const selectedClarityPreparation=clarityPreparation?.sessionId===selectedTopic?clarityPreparation:null
+ const clarityPreparationPending=needsClarityPreparation&&!['ready','error'].includes(selectedClarityPreparation?.status)
+ const clarityPreparationFailed=needsClarityPreparation&&selectedClarityPreparation?.status==='error'
+ const prepareClarityRef=useRef(onPrepareClaritySession);prepareClarityRef.current=onPrepareClaritySession
+ useEffect(()=>{
+   if(!accountSaving||entryPending||resumeBusy||!resumeLookupReady)return
+   void prepareClarityRef.current?.(needsClarityPreparation?selectedTopic:null)
+ },[needsClarityPreparation,selectedTopic,accountSaving,accountId,personaId,lang,entryPending,resumeBusy,resumeLookupReady])
+ const readyForLive=!nativeClarityEntry&&mainEntry?.kind==='new'&&accountSaving&&!clarityPreparationPending&&!clarityPreparationFailed&&Boolean(clarityCourseDay(selectedTopic)&&clarityLiveReady)
+ const liveNotice=({
+   en:'Starting voice consents to sending your voice and transcripts to Google Gemini through an eligible private connection. Microphone permission is required. Google Free may use inputs to improve models and is limited to isolated training, not personal sessions. You can choose text.',
+   ru:'Запуская голос, вы соглашаетесь передавать голос и расшифровки Google Gemini через доступное приватное подключение. Требуется разрешение на микрофон. Google Free может использовать данные для улучшения моделей и допускается только для изолированной тренировки, не личных сессий. Можно выбрать текст.',
+   es:'Al iniciar la voz, aceptas enviar voz y transcripciones a Google Gemini mediante una conexión privada habilitada. Se requiere permiso del micrófono. Google Free puede usar datos para mejorar modelos y se limita a pruebas aisladas, no sesiones personales. Puedes elegir texto.',
+ })[lang]
+ const displayProgress=projectPrimarySessionProgress(selectedCard,mainEntry,selectedTopic)
+ const introductoryLabel=({en:'Start introductory session',ru:'Начать вводную сессию',es:'Iniciar sesión introductoria'})[lang]
+ const startLabel=({en:'Start session',ru:'Начать сессию',es:'Iniciar sesión'})[lang]
+ const retryLabel=({en:'Retry session lookup',ru:'Повторить поиск сессии',es:'Reintentar búsqueda de sesión'})[lang]
+ const checkingLabel=({en:'Checking session…',ru:'Проверяем сессию…',es:'Comprobando sesión…'})[lang]
+ const checkingSession=(!nativeClarityEntry&&clarityPreparationPending)||launchIntent.kind==='lookup'&&launchIntent.status==='loading'||mainEntry?.kind==='lookup'&&resumeBusy
+ const needsLookup=(!nativeClarityEntry&&clarityPreparationFailed)||launchIntent.kind==='lookup'||mainEntry?.kind==='lookup'
+ const actionLabel=checkingSession?checkingLabel:needsLookup?retryLabel:mainEntry?.kind==='resume'?ui.resume:
+   mainEntry?.kind==='choose'?({en:'Choose saved session',ru:'Выбрать сохранённую сессию',es:'Elegir sesión guardada'})[lang]:
+   mainEntry?.kind==='route'?({en:'Open session',ru:'Открыть сессию',es:'Abrir sesión'})[lang]:actions.start
+ const primaryLabel=freshIntroduction?introductoryLabel:
+   businessLesson?coachCourseLocal(businessLesson.title,lang):goalTopic?coachCourseLocal(goalTopic.title,lang):selectedTopic&&clarityCourseDay(selectedTopic)?CLARITY_COURSE_GROUP.sessions[clarityCourseDay(selectedTopic)-1].title[lang]:sessionCourse.title
+ // Durations come from the selected authored scenario. A saved percentage is
+ // never converted into an invented remaining-time or provider allowance.
+ const sessionSeconds=businessLesson?businessDaybookCoachBlueprint(businessLesson.id,lang).durationSeconds:
+   !freshIntroduction&&sessionProgram==='clarity'?CLARITY_COURSE_SECONDS:
+   sessionProgram==='anti-stress'?ANTI_STRESS_SESSION_SECONDS:null
+ const sessionMinutes=sessionSeconds===null?null:sessionSeconds/60
+ const resumeTiming=mainEntry?.kind==='resume'&&mainEntry.item?.courseSessionId===selectedTopic?mainEntry.item.clarityTime:null
+ const remainingSeconds=clarityCourseDay(selectedTopic)&&mainEntry?.item?.courseRunId&&
+   Number.isInteger(resumeTiming?.elapsedSeconds)&&Number.isInteger(resumeTiming?.remainingSeconds)&&
+   resumeTiming.elapsedSeconds>=0&&resumeTiming.remainingSeconds>=0&&
+   resumeTiming.elapsedSeconds+resumeTiming.remainingSeconds===CLARITY_COURSE_SECONDS?resumeTiming.remainingSeconds:null
+ const durationLabel=remainingSeconds!==null?actions.remaining(clockText(remainingSeconds)):sessionMinutes!==null?actions.minutes(sessionMinutes):primaryLabel
+ const publicExpressCoach=PUBLIC_COACH_RAIL_IDS.includes(personaId)
+ const expressActionId='express_intro-'+personaId
+ const [expressNotice,setExpressNotice]=useState('')
  const gateError=({en:'Could not continue. Please try again.',ru:'Не удалось продолжить. Попробуйте ещё раз.',es:'No pudimos continuar. Inténtalo de nuevo.'})[lang]
- const gate=useGooglePageAction({locale:lang,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:action=>{
+ const gate=useGooglePageAction({locale:pageLocale,continuation:'my-coach-action',kind:'coach-topic',onAuthorized:async action=>{
+   if(action.locale&&words[action.locale])onRestoreLocale?.(action.locale)
+    if(action.id==='caesar-video'){
+      if(personaId==='caesar')await onRequestCaesarVideo?.()
+      return
+    }
+   if(action.id===expressActionId){
+     if(!publicExpressCoach||chosen.current||switching.current)return
+     const selectedLang=words[action.locale]?action.locale:lang
+     if(!expressAvailable||typeof onExpressStart!=='function'){
+       setExpressNotice(expressCopy(selectedLang).unavailable)
+       return
+     }
+     chosen.current=true
+     try{
+       audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
+       setAudioActive(false);setPhase('preview');topicDialog.current?.close()
+       // Authorization resumes only the requested introduction. The host still
+       // has to obtain explicit consent and a dedicated server entitlement.
+       const result=await onExpressStart({personaId,locale:selectedLang,mode:'express_intro'})
+       if(result===false||result==='used'){chosen.current=false;setExpressNotice(result==='used'?({en:'You have already used your free chat with this coach. Choose another coach or start a full course.',ru:'Вы уже использовали бесплатный чат с этим коучем. Выберите другого коуча или начните курс.',es:'Ya usaste tu chat gratuito con este coach. Elige otro coach o empieza un curso.'})[lang]:gateError)}
+     }catch(error){chosen.current=false;throw error}
+     return
+   }
+   if(action.id===COACH_ACQUAINTANCE_ID){
+     const {account}=await appFetch('bootstrap?view=portrait')
+     setAcquaintanceRequest({owner:account.id,personaId})
+     if(!accountId&&!entryPending)onRetryGreetingIdentity?.()
+     return
+   }
    // Restore only the selected topic; OAuth is never proof that audio ended.
-   if(action.id===INTRODUCTORY_COACH_SESSION_ID||COACH_PROGRAM_GROUPS.some(group=>group.sessions.some(item=>item.id===action.id)))setReadyTopic(action.id)
+   if(!accountId&&!entryPending)onRetryGreetingIdentity?.()
+   if(businessRunId||courseRunId||goalTopic||clarityDay||sessionProgram!=='clarity')return
+   if(action.id==='clarity')setReadyTopic(null)
+   else if(action.id===INTRODUCTORY_COACH_SESSION_ID)setReadyTopic(action.id)
+   else if(clarityCourseDay(action.id))router.replace(clarityCoachHref(coachSessionHref(action.locale||lang,personaId),clarityCourseDay(action.id)))
  }})
- useEffect(()=>()=>{audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null},[])
- useEffect(()=>{audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null;
-   topicDialog.current?.close();chosen.current=false;switching.current=false;touchOrigin.current=null;setExpandedGroup(null);
-   setGreetingStarted(false);setPhase('preview');setError('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false)},[personaId,lang])
+ const primaryDisabled=entryPending||gate.busy||relaxBusy||(nativeOwnerPending&&sessionProgram==='clarity'&&!courseRunId&&!goalTopic&&!businessRunId)||(!nativeClarityEntry&&checkingSession)||Boolean(courseRunId&&!accountSaving)
+ useEffect(()=>{
+   if(!acquaintanceRequest)return
+   if(acquaintanceRequest.personaId!==personaId){setAcquaintanceRequest(null);return}
+   if(!accountSaving||!accountId||nativeOwnerPending)return
+   setAcquaintanceRequest(null)
+   if(acquaintanceRequest.owner===accountId){if(!openNativeVoice('acquaintance','acquaintance_public'))enterOrNavigateAcquaintance()}
+ },[acquaintanceRequest,accountSaving,accountId,personaId,nativeOwnerPending,nativeOwner])
+ useEffect(()=>()=>{clearTimeout(shortGreetingReveal.current);relaxRequest.current=null;audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null},[])
+ useEffect(()=>{
+   if(relaxRequest.current){relaxRequest.current=null;chosen.current=false}
+   setRelaxBusy(false)
+   setResumePickerOpen(false)
+ },[personaId,lang,accountId])
+ useEffect(()=>{clearTimeout(shortGreetingReveal.current);audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null;
+   topicDialog.current?.close();setSheetOpen(false);chosen.current=false;switching.current=false;touchOrigin.current=null;setExpandedGroup(null);
+   setQuickVoiceConsent(null);setGreetingStarted(false);setPhase('preview');setError('');setExpressNotice('');setPrimaryNotice('');setAudioActive(false);setTime(0);setDuration(null);setExpanded(false);setGreetingFrame(null);setVideoVisible(false)},[personaId,lang])
+ useEffect(()=>{
+   const pending=pendingAcquaintanceNavigation
+   if(!pending||courseRunId||clarityDay||goalTopic||businessRunId)return
+   const exactDestination=window.location.pathname+window.location.search===pending.href&&program==='acquaintance'&&personaId===pending.personaId&&lang===pending.locale
+   if(!exactDestination||Date.now()>pending.expiresAt){pendingAcquaintanceNavigation=null;return}
+   if(entryPending)return
+   pendingAcquaintanceNavigation=null
+   if(accountSaving&&accountId===pending.accountId)launchAcquaintance(pending.startVoice===true)
+ },[program,personaId,lang,courseRunId,clarityDay,goalTopic,businessRunId,accountSaving,accountId,entryPending])
  useEffect(()=>{if(!expanded)return;const escape=e=>{if(e.key==='Escape')setExpanded(false)};window.addEventListener('keydown',escape);return()=>window.removeEventListener('keydown',escape)},[expanded])
  function selectProgram(id){
-   if(!COACH_COMPARISON_IDS.includes(id)||id===program||gate.busy)return
-   setProgram(id);setReadyTopic(null)
+   if(goalTopic||clarityDay||courseRunId||businessRunId||!canonicalCoachCourseId(id)||id===program||gate.busy)return
+   setProgram(id);setReadyTopic(null);setPrimaryNotice('')
    // Public course preference only; retain it across the existing Google return.
    const url=new URL(window.location.href)
    url.searchParams.set('greetingProgram',id)
+   url.searchParams.delete('businessCourse')
+   url.searchParams.delete('greetingTopic')
    window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash)
  }
  function switchCoach(direction){
-   if(!canSwitch||chosen.current||switching.current)return
+   if(!canSwitch||chosen.current||switching.current||gate.busy)return
    const nextId=greetingCoachNeighbor(PUBLIC_COACH_RAIL_IDS,personaId,direction)
-   const href=nextId&&coachSessionHref(lang,nextId)
+   const href=nextId&&clarityCoachHref(coachSessionHref(lang,nextId),clarityDay,courseRunId)
    if(!href)return
    switching.current=true
    touchOrigin.current=null
    // Invalidate late audio callbacks before stopping the previous greeting.
+   clearTimeout(shortGreetingReveal.current)
    audioRun.current++
    detachAudio.current();player.current?.cancel?.()
    player.current=null
-   setGreetingStarted(false);setPhase('preview');setError('');setAudioActive(false)
+   setQuickVoiceConsent(null);setGreetingStarted(false);setPhase('preview');setError('');setAudioActive(false);setVideoVisible(false)
    // Existing route remounts MyCoachLiveDialogue by persona ID. Do not start Live here.
-   router.push(href+'&greetingProgram='+encodeURIComponent(program))
+   if(goalTopic)router.push(goalCoachHref(href,goalTopic.id))
+   else if(businessLesson)router.push(href+'&businessCourse='+encodeURIComponent(businessLesson.id)+'&businessRunId='+encodeURIComponent(businessRunId))
+   else {
+     const next=new URL(href,window.location.origin)
+     next.searchParams.set('greetingProgram',program)
+     if(!courseRunId&&!clarityDay&&program==='clarity'&&(restoredTopic===INTRODUCTORY_COACH_SESSION_ID||clarityCourseDay(restoredTopic)))next.searchParams.set('greetingTopic',restoredTopic)
+     router.push(next.pathname+next.search)
+   }
  }
  function beginSwipe(event){
    if(event.target.closest?.('button,a,input,select,[role=dialog]')||!canSwitch||switching.current||chosen.current||event.touches.length!==1){
@@ -166,29 +386,48 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
    const direction=greetingSwipeDirection(touch.clientX-origin.x,touch.clientY-origin.y)
    if(direction)switchCoach(direction)
  }
+ // Preserve the actual preview proportions; expanding is a separate intentional action.
+ function captureGreetingFrame(){
+   const media=cinemaMediaRef.current?.getBoundingClientRect()
+   const portrait=portraitSpaceRef.current?.getBoundingClientRect()
+   if(media?.width>0&&media.height>0&&portrait?.width>0&&portrait.height>0){
+     setGreetingFrame({media:media.width/media.height,portrait:portrait.width/portrait.height})
+   }
+ }
+ function toggleExpanded(){
+   if(!expanded&&!greetingFrame)captureGreetingFrame()
+   setExpanded(previous=>!previous)
+ }
  function playGreeting(){
    if(switching.current||chosen.current)return
+   if(!greetingFrame&&!expanded)captureGreetingFrame()
+   clearTimeout(shortGreetingReveal.current)
+   const clip=caesarMedia?.greeting
    const url=coachIntroAudioPath(personaId,lang)
-   if(!url){setError(ui.error);setPhase('preview');return}
+   if(!clip&&!url){setError(ui.error);setPhase('preview');return}
    audioRun.current++
    const generation=audioRun.current
    detachAudio.current();player.current?.cancel?.()
    player.current=null
-   setError('');setTime(0);setDuration(null);setAudioActive(false);setPhase('playing')
+   setError('');setTime(0);setDuration(null);setAudioActive(false);setVideoVisible(false);setPhase('playing')
    let failed=false
-   function fail(){if(audioRun.current!==generation)return;failed=true;detachAudio.current();player.current=null;setAudioActive(false);setError(ui.error);setPhase('preview')}
+   function revealAtPosition(seconds){
+     if(audioRun.current===generation&&Number.isFinite(seconds)&&seconds>=GREETING_ACTION_DELAY_SECONDS)setGreetingStarted(true)
+   }
+   function fail(){if(audioRun.current!==generation)return;failed=true;detachAudio.current();player.current=null;setAudioActive(false);setVideoVisible(false);setError(ui.error);setPhase('preview')}
    try{
-     const active=startDirectCoachIntroAudio(url,{
-       locale:lang,muted:muteRef.current,
-       onStart:()=>{if(audioRun.current===generation){setGreetingStarted(true);setAudioActive(true);setPhase('playing')}},
-       onEnd:()=>{if(audioRun.current===generation){const audio=player.current?.audio;if(!audio?.ended||!Number.isFinite(audio.duration)||audio.duration<=0){fail();return}setDuration(audio.duration);setTime(audio.duration);detachAudio.current();player.current=null;setAudioActive(false);setPhase('complete')}},
+     const options={
+       locale:lang,muted:muteRef.current,archiveOnly:true,
+       onStart:()=>{if(audioRun.current===generation){setAudioActive(true);setVideoVisible(Boolean(clip));setPhase('playing')}},
+       onEnd:()=>{if(audioRun.current===generation){const audio=player.current?.audio;if(!audio?.ended||!Number.isFinite(audio.duration)||audio.duration<=0){fail();return}setDuration(audio.duration);setTime(audio.duration);revealAtPosition(audio.duration);if(audio.duration<GREETING_ACTION_DELAY_SECONDS){shortGreetingReveal.current=window.setTimeout(()=>revealAtPosition(GREETING_ACTION_DELAY_SECONDS),(GREETING_ACTION_DELAY_SECONDS-audio.duration)*1000)}detachAudio.current();player.current=null;setAudioActive(false);setVideoVisible(false);setPhase('complete')}},
        onBlocked:fail,onError:fail,
-     })
+     }
+     const active=clip?startCaesarGreetingVideo(greetingVideoRef.current,clip,options):startDirectCoachIntroAudio(url,options)
      if(failed){active.cancel();return}
      player.current=active
      const audio=active.audio
-     function position(){if(audioRun.current!==generation)return;if(Number.isFinite(audio.duration)){setDuration(audio.duration);setTime(audio.currentTime)}}
-     function playing(){if(audioRun.current===generation){setGreetingStarted(true);setAudioActive(true);setPhase('playing')}}
+     function position(){if(audioRun.current!==generation)return;if(Number.isFinite(audio.duration)){setDuration(audio.duration);setTime(audio.currentTime);if(!audio.seeking&&!audio.paused)revealAtPosition(audio.currentTime)}}
+     function playing(){if(audioRun.current===generation){setAudioActive(true);setPhase('playing')}}
      audio.addEventListener('loadedmetadata',position);audio.addEventListener('timeupdate',position);audio.addEventListener('playing',playing)
      detachAudio.current=()=>{audio.removeEventListener('loadedmetadata',position);audio.removeEventListener('timeupdate',position);audio.removeEventListener('playing',playing)}
      position()
@@ -205,60 +444,214 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
    if(audio&&Number.isFinite(audio.duration)&&audio.duration>0){audio.currentTime=Math.max(0,Math.min(audio.duration,Number(value)));setTime(audio.currentTime)}
  }
  function toggleMute(){muteRef.current=!muteRef.current;player.current?.setMuted?.(muteRef.current);setMuted(muteRef.current)}
- function chooseSession(id,options){
+ function openNativeVoice(program,topic=null,trusted=false){
+   if(!nativeOwner||entryPending||gate.busy||chosen.current||switching.current)return false
+   audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
+   setAudioActive(false);setPhase('preview');setPrimaryNotice('');setSheetOpen(false);topicDialog.current?.close()
+   const request={program,topic,accountId,personaId,locale:lang}
+   if(trusted===true){flushSync(()=>setNativeRequest(request));nativeStartRef.current?.start(true)}
+   else setNativeRequest(request)
+   return true
+ }
+ function chooseSession(id,options,selectedEntry){
    if(entryPending||!greetingStarted||chosen.current||switching.current||gate.busy)return
-   if(!accountSaving){topicDialog.current?.close();void gate.begin({id});return}
-   if(draftCourses.includes(id)&&!window.confirm(({ru:'Начать отдельную сессию заново? Старый черновик останется в профиле. Это не увеличивает бесплатный лимит.',en:'Start a separate new session? The old draft stays in your profile. This does not increase your free allowance.',es:'¿Empezar una sesión nueva? El borrador anterior se conserva. Esto no aumenta tu límite gratuito.'})[lang]))return
+   if((businessRunId||businessDaybookCoachSession(id))&&(!businessRunId||id!==initialBusinessCourseId))return
+   if(courseRunId&&!accountSaving)return
+   if(goalTopic&&id!==goalTopic.id)return
+   if(clarityDay&&id!==clarityCourseId(clarityDay))return
+   if(!accountSaving){topicDialog.current?.close();void gate.begin({id,locale:lang});return}
+   if(!options?.privateProfile&&(id===INTRODUCTORY_COACH_SESSION_ID||clarityCourseDay(id))&&nativeOwnerPending){setPrimaryNotice(({ru:'Проверяем доступ к голосовому каналу.',en:'Checking access to live voice.',es:'Comprobando acceso a la voz.'})[lang]);return}
+   if(nativeClarityEntry&&!options?.privateProfile&&(id===INTRODUCTORY_COACH_SESSION_ID||clarityCourseDay(id))&&openNativeVoice('clarity',id,options?.startVoice===true))return
+   if(clarityCourseDay(id)&&(
+     courseLookup.status!=='ready'||!card||card.progress.complete||
+     (!courseRunId&&card.runId&&id!==clarityCourseId(card.progress.session))
+   )){
+     setPrimaryNotice(gateError);return
+   }
+   const entry=selectedEntry||(options?.privateProfile?{kind:'new'}:resolvePrimaryCoachEntry({...entryInput(id),freshIntroduction:id===INTRODUCTORY_COACH_SESSION_ID},card&&id===clarityCourseId(card.progress.session)?card:null))
+   if(entry.kind!=='new'){
+     topicDialog.current?.close()
+     if(entry.kind==='resume'&&onResumeSession){void onResumeSession(entry.item);return}
+     if(entry.kind==='route'){router.push(clarityCoachHref(coachSessionHref(lang,personaId),entry.day,entry.runId));return}
+     if(entry.kind==='lookup'&&!resumeBusy)void onReloadSessions?.()
+     if(resumeControl)setResumePickerOpen(true)
+     return
+   }
+   if(courseRunId&&!entry.boundStart)return
    chosen.current=true
    topicDialog.current?.close()
    audioRun.current++
    detachAudio.current();player.current?.cancel?.()
    player.current=null
-   onStart?.(id,options)
+   const kind=options?.privateProfile?'profile':id===INTRODUCTORY_COACH_SESSION_ID?'free-method':'course'
+   // Only the current trusted tap after the visible provider disclosure can
+   // consent to eligible voice. Restored navigation carries intent only.
+   const started=onStart?.({kind,courseSessionId:id,accountId,personaId,courseRunId,startVoice:options?.startVoice===true,
+     liveConsent:options?.startVoice===true&&readyForLive&&id===selectedTopic})
+   if(started===false||started==='pending'){
+     chosen.current=false
+     if(started===false)setPrimaryNotice(gateError)
+     setAudioActive(false);setPhase('preview')
+     if(resumeControl&&savedSessions.length>0)setResumePickerOpen(true)
+   }
  }
- function showTopics(mode='sessions'){
-   setDialogMode(mode);setExpandedGroup(null)
-   if(topicDialog.current&&!topicDialog.current.open)topicDialog.current.showModal()
+ function choosePrimarySession(startVoice=false){
+    if(!greetingStarted||chosen.current||switching.current||primaryDisabled)return
+    setPrimaryNotice('')
+    if(nativeClarityEntry&&openNativeVoice('clarity',selectedTopic,startVoice))return
+    if(clarityPreparationFailed){void prepareClarityRef.current?.(selectedTopic,{retry:true});return}
+    if(launchIntent.kind==='authorize'){topicDialog.current?.close();void gate.begin({id:launchIntent.action,locale:lang});return}
+    if(launchIntent.kind==='lookup'){courseLookup.retry();return}
+    if(launchIntent.kind!=='session')return
+    chooseSession(selectedTopic,{startVoice},mainEntry)
+  }
+
+  function showTopics(){
+   setSheetOpen(false);setExpandedGroup(null)
+   requestAnimationFrame(()=>{if(topicDialog.current&&!topicDialog.current.open)topicDialog.current.showModal()})
  }
  const label=name||localCoachText(persona?.name,lang)||''
+ function launchAcquaintance(startVoice=false){
+   if(chosen.current||switching.current)return
+   chosen.current=true
+   audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
+   const started=onStart?.({kind:'acquaintance',courseSessionId:COACH_ACQUAINTANCE_ID,accountId,personaId,courseRunId:null,startVoice:startVoice===true})
+   if(started===false||started==='pending'){
+     chosen.current=false
+     if(started===false)setPrimaryNotice(gateError)
+     setAudioActive(false);setPhase('preview')
+   }
+ }
+ function enterOrNavigateAcquaintance(startVoice=false){
+   if(chosen.current||switching.current)return
+   if(!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId){launchAcquaintance(startVoice);return}
+   const href=coachCourseEntryHref(lang,'acquaintance',personaId)
+   chosen.current=true
+   audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
+   pendingAcquaintanceNavigation={href,accountId,personaId,locale:lang,startVoice:startVoice===true,expiresAt:Date.now()+30000}
+   router.push(href)
+ }
+ function showMiniUnavailable(){
+   setPrimaryNotice(actions.miniUnavailable)
+ }
+ async function openRelax(startVoice=false){
+   if((!greetingStarted&&!expressIntent)||entryPending||gate.busy||chosen.current||switching.current)return
+   if(nativeOwnerPending){setPrimaryNotice(({ru:'Проверяем доступ к голосовому каналу.',en:'Checking access to live voice.',es:'Comprobando acceso a la voz.'})[lang]);return}
+   if(openNativeVoice('anti-stress',ANTI_STRESS_MINI_SESSION_ID,startVoice))return
+   const request={accountId,personaId,locale:lang}
+   relaxRequest.current=request;chosen.current=true;setRelaxBusy(true)
+   setPrimaryNotice('')
+   audioRun.current++;detachAudio.current();player.current?.cancel?.();player.current=null
+   setAudioActive(false);setPhase('preview')
+   let accepted=false
+   try{
+     const result=typeof onRelaxStart==='function'?await onRelaxStart({
+       kind:'anti-stress-mini',courseSessionId:ANTI_STRESS_MINI_SESSION_ID,scenarioVersion:ANTI_STRESS_MINI_VERSION,
+       programType:'therapy',durationSeconds:ANTI_STRESS_MINI_SECONDS,...request,startVoice:startVoice===true,
+     }):'unavailable'
+     if(relaxRequest.current!==request)return
+     accepted=result===true
+     if(!accepted&&result!=='pending')showMiniUnavailable()
+   }catch{
+     if(relaxRequest.current===request)showMiniUnavailable()
+   }finally{
+     if(relaxRequest.current===request){
+       relaxRequest.current=null;chosen.current=accepted;setRelaxBusy(false)
+     }
+   }
+ }
+ function openAcquaintance(startVoice=false){
+   if(entryPending||gate.busy||chosen.current||switching.current)return
+   if(nativeOwnerPending){setPrimaryNotice(({ru:'Проверяем доступ к голосовому каналу.',en:'Checking access to live voice.',es:'Comprobando acceso a la voz.'})[lang]);return}
+   if(openNativeVoice('acquaintance','acquaintance_public',startVoice))return
+   if(accountSaving&&accountId)enterOrNavigateAcquaintance(startVoice)
+   else void gate.begin({id:COACH_ACQUAINTANCE_ID,locale:lang})
+ }
  return <div className={styles.screen} data-my-coach-greeting-gate={personaId}
    data-greeting-phase={phase}>
+   {selectedNative&&<div ref={nativePanel} data-coach-native-entry-panel><button type="button" className={styles.nativeCallBack} onClick={()=>setNativeRequest(null)}><ArrowLeft size={18} aria-hidden="true"/>{({ru:'К выбору сессий',en:'Back to session selection',es:'Volver a elegir sesión'})[lang]}</button><AntiStressNativeRehearsal ref={nativeStartRef} key={accountId+':'+personaId+':'+lang+':'+selectedNative.program+':'+(selectedNative.topic||'')} accountId={accountId} personaId={personaId} locale={lang} program={selectedNative.program} initialTopic={selectedNative.topic} onBack={()=>setNativeRequest(null)}/></div>}
+   {!selectedNative&&<>
    <div className={styles.firstView}>
-     <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}>
-       <div className={styles.cinemaMedia} aria-hidden="true"><MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/></div>
+     <div className={styles.cinema} data-coach-greeting-cinema data-expanded={expanded?'true':'false'}
+       data-coach-greeting-frame-locked={greetingFrame?'true':undefined} data-approved-quick-layout={quickLanding?'true':undefined}
+       style={greetingFrame?{'--hh-greeting-media-ratio':greetingFrame.media,'--hh-greeting-portrait-ratio':greetingFrame.portrait}:undefined}>
+       <div ref={cinemaMediaRef} className={styles.cinemaMedia} data-coach-greeting-media-frame aria-hidden="true">{caesarMedia?<CaesarGreetingMedia key={lang} media={caesarMedia} videoRef={greetingVideoRef} active={videoVisible&&(phase==='playing'||phase==='paused')} waiting={Boolean(caesarMedia.greeting)&&phase==='playing'&&!videoVisible}/>:<MyCoachMotionMedia personaId={personaId} phase="greeting" context="greeting"/>}</div>
        <div className={styles.cinemaShade} aria-hidden="true"/>
        <div className={styles.cinemaTop}>
-         <span className={styles.videoLabel}><GraduationCap size={19} aria-hidden="true"/>{ui.video}</span>
+         {quickLanding?<div className={styles.courseHeading}><button type="button" className={styles.videoLabel} data-coach-greeting-course-badge aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('courses');setSheetOpen(true)}}><GraduationCap size={19} aria-hidden="true"/><span>{quickTitle}</span></button><span className={styles.courseDuration} data-coach-greeting-course-duration><CalendarDays size={16} aria-hidden="true"/>{quickDuration}</span></div>:<span className={styles.videoLabel} data-coach-greeting-course-badge><GraduationCap size={19} aria-hidden="true"/><span>{presentation.title}</span></span>}
+         {accountSaving&&resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)&&<button type="button" className={styles.resumeTrigger} data-coach-resume-trigger aria-haspopup="dialog" aria-label={ui.resume} onClick={()=>setResumePickerOpen(true)}><RotateCcw size={18} aria-hidden="true"/></button>}
+         {personaId==='caesar'&&typeof onRequestCaesarVideo==='function'&&<CaesarVideoEntry personaId={personaId} locale={lang} disabled={gate.busy||entryPending||relaxBusy} onRequest={()=>void gate.begin({id:'caesar-video',locale:lang})}/>}
        </div>
-       <div className={styles.portraitSpace} data-coach-greeting-swipe={canSwitch?'true':undefined}
+       {personaId==='caesar'&&caesarVideoNotice&&<p role="status" className={styles.caesarVideoNotice}>{caesarVideoNotice}</p>}
+       <div ref={portraitSpaceRef} className={styles.portraitSpace} data-coach-greeting-portrait-space data-coach-greeting-swipe={canSwitch?'true':undefined}
          onTouchStart={beginSwipe} onTouchEnd={endSwipe}
          onTouchMove={event=>{if(event.touches.length!==1)touchOrigin.current=null}}
          onTouchCancel={()=>{touchOrigin.current=null}}
          onClickCapture={event=>{if(switching.current){event.preventDefault();event.stopPropagation()}}}>
          {canSwitch&&<><button type="button" className={styles.coachArrow} data-coach-greeting-previous onClick={()=>switchCoach(-1)} aria-label={t.previous}><ChevronLeft size={25} aria-hidden="true"/></button>
          <button type="button" className={styles.coachArrow} data-coach-greeting-next onClick={()=>switchCoach(1)} aria-label={t.next}><ChevronRight size={25} aria-hidden="true"/></button></>}
-         {(phase==='preview'||phase==='paused')&&<button type="button" className={styles.centerPlay} data-coach-greeting-play onClick={toggleGreeting} aria-label={t.play}><Play size={35} fill="currentColor" aria-hidden="true"/></button>}
+         {(phase==='preview'||phase==='paused')&&<button type="button" className={styles.centerPlay} data-coach-greeting-play
+           disabled={!playerReady} aria-label={playerReady?t.play:t.loading} onClick={toggleGreeting}>
+           {playerReady?<Play size={35} fill="currentColor" aria-hidden="true"/>:<span>{t.loading}</span>}
+         </button>}
        </div>
-       <div className={styles.overlay}>
+       <fieldset className={styles.overlay} disabled={!playerReady} aria-label={label}>
          <div className={styles.coachName}><h2>{label}</h2><p>{localCoachText(persona?.role,lang)}</p></div>
-         <div className={styles.ctaArea} data-coach-greeting-cta-slot data-ready={greetingStarted?'true':'false'}>
-           {greetingStarted&&(readyTopic?<button type="button" className={styles.mainAction} disabled={gate.busy||entryPending} onClick={()=>chooseSession(readyTopic||INTRODUCTORY_COACH_SESSION_ID)}><Play size={25} fill="currentColor" aria-hidden="true"/><span>{({ru:'Продолжить выбранную сессию',en:'Continue selected session',es:'Continuar sesión elegida'})[lang]}</span><ChevronRight size={23}/></button>:course.available&&program==='clarity'?(progress?.complete?<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>
+         <div className={styles.ctaArea} data-coach-greeting-cta-slot>
+           {expressIntent&&<div className={styles.entryChoices} data-express-relax-entry><button type="button" className={styles.mainAction} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-express-relax-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}><Flower2 size={24} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{({ru:'Начать сессию',en:'Start session',es:'Iniciar sesión'})[lang]} {expressIntent.position} · {expressIntent.current.title[lang]}</strong><small>{actions.minutes(3)}</small></span><ChevronRight size={23} aria-hidden="true"/></button></div>}
+           {quickLanding&&<div className={styles.approvedQuickActions} data-coach-approved-quick-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
+            <button type="button" className={styles.approvedQuickButton} data-coach-greeting-relax disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} onClick={event=>{if(nativeOwner){if(event.nativeEvent.isTrusted)setQuickVoiceConsent({accountId,personaId,locale:lang});return}void openRelax(event.nativeEvent.isTrusted)}}><Flower2 size={21} aria-hidden="true"/><strong>{quickLabels[0]}</strong><small>{actions.minutes(3)}</small><ChevronRight size={19} aria-hidden="true"/></button>
+            <button type="button" className={styles.approvedQuickButton} data-coach-express-analysis-pending disabled title={analysisPendingReason} aria-label={quickLabels[1]+'. '+analysisPendingReason}><Search size={21} aria-hidden="true"/><strong>{quickLabels[1]}</strong><small>{analysisPending}</small><ChevronRight size={19} aria-hidden="true"/></button>
+            <Link className={styles.approvedQuickButton} data-coach-quick-goal href={coachCourseEntryHref(lang,'clarity',personaId)} prefetch={false}><Target size={21} aria-hidden="true"/><strong>{quickLabels[2]}</strong><small>{actions.minutes(20)}</small><ChevronRight size={19} aria-hidden="true"/></Link>
+            {quickVoiceConsentOpen&&<section className={styles.entryVoiceNotice} data-coach-quick-voice-consent aria-label={lang==='ru'?'Условия голосовой практики':'Voice practice terms'}><p>{nativeVoiceStartNotice(lang)}</p><button type="button" disabled={entryPending||gate.busy||relaxBusy} onClick={event=>{setQuickVoiceConsent(null);if(event.nativeEvent.isTrusted)void openRelax(true)}}>{lang==='ru'?'Согласен, начать':'Agree and start'}</button><button type="button" onClick={()=>setQuickVoiceConsent(null)}>{lang==='ru'?'Отмена':'Cancel'}</button></section>}
+          </div>}
+          {!expressIntent&&!quickLanding&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>
+           <div className={styles.quickStack} data-coach-greeting-quick-stack>
+           <button type="button" className={styles.meetAction} data-coach-greeting-acquaintance aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} data-coach-greeting-action-seconds={COACH_ACQUAINTANCE_TARGET_SECONDS} disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} onClick={event=>openAcquaintance(event.nativeEvent.isTrusted)}>
+             <MessageCircle size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.chat}</strong></span>
+           </button>
+           <button type="button" className={`${styles.meetAction} ${styles.relaxAction}`} data-coach-greeting-relax
+             data-coach-greeting-action-session={ANTI_STRESS_MINI_SESSION_ID} data-coach-greeting-action-version={ANTI_STRESS_MINI_VERSION}
+             data-coach-greeting-action-seconds={ANTI_STRESS_MINI_SECONDS} data-coach-greeting-action-mode="therapy"
+             disabled={entryPending||gate.busy||relaxBusy||nativeOwnerPending} aria-busy={relaxBusy} aria-describedby={nativeOwner?'hh-greeting-native-voice':undefined} onClick={event=>void openRelax(event.nativeEvent.isTrusted)}>
+             <Flower2 size={21} aria-hidden="true"/><span className={styles.quickCopy}><strong>{actions.relax}</strong><small>{actions.minutes(ANTI_STRESS_MINI_SECONDS/60)}</small></span>
+           </button>
+           </div>
+           {launchIntent.kind==='completed'?(launchIntent.runId?<Link href={'/'+lang+'/app/daybook?program=clarity&courseRunId='+encodeURIComponent(launchIntent.runId)} className={styles.mainAction} prefetch={false}>
              <BookOpen size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.done}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
-           </ClarityStartLink>:<button type="button" className={styles.mainAction} data-coach-greeting-live-start disabled={gate.busy||entryPending} onClick={()=>chooseSession(INTRODUCTORY_COACH_SESSION_ID)}>
-             <Play size={25} fill="currentColor" aria-hidden="true"/><span className={styles.ctaCopy}><strong data-coach-greeting-course-start>{ui.start}</strong><CourseProgress progress={progress} lang={lang}/></span><ChevronRight size={23} aria-hidden="true"/>
-           </button>):<p className={styles.unavailable} role="status">{getCoachProgramComparison(lang).copy.preview}</p>)}
+           </Link>:<ClarityStartLink locale={lang} coachId={personaId} className={styles.mainAction}>{ui.done}</ClarityStartLink>):
+           launchIntent.kind==='program'&&isPaidCoursePreview(course,lang)&&!businessRunId&&!courseRunId&&!goalTopic?<button type="button" className={styles.mainAction} aria-haspopup="dialog" data-coach-course-purchase-trigger={course.id} onClick={()=>setPurchaseCourse(course)}><GraduationCap size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{ui.start}</strong></span><ChevronRight size={23} aria-hidden="true"/></button>:
+           launchIntent.kind==='program'?<Link className={styles.mainAction} href={coachCourseEntryHref(lang,program,personaId)} prefetch={false}><GraduationCap size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong>{program==='goal'?startLabel:program==='anti-stress'?launchCopy.practice:launchCopy.open}</strong>{sessionMinutes!==null&&<small>{actions.minutes(sessionMinutes)}</small>}</span><ChevronRight size={23} aria-hidden="true"/></Link>:
+           <button type="button" className={styles.mainAction} aria-describedby={nativeClarityEntry?'hh-greeting-native-voice':readyForLive?'hh-greeting-course-voice':undefined}
+             aria-label={actionLabel+' · '+primaryLabel+(durationLabel!==primaryLabel?' · '+durationLabel:'')}
+             data-coach-greeting-live-start data-coach-greeting-session-id={selectedTopic||undefined} disabled={primaryDisabled} onClick={event=>choosePrimarySession(event.nativeEvent.isTrusted)}>
+             <GraduationCap size={25} aria-hidden="true"/><span className={styles.ctaCopy}><strong data-coach-greeting-course-start>{actionLabel}</strong><small>{sessionMinutes!==null?durationLabel:primaryLabel}</small>{!businessLesson&&displayProgress&&<CourseProgress progress={displayProgress} lang={lang}/>}
+             {(!displayProgress||businessLesson)&&!freshIntroduction&&<CourseProgress progress={null} lang={lang}/>}</span><ChevronRight size={23} aria-hidden="true"/>
+           </button>}
+           {nativeOwner&&<details className={styles.entryVoiceNotice} id="hh-greeting-native-voice">
+             <summary>{({ru:'18+ · Выбор голоса — согласие на передачу аудио Google Gemini Free (возможно обучение моделей). Без личных данных.',en:'18+ · Choosing voice consents to sending audio to Google Gemini Free, possibly for model training. No personal data.',es:'18+ · Elegir voz implica aceptar el envío de audio a Google Gemini Free, posiblemente para entrenamiento. Sin datos personales.'})[lang]}</summary>
+             <p>{nativeVoiceStartNotice(lang)}</p>
+           </details>}
+           {readyForLive&&!nativeClarityEntry&&<details className={styles.entryVoiceNotice} id="hh-greeting-course-voice">
+             <summary>{({ru:'Выбор голоса — согласие на передачу голоса и расшифровок Google Gemini. Условия.',en:'Choosing voice consents to sending audio and transcripts to Google Gemini. Terms.',es:'Elegir voz implica aceptar el envío de audio y transcripciones a Google Gemini. Condiciones.'})[lang]}</summary>
+             <p>{liveNotice}</p>
+           </details>}
+           </div>}
+           {acquaintanceRequest&&!entryPending&&!accountId&&<p className={styles.mediaError} role="alert">{gateError}</p>}
+           {primaryNotice&&<p role="status" data-coach-greeting-mini-unavailable={primaryNotice===actions.miniUnavailable?true:undefined} className={styles.mediaError}>{primaryNotice}</p>}
+           {speechReviewControl&&<div className={styles.speechReviewSlot} data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>{speechReviewControl}</div>}
          </div>
-         <div className={styles.courseSelector} data-coach-greeting-course={program}>
-           <button type="button" className={styles.courseArrow} data-coach-greeting-course-previous aria-label={ui.previousCourse} onClick={()=>selectProgram(courseLaunchNeighbor(program,-1))}><ChevronLeft size={19} aria-hidden="true"/></button>
+         {!quickLanding&&<><div className={styles.courseSelector} data-coach-greeting-course={program}>
+           <button type="button" className={styles.courseArrow} data-coach-greeting-course-previous disabled={Boolean(clarityDay||courseRunId||businessRunId||goalTopic)} aria-label={ui.previousCourse} onClick={()=>selectProgram(courseLaunchNeighbor(program,-1))}><ChevronLeft size={19} aria-hidden="true"/></button>
            <h1>{ui.course}: {presentation.title}</h1>
-           <button type="button" className={styles.courseArrow} data-coach-greeting-course-next aria-label={ui.nextCourse} onClick={()=>selectProgram(courseLaunchNeighbor(program,1))}><ChevronRight size={19} aria-hidden="true"/></button>
+           <button type="button" className={styles.courseArrow} data-coach-greeting-course-next disabled={Boolean(clarityDay||courseRunId||businessRunId||goalTopic)} aria-label={ui.nextCourse} onClick={()=>selectProgram(courseLaunchNeighbor(program,1))}><ChevronRight size={19} aria-hidden="true"/></button>
          </div>
-         <div className={styles.offer}><span><CalendarDays size={17} aria-hidden="true"/><span>{presentation.duration}: <strong>{course.available?'FREE':presentation.price}</strong>{!course.available&&<small> · {ui.planned}</small>}</span></span>
+         {!businessRunId&&<div className={styles.offer}>{(presentation.duration||presentation.price)&&<span><CalendarDays size={17} aria-hidden="true"/><span>{presentation.duration}{presentation.duration&&presentation.price?' · ':''}<strong>{presentation.price}</strong>{presentation.price&&!course.available&&<small> · {ui.planned}</small>}</span></span>}
            {presentation.bonus&&<span><Gift size={18} aria-hidden="true"/><span>{presentation.bonus}</span></span>}
-         </div>
+         </div>}</>}
          <div className={styles.tiles} data-coach-greeting-tiles>
-           <button type="button" className={styles.tile} data-coach-greeting-thematic ref={topicTrigger} aria-haspopup="dialog" onClick={()=>showTopics('sessions')}><List size={25} aria-hidden="true"/><span>{ui.sessions}</span></button>
-           <button type="button" className={styles.tile} data-coach-greeting-courses aria-haspopup="dialog" onClick={()=>showTopics('courses')}><BookOpen size={25} aria-hidden="true"/><span>{ui.courses}</span></button>
+           <button type="button" className={styles.tile} data-coach-greeting-thematic disabled={Boolean(courseRunId||businessRunId)} ref={topicTrigger} aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('sessions');setSheetOpen(true)}}><List size={25} aria-hidden="true"/><span>{ui.sessions}</span></button>
+           <button type="button" className={styles.tile} data-coach-greeting-courses disabled={Boolean(businessRunId)} aria-haspopup="dialog" onClick={event=>{sheetTrigger.current=event.currentTarget;setDialogMode('courses');setSheetOpen(true)}}><BookOpen size={25} aria-hidden="true"/><span>{ui.courses}</span></button>
            <button type="button" className={styles.tile} data-coach-greeting-replay onClick={playGreeting}><RotateCcw size={25} aria-hidden="true"/><span>{ui.replay}</span></button>
          </div>
          <div className={styles.player} data-coach-greeting-player>
@@ -266,15 +659,27 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
            <span className={styles.time}>{clockText(time)} / {clockText(duration)}</span>
            <input type="range" aria-label={ui.seek} min="0" max={duration||1} step="0.1" value={duration?Math.min(time,duration):0} disabled={!duration||!player.current} onChange={e=>seek(e.target.value)}/>
            <button type="button" aria-label={muted?ui.unmute:ui.mute} onClick={toggleMute}>{muted?<VolumeX size={20}/>:<Volume2 size={20}/>}</button>
-           <button type="button" aria-label={expanded?ui.collapse:ui.expand} aria-expanded={expanded} onClick={()=>setExpanded(p=>!p)}>{expanded?<Minimize size={19}/>:<Maximize size={19}/>}</button>
+           <button type="button" aria-label={expanded?ui.collapse:ui.expand} aria-expanded={expanded} onClick={toggleExpanded}>{expanded?<Minimize size={19}/>:<Maximize size={19}/>}</button>
          </div>
          {error&&<p className={styles.mediaError} role="status">{error}</p>}
-       </div>
+       </fieldset>
      </div>
+     {archiveResumeTopic&&<><p className={styles.freeNotice} id="hh-native-archive-notice">{nativeVoiceStartNotice(lang)}</p><button type="button" data-native-archive-resume className={styles.nativeCallEntry} aria-describedby="hh-native-archive-notice" onClick={event=>openNativeVoice(program,archiveResumeTopic,event.nativeEvent.isTrusted)}>{({ru:'Открыть сохранённую голосовую сессию',en:'Open saved voice session',es:'Abrir sesión de voz guardada'})[lang]}</button></>}
+     {expressIntent&&nativeOwner&&<details className={styles.entryVoiceNotice} id="hh-express-relax-voice"><summary>{({ru:'18+ · Голос Gemini Free: возможно обучение моделей. Без личных данных.',en:'18+ · Gemini Free voice: model training may occur. No personal data.',es:'18+ · Voz Gemini Free: posible entrenamiento de modelos. Sin datos personales.'})[lang]}</summary><p>{nativeVoiceStartNotice(lang)}</p></details>}
+     {showPracticeReview&&<CoachPracticeReview key={accountId+':'+(reviewCoachId||courseRunId+':'+reviewDay)+':'+lang} accountId={accountId} locale={lang} intent={{expressCoachId:reviewCoachId,courseRunId:reviewCoachId?null:courseRunId,clarityDay:reviewDay}}/>}
+     {allowance&&<div className={styles.allowanceBelow} data-coach-greeting-allowance-below><CoachingDailyAllowance value={allowance}/></div>}
+     {nativeOwnerPending&&<p role="status">{({ru:'Проверяем доступ к голосу.',en:'Checking live voice access.',es:'Comprobando el acceso a la voz.'})[lang]} <button type="button" onClick={()=>onRetryGreetingIdentity?.()}>{({ru:'Проверить снова',en:'Check again',es:'Comprobar de nuevo'})[lang]}</button></p>}
      {entryPending&&<p role="status">{({ru:'Проверяем ваш профиль…',en:'Checking your profile…',es:'Comprobando tu perfil…'})[lang]}</p>}
-     <p className={styles.freeNotice}><Info size={18} aria-hidden="true"/><span>{t.free}{accountSaving?' '+({en:'Your session text is automatically saved privately in your account.',ru:'Текст сессии автоматически сохраняется в вашем личном кабинете.',es:'El texto de la sesión se guarda automáticamente en tu cuenta privada.'})[lang]:''}</span></p>
-     {greetingStarted&&resumeControl&&<div className={styles.resumeBelow}>{resumeControl}</div>}
+     {nativeOwner&&program==='anti-stress'&&<p className={styles.freeNotice} id="hh-native-relax-notice">{nativeVoiceStartNotice(lang)}</p>}
+     {nativeOwner&&program==='anti-stress'&&<button type="button" className={styles.nativeCallEntry} aria-describedby="hh-native-relax-notice" onClick={event=>openNativeVoice('anti-stress',null,event.nativeEvent.isTrusted)}>{({ru:'Inner Balance · голосовая практика 3 × 15 мин',en:'Inner Balance · live voice practice 3 × 15 min',es:'Inner Balance · práctica de voz 3 × 15 min'})[lang]}</button>}
    </div>
+   {purchaseCourse&&<MyCoachCoursePurchaseModal key={purchaseCourse.id+':'+lang} course={purchaseCourse} lang={lang} personaId={personaId} onClose={()=>setPurchaseCourse(null)}/>}
+   {sheetOpen&&<MyCoachCourseSheet key={dialogMode+':'+personaId} mode={dialogMode} lang={lang} personaId={personaId} name={label} accountId={accountSaving?accountId:null} allowance={allowance}
+     onClose={()=>{setSheetOpen(false);sheetTrigger.current?.focus()}}
+     canMeet={(Boolean(accountId)||!entryPending)&&!gate.busy}
+     nativeVoiceNotice={nativeOwner?nativeVoiceStartNotice(lang):undefined}
+     onMeet={event=>{setSheetOpen(false);openAcquaintance(Boolean(nativeOwner&&event?.nativeEvent?.isTrusted))}}
+     onTopics={courseRunId||!['clarity','goal'].includes(program)?null:showTopics}/>}
    <dialog ref={topicDialog} className={styles.topicDialog} aria-labelledby="coach-topics-title"
      data-coach-topic-dialog onClose={()=>{if(!chosen.current)topicTrigger.current?.focus()}}
      onClick={event=>{if(event.target===event.currentTarget){
@@ -282,35 +687,12 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
        if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)event.currentTarget.close()
      }}}>
      <div className={styles.topicHeader}>
-       <div><h2 id="coach-topics-title">{dialogMode==='courses'?ui.courses:dialogMode==='sessions'?ui.sessions:t.choose}</h2><p>{dialogMode==='courses'?ui.course:t.hint}{accountSaving?' '+({en:'Session text is saved privately in your account.',ru:'Текст сессии сохраняется в личном кабинете.',es:'El texto se guarda en tu cuenta privada.'})[lang]:''}</p></div>
+       <div><h2 id="coach-topics-title">{t.choose}</h2><p>{t.hint}{accountSaving?' '+({en:'Session text is saved privately in your account.',ru:'Текст сессии сохраняется в личном кабинете.',es:'El texto se guarda en tu cuenta privada.'})[lang]:''}</p></div>
        <button type="button" className={styles.topicClose} onClick={()=>topicDialog.current?.close()} aria-label={t.close}><X size={23} aria-hidden="true"/></button>
      </div>
      <div className={styles.topicGroups}>
-       {dialogMode==='courses'?getCoachProgramComparison(lang).programs.map(item=><button type="button" key={item.id} className={styles.topicChoice} aria-pressed={program===item.id} onClick={()=>{selectProgram(item.id);topicDialog.current?.close()}}><span>{courseLaunchPresentation(lang,item).title}</span><small>{item.available?'FREE':item.price}</small><ChevronRight size={18}/></button>):<>
-       {dialogMode==='sessions'&&<div className={styles.coursePlan}><strong>{presentation.title}</strong><ol>{course.rows.map((row,i)=><li key={i}>{row.title}</li>)}</ol></div>}
-       {phase==='complete'?<>
-       <button type="button" className={styles.topicChoice} data-coach-greeting-start onClick={()=>chooseSession(readyTopic||INTRODUCTORY_COACH_SESSION_ID)}><span>{readyTopic?({ru:'Продолжить выбранную сессию',en:'Continue selected session',es:'Continuar sesión elegida'})[lang]:t.start+' '+label}</span><ChevronRight size={18}/></button>
-       {privateProfileEnabled&&<div data-coach-private-profile-entry><button type="button" className={styles.topicChoice} onClick={()=>chooseSession(INTRODUCTORY_COACH_SESSION_ID,{privateProfile:true})}>{({en:'Wheel of Life · private text',ru:'Колесо жизненного баланса · приватный текст',es:'Rueda de la vida · texto privado'})[lang]}</button><button type="button" className={styles.topicChoice} onClick={()=>chooseSession(MEANING_AXES_COACH_SESSION_ID,{privateProfile:true})}>{({en:'Meaning Axes · private text',ru:'Оси смысла · приватный текст',es:'Ejes de sentido · texto privado'})[lang]}</button></div>}
-       {COACH_PROGRAM_GROUPS.map(group=><section key={group.id} className={styles.topicGroup} data-coach-program={group.id}>
-         <button type="button" className={styles.topicGroupButton} aria-expanded={expandedGroup===group.id}
-           aria-controls={'coach-topic-'+group.id} onClick={()=>setExpandedGroup(previous=>previous===group.id?null:group.id)}>
-           <span>{coachCourseLocal(group.title,lang)}</span><small>{group.sessions.length}</small><ChevronDown size={19} aria-hidden="true"/>
-         </button>
-         <div id={'coach-topic-'+group.id} hidden={expandedGroup!==group.id}>
-           {group.sessions.map(item=><button key={item.id} type="button" className={styles.topicChoice}
-             data-coach-topic={item.id} onClick={()=>chooseSession(item.id)}>
-             <span className={styles.topicNumber}>{String(item.number).padStart(2,'0')}</span>
-             <span>{coachCourseLocal(item.title,lang)}{draftCourses.includes(item.id)&&<small> · {({ru:'Начать заново',en:'Start over',es:'Empezar de nuevo'})[lang]}</small>}</span><ChevronRight size={18} aria-hidden="true"/>
-           </button>)}
-         </div>
-       </section>)}
-       </>:<p className={styles.planNotice}>{({en:'Listen to the coach’s greeting before starting a session.',ru:'Прослушайте приветствие коуча, чтобы начать сессию.',es:'Escucha la bienvenida antes de iniciar una sesión.'})[lang]}</p>}
-       </>}
-     </div>
-   </dialog>
-   {gate.error&&!gate.open&&<p role="alert" className={styles.mediaError}>{gateError}</p>}
-   {gate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={gate.busy} error={gate.error?gateError:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>}
-   <div className={styles.profileBelow}>
+        {nativeOwner&&<p className={styles.planNotice}>{nativeVoiceStartNotice(lang)}</p>}
+       {greetingStarted?<>
      {methodSelectionEnabled&&onMethodSelect&&<label data-coach-method-choice style={{display:'grid',gap:7,margin:'0 0 12px',fontSize:14}}>
        <span>{({ru:'Методика сессии (необязательно)',en:'Session method (optional)',es:'Método de sesión (opcional)'})[lang]}</span>
        <select value={selectedMethod} onChange={event=>onMethodSelect(event.target.value)}
@@ -320,9 +702,40 @@ export default function MyCoachGreetingGate({personaId,locale='en',name,methodId
        </select>
        <small>{({ru:'Выбор фиксируется при начале сессии. Для другой методики начните новую сессию.',en:'Your choice is locked when the session starts. Start a new session to change it.',es:'El método se fija al comenzar. Inicia otra sesión para cambiarlo.'})[lang]}</small>
      </label>}
+        {resumeControl&&(savedSessions.length>0||resumeCursor||resumeError)&&<button type="button" className={styles.topicChoice} onClick={()=>{topicDialog.current?.close();setResumePickerOpen(true)}}>{({ru:'Сохранённые сессии',en:'Saved sessions',es:'Sesiones guardadas'})[lang]}</button>}
+        {['authorize','session','lookup'].includes(launchIntent.kind)&&<button type="button" className={styles.topicChoice} data-coach-greeting-start disabled={primaryDisabled} onClick={event=>choosePrimarySession(nativeClarityEntry&&event.nativeEvent.isTrusted)}><span>{needsLookup?actionLabel:primaryLabel}</span><ChevronRight size={18}/></button>}
+       {program==='clarity'&&!goalTopic&&!courseRunId&&!clarityDay&&!freshIntroduction&&<button type="button" className={styles.topicChoice} data-coach-topic={INTRODUCTORY_COACH_SESSION_ID} disabled={entryPending||gate.busy} onClick={event=>chooseSession(INTRODUCTORY_COACH_SESSION_ID,{startVoice:nativeClarityEntry&&event.nativeEvent.isTrusted})}>{introductoryLabel}</button>}
+       {program==='clarity'&&!goalTopic&&!courseRunId&&!businessRunId&&!clarityDay&&privateProfileEnabled&&<div data-coach-private-profile-entry><button type="button" className={styles.topicChoice} onClick={()=>chooseSession(INTRODUCTORY_COACH_SESSION_ID,{privateProfile:true})}>{({en:'Wheel of Life · private text',ru:'Колесо жизненного баланса · приватный текст',es:'Rueda de la vida · texto privado'})[lang]}</button><button type="button" className={styles.topicChoice} onClick={()=>chooseSession(MEANING_AXES_COACH_SESSION_ID,{privateProfile:true})}>{({en:'Meaning Axes · private text',ru:'Оси смысла · приватный текст',es:'Ejes de sentido · texto privado'})[lang]}</button></div>}
+       {[CLARITY_COURSE_GROUP,...COACH_PROGRAM_GROUPS.filter(group=>group.id==='goal')].filter(group=>program==='goal'?group.id==='goal':!clarityDay||group.id===CLARITY_COURSE_GROUP.id).map(group=><section key={group.id} className={styles.topicGroup} data-coach-program={group.id}>
+         <button type="button" className={styles.topicGroupButton} aria-expanded={expandedGroup===group.id}
+           aria-controls={'coach-topic-'+group.id} onClick={()=>setExpandedGroup(previous=>previous===group.id?null:group.id)}>
+           <span>{coachCourseLocal(group.title,lang)}</span><small>{group.sessions.length}</small><ChevronDown size={19} aria-hidden="true"/>
+         </button>
+         <div id={'coach-topic-'+group.id} hidden={expandedGroup!==group.id}>
+           {group.sessions.map(item=>group.id==='goal'&&item.id!==goalTopic?.id?<Link key={item.id} className={styles.topicChoice} data-coach-topic={item.id} href={goalCoachHref(coachSessionHref(lang,personaId),item.id)}>
+             <span className={styles.topicNumber}>{String(item.number).padStart(2,'0')}</span><span>{coachCourseLocal(item.title,lang)}</span><ChevronRight size={18} aria-hidden="true"/>
+           </Link>:<button key={item.id} type="button" className={styles.topicChoice}
+             data-coach-topic={item.id} disabled={Boolean(courseRunId)||entryPending||Boolean(clarityDay&&item.id!==clarityCourseId(clarityDay))} onClick={event=>chooseSession(item.id,{startVoice:nativeClarityEntry&&Boolean(clarityCourseDay(item.id))&&event.nativeEvent.isTrusted})}>
+             <span className={styles.topicNumber}>{String(item.number).padStart(2,'0')}</span>
+             <span>{coachCourseLocal(item.title,lang)}{draftCourses.includes(item.id)&&<small> · {({ru:'Продолжить',en:'Continue',es:'Continuar'})[lang]}</small>}</span><ChevronRight size={18} aria-hidden="true"/>
+           </button>)}
+         </div>
+       </section>)}
+       </>:<p className={styles.planNotice}>{({en:'Listen to the coach’s greeting before starting a session.',ru:'Прослушайте приветствие коуча, чтобы начать сессию.',es:'Escucha la bienvenida antes de iniciar una sesión.'})[lang]}</p>}
+     </div>
+   </dialog>
+   {resumePickerOpen&&resumeControl&&<dialog ref={resumePanel} className={styles.topicDialog} aria-labelledby="coach-resume-title" data-coach-resume-dialog onClose={()=>setResumePickerOpen(false)}>
+      <div className={styles.topicHeader}><h2 id="coach-resume-title">{({ru:'Сохранённые сессии',en:'Saved sessions',es:'Sesiones guardadas'})[lang]}</h2><button type="button" className={styles.topicClose} onClick={()=>resumePanel.current?.close()} aria-label={t.close}><X size={23} aria-hidden="true"/></button></div>
+      <div className={styles.resumeBelow}>{resumeControl}</div>
+    </dialog>}
+    {expressNotice&&<p role="status" className={styles.mediaError}>{expressNotice}</p>}
+   {gate.error&&!gate.open&&<p role="alert" className={styles.mediaError}>{gateError}</p>}
+   {gate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={gate.busy} error={gate.error?gateError:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>}
+   <div className={styles.profileBelow} ref={profileBelow} tabIndex={-1}>
      <MyCoachInlineProfile personaId={personaId} locale={lang} methodId={methodId}/>
-     <Link className={styles.back} href={'/'+lang+'/my-coach'}>
+     <Link className={styles.back} href={goalCoachHref('/'+lang+'/my-coach',goalTopic?.id)}>
        <ArrowLeft size={17} aria-hidden="true"/>{t.back}</Link>
    </div>
+   </>}
  </div>
 }

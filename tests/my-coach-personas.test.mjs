@@ -1,3 +1,4 @@
+import './coach-personality-matrix.test.mjs';
 import test from 'node:test'
 import './coach-character-signature.test.mjs'
 import './page-auth-continuation.test.mjs'
@@ -156,9 +157,11 @@ test('mobile My Coach hero displays a still/MP4 scene with no CSS lip or eye dis
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const media=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
   assert.ok(hero.includes('.sessionAvatar{display:none}'))
-  assert.ok(ui.includes('data-voice-phase={voiceState.phase}'))
+  // The isolated training portrait follows actual PCM playback, never private turns.
+  assert.ok(ui.includes('data-voice-phase={trainingEntry?motionPhase:voiceState.phase}'))
+  assert.ok(ui.includes("const motionPhase=trainingEntry?(trainingView?.busy===true?(trainingView.playbackPhase==='speaking'?'speaking':'thinking'):'idle'):"))
   assert.ok(ui.includes('data-session-visual-v2'))
-  assert.ok(ui.includes('<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} />'))
+  assert.ok(ui.includes('<MyCoachMotionMedia personaId={personaId} phase={motionPhase} context="session" scene={visualScene} reactionIntent={reactionIntent} emotionRelease={trainingEntry?null:emotionRelease} />'))
   assert.match(hero,/sessionPortrait\[data-persona\]::after\{display:none!important;content:none!important/)
   assert.doesNotMatch(hero,/hh-hero-mouth-speaking|--hh-hero-mouth-image|--hh-portrait-mouth-scale/)
   assert.ok(media.includes("data-coach-motion-scene={visualScene}"))
@@ -185,13 +188,16 @@ test('Mira Russian voice is locale-specific and never enabled without approved u
  assert.ok(introRoute.includes('coachOpeningIntro(personaId,locale)'))
 })
 
-test('Fish natural voice accepts the exact live/replay persona payload but no extra fields', () => {
+test('legacy Fish validates its persona payload while My Coach does not request a Fish fallback', () => {
   const speech=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
   const dialog=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const route=readFileSync(new URL('../app/api/app/my-coach/voice/synthesize/route.js',import.meta.url),'utf8')
-  assert.match(speech,/body:JSON\.stringify\(\{provider:voiceProvider,locale:replyLocale,personaId,/)
-  assert.match(dialog,/body:JSON\.stringify\(\{provider:chosenCloudProvider,personaId,/)
-  assert.match(dialog,/const chosenCloudProvider=usingExistingVoice\?\(lockedSessionVoice\?\(matchingFreeVoice\?'gemini_tts_free':null\):cloudProvider\):\s*geminiVoiceReady\?geminiVoiceTier:null/)
+  assert.match(speech,/const authorization=await authorizeSpeech\(\)/)
+  assert.match(speech,/headers:\{'Content-Type':'application\/json',\.\.\.authorization\.headers\}/)
+  assert.match(speech,/body:JSON\.stringify\(\{\.\.\.authorization\.scope,provider:voiceProvider,locale:replyLocale,personaId,/)
+  assert.doesNotMatch(dialog,/fetch\('\/api\/app\/my-coach\/voice\/synthesize'|<MyCoachSpeechLoop\b/)
+  assert.match(dialog,/liveVoiceSelected&&liveVoiceReady\?<MyCoachGeminiLive/)
+  assert.match(dialog,/fallbackText:spokenText,locale:conversationLang,muted:outputMutedRef\.current,archiveOnly:true/)
   assert.match(route,/const \{provider:_,\.\.\.fishRaw\}=raw/)
   assert.match(route,/normalizeMyCoachFishRequest\(fishRaw\)/)
   const normal={locale:'ru',text:'Какой следующий шаг сейчас поможет?',voiceConsent:true,
@@ -235,13 +241,18 @@ test('PCM analysis remains bounded but cannot deform the photographic face',()=>
   assert.ok(media.includes('onUnavailable={failCamera}'))
 })
 
-test('Play starts the authored natural voice once, without recording or extra checkbox',()=>{
+test('the single admitted Live Play preserves persona and local greeting without recording or an extra checkbox',()=>{
   const ui=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
   const voice=readFileSync(new URL('../components/my-coach-speech-loop.jsx',import.meta.url),'utf8')
-  assert.ok(ui.includes('coachSessionOpeningLine(personaId,conversationLang)'))
-  assert.ok(ui.includes("const conversationLang=['en','ru','es'].includes(speechLocale)?speechLocale:lang"))
+  assert.ok(ui.includes("const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')"))
+  assert.ok(ui.includes("const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang,'',openingScope)].filter(Boolean).join(' ')"))
+  assert.ok(ui.includes("const conversationLang=sessionPin?.locale||(['en','ru','es'].includes(speechLocale)?speechLocale:lang)"))
   assert.ok(ui.includes('const [cloudAgreed,setCloudAgreed]=useState(false)'))
-  assert.ok(ui.includes('introduction={introduction} onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}'))
+  assert.ok(ui.includes('liveVoiceSelected&&liveVoiceReady?<MyCoachGeminiLive'))
+  assert.ok(ui.includes("privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation:''}"))
+  assert.ok(ui.includes('onPrivateGreeting={capturePrivateLiveSalutation}'))
+  assert.match(ui,/onSessionStart=\{\(\)=>\{[\s\S]*?setGeminiLiveConsent\(true\);setSessionClockStarted\(true\);setIntroComplete\(true\)/)
+  assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b|import MyCoachSpeechLoop/)
   assert.ok(ui.includes('voiceProviderDetails'))
   assert.ok(!ui.includes('naturalVoiceRow'))
   assert.ok(!ui.includes('checked={cloudAgreed}'))
@@ -310,13 +321,18 @@ test('the twelve registered presentations flow directly into the same live dialo
   const css=readFileSync(new URL('../components/my-coach-live-dialogue.module.css',import.meta.url),'utf8')
   const intro=readFileSync(new URL('../components/my-coach-voice-introduction.jsx',import.meta.url),'utf8')
   const introCss=readFileSync(new URL('../components/my-coach-voice-introduction.module.css',import.meta.url),'utf8')
-  assert.ok(ui.includes('coachSessionOpeningLine(personaId,conversationLang)'))
-  assert.ok(ui.includes('introduction={introduction}'))
-  assert.ok(ui.includes('onSessionStart={()=>{setCloudAgreed(true);captureBasicIntroduction()}}'))
+  assert.ok(ui.includes("const privateSalutation=[coachReturningSalutation(coachSessionNameSalutation(greetingIdentity.name,conversationLang),greetingIdentity.hasPreviousProtocol,conversationLang),entryRecall].filter(Boolean).join(' ')"))
+  assert.ok(ui.includes("const introduction=[privateSalutation,coachSessionOpeningLine(personaId,conversationLang,'',openingScope)].filter(Boolean).join(' ')"))
+  assert.ok(ui.includes('locale={conversationLang} personaId={personaId}'))
+  assert.ok(ui.includes("privateGreetingText={!acquaintanceEntry&&!turns.length?privateSalutation:''}"))
+  assert.ok(ui.includes('onPrivateGreeting={capturePrivateLiveSalutation}'))
+  assert.match(ui,/onSessionStart=\{\(\)=>\{[\s\S]*?setGeminiLiveConsent\(true\);setSessionClockStarted\(true\);setIntroComplete\(true\)/)
+  assert.equal((ui.match(/<MyCoachGeminiLive\b/g)||[]).length,1)
+  assert.doesNotMatch(ui,/<MyCoachSpeechLoop\b/)
   assert.ok(ui.includes('replayingIntro'))
   assert.ok(ui.includes('onBlocked:fail'))
   assert.ok(voice.includes('introPlayerRef.current=startDirectCoachIntroAudio'))
-  assert.ok(voice.includes('coachSessionOpeningAudioPath(personaId,lang)'))
+  assert.ok(voice.includes('coachSessionOpeningAudioPath(personaId,lang,openingScope)'))
   assert.ok(!ui.includes('coachPresentationVoice'))
   assert.ok(!voice.includes('coachPresentationVoice'))
   assert.ok(ui.includes('data-session-visual-v4'))

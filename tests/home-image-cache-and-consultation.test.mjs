@@ -60,3 +60,13 @@ test("Services uses the existing compact approved lighthouse image without a run
   assert.ok(consultation.includes('src="' + asset + '" alt="" fill unoptimized'));
   assert.ok(!catalog.includes(original) && !consultation.includes(original));
 });
+
+test("the Services quiz catalog serves responsive static thumbnails for the four practitioner panels", () => {
+  const catalog = readFileSync(new URL("../components/services-unified-catalog.tsx", import.meta.url), "utf8");
+  const portrait = "/images/holistic-house/andy-about.png";
+  for (const panel of ["consultation", "business", "coach", "about"]) {
+    assert.ok(catalog.includes(panel + ': "' + portrait + '"'));
+  }
+  assert.ok(catalog.includes('panelMedia[id] === "' + portrait + '" ? ('));
+  assert.match(catalog, /<StaticPortrait src=\{panelMedia\[id\]\} alt="" fill loading="lazy" sizes="\(max-width: 760px\) 34vw, 120px"/);
+});

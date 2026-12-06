@@ -6,6 +6,9 @@ import {
   approvedGeminiVoice,
   allowedGeminiCoachVoice,
   coachGeminiVoiceOptions,
+  coachVocalDelivery,
+  coachLiveVocalDelivery,
+  CAESAR_LIVE_VOCAL_CONTINUITY,
 } from '../lib/coaching/gemini-voice-catalog.mjs'
 
 const expected = {
@@ -13,7 +16,7 @@ const expected = {
   max: ['Alnilam','Charon'],
   sofia: ['Vindemiatrix','Gacrux'],
   alex: ['Enceladus','Orus'],
-  merlin: ['Sadaltager','Algenib'],
+  merlin: ['Algieba','Algenib'],
   harry: ['Achird','Orus'],
   genie: ['Puck','Achird'],
   caesar: ['Algenib','Alnilam'],
@@ -46,9 +49,31 @@ test('unapproved personas and locales never receive a made-up fallback voice',()
 
 test('the running My Coach session defaults to approved voices with persona-scoped overrides',()=>{
   const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
-  assert.match(source,/approvedGeminiVoice\(personaId,conversationLang\)/)
+  assert.match(source,/selectGeminiCoachVoice\(personaId,conversationLang,geminiVoiceByLocale\[voiceSelectionKey\]\)/)
   assert.match(source,/voiceSelectionKey=personaId\+':'\+conversationLang/)
   assert.match(source,/geminiVoiceByLocale\[voiceSelectionKey\]/)
   assert.match(source,/\[voiceSelectionKey\]:event\.target\.value/)
   assert.doesNotMatch(source,/\[conversationLang\]:event\.target\.value/)
+})
+
+test('Caesar preserves his presentation voice across live coaching and relaxation without changing recorded TTS',()=>{
+  for(const [locale,voice] of [['ru','Algenib'],['en','Alnilam']]){
+    for(const mode of ['coaching','therapy']){
+      const baseline=coachVocalDelivery('caesar',locale,voice,mode)
+      const live=coachLiveVocalDelivery('caesar',locale,voice,mode)
+      assert.equal(live,[baseline,'Keep the approved '+voice+' voice.',CAESAR_LIVE_VOCAL_CONTINUITY].join(' '))
+      assert.ok(!baseline.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+      assert.match(live,/low-register resonant baritone/)
+      assert.match(live,/after reconnecting/)
+      assert.match(live,/not a lighter or higher voice/)
+      assert.match(live,/Safety, consent, interruption, listening and the session deadline/)
+      assert.ok(!coachLiveVocalDelivery('caesar',locale,locale==='ru'?'Alnilam':'Algenib',mode).includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+    }
+  }
+  assert.ok(!coachLiveVocalDelivery('caesar','es','Alnilam').includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+  for(const [id,[ru,en]] of Object.entries(expected)){
+    if(id==='caesar')continue
+    assert.ok(!coachLiveVocalDelivery(id,'ru',ru).includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+    assert.ok(!coachLiveVocalDelivery(id,'en',en).includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+  }
 })

@@ -92,6 +92,7 @@ test('missing or wrong verifier fails closed without a session', async t => {
 const meditationFixture = JSON.parse(await readFile(new URL('../data/academy/meditation-catalog-candidates-20261028.json', import.meta.url), 'utf8')).videos
 let routeSource = await readFile(new URL('../app/api/app/[...path]/route.js', import.meta.url), 'utf8')
 routeSource = routeSource
+  .replace("from '@vercel/functions'", `from '${import.meta.resolve('@vercel/functions')}'`)
   .replace("from 'next/server'", "from 'next/server.js'")
   .replace(/import \{ getAppConfig, requireSameOrigin, requestOrigin \} from '@\/lib\/app\/config'/,
     `import { requireSameOrigin, requestOrigin } from '${new URL('../lib/app/config.js', import.meta.url)}'; const getAppConfig = () => (${JSON.stringify({...config, origins:[origin]})})`)
@@ -451,3 +452,6 @@ test('Tasks handoff reuses the verified Holistic House login and returns only to
   const forged = await simulate('https://evil.example/project-management-public.html', 200, { authenticated: true })
   assert.equal(new URL(forged.redirects[0]).origin, 'https://holistic-house-pr-monitor.vercel.app')
 })
+
+// Keep the server-only paired voice proof in this existing react-server App entry.
+import './caesar-paired-voice.test.mjs'

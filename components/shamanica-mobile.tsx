@@ -1,14 +1,20 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import {useRouter} from "next/navigation";
-import {useEffect, useRef, useState} from "react";
-import {ArrowLeft, ArrowRight, BookOpen, BriefcaseBusiness, ChevronDown, CircleHelp, Coins, GraduationCap, Heart, Leaf, Menu, MessageCircle, Mic, Play, Send, Search, Shield, Sparkles, Sprout, Sun, TrendingUp, UserRound, WandSparkles, Zap} from "lucide-react";
+import {usePathname, useRouter} from "next/navigation";
+import {useEffect, useRef, useState, useSyncExternalStore} from "react";
+import {inlineHelpReady, subscribeInlineHelp} from "@/lib/ihelp/inline-help-readiness.mjs";
+import {ArrowLeft, ArrowRight, BookOpen, BriefcaseBusiness, ChevronDown, CircleHelp, Coins, GraduationCap, Heart, Leaf, Menu, MessageCircle, Mic, Play, Send, Search, Shield, Sparkles, Sprout, TrendingUp, UserRound, WandSparkles, Zap} from "lucide-react";
 import type {PublicLocale} from "@/lib/public-locales";
 import {shamanicaCategoryHref} from "@/lib/shamanica-recommendations.mjs";
 import styles from "./shamanica-mobile.module.css";
+import { isShamanicServiceId, personalSubcategories, shelfCatalog, shamanicServiceHref, type ShelfId, type ShamanicServiceId } from "@/lib/shamanica-personal-catalog";
 import {whatsappEnquiryUrl,telegramEnquiryUrlFromWhatsApp} from "@/lib/whatsapp-enquiry";
+import { shamanicLandingSlides } from "@/lib/shamanic-landing-slides";
+import { ShamanicServiceSlide } from "./shamanic-service-slide";
+import { createShamanicFragmentReadiness } from "@/lib/shamanic-fragment-readiness.mjs";
 import { ShamanicaBusinessContent } from "./shamanica-business-content";
+import { ShamanicMainNavigation } from "./shamanic-main-navigation";
 
 type Goal="energy"|"relationships"|"money"|"growth";
 type Method="remedies"|"artifacts"|"energy"|"rituals"|"learning";
@@ -17,199 +23,24 @@ const methods=["remedies","artifacts","energy","rituals","learning"] as const;
 // Existing free Reiki course is an additional real entry, not a new paid offering.
 const starts=["free","personal","object","course"] as const;
 const icons={energy:Zap,relationships:Heart,money:Coins,growth:TrendingUp,remedies:Sprout,artifacts:Shield,rituals:WandSparkles,learning:GraduationCap,free:Sparkles,personal:Heart,object:Shield,course:BookOpen};
-const shelfCatalog=[
- {id:"guidance",category:"guidance",image:"/images/holistic-house/shamanic-approved-hints.webp",title:{en:"Get Hints & Ideas",ru:"Подсказки и идеи",es:"Ideas y orientación"},subtitle:{en:"Inspiration, guidance and new perspectives",ru:"Новые идеи и ориентиры",es:"Nuevas perspectivas y guía"}},
- {id:"rituals",category:"artifacts",image:"/images/holistic-house/shamanic-approved-rituals.webp",title:{en:"Rituals & Artifacts",ru:"Ритуалы и артефакты",es:"Rituales y artefactos"},subtitle:{en:"Tools, practices and sacred objects",ru:"Ритуалы и символические инструменты",es:"Rituales y herramientas simbólicas"}},
- {id:"remedies",category:"remedies",image:"/images/holistic-house/shamanic-approved-remedies.webp",title:{en:"Remedies for Heart & Mind",ru:"Средства для сердца и ума",es:"Remedios para corazón y mente"},subtitle:{en:"Support for reflection and inner balance",ru:"Ясность, спокойствие и баланс",es:"Claridad, calma y equilibrio"}},
- {id:"mysteries",category:"mysteries",image:"/images/holistic-house/shamanic-approved-mysteries.webp",title:{en:"Mysteries & Initiations",ru:"Мистерии и инициации",es:"Misterios e iniciaciones"},subtitle:{en:"Ancient wisdom and deep practices",ru:"Уверенность и внутренняя сила",es:"Confianza y fuerza interior"}},
- {id:"energy",category:"energy",image:"/images/holistic-house/shamanic-approved-reiki.webp",title:{en:"Reiki & Energy Support",ru:"Рейки и энергоподдержка",es:"Reiki y apoyo energético"},subtitle:{en:"Energy, protection & inner harmony",ru:"Энергия, защита и гармония",es:"Energía y armonía interior"}},
- {id:"academy",category:"learning",image:"/images/holistic-house/shamanic-approved-academy.webp",title:{en:"Shamanic & Reiki Academy",ru:"Академия шаманизма и Рейки",es:"Academia de chamanismo y Reiki"},subtitle:{en:"Courses, practices, initiations & programs",ru:"Курсы, практики, посвящения",es:"Cursos, prácticas e iniciaciones"}}
-] as const;
 const shelfIcons={guidance:Sparkles,rituals:WandSparkles,remedies:Sprout,mysteries:BookOpen,energy:Heart,academy:GraduationCap} as const;
-type ShelfId=(typeof shelfCatalog)[number]["id"];
-type PersonalChoice={title:Record<PublicLocale,string>;path:string};
-const personalSubcategories:Record<ShelfId,readonly PersonalChoice[]>={
- "guidance": [
-  {
-   "title": {
-    "en": "Free I Ching reflection",
-    "ru": "Бесплатная подсказка И-Цзин",
-    "es": "Reflexión I Ching gratuita"
-   },
-   "path": "holistic-support#dao-guidance"
-  },
-  {
-   "title": {
-    "en": "Taoist reading with a master",
-    "ru": "Даосское чтение с мастером",
-    "es": "Lectura taoísta con maestro"
-   },
-   "path": "services/spiritual-reading#spiritual-tao"
-  },
-  {
-   "title": {
-    "en": "Personal Tarot reading",
-    "ru": "Персональное чтение Таро",
-    "es": "Lectura personal de Tarot"
-   },
-   "path": "services/spiritual-reading#spiritual-tarot"
-  }
- ],
- "rituals": [
-  {
-   "title": {
-    "en": "Personal ritual and mandala",
-    "ru": "Персональный ритуал и мандала",
-    "es": "Ritual y mandala personal"
-   },
-   "path": "holistic-support/mandala"
-  },
-  {
-   "title": {
-    "en": "Talismans and symbolic artifacts",
-    "ru": "Талисманы и артефакты",
-    "es": "Talismanes y artefactos"
-   },
-   "path": "holistic-support#talismans"
-  },
-  {
-   "title": {
-    "en": "Daoist Fu symbols",
-    "ru": "Даосские символы Фу",
-    "es": "Símbolos taoístas Fu"
-   },
-   "path": "holistic-support#talismans"
-  }
- ],
- "remedies": [
-  {
-   "title": {
-    "en": "Free written situation review",
-    "ru": "Бесплатный письменный разбор",
-    "es": "Revisión escrita gratuita"
-   },
-   "path": "services/free-situation-review"
-  },
-  {
-   "title": {
-    "en": "Express personal consultation",
-    "ru": "Экспресс-консультация",
-    "es": "Consulta personal exprés"
-   },
-   "path": "services/free-consultation"
-  },
-  {
-   "title": {
-    "en": "Psycho-homeopathy consultation",
-    "ru": "Консультация по психогомеопатии",
-    "es": "Consulta de psicohomeopatía"
-   },
-   "path": "services/psychohomeopathy"
-  }
- ],
- "mysteries": [
-  {
-   "title": {
-    "en": "Greek mysteries and archetypes",
-    "ru": "Греческие мистерии и архетипы",
-    "es": "Misterios griegos y arquetipos"
-   },
-   "path": "academy/mysteries/greece-rome/beauty-and-power"
-  },
-  {
-   "title": {
-    "en": "Egyptian mysteries",
-    "ru": "Египетские мистерии",
-    "es": "Misterios egipcios"
-   },
-   "path": "academy/mysteries/egypt/high-wisdom"
-  },
-  {
-   "title": {
-    "en": "Mysteries & Initiations",
-    "ru": "Мистерии и инициации",
-    "es": "Misterios e iniciaciones"
-   },
-   "path": "academy/mysteries/initiations"
-  }
- ],
- "energy": [
-  {
-   "title": {
-    "en": "Personal Reiki energy session",
-    "ru": "Личная сессия Рейки",
-    "es": "Sesión personal de Reiki"
-   },
-   "path": "services/remote-energy-support"
-  },
-  {
-   "title": {
-    "en": "Free Tantra Reiki introduction",
-    "ru": "Бесплатное введение в Тантра Рейки",
-    "es": "Introducción gratuita al Tantra Reiki"
-   },
-   "path": "academy/reiki/tantra-reiki/free-initiation"
-  },
-  {
-   "title": {
-    "en": "Reiki Yggdrasil practice",
-    "ru": "Практики Рейки Иггдрасиль",
-    "es": "Práctica Reiki Yggdrasil"
-   },
-   "path": "academy/reiki/yggdrasil"
-  }
- ],
- "academy": [
-  {
-   "title": {
-    "en": "Free Reiki Practitioner Course",
-    "ru": "Бесплатный курс практик Рейки",
-    "es": "Curso gratuito de Reiki"
-   },
-   "path": "academy/principles-of-energywork"
-  },
-  {
-   "title": {
-    "en": "Tantra Reiki",
-    "ru": "Тантра Рейки",
-    "es": "Tantra Reiki"
-   },
-   "path": "academy/reiki/tantra-reiki"
-  },
-  {
-   "title": {
-    "en": "Kundalini Reiki",
-    "ru": "Кундалини Рейки",
-    "es": "Kundalini Reiki"
-   },
-   "path": "academy/reiki/kundalini-reiki"
-  },
-  {
-   "title": {
-    "en": "Reiki Yggdrasil",
-    "ru": "Рейки Иггдрасиль",
-    "es": "Reiki Yggdrasil"
-   },
-   "path": "academy/reiki/yggdrasil"
-  }
- ]
-};
 const personalUi={"ru":{"back":"Все 6 направлений","choose":"Выберите подходящее направление","all":"Все услуги категории"},"en":{"back":"All 6 categories","choose":"Choose a specific service","all":"All services in this category"},"es":{"back":"Las 6 categorías","choose":"Elige un servicio","all":"Todos los servicios de la categoría"}} as const;
 const artifactsUi={
  en:{title:"Rituals & Artifacts",lead:"Sacred tools, rituals and symbolic objects for reflection, focus and transformation.",explore:"Explore Artifacts",request:"Request Session",sendNote:"Send your request in the messenger.",heading:"What will you find here?",popular:"Popular Artifacts",all:"See All",other:"More practices"},
  ru:{title:"Ритуалы и артефакты",lead:"Сакральные инструменты, ритуалы и символы для размышления, ясности и перемен.",explore:"Смотреть артефакты",request:"Запросить сессию",sendNote:"Отправьте заявку в мессенджере.",heading:"Что вы найдёте здесь?",popular:"Популярные артефакты",all:"Все",other:"Другие практики"},
  es:{title:"Rituales y artefactos",lead:"Herramientas sagradas, rituales y objetos simbólicos para la reflexión, el enfoque y el cambio.",explore:"Explorar artefactos",request:"Solicitar sesión",sendNote:"Envía tu solicitud en el chat.",heading:"¿Qué encontrarás aquí?",popular:"Artefactos destacados",all:"Ver todos",other:"Más prácticas"}
 } as const;
+const businessArtifactsUi={
+ en:{...artifactsUi.en,title:"Business Artifacts",lead:"Symbolic tools and rituals for reflection, clarity, leadership and growth."},
+ ru:{...artifactsUi.ru,title:"Бизнес-артефакты",lead:"Символические инструменты и ритуалы для ясности, лидерства и развития."},
+ es:{...artifactsUi.es,title:"Artefactos empresariales",lead:"Herramientas simbólicas y rituales para la claridad, el liderazgo y el crecimiento."}
+} as const;
 const featuredArtifacts=[
  {id:"personal",title:{en:"Personal talisman",ru:"Личный талисман",es:"Talismán personal"},image:"/academy/reiki-yggdrasil/source/advanced-runes.png",path:"holistic-support#talismans"},
  {id:"fu",title:{en:"Daoist Fu",ru:"Талисман Фу",es:"Talismán Fu"},image:"/images/holistic-house/tao-fu-balance.webp",path:"holistic-support#talismans"},
  {id:"mandala",title:{en:"Personal mandala",ru:"Личная мандала",es:"Mandala personal"},image:"/images/holistic-house/mandala-gold-reference.webp",path:"holistic-support/mandala"}
 ] as const;
-const geanieCopy={
- en:{headline:"Need Hint? Help?",invitation:"Ask our AI Geanie.",cta:"Ask a question"},
- ru:{headline:"Нужна подсказка? Помощь?",invitation:"Спросите нашего AI-Джина.",cta:"Задать вопрос"},
- es:{headline:"¿Necesitas ayuda?",invitation:"Pregunta a nuestro Genio IA.",cta:"Hacer una pregunta"}
-} as const;
+
 const cabinetCopy={
  en:{subtitle:"Tools for mind, heart, power & life.",open:"Find the right practice · 3 questions",shelves:"Explore the alchemist's shelves"},
  ru:{subtitle:"Инструменты для ума, сердца, силы и жизни.",open:"Подобрать практику · 3 вопроса",shelves:"Полки кабинета алхимика"},
@@ -301,9 +132,64 @@ const quizPhotos={
  course:"/images/holistic-house/books-library.webp"
 } as const;
 
+function ShelfFace({ id, title, summary }: { id: ShelfId; title: string; summary: string }) {
+ const Icon = shelfIcons[id];
+ return <>
+  <span className={styles.servicePhoto} aria-hidden="true" />
+  <span className={styles.serviceBody}>
+   <Icon size={27} strokeWidth={1.8} aria-hidden="true" />
+   <strong>{title}</strong><span>{summary}</span>
+   <ArrowRight className={styles.artifactCardArrow} size={16} aria-hidden="true" />
+  </span>
+ </>;
+}
+
+export function ShamanicaHeader({locale, business = false, service}: {
+ locale: PublicLocale; business?: boolean; service?: ShamanicServiceId;
+}) {
+ const router = useRouter();
+ const pathname = (usePathname() || "").replace(/\/$/, "");
+ const helpReady = useSyncExternalStore(subscribeInlineHelp, () => inlineHelpReady(pathname), () => false);
+ const t = copy[locale];
+ return <>
+   <header className={styles.header}>
+    <Link className={styles.brand} href={locale==="en"?"/":"/"+locale} prefetch={false}><Leaf size={33} strokeWidth={1.8} aria-hidden="true"/><span>Holistic House{<small className={styles.brandSub}>{locale==="ru"?"АКАДЕМИЯ":locale==="es"?"ACADEMIA":"ACADEMY"}</small>}</span></Link>
+    <div className={styles.tools}>
+     <label className={styles.lang}>
+      <span className={styles.srOnly}>Language</span>
+      <select aria-label="Language" value={locale} onChange={event => {
+       const hash = window.location.hash;
+       const section = !business && !service && shamanicLandingSlides.some(slide => "#" + slide.id === hash) ? hash : "";
+       router.push("/" + event.target.value + "/shamanica" + (business ? "/business" : service ? "/" + service : section));
+      }}>
+       <option value="en">EN</option><option value="ru">RU</option><option value="es">ES</option>
+      </select><ChevronDown size={15} aria-hidden="true"/>
+     </label>
+     <Link className={styles.iconButton} href={"/"+locale+"/explore"} aria-label={t.search} prefetch={false}><Search size={22}/></Link>
+     <button type="button" className={styles.helpButton} data-shamanica-ihelp-trigger disabled={!helpReady} aria-haspopup="dialog" aria-controls="hh-ihelp-panel" aria-label={t.help} onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp"))}><CircleHelp size={22} aria-hidden="true"/></button>
+     <Link className={styles.profileButton} href={"/"+(locale==="es"?"en":locale)+"/app/portrait"} aria-label={locale==="ru"?"Профиль":locale==="es"?"Perfil":"Profile"} prefetch={false}><UserRound size={23}/></Link>
+     <details className={styles.menu}><summary className={styles.iconButton} aria-label={t.menu}><Menu size={22}/></summary>
+      <nav className={styles.menuPop}><Link href={locale==="en"?"/":"/"+locale}>{t.self}</Link><Link href={"/"+locale+"/shamanica/business"}>{t.work}</Link><Link href={"/"+locale+"/academy"}>{t.services.learning[0]}</Link><Link href={"/"+locale+"/explore"}>{t.search}</Link></nav>
+     </details>
+    </div>
+   </header>
+   {!business && (!service || service === "guidance") ? <ShamanicMainNavigation locale={locale} advice={service === "guidance"} /> : <nav className={styles.audiences} aria-label="Audience">
+    <Link className={!business?styles.audienceActive:undefined} aria-current={!business?"page":undefined} href={"/"+locale+"/shamanica"}><Heart size={18}/>{t.self}</Link>
+    <Link className={business?styles.audienceActive:undefined} aria-current={business?"page":undefined} href={"/"+locale+"/shamanica/business"}><BriefcaseBusiness size={18}/>{t.work}</Link>
+    <button type="button" aria-label={t.help} onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp"))}><Sparkles size={18}/>{t.help}</button>
+   </nav>}
+ </>;
+}
+
+// The native anchors stay inert until hydration, and on a freshly restored
+// history document until the browser completes its own scroll restoration.
+const {subscribe:subscribeFragmentHydration,ready:fragmentClientSnapshot} = createShamanicFragmentReadiness();
+const fragmentServerSnapshot = () => false;
+
 export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;audience?:"self"|"business"}){
  const business=audience==="business";
- const router=useRouter(),t=copy[locale],a=artifactsUi[locale];
+ const router=useRouter(),t=copy[locale],a=(business?businessArtifactsUi:artifactsUi)[locale];
+ const fragmentNavigationReady = useSyncExternalStore(subscribeFragmentHydration, fragmentClientSnapshot, fragmentServerSnapshot);
  const [step,setStep]=useState(0);
  const [goal,setGoal]=useState<Goal>("energy");
  const [method,setMethod]=useState<Method>("energy");
@@ -349,48 +235,19 @@ export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;au
   :step===1?methods.map((id,i)=>({id,label:t.methods[i]}))
   :starts.map((id,i)=>({id,label:t.starts[i]}));
  const chosen=step===0?goal:step===1?method:startChoice;
- const shelfButtons=shelfCatalog.map(({id,title,subtitle})=>{
-      const Icon=shelfIcons[id];
-      return <button key={id} type="button" onClick={()=>setSelectedShelf(id)}
-       className={styles.serviceCard} data-shamanica-service={id} aria-controls="shamanica-subcategory-panel" aria-expanded={false}>
-       <span className={styles.servicePhoto} aria-hidden="true"/>
-       <span className={styles.serviceBody}><Icon aria-hidden="true" size={27} strokeWidth={1.8}/><strong>{title[locale]}</strong><span>{subtitle[locale]}</span><ArrowRight className={styles.artifactCardArrow} size={16} aria-hidden="true"/></span>
-      </button>;
-     });
  return <main className={styles.page} lang={locale} data-shamanica-mobile data-shamanica-audience={business?"business":"self"} data-shamanica-business-page={business?"true":undefined} data-shamanica-expanded={selectedShelf?"true":undefined}>
   <div className={styles.container}>
-   <header className={styles.header}>
-    <Link className={styles.brand} href={locale==="en"?"/":"/"+locale} prefetch={false}><Leaf size={33} strokeWidth={1.8} aria-hidden="true"/><span>Holistic House{<small className={styles.brandSub}>{locale==="ru"?"ШАМАНИК":"SHAMANIC"}</small>}</span></Link>
-    <div className={styles.tools}>
-     <label className={styles.lang}>
-      <span className={styles.srOnly}>Language</span>
-      <select aria-label="Language" value={locale} onChange={e=>router.push("/"+e.target.value+"/shamanica"+(business?"/business":""))}>
-       <option value="en">EN</option><option value="ru">RU</option><option value="es">ES</option>
-      </select><ChevronDown size={15} aria-hidden="true"/>
-     </label>
-     <Link className={styles.iconButton} href={"/"+locale+"/explore"} aria-label={t.search} prefetch={false}><Search size={22}/></Link>
-     <button type="button" className={styles.helpButton} data-shamanica-ihelp-trigger={business||undefined} aria-label={t.help} onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp"))}><CircleHelp size={22} aria-hidden="true"/></button>
-     <Link className={styles.profileButton} href={"/"+(locale==="es"?"en":locale)+"/app/portrait"} aria-label={locale==="ru"?"Профиль":locale==="es"?"Perfil":"Profile"} prefetch={false}><UserRound size={23}/></Link>
-     <details className={styles.menu}><summary className={styles.iconButton} aria-label={t.menu}><Menu size={22}/></summary>
-      <nav className={styles.menuPop}><Link href={locale==="en"?"/":"/"+locale}>{t.self}</Link><Link href={"/"+locale+"/shamanica/business"}>{t.work}</Link><Link href={"/"+locale+"/academy"}>{t.services.learning[0]}</Link><Link href={"/"+locale+"/explore"}>{t.search}</Link></nav>
-     </details>
-    </div>
-   </header>
-   <nav className={styles.audiences} aria-label="Audience">
-    <Link className={!business?styles.audienceActive:undefined} aria-current={!business?"page":undefined} href={"/"+locale+"/shamanica"}><Heart size={18}/>{t.self}</Link>
-    <Link className={business?styles.audienceActive:undefined} aria-current={business?"page":undefined} href={"/"+locale+"/shamanica/business"}><BriefcaseBusiness size={18}/>{t.work}</Link>
-    {business?<button type="button" aria-label={t.help} onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp"))}><Sparkles size={18}/>{t.help}</button>:<Link href={"/"+locale+"/holistic-support/mobile"}><Sparkles size={18}/>{t.help}</Link>}
-   </nav>
+   <ShamanicaHeader locale={locale} business={business}/>
    <section className={styles.hero} aria-labelledby="shamanica-hero-title">
-    {!business?<div className={styles.artifactHero} data-shamanic-artifact-hero>
+    {<div className={styles.artifactHero} data-shamanic-artifact-hero>
      <div className={styles.artifactHeroArt} aria-hidden="true"/>
      <div className={styles.artifactHeroText}>
-      <span className={styles.artifactEyebrow}><Sparkles size={17} aria-hidden="true"/>{a.title}</span>
+      <span className={styles.artifactEyebrow}><Sparkles size={17} aria-hidden="true"/>{artifactsUi[locale].title}</span>
       <h1 id="shamanica-hero-title">{a.title}</h1>
       <p>{a.lead}</p>
      </div>
      <div className={styles.artifactActions}>
-      <a href="#shamanic-artifact-list" data-shamanic-explore-artifacts>{a.explore}<ArrowRight size={18} aria-hidden="true"/></a>
+      {business?<a href="#business-artifact-list" data-shamanic-explore-artifacts>{a.explore}<ArrowRight size={18} aria-hidden="true"/></a>:<a href="#shamanic-artifact-list" inert={!fragmentNavigationReady} data-shamanic-explore-artifacts>{a.explore}<ArrowRight size={18} aria-hidden="true"/></a>}
       <button type="button" aria-expanded={requestOpen} aria-controls="shamanic-session-contact" data-shamanic-request-session onClick={()=>setRequestOpen(open=>!open)}>{a.request}<ChevronDown size={17} aria-hidden="true"/></button>
      </div>
      <div id="shamanic-session-contact" className={styles.sessionContact} hidden={!requestOpen} data-shamanic-session-contact>
@@ -399,27 +256,7 @@ export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;au
        <a href={telegram} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" data-messenger-only-channel="telegram"><Send size={16} aria-hidden="true"/>Telegram</a>
       </div><small>{a.sendNote}</small>
      </div>
-    </div>:<>
-    <div className={styles.mirrorIntro}>
-     <span className={styles.mirrorSymbol} aria-hidden="true"><span className={styles.moonLeft}>☾</span><Image src="/images/holistic-house/shamanic-sun-hd.avif" width={66} height={48} alt="" unoptimized/><span className={styles.moonRight}>☽</span></span>
-     <h1 id="shamanica-hero-title">{locale==="ru"?"Шаманик":"Shamanic"}
-      <span>{locale==="ru"?"Кабинет алхимика":locale==="es"?"Gabinete del alquimista":"Alchemist’s Cabinet"}</span>
-     </h1>
-     <p className={styles.mirrorTagline}>{cabinetCopy[locale].subtitle}</p>
-    </div>
-    <aside className={styles.geaniePromo} data-shamanica-ai-geanie aria-label={geanieCopy[locale].headline}>
-     <Image className={styles.geaniePortrait} src="/images/holistic-house/shamanic-ai-geanie.webp"
-      width={173} height={257} alt="" unoptimized/>
-     <div className={styles.geanieSpeech}>
-      <strong>{geanieCopy[locale].headline}</strong>
-      <span>{geanieCopy[locale].invitation}</span>
-      <button type="button" className={styles.geanieAsk} data-shamanica-genie-ask
-       onClick={()=>window.dispatchEvent(new Event("hh:open-ihelp"))}>
-       {geanieCopy[locale].cta}<ArrowRight size={15} aria-hidden="true"/>
-      </button>
-     </div>
-    </aside>
-    </>}
+    </div>}
    </section>
    {business?<ShamanicaBusinessContent locale={locale}/>:<>
    <section className={styles.services} data-shamanica-cabinet-shelves aria-labelledby="shamanica-services-title">
@@ -438,15 +275,37 @@ export function ShamanicaMobile({locale,audience="self"}:{locale:PublicLocale;au
        href={selectedShelf==="mysteries"?"/"+locale+"/academy/mysteries":shamanicaCategoryHref(locale,shelfCatalog.find(item=>item.id===selectedShelf)?.category||"guidance")}>
        {personalUi[locale].all}<ArrowRight size={17} aria-hidden="true"/>
       </Link>
-     </div>:<div className={styles.serviceGrid}>{shelfButtons.slice(0,4)}</div>}
+     </div>:<div className={styles.serviceGrid}>{shamanicLandingSlides.map(slide =>
+       <a key={slide.id} href={"#" + slide.id} inert={!fragmentNavigationReady} className={styles.serviceCard} data-shamanica-service={slide.shelf}>
+        <ShelfFace id={slide.shelf} title={slide.copy[locale].title} summary={slide.copy[locale].summary} />
+       </a>
+     )}</div>}
      <section id="shamanic-artifact-list" className={styles.featuredArtifacts} data-shamanic-featured-artifacts aria-labelledby="shamanic-featured-title">
       <div className={styles.featuredHeader}><h2 id="shamanic-featured-title"><Sparkles size={20} aria-hidden="true"/>{a.popular}</h2>
-       <Link href={shamanicaCategoryHref(locale,"artifacts")} prefetch={false}>{a.all}<ArrowRight size={15} aria-hidden="true"/></Link></div>
-      <div className={styles.featuredGrid}>{featuredArtifacts.map(item=><Link key={item.id} href={"/"+locale+"/"+item.path} prefetch={false} data-shamanic-featured={item.id}>
+       <a href={shamanicaCategoryHref(locale,"artifacts")}>{a.all}<ArrowRight size={15} aria-hidden="true"/></a></div>
+      <div className={styles.featuredGrid}>{featuredArtifacts.map(item=><a key={item.id} href={"/"+locale+"/"+item.path} data-shamanic-featured={item.id}>
        <span className={styles.featuredPhoto}><Image src={item.image} alt="" fill sizes="(max-width:640px) 30vw, 190px"/></span><strong>{item.title[locale]}</strong>
-      </Link>)}</div>
+      </a>)}</div>
      </section>
-     {!selectedShelf&&<div className={styles.serviceGrid} data-shamanic-more-practices>{shelfButtons.slice(4)}</div>}
+     {!selectedShelf && <div className={styles.serviceGrid} data-shamanic-more-practices>
+      {shelfCatalog.filter(({ id }) => !isShamanicServiceId(id)).map(({ id, title, subtitle }) =>
+       <button key={id} type="button" className={styles.serviceCard} data-shamanica-service={id}
+        aria-controls="shamanica-subcategory-panel" aria-expanded={false} onClick={()=>setSelectedShelf(id)}>
+        <ShelfFace id={id} title={title[locale]} summary={subtitle[locale]} />
+       </button>
+      )}
+     </div>}
+     {shamanicLandingSlides.map(slide => <ShamanicServiceSlide key={slide.id} slide={slide} locale={locale} />)}
+     <nav className={styles.practiceLibrary} data-shamanic-practice-library aria-label={a.other}>
+      <h2>{a.other}</h2>
+      {shelfCatalog.map(({ id, title }) => isShamanicServiceId(id) &&
+       <Link key={id} href={shamanicServiceHref(locale, id)} prefetch={false}>
+        {title[locale]}<ArrowRight size={16} aria-hidden="true" />
+       </Link>)}
+      <Link href={"/"+locale+"/shamanica/business"} prefetch={false} data-shamanic-business-link>
+       <BriefcaseBusiness size={16} aria-hidden="true"/>{t.work}<ArrowRight size={16} aria-hidden="true"/>
+      </Link>
+     </nav>
    </section>
    <details className={styles.toolsDrawer} data-shamanica-extras>
     <summary><Sparkles size={18} aria-hidden="true"/>{cabinetCopy[locale].open}<ChevronDown size={18} aria-hidden="true"/></summary>

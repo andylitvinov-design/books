@@ -1,12 +1,14 @@
+import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,ANTI_STRESS_SESSION_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
+import {CLARITY_COURSE_SECONDS} from '../lib/coaching/clarity-course.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {getCoachCourseLaunch,coachCourseLaunchHref,normalizeLaunchCoach,courseLaunchNeighbor,courseLaunchPresentation} from '../lib/coach-course-launch.mjs'
-import {projectCourseSession} from '../lib/coach-course-session-progress.mjs'
+import {coachGreetingIntent,projectCourseSession,resolveSavedCoachSession,validBoundClarityStart,projectClarityCard,resolvePrimaryCoachEntry,projectPrimarySessionProgress} from '../lib/coach-course-session-progress.mjs'
 import {courseCoachChoice,verifyCourseCoachChoice} from '../lib/app/coach-course-choice.mjs'
 import {isUnifiedMobileDockAppPath,unifiedMobileDockActive} from '../lib/unified-mobile-dock.mjs'
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
-test('one localized template for all four courses; only existing free course is launchable',()=>{
+test('legacy program links remain available and business resolves to the eight-session goal course',()=>{
  for(const lang of ['en','ru','es'])for(const [program,count] of [['clarity',3],['business',8],['love',8],['health',8]]){
   const data=getCoachCourseLaunch(lang,program)
   assert.equal(data.course.count,count);assert.equal(data.course.rows.length,count)
@@ -14,7 +16,7 @@ test('one localized template for all four courses; only existing free course is 
   assert.ok(data.copy.meet&&data.copy.details&&data.intro)
   assert.deepEqual(JSON.parse(JSON.stringify(data)),data)
   const path=coachCourseLaunchHref(lang,program)
-  assert.equal(path,'/'+lang+'/my-coach/programs/'+program)
+  assert.equal(path,'/'+lang+'/my-coach/programs/'+(program==='business'?'goal':program))
   assert.equal(isUnifiedMobileDockAppPath(path),true);assert.equal(unifiedMobileDockActive(path),'coach')
   assert.equal(coachCourseLaunchHref(lang,program,'genie'),path+'?coach=genie')
  }
@@ -42,21 +44,33 @@ test('course entry, selector, details below rail and private Daybook handoff are
  const view=read('components/my-coach-course-launch.jsx')
  const start=read('components/app/clarity-program.jsx')
  const dashboard=read('components/app/coaching-course-dashboard.jsx')
- assert.ok(landing.includes("'/my-coach/programs'"))
- assert.match(landing,/data-my-coach-program-details/)
+ // The approved top selector replaces the old link to the all-programs page.
+ assert.match(landing,/<button type="button" ref=\{courseTriggerRef\}/)
+ assert.match(landing,/data-my-coach-program-details aria-expanded=\{courseMenuOpen\} aria-controls="my-coach-course-options"/)
+ assert.match(landing,/id="my-coach-course-options"[^>]*hidden=\{!courseMenuOpen\}/)
+ assert.match(landing,/courseOptions\.map\(p =>/)
+ assert.match(landing,/href=\{coachCourseLaunchHref\(lang,p\.id,selected\.id==='mira'\?null:selected\.id\)\}/)
+ assert.match(landing,/data-my-coach-course-choose=\{p\.id\}/)
+ assert.match(landing,/aria-pressed=\{p\.id === courseChoice\} onClick=\{\(\) => chooseCourse\(p\.id\)\}/)
+ assert.ok(landing.indexOf('data-my-coach-program-details')<landing.indexOf('data-my-coach-hero='))
  assert.doesNotMatch(landing,/data-my-coach-free-course/)
- assert.match(comparison,/coachCourseLaunchHref\(lang,p\.id\)/)
+ assert.match(comparison,/coachCourseLaunchHref\(lang,p\.id,coach\)/)
  assert.match(page,/normalizeLaunchCoach\(query\?\.coach\)/)
  assert.match(view,/data-my-coach-hero=\{selected\.id\}/)
  assert.match(view,/data-course-coach-choice=\{id\}/)
  assert.match(view,/course\.available&&course\.id==='clarity'/)
- assert.match(view,/<Link href=\{coachSessionHref\(lang,selected\.id\)\+'&greetingProgram='\+encodeURIComponent\(course\.id\)\}/)
+ assert.match(view,/coachCourseEntryHref\(lang,course.id,selected.id\)/)
+ assert.match(view,/<Link href=\{startHref\} data-course-greeting-start/)
  assert.match(view,/data-course-greeting-start data-course-selected-coach=\{selected\.id\}/)
  assert.doesNotMatch(view,/<ClarityStartLink/)
  const greeting=read('components/my-coach-greeting-gate.jsx')
  assert.match(greeting,/query\?\.get\('greetingProgram'\)/)
  assert.match(greeting,/<ClarityStartLink locale=\{lang\} coachId=\{personaId\}/)
- assert.ok(view.indexOf('id="course-coach-rail"')<view.indexOf('data-course-session-details'))
+ const shared=read('components/course-landing.jsx')
+ assert.match(view,/beforeProgram=showCoach\?/)
+ assert.match(view,/id="course-coach-rail"/)
+ assert.match(view,/beforeProgram=\{beforeProgram\}/)
+ assert.ok(shared.indexOf('{beforeProgram}')<shared.indexOf('data-course-session-details'))
  assert.match(start,/stageCoachCourseChoice\(program,coachId,boot\.account\.id\)/)
  assert.match(start,/continuation:programContinuation\(program\)/)
  assert.match(dashboard,/consumeCoachCourseChoice\(program,accountId\)/)
@@ -95,12 +109,17 @@ test('compact course hero and accessible full coach directory do not start or re
  assert.doesNotMatch(directory,/getUserMedia|startSession\(|sessionStorage|localStorage/)
 })
 
-test('archive-only query accepts only exact version and archive flag',()=>{
+test('archive-only query accepts the exact version and archive flag in either order',()=>{
  const route=read('app/api/coaching/intro/[locale]/[coach]/route.js')
- const pattern=route.split("if(archiveOnly){if(!/")[1].split("/.test(url.search)")[0]
- const re=new RegExp(pattern)
- for(const v of [2,3,4,5,6,7])assert.equal(re.test('?v='+v+'&archive=1'),true)
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=4','?v=4&archive=2','?v=4&archive=1&archive=1','?v=4'])assert.equal(re.test(bad),false)
+ const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
+ assert.ok(match,'The archive-only branch validates the complete raw query')
+ const re=new RegExp(match[1])
+ for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14]){
+  for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
+ }
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=15','?v=4&archive=2',
+  '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
+  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34'])assert.equal(re.test(bad),false,bad)
 })
 
 test('My Daybook is a plain localized peer navigation link to the protected free course, not a start action',()=>{
@@ -112,21 +131,24 @@ test('My Daybook is a plain localized peer navigation link to the protected free
  assert.match(nav,/className=\{styles\.back\} data-course-daybook prefetch=\{false\}>\{copy\.daybook\}<ArrowRight size=\{19\}/)
  assert.equal((nav.match(/className=\{styles\.back\}/g)||[]).length,2)
  assert.doesNotMatch(nav,/ClarityStartLink|onClick|<button/)
- assert.ok(view.indexOf('data-course-nav')<view.indexOf('className={styles.intro}'))
+ assert.match(view,/navigation=\{navigation\}/)
+ const shared=read('components/course-landing.jsx')
+ assert.ok(shared.indexOf('{navigation?')<shared.indexOf('<h1>{title}</h1>'))
  assert.match(css,/\.courseNav\{display:flex;align-items:center;justify-content:space-between;/)
 })
 
 test('greeting course metadata is real and course selection wraps without changing coach',()=>{
  for(const lang of ['en','ru','es']){
   const p=courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'clarity').course)
-  assert.equal(p.bonus,'+ Bonus: 18 Practices in Daybook.')
+  assert.equal(p.bonus,({en:'18 Daybook practices',ru:'Практик в дневнике: 18',es:'18 prácticas en el diario'})[lang])
   assert.match(p.duration,/3.*20/)
   assert.equal(courseLaunchPresentation(lang,getCoachCourseLaunch(lang,'business').course).bonus,null)
  }
- assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Ясность в своих желаниях')
- assert.equal(courseLaunchNeighbor('clarity',-1),'health')
- assert.equal(courseLaunchNeighbor('clarity',1),'business')
- assert.equal(courseLaunchNeighbor('health',1),'clarity')
+ assert.equal(courseLaunchPresentation('ru',getCoachCourseLaunch('ru','clarity').course).title,'Экспресс-коучинг')
+ assert.equal(courseLaunchNeighbor('clarity',-1),'acquaintance')
+ assert.equal(courseLaunchNeighbor('clarity',1),'goal')
+ assert.equal(courseLaunchNeighbor('self-discovery',1),'express-relax')
+ assert.equal(courseLaunchNeighbor('express-relax',1),'acquaintance')
 })
 
 test('old personal review ribbon is excluded from program launch and greeting routes in all locales',()=>{
@@ -138,4 +160,409 @@ test('old personal review ribbon is excluded from program launch and greeting ro
    assert.ok(rules.some(rule=>rule.test('/'+lang+'/'+suffix)),lang+'/'+suffix)
   }
  }
+})
+
+test('exact course-run CTA restores only its verified matching saved session',()=>{
+ const item={id:'saved',courseSessionId:'day1',courseRunId:'runA',personaId:'genie'}
+ const input={accountSaving:true,ready:true,topic:'day1',personaId:'mira',courseRunId:'runA',items:[item,{...item,id:'other',courseRunId:'runB'}]}
+ assert.equal(resolveSavedCoachSession(input).kind,'choose')
+ assert.deepEqual(resolveSavedCoachSession({...input,canResume:()=>true}),{kind:'resume',item})
+ assert.equal(resolveSavedCoachSession({...input,courseRunId:'missing'}).kind,'choose')
+ assert.equal(resolveSavedCoachSession({...input,accountSaving:false}).kind,'lookup')
+ assert.equal(resolveSavedCoachSession({...input,cursor:{next:'x'}}).kind,'choose')
+ assert.equal(resolveSavedCoachSession({...input,error:true}).kind,'lookup')
+ assert.equal(resolveSavedCoachSession({...input,courseRunId:null,items:[]}).kind,'new')
+ assert.equal(resolveSavedCoachSession({...input,courseRunId:null,canResume:()=>true}).kind,'choose')
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ assert.doesNotMatch(gate,/window\.confirm/)
+ assert.match(gate,/onResumeSession\(entry.item\)/)
+ assert.ok(gate.indexOf('if(courseRunId&&!entry.boundStart)return',gate.indexOf('function chooseSession'))<gate.indexOf('onStart?.({kind,courseSessionId:id'))
+})
+test('saved session entry never restarts on unknown, partial or ambiguous history',()=>{
+ const item={id:'saved',courseSessionId:'intro',personaId:'genie',durationSeconds:420}
+ const input={accountSaving:true,ready:true,topic:'intro',personaId:'genie',items:[item]}
+ assert.deepEqual(resolveSavedCoachSession(input),{kind:'resume',item})
+ assert.equal(resolveSavedCoachSession({...input,personaId:'mira'}).kind,'choose')
+ assert.equal(resolveSavedCoachSession({...input,cursor:{next:'x'}}).kind,'choose')
+ assert.equal(resolveSavedCoachSession({...input,items:[item,{...item,id:'other'}]}).kind,'choose')
+ for(const patch of [{ready:false},{busy:true},{error:true}])assert.equal(resolveSavedCoachSession({...input,...patch}).kind,'lookup')
+ assert.equal(resolveSavedCoachSession({...input,items:[]}).kind,'new')
+ assert.equal(resolveSavedCoachSession({...input,accountSaving:false,ready:false}).kind,'new')
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ assert.doesNotMatch(gate,/window\.confirm/)
+ assert.match(gate,/onResumeSession\(entry.item\)/)
+ assert.ok(gate.indexOf("if(entry.kind!=='new')")<gate.indexOf('onStart?.({kind,courseSessionId:id'))
+})
+
+
+test('only exact owner-verified untouched bound day can start without a saved draft',()=>{
+ const run='00000000-0000-4000-8000-000000000091',protocolId='00000000-0000-4000-8000-000000000092'
+ const boundStart={courseRunId:run,day:2,protocolId}
+ const input={accountSaving:true,ready:true,topic:'clarity_day_2',courseRunId:run,personaId:'mira',items:[],boundStart}
+ assert.equal(validBoundClarityStart(boundStart,run,input.topic),true)
+ assert.deepEqual(resolveSavedCoachSession(input),{kind:'new',boundStart})
+ for(const patch of [{boundStart:null},{boundStart:{...boundStart,day:3}},{boundStart:{...boundStart,protocolId:run}},{courseRunId:protocolId},{topic:'clarity_day_1'},{items:[{courseSessionId:'clarity_day_3',courseRunId:run}]}]){
+  assert.equal(resolveSavedCoachSession({...input,...patch}).kind,'choose')
+ }
+ for(const patch of [{ready:false},{busy:true},{error:true},{accountSaving:false}]){
+  assert.equal(resolveSavedCoachSession({...input,...patch}).kind,'lookup')
+ }
+ assert.equal(resolveSavedCoachSession({...input,cursor:{next:'x'}}).kind,'choose')
+ const item={id:protocolId,courseSessionId:input.topic,courseRunId:run,personaId:'mira'}
+ assert.deepEqual(resolveSavedCoachSession({...input,items:[item]}),{kind:'resume',item})
+ const panel=read('components/my-coach-live-dialogue.jsx'),gate=read('components/my-coach-greeting-gate.jsx')
+ assert.match(panel,/validBoundClarityStart\(result.boundStart,courseRunId,clarityCourseId\(clarityDay\)\)/)
+ assert.match(panel,/validBoundClarityStart\(resumeList.boundStart,courseRunId,id\)/)
+ assert.match(gate,/if\(courseRunId&&!entry.boundStart\)return/)
+ const catalog=read('components/app/clarity-run-catalog.jsx')
+ assert.match(catalog,/day.status==='not_started'&&day.elapsedMs===0&&run.currentDay===day.day&&<Link[^>]*data-clarity-start-bound-day/)
+})
+
+test('the introductory start never turns an unrelated draft into the selected course',()=>{
+ const topic='introductory',item={id:'old',courseSessionId:topic,personaId:'caesar',privateHandoff:true}
+ const input={accountSaving:true,ready:true,topic,personaId:'merlin',items:[item],canResume:()=>true}
+ for(const drafts of [[item],[{...item,personaId:'merlin'}],[{...item,courseRunId:'previous-run'}]]){
+  assert.deepEqual(resolvePrimaryCoachEntry({...input,items:drafts,freshIntroduction:true}),{kind:'new'})
+ }
+ assert.equal(resolvePrimaryCoachEntry(input).kind,'choose')
+ assert.deepEqual(resolveSavedCoachSession(input),{kind:'resume',item}) // Explicit archive handoff remains possible.
+ const mine={...item,activeCoachId:'merlin'}
+ assert.deepEqual(resolvePrimaryCoachEntry({...input,items:[mine]}),{kind:'resume',item:mine})
+ assert.equal(resolvePrimaryCoachEntry({...input,items:[mine,{...mine,id:'older'}]}).kind,'choose')
+ assert.equal(resolvePrimaryCoachEntry({...input,items:[mine],cursor:{before:'page'}}).kind,'choose')
+ assert.equal(resolvePrimaryCoachEntry({...input,ready:false}).kind,'lookup')
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ const action=gate.split('function choosePrimarySession(startVoice=false){')[1].split('function showTopics')[0]
+ assert.match(action,/chooseSession\(selectedTopic,\{startVoice\},mainEntry\)/)
+ assert.match(gate,/if\(entry.kind==='resume'&&onResumeSession\)\{void onResumeSession\(entry.item\);return\}/)
+ assert.match(gate,/data-coach-greeting-start disabled=\{primaryDisabled\} onClick=\{event=>choosePrimarySession\(nativeClarityEntry&&event\.nativeEvent\.isTrusted\)\}/)
+ assert.match(gate,/freshIntroduction:id===INTRODUCTORY_COACH_SESSION_ID/)
+ assert.match(gate,/options\?\.privateProfile\?\{kind:'new'\}/)
+ assert.match(gate,/Start introductory session/)
+ assert.match(gate,/displayProgress&&<CourseProgress progress=\{displayProgress\}/)
+ assert.match(gate,/clarity-course\/runs/)
+ assert.doesNotMatch(gate,/appFetch\('clarity-course\/clock'/)
+})
+test('card reads actual minutes from exact independent enrollment',()=>{
+ const id='00000000-0000-4000-8000-000000000091'
+ const days=[1,2,3].map((day,i)=>({day,protocolId:'00000000-0000-4000-8000-00000000009'+(i+2),elapsedMs:day===1?420000:0,remainingMs:day===1?780000:1200000,status:day===1?'paused':'not_started'}))
+ const run={id,ordinal:1,access:'free',status:'in_progress',totalElapsedMs:420000,currentDay:1,days}
+ const card=projectClarityCard({runs:[run],hasMore:false})
+ assert.deepEqual(card,{runId:id,protocolId:days[0].protocolId,progress:{session:1,percent:35,complete:false}})
+ assert.deepEqual(projectClarityCard({run},id),card)
+ assert.equal(projectClarityCard({run},days[0].protocolId),null)
+ assert.equal(projectClarityCard({runs:[],hasMore:true}),null)
+ assert.equal(projectClarityCard({runs:[],hasMore:false}).progress.percent,0)
+ const draft={id:days[0].protocolId,courseSessionId:'clarity_day_1',courseRunId:id,personaId:'alex'}
+ const input={accountSaving:true,ready:true,topic:'clarity_day_1',personaId:'alex',items:[draft]}
+ assert.deepEqual(resolvePrimaryCoachEntry(input,card),{kind:'resume',item:draft})
+ assert.deepEqual(resolvePrimaryCoachEntry({...input,items:[{...draft,courseRunId:'different'}]},card),{kind:'route',day:1,runId:id})
+})
+
+test('unbound sessions show their own elapsed seconds and messages without assuming a time target',()=>{
+ const item={courseSessionId:'intro',durationSeconds:420}
+ assert.deepEqual(projectPrimarySessionProgress(null,{kind:'resume',item},'intro'),{elapsedSeconds:420,turnCount:null})
+ for(const seconds of [0,4,11,420,1201,null]){
+  assert.deepEqual(projectPrimarySessionProgress(null,{kind:'resume',item:{...item,durationSeconds:seconds,turnCount:3}},'intro'),
+   {turnCount:3,elapsedSeconds:seconds})
+ }
+ const unrelatedCard={runId:'different',protocolId:'another-protocol',progress:{session:1,percent:0,complete:false}}
+ assert.deepEqual(projectPrimarySessionProgress(unrelatedCard,{kind:'resume',item},'intro'),{elapsedSeconds:420,turnCount:null})
+ const old={courseSessionId:'clarity_day_1',courseRunId:'old',id:'old-day',clarityTime:{elapsedSeconds:600,remainingSeconds:600}}
+ assert.equal(projectPrimarySessionProgress(unrelatedCard,{kind:'resume',item:old},'clarity_day_1').percent,50)
+ assert.deepEqual(projectPrimarySessionProgress(null,{kind:'resume',item:{...old,courseRunId:null}},'clarity_day_1'),{elapsedSeconds:600,turnCount:null})
+ for(const entry of [{kind:'resume',item:{...item,durationSeconds:null}},{kind:'new'},{kind:'lookup'}]){
+  assert.equal(projectPrimarySessionProgress(null,entry,'intro'),null)
+ }
+ assert.equal(projectPrimarySessionProgress(null,{kind:'resume',item},'another'),null)
+ assert.equal(projectPrimarySessionProgress(null,{kind:'resume',item:{courseSessionId:'clarity_day_2',durationSeconds:600}},'clarity_day_2'),null)
+})
+test('a missing course card cannot resume a bound draft by topic or substitute the current day for a selected day',()=>{
+ const draft={id:'day-two',courseSessionId:'clarity_day_2',courseRunId:'run-a',personaId:'merlin'}
+ const card={runId:'run-a',protocolId:draft.id,progress:{session:2,complete:false}}
+ const input={accountSaving:true,ready:true,topic:draft.courseSessionId,personaId:'merlin',items:[draft]}
+ assert.deepEqual(resolvePrimaryCoachEntry(input,null),{kind:'choose'})
+ const empty=projectClarityCard({runs:[],hasMore:false})
+ const legacy={id:'legacy',courseSessionId:'clarity_day_1',personaId:'merlin'}
+ assert.deepEqual(resolvePrimaryCoachEntry({...input,topic:legacy.courseSessionId,items:[legacy]},empty),{kind:'new'})
+ assert.equal(resolvePrimaryCoachEntry({...input,topic:'clarity_day_1'},card).kind,'new')
+ const gate=read('components/my-coach-greeting-gate.jsx')
+ assert.match(gate,/const deadline=window.setTimeout\(\(\)=>\{[^}]*request.abort\(\)/)
+ assert.match(gate,/finally\{window.clearTimeout\(deadline\)\}/)
+})
+
+test('default Clarity resolves only from its authenticated run card and keeps explicit session kinds separate',()=>{
+ const noRuns=projectClarityCard({runs:[],hasMore:false})
+ const base={program:'clarity',accountSaving:true,lookup:{status:'ready',card:noRuns}}
+ const expected=(topic,entryKind='course')=>({kind:'session',topic,entryKind})
+ assert.deepEqual(coachGreetingIntent(base),expected('clarity_day_1'))
+ assert.deepEqual(coachGreetingIntent({...base,restoredTopic:'clarity_day_3'}),expected('clarity_day_1'))
+ const card={runId:'current-run',progress:{session:2,complete:false}}
+ const active={...base,lookup:{status:'ready',card}}
+ assert.deepEqual(coachGreetingIntent({...active,restoredTopic:'clarity_day_1'}),expected('clarity_day_2'))
+ assert.deepEqual(coachGreetingIntent({...active,restoredTopic:'goal_result'}),expected('clarity_day_2'))
+ assert.deepEqual(coachGreetingIntent({...base,clarityDay:2}),expected('clarity_day_2'))
+ assert.deepEqual(coachGreetingIntent({...active,clarityDay:3,courseRunId:'other-run'}),{kind:'lookup',status:'error'})
+ for(const status of ['loading','error','unavailable']){
+  assert.deepEqual(coachGreetingIntent({...base,lookup:{status,card:null}}),{kind:'lookup',status})
+ }
+ assert.deepEqual(coachGreetingIntent({...active,lookup:{status:'ready',card:{...card,progress:{session:3,complete:true}}}}),{kind:'completed',runId:'current-run'})
+ assert.deepEqual(coachGreetingIntent({...base,accountSaving:false}),{kind:'authorize',action:'clarity'})
+ assert.deepEqual(coachGreetingIntent({...base,program:'goal',goalTopic:{id:'goal_result'}}),expected('goal_result'))
+ assert.deepEqual(coachGreetingIntent({...base,restoredTopic:'introductory'}),expected('introductory','free-method'))
+ assert.equal(coachGreetingIntent({...base,program:'acquaintance'}).entryKind,'acquaintance')
+ assert.deepEqual(coachGreetingIntent({...base,program:'anti-stress'}),{kind:'program'})
+})
+
+
+
+
+// #6027 executes the actual Mini handler with isolated host/DOM boundaries.
+// No browser permission, provider, private storage or synthetic relay is invoked.
+function greetingRelaxFixture(overrides={}){
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const start=greeting.indexOf(' function showMiniUnavailable(){')
+ const end=greeting.indexOf(' function openAcquaintance(',start)
+ assert.ok(start>0&&end>start)
+ const actual=greeting.slice(start,end)
+ const events=[],calls=[]
+ const preview={open:false,scrollIntoView:()=>events.push('scroll'),
+  querySelector:selector=>selector==='summary'?{focus:()=>events.push('focus')}:null}
+ const scope={
+  greetingStarted:true,expressIntent:null,entryPending:false,gate:{busy:false},chosen:{current:false},switching:{current:false},
+  nativeOwnerPending:false,openNativeVoice:()=>false,
+  accountId:'owner-a',personaId:'samir',lang:'ru',relaxRequest:{current:null},miniPreview:{current:preview},
+  actions:{miniUnavailable:'Mini voice is unavailable'},setRelaxBusy:value=>events.push(['busy',value]),
+  setPrimaryNotice:value=>events.push(['notice',value]),audioRun:{current:0},
+  detachAudio:{current:()=>events.push('detach')},player:{current:{cancel:()=>events.push('cancel')}},
+  setAudioActive:value=>events.push(['audio',value]),setPhase:value=>events.push(['phase',value]),
+  ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_MINI_VERSION,ANTI_STRESS_MINI_SECONDS,
+  onRelaxStart:intent=>{calls.push(intent);return 'unavailable'},...overrides,
+ }
+ const open=Function(...Object.keys(scope),actual+'\nreturn openRelax')(...Object.values(scope))
+ return {open,scope,preview,events,calls}
+}
+test('Mini action cannot bypass Play, pending entry, another action or a coach switch',async()=>{
+ for(const blocked of [
+  {greetingStarted:false},{entryPending:true},{gate:{busy:true}},
+  {chosen:{current:true}},{switching:{current:true}},
+ ]){
+  const fixture=greetingRelaxFixture(blocked)
+  await fixture.open(true)
+  assert.deepEqual(fixture.calls,[])
+  assert.deepEqual(fixture.events,[])
+  assert.equal(fixture.preview.open,false)
+ }
+})
+test('Mini waits for owner status and prefers the native voice panel without contacting the private host',async()=>{
+ const pending=greetingRelaxFixture({nativeOwnerPending:true})
+ await pending.open(true)
+ assert.deepEqual(pending.calls,[]);assert.equal(pending.preview.open,false)
+ const requests=[],native=greetingRelaxFixture({openNativeVoice:(program,topic)=>{requests.push({program,topic});return true}})
+ await native.open(true)
+ assert.deepEqual(requests,[{program:'anti-stress',topic:ANTI_STRESS_MINI_SESSION_ID}])
+ assert.deepEqual(native.calls,[]);assert.equal(native.preview.open,false)
+})
+test('Mini passes the authored 180-second Therapy scope and explains an unavailable private host',async()=>{
+ const fixture=greetingRelaxFixture()
+ await fixture.open(true)
+ assert.deepEqual(fixture.calls,[{
+  kind:'anti-stress-mini',courseSessionId:ANTI_STRESS_MINI_SESSION_ID,scenarioVersion:ANTI_STRESS_MINI_VERSION,
+  programType:'therapy',durationSeconds:ANTI_STRESS_MINI_SECONDS,
+  accountId:'owner-a',personaId:'samir',locale:'ru',startVoice:true,
+ }])
+ assert.equal(ANTI_STRESS_MINI_SECONDS,180)
+ assert.equal(fixture.preview.open,false)
+ assert.ok(fixture.events.some(event=>Array.isArray(event)&&event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+ assert.ok(!fixture.events.includes('scroll')&&!fixture.events.includes('focus'))
+ assert.equal(fixture.scope.chosen.current,false)
+ assert.equal(fixture.scope.player.current,null)
+ assert.equal(fixture.scope.relaxRequest.current,null)
+ assert.deepEqual(fixture.events.filter(event=>Array.isArray(event)&&event[0]==='busy'),[['busy',true],['busy',false]])
+})
+test('Mini duplicate taps share one in-flight host admission and never convert pending S00 to voice',async()=>{
+ for(const result of ['pending',true]){
+  let finish;const calls=[]
+  const fixture=greetingRelaxFixture({onRelaxStart:intent=>{calls.push(intent);return new Promise(resolve=>{finish=resolve})}})
+  const first=fixture.open(true)
+  await fixture.open(true)
+  assert.equal(calls.length,1)
+  assert.equal(fixture.scope.chosen.current,true)
+  finish(result);await first
+  assert.equal(fixture.preview.open,false)
+  assert.equal(fixture.scope.chosen.current,result===true)
+  assert.equal(fixture.scope.relaxRequest.current,null)
+  assert.deepEqual(fixture.events.filter(event=>Array.isArray(event)&&event[0]==='notice'),[['notice','']])
+ }
+})
+test('absent, denied or failed Mini admission leaves a concise status, no outline or captured voice',async()=>{
+ for(const callback of [undefined,()=>false,()=>{throw Error('UNAVAILABLE')}]){
+  const fixture=greetingRelaxFixture({onRelaxStart:callback})
+  await fixture.open()
+  assert.equal(fixture.preview.open,false)
+  assert.ok(fixture.events.some(event=>Array.isArray(event)&&event[0]==='notice'&&event[1]==='Mini voice is unavailable'))
+  assert.ok(!fixture.events.includes('scroll')&&!fixture.events.includes('focus'))
+  assert.equal(fixture.scope.chosen.current,false)
+  assert.equal(fixture.scope.relaxRequest.current,null)
+ }
+ const fixture=greetingRelaxFixture()
+ await fixture.open()
+ assert.equal(fixture.calls[0].startVoice,false)
+})
+test('a late Mini result cannot reopen an outline or alter a new owner after request invalidation',async()=>{
+ for(const rejected of [false,true]){
+  let resolve,reject
+  const fixture=greetingRelaxFixture({onRelaxStart:()=>new Promise((yes,no)=>{resolve=yes;reject=no})})
+  const pending=fixture.open(true)
+  fixture.scope.relaxRequest.current=null
+  fixture.scope.chosen.current=false
+  const before=fixture.events.slice()
+  if(rejected)reject(Error('OLD_OWNER'));else resolve('unavailable')
+  await pending
+  assert.deepEqual(fixture.events,before)
+  assert.equal(fixture.preview.open,false)
+  assert.equal(fixture.scope.chosen.current,false)
+ }
+})
+test('approved compact quick landing and legacy bound-session actions preserve distinct portrait entries',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const quick=greeting.indexOf('{quickLanding&&<div className={styles.approvedQuickActions}')
+ const visible=greeting.indexOf(`{!expressIntent&&!quickLanding&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>`)
+ assert.ok(quick>0&&visible>quick)
+ const approved=greeting.slice(quick,visible)
+ const miniPosition=approved.indexOf('data-coach-greeting-relax'),analysis=approved.indexOf('data-coach-express-analysis-pending'),goal=approved.indexOf('data-coach-quick-goal')
+ assert.ok(miniPosition>0&&analysis>miniPosition&&goal>analysis)
+ assert.match(approved,/data-coach-express-analysis-pending disabled title=\{analysisPendingReason\}/)
+ assert.doesNotMatch(approved,/expressAnalysisHref|\/coaching\/intake/)
+ assert.match(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
+ assert.match(approved,/aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
+ assert.match(greeting,/const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&!query\?\.has\('greetingProgram'\)/)
+ const chat=greeting.indexOf('data-coach-greeting-acquaintance',visible)
+ const relax=greeting.indexOf('data-coach-greeting-relax',visible)
+ const main=greeting.indexOf('data-coach-greeting-live-start',visible)
+ const stack=greeting.indexOf('data-coach-greeting-quick-stack',visible)
+ assert.ok(visible>0&&stack>visible&&chat>stack&&relax>chat&&main>relax)
+ assert.doesNotMatch(greeting,/data-coach-greeting-secondary-practice/)
+ assert.match(greeting,/relax:'Релакс-чат',start:'Коучинг сессия'/)
+ assert.match(greeting,/<small>\{sessionMinutes!==null\?durationLabel:primaryLabel\}<\/small>/)
+ const style=read('components/my-coach-greeting-gate.module.css')
+ assert.match(style,/\.entryChoices\{display:grid;grid-template-columns:minmax\(0,2fr\) minmax\(0,3fr\)/)
+ assert.doesNotMatch(style,/\.entryChoices \.mainAction\{grid-column:1\/-1/)
+ assert.match(style,/\.quickStack\{display:grid;grid-template-rows:repeat\(2,minmax\(44px,1fr\)\);gap:6px/)
+ assert.match(style,/\.approvedQuickActions\{display:grid;gap:7px/)
+ assert.match(style,/\.approvedQuickButton\{[^}]*min-height:44px/)
+ assert.match(greeting,/data-coach-greeting-action-seconds=\{COACH_ACQUAINTANCE_TARGET_SECONDS\}/)
+ assert.match(greeting,/data-coach-greeting-action-mode="therapy"/)
+ assert.match(greeting,/liveConsent:options\?\.startVoice===true&&readyForLive&&id===selectedTopic/)
+ assert.match(greeting,/onClick=\{event=>choosePrimarySession\(event.nativeEvent.isTrusted\)\}/)
+ const acquaintance=greeting.slice(greeting.indexOf(' function launchAcquaintance('),greeting.indexOf(' function showMiniUnavailable('))
+ assert.match(acquaintance,/coachCourseEntryHref\(lang,'acquaintance',personaId\)/)
+ assert.doesNotMatch(acquaintance,/liveConsent:|express-token|express_intro|acquaintance=start/)
+ const mini=greeting.slice(greeting.indexOf(' function showMiniUnavailable('),greeting.indexOf(' function openAcquaintance('))
+ assert.doesNotMatch(mini,/getUserMedia|AudioContext|appFetch|fetch\(|onStart\?\.|ANTI_STRESS_SESSION_SECONDS|free-live/)
+ const duration=greeting.slice(greeting.indexOf(' const sessionSeconds='),greeting.indexOf(' const publicExpressCoach='))
+ assert.ok(duration.startsWith(' const sessionSeconds=')&&duration.includes('const durationLabel='))
+ const project=Function('businessLesson','businessDaybookCoachBlueprint','freshIntroduction','sessionProgram',
+  'CLARITY_COURSE_SECONDS','ANTI_STRESS_SESSION_SECONDS','mainEntry','selectedTopic','clarityCourseDay','actions','clockText','primaryLabel','lang',
+  duration+'\nreturn {sessionSeconds,remainingSeconds}')
+ const run=(overrides={})=>project(overrides.businessLesson??null,()=>({durationSeconds:1200}),
+  overrides.freshIntroduction??false,overrides.program??'clarity',CLARITY_COURSE_SECONDS,ANTI_STRESS_SESSION_SECONDS,
+  overrides.entry??{kind:'new'},'clarity_day_1',id=>id==='clarity_day_1'?1:0,{minutes:String,remaining:String},String,'selected session','en')
+ assert.deepEqual(run(),{sessionSeconds:1200,remainingSeconds:null})
+ assert.equal(run({program:'anti-stress'}).sessionSeconds,900)
+ assert.equal(run({program:'goal'}).sessionSeconds,null)
+ assert.equal(run({businessLesson:{id:'business_step_1'}}).sessionSeconds,1200)
+ assert.equal(run({freshIntroduction:true}).sessionSeconds,null)
+ const entry={kind:'resume',item:{courseSessionId:'clarity_day_1',courseRunId:'bound-run',
+  clarityTime:{elapsedSeconds:300,remainingSeconds:900}}}
+ assert.equal(run({entry}).remainingSeconds,900)
+ for(const item of [
+  {...entry.item,courseSessionId:'clarity_day_2'},
+  {...entry.item,courseRunId:null},
+  {...entry.item,clarityTime:{elapsedSeconds:300,remainingSeconds:901}},
+  {...entry.item,clarityTime:{elapsedSeconds:-1,remainingSeconds:1201}},
+ ]){
+  assert.equal(run({entry:{kind:'resume',item}}).remainingSeconds,null)
+ }
+})
+
+test('greeting portrait leaves identity and action row unobstructed without dropping consent or allowance',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const name=greeting.indexOf('<div className={styles.coachName}>')
+ const quick=greeting.indexOf('{quickLanding&&<div className={styles.approvedQuickActions}',name)
+ const legacy=greeting.indexOf('{!expressIntent&&!quickLanding&&',quick)
+ const stack=greeting.indexOf('<div className={styles.quickStack}',legacy)
+ const main=greeting.indexOf('data-coach-greeting-live-start',stack)
+ const nativeNotice=greeting.indexOf('id="hh-greeting-native-voice"',main)
+ const privateNotice=greeting.indexOf('id="hh-greeting-course-voice"',main)
+ const fieldsetEnd=greeting.indexOf('</fieldset>',main)
+ const allowance=greeting.indexOf('data-coach-greeting-allowance-below',fieldsetEnd)
+ assert.ok(name>=0&&quick>name&&legacy>quick&&stack>legacy&&main>stack&&nativeNotice>main&&privateNotice>nativeNotice&&fieldsetEnd>privateNotice&&allowance>fieldsetEnd)
+ assert.doesNotMatch(greeting.slice(name,quick),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
+ const approved=greeting.slice(quick,legacy)
+ const disclosure=approved.indexOf('{quickVoiceConsentOpen&&<section')
+ assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
+ assert.doesNotMatch(approved.slice(0,disclosure),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
+ assert.match(approved.slice(disclosure),/data-coach-quick-voice-consent[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(approved,/if\(nativeOwner\)\{if\(event\.nativeEvent\.isTrusted\)setQuickVoiceConsent\(\{accountId,personaId,locale:lang\}\);return\}/)
+ assert.match(approved,/setQuickVoiceConsent\(null\);if\(event\.nativeEvent\.isTrusted\)void openRelax\(true\)/)
+ assert.match(greeting,/const quickVoiceConsentOpen=quickLanding&&nativeOwner&&quickVoiceConsent\?\.accountId===accountId&&quickVoiceConsent\?\.personaId===personaId&&quickVoiceConsent\?\.locale===lang/)
+ assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-course-voice">[\s\S]*?<summary>[\s\S]*?\{liveNotice\}/)
+ assert.equal((greeting.match(/<CoachingDailyAllowance /g)||[]).length,1)
+ assert.match(greeting.slice(allowance),/<CoachingDailyAllowance value=\{allowance\}/)
+ assert.match(greeting.slice(stack,main),/aria-describedby=\{nativeOwner\?'hh-greeting-native-voice'/)
+})
+
+
+test('Express course entry bypasses only the greeting playback, not eligibility or action locks',async()=>{
+ const intents=[]
+ const expressIntent={position:1,current:{id:'express_relax_mira'}}
+ const ready=greetingRelaxFixture({greetingStarted:false,expressIntent,openNativeVoice:(program,topic,start)=>{intents.push({program,topic,start});return true}})
+ await ready.open(true)
+ assert.deepEqual(intents,[{program:'anti-stress',topic:ANTI_STRESS_MINI_SESSION_ID,start:true}]);assert.deepEqual(ready.calls,[])
+ for(const blocked of [{entryPending:true},{gate:{busy:true}},{chosen:{current:true}},{switching:{current:true}}]){
+  const fixture=greetingRelaxFixture({greetingStarted:false,expressIntent,...blocked,openNativeVoice:()=>{throw Error('unexpected voice launch')}})
+  await fixture.open(true);assert.deepEqual(fixture.calls,[]);assert.deepEqual(fixture.events,[])
+ }
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ assert.match(greeting,/aria-describedby=\{nativeOwner\?'hh-express-relax-voice':undefined\}/)
+ assert.ok(greeting.indexOf('id="hh-express-relax-voice"')>greeting.indexOf('</fieldset>'))
+ assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+})
+
+test('all My Coach launch modes render one shared Express visual system while preserving launch boundaries',()=>{
+ const source=read('components/my-coach-course-launch.jsx'),shared=read('components/course-landing.jsx')
+ assert.match(source,/return <CourseLanding lang=\{lang\} id=\{course.id\}/)
+ assert.match(source,/startHref=\{selfGuided\?startHref:canOpen\?'#meet-course-coach':null\}/)
+ assert.match(source,/const canOpen=Boolean\(startHref\|\|paidOffer\)/)
+ assert.match(shared,/\{rows.length>0&&<section/)
+ assert.match(shared,/\{count&&<div data-course-count=\{count\}>/)
+ assert.match(shared,/\{minutes&&<div data-course-minutes=\{minutes\}>/)
+ assert.match(shared,/startHref&&!preview/)
+ assert.match(shared,/row.href&&!preview/)
+ assert.match(source,/course.id==='clarity'\?CLARITY_COURSE_SECONDS\/60/)
+ assert.match(source,/GOAL_V2_GROUP\.sessions\.map/)
+ assert.match(source,/goalV2Blueprint\(row.id,lang\)/)
+ assert.match(source,/<AntiStressSkillsCourse lang=\{lang\}/)
+ const skills=read('components/anti-stress-skills-course.jsx')
+ assert.match(skills,/Array\.from\(\{length:14\}/)
+ assert.match(skills,/oporaAs60Day\(i\+1,lang\)/)
+ assert.match(skills,/<CourseLanding/)
+ for(const lang of ['en','ru','es'])for(const id of ['clarity','goal','anti-stress','anti-stress-skills','self-discovery','express-relax','psychosomatics','love','health']){
+  const launch=getCoachCourseLaunch(lang,id)
+  assert.ok(launch?.course.title,lang+'/'+id)
+  assert.ok(Array.isArray(launch.course.rows),lang+'/'+id)
+ }
+})
+
+test('portrait actions require eight seconds of actual greeting playback and reserve their geometry',()=>{
+ const greeting=read('components/my-coach-greeting-gate.jsx')
+ const css=read('components/my-coach-greeting-gate.module.css')
+ assert.match(greeting,/const GREETING_ACTION_DELAY_SECONDS = 8/)
+ const play=greeting.slice(greeting.indexOf(' function playGreeting()'),greeting.indexOf(' function toggleGreeting()'))
+ assert.match(play,/seconds>=GREETING_ACTION_DELAY_SECONDS\)setGreetingStarted\(true\)/)
+ assert.match(play,/!audio\.seeking&&!audio\.paused\)revealAtPosition\(audio\.currentTime\)/)
+ assert.match(greeting,/data-greeting-actions-visible=\{greetingStarted\?'true':'false'\} aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
+ assert.match(css,/\[data-greeting-actions-visible=false\]\{visibility:hidden;pointer-events:none\}/)
 })

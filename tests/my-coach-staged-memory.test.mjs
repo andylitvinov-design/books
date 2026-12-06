@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { projectCoachPriorSessions, projectCoachSelectedContext,
+import { packCoachDialogueContext, projectCoachPriorSessions, projectCoachSelectedContext,
   COACH_STAGED_MEMORY_VERSION } from '../lib/coaching/coach-staged-memory.mjs'
 import { issueCoachMemoryTicket, verifyCoachMemoryTicket } from '../lib/coaching/coach-staged-memory-ticket.mjs'
 import { normalizeGenerativeCoachInput } from '../lib/coaching/generative-persona.mjs'
@@ -41,6 +41,27 @@ test('personal stage passes only server-reviewed source kinds and category-scope
   assert.deepEqual(projectCoachSelectedContext(snapshot).items, [])
   assert.equal(JSON.stringify(goals).includes('PRIVATE EMAIL'), false)
 })
+test('reviewed context respects the full 1200-byte envelope without splitting multilingual evidence', () => {
+  const first = { kind: 'goals', sourceKind: 'saved_life_plan', text: 'я'.repeat(240) }
+  const oversizedRemainder = { ...first, text: 'ё'.repeat(210) + '—'.repeat(30) }
+  const later = { ...first, text: 'Revisaré la decisión mañana 🌱' }
+  const packet = projectCoachSelectedContext({ items: [first, oversizedRemainder, later] }, { goals: true })
+  assert.ok(Buffer.byteLength(JSON.stringify(packet), 'utf8') <= 1200)
+  assert.deepEqual(packet.items, [first, later])
+})
+
+test('the dialogue packer accepts an exact JSON byte limit and caps the item count', () => {
+  const row = { kind: 'goals', sourceKind: 'saved_life_plan', text: 'я'.repeat(240) }
+  const items = [row, row, { ...row, text: '' }]
+  const padding = 1200 - Buffer.byteLength(JSON.stringify({ version: 2, purpose: 'coaching_dialogue', items }))
+  const last = { ...row, text: 'a'.repeat(padding) }
+  const packet = packCoachDialogueContext([row, row, last])
+  assert.equal(Buffer.byteLength(JSON.stringify(packet), 'utf8'), 1200)
+  assert.deepEqual(packet.items, [row, row, last])
+  assert.deepEqual(packCoachDialogueContext([row, row, { ...last, text: last.text + 'a' }]).items, [row, row])
+  assert.equal(packCoachDialogueContext(Array(10).fill({ ...row, text: 'mañana' })).items.length, 6)
+})
+
 test('route requires authenticated owner and origin; personal uses live policy+DB grants', () => {
   const route = readFileSync(new URL('../app/api/app/my-coach/staged-memory/route.js', import.meta.url), 'utf8')
   const service = readFileSync(new URL('../lib/app/my-coach-staged-memory.js', import.meta.url), 'utf8')
@@ -113,4 +134,59 @@ test('reviewed fields require separate prior consent and a signed stage token',(
  assert.throws(()=>normalizeGenerativeCoachInput({...base,memorySharePrior:false,memoryShareReviewedFields:true}),/COACHING_BRAIN_INPUT_INVALID/)
  assert.throws(()=>normalizeGenerativeCoachInput({...base,memoryStageToken:undefined,memoryShareReviewedFields:true}),/COACHING_BRAIN_INPUT_INVALID/)
  assert.throws(()=>normalizeGenerativeCoachInput({...base,allowOpeningPrior:false,memoryShareReviewedFields:true}),/COACHING_BRAIN_INPUT_INVALID/)
+})
+
+test('pre-greeting consent uses a separate ticket scope and cannot authorize personal context',()=>{
+  const owner={accountId:'test-owner',provider:'groq',secret:'synthetic-key',now:1000000000000,consentRevision:4}
+  const entry=issueCoachMemoryTicket({...owner,priorSessions:true,entry:true})
+  const ordinary=issueCoachMemoryTicket({...owner,priorSessions:true})
+  const verification={...owner,now:owner.now+1}
+  assert.equal(verifyCoachMemoryTicket(entry,{...verification,requireEntry:true}),true)
+  assert.equal(verifyCoachMemoryTicket(entry,{...verification,requireEntry:true,consentRevision:5}),false)
+  assert.equal(verifyCoachMemoryTicket(entry,verification),false)
+  assert.equal(verifyCoachMemoryTicket(ordinary,{...verification,requireEntry:true}),false)
+  assert.equal(verifyCoachMemoryTicket(entry,{...verification,requireEntry:true,provider:'gemini_free'}),false)
+  assert.equal(verifyCoachMemoryTicket(entry,{...verification,requireEntry:true,accountId:'other'}),false)
+})
+
+
+test('entry authorization binds the chosen context topic and exact review session',()=>{
+  const opts={accountId:'owner',provider:'groq',secret:'test-secret',entry:true,
+    priorSessions:true,consentRevision:2,topicKey:'personal_growth',contextSessionToken:'test-session'}
+  const token=issueCoachMemoryTicket(opts)
+  const request={...opts,requireEntry:true}
+  assert.equal(verifyCoachMemoryTicket(token,request),true)
+  assert.equal(verifyCoachMemoryTicket(token,{...request,topicKey:'relationships'}),false)
+  assert.equal(verifyCoachMemoryTicket(token,{...request,contextSessionToken:'different'}),false)
+})
+
+test('explicitly confirmed preferred name wins over older reviewed names, without sharing draft identity',()=>{
+ const earlier={...protocol,opening:{name:'Anna'}}
+ const correction={source:'confirmed_preference',preferredName:'Anya',preferenceVersion:'private-version'}
+ const result=projectCoachPriorSessions([earlier],'Profile Name',null,correction)
+ assert.equal(result.preferredName,'Anya')
+ assert.equal(result.previous[0].clientConclusions,earlier.clientSummary)
+ assert.doesNotMatch(JSON.stringify(result),/private-version|SECRET FULL TRANSCRIPT/)
+ assert.equal(projectCoachPriorSessions([earlier],'Profile Name',null,{source:'protocol',preferredName:'Draft Name'}).preferredName,'Anna')
+ assert.equal(projectCoachPriorSessions([],'Profile Name',null,{source:'protocol',preferredName:'Draft Name'}).preferredName,'Profile Name')
+ assert.equal(projectCoachPriorSessions([earlier],'Profile Name',null,{source:'confirmed_preference',preferredName:'Say again'}).preferredName,'Anna')
+ assert.equal(projectCoachPriorSessions([],'Profile Name',null,correction).preferredName,'Anya')
+ const source=readFileSync(new URL('../lib/app/my-coach-staged-memory.js',import.meta.url),'utf8')
+ assert.match(source,/readMyCoachGreetingIdentity\(config, actor\)/)
+ assert.match(source,/projectCoachPriorSessions\(archive\.protocols, account\.display_name, archive\.foundation, identity\)/)
+ assert.ok(source.indexOf('if (consent.providerSharing !== true) return empty(stage)')<source.indexOf('readMyCoachGreetingIdentity(config, actor)'))
+ assert.ok(source.indexOf('if (consent.priorSessions !== true) return { ...empty(stage), stageToken }')<source.indexOf('readMyCoachGreetingIdentity(config, actor)'))
+})
+
+test('ordinary archive permission is bound to its owner, recipient and settings revision',()=>{
+ const args={accountId:'owner',provider:'groq',secret:'fixture',priorSessions:true,now:1000000000000}
+ const current=issueCoachMemoryTicket({...args,consentRevision:3}),legacy=issueCoachMemoryTicket(args)
+ const at={...args,requirePrior:true,consentRevision:3,now:args.now+1}
+ assert.equal(verifyCoachMemoryTicket(current,at),true)
+ assert.equal(verifyCoachMemoryTicket(current,{...at,consentRevision:4}),false)
+ assert.equal(verifyCoachMemoryTicket(current,{...at,provider:'gemini_paid'}),false)
+ assert.equal(verifyCoachMemoryTicket(current,{...at,accountId:'other'}),false)
+ assert.equal(verifyCoachMemoryTicket(current.replace('.r3.','.r4.'),{...at,consentRevision:4}),false)
+ assert.equal(verifyCoachMemoryTicket(legacy,at),false)
+ assert.equal(verifyCoachMemoryTicket(legacy,{...args,now:args.now+1}),true)
 })

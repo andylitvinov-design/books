@@ -162,3 +162,49 @@ test('Basic implementation fences output and uses same-mic handoff and reviewed 
  const held=ui.slice(ui.indexOf('function holdRecognizedDraft(value)'),ui.indexOf('function startListening(){'))
  assert.ok(held.includes('uncertainSpeechDraftRef.current={visible:candidate,prior:draftAtStartRef.current}'))
 })
+
+import {coachSpeechReviewGlossary} from '../lib/coaching/coach-speech-review-glossary.mjs'
+test('public speech review glossary is gated, localized and never passed to other lanes',()=>{
+ const options={purpose:'my_coach',textOnly:true,filename:'coach-review.wav',language:'ru',enabled:true}
+ assert.match(coachSpeechReviewGlossary(options),/психосоматика/)
+ assert.match(coachSpeechReviewGlossary({...options,language:'en'}),/psychosomatic/)
+ assert.match(coachSpeechReviewGlossary({...options,language:'es'}),/psicosomática/)
+ for(const patch of [{enabled:false},{purpose:'ali_chat'},{purpose:null},{textOnly:false},{filename:'dictation.wav'},{language:'auto'},{language:'toString'}])assert.equal(coachSpeechReviewGlossary({...options,...patch}),'')
+ for(const language of ['ru','en','es'])assert.ok(coachSpeechReviewGlossary({...options,language}).length<250)
+ const route=read('app/api/holistic-support/audio-storyboard/route.js')
+ assert.match(route,/enabled:process.env.HH_MY_COACH_STT_GLOSSARY_ENABLED==="true"/)
+ assert.match(route,/if\(glossary\)multipart.set\("prompt",glossary\)/)
+ assert.doesNotMatch(route,/form.get\("prompt"\)/)
+ assert.ok(route.indexOf('createRequestAuth(request,config).verified()')<route.indexOf('const glossary=coachSpeechReviewGlossary'))
+})
+
+import {shouldUseCoachLargeV3} from '../lib/coaching/coach-stt-model.mjs'
+test('Large V3 is independently free-gated and cannot change Ali or Studio',()=>{
+  const review={purpose:'my_coach',textOnly:true,fileName:'coach-review.wav'}
+  const basic={...review,fileName:'coach-turn.wav'}
+  assert.equal(shouldUseCoachLargeV3(review),false)
+  assert.equal(shouldUseCoachLargeV3({...review,freeConfirmed:true}),false)
+  assert.equal(shouldUseCoachLargeV3({...review,freeConfirmed:'true'}),true)
+  assert.equal(shouldUseCoachLargeV3({...basic,freeConfirmed:'true'}),false)
+  assert.equal(shouldUseCoachLargeV3({...basic,basicEnabled:'true'}),false)
+  assert.equal(shouldUseCoachLargeV3({...basic,freeConfirmed:'true',basicEnabled:'true'}),true)
+  assert.equal(shouldUseCoachLargeV3({...review,purpose:'ali_chat',freeConfirmed:'true',basicEnabled:'true'}),false)
+  assert.equal(shouldUseCoachLargeV3({...review,purpose:null,freeConfirmed:'true',basicEnabled:'true'}),false)
+  assert.equal(shouldUseCoachLargeV3({...review,textOnly:false,freeConfirmed:'true'}),false)
+  const api=read('app/api/holistic-support/audio-storyboard/route.js')
+  assert.ok(api.indexOf('HH_AUDIO_STT_FREE_CONFIRMED')<api.indexOf('if(shouldUseCoachLargeV3('))
+  assert.ok(api.indexOf('createRequestAuth(request,config).verified()')<api.indexOf('if(shouldUseCoachLargeV3('))
+  assert.ok(api.includes('multipart.set("model","whisper-large-v3")'))
+  assert.ok(api.includes('freeConfirmed:process.env.HH_MY_COACH_STT_LARGE_V3_FREE_CONFIRMED'))
+  assert.ok(api.includes('basicEnabled:process.env.HH_MY_COACH_STT_LARGE_V3_BASIC_ENABLED'))
+})
+
+
+import {coachWhisperReviewQuality} from '../lib/coaching/coach-stt-model.mjs'
+test('independent full Whisper review rejects low-confidence, silence, repetition and missing quality metadata',()=>{
+ const segment={text:'семь',avg_logprob:-0.2,no_speech_prob:0.02,compression_ratio:1.1};const result={text:'семь',segments:[segment]}
+ assert.equal(coachWhisperReviewQuality(result),true)
+ for(const patch of [{avg_logprob:-1.01},{no_speech_prob:0.61},{compression_ratio:2.41},{avg_logprob:null},{no_speech_prob:NaN},{text:''}])assert.equal(coachWhisperReviewQuality({...result,segments:[segment,{...segment,...patch}]}),false)
+ for(const invalid of [null,{}, {text:'yes'}, {text:'yes',segments:[]}, {text:'',segments:[segment]}])assert.equal(coachWhisperReviewQuality(invalid),false)
+ const api=read('app/api/holistic-support/audio-storyboard/route.js');assert.ok(api.includes('AUDIO_STT_HIGH_QUALITY_UNAVAILABLE'));assert.ok(api.includes('coachWhisperReviewQuality(result)'));assert.ok(api.indexOf('coachSpeechReviewEnabled(process.env)')<api.indexOf('coachWhisperReviewQuality(result)'))
+})

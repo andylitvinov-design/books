@@ -1,30 +1,61 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {getVisibleCoachPrograms,COACH_VISIBLE_PROGRAM_IDS} from '../lib/coach-program-comparison.mjs'
+import {getVisibleCoachPrograms,getCoachProgramComparison,COACH_VISIBLE_PROGRAM_IDS} from '../lib/coach-program-comparison.mjs'
 import {coachCourseLaunchHref,getCoachCourseLaunch} from '../lib/coach-course-launch.mjs'
+import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
+import {coachCourseOffer} from '../lib/commerce/course-cart.mjs'
 
-test('owner catalog exposes three offers in order, without granting paid access',()=>{
- assert.deepEqual(COACH_VISIBLE_PROGRAM_IDS,['clarity','anti-stress','goal'])
+test('six public products show owner-approved formats, preserve historical routes and do not grant paid enrollment',()=>{
+ assert.deepEqual(COACH_VISIBLE_PROGRAM_IDS,['express-relax','basic-coaching','dreams-coaching','bright-mind-coaching','advanced-anti-stress','personality-assessment'])
  for(const lang of ['en','ru','es']){
   const {programs}=getVisibleCoachPrograms(lang)
   assert.deepEqual(programs.map(p=>p.id),COACH_VISIBLE_PROGRAM_IDS)
-  assert.deepEqual(programs.map(p=>p.count),[3,3,8])
-  assert.deepEqual(programs.map(p=>p.rows.length),[3,3,8])
-  assert.deepEqual(programs.map(p=>p.available),[true,false,false])
+  assert.deepEqual(programs.map(p=>p.count),[7,1,6,4,8,16])
+  assert.deepEqual(programs.map(p=>p.rows.length),[7,1,6,4,8,16])
+  assert.deepEqual(programs.map(p=>p.durationMinutes),[3,20,20,30,20,null])
+  assert.deepEqual(programs.map(p=>p.amount),[0,0,10,50,20,0])
+  assert.deepEqual(programs.map(p=>p.available),[true,true,false,false,false,true])
+  assert.equal(programs[0].title,({en:'Basic Anti-Stress',ru:'Базовый антистресс',es:'Antiestrés básico'})[lang])
+  assert.equal(programs[0].price,({en:'Free',ru:'Бесплатно',es:'Gratis'})[lang])
+  assert.equal(programs[1].price,programs[0].price)
+  assert.equal(programs[5].price,programs[0].price)
+  assert.match(programs[2].price,/10/)
+  assert.match(programs[3].price,/50/)
+  assert.match(programs[4].price,/20/)
+  assert.deepEqual(programs[4].variants.map(v=>[v.id,v.count,v.durationMinutes,v.amount]),[['relaxed-style',8,30,30]])
   for(const p of programs){
+   assert.equal(coachCourseOffer(p.id,lang),null)
    assert.equal(coachCourseLaunchHref(lang,p.id),'/'+lang+'/my-coach/programs/'+p.id)
    assert.equal(getCoachCourseLaunch(lang,p.id).course.title,p.title)
   }
-  for(const id of ['business','love','health'])assert.ok(getCoachCourseLaunch(lang,id))
+  assert.equal(getCoachProgramComparison(lang).programs.length,7)
+  for(const id of ['acquaintance','clarity','goal','anti-stress','anti-stress-skills','self-discovery','psychosomatics','inner-power','business','love','health'])assert.ok(getCoachCourseLaunch(lang,id))
  }
- const {programs}=getVisibleCoachPrograms('en')
- assert.deepEqual(programs.map(p=>p.price),['Free','€4.99','€19.99'])
 })
-test('comparison shows start only on selection and no footer pricing disclaimer',()=>{
+test('every catalog card is a direct keyboard-accessible localized course link',()=>{
  const jsx=readFileSync(new URL('../components/my-coach-program-comparison.jsx',import.meta.url),'utf8')
- assert.match(jsx,/useState\(null\)/)
- assert.match(jsx,/selected===p\.id/)
- assert.match(jsx,/\{selected&&<Link/)
- assert.doesNotMatch(jsx,/copy\.priceNote/)
+ assert.match(jsx,/<Link href=\{coachCourseLaunchHref\(lang,p\.id,coach\)\}[^>]+data-coach-comparison-launch=\{p\.id\}/)
+ assert.doesNotMatch(jsx,/useState|onSelect/)
+})
+
+test('relaxation and psychosomatics courses reuse one mobile landing without changing access or session routes',()=>{
+ const read=name=>readFileSync(new URL('../components/'+name,import.meta.url),'utf8')
+ const shared=read('course-landing.jsx'), css=read('course-landing.module.css')
+ const express=read('express-relax-course.jsx'), deep=read('my-coach-course-launch.jsx'), psycho=read('psychosomatics-course-preview.jsx')
+ for(const source of [express,deep,psycho,read('self-discovery-course.jsx'),read('inner-power-course.jsx')])assert.match(source,/<CourseLanding /)
+ assert.ok(express.includes('EXPRESS_RELAX_LESSONS.map'))
+ assert.ok(express.includes('expressRelaxSessionHref(lang,row.coachId)'))
+ assert.ok(express.includes('startHref={rows[0].href}'))
+ assert.ok(deep.includes('if(deep)return <CourseLanding'))
+ assert.ok(deep.includes('startHref={startHref}'))
+ assert.match(psycho,/<CourseLanding[^>]+ preview /)
+ assert.ok(shared.includes('startHref&&!preview'))
+ assert.ok(shared.includes('row.href&&!preview'))
+ assert.ok(shared.includes('data-express-relax-method'))
+ assert.ok(shared.includes('Illustrative example'))
+ assert.doesNotMatch(shared,/<audio|<video|PlayCircle/)
+ assert.match(css,/\.cta\{[^}]+min-height:60px/)
+ assert.match(css,/\.lesson\{[^}]+grid-template-columns:104px minmax\(0,1fr\)/)
+ assert.match(css,/@media\(min-width:700px\)/)
 })

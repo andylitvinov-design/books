@@ -1,9 +1,13 @@
 'use client'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import {useCallback,useEffect,useState} from 'react'
 import Link from 'next/link'
 import {appFetch} from '@/lib/app/client-fetch'
 import css from './my-page.module.css'
+import CoachingDailyAllowance,{useCoachingDailyAllowance} from '../coaching-daily-allowance'
 import ProfilePersonalSummary from './profile-personal-summary'
+import {myPageTab} from '@/lib/app/my-page-daybook.mjs'
+import CoachPersonalMemoryPanel from './coach-personal-memory-panel'
 
 const C={
 en:{title:'My Page',lead:'Your personal space to share videos, achievements and diary notes.',back:'Profile',login:'Continue with Google',guest:'Sign in to create your personal page. You decide what becomes public.',retry:'Try again',loading:'Loading your page…',error:'The action was not completed. Your private data stays private.',saved:'Changes saved.',name:'Public name',handle:'Page address',bio:'About me',saveProfile:'Save page details',publishPage:'Publish my page',unpublish:'Make page private',open:'Open public page',privacy:'Your diary is always private. You can choose whether to share your page, videos or achievements.',stats:'My verified activity',tests:'Completed tests',practices:'Completed practices',videos:'Saved videos',shareStats:'Choose the counts visitors may see',shareTests:'Show test count',sharePractices:'Show practice count',shareVideos:'Show saved-video count',saveStats:'Save shared statistics',milestone:'Add achievement',videoTitle:'My videos',noVideos:'No completed videos saved in My Videos yet.',library:'Open My Videos',addVideo:'Add to page privately',feed:'My private feed',feedPrivacy:'🔒 This is your personal, confidential space. Your notes and plans are visible only to you and are never shown on your public page.',write:'Write a plan, note or reflection…',post:'Publish',posted:'Published to your private feed.',publishing:'Publishing…',otherFeed:'My videos and achievements',noPosts:'There are no diary entries yet.',public:'Public',private:'Private',show:'Publish',hide:'Hide',remove:'Delete',edit:'Edit',saveEdit:'Save edit privately',cancel:'Cancel',achievement:'Achievement',video:'Video',postType:'Diary',signingIn:'Connecting to Google…',handleHelp:'3–30 lowercase Latin letters, numbers or hyphens. Changing it changes your page link.'},
@@ -11,19 +15,39 @@ ru:{title:'Моя страница',lead:'Личная страница с ви�
 es:{title:'Mi página',lead:'Tu espacio personal para compartir vídeos, logros y notas.',back:'Perfil',login:'Continuar con Google',guest:'Inicia sesión para crear tu página. Tú decides qué publicar.',retry:'Reintentar',loading:'Cargando…',error:'No se completó la acción. Tus datos privados siguen protegidos.',saved:'Cambios guardados.',name:'Nombre público',handle:'Dirección de página',bio:'Sobre mí',saveProfile:'Guardar perfil',publishPage:'Publicar mi página',unpublish:'Hacer privada',open:'Abrir mi página',privacy:'El diario siempre es privado. Puedes elegir si compartes tu página, vídeos o logros.',stats:'Mi actividad verificada',tests:'Tests completados',practices:'Prácticas terminadas',videos:'Vídeos guardados',shareStats:'Elige las estadísticas visibles',shareTests:'Mostrar tests',sharePractices:'Mostrar prácticas',shareVideos:'Mostrar vídeos',saveStats:'Guardar visibilidad',milestone:'Añadir logro',videoTitle:'Mis vídeos',noVideos:'Aún no hay vídeos guardados y verificados.',library:'Abrir Mis vídeos',addVideo:'Añadir a página en privado',feed:'Mi diario privado',feedPrivacy:'🔒 Este es tu espacio personal y confidencial. Solo tú puedes ver tus notas y planes; nunca aparecen en tu página pública.',write:'Escribe un plan, una nota o una reflexión…',post:'Publicar',posted:'Publicación guardada en tu diario privado.',publishing:'Publicando…',otherFeed:'Mis vídeos y logros',noPosts:'No hay publicaciones todavía.',public:'Público',private:'Privado',show:'Publicar',hide:'Ocultar',remove:'Eliminar',edit:'Editar',saveEdit:'Guardar edición privada',cancel:'Cancelar',achievement:'Logro',video:'Vídeo',postType:'Diario',signingIn:'Conectando con Google…',handleHelp:'3–30 letras latinas minúsculas, números o guiones. Si cambias la dirección, cambia el enlace.'}
 }
 function dateOf(value,locale){try{return new Intl.DateTimeFormat(locale==='ru'?'ru-RU':locale==='es'?'es-ES':'en-CA',{dateStyle:'medium'}).format(new Date(value))}catch{return ''}}
-export default function MyPageClient({locale='en'}){
+export default function MyPageClient({locale='en',ownerMemorySearch=false,ownerMemorySelection=false}){
  const t=C[locale]||C.en
  const cabinetLocale=locale==='es'?'en':locale
  const [status,setStatus]=useState('loading')
  const [data,setData]=useState(null)
- const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
+  const [profile,setProfile]=useState({handle:'',displayName:'',bio:''})
  const [entry,setEntry]=useState('')
  const [postNotice,setPostNotice]=useState('')
  const [posting,setPosting]=useState(false)
  const [editing,setEditing]=useState(null)
  const [busy,setBusy]=useState(false)
  const [notice,setNotice]=useState('')
- const [editingProfile,setEditingProfile]=useState(false)
+ const [section,setSection]=useState('')
+ const allowance=useCoachingDailyAllowance(status==='ready'&&section==='my-settings'?data?.accountId:null,locale)
+ const editingProfile=section==='my-page-name'
+ const daybookMode=myPageTab(section)==='daybook'
+ useEffect(()=>{
+  const readSection=()=>setSection(window.location.hash.slice(1))
+  readSection()
+  window.addEventListener('hashchange',readSection)
+  return ()=>window.removeEventListener('hashchange',readSection)
+ },[])
+ useEffect(()=>{
+  if(status!=='ready'||!section)return
+  const frame=requestAnimationFrame(()=>{
+   if(section==='daybook'||section==='profile'){window.scrollTo(0,0);return}
+   const target=document.getElementById(section)
+   if(!target||!target.closest('[data-universal-my-page]'))return
+   target.focus({preventScroll:true})
+   target.scrollIntoView({block:editingProfile?'center':'start'})
+  })
+  return ()=>cancelAnimationFrame(frame)
+ },[status,section,editingProfile])
  const load=useCallback(async()=>{
    try{
      const next=await appFetch('my-page')
@@ -87,23 +111,28 @@ export default function MyPageClient({locale='en'}){
          onClick={()=>void perform({action:'deleteItem',itemId:item.id})}>{t.remove}</button>
        </div>
       </article>
- return <main className={css.page} data-universal-my-page data-cabinet-theme="daybook">
-  <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active="live" aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
-    <Link href={'/'+locale+'/my-page'} data-profile-mode="live" prefetch={false} aria-current="page">{locale==='ru'?'Моя страничка':locale==='es'?'Mi página':'My Page'}</Link>
-    <Link href={'/'+locale+'/practice'} data-profile-mode="work" prefetch={false}>{locale==='ru'?'Профиль мастера':locale==='es'?'Perfil profesional':'Practitioner profile'}</Link>
+ return <main className={css.page} data-universal-my-page data-cabinet-theme="daybook" data-my-page-view={daybookMode?'daybook':'profile'}>
+  <header className={css.myPageBrand}><Link href={'/'+locale} prefetch={false}><span aria-hidden="true">✦</span>Holistic House</Link><button type="button" data-my-page-inline-help onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))} aria-label="iHelp"><span aria-hidden="true">?</span> iHelp</button></header>
+  <nav className={css.socialModes} data-profile-mode-switch data-profile-mode-active={daybookMode?'daybook':'live'} aria-label={locale==='ru'?'Страницы профиля':locale==='es'?'Páginas del perfil':'Profile pages'}>
+    <a href="#daybook" data-profile-mode="daybook" aria-current={daybookMode?'page':undefined}>{({en:'Daybook',ru:'Дневник',es:'Agenda'})[locale]}</a>
+    <a href="#profile" data-profile-mode="live" aria-current={!daybookMode?'page':undefined}>{({en:'Profile',ru:'Профиль',es:'Perfil'})[locale]}</a>
+    <Link href={'/'+locale+'/practice'} data-profile-mode="work" prefetch={false}>{({en:'Work',ru:'Работа',es:'Trabajo'})[locale]}</Link>
    </nav>
   {status==='loading'?<p role="status">{t.loading}</p>:null}
   {(status==='guest'||status==='error')?<section className={css.card} data-my-page-public-fallback={status}>
     {status==='error'?<><p className={css.error}>{t.error}</p><button className={css.secondary} type="button" onClick={()=>void load()}>{t.retry}</button></>:<><p>{t.guest}</p>
     <button className={css.button} type="button" disabled={busy} onClick={()=>void google()} data-my-page-google>{t.login}</button></>}
-    <div className={css.actions}><Link className={css.secondary} href={locale==='es'?'/es/app/portrait?discover=programs':'/'+cabinetLocale+'/app/portrait'} prefetch={false} data-my-page-discover>{({en:'Explore programs and tests',ru:'Посмотреть программы и тесты',es:'Explorar programas y tests'})[locale]||'Explore programs and tests'}</Link>
+    <div className={css.actions}>
+    <Link className={css.secondary} href={'/'+locale+'/my-coach/programs'} prefetch={false} data-my-page-course-catalog>{({en:'Explore courses',ru:'Посмотреть курсы',es:'Ver cursos'})[locale]||'Explore courses'}</Link>
+    <Link className={css.secondary} href={locale==='es'?'/es/app/portrait?discover=programs':'/'+cabinetLocale+'/app/portrait'} prefetch={false} data-my-page-discover>{({en:'My space and tests',ru:'Моё пространство и тесты',es:'Mi espacio y pruebas'})[locale]||'My space and tests'}</Link>
     <Link className={css.secondary} href={'/'+locale+'/holistic-support/mandala'} prefetch={false} data-my-page-my-video>MyVideo</Link></div></section>:null}
   {notice?<p role="status" className={notice===t.saved?css.notice:css.error}>{notice}</p>:null}
   {status==='ready'&&data?<>
-   <ProfilePersonalSummary locale={locale} profile={profile} data={data} busy={busy}
-       onEdit={()=>setEditingProfile(true)}
+   <ProfilePersonalSummary key={data.accountId} locale={locale} profile={profile} data={data} busy={busy} section={section} daybookMode={daybookMode} settingsExtra={allowance?<CoachingDailyAllowance value={allowance}/>:null}
+       onEdit={()=>{window.location.hash='my-page-name'}}
        onAddVideo={video=>void perform({action:'addVideo',videoId:video.id,title:video.theme+' · '+video.duration_seconds+'s'})}/>
-   <p data-my-page-media-library style={{margin:'12px 0'}}>
+   {section==='my-profile'&&ownerMemorySearch&&data.accountId?<CoachPersonalMemoryPanel key={'memory:'+data.accountId} accountId={data.accountId} locale={locale} selectionEnabled={ownerMemorySelection}/>:null}
+   <p hidden={section!=='my-resources'} data-my-page-media-library style={{margin:'12px 0'}}>
      <Link href={'/'+locale+'/app/videos?tab=avatars'} className={css.secondary} prefetch={false}>
        {locale==='ru'?'Мои материалы · AI-аватары, видео, фотографии':
          locale==='es'?'Mis materiales · Avatares IA, vídeos, fotos':
@@ -127,29 +156,29 @@ export default function MyPageClient({locale='en'}){
       value={profile.bio} onChange={e=>setProfile({...profile,bio:e.target.value})}/>
     <div className={css.actions}>
      <button type="button" className={css.button} disabled={busy||profile.displayName.trim().length<2||profile.handle.length<3}
-       onClick={()=>void perform({action:'saveProfile',handle:profile.handle,displayName:profile.displayName,bio:profile.bio},{onSuccess:()=>setEditingProfile(false)})}>{t.saveProfile}</button>
+       onClick={()=>void perform({action:'saveProfile',handle:profile.handle,displayName:profile.displayName,bio:profile.bio},{onSuccess:()=>{window.location.hash='my-profile'}})}>{t.saveProfile}</button>
      {page?<button type="button" className={page.is_published?css.secondary:css.button} disabled={busy}
        onClick={()=>void perform({action:'setPublished',published:!page.is_published})}>{page.is_published?t.unpublish:t.publishPage}</button>:null}
     </div><p className={css.small}>{t.privacy}</p>
    </section>
    </>:null}
-   <section className={css.card} data-my-page-anti-stress-practices>
-    <h2>{({ru:'Антистресс · практики',en:'Anti-Stress · Practices',es:'Antiestrés · Prácticas'})[locale]}</h2>
+   <section hidden={section!=='my-resources'} className={css.card} data-my-page-anti-stress-practices>
+    <h2>{coachCourseTitle('anti-stress',locale)}</h2>
     <p>{({ru:'Три дня самостоятельных упражнений в личном Daybook.',en:'Three days of self-guided exercises in your private Daybook.',es:'Tres días de ejercicios autónomos en tu diario privado.'})[locale]}</p>
     <Link className={css.button} href={'/'+locale+'/app/daybook?program=anti-stress'} prefetch={false}>{({ru:'Открыть практики',en:'Open practices',es:'Abrir prácticas'})[locale]}</Link>
    </section>
-   <section className={css.card} aria-label={t.feed} data-my-page-private-feed>
-    <h2>{t.feed}</h2>
+   <section id="my-journal" tabIndex={-1} hidden={section!=='my-journal'&&section!=='my-page-entry'} className={css.card} aria-label={t.feed} data-my-page-private-feed>
+    <h2>{section==='my-page-entry'?({en:'Add goal to journal',ru:'Добавить цель в дневник',es:'Añadir meta al diario'})[locale]:t.feed}</h2>
     <p className={css.small}>{t.feedPrivacy}</p>
     <label className={css.label} htmlFor="my-page-entry">{t.postType}</label>
-    <textarea id="my-page-entry" className={css.area} maxLength={1200} rows={3} placeholder={t.write}
+    <textarea id="my-page-entry" className={css.area} maxLength={1200} rows={3} placeholder={section==='my-page-entry'?({en:'What goal do you want to work towards?',ru:'К какой цели вы хотите двигаться?',es:'¿Qué meta quieres alcanzar?'})[locale]:t.write}
       disabled={posting} value={entry} onChange={e=>setEntry(e.target.value)}/>
     <div className={css.actions}><button className={css.button} type="button" disabled={busy||posting||!entry.trim()||!data.accountId}
-       onClick={()=>void publishEntry()}>{posting?t.publishing:t.post}</button></div>
+       onClick={()=>void publishEntry()}>{posting?t.publishing:({en:'Save privately',ru:'Сохранить приватно',es:'Guardar en privado'})[locale]}</button></div>
     {postNotice?<p role="status" className={postNotice===t.posted?css.notice:css.error}>{postNotice}</p>:null}
     <div className={css.feed}>{!posts.length?<p className={css.empty}>{t.noPosts}</p>:posts.map(renderItem)}</div>
    </section>
-   {otherItems.length?<section className={css.card} aria-label={t.otherFeed}>
+   {section==='my-resources'&&otherItems.length?<section className={css.card} aria-label={t.otherFeed}>
     <h2>{t.otherFeed}</h2><div className={css.feed}>{otherItems.map(renderItem)}</div>
    </section>:null}
   </>:null}

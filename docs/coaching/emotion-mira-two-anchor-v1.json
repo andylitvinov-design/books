@@ -1,0 +1,124 @@
+{
+  "schema": "hh.coach.emotion-video.v2",
+  "releaseId": "mira-primary-pilot-v1",
+  "personaId": "mira",
+  "cameraGroup": "primary",
+  "anchors": [
+    {
+      "id": "mira:primary:A0",
+      "code": "A0",
+      "frameHash": "b1c9ef29b03c5f090588391d6df13d4b8cbc085a25e7ea49f8037295e7ed3488",
+      "referenceSha256": "45dcb4ab91aa699355366d7204fb7d6b1c1c88d269e4117c2c3c6bf18e015e89",
+      "poster": "/images/holistic-house/my-coach-motion/reaction-v4/mira-original-contact-anchor-v3.png",
+      "width": 1080,
+      "height": 1512,
+      "technicalApproved": true,
+      "artisticApproved": true
+    },
+    {
+      "id": "mira:primary:A1",
+      "code": "A1",
+      "frameHash": "bb7f9c0a29d706b80c8144888b37e75ef75446aa47d1a17a9f84e85bc489d787",
+      "referenceSha256": "5cebe0f15b49ef30edc6fbc21ebadea2caa42a4243addbce21d890b15b81a405",
+      "poster": "/images/holistic-house/my-coach-motion/emotion-pilot-v1/mira-a1-v1.png",
+      "width": 1080,
+      "height": 1512,
+      "technicalApproved": true,
+      "artisticApproved": true
+    }
+  ],
+  "assets": [
+    {
+      "videoId": "MIR-01-hold:v1",
+      "inventoryId": "mira:MIR-01:v4",
+      "catalogVideoId": "MIR-01:v4",
+      "src": "/images/holistic-house/my-coach-motion/reaction-v4/mir-01-reaction-v4.mp4",
+      "sourceSha256": "b864efd8bfa0051c09c8bf17ab516b26c45df9888c72fbef1d07f16bb3d24752",
+      "sha256": "b864efd8bfa0051c09c8bf17ab516b26c45df9888c72fbef1d07f16bb3d24752",
+      "width": 1080,
+      "height": 1512,
+      "duration": 10.083333333333334,
+      "frames": 242,
+      "fps": 24,
+      "audioTracks": 0,
+      "startAnchorId": "mira:primary:A0",
+      "endAnchorId": "mira:primary:A0",
+      "startFrameHash": "b1c9ef29b03c5f090588391d6df13d4b8cbc085a25e7ea49f8037295e7ed3488",
+      "endFrameHash": "b1c9ef29b03c5f090588391d6df13d4b8cbc085a25e7ea49f8037295e7ed3488",
+      "emotionIds": [
+        "E00",
+        "E02"
+      ],
+      "intensity": 1,
+      "motionType": "HOLD",
+      "libraryTier": "core",
+      "technicalApproved": true,
+      "artisticApproved": true,
+      "fullDecode": true,
+      "browserSequence": true,
+      "safeCutPoints": []
+    },
+    {
+      "videoId": "MIR-02-entry:v1",
+      "inventoryId": "mira:MIR-02:v8",
+      "catalogVideoId": "MIR-02:v8",
+      "src": "/images/holistic-house/my-coach-motion/emotion-pilot-v1/mira-entry-v1.mp4",
+      "sourceSha256": "32fcab74c24607975398669764f84fd674751be2f0c175698765cec6d58586c4",
+      "sha256": "2351629f3326e5dd0ed72e09a0c247bdaa4680067ae16b0362f96722cf914957",
+      "width": 1080,
+      "height": 1512,
+      "duration": 5.041666666666667,
+      "frames": 121,
+      "fps": 24,
+      "audioTracks": 0,
+      "startAnchorId": "mira:primary:A0",
+      "endAnchorId": "mira:primary:A1",
+      "startFrameHash": "b1c9ef29b03c5f090588391d6df13d4b8cbc085a25e7ea49f8037295e7ed3488",
+      "endFrameHash": "bb7f9c0a29d706b80c8144888b37e75ef75446aa47d1a17a9f84e85bc489d787",
+      "emotionIds": [
+        "E02"
+      ],
+      "intensity": 2,
+      "motionType": "ENTRY",
+      "libraryTier": "core",
+      "technicalApproved": true,
+      "artisticApproved": true,
+      "fullDecode": true,
+      "browserSequence": true,
+      "safeCutPoints": []
+    },
+    {
+      "videoId": "MIR-02-return:v1",
+      "inventoryId": "mira:MIR-02:v8",
+      "catalogVideoId": "MIR-02:v8",
+      "src": "/images/holistic-house/my-coach-motion/emotion-pilot-v1/mira-return-v1.mp4",
+      "sourceSha256": "32fcab74c24607975398669764f84fd674751be2f0c175698765cec6d58586c4",
+      "sha256": "296ed23d98aa1361c5f4478485483099aedbaccd2fd9f7aaa7c659f84c8fae17",
+      "width": 1080,
+      "height": 1512,
+      "duration": 5.166666666666667,
+      "frames": 124,
+      "fps": 24,
+      "audioTracks": 0,
+      "startAnchorId": "mira:primary:A1",
+      "endAnchorId": "mira:primary:A0",
+      "startFrameHash": "bb7f9c0a29d706b80c8144888b37e75ef75446aa47d1a17a9f84e85bc489d787",
+      "endFrameHash": "b1c9ef29b03c5f090588391d6df13d4b8cbc085a25e7ea49f8037295e7ed3488",
+      "emotionIds": [
+        "E00"
+      ],
+      "intensity": 1,
+      "motionType": "RETURN",
+      "libraryTier": "core",
+      "technicalApproved": true,
+      "artisticApproved": true,
+      "fullDecode": true,
+      "browserSequence": true,
+      "safeCutPoints": []
+    }
+  ],
+  "policy": {},
+  "acceptance": {
+    "technicalReceipt": "https://github.com/andylitvinov-design/books/issues/6017#issuecomment-7303120470"
+  }
+}

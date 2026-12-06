@@ -9,16 +9,15 @@ import {createSimliSpeechRelay} from '@/lib/coaching/simli-speech-relay.mjs'
 import styles from './caesar-video-layer.module.css'
 
 const words={
- en:{entry:'5 min free video session',consent:'I agree to send non-sensitive coach reply audio to Simli for video rendering. Its standard terms permit use for model training. Do not discuss personal or sensitive details in video mode.',start:'Start video',cancel:'Cancel',stop:'Turn off video',connecting:'Connecting video…',playing:'Live video',stopping:'Closing video…',ended:'Video ended. Your coaching conversation can continue.',failed:'Video unavailable. Continue with your coach by voice.',unavailable:'Video currently unavailable.',unconfirmed:'Video closed; provider confirmation is pending. Continue by voice.',idle:''},
- ru:{entry:'5 мин бесплатной видеосессии',consent:'Я согласен на передачу неконфиденциальной озвучки ответов коуча в Simli для создания видео. Стандартные условия допускают использование данных для обучения моделей. Не обсуждайте личные или чувствительные сведения в видеорежиме.',start:'Начать видео',cancel:'Отмена',stop:'Выключить видео',connecting:'Подключение видео…',playing:'Живое видео',stopping:'Закрываем видео…',ended:'Видео завершено. Можно продолжить разговор с коучем.',failed:'Видео недоступно. Продолжайте разговор голосом.',unavailable:'Видео сейчас недоступно.',unconfirmed:'Видео закрыто, ожидается подтверждение провайдера. Продолжайте голосом.',idle:''},
- es:{entry:'5 min de vídeo gratis',consent:'Autorizo el audio no sensible de las respuestas del coach a Simli para generar vídeo. Sus condiciones estándar permiten usar los datos para entrenar modelos. No compartas datos personales ni sensibles en el modo de vídeo.',start:'Iniciar vídeo',cancel:'Cancelar',stop:'Apagar vídeo',connecting:'Conectando vídeo…',playing:'Vídeo en directo',stopping:'Cerrando vídeo…',ended:'El vídeo terminó. Puedes continuar la conversación.',failed:'Vídeo no disponible. Continúa por voz.',unavailable:'Vídeo no disponible ahora.',unconfirmed:'Vídeo cerrado; confirmación del proveedor pendiente. Continúa por voz.',idle:''}
+ en:{entry:'5 min free video session',consent:'I agree to send only reviewed, non-identifying coach reply audio to Simli for video rendering. Do not discuss personal or sensitive details in video mode.',start:'Start video',cancel:'Cancel',stop:'Turn off video',connecting:'Connecting video…',playing:'Live video',stopping:'Closing video…',ended:'Video ended. Your coaching conversation can continue.',failed:'Video unavailable. Continue with your coach by voice.',unavailable:'Video currently unavailable.',unconfirmed:'Video closed; provider confirmation is pending. Continue by voice.',idle:''},
+ ru:{entry:'5 мин бесплатной видеосессии',consent:'Я согласен на передачу в Simli для создания видео только проверенной озвучки ответов коуча без идентифицирующих сведений. Не обсуждайте личные или чувствительные сведения в видеорежиме.',start:'Начать видео',cancel:'Отмена',stop:'Выключить видео',connecting:'Подключение видео…',playing:'Живое видео',stopping:'Закрываем видео…',ended:'Видео завершено. Можно продолжить разговор с коучем.',failed:'Видео недоступно. Продолжайте разговор голосом.',unavailable:'Видео сейчас недоступно.',unconfirmed:'Видео закрыто, ожидается подтверждение провайдера. Продолжайте голосом.',idle:''},
+ es:{entry:'5 min de vídeo gratis',consent:'Autorizo el envío a Simli únicamente del audio revisado de las respuestas del coach, sin datos identificativos, para generar vídeo. No compartas datos personales ni sensibles en el modo de vídeo.',start:'Iniciar vídeo',cancel:'Cancelar',stop:'Apagar vídeo',connecting:'Conectando vídeo…',playing:'Vídeo en directo',stopping:'Cerrando vídeo…',ended:'El vídeo terminó. Puedes continuar la conversación.',failed:'Vídeo no disponible. Continúa por voz.',unavailable:'Vídeo no disponible ahora.',unconfirmed:'Vídeo cerrado; confirmación del proveedor pendiente. Continúa por voz.',idle:''}
 }
 
-// The parent must supply freshly verified, authenticated server availability.
-// Rendering the entry does not open any provider session or microphone.
-export function CaesarVideoEntry({personaId,available,locale='en',onRequest}){
-  if(personaId!=='caesar'||available!==true||typeof onRequest!=='function')return null
-  return <button type="button" className={styles.entry} data-caesar-video-entry onClick={onRequest}><Video size={16} aria-hidden="true"/>{(words[locale]||words.en).entry}</button>
+// Opening the entry starts a first-party eligibility check. The separate consent control owns allocation.
+export function CaesarVideoEntry({personaId,disabled=false,locale='en',onRequest}){
+  if(personaId!=='caesar'||typeof onRequest!=='function')return null
+  return <button type="button" disabled={disabled} className={styles.entry} data-caesar-video-entry onClick={onRequest}><Video size={16} aria-hidden="true"/>{(words[locale]||words.en).entry}</button>
 }
 
 // Mount in the existing coach portrait; bind only the existing approved
@@ -45,7 +44,7 @@ export const CaesarVideoLayer=forwardRef(function CaesarVideoLayer({available=fa
     return()=>{session.current=null;document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',stop);void adapter.dispose()}
   },[available,identity,locale])
   useEffect(()=>{if(!['connecting','playing'].includes(state))return;const timer=window.setInterval(()=>setRemaining(session.current?.remainingSeconds()||0),250);return()=>window.clearInterval(timer)},[state])
-  useImperativeHandle(ref,()=>({schedule:(samples,start,ctx)=>session.current?.schedule(samples,start,ctx)===true,clear:()=>session.current?.clear(),stop:()=>session.current?.stop()}),[])
+  useImperativeHandle(ref,()=>({schedule:(samples,start,ctx,canSend)=>session.current?.schedule(samples,start,ctx,canSend)===true,activeSessionId:()=>session.current?.activeSessionId(),clear:()=>session.current?.clear(),stop:()=>session.current?.stop()}),[])
   async function start(){
     if(!consent||latest.current.available!==true||!session.current||document.hidden)return
     const adapter=session.current
@@ -63,7 +62,8 @@ export const CaesarVideoLayer=forwardRef(function CaesarVideoLayer({available=fa
       <div className={styles.actions}><button type="button" disabled={!consent} onClick={()=>void start()}>{t.start}</button><button type="button" onClick={()=>{setConsent(false);onCancel?.()}}>{t.cancel}</button></div>
     </div>}
     {state!=='idle'&&<div className={styles.controls} data-caesar-video-status={state}>
-      <span role="status">{t[state]||t.failed}{active?' · '+time:''}</span>
+      <span role="status">{t[state]||t.failed}{active?' · '+time:''}
+      </span>
       {active&&<button type="button" onClick={()=>void session.current?.stop()}><VideoOff size={16} aria-hidden="true"/>{t.stop}</button>}
     </div>}
   </>

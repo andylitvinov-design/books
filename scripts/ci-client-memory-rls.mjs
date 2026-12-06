@@ -1,6 +1,10 @@
 // Executes only inside the existing App R1 CI PostgreSQL service. Never production.
 import pg from 'pg'
 import { spawnSync } from 'node:child_process'
+import {coachingFreeAllowanceCiUrls,runCoachingFreeAllowanceFixture,runCaesarVideoSqlFixtures,requireClientMemoryAcceptance} from './ci-coaching-free-allowance.mjs'
+
+// Validate the exact existing CI service before any acceptance connects.
+coachingFreeAllowanceCiUrls(process.env)
 
 const raw = process.env.HH_TEST_ADMIN_DATABASE_URL || ''
 let input
@@ -20,11 +24,15 @@ try {
   // CREATE DATABASE is a distinct empty DB on the same ephemeral test server.
   await client.query('CREATE DATABASE hh_client_memory_test')
 } finally { await client.end() }
-const result = spawnSync(process.execPath, ['--test', 'tests/client-memory-postgres.integration.mjs'], {
+const result = spawnSync(process.execPath, ['--conditions=react-server', '--test', 'tests/client-memory-postgres.integration.mjs'], {
   stdio: 'inherit', env: { ...process.env,
     HH_TEST_ADMIN_DATABASE_URL: testDb.toString(),
     HH_CLIENT_MEMORY_TEST_APPLY_PROPOSALS: 'synthetic-only',
   }, timeout: 120000,
 })
-if (result.error) throw result.error
-if (result.status !== 0) process.exit(result.status ?? 1)
+// All independent acceptances run once; a prior failure never hides a later result.
+let allowanceError
+try { await runCoachingFreeAllowanceFixture() } catch (error) { allowanceError=error }
+let caesarError
+try { await runCaesarVideoSqlFixtures() } catch (error) { caesarError=error }
+requireClientMemoryAcceptance(result,allowanceError,caesarError)

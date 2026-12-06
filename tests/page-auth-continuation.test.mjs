@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {safePageAuthReturnPath,pageAuthSuccessPath,rememberPageAuthAction,takePageAuthAction,PAGE_AUTH_KEY} from '../lib/app/page-auth-continuation.mjs'
+import {coachSessionHref, PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
+import {introductoryCoachHref, goalCoachHref} from '../lib/coaching/coach-program-topics.mjs'
+import {clarityCoachHref} from '../lib/coaching/clarity-course.mjs'
+import {coachGreetingIntent} from '../lib/coach-course-session-progress.mjs'
 const now=1234567890000
 function browser(path){
  const store=new Map()
@@ -64,7 +68,93 @@ test('Clarity day survives Google continuation without allowing private run iden
 })
 
 
+test('opaque Clarity run continuation keeps its exact day and rejects unrelated or malformed scope',()=>{
+ const id='12345678-1234-4234-8234-123456789abc'
+ assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&clarityDay=2&courseRunId='+id,'my-coach-action','en'),true)
+ assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&courseRunId='+id,'my-coach-action','en'),false)
+ assert.equal(safePageAuthReturnPath('/en/app/daybook?clarityDay=2&courseRunId='+id,'my-coach-action','en'),false)
+ assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&clarityDay=2&courseRunId=unknown','my-coach-action','en'),false)
+})
+
+
 test('selected greeting program survives Google return without accepting arbitrary program values',()=>{
  assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&greetingProgram=business','my-coach-action','en'),true)
  assert.equal(safePageAuthReturnPath('/en/coaching/sessions?coach=mira&greetingProgram=unknown','my-coach-action','en'),false)
+})
+
+test('a paid Business lesson keeps its exact order and lesson across Google sign-in', () => {
+ const run = '1bc542d2-c817-44c7-8894-3c6516002376'
+ for (const locale of ['en','ru','es']) {
+  const base = '/' + locale + '/coaching/sessions?coach=mira'
+  const path = base + '&businessCourse=business_daybook_8&businessRunId=' + run
+  assert.equal(pageAuthSuccessPath(path,'my-coach-action',locale),path+'&hh_resume=my-coach-action')
+  const client=browser(path)
+  const request={continuation:'my-coach-action',locale,kind:'coach-topic'}
+  const action={id:'business_daybook_8',locale}
+  assert.equal(rememberPageAuthAction({...request,action},client,now),path)
+  for(const wrong of [path.replace('daybook_8','daybook_7'),path.replace(run,'2bc542d2-c817-44c7-8894-3c6516002376')]){
+   client.location=new URL(pageAuthSuccessPath(wrong,request.continuation,locale),client.location)
+   assert.equal(takePageAuthAction(request,client,now+1),null)
+  }
+  client.location=new URL(pageAuthSuccessPath(path,request.continuation,locale),client.location)
+  assert.deepEqual(takePageAuthAction(request,client,now+2),action)
+  assert.equal(takePageAuthAction(request,client,now+3),null)
+  for (const invalid of [base+'&businessRunId='+run,path+'&businessRunId='+run,path+'&clarityDay=1',path+'&goalCourse=other',path+'&greetingProgram=clarity',path+'&greetingProgram=clarity&greetingTopic=introductory',path.replace('daybook_8','daybook_9'),path.replace(run,'invalid')]) {
+   assert.equal(safePageAuthReturnPath(invalid,'my-coach-action',locale),false,invalid)
+  }
+ }
+})
+
+test('coach switch and sign-in carry a public topic only within its matching unbound program',()=>{
+ const path='/ru/coaching/sessions?coach=mira&greetingProgram=clarity&greetingTopic=introductory'
+ const b=browser(path),action={id:'introductory'}
+ const request={locale:'ru',continuation:'my-coach-action',kind:'coach-topic'}
+ assert.equal(rememberPageAuthAction({...request,action},b,now),path)
+ b.location=new URL(pageAuthSuccessPath(path,request.continuation,'ru'),b.location)
+ assert.deepEqual(takePageAuthAction(request,b,now+1),action)
+ for(const invalid of [path.replace('=clarity&','=goal&'),path+'&clarityDay=2',path.replace('=introductory','=goal_result'),path.replace('/coaching/sessions','/app/daybook')])
+  assert.equal(safePageAuthReturnPath(invalid,request.continuation,'ru'),false)
+})
+
+test('English sign-in restores an explicitly chosen Russian conversation locale',()=>{
+ const request={continuation:'my-coach-action',locale:'en',kind:'coach-topic'}
+ const path='/en/coaching/sessions?coach=mira',b=browser(path),action={id:'clarity',locale:'ru'}
+ assert.equal(rememberPageAuthAction({...request,action},b,now),path)
+ b.location=new URL(pageAuthSuccessPath(path,request.continuation,'en'),b.location)
+ assert.deepEqual(takePageAuthAction(request,b,now+1),action)
+ for(const bad of [{id:'clarity',locale:'auto'},{id:'clarity',locale:'en',owner:'x'}])
+  assert.throws(()=>rememberPageAuthAction({...request,action:bad},browser(path),now))
+})
+
+
+test('a directory conversation survives Google sign-in and opens the ordinary session for the selected coach', () => {
+  for (const locale of ['en', 'ru', 'es']) {
+    for (const coach of PUBLIC_COACH_PERSONA_IDS) {
+      const base = coachSessionHref(locale, coach, {pace: 'slow', warmth: 3})
+      const href = introductoryCoachHref(base)
+      const input = {locale, continuation: 'my-coach-action', kind: 'coach-link', action: {href}}
+      const tab = browser('/' + locale + '/my-coach')
+      const page = rememberPageAuthAction(input, tab, now)
+      tab.location = new URL(pageAuthSuccessPath(page, input.continuation, locale), tab.location)
+      const restored = takePageAuthAction(input, tab, now + 1)
+      assert.equal(restored.href, href)
+      const {searchParams} = new URL(restored.href, tab.location)
+      for (const [key, value] of new URL(base, tab.location).searchParams) assert.equal(searchParams.get(key), value)
+      const intent = coachGreetingIntent({program: searchParams.get('greetingProgram'),
+        restoredTopic: searchParams.get('greetingTopic'), accountSaving: true, lookup: {status: 'loading'}})
+      assert.deepEqual(intent, {kind: 'session', topic: 'introductory', entryKind: 'free-method'})
+    }
+  }
+})
+
+test('an explicit course, day, or saved run retains its exact address', () => {
+  const base = coachSessionHref('ru', 'harry')
+  const addresses = [
+    clarityCoachHref(base, 1),
+    clarityCoachHref(base, 2, '12345678-1234-4234-8234-123456789abc'),
+    goalCoachHref(base, 'goal_result'),
+    ...['clarity', 'acquaintance', 'anti-stress'].map(id => base + '&greetingProgram=' + id),
+    base + '&greetingProgram=clarity&greetingTopic=clarity_day_3',
+  ]
+  for (const href of addresses) assert.equal(introductoryCoachHref(href), href)
 })

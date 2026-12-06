@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { positionComposerPopover } from "@/lib/holistic-support/composer-popover-placement.mjs";
 import {Mic, Paperclip, Plus, Send, ImageIcon, Phone, X, Video} from "lucide-react";
+import WaveGeminiAccess from "@/components/wave-gemini-access";
 import {MessengerAiLanding} from "@/components/app/messenger-ai-landing";
 import {AssistantStart} from "@/components/assistant-start";
 import {MessengerVoiceNote} from "@/components/app/messenger-voice-note";
@@ -13,6 +14,8 @@ import {useAliPersona} from "@/components/app/use-ali-persona";
 import AliAudioCall from "./ali-audio-call";
 import {resolveSpokenMenuChoice} from "@/lib/voice-companion/browser-voice.mjs";
 import {ALI_GEMINI_FREE_ENDPOINT,aliGeminiRequest,aliGeminiResult} from "@/lib/holistic-support/ali-gemini-consultant.mjs";
+import {createCoachDirectRecoveryClient} from "@/lib/coaching/coach-direct-recovery-client.mjs";
+import CoachRecoveryActions from "@/components/coach-recovery-actions";
 import {MessengerSupportQuiz, type SupportQuizSelection} from "@/components/app/messenger-support-quiz";
 import {MessengerSixProjects,messengerProject} from "@/components/app/messenger-six-projects";
 import { peekHomeAliHandoff, acknowledgeHomeAliHandoff } from "@/lib/home-ali-handoff.mjs";
@@ -67,6 +70,36 @@ const MessengerAudioVideo = dynamic(() => import("@/components/app/messenger-aud
 
 type Mode = "rules" | "device" | "owned";
 type JourneyPath = "therapy" | "consultation" | "goal";
+type WaveLane=JourneyPath|"friend";
+type WaveRecoveryMode="start"|"continue"|"restart";
+type WaveRecoveryAttempt={
+  lane:WaveLane|null;sessionId:string;authenticated:boolean;
+  start:()=>void;confirming:boolean;
+};
+type WaveRecoveryPanel={
+  attempt:WaveRecoveryAttempt;status:"loading"|"ready"|"confirming"|"error";
+  challenge?:string;modes?:WaveRecoveryMode[];pendingQuestion?:string|null;stageLabel?:string|null;
+  preferences?:{noAdvice:boolean;noQuestions:boolean}|null;
+};
+const WAVE_RECOVERY_COPY={
+ ru:{heading:"Перед началом разговора",loading:"Проверяем, где вы остановились…",missing:"Доступная история для этого разговора не найдена. Можно начать без неё.",start:"Начать без истории",continue:"Продолжить",restart:"Начать заново",cancel:"Отмена",retry:"Проверить снова",error:"Не удалось подтвердить вход в разговор."},
+ en:{heading:"Before the conversation",loading:"Checking where you left off…",missing:"No saved history is available for this conversation. You can start without it.",start:"Start without history",continue:"Continue",restart:"Start over",cancel:"Cancel",retry:"Check again",error:"Could not confirm the start of the conversation."},
+ es:{heading:"Antes de la conversación",loading:"Comprobando dónde lo dejaste…",missing:"No hay historial disponible para esta conversación. Puedes empezar sin él.",start:"Empezar sin historial",continue:"Continuar",restart:"Empezar de nuevo",cancel:"Cancelar",retry:"Comprobar de nuevo",error:"No se pudo confirmar el inicio de la conversación."},
+} as const;
+const WAVE_RECOVERY_BOUNDARIES={
+  ru:{noAdvice:"Без советов",noQuestions:"Без вопросов"},
+  en:{noAdvice:"No advice",noQuestions:"No questions"},
+  es:{noAdvice:"Sin consejos",noQuestions:"Sin preguntas"},
+} as const;
+
+async function waveRecoveryRequest(input:Record<string,string>){
+  const response=await fetch("/api/holistic-agent/turn",{
+    method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(10000),
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(input),
+  });
+  if(!response.ok)throw Error("WAVE_RECOVERY_REQUIRED");
+  return response.json();
+}
 type PublicVideoGoal = "all" | "stress" | "energy" | "relationships" | "work" | "meaning" | "practices";
 type GuidedTrack = "video" | "meditation" | "hint" | null;
 type PreviewFocus = "" | "stress" | "relationships" | "self_worth" | "meaning";
@@ -89,6 +122,9 @@ type AgentReply = { judgment?:JudgmentView|null;status:string;reply:string;model
   suggestions:{id:string;kind:string;title:string;href:string}[];decision:AgentDecision;
   browserModelAllowed:boolean; usedSavedTestEvidence?:boolean; usedSavedVideoHistory?:boolean;
   nativeSession?:{id:string;revision:number};
+  waveReceipt?:string;
+  waveRecoveryProof?:string;
+  waveRecoveryLane?:WaveLane;
   journey?:{path:JourneyPath|null;stage:number|null;action:string|null} };
 
 function recommendationPortrait(item:AgentReply["suggestions"][number]):string {
@@ -338,6 +374,9 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   },[messengerView,voiceEnabled,locale,persona.id,voice.voices,voice.voiceId,voice.rate,voice.setVoiceId,voice.setRate,voice.speechLocale,voice.setSpeechLocale,voice.conversing,voice.paused]);
   const [mode,setMode]=useState<Mode>("rules");
   const [journeyPath,setJourneyPath]=useState<JourneyPath|null>(null);
+  const [waveRecovery,setWaveRecovery]=useState<WaveRecoveryPanel|null>(null);
+  const waveRecoveryAttempt=useRef<WaveRecoveryAttempt|null>(null);
+  const waveActive=useRef<{lane:WaveLane;proof:string|null}|null>(null);
   const [journeyAction,setJourneyAction]=useState<string|null>(null);
   const journeyPrefsRef=useRef({noAdvice:false,noQuestions:false});
   // Pro intentionally selects the already budget-gated Gemini FREE API, never Paid.
@@ -349,6 +388,8 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   const [proBusy,setProBusy]=useState(false);
   const proAbort=useRef<AbortController|null>(null);
   const proTurns=useRef<Array<{role:"user"|"assistant";content:string}>>([]);
+  const proRecovery=useRef<ReturnType<typeof createCoachDirectRecoveryClient>|null>(null);
+  if(!proRecovery.current)proRecovery.current=createCoachDirectRecoveryClient();
   const [friendTone,setFriendTone]=useState<"friendly"|"confiding"|"tender">("friendly");
   // Website Secretary Psychologist is a user-invoked, optional local interview,
   // not a backend role grant. Until a verified send route exists, no private
@@ -595,6 +636,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     // auto-read historical replies when the Voice Companion is on.
     lukasRef.current?.stop();controller.current?.abort();voiceAbortRef.current?.abort();voice.stopDialogue();
     nativeSession.current=null;
+    clearWaveRecovery();
     const previous:Message[]=entries.flatMap(item=>[
       {role:"user" as const,text:item.user},
       {role:"assistant" as const,text:item.assistant},
@@ -611,6 +653,74 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     setContentStep(null);setContentVoice(false);setEntryOpen(false);
     setStatus("");setSource("");followTail.current=true;setNewBelow(false);
   }});
+  function clearWaveRecovery(){
+    waveActive.current=null;cancelWaveRecovery();
+  }
+  useEffect(()=>{
+    if(!authenticated&&waveActive.current?.proof){
+      setMessages([]);setDraft("");setJourneyPath(null);setJourneyAction(null);setSupportSelection(null);
+      journeyPrefsRef.current={noAdvice:false,noQuestions:false};
+    }
+    clearWaveRecovery();
+  },[authenticated]);
+  function openWaveRecovery(lane:WaveLane|null,start:()=>void){
+    const attempt={lane,sessionId:lane&&authenticated?crypto.randomUUID():"",authenticated,start,confirming:false};
+    waveRecoveryAttempt.current=attempt;
+    if(lane)waveActive.current=null;
+    if(!lane||!authenticated){setWaveRecovery({attempt,status:"ready",modes:["start"]});return;}
+    setWaveRecovery({attempt,status:"loading"});
+    void waveRecoveryRequest({action:"prepare-recovery",lane,sessionId:attempt.sessionId}).then(data=>{
+      if(waveRecoveryAttempt.current!==attempt)return;
+      if(typeof data?.challenge!=="string"||!Array.isArray(data.modes)||
+         !(data.modes.join(",")==="start"||data.modes.join(",")==="continue,restart"))throw Error("WAVE_RECOVERY_REQUIRED");
+      const stageLabel=attempt.lane==="goal"&&Number.isInteger(data.goalCheckpoint?.stage)?
+        buildWaveGoalMenu(data.goalCheckpoint.topic,locale).stages[data.goalCheckpoint.stage-1]??null:null;
+      setWaveRecovery({attempt,status:"ready",challenge:data.challenge,modes:data.modes,
+        pendingQuestion:typeof data.pendingQuestion==="string"?data.pendingQuestion:null,stageLabel,preferences:data.preferences});
+    }).catch(()=>{
+      if(waveRecoveryAttempt.current===attempt)setWaveRecovery({attempt,status:"error"});
+    });
+  }
+  async function chooseWaveRecovery(choice:WaveRecoveryMode){
+    const current=waveRecovery;
+    if(current?.status!=="ready"||!current.modes?.includes(choice)||
+       waveRecoveryAttempt.current!==current.attempt||current.attempt.authenticated!==authenticated||current.attempt.confirming)return;
+    const {attempt,challenge}=current;
+    attempt.confirming=true;
+    setWaveRecovery({...current,status:"confirming"});
+    try{
+      if(attempt.lane===null){
+        clearWaveRecovery();
+        attempt.start();
+        return;
+      }
+      const result=authenticated?await waveRecoveryRequest({action:"confirm-recovery",lane:attempt.lane,
+        sessionId:attempt.sessionId,mode:choice,challenge:challenge||""}):{proof:null,history:[],preferences:null};
+      if(waveRecoveryAttempt.current!==attempt)return;
+      if((authenticated&&typeof result.proof!=="string")||!Array.isArray(result.history))throw Error("WAVE_RECOVERY_REQUIRED");
+      waveActive.current={lane:attempt.lane,proof:result.proof};
+      waveRecoveryAttempt.current=null;setWaveRecovery(null);
+      setMode("rules");setProSelected(false);
+      setAxisRef("");setUseSavedTests(false);setUseSavedHistory(false);setUseAgentMemory(false);setFormat("");
+      if(choice==="continue"){
+        setMessages(result.history);setSupportSelection(null);
+        setJourneyPath(attempt.lane==="friend"?null:attempt.lane);
+        setJourneyAction(null);
+        journeyPrefsRef.current=typeof result.preferences?.noAdvice==="boolean"&&typeof result.preferences?.noQuestions==="boolean"?
+          {noAdvice:result.preferences.noAdvice,noQuestions:result.preferences.noQuestions}:waveDialoguePreferences(result.history);
+        setChoices([]);setJudgmentView(null);setStatus("");setSource("");setEntryOpen(false);
+        followTail.current=true;setNewBelow(false);
+      }else{
+        setMessages([]);journeyPrefsRef.current={noAdvice:false,noQuestions:false};
+        attempt.start();
+      }
+    }catch{
+      if(waveRecoveryAttempt.current===attempt)setWaveRecovery({attempt,status:"error"});
+    }
+  }
+  function cancelWaveRecovery(){
+    waveRecoveryAttempt.current=null;setWaveRecovery(null);
+  }
   // Restore consented account context before a new Home message is dispatched.
   // A pending restore is not yet reflected in the render's messages closure.
   const autoResumeAttempted=useRef(false);
@@ -725,6 +835,17 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     if(!compact||!messengerView||!composerFocused.current)return;
     const thread=threadRef.current;
     if(!thread)return;
+    if(pageHelp){
+      const turns=thread.querySelectorAll('[data-hh-chat-turn],[data-hh-ai-assistant-message]');
+      const last=turns.item(turns.length-1);
+      const target=last?Math.max(0,Math.min(thread.scrollHeight-thread.clientHeight,
+        thread.scrollTop+last.getBoundingClientRect().bottom-thread.getBoundingClientRect().bottom+12)):
+        Math.max(0,thread.scrollHeight-thread.clientHeight);
+      programmaticScrollTop.current=target;
+      thread.scrollTop=target;
+      setNewBelow(false);
+      return;
+    }
     const aiReplies=thread.querySelectorAll('[data-hh-ai-assistant-message]');
     const turns=thread.querySelectorAll('[data-hh-chat-turn]');
     const anchor=aiReplies.item(aiReplies.length-1)||
@@ -746,7 +867,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     programmaticScrollTop.current=target;
     thread.scrollTop=target;
     setNewBelow(false);
-  },[compact,messengerView,messages.length]);
+  },[compact,messengerView,messages.length,pageHelp]);
   useEffect(()=>{
     const thread=threadRef.current;
     if(!thread)return;
@@ -884,7 +1005,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       setSessionOffers([verified]);setPageHelpLink(null);setGuidedTrack(null);
       return intent.reply;
     }
-    const reviewed=ruleConversationReply({message:text,locale:language,history:prior});
+    const reviewed=ruleConversationReply({message:text,locale:language,history:prior,allowJourney:false});
     const goal=publicVideoGoalForMessage(text);
     if(goal)setVideoGoal(goal as PublicVideoGoal);
     if(!reviewed||!reviewed.id){
@@ -976,6 +1097,9 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   // option. No emotion keyword, service order or free text grants consent.
   function offerPsychologistInterview(){
     if(busy)return;
+    openWaveRecovery(null,startPsychologistInterview);
+  }
+  function startPsychologistInterview(){
     lastAnswerRef.current=null;alternativeAbortRef.current?.abort();
     voice.stopDialogue();setMode("rules");setSupportSelection(null);
     setSupportQuizOpen(false);setEntryOpen(false);setProjectFlow(null);
@@ -989,7 +1113,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       :locale==="es"
         ?"Soy Ali. Podemos aclarar tu situación con preguntas opcionales. No es terapia ni diagnóstico. Tus respuestas quedan en esta conversación y no se enviarán automáticamente al profesional. ¿Empezamos?"
         :"I'm Ali. We can gently explore your situation with a few optional questions. This is not therapy or a diagnosis. Your answers stay in this window and won't be sent to a practitioner automatically. Shall we begin?";
-    setMessages(prev=>[...prev,{role:"assistant" as const,text:introduction,localOnly:true}].slice(-30));
+    setMessages(prev=>[...prev.filter(row=>!row.localOnly),{role:"assistant" as const,text:introduction,localOnly:true}].slice(-30));
   }
   function consentPsychologistInterview(){
     if(psychInterview!=="pending"||busy)return;
@@ -1025,6 +1149,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   // This is a UI preference, not clinical screening or an authorization token.
   function openSupportQuiz(){
     if(busy)return;
+    clearWaveRecovery();
     followTail.current=true;setNewBelow(false);
     setPsychInterview("off");setPsychSummaryVisible(false);setPsychFinalSummary(null);setPsychCopyStatus("idle");setPsychSlots({});
     setSupportSelection(null);setSupportQuizOpen(true);setEntryOpen(false);
@@ -1049,6 +1174,15 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   function completeSupportQuiz(choice:SupportQuizSelection){
     if(busy)return;
     setPsychInterview("off");setPsychSlots({});setPsychSummaryVisible(false);setPsychFinalSummary(null);setPsychCopyStatus("idle");
+    if(choice.mode==="talk"||choice.mode==="coach"){
+      openWaveRecovery(choice.mode==="talk"?"friend":"goal",()=>applySupportQuiz(choice));
+      setSupportQuizOpen(false);
+      return;
+    }
+    clearWaveRecovery();
+    applySupportQuiz(choice);
+  }
+  function applySupportQuiz(choice:SupportQuizSelection){
     const prompt=choice.mode==="coach"
       ?buildWaveGoalMenu(({stress:"energy",relationships:"relationships",money:"money",business:"business"} as const)[choice.category],locale).reply
       :choice.mode==="talk"
@@ -1058,7 +1192,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
         :(locale==="ru"?"Вы выбрали тему. Что именно хотели бы получить в первую очередь: информацию, варианты поддержки или помощь с заявкой?":
           locale==="es"?"Ya elegiste un tema. ¿Prefieres información, opciones de apoyo o ayuda para enviar una consulta?":
             "You've chosen a topic. Would you like information, support options, or help with an enquiry first?");
-    setSupportQuizOpen(false);setSupportSelection(choice);
+    setSupportQuizOpen(false);setSupportSelection(choice);setJourneyPath(choice.mode==="coach"?"goal":null);
     if(choice.mode==="talk"){setMode("rules");setFriendTone("friendly");
       // Friend never silently reuses prior test, history or memory opt-ins.
       setAxisRef("");setUseSavedTests(false);setUseSavedHistory(false);setUseAgentMemory(false);
@@ -1301,6 +1435,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     else lukasRef.current?.interrupt();
     if(!text||busy||(mode==="owned"&&!agree&&!(compact&&(testChatOpen||testOfferFromText(text))))||
       (judgmentChoice!==null&&judgmentClickLock.current))return;
+    if(waveRecoveryAttempt.current&&!requiresProtectedReply(text,turnLocale))return;
     // Session-only constraints survive the 12-turn provider-safe history window.
     // They restrict replies; they are never consent to use private data.
     if(judgmentChoice===null){
@@ -1316,7 +1451,13 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     // After a tap and separate explicit Yes, this entire interview runs only
     // in the browser's temporary memory. It never calls /api/holistic-agent/turn,
     // external AI, profile memory, or privateTranscript.savePair().
-    if(psychInterview==="pending"&&judgmentChoice===null){
+    if((psychInterview==="pending"||waveRecoveryAttempt.current?.lane===null)&&judgmentChoice===null){
+      if(requiresProtectedReply(text,turnLocale)){
+        setDraft("");
+        setMessages(prev=>[...prev,{role:"user" as const,text,localOnly:true},
+          {role:"assistant" as const,text:boundaryReply,localOnly:true}].slice(-30));
+        return;
+      }
       if(/^(?:да|давайте|согласен(?:а)?|yes|yes please|sure|sí|si|claro)[.!\s]*$/iu.test(text)){
         consentPsychologistInterview();return;
       }
@@ -1408,7 +1549,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       setContentStep(null);setContentVoice(false);setContentBrief("");
       followTail.current=true;setNewBelow(false);setStatus("");setSource("");setChoices([]);setDraft("");
       setMessages(prev=>[...prev,{role:"user" as const,text},
-        {role:"assistant" as const,text:(journeyPath?threeJourneyTurn({path:journeyPath,message:text,locale:turnLocale,history:messages.slice(-6)})?.reply:buildWaveEntryMenu(turnLocale).reply)||
+        {role:"assistant" as const,text:(journeyPath?threeJourneyTurn({path:journeyPath,message:text,locale:turnLocale,history:messages.slice(-6)})?.reply:(pageHelp?pageHelpGreeting(turnLocale)+" "+buildWaveEntryMenu(turnLocale).reply:buildWaveEntryMenu(turnLocale).reply))||
           (/[а-яё]/iu.test(text)?messengerStarter.ru.hello:
             /^(?:hola|buenas)/i.test(text)?messengerStarter.es.hello:turnStarter.hello)}].slice(-30));
       return;
@@ -1553,7 +1694,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     // Keep the user's explicit quiz choices present after older chat turns roll out.
     // A fresh topic or stop request must not inherit the old goal.
     const leaveSupport=/^(?:стоп|сменим тему|сменить тему|новая тема|другая тема|stop|cancel|switch topics|new topic|change topic|cambiar de tema|otro tema)[.!?\\s]*$/iu.test(text);
-    if(leaveSupport){setSupportSelection(null);setFriendTone("friendly");setJourneyPath(null);setJourneyAction(null);journeyPrefsRef.current={noAdvice:false,noQuestions:false};}
+    if(leaveSupport){clearWaveRecovery();setSupportSelection(null);setFriendTone("friendly");setJourneyPath(null);setJourneyAction(null);journeyPrefsRef.current={noAdvice:false,noQuestions:false};}
     // Preserve five-stage first-contact context without exposing additional
     // history to optional owned/browser inference modes.
     const historyLimit=mode==="rules"?12:6;
@@ -1569,12 +1710,18 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     })),abort=new AbortController();
     // First-party goal/support navigation is deterministic for guests and signed-in users.
     // Explicit private interview, media, booking, protected replies and signed choices retain precedence.
-    const goalNavigation=judgmentChoice===null&&!requiresProtectedReply(text,turnLocale)
+    const goalNavigation=judgmentChoice===null&&waveActive.current?.lane!=="friend"&&!requiresProtectedReply(text,turnLocale)
       ?waveDialogueEntryTurn({message:text,locale:turnLocale,history:prior,
         path:!leaveSupport?(journeyPath||(supportSelection?.mode==="talk"?"therapy":null)):null,
         preferenceNoAdvice:journeyPrefsRef.current.noAdvice,
         preferenceNoQuestions:journeyPrefsRef.current.noQuestions}):null;
-    if(goalNavigation){
+    if(goalNavigation?.path&&waveActive.current?.lane!==goalNavigation.path){
+      const lane=goalNavigation.path;
+      openWaveRecovery(lane,()=>applyJourneyOpening(lane,text,turnLocale));
+      return;
+    }
+    if(goalNavigation&&(!authenticated||!goalNavigation.path)){
+      if(!goalNavigation.path)clearWaveRecovery();
       setJourneyPath(goalNavigation.path as JourneyPath|null);setJourneyAction(goalNavigation.action||null);setSupportSelection(null);
       setGuidedTrack(null);setGuideLink(null);
       nativeSession.current=null;setDraft("");setChoices([]);setJudgmentView(null);judgmentClickLock.current=false;
@@ -1584,8 +1731,19 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       if(authenticated)void privateTranscript.savePair(text,goalNavigation.reply);
       return;
     }
+    const inFriend=supportSelection?.mode==="talk"||waveActive.current?.lane==="friend";
+    const waveLane=!leaveSupport?(inFriend?"friend":journeyPath):null;
+    if(waveLane&&waveActive.current?.lane!==waveLane&&!requiresProtectedReply(text,turnLocale)){
+      openWaveRecovery(waveLane,()=>{
+        if(waveLane!=="friend")applyJourneyOpening(waveLane,threeJourneyLabel(waveLane,turnLocale),turnLocale);
+        setDraft(text);
+      });
+      return;
+    }
+    const waveProof=waveLane&&waveActive.current?.lane===waveLane?waveActive.current.proof:null;
+    let waveRecoveryHint: WaveLane|null=waveLane;
     // Guest discovery uses public editorial rules, not private account APIs.
-    if(compact&&!authenticated&&mode==="rules"){
+    if((compact||waveLane)&&!authenticated&&mode==="rules"){
       followTail.current=true;setNewBelow(false);setStatus("");setSource("");setChoices([]);
       setNeedsPrivateSignIn(false);setShowVideoSignIn(false);setEntryOpen(false);setDraft("");
       // Guest Friend uses the same offline engine as the authenticated route.
@@ -1617,9 +1775,10 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     controller.current=abort;setBusy(true);setStatus("");setChoices([]);setDraft("");
     setMessages(prev=>[...prev,{role:"user" as const,text}]);
     try {
-      const stateTurn=authenticated&&mode==="rules"&&supportSelection?.mode!=="talk"&&turnLocale!=="es"&&typeof crypto.randomUUID==="function"
+      const stateTurn=authenticated&&mode==="rules"&&!inFriend&&turnLocale!=="es"&&typeof crypto.randomUUID==="function"
         ?newNativeSessionTurn(nativeSession.current,crypto.randomUUID()):null;
       if(!stateTurn)nativeSession.current=null;
+      const waveTurnId=waveProof&&privateTranscript.enabled&&privateTranscript.consent?crypto.randomUUID():null;
       const payload={locale:turnLocale,message:text,mode,history:prior,
           journeyPath:!leaveSupport?journeyPath:null,
           journeyNoAdvice:journeyPath?journeyPrefsRef.current.noAdvice:false,
@@ -1629,8 +1788,8 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
           selectedGoal:!leaveSupport&&supportSelection?.mode==="coach"
             ?({stress:"energy",relationships:"relationships",money:"money",business:"goals"} as const)[supportSelection.category]
             :null,
-          companionMode:!leaveSupport&&supportSelection?.mode==="talk"&&mode==="rules"?"friend":null,
-          companionTone:!leaveSupport&&supportSelection?.mode==="talk"&&mode==="rules"?friendTone:null,
+          companionMode:waveLane==="friend"&&mode==="rules"?"friend":null,
+          companionTone:waveLane==="friend"&&mode==="rules"?friendTone:null,
           ownedInferenceConsent:mode==="owned"&&agree,
           chosenAxes:axisRef?[axisRef]:[],
           preferredFormat:format||null,
@@ -1640,6 +1799,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
           judgmentContext:judgmentView?.token||null,
           judgmentChoice,
           ...(stateTurn?{nativeSession:stateTurn}:{}),
+          ...(waveTurnId?{waveTurnId}:{}),
           feedback:{dismissedIds,completedIds}};
       const sendAgentTurn=async (body:typeof payload)=>{
         // Cover BOTH response headers and a stalled JSON body. Manual Stop
@@ -1652,7 +1812,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
         try{
           const response=await fetch("/api/holistic-agent/turn",{
             method:"POST",credentials:"same-origin",signal:network.signal,
-            headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
+            headers:{"Content-Type":"application/json",...(waveProof?{"X-HH-Wave-Recovery":waveProof}:{})},body:JSON.stringify(body),
           });
           const result=await response.json().catch(()=>null) as
             (AgentReply&{error?:string})|null;
@@ -1676,11 +1836,19 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       }
       if(!remote.ok){
         if(stateTurn&&(remote.status===404||remote.status===409))nativeSession.current=null;
+        if(remote.result?.error==="WAVE_RECOVERY_REQUIRED"){
+          const lane=remote.result.waveRecoveryLane;
+          if(lane&&["friend","therapy","consultation","goal"].includes(lane))waveRecoveryHint=lane;
+          throw Error("WAVE_RECOVERY_REQUIRED");
+        }
         throw Error(remote.status===401?"SIGN_IN_REQUIRED":remote.status===503?"SERVER_UNAVAILABLE":"CHAT_UNAVAILABLE");
       }
       const data=remote.result;
       if(abort.signal.aborted)return;
       if(typeof data?.reply!=="string"||!data.reply.trim())throw Error("EMPTY_AGENT_REPLY");
+      if(waveLane&&waveProof&&waveActive.current?.proof===waveProof&&typeof data.waveRecoveryProof==="string"){
+        waveActive.current={lane:waveLane,proof:data.waveRecoveryProof};
+      }
       if(stateTurn){
         // A safety/Judgment turn may intentionally omit the session. Do not
         // reuse state that did not observe that turn on a subsequent request.
@@ -1716,7 +1884,10 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       if(abort.signal.aborted)return;
       setChoices(Array.isArray(data.suggestions)?data.suggestions:[]);
       setJourneyAction(data.journey?.action||null);
-      if(data.journey)setJourneyPath(data.journey.path);
+      if(data.journey){
+        if(!data.journey.path)clearWaveRecovery();
+        setJourneyPath(data.journey.path);
+      }
       setJudgmentView(data.judgment&&Array.isArray(data.judgment.choices)?
         data.judgment:null);
       setEvidenceUsed(data.usedSavedTestEvidence===true);
@@ -1726,7 +1897,11 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       }
       const verifiedGemini=data.modelUsed===true&&used==="gemini-free-public";
       setMessages(prev=>[...prev,{role:"assistant" as const,text:reply,...(verifiedGemini?{provider:"gemini-free" as const}:{})}].slice(-30));
-      if(authenticated)void privateTranscript.savePair(text,reply);
+      if(authenticated){
+        if(waveTurnId&&typeof data.waveReceipt==="string"){
+          void privateTranscript.savePair(text,reply,{turnId:waveTurnId,receipt:data.waveReceipt});
+        }else if(!waveLane)void privateTranscript.savePair(text,reply);
+      }
       // Social replies are already AI-labelled: omit the mechanical
       // "source: algorithm" footer only for this small-talk subset.
       const socialRule=used==="rules"?ruleConversationReply({message:text,locale:turnLocale,history:prior}):null;
@@ -1744,6 +1919,22 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
         // rate-limit or security rejection, or imply a protected action ran.
         const reason=error instanceof Error?error.message:"";
         nativeSession.current=null;lastAnswerRef.current=null;
+        if(reason==="WAVE_RECOVERY_REQUIRED"){
+          setMessages(prev=>prev.at(-1)?.role==="user"&&prev.at(-1)?.text===text?prev.slice(0,-1):prev);
+          setDraft(text);
+          const lane=waveRecoveryHint;
+          if(lane)openWaveRecovery(lane,()=>{
+            if(lane!=="friend")applyJourneyOpening(lane,threeJourneyLabel(lane,turnLocale),turnLocale);
+            setDraft(text);
+          });
+          else setStatus(WAVE_RECOVERY_COPY[turnLocale].error);
+          return;
+        }
+        if(authenticated&&waveLane&&!requiresProtectedReply(text,turnLocale)){
+          setMessages(prev=>prev.at(-1)?.role==="user"&&prev.at(-1)?.text===text?prev.slice(0,-1):prev);
+          setDraft(text);setStatus(WAVE_RECOVERY_COPY[turnLocale].error);
+          return;
+        }
         const needsSignIn=reason==="SIGN_IN_REQUIRED";
         const protectedQuestion=judgmentChoice!==null||aliNeedsVerifiedAction(text);
         const unsafe=requiresProtectedReply(text,turnLocale);
@@ -1760,7 +1951,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
             safety:{status:"clear"},history:prior,pending:null}):null;
         const known=!selectedJourney&&!unsafe&&!protectedQuestion&&!companion&&
           (!judgment||judgment.status==="abstain")
-          ?ruleConversationReply({message:text,locale:turnLocale,history:prior}):null;
+          ?ruleConversationReply({message:text,locale:turnLocale,history:prior,allowJourney:false}):null;
         const answer=unsafe?boundaryReply:
           judgmentChoice!==null?aliGentleContinuity({message:text,locale:turnLocale,
             history:prior,actionPending:true}):
@@ -1864,12 +2055,17 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     setChoices([]);setJudgmentView(null);setDraft("");followTail.current=true;setNewBelow(false);
     setMessages(prev=>[...prev,{role:"user" as const,text}].slice(-30));
     try{
+      const recoveryHeaders=await proRecovery.current!.headers({personaId:persona.id});
+      if(abort.signal.aborted)return;
       const response=await fetch(ALI_GEMINI_FREE_ENDPOINT,{
         method:"POST",credentials:"same-origin",cache:"no-store",signal:abort.signal,
-        headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),
+        headers:{"Content-Type":"application/json",...recoveryHeaders},body:JSON.stringify(payload),
       });
       const result=await response.json().catch(()=>null);
-      if(!response.ok)throw Error("ALI_GEMINI_ROUTE_UNAVAILABLE");
+      if(!response.ok){
+        if(result?.error==="COACH_RECOVERY_REQUIRED"||response.status===401)proRecovery.current?.reset();
+        throw Error("ALI_GEMINI_ROUTE_UNAVAILABLE");
+      }
       const answer=aliGeminiResult(result);
       if(abort.signal.aborted)return;
       setMessages(prev=>[...prev,{role:"assistant" as const,text:answer.text,...(answer.kind==="gemini"?{provider:"gemini-free" as const}:{})}].slice(-30));
@@ -1895,19 +2091,19 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   }
   function startJourney(path:JourneyPath){
     if(busy||proBusy||psychInterview!=="off")return;
-    // The selected label follows the same first-party policy as typed navigation.
-    const label=threeJourneyLabel(path,locale);
-    const navigation=waveDialogueEntryTurn({message:label,locale,history:messages,path:journeyPath,
-      preferenceNoAdvice:journeyPrefsRef.current.noAdvice,
-      preferenceNoQuestions:journeyPrefsRef.current.noQuestions});
+    voice.stopDialogue();
+    openWaveRecovery(path,()=>applyJourneyOpening(path,threeJourneyLabel(path,locale),locale));
+  }
+  function applyJourneyOpening(path:JourneyPath,label:string,language:PublicLocale){
+    const navigation=waveDialogueEntryTurn({message:label,locale:language,path})||
+      waveDialogueEntryTurn({message:threeJourneyLabel(path,language),locale:language,path});
     if(!navigation)return;
     voice.stopDialogue();setMode("rules");setProSelected(false);nativeSession.current=null;
     setJourneyPath(path);setJourneyAction(navigation.action||null);setSupportSelection(null);
     setEntryOpen(false);setDraft("");setPageHelpLink(null);setChoices([]);setJudgmentView(null);
     setVideoStep(null);setContentStep(null);setGuidedTrack(null);setGuideLink(null);
     followTail.current=true;setNewBelow(false);
-    setMessages(prev=>[...prev,{role:"user" as const,text:label},
-      {role:"assistant" as const,text:navigation.reply}].slice(-30));
+    setMessages([{role:"user" as const,text:label},{role:"assistant" as const,text:navigation.reply}]);
     if(authenticated)void privateTranscript.savePair(label,navigation.reply);
     window.requestAnimationFrame(()=>composerRef.current?.focus({preventScroll:true}));
   }
@@ -1925,10 +2121,10 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     }
     void sendTurn(raw);
   }
-  function renderWaveGoalMenu(text:string,index:number){
+  function renderWaveGoalMenu(text:string,index:number,optionsOnly=false){
     const entry=readWaveEntryMenu(text);
-    if(entry)return <div className={`${styles.assistant} ${styles.dialogueMenu}`} data-hh-wave-entry-menu>
-      <strong>{entry.question}</strong>
+    if(entry)return <div className={optionsOnly?styles.dialogueMenu:`${styles.assistant} ${styles.dialogueMenu}`} data-hh-wave-entry-menu>
+      {!optionsOnly&&<strong>{entry.question}</strong>}
       <div className={styles.dialogueChoices} role="group" aria-label={entry.question}>
         {entry.choices.map((choice:{id:string;label:string})=><button key={choice.id} type="button"
           className={styles.dialogueChoice} data-hh-wave-journey={choice.id}
@@ -1936,16 +2132,29 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       </div>
     </div>;
     const menu=readWaveGoalMenu(text);if(!menu)return null;
-    return <div className={styles.assistant} data-hh-wave-goal-menu style={{minWidth:0,display:"grid",gap:10}}>
-      <span>{menu.intro}</span><strong>{menu.question}</strong>
+    return <div className={optionsOnly?styles.dialogueMenu:styles.assistant} data-hh-wave-goal-menu style={{minWidth:0,display:"grid",gap:10}}>
+      {!optionsOnly&&<><span>{menu.intro}</span><strong>{menu.question}</strong></>}
       <div role="group" aria-label={menu.question} style={{display:"grid",gap:7}}>
         {menu.stages.map((label:string,i:number)=><button key={i} type="button" data-hh-wave-goal-step={i+1} data-hh-wave-goal-stage-id={WAVE_GOAL_STAGE_IDS[i]}
           className={styles.dialogueChoice} disabled={busy||proBusy||index!==messages.length-1} onClick={()=>void sendTurn(label)}
           style={{display:"flex",alignItems:"center",gap:9,textAlign:"start",minHeight:44,padding:"9px 10px",border:"1px solid #D5E5DB",borderRadius:12,background:"#F1F6F0",color:"#164D40",font:"inherit",fontWeight:600,whiteSpace:"normal",overflowWrap:"anywhere"}}>
           <span aria-hidden="true" style={{flexShrink:0,background:"#E1EDE3",borderRadius:8,padding:"5px 7px"}}>{String(i+1).padStart(2,"0")}</span><span>{label}</span>
         </button>)}
-      </div><span data-hh-wave-goal-closing>{menu.closing}</span>
+      </div>{!optionsOnly&&<span data-hh-wave-goal-closing>{menu.closing}</span>}
     </div>;
+  }
+  function pageHelpGreeting(language:string){
+    return language==="ru"?"Привет! Рад помочь.":language==="es"?"¡Hola! Estoy aquí para ayudarte.":"Hi! I'm here to help.";
+  }
+  function pageHelpReplyText(text:string,index:number){
+    const entry=readWaveEntryMenu(text);
+    if(entry){
+      const greeting=messages[index-1]?.role==="user"&&isCasualGreeting(messages[index-1].text);
+      const hello=pageHelpGreeting(entry.locale);
+      return greeting?hello+" "+entry.question:entry.question;
+    }
+    const menu=readWaveGoalMenu(text);
+    return menu?[menu.intro,menu.question,menu.closing].filter(Boolean).join("\n"):text;
   }
   function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1966,8 +2175,8 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     }
     sendSelectedTurn(draft);
   }
-  function resetConversation(){setAudioCallOpen(false);closeLukasPanel();setNativeDictationRevision(value=>value+1);setDictationRevision(value=>value+1);setVoiceNoteRevision(value=>value+1);setJourneyPath(null);setJourneyAction(null);journeyPrefsRef.current={noAdvice:false,noQuestions:false};setPsychInterview("off");setPsychStage("situation");setPsychSlots({});setPsychSummaryVisible(false);setPsychFinalSummary(null);setPsychCopyStatus("idle");nativeSession.current=null;voice.stopDialogue();lastSpeechTurn.current=null;alternativeAbortRef.current?.abort();alternativeAbortRef.current=null;lastAnswerRef.current=null;setAlternativeBusy(false);controller.current?.abort();selectVoiceMessage(null);followTail.current=true;setNewBelow(false);setMessages([]);setPageHelpLink(null);setChoices([]);setJudgmentView(null);judgmentClickLock.current=false;setStatus("");setSource("");setEvidenceUsed(false);setHistoryUsed(false);setDismissedIds([]);setCompletedIds([]);setEntryOpen(true);setSupportQuizOpen(false);setSupportSelection(null);setFriendTone("friendly");setProjectFlow(null);setSessionStep(null);setSessionGoal(null);setSessionOffers([]);setTestFocus(null);setContentStep(null);setContentVoice(false);setContentBrief("");setFormat("");setGuideLink(null);setTestChatOpen(false);setTestChatTurn(null);setTestSuggestedKey("");setTestRevision(0);setGuidedTrack(null);setVideoGoal("all");setShowVideoSignIn(false);setNeedsPrivateSignIn(false);setVideoStep(null);videoUndo.current=null;setVideoPendingCategory(null);setVideoDraft(initialMessengerVideoDraft() as MessengerVideoDraft);setRecorderOpen(false);setVoicePermissionOpen(false);proAbort.current?.abort();proAbort.current=null;proTurns.current=[];
-    setProBusy(false);setProSelected(false);setProConsent(false);setProDataConsent(false);setGeminiAvailable(null);}
+  function resetConversation(){clearWaveRecovery();setAudioCallOpen(false);closeLukasPanel();setNativeDictationRevision(value=>value+1);setDictationRevision(value=>value+1);setVoiceNoteRevision(value=>value+1);setJourneyPath(null);setJourneyAction(null);journeyPrefsRef.current={noAdvice:false,noQuestions:false};setPsychInterview("off");setPsychStage("situation");setPsychSlots({});setPsychSummaryVisible(false);setPsychFinalSummary(null);setPsychCopyStatus("idle");nativeSession.current=null;voice.stopDialogue();lastSpeechTurn.current=null;alternativeAbortRef.current?.abort();alternativeAbortRef.current=null;lastAnswerRef.current=null;setAlternativeBusy(false);controller.current?.abort();selectVoiceMessage(null);followTail.current=true;setNewBelow(false);setMessages([]);setPageHelpLink(null);setChoices([]);setJudgmentView(null);judgmentClickLock.current=false;setStatus("");setSource("");setEvidenceUsed(false);setHistoryUsed(false);setDismissedIds([]);setCompletedIds([]);setEntryOpen(true);setSupportQuizOpen(false);setSupportSelection(null);setFriendTone("friendly");setProjectFlow(null);setSessionStep(null);setSessionGoal(null);setSessionOffers([]);setTestFocus(null);setContentStep(null);setContentVoice(false);setContentBrief("");setFormat("");setGuideLink(null);setTestChatOpen(false);setTestChatTurn(null);setTestSuggestedKey("");setTestRevision(0);setGuidedTrack(null);setVideoGoal("all");setShowVideoSignIn(false);setNeedsPrivateSignIn(false);setVideoStep(null);videoUndo.current=null;setVideoPendingCategory(null);setVideoDraft(initialMessengerVideoDraft() as MessengerVideoDraft);setRecorderOpen(false);setVoicePermissionOpen(false);proAbort.current?.abort();proAbort.current=null;proTurns.current=[];
+    proRecovery.current?.reset();setProBusy(false);setProSelected(false);setProConsent(false);setProDataConsent(false);setGeminiAvailable(null);}
 
   useEffect(()=>{
     const startNewConversation=()=>resetConversation();
@@ -2233,6 +2442,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
               <summary>{locale==="ru"?"Настройки голоса":locale==="es"?"Ajustes de voz":"Voice settings"}</summary>
               {voiceControls}
             </details>}
+            {authenticated&&<WaveGeminiAccess locale={locale}/>}
             <details className={styles.alchemistTools} data-hh-alchemist-tools>
               <summary>{locale==="ru"?"Другие возможности Ali":locale==="es"?"Más posibilidades de Ali":"More ways Ali can help"}</summary>
               <MessengerSixProjects locale={locale} onSelect={id=>{closeComposerMenu();startProject(id);}}/>
@@ -2381,6 +2591,9 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       </div>}
     </form>
   );
+  const boundaryLabels=WAVE_RECOVERY_BOUNDARIES[locale];
+  const recoveredBoundaries=(["noAdvice","noQuestions"] as const)
+    .filter(key=>waveRecovery?.preferences?.[key]===true).map(key=>boundaryLabels[key]);
   return <section className={styles.root} data-hh-agent-preview lang={locale} data-compact={compact||undefined}
     data-video-auth-status={compact?(authenticated?"authenticated":authStatus):undefined}
     data-page-help={pageHelp?"true":undefined} data-has-messages={Boolean(messages.length>0||homeHandoffPreview)||undefined}
@@ -2397,6 +2610,27 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     {authenticated&&!messengerView&&<HolisticAgentMemoryPanel locale={locale}
       onUse={items=>setUseAgentMemory(items.length>0)}/>}
     {authenticated&&<SecureDialogueHistory history={privateTranscript} locale={locale}/>}
+    {waveRecovery&&<div className={styles.geminiConsent} role="group" aria-label={WAVE_RECOVERY_COPY[locale].heading}
+      data-hh-wave-recovery>
+      <strong>{WAVE_RECOVERY_COPY[locale].heading}</strong>
+      {waveRecovery.status==="loading"&&<p role="status">{WAVE_RECOVERY_COPY[locale].loading}</p>}
+      {waveRecovery.status==="error"&&<>
+        <p role="status">{WAVE_RECOVERY_COPY[locale].error}</p>
+        <button type="button" onClick={()=>openWaveRecovery(waveRecovery.attempt.lane,waveRecovery.attempt.start)}>
+          {WAVE_RECOVERY_COPY[locale].retry}</button>
+      </>}
+      {waveRecovery.modes&&<>
+        {waveRecovery.modes.includes("start")&&<p>{WAVE_RECOVERY_COPY[locale].missing}</p>}
+        {waveRecovery.stageLabel&&<p>{waveRecovery.stageLabel}</p>}
+        {waveRecovery.pendingQuestion&&<p>{waveRecovery.pendingQuestion}</p>}
+        {recoveredBoundaries.length>0&&<p>{recoveredBoundaries.join(" · ")}</p>}
+        <CoachRecoveryActions locale={locale} facts={recoveredBoundaries} pendingQuestion={waveRecovery.pendingQuestion}
+          muted={!voiceEnabled} disabled={waveRecovery.status!=="ready"}
+          choices={waveRecovery.modes.map(id=>({id,label:WAVE_RECOVERY_COPY[locale][id],className:undefined}))}
+          onChoose={chooseWaveRecovery}/>
+      </>}
+      <button type="button" onClick={cancelWaveRecovery}>{WAVE_RECOVERY_COPY[locale].cancel}</button>
+    </div>}
     {!messengerView&&<EmotionalAvatar messages={messages} busy={busy} status={status} locale={locale} compact={compact} companionVoice={voiceEnabled?voice:undefined}/>}
     {messengerView&&!pageHelp&&lukasPanelOpen&&
       <div className={styles.lukasVideoHeader} data-hh-lukas-panel>
@@ -2444,7 +2678,18 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
         <p className={styles.user} data-hh-chat-turn="user" data-home-handoff-user-preview>
           {homeHandoffPreview}
         </p>}
-      {compact&&(!messengerView||pageHelp)&&<p className={styles.assistant} data-hh-ai-welcome>{pageHelp?.greeting??starter.welcome}</p>}
+      {compact&&pageHelp&&<>
+        <AssistantStart locale={locale} pageHelp section={pageHelp.section} onAsk={()=>{
+          composerRef.current?.focus({preventScroll:true});
+        }}/>
+        <details className={styles.pageHelpMore}><summary>{locale==="ru"?"Помощь с этой страницей":locale==="es"?"Ayuda con esta página":"Help with this page"}</summary>
+        <p className={styles.muted}>{pageHelp.greeting}</p>
+        <div className={styles.startActions} role="group" aria-label={starter.actions} data-hh-ihelp-actions>
+        {pageHelp.actions.map(action=><button type="button" key={action.id}
+          data-hh-ihelp-option={action.id} disabled={busy}
+          onClick={()=>selectPageHelpAction(action)}>{action.label}</button>)}
+        </div></details></>}
+      {compact&&!messengerView&&!pageHelp&&<p className={styles.assistant} data-hh-ai-welcome>{starter.welcome}</p>}
       {!compact&&!messages.length&&<p className={styles.muted}>{t.start}</p>}
       {compact&&messengerView&&supportSelection?.mode==="talk"&&
         <label className={styles.mode} data-hh-friend-tone-control>
@@ -2523,17 +2768,28 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
               {threeJourneyLabel(path,locale)}
             </button>)}
         </div>}
+      {showLandingComposer&&<a className={styles.testLink} data-hh-ai-personality-course
+        href={"/"+locale+"/my-coach/programs/personality-assessment"}
+        style={{display:"flex",alignItems:"center",gap:12,padding:14,minHeight:60,boxSizing:"border-box",background:"#083e30",color:"#fff9e8",border:"1px solid #e5c780",borderRadius:18,textDecoration:"none"}}>
+        <img src="/images/holistic-house/magic-mirror-lotus.webp" width={72} height={72} alt="" style={{borderRadius:12,objectFit:"cover",flexShrink:0}}/>
+        <span style={{display:"grid",gap:5,minWidth:0,flex:1}}>
+          <strong style={{fontSize:20,lineHeight:1.2}}>{locale==="ru"?"Искусство познания себя":locale==="es"?"El arte de conocerte":"The art of self-discovery"}</strong>
+          <span style={{fontSize:16,lineHeight:1.3}}>{locale==="ru"?"4 модуля · 16 занятий · программа V13.1":locale==="es"?"4 módulos · 16 lecciones · programa V13.1":"4 modules · 16 lessons · V13.1 programme"}</span>
+        </span><span aria-hidden="true" style={{fontSize:24}}>→</span>
+      </a>}
       {messages.map((m,index)=>testChatOpen&&messengerView&&index<Math.max(0,messages.length-2)?null:messengerView&&m.role==="assistant"?
-        <div key={index} className={styles.messageWithAvatar} data-hh-ai-assistant-message>
+        <Fragment key={index}><div className={styles.messageWithAvatar} data-hh-ai-assistant-message>
           <img src={persona.image||"/images/holistic-house/reiki-approved-sunrise-v3.webp"}
             width={37} height={37} loading="lazy" alt="" className={styles.messagePortrait}/>
-          {renderWaveGoalMenu(m.text,index)??<p className={styles.assistant}>{m.variant==="alternative"&&<strong className={styles.alternativeLabel}>{locale==="ru"?"Альтернативный ответ · AI на устройстве":locale==="es"?"Respuesta alternativa · IA en el dispositivo":"Alternative answer · On-device AI"}{"\n"}</strong>}{m.text}</p>}
+          {(!pageHelp&&renderWaveGoalMenu(m.text,index))||<p className={styles.assistant}>{m.variant==="alternative"&&<strong className={styles.alternativeLabel}>{locale==="ru"?"Альтернативный ответ · AI на устройстве":locale==="es"?"Respuesta alternativa · IA en el dispositivo":"Alternative answer · On-device AI"}{"\n"}</strong>}{pageHelp?pageHelpReplyText(m.text,index):m.text}</p>}
           {voiceEnabled&&<button type="button" data-hh-voice-turn={index}
             aria-label={voice.t.play} title={voice.t.playConsent}
             disabled={!voice.supported}
-            onClick={()=>{lukasRef.current?.stop();stopAliPersonaAudio();voice.speak(m.text,true);}}
+            onClick={()=>{lukasRef.current?.stop();stopAliPersonaAudio();voice.speak(pageHelp?pageHelpReplyText(m.text,index):m.text,true);}}
             style={{minWidth:32,minHeight:32,marginInlineStart:6,border:"1px solid #E9DFD1",borderRadius:10,background:"#FFFCF7",color:"#143D3A"}}>🔊</button>}
-        </div>:
+        </div>
+        {pageHelp&&index===messages.length-1&&(readWaveEntryMenu(m.text)||readWaveGoalMenu(m.text))&&<div data-hh-ihelp-reply-options style={{alignSelf:"flex-start",width:"100%",maxWidth:420,paddingInlineStart:45,boxSizing:"border-box"}}>{renderWaveGoalMenu(m.text,index,true)}</div>}
+        </Fragment>:
         m.role==="assistant"&&(readWaveEntryMenu(m.text)||readWaveGoalMenu(m.text))?
         <div key={index} data-hh-chat-turn="assistant">{renderWaveGoalMenu(m.text,index)}</div>:
         <p key={index} data-hh-chat-turn={m.role} className={m.role==="user"?styles.user:styles.assistant}>
@@ -2604,16 +2860,6 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
         onAdvance={()=>{followTail.current=true;setTestRevision(value=>value+1)}} onClose={()=>{
           followTail.current=true;setNewBelow(false);setTestChatOpen(false);setTestChatTurn(null);setTestSuggestedKey("");setTestFocus(null);setGuideLink(null);
         }}/>}
-      {compact&&entryOpen&&pageHelp&&<>
-        <AssistantStart locale={locale} pageHelp section={pageHelp.section} onAsk={()=>{
-          setEntryOpen(false);composerRef.current?.focus({preventScroll:true});
-        }}/>
-        <details className={styles.pageHelpMore}><summary>{locale==="ru"?"Помощь с этой страницей":locale==="es"?"Ayuda con esta página":"Help with this page"}</summary>
-        <div className={styles.startActions} role="group" aria-label={starter.actions} data-hh-ihelp-actions>
-        {pageHelp.actions.map(action=><button type="button" key={action.id}
-          data-hh-ihelp-option={action.id} disabled={busy}
-          onClick={()=>selectPageHelpAction(action)}>{action.label}</button>)}
-        </div></details></>}
       {compact&&entryOpen&&!pageHelp&&!messengerView&&<div className={styles.startActions} role="group" aria-label={starter.actions}>
         <button type="button" data-hh-ai-start="video" disabled={busy} onClick={()=>startContent(locale)}>
           <span className={styles.startIcon} aria-hidden="true">🎬</span>

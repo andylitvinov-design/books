@@ -1,4 +1,5 @@
 'use client'
+import {clarityCoachHref} from '@/lib/coaching/clarity-course.mjs'
 
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -317,7 +318,7 @@ function CoachingCatalogGroup({group,items,locale,renderCard}){
   </section>
 }
 
-export default function PublicCoachingDiscovery({locale='en',catalog=null,personaSelection=null,goalCourseId=null}){
+export default function PublicCoachingDiscovery({expressAvailable=false,locale='en',catalog=null,personaSelection=null,goalCourseId=null,businessCourseId=null,businessRunId=null,discoveryContext=null}){
   const lang=copy[locale]?locale:'en',t=copy[lang]
   const selectedPersona=getCoachPersona(personaSelection?.personaId)
   const selectedPersonaName=selectedPersona?localCoachText(selectedPersona.name,lang):''
@@ -325,7 +326,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null,person
   const privateCoachingLocale=lang==='es'?'en':lang
   const traditionHref=id=>'/'+privateCoachingLocale+'/app/coaching/'+id+(lang==='es'?'?lang=es':'')
   const [format,setFormat]=useState('all')
-  const [coachingChoice,setCoachingChoice]=useState('free')
+  const [coachingChoice,setCoachingChoice]=useState(discoveryContext?'session':'free')
   const [outcome,setOutcome]=useState('')
   const [sessionMode,setSessionMode]=useState('all')
   const [question,setQuestion]=useState('')
@@ -606,11 +607,11 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null,person
   return <main ref={rootRef} className={styles.root} data-public-coaching data-public-coaching-active={session||liveChat?'true':undefined} lang={lang}>
     <div className={styles.wrap}>
       {!session?selectedPersona?<section className={styles.personaWelcome} data-my-coach-handoff={selectedPersona.id} data-coach-session-layout={liveChat?'true':undefined}>
-        {liveChat?<MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')} locale={lang}
-          personaId={selectedPersona.id} methodPreference={personaSelection?.methodId} settings={personaSelection?.settings} initialGoalCourseId={goalCourseId}
+        {liveChat?<MyCoachLiveDialogue key={selectedPersona.id+':'+(personaSelection?.methodId||'standard')+':'+(personaSelection?.clarityDay||goalCourseId||businessCourseId||(personaSelection?.continueAcquaintance?'introductions':'general'))+':'+(personaSelection?.courseRunId||businessRunId||'unbound')} expressAvailable={expressAvailable} locale={lang}
+          personaId={selectedPersona.id} methodPreference={personaSelection?.methodId} settings={personaSelection?.settings} initialGoalCourseId={goalCourseId} initialBusinessCourseId={businessCourseId} businessRunId={businessRunId} continueAcquaintance={personaSelection?.continueAcquaintance} clarityDay={personaSelection?.clarityDay} courseRunId={personaSelection?.courseRunId}
           onClose={()=>setLiveChat(false)}
           onGuided={starterScheme?()=>{setLiveChat(false);start(starterScheme,true)}:null}/> : <>
-        <Link className={styles.personaWelcomeChange} href={'/'+lang+'/my-coach'} prefetch={false}>
+        <Link className={styles.personaWelcomeChange} href={clarityCoachHref('/'+lang+'/my-coach',personaSelection?.clarityDay,personaSelection?.courseRunId)} prefetch={false}>
           <ArrowLeft size={17} aria-hidden="true"/>{personaBridgeText.edit}
         </Link>
         <div className={styles.personaWelcomeArt}>
@@ -787,7 +788,7 @@ export default function PublicCoachingDiscovery({locale='en',catalog=null,person
             </Link>
           </p>}
         </section>}
-        <CoachingLoungeOffers locale={lang} selected={coachingChoice} onSelect={setCoachingChoice} />
+        <CoachingLoungeOffers locale={lang} selected={coachingChoice} onSelect={setCoachingChoice} discoveryContext={discoveryContext} />
         {format!=='self'&&<section className={styles.catalog} aria-labelledby="human-coaching-title" data-coaching-session-capture>
           <div className={styles.coachFit} data-coaching-practitioner-checklist>
             <strong>{t.coachFitTitle}</strong>

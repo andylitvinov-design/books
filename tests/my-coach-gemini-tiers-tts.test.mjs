@@ -147,7 +147,7 @@ test('Gemini TTS rejects malformed RIFF chunks, stereo and non-24kHz PCM',async(
   }
 })
 
-test('runtime wiring keeps server Director, quotas, WAV player and Gemini Live off',()=>{
+test('runtime keeps text Director and standalone codecs while My Coach dynamic speech stays unavailable',()=>{
   const brain=source('lib/app/coaching-brain.js')
   const route=source('app/api/app/[...path]/route.js')
   const tts=source('app/api/app/my-coach/voice/synthesize/route.js')
@@ -162,10 +162,11 @@ test('runtime wiring keeps server Director, quotas, WAV player and Gemini Live o
   assert.match(tts,/consumeRate\(config/)
   assert.match(tts,/audio\/wav/)
   assert.match(ui,/geminiVoiceByLocale/)
-  assert.match(ui,/const usingExistingVoice=geminiVoiceTier==='existing'/)
-  assert.match(ui,/geminiVoiceReady\?geminiVoiceTier:null/)
-  assert.match(ui,/const chosenCloudAgreed=usingExistingVoice\?cloudAgreed:geminiVoiceReady/)
-  assert.ok(ui.includes('const chosenCloudAvailable=usingExistingVoice?(lockedSessionVoice?matchingFreeVoice:cloudAvailable):geminiVoiceReady'))
+  assert.match(ui,/const geminiVoiceReady=false/)
+  assert.doesNotMatch(ui,/chosenCloudProvider|chosenCloudAvailable|chosenCloudAgreed/)
+  assert.doesNotMatch(ui,/fetch\('\/api\/app\/my-coach\/voice\/synthesize'/)
+  assert.match(tts,/const myCoachDynamicSpeechEnabled=\(\)=>false/)
+  assert.match(tts,/if\(!myCoachDynamicSpeechEnabled\(\)\)throw new AppError\('MY_COACH_TTS_DISABLED',503\)/)
   assert.match(ui,/geminiTextPrivacyDetails/)
   assert.match(ui,/geminiVoicePrivacyDetails/)
   assert.match(ui,/data-gemini-voice-consent/)

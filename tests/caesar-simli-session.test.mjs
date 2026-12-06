@@ -49,10 +49,21 @@ test('mock provider receives only fixed Caesar configuration and duration, never
 })
 test('settlement requires actual Caesar history, not Lukas or duplicate cross-role evidence',async()=>{
   const proof={reservation,contract,nowSeconds:1800,rows:[row],activeCount:0,target:'coach'}
-  assert.deepEqual(providerSettlementEvidence(proof),{sessionId:id,verified:true,ended:true,videoSeconds:40,providerSeconds:43})
+  assert.deepEqual(providerSettlementEvidence(proof),{sessionId:id,verified:true,ended:true,videoSeconds:40,providerSeconds:43,providerEndedAtSeconds:row.endTime})
   const wrong={...row,face_id:SIMLI_LUKAS_FACE,sessionAggregator:'hh-lukas-'+id}
   for(const rows of [[wrong],[row,wrong],[row,{...row}],[{...row,face_id:SIMLI_LUKAS_FACE}]])assert.equal(providerSettlementEvidence({...proof,rows}),null)
   assert.equal(providerSettlementEvidence({...proof,nowSeconds:1634}),null)
   const c=ctx();c.body={action:'end',sessionId:id};c.now=()=>1800
   assert.deepEqual(await endCaesarVideoSession(c),{allowed:true,state:'settled',videoCharged:40,providerCharged:43});assert.ok(c.calls.includes('settled'))
+})
+
+test('Caesar reports only its own video limit even if a stale reservation contains a Gemini Free exhaustion hint',async()=>{
+ const c=ctx()
+ const reserve=c.reserve
+ c.reserve=async options=>({...await reserve(options),dailyAllowanceEnds:true})
+ const result=await startCaesarVideoSession(c)
+ assert.equal(result.allowed,true)
+ assert.equal(result.maxVideoSeconds,300)
+ assert.equal(Object.hasOwn(result,'dailyAllowanceEnds'),false)
+ assert.deepEqual(c.calls,['rate',['reserve',305,false],'begin',['mint','coach'],['hold',true]])
 })

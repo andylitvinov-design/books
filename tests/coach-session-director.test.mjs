@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {runInNewContext} from 'node:vm'
+import {clarityDialogueScope} from '../lib/coaching/clarity-dialogue-scope.mjs'
 import {normalizeGenerativeCoachInput} from '../lib/coaching/generative-persona.mjs'
 import {COACH_PERSONAS} from '../lib/coaching/persona-registry.mjs'
 import {conversationalCoachMessages} from '../lib/coaching/conversational-persona.mjs'
@@ -164,17 +166,31 @@ test('Twelve operational coaching personalities differ in actual intervention, n
   }
 })
 
-test('The large photo, avatar style and low-distraction closure remain in the single iPhone screen',()=>{
+test('The large photo, coach identity and low-distraction closure remain in the single iPhone screen',()=>{
   const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
   const ui=read('components/my-coach-live-dialogue.jsx')
   const css=read('components/my-coach-live-dialogue.module.css')
-  assert.match(ui,/data-coach-avatar-style=\{personaId\}/)
+  // Owner-approved call design: name and portrait, no descriptive style chip.
+  assert.match(ui,/className=\{styles.sessionPortrait\} data-persona=\{personaId\}/)
+  assert.match(ui,/<h1>\{name\}<\/h1>/)
+  assert.doesNotMatch(ui,/data-coach-avatar-style=\{personaId\}/)
+  const hero=ui.slice(ui.indexOf('<div className={styles.sessionHeroCopy}>'),ui.indexOf('<div className={styles.sessionAvatar}>'))
+  assert.doesNotMatch(hero,/persona\?\.(role|approach|description)|coachStyleChip/)
   assert.match(ui,/data-coach-session-started=\{sessionClockStarted\?'true':'false'\}/)
   assert.match(ui,/data-coach-showcase=\{introComplete\?'false':'true'\}/)
   assert.match(ui,/if\(voiceState.phase==='listening'\)setIntroComplete\(true\)/)
-  assert.match(ui,/onSessionStart=\{\(\)=>\{setCloudAgreed\(true\);captureBasicIntroduction\(\)\}\}/)
+  const start=ui.match(/onSessionStart=\{\(\)=>\{([^]*?)\}\}/)
+  assert.ok(start,'the admitted Live transport must report its verified start')
+  assert.doesNotMatch(start[1],/setCloudAgreed|captureBasicIntroduction/)
+  for(const reviewVoiceStart of [false,true]){
+    const calls=[]
+    const setters=['setResumePending','setPaused','setLastSpeechReviewModel','setGeminiLiveConsent','setSessionClockStarted','setIntroComplete']
+    new Function('reviewVoiceStart',...setters,start[1])(reviewVoiceStart,...setters.map(name=>value=>calls.push([name,value])))
+    assert.deepEqual(calls,[...(reviewVoiceStart?[['setResumePending',false],['setPaused',false]]:[]),
+      ['setLastSpeechReviewModel',''],['setGeminiLiveConsent',true],['setSessionClockStarted',true],['setIntroComplete',true]])
+  }
   assert.match(ui,/if\(voiceState.phase==='loading'\|\|voiceState.phase==='listening'\)setSessionClockStarted\(true\)/)
-  assert.match(ui,/elapsedSeconds:sessionClockStarted\?Math\.floor\(activeClockRef\.current\.sample\(window\.performance\.now\(\)\)\):0/
+  assert.match(ui,/elapsedSeconds:draftClockEligible\?logicalTime\?\.elapsedSeconds\?\?undefined:sessionClockStarted\?Math\.floor\(activeClockRef\.current\.sample\(window\.performance\.now\(\)\)\):0/
   ) 
   assert.match(ui,/sessionClockStarted&&openingProgress\.completed&&!openingProgress\.declined&&!resumePending&&document\.visibilityState==='visible'&&!paused&&!voicePaused&&!voicePauseRef\.current/) 
   assert.match(ui,/function freezeActiveClock\(\)\{\s*const seconds=activeClockRef\.current\.setRunning\(window\.performance\.now\(\),false\)/)
@@ -185,7 +201,6 @@ test('The large photo, avatar style and low-distraction closure remain in the si
   assert.doesNotMatch(ui,/setTimeout\(\(\)=>.*(?:window\.location|onClose|endSession)/)
   assert.match(css,/data-coach-showcase='true'/)
   assert.match(css,/clamp\(230px,42dvh,355px\)/)
-  assert.match(css,/coachStyleChip/)
   assert.match(css,/sessionTimeboxNotice/)
 })
 
@@ -347,6 +362,36 @@ test('Model phrase freedom is bounded by the Director-owned question and safety 
   const noQuestion={...d,allowQuestion:false}
   assert.throws(()=>enforceCoachSessionDirective({mode:'ai',message:'Какой вариант ты выберешь?'},noQuestion),
     /COACHING_BRAIN_RESPONSE_INVALID/)
+})
+
+test('local text continuation of a pinned Clarity session respects the Director without inventing a pending checkpoint',()=>{
+  const source=readFileSync(new URL('../components/my-coach-live-dialogue.jsx',import.meta.url),'utf8')
+  const begin=source.indexOf('let courseReply=null'),end=source.indexOf('if(!commitCompletedClientTurn',begin)
+  assert.ok(begin>=0&&end>begin)
+  const branch=source.slice(begin,end)+'\n;({answer,offlinePrompt})'
+  const persona=COACH_PERSONAS.find(p=>p.id==='merlin')
+  for(const [locale,message] of Object.entries({ru:'Хочу понять, что мешает выбрать направление.',en:'I want to understand why it is hard to choose a direction.',es:'Quiero comprender por qué me cuesta elegir un rumbo.'})){
+    for(const [courseSessionId,release] of [['clarity_day_1',undefined],['clarity_day_2','clarity-20261128-topic']]){
+      const openingScope=clarityDialogueScope(courseSessionId,release)
+      const input={turns:[],message,locale},settings=persona.defaults
+      const scope={input,openingScope,settings,persona,personaId:persona.id,clarityPinnedVersion:true,
+        coachSessionDirective,directedCoachOfflineReply,responseLocale:locale,message,offlineOpening:null,interruption:null,
+        offlineCoachingBrainReply:()=>assert.fail('unexpected generic coaching turn'),coachStagePrompt:()=>assert.fail('unexpected method question'),
+        sessionTimebox:{offerWrapUp:false}}
+      const expectedInput={...input,...openingScope}
+      const directive=coachSessionDirective(expectedInput,{personaId:persona.id,allowedMethods:persona.methods,settings})
+      assert.equal(directive.courseScenarioFirst,true)
+      assert.equal(directive.timebox.phase,'not_started')
+      const expected=directedCoachOfflineReply(expectedInput,directive)
+      const actual=runInNewContext(branch,scope)
+      assert.equal(expected.question,'')
+      assert.equal(actual.offlinePrompt,'')
+      assert.equal(actual.answer,expected.reflection)
+      assert.ok(actual.answer.length>0)
+      const paused=runInNewContext(branch,{...scope,interruption:{mode:'boundary',reflection:'Pause.',question:''}})
+      assert.equal(paused.answer,'Pause.')
+    }
+  }
 })
 
 test('Provider-free answers are also directed; speech never chooses the next technique',()=>{
@@ -549,4 +594,19 @@ test('A natural five-turn request can progress without the literal phrase my goa
   assert.equal(reset.evidence.workingFocusEstablished,false)
   assert.equal(reset.methodStepId,'grow:goal')
   assert.equal(reset.interventionId,'repair_misunderstanding')
+})
+
+for(const [locale,request,bad,good] of [
+ ['ru','Я хочу разобраться с рабочим вопросом.','Что для вас важно? Что мешает?','Это непростой выбор. Что для вас важно?'],
+ ['en','I want to clarify a work situation.','What matters? What holds you back?','This sounds like a difficult choice. What matters most?'],
+ ['es','Quiero aclarar una situación laboral.','¿Qué te importa? ¿Qué te preocupa?','Es una decisión difícil. ¿Qué te importa más?']
+])test('Living Dialogue ordinary question budget '+locale,()=>{
+ const {input,persona}=inputFor('alex',request,[],locale)
+ const directive=coachSessionDirective(input,persona)
+ assert.equal(directive.interventionId,'clarify_goal')
+ assert.equal(directive.allowQuestion,true)
+ const reply=message=>({mode:'ai',message,planSuggestion:'',evidenceQuote:''})
+ assert.throws(()=>enforceCoachSessionDirective(reply(bad),directive),/COACHING_BRAIN_RESPONSE_INVALID/)
+ const valid=reply(good)
+ assert.equal(enforceCoachSessionDirective(valid,directive),valid)
 })

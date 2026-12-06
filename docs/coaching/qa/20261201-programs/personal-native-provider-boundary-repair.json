@@ -1,0 +1,226 @@
+{
+  "schema": "HH_PERSONAL_RLS_NATIVE_PROVIDER_BOUNDARY_REPAIR_V1",
+  "recordedAt": "2026-12-01 18:17:45 UTC",
+  "repository": "andylitvinov-design/books",
+  "scope": "One existing isolated test correction and immutable evidence only; no application, SQL, runner, workflow, ref, production, provider or environment mutation.",
+  "candidateParent": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+  "native": {
+    "workflowRun": 46711511095,
+    "job": 142872339987,
+    "url": "https://github.com/andylitvinov-design/books/actions/runs/46711511095/job/142872339987",
+    "conclusion": "FAILURE",
+    "testedMerge": {
+      "sha": "160c3c430657179c1c4ebd16fce45dd9c1edd24a",
+      "parents": [
+        "0f4c0620d36649750e1ba496027823d4b111d319",
+        "49d35d106cee9703f89cbab76145bf8408dbb0e2"
+      ],
+      "tree": "4ec1f6db8bfa6058915f475e11dd46bf6529abae"
+    },
+    "runtime": {
+      "node": "22.23.5",
+      "postgres": "17.12",
+      "psql": "psql (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg26.04+5)"
+    },
+    "stages": [
+      {
+        "name": "Main application SQL/RLS/repositories",
+        "result": "PASS",
+        "tests": 81,
+        "pass": 81,
+        "fail": 0,
+        "skip": 0,
+        "at": "2026-12-01T18:12:59.0033412Z"
+      },
+      {
+        "name": "Anti-Stress owner export",
+        "result": "PASS",
+        "tests": 1,
+        "pass": 1,
+        "at": "2026-12-01T18:12:59.3819451Z"
+      },
+      {
+        "name": "Therapy credential/private-Free exclusion",
+        "result": "PASS",
+        "tests": 1,
+        "pass": 1,
+        "at": "2026-12-01T18:13:00.3233451Z"
+      },
+      {
+        "name": "Protocol registry",
+        "result": "PASS",
+        "tests": 1,
+        "pass": 1,
+        "at": "2026-12-01T18:13:01.5203218Z"
+      },
+      {
+        "name": "Pinned encrypted archive",
+        "result": "PASS",
+        "tests": 1,
+        "pass": 1,
+        "at": "2026-12-01T18:13:02.7279103Z"
+      },
+      {
+        "name": "Canonical Memory",
+        "result": "PASS",
+        "tests": 33,
+        "pass": 33,
+        "fail": 0,
+        "skip": 0,
+        "at": "2026-12-01T18:13:14.0189025Z",
+        "includes": [
+          "Mini180 actual encrypted writer56assertions",
+          "exhausted Free allowance/private Express/text separation with strict4FORCE and real Personal service start/answer/read/delete/account cascade",
+          "verified Free Acquaintance/Mini cross-entry owner race, actual SQL, receipt and ambiguous holds",
+          "Clarity420/780 owner S00 recovery",
+          "generic server clock65assertions",
+          "all24 acquaintance child tests, including formerly not reached public-authored/Free editorial/no-third-party/v5/owner-edit/no-approved-voice cases",
+          "Wave checkpoint"
+        ]
+      },
+      {
+        "name": "Standalone registered allowance SQL",
+        "result": "PASS",
+        "doBlocks": 17,
+        "at": "2026-12-01T18:13:15.3022328Z",
+        "marker": {
+          "database": "hh_coaching_allowance_test",
+          "psql": "psql (PostgreSQL) 18.7 (Ubuntu 18.7-1.pgdg26.04+5)",
+          "fixtureSha256": "d2989ebdcbab953924f5867f7a23bcf179dcff65179175ee87deea249ce4e596",
+          "boundStorageSha256": "7a58b088a8f41868c490281fa9b67c050ebc2fcd1140adac55ec3e02c502cfea",
+          "allowanceSha256": "2349e224a1def6f1c002f55466954797273b90c07ed6c2aba4050b85186108d6"
+        }
+      },
+      {
+        "name": "Daybook",
+        "result": "PASS",
+        "tests": 64,
+        "pass": 64,
+        "fail": 0,
+        "skip": 0,
+        "suites": [
+          8,
+          9,
+          8,
+          10,
+          9,
+          9,
+          11
+        ],
+        "completedAt": "2026-12-01T18:13:20.9003914Z"
+      },
+      {
+        "name": "Personal isolation runner guards",
+        "result": "PASS",
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "skip": 0,
+        "at": "2026-12-01T18:13:21.0808743Z"
+      },
+      {
+        "name": "Standalone Personal RLS",
+        "result": "FAIL",
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "skip": 0,
+        "at": "2026-12-01T18:13:22.1521186Z",
+        "failure": "tests/personal-coaching-rls-isolated.integration.mjs:328 assert.ok(Date.parse(metered.expiresAt)<=metered.allowanceExpiresAtMs)",
+        "reachedBeforeFailure": "Initial FORCE first-apply/nonempty-replay metadata equality, owner/cross-owner CRUD, inactive isolation, real Personal S00/revision/concurrency and legacy independent day/credential checks reached and passed.",
+        "notReached": "Later legacy direct-window owner/cascade checks, Goal proposed storage and Registry/Emotion subfixture remained after this failing assertion; not declared PASS.",
+        "runner": "COACHING_RLS_TEST_NOT_EXECUTED is the runner's generic child-failure guard; the trace proves the child DID execute and failed an assertion."
+      },
+      {
+        "name": "Exact eight-row v2 registry proposal/publication",
+        "result": "SKIPPED",
+        "reason": "Prior standalone Personal step failed."
+      }
+    ],
+    "supersedes": "Earlier b841 canonical24/27FAIL and unknown local Memory/allowance EXIT1 are resolved for these now actually passing canonical/allowance stages only. Whole Database and downstream8-row acceptance remain open. The unread old local EXIT1 cause is not retroactively attributed."
+  },
+  "cause": {
+    "policySources": [
+      "https://github.com/andylitvinov-design/books/pull/6026#issuecomment-7314116721",
+      "https://github.com/andylitvinov-design/books/issues/5708"
+    ],
+    "policy": "2700 accounting belongs only to actually eligible Gemini Live Free; private/text or env-only unverified direct credentials must neither consume it nor borrow its deadline.",
+    "appSource": {
+      "path": "lib/app/clarity-course-runs.js",
+      "sha": "7ec6383e36a9195da490ac544daa60167b8a3562"
+    },
+    "verified": "Actual reserveClarityCredentialInTransaction has no sharedAllowance admission/read/write and returns dailyAllowanceDeadlineAtMs:null. Actual reserveOrdinaryGeminiWindowInTransaction rejects any defined allowanceProtocolId with503 before owner lock or SQL. The failed old fixture demanded the removed opposite behavior.",
+    "entireFixtureScan": "All remaining2700/sharedAllowance/allowanceProtocolId expectations occur in this replaced block. Earlier COACHING_FREE_DAILY_LIMIT assertions concern the independent historical single-day claim and are preserved."
+  },
+  "change": {
+    "path": "tests/personal-coaching-rls-isolated.integration.mjs",
+    "before": "8574a70c11160e80d03884697460aa7e9311a097",
+    "after": "38cd54eca08d2c8250e7433d8f87a02bb70fd4bd",
+    "exactSingleReplacement": true,
+    "outsideHunkByteIdentical": true,
+    "assertions": [
+      "Actual SQL snapshots prove empty balance2700 and fully settled exhausted balance0 for two distinct synthetic owners.",
+      "Actual owner-locked private Clarity race has one winner and one busy denial at either Free balance.",
+      "Clarity20-minute possible expiry/45-second setup, no Free expiry field, exact durable lease and independent direct exclusion preserved.",
+      "Wrapped real DB query path forbids any Free-ledger SQL from the private reserve/retire/direct helpers.",
+      "Deprecated allowanceProtocolId denies503 before any lock/query, not a label-derived provider admission.",
+      "Actual normal-close retirement and replay preserve credential and ledger bytes.",
+      "Existing plain direct-window storage remains21minutes at both Free balances and prevents concurrent Clarity.",
+      "Every Free ledger row plus SQL remaining/busy is exact before/after all operations.",
+      "Strict FORCE first/replay snapshots, owner/foreign CRUD, ciphertext/revision/S00/lifecycle/cascade and all surrounding cases remain exact."
+    ],
+    "applicationSqlRunnersUnchanged": true,
+    "pendingRegisteredSql": [
+      {
+        "path": "supabase/migrations/20261130161515_hh_coaching_shared_free_allowance.sql",
+        "sha": "0289b982fed405707d3738e6151acfe6beeeb3fb"
+      },
+      {
+        "path": "supabase/migrations/20261130162459_hh_anti_stress_shared_credential_storage.sql",
+        "sha": "1321f919ef398cef58ad605c4475c9dd5dd95457"
+      },
+      {
+        "path": "supabase/migrations/20261130183359_protocol_template_registry.sql",
+        "sha": "90f256f1f5ff75130760c25fd5ae24f35da1a245"
+      },
+      {
+        "path": "supabase/migrations/20261201000001_protocol_template_run_bindings.sql",
+        "sha": "ba3f4e1580c11dfefb91b33608ed5c3235394758"
+      },
+      {
+        "path": "supabase/migrations/20261201173000_hh_personal_coaching_force_rls.sql",
+        "sha": "957003721ecc6ede5cd7ed5570a2e3a977b2eeb6"
+      }
+    ]
+  },
+  "validation": {
+    "fullEditedModulePortableSyntax": "PASS",
+    "reverseHunkEqualsExactBaseline": true,
+    "actualWholeDirectFunctionPortableGuard": {
+      "mode": "portable actual whole function with actual AppError; no native PostgreSQL",
+      "cases": 3,
+      "assertions": 11,
+      "queries": 0,
+      "locks": 0,
+      "results": [
+        {
+          "option": "30000000-0000-4000-8000-000000000002",
+          "code": "MY_COACH_GEMINI_LIVE_ELIGIBLE_ENTRY_REQUIRED",
+          "status": 503
+        },
+        {
+          "option": null,
+          "code": "MY_COACH_GEMINI_LIVE_ELIGIBLE_ENTRY_REQUIRED",
+          "status": 503
+        },
+        {
+          "option": "forged",
+          "code": "MY_COACH_GEMINI_LIVE_ELIGIBLE_ENTRY_REQUIRED",
+          "status": 503
+        }
+      ]
+    },
+    "newNativePostgres": "PENDING ordinary coherent source wave; no rerun requested.",
+    "noBrowserOrLiveClaim": true
+  }
+}

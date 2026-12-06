@@ -7,6 +7,7 @@ import { ArrowRight, BookOpen, BriefcaseBusiness, Clapperboard, Compass, Chevron
   GraduationCap, HandHeart, HeartHandshake, MonitorPlay, SlidersHorizontal, Sparkles,
   UsersRound, Video, type LucideIcon } from "lucide-react";
 import type { PublicLocale } from "@/lib/public-locales";
+import { StaticPortrait } from "@/components/static-portrait";
 import { ServicesCardActions } from "@/components/services-card-actions";
 import { isThreeOptionGroup, ServicesThreeVisibleOptions } from "@/components/services-three-visible-options";
 import { serviceGroupAnchor } from "@/lib/services-quick-categories";
@@ -44,7 +45,7 @@ const panelMedia: Record<ServicesPanelId, string> = {
   directory: "/images/holistic-house/messenger-zen-stones.svg",
 };
 // Direct delivery for already-small first-party artwork only (4–43 KB).
-// Keep Next optimization for the large portraits and scenic photographs.
+// The verified portrait has responsive static variants of its own.
 const directPanelImages = new Set([
   // Existing approved 8 KB alternate encoding of the same report artwork.
   "/images/holistic-house/report-lighthouse-coast.avif",
@@ -304,7 +305,11 @@ export function ServicesCompactPanel({ id, children }: { id: ServicesPanelId; ch
       <button type="button" className={styles.preview} data-support-uniform-preview
         aria-expanded={expanded} aria-controls={regionId} onClick={() => context.toggle(id)}>
         <span className={styles.icon} data-support-uniform-photo aria-hidden="true">
-          <Image src={panelMedia[id]} alt="" fill loading="lazy" unoptimized={directPanelImages.has(panelMedia[id])} sizes="(max-width: 760px) 34vw, 120px" />
+          {panelMedia[id] === "/images/holistic-house/andy-about.png" ? (
+            <StaticPortrait src={panelMedia[id]} alt="" fill loading="lazy" sizes="(max-width: 760px) 34vw, 120px" />
+          ) : (
+            <Image src={panelMedia[id]} alt="" fill loading="lazy" unoptimized={directPanelImages.has(panelMedia[id])} sizes="(max-width: 760px) 34vw, 120px" />
+          )}
           <span className={styles.iconOverlay}><Icon size={19} strokeWidth={1.8} /></span>
         </span>
         <span className={styles.previewText} data-support-uniform-copy><strong>{title}</strong><small>{description}</small></span>

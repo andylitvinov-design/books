@@ -2225,3 +2225,21 @@
   .sessionProgressSummary .sessionProgressRuler{flex-basis:104px}
   .sessionProgressSummary .sessionProgressRuler .sessionProgressSegments{gap:2px}
 }
+
+/* Private S00 admission uses the real call portrait without enabling mic,
+   composer, or any active-session controls before the owner confirms. */
+.root[data-coach-greeting-stage="introduction"][data-coach-entry-recovery="true"] > [data-my-coach-greeting-gate]{display:none!important}
+.root[data-coach-greeting-stage="introduction"][data-coach-entry-recovery="true"] > [data-coach-entry-preview]{display:block!important;flex:0 0 auto;width:100%;margin:8px 0}
+.root[data-coach-greeting-stage="introduction"][data-coach-entry-recovery="true"] > .entryRecoveryPanel{display:grid!important;flex:0 0 auto;box-sizing:border-box;gap:8px;width:min(calc(100% - 24px),850px);margin:0 auto 18px;padding:14px;border:1px solid #d1dfd2;border-radius:22px;background:#fffcf5;color:#154e41}
+.root[data-coach-entry-recovery="true"] .sessionHero{height:clamp(230px,40dvh,420px);min-height:0}
+.entryRecoveryPanel>section{display:grid;gap:9px;min-width:0;outline-offset:3px}
+.entryRecoveryPanel p{margin:0;line-height:1.4;font-size:14px}
+.entryRecoveryPanel button{min-height:44px;padding:8px 12px;border:1px solid #c7d8ca;border-radius:14px;background:#f7fbf3;color:#154e41;font:650 14px/1.3 system-ui;text-align:center}
+.entryRecoveryPanel details{font-size:13px}
+.entryRecoveryPanel summary{cursor:pointer;padding:6px 0}
+.entryRecoveryPanel [role=alert]{display:grid;gap:8px}
+
+/* Native conversation navigation is independent of the evidence/review rail. */
+.sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=past]{background:#68b99b;outline:none}
+.sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=current]{background:#078365;outline:1px solid #078365;outline-offset:2px}
+.sessionProgressSummary .sessionProgressSegments span[data-group-progress][data-dialogue-stage=next]{background:#dfdfd9;outline:none}

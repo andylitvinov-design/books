@@ -2,6 +2,7 @@ import test from 'node:test'
 // Keep profile contract tests inside the already-tested coaching/navigation suite.
 import './my-coach-compact-profile.test.mjs'
 import './my-coach-three-programs.test.mjs'
+import './coach-practice-review.test.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { isUnifiedMobileDockPath, unifiedMobileDockActive, unifiedMobileDockHref } from '../lib/unified-mobile-dock.mjs'
@@ -89,9 +90,10 @@ test('header Back checkpoints consented draft without opening the Insight review
 test('Insight foregrounds the normalized overview and collapses the transcript', () => {
   const source=read('components/my-coach-live-dialogue.jsx')
   // The result preview and PDF projection share the same immutable reviewed snapshot.
-  assert.match(source,/insightResult=protocolSaveSnapshotRef\.current\|\|currentProtocol\(\)\s*\n\s*insightOverview=myCoachProtocolPdfOptions\(insightResult,\{locale:conversationLang\}\)\.protocolOverview/)
-  assert.match(source,/insightRows=coachCourseProtocolRows\(insightResult\.courseSessionId,insightResult\.turns,insightResult\.courseFieldReview,lang\)/)
-  assert.match(source,/insightProfile=coachSavedProfileV3\(insightResult,lang\)/)
+  assert.match(source,/insightResult=protocolSaveSnapshotRef\.current\|\|currentProtocol\(\)\s*\n\s*insightOverview=myCoachProtocolPdfOptions\(insightResult,\{locale:conversationLang,template:sessionContract\.template\|\|selectedClarityTemplate\}\)\.protocolOverview/)
+  assert.match(source,/const contract=coachStoredCourseContract\(insightResult,conversationLang,sessionContract\.template\|\|selectedClarityTemplate\)/)
+  assert.match(source,/insightRows=coachCourseProtocolRows\(contract\.courseSessionId,insightResult\.turns,compatibleReview,conversationLang,contract\)/)
+  assert.match(source,/insightProfile=coachSavedProfileV3\(insightResult,conversationLang\)/)
   const view=source.slice(source.indexOf('data-my-coach-protocol>'))
   assert.ok(view.indexOf('data-coach-insight-overview')>=0)
   assert.ok(view.indexOf('data-coach-insight-overview')<view.indexOf('data-coach-insight-transcript'))
@@ -109,4 +111,71 @@ test('catalog method preference reaches the existing authenticated greeting, nev
  assert.ok(dialogue.includes('method&&protocolOwnerRef.current?{methodId:method,methodSessionId:crypto.randomUUID()'))
  assert.ok(dialogue.includes('methodSelectionEnabled={protocolOwnerReady}'))
  assert.ok(dialogue.includes("protocolOwnerReady&&!greetingAccepted?selectedMethod:''"))
+})
+
+
+test('private My Page sessions link opens actual coaching protocol and unfinished draft archive',()=>{
+ const profile=read('components/app/profile-personal-summary.jsx')
+ const plan=read('components/app/my-coaching-plan.jsx')
+ const cabinet=read('components/app/my-page-client.jsx')
+ const sessions=profile.slice(profile.indexOf('data-my-page-sessions'),profile.indexOf('</section>',profile.indexOf('data-my-page-sessions')))
+ assert.ok(sessions.includes("href={'/'+appLocale+'/app/my-coaching-plan?tab=reports'}"))
+ assert.ok(sessions.includes('data-my-page-coach-protocols'))
+ assert.ok(sessions.includes("href={'/'+appLocale+'/app/portrait?space=sessions'}"))
+ for(const label of ['AI coach protocols and drafts','Протоколы и черновики AI-коуча','Protocolos y borradores del coach IA'])assert.ok(profile.includes(label))
+ assert.ok(profile.includes("const appLocale=language==='es'?'en':language"))
+ assert.ok(profile.includes('data-private-profile-only'))
+ assert.ok(cabinet.includes("status==='ready'&&data"))
+ assert.ok(cabinet.includes('<ProfilePersonalSummary'))
+ assert.ok(plan.includes("searchParams?.get('tab')"))
+ assert.ok(plan.includes("['reports','context'].includes(requestedTab)"))
+ assert.ok(plan.includes("tab==='reports'&&"))
+ // The archive must reset both on account changes and on focused-session changes.
+ assert.ok(plan.includes("<MyCoachDraftArchive key={accountId+':'+(focusedTopic||'all')} accountId={accountId} locale={lang} courseSessionId={focusedTopic}"))
+ assert.ok(plan.includes('data-my-coach-saved-protocol'))
+})
+
+
+test('My Coach prioritizes its first visible poster without eagerly loading the coach rail',()=>{
+ const catalog=read('components/my-coach-catalog.jsx')
+ const media=read('components/my-coach-motion-media.jsx')
+ assert.match(catalog, /<MyCoachMotionMedia[^>]*context="hero"/)
+ assert.ok(media.includes("loading={context==='hero'||context==='greeting'?'eager':'lazy'}"))
+ // The hero and Samir greeting retain high priority; only opted-in directory
+ // cards get low priority and defer their actual request until proximity.
+ assert.ok(media.includes("fetchPriority={context==='hero'||(isGenie&&context==='greeting')?'high':deferPoster?'low':undefined}"))
+ assert.ok(media.includes("const deferPoster=context==='card'&&deferDirectoryPoster"))
+ assert.ok(media.includes("const requestPoster=!deferPoster||directoryRequested"))
+ assert.ok(media.includes("{requestPoster&&<img src={poster}"))
+ assert.ok(media.includes("{deferPoster&&<noscript><img src={poster}"))
+ assert.ok(media.includes('preload="metadata"'))
+})
+
+import {normalizeCoachCommunicationStyle,readCoachCommunicationStyle,nextCoachCommunicationStyle,normalizeCoachCommunicationWrite} from '../lib/personal-coaching/coach-communication-style.mjs'
+test('explicit communication preferences are versioned, strict, and clearable without storing personal words',()=>{
+ const style={warmth:5,directness:2,pace:'slow',depth:'balanced'}
+ const version='a8fbd691-e870-4d4a-86e2-cbc68ebd3182',second='7b5dd81a-d12e-4ac2-bd24-d5a12c76fe01'
+ const request={action:'save',confirmed:true,expectedVersion:null,settings:style}
+ assert.deepEqual(readCoachCommunicationStyle(undefined),{version:null,settings:null})
+ const saved=nextCoachCommunicationStyle(undefined,request,version)
+ assert.deepEqual(readCoachCommunicationStyle(saved),{version,settings:style})
+ assert.throws(()=>nextCoachCommunicationStyle(saved,request,second),/MY_COACH_STYLE_CONFLICT/)
+ const cleared=nextCoachCommunicationStyle(saved,{action:'clear',confirmed:true,expectedVersion:version},second)
+ assert.deepEqual(readCoachCommunicationStyle(cleared),{version:second,settings:null})
+ assert.throws(()=>nextCoachCommunicationStyle(cleared,request,version),/MY_COACH_STYLE_CONFLICT/)
+ for(const value of [{...style,notes:'private'},{...style,warmth:0},{...style,pace:'invented'},{...style,depth:'deep',questionsPerTurn:1},null])
+  assert.throws(()=>normalizeCoachCommunicationStyle(value),/MY_COACH_STYLE_INVALID/)
+ for(const value of [{...request,confirmed:false},{...request,accountId:version},{...request,expectedVersion:'wrong'}])
+  assert.throws(()=>normalizeCoachCommunicationWrite(value),/MY_COACH_STYLE_INVALID/)
+ const component=read('components/my-coach-communication-style.jsx')
+ const catalog=read('components/my-coach-catalog.jsx')
+ const route=read('app/api/app/my-coach/communication-style/route.js')
+ assert.match(component,/expectedVersion:current.version/)
+ assert.match(component,/accountId:current.accountId/)
+ assert.doesNotMatch(component,/localStorage|sessionStorage/)
+ assert.match(catalog,/<MyCoachCommunicationStyle/)
+ assert.match(catalog,/onApply=\{value=>setSettings\(normalizeCoachSettings/)
+ assert.match(route,/auth.verified\(\)/)
+ assert.match(route,/expected!==actor.id/)
+ assert.match(route,/PRIVATE_HEADERS/)
 })
