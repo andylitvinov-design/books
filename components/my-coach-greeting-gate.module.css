@@ -298,3 +298,5 @@
 .approvedQuickButton:disabled{opacity:.6;cursor:not-allowed}
 .cinema[data-approved-quick-layout=true] .tiles{margin-top:8px;padding-top:12px;border-top:1px solid #dcebdc65}
 @media(max-width:355px){.approvedQuickActions{width:95%}.approvedQuickButton{gap:5px;padding-inline:8px}}
+.cinemaTop [data-caesar-video-entry]{margin-inline-start:auto}
+.caesarVideoNotice{position:relative;z-index:2;margin:4px 0 0;padding:6px 10px;border-radius:9px;background:#fffcf7;color:#143d3a;font-size:13px;line-height:1.35}

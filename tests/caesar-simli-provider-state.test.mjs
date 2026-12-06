@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {createCaesarSimliProviderState} from '../lib/coaching/caesar-simli-provider-state.mjs'
+
+const now=1796040000
+const apiKey='synthetic-simli-key'
+const access={actor:{id:'actor'},googleVerified:true}
+const approval={provider_cycle:'synthetic-cycle',cycle_start_seconds:now-3600,cycle_end_seconds:now+3600,month_end_seconds:now+3600,free_seconds:3000,overhead_seconds:5,
+ contract:{customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,caesarCoachingAudioApproved:true,tokenTtlSeconds:300,validUntilSeconds:now+3600}}
+const historyRow={id:'fa6c66a8-e93e-4eec-9821-a17c84c0f312',startTime:now-120,endTime:now-50,endReason:'closed',sessionTotalTime:69.3,estimatedCost:{simliBilledSeconds:80.1}}
+
+function fixture({row=approval,activeCount=0,history=[historyRow]}={}){
+  const events=[]
+  const read=createCaesarSimliProviderState({config:{},apiKey,now:()=>now,
+    transaction:async (_,actor,callback)=>{
+      assert.equal(actor,access.actor)
+      return callback({query:async (_,values)=>{
+        assert.deepEqual(values,[createHash('sha256').update(apiKey).digest('hex')])
+        events.push('db')
+        return {rows:row?[row]:[]}
+      }})
+    },
+    readChannel:async options=>{assert.deepEqual(options,{apiKey});events.push('channel');return {activeCount}},
+    readHistory:async options=>{
+      assert.deepEqual(options,{apiKey,fromSeconds:now-3600,toSeconds:now})
+      events.push('history')
+      return history
+    }})
+  return {read,events}
+}
+
+test('a server-approved cycle uses bounded account history and rounds the charge up',async()=>{
+  const {read,events}=fixture()
+  const state=await read(access,'start')
+  assert.equal(state.providerRemaining,2919)
+  assert.equal(state.providerCycle,'synthetic-cycle')
+  assert.equal(state.observedAtSeconds,now)
+  assert.equal(state.freeOnly,true)
+  assert.deepEqual(events,['db','channel','history'])
+})
+
+test('provider telemetry requires verified Google access and a current verified contract',async()=>{
+  for(const row of [null,{...approval,cycle_start_seconds:now-33*86400},{...approval,free_seconds:3001},{...approval,contract:{...approval.contract,caesarCoachingAudioApproved:false}}]){
+    const {read,events}=fixture({row})
+    assert.equal(await read({},'start'),null)
+    assert.equal(await read(access,'start'),null)
+    assert.deepEqual(events,['db'])
+  }
+})
+
+test('busy, malformed, duplicate and incomplete history cannot approve a start',async()=>{
+  const busy=fixture({activeCount:1})
+  assert.equal((await busy.read(access,'start')).channelActiveCount,1)
+  assert.deepEqual(busy.events,['db','channel'])
+  for(const history of [[historyRow,historyRow],[{...historyRow,endTime:null}],[{...historyRow,estimatedCost:{simliBilledSeconds:'80'}}],[{...historyRow,startTime:now-3601}]]){
+    assert.equal(await fixture({history}).read(access,'start'),null)
+  }
+})
+
+test('settlement uses approved account credentials across a cycle boundary without reading current usage',async()=>{
+  const {read,events}=fixture({row:{...approval,cycle_end_seconds:now-1}})
+  assert.deepEqual(await read(access,'end'),{apiKey,contract:approval.contract})
+  assert.deepEqual(events,['db'])
+})
+
+test('eligibility reveals only a first-party attestation, without contacting Simli',async()=>{
+  const f=fixture()
+  assert.deepEqual(await f.read(access,'status'),{approvedForConsent:true})
+  assert.deepEqual(f.events,['db'])
+  for(const row of [null,{...approval,cycle_end_seconds:now-1},{...approval,contract:{...approval.contract,privacyApproved:false}}]){
+    const blocked=fixture({row})
+    assert.equal(await blocked.read(access,'status'),null)
+    assert.deepEqual(blocked.events,['db'])
+  }
+})

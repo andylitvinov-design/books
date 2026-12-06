@@ -6,6 +6,9 @@ import {prepareCoachIos27LiveDuplex,activateCoachIos27LiveDuplex,restoreCoachIos
 import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import {CaesarVideoLayer} from './caesar-video-layer'
+import {createCaesarVideoHttp} from '@/lib/coaching/caesar-video-http.mjs'
+import {reviewedCaesarOutput,bindCaesarOutput} from '@/lib/coaching/caesar-video-dialogue-binding.mjs'
 import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -75,7 +78,7 @@ const pauseAttempt=r=>{
 export function nativeVoiceStartNotice(locale){
  return locale==='ru'?'18+ · Выбор голосового формата означает согласие на передачу голоса Google Gemini Free (возможно обучение моделей). Только общие или вымышленные примеры, без личных, медицинских и конфиденциальных данных.':'18+ · Choosing live voice consents to sending audio to Google Gemini Free (may be used to train models). General or fictional examples only; no personal, health or confidential information.'
 }
-export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,onBack},ref){
+export default forwardRef(function AntiStressNativeRehearsal({accountId,personaId,locale,program='anti-stress',initialTopic=null,onBack,reviewedCaesarAudio=null},ref){
  const mini=program==='anti-stress'&&initialTopic===ANTI_STRESS_MINI_SESSION_ID
  const t=words[locale],ids=mini?miniTopics:topics[program],active=useRef(null)
  const title=mini?(locale==='ru'?'Антистресс Мини':'Anti-Stress Mini'):t?.titles[program]
@@ -94,6 +97,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [expanded,setExpanded]=useState(false),[protocolOpen,setProtocolOpen]=useState(false)
  const [endActionsOpen,setEndActionsOpen]=useState(false),[endSaving,setEndSaving]=useState(false),[endError,setEndError]=useState(false)
  const endBusyRef=useRef(false)
+ const caesarVideo=useRef(null),caesarRequest=useRef(0),caesarCurrent=useRef(null)
+ const [caesarChoice,setCaesarChoice]=useState(null),[caesarState,setCaesarState]=useState('idle'),[caesarNotice,setCaesarNotice]=useState('')
  const ru=locale==='ru'
  const persona=getCoachPersona(personaId)
  const name=localCoachText(persona?.name,locale)||t?.coach
@@ -103,6 +108,34 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const available=capability?.available===true&&capability.model==='gemini-3.1-flash-live-preview'
  const running=['connecting','listening','speaking','reconnecting'].includes(phase)
  const paused=phase==='paused',ongoing=running||paused
+ // Optional video for the exact existing native Mini run. Never forward
+ // unreviewed Gemini PCM, raw microphone, captions or private history.
+ const caesarRun=active.current
+ const caesarEligible=Boolean(mini&&personaId==='caesar'&&running&&caesarRun?.view===viewRef.current&&caesarRun.accountId===accountId&&caesarRun.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&caesarRun.started&&caesarRun.ready&&!caesarRun.closed&&!caesarRun.parked&&reviewedCaesarOutput(reviewedCaesarAudio,accountId,caesarRun.videoProtocolId))
+ const caesarBound=Boolean(caesarEligible&&portraitVisible&&caesarChoice===caesarRun)
+ caesarCurrent.current={run:caesarRun,eligible:caesarEligible&&portraitVisible,source:reviewedCaesarAudio,accountId,locale}
+ useEffect(()=>{if(!portraitVisible){caesarRequest.current++;setCaesarChoice(null);void caesarVideo.current?.stop()}},[portraitVisible])
+ useEffect(()=>{
+  if(!caesarBound){caesarRequest.current++;void caesarVideo.current?.stop();return}
+  if(caesarState!=='playing')return
+  const scope={accountId,protocolId:caesarRun.videoProtocolId,isCurrent:()=>caesarCurrent.current?.eligible===true&&caesarCurrent.current.run===caesarRun&&caesarCurrent.current.source===reviewedCaesarAudio&&active.current===caesarRun&&caesarRun.view===viewRef.current&&caesarRun.ready&&!caesarRun.closed&&!caesarRun.parked}
+  const detach=bindCaesarOutput(reviewedCaesarAudio,caesarVideo.current,scope)
+  if(!detach)void caesarVideo.current?.stop()
+  return detach||undefined
+ },[caesarBound,caesarState,caesarRun,accountId,reviewedCaesarAudio])
+ useEffect(()=>()=>{caesarRequest.current++;void caesarVideo.current?.stop()},[accountId,personaId,locale,program,topic])
+ async function requestCaesarVideo(){
+  const request=++caesarRequest.current
+  setCaesarNotice('')
+  if(!caesarEligible||!portraitVisible)return
+  try{
+   const status=await createCaesarVideoHttp().requestStatus()
+   const latest=caesarCurrent.current
+   if(request!==caesarRequest.current||!latest?.eligible||latest.run!==caesarRun||latest.source!==reviewedCaesarAudio||latest.accountId!==accountId||latest.locale!==locale||active.current!==caesarRun||caesarRun.view!==viewRef.current||!caesarRun.ready||caesarRun.parked||caesarRun.closed)return
+   if(!status?.approvedForConsent||!reviewedCaesarOutput(reviewedCaesarAudio,accountId,caesarRun.videoProtocolId))throw Error('UNAVAILABLE')
+   setCaesarChoice(caesarRun)
+  }catch{if(request===caesarRequest.current)setCaesarNotice(ru?'Видео сейчас недоступно. Продолжайте голосом.':'Video is currently unavailable. Continue by voice.')}
+ }
  const listeningLabel=phase==='listening'&&!micReady&&!micMuted?(ru?'Микрофон готовится…':'Microphone getting ready…'):t?.[phase]
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
@@ -115,7 +148,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
  function clean(r){
   if(!r)return
-  r.closed=true;r.ready=false
+  r.view?.stopCaesarVideo?.();r.closed=true;r.ready=false
   try{r.abort.abort()}catch{}
   clearTimeout(r.timer);clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.reconnectTimer);clearInterval(r.interval)
   if(r.visibilityHandler){document.removeEventListener('visibilitychange',r.visibilityHandler);window.removeEventListener('pagehide',r.visibilityHandler)}
@@ -166,7 +199,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   // Before requesting a credential there is no reservation to retain.
   if(!r.tokenRequestStarted){stop(r,'idle');return}
   if(r.parked&&!r.resuming)return
-  r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
+  r.view?.stopCaesarVideo?.();r.parked=true;r.resuming=false;r.pauseGeneration=(r.pauseGeneration||0)+1
   clearTimeout(r.reconnectTimer);r.reconnectTimer=null
   pauseAttempt(r)
   const preserveQuestion=r.inputGate.resetTransport(performance.now())
@@ -288,7 +321,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   setEndActionsOpen(false);setEndSaving(false);setEndError(false);endBusyRef.current=false
   setRecoveryChoice(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
   if(!accountId||!t||!ids?.length)return
-  const view={active,waveRef,setTopic,refreshWindow,setters:{phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus}}
+  const view={active,waveRef,setTopic,refreshWindow,stopCaesarVideo:()=>{caesarRequest.current++;void caesarVideo.current?.stop();setCaesarChoice(null)},setters:{phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus}}
   viewRef.current=view
   if(nativeWindow&&nativeWindow.accountId!==accountId)nativeWindow.stop()
   if(matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic)&&ids.includes(nativeWindow.courseSessionId)&&(!nativeWindow.view||nativeWindow.parked))attachView(nativeWindow,view)
@@ -319,7 +352,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function reconnect(r){
   if(!canResumeNativePractice(r)){stop(r,'error','provider');return}
   const preserveQuestion=r.inputGate.resetTransport(performance.now())
-  pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
+  r.view?.stopCaesarVideo?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
   const old=r.socket;r.socket=null
   try{old?.close(1000,'resume')}catch{}
   clearTimeout(r.setupTimer);clearTimeout(r.socketErrorTimer);clearTimeout(r.reconnectTimer);r.reconnectTimer=null
@@ -521,6 +554,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    }
    r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic),r.reviewedSave?.status().elapsed??0)
    r.lastClockCheckpoint=elapsedVoice(r)
+   r.videoProtocolId=sessionId
    r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null})
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
    publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor?{matchedStageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
@@ -673,6 +707,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   </select>}
   <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
    {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
+   {caesarBound&&<CaesarVideoLayer ref={caesarVideo} available requested locale={locale} identity={accountId+'|'+caesarRun.videoProtocolId} onState={setCaesarState} onCancel={()=>setCaesarChoice(null)}/>}
    <div className={styles.nativeHeroShade} aria-hidden="true"/>
    <div className={styles.nativeHeroTop}>
     {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={onBack} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}
@@ -692,6 +727,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <p className={styles.nativeCallStatus} role="status">{!ongoing&&!switchOpen&&waitSeconds>0?waitLabel+' '+clock(waitSeconds):notice||(paused?pausedLabel:unavailable?safeError(t,capability.reason):micMuted?controls.muted:phase==='idle'?t.start:listeningLabel||t.ended)}</p>
   </div>
   </div>
+  {caesarEligible&&portraitVisible&&!caesarBound&&<button type="button" className={styles.nativeCallBack} data-native-caesar-video-entry onClick={()=>void requestCaesarVideo()}>{ru?'Включить живое видео':'Enable live video'}</button>}
+  {caesarNotice&&<p role="status">{caesarNotice}</p>}
   {phase==='ended'&&<button type="button" data-native-reopen-end-actions className={styles.nativeCallBack} onClick={()=>setEndActionsOpen(true)}>{({ru:'Дальнейшие действия',en:'Next actions',es:'Siguientes acciones'})[locale]||'Next actions'}</button>}
   {phase==='ended'&&endActionsOpen&&<MyCoachEarlyExit locale={locale} seconds={elapsed} sessionSeconds={seconds} nativeEnd saving={endSaving} error={endError} onDismiss={()=>{if(!endBusyRef.current)setEndActionsOpen(false)}} onChoice={chooseEndAction}/>}
   {switchOpen&&!ongoing&&<section className={styles.nativeSessionProgress} data-native-session-switch aria-label={ru?'Переход к другой сессии':'Switch conversation'}>

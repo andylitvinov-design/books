@@ -452,3 +452,6 @@ test('Tasks handoff reuses the verified Holistic House login and returns only to
   const forged = await simulate('https://evil.example/project-management-public.html', 200, { authenticated: true })
   assert.equal(new URL(forged.redirects[0]).origin, 'https://holistic-house-pr-monitor.vercel.app')
 })
+
+// Keep the server-only paired voice proof in this existing react-server App entry.
+import './caesar-paired-voice.test.mjs'
