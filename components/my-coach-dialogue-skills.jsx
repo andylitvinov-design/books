@@ -1,4 +1,5 @@
 'use client'
+import CoachCharacterCharacteristics from './coach-character-characteristics'
 import {COACH_SKILL_BASE,COACH_SKILL_MODIFIERS,resolveCoachSkills} from '@/lib/coaching/coach-dialogue-skills.mjs'
 import {COACH_SKILL_CATALOG,COACH_SKILL_KEYS,COACH_SKILL_GROUPS,coachSkillMeaning} from '@/lib/coaching/coach-skill-catalog.mjs'
 const copy={
@@ -27,7 +28,8 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
     <small>{meaning.band.labels[lang]} · {t.base}: {base[key]} · {t.mode}: {mods[key]>0?'+':''}{mods[key]}</small>
    </label>})}
   </details>)}
-  <button type="button" disabled={disabled} onClick={()=>onChange({})}>{t.reset}</button>
+  <CoachCharacterCharacteristics personaId={personaId} locale={lang} choices={preference?.characteristics||{}} onChange={preference?.changeCharacteristics} disabled={disabled||!preference}/>
+  <button type="button" disabled={disabled} onClick={preference?.reset||(()=>onChange({}))}>{t.reset}</button>
   {preference&&<><button type="button" disabled={disabled} onClick={preference.save}>{t.save}</button> <button type="button" disabled={disabled||!preference.settings} onClick={preference.clear}>{t.clear}</button>
    {preference.message&&<p role="status">{t[preference.message]}</p>}{preference.message==='conflict'&&<button type="button" onClick={preference.reload}>{t.retry}</button>}</>}
  </details>
