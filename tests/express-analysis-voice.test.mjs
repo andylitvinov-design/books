@@ -316,3 +316,40 @@ test('server journal and submission reject a structurally valid but unchecked ac
  const good=reviewAnalysisProtocol(draft,{request:'Хочу сменить работу',idealOutcome:'Найти работу',priorityQuestion:'Как выбрать направление?'},true)
  assert.doesNotThrow(()=>assertAnalysisJournalWrite(previous,analysisJournalDraft(good,{...day,revision:1})))
 })
+
+test('living Express Analysis covers all original intake fields without forcing a questionnaire',async()=>{
+ const {EXPRESS_ANALYSIS_QUESTION_VARIANTS,EXPRESS_ANALYSIS_FIELDS,EXPRESS_ANALYSIS_LEGACY_ATTEMPTS}=await import('../lib/coaching/express-analysis-intake.mjs')
+ const {COACHING_FIELDS}=await import('../lib/coaching/intake-model.js')
+ assert.deepEqual([...EXPRESS_ANALYSIS_REVIEW_FIELDS].sort(),COACHING_FIELDS.map(f=>f.id).sort())
+ for(const locale of ['ru','en','es']){
+  const copy=EXPRESS_ANALYSIS_COPY[locale]
+  for(const field of COACHING_FIELDS)assert.equal(analysisQuestionField(field.label[locale],locale),field.id)
+  for(const [field,qs] of Object.entries(EXPRESS_ANALYSIS_QUESTION_VARIANTS[locale]))for(const q of qs)assert.equal(analysisQuestionField(q,locale),field)
+  for(const [field,q] of Object.entries(EXPRESS_ANALYSIS_OPTIONAL_QUESTIONS[locale]))assert.equal(analysisQuestionField(q,locale),field)
+  for(const [i,q] of copy.questions.entries())assert.equal(analysisQuestionField(q,locale),EXPRESS_ANALYSIS_FIELDS[i])
+  assert.equal(analysisQuestionField(EXPRESS_ANALYSIS_LEGACY_ATTEMPTS[locale],locale),'attempts')
+  assert.equal(analysisQuestionField(copy.questions[0]+' '+copy.questions[1],locale),null)
+  assert.equal(analysisQuestionField(copy.questions[0]+' [recap complete]',locale),null)
+  for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
+   const fresh=newAnalysisProtocol({id,personaId,locale}),prompt=analysisVoiceInstruction(personaId,locale,fresh)
+   assert.match(prompt,/person before protocol/)
+   assert.match(prompt,/coverage, not a script/i)
+   assert.match(prompt,/Only request, idealOutcome and priorityQuestion are essential/)
+   assert.match(prompt,/timer is informational only/)
+   assert.doesNotMatch(prompt,/Ask the following exact question wording in order/)
+   for(const q of Object.values(EXPRESS_ANALYSIS_OPTIONAL_QUESTIONS[locale]))assert.ok(prompt.includes(q))
+   const resumed=appendAnalysisTurn(fresh,{id:'p',role:'client',text:'PRIVATE_VALUE_NOT_IN_RESUME',field:'request',final:true})
+   const resume=analysisVoiceInstruction(personaId,locale,resumed)
+   assert.doesNotMatch(resume,/PRIVATE_VALUE_NOT_IN_RESUME/)
+   assert.match(resume,/remaining core topics are idealOutcome, biggestDifficulty, attempts, priorityQuestion/)
+  }
+ }
+ assert.equal(analysisQuestionField('Вы много сил вкладываете, а результата пока нет. Что больше всего мешает вам сейчас?','ru'),'biggestDifficulty')
+ assert.equal(analysisAnswerField('Не хочу обсуждать это','request','ru'),null)
+ assert.equal(analysisAnswerField('Сколько стоит анализ?','request','ru'),null)
+ assert.equal(analysisAnswerField('Who will see my answers?','request','en'),null)
+ assert.equal(analysisAnswerField('¿Para qué esta pregunta?','request','es'),null)
+ assert.equal(analysisAnswerField('Да, но пока ничего не вышло','attempts','ru'),'attempts')
+ assert.equal(analysisAnswerField('Как выбрать новую работу?','priorityQuestion','ru'),'priorityQuestion')
+ assert.equal(analysisAnswerField('Мне нужно немного времени чтобы подумать','request','ru'),null)
+})
