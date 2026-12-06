@@ -77,3 +77,18 @@ test('catalog dropdown places the localized landing link under course text and k
  assert.match(css,/\.courseDropdown \.coursePrice strong\{font:650 13px/)
  assert.match(css,/\.courseDropdown \.courseRowActions \.courseChoose\{[^}]*min-height:44px/)
 })
+
+test('self-discovery Start and Details both open the existing localized V13.1 landing',()=>{
+ const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const row=jsx.slice(jsx.indexOf('{courseOptions.map(p =>'),jsx.indexOf('</li>)}',jsx.indexOf('{courseOptions.map(p =>')))
+ assert.match(row,/p.id === 'personality-assessment' \?\s*<Link[^>]+data-my-coach-self-discovery-landing[^>]+href=\{coachCourseLaunchHref\(lang,p.id,selected.id==='mira'\?null:selected.id\)\}/)
+ for(const lang of ['en','ru','es']){
+  assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
+  assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
+ }
+ const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
+ assert.ok(page.includes("if(program==='personality-assessment')return <SelfDiscoveryCourse"))
+ const landing=readFileSync(new URL('../components/self-discovery-course.jsx',import.meta.url),'utf8')
+ assert.match(landing,/data-assessment-v13-lesson/)
+ assert.match(landing,/startHref=\{.*self-discovery\?version=13/)
+})
