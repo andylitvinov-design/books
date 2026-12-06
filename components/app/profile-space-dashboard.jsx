@@ -425,6 +425,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
               {overview?<>
                 <p className={styles.businessEssence} data-business-session-essence={index+1}><strong>{consultingLabels.essence}.</strong> {overview.essence}</p>
                 <a href={'#business-day-detail-'+(index+1)} data-business-session-more={index+1}>{consultingLabels.more}<ArrowRight size={18} aria-hidden="true"/></a>
+                {index===3&&<Link href={'/'+selected+'/business/session-04'} prefetch={false} data-business-session-landing-link="04">{{ru:'Подробная программа и результаты',en:'Full session program & outcomes',es:'Programa completo y resultados'}[selected]}<ArrowRight size={18} aria-hidden="true"/></Link>}
               </>:<>
               {bp.previewLanguage&&<p>{bp.previewLanguage}</p>}
               <Image src={businessSessionScreenshot(selected,index+1)} alt={bp.preview+' '+(index+1)+': '+title} width={780} height={1387} unoptimized loading="lazy"/>
@@ -452,6 +453,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
               <Icon size={27} aria-hidden="true" className={styles.businessDetailHeroIcon}/>
             </header>
             {(index===3||index===7)&&<p className={styles.businessCheckpoint}>{consultingLabels.checkpoint[index===3?0:1]}</p>}
+            {index===3&&<Link href={'/'+selected+'/business/session-04'} prefetch={false} className={styles.businessSessionBook} data-business-session-landing-link="04">{{ru:'Подробная программа и результаты',en:'Full session program & outcomes',es:'Programa completo y resultados'}[selected]}<ArrowRight size={18} aria-hidden="true"/></Link>}
             <section className={styles.businessDetailBlock} data-business-day-block="focus">
               <span className={styles.businessDetailIcon}><Target aria-hidden="true"/></span>
               <div className={styles.businessDetailText}><h4>{consultingLabels.focus}</h4><p>{focus}</p></div>
