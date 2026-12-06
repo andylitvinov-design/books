@@ -625,7 +625,7 @@ test('Express durable checkpoint restores all seven exact lesson scopes, appends
   assert.equal(expressRelaxNoteClosed(completed),true)
   assert.equal((await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[completed,partial],nextCursor:null})})).kind,'new')
   assert.throws(()=>createNativeReviewedAutosave({...options,restored:completed}),/RESTORE_INVALID/)
-  assert.equal((await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[{...partial,text:partial.text+' edited'}],nextCursor:null})})).kind,'history')
+  await assert.rejects(findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[{...partial,text:partial.text+' edited'}],nextCursor:null})}),/NATIVE_ENTRY_CHECK_UNVERIFIED/)
   await assert.rejects(findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>{throw Error('offline')}}),/offline/)
   restored.close()
  }
