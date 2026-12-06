@@ -613,6 +613,7 @@ test('Express protocol renders its full selected schema even with no captured an
  assert.match(compact,/data-native-capture-check="true"/)
  assert.match(compact,/data-native-review-check=\{checked\?'true':'false'\}/)
  assert.match(compact,/data-native-save-check=\{persisted\?'true':'false'\}/)
+ assert.match(compact,/\{row&&<p data-native-field-checks>/)
  assert.match(compact,/pendingRows\.length>0&&/)
  const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){

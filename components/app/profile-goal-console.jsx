@@ -190,10 +190,13 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
               </button>
               <div id={'goal-stage-options-' + id} role="region" aria-labelledby={'goal-stage-button-' + id}
                 className={css.stageOptions} hidden={!expanded} data-goal-stage-options={id}>
-                <Link href={goalV2DaybookHref(root, goalId, index + 1)} prefetch={false}
+                {showLanding ? <a href={'#goal-stage-description-' + id}
+                  className={css.stageStart} data-goal-stage-start={index + 1} data-goal-stage-description-link>
+                  <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
+                </a> : <Link href={goalV2DaybookHref(root, goalId, index + 1)} prefetch={false}
                   className={css.stageStart} data-goal-stage-start={index + 1}>
                   <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
-                </Link>
+                </Link>}
               </div>
             </div>
           })}
@@ -201,7 +204,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     {selected && <p className={css.disclaimer}>{t.noStages} <Link href={profileDaybookHref(root,goalId)} prefetch={false}>{({en:'Open earlier workbook',ru:'Открыть прежний дневник',es:'Abrir diario anterior'})[lang]}</Link></p>}
     {selected && children && <div className={css.focusDetails}>{children}</div>}
     </div>}
-    {showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false}/> }
+    {showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false} stageStartHref={number => goalV2DaybookHref(root, goalId, number)} startLabel={t.start}/> }
     {showLanding && supportFormat && supportSlides && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
   </section>
 }
