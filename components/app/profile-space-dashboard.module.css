@@ -1274,3 +1274,6 @@
 .dashboard[data-support-format] [data-goal-format-tabs] svg{flex:none;width:18px;height:18px}
 .dashboard[data-support-format] [data-therapy-slide] .expressIncludes li p{margin:4px 0 0;color:inherit;font:inherit}
 @media(max-width:374px){.dashboard[data-support-format] [data-goal-format-tabs] button{gap:3px;padding-inline:3px}.dashboard[data-support-format] [data-goal-format-tabs] svg{width:16px;height:16px}}
+
+/* Resources now contains two support directions; Consulting supplies its own navigation. */
+.dashboard[data-support-format] .profileTabs[data-goal-format-tabs]{grid-template-columns:repeat(2,minmax(0,1fr))}

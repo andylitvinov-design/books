@@ -14,9 +14,9 @@ const icons = {
   practice: Leaf, coach: UserRound, services: HandHeart, profile: UserRound,
 } as const;
 const labels = {
-  ru: { mytube: "MyTube", business: "Бизнес", ai: "ИИ/Чат", practice: "Академия", coach: "Мой коуч", services: "Поддержка", profile: "Профиль" },
-  en: { mytube: "MyTube", business: "Business", ai: "AI/Chat", practice: "Academy", coach: "My Coach", services: "Support", profile: "Profile" },
-  es: { mytube: "MyTube", business: "Negocios", ai: "IA/Chat", practice: "Academia", coach: "Mi coach", services: "Apoyo", profile: "Perfil" },
+  ru: { mytube: "MyTube", business: "Консалтинг", ai: "ИИ/Чат", practice: "Академия", coach: "Мой коуч", services: "Поддержка", profile: "Профиль" },
+  en: { mytube: "MyTube", business: "Consulting", ai: "AI/Chat", practice: "Academy", coach: "My Coach", services: "Support", profile: "Profile" },
+  es: { mytube: "MyTube", business: "Consultoría", ai: "IA/Chat", practice: "Academia", coach: "Mi coach", services: "Apoyo", profile: "Perfil" },
 } as const;
 
 /** Exactly one screenshot-1 inspired fixed dock on app journeys, for guests and accounts.
