@@ -11,7 +11,7 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
  if(!values)return null
  const base=COACH_SKILL_BASE[personaId],mods=COACH_SKILL_MODIFIERS[mode]||COACH_SKILL_MODIFIERS.balanced
  const disabled=!!preference&&(preference.status!=='ready'||preference.busy)
- return <details data-coach-dialogue-skills style={{marginBlock:'12px',padding:'12px',border:'1px solid currentColor',borderRadius:'12px'}}>
+ return <details data-coach-dialogue-skills open={preference?.status==='error'||undefined} style={{marginBlock:'12px',padding:'12px',border:'1px solid currentColor',borderRadius:'12px'}}>
   <summary style={{cursor:'pointer',fontWeight:600}}>{t.title} · {mode==='relax'?'Relax Coach':mode==='money'?'Money Coach':t.base}</summary>
   <p>{t.note}</p>
   {preference?.status==='loading'&&<p role="status">{t.loading}</p>}
@@ -22,6 +22,7 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
    {COACH_SKILL_KEYS.filter(k=>COACH_SKILL_CATALOG[k].group===group).map(key=>{const meaning=coachSkillMeaning(key,values[key]);return <label key={key} style={{display:'grid',gap:'4px',marginBlock:'12px'}}>
     <span style={{display:'flex',justifyContent:'space-between',gap:'8px'}}><strong>{COACH_SKILL_CATALOG[key].labels[lang]}</strong><output>{values[key]} / 10</output></span>
     <input type="range" min="1" max="10" step="1" disabled={disabled} value={values[key]} onChange={event=>onChange({...overrides,[key]:Number(event.target.value)})}/>
+    <small>{COACH_SKILL_CATALOG[key].description[lang]}</small>
     <small>{meaning.band.labels[lang]} · {t.base}: {base[key]} · {t.mode}: {mods[key]>0?'+':''}{mods[key]}</small>
    </label>})}
   </details>)}

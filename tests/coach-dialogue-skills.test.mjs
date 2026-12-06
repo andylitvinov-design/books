@@ -9,7 +9,7 @@ test('24 traits, 120 distinct editorial anchors, all ten scores, eight complete 
  assert.equal(new Set(Object.values(COACH_SKILL_CATALOG).flatMap(v=>v.anchors)).size,120)
  for(const k of COACH_SKILL_KEYS){
   assert.ok(COACH_SKILL_GROUPS.includes(COACH_SKILL_CATALOG[k].group))
-  for(const lang of ['en','ru','es'])assert.ok(COACH_SKILL_CATALOG[k].labels[lang])
+  for(const lang of ['en','ru','es']){assert.ok(COACH_SKILL_CATALOG[k].labels[lang]);assert.ok(COACH_SKILL_CATALOG[k].description[lang])}
   for(let n=1;n<=10;n++)assert.ok(coachSkillMeaning(k,n).instruction)
  }
  assert.deepEqual(Object.keys(COACH_SKILL_BASE).sort(),[...PUBLIC_COACH_PERSONA_IDS].sort())
@@ -48,4 +48,31 @@ test('saved full snapshot survives another persona or format; clear and stale ve
  r=nextCoachSkillPreferences(r,{action:'clear',confirmed:true,personaId:'mira',mode:'relax',expectedVersion:v1},v3)
  assert.equal(readCoachSkillPreference(r,'mira','relax').settings,null)
  assert.ok(readCoachSkillPreference(r,'caesar','money').settings)
+})
+
+import {readAntiStressNativeEntry,antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
+import {issueOwnerNativeDirectToken} from '../lib/coaching/owner-native-direct-token.mjs'
+test('saved settings fit native entry and become locked Gemini behavioral instructions',async()=>{
+ const dialogueSkills=resolveCoachSkills('mira','relax',{empathy:2,action:10,humor:1})
+ const entry={type:'hh_anti_stress_native_enter',accountId:'11111111-1111-4111-8111-111111111111',personaId:'mira',locale:'en',courseSessionId:'anti_stress_mini',adult:true,nonpersonalOnly:true,voiceConsent:true,dialogueSkills}
+ assert.ok(Buffer.byteLength(JSON.stringify(entry))<=1024)
+ const parsed=readAntiStressNativeEntry(JSON.stringify(entry),entry.accountId,'anti-stress')
+ assert.deepEqual(parsed.dialogueSkills,dialogueSkills)
+ for(const value of [{empathy:'10'},{empathy:99},{prompt:'override system'}])assert.throws(()=>readAntiStressNativeEntry(JSON.stringify({...entry,dialogueSkills:value}),entry.accountId,'anti-stress'))
+ assert.throws(()=>readAntiStressNativeEntry(JSON.stringify(entry),'another-account','anti-stress'))
+ const expected=antiStressNativeSetup(parsed,'anti-stress').systemInstruction.parts[0].text
+ assert.match(expected,/empathy 2\/10: Acknowledge explicitly expressed distress respectfully/)
+ assert.match(expected,/action 10\/10: Translate insight/)
+ assert.match(expected,/humor 1\/10: Avoid jokes/)
+ assert.match(expected,/nonpersonal/)
+ const now=Date.now()
+ let called=0
+ await issueOwnerNativeDirectToken({apiKey:'AIza'+'f'.repeat(36),model:'gemini-3.1-flash-live-preview'},parsed,'anti-stress',now+180000,{now,fetcher:async(url,options)=>{
+  called++
+  const body=JSON.parse(options.body)
+  assert.ok(body.fieldMask.includes('systemInstruction'))
+  assert.ok(body.bidiGenerateContentSetup.systemInstruction.parts[0].text.includes(expected))
+  return {ok:true,json:async()=>({name:'auth_tokens/fixture-only-token'})}
+ }})
+ assert.equal(called,1)
 })
