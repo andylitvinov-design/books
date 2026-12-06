@@ -791,8 +791,12 @@ try{
  await iHelpDialog.waitFor({state:'hidden',timeout:15000});
  results.push({journey:"Owner iHelp screenshot → visible composer and category chips at 320/390/430 → real Director choices",passed:true});
  await page.goto(origin+"/ru/my-coach",{waitUntil:"domcontentloaded",timeout:75000});
- const coachHelp=page.locator('[data-hh-ihelp-trigger]:visible');
+ // My Coach deliberately hides the duplicate floating launcher; its header opens the same chat.
+ const coachHelp=page.locator('[data-my-coach-catalog] header').getByRole('button',{name:'iHelp',exact:true});
  await expect(coachHelp).toHaveCount(1);
+ await expect(coachHelp).toBeVisible();
+ await expect(page.locator('[data-hh-ihelp-trigger]')).toHaveCount(1);
+ await expect(page.locator('[data-hh-ihelp-trigger]')).toBeHidden();
  await coachHelp.click();
  const coachHelpDialog=page.locator('[data-hh-ihelp-dialog]:visible');
  await expect(coachHelpDialog).toBeVisible({timeout:30000});
