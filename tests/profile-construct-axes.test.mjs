@@ -57,7 +57,7 @@ test('34 source-backed research facets describe 5 profiles and 10 topics without
   }
 })
 
-test('all 295 catalogue entries are still classified; active and guest scored sources are not orphaned', () => {
+test('all 297 catalogue entries are still classified; active and guest scored sources are not orphaned', () => {
   assert.ok(accountEntries.length >= 295)
   assert.equal(new Set(accountEntries.map(item => item.key)).size, accountEntries.length)
   assert.ok(accountEntries.every(item => item.category && item.topics?.length && item.areas?.length))
@@ -273,9 +273,9 @@ test('sensitive and reference-only measures never become new public source score
 test('all 73 author-owned EN/RU families have an item-level qualified-review queue, never fake validation', () => {
   const report = auditProfileConstructLinks()
   const review = buildAuthorAxisReview(report)
-  assert.equal(report.counts.catalogue, 295)
-  assert.equal(report.counts.scoredAccount, 147)
-  assert.equal(report.counts.scoredGuest, 40)
+  assert.equal(report.counts.catalogue, 297)
+  assert.equal(report.counts.scoredAccount, 149)
+  assert.equal(report.counts.scoredGuest, 43)
   assert.equal(report.counts.authorMethodsAwaitingIndependentReview, 73)
   assert.equal(report.emptyResearchFacets.length, 0)
   assert.deepEqual(report.unlinked, [])

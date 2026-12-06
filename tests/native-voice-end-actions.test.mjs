@@ -6,7 +6,7 @@ const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.js
 const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
 
 test('native hangup and natural end open the same actions dialog, independent of coach and protocol',()=>{
- assert.match(native,/onClick=\{\(\)=>stop\(active\.current\)\}/)
+ assert.match(native,/onClick=\{\(\)=>\{if\(active\.current\)stop\(active\.current\);else if\(switchOpen\)endPrevious\(\)\}\}/)
  assert.match(native,/if\(r\.attemptClock\.exhausted\(performance\.now\(\)\)\)\{stop\(r\);return\}/)
  assert.match(native,/r\.timer=setTimeout\(\(\)=>stop\(r\)/)
  assert.match(native,/phase:next,endActionsOpen:next==='ended'/)

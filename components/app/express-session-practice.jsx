@@ -1,5 +1,8 @@
 'use client'
 import Link from 'next/link'
+import {Flower2,Volume2,Play,Square} from 'lucide-react'
+import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
+import {localVoice} from '@/lib/assessments/assessment-audio.mjs'
 import {useEffect,useReducer,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
@@ -18,6 +21,40 @@ const TIMER={
  ru:{optional:'Таймер отдыха по желанию',start:'Минута отдыха',pause:'Пауза таймера',resume:'Продолжить таймер',ready:'Продолжайте, когда вам удобно.',duration:'Около 1 минуты',rating:'Насколько полезна была практика? (необязательно)',notRated:'Без оценки',total:'3 упражнения · около 3 минут'},
  es:{optional:'Temporizador opcional',start:'Un minuto de descanso',pause:'Pausar temporizador',resume:'Reanudar temporizador',ready:'Continúa cuando quieras.',duration:'Aproximadamente 1 minuto',rating:'¿Qué utilidad tuvo la práctica? (opcional)',notRated:'Sin valoración',total:'3 ejercicios · unos 3 minutos'}
 }
+const AUDIO={
+ en:{coach:'Your coach',listen:'Listen to the practice',stop:'Stop audio',loading:'Loading audio…',error:'Coach recording unavailable. Read the text or use the device voice.',device:'Read with device voice',local:'Device voice (not the coach recording)',free:'Free audio'},
+ ru:{coach:'Ваш коуч',listen:'Слушать практику',stop:'Остановить аудио',loading:'Загружаем аудио…',error:'Запись коуча недоступна. Продолжите по тексту или включите голос устройства.',device:'Озвучить голосом устройства',local:'Голос устройства (не запись коуча)',free:'Бесплатное аудио'},
+ es:{coach:'Tu coach',listen:'Escuchar la práctica',stop:'Detener audio',loading:'Cargando audio…',error:'Grabación no disponible. Lee el texto o usa la voz del dispositivo.',device:'Leer con la voz del dispositivo',local:'Voz del dispositivo (no es la del coach)',free:'Audio gratis'}
+}
+const PORTRAITS={mira:'mira-still.webp',harry:'harry-soft-still.webp',sofia:'sofia-still.webp',alex:'alex-still.webp',merlin:'merlin-still.webp',genie:'genie-calm-loop-poster.webp',max:'max-still.webp'}
+function PracticeAudio({lang,coachId,slide,edition,name}){
+ const t=AUDIO[lang],audio=useRef(null),local=useRef(null),epoch=useRef(0),[status,setStatus]=useState('idle'),[duration,setDuration]=useState(null)
+ function stop(){epoch.current++;const a=audio.current;if(a){a.onended=null;a.onerror=null;a.onplaying=null;a.onloadedmetadata=null;a.pause();a.removeAttribute('src');a.load();audio.current=null}if(local.current){local.current.onend=null;local.current.onerror=null;window.speechSynthesis?.cancel();local.current=null}}
+ useEffect(()=>{const hide=()=>{if(document.visibilityState==='hidden'){stop();setStatus('idle')}};const leave=()=>{stop();setStatus('idle')};document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',leave);return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave);stop()}},[])
+ function play(){
+  stop();setDuration(null);if(lang==='es'){setStatus('error');return}const token=epoch.current,a=new Audio();audio.current=a;setStatus('loading')
+  const valid=()=>token===epoch.current
+  a.onplaying=()=>{if(valid())setStatus('playing')};a.onended=()=>{if(valid())setStatus('idle')};a.onerror=()=>{if(valid()){stop();setStatus('error')}};a.onloadedmetadata=()=>{if(valid()&&Number.isFinite(a.duration))setDuration(Math.round(a.duration))}
+  a.src='/api/coaching/practice-audio/'+lang+'/'+coachId+'/'+encodeURIComponent(slide.id)+'?edition='+encodeURIComponent(edition)
+  a.play().catch(()=>{if(valid()){stop();setStatus('error')}})
+ }
+ function device(){
+  stop();setDuration(null);const synth=window.speechSynthesis,selected=synth&&localVoice(synth.getVoices(),lang)
+  if(!selected||typeof window.SpeechSynthesisUtterance!=='function'){setStatus('error');return}
+  const token=epoch.current,u=new window.SpeechSynthesisUtterance(slide.instruction);local.current=u;u.voice=selected;u.lang=selected.lang;u.rate=.9
+  u.onend=()=>{if(token===epoch.current){local.current=null;setStatus('idle')}};u.onerror=()=>{if(token===epoch.current){local.current=null;setStatus('error')}};setStatus('local');synth.speak(u)
+ }
+ const busy=['loading','playing','local'].includes(status)
+ return <div className={styles.audioBlock} data-practice-audio={status}>
+  <button type="button" className={styles.audioPlayer} aria-label={busy?t.stop:t.listen} onClick={()=>{if(busy){stop();setStatus('idle')}else play()}}>
+   <span className={styles.play}>{busy?<Square size={20} fill="currentColor" aria-hidden="true"/>:<Play size={22} fill="currentColor" aria-hidden="true"/>}</span>
+   <span className={styles.audioText}><strong>{name} · {t.free}</strong><small>{busy?(status==='loading'?t.loading:status==='local'?t.local:t.stop):t.listen}</small></span>
+   <span className={styles.wave} aria-hidden="true">{[12,20,14,28,18,25,10,19,13,8].map((h,i)=><i key={i} style={{height:h}}/>)}</span>{duration!==null&&<span className={styles.audioTime}>{Math.floor(duration/60)}:{String(duration%60).padStart(2,'0')}</span>}
+  </button>
+  {status==='error'&&<><small role="status">{t.error}</small><button type="button" className={styles.device} onClick={device}>{t.device}</button></>}
+ </div>
+}
+
 function PracticeTimer({seconds,lang}){
  const t=TIMER[lang],timer=useRef(null)
  if(!timer.current)timer.current=createExpressPracticeTimer(seconds)
@@ -78,21 +115,26 @@ export default function ExpressSessionPractice({accountId,locale,coachId,onSaved
  const heading=useRef(null),first=useRef(true)
  useEffect(()=>{if(first.current){first.current=false;return}heading.current?.focus()},[state.index,state.phase])
  const active=state.phase==='active',last=state.index===total-1
+ const name=localCoachText(getCoachPersona(coachId)?.name,lang)||coachId
  if(!accountId||!practice)return <section className={styles.root}><Link href={back}>{t.back}</Link><p role="status">{copy.unknown}</p></section>
- return <section className={styles.root} data-hh-design="holistic-light" data-express-session-practice={practice.coachId} data-practice-edition={practice.edition} data-practice-phase={state.phase}>
-  <Link href={back} prefetch={false} className={styles.back}>← {t.back}</Link>
-  <header className={styles.header}><p>{t.course} · {t.session} {practice.number} {t.of} {practice.totalSessions}</p><h1>{practice.title}</h1><p>{practice.description}</p><p className={styles.duration}>{TIMER[lang].total}</p></header>
+ return <section className={styles.root} data-hh-design="holistic-light" data-express-golden="v1" data-express-session-practice={practice.coachId} data-practice-edition={practice.edition} data-practice-phase={state.phase}>
+  <div className={styles.brand}><Flower2 size={28} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span></div>
+  <header className={styles.header}><Link href={back} prefetch={false} className={styles.back} aria-label={t.back}>←</Link><div><p>{t.course} · {t.session} {practice.number} {t.of} {practice.totalSessions}</p><h1>{practice.title}</h1></div></header>
+  <ol className={styles.rail} aria-label={t.session}>{Array.from({length:practice.totalSessions},(_,i)=><li key={i} aria-current={i+1===practice.number?'step':undefined}>{i+1}</li>)}</ol>
+  <div className={styles.coach}><img src={'/images/holistic-house/my-coach-motion/'+PORTRAITS[coachId]} alt="" width={112} height={112} decoding="async"/><div><small>{AUDIO[lang].coach}</small><strong>{name}</strong><span>{TIMER[lang].total}</span></div></div>
   <section className={styles.card} aria-label={t.practice} data-practice-slide={active?state.index+1:undefined}>
-   {active?<><div className={styles.progressLabel}><span>{t.step} {state.index+1} {t.of} {total}</span><progress max={total} value={state.index+1} aria-label={t.step}/></div>
+   {active?<><div className={styles.progressLabel}><span>{t.step} {state.index+1} {t.of} {total} <Volume2 size={19} aria-hidden="true"/></span><progress max={total} value={state.index+1} aria-label={t.step}/></div>
+    {state.index===0&&<p className={styles.intro}>{practice.description}</p>}
     <div className={styles.exercise} data-practice-exercise={practice.slides[state.index].id}><small>{TIMER[lang].duration}</small><h2 ref={heading} tabIndex={-1}>{practice.slides[state.index].title}</h2><p className={styles.instruction}>{practice.slides[state.index].instruction}</p></div>
+    <PracticeAudio key={practice.slides[state.index].id} lang={lang} coachId={coachId} slide={practice.slides[state.index]} edition={practice.edition} name={name}/>
     <PracticeTimer key={practice.slides[state.index].id} seconds={practice.slides[state.index].seconds} lang={lang}/>
     <p className={styles.note}>{t.safety}</p>
-    <button type="button" className="hh-design-primary-action" data-practice-next onClick={()=>dispatch('next')}>{last?t.finish:t.next} →</button>
+    <button type="button" className={styles.primary+" hh-design-primary-action"} data-practice-next onClick={()=>dispatch('next')}>{last?t.finish:t.next} →</button>
     <div className={styles.secondary}><button type="button" data-practice-previous disabled={state.index===0} onClick={()=>dispatch('previous')}>← {t.previous}</button><button type="button" data-practice-stop onClick={()=>dispatch('stop')}>{t.stop}</button></div></>:<>
     <h2 ref={heading} tabIndex={-1} className={styles.instruction}>{state.phase==='finished'?t.finished:t.stopped}</h2>
     <p className={styles.note} role="status">{state.phase==='finished'?t.done:t.pause}</p>
     {state.phase==='finished'&&status!=='saved'&&<label className={styles.rating}>{TIMER[lang].rating}<select data-practice-usefulness value={usefulness} disabled={status!=='idle'} onChange={e=>setUsefulness(e.target.value)}><option value="">{TIMER[lang].notRated}</option>{Array.from({length:11},(_,i)=><option key={i} value={i}>{i}/10</option>)}</select></label>}
-    {state.phase==='finished'&&status!=='saved'?<button type="button" className="hh-design-primary-action" data-practice-save disabled={status==='saving'} onClick={()=>void save()}>{status==='saving'?copy.saving:status==='error'?copy.retry:copy.save}</button>:<Link className="hh-design-primary-action" href={back} prefetch={false}>{t.back}</Link>}
+    {state.phase==='finished'&&status!=='saved'?<button type="button" className={styles.primary+" hh-design-primary-action"} data-practice-save disabled={status==='saving'} onClick={()=>void save()}>{status==='saving'?copy.saving:status==='error'?copy.retry:copy.save}</button>:<Link className={styles.primary+" hh-design-primary-action"} href={back} prefetch={false}>{t.back}</Link>}
     {status==='error'&&<p role="alert">{copy.error}</p>}{status==='saved'&&<p role="status" data-practice-saved>{copy.saved}</p>}
     <button type="button" className={styles.restart} data-practice-restart disabled={status==='saving'||status==='error'} onClick={restart}>{t.restart}</button>
    </>}
