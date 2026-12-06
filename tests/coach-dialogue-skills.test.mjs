@@ -99,3 +99,66 @@ test('a DB editorial projection cannot override the reviewed catalogue with miss
  assert.equal(normalizePublishedCoachSkillRows([], 'mira','relax'),null)
  assert.equal(normalizePublishedCoachSkillRows(Array(24).fill({skill_key:'empathy',score:10,delta:0}), 'mira','relax'),null)
 })
+
+import {buildCoachSkillPromptDocument,COACH_SKILL_MODIFIERS,COACH_SKILL_PROMPT_SCHEMA} from '../lib/coaching/coach-dialogue-skills.mjs'
+function reviewedSkillRows(id,mode){
+ const variants=Array.from({length:5},(_,i)=>buildCoachSkillPromptDocument(id,mode,Object.fromEntries(COACH_SKILL_KEYS.map(key=>[key,2*i+1]))))
+ return COACH_SKILL_KEYS.map((key,i)=>({skill_key:key,score:COACH_SKILL_BASE[id][key],delta:COACH_SKILL_MODIFIERS[mode][key],
+  full:variants.map(d=>d.dimensions[i].instruction),compact:variants.map(d=>d.dimensions[i].compactInstruction)}))
+}
+test('one versioned document resolves all persona-format profiles and both provider projections',()=>{
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money']){
+  const projection=normalizePublishedCoachSkillRows(reviewedSkillRows(id,mode),id,mode)
+  assert.ok(projection)
+  for(let score=1;score<=10;score++){
+   const overrides=Object.fromEntries(COACH_SKILL_KEYS.map(key=>[key,score]))
+   const doc=buildCoachSkillPromptDocument(id,mode,overrides,projection)
+   assert.equal(doc.schema,COACH_SKILL_PROMPT_SCHEMA)
+   assert.equal(doc.catalogSource,'published_db')
+   assert.equal(doc.dimensions.length,24)
+   assert.ok(Object.isFrozen(doc)&&Object.isFrozen(doc.dimensions)&&Object.isFrozen(doc.scores))
+   const full=coachSkillsInstruction(id,mode,overrides,projection),compact=coachSkillsCompactInstruction(id,mode,overrides,projection)
+   assert.ok(compact.length<1400)
+   for(const d of doc.dimensions){
+    assert.equal(d.score,score)
+    assert.equal(d.bandIndex,Math.floor((score-1)/2))
+    assert.equal(d.source,'selected')
+    assert.ok(full.includes(d.key+' '+score+'/10: '+d.instruction))
+    assert.ok(compact.includes(d.key+' '+score+' '+d.compactInstruction))
+   }
+   assert.equal(full,coachSkillsInstruction(id,mode,overrides))
+   assert.equal(compact,coachSkillsCompactInstruction(id,mode,overrides))
+  }
+ }
+ const d=buildCoachSkillPromptDocument('mira','relax',{empathy:2})
+ assert.equal(d.scores.empathy,2)
+ assert.equal(d.dimensions.find(x=>x.key==='action').source,'character_format')
+ assert.equal(d.scores.action,Math.max(1,Math.min(10,COACH_SKILL_BASE.mira.action+COACH_SKILL_MODIFIERS.relax.action)))
+})
+test('unvalidated, cross-persona and cross-format editorial objects cannot affect the prompt',()=>{
+ const rows=reviewedSkillRows('mira','relax'),published=normalizePublishedCoachSkillRows(rows,'mira','relax')
+ assert.equal(buildCoachSkillPromptDocument('mira','relax',{},published).catalogSource,'published_db')
+ for(const [id,mode,editorial] of [['caesar','relax',published],['mira','money',published],['mira','relax',{...published}],['mira','relax',{base:{empathy:99},full:{empathy:['MALICIOUS']}}]]){
+  const d=buildCoachSkillPromptDocument(id,mode,{},editorial)
+  assert.equal(d.catalogSource,'reviewed_bundle')
+  assert.deepEqual(d.scores,resolveCoachSkills(id,mode))
+  assert.doesNotMatch(coachSkillsInstruction(id,mode,{},editorial),/MALICIOUS/)
+ }
+ assert.equal(normalizePublishedCoachSkillRows(rows.map((r,i)=>i?r:{...r,full:['unreviewed',...r.full.slice(1)]}),'mira','relax'),null)
+})
+test('repeated preset application changes only the profile and explicitly selected legacy axes',()=>{
+ const baseline=coachSkillsCompactInstruction('genie')
+ const legacy='Warmth level 5/5. Directness level 2/5. Pace: balanced. Depth: light.'
+ const original={personaId:'genie',settings:{warmth:5,directness:2,pace:'balanced',depth:'light',questionsPerTurn:1},systemInstructions:['required-before',legacy,baseline,'required-after'].join('\n')}
+ const first=withCoachSkillPolicy(original,'relax',{empathy:10,warmth:2,directness:10,pace:1,depth:9})
+ assert.deepEqual(first.settings,{warmth:1,directness:5,pace:'slow',depth:'deep',questionsPerTurn:1})
+ assert.match(first.systemInstructions,/Warmth level 1\/5. Directness level 5\/5. Pace: slow. Depth: deep./)
+ const next=withCoachSkillPolicy(first,'money',{empathy:2,warmth:10,directness:4,pace:9,depth:1})
+ assert.match(next.systemInstructions,/empathy 2 respect/)
+ assert.match(next.systemInstructions,/Format money/)
+ assert.equal(next.systemInstructions.split('SKILL PROFILE:').length,2)
+ assert.ok(next.systemInstructions.startsWith('required-before\n')&&next.systemInstructions.endsWith('\nrequired-after'))
+ assert.deepEqual(next.settings,{warmth:5,directness:2,pace:'fast',depth:'light',questionsPerTurn:1})
+ assert.equal(withCoachSkillPolicy(next,'money',{empathy:2,warmth:10,directness:4,pace:9,depth:1}).systemInstructions,next.systemInstructions)
+ assert.equal(withCoachSkillPolicy({...original,systemInstructions:baseline+'\n'+baseline},'money',{}).systemInstructions.split('SKILL PROFILE:').length,2)
+})
