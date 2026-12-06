@@ -369,6 +369,7 @@ async function verifyFirstHeroNetwork(browser,browserName){
   assert.ok(!requests.has(anchor),'HD anchor requested before first hero frame');
   assert.ok(![...requests].some(path=>/\/reaction-v4\/mir-0[12]-reaction-v4\.mp4$/.test(path)),'HD successor requested before first hero frame');
   console.log(JSON.stringify({check:'public-hero-first-frame-network',browser:browserName,initialLayers:data.layers,hdAnchorRequested:false,hdSuccessorRequested:false}));
+  await verifyGenieRailArtwork(page,browserName,'normal-motion');
  }finally{resume();await context.close();}
 }
 
@@ -431,6 +432,15 @@ async function verifyDirectoryModeToggle(page,item,browserName){
 }
 // The actual server-rendered portrait must stay visible even when hydration
 // never starts. Separate true no-JS and network chunk-failure cases.
+async function verifyGenieRailArtwork(page,browserName,mode){
+ const img=page.locator('[data-my-coach-rail] [data-persona="genie"] img').first();
+ await img.waitFor({state:'visible',timeout:15000});
+ await img.evaluate(el=>el.decode());
+ const image=await img.evaluate(el=>({src:el.currentSrc,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
+ assert.ok(image.decoded&&image.cssWidth>0,'Genie rail must remain visible');
+ assert.match(image.src,/genie-natural-opening-v2-rail-w(?:256|512)\.webp$/);
+ console.log(JSON.stringify({check:'public-genie-rail-responsive-artwork',browser:browserName,mode,...image}));
+}
 async function verifyHeroWithoutHydration(browser,browserName){
  for(const mode of ['no-js','blocked-chunks']){
   const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
@@ -487,6 +497,7 @@ async function verifyHeroWithoutHydration(browser,browserName){
    assert.match(visible.src||'',/mira-natural-calm-v2\.webp$/);
    assert.ok(visible.decoded&&visible.inViewport&&visible.ancestorsVisible&&visible.uncovered,JSON.stringify({mode,...visible}));
    if(mode==='blocked-chunks')assert.ok(blocked>0,'the failure fixture must actually block JS');
+   await verifyGenieRailArtwork(page,browserName,mode);
    await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
    console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
   }finally{await context.close();}

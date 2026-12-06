@@ -98,6 +98,15 @@ test('production prepares legacy URLs from versioned files without recompressing
  const poster = await sharp(readFileSync(new URL('../public/images/holistic-house/my-coach-motion/genie-natural-opening-v2.webp',import.meta.url))).metadata()
  assert.equal(poster.format, 'webp')
  assert.ok(poster.width > 0 && poster.height > 0)
+ const original=readFileSync(new URL('../public/images/holistic-house/my-coach-motion/genie-natural-opening-v2.webp',import.meta.url))
+ for(const width of [256,512]){
+  const rail=readFileSync(new URL('../public/images/holistic-house/my-coach-motion/genie-natural-opening-v2-rail-w'+width+'.webp',import.meta.url))
+  const image=await sharp(rail).metadata()
+  assert.equal(image.format,'webp')
+  assert.equal(image.width,width)
+  assert.equal(image.height,Math.round(poster.height*width/poster.width))
+  assert.ok(rail.length<original.length*(width===256?.5:1),'rail derivative must save bytes')
+ }
 })
 
 test('coach video can expand to the full hero width while typed replies restore without resetting the live session',()=>{
