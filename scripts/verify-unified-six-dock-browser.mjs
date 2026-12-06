@@ -313,7 +313,8 @@ async function inspect(browserType,locale,width){
       ["reiki-legacy",prefix+"/academy/principles-of-energywork","practice"],
       ["video-profile",prefix+"/holistic-support/mandala","profile"],
       ["ai",prefix+"/app/messages?section=ai",null],
-      ["tests",prefix+"/client/tests","tests"],
+      ["tests",prefix+"/my-coach/programs/personality-assessment","tests"],
+      ["test-catalog",prefix+"/client/tests","tests"],
       ["coach",prefix+"/my-coach","coach"],
       ["profile",prefix+"/my-page","profile"],
       ["legacy-profile","/"+(locale==="es"?"en":locale)+"/app/portrait","profile"],
@@ -791,7 +792,11 @@ try{
  await iHelpDialog.waitFor({state:'hidden',timeout:15000});
  results.push({journey:"Owner iHelp screenshot → visible composer and category chips at 320/390/430 → real Director choices",passed:true});
  await page.locator('[data-unified-dock-item="tests"]').click();
- await page.waitForURL(/\/ru\/client\/tests(?:\?|$)/,{timeout:30000});
+ await page.waitForURL(/\/ru\/my-coach\/programs\/personality-assessment\/?$/,{timeout:30000});
+ const selfDiscovery=page.locator('[data-course-landing="personality-assessment"]');
+ await expect(selfDiscovery).toBeVisible({timeout:30000});
+ await expect(selfDiscovery.locator('[data-course-module]')).toHaveCount(4);
+ await expect(selfDiscovery.locator('[data-assessment-v13-lesson]')).toHaveCount(16);
  await expect(page.locator('[data-unified-dock-item="tests"]')).toHaveAttribute("aria-current","page");
  // The old AI dock entry is removed; exercise the existing Messenger route independently.
  await page.goto(origin+"/ru/app/messages?section=ai",{waitUntil:"domcontentloaded",timeout:75000});
