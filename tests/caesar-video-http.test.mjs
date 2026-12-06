@@ -18,3 +18,22 @@ test('readiness sends only the fixed status operation without allocating a token
   assert.equal(f.calls.length,1)
   assert.deepEqual(JSON.parse(f.calls[0].init.body),{action:'status'})
 })
+
+test('HTTP failures including abort and body parse never grant permission to retry a mint',async()=>{
+ for(const fail of [
+  async()=>{throw new Error('AbortError')},
+  async()=>({ok:true,json:async()=>{throw new Error('truncated body')}}),
+ ]){
+  const calls=[]
+  const api=createCaesarVideoHttp(async(url,init)=>{calls.push(init);assert.ok(init.signal instanceof AbortSignal);return fail()})
+  await assert.rejects(api.requestStart(start),/CAESAR_VIDEO_RESPONSE_UNCERTAIN/)
+  assert.equal(calls.length,1)
+ }
+})
+test('all three actions have independent request signals and no automatic retries',async()=>{
+ const f=fixture({allowed:true,approvedForConsent:true})
+ await f.api.requestStatus();await f.api.requestStart(start);await f.api.requestEnd(end)
+ assert.equal(f.calls.length,3)
+ for(const {init} of f.calls)assert.ok(init.signal instanceof AbortSignal)
+ assert.equal(new Set(f.calls.map(({init})=>init.signal)).size,3)
+})
