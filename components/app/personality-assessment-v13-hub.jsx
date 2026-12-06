@@ -115,7 +115,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   })}
   </div>}
   {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab>
-   {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed}/>}
+   {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries}/>}
    {ready?modules.map((m,mi)=>{
     const slots=m.lessons.flatMap(l=>l.tests)
     const history=v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)
