@@ -609,7 +609,9 @@ test('Express protocol renders its full selected schema even with no captured an
  assert.doesNotMatch(compact,/group\.fields\.includes\(field\.id\)\s*&&/)
  assert.match(compact,/data-native-field-status=\{persisted\?'saved':checked\?'reviewed':row\?\.status\|\|'pending'\}/)
  assert.match(compact,/row\?\.status==='candidate'&&<p>\{row\.value\}/)
- assert.match(compact,/\{row&&!checked&&<button/)
+ assert.match(compact,/\{row&&!checked&&<><button[^>]*onClick=\{\(\)=>confirm\(row\)\}/)
+ assert.match(compact,/<button[^>]*onClick=\{\(\)=>setExcluded\(previous=>/)
+ assert.match(compact,/\{row&&<p data-native-field-checks>/)
  assert.match(compact,/pendingRows\.length>0&&/)
  const ids=['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback']
  for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
@@ -719,4 +721,22 @@ test('Harry historical choice and title remain readable but are not offered or a
  assert.equal(readExpressRelaxCheckpoint(old,spec)?.rows[0].value,'Каникулы')
  const capture=createNativeRehearsalCapture('old-harry',spec,{resumeCursor:'practice_permission'})
  assert.equal(capture.canPractice(),false)
+})
+
+test('Compact Express exact non-consent question suffix survives missing ASR punctuation without widening consent',()=>{
+ const spec={mode:'relax-preferences',compactExpress:true,fields:[
+  {id:'opening_preference',question:'Как вы себя чувствуете?'},
+  {id:'practice_permission',question:'Хотите попробовать практику?'},
+  {id:'start_permission',question:'Готовы начать?'}
+ ]}
+ const match=text=>matchNativeRehearsalQuestion(spec,text)?.id
+ assert.equal(match('Понимаю. Как вы себя чувствуете'),'opening_preference')
+ assert.equal(match('Понимаю. Как вы себя чувствуете.'),'opening_preference')
+ assert.equal(match('Понимаю. Как вы себя чувствуете?'),'opening_preference')
+ assert.equal(match('Понимаю. Хотите попробовать практику'),undefined)
+ assert.equal(match('Понимаю. Готовы начать'),undefined)
+ assert.equal(match('Хотите попробовать практику? Как вы себя чувствуете'),undefined)
+ assert.equal(match('Понимаю. «Как вы себя чувствуете»'),undefined)
+ assert.equal(match('Как вы себя чувствуете и хотите ли попробовать практику'),undefined)
+ assert.equal(matchNativeRehearsalQuestion({...spec,compactExpress:false},'Понимаю. Как вы себя чувствуете'),null)
 })

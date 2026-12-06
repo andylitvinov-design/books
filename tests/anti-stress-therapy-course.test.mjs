@@ -416,7 +416,8 @@ test('Relax Chat opens naturally in the selected language and keeps sample proto
   const field=spec.fields[0];assert.equal(matchNativeRehearsalQuestion(spec,field.question)?.id,field.id)
   const other=nativeRehearsalProtocolSpec('clarity','clarity_day_1',locale)
   assert.ok(other.fields.every(f=>!/^For the fictional example only:|^Только для вымышленного примера:/i.test(f.question)))
-  assert.equal(other.fields.find(f=>f.id==='impact')?.question,locale==='ru'?'Как это отражается на повседневной жизни участника?':'How does this affect the participant’s everyday life?')
+  assert.equal(other.fields.find(f=>f.id==='impact')?.question,locale==='ru'?'Как такая ситуация может отражаться на повседневной жизни в целом?':'What might this situation change in everyday life in general?')
+  assert.equal(matchNativeRehearsalQuestion(other,locale==='ru'?'Как это отражается на повседневной жизни участника?':'How does this affect the participant’s everyday life?')?.id,'impact')
   assert.equal(matchNativeRehearsalQuestion(other,locale==='ru'?'Как это отражается на вашей повседневной жизни?':'How does this affect your everyday life?'),null)
  }
 })
@@ -625,7 +626,8 @@ test('Express durable checkpoint restores all seven exact lesson scopes, appends
   assert.equal(expressRelaxNoteClosed(completed),true)
   assert.equal((await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[completed,partial],nextCursor:null})})).kind,'new')
   assert.throws(()=>createNativeReviewedAutosave({...options,restored:completed}),/RESTORE_INVALID/)
-  assert.equal((await findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[{...partial,text:partial.text+' edited'}],nextCursor:null})})).kind,'history')
+  // A damaged same-edition checkpoint must fail closed, not permit a new attempt.
+  await assert.rejects(findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[{...partial,text:partial.text+' edited'}],nextCursor:null})}),/NATIVE_ENTRY_CHECK_UNVERIFIED/)
   await assert.rejects(findExpressRelaxCheckpoint({accountId:'owner',spec,fetcher:async()=>{throw Error('offline')}}),/offline/)
   restored.close()
  }

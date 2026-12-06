@@ -59,3 +59,36 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
  assert.match(css,/\.lesson\{[^}]+grid-template-columns:104px minmax\(0,1fr\)/)
  assert.match(css,/@media\(min-width:700px\)/)
 })
+
+test('catalog dropdown places the localized landing link under course text and keeps selection separate',()=>{
+ const read=name=>readFileSync(new URL('../components/'+name,import.meta.url),'utf8')
+ const jsx=read('my-coach-catalog.jsx'),css=read('my-coach-mira-landing.module.css')
+ const start=jsx.indexOf('{courseOptions.map(p =>')
+ const row=jsx.slice(start,jsx.indexOf('</li>)}',start))
+ const text=row.slice(row.indexOf('heroStyles.courseText'),row.indexOf('heroStyles.courseRowActions'))
+ assert.match(text,/data-my-coach-course-session-summary/)
+ assert.match(text,/CoachPromotionalPrice/)
+ assert.match(text,/data-my-coach-course-details=\{p.id\}/)
+ assert.match(text,/href=\{coachCourseLaunchHref\(lang,p.id,selected.id==='mira'\?null:selected.id\)\}/)
+ assert.ok(text.indexOf('data-my-coach-course-session-summary')<text.indexOf('data-my-coach-course-details'))
+ assert.match(row.slice(row.indexOf('heroStyles.courseRowActions')),/onClick=\{\(\) => chooseCourse\(p.id\)\}/)
+ assert.doesNotMatch(row.slice(row.indexOf('heroStyles.courseRowActions')),/data-my-coach-course-details/)
+ assert.match(css,/\.courseDropdown \.courseRowDetails\{[^}]*text-decoration:underline/)
+ assert.match(css,/\.courseDropdown \.coursePrice strong\{font:650 13px/)
+ assert.match(css,/\.courseDropdown \.courseRowActions \.courseChoose\{[^}]*min-height:44px/)
+})
+
+test('self-discovery Start and Details both open the existing localized V13.1 landing',()=>{
+ const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const row=jsx.slice(jsx.indexOf('{courseOptions.map(p =>'),jsx.indexOf('</li>)}',jsx.indexOf('{courseOptions.map(p =>')))
+ assert.match(row,/p.id === 'personality-assessment' \?\s*<Link[^>]+data-my-coach-self-discovery-landing[^>]+href=\{coachCourseLaunchHref\(lang,p.id,selected.id==='mira'\?null:selected.id\)\}/)
+ for(const lang of ['en','ru','es']){
+  assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
+  assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
+ }
+ const page=readFileSync(new URL('../app/[locale]/my-coach/programs/[program]/page.jsx',import.meta.url),'utf8')
+ assert.ok(page.includes("if(program==='personality-assessment')return <SelfDiscoveryCourse"))
+ const landing=readFileSync(new URL('../components/self-discovery-course.jsx',import.meta.url),'utf8')
+ assert.match(landing,/data-assessment-v13-lesson/)
+ assert.match(landing,/startHref=\{.*self-discovery\?version=13/)
+})
