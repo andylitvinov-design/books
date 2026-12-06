@@ -22,7 +22,10 @@ import ProfileGoalConsole from './profile-goal-console'
 import { ClarityStartLink } from './clarity-program'
 import { ReikiProfileCourseCard, reikiLandingPath } from '@/components/reiki-practitioner-entry'
 
-const AlchemyHomeopathySlides = dynamic(() => import('@/components/alchemy-soul-landing').then(mod => mod.AlchemyHomeopathySlides))
+// The optional therapy catalogue is loaded by the trusted client runtime only
+// after its disclosure is opened. Do not emit lazy SSR script tags for a
+// collapsed panel in the per-request nonce document.
+const AlchemyHomeopathySlides = dynamic(() => import('@/components/alchemy-soul-landing').then(mod => mod.AlchemyHomeopathySlides), {ssr:false})
 
 const TEXT = {
   en: {
@@ -301,6 +304,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const [localSection, setSection] = useState('clarity')
   const [goalFormat,setGoalFormat] = useState(personalGoalStandalone?'basic':supportLanding?'advanced':'basic')
   const [serviceScrollRequest,setServiceScrollRequest] = useState(null)
+  const [therapyCatalogueRequested,setTherapyCatalogueRequested] = useState(false)
   function openGoalFormatDetails(id) {
     setGoalFormat(id)
     setServiceScrollRequest({id})
@@ -516,9 +520,10 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
         </ClarityStartLink>
       </>:goalFormat==='advanced'?<>
         <PotentialProgram locale={selected}/>
-        <details data-support-individual-therapy className={styles.expressOverview}>
+        <details data-support-individual-therapy className={styles.expressOverview}
+          onToggle={event=>{if(event.currentTarget.open)setTherapyCatalogueRequested(true)}}>
           <summary className={styles.expressLink}>{potentialProgramCopy[selected].extra}</summary>
-          <AlchemyHomeopathySlides locale={selected}/>
+          {therapyCatalogueRequested && <AlchemyHomeopathySlides locale={selected}/>}
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="homeopathy"/>
         <Link className={styles.profileInsight} href={'/'+selected+'/services/psychohomeopathy'} prefetch={false}><Leaf size={23} aria-hidden="true"/>{{en:'Explore psycho-homeopathy consultation',ru:'Консультация по психогомеопатии',es:'Consulta de psico-homeopatía'}[selected]}<ArrowRight size={19} aria-hidden="true"/></Link>
           <ImageryTherapySlides locale={selected}/>
