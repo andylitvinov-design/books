@@ -70,3 +70,30 @@ test('new and historical native edition admission and journal identity',async()=
  g.observe({role:'coach',text:s.perspective});g.observe({role:'client',text:'Да'})
  g.observe({role:'coach',text:s.permission});g.observe({role:'client',text:'Да'});assert.equal(g.ready(),true)
 })
+
+
+test('first Clarity session requires responsive character-specific reflection on new and resumed routes',()=>{
+ for(const personaId of coaches)for(const locale of ['ru','en']){
+  const courseSessionId='clarity_day_1'
+  const legacy=nativeRehearsalProtocolSpec('clarity',courseSessionId,locale,{personaId})
+  const active=nativeRehearsalProtocolSpec('clarity',courseSessionId,locale,{personaId,dialogueEdition:edition})
+  for(const field of legacy.fields){
+   assert.doesNotMatch(field.question,/участник|вымышленн|participant|fictional/iu)
+   assert.equal(matchNativeRehearsalQuestion(legacy,field.question)?.id,field.id)
+   assert.equal(matchNativeRehearsalQuestion(legacy,field.legacySpokenQuestion)?.id,field.id)
+   const prefix=locale==='ru'?'Здесь важно различать потребность и возможность. ':'It is useful to distinguish a need from an opportunity. '
+   assert.equal(matchNativeRehearsalQuestion(legacy,prefix+field.question)?.id,field.id)
+  }
+  assert.deepEqual(legacy.fields.map(f=>f.question),active.fields.map(f=>f.question))
+  const oldPrompt=antiStressNativeSetup({personaId,locale,courseSessionId},'clarity').systemInstruction.parts[0].text
+  const prompt=antiStressNativeSetup({personaId,locale,courseSessionId,dialogueEdition:edition},'clarity').systemInstruction.parts[0].text
+  assert.match(oldPrompt,/acknowledge the specific emotional tone/)
+  assert.doesNotMatch(oldPrompt,/Ask the third-person sample questions exactly/)
+  assert.match(prompt,/ATTUNED RESPONSE BEFORE THE NEXT QUESTION/)
+  assert.match(prompt,/PERSONAL COACHING VOICE/)
+  assert.match(prompt,/CONVERSATION NOT INTERVIEW/)
+  assert.match(prompt,/Character lens:/)
+  assert.match(prompt,/NONPERSONAL ONLY/)
+  assert.match(prompt,/separate explicit permission/)
+ }
+})
