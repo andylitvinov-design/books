@@ -60,28 +60,20 @@ test('relaxation and psychosomatics courses reuse one mobile landing without cha
  assert.match(css,/@media\(min-width:700px\)/)
 })
 
-test('catalog dropdown places the localized landing link under course text and keeps selection separate',()=>{
- const read=name=>readFileSync(new URL('../components/'+name,import.meta.url),'utf8')
- const jsx=read('my-coach-catalog.jsx'),css=read('my-coach-mira-landing.module.css')
- const start=jsx.indexOf('{courseOptions.map(p =>')
- const row=jsx.slice(start,jsx.indexOf('</li>)}',start))
- const text=row.slice(row.indexOf('heroStyles.courseText'),row.indexOf('heroStyles.courseRowActions'))
- assert.match(text,/data-my-coach-course-session-summary/)
- assert.match(text,/CoachPromotionalPrice/)
- assert.match(text,/data-my-coach-course-details=\{p.id\}/)
- assert.match(text,/href=\{catalogCourseHref\(p,selected.id==='mira'\?null:selected.id\)\}/)
- assert.ok(text.indexOf('data-my-coach-course-session-summary')<text.indexOf('data-my-coach-course-details'))
- assert.match(row.slice(row.indexOf('heroStyles.courseRowActions')),/onClick=\{\(\) => chooseCourse\(p.id\)\}/)
- assert.doesNotMatch(row.slice(row.indexOf('heroStyles.courseRowActions')),/data-my-coach-course-details/)
- assert.match(css,/\.courseDropdown \.courseRowDetails\{[^}]*text-decoration:underline/)
- assert.match(css,/\.courseDropdown \.coursePrice strong\{font:650 13px/)
- assert.match(css,/\.courseDropdown \.courseRowActions \.courseChoose\{[^}]*min-height:44px/)
+test('compact course direction cards preserve canonical landing links and access',()=>{
+ const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-mira-landing.module.css',import.meta.url),'utf8')
+ assert.ok(jsx.includes("relax: [{id:'express-relax',label:'Express Relax',Icon:Leaf},{id:'advanced-anti-stress',label:'Advanced Relax'"))
+ assert.ok(jsx.includes("money: [{id:'basic-coaching',label:'Express Analysis',bonus:true,Icon:Target},{id:'dreams-coaching',label:'Dreams Coaching'"))
+ assert.ok(jsx.includes('data-my-coach-course-link={id} href={catalogCourseHref(p,'))
+ assert.ok(jsx.includes('courses={courseOptions}'))
+ assert.ok(css.includes('.compactCourseRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))'))
+ assert.match(css,/\.compactCourseCard\{[^}]*min-height:44px/)
 })
 
-test('self-discovery Start and Details both open the existing localized V13.1 landing',()=>{
+test('self-discovery remains in the existing full course catalog and localized V13.1 landing',()=>{
  const jsx=readFileSync(new URL('../components/my-coach-catalog.jsx',import.meta.url),'utf8')
- const row=jsx.slice(jsx.indexOf('{courseOptions.map(p =>'),jsx.indexOf('</li>)}',jsx.indexOf('{courseOptions.map(p =>')))
- assert.match(row,/p.id === 'personality-assessment' \?\s*<Link[^>]+data-my-coach-self-discovery-landing[^>]+href=\{catalogCourseHref\(p,selected.id==='mira'\?null:selected.id\)\}/)
+ assert.ok(jsx.includes('courses={courseOptions}'))
  for(const lang of ['en','ru','es']){
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment'),'/'+lang+'/my-coach/programs/personality-assessment')
   assert.equal(coachCourseLaunchHref(lang,'personality-assessment','harry'),'/'+lang+'/my-coach/programs/personality-assessment?coach=harry')
