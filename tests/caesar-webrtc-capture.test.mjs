@@ -10,3 +10,20 @@ test('full speech resampled without 15-second cutoff',()=>{const src=new Float32
 test('prefer MP4 and reject missing or wrong-resolution received tracks',()=>{assert.equal(captureMime({isTypeSupported:t=>t==='video/mp4'}),'video/mp4');assert.equal(captureMime(null),null);const track={readyState:'live',muted:false},v={videoWidth:768,videoHeight:1366,srcObject:{getVideoTracks:()=>[track]}},a={srcObject:{getAudioTracks:()=>[track]}};assert.deepEqual(captureTracks(v,a),[track,track]);assert.equal(captureTracks({...v,videoWidth:512},a),null);assert.equal(captureTracks({...v,videoWidth:1080,videoHeight:1920},a),null);assert.equal(captureTracks({...v,videoHeight:768},a),null);assert.equal(captureTracks(v,{}),null)})
 
 test('editor capture uses only archived Caesar RU v5 recording, never synthesis',()=>{const u=new URL(CAESAR_CAPTURE_AUDIO,'https://holistichouse.vercel.app');assert.equal(u.pathname,'/api/coaching/intro/ru/caesar');assert.equal(u.searchParams.get('v'),'5');assert.equal(u.searchParams.get('archive'),'1')})
+
+import {inspectOwnerSimliSetup} from '../lib/coaching/simli-owner-setup.mjs'
+test('owner setup uses existing key for read-only channel diagnostics, never exposes it',async()=>{
+ const configured={...env};let calls=0
+ const result=await inspectOwnerSimliSetup({env:configured,readChannel:async({apiKey})=>{calls++;assert.equal(apiKey,configured.SIMLI_API_KEY);return {activeCount:0}}})
+ assert.equal(calls,1);assert.equal(result.channel,'idle');assert.equal(result.activeCount,0)
+ assert.equal(result.keyConfigured,true);assert.equal(result.captureConfigured,true);assert.equal(result.dialogueConfigured,false)
+ assert.ok(!JSON.stringify(result).includes(configured.SIMLI_API_KEY))
+})
+test('diagnostics do not call provider without configured free pilot, or treat busy or malformed state as ready',async()=>{
+ const off=await inspectOwnerSimliSetup({env:{},readChannel:()=>assert.fail('no provider request')})
+ assert.equal(off.channel,'not-checked');assert.equal(off.keyConfigured,false)
+ const busy=await inspectOwnerSimliSetup({env,readChannel:async()=>({activeCount:1})})
+ assert.equal(busy.channel,'busy')
+ for(const readChannel of [async()=>({activeCount:-1}),async()=>{throw Error('provider down')}])
+  assert.equal((await inspectOwnerSimliSetup({env,readChannel})).channel,'unavailable')
+})

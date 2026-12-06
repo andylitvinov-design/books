@@ -117,3 +117,54 @@ test('once-per-session signature opportunity is localized, history-aware and nev
  const samir=coachPersonalityTurn({personaId:'genie',stage:'goal',settings:{warmth:1,directness:5,depth:'deep'}})
  assert.ok(samir.style.warmth>=4&&samir.style.directness<=3&&samir.style.depth==='balanced')
 })
+
+test('bounded Live sideband keeps the current reaction and restrictions ahead of optional signatures',()=>{
+ const style={warmth:4,directness:4,pace:'balanced',depth:'deep'}
+ for(const [mode,cue] of [['answer','Answer briefly.'],['repair','Clarify gently.'],['listen','Listen.'],['support','Support gently.']]){
+  const required='X'.repeat(590)
+  const out=coachLivePersonalityGuidance(required,{mode,style})
+  assert.ok(out.startsWith(required)&&out.length<=620)
+  assert.ok(out.includes(cue),mode)
+ }
+ const required='X'.repeat(601)
+ const restricted=coachLivePersonalityGuidance(required,{mode:'support',style,humorAllowed:false,metaphorAllowed:false})
+ assert.ok(restricted.startsWith(required)&&restricted.length<=620)
+ assert.match(restricted,/No jokes\./)
+ for(const personaId of ids)for(const locale of locales){
+  const turn=coachPersonalityTurn({personaId,locale,stage:'reality',sessionSignature:true})
+  assert.ok(turn.signatureDue&&turn.signatureReply)
+  const signature=' Due once if still welcome: '+JSON.stringify(turn.signatureReply.text)+'.'
+  const prefix='X'.repeat(619-signature.length)
+  const limited=coachLivePersonalityGuidance(prefix,turn)
+  assert.ok(limited.startsWith(prefix)&&limited.length<=620)
+  assert.ok(!limited.includes(signature),personaId+' '+locale)
+  assert.ok(limited.length>prefix.length)
+  const roomy='Required consent and current stage.'
+  assert.ok(coachLivePersonalityGuidance(roomy,turn).includes(signature))
+ }
+})
+
+import {coachAdaptiveReaction} from '../lib/coaching/coach-adaptive-reaction.mjs'
+test('adaptive reactions carry concrete behavior on existing Director paths without changing authority',()=>{
+ const modes=['repair','answer','close','listen','contact','support','action','review','explore'];
+ assert.equal(new Set(modes.map(m=>coachAdaptiveReaction(m))).size,9)
+ for(const mode of modes){
+  const style={warmth:4,directness:2,pace:'slow',depth:'light'};
+  const mandatory='AUTHORIZED consent, evidence and stage. ';
+  const turn={mode,style,humorAllowed:false,metaphorAllowed:false};
+  const roomy=coachLivePersonalityGuidance(mandatory,turn);
+  assert.ok(roomy.includes(coachAdaptiveReaction(mode)),mode)
+  for(let n=0;n<=620;n++){
+   const prefix='X'.repeat(n),out=coachLivePersonalityGuidance(prefix,turn);
+   assert.ok(out.startsWith(prefix)&&out.length<=620,mode+' '+n)
+  }
+ }
+ for(const x of [null,undefined,'__proto__','constructor','PRIVATE_SENTINEL'])assert.equal(coachAdaptiveReaction(x),'')
+ for(const personaId of ids)for(const locale of locales){
+  const distressed=coachPersonalityTurn({personaId,locale,stage:'action',empathy:mood('fear')});
+  assert.equal(distressed.mode,'support')
+  assert.equal(distressed.style.pace,'slow')
+  assert.ok(coachPersonalityTurnGuidance(distressed).includes(coachAdaptiveReaction('support')))
+  assert.ok(coachLivePersonalityGuidance('Required current stage.',distressed).includes(coachAdaptiveReaction('support')))
+ }
+})
