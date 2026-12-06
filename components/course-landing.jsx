@@ -26,6 +26,10 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
  const coaches=rows.filter((row,index)=>row.coachId&&rows.findIndex(item=>item.coachId===row.coachId)===index)
  const StepIcons=[ClipboardCheck,Flower2,ChartNoAxesColumn]
  const editorial=id==='express-relax'
+ // Express Live needs the destination document's route-scoped WebSocket CSP.
+ // Keep ordinary course navigation client-side; never widen cabinet CSP.
+ const SessionLink=editorial?'a':Link
+ const sessionLinkProps=editorial?{'data-express-live-document-entry':true}:{prefetch:false}
  const editorialCopy=expressEditorial[lang]||expressEditorial.en
  const Benefits=[Flower2,Zap,Heart]
  const facts= <div className={styles.facts}>
@@ -37,7 +41,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
  const groups=grouped?[...new Set(rows.map(row=>row.module))].map(module=>({module,rows:rows.filter(row=>row.module===module)})):[]
  const renderLesson=(row,index)=><li id={'course-session-'+row.id} key={row.id} className={styles.lesson} data-express-relax-coach={id==='express-relax'?row.coachId:undefined} data-express-relax-method={id==='express-relax'?row.methodId:undefined}>
       {row.coachId?<img className={styles.lessonPhoto} src={landingPortrait(row.coachId)} alt="" width={112} height={128} loading="lazy" decoding="async"/>:<span className={styles.lessonNumber} aria-hidden="true">{String(index+1).padStart(2,'0')}</span>}
-      <div className={styles.lessonBody}><div className={styles.meta}><span >{row.coachName?String(index+1).padStart(2,'0')+' · '+row.coachName:''}</span>{(row.minutes||minutes)&&<span>{row.minutes||minutes} {t.min}</span>}</div><h3>{row.title}</h3>{row.description&&<p>{row.description}</p>}{row.question&&<p className={styles.question}>{row.question}</p>}{row.result&&<p className={styles.result}>{row.result}</p>}{row.href&&!preview&&<Link href={row.href} prefetch={false} className={styles.lessonLink}>{editorial?<><span className={styles.srOnly}>{row.actionLabel}: {row.coachName} — {row.title}</span><Play size={19} fill="currentColor" aria-hidden="true"/></>:<>{row.actionLabel}<ArrowRight size={18} aria-hidden="true"/></>}</Link>}</div>
+      <div className={styles.lessonBody}><div className={styles.meta}><span >{row.coachName?String(index+1).padStart(2,'0')+' · '+row.coachName:''}</span>{(row.minutes||minutes)&&<span>{row.minutes||minutes} {t.min}</span>}</div><h3>{row.title}</h3>{row.description&&<p>{row.description}</p>}{row.question&&<p className={styles.question}>{row.question}</p>}{row.result&&<p className={styles.result}>{row.result}</p>}{row.href&&!preview&&<SessionLink href={row.href} {...sessionLinkProps} className={styles.lessonLink}>{editorial?<><span className={styles.srOnly}>{row.actionLabel}: {row.coachName} — {row.title}</span><Play size={19} fill="currentColor" aria-hidden="true"/></>:<>{row.actionLabel}<ArrowRight size={18} aria-hidden="true"/></>}</SessionLink>}</div>
     </li>
  return <main lang={lang} className={styles.page+(editorial?" "+styles.expressEditorial:"")} data-express-landing-edition={editorial?"editorial-v2":undefined} data-course-landing={id} data-coach-course-launch={id} data-express-relax-course={id==='express-relax'?true:undefined}>
   <div className={styles.frame}>
@@ -51,7 +55,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
     {heroExtras}
     {!editorial&&(count||minutes||price||promotion)&&facts}
     {!editorial&&coaches.length>0&&<nav className={styles.rail} aria-label={t.coaches} data-course-landing-coaches>{coaches.map(row=><a href={'#course-session-'+row.id} className={styles.portrait} key={row.id}><img src={landingPortrait(row.coachId)} alt="" width={104} height={112} loading="lazy" decoding="async"/><span>{row.coachName}</span></a>)}</nav>}
-    {startHref&&!preview&&<Link href={startHref} prefetch={false} className={styles.cta} data-course-landing-start data-course-self-guided={['anti-stress','anti-stress-skills','self-discovery','personality-assessment'].includes(id)?id:undefined}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></Link>}
+    {startHref&&!preview&&<SessionLink href={startHref} {...sessionLinkProps} className={styles.cta} data-course-landing-start data-course-self-guided={['anti-stress','anti-stress-skills','self-discovery','personality-assessment'].includes(id)?id:undefined}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></SessionLink>}
     {unavailableLabel&&<p className={styles.availability} role="status">{unavailableLabel}</p>}
    </header>
    {editorial&&<section className={styles.expressAbout} data-express-landing-about><h2>{editorialCopy.about}</h2><p>{description}</p>{facts}<img src="/images/holistic-house/my-page-mountain-sunrise.webp" alt="" width={720} height={240} loading="lazy" decoding="async"/></section>}
@@ -65,7 +69,7 @@ export default function CourseLanding({lang='en',id,title,tagline,description,ba
     {showExample&&<div className={styles.example}><div className={styles.gauges}><Gauge value={7} label={t.before} color="#e48027"/><ArrowRight size={24} aria-hidden="true"/><Gauge value={3} label={t.after} color="#669b32"/></div><p>{t.example}</p></div>}
    </section>}
    {footer&&<section className={styles.footer}>{footer}</section>}
-   {startHref&&!preview&&(editorial?<section className={styles.expressFinish} data-express-landing-finish><Link href={startHref} prefetch={false} className={styles.cta+' '+styles.finalCta}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></Link></section>:<Link href={startHref} prefetch={false} className={styles.cta+' '+styles.finalCta}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></Link>)}
+   {startHref&&!preview&&(editorial?<section className={styles.expressFinish} data-express-landing-finish><SessionLink href={startHref} {...sessionLinkProps} className={styles.cta+' '+styles.finalCta}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></SessionLink></section>:<SessionLink href={startHref} {...sessionLinkProps} className={styles.cta+' '+styles.finalCta}>{startLabel}<ArrowRight size={24} aria-hidden="true"/></SessionLink>)}
    {archiveHref&&<Link href={archiveHref} prefetch={false} className={styles.archive}>{archiveLabel}<ArrowRight size={20} aria-hidden="true"/></Link>}
   </div>
  </main>
