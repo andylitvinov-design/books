@@ -30,6 +30,7 @@ import { repairDialogueTopic } from "@/lib/holistic-support/dialogue-topic-repai
 import { buildWaveGoalMenu, readWaveGoalMenu, WAVE_GOAL_STAGE_IDS, waveDialoguePreferences } from "@/lib/holistic-support/wave-goal-dialogue.mjs";
 import { ruleConversationReply } from "@/lib/holistic-support/rule-conversation.mjs";
 import {isChatModelStatusQuestion,chatModelStatusReply} from "@/lib/holistic-support/chat-model-status.mjs";
+import {ihelpLiveIntent} from "@/lib/holistic-support/ihelp-gemini-live-intent.mjs";
 import { friendConversationReply } from "@/lib/holistic-support/friend-mind.mjs";
 import {buildWaveEntryMenu,readWaveEntryMenu,waveDialogueEntryTurn,waveJourneyPathFromHistory} from "@/lib/holistic-support/wave-dialogue-entry.mjs";
 import {threeJourneyTurn,threeJourneyLabel} from "@/lib/holistic-support/three-journeys.mjs";
@@ -104,7 +105,7 @@ type PublicVideoGoal = "all" | "stress" | "energy" | "relationships" | "work" | 
 type GuidedTrack = "video" | "meditation" | "hint" | null;
 type PreviewFocus = "" | "stress" | "relationships" | "self_worth" | "meaning";
 type Outline = {status:"draft_ready";title:string;lessons:Array<{number:number;title:string;steps:string[];videoReady:false}>;published:false;mediaReady:false};
-type Message = { role: "user" | "assistant"; text: string; variant?:"alternative"; localOnly?:boolean; provisional?:boolean; provider?:"gemini-free" };
+type Message = { role: "user" | "assistant"; text: string; variant?:"alternative"; localOnly?:boolean; provisional?:boolean; provider?:"gemini-free"|"gemini-live-public" };
 type MessengerVideoDraft = {
   goal:string;categoryId:string|null;topicId:string|null;scenarioId:string|null;
   mytubeCategoryId:string|null;mytubeSubcategoryId:string|null;mytubeTopicId:string|null;
@@ -513,6 +514,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
   const [source,setSource]=useState("");
   const [busy,setBusy]=useState(false);
   const controller=useRef<AbortController|null>(null);
+  useEffect(()=>()=>controller.current?.abort(),[]);
   const nativeSession=useRef<{id:string;revision:number}|null>(null);
   useEffect(()=>{nativeSession.current=null;},[authenticated]);
   // Capability check transmits no client text and makes no model call.
@@ -1536,7 +1538,7 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
     if(messengerView&&judgmentChoice===null&&isChatModelStatusQuestion(text)&&!requiresProtectedReply(text,turnLocale)){
       // This app-owned disclosure is never a fabricated Gemini answer.
       // Keep existing journey state and show only verified provenance.
-      const reply=chatModelStatusReply({locale:turnLocale,lastGemini:messages.at(-1)?.provider==="gemini-free",geminiReady:proReady});
+      const reply=messages.at(-1)?.provider==="gemini-live-public"?(turnLocale==="ru"?"Предыдущий ответ содержал результат Gemini Live Free для публичной темы.":turnLocale==="es"?"La respuesta anterior incluía un resultado de Gemini Live Free sobre un tema público.":"The previous reply included a Gemini Live Free result for a public topic."):chatModelStatusReply({locale:turnLocale,lastGemini:messages.at(-1)?.provider==="gemini-free",geminiReady:proReady});
       setMessages(prev=>[...prev,{role:"user" as const,text},{role:"assistant" as const,text:reply}].slice(-30));
       setDraft("");setStatus("");setSource("");setEntryOpen(false);followTail.current=true;setNewBelow(false);
       if(authenticated)void privateTranscript.savePair(text,reply);
@@ -1767,6 +1769,34 @@ export function HolisticAgentChat({locale:routeLocale,compact=false,quickPrompt,
       setJudgmentView(requiresProtectedReply(text,turnLocale)?null:
         handled?candidate as JudgmentView:null);
       judgmentClickLock.current=false;
+      // iHelp remains an isolated public guide: do not turn on account memory,
+      // private transcript saving, or a paid engine just to discover eligibility.
+      const liveIntent=pageHelp&&judgmentChoice===null&&!judgmentView&&!waveLane&&!supportSelection&&
+        !selectedJourney&&!friendReply&&!topicRepair&&!useSavedTests&&!useSavedHistory&&!useAgentMemory&&
+        !journeyPrefsRef.current.noAdvice&&!journeyPrefsRef.current.noQuestions&&
+        !requiresProtectedReply(text,turnLocale)&&!prior.some(row=>row.role==="user"&&requiresProtectedReply(row.text,turnLocale))
+        ?ihelpLiveIntent(text,turnLocale,prior):null;
+      if(liveIntent){
+        controller.current=abort;setBusy(true);
+        setMessages(prev=>[...prev,{role:"user" as const,text}].slice(-30));
+        try{
+          const result=await fetch("/api/holistic-agent/ihelp-live",{method:"POST",credentials:"same-origin",
+            headers:{"Content-Type":"application/json"},body:JSON.stringify(liveIntent),
+            signal:AbortSignal.any([abort.signal,AbortSignal.timeout(11000)])});
+          const data=result.ok?await result.json():null;
+          if(abort.signal.aborted)return;
+          if(data?.schema==="ihelp-public-live-v1"&&data.source==="gemini-live-public"&&data.modelUsed===true&&typeof data.reply==="string"&&data.reply.trim()){
+            // Preserve the first-party question/choice for finding real content.
+            const reply=liveIntent.topic==="relationships"&&liveIntent.kind==="definition"?data.reply+"\n\n"+answer:data.reply;
+            setSource("Gemini Live · Free API");
+            setMessages(prev=>[...prev,{role:"assistant" as const,text:reply,provider:"gemini-live-public" as const}].slice(-30));
+            return;
+          }
+        }catch{/* Guests, denied consent, quota and timeout retain the local guide. */}
+        finally{if(controller.current===abort){controller.current=null;setBusy(false);}}
+        if(!abort.signal.aborted)setMessages(prev=>[...prev,{role:"assistant" as const,text:answer}].slice(-30));
+        return;
+      }
       setMessages(prev=>[...prev,{role:"user" as const,text},
         {role:"assistant" as const,text:answer}].slice(-30));
       return;
