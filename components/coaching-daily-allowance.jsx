@@ -44,7 +44,7 @@ export default function CoachingDailyAllowance({value}){
  if(!value)return null
  return <div className={styles.allowance} data-coach-free-allowance={value.level} role="status">
   <span>{value.label} <strong>{value.remaining}</strong></span>
-  <span>{value.reset} <time dateTime={value.resetAt}>{value.resetLabel}</time></span>
+  {!value.unlimited&&<span>{value.reset} <time dateTime={value.resetAt}>{value.resetLabel}</time></span>}
   {value.notice&&<span className={styles.notice}>{value.notice}</span>}
  </div>
 }
