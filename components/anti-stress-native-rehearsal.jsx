@@ -16,6 +16,7 @@ import SessionProgressRail from './session-progress-rail'
 import {coachMinuteRuler} from '@/lib/coaching/session-timebox.mjs'
 import {createNativeAttemptClock} from '@/lib/coaching/native-attempt-clock.mjs'
 import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRehearsalStageRail} from '@/lib/coaching/native-rehearsal-protocol.mjs'
+import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClarityNewEdition} from '@/lib/coaching/native-attuned-clarity.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
 import {createAntiStressObservedTranscript,markMissingNativeCaption} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
@@ -107,7 +108,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'У вас есть незавершённый разговор.':'You have an unfinished conversation.'
  const waitLabel=ru?'Голосовой канал ещё зарезервирован. Новая беседа будет доступна после освобождения.':'The voice window is still reserved. You can start a new conversation after it is released.'
- const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId,compactExpress:true}):null,[t,ids,program,topic,locale,mini,personaId])
+ const activeDialogueRelease=sampleProtocol?.courseSessionId===topic&&sampleProtocol?.locale===locale&&sampleProtocol?.resumeCoachId===personaId?sampleProtocol.releaseId:null
+ const preferredDialogueEdition=nativeAttunedClarityNewEdition(program,topic,personaId,locale)
+ const dialogueEdition=activeDialogueRelease?activeDialogueRelease===NATIVE_ATTUNED_CLARITY_EDITION?activeDialogueRelease:null:preferredDialogueEdition
+ const spec=useMemo(()=>t&&ids?.includes(topic)?nativeRehearsalProtocolSpec(program,topic,locale,{relaxPreferences:mini,personaId,compactExpress:true,dialogueEdition}):null,[t,ids,program,topic,locale,mini,personaId,dialogueEdition])
  const choice=recoveryChoice?.accountId===accountId&&recoveryChoice.personaId===personaId&&recoveryChoice.locale===locale&&recoveryChoice.courseSessionId===topic?recoveryChoice:null
  function clean(r){
   if(!r)return
@@ -446,7 +450,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
-  const captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true})
+  const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)
+  let captureSpec=nativeRehearsalProtocolSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,dialogueEdition:selectedEdition})
+  const previousSpec=selectedEdition?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{personaId}):null
   r.captureSpec=captureSpec
   // No provider or microphone before the owner chooses a restored checkpoint.
   // A continued visit never inherits voice consent or a previous answer.
@@ -486,12 +492,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!await flushNativeReviewedScope(accountId,priorSpec)||!current()){if(current())stop(r,'error',step);return}
      await recoverNativeJournalOutbox({accountId,spec:priorSpec,fetcher:appFetch,signal:r.abort.signal})
     }
+    if(previousSpec){
+     if(!await flushNativeReviewedScope(accountId,previousSpec)||!current()){if(current())stop(r,'error',step);return}
+     await recoverNativeJournalOutbox({accountId,spec:previousSpec,fetcher:appFetch,signal:r.abort.signal})
+    }
     await recoverNativeJournalOutbox({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
-    const recovery=await findNativeSessionCheckpoint({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
+    const recovery=await findNativeSessionCheckpoint({accountId,spec:captureSpec,previousSpec,fetcher:appFetch,signal:r.abort.signal})
     if(!current())return
-    if(recovery.kind==='resume'&&(!decision||decision.id!==recovery.entry.id||decision.revision!==recovery.entry.revision||decision.cursor!==recovery.cursor||!['continue','restart'].includes(decision.action))){
+    if(recovery.kind==='resume'&&(!decision||decision.id!==recovery.entry.id||decision.revision!==recovery.entry.revision||decision.cursor!==recovery.cursor||previousSpec&&decision.releaseId!==recovery.releaseId||!['continue','restart'].includes(decision.action))){
      stop(r,'idle')
-     setRecoveryChoice({accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining})
+     setRecoveryChoice({accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,...(previousSpec?{releaseId:recovery.releaseId}:{})})
      return
     }
     // A stale decision must never be silently applied to a different note.
@@ -499,7 +509,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(recovery.kind==='resume'&&decision?.action==='continue'&&recovery.remaining===0){stop(r,'idle');return}
     setRecoveryChoice(null)
     const restored=recovery.kind==='resume'&&decision?.action==='continue'?recovery.entry:null
-    if(restored){sessionId=restored.id;r.resumeCursor=recovery.cursor}
+    if(restored){sessionId=restored.id;r.resumeCursor=recovery.cursor;if(previousSpec&&recovery.releaseId===previousSpec.releaseId){captureSpec=previousSpec;r.captureSpec=captureSpec}}
     const timezone=restored?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
     const localDay=restored?.localDay||localJournalDay(new Date().toISOString(),timezone)
     r.reviewedSave=nativeReviewedSaveSession({accountId,sessionId,...(restored?{minimumRevision:restored.revision}:{}),create:()=>{
@@ -565,7 +575,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_NETWORK';r.tokenRequestStarted=true
    const response=await fetch('/api/app/my-coach/native-live-token'+query,{
     method:'POST',credentials:'same-origin',cache:'no-store',signal:r.abort.signal,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true})
+    body:JSON.stringify({type:'hh_anti_stress_native_enter',accountId:r.accountId,personaId:r.personaId,locale:r.locale,courseSessionId:r.courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true,...(captureSpec.releaseId===NATIVE_ATTUNED_CLARITY_EDITION?{dialogueEdition:NATIVE_ATTUNED_CLARITY_EDITION}:{})})
    })
    const token=await response.json().catch(()=>null)
    if(!current())return
@@ -573,7 +583,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_INVALID'
    const now=Date.now()
    if(token?.schema!=='HH_OWNER_NATIVE_DIRECT_V1'||token.model!=='gemini-3.1-flash-live-preview'||
-      token.courseSessionId!==r.courseSessionId||token.sessionSeconds!==geminiOwnerPracticeWindow(program,r.courseSessionId)||
+      token.courseSessionId!==r.courseSessionId||token.dialogueEdition!==(captureSpec.releaseId===NATIVE_ATTUNED_CLARITY_EDITION?NATIVE_ATTUNED_CLARITY_EDITION:undefined)||token.sessionSeconds!==geminiOwnerPracticeWindow(program,r.courseSessionId)||
       !Number.isSafeInteger(token.expiresAtMs)||token.expiresAtMs<=now||token.expiresAtMs-now>token.sessionSeconds*1000||
       !Number.isSafeInteger(token.connectUntilMs)||token.connectUntilMs<=now||token.connectUntilMs>=token.expiresAtMs)throw Error()
    // Both the selected persona and its approved locale voice are immutable
