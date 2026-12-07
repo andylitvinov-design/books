@@ -30,3 +30,8 @@
 .landing .related{margin:5px 2px 0;text-align:center}
 @media(max-width:355px){.panel{padding:12px}.energy{grid-template-columns:65px minmax(0,1fr);padding:9px;gap:9px}.energyPhoto{min-height:95px}.stage{padding:10px 8px;gap:8px}.landing p{font-size:14px!important}}
 @media(min-width:700px){.energy{grid-template-columns:132px minmax(0,1fr)}.panel{padding:22px}.benefits{grid-template-columns:repeat(3,minmax(0,1fr))}.benefit{grid-template-columns:1fr}.stage{padding:16px}}
+
+.traditionPanel{min-width:0;overflow:hidden;border:1px solid #e4c994;border-radius:20px;background:var(--hh-light-surface,#fffcf7)}
+.traditionPhoto{min-height:clamp(150px,44vw,245px);background-color:#e7c891;background-position:center;background-size:cover}
+.traditionPanel .panel{border:0;box-shadow:none;border-radius:0}
+.traditionPanel .panel a+a{background:linear-gradient(135deg,#fff5d8,#f3d58b);color:#174430!important}

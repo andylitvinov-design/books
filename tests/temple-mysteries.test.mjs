@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { TEMPLE_MYSTERIES, TEMPLE_STAGE_MINUTES } from '../lib/app/temple-mysteries.mjs'
+import { TEMPLE_MYSTERIES, TEMPLE_STAGE_MINUTES, TEMPLE_TRADITIONS } from '../lib/app/temple-mysteries.mjs'
 
 const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8')
 test('Temple Mysteries has six complete localized stages and honest duration',()=>{
@@ -21,10 +21,25 @@ test('new landing is scoped to existing pro tab and reuses original request path
   const dashboard=read('components/app/profile-space-dashboard.jsx')
   const goal=read('components/app/profile-goal-console.jsx')
   const temple=read('components/app/temple-mysteries-landing.jsx')
-  assert.match(dashboard,/<TempleMysteriesLanding locale=\{selected\}\/>\s*<ExtraHelpPanel locale=\{selected\} proMode\/>/)
-  assert.ok(dashboard.includes("goalFormat==='pro'?TEMPLE_MYSTERIES[selected].request:undefined"))
+  assert.ok(dashboard.includes('<TempleMysteriesLanding locale={selected} tradition={chosenTradition.id}/>'))
+  assert.ok(dashboard.includes("chosenTradition.id==='overview'"))
+  assert.ok(dashboard.includes("goalFormat==='pro'?TEMPLE_MYSTERIES[selected].request"))
   assert.ok(goal.includes('request={supportRequest}'))
   assert.ok(goal.includes("supportFormat==='pro'?'temple-mysteries-request':undefined"))
   assert.ok(temple.includes('href="#temple-mysteries-request"'))
   assert.ok(temple.includes('data-temple-stage={index+1}'))
+})
+
+test('five temple tabs reuse existing localized Academy routes',()=>{
+  assert.deepEqual(TEMPLE_TRADITIONS.map(t=>t.id),['overview','greek','egyptian','tantra','norse'])
+  assert.deepEqual(TEMPLE_TRADITIONS.map(t=>t.label.ru),['Что это','Греческие','Египетские','Тантра','Скандинавские'])
+  for(const tradition of TEMPLE_TRADITIONS.slice(1)){
+    for(const lang of ['en','ru','es']) for(const key of ['label','title','description']) assert.ok(tradition[key][lang].trim())
+    assert.ok(tradition.path && tradition.image)
+  }
+  const dashboard=read('components/app/profile-space-dashboard.jsx')
+  assert.ok(dashboard.includes("data-temple-tradition-tabs"))
+  assert.ok(dashboard.includes("aria-pressed={templeTradition===item.id}"))
+  assert.ok(dashboard.includes("setTempleTradition(item.id)"))
+  assert.ok(read('components/app/temple-mysteries-landing.jsx').includes("'/'+lang+'/academy/'+selected.path"))
 })

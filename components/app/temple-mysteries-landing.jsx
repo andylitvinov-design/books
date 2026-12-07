@@ -1,12 +1,26 @@
 import { ArrowRight, BookOpen, Compass, Heart, Sparkles, Gem, Flame, Network, Clock3 } from 'lucide-react'
-import { TEMPLE_MYSTERIES, TEMPLE_STAGE_MINUTES } from '@/lib/app/temple-mysteries.mjs'
+import Link from 'next/link'
+import { TEMPLE_MYSTERIES, TEMPLE_STAGE_MINUTES, TEMPLE_TRADITIONS } from '@/lib/app/temple-mysteries.mjs'
 import styles from './temple-mysteries-landing.module.css'
 
 const benefitIcons = [Sparkles, Heart, Compass]
 const stageIcons = [BookOpen, Compass, Network, Heart, Gem, Flame]
 
-export default function TempleMysteriesLanding({locale='en'}) {
-  const t = TEMPLE_MYSTERIES[locale] || TEMPLE_MYSTERIES.en
+export default function TempleMysteriesLanding({locale='en',tradition='overview'}) {
+  const lang = Object.hasOwn(TEMPLE_MYSTERIES,locale) ? locale : 'en'
+  const t = TEMPLE_MYSTERIES[lang]
+  const selected = TEMPLE_TRADITIONS.find(item=>item.id===tradition) || TEMPLE_TRADITIONS[0]
+  if (selected.id!=='overview') return <section className={styles.landing} data-temple-tradition-panel={selected.id} aria-label={selected.title[lang]}>
+    <article className={styles.traditionPanel}>
+      <div className={styles.traditionPhoto} style={{backgroundImage:'url('+selected.image+')'}} aria-hidden="true"/>
+      <div className={styles.panel}>
+        <h2>{selected.title[lang]}</h2><p>{selected.description[lang]}</p>
+        <Link href={'/'+lang+'/academy/'+selected.path} className={styles.cta} prefetch={false} data-temple-tradition-source>{{en:'Explore Academy materials',ru:'Материалы Академии',es:'Materiales de la Academia'}[lang]}<ArrowRight size={19} aria-hidden="true"/></Link>
+        <a href="#temple-mysteries-request" className={styles.cta} data-temple-request-link>{t.requestLabel}<ArrowRight size={19} aria-hidden="true"/></a>
+        <p className={styles.note}>{t.note}</p>
+      </div>
+    </article>
+  </section>
   return <section className={styles.landing} data-temple-mysteries aria-label={t.title}>
     <article className={styles.energy} data-temple-energy-level="2">
       <div className={styles.energyPhoto} aria-hidden="true"/>
