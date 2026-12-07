@@ -663,7 +663,15 @@ test('runtime scenario pin is checked before mint and echoed with the existing d
   const spec=nativeRuntimeScenarioSpec(program,courseSessionId,locale,options),scenarioReleaseId=nativeScenarioReleaseId(spec)
   const dialogueSkills=resolveCoachSkills(personaId,coachSkillsModeForNative(program),{[COACH_SKILL_KEYS[0]]:3})
   const entry={type:'hh_anti_stress_native_enter',accountId:'owner',personaId,locale,courseSessionId,adult:true,nonpersonalOnly:true,voiceConsent:true,scenarioReleaseId,dialogueSkills,...(dialogueEdition?{dialogueEdition}:{})}
-  assert.ok(JSON.stringify(entry).length<=1024)
+  assert.equal(COACH_SKILL_KEYS.length,49)
+  assert.ok(Buffer.byteLength(JSON.stringify(entry),'utf8')<=2048)
+  const fullEntry={...entry,accountId:'11111111-1111-4111-8111-111111111111',dialogueSkills:Object.fromEntries(COACH_SKILL_KEYS.map(key=>[key,10]))}
+  const fullJson=JSON.stringify(fullEntry)
+  assert.ok(Buffer.byteLength(fullJson,'utf8')<=2048,'Complete V4 profile and pinned scenario fit bounded admission')
+  const fullSelection=readAntiStressNativeEntry(fullJson,fullEntry.accountId,program)
+  assert.equal(fullSelection.scenarioReleaseId,scenarioReleaseId)
+  assert.deepEqual(fullSelection.dialogueSkills,fullEntry.dialogueSkills)
+  assert.throws(()=>readAntiStressNativeEntry(fullJson+' '.repeat(2049-fullJson.length),fullEntry.accountId,program))
   const selection=readAntiStressNativeEntry(JSON.stringify(entry),'owner',program)
   assert.equal(selection.scenarioReleaseId,scenarioReleaseId)
   assert.equal(selection.dialogueEdition,dialogueEdition)

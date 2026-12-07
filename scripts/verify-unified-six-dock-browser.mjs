@@ -98,6 +98,13 @@ async function assertCompactGoal(page,locale,id,exerciseStages=false){
   assert.ok(labelsOnPage.every(x=>x.count===1&&x.aria&&x.aria.startsWith(x.text)&&
     x.visible===JSON.stringify(x.compact)&&x.size==="0px"&&x.width>=44&&x.height>=44),id+" compact visual labels, full accessible names and 44px targets");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),id+" no horizontal document overflow");
+  const hero=main.locator("[data-goal-program-landing]");
+  await expect(hero.locator("[data-program-request-trigger]")).toHaveCount(1);
+  await expect(main.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
+  await hero.locator("[data-program-request-trigger]").click();
+  await expect(hero.locator("[data-messenger-only-channel=telegram]")).toBeVisible();
+  await expect(hero.locator("[data-messenger-only-channel=whatsapp]")).toBeVisible();
+  await hero.locator("[data-program-request-trigger]").click();
   const steps=main.locator("[data-goal-step]");
   await expect(steps).toHaveCount(8);
   await expect(main.locator("[data-goal-landing-screen]")).toHaveCount(0);
@@ -110,14 +117,8 @@ async function assertCompactGoal(page,locale,id,exerciseStages=false){
       const detail=main.locator('[data-goal-compact-session="'+n+'"]');
       await expect(detail).toBeVisible();
       await expect(main.locator("[data-goal-compact-session]")).toHaveCount(1);
-      const start=detail.locator('[data-goal-description-start="'+n+'"]');
-      await expect(start).toBeVisible();
-      const target=new URL(await start.getAttribute("href"),origin);
-      assert.equal(target.pathname,"/"+(locale==="es"?"en":locale)+"/app/daybook",id+" canonical Daybook path");
-      assert.equal(target.searchParams.get("stage"),String(n),id+" matching session");
-      assert.equal(target.searchParams.get("goalVersion"),"2",id+" v2 entry");
-      await detail.locator("summary").click();
-      await expect(detail.locator("details")).toHaveAttribute("open","");
+      await expect(detail.locator('[data-goal-description-start]')).toHaveCount(0);
+      await expect(detail.locator('[data-goal-session-channel]')).toHaveCount(0);
       await step.click();
       await expect(step).toHaveAttribute("aria-expanded","false");
       await expect(main.locator("[data-goal-compact-session]")).toHaveCount(0);
