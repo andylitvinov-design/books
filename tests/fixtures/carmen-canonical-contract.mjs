@@ -1,3 +1,6 @@
+import {readCoachPreferenceEnvelope,nextCoachPreferenceEnvelope} from '../../lib/personal-coaching/coach-preference-envelope.mjs'
+import {nextCoachSkillPreferencesWithExtensions} from '../../lib/personal-coaching/coach-skill-preferences.mjs'
+import {nextCoachCharacterChoicesWithExtensions} from '../../lib/coaching/coach-character-preferences.mjs'
 // Isolated source contract. No live provider, personal data, media approval or production activation.
 import assert from 'node:assert/strict'
 import {CARMEN_ADMITTED,CARMEN_PERSONA,CARMEN_PASSPORT,CARMEN_CHARACTER_V4,carmenVoiceLocaleAllowed} from '../../lib/coaching/carmen-catalog-profile.mjs'
@@ -51,5 +54,48 @@ export function verifyCarmenCanonicalContract(){
  }
  assert.throws(()=>normalizeGeminiFreeLiveStart({...start,locale:'es'}));assert.throws(()=>normalizeGeminiFreeLiveStart({...start,voiceName:'Kore'}))
  assert.throws(()=>normalizeGeminiCoachTtsInput({provider:'gemini_tts_free',personaId:'carmen',locale:'es',voiceName:'Despina',text:'Hola',voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true}))
+ return 'enabled'
+}
+
+// The candidate is exercised with simulated admission only in an isolated test
+// checkout. Persisted legacy settings must stay readable on an eight-coach build.
+export function verifyCarmenPreferenceRollback(){
+ const settings={...CARMEN_PILOT.skillScores},v1='10000000-0000-4000-8000-000000000001',v2='10000000-0000-4000-8000-000000000002',v3='10000000-0000-4000-8000-000000000003',v4='10000000-0000-4000-8000-000000000004'
+ const mk=(personaId,expectedVersion,characteristics,action='save')=>({personaId,mode:'balanced',expectedVersion,confirmed:true,action,...(action==='save'?{settings,characteristics}:{})})
+ const envelope={}
+ Object.assign(envelope,nextCoachPreferenceEnvelope(envelope,mk('mira',null,{style:'max'}),v1))
+ const old=JSON.stringify(envelope)
+ if(!CARMEN_ADMITTED){
+  assert.throws(()=>readCoachPreferenceEnvelope(envelope,'carmen','balanced'))
+  assert.throws(()=>nextCoachPreferenceEnvelope(envelope,mk('carmen',null,{}),v2))
+  assert.equal(JSON.stringify(envelope),old)
+  return 'closed'
+ }
+ const patch=nextCoachPreferenceEnvelope(envelope,mk('carmen',null,{style:'mira',philosophy:'max'}),v2)
+ assert.deepEqual(Object.keys(patch),['myCoachCarmenPreferences'])
+ Object.assign(envelope,patch)
+ const {myCoachCarmenPreferences,...legacy}=envelope
+ assert.equal(JSON.stringify(legacy),old,'Carmen write cannot alter legacy envelope')
+ for(const mode of ['balanced','money','relax']){
+  const view=readCoachPreferenceEnvelope(envelope,'carmen',mode)
+  assert.deepEqual(view,{version:v2,settings,characteristics:{style:'mira',philosophy:'max'}})
+ }
+ assert.deepEqual(readCoachPreferenceEnvelope(envelope,'mira','relax').characteristics,{style:'max'})
+ assert.throws(()=>nextCoachPreferenceEnvelope(envelope,mk('carmen',v1,{}),v3),/CONFLICT/)
+ Object.assign(envelope,nextCoachPreferenceEnvelope(envelope,mk('mira',v1,{style:'carmen',philosophy:'carmen',mission:'max'}),v3))
+ for(const key of ['myCoachSkillPreferences','myCoachSkillExtensionPreferences','myCoachSkillV4Preferences','myCoachCharacteristicPreferences','myCoachCharacteristicV4Preferences'])assert.ok(!JSON.stringify(envelope[key]).includes('carmen'),key)
+ assert.deepEqual(readCoachPreferenceEnvelope(envelope,'mira','relax').characteristics,{mission:'max',style:'carmen',philosophy:'carmen'})
+ // Simulate an edit by a rollback build: only legacy keys are touched.
+ const rollback=nextCoachSkillPreferencesWithExtensions(envelope.myCoachSkillPreferences,envelope.myCoachSkillExtensionPreferences,mk('mira',v3,{style:'max'}),v4,envelope.myCoachSkillV4Preferences)
+ envelope.myCoachSkillPreferences=rollback.base
+ envelope.myCoachSkillExtensionPreferences=rollback.extensions
+ envelope.myCoachSkillV4Preferences=rollback.v4
+ const cs=nextCoachCharacterChoicesWithExtensions(envelope.myCoachCharacteristicPreferences,envelope.myCoachCharacteristicV4Preferences,'mira',{style:'max'},v4)
+ envelope.myCoachCharacteristicPreferences=cs.base
+ envelope.myCoachCharacteristicV4Preferences=cs.v4
+ assert.deepEqual(readCoachPreferenceEnvelope(envelope,'mira','money').characteristics,{style:'max'},'old revision invalidates Carmen overlay')
+ Object.assign(envelope,nextCoachPreferenceEnvelope(envelope,mk('carmen',v2,{},'clear'),v3))
+ for(const mode of ['balanced','money','relax'])assert.deepEqual(readCoachPreferenceEnvelope(envelope,'carmen',mode),{version:v3,settings:null,characteristics:{}})
+ assert.deepEqual(readCoachPreferenceEnvelope(envelope,'mira','balanced').characteristics,{style:'max'})
  return 'enabled'
 }
