@@ -89,7 +89,7 @@ test('saved settings fit native entry and become locked Gemini behavioral instru
 import {coachSkillsCompactInstruction,coachSkillsModeForCourse,withCoachSkillPolicy} from '../lib/coaching/coach-dialogue-skills.mjs'
 test('compact profile retains all axes, preserves non-style prompt, and routes the course format',()=>{
  const baseline=coachSkillsCompactInstruction('genie')
- assert.ok(baseline.length<4200)
+ assert.ok(baseline.length<2100)
  for(const key of COACH_SKILL_KEYS)assert.ok(baseline.includes(key+' '))
  const original={personaId:'genie',systemInstructions:'required-before\n'+baseline+'\nrequired-after'}
  const next=withCoachSkillPolicy(original,'money',{empathy:2,action:10})
@@ -119,7 +119,7 @@ test('each of ten scores selects a distinct behavior, not only a distinct numeri
  for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money'])for(let n=1;n<=10;n++){
   const overrides=Object.fromEntries(COACH_SKILL_KEYS.map(k=>[k,n]))
   const full=coachSkillsInstruction(id,mode,overrides),compact=coachSkillsCompactInstruction(id,mode,overrides)
-  assert.ok(compact.length<4200)
+  assert.ok(compact.length<2100)
   for(const k of COACH_SKILL_KEYS){
    assert.ok(full.includes(k+' '+n+'/10: '+coachSkillMeaning(k,n).instruction))
    assert.ok(compact.includes(k+' '+n+' '+coachSkillCompactMeaning(k,n)))
