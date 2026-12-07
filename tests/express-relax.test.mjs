@@ -373,10 +373,11 @@ test('attuned live path follows verified perspective, state and hypothesis befor
   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},t++)
   ask('start_permission');assert.equal(c.canPractice(),false)
   assert.equal(c.planHumanReply(field('start_permission').options[0].value).holdAudio,true)
-  reply(field('start_permission').options[0].value);assert.equal(c.checkpointCursor(),'coach_reflection')
-  assert.ok(c.verifiedContinuation('start_permission').realtimeInput.text.includes(field('coach_reflection').question))
-  ask('coach_reflection');reply(field('coach_reflection').options[0].value);assert.equal(c.checkpointCursor(),'opening_preference')
-  assert.ok(c.verifiedContinuation('coach_reflection').realtimeInput.text.includes(field('opening_preference').question))
+  reply(field('start_permission').options[0].value);const short=lesson.coachId==='genie'
+  assert.equal(c.checkpointCursor(),short?'opening_preference':'coach_reflection')
+  assert.ok(c.verifiedContinuation('start_permission').realtimeInput.text.includes(field(short?'opening_preference':'coach_reflection').question))
+  if(!short){ask('coach_reflection');reply(field('coach_reflection').options[0].value);assert.equal(c.checkpointCursor(),'opening_preference')
+  assert.ok(c.verifiedContinuation('coach_reflection').realtimeInput.text.includes(field('opening_preference').question))}
   ask('opening_preference');reply(field('opening_preference').options[0].value);assert.equal(c.checkpointCursor(),'neutral_anchor')
   assert.ok(c.verifiedContinuation('opening_preference').realtimeInput.text.includes(field('neutral_anchor').question));assert.equal(c.canPractice(),false)
   ask('neutral_anchor');assert.equal(c.planHumanReply(field('neutral_anchor').options[0].value).holdAudio,true)
@@ -385,11 +386,11 @@ test('attuned live path follows verified perspective, state and hypothesis befor
   assert.equal(c.canPractice(),false)
   ask('practice_permission');reply(field('practice_permission').options[0].value)
   assert.equal(c.canPractice(),true);assert.match(c.verifiedContinuation('practice_permission').realtimeInput.text,/APPLICATION VERIFIED PRACTICE START/)
-  assert.deepEqual(c.snapshot().rows.map(r=>r.fieldId),['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission'])
+  assert.deepEqual(c.snapshot().rows.map(r=>r.fieldId),['start_permission',...(short?[]:['coach_reflection']),'opening_preference','neutral_anchor','practice_permission'])
   ask('practice_feedback');reply(field('practice_feedback').options[0].value)
   assert.equal(c.checkpointCursor(),'complete');assert.equal(c.canPractice(),false)
   assert.match(c.verifiedContinuation('practice_feedback').realtimeInput.text,/No further question/)
-  assert.equal(c.snapshot().rows.length,6)
+  assert.equal(c.snapshot().rows.length,short?5:6)
  }
 })
 test('compact resume reselects the practice, never restores old consent',async()=>{
