@@ -101,3 +101,21 @@
 @media(max-height:740px){.frame[data-discovery-mobile-v2] .inner{gap:5px}.frame[data-discovery-mobile-v2] .card{padding:9px}.frame[data-discovery-mobile-v2] .runnerCard{padding:0}.coachPortrait{min-height:170px;aspect-ratio:1.75}.welcome{gap:9px}.frame[data-discovery-mobile-v2] .card h1{font-size:25px}.welcomeText>p:not(.welcomeKicker){font-size:16px}.frame[data-discovery-mobile-v2] .choices button{min-height:48px}.frame[data-discovery-mobile-v2] .rail li>span{width:29px;height:29px}.frame[data-discovery-mobile-v2] .rail li:not(:last-child)::after{top:14px}}
 
 .coachVisual{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 36%;z-index:-2}.coachPortrait::before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#102b20d9,transparent 78%);z-index:-1}
+
+/* Audio is a separate flow row: never obscure the coach video. Compact native wellbeing cover. */
+.welcome>.portraitAudio{position:static;min-width:0}
+.welcome[data-compact=true]{gap:6px}
+.welcome[data-compact=true] .coachPortrait{height:clamp(108px,24dvh,180px);min-height:0;aspect-ratio:auto;padding:8px}
+.welcome[data-compact=true] .coachName{gap:2px}
+.welcome[data-compact=true] .coachName strong{font-size:22px}
+.welcome[data-compact=true] .coachName small:last-child{display:none}
+.welcome[data-compact=true] .portraitAudio>div{gap:7px;padding:4px 7px;border-radius:12px;flex-wrap:wrap}
+.welcome[data-compact=true] .portraitAudio button:first-child{width:44px;height:44px;min-width:44px;font-size:18px}
+.welcome[data-compact=true] .welcomeKicker{display:none}
+.frame[data-wellbeing-golden] .wellbeingCover h1{font-size:clamp(21px,5.8vw,28px);margin:0 0 2px!important}
+.welcome[data-compact=true] .welcomeText{gap:3px;padding:0 1px}
+.welcome[data-compact=true] .welcomeText>p:not(.welcomeKicker){font-size:15px;line-height:1.3}
+.wellbeingCover .introDisclosure{padding:0 9px;margin:5px 0}
+.wellbeingCover .introDisclosure summary{min-height:36px;line-height:1.25;padding:9px 0;font-size:14px}
+.wellbeingCover .coverNotice{font-size:12px;line-height:1.3;margin:5px 0;color:#72502c}
+@media(max-height:650px){.welcome[data-compact=true] .coachPortrait{height:clamp(90px,19dvh,130px)}}
