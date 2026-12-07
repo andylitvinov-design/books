@@ -66,3 +66,16 @@ test('owned relay never returns provider credential and releases exact grant onl
   assert.equal(closeCalls.length,intended?1:0)
  }
 })
+
+
+test('invalid server grant metadata retires only the exact unused token without opening upstream',async()=>{
+ for(const patch of [{sessionSeconds:601},{sessionSeconds:0},{sessionSeconds:NaN},{expiresAtMs:500001},{connectUntilMs:100000},{connectUntilMs:400000},{token:''},{turnDirector:{}}]){
+  const client=new Socket();let retired=0,opened=0,settled=0
+  const controller=attachOwnedNativeRelay(client,{program:'anti-stress',deadlineAt:500000,now:()=>100000,schedule:()=>1,cancel:()=>{},
+   admit:async()=>({locale:'ru',personaId:'sofia',token:{token:'fixture-server-token',model:'gemini-3.1-flash-live-preview',voiceName:'Kore',courseSessionId:'anti_stress_mini',sessionSeconds:300,expiresAtMs:400000,connectUntilMs:130000,...patch},finalizeUnusedServerToken:async()=>{retired++;return true},finalizeServerClose:async()=>{settled++;return true}}),openProvider:()=>{opened++;throw Error('unexpected upstream')}})
+  client.receive({type:'entry'});await controller.settled();await flush()
+  assert.equal(retired,1);assert.equal(opened,0);assert.equal(settled,0)
+  assert.equal(client.sent.some(packet=>packet.type==='hh_native_relay_admitted'),false)
+  assert.deepEqual(client.sent.at(-1),{type:'hh_native_relay_end',released:true})
+ }
+})

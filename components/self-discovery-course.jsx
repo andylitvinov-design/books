@@ -2,7 +2,7 @@ import CourseLanding from './course-landing'
 import Link from 'next/link'
 import {discoveryV4Locale} from '@/lib/app/self-discovery-v4-catalog.mjs'
 import {PERSONALITY_ASSESSMENT_V13_MODULES as MODULES} from '@/lib/app/personality-assessment-v13.mjs'
-import {ChevronDown,Clock3,Heart,Flower2,Compass,Layers,BookOpen,Gift,CheckCircle2} from 'lucide-react'
+import {ChevronDown,Clock3,Layers,BookOpen,ClipboardList,CheckCircle2} from 'lucide-react'
 import styles from './course-landing.module.css'
 
 // V13.1 editorial landing for the canonical, rights-gated V13 hub.
@@ -28,14 +28,19 @@ const EDITORIAL={
  en:{title:'The art of self-discovery',eyebrow:'Self-discovery course',brand:'Personality Assessment V13.1',lead:'Get to know yourself better. Explore your emotions, relationships, personality and possibilities for growth.',benefits:['Self-understanding','Inner resources','Path to growth'],about:'About the course',aboutText:'Four modules and 16 lessons help you build a personal map of psychological measures and choose directions for growth.',stats:['modules','lessons','free'],program:'Course programme',sub:'Four arts of self-discovery',receive:'What you will receive',items:['A map of individual psychological measures','Insight into strengths and areas for growth','Directions for further practice and development','Suggestions for further exploration'],finish:'Your journey to yourself starts here',start:'Start free · V13.1',access:'V13.1 offers incremental access to verified tests; some instruments are still in preparation.'},
  es:{title:'El arte de conocerte',eyebrow:'Curso de autoconocimiento',brand:'Personality Assessment V13.1',lead:'Conócete mejor. Explora tus emociones, relaciones, personalidad y posibilidades de crecimiento.',benefits:['Conocerte','Recursos internos','Camino de desarrollo'],about:'Sobre el curso',aboutText:'Cuatro módulos y 16 lecciones te ayudan a crear un mapa personal de medidas psicológicas y elegir áreas de desarrollo.',stats:['módulos','lecciones','gratis'],program:'Programa del curso',sub:'Cuatro artes del autoconocimiento',receive:'Qué recibirás',items:['Un mapa de medidas psicológicas individuales','Comprensión de fortalezas y áreas de crecimiento','Orientación para prácticas y desarrollo','Sugerencias para seguir explorando'],finish:'Tu viaje hacia ti comienza aquí',start:'Empezar gratis · V13.1',access:'V13.1 ofrece acceso gradual a pruebas verificadas; algunos instrumentos siguen en preparación.'}
 }
-const BENEFITS=[Heart,Flower2,Compass],FACTS=[Layers,BookOpen,Gift]
+const FACTS=[Layers,BookOpen,ClipboardList]
 
 export default function SelfDiscoveryCourse({locale='en',publicId='personality-assessment'}){
  const lang=discoveryV4Locale(locale),t=COPY[lang]||COPY.en,d=DISPLAY[lang]||DISPLAY.en,e=EDITORIAL[lang]||EDITORIAL.en
- const heroExtras=<><div className={styles.v13Benefits}>{e.benefits.map((label,i)=>{const Icon=BENEFITS[i];return <div key={label}><Icon size={32} aria-hidden="true"/><span>{label}</span></div>})}</div><p className={styles.v13Access}>{e.access}</p></>
- const about=<section className={styles.v13About} data-assessment-v13-about><h2>{e.about}</h2><p>{e.aboutText}</p><div className={styles.v13Facts}>{[4,16,"0 €"].map((value,i)=>{const Icon=FACTS[i];return <div key={i} data-course-count={i===1?16:undefined} data-course-price={i===2?true:undefined}><Icon size={28} aria-hidden="true"/><strong>{value}</strong><span>{e.stats[i]}</span></div>})}</div><img src="/images/holistic-house/reiki-week-sunrise-approved.webp" alt="" width={640} height={210} loading="lazy"/></section>
+ const compactCopy={
+  ru:{lead:'Исследуйте тело и энергию, отношения, личность и самореализацию.',labels:['модуля','занятий','плановых методик'],sub:'16 шагов к пониманию себя',start:'Начать бесплатно',lesson:'Начать занятие',detail:'Подробнее о доступе и результатах'},
+  en:{lead:'Explore body and energy, relationships, personality and fulfilment.',labels:['modules','lessons','planned methods'],sub:'16 steps to understanding yourself',start:'Start free',lesson:'Start lesson',detail:'Access and results information'},
+  es:{lead:'Explora cuerpo y energía, relaciones, personalidad y realización.',labels:['módulos','lecciones','métodos previstos'],sub:'16 pasos para conocerte',start:'Empezar gratis',lesson:'Empezar lección',detail:'Información de acceso y resultados'}
+ }[lang]
+ const methodCount=new Set(MODULES.flatMap(group=>group.lessons.flatMap(lesson=>lesson.tests.map(test=>test.name)))).size
+ const heroExtras=<><div className={styles.v13Facts} data-assessment-v13-about>{[MODULES.length,MODULES.reduce((n,g)=>n+g.lessons.length,0),methodCount].map((value,i)=>{const Icon=FACTS[i];return <div key={i} data-course-count={i===1?value:undefined}><Icon size={23} aria-hidden="true"/><strong>{value}</strong><span>{compactCopy.labels[i]}</span></div>})}</div><p className={styles.v13Access}>{e.access}</p></>
  const programme=<section className={styles.program+' '+styles.v13Programme} id="assessment-v13-program" data-course-session-details aria-labelledby="assessment-v13-heading">
-   <h2 id="assessment-v13-heading">{e.program}</h2><p className={styles.subtitle}>{e.sub}</p>
+   <h2 id="assessment-v13-heading">{e.program}</h2><p className={styles.subtitle}>{compactCopy.sub}</p>
    {MODULES.map((group,index)=>{
     return <details key={index} className={styles.v13Module} data-course-module={index+1} open={index===0}>
      <summary className={styles.v13ModuleHead}>
@@ -53,10 +58,9 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
           <ChevronDown size={24} aria-hidden="true"/>
          </summary>
          {lesson.provisional&&<p className={styles.question}>{t.provisional}</p>}
-         {lang==='ru'&&n===1&&<Link className={styles.lessonLink} href="/ru/app/daybook/self-discovery?version=13&lesson=1" prefetch={false}>Начать занятие →</Link>}
+         {n===1&&<Link className={styles.lessonLink} href={'/'+lang+'/app/daybook/self-discovery?version=13&lesson=1'} prefetch={false}>{compactCopy.lesson} →</Link>}
          {lesson.tests.map(test=><div className={styles.v13Test} key={test.name} data-assessment-v13-test={test.name}>
-          <div><strong>{test.name}</strong><span className={styles.v13Time}><Clock3 size={16} aria-hidden="true"/> {time(test.min,test.max)} {t.min}</span></div>
-          <p>{test.scales[lang]}</p>
+          <div><strong>{test.name}</strong><p>{test.scales[lang]}</p><span className={styles.v13Time}><Clock3 size={14} aria-hidden="true"/> {time(test.min,test.max)} {t.min}</span></div>
          </div>)}
         </details>
        </li>
@@ -67,15 +71,15 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
    <p className={styles.subtitle}>{t.timing}</p>
  </section>
  const result=<><section className={styles.v13Result} aria-label={d.resultTitle}>
-   <h2>{d.resultTitle}</h2><p>{t.outcomeText}</p>
+   <h2>{d.resultTitle}</h2><p className={styles.v13ExampleLabel}>{d.example}</p>
    <div className={styles.v13ResultCard}>
     {d.resultLabels.map((label,i)=><div key={label} className={styles.v13Measure}><div><span><b>{["PHQ-9","GAD-7","WHO-5"][i]}</b> · {label}</span><strong>{d.resultValues[i]}</strong></div><span className={styles.v13Track} aria-hidden="true"><span style={{width:[6/27*100,4/21*100,72][i]+"%",background:i===2?"#639b39":"#d98a30"}}/></span></div>)}
-    <p>{d.example}</p>
+
    </div>
-   <p>{t.notice}</p>
+   <details className={styles.v13Disclosure}><summary>{compactCopy.detail}</summary><p>{t.outcomeText}</p><p>{t.notice}</p></details>
    <Link className={styles.cta} href={'/'+lang+'/app/daybook/self-discovery?version=13'} prefetch={false} data-assessment-v13-hub>{({ru:'Открыть доступные тесты и мою динамику',en:'Open available tests and my progress',es:'Abrir pruebas disponibles y mi evolución'})[lang]} →</Link>
    <p><Link href={'/'+lang+'/app/daybook/self-discovery'} prefetch={false}>{t.start}</Link></p>
    {lang==='ru'&&<><p>Отдельная практика «Моё самочувствие»: PHQ-9, GAD-7, WHO-5 (перенос результата из официального бланка) и карта самочувствия. Её отчёт не заменяет подтверждённые результаты тестов курса.</p><Link className={styles.cta} data-assessment-v13-first-start href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Открыть отдельную практику · Моё самочувствие →</Link></>}
- </section><section className={styles.v13Receive}><h2>{e.receive}</h2>{e.items.map(item=><p key={item}><CheckCircle2 size={24} aria-hidden="true"/><span>{item}</span></p>)}</section><section className={styles.v13Finish}><h2>{e.finish}</h2></section></>
- return <CourseLanding lang={lang} id={publicId} title={e.title} badge={e.eyebrow} tagline={e.brand} description={e.lead} heroExtras={heroExtras} art="personality-v13" beforeProgram={<>{about}{programme}</>} footer={result} startHref={'/'+lang+'/app/daybook/self-discovery?version=13'} startLabel={e.start} steps={t.steps} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
+ </section><section className={styles.v13Receive}><h2>{e.receive}</h2>{e.items.map(item=><p key={item}><CheckCircle2 size={24} aria-hidden="true"/><span>{item}</span></p>)}</section></>
+ return <CourseLanding lang={lang} id={publicId} title={e.brand} badge={e.eyebrow} description={compactCopy.lead} heroExtras={heroExtras} art="personality-v13" beforeProgram={programme} footer={result} startHref={'/'+lang+'/app/daybook/self-discovery?version=13'} startLabel={compactCopy.start} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
 }

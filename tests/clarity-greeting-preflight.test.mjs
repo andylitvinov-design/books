@@ -227,6 +227,7 @@ function entryFixture(overrides={}){
   setAutoSaveEnabled:value=>events.push(['save',value]),setFreshPrivateProfile:()=>{},
   setMethodSession:()=>{},setSessionPin:pin=>pins.push(pin),setSelectedCourseId:value=>events.push(['selected',value]),
   setSelectedGoal:()=>{},setGreetingAccepted:value=>events.push(['entered',value]),
+  setViewExpanded:value=>events.push(['expanded',value]),
   startFreshVoiceRef:{current:(id,consent)=>events.push(['voice',id,consent])},
   window:{location:{assign:()=>assert.fail('A trusted main must not reload its prepared document')}},
   crypto:{randomUUID:()=>assert.fail('Preparation must not invent a protocol')},...overrides,
@@ -241,6 +242,8 @@ test('one current trusted main consumes the exact selected pin without navigatio
  assert.equal(x.pins.length,1);assert.equal(x.pins[0].template,x.template)
  assert.equal(x.pins[0].templateOwner,'owner-a');assert.equal(x.pins[0].locale,'ru')
  assert.equal(x.pins[0].legacyClarity,false)
+ assert.deepEqual(x.events.filter(row=>row[0]==='expanded'),[['expanded',true]])
+ assert.ok(x.events.findIndex(row=>row[0]==='expanded')<x.events.findIndex(row=>row[0]==='voice'))
  assert.deepEqual(x.events.filter(row=>row[0]==='voice'),[['voice','clarity_day_1',true]])
  assert.equal(x.values.protocolIdRef.current,null)
  assert.equal(x.enter(x.intent),false)

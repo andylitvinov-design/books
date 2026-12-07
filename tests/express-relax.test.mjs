@@ -40,7 +40,8 @@ test('native Relax Chat receives its assigned practice and keeps its nonpersonal
 })
 
 import {expressRelaxPrivateTemplates,expressRelaxPrivateResult} from '../lib/coaching/express-relax-private-template.mjs'
-import {nativeRehearsalProtocolSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
  const order=['mira','max','harry','genie','alex','sofia','merlin']
  assert.deepEqual(EXPRESS_RELAX_LESSONS.map(x=>x.coachId),order)
@@ -364,18 +365,19 @@ test('Seven Arts sequence, live cue and updated distinct Max/Harry anchors',()=>
  }
 })
 
-test('attuned live path follows verified perspective, state and hypothesis before separate practice permission',()=>{
- for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
-  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+test('new trust-first and historical attuned live paths follow verified state and hypothesis before separate practice permission',()=>{
+ for(const historical of [false,true])for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,...(historical?{scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}:{})})
   const c=createNativeRehearsalCapture('compact-fixture',spec);let t=1
   const field=id=>spec.fields.find(f=>f.id===id)
   const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},t++)
   const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},t++)
   ask('start_permission');assert.equal(c.canPractice(),false)
   assert.equal(c.planHumanReply(field('start_permission').options[0].value).holdAudio,true)
-  reply(field('start_permission').options[0].value);const short=lesson.coachId==='genie'
+  reply(field('start_permission').options[0].value);const short=!historical||lesson.coachId==='genie'
   assert.equal(c.checkpointCursor(),short?'opening_preference':'coach_reflection')
   assert.ok(c.verifiedContinuation('start_permission').realtimeInput.text.includes(field(short?'opening_preference':'coach_reflection').question))
+  if(short)assert.match(c.verifiedContinuation('start_permission').realtimeInput.text,/without asking for agreement/)
   if(!short){ask('coach_reflection');reply(field('coach_reflection').options[0].value);assert.equal(c.checkpointCursor(),'opening_preference')
   assert.ok(c.verifiedContinuation('coach_reflection').realtimeInput.text.includes(field('opening_preference').question))}
   ask('opening_preference');reply(field('opening_preference').options[0].value);assert.equal(c.checkpointCursor(),'neutral_anchor')
@@ -672,8 +674,8 @@ test('standalone Caesar native Mini uses the warm v4 flow, independent protocol 
  }
 })
 
-test('Harry responds to confusion concretely and waits rather than advancing or replaying the greeting',()=>{
- const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+test('Historical Harry responds to confusion concretely and waits rather than advancing or replaying the greeting',()=>{
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true,scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE})
  const c=createNativeRehearsalCapture('harry-confusion',spec);let at=1
  const f=id=>spec.fields.find(field=>field.id===id)
  const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
@@ -747,4 +749,81 @@ test('Compact Express exact non-consent question suffix survives missing ASR pun
  assert.equal(match('Понимаю. «Как вы себя чувствуете»'),undefined)
  assert.equal(match('Как вы себя чувствуете и хотите ли попробовать практику'),undefined)
  assert.equal(matchNativeRehearsalQuestion({...spec,compactExpress:false},'Понимаю. Как вы себя чувствуете'),null)
+})
+
+test('trust-first Harry does not demand agreement with philosophy, waits for verified state and honors a passive rest choice',()=>{
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ const c=createNativeRehearsalCapture('harry-trust-first',spec);let at=1
+ const f=id=>spec.fields.find(field=>field.id===id)
+ const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
+ const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+ ask(f('start_permission').question);reply('да')
+ assert.equal(c.checkpointCursor(),'opening_preference')
+ const contact=c.verifiedContinuation('start_permission').realtimeInput.text
+ assert.match(contact,/standalone warm acknowledgment/)
+ assert.ok(contact.includes(f('opening_preference').question))
+ assert.ok(!contact.includes(f('coach_reflection').question))
+ ask(f('opening_preference').question);reply('Я очень устал.')
+ const reaction=c.verifiedContinuation('opening_preference').realtimeInput.text
+ assert.match(reaction,/EMOTIONAL REFLECTION/)
+ assert.ok(reaction.includes(f('neutral_anchor').alternativeHypothesis.question))
+ ask(f('neutral_anchor').alternativeHypothesis.question);reply('да')
+ assert.equal(c.canPractice(),false)
+ ask(f('practice_permission').question);reply('да')
+ assert.equal(c.canPractice(),true)
+ assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='coach_reflection'))
+})
+
+
+test('fresh Express starts with method invitation, never accepts state before readiness, then reflects the state',()=>{
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  const f=id=>spec.fields.find(field=>field.id===id)
+  const opening=f('start_permission'),state=f('opening_preference')
+  const guide=expressRelaxGuidance(lesson.coachId,locale,{nonpersonal:true})
+  assert.ok(guide.indexOf(opening.question)<guide.indexOf(state.question))
+  assert.match(guide,/Do not ask about mood, feelings, personal circumstances or preferences before an explicit affirmative reply/)
+  const c=createNativeRehearsalCapture('method-first-fixture',spec);let at=1
+  const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+  ask(state.question);reply(state.options[0].value)
+  assert.equal(c.snapshot().rows.length,0)
+  assert.equal(c.canPractice(),false)
+  ask(opening.question);reply(opening.options[0].value)
+  assert.equal(c.checkpointCursor(),'opening_preference')
+  const continuation=c.verifiedContinuation('start_permission').realtimeInput.text
+  assert.ok(continuation.includes(state.question))
+  assert.match(continuation,/standalone warm acknowledgment/)
+  ask(state.question);reply(state.options[0].value)
+  assert.match(c.verifiedContinuation('opening_preference').realtimeInput.text,/EMOTIONAL REFLECTION/)
+  assert.equal(c.canPractice(),false)
+  const declined=createNativeRehearsalCapture('method-first-decline',spec)
+  declined.observe({outputTranscription:{text:opening.question},turnComplete:true},1)
+  declined.observe({inputTranscription:{text:opening.options[1].value},turnComplete:true},2)
+  assert.equal(declined.canPractice(),false)
+  assert.equal(declined.checkpointCursor(),'complete')
+ }
+})
+
+test('five-minute Relax verified continuation requires a standalone empathic statement before the next question',()=>{
+ for(const locale of ['ru','en'])for(const coachId of ['alex','mira','max','sofia','merlin','harry','genie']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const c=createNativeRehearsalCapture('empathy-order-fixture',spec);let at=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const answer=id=>{
+   const f=field(id)
+   c.observe({outputTranscription:{text:f.question},turnComplete:true},at++)
+   assert.ok(c.observe({inputTranscription:{text:f.options[0].value},turnComplete:true},at++),coachId+' '+locale+' '+id)
+   return c.verifiedContinuation(id)?.realtimeInput.text
+  }
+  const opening=answer('start_permission')
+  assert.match(opening,/REQUIRED EMPATHIC STEP/)
+  const cue=answer('opening_preference')
+  assert.match(cue,/REQUIRED EMPATHIC STEP/)
+  assert.match(cue,/audible natural pause/)
+  assert.ok(cue.indexOf('REQUIRED EMPATHIC STEP')<cue.indexOf('EMOTIONAL REFLECTION'))
+  assert.ok(!c.canPractice())
+  assert.match(answer('neutral_anchor'),/REQUIRED EMPATHIC STEP/)
+  assert.ok(!c.canPractice())
+ }
 })
