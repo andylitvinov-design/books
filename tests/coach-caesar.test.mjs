@@ -82,3 +82,22 @@ import './coach-caesar-static-video.test.mjs'
 import './caesar-webrtc-capture.test.mjs'
 import './caesar-capture-ui.test.mjs'
 import './caesar-capture-archive.test.mjs'
+
+import {syntheticNativeCaesarAllowed} from '../lib/coaching/simli-speech-relay.mjs'
+test('closed native Caesar test is confined to a fresh exact synthetic owner run',()=>{
+ const now=1000,scope={enabled:true,mini:true,visible:true,accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini'}
+ const run={accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',started:true,entryReady:true,ready:true,pauseGeneration:0,reconnects:0,entryData:{action:'new',source:'automatic',checkpoint:null},token:{schema:'HH_OWNER_NATIVE_DIRECT_V1',courseSessionId:'anti_stress_mini',voiceName:'Algenib',expiresAtMs:2000}}
+ assert.equal(syntheticNativeCaesarAllowed(scope,run,now),true)
+ assert.equal(syntheticNativeCaesarAllowed({...scope,locale:'en'},{...run,locale:'en',token:{...run.token,voiceName:'Alnilam'}},now),true)
+ for(const change of [{enabled:false},{mini:false},{visible:false},{accountId:'foreign'},{personaId:'mira'},{locale:'es'},{program:'clarity'},{courseSessionId:'other'}])assert.equal(syntheticNativeCaesarAllowed({...scope,...change},run,now),false)
+ for(const change of [{accountId:'foreign'},{ready:false},{entryReady:false},{started:false},{closed:true},{parked:true},{earlyCompleted:true},{outputMuted:true},{pauseGeneration:1},{reconnects:1},{resumeCursor:{}},{pendingRecovery:{}},{resolvingRecovery:true},{turnDirector:{}},{livePracticeGate:{}},{reviewCapture:{}},{entryData:{action:'continue',source:'manual',checkpoint:{}}},{token:{...run.token,voiceName:'Puck'}},{token:{...run.token,expiresAtMs:1000}},{token:{...run.token,turnDirector:'other'}},{token:null}])assert.equal(syntheticNativeCaesarAllowed(scope,{...run,...change},now),false)
+ const native=read('components/anti-stress-native-rehearsal.jsx')
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ assert.match(native,/onScheduledPcm:\(samples,startAt,context\)=>/)
+ assert.match(native,/view\.ownerSimliAllowed\(r\)/)
+ assert.match(native,/document\.visibilityState==='visible'/)
+ assert.match(native,/onPlaybackClear:\(\)=>r\.view\?\.ownerSimliPilot\.current\?\.clear/)
+ assert.match(native,/ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot/)
+ assert.match(pilot,/createPortal\(videoElement,portraitTarget\)/)
+ assert.match(pilot,/current\.tokenRequested&&!current\.renderer\)current\.cleanupUnconfirmed=true/)
+})

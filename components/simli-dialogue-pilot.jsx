@@ -1,5 +1,6 @@
 'use client'
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
+import {createPortal} from 'react-dom'
 import {connectSimliAvatar} from '@/lib/coaching/live-avatar-renderers.mjs'
 import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
 import {createSimliSpeechRelay} from '@/lib/coaching/simli-speech-relay.mjs'
@@ -16,7 +17,7 @@ async function post(body,signal){
   return response
 }
 const testConsent={freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
-const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false},ref){
+const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null},ref){
   const t=copy[locale]||copy.en
   const [available,setAvailable]=useState(false),[consent,setConsent]=useState(false),[state,setState]=useState('idle')
   const video=useRef(null),audio=useRef(null),run=useRef(null),mounted=useRef(false)
@@ -48,6 +49,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       if(typeof canSend==='function')run.current?.relay?.schedule(samples,start,ctx,canSend)
     },
     clear:()=>run.current?.relay?.clear(),
+    stop:()=>stop(),
   }),[])
   useEffect(()=>{
     mounted.current=true
@@ -119,20 +121,25 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       // be proven by the UI. Do not offer an automatic/new attempt in this tab.
       if(current.tokenRequested&&!current.renderer)current.cleanupUnconfirmed=true
       stop(current,'failed')
-    }finally{settleStart()}
+    }finally{
+      if(current.tokenRequested&&!current.renderer)current.cleanupUnconfirmed=true
+      settleStart()
+    }
   }
   if(!available)return null
   const busy=['connecting','playing','stopping','unconfirmed'].includes(state)
   const visibleMedia=state==='connecting'||state==='playing'
+  const videoElement=<video ref={video} autoPlay playsInline muted aria-label={t[target]} style={portraitTarget?{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 30%',opacity:state==='playing'?1:0,pointerEvents:'none'}:{display:visibleMedia?'block':'none',width:'100%',maxHeight:'30vh',objectFit:'contain',background:'#222'}}/>
   return <section aria-label={t[target]} data-owner-simli-dialogue={target} style={{width:'100%',padding:'8px 0',display:'grid',gap:6}}>
     <strong>{t[target]}</strong>
     <small>{t.ready} {target==='coach'?t.mirror:t.reply}</small>
+    {portraitTarget&&<small>{locale==='ru'?'Только вымышленные примеры. Не называйте имён, контактов, данных о здоровье или частных обстоятельств. Это личный тест владельца, не клиентская видеосессия.':'Fictional examples only. Do not mention names, contact information, health data or private circumstances. This is an owner-only test, not a customer video session.'}</small>}
     <label style={{fontSize:12}}><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/> {t.consent}</label>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
       <button type="button" disabled={busy||blocked||!consent||(target==='chatbot'&&(!text.trim()||text.length>500))} onClick={start}>{t.start}</button>
       {visibleMedia&&<button type="button" onClick={()=>stop()}>{t.stop}</button>}
     </div>
-    <video ref={video} autoPlay playsInline muted style={{display:visibleMedia?'block':'none',width:'100%',maxHeight:'30vh',objectFit:'contain',background:'#222'}}/>
+    {portraitTarget?createPortal(videoElement,portraitTarget):videoElement}
     <audio ref={audio} autoPlay muted={target==='coach'} controls={target==='chatbot'&&visibleMedia} style={{display:target==='chatbot'&&visibleMedia?'block':'none',width:'100%'}}/>
     {state!=='idle'&&<small role="status">{t[state]||t.failed}</small>}
   </section>
