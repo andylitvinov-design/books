@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_AXES} from '../lib/app/personality-star.mjs'
+import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_AXES,personalityStarAssessmentHref} from '../lib/app/personality-star.mjs'
 import {getDefinitionById,provenance} from '../lib/assessments/definitions.js'
 import {scoreAssessment} from '../lib/assessments/scoring.js'
 import {verifiedHistoryResult} from '../lib/assessments/verified-history.js'
@@ -97,4 +97,15 @@ test('star print is scoped to the report even when the browser blocks a popup',(
  assert.match(chart,/\{printBlocked&&<p role="alert"/)
  assert.match(chart,/sourceCount=axes\.filter\(a=>a\.pins\.some\(p=>p\.locale===language\)\)\.length/)
  assert.match(chart,/append\('p',t\.sources\+': '\+sourceCount\+'\/'\+axes\.length\)/)
+})
+
+test('registered star tests use exact account-only manual admission including Brief MAIA-2',()=>{
+ const axis=PERSONALITY_STAR_AXES.find(a=>a.key==='brief-maia-2')
+ const pin=axis.pins[0],d=getDefinitionById(pin.id)
+ const entry={key:axis.key,selectable:true,free:true,rightsStatus:'cleared',managedSafety:false,explicitOptIn:true,guestEligible:false,starterEligible:false,definition:d}
+ const href=e=>personalityStarAssessmentHref(axis,'en',{en:[e]})
+ assert.equal(href(entry),'/en/app/tests?explore=1&test=brief-maia-2')
+ for(const bad of [{guestEligible:true},{starterEligible:true},{managedSafety:true},{rightsStatus:'review'},{free:false},{selectable:false},{definition:{...d,key:'wrong'}},{definition:{...d,contentHash:'wrong'}},{definition:{...d,questions:d.questions.slice(1)}}])assert.equal(href({...entry,...bad}),null)
+ assert.equal(personalityStarAssessmentHref(axis,'ru',{en:[entry]}),null)
+ assert.equal(personalityStarAssessmentHref({...axis,status:'review'},'en',{en:[entry]}),null)
 })

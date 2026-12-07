@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {journeyCards,journeyCurrent} from '../lib/app/personality-v13-course-path.mjs'
+import {journeyCards,journeyCurrent,journeyMeasurementSummary} from '../lib/app/personality-v13-course-path.mjs'
 import {PERSONALITY_ASSESSMENT_V13_MODULES as modules} from '../lib/app/personality-assessment-v13.mjs'
 const slots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
 const ready=new Map(slots.map(s=>[s.slotId,{measured:[],started:[]}]))
@@ -35,4 +35,24 @@ test('approved layout, actual receipts, separate history and direct canonical la
  assert.match(css,/position:sticky/)
  assert.match(css,/data-lesson-status=current/)
  assert.doesNotMatch(h,/localStorage|sessionStorage|appFetch\('runs'/)
+})
+
+test('available measurements are distinct from full completion; optional native practice cannot trap Continue',()=>{
+ const first=modules[0].lessons[0].tests[1]
+ const p=new Map(ready);p.set(first.slotId,{measured:[{}],started:[]})
+ const allowed=s=>s.slotId===first.slotId
+ const cards=journeyCards(modules,p,true,allowed,true)
+ assert.equal(cards[0].lessons[0].native,true)
+ assert.equal(cards[0].lessons[0].done,false)
+ assert.equal(journeyCurrent(cards),null)
+ assert.deepEqual(journeyMeasurementSummary(cards),{total:slots.length,measured:1,remaining:0,unavailable:slots.length-1})
+ const unmeasured=journeyCards(modules,ready,true,allowed,true)
+ assert.equal(journeyCurrent(unmeasured).number,1)
+ assert.equal(journeyMeasurementSummary(unmeasured).remaining,1)
+ const hub=readFileSync(new URL('../components/app/personality-assessment-v13-hub.jsx',import.meta.url),'utf8')
+ const player=readFileSync(new URL('../components/app/personality-v13-lesson-player.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(hub,/if\(number===1&&locale==='ru'\)\{window\.location\.assign/)
+ assert.match(hub,/data-v13-available-measurements/)
+ assert.match(player,/row.number===1&&locale==='ru'&&stage!==2/)
+ assert.match(player,/href="\/ru\/app\/daybook\/self-discovery\/wellbeing"/)
 })
