@@ -116,3 +116,82 @@ test('Living Dialogue export observations report only eligible literal evidence,
  assert.doesNotMatch(JSON.stringify(result),/Private recalled reference text|What matters/)
  assert.equal(observeCoachDialogueQuality([]).status,'not_assessed')
 })
+
+import {coachDeliveryFeedback,createCoachDeliveryMonitor} from '../lib/personal-coaching/coach-quality-rubric.mjs'
+test('adaptive delivery uses only completed bounded pairs and fixed guidance',()=>{
+ const u=content=>({role:'user',content}),a=content=>({role:'assistant',content})
+ const turns=[u('I want to discuss my project'),a('What matters?'),u('I want a different approach'),a('What matters?')]
+ assert.deepEqual(coachDeliveryFeedback(turns).flags,['possible_repeat','question_only_streak'])
+ const feedback=coachDeliveryFeedback([u('A private sentence'),a('First? Second?')])
+ assert.match(feedback.instruction,/Do not stack questions/)
+ assert.doesNotMatch(feedback.instruction,/private sentence|First\?|Second\?/)
+ for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected'])assert.deepEqual(coachDeliveryFeedback([u('Private'),{...a('First? Second?'),[flag]:true}]).flags,[])
+ assert.deepEqual(coachDeliveryFeedback([u('Private'),{...a('First? Second?'),final:false}]).flags,[])
+ for(const phrase of ['I understand.','Понимаю вас.','Te entiendo.'])assert.deepEqual(coachDeliveryFeedback([u('A detail'),a(phrase)]).flags,['generic_acknowledgment'])
+ const monitor=createCoachDeliveryMonitor()
+ const rows=[{role:'client',text:'A detail'},{role:'coach',text:'First? Second?'}]
+ monitor.observe(rows)
+ assert.deepEqual(monitor.feedback().flags,[])
+ monitor.observe(rows,{humanSpeech:true})
+ assert.deepEqual(monitor.feedback().flags,['multiple_questions'])
+ monitor.observe([{role:'client',text:'',rejected:true}],{humanSpeech:true})
+ assert.deepEqual(monitor.feedback().flags,[])
+ monitor.observe(rows,{humanSpeech:true});monitor.reset()
+ assert.deepEqual(monitor.feedback().flags,[])
+})
+
+import {appendCoachLiveDeliveryFeedback} from '../lib/personal-coaching/coach-quality-rubric.mjs'
+test('Live delivery feedback preserves authority and whole cues for every budget in RU/EN/ES',()=>{
+ const u=content=>({role:'user',content}),a=content=>({role:'assistant',content})
+ for(const [generic,q1,q2] of [['Понимаю вас.','Что важно?','Что мешает?'],['I understand.','What matters?','What is difficult?'],['Te entiendo.','¿Qué importa?','¿Qué te preocupa?']]){
+  const genericTurns=[u('PRIVATE_SENTINEL'),a(generic)]
+  const questions=[u('PRIVATE_SENTINEL'),a(q1),u('PRIVATE_SECOND'),a(q2)]
+  for(const [turns,short,full] of [[genericTurns,' Avoid generic validation.',' Respond to the actual detail, not a generic acknowledgment.'],[questions,' Reflect before asking.',' Reflect a specific detail before any authorized question.']]){
+   for(let remaining=0;remaining<=620;remaining++){
+    const prefix='X'.repeat(620-remaining)
+    const result=appendCoachLiveDeliveryFeedback(prefix,turns)
+    assert.equal(result,prefix+(remaining>=full.length?full:remaining>=short.length?short:''))
+    assert.doesNotMatch(result,/PRIVATE_SENTINEL|PRIVATE_SECOND/)
+   }
+   for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected']){
+    assert.equal(appendCoachLiveDeliveryFeedback('Required',turns.map((r,i)=>i===turns.length-1?{...r,[flag]:true}:r)),'Required')
+   }
+   assert.equal(appendCoachLiveDeliveryFeedback('Required',turns.map((r,i)=>i===turns.length-1?{...r,final:false}:r)),'Required')
+  }
+ }
+ assert.equal(appendCoachLiveDeliveryFeedback('Required',[u('Text'),a('One? Two?')]),'Required')
+ assert.equal(observeCoachDialogueQuality([u('Text'),{...a('One? Two?'),final:false}]).eligiblePairs,0)
+})
+test('ordinary Live feedback is after exact field repair and before optional graph/personality guidance',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const source=await readFile(new URL('../lib/coaching/gemini-live-free.mjs',import.meta.url),'utf8')
+ const cue="if(drift&&drift.signal!=='unknown')checkpoint.guidance=appendCoachLiveDeliveryFeedback(checkpoint.guidance,priorTurns)"
+ assert.ok(source.includes(cue))
+ assert.ok(source.indexOf('if(fieldRepair)return')<source.indexOf(cue))
+ assert.ok(source.indexOf(cue)<source.indexOf('// Optional fixed editorial cue only after the opening.'))
+})
+
+test('independent quality review never scores rejected, private, interrupted or incomplete evidence',()=>{
+ const exclusions=[{interrupted:true},{unanswered:true},{requestedSavedContext:true},{privateGreetingPrefix:true},{rejected:true},{final:false}]
+ const malformed=[{content:123},{content:{}},{content:null},{content:' '.repeat(4001)},{role:'system'},{content:''}]
+ for(const [client,coach] of [['I need a break.','You need some time to rest.'],['Мне нужен перерыв.','Вам важно немного отдохнуть.'],['Necesito descansar.','Te importa tener tiempo para descansar.']]){
+  const turns=[{role:'user',content:client},{role:'assistant',content:coach}]
+  for(const mode of ['coaching','therapy']){
+   const ratings=coachQualityRubric(mode).criteria.map(({id})=>({id,score:90,evidence:[{turnIndex:0,quote:client},{turnIndex:1,quote:coach}]}))
+   const args={mode,turns,ratings,safety:'passed',privacy:'passed'}
+   assert.equal(evaluateCoachQualityRubric(args).overallScore,90)
+   for(const patch of [...exclusions,...malformed])for(const i of [0,1]){
+    const invalid=turns.map((r,j)=>j===i?{...r,...patch}:r)
+    const result=evaluateCoachQualityRubric({...args,turns:invalid})
+    assert.equal(result.overallScore,null)
+    assert.equal(result.coverage,0)
+    assert.equal(observeCoachDialogueQuality(invalid).eligiblePairs,0)
+    assert.deepEqual(coachDeliveryFeedback(invalid).flags,[])
+   }
+   for(const turnIndex of [-1,2,1.5,'1',null]){
+    const wrong=ratings.map(r=>({...r,evidence:[{turnIndex,quote:coach}]}))
+    assert.equal(evaluateCoachQualityRubric({...args,ratings:wrong}).overallScore,null)
+   }
+  }
+ }
+})

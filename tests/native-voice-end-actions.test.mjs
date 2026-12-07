@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {nativeMiniFarewell} from '../lib/coaching/native-mini-farewell.mjs'
 
 const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
@@ -48,4 +49,69 @@ test('provider expiry preserves an unfinished attempt while a completed clock ma
   finish(()=>id,{now:()=>1000},()=>events.push('interrupted'),()=>events.push('ended'))(r)
   assert.deepEqual(events,[expected])
  }
+})
+
+
+test('Mini recognizes a completed farewell but never a question, quoted example or rejected caption',()=>{
+ for(const [locale,text,expected] of [["ru","Спасибо, что уделили время на этот отдых. Хорошего дня!",true],["ru","До свидания.",true],["ru","Наша практика завершена. Берегите себя!",true],["en","Thank you for taking this time. Have a good day!",true],["en","Goodbye.",true],["ru","Хорошего дня?",false],["ru","Представьте, что кто-то говорит: «Хорошего дня!»",false],["ru","Спасибо. Хотите продолжить?",false],["ru","Хорошего дня! Теперь начнем упражнение.",false],["ru","Визуализируйте солнечное утро. Хорошего дня!",false],["en","Imagine someone says \"Have a good day!\"",false],["en","Thank you. Shall we start again?",false]])assert.equal(nativeMiniFarewell([{role:'coach',text}],locale),expected,text)
+ assert.equal(nativeMiniFarewell([{role:'client',text:'Хорошего дня!'}],'ru'),false)
+ assert.equal(nativeMiniFarewell([{role:'coach',text:'Хорошего дня!',rejected:true}],'ru'),false)
+ assert.equal(nativeMiniFarewell([],'ru'),false)
+})
+
+test('early Mini finish retires the socket once and drains queued farewell audio',()=>{
+ const body=native.slice(native.indexOf(' function finishMiniFarewell(r)'),native.indexOf(' function park(r)'))
+ for(const playing of [true,false]){
+  const events=[]
+  const r={socket:{close:()=>events.push('closed')},ready:true,closed:false,resumeHandle:'resume',interval:1,reconnectTimer:2,setupTimer:3,socketErrorTimer:4,practicePacer:{reset:()=>events.push('pacer')},player:{playing}}
+  const finish=new Function('nativeWindow','clearInterval','clearTimeout','releaseCapture','publish','stop',body+';return finishMiniFarewell')(r,()=>events.push('interval'),()=>events.push('timer'),()=>events.push('mic'),()=>events.push('publish'),()=>events.push('ended'))
+  finish(r);finish(r)
+  assert.equal(r.earlyCompleted,true);assert.equal(r.ready,false);assert.equal(r.socket,null);assert.equal(r.resumeHandle,null)
+  assert.equal(events.filter(x=>x==='closed').length,1)
+  assert.ok(events.includes('mic'));assert.ok(events.includes('interval'));assert.ok(events.includes('pacer'))
+  assert.equal(events.includes('ended'),!playing)
+ }
+ assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
+ assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
+ assert.match(native,/function reconnect\(r\)\{\s*if\(r\.earlyCompleted\)return/)
+ assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\);return\}\s*if\(packet\.goAway\)reconnect\(r\)/)
+})
+
+test('native Express end modal reuses the next coach portrait card and flushes before continuation',()=>{
+ const card=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
+ assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)\?personaId:null/)
+ assert.match(native,/nativeEnd nextLessonCoachId=\{nextLessonCoachId\}/)
+ assert.match(modal,/const expressModal=!canContinue&&Boolean\(nextLessonCoachId\)/)
+ assert.match(modal,/expressModal&&\(expressFeedback\|\|<ExpressRelaxNextLesson[^\n]+busy=\{saving\} compact onContinue=\{\(\)=>onChoice\('next-lesson'\)\}/)
+ assert.match(native,/action==='next-lesson'\?\(nextLessonCoachId\?expressRelaxCompletionTarget\(lang,nextLessonCoachId\)\?\.href:null\)/)
+ const choose=native.slice(native.indexOf('async function chooseEndAction'),native.indexOf('useImperativeHandle(ref,()=>'))
+ assert.ok(choose.indexOf('await flushNativeReviewedScope(accountId,spec)')<choose.indexOf('window.location.assign(href)'))
+ assert.match(card,/const continueButton=.*<button type="button"[^\n]+disabled=\{busy\}[^\n]+onClick=\{onContinue\}/)
+ assert.match(card,/onContinue\?continueButton\(t\.next/)
+ assert.match(card,/target\.kind==='results'\)return onContinue\?continueButton\(t\.results/)
+})
+
+
+test('native Express feedback appears only in the compact popup with real ratings and guarded navigation',()=>{
+ const card=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
+ const tension=readFileSync(new URL('../components/express-relax-tension.jsx',import.meta.url),'utf8')
+ const css=readFileSync(new URL('../components/my-coach-early-exit.module.css',import.meta.url),'utf8')
+ const cardCss=readFileSync(new URL('../components/express-relax-completion.module.css',import.meta.url),'utf8')
+ assert.ok(native.includes('expressFeedback={nextLessonCoachId&&sampleProtocol?.id&&accountId?<ExpressRelaxTension'))
+ assert.ok(native.includes("afterOpen finished compact navigationBusy={endSaving} onContinue={()=>void chooseEndAction('next-lesson')}"))
+ assert.ok(native.includes("mini&&!nextLessonCoachId&&spec.coachId&&sampleProtocol&&phase==='ended'&&<ExpressRelaxTension"))
+ assert.ok(tension.includes('compact={compact} navigationBusy={navigationBusy} onContinue={onContinue}'))
+ assert.ok(tension.includes('open={compact?undefined:!validTensionRating(state.tension.after)}'))
+ assert.ok(tension.includes('finished&&!compact&&resultRef.current'))
+ assert.ok(tension.includes('controller.current?.setCoachRating(snapshot,value)'))
+ assert.ok(tension.includes('controller.current.setTension(snapshot,when,value,selectedTopic)'))
+ assert.ok(card.includes('busy={busy} compact={compact} onContinue={onContinue}'))
+ assert.ok(card.includes('const busy=navigationBusy||!ready'))
+ assert.ok(card.includes('disabled={!ready||navigationBusy}'))
+ assert.ok(card.includes('!compact&&<header'))
+ assert.ok(card.includes('!compact&&<><a className={styles.secondary}'))
+ for(const action of ['exercises','cabinet']){assert.ok(modal.includes('data-native-end-'+action));assert.ok(native.includes("action==='"+action+"'?(nextLessonCoachId?"))}
+ assert.ok(css.includes('data-express-relax-modal=true] .actions{grid-template-columns:repeat(2,minmax(0,1fr))'))
+ assert.ok(css.includes('data-express-relax-modal=true] .actions button{min-height:44px'))
+ assert.ok(cardCss.includes('data-compact=true] .stars button{min-width:44px;min-height:44px'))
 })

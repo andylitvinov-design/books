@@ -103,7 +103,7 @@ test('entry check is persisted with the exact native checkpoint before later cap
 
 test('seven native Express scenarios keep the exact selected release through entry, client capture, save, readback and recovery',async()=>{
  const {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,createNativeRehearsalCapture,nativeScenarioReleaseId}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
- const {ORIGINAL_EXPRESS_SCENARIO_RELEASE:release,readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const {ACTIVE_EXPRESS_SCENARIO_RELEASE:release,readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
  const {createNativeReviewedAutosave,readExpressRelaxCheckpoint,findNativeSessionCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
  const {assertNativeJournalScopeUnchanged,assertNativeJournalScenarioMarker}=await import('../lib/coaching/native-journal-scope.mjs')
  const {readNativeProtocolPageJournal}=await import('../lib/coaching/native-protocol-page.mjs')
@@ -113,6 +113,8 @@ test('seven native Express scenarios keep the exact selected release through ent
   const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,options)
   const legacy=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,options)
   assert.equal(nativeScenarioReleaseId(spec),release)
+  assert.equal(spec.voicePlan.durationSeconds,300)
+  assert.throws(()=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:'express-antistress-20261205-original'}))
   assert.equal(legacy.releaseId,undefined)
   assert.throws(()=>nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{...options,scenarioReleaseId:'rejected-edition'}))
   const cap=createNativeRehearsalCapture(id,spec),snapshot=cap.snapshot()
@@ -141,8 +143,11 @@ test('seven native Express scenarios keep the exact selected release through ent
   const oldSnapshot={...captured,resumeCursor:'start_permission'};delete oldSnapshot.releaseId
   const old={...nativeRehearsalJournalDraft(oldSnapshot,opts),revision:1}
   const upgraded={...nativeRehearsalJournalDraft({...oldSnapshot,releaseId:release},opts),revision:2}
-  assert.ok(readExpressRelaxCheckpoint(old,spec))
-  assert.equal(assertNativeJournalScopeUnchanged(old,upgraded),upgraded)
+  assert.equal(readExpressRelaxCheckpoint(old,spec),null)
+  assert.ok(readExpressRelaxCheckpoint(old,legacy))
+  const unmarked=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[old],nextCursor:null})})
+  assert.equal(unmarked.kind,'resume');assert.equal(unmarked.scenarioReleaseId,undefined)
+  assert.throws(()=>assertNativeJournalScopeUnchanged(old,upgraded))
   assert.throws(()=>assertNativeJournalScopeUnchanged(upgraded,old))
   const wrong={...note,text:note.text.replace(release,'rejected-edition')}
   assert.equal(readExpressRelaxCheckpoint(wrong,spec),null)
@@ -162,7 +167,7 @@ test('seven native Express scenarios keep the exact selected release through ent
  }
 })
 
-test('scenario-pinned Harry can read old title and anchor without allowing a fresh historical approval',async()=>{
+test('legacy Harry title and anchor remain readable without relabelling or fresh historical approval',async()=>{
  const {nativeRuntimeScenarioSpec,nativeRehearsalProtocolSpec,nativeRehearsalJournalDraft,nativeRehearsalReviewedRow}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {readExpressRelaxCheckpoint,createNativeReviewedAutosave}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
  const {readExpressScenarioReleaseMarker}=await import('../lib/coaching/express-scenario-releases.mjs')
@@ -182,13 +187,13 @@ test('scenario-pinned Harry can read old title and anchor without allowing a fre
   assert.notEqual(old.text,draft.text)
   assert.equal(readExpressScenarioReleaseMarker(old),undefined)
   assert.equal(readExpressRelaxCheckpoint(old,legacy)?.rows[0].value,value)
-  assert.equal(readExpressRelaxCheckpoint(old,spec)?.rows[0].value,value)
+  assert.equal(readExpressRelaxCheckpoint(old,spec),null)
   const pinned={...nativeRehearsalJournalDraft({...snapshot,releaseId:spec.releaseId},{timezone:'UTC',localDay:'2026-12-04'}),revision:2}
   assert.equal(readExpressScenarioReleaseMarker(pinned),spec.releaseId)
   assert.equal(readExpressRelaxCheckpoint(pinned,spec)?.rows[0].value,value)
-  const saver=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec,timezone:'UTC',localDay:'2026-12-04',restored:old,save:async()=>{throw Error('unexpected write')}})
+  const saver=createNativeReviewedAutosave({sessionId:id,accountId:'owner',spec:legacy,timezone:'UTC',localDay:'2026-12-04',restored:old,save:async()=>{throw Error('unexpected write')}})
   assert.equal(saver.status().saved[0].value,value)
-  assert.equal(saver.approve({...snapshot,releaseId:spec.releaseId},row.fieldId,value,row.status),false)
+  assert.equal(saver.approve(snapshot,row.fieldId,value,row.status),false)
   saver.close()
  }
 })
