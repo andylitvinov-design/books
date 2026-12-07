@@ -804,3 +804,26 @@ test('fresh Express starts with method invitation, never accepts state before re
   assert.equal(declined.checkpointCursor(),'complete')
  }
 })
+
+test('five-minute Relax verified continuation requires a standalone empathic statement before the next question',()=>{
+ for(const locale of ['ru','en'])for(const coachId of ['alex','mira','max','sofia','merlin','harry','genie']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const c=createNativeRehearsalCapture('empathy-order-fixture',spec);let at=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const answer=id=>{
+   const f=field(id)
+   c.observe({outputTranscription:{text:f.question},turnComplete:true},at++)
+   assert.ok(c.observe({inputTranscription:{text:f.options[0].value},turnComplete:true},at++),coachId+' '+locale+' '+id)
+   return c.verifiedContinuation(id)?.realtimeInput.text
+  }
+  const opening=answer('start_permission')
+  assert.match(opening,/REQUIRED EMPATHIC STEP/)
+  const cue=answer('opening_preference')
+  assert.match(cue,/REQUIRED EMPATHIC STEP/)
+  assert.match(cue,/audible natural pause/)
+  assert.ok(cue.indexOf('REQUIRED EMPATHIC STEP')<cue.indexOf('EMOTIONAL REFLECTION'))
+  assert.ok(!c.canPractice())
+  assert.match(answer('neutral_anchor'),/REQUIRED EMPATHIC STEP/)
+  assert.ok(!c.canPractice())
+ }
+})
