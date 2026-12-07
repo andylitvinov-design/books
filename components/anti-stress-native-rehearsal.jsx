@@ -683,7 +683,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
         // application navigation gate closed until playback and verification finish.
         let acknowledgement=Promise.resolve(true)
         if(!r.recoveryAcknowledged){
-         const ack=createResumeAcknowledgement();r.recoveryAck=ack;acknowledgement=ack.promise
+         const ack=createResumeAcknowledgement();r.recoveryAck=ack
+         acknowledgement=ack.promise.then(ok=>{if(ok&&sameConnection())r.recoveryAcknowledged=true;return ok})
          const cue=resumeAcknowledgementCue(r.locale,action)
          r.turnDirector?.appTurn(cue);r.inputGate.beginCoachTurn();socket.send(JSON.stringify(cue))
         }
