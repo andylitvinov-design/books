@@ -189,7 +189,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
   publish(r,{phase:next,endActionsOpen:next==='ended'||recoverable,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
   const refresh=r.view?.refreshWindow
-  if(r.tokenRequestStarted){if(r.relayClosing)void r.relayClosing.finally(()=>refresh?.());else refresh?.()}
+  if(r.tokenRequestStarted)refresh?.()
   r.view=null
   return r.relayClosing
  }
@@ -377,7 +377,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   switchRef.current=null;setSwitchOpen(false);setNotice('')
   if(canEndPreviousNativeWindow(previous,nativeWindow,accountId)){
    const closing=previous.stop()
-   if(closing){setCheckingWindow(true);void closing.finally(()=>refreshWindow());return}
+   if(closing){refreshWindow();return}
   }
   refreshWindow()
  }
@@ -458,6 +458,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const raw=e.data instanceof ArrayBuffer?new TextDecoder('utf-8',{fatal:true}).decode(e.data):e.data
     if(typeof raw!=='string'||raw.length>600000)throw Error()
     const value=JSON.parse(raw)
+    if(r.ownedRelay&&value.type==='hh_native_relay_end'){if(value.released===true)finishProviderWindow(r);else interruptTransport(r);return}
     if(value.error){interruptTransport(r);return}
     if(value.toolCall){
      if(!r.turnDirector||!r.ready||r.parked||!r.inputGate.userSpeech||value.serverContent){stop(r,'error','provider');return}
@@ -547,7 +548,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    const stage=r.ready?'LIVE':setupSent?'SETUP_SENT':opened?'OPEN':'CONNECT'
    console.warn('HH_NATIVE_FREE_SOCKET_CLOSE',stage,safeCode)
    if(Date.now()>=r.expiresAtMs-1000){finishProviderWindow(r);return}
-   if(r.started&&r.canResume&&r.resumeHandle&&safeCode!==1008){reconnect(r);return}
+   if(!r.ownedRelay&&r.started&&r.canResume&&r.resumeHandle&&safeCode!==1008){reconnect(r);return}
    const kind=r.ready||safeCode===1008||safeCode===1011?'provider':opened?'setup':'socket'
    const notice=safeError(t,kind)+' [WS '+stage+' '+safeCode+']'
    if(r.started||r.pendingRecovery)interruptTransport(r,kind)
