@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chooseResume as choose,resumeChoiceCue as cue,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume as choose,resumeChoiceCue as cue,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
 test('explicit microphone evidence is required',()=>{
  for(const [locale,phrase,expected] of [['ru','Продолжим!','continue'],['ru','Начнём заново','restart'],['en','Continue please','continue'],['en',"Let's start over",'restart']]){
   assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
@@ -336,4 +336,39 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
   saver.close()
  }
  assert.equal(sessionIndex,16)
+})
+
+test('restart and continue have a separate spoken navigation acknowledgement',()=>{
+ for(const locale of ['ru','en'])for(const action of ['restart','continue']){
+  const packet=ackCue(locale,action)
+  assert.equal(packet.clientContent.turnComplete,true)
+  const text=packet.clientContent.turns[0].parts[0].text
+  assert.match(text,/NAVIGATION ACKNOWLEDGEMENT — NOT HUMAN SPEECH OR CONSENT/)
+  assert.match(text,/Do not ask a question, greet again, begin the scenario/)
+  assert.match(text,/Wait for the separate authoritative application START or RESUME/)
+ }
+ assert.match(ackCue('ru','restart').clientContent.turns[0].parts[0].text,/Хорошо, давайте начнём заново/)
+ assert.throws(()=>ackCue('ru','unknown'))
+})
+test('navigation acknowledgement waits for provider completion and audio drain, or fails closed',async()=>{
+ let fire
+ const make=()=>acknowledgement({schedule:fn=>{fire=fn;return 1},cancel:()=>{}})
+ const a=make();let done=false;a.promise.then(()=>{done=true})
+ a.noteAudio();a.complete(true);await Promise.resolve();assert.equal(done,false)
+ a.playbackEnd();assert.equal(await a.promise,true)
+ const b=make();b.noteAudio();b.playbackEnd();b.complete(false);assert.equal(await b.promise,true)
+ const c=make();c.complete(false);fire();assert.equal(await c.promise,false)
+ const d=make();d.noteAudio();d.abort();d.complete(false);assert.equal(await d.promise,false)
+})
+test('native resume dispatches the acknowledgement before verification and gates scenario entry',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const start=source.indexOf('r.resolveRecovery=async')
+ const end=source.indexOf("step='mic'",start)
+ const recovery=source.slice(start,end)
+ assert.ok(recovery.indexOf('socket.send(JSON.stringify(cue))')<recovery.indexOf('Promise.all([findNativeSessionCheckpoint'))
+ assert.ok(recovery.indexOf('if(!acknowledged)')<recovery.indexOf('bindSession(latest'))
+ assert.ok(recovery.indexOf('bindSession(latest')<recovery.indexOf('await persistEntry(r)'))
+ assert.match(recovery,/if\(!r\.recoveryAcknowledged\)/)
+ assert.match(source,/r\.recoveryAck\?\.playbackEnd\(\)/)
 })
