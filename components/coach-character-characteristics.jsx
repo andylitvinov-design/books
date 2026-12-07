@@ -7,13 +7,13 @@ const copy={
 }
 export default function CoachCharacterCharacteristics({personaId,locale='en',choices={},onChange,disabled=false}){
  const t=copy[locale]||copy.en
- return <section data-coach-characteristics aria-label={t.title} style={{marginBlock:'20px',display:'grid',gap:'12px'}}>
-  <h3>{t.title}</h3><p>{t.note}</p>
+ return <section data-coach-characteristics aria-label={t.title} style={{marginBlock:'4px',display:'grid',gap:'6px'}}>
+  <p data-coach-character-note>{({ru:'Выберите манеру общения. Голос и программа не меняются.',en:'Choose a communication style. Voice and course stay unchanged.',es:'Elige el estilo de comunicación. La voz y el programa no cambian.'})[locale]||'Choose a communication style. Voice and course stay unchanged.'}</p>
   {COACH_CHARACTER_FIELDS.map((field,i)=>{
    const options=coachCharacterOptions(personaId,field,locale)
    const value=choices[field]||personaId
    if(!options.length)return null
-   return <label key={field} style={{display:'grid',gap:'6px',minWidth:0}}>
+   return <label key={field} style={{display:'grid',gap:'3px',minWidth:0}}>
     <strong>{t.labels[i]}</strong>
     <select aria-label={t.labels[i]} data-coach-character-field={field} style={{width:'100%',minHeight:'44px',maxWidth:'100%',fontSize:'inherit'}} value={value} disabled={disabled||!onChange} onChange={event=>onChange({...choices,[field]:event.target.value})}>
      {options.map(option=><option key={option.id} value={option.id}>{option.id===personaId?t.base+': ':''}{option.text}</option>)}
