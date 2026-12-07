@@ -36,7 +36,7 @@ import {canEndPreviousNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSecond
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,flushNativeReviewedScope,nativeProtocolNavigationBlock} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeChoiceCue,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import styles from './my-coach-greeting-gate.module.css'
@@ -668,7 +668,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(recovery.kind==='resume'&&decision?.action==='continue'&&recovery.remaining===0){stop(r,'idle');return}
      if(recovery.kind==='resume'&&!decision){
       const requiresEditionChoice=nativeEditionChoiceRequired(recovery,preferredSpec,previousSpec)
-      publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,requiresEditionChoice}})
+      const previewSpec=requiresEditionChoice?previousSpec:legacyExpressSpec&&recovery.scenarioReleaseId===undefined?legacyExpressSpec:preferredSpec
+      const preview=nativeRecoveryProtocolPreview(recovery,previewSpec)
+      if(!preview){stop(r,'error','protocol-recovery');return}
+      publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,requiresEditionChoice,preview}})
       // A historical Clarity attempt is bound to a different server-locked
       // prompt. Resolve continue/restart before mint rather than swap the
       // edition after opening the voice window or consume a second mint.
@@ -861,8 +864,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const minuteRuler=coachMinuteRuler(elapsed,seconds)
  const stageRail=nativeRehearsalStageRail(spec,sampleProtocol,matchedStageId,program==='anti-stress'?elapsed:null)
  const sessionName=mini||program==='acquaintance'?title:t.topics[program]?.[ids.indexOf(topic)]||title
- const protocolLabel=(mini?(ru?'Протокол релакса':'Relax protocol'):(ru?'Учебный протокол':'Practice protocol'))+' · '+stageRail.recorded+'/'+spec.fields.length
- const stageTitle=(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
+ const recoveryPreview=choice?.preview??null
+ const protocolLabel=recoveryPreview?(ru?'Предыдущий протокол':'Previous protocol')+' · '+recoveryPreview.rows.length+'/'+recoveryPreview.fields.length:(mini?(ru?'Протокол релакса':'Relax protocol'):(ru?'Учебный протокол':'Practice protocol'))+' · '+stageRail.recorded+'/'+spec.fields.length
+ const stageTitle=recoveryPreview?(ru?'Проверка сессии':'Session entry')+' · '+sessionName:(ru?'Шаг ':'Step ')+stageRail.position+(ru?' из ':' of ')+stageRail.rows.length+' · '+sessionName
  // The native voice surface uses the same silent, approved reaction director as the other dialogue surface.
  // Use local, already-filtered caption cues only; never couple decorative video to audio or send cues to a provider.
  const lastTurn=turns[turns.length-1]
@@ -950,7 +954,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
      <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
     {reviewPrompt&&<p role="status" data-native-review-before-leave>{reviewPrompt}</p>}
-    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.protocolSessionId||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing} reviewStateRef={protocolReviewRef}/>
+    {recoveryPreview?<section data-native-recovery-protocol-preview aria-label={ru?'Предыдущий сохранённый протокол':'Previously saved protocol'}>
+     <h3>{ru?'Предыдущая сессия · сохранённые ответы':'Previous session · saved answers'}</h3>
+     <p role="status">{ru?'Сохранено: ':'Saved: '}{recoveryPreview.rows.length}/{recoveryPreview.fields.length}{recoveryPreview.elapsed!==null?' · '+clock(recoveryPreview.elapsed):''}</p>
+     <p className={styles.nativeLocalNotice}>{ru?'Это прежняя запись, а не новая сессия. Она останется в истории при выборе «Начать заново».':'This is the previous record, not a new session. Starting again keeps it in your history.'}</p>
+     {recoveryPreview.fields.map(field=>{const row=recoveryPreview.rows.find(item=>item.fieldId===field.id);return <div key={field.id} data-native-recovery-preview-field={field.id}><strong>{field.label}</strong><p>{row?(row.status==='skipped'?(ru?'Пропущено':'Skipped'):row.value):(ru?'Не было сохранено':'Not previously saved')}</p></div>})}
+    </section>:<NativeRehearsalProtocol key={sampleProtocol?.id||spec.protocolSessionId||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing} reviewStateRef={protocolReviewRef}/>} 
    </div>
   </section>
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>
