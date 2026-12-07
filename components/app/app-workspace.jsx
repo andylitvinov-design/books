@@ -1876,7 +1876,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           : def?.timeframe === 'right-now'
             ? (locale === 'ru' ? 'Как вы чувствуете себя сейчас' : 'How you feel right now')
             : (locale === 'ru' ? 'В целом, не только сегодня' : 'In general, not only today')
-  const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)
+  const compactV13=Boolean(discoveryExercise?.lesson&&v13LessonForDefinition(def,discoveryExercise.lesson))
+  const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!compactV13&&!hasTraumaAdministration(def)
   // A revisited select may retain its current value without firing onChange.
   const manualGuidedNext=!autoAdvance||Boolean(question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
   async function save(answers = {}, progress = index) {
@@ -2055,7 +2056,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       )}
   </>)
   const markup=(
-    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined}>
+    <section className={`hh-runner hh-panel hh-runner--${mode} ${courseMode && mode !== 'quick' ? courseQuizStyles.questRunner : ''} ${golden?discoveryGoldenStyles.runner:''}`} data-course-quiz={courseMode ? 'true' : undefined} data-discovery-v13-question={compactV13?'true':undefined}>
       <header className="hh-runner-head">
         <div className="hh-runner-topline">
           <p className="hh-kicker">
@@ -2092,12 +2093,12 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         </div>
       </header>
 
-      <Body {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
+      <Body key={compactV13?question?.id||'context':undefined} {...(golden?{className:discoveryGoldenStyles.runnerBody}:{})}>
       <p className="hh-runner-instructions">{hasTraumaAdministration(def) ? (def.key === 'itq-adult' ? 'Follow the instructions for each section below.' : 'During the past month') : timeframe}</p>
       {hasTraumaAdministration(def) && <p lang="en">{def.safetyText}</p>}
       {def.instructions && <p className="hh-runner-instructions" lang={def.instrumentLocale}>{def.instructions}</p>}
       <Asrs6SourceNotice definition={def} startedAt={run.startedAt} locale={locale} />
-      {voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
+      {!compactV13&&voiceAllowed&&question&&<AssessmentVoice locale={locale} mode={voiceMode} onModeChange={next=>{setVoiceMode(next);if(next==='audio')setMode('guided')}} item={assessmentAudioItem(def,question)} enabled={mode==='guided'}/>}
 
       {mode === 'quick' ? (
         <div className="hh-quick-form" aria-label={locale === 'ru' ? 'Все вопросы теста' : 'All test questions'}>
@@ -2186,17 +2187,18 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       )}
       {(isContext || (mode === 'quick' && allAnswered) ||
         (mode === 'guided' && !autoAdvance && index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
-        (golden ? <button type="button" className={discoveryGoldenStyles.primary}
+        (golden ? (!compactV13&&<button type="button" className={discoveryGoldenStyles.primary}
           disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
-          onClick={()=>finish('report')}>{v13Row?(discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'):(discoveryExercise.locale==='ru'?'Сохранить и посмотреть результат':discoveryExercise.locale==='es'?'Guardar y ver el resultado':'Save and view result')}</button> :
+          onClick={()=>finish('report')}>{v13Row?(discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'):(discoveryExercise.locale==='ru'?'Сохранить и посмотреть результат':discoveryExercise.locale==='es'?'Guardar y ver el resultado':'Save and view result')}</button>) :
         <TestFinishActions locale={locale} courseMode={courseMode}
           disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
           onReport={() => finish('report')} onNext={() => finish('next')}
           onDiscuss={!courseMode ? () => finish('discuss') : null} />)
       )}
-      {golden&&runnerDetails}
+      {golden&&(!compactV13||isContext)&&runnerDetails}
       </Body>
       <div className="hh-actions hh-runner-actions">
+        {compactV13&&(isContext||(mode==='guided'&&index===def.questions.length-1&&allAnswered&&!def.optionalContext.length))&&<button type="button" className="hh-primary" disabled={busy||Boolean(operation.current)||Boolean(completion.current)||!allAnswered} onClick={()=>finish('report')}>{discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'}</button>}
         {mode !== 'quick' && (
           <button
             disabled={busy || index === 0 || Boolean(operation.current) || Boolean(completion.current)}
