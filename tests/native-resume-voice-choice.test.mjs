@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {chooseResume as choose,resumeChoiceCue as cue,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import {chooseResume as choose,resumeChoiceCue as cue,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
 test('explicit microphone evidence is required',()=>{
  for(const [locale,phrase,expected] of [['ru','Продолжим!','continue'],['ru','Начнём заново','restart'],['en','Continue please','continue'],['en',"Let's start over",'restart']]){
   assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
@@ -261,15 +262,17 @@ test('native review guards retain captured and confirmed answers until review an
 test('all native Mini authored answers pass microphone evidence, canonical capture, explicit review and outbox readback',async()=>{
  const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {NativeCoachInputGate}=await import('../lib/coaching/native-coach-input-gate.mjs')
- const {createNativeReviewedAutosave,readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {createNativeReviewedAutosave,readExpressRelaxCheckpoint,nativeRecoveryProtocolPreview}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
  const {createNativeJournalSaver}=await import('../lib/coaching/native-journal-outbox.mjs')
  const accountId='owner',day='2026-12-07'
  let sessionIndex=0,operationIndex=0
  const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
- for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
-  const id=uid(++sessionIndex),spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const historical of personaId==='caesar'?[false]:[false,true]){
+  const id=uid(++sessionIndex),spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true,...(historical?{scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}:{})})
   const capture=createNativeRehearsalCapture(id,spec),gate=new NativeCoachInputGate()
-  const expected=['start_permission',...(personaId==='genie'?[]:['coach_reflection']),'opening_preference','neutral_anchor','practice_permission','practice_feedback']
+  if(personaId!=='caesar')assert.equal(spec.releaseId,historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:ACTIVE_EXPRESS_SCENARIO_RELEASE)
+  const requiresReflection=personaId==='caesar'||(historical&&personaId!=='genie')
+  const expected=['start_permission',...(requiresReflection?['coach_reflection']:[]),'opening_preference','neutral_anchor','practice_permission','practice_feedback']
   let at=1,stored=null,corruptNext=false
   const receipts=new Map(),staged=new Map()
   const outbox={
@@ -328,12 +331,96 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
   assert.equal(await saver.flush(),true)
   assert.deepEqual(saver.status().saved,snapshot.rows)
   assert.equal(staged.size,0)
-  assert.deepEqual(readExpressRelaxCheckpoint(stored,spec).rows,snapshot.rows)
+  const checkpoint=readExpressRelaxCheckpoint(stored,spec)
+  assert.deepEqual(checkpoint.rows,snapshot.rows)
+  const recovery={kind:'resume',entry:stored,cursor:checkpoint.cursor,elapsed:checkpoint.elapsed}
+  const preview=nativeRecoveryProtocolPreview(recovery,spec)
+  assert.deepEqual(preview.rows,snapshot.rows)
+  assert.equal(preview.fields.length,spec.fields.length)
+  assert.equal(preview.id,id)
+  assert.equal(nativeRecoveryProtocolPreview({...recovery,cursor:'complete'},spec),null)
+  assert.equal(nativeRecoveryProtocolPreview({...recovery,entry:{...stored,locale:locale==='ru'?'en':'ru'}},spec),null)
   assert.equal(saver.setCursor(snapshot,'complete',20),true)
   assert.equal(await saver.flush(),true)
   assert.equal(readExpressRelaxCheckpoint(stored,spec).cursor,'complete')
   assert.deepEqual(readExpressRelaxCheckpoint(stored,spec).rows,snapshot.rows)
   saver.close()
  }
- assert.equal(sessionIndex,16)
+ assert.equal(sessionIndex,30)
+})
+
+test('native Mini accepts real caption punctuation and changed greetings without relaxing practice consent',async()=>{
+ const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const id='00000000-0000-4000-8000-000000000099'
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const historical of personaId==='caesar'?[false]:[false,true]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true,...(historical?{scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}:{})})
+  const start=spec.fields.find(f=>f.id==='start_permission')
+  const permission=spec.fields.find(f=>f.id==='practice_permission')
+  const openingBoundaries=[...start.question.matchAll(/[.!…]\s+/gu)]
+  const capture=createNativeRehearsalCapture(id,spec)
+  let welcome=start.question
+  const requiredSentences=personaId==='caesar'?3:2
+  if(openingBoundaries.length>=requiredSentences&&start.question.endsWith('?')){
+   const b=openingBoundaries.at(-requiredSentences)
+   welcome=(locale==='ru'?'Рад вас видеть. ':'Good to see you. ')+start.question.slice(b.index+b[0].length)
+   const end=openingBoundaries.at(-1)
+   assert.notEqual(matchNativeRehearsalQuestion(spec,start.question.slice(end.index+end[0].length))?.id,'start_permission')
+   if(personaId==='caesar'){
+    const shortened=openingBoundaries.at(-2)
+    assert.notEqual(matchNativeRehearsalQuestion(spec,start.question.slice(shortened.index+shortened[0].length))?.id,'start_permission')
+   }
+  }
+  assert.equal(matchNativeRehearsalQuestion(spec,welcome)?.id,'start_permission')
+  assert.equal(matchNativeRehearsalQuestion(spec,start.question.replace(/[‐‑‒–—―-]+/gu,' '))?.id,'start_permission')
+  capture.observe({outputTranscription:{text:welcome},turnComplete:true},1)
+  assert.equal(capture.observe({inputTranscription:{text:start.options[0].value},turnComplete:true},2)?.rows[0].fieldId,'start_permission')
+  if(personaId!=='caesar')assert.equal(spec.releaseId,historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:ACTIVE_EXPRESS_SCENARIO_RELEASE)
+  const requiresReflection=personaId==='caesar'||(historical&&personaId!=='genie')
+  const next=spec.fields.find(f=>f.id===(requiresReflection?'coach_reflection':'opening_preference'))
+  const reaction=locale==='ru'?'Спасибо, что поделились, ':'Thank you for sharing, '
+  assert.equal(matchNativeRehearsalQuestion(spec,reaction+next.question)?.id,next.id)
+  capture.observe({outputTranscription:{text:reaction+next.question},turnComplete:true},3)
+  assert.equal(capture.observe({inputTranscription:{text:next.options[0].value},turnComplete:true},4)?.rows.at(-1).fieldId,next.id)
+  assert.equal(matchNativeRehearsalQuestion(spec,permission.question)?.id,'practice_permission')
+  const techniqueBoundaries=[...permission.question.matchAll(/[.!…]\s+/gu)]
+  if(techniqueBoundaries.length){
+   const end=techniqueBoundaries.at(-1)
+   assert.notEqual(matchNativeRehearsalQuestion(spec,permission.question.slice(end.index+end[0].length))?.id,'practice_permission')
+  }
+  assert.equal(matchNativeRehearsalQuestion(spec,(locale==='ru'?'Ещё один вопрос? ':'Another question? ')+next.question),null)
+ }
+})
+test('restart and continue have a separate spoken navigation acknowledgement',()=>{
+ for(const locale of ['ru','en'])for(const action of ['restart','continue']){
+  const packet=ackCue(locale,action)
+  assert.equal(packet.clientContent.turnComplete,true)
+  const text=packet.clientContent.turns[0].parts[0].text
+  assert.match(text,/NAVIGATION ACKNOWLEDGEMENT — NOT HUMAN SPEECH OR CONSENT/)
+  assert.match(text,/Do not ask a question, greet again, begin the scenario/)
+  assert.match(text,/Wait for the separate authoritative application START or RESUME/)
+ }
+ assert.match(ackCue('ru','restart').clientContent.turns[0].parts[0].text,/Хорошо, давайте начнём заново/)
+ assert.throws(()=>ackCue('ru','unknown'))
+})
+test('navigation acknowledgement waits for provider completion and audio drain, or fails closed',async()=>{
+ let fire
+ const make=()=>acknowledgement({schedule:fn=>{fire=fn;return 1},cancel:()=>{}})
+ const a=make();let done=false;a.promise.then(()=>{done=true})
+ a.noteAudio();a.complete(true);await Promise.resolve();assert.equal(done,false)
+ a.playbackEnd();assert.equal(await a.promise,true)
+ const b=make();b.noteAudio();b.playbackEnd();b.complete(false);assert.equal(await b.promise,true)
+ const c=make();c.complete(false);fire();assert.equal(await c.promise,false)
+ const d=make();d.noteAudio();d.abort();d.complete(false);assert.equal(await d.promise,false)
+})
+test('native resume dispatches the acknowledgement before verification and gates scenario entry',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ const start=source.indexOf('r.resolveRecovery=async')
+ const end=source.indexOf("step='mic'",start)
+ const recovery=source.slice(start,end)
+ assert.ok(recovery.indexOf('socket.send(JSON.stringify(cue))')<recovery.indexOf('Promise.all([findNativeSessionCheckpoint'))
+ assert.ok(recovery.indexOf('if(!acknowledged)')<recovery.indexOf('bindSession(latest'))
+ assert.ok(recovery.indexOf('bindSession(latest')<recovery.indexOf('await persistEntry(r)'))
+ assert.match(recovery,/if\(!r\.recoveryAcknowledged\)/)
+ assert.match(source,/r\.recoveryAck\?\.playbackEnd\(\)/)
 })

@@ -380,7 +380,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [speechAmendments,setSpeechAmendments]=useState([])
   function restoreSpeechAmendments(value){const rows=value||[];speechAmendmentsRef.current=rows;setSpeechAmendments(rows)}
   useEffect(()=>{setSpeechReviews([]);setLastSpeechReviewModel('');setSpeechReviewConsent(false);setSpeechReviewAll(false);setSpeechReviewProvider('groq')},[personaId,locale])
-  const [viewExpanded,setViewExpanded]=useState(false)
+  const [viewExpanded,setViewExpanded]=useState(true)
   // Public greeting remains a separate, free pre-session screen. No Google
   // token, microphone or coaching clock starts until the user opts in.
   const [greetingAccepted,setGreetingAccepted]=useState(false)
@@ -3534,6 +3534,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
       setSelectedCourseId(id)
       setSelectedGoal(focus)
       setGreetingAccepted(true)
+      if(!privateProfile)setViewExpanded(true)
     })
     if(privateProfile){toggleComposer();return true}
     // Clarity's first protocol is allocated by the authenticated relay. A
