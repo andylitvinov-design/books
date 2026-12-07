@@ -5,14 +5,16 @@ import {getVisibleCoachPrograms,getCoachProgramComparison} from '../lib/coach-pr
 import {getMyCoachCatalogData} from '../lib/my-coach-catalog-data.mjs'
 import {catalogCourseHref} from '../lib/my-coach-catalog-view.mjs'
 import {coachCourseLaunchHref} from '../lib/coach-course-launch.mjs'
-import {publicCoachVariantSummary} from '../lib/coaching/public-coach-offers.mjs'
+import {publicCoachVariantSummary,publicCoachOffer} from '../lib/coaching/public-coach-offers.mjs'
+import {EXPRESS_RELAX_LIVE_COACH_IDS,EXPRESS_RELAX_LIVE_TIMING,expressTimingForCoach} from '../lib/coaching/express-dialogue-timing.mjs'
+import {ANTI_STRESS_MINI_SECONDS} from '../lib/coaching/anti-stress-course.mjs'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {coachCourseSessionSummary} from '../lib/coaching/course-session-display.mjs'
 
 const expected={
- en:{'express-relax':'7 sessions · 3 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons'},
- ru:{'express-relax':'7 сессий · по 3 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий'},
- es:{'express-relax':'7 sesiones · 3 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones'}
+ en:{'express-relax':'7 sessions · 5 min each','basic-coaching':'1 session · 20 min','dreams-coaching':'6 sessions · 20 min each','bright-mind-coaching':'4 sessions · 30 min each · per module','advanced-anti-stress':'8 sessions · 20 min each','personality-assessment':'4 modules · 16 lessons'},
+ ru:{'express-relax':'7 сессий · по 5 мин','basic-coaching':'1 сессия · 20 мин','dreams-coaching':'6 сессий · по 20 мин','bright-mind-coaching':'4 сессии · по 30 мин · за модуль','advanced-anti-stress':'8 сессий · по 20 мин','personality-assessment':'4 модуля · 16 занятий'},
+ es:{'express-relax':'7 sesiones · 5 min por sesión','basic-coaching':'1 sesión · 20 min','dreams-coaching':'6 sesiones · 20 min por sesión','bright-mind-coaching':'4 sesiones · 30 min por sesión · por módulo','advanced-anti-stress':'8 sesiones · 20 min por sesión','personality-assessment':'4 módulos · 16 lecciones'}
 }
 test('each visible course has accurate localized count and per-session duration, without claiming fixed self-study sessions',()=>{
  for(const lang of ['en','ru','es']){
@@ -66,5 +68,21 @@ test('localized server projection preserves every visible and validated legacy c
    check(resumed.legacyOptions[0],getCoachProgramComparison(lang).programs.find(p=>p.id===id))
   }
   assert.deepEqual(getMyCoachCatalogData(lang,'business').legacyOptions,[])
+ }
+})
+
+test('public Seven Arts duration comes from current live timing without changing legacy Mini or Caesar',()=>{
+ assert.equal(EXPRESS_RELAX_LIVE_COACH_IDS.length,7)
+ assert.equal(EXPRESS_RELAX_LIVE_TIMING.durationSeconds,300)
+ for(const id of EXPRESS_RELAX_LIVE_COACH_IDS)assert.equal(expressTimingForCoach(id).durationSeconds,300)
+ assert.equal(expressTimingForCoach('caesar').durationSeconds,180)
+ assert.equal(ANTI_STRESS_MINI_SECONDS,180)
+ for(const locale of ['en','ru','es']){
+  const offer=publicCoachOffer(locale,'express-relax')
+  assert.equal(offer.count,EXPRESS_RELAX_LIVE_COACH_IDS.length)
+  assert.equal(offer.durationMinutes,EXPRESS_RELAX_LIVE_TIMING.durationSeconds/60)
+  assert.equal(offer.count*offer.durationMinutes,35)
+  assert.equal(coachCourseSessionSummary(locale,offer),expected[locale]['express-relax'])
+  assert.equal(coachCourseSessionSummary(locale,{id:'express-relax',count:7}),expected[locale]['express-relax'])
  }
 })
