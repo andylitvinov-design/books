@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {chooseResume as choose,resumeChoiceCue as cue,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
 test('explicit microphone evidence is required',()=>{
  for(const [locale,phrase,expected] of [['ru','Продолжим!','continue'],['ru','Начнём заново','restart'],['en','Continue please','continue'],['en',"Let's start over",'restart']]){
@@ -266,10 +267,12 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
  const accountId='owner',day='2026-12-07'
  let sessionIndex=0,operationIndex=0
  const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
- for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
-  const id=uid(++sessionIndex),spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const historical of personaId==='caesar'?[false]:[false,true]){
+  const id=uid(++sessionIndex),spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true,...(historical?{scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}:{})})
   const capture=createNativeRehearsalCapture(id,spec),gate=new NativeCoachInputGate()
-  const expected=['start_permission',...(personaId==='genie'?[]:['coach_reflection']),'opening_preference','neutral_anchor','practice_permission','practice_feedback']
+  if(personaId!=='caesar')assert.equal(spec.releaseId,historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:ACTIVE_EXPRESS_SCENARIO_RELEASE)
+  const requiresReflection=personaId==='caesar'||(historical&&personaId!=='genie')
+  const expected=['start_permission',...(requiresReflection?['coach_reflection']:[]),'opening_preference','neutral_anchor','practice_permission','practice_feedback']
   let at=1,stored=null,corruptNext=false
   const receipts=new Map(),staged=new Map()
   const outbox={
@@ -343,14 +346,14 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
   assert.deepEqual(readExpressRelaxCheckpoint(stored,spec).rows,snapshot.rows)
   saver.close()
  }
- assert.equal(sessionIndex,16)
+ assert.equal(sessionIndex,30)
 })
 
 test('native Mini accepts real caption punctuation and changed greetings without relaxing practice consent',async()=>{
  const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const id='00000000-0000-4000-8000-000000000099'
- for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const historical of personaId==='caesar'?[false]:[false,true]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true,...(historical?{scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}:{})})
   const start=spec.fields.find(f=>f.id==='start_permission')
   const permission=spec.fields.find(f=>f.id==='practice_permission')
   const openingBoundaries=[...start.question.matchAll(/[.!…]\s+/gu)]
@@ -371,7 +374,9 @@ test('native Mini accepts real caption punctuation and changed greetings without
   assert.equal(matchNativeRehearsalQuestion(spec,start.question.replace(/[‐‑‒–—―-]+/gu,' '))?.id,'start_permission')
   capture.observe({outputTranscription:{text:welcome},turnComplete:true},1)
   assert.equal(capture.observe({inputTranscription:{text:start.options[0].value},turnComplete:true},2)?.rows[0].fieldId,'start_permission')
-  const next=spec.fields.find(f=>f.id===(personaId==='genie'?'opening_preference':'coach_reflection'))
+  if(personaId!=='caesar')assert.equal(spec.releaseId,historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:ACTIVE_EXPRESS_SCENARIO_RELEASE)
+  const requiresReflection=personaId==='caesar'||(historical&&personaId!=='genie')
+  const next=spec.fields.find(f=>f.id===(requiresReflection?'coach_reflection':'opening_preference'))
   const reaction=locale==='ru'?'Спасибо, что поделились, ':'Thank you for sharing, '
   assert.equal(matchNativeRehearsalQuestion(spec,reaction+next.question)?.id,next.id)
   capture.observe({outputTranscription:{text:reaction+next.question},turnComplete:true},3)
