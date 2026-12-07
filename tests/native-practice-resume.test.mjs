@@ -56,11 +56,16 @@ test('socket error retains provider close evidence and never resumes a policy de
 
 test('completed Mini cannot reconnect or greet, while valid open windows retain their existing entry path',()=>{
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
- // Execute the actual first-line gates, rather than a second hand-written implementation.
+ // Execute the actual entry gates, including the reconnect transport cleanup.
  const gate=(name,params)=>{
-  const line=source.split('\n').find((line,i,lines)=>lines[i-1]?.trim().startsWith('function '+name+'('))
+  const lines=source.split('\n')
+  const start=lines.findIndex(line=>line.trim().startsWith('function '+name+'('))
+  assert.ok(start>=0)
+  const prefix=lines.slice(start+1,start+(name==='reconnect'?3:2))
+  if(name==='reconnect')assert.equal(prefix[0].trim(),'r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)')
+  const line=prefix.at(-1)
   assert.ok(line?.trim().startsWith('if(')&&line.trim().endsWith('return'))
-  return new Function(...params,line+'\nreturn true')
+  return new Function(...params,prefix.join('\n')+'\nreturn true')
  }
  const connect=gate('connect',['r','nativeWindow'])
  const greet=gate('greet',['r'])
@@ -77,5 +82,7 @@ test('completed Mini cannot reconnect or greet, while valid open windows retain 
  for(const patch of [{earlyCompleted:true},{parked:true},{entryReady:true},{ready:false},{socket:null}]){
   assert.equal(greet({...valid,...patch}),undefined)
  }
- assert.equal(reconnect({...valid,earlyCompleted:true}),undefined)
+ const cleanup=[]
+ assert.equal(reconnect({...valid,earlyCompleted:true,duplex:{reset:()=>cleanup.push('duplex')},bargeFence:{reset:()=>cleanup.push('fence')},player:{setVolume:value=>cleanup.push(value)}}),undefined)
+ assert.deepEqual(cleanup,['duplex','fence',1])
 })
