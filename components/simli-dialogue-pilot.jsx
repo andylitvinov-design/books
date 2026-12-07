@@ -5,13 +5,14 @@ import {connectSimliAvatar} from '@/lib/coaching/live-avatar-renderers.mjs'
 import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
 import {createSimliSpeechRelay} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
-const endpoint='/api/admin/coach-live-avatar'
+const adminEndpoint='/api/admin/coach-live-avatar'
+const nativeOwnerEndpoint='/api/app/my-coach/owner-caesar-video'
 const copy={
  ru:{coach:'Caesar · тест видео коуча',chatbot:'Lukas · видеоответ Ali',consent:'Только неперсональный тест. Разрешаю передать речь ответа в Simli, для Ali — также в бесплатный Gemini TTS (возможное улучшение моделей). Без данных клиентов, здоровья и истории.',start:'Начать тест',stop:'Закрыть видео',connecting:'Подключение…',ready:'До 60 секунд. Обычный диалог не меняется.',mirror:'Звук коуча остаётся локальным; видео может запаздывать.',reply:'Текущий ответ до 500 символов. Обычное озвучивание доступно отдельно.',failed:'Видео недоступно. Продолжайте обычный диалог.',playing:'Тест видео',ended:'Тест завершён',stopping:'Останавливаем видео…',unconfirmed:'Остановка не подтверждена. Проверьте расход минут в Simli; повтор отключён.'},
  en:{coach:'Caesar · coach video test',chatbot:'Lukas · Ali video reply',consent:'Non-personal test only. I allow assistant speech to Simli and, for Ali, free Gemini TTS (possible model improvement use). No client, health or history data.',start:'Start test',stop:'Close video',connecting:'Connecting…',ready:'Up to 60 seconds. Normal dialogue is unchanged.',mirror:'Coach audio stays local; video may lag.',reply:'Current reply only, up to 500 characters. Normal voice remains available separately.',failed:'Video unavailable. Continue normal dialogue.',playing:'Video test',ended:'Test ended',stopping:'Stopping video…',unconfirmed:'Stop not confirmed. Check Simli usage; retry is disabled.'},
  es:{coach:'Caesar · prueba de vídeo',chatbot:'Lukas · respuesta de Ali en vídeo',consent:'Solo prueba no personal. Autorizo el audio de la respuesta a Simli y, para Ali, Gemini TTS gratis (posible mejora de modelos). Sin datos de clientes, salud ni historial.',start:'Iniciar prueba',stop:'Cerrar vídeo',connecting:'Conectando…',ready:'Hasta 60 segundos. El diálogo normal no cambia.',mirror:'El audio del coach sigue local; el vídeo puede retrasarse.',reply:'Solo la respuesta actual, hasta 500 caracteres. La voz normal sigue disponible.',failed:'Vídeo no disponible. Continúa el diálogo normal.',playing:'Prueba de vídeo',ended:'Prueba finalizada',stopping:'Deteniendo vídeo…',unconfirmed:'Cierre no confirmado. Revisa el uso en Simli; reintento desactivado.'}
 }
-async function post(body,signal){
+async function post(endpoint,body,signal){
   const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal})
   if(!response.ok)throw Error('AVATAR_UNAVAILABLE')
   return response
@@ -19,6 +20,7 @@ async function post(body,signal){
 const testConsent={freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
 const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null},ref){
   const t=copy[locale]||copy.en
+  const endpoint=portraitTarget?nativeOwnerEndpoint:adminEndpoint
   const [available,setAvailable]=useState(false),[consent,setConsent]=useState(false),[state,setState]=useState('idle')
   const video=useRef(null),audio=useRef(null),run=useRef(null),mounted=useRef(false)
   function report(value){if(mounted.current)setState(value)}
@@ -55,13 +57,13 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     mounted.current=true
     const controller=new AbortController()
     // Readiness only; no token, synthesis or provider request.
-    fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null)
-      .then(data=>{if(!controller.signal.aborted)setAvailable(data?.[target]===true)}).catch(()=>{})
+    const readiness=endpoint===nativeOwnerEndpoint?post(endpoint,{action:'status'},controller.signal):fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal})
+    readiness.then(r=>r.ok?r.json():null).then(data=>{if(!controller.signal.aborted)setAvailable(data?.[target]===true)}).catch(()=>{})
     const hide=()=>{if(document.hidden)stop()}
     const leave=()=>stop()
     document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',leave)
     return()=>{mounted.current=false;controller.abort();stop();document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave)}
-  },[target])
+  },[target,endpoint])
   useEffect(()=>{stop();setConsent(false)},[revision,text,personaId,locale])
   useEffect(()=>{if(blocked||phase==='paused'||phase==='idle')stop()},[blocked,phase])
   async function start(){
@@ -79,7 +81,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
         const Audio=window.AudioContext||window.webkitAudioContext
         current.context=new Audio()
         await current.context.resume()
-        const response=await post({action:'ali-audio',target,locale,personaId,text,...testConsent,trainingConsent:true},signal)
+        const response=await post(endpoint,{action:'ali-audio',target,locale,personaId,text,...testConsent,trainingConsent:true},signal)
         sample=await current.context.decodeAudioData(await response.arrayBuffer())
         if(current.stopped)return
         if(sample.numberOfChannels!==1||sample.duration>35||sample.sampleRate<16000)throw Error('AVATAR_SAMPLE_INVALID')
@@ -87,7 +89,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       const sdk=await import('simli-client')
       if(current.stopped)return
       current.tokenRequested=true
-      const response=await post({action:'start-dialogue',provider:'simli',target,...testConsent},signal)
+      const response=await post(endpoint,{action:'start-dialogue',provider:'simli',target,...testConsent},signal)
       const session=await response.json()
       if(session.target!==target||typeof session.sessionToken!=='string')throw Error('AVATAR_ROLE_MISMATCH')
       if(current.stopped)return

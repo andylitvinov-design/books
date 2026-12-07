@@ -127,3 +127,34 @@ test('Caesar-only owner permission never enables Ali; all owner paths share the 
  assert.match(route,/ownerSimliDialogueReady\(process.env,body.target\)/)
  assert.match(read('lib/coaching/live-avatar-pilot-server.mjs'),/ownerSimliDialogueReady\(env,body.target\)/)
 })
+
+import {ownerCaesarVideoIntent,validOwnerCaesarWindow,handleOwnerCaesarVideo} from '../lib/coaching/caesar-owner-video-admission.mjs'
+test('native Caesar uses verified My Coach owner admission, without opening an admin or customer route',async()=>{
+ const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
+ const start={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
+ const window={possible_expires_at_ms:'181000',now_ms:'1000'}
+ const calls=[]
+ const deps={env,verifyOwner:async()=>{calls.push('auth');return true},readWindow:async()=>{calls.push('window');return window},reserve:async entries=>{calls.push('reserve');assert.deepEqual(entries,ownerSimliStartBudget())},readChannel:async()=>{calls.push('channel');return {activeCount:0}},mint:async()=>{calls.push('mint');return {provider:'simli',target:'coach',sessionToken:'test-token'}}}
+ assert.equal(ownerCaesarVideoIntent(start),'start');assert.equal(ownerCaesarVideoIntent({action:'status'}),'status')
+ for(const body of [{...start,target:'chatbot'},{...start,privacyConsent:false},{...start,accountId:'owner'},{...start,history:[]},{action:'status',key:'x'}])assert.equal(ownerCaesarVideoIntent(body),null)
+ for(const row of [null,{...window,possible_expires_at_ms:null},{...window,now_ms:'invalid'},{...window,possible_expires_at_ms:'1000'},{...window,possible_expires_at_ms:'301001'}])assert.equal(validOwnerCaesarWindow(row),false)
+ assert.equal(validOwnerCaesarWindow(window),true)
+ assert.deepEqual(await handleOwnerCaesarVideo({action:'status'},deps),{status:200,data:{coach:true}})
+ assert.deepEqual(calls.splice(0),['auth','window'])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,env:{...env,VERCEL_ENV:'preview'}})).status,403);assert.deepEqual(calls.splice(0),[])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,env:{...env,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'}})).status,403);assert.deepEqual(calls.splice(0),[])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,verifyOwner:async()=>false})).status,403);assert.deepEqual(calls.splice(0),[])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,readWindow:async()=>null})).status,409);assert.deepEqual(calls.splice(0),['auth'])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,readChannel:async()=>({activeCount:1})})).status,503);assert.deepEqual(calls.splice(0),['auth','window','reserve'])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,mint:async()=>({provider:'simli',target:'chatbot',sessionToken:'bad'})})).status,503);assert.deepEqual(calls.splice(0),['auth','window','reserve','channel','window'])
+ assert.deepEqual(await handleOwnerCaesarVideo(start,deps),{status:200,data:{provider:'simli',target:'coach',sessionToken:'test-token'}})
+ assert.deepEqual(calls.splice(0),['auth','window','reserve','channel','window','mint'])
+ const route=read('app/api/app/my-coach/owner-caesar-video/route.js'),pilot=read('components/simli-dialogue-pilot.jsx')
+ assert.match(route,/requireSameOrigin\(request,config\)/)
+ assert.match(route,/requireLukasGoogleActor\(auth\)/)
+ assert.match(route,/verifiedCoachingQuotaOwner\(actor\)&&await createAppRepository\(config\).isPractitioner\(actor\)/)
+ assert.match(route,/where account_id=\$1'\,\[actor.id\]/)
+ assert.match(route,/consumeRateBatch\(config,entries\)/)
+ assert.match(pilot,/portraitTarget\?nativeOwnerEndpoint:adminEndpoint/)
+ assert.match(pilot,/post\(endpoint,\{action:'status'\},controller.signal\)/)
+})
