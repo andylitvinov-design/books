@@ -4,6 +4,9 @@ import {Settings,X} from 'lucide-react'
 import useCoachSkillPreference from './use-coach-skill-preference'
 import styles from './my-coach-settings-dialog.module.css'
 import CoachCharacterCharacteristics from './coach-character-characteristics'
+import {COACH_CHARACTER_FIELDS} from '@/lib/coaching/coach-character-preferences.mjs'
+import {COACH_V4_GROUPS} from '@/lib/coaching/coach-personality-v4.mjs'
+import {coachSkillLocalizedInstruction} from '@/lib/coaching/coach-personality-v4-localization.mjs'
 import {COACH_SKILL_BASE,COACH_SKILL_MODIFIERS,resolveCoachSkills} from '@/lib/coaching/coach-dialogue-skills.mjs'
 import {COACH_SKILL_CATALOG,COACH_SKILL_KEYS,COACH_SKILL_GROUPS,coachSkillMeaning} from '@/lib/coaching/coach-skill-catalog.mjs'
 const copy={
@@ -39,16 +42,16 @@ export default function MyCoachDialogueSkills({locale='en',personaId,mode,overri
   {preference?.status==='fallback'&&<button type="button" onClick={preference.reload}>{t.retry}</button>}
   {preference?.settings&&<p>{t.active}</p>}
   <div className={styles.tabs} role="tablist" aria-label={labels.label} data-coach-settings-tabs>
-   {tabs.map(id=><button key={id} type="button" role="tab" data-coach-settings-tab={id} id={uid+'-tab-'+id} aria-controls={uid+'-panel-'+id} aria-selected={tab===id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)} onKeyDown={moveTab} ref={node=>{tabRefs.current[id]=node}}>{labels[id]} <span aria-hidden="true">{id==='skills'?COACH_SKILL_KEYS.length:6}</span></button>)}
+   {tabs.map(id=><button key={id} type="button" role="tab" data-coach-settings-tab={id} id={uid+'-tab-'+id} aria-controls={uid+'-panel-'+id} aria-selected={tab===id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)} onKeyDown={moveTab} ref={node=>{tabRefs.current[id]=node}}>{labels[id]} <span aria-hidden="true">{id==='skills'?COACH_SKILL_KEYS.length:COACH_CHARACTER_FIELDS.length}</span></button>)}
   </div>
   <div role="tabpanel" id={uid+'-panel-skills'} aria-labelledby={uid+'-tab-skills'} data-coach-settings-section="skills" className={styles.tabPanel} hidden={tab!=='skills'}>
   {COACH_SKILL_GROUPS.map((group,i)=><details key={group} open={i===0||undefined}><summary>{t.groups[i]}</summary>
-   {COACH_SKILL_KEYS.filter(k=>COACH_SKILL_CATALOG[k].group===group).map(key=>{const meaning=coachSkillMeaning(key,values[key]);return <label key={key} style={{display:'grid',gap:'4px',marginBlock:'12px'}}>
+   {COACH_V4_GROUPS[group].map(key=>{const meaning=coachSkillMeaning(key,values[key]);return <label key={key} style={{display:'grid',gap:'4px',marginBlock:'12px'}}>
     <span style={{display:'flex',justifyContent:'space-between',gap:'8px'}}><strong>{COACH_SKILL_CATALOG[key].labels[lang]}</strong><output>{values[key]+' / 10'}</output></span>
     <input type="range" min="1" max="10" step="1" disabled={disabled} value={values[key]} onChange={event=>onChange({...overrides,[key]:Number(event.target.value)})}/>
     <small>{COACH_SKILL_CATALOG[key].description[lang]}</small>
     <small>{meaning.band.labels[lang]} · {t.base}: {base[key]} · {t.mode}: {mods[key]>0?'+':''}{mods[key]}</small>
-    {lang==='en'&&<small>{meaning.instruction}</small>}
+    <small lang={coachSkillLocalizedInstruction(key,values[key],lang)?lang:'en'}>{coachSkillLocalizedInstruction(key,values[key],lang)||meaning.instruction}</small>
    </label>})}
   </details>)}
   </div>
