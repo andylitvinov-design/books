@@ -101,3 +101,29 @@ test('closed native Caesar test is confined to a fresh exact synthetic owner run
  assert.match(pilot,/createPortal\(videoElement,portraitTarget\)/)
  assert.match(pilot,/current\.tokenRequested&&!current\.renderer\)current\.cleanupUnconfirmed=true/)
 })
+
+import {ownerSimliDialogueReady,ownerSimliStartBudget,OWNER_SIMLI_REUSE_HOLD_SECONDS} from '../lib/coaching/live-avatar-pilot.mjs'
+test('Caesar-only owner permission never enables Ali; all owner paths share the reusable-token hold',()=>{
+ const configured={NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
+ assert.equal(ownerSimliDialogueReady(configured,'coach'),true)
+ for(const role of ['chatbot','unknown',null])assert.equal(ownerSimliDialogueReady(configured,role),false)
+ for(const key of ['NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT','HH_SIMLI_DIALOGUE_PRIVACY_APPROVED','HH_SIMLI_FREE_ACCOUNT_VERIFIED','SIMLI_API_KEY'])assert.equal(ownerSimliDialogueReady({...configured,[key]:''},'coach'),false)
+ assert.equal(ownerSimliDialogueReady({...configured,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'},'chatbot'),true)
+ assert.equal(OWNER_SIMLI_REUSE_HOLD_SECONDS,420)
+ for(const mode of [true,false]){
+  const budgets=ownerSimliStartBudget(mode)
+  assert.equal(budgets.length,3)
+  assert.deepEqual(budgets[0],{bucket:{op:'owner-simli-reusable-token-hold'},limit:1,seconds:420})
+  assert.deepEqual(budgets[1],{bucket:{op:'owner-simli-start-day'},limit:2,seconds:86400})
+  assert.equal(budgets[2].bucket.op,mode?'owner-caesar-static-video-day':'owner-simli-start-minute')
+ }
+ for(const path of ['app/api/admin/coach-live-avatar/route.js','app/api/admin/caesar-webrtc-capture/route.js','app/api/admin/caesar-static-video/route.js']){
+  const s=read(path)
+  assert.match(s,/consumeRateBatch\([^\n]*ownerSimliStartBudget\(/)
+  assert.match(s,/await readSimliChannel\(/)
+ }
+ const route=read('app/api/admin/coach-live-avatar/route.js')
+ assert.match(route,/ownerSimliDialogueReady\(process.env,'chatbot'\)/)
+ assert.match(route,/ownerSimliDialogueReady\(process.env,body.target\)/)
+ assert.match(read('lib/coaching/live-avatar-pilot-server.mjs'),/ownerSimliDialogueReady\(env,body.target\)/)
+})
