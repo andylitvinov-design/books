@@ -230,7 +230,6 @@
 .console[data-goal-compact=true] .programIntro{font:400 15px/1.4 system-ui,sans-serif!important;max-width:36ch}
 .console[data-goal-compact=true] .heroAction{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:9px 12px;border:1px solid #d8b575;border-radius:14px;background:#086348;color:#fff8e5!important;text-decoration:none;text-align:center;font:700 16px/1.25 system-ui,sans-serif!important;box-sizing:border-box}
 .console[data-goal-compact=true] .programHero [data-profile-program-request]{margin-top:0}
-.console[data-goal-compact=true] .programHero [data-program-request-trigger]{min-height:44px;border:1px solid #ead4ac!important;border-radius:14px;background:#fff5df!important;color:#143d3a!important;box-shadow:none;font:650 14px/1.2 system-ui,sans-serif!important}
 .console[data-goal-compact=true] .benefitGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .console[data-goal-compact=true] .benefit{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-height:0;min-width:0;padding:11px 10px;gap:6px;background:var(--hh-light-surface,#fffcf7);box-shadow:none;border-color:#e9dfd1}
 .console[data-goal-compact=true] .benefitIcon{color:#086348;flex:none}
