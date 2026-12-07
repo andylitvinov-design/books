@@ -506,11 +506,11 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const disclosure=approved.indexOf('{quickVoiceConsentOpen&&<section')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.doesNotMatch(approved.slice(0,disclosure),/CoachingDailyAllowance|entryVoiceNotice|nativeVoiceStartNotice/)
- assert.match(approved.slice(disclosure),/data-coach-quick-voice-consent[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(approved.slice(disclosure),/data-coach-quick-voice-consent[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  assert.match(approved,/if\(nativeOwner\)\{if\(event\.nativeEvent\.isTrusted\)setQuickVoiceConsent\(\{accountId,personaId,locale:lang\}\);return\}/)
  assert.match(approved,/setQuickVoiceConsent\(null\);if\(event\.nativeEvent\.isTrusted\)void openRelax\(true\)/)
  assert.match(greeting,/const quickVoiceConsentOpen=quickLanding&&nativeOwner&&quickVoiceConsent\?\.accountId===accountId&&quickVoiceConsent\?\.personaId===personaId&&quickVoiceConsent\?\.locale===lang/)
- assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-course-voice">[\s\S]*?<summary>[\s\S]*?\{liveNotice\}/)
  assert.equal((greeting.match(/<CoachingDailyAllowance /g)||[]).length,1)
  assert.match(greeting.slice(allowance),/<CoachingDailyAllowance value=\{allowance\}/)
@@ -531,7 +531,7 @@ test('Express course entry bypasses only the greeting playback, not eligibility 
  const greeting=read('components/my-coach-greeting-gate.jsx')
  assert.match(greeting,/aria-describedby=\{nativeOwner\?'hh-express-relax-voice':undefined\}/)
  assert.ok(greeting.indexOf('id="hh-express-relax-voice"')>greeting.indexOf('</fieldset>'))
- assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
 })
 
 test('all My Coach launch modes render one shared Express visual system while preserving launch boundaries',()=>{
