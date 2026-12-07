@@ -5,3 +5,7 @@ Owner follow-up #6346: 25 independent 1–10 axes (structure organizes; session 
 
 ## Owner follow-up: sexuality
 Professional expressiveness of the fictional coach and ease with approved general adult sexuality topics, not sexual orientation or personal assessment. All ten levels remain nonromantic and non-suggestive; no flirtation, erotic roleplay, intimate probing, or scope expansion. Proposed defaults: Mira 5, Max 4, Sofia 5, Alex 3, Merlin 3, Harry 5, Genie 6, Caesar 4; no format delta. Legacy 24- and 25-axis presets preserve all saved values; missing axes use defaults. Explicit save uses 26 values. The existing v2 database has 24 axes; migration v3 now contains 26 axes, 130 bands, 208 scores, 78 modifiers and 260 exact levels. Apply through reviewed release only.
+
+
+## Rollback-safe saved preferences
+The original encrypted v1 skill record continues to store only the original 24 keys. The two additional choices are persisted in a sibling `myCoachSkillExtensionPreferences` field in the same encrypted account envelope, keyed to the existing per-scope revision. Save/clear writes both atomically under the existing lock. A rollback build can read all 24 legacy values. If it edits or clears a preset, its revision changes and stale extra choices are ignored; re-upgrading without a rollback edit preserves both new values. No personal-data migration or new table is needed.

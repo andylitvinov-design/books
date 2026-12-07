@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {COACH_SKILL_KEYS,COACH_SKILL_BASE,resolveCoachSkills,coachSkillsInstruction,validCoachSkillOverrides,coachSkillsModeForNative} from '../lib/coaching/coach-dialogue-skills.mjs'
 import {COACH_SKILL_CATALOG,COACH_SKILL_GROUPS,coachSkillMeaning} from '../lib/coaching/coach-skill-catalog.mjs'
-import {readCoachSkillPreference,nextCoachSkillPreferences,normalizeCoachSkillWrite} from '../lib/personal-coaching/coach-skill-preferences.mjs'
+import {readCoachSkillPreference,nextCoachSkillPreferences,normalizeCoachSkillWrite,readCoachSkillPreferenceWithExtensions,nextCoachSkillPreferencesWithExtensions} from '../lib/personal-coaching/coach-skill-preferences.mjs'
 test('26 traits, 130 distinct editorial anchors, all ten scores, eight complete character profiles',()=>{
  assert.equal(COACH_SKILL_KEYS.length,26)
  assert.equal(new Set(Object.values(COACH_SKILL_CATALOG).flatMap(v=>v.anchors)).size,130)
@@ -264,5 +264,38 @@ test('sexuality exact levels retain professional boundaries and do not change ot
  assert.match(full,/never flirt, sexualize the client, roleplay erotic contact, seek intimate details, imply attraction, or expand the authorized session scope/)
  assert.match(compact,/never permits flirting, sexualizing the client, erotic roleplay, intimate probing or expanded scope/)
  }
+ }
+})
+
+test('version-bound extra axes keep the v1 rollback record readable and ignore stale selections',()=>{
+ const v1='11111111-1111-4111-8111-111111111111',v2='22222222-2222-4222-8222-222222222222',v3='33333333-3333-4333-8333-333333333333'
+ for(const id of PUBLIC_COACH_PERSONA_IDS){
+  const legacy=Object.fromEntries(Object.entries(resolveCoachSkills(id,'relax')).filter(([k])=>!['session_flexibility','sexuality'].includes(k)))
+  const record={schema:'hh-coach-skill-preferences-v1',profiles:{[id+':relax']:{version:v1,settings:legacy}}}
+  const selected=resolveCoachSkills(id,'relax',{...legacy,session_flexibility:9,sexuality:7})
+  const request={action:'save',confirmed:true,personaId:id,mode:'relax',expectedVersion:v1,settings:selected}
+  const split=nextCoachSkillPreferencesWithExtensions(record,undefined,request,v2)
+  for(const mode of ['balanced','relax','money']){
+   const oldView=readCoachSkillPreference(split.base,id,mode)
+   assert.equal(Object.keys(oldView.settings).length,24)
+   assert.deepEqual(oldView,{version:v2,settings:legacy})
+   assert.deepEqual(readCoachSkillPreferenceWithExtensions(split.base,split.extensions,id,mode),{version:v2,settings:selected})
+   assert.deepEqual(split.extensions.profiles[id+':'+mode].settings,{session_flexibility:9,sexuality:7})
+  }
+  const oldWrite={...split.base,profiles:{...split.base.profiles,[id+':relax']:{version:v3,settings:{...legacy,empathy:2}}}}
+  const restored=readCoachSkillPreferenceWithExtensions(oldWrite,split.extensions,id,'relax')
+  assert.equal(restored.version,v3)
+  assert.equal(restored.settings.empathy,2)
+  assert.equal(Object.hasOwn(restored.settings,'sexuality'),false)
+  const cleared=nextCoachSkillPreferencesWithExtensions(split.base,split.extensions,{action:'clear',confirmed:true,personaId:id,mode:'money',expectedVersion:v2},v3)
+  for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachSkillPreferenceWithExtensions(cleared.base,cleared.extensions,id,mode),{version:v3,settings:null})
+  assert.equal(Object.keys(cleared.extensions.profiles).length,0)
+  assert.throws(()=>nextCoachSkillPreferencesWithExtensions(split.base,split.extensions,request,v3),/CONFLICT/)
+  const bad={schema:'hh-coach-skill-preferences-v1',profiles:{[id+':relax']:{version:v2,settings:{empathy:9}}}}
+  assert.throws(()=>readCoachSkillPreferenceWithExtensions(split.base,bad,id,'relax'),/INVALID/)
+  const inline={schema:record.schema,profiles:{[id+':relax']:{version:v1,settings:selected}}}
+  assert.deepEqual(readCoachSkillPreferenceWithExtensions(inline,undefined,id,'money'),{version:v1,settings:selected})
+  const normalized=nextCoachSkillPreferencesWithExtensions(inline,undefined,request,v2)
+  assert.deepEqual(readCoachSkillPreferenceWithExtensions(normalized.base,normalized.extensions,id,'relax'),{version:v2,settings:selected})
  }
 })
