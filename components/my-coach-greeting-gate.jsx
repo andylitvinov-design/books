@@ -210,7 +210,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
  const quickLanding=!expressIntent&&!goalTopic&&!clarityDay&&!courseRunId&&!businessRunId&&!initialBusinessCourseId&&!archiveResumeTopic&&program==='clarity'&&!query?.has('greetingProgram')
  const quickVoiceConsentOpen=quickLanding&&nativeOwner&&quickVoiceConsent?.accountId===accountId&&quickVoiceConsent?.personaId===personaId&&quickVoiceConsent?.locale===lang
  const quickTitle=({ru:'Курс: Экспресс релакс',en:'Course: Express Relax',es:'Curso: Relajación exprés'})[lang]
- const quickDuration=({ru:'7 сессий по 3 мин',en:'7 sessions of 3 min',es:'7 sesiones de 3 min'})[lang]
+ const quickDuration=({ru:'7 сессий по 5 мин',en:'7 sessions of 5 min',es:'7 sesiones de 5 min'})[lang]
  const quickLabels=({ru:['Экспресс релакс','Экспресс анализ','Коучинг цели'],en:['Express Relax','Express Analysis','Goal Coaching'],es:['Relajación exprés','Análisis exprés','Coaching de metas']})[lang]
  const analysisPending=({ru:'Недоступно',en:'Unavailable',es:'No disponible'})[lang]
  const analysisPendingReason=({ru:'Голосовой экспресс-анализ ещё не подключён.',en:'Voice express analysis is not connected yet.',es:'El análisis exprés por voz aún no está conectado.'})[lang]
