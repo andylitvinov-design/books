@@ -26,6 +26,7 @@ import {createJournalSaver} from '@/lib/app/daybook-journal-save.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {CLARITY_SYLLABUS,CLARITY_TASKS,CLARITY_DAY_COUNT,clarityDayTag,clarityDayNotes,clarityRecordedDays,clarityLegacyNotes,clarityLocale,clarityDaybookPath} from '@/lib/app/clarity-program.mjs'
 import {programContinuation,programDaybookPath,programOnboardingPath} from '@/lib/app/program-daybook-entry.mjs'
+import {pageAuthReturnPath} from '@/lib/app/page-auth-continuation.mjs'
 import {stageCoachCourseChoice} from '@/lib/app/coach-course-choice.mjs'
 import css from './clarity-program.module.css'
 const COPY={
@@ -142,7 +143,8 @@ function useProgramStart(locale,program){
  const gate=useGooglePageAction({locale:lang,continuation:programContinuation(program),kind:'program',check:'bootstrap?view=portrait',
   onAuthorized:({coachId},boot)=>{
    if(program==='clarity'&&coachId)stageCoachCourseChoice(program,coachId,boot.account.id)
-   window.location.assign(boot.account.onboardingState==='active'?programDaybookPath(lang,program):programOnboardingPath(lang,program))
+   const destination=program==='self-discovery-v13'?pageAuthReturnPath(window.location.href,programContinuation(program),lang)||programDaybookPath(lang,program):programDaybookPath(lang,program)
+   window.location.assign(boot.account.onboardingState==='active'?destination:programOnboardingPath(lang,program))
   }})
  return {lang,t,busy:gate.busy,error:gate.error&&!gate.open,begin:(coachId=null)=>gate.begin({coachId}),
   join:gate.open?<ReikiJoinDialog mode="coach" locale={lang} busy={gate.busy} error={gate.error?t.authError:''} onGoogle={()=>void gate.signIn()} onDismiss={gate.dismiss}/>:null}

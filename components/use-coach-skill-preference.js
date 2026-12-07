@@ -1,0 +1,49 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {validCoachCharacterChoices} from '@/lib/coaching/coach-character-preferences.mjs'
+import {appFetch} from '@/lib/app/client-fetch'
+import {resolveCoachSkills,validCoachSkillOverrides} from '@/lib/coaching/coach-dialogue-skills.mjs'
+export default function useCoachSkillPreference(accountId,personaId,mode){
+ const scope=JSON.stringify([accountId,personaId,mode])
+ const [state,setState]=useState(null),[retry,setRetry]=useState(0)
+ const op=useRef(null)
+ const current=state?.scope===scope?state:{scope,status:'loading',version:null,settings:null,values:{},characteristics:{},busy:false}
+ const endpoint='my-coach/dialogue-skills?personaId='+encodeURIComponent(personaId)+'&mode='+encodeURIComponent(mode)
+ const check=v=>v?.accountId===accountId&&v.personaId===personaId&&v.mode===mode&&(v.version===null||typeof v.version==='string')&&(v.settings===null||validCoachSkillOverrides(v.settings))&&(v.characteristics===undefined||validCoachCharacterChoices(v.characteristics))
+ useEffect(()=>{
+  const controller=new AbortController();op.current=controller
+  const live=()=>op.current===controller&&!controller.signal.aborted
+  setState({scope,status:'loading',version:null,settings:null,values:{},characteristics:{},busy:false})
+  if(!accountId){setState({scope,status:'error',version:null,settings:null,values:{},characteristics:{},busy:false});return()=>controller.abort()}
+  appFetch(endpoint,undefined,'GET',{accountId,signal:controller.signal}).then(v=>{
+   if(!live())return
+   if(!check(v))throw Error('ACCOUNT_CHANGED')
+   setState({scope,status:'ready',version:v.version,settings:v.settings,values:v.settings||{},characteristics:v.characteristics||{},busy:false})
+  }).catch(()=>{if(live())setState({scope,status:'error',version:null,settings:null,values:{},characteristics:{},busy:false})}).finally(()=>{if(live())op.current=null})
+  return()=>{controller.abort();if(op.current){op.current.abort();op.current=null}}
+ },[scope,retry])
+ function change(values){
+  if(!validCoachSkillOverrides(values)||current.status!=='ready'||current.busy)return
+  setState({...current,values})
+ }
+ function changeCharacteristics(characteristics){
+  if(!validCoachCharacterChoices(characteristics)||current.status!=='ready'||current.busy)return
+  setState({...current,characteristics})
+ }
+ function reset(){if(current.status==='ready'&&!current.busy)setState({...current,values:{},characteristics:{}})}
+ async function write(action){
+  if(current.status!=='ready'||current.busy||op.current)return
+  const controller=new AbortController();op.current=controller
+  setState({...current,busy:true,message:null})
+  const live=()=>op.current===controller&&!controller.signal.aborted
+  try{
+   const payload={action,confirmed:true,personaId,mode,expectedVersion:current.version,...(action==='save'?{settings:resolveCoachSkills(personaId,mode,current.values),characteristics:current.characteristics||{}}:{})}
+   const v=await appFetch(endpoint,payload,'POST',{accountId,signal:controller.signal})
+   if(!live())return
+   if(!check(v)||v.saved!==true)throw Error('ACCOUNT_CHANGED')
+   setState({scope,status:'ready',version:v.version,settings:v.settings,values:v.settings||{},characteristics:v.characteristics||{},busy:false,message:action==='save'?'saved':'cleared'})
+  }catch(e){if(live())setState({...current,busy:false,message:e?.status===409?'conflict':'error'})}
+  finally{if(live())op.current=null}
+ }
+ return {...current,change,changeCharacteristics,reset,save:()=>write('save'),clear:()=>write('clear'),reload:()=>setRetry(n=>n+1),useDefaults:()=>setState({...current,status:'fallback',values:{},settings:null,characteristics:{},busy:false})}
+}

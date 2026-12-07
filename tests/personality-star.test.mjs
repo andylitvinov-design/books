@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_AXES} from '../lib/app/personality-star.mjs'
+import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_AXES,personalityStarAssessmentHref} from '../lib/app/personality-star.mjs'
 import {getDefinitionById,provenance} from '../lib/assessments/definitions.js'
 import {scoreAssessment} from '../lib/assessments/scoring.js'
 import {verifiedHistoryResult} from '../lib/assessments/verified-history.js'
@@ -23,12 +23,12 @@ test('exact V14.1 named 16/48 rays, same primary IDs, four balanced groups, no f
  assert.deepEqual(full.filter(a=>a.main),basic)
  for(let i=0;i<4;i++)assert.equal(full.filter(a=>a.group===i).length,12)
  assert.ok(full.every(a=>a.value===null&&a.raw===null&&a.populationMean===null&&a.key&&a.dimension&&a.label.ru&&a.label.en&&a.label.es))
- assert.equal(full.filter(a=>a.status==='registered').length,18)
- assert.equal(full.filter(a=>a.main&&a.status==='registered').length,8)
+ assert.equal(full.filter(a=>a.status==='registered').length,24)
+ assert.equal(full.filter(a=>a.main&&a.status==='registered').length,11)
  assert.equal(starGeometry(full).segments.length,0)
  assert.equal(starGeometry(full).complete,false)
 })
-test('all 18 registered rays resolve exact source pin, scorer-produced dimension and range',()=>{
+test('all 24 registered rays resolve exact source pin, scorer-produced dimension and range',()=>{
  const axes=PERSONALITY_STAR_AXES.filter(a=>a.status==='registered')
  const rows=new Map()
  for(const axis of axes){
@@ -41,7 +41,7 @@ test('all 18 registered rays resolve exact source pin, scorer-produced dimension
   rows.set(axis.key,result)
  }
  const result=project([...rows.values()])
- assert.equal(result.filter(a=>a.value!==null).length,18)
+ assert.equal(result.filter(a=>a.value!==null).length,24)
  assert.ok(result.filter(a=>a.status!=='registered').every(a=>!a.pins.length&&a.value===null))
  for(const a of result.filter(a=>a.source)){
   assert.equal(a.value,100*(a.raw.value-a.raw.min)/(a.raw.max-a.raw.min))
@@ -87,4 +87,25 @@ test('course Results mounts actual star, not static example',()=>{
  const chart=readFileSync(new URL('../components/app/personality-star.jsx',import.meta.url),'utf8')
  assert.match(chart,/buildPersonalityStar\(results/)
  assert.match(chart,/window\.print|\.print\(\)/)
+})
+
+test('star print is scoped to the report even when the browser blocks a popup',()=>{
+ const chart=readFileSync(new URL('../components/app/personality-star.jsx',import.meta.url),'utf8')
+ assert.match(chart,/if\(!w\)\{setPrintBlocked\(true\);return\}/)
+ assert.doesNotMatch(chart,/window\.print\s*\(/)
+ assert.match(chart,/doc\.importNode\(svg,true\)/)
+ assert.match(chart,/\{printBlocked&&<p role="alert"/)
+ assert.match(chart,/sourceCount=axes\.filter\(a=>a\.pins\.some\(p=>p\.locale===language\)\)\.length/)
+ assert.match(chart,/append\('p',t\.sources\+': '\+sourceCount\+'\/'\+axes\.length\)/)
+})
+
+test('registered star tests use exact account-only manual admission including Brief MAIA-2',()=>{
+ const axis=PERSONALITY_STAR_AXES.find(a=>a.key==='brief-maia-2')
+ const pin=axis.pins[0],d=getDefinitionById(pin.id)
+ const entry={key:axis.key,selectable:true,free:true,rightsStatus:'cleared',managedSafety:false,explicitOptIn:true,guestEligible:false,starterEligible:false,definition:d}
+ const href=e=>personalityStarAssessmentHref(axis,'en',{en:[e]})
+ assert.equal(href(entry),'/en/app/tests?explore=1&test=brief-maia-2')
+ for(const bad of [{guestEligible:true},{starterEligible:true},{managedSafety:true},{rightsStatus:'review'},{free:false},{selectable:false},{definition:{...d,key:'wrong'}},{definition:{...d,contentHash:'wrong'}},{definition:{...d,questions:d.questions.slice(1)}}])assert.equal(href({...entry,...bad}),null)
+ assert.equal(personalityStarAssessmentHref(axis,'ru',{en:[entry]}),null)
+ assert.equal(personalityStarAssessmentHref({...axis,status:'review'},'en',{en:[entry]}),null)
 })

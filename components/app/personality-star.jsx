@@ -1,11 +1,11 @@
 'use client'
 import {useState,useMemo,useRef} from 'react'
-import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_VERSION} from '@/lib/app/personality-star.mjs'
+import {buildPersonalityStar,starGeometry,PERSONALITY_STAR_VERSION,personalityStarAssessmentHref} from '@/lib/app/personality-star.mjs'
 import styles from './personality-star.module.css'
 const copy={
- ru:{title:'Звезда личности',basic:'Базовая · 16',expanded:'Расширенная · 48',current:'Текущий уровень',mean:'Личное среднее прошлых измерений',reference:'Середина шкалы · 50/100',note:'50 — математическая середина диапазона, не среднее по населению и не клиническая норма. Лучи показывают отдельные конструкты; больше не всегда лучше. Это профиль самооценки, не диагноз.',unmeasured:'Не измерено',reserved:'Уточняющая ось ещё не утверждена',count:'Измерено',lang:'Язык измерений',details:'Показатели и исходные баллы',waiting:'Звезда появится после подтверждённых измерений. Пропуски не заменяются нулями.',groups:['Тело и энергия','Отношения','Личность','Самореализация'],date:'Дата измерения'},
- en:{title:'Personality star',basic:'Basic · 16',expanded:'Expanded · 48',current:'Current level',mean:'Personal mean of past measurements',reference:'Scale midpoint · 50/100',note:'50 is the mathematical scale midpoint, not a population mean or clinical norm. Rays show separate constructs; higher is not always better. Self-assessment profile, not a diagnosis.',unmeasured:'Not measured',reserved:'Additional axis not yet approved',count:'Measured',lang:'Measurement language',details:'Measures and original scores',waiting:'Your star develops as verified measurements are completed. Missing scores are not treated as zero.',groups:['Body and energy','Relationships','Personality','Self-realization'],date:'Measurement date'},
- es:{title:'Estrella de personalidad',basic:'Básica · 16',expanded:'Ampliada · 48',current:'Nivel actual',mean:'Media personal de mediciones anteriores',reference:'Punto medio · 50/100',note:'50 es el punto medio matemático de la escala, no una media poblacional ni una norma clínica. Los ejes representan constructos distintos; más no siempre es mejor. Autoevaluación, no diagnóstico.',unmeasured:'Sin medir',reserved:'Eje adicional aún no aprobado',count:'Medidos',lang:'Idioma de medición',details:'Medidas y puntuaciones originales',waiting:'La estrella se desarrolla con mediciones verificadas. Los datos ausentes no se convierten en cero.',groups:['Cuerpo y energía','Relaciones','Personalidad','Autorrealización'],date:'Fecha de medición'}
+ ru:{title:'Звезда личности',basic:'Базовая · 16',expanded:'Расширенная · 48',current:'Текущий уровень',mean:'Личное среднее прошлых измерений',reference:'Середина шкалы · 50/100',note:'50 — математическая середина диапазона, не среднее по населению и не клиническая норма. Лучи показывают отдельные конструкты; больше не всегда лучше. Это профиль самооценки, не диагноз.',unmeasured:'Не измерено',reserved:'Уточняющая ось ещё не утверждена',count:'Измерено',sources:'Оси с зарегистрированным источником',printBlocked:'Браузер заблокировал отдельное окно отчёта. Разрешите всплывающие окна и повторите. Личный кабинет не будет отправлен на печать.',lang:'Язык измерений',details:'Показатели и исходные баллы',waiting:'Звезда появится после подтверждённых измерений. Пропуски не заменяются нулями.',groups:['Тело и энергия','Отношения','Личность','Самореализация'],date:'Дата измерения'},
+ en:{title:'Personality star',basic:'Basic · 16',expanded:'Expanded · 48',current:'Current level',mean:'Personal mean of past measurements',reference:'Scale midpoint · 50/100',note:'50 is the mathematical scale midpoint, not a population mean or clinical norm. Rays show separate constructs; higher is not always better. Self-assessment profile, not a diagnosis.',unmeasured:'Not measured',reserved:'Additional axis not yet approved',count:'Measured',sources:'Axes with a registered source',printBlocked:'The browser blocked the separate report window. Allow pop-ups and try again. The private cabinet will not be printed.',lang:'Measurement language',details:'Measures and original scores',waiting:'Your star develops as verified measurements are completed. Missing scores are not treated as zero.',groups:['Body and energy','Relationships','Personality','Self-realization'],date:'Measurement date'},
+ es:{title:'Estrella de personalidad',basic:'Básica · 16',expanded:'Ampliada · 48',current:'Nivel actual',mean:'Media personal de mediciones anteriores',reference:'Punto medio · 50/100',note:'50 es el punto medio matemático de la escala, no una media poblacional ni una norma clínica. Los ejes representan constructos distintos; más no siempre es mejor. Autoevaluación, no diagnóstico.',unmeasured:'Sin medir',reserved:'Eje adicional aún no aprobado',count:'Medidos',sources:'Ejes con fuente registrada',printBlocked:'El navegador bloqueó la ventana del informe. Permite las ventanas emergentes e inténtalo de nuevo. No se imprimirá el área privada.',lang:'Idioma de medición',details:'Medidas y puntuaciones originales',waiting:'La estrella se desarrolla con mediciones verificadas. Los datos ausentes no se convierten en cero.',groups:['Cuerpo y energía','Relaciones','Personalidad','Autorrealización'],date:'Fecha de medición'}
 }
 const colors=['#438e81','#b77b8c','#6188b1','#b99a58']
 const coords=points=>points.map(p=>p.join(',')).join(' ')
@@ -19,15 +19,17 @@ export default function PersonalityStar({locale='en',progress,confirmed,results,
  en:{version:'V14.1 · draft profile map',registered:'Registered',review:'Instrument review pending',candidate:'Candidate: not admitted',course:'Course',history:'Personal history',open:'Open test',norm:'A population mean has not been established for this version and language.',export:'Print / save PDF',origin:'The star uses verified course and personal library results; it is not evidence of lesson completion.'},
  es:{version:'V14.1 · mapa de perfil provisional',registered:'Registrado',review:'Revisión pendiente',candidate:'Candidato: no admitido',course:'Curso',history:'Historial personal',open:'Abrir prueba',norm:'No se ha establecido una media poblacional para esta versión e idioma.',export:'Imprimir / guardar PDF',origin:'La estrella usa resultados verificados del curso y la biblioteca personal; no acredita la finalización de una lección.'}
  }[locale]||{}
- const eligible=a=>{const pin=a.pins.find(p=>p.locale===language),e=entries?.[language]?.find(e=>e.key===a.key),d=e?.definition;return pin&&e?.selectable&&e.free===true&&e.rightsStatus==='cleared'&&!e.managedSafety&&!e.explicitOptIn&&d?.id===pin.id&&d.contentHash===pin.contentHash&&d.instrumentLocale===language&&d.version===pin.version&&d.translationVersion===pin.translationVersion&&d.scoringVersion===pin.scoringVersion}
- const [detailOpen,setDetailOpen]=useState(false)
+ const eligible=a=>personalityStarAssessmentHref(a,language,entries)
+ const [detailOpen,setDetailOpen]=useState(false),[printBlocked,setPrintBlocked]=useState(false)
  const cardRef=useRef(null)
  function printReport(){
   // A local print document contains only this report, never the surrounding private cabinet.
   const card=cardRef.current
   if(!card)return
+  setPrintBlocked(false)
   const w=window.open('','_blank')
-  if(!w){setDetailOpen(true);requestAnimationFrame(()=>requestAnimationFrame(()=>window.print()));return}
+  // Never fall back to printing the surrounding authenticated cabinet.
+  if(!w){setPrintBlocked(true);return}
   w.opener=null
   const doc=w.document
   doc.title=t.title+' — Holistic House'
@@ -38,6 +40,7 @@ export default function PersonalityStar({locale='en',progress,confirmed,results,
   const append=(tag,value,parent=doc.body)=>{const el=doc.createElement(tag);el.textContent=value;parent.append(el);return el}
   append('h2',t.title+' — '+(expanded?t.expanded:t.basic))
   append('p',messages.version+' · '+language.toUpperCase()+' · '+t.count+': '+count+'/'+axes.length)
+  append('p',t.sources+': '+sourceCount+'/'+axes.length)
   const svg=card.querySelector('svg')
   if(svg)doc.body.append(doc.importNode(svg,true))
   append('p',t.current+' · '+t.mean+' · '+t.reference)
@@ -57,12 +60,14 @@ export default function PersonalityStar({locale='en',progress,confirmed,results,
   w.focus();w.print()
  }
  const g=starGeometry(axes),count=axes.filter(a=>a.value!==null).length
+ const sourceCount=axes.filter(a=>a.pins.some(p=>p.locale===language)).length
  const name=a=>a.label?.[locale]||a.label?.en||t.reserved
  return <section ref={cardRef} className={styles.card} data-personality-star={PERSONALITY_STAR_VERSION}>
   <h2>{t.title}</h2><p className={styles.note}>{messages.version}</p>
   <div className={styles.switch}><button type="button" aria-pressed={!expanded} onClick={()=>setExpanded(false)}>{t.basic}</button><button type="button" aria-pressed={expanded} onClick={()=>setExpanded(true)}>{t.expanded}</button></div>
   <label className={styles.language}>{t.lang}<select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="ru">Русский</option></select></label>
   <p className={styles.count} aria-live="polite">{t.count}: {count} / {axes.length}</p>
+  <p className={styles.note} aria-live="polite">{t.sources}: {sourceCount} / {axes.length}</p>
   <svg viewBox="0 0 240 240" className={styles.chart} role="img" aria-label={t.title+' · '+t.count+' '+count+' / '+axes.length}>
    {g.rings.map((ring,i)=><polygon key={i} points={coords(ring)} fill="none" stroke={i===1?'#7d827d':'#d6dcd4'} strokeDasharray={i===1?'3 3':undefined} strokeWidth={i===1?1.25:.65}/>)}
    {g.points.map(a=><line key={a.id} x1="120" y1="120" x2={a.outer[0]} y2={a.outer[1]} stroke={colors[a.group]} strokeOpacity={a.main ? 0.75 : 0.4} strokeWidth={a.main?1.15:.65}/>)}
@@ -77,6 +82,7 @@ export default function PersonalityStar({locale='en',progress,confirmed,results,
   <div className={styles.legend}>{t.groups.map((label,i)=><span key={label}><i style={{background:colors[i]}}/>{label}</span>)}</div>
   {!count&&<p>{t.waiting}</p>}
   <p className={styles.note}>{t.note} {messages.norm}</p><p className={styles.note}>{messages.origin}</p><button type="button" className={styles.print} disabled={!count} onClick={printReport}>{messages.export}</button>
-  <details className={styles.details} open={detailOpen} onToggle={e=>setDetailOpen(e.currentTarget.open)}><summary>{t.details}</summary>{t.groups.map((group,i)=><section key={group}><h3>{group}</h3>{axes.filter(a=>a.group===i).map(a=><div className={styles.row} key={a.id}><div><strong>{a.main?((i*4+axes.filter(b=>b.group===i&&b.main).findIndex(b=>b.id===a.id))+1)+'. ':''}{name(a)}</strong>{a.source&&<small>{messages[a.source.origin]} · {a.key} · {a.raw.value} ({a.raw.min}–{a.raw.max}) · {a.source.locale.toUpperCase()} · {t.date}: {new Date(a.source.date).toLocaleDateString(locale)}</small>}{!a.source&&<small>{a.key} · {messages[a.status]}{eligible(a)&&<> · <a href={'/'+language+'/app/tests?explore=1&test='+encodeURIComponent(a.key)}>{messages.open}</a></>}</small>}</div><b>{a.value===null?t.unmeasured:Math.round(a.value)+'/100'}{a.personalMean!==null&&<small>{t.mean}: {Math.round(a.personalMean)}/100 · n={a.meanCount}</small>}</b></div>)}</section>)}</details>
+  {printBlocked&&<p role="alert" className={styles.note}>{t.printBlocked}</p>}
+  <details className={styles.details} open={detailOpen} onToggle={e=>setDetailOpen(e.currentTarget.open)}><summary>{t.details}</summary>{t.groups.map((group,i)=><section key={group}><h3>{group}</h3>{axes.filter(a=>a.group===i).map(a=><div className={styles.row} key={a.id}><div><strong>{a.main?((i*4+axes.filter(b=>b.group===i&&b.main).findIndex(b=>b.id===a.id))+1)+'. ':''}{name(a)}</strong>{a.source&&<small>{messages[a.source.origin]} · {a.key} · {a.raw.value} ({a.raw.min}–{a.raw.max}) · {a.source.locale.toUpperCase()} · {t.date}: {new Date(a.source.date).toLocaleDateString(locale)}</small>}{!a.source&&<small>{a.key} · {messages[a.status]}{eligible(a)&&<> · <a href={eligible(a)}>{messages.open}</a></>}</small>}</div><b>{a.value===null?t.unmeasured:Math.round(a.value)+'/100'}{a.personalMean!==null&&<small>{t.mean}: {Math.round(a.personalMean)}/100 · n={a.meanCount}</small>}</b></div>)}</section>)}</details>
  </section>
 }

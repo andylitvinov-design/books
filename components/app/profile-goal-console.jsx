@@ -73,7 +73,7 @@ function getStatus(step, value, t) {
   if (value === 100) return t.done
   return t.ready
 }
-export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null, supportIntro = null, supportLabel = null, supportTitle = null, supportContext = "support" }) {
+export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', accountId = null, children, selectedGoalId = null, cabinetSnapshot = null, supportFormat = null, formatCards = null, supportSlides = null, supportIntro = null, supportLabel = null, supportTitle = null, supportRequest = undefined, supportContext = "support" }) {
   const lang = Object.hasOwn(COPY, locale) ? locale : 'en'
   const t = COPY[lang]
   const landing = LANDING[lang]
@@ -119,10 +119,10 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const showGoalCourse = !showLanding || !supportFormat || supportFormat==='basic'
   const startHref = root + '/daybook?start=vector&goalVersion=2'
   return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)}>
-    {showLanding && <header className={css.programHero} data-goal-program-landing data-profile-space-scenic>
+    {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
       <h1>{supportTitle||coachCourseTitle('goal',lang)}</h1><p className={css.programIntro}>{supportIntro||landing.intro}</p>
-      <ProfileProgramRequest locale={lang} program="goal" option={supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
+      <ProfileProgramRequest locale={lang} program="goal" request={supportRequest} option={supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
     </header>}
     {showLanding && supportFormat && formatCards}
     {!selectedGoalId && goals.length > 1 && <div className={css.goalStrip} aria-label={t.goals}>

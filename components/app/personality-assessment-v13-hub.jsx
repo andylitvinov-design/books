@@ -1,7 +1,7 @@
 'use client'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,BarChart3,BookOpen,Check,ChevronDown,ChevronRight,Flower2,Layers,Lock,MessageCircle,Play} from 'lucide-react'
-import {journeyCards,journeyCurrent} from '@/lib/app/personality-v13-course-path.mjs'
+import {journeyCards,journeyCurrent,journeyMeasurementSummary} from '@/lib/app/personality-v13-course-path.mjs'
 import pathStyles from './personality-v13-path.module.css'
 import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
 import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
@@ -51,6 +51,8 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
  const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),locale==='ru'&&ready)
  const current=journeyCurrent(cards)
+ const measurementSummary=confirmed?journeyMeasurementSummary(cards):null
+ const measurementCopy=({ru:{available:'Измерено из доступных методик',unavailable:'Пока недоступны'},en:{available:'Measured among available instruments',unavailable:'Not yet available'},es:{available:'Medidas entre las pruebas disponibles',unavailable:'Aún no disponibles'}})[locale]||{available:'Measured among available instruments',unavailable:'Not yet available'}
  const completed=cards.flatMap(c=>c.lessons).filter(l=>l.done).length
  useEffect(()=>{
   if(confirmed&&!hasScrolled.current&&!interacted.current&&tab==='feed'&&currentNode.current&&(completed>0||current?.started)){
@@ -58,7 +60,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   }
  },[confirmed,completed,current?.started,tab])
  function openLesson(number){
-  interacted.current=true;setTab('feed');if(confirmed){if(number===1&&locale==='ru'){window.location.assign('/ru/app/daybook/self-discovery/wellbeing');return}setLessonNumber(number);setOpened(null)}else setOpened(old=>old===number?null:number)
+  interacted.current=true;setTab('feed');if(confirmed){setLessonNumber(number);setOpened(null)}else setOpened(old=>old===number?null:number)
  }
  function continueLesson(){
   if(!current)return
@@ -74,7 +76,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
  if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={activeLesson.number} row={activeLesson} locale={locale} initialPractice={initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
  return <main className={styles.page+' '+pathStyles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
   <header className={pathStyles.hero} style={{backgroundImage:'linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url('+hero+')'}}>
-   <div className={pathStyles.brand}><Link href={'/'+locale+'/my-page#my-courses'} aria-label={v.back} prefetch={false}><ArrowLeft size={23}/></Link><Flower2 size={35} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span><button type="button" aria-label="iHelp" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
+   <div className={pathStyles.brand}><Link href={'/'+locale+'/my-page#my-courses'} aria-label={v.back} prefetch={false}><ArrowLeft size={23}/></Link><Flower2 size={35} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
    <h1>{t.title}</h1><p>{v.subtitle}</p>
   </header>
   <nav className={pathStyles.tabs} aria-label={t.title}>
@@ -84,7 +86,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
    <button type="button" aria-pressed={tab==='results'} onClick={()=>{interacted.current=true;setTab('results')}}><BarChart3 size={23} aria-hidden="true"/><span>{v.results}</span></button>
   </nav>
   {!ready&&<section className={pathStyles.notice}><p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>{state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={onRetry}>{t.retry}</button>}</section>}
-  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b></>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
+  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
   {tab==='feed'&&<div className={pathStyles.timeline} data-v13-course-path>
   {cards.map((card,mi)=>{
    const m=modules[mi],active=current?.module===mi,finished=card.lessons.every(l=>l.done)

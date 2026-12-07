@@ -13,7 +13,7 @@ const copy={
  en:{title:'Private tension rating',before:'Before practice',after:'After session',hint:'0 means no tension; 10 means maximum tension. Enter a number or a number word.',private:'Optional. This rating is saved to your private Daybook, not sent to the voice model.',placeholder:'For example, seven',confirm:'Confirm and save',proposal:'Suggested rating — change if needed',invalid:'Enter one number from 0 to 10.',saving:'Saving…',saved:'Saved',retry:'Retry save',error:'Save not confirmed. Retry; do not clear site data until confirmed.',result:'Before and after',archive:'Open my results'}
 }
 const empty={state:'idle',revision:0,tension:{before:null,after:null},savedTension:{before:null,after:null},tensionTopic:null,savedTopic:null,coachRating:null,savedCoachRating:null}
-export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished}){
+export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,afterOpen,finished,compact=false,navigationBusy=false,onContinue}){
  const t=copy[spec.locale]||copy.en,controller=useRef(null),resultRef=useRef(null)
  const [state,setState]=useState(empty),[input,setInput]=useState({before:'',after:''}),[chosenTopic,setChosenTopic]=useState(''),[ready,setReady]=useState(false)
  const id=snapshot?.id
@@ -29,11 +29,11 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
   const unsubscribe=item.subscribe(setState);setReady(true)
   return ()=>{unsubscribe();if(controller.current===item){controller.current=null;setReady(false)}}
  },[id,accountId,spec])
- useEffect(()=>{if(finished&&resultRef.current)resultRef.current.scrollIntoView({block:'nearest'})},[finished])
+ useEffect(()=>{if(finished&&!compact&&resultRef.current)resultRef.current.scrollIntoView({block:'nearest'})},[finished,compact])
  const selectedTopic=state.tensionTopic||chosenTopic
  const topicLocked=state.tension.before!==null||state.tension.after!==null
  const submit=(when,value)=>{
-  if((when==='before'?!beforeOpen:!afterOpen)||!validTensionRating(value)||!validTensionTopic(selectedTopic)||!controller.current)return
+  if(navigationBusy||(when==='before'?!beforeOpen:!afterOpen)||!validTensionRating(value)||!validTensionTopic(selectedTopic)||!controller.current)return
   if(controller.current.setTension(snapshot,when,value,selectedTopic))setInput(old=>({...old,[when]:''}))
  }
  const ratingInput=when=>{
@@ -49,8 +49,8 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
  }
  if(!id||!accountId)return null
  const topicSelect=<label>{spec.locale==='ru'?'Тема — одна и та же до и после':'Same topic before and after'} <select value={selectedTopic} disabled={topicLocked||!(beforeOpen||afterOpen)} onChange={e=>setChosenTopic(e.target.value)}><option value="">{spec.locale==='ru'?'Выберите состояние':'Choose a state'}</option>{RELAX_TENSION_TOPICS.map(topic=><option key={topic} value={topic}>{tensionTopicLabel(topic,spec.locale)}</option>)}</select></label>
- if(finished&&afterOpen)return <div ref={resultRef} data-express-relax-tension data-relax-session-finished="true"><ExpressRelaxCompletion spec={spec} state={state} ready={ready} onRate={value=>controller.current?.setCoachRating(snapshot,value)} onRetry={()=>void controller.current?.flush()}>
-  <details open={!validTensionRating(state.tension.after)}><summary>{spec.locale==='ru'?'Уточнить оценку после сессии':'Review your after-session rating'}</summary>{topicSelect}<p>{t.hint}</p>{ratingInput('after')}</details>
+ if(finished&&afterOpen)return <div ref={resultRef} data-express-relax-tension data-relax-session-finished="true"><ExpressRelaxCompletion spec={spec} state={state} ready={ready} compact={compact} navigationBusy={navigationBusy} onContinue={onContinue} onRate={value=>{if(!navigationBusy)controller.current?.setCoachRating(snapshot,value)}} onRetry={()=>{if(!navigationBusy)void controller.current?.flush()}}>
+  <details open={compact?undefined:!validTensionRating(state.tension.after)}><summary>{spec.locale==='ru'?(compact?'Оценить состояние':'Уточнить оценку после сессии'):(compact?'Rate your state':'Review your after-session rating')}</summary><fieldset disabled={navigationBusy} style={{border:0,margin:0,padding:0,minWidth:0}}>{topicSelect}<p>{t.hint}</p>{ratingInput('after')}</fieldset></details>
  </ExpressRelaxCompletion></div>
  return <section ref={resultRef} className={styles.card} data-express-relax-tension data-relax-session-finished={finished?'true':'false'}>
   <h3>{finished?t.result:t.title}</h3><p>{t.private}</p>

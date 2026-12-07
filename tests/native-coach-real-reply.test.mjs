@@ -112,3 +112,16 @@ test('reflection hold leaves the ordinary microphone gate and explicit stops int
  assert.equal(isExplicitReflectionRequest('I am thinking about my work'),false)
  assert.equal(isExplicitReflectionRequest('Let me think about leaving my job'),false)
 })
+
+test('delivery review observes microphone-evidenced pairs and preserves reminder timing',()=>{
+ const g=gate()
+ const rows=[{role:'client',text:'Мне близка эта идея.'},{role:'coach',text:'Что важно? Что мешает?'}]
+ g.noteCompletedRows(rows,1000)
+ assert.deepEqual(g.deliveryFeedback().flags,[])
+ voiced(g);g.noteCompletedRows(rows,2000);g.finishCoachTurn()
+ assert.deepEqual(g.deliveryFeedback().flags,['multiple_questions'])
+ assert.equal(g.nextQuestionReminder(16999),null)
+ assert.match(g.nextQuestionReminder(17000).realtimeInput.text,/Repeat only one short authorized question/)
+ g.reset(18000)
+ assert.deepEqual(g.deliveryFeedback().flags,[])
+})
