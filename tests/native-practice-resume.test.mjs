@@ -11,11 +11,11 @@ test('bounded recovery requires original valid handle and lease',()=>{
 test('native reconnect preserves parked window and defers media until trusted resume',()=>{
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  assert.match(source,/if\(r\.parked\)return \/\/ reconnect only after a new trusted owner resume gesture/)
- assert.match(source,/if\(nativeWindow!==r\|\|r\.closed\|\|r\.parked\|\|!r\.view\)return/)
+ assert.match(source,/if\(nativeWindow!==r\|\|r\.closed\|\|r\.earlyCompleted\|\|r\.parked\|\|!r\.view\)return/)
  assert.match(source,/r\.socketAttempted=true/)
  assert.match(source,/safeCode!==1008/)
  assert.match(source,/finishSocketFailure\(e\.code\)/)
- assert.match(source,/if\(r\.entryReady\|\|!r\.ready\|\|r\.parked/)
+ assert.match(source,/if\(r\.earlyCompleted\|\|r\.entryReady\|\|!r\.ready\|\|r\.parked/)
  assert.match(source,/if\(!r\.entrySaved\)\{void persistEntry\(r\);return\}/)
  assert.match(source,/if\(r\.started\)return/)
  assert.match(source,/continueConnection\(r\)/)
@@ -52,4 +52,30 @@ test('socket error retains provider close evidence and never resumes a policy de
   assert.doesNotMatch(JSON.stringify({warnings,stopped}),/sensitive provider detail|fixture-handle/)
   fallback();assert.equal(warnings.length,1)
  }
+})
+
+test('completed Mini cannot reconnect or greet, while valid open windows retain their existing entry path',()=>{
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ // Execute the actual first-line gates, rather than a second hand-written implementation.
+ const gate=(name,params)=>{
+  const line=source.split('\n').find((line,i,lines)=>lines[i-1]?.trim().startsWith('function '+name+'('))
+  assert.ok(line?.trim().startsWith('if(')&&line.trim().endsWith('return'))
+  return new Function(...params,line+'\nreturn true')
+ }
+ const connect=gate('connect',['r','nativeWindow'])
+ const greet=gate('greet',['r'])
+ const reconnect=gate('reconnect',['r'])
+ const valid={closed:false,earlyCompleted:false,parked:false,view:{},ready:true,entryReady:false,socket:{readyState:1}}
+ assert.equal(connect(valid,valid),true)
+ assert.equal(greet(valid),true)
+ assert.equal(reconnect(valid),true)
+ for(const patch of [{closed:true},{parked:true},{view:null},{earlyCompleted:true}]){
+  const r={...valid,...patch}
+  assert.equal(connect(r,r),undefined)
+ }
+ assert.equal(connect(valid,{}),undefined)
+ for(const patch of [{earlyCompleted:true},{parked:true},{entryReady:true},{ready:false},{socket:null}]){
+  assert.equal(greet({...valid,...patch}),undefined)
+ }
+ assert.equal(reconnect({...valid,earlyCompleted:true}),undefined)
 })
