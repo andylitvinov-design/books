@@ -150,13 +150,13 @@ test('Samir uses three first-party MP4 reactions without lip-sync or inference',
  assert.equal(approved.includes(Buffer.from('soun')),false)
 })
 
-test('Carmen has recorded Despina, immutable silent video evidence and all 26 canonical scores without public admission',async()=>{
+test('Carmen has recorded Despina, immutable silent video evidence and all 49 canonical scores without public admission',async()=>{
  const {CARMEN_PILOT}=await import('../lib/coaching/pilots/carmen.mjs')
  const {CARMEN_RECORDED_GREETINGS,CARMEN_REVIEW_MEDIA,CARMEN_RELEASE_QA,carmenReviewSource}=await import('../lib/coaching/carmen-release-evidence.mjs')
  const {COACH_SKILL_KEYS,coachSkillMeaning}=await import('../lib/coaching/coach-skill-catalog.mjs')
  const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
  assert.deepEqual(Object.keys(CARMEN_PILOT.skillScores),COACH_SKILL_KEYS)
- assert.equal(COACH_SKILL_KEYS.length,26)
+ assert.equal(COACH_SKILL_KEYS.length,49)
  for(const key of COACH_SKILL_KEYS)assert.ok(coachSkillMeaning(key,CARMEN_PILOT.skillScores[key])?.instruction,key)
  assert.equal(CARMEN_PILOT.skillScores.session_flexibility,9)
  assert.equal(CARMEN_PILOT.skillScores.sexuality,8)

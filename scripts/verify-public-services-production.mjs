@@ -868,8 +868,16 @@ try {
       await expect(business).toHaveAttribute("data-business-format","advanced");
       await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-goal-program-landing]")).toBeVisible();
-      await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(8);
-      await expect(business.locator('[data-express-part="diagnostics"] a[href="/'+locale+'/services/free-situation-review"]')).toHaveCount(1);
+      await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(0);
+      await expect(business.locator("[data-goal-step]")).toHaveCount(8);
+      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(3);
+      await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
+      const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
+      await expect(goalRequest).toHaveCount(1);
+      await goalRequest.click();
+      await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=telegram]")).toBeVisible();
+      await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=whatsapp]")).toBeVisible();
+      await goalRequest.click();
       await expect(business.locator("[data-goal-format-tabs]")).toHaveCount(0);
       await expect(business.locator("[data-potential-program]")).toHaveCount(0);
       await expect(business.locator("[data-business-session]")).toHaveCount(0);

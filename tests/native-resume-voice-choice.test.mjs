@@ -261,7 +261,7 @@ test('native review guards retain captured and confirmed answers until review an
 test('all native Mini authored answers pass microphone evidence, canonical capture, explicit review and outbox readback',async()=>{
  const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
  const {NativeCoachInputGate}=await import('../lib/coaching/native-coach-input-gate.mjs')
- const {createNativeReviewedAutosave,readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {createNativeReviewedAutosave,readExpressRelaxCheckpoint,nativeRecoveryProtocolPreview}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
  const {createNativeJournalSaver}=await import('../lib/coaching/native-journal-outbox.mjs')
  const accountId='owner',day='2026-12-07'
  let sessionIndex=0,operationIndex=0
@@ -328,7 +328,15 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
   assert.equal(await saver.flush(),true)
   assert.deepEqual(saver.status().saved,snapshot.rows)
   assert.equal(staged.size,0)
-  assert.deepEqual(readExpressRelaxCheckpoint(stored,spec).rows,snapshot.rows)
+  const checkpoint=readExpressRelaxCheckpoint(stored,spec)
+  assert.deepEqual(checkpoint.rows,snapshot.rows)
+  const recovery={kind:'resume',entry:stored,cursor:checkpoint.cursor,elapsed:checkpoint.elapsed}
+  const preview=nativeRecoveryProtocolPreview(recovery,spec)
+  assert.deepEqual(preview.rows,snapshot.rows)
+  assert.equal(preview.fields.length,spec.fields.length)
+  assert.equal(preview.id,id)
+  assert.equal(nativeRecoveryProtocolPreview({...recovery,cursor:'complete'},spec),null)
+  assert.equal(nativeRecoveryProtocolPreview({...recovery,entry:{...stored,locale:locale==='ru'?'en':'ru'}},spec),null)
   assert.equal(saver.setCursor(snapshot,'complete',20),true)
   assert.equal(await saver.flush(),true)
   assert.equal(readExpressRelaxCheckpoint(stored,spec).cursor,'complete')
@@ -336,4 +344,44 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
   saver.close()
  }
  assert.equal(sessionIndex,16)
+})
+
+test('native Mini accepts real caption punctuation and changed greetings without relaxing practice consent',async()=>{
+ const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const id='00000000-0000-4000-8000-000000000099'
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
+  const start=spec.fields.find(f=>f.id==='start_permission')
+  const permission=spec.fields.find(f=>f.id==='practice_permission')
+  const openingBoundaries=[...start.question.matchAll(/[.!…]\s+/gu)]
+  const capture=createNativeRehearsalCapture(id,spec)
+  let welcome=start.question
+  const requiredSentences=personaId==='caesar'?3:2
+  if(openingBoundaries.length>=requiredSentences&&start.question.endsWith('?')){
+   const b=openingBoundaries.at(-requiredSentences)
+   welcome=(locale==='ru'?'Рад вас видеть. ':'Good to see you. ')+start.question.slice(b.index+b[0].length)
+   const end=openingBoundaries.at(-1)
+   assert.notEqual(matchNativeRehearsalQuestion(spec,start.question.slice(end.index+end[0].length))?.id,'start_permission')
+   if(personaId==='caesar'){
+    const shortened=openingBoundaries.at(-2)
+    assert.notEqual(matchNativeRehearsalQuestion(spec,start.question.slice(shortened.index+shortened[0].length))?.id,'start_permission')
+   }
+  }
+  assert.equal(matchNativeRehearsalQuestion(spec,welcome)?.id,'start_permission')
+  assert.equal(matchNativeRehearsalQuestion(spec,start.question.replace(/[‐‑‒–—―-]+/gu,' '))?.id,'start_permission')
+  capture.observe({outputTranscription:{text:welcome},turnComplete:true},1)
+  assert.equal(capture.observe({inputTranscription:{text:start.options[0].value},turnComplete:true},2)?.rows[0].fieldId,'start_permission')
+  const next=spec.fields.find(f=>f.id===(personaId==='genie'?'opening_preference':'coach_reflection'))
+  const reaction=locale==='ru'?'Спасибо, что поделились, ':'Thank you for sharing, '
+  assert.equal(matchNativeRehearsalQuestion(spec,reaction+next.question)?.id,next.id)
+  capture.observe({outputTranscription:{text:reaction+next.question},turnComplete:true},3)
+  assert.equal(capture.observe({inputTranscription:{text:next.options[0].value},turnComplete:true},4)?.rows.at(-1).fieldId,next.id)
+  assert.equal(matchNativeRehearsalQuestion(spec,permission.question)?.id,'practice_permission')
+  const techniqueBoundaries=[...permission.question.matchAll(/[.!…]\s+/gu)]
+  if(techniqueBoundaries.length){
+   const end=techniqueBoundaries.at(-1)
+   assert.notEqual(matchNativeRehearsalQuestion(spec,permission.question.slice(end.index+end[0].length))?.id,'practice_permission')
+  }
+  assert.equal(matchNativeRehearsalQuestion(spec,(locale==='ru'?'Ещё один вопрос? ':'Another question? ')+next.question),null)
+ }
 })
