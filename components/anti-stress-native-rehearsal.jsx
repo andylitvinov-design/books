@@ -105,7 +105,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [ownerSimliPortrait,setOwnerSimliPortrait]=useState(null)
  const [captionIssue,setCaptionIssue]=useState(false),[micReady,setMicReady]=useState(false)
  const [reviewAvailable,setReviewAvailable]=useState(false),[reviewEnabled,setReviewEnabled]=useState(false),[reviewStatus,setReviewStatus]=useState(null)
- const [expanded,setExpanded]=useState(false),[protocolOpen,setProtocolOpen]=useState(false)
+ const [expanded,setExpanded]=useState(true),[protocolOpen,setProtocolOpen]=useState(false)
  const protocolReviewRef=useRef(null)
  const [reviewPrompt,setReviewPrompt]=useState('')
  const [endActionsOpen,setEndActionsOpen]=useState(false),[endSaving,setEndSaving]=useState(false),[endError,setEndError]=useState(false)
@@ -378,6 +378,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   switchRef.current=null;waitRef.current=null;setSwitchOpen(false);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
   setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false
   setRecoveryChoice(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
+  setExpanded(true)
   interruptedAttempts.setAccount(accountId)
   if(!accountId||!t||!ids?.length)return
   const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliAllowed:r=>syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),setters:{phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,recoveryChoice:setRecoveryChoice}}
@@ -562,7 +563,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   if(reviewBeforeLeave(true))return
   setReviewPrompt('')
-  if(skillPreference.status==='loading'||skillPreference.status==='error'||skillPreference.busy)return
+  if(skillPreference.status==='error'||skillPreference.busy)return
   if(checkingWindow||nativeVoiceWaitSeconds(waitRef.current,performance.now())>0)return
   if(capability?.available===false)return
   if(decision&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision||decision.releaseId!==choice.releaseId||decision.scenarioReleaseId!==choice.scenarioReleaseId))return
@@ -577,7 +578,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   let captureSpec=preferredSpec
   const previousSpec=selectedEdition?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{personaId}):null
   r.captureSpec=captureSpec
-  r.dialogueSkills=resolveCoachSkills(personaId,skillMode,skillOverrides)
   const matchesRecoveryFence=recovery=>interruptedAttempts.matches({...r,captureSpec:preferredSpec},recovery)&&(!previousSpec||interruptedAttempts.matches({...r,captureSpec:previousSpec},recovery))&&(!legacyExpressSpec||interruptedAttempts.matches({...r,captureSpec:legacyExpressSpec},recovery))
   // Admission before microphone; no checkpoint is bound before explicit choice.
   // A continued visit never inherits voice consent or a previous answer.
@@ -603,6 +603,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    // snapshot is advisory; the mint transaction remains authoritative.
    if(nativeVoiceWaitSeconds(waitRef.current,performance.now())>0){
     stop(r,'idle');return
+   }
+   // Keep the original trusted gesture for AudioContext, then wait for the
+   // selected account's preferences before allocating or minting a session.
+   try{
+    const values=await skillPreference.readForStart(r.abort.signal)
+    if(!current())return
+    r.dialogueSkills=resolveCoachSkills(personaId,skillMode,values)
+   }catch{
+    if(current())stop(r,'error',null,ru?'Не удалось загрузить настройки коуча. Повторите подключение.':'Could not load coach settings. Retry the connection.')
+    return
    }
    let sessionId=crypto.randomUUID()
     const bindSession=(recovery,action,source=action?'manual':'automatic')=>{
