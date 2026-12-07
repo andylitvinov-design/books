@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import {Target,Flame,ClipboardList,Leaf,ShieldCheck,Compass,Rocket,Gem} from 'lucide-react'
-import {getGoalLanding,getEgyptianGoalLanding} from '@/lib/goal-landing.mjs'
+import {getGoalLanding,getPersonalGoalLanding} from '@/lib/goal-landing.mjs'
 import styles from './goal-landing-sections.module.css'
 
 const icons=[Target,Leaf,ShieldCheck,ClipboardList,Flame,Compass,Gem,Rocket]
@@ -39,8 +39,8 @@ export default function GoalLandingSections({locale='en',showHeading=true,stageS
 }
 
 /** Compact, route-scoped view of a single canonical session. The parent owns expansion. */
-export function GoalLandingSessionDetail({locale='en',sessionId,startHref,startLabel,guided=false}){
- const t=guided?getEgyptianGoalLanding(locale):getGoalLanding(locale),lesson=t.lessons.find(item=>item.sessionId===sessionId)
+export function GoalLandingSessionDetail({locale='en',sessionId,startHref,startLabel,guided=false,tradition='egyptian'}){
+ const t=guided?getPersonalGoalLanding(locale,tradition):getGoalLanding(locale),lesson=t.lessons.find(item=>item.sessionId===sessionId)
  if(!lesson)return null
  return <article className={styles.compactDetail} id={'goal-stage-description-'+lesson.sessionId} data-goal-compact-session={lesson.number} aria-label={lesson.title}>
   <div className={styles.artwork} data-goal-art={lesson.id} aria-hidden="true"/>
@@ -49,10 +49,10 @@ export function GoalLandingSessionDetail({locale='en',sessionId,startHref,startL
    <h3>{t.practice}</h3>
    <ul>{lesson.points.map(point=><li key={point}>{point}</li>)}</ul>
    <div className={styles.compactOutcome}><strong>{t.result}</strong><p>{lesson.outcome}</p></div>
-   {guided ? <div data-egyptian-goal-session-support className={styles.compactOutcome}>
+   {guided ? (lesson.channel && <div data-goal-session-channel data-egyptian-goal-session-support={tradition==='egyptian'||undefined} className={styles.compactOutcome}>
     <strong>{lesson.channelLabel}</strong><p>{lesson.channel}</p>
-    <strong>{lesson.bonusLabel}</strong><p>{lesson.bonus}</p>
-   </div> : <details className={styles.compactMethods}><summary>{lesson.methodLabel} · {lesson.bonusLabel}</summary>
+    {lesson.bonus && <><strong>{lesson.bonusLabel}</strong><p>{lesson.bonus}</p></>}
+   </div>) : <details className={styles.compactMethods}><summary>{lesson.methodLabel} · {lesson.bonusLabel}</summary>
     <p>{lesson.methods}</p><p><strong>{lesson.bonusLabel}:</strong> {lesson.bonus}</p>
    </details>}
    <Link href={startHref} prefetch={false} className={styles.compactStart} data-goal-description-start={lesson.number} data-goal-stage-start={lesson.number}>{startLabel}</Link>
