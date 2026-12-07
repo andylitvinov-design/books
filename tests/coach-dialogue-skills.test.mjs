@@ -339,3 +339,32 @@ test('native and ordinary Gemini setups share the nine-section contract',()=>{
   assert.equal(inspectCoachLivePrompt(geminiFreeLiveSetup(start).systemInstruction.parts[0].text).sectionCount,9)
  }
 })
+
+test('authenticated shared skill loader never substitutes defaults for a failed private read',async()=>{
+ const source=readSettingsSource(new URL('../lib/app/coach-skill-policy.js',import.meta.url),'utf8')
+ // Execute the actual server helper with narrow injected test collaborators.
+ // No database, provider request, credential mint or server-only package needed.
+ const factory=new Function('AppError','readMyCoachSkillPreference','readPublishedSkillEditorial','withCoachSkillPolicy','withCoachCharacterPreference','coachSkillsInstruction','coachCharacterInstruction','validCoachSkillScope','coachSkillsModeForCourse',source.replace(/^import[^\n]*\n/gm,'').replace(/^export /gm,'')+'\nreturn {withSavedCoachSkillPolicy,readSavedCoachSkillInstruction}')
+ class SkillError extends Error{constructor(code,status){super(code);this.status=status}}
+ const config={},actor={id:'fixture-account'},persona={personaId:'mira'},calls=[]
+ const saved={accountId:actor.id,personaId:'mira',mode:'relax',settings:resolveCoachSkills('mira','relax',{empathy:3,session_flexibility:9}),characteristics:{style:'max'}}
+ function load(read,editorial=null){
+  return factory(SkillError,read,async()=>editorial,(p,m,s,e,f)=>{calls.push({m,s,e,f});return {...p,settings:s}},(p,c)=>({...p,characteristics:c}),(id,m,s)=>JSON.stringify(s),(id,c)=>JSON.stringify(c),()=>true,()=> 'relax')
+ }
+ for(const run of [x=>x.withSavedCoachSkillPolicy(config,actor,persona,null,'relax','full'),x=>x.readSavedCoachSkillInstruction(config,actor,'mira','relax','ru')]){
+  calls.length=0
+  await assert.rejects(()=>run(load(async()=>{throw Error('DB unavailable')})),/DB unavailable/)
+  for(const bad of [null,{...saved,accountId:'other'},{...saved,personaId:'caesar'},{...saved,mode:'money'}])await assert.rejects(()=>run(load(async()=>bad)),e=>e.message==='MY_COACH_SKILLS_UNAVAILABLE'&&e.status===503)
+  assert.equal(calls.length,0)
+ }
+ const api=load(async()=>saved)
+ const result=await api.withSavedCoachSkillPolicy(config,actor,persona,null,'relax','full')
+ assert.deepEqual(result.settings,saved.settings)
+ assert.deepEqual(result.characteristics,saved.characteristics)
+ assert.deepEqual(calls[0],{m:'relax',s:saved.settings,e:null,f:'full'})
+ assert.match(await api.readSavedCoachSkillInstruction(config,actor,'mira','relax'),/"empathy":3/)
+ const defaults=await load(async()=>({...saved,settings:null,characteristics:{}})).withSavedCoachSkillPolicy(config,actor,persona,null,'relax')
+ assert.deepEqual(defaults.settings,{})
+ const anonymous=await load(async()=>{throw Error('must not read')}).withSavedCoachSkillPolicy(config,null,persona,null,'relax')
+ assert.deepEqual(anonymous.settings,{})
+})
