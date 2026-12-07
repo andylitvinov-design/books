@@ -1,3 +1,6 @@
+import {CARMEN_OPENING_QUESTIONS} from '../../lib/coaching/carmen-opening-questions.mjs'
+import {COACH_OPENING_QUESTION_BANK,COACH_OPENING_IDS,coachOpeningLiveInstruction} from '../../lib/coaching/coach-opening-protocol.mjs'
+import {COACH_PERSONAL_EXAMPLE_OFFERS} from '../../lib/coaching/coach-personal-example.mjs'
 import {readCoachPreferenceEnvelope,nextCoachPreferenceEnvelope} from '../../lib/personal-coaching/coach-preference-envelope.mjs'
 import {nextCoachSkillPreferencesWithExtensions} from '../../lib/personal-coaching/coach-skill-preferences.mjs'
 import {nextCoachCharacterChoicesWithExtensions} from '../../lib/coaching/coach-character-preferences.mjs'
@@ -23,6 +26,7 @@ export function verifyCarmenCanonicalContract(){
  for(const k of ['name','role','description','approach','methods','defaults'])assert.deepEqual(CARMEN_PERSONA[k],CARMEN_PILOT[k])
  assert.deepEqual(CARMEN_PASSPORT,CARMEN_PILOT.passport)
  assert.equal(CARMEN_CHARACTER_V4.length,4)
+ const questions=Object.values(CARMEN_OPENING_QUESTIONS).flatMap(stage=>Object.values(stage).flat());assert.equal(questions.length,72);assert.equal(new Set(questions).size,72);assert.ok(questions.every(q=>q.endsWith('?')&&q.split('?').length===2&&q.length>12&&q.length<230));assert.deepEqual(Object.keys(COACH_PERSONAL_EXAMPLE_OFFERS).sort(),['en','es','ru'])
  assert.equal(Object.keys(CARMEN_PILOT.skillScores).length,49)
  assert.deepEqual(Object.keys(CARMEN_PILOT.skillScores),COACH_SKILL_KEYS)
  assert.equal(selectGeminiCoachVoice('carmen','es','Despina'),null)
@@ -48,6 +52,7 @@ export function verifyCarmenCanonicalContract(){
   assert.deepEqual(COACH_SKILL_BASE.carmen,CARMEN_PILOT.skillScores)
   for(const mode of ['balanced','money','relax']){const doc=buildCoachSkillPromptDocument('carmen',mode);assert.equal(doc.dimensions.length,49);assert.ok(doc.dimensions.every(d=>d.instruction&&d.compactInstruction))}
   const policy=buildCoachBehaviorPolicy('carmen',{},locale);assert.ok(policy.systemInstructions.includes(CARMEN_PILOT.core.competence));assert.ok(policy.systemInstructions.includes(CARMEN_PILOT.passport.guardrail[locale]));assert.ok(policy.systemInstructions.includes('SKILL PROFILE:'))
+  for(const stage of COACH_OPENING_IDS){assert.deepEqual(COACH_OPENING_QUESTION_BANK.carmen[stage][locale],CARMEN_OPENING_QUESTIONS[stage][locale]);assert.equal(coachOpeningQuestion('carmen',stage,locale),CARMEN_OPENING_QUESTIONS[stage][locale][0]);assert.ok(coachOpeningLiveInstruction('carmen',locale).includes(CARMEN_OPENING_QUESTIONS[stage][locale][0]))}
   assert.ok(coachOpeningQuestion('carmen','invitation',locale));assert.ok(coachSessionOpeningLine('carmen',locale));assert.ok(coachOpeningIntro('carmen',locale).includes(locale==='ru'?'Кармен':'Carmen'))
   assert.equal(getCoachPresentation('carmen',locale).approvedVoice,'Despina')
   const setup=geminiFreeLiveSetup(normalizeGeminiFreeLiveStart({...start,locale}));assert.equal(setup.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Despina')

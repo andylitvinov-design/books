@@ -312,7 +312,7 @@ test('native call does not duplicate the pre-entry disclosure or mint another to
  assert.match(panel,/if\(!current\(\)\|\|!r\.ready\|\|r\.parked\|\|r\.resolvingRecovery\|\|\(!r\.entryReady&&!r\.pendingRecovery\)\|\|r\.micMuted/)
  assert.match(panel,/const suppressed=r\.turnDirector\?\.suppressOutput\(\)===true/)
  assert.match(panel,/const reply=r\.turnDirector\?\{content:inputObserved,audio:packet\.audio\}:r\.inputGate\.filterHumanReply\(inputObserved,packet\.audio,Date\.now\(\)\)/)
- assert.match(panel,/if\(!r\.parked&&!suppressed\)for\(const data of reply\.audio\)/)
+ assert.match(panel,/if\(!packet\.interrupted&&!r\.parked&&!suppressed\)for\(const data of reply\.audio\)/)
  const navigation=panel.slice(panel.indexOf('// Preliminary speech never enters substantive capture'),panel.indexOf('const reply=r.turnDirector?'))
  assert.match(navigation,/if\(r\.pendingRecovery\)/)
  assert.match(navigation,/if\(!r\.parked&&!human&&!suppressed\)for\(const data of packet\.audio\)/)

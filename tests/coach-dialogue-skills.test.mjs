@@ -399,6 +399,18 @@ test('authenticated shared skill loader never substitutes defaults for a failed 
 
 
 test('Carmen canonical compiler and admission stay consistent without provider calls',async()=>{
- const {verifyCarmenCanonicalContract}=await import('./fixtures/carmen-canonical-contract.mjs')
- assert.equal(verifyCarmenCanonicalContract(),'closed','Carmen is not publicly admitted until recorded visual, acoustic and first-party media gates pass')
+ const {CARMEN_ADMITTED}=await import('../lib/coaching/carmen-catalog-profile.mjs')
+ const {verifyCarmenCanonicalContract,verifyCarmenPreferenceRollback}=await import('./fixtures/carmen-canonical-contract.mjs')
+ const status=CARMEN_ADMITTED?'enabled':'closed'
+ assert.equal(verifyCarmenCanonicalContract(),status)
+ assert.equal(verifyCarmenPreferenceRollback(),status)
+ if(!CARMEN_ADMITTED){
+  const {spawnSync}=await import('node:child_process')
+  const {fileURLToPath}=await import('node:url')
+  const loader=fileURLToPath(new URL('./fixtures/carmen-admission-test-loader.mjs',import.meta.url))
+  const fixtureUrl=new URL('./fixtures/carmen-canonical-contract.mjs',import.meta.url).href
+  const script='import assert from "node:assert/strict";import {verifyCarmenCanonicalContract,verifyCarmenPreferenceRollback} from '+JSON.stringify(fixtureUrl)+';assert.equal(verifyCarmenCanonicalContract(),"enabled");assert.equal(verifyCarmenPreferenceRollback(),"enabled");'
+  const child=spawnSync(process.execPath,['--import',loader,'--input-type=module','-e',script],{encoding:'utf8',timeout:30000})
+  assert.equal(child.status,0,child.stderr||child.error?.message)
+ }
 })
