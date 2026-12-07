@@ -266,7 +266,13 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     await settingsDialog.locator('[data-coach-settings-tab="characteristics"]').click()
     assert.equal(await settingsDialog.locator('[data-coach-settings-section="skills"]').isVisible(),false)
     assert.equal(await settingsDialog.locator('[data-coach-settings-section="characteristics"]').isVisible(),true)
-    assert.equal(await settingsDialog.locator('[data-coach-character-field]').count(),6)
+    const characterFields=['archetype','style','workStyle','mission','emotionalTone','signatureQuestion','philosophy','values','relationshipRole','expression']
+    assert.deepEqual(await settingsDialog.locator('[data-coach-character-field]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-coach-character-field'))),characterFields,'All ten editable V4 character fields must appear in order')
+    for(const field of characterFields){
+      const select=settingsDialog.locator('[data-coach-character-field="'+field+'"]')
+      assert.equal(await select.isVisible(),true,'Missing V4 field '+field)
+      assert.ok(await select.locator('option').count()>=8,'Missing reviewed character options '+field)
+    }
     await settingsDialog.locator('header button').click()
     await settingsDialog.waitFor({state:'hidden'})
     assert.equal(await settingsTrigger.getAttribute('aria-expanded'),'false')
