@@ -1,6 +1,6 @@
 'use client'
 import {ArrowRight,Mic} from 'lucide-react'
-import {introductoryCoachHref} from '@/lib/coaching/coach-program-topics.mjs'
+import {introductoryCoachHref} from '@/lib/coaching/goal-entry-link.mjs'
 import {coachSessionHref} from '@/lib/coaching/persona-registry.mjs'
 import {ReikiJoinDialog} from './reiki-join-dialog'
 import {useGooglePageAction} from './use-google-page-action'

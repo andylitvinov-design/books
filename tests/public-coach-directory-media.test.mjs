@@ -94,3 +94,50 @@ test('Genie chooser uses responsive derivatives of the approved frame in both mo
  assert.match(read('scripts/prepare-samir-motion-mp4.mjs'),/prepareGenieRailPosters\(temporaryFrame,posterRoot\)/);
  assert.match(read('components/my-coach-motion-media.jsx'),/genie-natural-opening-v2\.webp/);
 });
+
+test('goal entry stays lightweight, preserves all canonical IDs and exact public navigation',async()=>{
+ const entry=await import('../lib/coaching/goal-entry-link.mjs');
+ const legacy=await import('../lib/coaching/coach-program-topics.mjs');
+ const {GOAL_V2_GROUP}=await import('../lib/coaching/my-goal-v2.mjs');
+ const legacyIds=['result','motivation','plan','resources','obstacles','possibilities','acceleration','integration'].map(id=>'goal_'+id);
+ const v2Ids=Array.from({length:8},(_,i)=>'goal_v2_'+(i+1));
+ assert.deepEqual(legacy.COACH_PROGRAM_SESSIONS.filter(t=>t.programId==='goal').map(t=>t.id),legacyIds);
+ assert.deepEqual(GOAL_V2_GROUP.sessions.map(t=>t.id),v2Ids);
+ assert.deepEqual(entry.LEGACY_GOAL_TOPIC_SUFFIXES.map(id=>'goal_'+id),legacyIds);
+ assert.deepEqual(entry.GOAL_V2_TOPIC_IDS,v2Ids);
+ assert.equal(entry.goalCoachHref,legacy.goalCoachHref);
+ assert.equal(entry.introductoryCoachHref,legacy.introductoryCoachHref);
+ assert.equal(entry.INTRODUCTORY_COACH_SESSION_ID,legacy.INTRODUCTORY_COACH_SESSION_ID);
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ assert.doesNotMatch(read('lib/coaching/goal-entry-link.mjs'),/^import /m);
+ for(const file of ['components/my-coach-catalog.jsx','components/my-coach-express-start.jsx']){
+  const source=read(file);
+  assert.match(source,/from ['"][^'"]*goal-entry-link\.mjs['"]/);
+  assert.doesNotMatch(source,/from ['"][^'"]*coach-program-topics\.mjs['"]/);
+ }
+ for(const locale of ['en','ru','es']){
+  const route='/'+locale+'/coaching/sessions?coach=mira&method=grow';
+  const landing='/'+locale+'/my-coach';
+  for(const id of [...legacyIds,...v2Ids]){
+   assert.equal(legacy.goalTopicById(id)?.id,id);
+   assert.equal(entry.goalCoachHref(route,id),route+'&goalCourse='+id);
+   assert.equal(entry.goalCoachHref(landing,id),landing+'?goalCourse='+id);
+   assert.equal(entry.goalCoachHref(route+'&goalCourse=old',id),route+'&goalCourse='+id);
+   assert.equal(entry.goalCoachHref(route+'&clarityDay=1',id),route+'&clarityDay=1');
+   assert.equal(entry.goalCoachHref(route+'&courseRunId=old',id),route+'&courseRunId=old');
+   assert.equal(entry.introductoryCoachHref(route+'&goalCourse='+id),route+'&goalCourse='+id);
+  }
+  for(const id of [null,undefined,0,{},['goal_result'],'goal_v2_0','goal_v2_9','goal_v2_01','goal_result ','clarity_discover','business_strategy','__proto__','constructor']){
+   assert.equal(legacy.goalTopicById(id),null);
+   assert.equal(entry.goalCoachHref(route,id),route);
+  }
+  assert.equal(entry.introductoryCoachHref(route+'#panel'),route+'&greetingProgram=clarity&greetingTopic=introductory#panel');
+  for(const key of ['clarityDay','courseRunId','goalCourse','greetingProgram','greetingTopic']){
+   assert.equal(entry.introductoryCoachHref(route+'&'+key+'=old'),route+'&'+key+'=old');
+  }
+ }
+ for(const url of ['https://example.invalid/en/my-coach','//example.invalid/en/my-coach','/fr/my-coach','/en/app',null,undefined,42,{}]){
+  assert.equal(entry.goalCoachHref(url,'goal_result'),url);
+  assert.equal(entry.introductoryCoachHref(url),url);
+ }
+});
