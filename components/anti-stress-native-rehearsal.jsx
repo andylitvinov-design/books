@@ -500,7 +500,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(packet.goAway)reconnect(r)
      return
     }
-    const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
+    const admittedReply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
+    const reply=r.inputGate.filterOpeningReplay(admittedReply.content,admittedReply.audio)
     if(reply.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
     const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)
