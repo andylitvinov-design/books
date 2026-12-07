@@ -7,7 +7,7 @@ import { CheckCircle2, PlayCircle, CalendarDays, ChevronDown, ChevronRight, Clip
 import { appFetch } from '@/lib/app/client-fetch'
 import css from './profile-goal-console.module.css'
 import ProfileProgramRequest from './profile-program-request'
-import GoalLandingSections from '@/components/goal-landing-sections'
+import GoalLandingSections, { GoalLandingSessionDetail } from '@/components/goal-landing-sections'
 import { GOAL_V2_GROUP } from '@/lib/coaching/my-goal-v2.mjs'
 import { guideGoalV2Progress } from '@/lib/app/daybook-guide.mjs'
 import { collectJournalExport } from '@/lib/app/daybook-journal-export.mjs'
@@ -53,6 +53,12 @@ const LANDING = {
   ru: { label: 'ПРОГРАММА ЦЕЛИ', intro: 'Восемь сессий для достижения цели и раскрытия личного потенциала.', start: 'Начать программу', details: 'О программе', benefits: 'Что даст программа', items: [['Ясность и направление','Понять свою цель'],['Энергия и мотивация','Найти внутреннюю силу'],['План действий','Определить шаги'],['Результаты','Отследить изменения']], subtitle: 'От видения к самореализации.', current: 'Моя текущая цель', create: 'Выберите, над чем хотите поработать', overview: 'Обзор программы' },
   es: { label: 'PROGRAMA DE METAS', intro: 'Ocho sesiones para avanzar hacia tu meta y descubrir tu potencial.', start: 'Iniciar programa', details: 'Ver programa', benefits: 'Qué conseguirás', items: [['Claridad y dirección','Comprender tu meta'],['Energía y motivación','Encontrar tu impulso'],['Plan de acción','Definir tus pasos'],['Resultados','Medir tu progreso']], subtitle: 'De la visión a la autorrealización.', current: 'Mi meta actual', create: 'Elige en qué quieres trabajar', overview: 'Resumen del programa' },
 }
+const COMPACT_LANDING = {
+  en:{title:'My Goal',tagline:'From vision to self-realization',start:'Begin your journey',details:'Program tools',progress:'My progress',progressNote:'Create a goal to track your completed sessions and saved progress.',tools:'Coaching, systemic mapping, assessments and guided reflection.',benefits:['Clarity','Energy','Action plan','Progress']},
+  ru:{title:'Моя цель',tagline:'От видения к самореализации',start:'Начать свой путь',details:'Инструменты программы',progress:'Мой прогресс',progressNote:'Создайте цель, чтобы отслеживать пройденные сессии и сохранённые результаты.',tools:'Коучинг, системные расстановки, диагностика и практики саморефлексии.',benefits:['Ясность','Энергия','План действий','Результат']},
+  es:{title:'Mi meta',tagline:'De la visión a la autorrealización',start:'Comenzar mi camino',details:'Herramientas del programa',progress:'Mi progreso',progressNote:'Crea una meta para consultar las sesiones completadas y el progreso guardado.',tools:'Coaching, mapas sistémicos, evaluaciones y reflexión guiada.',benefits:['Claridad','Energía','Plan de acción','Progreso']},
+}
+const benefitIcons=[Compass,Flame,ClipboardList,CheckCircle2]
 const percent = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? Math.round(value) : null
 const validGoal = goal => goal && typeof goal.title === 'string' && goal.title.trim() && VALID_GOALS.has(goal.status)
 export function goalList(data) {
@@ -118,13 +124,16 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const showLanding = ready && !selected
   const showGoalCourse = !showLanding || !supportFormat || supportFormat==='basic'
   const startHref = root + '/daybook?start=vector&goalVersion=2'
-  return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)}>
+  const compactLanding = showLanding && showGoalCourse && supportContext==='consulting'
+  const compact=COMPACT_LANDING[lang]
+  return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)} data-goal-compact={compactLanding || undefined}>
     {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
-      <h1>{supportTitle||coachCourseTitle('goal',lang)}</h1><p className={css.programIntro}>{supportIntro||landing.intro}</p>
+      <h1>{compactLanding?compact.title:supportTitle||coachCourseTitle('goal',lang)}</h1>{compactLanding && <p className={css.heroTagline}>{compact.tagline}</p>}<p className={css.programIntro}>{supportIntro||landing.intro}</p>
+      {compactLanding && <Link href={startHref} prefetch={false} className={css.heroAction} data-goal-vector-entry>{compact.start}<ChevronRight size={18} aria-hidden="true"/></Link>}
       <ProfileProgramRequest locale={lang} program="goal" request={supportRequest} option={supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
     </header>}
-    {showLanding && supportFormat && formatCards}
+    {showLanding && supportFormat && !compactLanding && formatCards}
     {!selectedGoalId && goals.length > 1 && <div className={css.goalStrip} aria-label={t.goals}>
       <h2 className={css.stripTitle}><Target size={18} aria-hidden="true" />{t.goals} ({goals.length})</h2>
       {goals.map(goal => {
@@ -161,12 +170,15 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
       </>}
     {showLanding && showGoalCourse && <section className={css.benefits} id={supportFormat==='basic'?'support-service-details-basic':undefined} aria-label={landing.benefits}>
       <h2>{landing.benefits}</h2>
-      <div className={css.benefitGrid}>{landing.items.map(([title,detail],index)=><div key={title} className={css.benefit}>
-        <span className={css.benefitPhoto} data-benefit-photo={index} aria-hidden="true"/>
-        <span><strong>{title}</strong><small>{detail}</small></span>
-      </div>)}</div>
+      <div className={css.benefitGrid}>{landing.items.map(([title,detail],index)=>{
+        const BenefitIcon=benefitIcons[index]
+        return <div key={title} className={css.benefit}>
+          {compactLanding?<BenefitIcon className={css.benefitIcon} size={24} aria-hidden="true"/>:<span className={css.benefitPhoto} data-benefit-photo={index} aria-hidden="true"/>}
+          <span><strong>{compactLanding?compact.benefits[index]:title}</strong><small>{detail}</small></span>
+        </div>
+      })}</div>
     </section>}
-    {showLanding && showGoalCourse && <div className={css.activeUtilities}><Link href={startHref} prefetch={false} data-goal-vector-entry><Plus size={20} aria-hidden="true"/>{t.add}</Link></div>}
+    {showLanding && showGoalCourse && !compactLanding && <div className={css.activeUtilities}><Link href={startHref} prefetch={false} data-goal-vector-entry><Plus size={20} aria-hidden="true"/>{t.add}</Link></div>}
     {showGoalCourse && <div id="goal-program-stages" className={css.programStages}>
     <h2 className={css.stepsTitle}>{t.plan}</h2>
     <p className={css.programSubtitle}>{landing.subtitle}</p>
@@ -190,7 +202,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
               </button>
               <div id={'goal-stage-options-' + id} role="region" aria-labelledby={'goal-stage-button-' + id}
                 className={css.stageOptions} hidden={!expanded} data-goal-stage-options={id}>
-                {showLanding ? <a href={'#goal-stage-description-' + id}
+                {compactLanding ? (expanded && <GoalLandingSessionDetail locale={lang} sessionId={id} startHref={goalV2DaybookHref(root, goalId, index + 1)} startLabel={t.start}/>) : showLanding ? <a href={'#goal-stage-description-' + id}
                   className={css.stageStart} data-goal-stage-start={index + 1} data-goal-stage-description-link>
                   <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
                 </a> : <Link href={goalV2DaybookHref(root, goalId, index + 1)} prefetch={false}
@@ -204,7 +216,15 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     {selected && <p className={css.disclaimer}>{t.noStages} <Link href={profileDaybookHref(root,goalId)} prefetch={false}>{({en:'Open earlier workbook',ru:'Открыть прежний дневник',es:'Abrir diario anterior'})[lang]}</Link></p>}
     {selected && children && <div className={css.focusDetails}>{children}</div>}
     </div>}
-    {showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false} stageStartHref={number => goalV2DaybookHref(root, goalId, number)} startLabel={t.start}/> }
-    {showLanding && supportFormat && supportSlides && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
+    {!compactLanding && <>{showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false} stageStartHref={number => goalV2DaybookHref(root, goalId, number)} startLabel={t.start}/> }</>}
+    {compactLanding && <section className={css.compactTools}>
+      <h2>{compact.details}</h2><p>{compact.tools}</p>
+      {supportFormat && supportSlides && <details><summary>{landing.details}</summary><div data-goal-format-slides={supportFormat}>{supportSlides}</div></details>}
+    </section>}
+    {showLanding && supportFormat && supportSlides && !compactLanding && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
+    {compactLanding && <section className={css.compactProgress}>
+      <h2>{compact.progress}</h2><p>{compact.progressNote}</p>
+      <Link href={startHref} prefetch={false} className={css.heroAction} data-goal-final-start>{compact.start}<ChevronRight size={18} aria-hidden="true"/></Link>
+    </section>}
   </section>
 }

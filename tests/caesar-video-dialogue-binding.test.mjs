@@ -172,11 +172,11 @@ test('native Mini attaches only to its current approved Caesar run, never anothe
  const start=host.indexOf('const caesarEligible=')+'const caesarEligible='.length
  const end=host.indexOf('\n const caesarBound=',start)
  assert.ok(start>0&&end>start)
- const gate=new Function('mini','personaId','running','caesarRun','viewRef','accountId','ANTI_STRESS_MINI_SESSION_ID','reviewedCaesarAudio','reviewedCaesarOutput','return '+host.slice(start,end))
+ const gate=new Function('mini','personaId','running','caesarRun','viewRef','accountId','ANTI_STRESS_MINI_SESSION_ID','reviewedCaesarAudio','reviewedCaesarOutput','ownerSimliEligible','outputMuted','return '+host.slice(start,end))
  const view={},source=reviewed(),run={view,accountId:'owner-A',videoProtocolId:'protocol-A',courseSessionId:'mini',started:true,ready:true,closed:false,parked:false}
- const good=[true,'caesar',true,run,{current:view},'owner-A','mini',source,reviewedCaesarOutput]
+ const good=[true,'caesar',true,run,{current:view},'owner-A','mini',source,reviewedCaesarOutput,false,false]
  assert.equal(gate(...good),true)
- for(const [i,value] of [[0,false],[1,'mira'],[2,false],[3,null],[3,{...run,ready:false}],[3,{...run,closed:true}],[3,{...run,parked:true}],[3,{...run,courseSessionId:'other'}],[4,{current:{}}],[5,'foreign'],[7,null],[7,{...source,protocolId:'foreign'}],[7,{...source,isApproved:()=>false}]]){
+ for(const [i,value] of [[0,false],[1,'mira'],[2,false],[3,null],[3,{...run,ready:false}],[3,{...run,closed:true}],[3,{...run,parked:true}],[3,{...run,courseSessionId:'other'}],[4,{current:{}}],[5,'foreign'],[7,null],[7,{...source,protocolId:'foreign'}],[7,{...source,isApproved:()=>false}],[9,true],[10,true]]){
   const args=[...good];args[i]=value;assert.equal(gate(...args),false)
  }
  assert.match(host,/reviewedCaesarAudio=null/)
@@ -185,6 +185,8 @@ test('native Mini attaches only to its current approved Caesar run, never anothe
  assert.match(host,/data-native-caesar-video-entry/)
  assert.match(host,/r\.view\?\.stopCaesarVideo\?\.\(\);r\.closed=true/)
  assert.match(host,/r\.view\?\.stopCaesarVideo\?\.\(\);r\.parked=true/)
+ assert.match(host,/r\.view\?\.stopOwnerSimli\?\.\(\);r\.view\?\.stopCaesarVideo\?\.\(\);r\.earlyCompleted=true/)
+ assert.match(host,/ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot/)
  assert.match(host,/r\.view\?\.stopCaesarVideo\?\.\(\);pauseAttempt/)
  assert.doesNotMatch(host,/caesarVideo[^\n]*schedule\([^\n]*(reply\.audio|packet\.audio)/)
 })

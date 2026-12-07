@@ -149,3 +149,55 @@ test('Samir uses three first-party MP4 reactions without lip-sync or inference',
  assert.ok(approved.includes(Buffer.from('avc1')))
  assert.equal(approved.includes(Buffer.from('soun')),false)
 })
+
+test('Carmen has recorded Despina, immutable silent video evidence and all 26 canonical scores without public admission',async()=>{
+ const {CARMEN_PILOT}=await import('../lib/coaching/pilots/carmen.mjs')
+ const {CARMEN_RECORDED_GREETINGS,CARMEN_REVIEW_MEDIA,CARMEN_RELEASE_QA,carmenReviewSource}=await import('../lib/coaching/carmen-release-evidence.mjs')
+ const {COACH_SKILL_KEYS,coachSkillMeaning}=await import('../lib/coaching/coach-skill-catalog.mjs')
+ const {PUBLIC_COACH_PERSONA_IDS}=await import('../lib/coaching/public-persona-ids.mjs')
+ assert.deepEqual(Object.keys(CARMEN_PILOT.skillScores),COACH_SKILL_KEYS)
+ assert.equal(COACH_SKILL_KEYS.length,26)
+ for(const key of COACH_SKILL_KEYS)assert.ok(coachSkillMeaning(key,CARMEN_PILOT.skillScores[key])?.instruction,key)
+ assert.equal(CARMEN_PILOT.skillScores.session_flexibility,9)
+ assert.equal(CARMEN_PILOT.skillScores.sexuality,8)
+ for(const locale of ['ru','en']){
+  const row=CARMEN_RECORDED_GREETINGS[locale]
+  assert.equal(row.voice,'Despina');assert.equal(row.version,'v15');assert.equal(row.objectKey,'v15/'+locale+'/carmen.mp3')
+  assert.ok(row.bytes>200000);assert.match(row.sha256,/^[a-f0-9]{64}$/)
+ }
+ assert.deepEqual(CARMEN_REVIEW_MEDIA.map(row=>row.id),['anchor','listening','greeting'])
+ for(const row of CARMEN_REVIEW_MEDIA){
+  assert.match(row.sha256,/^[a-f0-9]{64}$/);assert.ok(row.width>=1080&&row.height>=1080)
+  const url=new URL(carmenReviewSource(row));assert.equal(url.search,'');assert.equal(url.protocol,'https:')
+  if(row.kind==='video'){assert.equal(row.audioStreams,0);assert.equal(row.fps,24);assert.ok(row.endpointMeanAbsoluteDifference<2)}
+ }
+ assert.equal(carmenReviewSource({...CARMEN_REVIEW_MEDIA[0]}),null)
+ assert.equal(CARMEN_RELEASE_QA.fullSpeedVisualAndDeviceAcceptance,false)
+ assert.equal(CARMEN_RELEASE_QA.publicPersonaAdmission,false)
+ assert.equal(CARMEN_PILOT.presentation.approvedMedia,null)
+ assert.equal(PUBLIC_COACH_PERSONA_IDS.includes('carmen'),false)
+})
+test('Carmen review mirror is nonproduction-off and refuses partial or wrong bytes',async()=>{
+ const {stageCarmenReviewMedia,validCarmenReviewBytes}=await import('../scripts/prepare-carmen-review-media.mjs')
+ const {CARMEN_REVIEW_MEDIA}=await import('../lib/coaching/carmen-release-evidence.mjs')
+ const {mkdtemp,stat,rm,readdir,mkdir,writeFile}=await import('node:fs/promises')
+ const {tmpdir}=await import('node:os');const {join}=await import('node:path')
+ const root=await mkdtemp(join(tmpdir(),'hh-carmen-review-'));const directory=join(root,'review')
+ const log={log(){},warn(){}}
+ let fetches=0
+ const fake=async()=>{fetches++;return new Response(new Uint8Array([137,80,78,71,13,10,26,10]),{headers:{'content-type':'image/png'}})}
+ try{
+  assert.equal(await stageCarmenReviewMedia({directory,production:false,fetchImpl:fake,log}),false);assert.equal(fetches,0)
+  assert.deepEqual(await readdir(root),[])
+  assert.equal(await stageCarmenReviewMedia({directory,production:true,fetchImpl:fake,log}),false);assert.equal(fetches,1)
+  await assert.rejects(stat(directory),error=>error.code==='ENOENT')
+  assert.deepEqual(await readdir(root),[],'no partial files')
+  assert.equal(validCarmenReviewBytes(Buffer.alloc(CARMEN_REVIEW_MEDIA[0].size),CARMEN_REVIEW_MEDIA[0]),false)
+  const png=Buffer.from([137,80,78,71,13,10,26,10]);const fixture={kind:'image',size:png.length,sha256:createHash('sha256').update(png).digest('hex')}
+  assert.equal(validCarmenReviewBytes(png,fixture),true)
+  assert.equal(validCarmenReviewBytes(png,{...fixture,kind:'video'}),false)
+  await mkdir(directory);await writeFile(join(directory,CARMEN_REVIEW_MEDIA[0].file),png)
+  await assert.rejects(stageCarmenReviewMedia({directory,production:true,fetchImpl:fake,log}),/Existing Carmen review set is invalid/)
+  assert.equal(fetches,1,'existing invalid set cannot trigger replacement')
+ }finally{await rm(root,{recursive:true,force:true})}
+})

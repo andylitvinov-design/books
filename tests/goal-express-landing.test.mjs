@@ -40,3 +40,30 @@ test('public and guest goal brochures share eight independent screens; active ca
  for(const id of [...STAGES.map(s=>s.id),'review'])assert.ok(css.includes('data-goal-art="'+id+'"'))
  for(const m of css.matchAll(/url\('\/(images\/[^']+)'\)/g))assert.ok(existsSync(new URL('../public/'+m[1],import.meta.url)),m[1])
 })
+
+test('compact consulting landing keeps exact session identities and original method and bonus copy',()=>{
+ for(const lang of ['en','ru','es']){
+  const t=getGoalLanding(lang)
+  for(const lesson of t.lessons){
+   for(const key of ['phase','methods','bonus','methodLabel','bonusLabel'])assert.ok(lesson[key]?.trim(),lang+'/'+key)
+   for(const key of ['phase','methods','bonus'])assert.ok(lesson.subtitle.includes(lesson[key]),lang+'/'+key)
+  }
+ }
+ const profile=read('components/app/profile-goal-console.jsx')
+ const detail=read('components/goal-landing-sections.jsx')
+ assert.match(profile,/compactLanding = showLanding && showGoalCourse && supportContext==='consulting'/)
+ assert.match(profile,/compactLanding \? \(expanded && <GoalLandingSessionDetail/)
+ assert.match(profile,/startHref=\{goalV2DaybookHref\(root, goalId, index \+ 1\)\}/)
+ assert.match(profile,/!compactLanding && <>\{showLanding && showGoalCourse && <GoalLandingSections/)
+ assert.match(detail,/t\.lessons\.find\(item=>item\.sessionId===sessionId\)/)
+ assert.match(detail,/href=\{startHref\}/)
+ assert.match(detail,/<p>\{lesson\.methods\}<\/p>/)
+ const dock=read('components/unified-mobile-dock.tsx')
+ const dockCss=read('app/unified-mobile-dock.css')
+ assert.match(dock,/aria-label=\{ariaLabel\}/)
+ assert.match(dock,/<span data-dock-compact-label=\{compactLabels\[locale\]\[id\]\} aria-hidden="true">\{label\}<\/span>/)
+ assert.doesNotMatch(dock,/<span>\{label\}<\/span>\s*<span/)
+ assert.match(dockCss,/data-business-active-tab="personal-goal"/)
+ assert.match(dockCss,/main\[data-business-active-tab="personal-goal"\][^\n]+\[data-dock-compact-label\]::after\{content:attr\(data-dock-compact-label\)/)
+ assert.doesNotMatch(dockCss,/\[data-hh-unified-dock\] \[data-dock-compact-label\]\{display:none\}/)
+})

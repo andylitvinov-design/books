@@ -26,6 +26,10 @@ await import('./prepare-samir-motion-mp4.mjs')
 const {prepareCoachV8}=await import('./prepare-coach-reaction-v8.mjs')
 await prepareCoachV8()
 
+// Exact Carmen review assets; no catalogue or dialogue admission.
+const {prepareCarmenReviewMedia}=await import('./prepare-carmen-review-media.mjs')
+await prepareCarmenReviewMedia()
+
 // Owner-approved, expiring upload of two immutable public MP4s. The uploader
 // independently checks protected production context, approval and source hashes.
 const {runCoachVideoPilotUpload}=await import('./upload-coach-video-r2-pilot.mjs')

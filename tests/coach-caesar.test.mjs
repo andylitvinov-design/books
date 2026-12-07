@@ -94,3 +94,79 @@ import './lukas-simli-lifecycle.test.mjs'
 import './lukas-video-quota-store.test.mjs'
 import './lukas-video-session-db.test.mjs'
 import './caesar-video-dialogue-binding.test.mjs'
+
+import {syntheticNativeCaesarAllowed} from '../lib/coaching/simli-speech-relay.mjs'
+test('closed native Caesar test is confined to a fresh exact synthetic owner run',()=>{
+ const now=1000,scope={enabled:true,mini:true,visible:true,accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini'}
+ const run={accountId:'owner-A',personaId:'caesar',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',started:true,entryReady:true,ready:true,pauseGeneration:0,reconnects:0,entryData:{action:'new',source:'automatic',checkpoint:null},token:{schema:'HH_OWNER_NATIVE_DIRECT_V1',courseSessionId:'anti_stress_mini',voiceName:'Algenib',expiresAtMs:2000}}
+ assert.equal(syntheticNativeCaesarAllowed(scope,run,now),true)
+ assert.equal(syntheticNativeCaesarAllowed({...scope,locale:'en'},{...run,locale:'en',token:{...run.token,voiceName:'Alnilam'}},now),true)
+ for(const change of [{enabled:false},{mini:false},{visible:false},{accountId:'foreign'},{personaId:'mira'},{locale:'es'},{program:'clarity'},{courseSessionId:'other'}])assert.equal(syntheticNativeCaesarAllowed({...scope,...change},run,now),false)
+ for(const change of [{accountId:'foreign'},{ready:false},{entryReady:false},{started:false},{closed:true},{parked:true},{earlyCompleted:true},{outputMuted:true},{pauseGeneration:1},{reconnects:1},{resumeCursor:{}},{pendingRecovery:{}},{resolvingRecovery:true},{turnDirector:{}},{livePracticeGate:{}},{reviewCapture:{}},{entryData:{action:'continue',source:'manual',checkpoint:{}}},{token:{...run.token,voiceName:'Puck'}},{token:{...run.token,expiresAtMs:1000}},{token:{...run.token,turnDirector:'other'}},{token:null}])assert.equal(syntheticNativeCaesarAllowed(scope,{...run,...change},now),false)
+ const native=read('components/anti-stress-native-rehearsal.jsx')
+ const pilot=read('components/simli-dialogue-pilot.jsx')
+ assert.match(native,/onScheduledPcm:\(samples,startAt,context\)=>/)
+ assert.match(native,/view\.ownerSimliAllowed\(r\)/)
+ assert.match(native,/document\.visibilityState==='visible'/)
+ assert.match(native,/onPlaybackClear:\(\)=>r\.view\?\.ownerSimliPilot\.current\?\.clear/)
+ assert.match(native,/ownerSimliEligible&&ownerSimliPortrait&&<SimliDialoguePilot/)
+ assert.match(pilot,/createPortal\(videoElement,portraitTarget\)/)
+ assert.match(pilot,/current\.tokenRequested&&!current\.renderer\)current\.cleanupUnconfirmed=true/)
+})
+
+import {ownerSimliDialogueReady,ownerSimliStartBudget,OWNER_SIMLI_REUSE_HOLD_SECONDS} from '../lib/coaching/live-avatar-pilot.mjs'
+test('Caesar-only owner permission never enables Ali; all owner paths share the reusable-token hold',()=>{
+ const configured={NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
+ assert.equal(ownerSimliDialogueReady(configured,'coach'),true)
+ for(const role of ['chatbot','unknown',null])assert.equal(ownerSimliDialogueReady(configured,role),false)
+ for(const key of ['NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT','HH_SIMLI_DIALOGUE_PRIVACY_APPROVED','HH_SIMLI_FREE_ACCOUNT_VERIFIED','SIMLI_API_KEY'])assert.equal(ownerSimliDialogueReady({...configured,[key]:''},'coach'),false)
+ assert.equal(ownerSimliDialogueReady({...configured,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'},'chatbot'),true)
+ assert.equal(OWNER_SIMLI_REUSE_HOLD_SECONDS,420)
+ for(const mode of [true,false]){
+  const budgets=ownerSimliStartBudget(mode)
+  assert.equal(budgets.length,3)
+  assert.deepEqual(budgets[0],{bucket:{op:'owner-simli-reusable-token-hold'},limit:1,seconds:420})
+  assert.deepEqual(budgets[1],{bucket:{op:'owner-simli-start-day'},limit:2,seconds:86400})
+  assert.equal(budgets[2].bucket.op,mode?'owner-caesar-static-video-day':'owner-simli-start-minute')
+ }
+ for(const path of ['app/api/admin/coach-live-avatar/route.js','app/api/admin/caesar-webrtc-capture/route.js','app/api/admin/caesar-static-video/route.js']){
+  const s=read(path)
+  assert.match(s,/consumeRateBatch\([^\n]*ownerSimliStartBudget\(/)
+  assert.match(s,/await readSimliChannel\(/)
+ }
+ const route=read('app/api/admin/coach-live-avatar/route.js')
+ assert.match(route,/ownerSimliDialogueReady\(process.env,'chatbot'\)/)
+ assert.match(route,/ownerSimliDialogueReady\(process.env,body.target\)/)
+ assert.match(read('lib/coaching/live-avatar-pilot-server.mjs'),/ownerSimliDialogueReady\(env,body.target\)/)
+})
+
+import {ownerCaesarVideoIntent,validOwnerCaesarWindow,handleOwnerCaesarVideo} from '../lib/coaching/caesar-owner-video-admission.mjs'
+test('native Caesar uses verified My Coach owner admission, without opening an admin or customer route',async()=>{
+ const env={VERCEL_ENV:'production',NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT:'true',HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-caesar-non-sensitive-only',HH_SIMLI_DIALOGUE_PRIVACY_APPROVED:'true',HH_COACH_AVATAR_PILOT:'owner-free-only',HH_SIMLI_FREE_ACCOUNT_VERIFIED:'true',SIMLI_API_KEY:'synthetic'}
+ const start={action:'start-dialogue',provider:'simli',target:'coach',freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
+ const window={possible_expires_at_ms:'181000',now_ms:'1000'}
+ const calls=[]
+ const deps={env,verifyOwner:async()=>{calls.push('auth');return true},readWindow:async()=>{calls.push('window');return window},reserve:async entries=>{calls.push('reserve');assert.deepEqual(entries,ownerSimliStartBudget())},readChannel:async()=>{calls.push('channel');return {activeCount:0}},mint:async()=>{calls.push('mint');return {provider:'simli',target:'coach',sessionToken:'test-token'}}}
+ assert.equal(ownerCaesarVideoIntent(start),'start');assert.equal(ownerCaesarVideoIntent({action:'status'}),'status')
+ for(const body of [{...start,target:'chatbot'},{...start,privacyConsent:false},{...start,accountId:'owner'},{...start,history:[]},{action:'status',key:'x'}])assert.equal(ownerCaesarVideoIntent(body),null)
+ for(const row of [null,{...window,possible_expires_at_ms:null},{...window,now_ms:'invalid'},{...window,possible_expires_at_ms:'1000'},{...window,possible_expires_at_ms:'301001'}])assert.equal(validOwnerCaesarWindow(row),false)
+ assert.equal(validOwnerCaesarWindow(window),true)
+ assert.deepEqual(await handleOwnerCaesarVideo({action:'status'},deps),{status:200,data:{coach:true}})
+ assert.deepEqual(calls.splice(0),['auth','window'])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,env:{...env,VERCEL_ENV:'preview'}})).status,403);assert.deepEqual(calls.splice(0),[])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,env:{...env,HH_SIMLI_OWNER_DIALOGUE_PILOT:'owner-non-sensitive-only'}})).status,403);assert.deepEqual(calls.splice(0),[])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,verifyOwner:async()=>false})).status,403);assert.deepEqual(calls.splice(0),[])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,readWindow:async()=>null})).status,409);assert.deepEqual(calls.splice(0),['auth'])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,readChannel:async()=>({activeCount:1})})).status,503);assert.deepEqual(calls.splice(0),['auth','window','reserve'])
+ assert.equal((await handleOwnerCaesarVideo(start,{...deps,mint:async()=>({provider:'simli',target:'chatbot',sessionToken:'bad'})})).status,503);assert.deepEqual(calls.splice(0),['auth','window','reserve','channel','window'])
+ assert.deepEqual(await handleOwnerCaesarVideo(start,deps),{status:200,data:{provider:'simli',target:'coach',sessionToken:'test-token'}})
+ assert.deepEqual(calls.splice(0),['auth','window','reserve','channel','window','mint'])
+ const route=read('app/api/app/my-coach/owner-caesar-video/route.js'),pilot=read('components/simli-dialogue-pilot.jsx')
+ assert.match(route,/requireSameOrigin\(request,config\)/)
+ assert.match(route,/requireLukasGoogleActor\(auth\)/)
+ assert.match(route,/verifiedCoachingQuotaOwner\(actor\)&&await createAppRepository\(config\).isPractitioner\(actor\)/)
+ assert.match(route,/where account_id=\$1'\,\[actor.id\]/)
+ assert.match(route,/consumeRateBatch\(config,entries\)/)
+ assert.match(pilot,/portraitTarget\?nativeOwnerEndpoint:adminEndpoint/)
+ assert.match(pilot,/post\(endpoint,\{action:'status'\},controller.signal\)/)
+})
