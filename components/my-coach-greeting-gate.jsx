@@ -1,5 +1,5 @@
-import {expressTimingForCoach} from '@/lib/coaching/express-dialogue-timing.mjs'
 'use client'
+import {expressTimingForCoach} from '@/lib/coaching/express-dialogue-timing.mjs'
 import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
 
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react'
