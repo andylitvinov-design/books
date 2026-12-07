@@ -10,7 +10,7 @@ import {createAnalysisJournalSaver,recoverAnalysisJournalOutbox} from '@/lib/coa
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {ANALYSIS_SESSION_ID,ANALYSIS_COACHES,newAnalysisProtocol,analysisQuestionField,analysisAnswerField,analysisReviewProblems,analysisProtocolFields,provisionalAnalysisAnswers} from '@/lib/coaching/express-analysis-voice.mjs'
 import {createAnalysisRecorder,findAnalysisIntake,readReviewedAnalysisForHandoff} from '@/lib/coaching/express-analysis-recording.mjs'
-import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_REVIEW_FIELDS} from '@/lib/coaching/express-analysis-intake.mjs'
+import {EXPRESS_ANALYSIS_COPY,EXPRESS_ANALYSIS_REVIEW_FIELDS,expressAnalysisFieldLabel} from '@/lib/coaching/express-analysis-intake.mjs'
 import {COACHING_FIELDS} from '@/lib/coaching/intake-model.js'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -187,7 +187,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
   <header><h2>{copy.title} · {copy.duration}</h2><p>{copy.intro}</p><p>{t.note}</p></header>
   {loading?<p role="status">{t.loading}</p>:!owner?<div><p>{t.login}</p><button type="button" disabled={loginGate.busy||!coach} onClick={()=>void loginGate.begin({id:ANALYSIS_SESSION_ID,locale:lang})}>{({ru:'Войти через Google',en:'Sign in with Google',es:'Acceder con Google'})[lang]}</button>{loginGate.error&&<p role="alert">{t.unavailable}</p>}{loginGate.open&&<ReikiJoinDialog mode="coach" locale={lang} busy={loginGate.busy} error={loginGate.error?t.unavailable:''} onGoogle={()=>void loginGate.signIn()} onDismiss={loginGate.dismiss}/>}</div>:!ready&&!protocol?<p role="status">{t.unavailable}</p>:null}
   {loadError&&<div role="alert"><p>{t.unavailable}</p>{!snapshot&&<button type="button" onClick={()=>setLoadAttempt(n=>n+1)}>{t.retry}</button>}</div>}
-  {!snapshot&&owner&&!loading&&restored?.protocol.status==='reviewed'&&<section className={styles.review} data-express-analysis-exact-report={restored.protocol.id}><p>{resumeCopy.checked}</p>{attemptId!==null&&<dl className={styles.protocolFields}>{analysisProtocolFields(restored.protocol).filter(item=>item.value).map(item=><div key={item.id}><dt>{COACHING_FIELDS.find(f=>f.id===item.id)?.label[lang]}</dt><dd>{item.value}</dd></div>)}</dl>}<button type="button" data-express-analysis-open-reviewed onClick={openSavedReview}>{resumeCopy.open}</button></section>}
+  {!snapshot&&owner&&!loading&&restored?.protocol.status==='reviewed'&&<section className={styles.review} data-express-analysis-exact-report={restored.protocol.id}><p>{resumeCopy.checked}</p>{attemptId!==null&&<dl className={styles.protocolFields}>{analysisProtocolFields(restored.protocol).filter(item=>item.value).map(item=><div key={item.id}><dt>{expressAnalysisFieldLabel(COACHING_FIELDS.find(f=>f.id===item.id),lang)}</dt><dd>{item.value}</dd></div>)}</dl>}<button type="button" data-express-analysis-open-reviewed onClick={openSavedReview}>{resumeCopy.open}</button></section>}
   {!snapshot&&owner&&!loading&&restored?.protocol.status==='draft'&&<section className={styles.review}>
    {restored.voiceBudget&&<p>{({ru:'Прошло голосового времени',en:'Elapsed voice time',es:'Tiempo de voz transcurrido'})[lang]}: {Math.floor(restored.voiceBudget.usedMs/60000)}:{String(Math.floor(restored.voiceBudget.usedMs/1000)%60).padStart(2,'0')}</p>}
 
@@ -217,7 +217,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
     <h3>{t.protocol} · {clientTurns.length}</h3>
     <h4>{fieldCopy.title}</h4>
     <dl className={styles.protocolFields}>{fieldStates.map(item=><div key={item.id} data-analysis-field={item.id} data-status={item.status}>
-     <dt>{COACHING_FIELDS.find(f=>f.id===item.id)?.label[lang]}{item.required?' *':''}</dt>
+     <dt>{expressAnalysisFieldLabel(COACHING_FIELDS.find(f=>f.id===item.id),lang)}{item.required?' *':''}</dt>
      <dd><small>{fieldCopy[item.status]}</small>{item.value&&<p>{item.value}</p>}</dd>
     </div>)}</dl>
     {clientTurns.length>0&&<ol>{turns.map(turn=><li key={turn.id} data-role={turn.role}><strong>{turn.role==='client'?t.client:t.coach}</strong>
@@ -226,7 +226,7 @@ export default function ExpressAnalysisVoicePanel({locale='en',personaId='mira',
    {review&&<section className={styles.review}><h3>{t.review}</h3>
     {unconfirmed.length>0&&<details><summary>{({ru:'Реплики, требующие уточнения',en:'Speech fragments to check',es:'Fragmentos por comprobar'})[lang]}</summary><p>{({ru:'Если здесь есть важные слова, внесите их сами в подходящее поле. Эти фрагменты не считаются подтверждёнными ответами.',en:'If anything here matters, add it yourself to the appropriate field. These fragments are not confirmed answers.',es:'Si algo importa, añádelo tú al campo adecuado. No son respuestas confirmadas.'})[lang]}</p>{unconfirmed.map((value,i)=><p key={i}>{value}</p>)}</details>}
     {clientTurns.some(turn=>!turn.field)&&<p>{fieldCopy.unassigned}</p>}
-    {reviewFields.map(item=><label key={item.id}>{item.label[lang]}{item.required?' *':''}{problems.some(p=>p.field===item.id)&&<small role="status">{fieldCopy[problems.find(p=>p.field===item.id).reason==='missing'?'missing':'clarify']}</small>}
+    {reviewFields.map(item=><label key={item.id}>{expressAnalysisFieldLabel(item,lang)}{item.required?' *':''}{problems.some(p=>p.field===item.id)&&<small role="status">{fieldCopy[problems.find(p=>p.field===item.id).reason==='missing'?'missing':'clarify']}</small>}
      <textarea rows={3} maxLength={item.max} value={answers[item.id]||''} disabled={protocol.status==='reviewed'} onChange={e=>setAnswers(value=>({...value,[item.id]:e.target.value}))}/></label>)}
     {(missing||reviewError)&&<p role="alert">{t.missing}</p>}
     {handoffError&&<p role="alert">{resumeCopy.handoff}</p>}
