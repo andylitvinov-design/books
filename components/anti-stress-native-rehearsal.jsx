@@ -399,7 +399,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   socket.onopen=()=>{
    if(!current())return
    opened=true
-   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null,r.token.turnDirector??null)));setupSent=true}
+   try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null,r.token.turnDirector??null,r.personaId)));setupSent=true}
    catch{interruptTransport(r,'setup')}
   }
   socket.onmessage=e=>{
@@ -580,7 +580,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(restored)publish(r,{notice:ru?'Протокол восстановлен. Продолжаем с сохранённой точки.':'Protocol restored. Continuing from the saved checkpoint.'})
    }
    
-     r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic),r.reviewedSave?.status().elapsed??0)
+     r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic,r.personaId),r.reviewedSave?.status().elapsed??0)
    r.lastClockCheckpoint=elapsedVoice(r)
    r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null})
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
@@ -619,7 +619,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       // edition after opening the voice window or consume a second mint.
       if(requiresEditionChoice){stop(r,'idle');return}
       r.pendingRecovery=recovery
-      r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic))
+      r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic,r.personaId))
       r.resolveRecovery=async (action,source=r.recoverySource??'manual')=>{
        if(!current()||r.parked||!r.ready||r.resolvingRecovery||!r.pendingRecovery||r.socket?.readyState!==1||!['continue','restart'].includes(action)||action==='continue'&&r.pendingRecovery.remaining===0||r.recoveryAction&&r.recoveryAction!==action)return
        // A real, explicit choice survives transport changes. Re-read the
@@ -704,20 +704,20 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='NATIVE_TOKEN_INVALID'
    const now=Date.now()
    if(token?.schema!=='HH_OWNER_NATIVE_DIRECT_V1'||token.model!=='gemini-3.1-flash-live-preview'||
-      token.courseSessionId!==r.courseSessionId||token.dialogueEdition!==(captureSpec.releaseId===NATIVE_ATTUNED_CLARITY_EDITION?NATIVE_ATTUNED_CLARITY_EDITION:undefined)||token.sessionSeconds!==geminiOwnerPracticeWindow(program,r.courseSessionId)||
+      token.courseSessionId!==r.courseSessionId||token.dialogueEdition!==(captureSpec.releaseId===NATIVE_ATTUNED_CLARITY_EDITION?NATIVE_ATTUNED_CLARITY_EDITION:undefined)||token.sessionSeconds!==geminiOwnerPracticeWindow(program,r.courseSessionId,r.personaId)||
       !Number.isSafeInteger(token.expiresAtMs)||token.expiresAtMs<=now||token.expiresAtMs-now>token.sessionSeconds*1000||
       !Number.isSafeInteger(token.connectUntilMs)||token.connectUntilMs<=now||token.connectUntilMs>=token.expiresAtMs)throw Error()
    // Both the selected persona and its approved locale voice are immutable
    // for this native session, including every resumption.
    if(token.voiceName!==lockedCoachSessionVoice(r.personaId,r.locale))throw Error()
    geminiLiveSocketUrl(token.token)
-   geminiOwnerPracticeSetup(token.model,token.voiceName,r.locale,r.program,r.courseSessionId,null,token.turnDirector??null)
+   geminiOwnerPracticeSetup(token.model,token.voiceName,r.locale,r.program,r.courseSessionId,null,token.turnDirector??null,r.personaId)
    if(token.turnDirector!==undefined){
     if(token.turnDirector!==FREE_TURN_DIRECTOR_VERSION||!freeTurnDirectorEligible(r.program,r.courseSessionId,r.personaId))throw Error()
     // Only the explicitly enabled controlled pilot reads the private history.
     // The greeting can connect while the read is in flight; unavailable history blocks practice.
     r.configureDirector=()=>{
-     r.turnDirector=createFreeTurnDirector({capture:r.protocolCapture,practiceGate:timing=>r.livePracticeGate?.(timing)??null})
+     r.turnDirector=createFreeTurnDirector({capture:r.protocolCapture,coachId:r.personaId,practiceGate:timing=>r.livePracticeGate?.(timing)??null})
     void import('@/lib/coaching/express-live-practice-selection.mjs').then(async ({loadExpressLivePracticeMemory,createExpressLivePracticeGate})=>{
      if(!current())return
      const memory=await loadExpressLivePracticeMemory({fetcher:appFetch,accountId:r.accountId,signal:r.abort.signal,isCurrent:current})
@@ -781,7 +781,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  if(!t||!ids||!spec)return null
  const unavailable=Boolean(capability&&!available&&!ongoing)
  const previous=progress?.sessions?.some(s=>s.elapsedSeconds>0)
- const seconds=geminiOwnerPracticeWindow(program,topic)
+ const seconds=geminiOwnerPracticeWindow(program,topic,personaId)
  const minuteRuler=coachMinuteRuler(elapsed,seconds)
  const stageRail=nativeRehearsalStageRail(spec,sampleProtocol,matchedStageId,program==='anti-stress'?elapsed:null)
  const sessionName=mini||program==='acquaintance'?title:t.topics[program]?.[ids.indexOf(topic)]||title
@@ -799,7 +799,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  return <section className={styles.nativeRehearsal} data-coach-native-rehearsal={program} data-owner-direct-audio="true" data-coach-call-dock-restored data-native-immersive-call>
   {program==='anti-stress'&&!mini&&<small>{ANTI_STRESS_COURSE.durationSeconds/60} {unit} · {ru?'три занятия по 15 мин':'three 15-minute lessons'}</small>}
   {ids.length>1&&<select value={topic} disabled={ongoing} onChange={e=>{const next=e.target.value;if(e.nativeEvent.isTrusted){void start(true,next)}}} aria-label={title}>
-   {ids.map((id,i)=><option key={id} value={id}>{program==='anti-stress'?(i+1)+'. ':''}{t.topics[program][i]} · {geminiOwnerPracticeWindow(program,id)/60} {unit}</option>)}
+   {ids.map((id,i)=><option key={id} value={id}>{program==='anti-stress'?(i+1)+'. ':''}{t.topics[program][i]} · {geminiOwnerPracticeWindow(program,id,personaId)/60} {unit}</option>)}
   </select>}
   <div className={styles.nativePracticePortrait} data-coach-video-visible={portraitVisible?'true':'false'} data-native-hero-expanded={expanded?'true':'false'}>
    {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
