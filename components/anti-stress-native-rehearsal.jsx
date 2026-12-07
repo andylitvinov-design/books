@@ -1,5 +1,5 @@
-import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '@/lib/coaching/express-scenario-releases.mjs'
 'use client'
+import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '@/lib/coaching/express-scenario-releases.mjs'
 import {forwardRef,useEffect,useImperativeHandle,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Mic,MicOff,Play,PhoneOff,Video,VideoOff,Volume2,VolumeX,MessageCircle,LoaderCircle,ChevronDown,ArrowLeft,Maximize2,Minimize2} from 'lucide-react'
 import {GeminiLivePcmPlayer,GeminiLivePcmResampler,geminiLivePcmMessage,geminiLiveAudioRms,geminiLiveSocketUrl,geminiOwnerPracticeSetup,geminiOwnerPracticeWindow,geminiOwnerPracticeCanResume,geminiLiveStartMessage,geminiLiveNativeResumeMessage,readGeminiLiveServerMessage,filterGeminiSessionInput} from '@/lib/coaching/gemini-live-transport.mjs'
