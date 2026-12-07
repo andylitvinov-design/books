@@ -719,9 +719,11 @@ try {
       await expect(programs.locator("#temple-mysteries-request h1")).toHaveText({en:"Temple Mysteries",ru:"Храмовые мистерии",es:"Misterios del templo"}[locale]);
       await expect(temple.locator("[data-temple-energy-level=\"2\"]")).toBeVisible();
       await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
-      await expect(temple.locator("[data-temple-stage]")).toHaveCount(6);
-      await expect(temple.locator("[data-temple-stage-minutes]")).toHaveText([ "15–30", "30", "30", "30", "30", "20–30" ].map(n=>n+" "+(locale==="ru"?"мин":"min")));
+      await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
+      await expect(temple.locator("[data-temple-stage-minutes]")).toHaveText([ "10", "20", "30", "30", "30", "20", "30" ].map(n=>n+" "+(locale==="ru"?"мин":"min")));
       await expect(temple.locator("[data-temple-duration]")).toBeVisible();
+      await expect(temple.locator("[data-temple-stage=\"1\"] [data-temple-free]")).toBeVisible();
+      await expect(temple.locator("[data-temple-free]")).toHaveCount(1);
       const traditionTabs=programs.locator("[data-temple-tradition-tabs]");
       await expect(traditionTabs.locator("button")).toHaveText({en:["About","Greek","Egyptian","Tantra","Norse"],ru:["Что это","Греческие","Египетские","Тантра","Скандинавские"],es:["Qué es","Griegos","Egipcios","Tantra","Nórdicos"]}[locale]);
       await expect(traditionTabs.locator('[data-temple-tradition="overview"]')).toHaveAttribute("aria-pressed","true");
@@ -735,7 +737,7 @@ try {
         await assertViewport(page,locale+"/temple-"+id+"/"+width);
       }
       await traditionTabs.locator('[data-temple-tradition="overview"]').click();
-      await expect(temple.locator("[data-temple-stage]")).toHaveCount(6);
+      await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
       await expect(temple.locator("[data-temple-request-link]")).toHaveAttribute("href","#temple-mysteries-request");
       if(width===390) await page.screenshot({path:output+"/support-temple-mysteries-"+locale+"-390.png",fullPage:false});
       await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
