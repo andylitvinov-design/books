@@ -1,11 +1,7 @@
-.panel{border:1px solid #bba98b;border-radius:14px;padding:10px;margin:10px 0;background:#fffaf0;color:#392b1c;display:grid;gap:8px;max-width:100%;box-sizing:border-box}
-.switch,.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.switch button,.controls button,.controls select{min-height:44px;border:1px solid #bba98b;border-radius:9px;padding:8px 12px;background:#fffdf8;color:#392b1c;font-size:15px;cursor:pointer}
-.switch button{flex:1}
-.switch button[aria-pressed=true]{background:#775936;color:#fff;border-color:#775936}
-.controls label{display:flex;align-items:center;gap:5px;font-size:14px}
-.controls button:disabled{opacity:.55;cursor:default}
-.panel small{font-size:13px;line-height:1.45}
+.compact{display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 4px;max-width:100%;color:#392b1c}
+.audioButton{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid #bba98b;border-radius:11px;padding:5px 12px;background:#fffdf8;color:#543c27;font-size:14px;font-weight:700;cursor:pointer}
+.audioButton span{font-size:12px;color:#075238}.audioButton:disabled{opacity:.55;cursor:default}.audioButton:focus-visible{outline:3px solid #a98b56;outline-offset:2px}
+.compact small{font-size:12px;line-height:1.35;flex-basis:100%;text-align:right;overflow-wrap:anywhere}
 
 .portrait{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid #e9d2a666;border-radius:19px;background:#173a2ce8;color:#fff8e7;min-width:0}
 .portrait .play{display:grid;place-items:center;width:52px;height:52px;min-width:52px;border:2px solid #e6d5a0;border-radius:50%;background:#087653;color:#fff;font:700 22px system-ui,sans-serif;cursor:pointer;box-shadow:0 0 10px #d8edac66}
