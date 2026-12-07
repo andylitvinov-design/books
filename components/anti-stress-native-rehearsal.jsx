@@ -28,6 +28,7 @@ import {nativeMiniFarewell} from '@/lib/coaching/native-mini-farewell.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
 import {createAntiStressObservedTranscript,markMissingNativeCaption} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
+import {NativeDuplexCapture,NativeBargeFence} from '@/lib/coaching/native-duplex-capture.mjs'
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
@@ -199,6 +200,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   else stop(r)
  }
  function releaseCapture(r){
+  r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume(1)
   try{r.source?.disconnect()}catch{}
   r.source=null
   r.stream?.getTracks().forEach(track=>track.stop());r.stream=null
@@ -322,7 +324,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function toggleMic(){
   const r=active.current
   if(!r?.ready||r.closed)return
-  r.micMuted=!r.micMuted;r.practicePacer?.reset()
+  r.micMuted=!r.micMuted;r.practicePacer?.reset();r.duplex.reset();r.player?.setVolume(1)
   r.stream?.getAudioTracks().forEach(track=>{track.enabled=!r.micMuted})
   if(r.micMuted){
    r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{reviewEnabled:false,reviewStatus:null})
@@ -334,7 +336,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function toggleSpeaker(){
   const r=active.current
   if(!r||r.closed)return
-  r.outputMuted=!r.outputMuted;r.practicePacer?.reset();r.player?.setMuted(r.outputMuted);publish(r,{outputMuted:r.outputMuted})
+  r.outputMuted=!r.outputMuted;r.practicePacer?.reset();r.duplex.reset();r.player?.setVolume(1);r.player?.setMuted(r.outputMuted);publish(r,{outputMuted:r.outputMuted})
  }
  function applyVoiceWindow(value){
   const deadline=nativeVoiceWaitDeadline(value?.voiceWindow,performance.now())
@@ -409,6 +411,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   return rows
  }
  function reconnect(r){
+  r.duplex.reset();r.bargeFence.reset();r.player?.setVolume(1)
   if(r.earlyCompleted)return
   if(!canResumeNativePractice(r)){interruptTransport(r);return}
   const preserveQuestion=r.inputGate.resetTransport(performance.now())
@@ -445,14 +448,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const value=JSON.parse(raw)
     if(value.error){interruptTransport(r);return}
     if(value.toolCall){
+     if(r.bargeFence.waiting)return
      if(!r.turnDirector||!r.ready||r.parked||!r.inputGate.userSpeech||value.serverContent){stop(r,'error','provider');return}
      if(r.socket.bufferedAmount>200000)throw Error()
      const response=r.turnDirector.toolCall(value.toolCall)
+     r.bargeFence.markFresh()
      r.reviewCapture?.freeze();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(response));return
     }
     if(value.toolCallCancellation){r.turnDirector?.cancel(value.toolCallCancellation.ids);r.reviewCapture?.reset();return}
     if(value.serverContent)value.serverContent=filterGeminiSessionInput(value.serverContent,r.locale,{markRejected:true})
-    const packet=readGeminiLiveServerMessage(JSON.stringify(value))
+    let packet=readGeminiLiveServerMessage(JSON.stringify(value))
+    const filtered=r.bargeFence.filter(value.serverContent,packet)
+    if(filtered!==value.serverContent){value.serverContent=filtered;packet=readGeminiLiveServerMessage(JSON.stringify(value))}
     if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
     if(packet.setupComplete){
      if(r.ready)throw Error()
@@ -518,7 +525,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const captionRows=publishCaptions(r,observed)
     if(!r.parked)r.inputGate.noteCompletedRows(captionRows,performance.now())
     if(packet.interrupted){r.turnDirector?.reset();r.reviewCapture?.reset();r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();if(!r.parked)publish(r,{phase:'listening'})}
-    if(!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
+    if(!packet.interrupted&&!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
     if(packet.turnComplete){r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn()}
     if(packet.turnComplete&&!packet.interrupted&&!r.parked&&!suppressed&&r.program==='anti-stress'&&r.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&nativeMiniFarewell(captionRows,r.locale)){finishMiniFarewell(r);return}
     if(packet.goAway)reconnect(r)
@@ -567,7 +574,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(decision&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision||decision.releaseId!==choice.releaseId||decision.scenarioReleaseId!==choice.scenarioReleaseId))return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
-  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
+  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)
@@ -699,7 +706,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    step='audio';await resumed;if(!current())return
    activateCoachIos27LiveDuplex(navigator)
    let resampler=new GeminiLivePcmResampler(r.context.sampleRate)
-   let captureHeld=false,captureGeneration=r.pauseGeneration
+   let captureHeld=false,captureGeneration=r.pauseGeneration,captureSocket=null
    r.player=new GeminiLivePcmPlayer(r.context,{
     personaId:r.personaId,locale:r.locale,
     // Only scheduled assistant output from this exact fresh synthetic owner run.
@@ -710,28 +717,47 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(canSend())view.ownerSimliPilot.current?.schedule(samples,startAt,context,canSend)
     },
     onPlaybackClear:()=>r.view?.ownerSimliPilot.current?.clear(),
-    onStart:()=>{if(current()&&!r.parked){r.inputGate.playbackStart();r.practicePacer?.playbackStart();publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}r.inputGate.playbackEnd(performance.now());if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:'listening'})}}},onError:()=>{if(!r.parked)stop(r,'error','playback')}
+    onStart:()=>{if(current()&&!r.parked){if(!r.inputGate.playing)r.duplex.reset();r.inputGate.playbackStart();r.practicePacer?.playbackStart();publish(r,{phase:'speaking',micReady:false})}},onEnd:()=>{if(current()){if(r.earlyCompleted){stop(r);return}r.inputGate.playbackEnd(performance.now());if(r.ready&&!r.parked){r.practicePacer?.playbackEnd(Date.now());publish(r,{phase:'listening'})}}},onError:()=>{if(!r.parked)stop(r,'error','playback')}
    })
    r.player.setMuted(r.outputMuted)
    const capture=chunk=>{
     if(!current()||!r.ready||r.parked||r.resolvingRecovery||(!r.entryReady&&!r.pendingRecovery)||r.micMuted||r.socket?.readyState!==1||r.earlyCompleted)return
     if(Date.now()>=r.expiresAtMs){finishProviderWindow(r);return}
-    if(captureGeneration!==r.pauseGeneration){captureGeneration=r.pauseGeneration;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
-    if(!r.inputGate.canSend(performance.now())||r.player.playing||r.player.reference.recent(r.context.currentTime)){
-     if(!captureHeld){captureHeld=true;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
-     if(r.presentation.micReady)publish(r,{micReady:false})
-     r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0');return
-    }
-    captureHeld=false
-    if(!r.presentation.micReady)publish(r,{micReady:true})
+    if(captureGeneration!==r.pauseGeneration||captureSocket!==r.socket){captureGeneration=r.pauseGeneration;captureSocket=r.socket;r.duplex.reset();resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
     try{
      if(r.socket.bufferedAmount>200000)throw Error()
      const samples=chunk instanceof Float32Array?chunk:new Float32Array(chunk)
-     const level=geminiLiveAudioRms(samples)
+     const level=geminiLiveAudioRms(samples),frameMs=samples.length/r.context.sampleRate*1000
+     const echoRecent=r.player.reference.recent(r.context.currentTime)
+     const blocked=!r.inputGate.canSend(performance.now())||r.player.playing||echoRecent
+     const residual=blocked&&echoRecent&&level>=.012?r.player.reference.residualLevel(samples,r.context.sampleRate,r.context.currentTime):null
+     const result=r.entryReady&&!r.pendingRecovery?r.duplex.sample({samples,level,residual,frameMs,blocked,audible:r.player.playing&&!r.outputMuted,echoRecent}):{action:null,frames:blocked?[]:[{samples,level,ms:frameMs}]}
+     if(result.action==='probe')r.player.setVolume(0)
+     if(result.action==='restore')r.player.setVolume(1)
+     if(result.action==='interrupt'){
+      const prior=r.captionCapture.snapshot()
+      const coachText=prior.assistant||[...r.presentation.turns].reverse().find(turn=>turn.role==='assistant')?.text||''
+      r.bargeFence.interrupt(r.inputGate.beginHumanInterruption(performance.now(),coachText))
+      r.turnDirector?.reset();r.reviewCapture?.reset();r.practicePacer?.reset()
+      if(prior.assistant||prior.user)publishCaptions(r,{interrupted:true})
+      r.protocolCapture?.resetBoundary({preserveQuestion:true});r.safetyGuard?.reset()
+      r.player.stop();r.player.setVolume(1)
+      resampler=new GeminiLivePcmResampler(r.context.sampleRate);captureHeld=false
+      publish(r,{phase:'listening',micReady:true})
+     }
+     if(!result.frames.length){
+      if(!captureHeld){captureHeld=true;resampler=new GeminiLivePcmResampler(r.context.sampleRate)}
+      if(r.presentation.micReady)publish(r,{micReady:false})
+      r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0');return
+     }
+     captureHeld=false
+     if(!r.presentation.micReady)publish(r,{micReady:true})
      if(level>0.012)r.practicePacer?.cancelActive()
      r.view?.waveRef.current?.style.setProperty('--coach-mic-level',String(Math.min(1,level*5)))
-     const pcm=resampler.push(samples)
-     if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(level,samples.length/r.context.sampleRate*1000);r.reviewCapture?.append(pcm,level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
+     for(const frame of result.frames){
+      const pcm=resampler.push(frame.samples)
+      if(pcm.length){const alreadyVoiced=r.inputGate.userSpeech;r.socket.send(JSON.stringify(geminiLivePcmMessage(pcm)));r.inputGate.noteSentFrame(frame.level,frame.ms);r.reviewCapture?.append(pcm,frame.level>=r.inputGate.speechThreshold);if(!alreadyVoiced&&r.inputGate.userSpeech){if(r.presentation.captionIssue)publish(r,{captionIssue:false});r.turnDirector?.humanTurn()}}
+     }
     }catch{stop(r,'error','buffer')}
    }
    if(r.context.audioWorklet?.addModule&&typeof window.AudioWorkletNode==='function'){
