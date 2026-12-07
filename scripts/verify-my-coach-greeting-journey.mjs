@@ -174,8 +174,8 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
     const personaId = 'merlin'
     // The unbound portrait is a distinct public quick-action entry. Retain the
     // full course journey below by opening its explicit program selection.
-    if(!explicit){
-      await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId,{waitUntil:'domcontentloaded',timeout:90000})
+    if(!explicit)for(const suffix of ['', '&greetingProgram=clarity&greetingTopic=introductory']){
+      await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+suffix,{waitUntil:'domcontentloaded',timeout:90000})
       const quick=page.locator('[data-my-coach-greeting-gate="'+personaId+'"] [data-coach-approved-quick-actions]')
       await quick.waitFor({state:'attached'})
       assert.equal(await quick.locator('[data-coach-greeting-relax]').count(),1)
