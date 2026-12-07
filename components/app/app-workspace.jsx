@@ -33,6 +33,7 @@ import { AssessmentReading } from '@/components/assessment-reading'
 import { MoodCheckIn } from '@/components/app/mood-checkin'
 import { ClientReportActions } from '@/components/app/client-report-actions'
 import { PersonalResultReport } from '@/components/app/personal-result-report'
+import DiscoveryResultScreen from '@/components/app/discovery-result-screen'
 import { TestResultDiscussion } from '@/components/app/test-result-discussion'
 import { TEST_DISCUSSION_INTENT_KEY } from '@/lib/assessments/test-result-discussion.mjs'
 import { Asrs6SourceNotice, Asrs6ChoiceMarker, asrs6ChoiceClass } from '@/components/app/asrs6-source-notice'
@@ -3356,7 +3357,7 @@ function ResultPage({ id, locale, data }) {
     }
   }, [id])
   if (error) return <p role="alert">{message(error, c)}</p>
-  if (!result) return <p>{c.loading}</p>
+  if (!result || (discovery?.lesson && discussionLoadedId !== id)) return <p>{c.loading}</p>
   const changeSummary = resultChangeSummary(result, data.results, locale)
   const sourceReport = buildAssessmentResultReport(result, locale)
   const allowOptionalConsultation = sourceReport.verified !== false &&
@@ -3395,10 +3396,11 @@ function ResultPage({ id, locale, data }) {
       setRetaking(false)
     }
   }
-  return (
+  const courseResult = Boolean(discovery?.lesson)
+  const detailedReport = (
     <article className="hh-result-page">
-      {discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>{coachCourseTitle('self-discovery',locale)}</Link></div>}
-      <header className="hh-result-hero">
+      {!courseResult&&discovery&&<div className="hh-actions"><Link href={discovery.href} prefetch={false}>{coachCourseTitle('self-discovery',locale)}</Link></div>}
+      {!courseResult&&<header className="hh-result-hero">
         <div>
           <p className="hh-kicker">{c.result}</p>
           <h1>{title}</h1>
@@ -3406,13 +3408,13 @@ function ResultPage({ id, locale, data }) {
         <div className="hh-result-meta">
           <span>{dateLabel(result.measurementAt, locale)}</span>
         </div>
-      </header>
+      </header>}
 
       {result.definitionKey === 'mini-ipip-20' && <p className="hh-notice">{c.traitNotice}</p>}
 
       {discussionLoadedId === result.id && <TestResultDiscussion key={result.id + ':' + locale} result={result} locale={locale}
         history={data.results || []} initiallyOpen={searchParams?.get('discuss') === '1'} />}
-      <PersonalResultReport result={result} locale={locale} previous={previous} focusScaleKey={focusScaleKey} />
+      <PersonalResultReport result={result} locale={locale} previous={previous} focusScaleKey={focusScaleKey} inDiscoveryCourse={courseResult} />
       <TestRatingCard locale={locale} definitionKey={result.definitionKey} />
       <div className="hh-result-repeat">
         {canRepeat
@@ -3512,7 +3514,7 @@ function ResultPage({ id, locale, data }) {
         </aside>
       )}
 
-      {allowOptionalConsultation && <ResultConsultationCta locale={locale} />}
+      {!courseResult && allowOptionalConsultation && <ResultConsultationCta locale={locale} />}
 
       <footer className="hh-result-footer">
         <p className="hh-result-source">
@@ -3529,6 +3531,11 @@ function ResultPage({ id, locale, data }) {
       </footer>
     </article>
   )
+  if (courseResult) return <DiscoveryResultScreen result={result} report={sourceReport} title={title}
+    questionCount={repeatDefinition?.questions?.length} date={dateLabel(result.measurementAt,locale)}
+    locale={locale} discovery={discovery} history={data.results} runs={data.runs}
+    focusScaleKey={focusScaleKey} initiallyOpen={searchParams?.get('discuss') === '1'}>{detailedReport}</DiscoveryResultScreen>
+  return detailedReport
 }
 function SavedReportPage({ id, locale, reload }) {
   const router = useRouter()
