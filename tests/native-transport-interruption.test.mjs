@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction} from '../lib/coaching/native-practice-resume.mjs'
+import {createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '../lib/coaching/native-practice-resume.mjs'
 import {chooseResume,sameResume,nativeEditionChoiceRequired} from '../lib/coaching/native-resume-voice-choice.mjs'
 const scope={accountId:'owner',personaId:'sofia',locale:'ru',program:'anti-stress',courseSessionId:'anti_stress_mini',captureSpec:{version:4,releaseId:'original'}}
 test('interruption cannot silently bind a new or different attempt',()=>{
@@ -57,4 +57,27 @@ test('cross-edition return is resolved before mint and stale editions never matc
  assert.equal(sameResume(r,{...r,releaseId:'new'}),false)
  const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  for(const anchor of ['if(requiresEditionChoice){stop(r,\'idle\');return}','captureSpec=previousSpec;r.captureSpec=captureSpec','token.dialogueEdition!==','spec:preferredSpec,previousSpec,fetcher:appFetch','decision.releaseId!==recovery.releaseId'])assert.ok(source.includes(anchor),anchor)
+})
+
+test('explicit parked entry can ask on the original admitted socket, not on a technical reconnect',()=>{
+ const snapshot={id:'attempt-A',rows:[{fieldId:'f',status:'confirmed',value:'neutral'}]}
+ const status={state:'saved',revision:2,cursor:'f2',savedCursor:'f2',elapsed:25,savedElapsed:25,entryCheck:null,savedEntryCheck:null,pendingOperations:0,reviewed:snapshot.rows}
+ const r={parked:true,started:true,entryReady:true,entrySaved:true,ready:true,socket:{readyState:1},token:{},expiresAtMs:20000,reviewedSave:{status:()=>status},protocolCapture:{snapshot:()=>snapshot}}
+ const options={explicit:true,pinnedEdition:true,now:1000}
+ assert.equal(nativeParkedEntryEligible(r,options),true)
+ for(const change of [{explicit:false},{pinnedEdition:false},{now:6000}])assert.equal(nativeParkedEntryEligible(r,{...options,...change}),false)
+ for(const change of [{parked:false},{closed:true},{entrySaved:false},{entryReady:false},{pendingRecovery:{}},{resolvingRecovery:true},{ready:false},{socket:{readyState:3}},{token:null},{reviewedSave:{status:()=>({...status,reviewed:[]})}}])assert.equal(nativeParkedEntryEligible({...r,...change},options),false)
+ const recovery={kind:'resume',entry:{id:snapshot.id,revision:2},cursor:'f2',elapsed:25,remaining:90}
+ assert.equal(nativeParkedCheckpointMatches(snapshot,status,recovery),true)
+ for(const changed of [{kind:'new'},{entry:{id:'other',revision:2}},{entry:{id:snapshot.id,revision:3}},{cursor:'f3'},{elapsed:26},{remaining:0}])assert.equal(nativeParkedCheckpointMatches(snapshot,status,{...recovery,...changed}),false)
+ for(const changed of [{state:'error'},{pendingOperations:1},{savedCursor:'f1'},{savedElapsed:24},{savedEntryCheck:{}}])assert.equal(nativeParkedCheckpointMatches(snapshot,{...status,...changed},recovery),false)
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.ok(source.includes('start(trusted,topic,null,true)'))
+ assert.ok(source.includes('if(explicitEntry&&r.prepareReentry)'))
+ assert.ok(source.includes('r.pendingRecovery=recovery;r.started=false;r.entryReady=false;r.entrySaved=false'))
+ assert.ok(source.includes("if(action==='restart'){sessionId=crypto.randomUUID();r.resumeCursor=null"))
+ const prepare=source.slice(source.indexOf('r.prepareReentry=async'),source.indexOf("step='protocol-recovery'",source.indexOf('r.prepareReentry=async')))
+ assert.ok(prepare.indexOf('await r.reviewedSave.flush()')<prepare.indexOf('await findNativeSessionCheckpoint'))
+ assert.ok(prepare.indexOf('nativeParkedCheckpointMatches')<prepare.indexOf('r.pendingRecovery=recovery'))
+ assert.doesNotMatch(prepare,/native-live-token|expiresAtMs\s*=|attemptClock\.start/)
 })
