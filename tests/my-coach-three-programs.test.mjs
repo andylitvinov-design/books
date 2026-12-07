@@ -13,7 +13,7 @@ test('six public products show owner-approved formats, preserve historical route
   assert.deepEqual(programs.map(p=>p.id),COACH_VISIBLE_PROGRAM_IDS)
   assert.deepEqual(programs.map(p=>p.count),[7,1,6,4,8,16])
   assert.deepEqual(programs.map(p=>p.rows.length),[7,1,6,4,8,16])
-  assert.deepEqual(programs.map(p=>p.durationMinutes),[3,20,20,30,20,null])
+  assert.deepEqual(programs.map(p=>p.durationMinutes),[5,20,20,30,20,null])
   assert.deepEqual(programs.map(p=>p.amount),[0,0,10,50,20,0])
   assert.deepEqual(programs.map(p=>p.available),[true,true,false,false,false,true])
   assert.equal(programs[0].title,({en:'Basic Anti-Stress',ru:'Базовый антистресс',es:'Antiestrés básico'})[lang])
