@@ -446,6 +446,35 @@ async function verifyGenieRailArtwork(page,browserName,mode){
  assert.match(image.src,/genie-natural-opening-v2-rail-w(?:256|512)\.webp$/);
  console.log(JSON.stringify({check:'public-genie-rail-responsive-artwork',browser:browserName,mode,...image}));
 }
+// Real no-JS selection in both Chromium and WebKit. Low density uses
+// smaller prebuilt artwork; high density keeps the exact original image.
+async function verifyFeaturedCourseArtwork(page,browserName,dpr){
+ for(const [id,source,hash] of [
+  ['bright-mind-coaching','course-focus-mountain-boy.webp','e04bca8a7b75698d'],
+  ['express-relax','reiki-approved-sunrise-v3.webp','9def1577e6b786de4'],
+ ]){
+  const img=page.locator('[data-my-coach-featured-course="'+id+'"] img').first();
+  await img.scrollIntoViewIfNeeded();
+  await img.evaluate(el=>el.decode());
+  const info=await img.evaluate(el=>({src:el.getAttribute('src'),chosen:new URL(el.currentSrc).pathname,decoded:el.complete&&el.naturalWidth>0,cssWidth:el.getBoundingClientRect().width,cssHeight:el.getBoundingClientRect().height,dpr:devicePixelRatio,encodedBytes:performance.getEntriesByName(el.currentSrc,'resource').at(-1)?.encodedBodySize??null}));
+  assert.equal(info.src,'/images/holistic-house/'+source);
+  assert.equal(info.dpr,dpr);
+  assert.ok(info.decoded&&info.cssWidth>0&&info.cssHeight>0);
+  if(dpr===1)assert.equal(info.chosen,'/images/holistic-house/static-card-media/'+hash+'-w384.webp');
+  else assert.equal(info.chosen,info.src);
+  console.log(JSON.stringify({check:'public-responsive-course-artwork',browser:browserName,id,...info}));
+ }
+}
+async function verifyHighDprCourseArtwork(browser,browserName){
+ const context=await browser.newContext({...mobile,deviceScaleFactor:3,javaScriptEnabled:false,reducedMotion:'reduce',serviceWorkers:'block'});
+ try{
+  const page=await context.newPage();
+  const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
+  assert.equal(response?.status(),200);
+  assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
+  await verifyFeaturedCourseArtwork(page,browserName,3);
+ }finally{await context.close();}
+}
 async function verifyHeroWithoutHydration(browser,browserName){
  for(const mode of ['no-js','blocked-chunks']){
   const context=await browser.newContext({...mobile,reducedMotion:'reduce',serviceWorkers:'block',javaScriptEnabled:mode!=='no-js'});
@@ -505,13 +534,14 @@ async function verifyHeroWithoutHydration(browser,browserName){
    await verifyGenieRailArtwork(page,browserName,mode);
    await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
    console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
+   if(mode==='no-js')await verifyFeaturedCourseArtwork(page,browserName,1);
   }finally{await context.close();}
  }
 }
 for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
-  if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
+  if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyHighDprCourseArtwork(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
   for(const item of PUBLIC_DOCUMENTS){
    const context=await browser.newContext(mobile);
    try{

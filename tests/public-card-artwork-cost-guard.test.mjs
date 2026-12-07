@@ -16,7 +16,7 @@ test("browser-only artwork URL map matches pinned source manifest without leakin
     Object.fromEntries(Object.entries(registry.books).map(([key, value]) => [key, value.url])));
   assert.deepEqual(browserUrls.images,
     Object.fromEntries(Object.entries(registry.images).map(([key, value]) => [
-      key, { thumb: value.thumb, feature: value.feature },
+      key, { thumb: value.thumb, feature: value.feature, ...(value.responsive ? {responsive:value.responsive} : {}) },
     ])));
   assert.ok(JSON.stringify(browserUrls).length < JSON.stringify(registry).length * 0.6);
   const helper = read("lib/public-card-artwork.ts");
@@ -82,9 +82,9 @@ test("the eight additional manuals use only reviewed local SVG covers, never a b
   }
 });
 
-test("all 31 reviewed public academy, Library and poster sources are pinned with two variants", () => {
-  assert.equal(Object.keys(registry.images).length, 31);
-  assert.equal(entries.length, 54);
+test("all 32 reviewed public academy, Library and poster sources are pinned with two standard variants", () => {
+  assert.equal(Object.keys(registry.images).length, 32);
+  assert.equal(entries.length, 55);
   for (const [key, item] of Object.entries(registry.images)) {
     assert.ok(key.startsWith("/academy/") || key.startsWith("/images/holistic-house/") || key.startsWith("/library/") || key === "/media/remedies/arnica/message168-1.jpg");
     assert.equal(item.source, "public" + key);
@@ -141,7 +141,7 @@ test("every pinned WebP source has a complete declared RIFF body before build-ti
   }
 });
 
-test("image-only QA generates and decodes all 85 pinned WebP while Core owns production PR Next build", () => {
+test("image-only QA generates and decodes all 91 pinned WebP while Core owns production PR Next build", () => {
   const workflow = read(".github/workflows/hh-static-image-cost-guard.yml");
   const core = read(".github/workflows/hh-pr-core-release.yml");
   const fast = "if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library' }}";
@@ -177,4 +177,25 @@ test("image-only QA generates and decodes all 85 pinned WebP while Core owns pro
   assert.doesNotMatch(core, /^  release-ready:/m);
   assert.match(core, /run: npm run build/);
   assert.doesNotMatch(workflow, /continue-on-error:\s*true/);
+});
+
+
+test("only the two large My Coach course originals get additional responsive widths", () => {
+  const responsive = Object.entries(registry.images).filter(([,item]) => item.responsive);
+  assert.deepEqual(responsive.map(([key,item]) => [key,item.responsive.originalWidth]), [
+    ["/images/holistic-house/course-focus-mountain-boy.webp",705],
+    ["/images/holistic-house/reiki-approved-sunrise-v3.webp",756],
+  ]);
+  for (const [,item] of responsive) {
+    assert.deepEqual(item.responsive.variants.map(v=>v.width), [384,640]);
+    for (const {width,url} of item.responsive.variants) {
+      assert.equal(url, "/images/holistic-house/static-card-media/"+item.sha.slice(0,16)+"-w"+width+".webp");
+      assert.ok(width<item.responsive.originalWidth);
+    }
+  }
+  const featured = read("components/my-coach-featured-courses.jsx");
+  assert.match(featured, /const srcSet=courseCardArtworkSrcSet\(source\)/);
+  assert.match(featured, /src=\{source\} srcSet=\{srcSet\} sizes=\{srcSet\?'300px':undefined\}/);
+  assert.match(featured, /loading="lazy" decoding="async" fetchPriority="low"/);
+  assert.doesNotMatch(featured, /\/_next\/image/);
 });
