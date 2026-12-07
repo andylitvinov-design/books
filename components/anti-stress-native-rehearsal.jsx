@@ -188,8 +188,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(saveIssue&&!localNotice&&!code)localNotice=safeError(t,'protocol-recovery')
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
   publish(r,{phase:next,endActionsOpen:next==='ended'||recoverable,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
-  const refresh=r.view?.refreshWindow
-  if(r.tokenRequestStarted)refresh?.()
+  if(r.tokenRequestStarted)r.view?.refreshWindow?.()
   r.view=null
   return r.relayClosing
  }
