@@ -1,9 +1,9 @@
 'use client'
-import {useEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver} from '@/lib/coaching/native-journal-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,nativeProtocolReviewState} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import styles from './native-rehearsal-protocol.module.css'
 import {expressRelaxLesson} from '@/lib/coaching/express-relax.mjs'
 import {nativeEntryCheckLabel} from '@/lib/coaching/native-resume-voice-choice.mjs'
@@ -14,33 +14,40 @@ const copy={
  en:{title:'Practice protocol',notice:'Review only neutral fictional examples. “Confirm answer” automatically saves that answer to your private Daybook. Do not save personal details or unreviewed answers.',remove:'Skip answer',skipped:'Skipped',saving:'Saving reviewed answers…',saved:'Reviewed examples saved in Daybook.',error:'Save not confirmed. Retry; do not clear site data until confirmed.',retry:'Retry save',pending:'Awaiting answer',candidate:'Example answer · unverified',reviewed:'Answer confirmed by you',stored:'Saved in Daybook',verify:'Confirm answer',changed:'New answer · needs confirmation',noFields:'No example protocol fields in this stage.',archive:'Open Daybook'}
 }
 const empty={state:'idle',revision:0,reviewed:[],saved:[]}
-export default function NativeRehearsalProtocol({spec,snapshot,accountId,running=false}){
+export default function NativeRehearsalProtocol({spec,snapshot,accountId,running=false,reviewStateRef}){
  const mini=spec.mode==='relax-preferences',ru=spec.locale==='ru'
  const t=mini?{...copy[spec.locale],title:ru?'Протокол релакса':'Relax protocol',notice:ru?'Здесь только нейтральные варианты упражнения. Нажатие «Подтвердить ответ» сохраняет выбранный ответ в личном Daybook. Самооценка напряжения сохраняется отдельно в этой же записи только после вашего подтверждения. Весь разговор не сохраняется.':'Only neutral exercise choices appear here. Confirming an answer saves that choice to your private Daybook. Your optional tension rating is saved to the same entry only with your confirmation. The full conversation is not saved.',candidate:ru?'Ответ · ожидает проверки':'Answer · awaiting review',saved:ru?'Проверенные варианты сохранены в Daybook.':'Reviewed exercise choices saved in Daybook.',noFields:ru?'На этом этапе нет отдельных полей.':'No separate fields in this stage.'}:copy[spec.locale],controller=useRef(null)
- const [excluded,setExcluded]=useState([]),[status,setStatus]=useState(empty)
+ const [excluded,setExcluded]=useState([]),[status,setStatus]=useState(empty),[reviewRejected,setReviewRejected]=useState(false)
+ const controllerScope=useRef(null)
  const sessionId=snapshot?.id
  useEffect(()=>{
   if(!sessionId||!accountId){setStatus(empty);return}
-  const item=nativeReviewedSaveSession({sessionId,accountId,create:()=>{
+  const item=nativeReviewedSaveSession({sessionId,accountId,spec,create:()=>{
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
    const localDay=localJournalDay(new Date().toISOString(),timezone)
    const saver=createNativeJournalSaver(appFetch,accountId,spec)
    return createNativeReviewedAutosave({sessionId,accountId,spec,timezone,localDay,stage:saver.stage,save:(draft,operation)=>saver.save(draft,operation)})
   }})
-  controller.current=item
+  controller.current=item;controllerScope.current={sessionId,accountId,spec}
   const unsubscribe=item.subscribe(setStatus)
   const retry=()=>{if(item.status().state==='error')void item.flush()}
   window.addEventListener('online',retry)
-  return ()=>{unsubscribe();window.removeEventListener('online',retry);if(controller.current===item)controller.current=null}
+  return ()=>{unsubscribe();window.removeEventListener('online',retry);if(controller.current===item){controller.current=null;controllerScope.current=null}}
  },[sessionId,accountId,spec])
  const rows=(snapshot?.rows||[]).filter(row=>!excluded.some(x=>x.fieldId===row.fieldId&&x.value===row.value))
  const byField=new Map(rows.map(row=>[row.fieldId,row]))
  const reviewed=new Map(status.reviewed.map(row=>[row.fieldId,row]))
  const saved=new Map(status.saved.map(row=>[row.fieldId,row]))
  const same=(a,b)=>Boolean(a&&b&&a.status===b.status&&a.value===b.value)
+ const currentController=useCallback(()=>controllerScope.current?.sessionId===sessionId&&controllerScope.current?.accountId===accountId&&controllerScope.current?.spec===spec?controller.current:null,[sessionId,accountId,spec])
+ useImperativeHandle(reviewStateRef,()=>({getState:()=>({...nativeProtocolReviewState(snapshot,currentController()?.status()??empty,excluded),accountId})}),[snapshot,accountId,currentController,excluded])
  function confirm(row){
-  if(!controller.current||!snapshot||!row)return
-  controller.current.approve(snapshot,row.fieldId,row.value,row.status)
+  const accepted=Boolean(snapshot&&row&&currentController()?.approve(snapshot,row.fieldId,row.value,row.status))
+  setReviewRejected(!accepted)
+ }
+ function confirmMany(selection){
+  const accepted=Boolean(snapshot&&currentController()?.approveMany(snapshot,selection))
+  setReviewRejected(!accepted)
  }
  const lesson=spec.compactExpress?expressRelaxLesson(spec.coachId):null
  const pendingRows=rows.filter(row=>!same(row,reviewed.get(row.fieldId)))
@@ -79,7 +86,8 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
     })}</dl>
    </section>
   })}
-  {pendingRows.length>0&&<><p className={styles.compactSummary}>{ru?'Проверьте нейтральные ответы. Личные сведения и весь разговор не сохраняются.':'Review these neutral answers. Personal details and the full conversation are not saved.'}</p><button className={styles.save} type="button" data-native-confirm-all disabled={!sessionId||!accountId} onClick={()=>controller.current?.approveMany(snapshot,pendingRows)}>{ru?'Подтвердить и сохранить':'Confirm and save'} ({pendingRows.length})</button></>}
+  {pendingRows.length>0&&<><p className={styles.compactSummary}>{ru?'Проверьте нейтральные ответы. Личные сведения и весь разговор не сохраняются.':'Review these neutral answers. Personal details and the full conversation are not saved.'}</p><button className={styles.save} type="button" data-native-confirm-all disabled={!sessionId||!accountId} onClick={()=>confirmMany(pendingRows)}>{ru?'Подтвердить и сохранить':'Confirm and save'} ({pendingRows.length})</button></>}
+  {reviewRejected&&<p role="alert" data-native-review-rejected>{ru?'Ответ не принят для сохранения. Проверьте его и повторите подтверждение.':'The answer was not accepted for saving. Check it and confirm again.'}</p>}
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
   {status.state==='saved'&&storedCount>0&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook?program=express-relax#express-protocol-'+spec.coachId}>{t.archive}</a></p>}
   {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
@@ -87,7 +95,8 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
  return <section className={styles.panel} data-native-rehearsal-protocol data-express-protocol-session={spec.protocolSessionId} data-express-protocol-version={lesson?spec.version:undefined} aria-label={t.title}>
   {lesson&&<h3>{lesson.title[spec.locale]} · {ru?'Протокол занятия':'Session protocol'}</h3>}
   <p>{t.notice}</p>
-  {entrySection}
+  <p className={styles.compactSummary} role="status">{ru?'Зафиксировано: ':'Captured: '}{rows.length}/{spec.fields.length} · {ru?'Сохранено: ':'Saved: '}{storedCount}</p>
+  {entrySection||<p className={styles.compactSummary} data-native-entry-check-pending>{ru?'Фаза 0 · Проверка сессии: ожидает подтверждения сохранения.':'Phase 0 · Session entry: awaiting confirmed storage.'}</p>}
   {spec.stages.filter(stage=>!lesson||spec.fields.some(field=>field.stage===stage.id)).map(stage=>{
    const fields=spec.fields.filter(field=>field.stage===stage.id)
    return <section key={stage.id} className={styles.stage} data-native-protocol-stage={stage.id}>
@@ -98,11 +107,14 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
      return <div key={field.id} data-native-protocol-field={field.id} data-native-field-status={persisted?'saved':checked?'reviewed':row?.status||'pending'}>
       <dt>{field.label}</dt>
       <dd><small>{persisted?t.stored:checked?t.reviewed:approved&&row?t.changed:row?.status==='candidate'?t.candidate:row?.status==='skipped'?t.skipped:t.pending}</small>{row?.status==='candidate'&&<p>{row.value}</p>}{stored&&!persisted&&<p>{t.stored}: {stored.status==='skipped'?t.skipped:stored.value}</p>}</dd>
+      {row&&<p data-native-field-checks><small data-native-capture-check="true">✓ {ru?'Зафиксирован':'Captured'}</small>{' · '}<small data-native-review-check={checked?'true':'false'}>{checked?'✓':'○'} {ru?(checked?'Проверен вами':'Ожидает проверки'):(checked?'Reviewed by you':'Awaiting review')}</small>{' · '}<small data-native-save-check={persisted?'true':'false'}>{persisted?'✓':'○'} {ru?(persisted?'Сохранён':'Не сохранён'):(persisted?'Saved':'Not saved')}</small></p>}
       {row&&!checked&&<><button type="button" disabled={!sessionId||!accountId} onClick={()=>confirm(row)} aria-label={t.verify+': '+row.label}>{t.verify}</button> <button type="button" onClick={()=>setExcluded(previous=>[...previous,{fieldId:row.fieldId,value:row.value}])} aria-label={t.remove+': '+row.label}>{t.remove}</button></>}
      </div>
     })}</dl>}
    </section>
   })}
+  {pendingRows.length>0&&<><p className={styles.compactSummary}>{ru?'Проверьте ответы перед сохранением.':'Review the answers before saving.'}</p><button className={styles.save} type="button" data-native-confirm-all disabled={!sessionId||!accountId} onClick={()=>confirmMany(pendingRows)}>{ru?'Подтвердить и сохранить':'Confirm and save'} ({pendingRows.length})</button></>}
+  {reviewRejected&&<p role="alert" data-native-review-rejected>{ru?'Ответ не принят для сохранения. Проверьте его и повторите подтверждение.':'The answer was not accepted for saving. Check it and confirm again.'}</p>}
   {status.state==='saving'&&<p role="status">{t.saving}</p>}
   {status.state==='saved'&&<p role="status">{t.saved} · <a href={'/'+spec.locale+'/app/daybook'+(lesson?'?program=express-relax#express-protocol-'+spec.coachId:'')}>{t.archive}</a></p>}
   {status.state==='error'&&<><p role="alert">{t.error}</p><button className={styles.save} type="button" onClick={()=>void controller.current?.flush()}>{t.retry}</button></>}
