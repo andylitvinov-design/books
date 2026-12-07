@@ -487,9 +487,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      const rows=publishCaptions(r,observed)
      if(!r.parked)r.inputGate.noteCompletedRows(rows,performance.now())
      if(packet.interrupted){r.recoveryAck?.abort();r.turnDirector?.reset();r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();return}
-     if(!r.parked&&!human&&!suppressed){
-      if(packet.audio.length)r.recoveryAck?.noteAudio()
-      for(const data of packet.audio)if(!r.player.append(data))throw Error()
+     if(!r.parked&&!human&&!suppressed)for(const data of packet.audio){
+      r.recoveryAck?.noteAudio()
+      if(!r.player.append(data))throw Error()
      }
      if(packet.turnComplete){
       r.turnDirector?.complete();r.inputGate.finishCoachTurn()
