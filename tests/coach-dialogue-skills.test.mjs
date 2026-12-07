@@ -226,19 +226,24 @@ test('25th axis is distinct from structure, legacy 24-value preferences remain u
 })
 
 
-test('legacy 24-axis stored preset reads without loss and can be saved as 25 axes',()=>{
+test('legacy 24- and 25-axis stored presets read without loss and can be saved as 26 axes',()=>{
  const v1='11111111-1111-4111-8111-111111111111',v2='22222222-2222-4222-8222-222222222222'
  for(const id of PUBLIC_COACH_PERSONA_IDS){
-  const old=Object.fromEntries(Object.entries(resolveCoachSkills(id,'relax',{empathy:3})).filter(([key])=>key!=='session_flexibility'))
-  const record={schema:'hh-coach-skill-preferences-v1',profiles:{[id+':relax']:{version:v1,settings:old}}}
-  assert.deepEqual(readCoachSkillPreference(record,id,'balanced'),{version:v1,settings:old})
-  const settings=resolveCoachSkills(id,'balanced',{...old,session_flexibility:9})
+  const old=Object.fromEntries(Object.entries(resolveCoachSkills(id,'relax',{empathy:3})).filter(([key])=>!['session_flexibility','sexuality'].includes(key)))
+  assert.equal(Object.keys(old).length,24)
+  for(const legacy of [old,{...old,session_flexibility:4}]){
+  const record={schema:'hh-coach-skill-preferences-v1',profiles:{[id+':relax']:{version:v1,settings:legacy}}}
+  assert.deepEqual(readCoachSkillPreference(record,id,'balanced'),{version:v1,settings:legacy})
+  const settings=resolveCoachSkills(id,'balanced',{...legacy,session_flexibility:9,sexuality:6})
+  assert.equal(Object.keys(settings).length,26)
   const updated=nextCoachSkillPreferences(record,{action:'save',confirmed:true,personaId:id,mode:'balanced',expectedVersion:v1,settings,characteristics:{style:'max'}},v2)
   for(const mode of ['balanced','relax','money']){
    const current=readCoachSkillPreference(updated,id,mode)
    assert.deepEqual(current,{version:v2,settings})
    assert.equal(current.settings.session_flexibility,9)
+   assert.equal(current.settings.sexuality,6)
    for(const key of Object.keys(old))assert.equal(current.settings[key],old[key])
+  }
   }
  }
 })
