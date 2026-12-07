@@ -10,7 +10,6 @@ import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {v13Progress} from '@/lib/app/personality-v13-progress.mjs'
 import {v13SourceQuery,v13LibraryHref} from '@/lib/app/personality-v13-journey.mjs'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
-import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {buildExplorerEntries} from '@/lib/assessments/test-explorer'
 import styles from './discovery-result-screen.module.css'
@@ -29,22 +28,36 @@ export default function DiscoveryResultScreen({result,report,title,questionCount
  const lang=discovery.locale||locale,t=COPY[lang]||COPY.en
  const row=v13Lesson(discovery.lesson),slots=row?.lesson.tests||[]
  const owner=result.accountId
+ const candidates=useMemo(()=>[result,...(history||[]).filter(r=>r.id!==result.id)]
+  .filter(r=>owner&&r.accountId===owner&&r.runId&&slots.some(slot=>slot.pins.some(pin=>pin.id===r.definitionId))&&verifiedHistoryResult(r)),[result,history,slots,owner])
  const [journal,setJournal]=useState({phase:'loading',entries:[]})
  useEffect(()=>{
   let active=true
   if(!owner){setJournal({phase:'error',entries:[]});return}
   setJournal({phase:'loading',entries:[]})
-  collectJournalExport(appFetch,owner,()=>active).then(data=>{
-   if(active)setJournal({phase:'ready',entries:data.entries})
-  }).catch(()=>{if(active)setJournal({phase:'error',entries:[]})})
+  // Fetch only the measurement receipts for candidate runs of this lesson.
+  // A missing receipt never turns an ordinary test history into course progress.
+  async function readReceipts(){
+   const ids=[...new Set(candidates.map(r=>r.runId))],entries=[]
+   for(let i=0;i<ids.length;i+=6){
+    if(!active)return
+    const batch=await Promise.all(ids.slice(i,i+6).map(async id=>{
+     try{return (await appFetch('daybook-journal?id='+encodeURIComponent(id),undefined,'GET',{accountId:owner})).entry}
+     catch(e){if(e?.status===404)return null;throw e}
+    }))
+    entries.push(...batch.filter(Boolean))
+   }
+   if(active)setJournal({phase:'ready',entries})
+  }
+  readReceipts().catch(()=>{if(active)setJournal({phase:'error',entries:[]})})
   return()=>{active=false}
- },[owner,result.id])
- const progress=useMemo(()=>v13Progress(journal.entries,[result,...(history||[]).filter(r=>r.id!==result.id)],runs,owner,verifiedHistoryResult),[journal.entries,result,history,runs,owner])
+ },[owner,candidates])
+ const progress=useMemo(()=>v13Progress(journal.entries,candidates,runs,owner,verifiedHistoryResult),[journal.entries,candidates,runs,owner])
  const measured=slots.map(slot=>progress.get(slot.slotId)?.measured||[])
  const index=journal.phase==='ready'?measured.findIndex(rows=>rows.some(r=>r.id===result.id)):-1
  const linked=index>=0
- const previous=linked&&index>0?latest(measured[index-1]):null
- const next=linked&&index+1<slots.length?latest(measured[index+1]):null
+ const previous=linked?latest(measured.slice(0,index).reverse().find(rows=>rows.length)||[]):null
+ const next=linked?latest(measured.slice(index+1).find(rows=>rows.length)||[]):null
  const eligible=useMemo(()=>{
   if(!row)return []
   const entries={en:buildExplorerEntries({locale:'en',audience:'account'}),ru:buildExplorerEntries({locale:'ru',audience:'account'})}
@@ -91,7 +104,7 @@ export default function DiscoveryResultScreen({result,report,title,questionCount
    {allowed&&<p className={styles.explanation}>{descriptive?t.descriptive:evidence.summary}</p>}
    {allowed&&translation&&<p className={styles.warning} role="note">{t.translation}</p>}
    {allowed&&!descriptive&&<p className={styles.note}>{t.noDiagnosis}</p>}
-   {allowed&&review&&<p className={styles.warning} role="note">{t.review}</p>}
+   {allowed&&review&&<p className={styles.warning} role="note">{overview.reviewNote||t.review}</p>}
   </section>
   {allowed&&<div className={styles.metrics}>
    <span>{t.scaleCount}: <b>{sections.length}</b></span>
