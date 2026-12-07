@@ -1,3 +1,4 @@
+import {coachSkillLocalizedInstruction} from '../lib/coaching/coach-personality-v4-localization.mjs'
 import {COACH_V4_NEW_KEYS,COACH_V4_GROUPS} from '../lib/coaching/coach-personality-v4.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -355,4 +356,14 @@ test('native and ordinary Gemini setups share the nine-section contract',()=>{
   for(const heading of ['PERSONALITY','PROFESSIONAL SKILLS','METHODS','DIALOGUE RULES'])assert.ok(full.includes(heading+':'))
   assert.match(full,/never flirt, sexualize the client/)
  }
+})
+
+ test('all V4 axes expose ten distinct localized behavior previews in Russian and Spanish',()=>{
+ for(const key of COACH_SKILL_KEYS)for(const locale of ['ru','es']){
+  const previews=Array.from({length:10},(_,i)=>coachSkillLocalizedInstruction(key,i+1,locale))
+  assert.ok(previews.every(v=>typeof v==='string'&&v.trim().length>0),key+'/'+locale)
+  assert.equal(new Set(previews).size,10,key+'/'+locale)
+ }
+ assert.equal(coachSkillLocalizedInstruction('unknown',5,'ru'),null)
+ assert.equal(coachSkillLocalizedInstruction('emotion',11,'es'),null)
 })
