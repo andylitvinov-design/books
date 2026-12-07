@@ -182,7 +182,7 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
           event.preventDefault();
           router.push(href);
         }}>
-        <Icon size={24} strokeWidth={2} aria-hidden="true" /><span>{label}</span><span data-dock-compact-label aria-hidden="true">{compactLabels[locale][id]}</span>
+        <Icon size={24} strokeWidth={2} aria-hidden="true" /><span data-dock-compact-label={compactLabels[locale][id]} aria-hidden="true">{label}</span>
       </Link>;
     })}
   </nav>;

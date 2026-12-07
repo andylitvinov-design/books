@@ -251,12 +251,13 @@ body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="tests"] spa
 [data-hh-unified-dock] [data-unified-dock-item] span{max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
 
 /* Personal Goal only: compact 7-destination dock, full accessible names retained. */
-[data-hh-unified-dock] [data-dock-compact-label]{display:none}
 @media(max-width:759px){
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock]{min-height:64px;padding-top:7px;padding-bottom:calc(6px + env(safe-area-inset-bottom));border-radius:23px 23px 0 0}
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item]{min-height:48px;gap:3px;padding:3px 0;border-radius:10px}
- body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item]>span:not([data-dock-compact-label]){display:none}
- body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]{display:block;font-size:clamp(8.5px,2.42vw,11px);white-space:nowrap;overflow-wrap:normal;letter-spacing:-.3px;max-width:none;width:auto;line-height:1.15}
+ /* Keep exactly one real label per link. Only the compact view substitutes its visual text;
+    the link retains its full localized accessible name and DOM text on every route. */
+ body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]{display:block;font-size:0;line-height:0;white-space:nowrap;overflow-wrap:normal;letter-spacing:0;max-width:none;width:auto}
+ body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]::after{content:attr(data-dock-compact-label);display:block;font-size:clamp(8.5px,2.42vw,11px);line-height:1.15;letter-spacing:-.3px;color:inherit}
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item]:not([data-unified-dock-item="tests"]) svg{width:20px;height:20px}
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="tests"] svg{width:44px;height:44px;padding:9px;top:-17px}
  body:has(main[data-business-active-tab="personal-goal"]) [data-hh-unified-dock] [data-unified-dock-item="tests"]::before{top:-28px;width:66px;height:66px}
