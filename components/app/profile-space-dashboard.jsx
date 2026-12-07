@@ -6,6 +6,8 @@ import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
 import { ExtraHelpPanel } from './extra-help-panel'
+import TempleMysteriesLanding from './temple-mysteries-landing'
+import { TEMPLE_MYSTERIES } from '@/lib/app/temple-mysteries.mjs'
 import { PotentialProgram, potentialProgramCopy } from '@/components/potential-program'
 import { personalServiceCopy, personalServiceImages, servicePageShared } from '@/data/personal-service-pages'
 import dynamic from 'next/dynamic'
@@ -249,9 +251,9 @@ const GOAL_FORMATS = [
     ru:[potentialProgramCopy.ru.title,potentialProgramCopy.ru.intro],
     es:[potentialProgramCopy.es.title,potentialProgramCopy.es.intro]},
   {id:'pro', title:{en:'Rituals & Initiations',ru:'Ритуалы и инициации',es:'Rituales e iniciaciones'}, Icon:Sparkles, art:'homepage-constellations.svg',
-    en:['Archetypal Support','Constellations, energy practices and symbolic artifacts.'],
-    ru:['Архетипическая поддержка','Расстановки, энергопрактики и символические артефакты.'],
-    es:['Apoyo arquetípico','Constelaciones, prácticas energéticas y artefactos simbólicos.']},
+    en:[TEMPLE_MYSTERIES.en.card,TEMPLE_MYSTERIES.en.intro],
+    ru:[TEMPLE_MYSTERIES.ru.card,TEMPLE_MYSTERIES.ru.intro],
+    es:[TEMPLE_MYSTERIES.es.card,TEMPLE_MYSTERIES.es.intro]},
 ]
 const GOAL_FORMAT_LABEL = {en:'Choose your type of support',ru:'Выберите направление поддержки',es:'Elige tu tipo de apoyo'}
 
@@ -510,7 +512,8 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       supportFormat={goalFormatsActive?goalFormat:null}
       supportLabel={goalFormatsActive?currentFormat.title[selected]:null}
       supportContext={personalGoalStandalone?"consulting":"support"}
-      supportTitle={goalFormatsActive && goalFormat!=='basic'?currentFormat.title[selected]:null}
+      supportTitle={goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'?TEMPLE_MYSTERIES[selected].title:currentFormat.title[selected]):null}
+      supportRequest={goalFormatsActive && goalFormat==='pro'?TEMPLE_MYSTERIES[selected].request:undefined}
       supportIntro={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][1]:null}
       formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails} formats={visibleGoalFormats}/>:null}
       supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>
@@ -529,6 +532,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
           <ImageryTherapySlides locale={selected}/>
         </details>
       </>:<>
+        <TempleMysteriesLanding locale={selected}/>
         <ExtraHelpPanel locale={selected} proMode/>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="constellations"/>
       </>}>

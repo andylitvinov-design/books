@@ -219,3 +219,6 @@
 @media(min-width:700px){.console[data-profile-goal-console]{padding:14px}.console .programHero,.console .activeHero{padding:24px}.console .benefit{grid-template-columns:94px minmax(0,1fr)}.console .programActions{max-width:520px}.console .programIntro{font-size:17px!important}}
 
 .console[data-profile-goal-console] button.step[data-current-week="true"]{border-color:#267348;background:#edf3e3;box-shadow:0 0 0 1px #26734833}
+
+/* Existing enquiry header is the single request target for Temple Mysteries. */
+.console .programHero[id="temple-mysteries-request"]{scroll-margin-top:90px}
