@@ -19,3 +19,15 @@ The course Daybook exposes the stage-aware records separately from verified priv
 ## Acceptance
 
 For each active format, interrupt before and after an observed question, close browser, reload, choose Continue and check same ID / increasing revision / earlier answers retained / correct checkpoint. Start again creates a separate attempt. Cross-account, wrong coach/course/run/version, ambiguous speech, missing/changed entry and refused practice must fail safely. Use synthetic accounts for CI, then actual authorized browser + Gemini + canonical LIVE readback. No manual deployment or new paid service.
+
+## Express Coaching shared progress — owner refinement 07 Dec 2026
+
+The three Express Coaching lessons (`clarity_day_1` through `clarity_day_3`) share the authenticated owner's latest eligible attempt across all registered coaches. A new coach names the previous performing coach and asks whether to continue or start over. The existing spoken choice, immediate acknowledgement, revision readback and entry gate are reused. Silence and ambiguous speech are not a choice.
+
+Continue preserves the same protocol ID, original author/coach, authored edition, reviewed answers, revision and elapsed time. Native Phase 0 metadata records the current performing coach separately; immutable `native-coach-*` tags and protected outbox scope are not reassigned. Legacy records without a coach binding remain history. Other formats keep their existing coach-specific scopes.
+
+Only structural progress enters the new provider conversation: published field/stage IDs, filled/skipped/partial/unfilled states where supported, the pending field and remaining questions. Saved answers, prior questions, quotes, scores, transcript and account/protocol identifiers stay in first-party storage. The native queue continues to skip reviewed or explicitly skipped fields after every subsequent answer, while retaining earlier gaps. A final cursor alone does not make missing answers complete. Informational progress does not supply consent, completed exercise evidence or course credit.
+
+Restart creates a separate native attempt with empty coverage and a fresh admitted time budget, preserving the previous entry. The existing private Clarity S00 binds structural progress to its signed handoff and rechecks it under the owner lock before the relay may send it; Restart never sends historical coverage. This change does not activate a disabled provider or private relay, change an existing voice lease, or reinterpret a historical authored edition.
+
+Acceptance adds multi-coach chains (the next greeting names the latest performer), all three lessons and registered coaches, old unscoped history, cursor-with-gaps recovery, stale revisions, cache/outbox scope, restart isolation and sentinel tests proving historical content is absent from provider messages. Synthetic acceptance and actual signed-in LIVE/provider acceptance remain separate evidence.
