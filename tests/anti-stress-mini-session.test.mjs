@@ -1,4 +1,7 @@
 import test from 'node:test'
+// Shared native checkpoint recovery runs in the existing voice/session gate.
+import './native-express-progress.test.mjs'
+import './native-express-shared-recovery.test.mjs'
 import assert from 'node:assert/strict'
 import {startAntiStressMiniSession, applyAntiStressMiniSessionEvent, readAntiStressMiniSession} from '../lib/coaching/anti-stress-mini-session.mjs'
 import {antiStressMiniScenario} from '../lib/coaching/anti-stress-course.mjs'
