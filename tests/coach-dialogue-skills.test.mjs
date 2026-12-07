@@ -169,3 +169,43 @@ test('coach settings gear opens the shared full-width editor with two accessible
  assert.match(modalCss,/@media\(max-width:699px\)\{\.dialog\{width:100%/)
  assert.match(native,/<MyCoachDialogueSkills[^>]*preference=\{skillPreference\}/)
 })
+
+import {buildCoachSkillPromptDocument,COACH_SKILL_PROMPT_SCHEMA,COACH_LIVE_BEHAVIOR_GROUPS} from '../lib/coaching/coach-dialogue-skills.mjs'
+test('13 groups cover every axis exactly once and preserve exact level behavior',()=>{
+ const keys=COACH_LIVE_BEHAVIOR_GROUPS.flatMap(g=>g.keys)
+ assert.equal(COACH_LIVE_BEHAVIOR_GROUPS.length,13)
+ assert.deepEqual([...keys].sort(),[...COACH_SKILL_KEYS].sort())
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money'])for(let n=1;n<=10;n++){
+  const overrides=Object.fromEntries(COACH_SKILL_KEYS.map(k=>[k,n]))
+  const d=buildCoachSkillPromptDocument(id,mode,overrides),full=coachSkillsInstruction(id,mode,overrides)
+  assert.equal(d.schema,COACH_SKILL_PROMPT_SCHEMA)
+  assert.equal(d.dimensions.length,24)
+  assert.ok(Object.isFrozen(d)&&Object.isFrozen(d.dimensions)&&Object.isFrozen(d.scores))
+  for(const g of COACH_LIVE_BEHAVIOR_GROUPS)assert.ok(full.split('\n').some(l=>l.startsWith(g.label+': ')))
+  for(const a of d.dimensions){assert.equal(a.source,'selected');assert.equal(a.instruction,coachSkillMeaning(a.key,n).instruction);assert.ok(full.includes(a.key+' '+n+'/10: '+a.instruction))}
+  assert.ok(full.length<5000)
+ }
+})
+test('full and compact replacement is idempotent and preserves neighboring content',()=>{
+ const baseline=coachSkillsCompactInstruction('genie')
+ const original={personaId:'genie',settings:{warmth:5,directness:2,pace:'balanced',depth:'light'},systemInstructions:'required-before\nWarmth level 5/5. Directness level 2/5. Pace: balanced. Depth: light.\n'+baseline+'\nrequired-after'}
+ const settings={empathy:9,warmth:2,directness:10,pace:1,depth:9}
+ const first=withCoachSkillPolicy(original,'relax',settings,null,'full')
+ assert.deepEqual(first.settings,{warmth:1,directness:5,pace:'slow',depth:'deep'})
+ assert.equal(first.systemInstructions,withCoachSkillPolicy(first,'relax',settings,null,'full').systemInstructions)
+ const second=withCoachSkillPolicy(first,'money',{empathy:2},null,'compact')
+ assert.ok(second.systemInstructions.includes('empathy 2 respect'))
+ assert.equal(second.systemInstructions.split('SKILL PROFILE:').length,2)
+ assert.ok(!second.systemInstructions.includes('DIALOGUE PERSONALITY'))
+ assert.ok(second.systemInstructions.startsWith('required-before\n')&&second.systemInstructions.endsWith('\nrequired-after'))
+})
+test('only exact DB editorial bound to its character and mode can supply instructions',()=>{
+ const rows=COACH_SKILL_KEYS.map(k=>({skill_key:k,score:COACH_SKILL_BASE.mira[k],delta:COACH_SKILL_MODIFIERS.relax[k],full:COACH_SKILL_CATALOG[k].anchors,compact:[2,4,6,8,10].map(n=>coachSkillCompactMeaning(k,n)),levels:Array.from({length:10},(_,i)=>coachSkillMeaning(k,i+1).instruction),compact_levels:Array.from({length:10},(_,i)=>coachSkillCompactMeaning(k,i+1))}))
+ const ed=normalizePublishedCoachSkillRows(rows,'mira','relax')
+ assert.equal(buildCoachSkillPromptDocument('mira','relax',{},ed).catalogSource,'published_db')
+ for(const [id,mode,obj] of [['caesar','relax',ed],['mira','money',ed],['mira','relax',{...ed}],['mira','relax',{base:{empathy:99},levels:{empathy:['BAD']}}]]){
+  const d=buildCoachSkillPromptDocument(id,mode,{},obj)
+  assert.equal(d.catalogSource,'reviewed_bundle')
+  assert.equal(coachSkillsInstruction(id,mode,{},obj),coachSkillsInstruction(id,mode))
+ }
+})
