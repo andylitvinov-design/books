@@ -309,7 +309,8 @@
 .cinema[data-expanded='false'] .cinemaShade{background:linear-gradient(180deg,#031b1370 0%,transparent 20%,transparent 47%,#08271d45 62%,#041e18c9 100%)}
 .screen[data-greeting-phase='playing'] .cinemaShade{background:none}
 .cinema[data-expanded='false'] .cinemaTop{align-items:flex-start;gap:6px;color:#fff7e8;position:relative;z-index:2}
-.cinema[data-expanded='false'] .portraitSpace{flex:1 0 auto;height:auto;min-height:clamp(285px,43svh,560px);margin:0}
+/* Fixed viewport-relative portrait space: revealing playback controls or CTAs must not resize it. */
+.cinema[data-expanded='false'] .portraitSpace{flex:0 0 auto;height:clamp(285px,51svh,560px);min-height:0;margin:0}
 .cinema[data-expanded='false'] .overlay{gap:9px;padding:4px 0 0}
 .cinema[data-expanded='false'] .coachName h2{font-size:clamp(30px,8vw,49px)}
 .cinema[data-expanded='false'] .tile{min-height:64px;background:#0b493ce8}
