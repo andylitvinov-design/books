@@ -620,3 +620,11 @@ test('ordinary Director adapts delivery with no new provider request',()=>{
  assert.equal(d.methodLocked,true)
  assert.equal(d.canOfferAction,false)
 })
+
+test('all public personas route short spoken misunderstanding to existing explanation move',()=>{
+ for(const id of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const [locale,message,question] of [['ru','Я не понял.','Какой результат для вас важен?'],['en','I didn’t get it.','Which result matters most?'],['es','No entendí.','¿Qué resultado te importa más?']]){
+  const {input,persona}=inputFor(id,message,[coach(question)],locale)
+  const directive=coachSessionDirective(input,persona)
+  assert.equal(directive.interventionId,'explain_question',id+' '+locale)
+ }
+})
