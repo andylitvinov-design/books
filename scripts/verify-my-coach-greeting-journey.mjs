@@ -232,18 +232,41 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       })
     })
     const previewGeometry=await greetingGeometry()
-    const expectedPortraitHeight=await page.evaluate(()=>{
+    // 06 Dec owner-approved immersive presentation: the frame fills the
+    // available screen below the mobile navigation, independent of CTA content.
+    const expectedPortraitHeight=await gate.locator('[data-coach-greeting-cinema]').evaluate(card=>{
       const probe=document.createElement('div')
-      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:clamp(230px,40svh,420px)'
-      document.body.append(probe)
+      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:calc(var(--hh-coach-visible-height,100dvh) - 56px)'
+      card.append(probe)
       const height=probe.getBoundingClientRect().height
       probe.remove()
       return height
     })
+    assert.ok(expectedPortraitHeight>=600,'Mobile greeting reserves a nearly full-screen portrait')
     assert.ok(Math.abs(previewGeometry[0][3]-expectedPortraitHeight)<=1.5,
-      'Initial greeting uses compact independent portrait height, not the entire course card')
+      'Initial greeting uses the approved immersive viewport-height portrait')
     assert.ok(Math.abs(previewGeometry[2][3]-expectedPortraitHeight)<=1.5,
-      'The actual motion-media element fills only the standard frame')
+      'The actual motion-media element fills the immersive frame')
+    assert.ok(Math.abs(previewGeometry[0][2]-previewGeometry[2][2])<=1.5,
+      'Motion media fills the entire frame width')
+    const settingsTrigger=gate.locator('[data-coach-settings-trigger]')
+    const [frameBox,settingsBox]=await Promise.all([gate.locator('[data-coach-greeting-media-frame]').boundingBox(),settingsTrigger.boundingBox()])
+    assert.ok(frameBox&&settingsBox&&settingsBox.width>=44&&settingsBox.height>=44,'Settings has a usable touch target')
+    assert.ok(settingsBox.x>=frameBox.x+frameBox.width/2&&settingsBox.y>=frameBox.y&&settingsBox.y+settingsBox.height<=frameBox.y+100,'Settings is in the upper right of the portrait')
+    await settingsTrigger.click()
+    const settingsDialog=gate.locator('[data-coach-settings-dialog]')
+    await settingsDialog.waitFor()
+    const dialogBox=await settingsDialog.boundingBox()
+    assert.ok(dialogBox&&Math.abs(dialogBox.width-390)<=1.5,'Settings dialog spans the mobile screen')
+    assert.equal(await settingsDialog.getByRole('tab').count(),2)
+    assert.equal(await settingsDialog.locator('[data-coach-settings-section="skills"]').isVisible(),true)
+    await settingsDialog.locator('[data-coach-settings-tab="characteristics"]').click()
+    assert.equal(await settingsDialog.locator('[data-coach-settings-section="skills"]').isVisible(),false)
+    assert.equal(await settingsDialog.locator('[data-coach-settings-section="characteristics"]').isVisible(),true)
+    assert.equal(await settingsDialog.locator('[data-coach-character-field]').count(),6)
+    await settingsDialog.locator('header button').click()
+    await settingsDialog.waitFor({state:'hidden'})
+    assert.equal(await settingsTrigger.getAttribute('aria-expanded'),'false')
     const assertStableGreetingGeometry=async()=>{
       const actual=await greetingGeometry()
       for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){
