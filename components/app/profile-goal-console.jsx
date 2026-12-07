@@ -8,6 +8,7 @@ import { appFetch } from '@/lib/app/client-fetch'
 import css from './profile-goal-console.module.css'
 import ProfileProgramRequest from './profile-program-request'
 import GoalLandingSections, { GoalLandingSessionDetail } from '@/components/goal-landing-sections'
+import {getEgyptianGoalLanding,EGYPTIAN_GOAL_REGISTRATION} from '@/lib/goal-landing.mjs'
 import { GOAL_V2_GROUP } from '@/lib/coaching/my-goal-v2.mjs'
 import { guideGoalV2Progress } from '@/lib/app/daybook-guide.mjs'
 import { collectJournalExport } from '@/lib/app/daybook-journal-export.mjs'
@@ -125,12 +126,14 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
   const showGoalCourse = !showLanding || !supportFormat || supportFormat==='basic'
   const startHref = root + '/daybook?start=vector&goalVersion=2'
   const compactLanding = showLanding && showGoalCourse && supportContext==='consulting'
-  const compact=COMPACT_LANDING[lang]
+  const guided=compactLanding?getEgyptianGoalLanding(lang):null
+  const compact=guided?{...COMPACT_LANDING[lang],...guided.compact}:COMPACT_LANDING[lang]
   return <section className={css.console} data-profile-goal-console data-account-scoped={Boolean(accountId)} data-goal-selected={Boolean(selected)} data-goal-compact={compactLanding || undefined}>
     {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
-      <h1>{compactLanding?compact.title:supportTitle||coachCourseTitle('goal',lang)}</h1>{compactLanding && <p className={css.heroTagline}>{compact.tagline}</p>}<p className={css.programIntro}>{supportIntro||landing.intro}</p>
-      {compactLanding && <Link href={startHref} prefetch={false} className={css.heroAction} data-goal-vector-entry>{compact.start}<ChevronRight size={18} aria-hidden="true"/></Link>}
+      <h1>{compactLanding?compact.title:supportTitle||coachCourseTitle('goal',lang)}</h1>{compactLanding && <p className={css.heroTagline}>{compact.tagline}</p>}<p className={css.programIntro}>{guided?.compact.intro||supportIntro||landing.intro}</p>
+      {guided && <a href={EGYPTIAN_GOAL_REGISTRATION} className={css.heroAction} data-egyptian-goal-register>{guided.compact.register}<ChevronRight size={18} aria-hidden="true"/></a>}
+      {compactLanding && <Link href={startHref} prefetch={false} className={css.guidedSecondary} data-goal-vector-entry>{compact.start}<ChevronRight size={18} aria-hidden="true"/></Link>}
       <ProfileProgramRequest locale={lang} program="goal" request={supportRequest} option={supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
     </header>}
     {showLanding && supportFormat && !compactLanding && formatCards}
@@ -179,30 +182,37 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
       })}</div>
     </section>}
     {showLanding && showGoalCourse && !compactLanding && <div className={css.activeUtilities}><Link href={startHref} prefetch={false} data-goal-vector-entry><Plus size={20} aria-hidden="true"/>{t.add}</Link></div>}
+    {guided && <section className={css.compactTools} data-egyptian-goal-methodology>
+      <h2>{compact.details}</h2><p>{guided.methodIntro}</p>
+      <ol className={css.guidedMethodList}>{guided.methodology.map(([title,detail])=><li key={title}><strong>{title}</strong><p>{detail}</p></li>)}</ol>
+    </section>}
     {showGoalCourse && <div id="goal-program-stages" className={css.programStages}>
-    <h2 className={css.stepsTitle}>{t.plan}</h2>
-    <p className={css.programSubtitle}>{landing.subtitle}</p>
+    <h2 className={css.stepsTitle}>{guided?.heading||t.plan}</h2>
+    <p className={css.programSubtitle}>{guided?.subtitle||landing.subtitle}</p>
     <div className={css.steps}>
           {STEPS.map(({ id, icon: Icon, title, description }, index) => {
             const value = selected && !view.loading && !view.error ? scores[index] : null
             const status = selected && !view.loading && !view.error ? getStatus(records[index], value, t) : t.open
             const expanded = expandedStage === id
+            const guidedLesson=guided?.lessons[index]
+            const stageTitle=guidedLesson?.title||title[lang]
+            const stageDescription=guidedLesson?.channel||description[lang]
             return <div key={id} className={css.stageGroup} data-goal-stage-group={id}>
               <button type="button" id={'goal-stage-button-' + id} className={css.step}
                 aria-expanded={expanded} aria-controls={'goal-stage-options-' + id}
                 onClick={() => setExpandedStage(current => current === id ? null : id)}
-                aria-label={(index + 1) + '. ' + title[lang] + '. ' + description[lang] + '. ' + status}
+                aria-label={(index + 1) + '. ' + stageTitle + '. ' + stageDescription + '. ' + status}
                 data-profile-mode-switch data-goal-step={index + 1} data-goal-step-status={selected && records[index]?.status || 'explore'} data-current-week={Boolean(selected && next?.week === index + 1)}>
               <span className={css.number}>{index + 1}</span>
               <Icon className={css.stepIcon} size={27} aria-hidden="true" />
-              <span className={css.stepBody}><strong>{title[lang]}</strong><small>{description[lang]}</small>
+              <span className={css.stepBody}><strong>{stageTitle}</strong><small>{stageDescription}</small>
                 {selected && value !== null && <span className={css.progressTrack}><span style={{ width: value + '%' }}/></span>}</span>
               {selected && <span className={css.stepState}>{value !== null && <b>{value + '%'}</b>}<small>{status}</small></span>}
               <ChevronDown size={18} aria-hidden="true" className={css.stageChevron} />
               </button>
               <div id={'goal-stage-options-' + id} role="region" aria-labelledby={'goal-stage-button-' + id}
                 className={css.stageOptions} hidden={!expanded} data-goal-stage-options={id}>
-                {compactLanding ? (expanded && <GoalLandingSessionDetail locale={lang} sessionId={id} startHref={goalV2DaybookHref(root, goalId, index + 1)} startLabel={t.start}/>) : showLanding ? <a href={'#goal-stage-description-' + id}
+                {compactLanding ? (expanded && <GoalLandingSessionDetail locale={lang} sessionId={id} startHref={goalV2DaybookHref(root, goalId, index + 1)} startLabel={guided?compact.start:t.start} guided={Boolean(guided)}/>) : showLanding ? <a href={'#goal-stage-description-' + id}
                   className={css.stageStart} data-goal-stage-start={index + 1} data-goal-stage-description-link>
                   <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
                 </a> : <Link href={goalV2DaybookHref(root, goalId, index + 1)} prefetch={false}
@@ -217,14 +227,18 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     {selected && children && <div className={css.focusDetails}>{children}</div>}
     </div>}
     {!compactLanding && <>{showLanding && showGoalCourse && <GoalLandingSections locale={lang} showHeading={false} stageStartHref={number => goalV2DaybookHref(root, goalId, number)} startLabel={t.start}/> }</>}
-    {compactLanding && <section className={css.compactTools}>
-      <h2>{compact.details}</h2><p>{compact.tools}</p>
+    {guided && <section className={css.compactTools} data-egyptian-goal-package>
+      <h2>{guided.packageTitle}</h2>
+      <div className={css.guidedPackageGrid}>{guided.package.map(([count,label])=><div key={label}><strong>{count}</strong><span>{label}</span></div>)}</div>
+      <p className={css.guidedNotice}>{guided.notice}</p>
+      <h2>{guided.finalTitle}</h2><p>{guided.finalLead}</p>
+      <a href={EGYPTIAN_GOAL_REGISTRATION} className={css.heroAction} data-egyptian-goal-register>{guided.compact.register}<ChevronRight size={18} aria-hidden="true"/></a>
       {supportFormat && supportSlides && <details><summary>{landing.details}</summary><div data-goal-format-slides={supportFormat}>{supportSlides}</div></details>}
     </section>}
     {showLanding && supportFormat && supportSlides && !compactLanding && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
     {compactLanding && <section className={css.compactProgress}>
       <h2>{compact.progress}</h2><p>{compact.progressNote}</p>
-      <Link href={startHref} prefetch={false} className={css.heroAction} data-goal-final-start>{compact.start}<ChevronRight size={18} aria-hidden="true"/></Link>
+      <Link href={startHref} prefetch={false} className={css.guidedSecondary} data-goal-final-start>{compact.start}<ChevronRight size={18} aria-hidden="true"/></Link>
     </section>}
   </section>
 }
