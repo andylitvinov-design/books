@@ -722,6 +722,20 @@ try {
       await expect(temple.locator("[data-temple-stage]")).toHaveCount(6);
       await expect(temple.locator("[data-temple-stage-minutes]")).toHaveText([ "15–30", "30", "30", "30", "30", "20–30" ].map(n=>n+" "+(locale==="ru"?"мин":"min")));
       await expect(temple.locator("[data-temple-duration]")).toBeVisible();
+      const traditionTabs=programs.locator("[data-temple-tradition-tabs]");
+      await expect(traditionTabs.locator("button")).toHaveText({en:["About","Greek","Egyptian","Tantra","Norse"],ru:["Что это","Греческие","Египетские","Тантра","Скандинавские"],es:["Qué es","Griegos","Egipcios","Tantra","Nórdicos"]}[locale]);
+      await expect(traditionTabs.locator('[data-temple-tradition="overview"]')).toHaveAttribute("aria-pressed","true");
+      for(const [id,path] of [["greek","mysteries/greece-rome/beauty-and-power"],["egyptian","mysteries/egypt/high-wisdom"],["tantra","reiki/tantra-reiki"],["norse","reiki/yggdrasil"]]){
+        await traditionTabs.locator('[data-temple-tradition="'+id+'"]').click();
+        await expect(traditionTabs.locator('[data-temple-tradition="'+id+'"]')).toHaveAttribute("aria-pressed","true");
+        const tradition=programs.locator('[data-temple-tradition-panel="'+id+'"]');
+        await expect(tradition).toBeVisible();
+        await expect(tradition.locator("[data-temple-tradition-source]")).toHaveAttribute("href","/"+locale+"/academy/"+path);
+        await expect(programs.locator("[data-temple-stage]")).toHaveCount(0);
+        await assertViewport(page,locale+"/temple-"+id+"/"+width);
+      }
+      await traditionTabs.locator('[data-temple-tradition="overview"]').click();
+      await expect(temple.locator("[data-temple-stage]")).toHaveCount(6);
       await expect(temple.locator("[data-temple-request-link]")).toHaveAttribute("href","#temple-mysteries-request");
       if(width===390) await page.screenshot({path:output+"/support-temple-mysteries-"+locale+"-390.png",fullPage:false});
       await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
