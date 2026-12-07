@@ -773,3 +773,34 @@ test('trust-first Harry does not demand agreement with philosophy, waits for ver
  assert.equal(c.canPractice(),true)
  assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='coach_reflection'))
 })
+
+
+test('fresh Express starts with method invitation, never accepts state before readiness, then reflects the state',()=>{
+ for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true})
+  const f=id=>spec.fields.find(field=>field.id===id)
+  const opening=f('start_permission'),state=f('opening_preference')
+  const guide=expressRelaxGuidance(lesson.coachId,locale,{nonpersonal:true})
+  assert.ok(guide.indexOf(opening.question)<guide.indexOf(state.question))
+  assert.match(guide,/Do not ask about mood, feelings, personal circumstances or preferences before an explicit affirmative reply/)
+  const c=createNativeRehearsalCapture('method-first-fixture',spec);let at=1
+  const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
+  const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+  ask(state.question);reply(state.options[0].value)
+  assert.equal(c.snapshot().rows.length,0)
+  assert.equal(c.canPractice(),false)
+  ask(opening.question);reply(opening.options[0].value)
+  assert.equal(c.checkpointCursor(),'opening_preference')
+  const continuation=c.verifiedContinuation('start_permission').realtimeInput.text
+  assert.ok(continuation.includes(state.question))
+  assert.match(continuation,/standalone warm acknowledgment/)
+  ask(state.question);reply(state.options[0].value)
+  assert.match(c.verifiedContinuation('opening_preference').realtimeInput.text,/EMOTIONAL REFLECTION/)
+  assert.equal(c.canPractice(),false)
+  const declined=createNativeRehearsalCapture('method-first-decline',spec)
+  declined.observe({outputTranscription:{text:opening.question},turnComplete:true},1)
+  declined.observe({inputTranscription:{text:opening.options[1].value},turnComplete:true},2)
+  assert.equal(declined.canPractice(),false)
+  assert.equal(declined.checkpointCursor(),'complete')
+ }
+})
