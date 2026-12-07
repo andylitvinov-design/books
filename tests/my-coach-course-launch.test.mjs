@@ -111,12 +111,12 @@ test('archive-only query accepts the exact version and archive flag in either or
  const match=route.match(/if\s*\(\s*archiveOnly\s*\)\s*\{\s*if\s*\(\s*!\s*\/(.+?)\/\s*\.test\s*\(\s*url\.search\s*\)/)
  assert.ok(match,'The archive-only branch validates the complete raw query')
  const re=new RegExp(match[1])
- for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14]){
+ for(const v of [2,3,4,5,6,7,8,9,10,11,12,13,14,15]){
   for(const query of ['?v='+v+'&archive=1','?archive=1&v='+v])assert.equal(re.test(query),true,query)
  }
- for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=15','?v=4&archive=2',
+ for(const bad of ['v=4&archive=1','?v=1&archive=1','?archive=1&v=16','?v=4&archive=2',
   '?v=4&archive=1&archive=1','?archive=1&v=4&v=4','?v=4&archive=1&text=hello','?v=4',
-  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34'])assert.equal(re.test(bad),false,bad)
+  '?%61rchive=1&v=4','?archive=%31&v=4','?archive=1&v=%34','?v=15&archive=1&text=hello','?v=15&archive=1&archive=1'])assert.equal(re.test(bad),false,bad)
 })
 
 test('My Daybook is a plain localized peer navigation link to the protected free course, not a start action',()=>{
@@ -427,9 +427,15 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const visible=greeting.indexOf(`{!expressIntent&&!quickLanding&&<div className={styles.entryChoices} data-coach-greeting-main-actions data-greeting-actions-visible={greetingStarted?'true':'false'} aria-hidden={!greetingStarted} inert={!greetingStarted}>`)
  assert.ok(quick>0&&visible>quick)
  const approved=greeting.slice(quick,visible)
- const miniPosition=approved.indexOf('data-coach-greeting-relax'),analysis=approved.indexOf('data-coach-express-analysis-pending'),goal=approved.indexOf('data-coach-quick-goal')
- assert.ok(miniPosition>0&&analysis>miniPosition&&goal>analysis)
- assert.match(approved,/data-coach-express-analysis-pending disabled title=\{analysisPendingReason\}/)
+ const miniPosition=approved.indexOf('data-coach-greeting-relax'),goal=approved.indexOf('data-coach-quick-goal'),proRelax=approved.indexOf('data-coach-quick-pro-relax'),dreams=approved.indexOf('data-coach-quick-pro-dreams')
+ assert.ok(miniPosition>0&&goal>miniPosition&&proRelax>goal&&dreams>proRelax)
+ assert.match(approved,/Express Relax<\/strong><small>7 × 5 min/)
+ assert.match(approved,/Express Coaching<\/strong><small>20 min/)
+ assert.match(approved,/coachCourseLaunchHref\(lang,'advanced-anti-stress',personaId\)/)
+ assert.match(approved,/coachCourseLaunchHref\(lang,'dreams-coaching',personaId\)/)
+ assert.match(approved,/Pro: Relax Program<\/strong><small>8 sessions/)
+ assert.match(approved,/Pro: Dreams Coaching<\/strong><small>6 sessions/)
+ assert.match(greeting,/\{!quickLanding&&<><div className=\{styles.tiles\}/)
  assert.doesNotMatch(approved,/expressAnalysisHref|\/coaching\/intake/)
  assert.match(approved,/href=\{coachCourseEntryHref\(lang,'clarity',personaId\)\}/)
  assert.match(approved,/aria-hidden=\{!greetingStarted\} inert=\{!greetingStarted\}/)
@@ -566,8 +572,9 @@ test('portrait actions require eight seconds of actual greeting playback and res
 
 test('greeting video remains bright and hidden actions collapse without changing its frame',()=>{
  const css=read('components/my-coach-greeting-gate.module.css')
- assert.match(css,/--hh-coach-greeting-height:clamp\(230px,40svh,420px\)/)
+ assert.match(css,/--hh-coach-greeting-height:calc\(var\(--hh-coach-visible-height,100dvh\) - 56px\)/)
+ assert.match(css,/\.cinema\[data-expanded='false'\] :is\(\.cinemaMedia,\.cinemaShade\)\{inset:0 0 auto;width:100%;height:var\(--hh-coach-greeting-height\)/)
  assert.match(css,/\.screen\[data-greeting-phase='playing'\] \.cinemaShade\{background:none\}/)
  assert.match(css,/\.cinema\[data-expanded='false'\] \.ctaArea \[data-greeting-actions-visible=false\]\{display:none\}/)
- assert.match(css,/\.approvedQuickActions\{display:grid;gap:7px;width:100%/)
+ assert.match(css,/\.approvedQuickActions\{display:grid;gap:7px;width:min\(100%,400px\)/)
 })

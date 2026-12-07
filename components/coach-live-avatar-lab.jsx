@@ -15,6 +15,19 @@ const words={idle:'Ожидание',connecting:'Подключение…',play
 export default function CoachLiveAvatarLab({status}){
   const [provider,setProvider]=useState('simli'),[target,setTarget]=useState('coach'),[confirmed,setConfirmed]=useState(false)
   const [state,setState]=useState('idle'),[locale,setLocale]=useState('ru')
+  const [setup,setSetup]=useState(null),[checkingSetup,setCheckingSetup]=useState(false)
+  const setupRun=useRef(null)
+  async function checkSetup(){
+    if(setupRun.current)return
+    const controller=new AbortController();setupRun.current=controller;setCheckingSetup(true);setSetup(null)
+    const timer=setTimeout(()=>controller.abort(),10000)
+    try{
+      const res=await fetch(endpoint+'?setup=simli',{credentials:'same-origin',cache:'no-store',signal:controller.signal})
+      if(!res.ok)throw Error('SETUP_UNAVAILABLE')
+      const data=await res.json();if(!controller.signal.aborted&&mounted.current)setSetup(data)
+    }catch{if(mounted.current)setSetup({error:true})}
+    finally{clearTimeout(timer);if(setupRun.current===controller)setupRun.current=null;if(mounted.current)setCheckingSetup(false)}
+  }
   const run=useRef(null),video=useRef(null),audio=useRef(null),mounted=useRef(false)
   function report(value){if(mounted.current)setState(value)}
   function cancel(current=run.current){
@@ -31,7 +44,7 @@ export default function CoachLiveAvatarLab({status}){
     const leave=()=>cancel()
     document.addEventListener('visibilitychange',hide)
     window.addEventListener('pagehide',leave)
-    return()=>{mounted.current=false;document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave);cancel()}
+    return()=>{mounted.current=false;setupRun.current?.abort();document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',leave);cancel()}
   },[])
   const caesarPreview=provider==='simli'&&target==='coach'
   const caesarLocaleAllowed=!caesarPreview||locale==='ru'||locale==='en'
@@ -92,7 +105,7 @@ export default function CoachLiveAvatarLab({status}){
       <label><input type="radio" name="provider" checked={provider==='simli'} onChange={()=>{setProvider('simli');setConfirmed(false)}}/> Simli</label>{' '}
       <label><input type="radio" name="provider" checked={provider==='sequencer'} onChange={()=>{setProvider('sequencer');setConfirmed(false)}}/> Sequencer Anima 2</label>
     </fieldset>
-    <section><h2>Simli</h2><p>{status.simli.allowed?'Подтверждён тестовый аккаунт.':'API-запуск отключён до проверки бесплатного аккаунта.'} Бесплатный план: готовые Trinity-2 персонажи, не собственные портреты.</p><a href="https://www.simli.com/" target="_blank" rel="noreferrer">Бесплатная демонстрация Simli</a></section>
+    <section><h2>Simli</h2><p>{status.simli.allowed?'Подтверждён тестовый аккаунт.':'API-запуск отключён до проверки бесплатного аккаунта.'} Бесплатный план: готовые Trinity-2 персонажи, не собственные портреты.</p><a href="https://www.simli.com/" target="_blank" rel="noreferrer">Бесплатная демонстрация Simli</a><p><button type="button" disabled={checkingSetup||busy} onClick={()=>void checkSetup()}>{checkingSetup?'Проверяем Simli…':'Проверить настройку Simli'}</button></p>{setup&&<div role="status">{setup.error?<p>Не удалось проверить серверную настройку. Проверьте вход администратора.</p>:<><p>Ключ API: {setup.keyConfigured?'установлен':'не установлен'} · тестовый режим: {setup.freePilotConfigured?'настроен':'не настроен'}</p><p>Канал: {({idle:'свободен',busy:'занят',unavailable:'Simli не ответил','not-checked':'не проверялся'})[setup.channel]||'неизвестно'}{Number.isSafeInteger(setup.activeCount)?' · активных сессий: '+setup.activeCount:''}</p><p>Запись Caesar: {setup.captureConfigured?'настроена':'отключена'} · диалоговый пилот: {setup.dialogueConfigured?'настроен':'ещё не разрешён'}</p><small>Диагностика не открывает видеосессию и не подтверждает остаток минут или права на клиентские диалоги.</small></>}</div>}</section>
     <section><h2>Sequencer · Anima 2</h2><p>{status.sequencer.allowed?'Подтверждён тестовый аккаунт.':'Бесплатный API-доступ не подтверждён. Вызовы отключены.'}</p><a href="https://sequencer.media/live-avatar" target="_blank" rel="noreferrer">Демонстрация Sequencer</a></section>
     <section>{provider==='simli'&&<p><label>Роль аватара <select value={target} disabled={busy} onChange={e=>{setTarget(e.target.value);setConfirmed(false)}}><option value="chatbot">Чат-бот Ali — {status.simli.avatars.chatbot}</option><option value="coach">AI-коуч — {status.simli.avatars.coach}</option></select></label></p>}<p><label>Язык приветствия <select value={locale} disabled={busy} onChange={e=>setLocale(e.target.value)}><option value="ru">Русский</option><option value="en">English</option><option value="es" disabled={caesarPreview}>Español</option></select></label></p>{caesarPreview&&<p role="status">{caesarLocaleAllowed?(locale==='ru'?'Caesar · Algenib (RU)':'Caesar · Alnilam (EN)'):'Для Caesar выберите русский или английский: испанская озвучка ещё не утверждена.'}</p>}
       <video ref={video} autoPlay playsInline muted style={{width:'100%',maxHeight:'52vh',objectFit:'contain',background:'#222'}}/>

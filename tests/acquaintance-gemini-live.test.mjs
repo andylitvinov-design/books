@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {readFile} from 'node:fs/promises'
-import {MIRA_RU_LIVE_DELIVERY} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {MIRA_RU_LIVE_DELIVERY,approvedGeminiVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {authoredAcquaintanceOpening, privateAcquaintanceGeminiConfig, decodeAcquaintancePcm, acquaintanceGeminiLiveTurn} from '../lib/coaching/acquaintance-gemini-live.mjs'
 
 const env = {
@@ -167,4 +167,17 @@ test('Mira Russian acquaintance live turn uses the same voice direction before a
  assert.equal(frames[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,'Erinome')
  assert.ok(frames[0].setup.systemInstruction.parts[0].text.includes(MIRA_RU_LIVE_DELIVERY))
  assert.deepEqual(frames[0].setup.inputAudioTranscription,{languageCodes:['ru-RU']})
+})
+
+
+test('all public RU/EN acquaintance conversations lock presentation voice and language before input',async()=>{
+ for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie','caesar'])for(const locale of ['ru','en']){
+  const frames=[]
+  await assert.rejects(acquaintanceGeminiLiveTurn(privateAcquaintanceGeminiConfig(env),{...options,personaId,locale,
+   authorizeTransport:async()=>{throw Error('CONSENT_REVOKED')},signal:AbortSignal.timeout(2000),connectGemini:()=>connection(frame=>frames.push(frame))}))
+  assert.equal(frames.length,1)
+  assert.equal(frames[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName,approvedGeminiVoice(personaId,locale))
+  assert.match(frames[0].setup.systemInstruction.parts[0].text,/PRESENTATION VOICE CONTINUITY/)
+  assert.deepEqual(frames[0].setup.inputAudioTranscription,{languageCodes:[locale==='ru'?'ru-RU':'en-US']})
+ }
 })

@@ -1,0 +1,5 @@
+# Non-blocking coach delivery feedback
+
+Bounded local observation of completed client/coach text pairs and fixed delivery guidance; no semantic empathy score. Ordinary Director adds guidance to its existing next model request. Native direct Free observes microphone-evidenced complete pairs with no new message or AI call; an existing authorized question reminder can carry a question-overload hint. No change to voice handshake, token config, tools, consent, practice pacing, credentials, storage, model or provider. Feedback is transient; caption observations do not prove audible delivery.
+
+Remaining: integrate across native/relay components after #6326/#6271/#6229; prove real provider control messages do not trigger extra speech; measure p50/p95 end-of-speech to first audible output. Do not globally restore synchronous tools. Tool-free voice cannot guarantee external guidance on every spontaneous reply; use existing safe control boundaries and setup policy. Independent semantic reviewer requires authorized private provider, evidence, budget and lease; do not put it on audio critical path or use automatic paid fallback. No real provider or device tests claimed.
