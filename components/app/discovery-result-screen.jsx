@@ -25,7 +25,7 @@ const latest=rows=>rows.slice().sort((a,b)=>Date.parse(b.measurementAt)-Date.par
 
 // Use only the owner-scoped, canonical course receipts; never infer completion
 // or a test's session membership from a matching name or a query parameter.
-export default function DiscoveryResultScreen({result,report,title,questionCount,date,locale,discovery,history,runs,focusScaleKey,children}){
+export default function DiscoveryResultScreen({result,report,title,questionCount,date,locale,discovery,history,runs,focusScaleKey,initiallyOpen=false,children}){
  const lang=discovery.locale||locale,t=COPY[lang]||COPY.en
  const row=v13Lesson(discovery.lesson),slots=row?.lesson.tests||[]
  const owner=result.accountId
@@ -65,7 +65,7 @@ export default function DiscoveryResultScreen({result,report,title,questionCount
  const range=model?.rangeReading?.current
  const descriptive=section?.bandBasis==='descriptive'
  const band=range?.label||model?.scoreLevelGuide?.current?.label||(!descriptive?section?.band:null)
- const translation=section?.limitations?.some(note=>/translation|unvalidated|перевод|русск/i.test(note))||String(result.translationVersion||'').includes('unvalidated')
+ const translation=section?.limitations?.some(note=>/unvalidated|not independently validated|without confirmed|без подтвержд[её]нной|валидация не подтверждена/i.test(note))||String(result.translationVersion||'').includes('unvalidated')
  const review=sections.some(s=>s.recommendedReview)
  const shortTitle=title.replace(/\s*[·•]\s*\d+\s+(?:вопрос\S*|questions?|items?|preguntas?)\s*$/i,'')
  const allowed=report.verified!==false&&evidence.kind!=='unverified'&&verifiedHistoryResult(result)
@@ -91,14 +91,14 @@ export default function DiscoveryResultScreen({result,report,title,questionCount
    {allowed&&<p className={styles.explanation}>{descriptive?t.descriptive:evidence.summary}</p>}
    {allowed&&translation&&<p className={styles.warning} role="note">{t.translation}</p>}
    {allowed&&!descriptive&&<p className={styles.note}>{t.noDiagnosis}</p>}
-   {review&&<p className={styles.warning} role="note">{t.review}</p>}
+   {allowed&&review&&<p className={styles.warning} role="note">{t.review}</p>}
   </section>
   {allowed&&<div className={styles.metrics}>
    <span>{t.scaleCount}: <b>{sections.length}</b></span>
    {range?.displayRange&&<span>{t.range}: <b>{range.displayRange}</b></span>}
    {!range?.displayRange&&dimension&&<span>{t.scale}: <b>{dimension.min}–{dimension.max}</b></span>}
   </div>}
-  <details className={styles.details} data-discovery-result-details>
+  <details className={styles.details} data-discovery-result-details open={initiallyOpen||undefined}>
    <summary><Info size={19} aria-hidden="true"/>{t.details}<ChevronDown size={19} aria-hidden="true"/></summary>
    <div className={styles.expanded}>{children}</div>
   </details>
