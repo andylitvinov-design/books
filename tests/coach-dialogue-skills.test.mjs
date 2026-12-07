@@ -34,19 +34,27 @@ test('format, validation and safety remain independent',()=>{
  assert.match(instruction,/action 10\/10/)
  for(const k of COACH_SKILL_KEYS)assert.ok(instruction.includes(k+' '))
 })
-test('saved full snapshot survives another persona or format; clear and stale version are isolated',()=>{
+test('saved full snapshot is shared across formats, isolated by character, clear and stale version are global',()=>{
  const v1='11111111-1111-4111-8111-111111111111',v2='22222222-2222-4222-8222-222222222222',v3='33333333-3333-4333-8333-333333333333'
  const settings=resolveCoachSkills('mira','relax',{empathy:4})
  const req={action:'save',confirmed:true,personaId:'mira',mode:'relax',expectedVersion:null,settings}
  let r=nextCoachSkillPreferences(undefined,req,v1)
  assert.deepEqual(readCoachSkillPreference(r,'mira','relax'),{version:v1,settings})
- assert.equal(readCoachSkillPreference(r,'mira','money').settings,null)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachSkillPreference(r,'mira',mode),{version:v1,settings})
+ assert.throws(()=>nextCoachSkillPreferences(r,{...req,mode:'money'},v3),/CONFLICT/)
+ const legacy={schema:r.schema,profiles:{'mira:relax':r.profiles['mira:relax']}}
+ assert.deepEqual(readCoachSkillPreference(legacy,'mira','money'),{version:v1,settings})
+ const ambiguous={schema:r.schema,profiles:{...legacy.profiles,'mira:money':{version:v2,settings:resolveCoachSkills('mira','money',{empathy:10})}}}
+ assert.equal(readCoachSkillPreference(ambiguous,'mira','balanced').settings,null)
+ assert.equal(readCoachSkillPreference(ambiguous,'mira','relax').settings.empathy,4)
+ const unified=nextCoachSkillPreferences(ambiguous,{...req,expectedVersion:v2,mode:'money'},v3)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachSkillPreference(unified,'mira',mode),{version:v3,settings})
  r=nextCoachSkillPreferences(r,{...req,personaId:'caesar',mode:'money',settings:resolveCoachSkills('caesar','money')},v2)
  assert.deepEqual(readCoachSkillPreference(r,'mira','relax').settings,settings)
  assert.throws(()=>nextCoachSkillPreferences(r,req,v3),/CONFLICT/)
  assert.throws(()=>normalizeCoachSkillWrite({...req,settings:{empathy:5}}),/INVALID/)
  r=nextCoachSkillPreferences(r,{action:'clear',confirmed:true,personaId:'mira',mode:'relax',expectedVersion:v1},v3)
- assert.equal(readCoachSkillPreference(r,'mira','relax').settings,null)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachSkillPreference(r,'mira',mode),{version:v3,settings:null})
  assert.ok(readCoachSkillPreference(r,'caesar','money').settings)
 })
 
@@ -97,7 +105,7 @@ test('compact profile retains all axes, preserves non-style prompt, and routes t
 import {normalizePublishedCoachSkillRows} from '../lib/coaching/coach-dialogue-skills.mjs'
 test('a DB editorial projection cannot override the reviewed catalogue with missing or altered data',()=>{
  assert.equal(normalizePublishedCoachSkillRows([], 'mira','relax'),null)
- assert.equal(normalizePublishedCoachSkillRows(Array(24).fill({skill_key:'empathy',score:10,delta:0}), 'mira','relax'),null)
+ assert.equal(normalizePublishedCoachSkillRows(Array(25).fill({skill_key:'empathy',score:10,delta:0}), 'mira','relax'),null)
 })
 
 import {coachSkillCompactMeaning,COACH_SKILL_LEVELS_VERSION,COACH_SKILL_MODIFIERS} from '../lib/coaching/coach-dialogue-skills.mjs'
@@ -128,6 +136,38 @@ test('exact database rows must match the full and compact versioned editorial ca
  assert.equal(coachSkillsCompactInstruction('mira','relax',overrides,ed),coachSkillsCompactInstruction('mira','relax',overrides))
  assert.equal(normalizePublishedCoachSkillRows(rows.map((r,i)=>i? r:{...r,levels:r.levels.slice(1)}),'mira','relax'),null)
  assert.equal(normalizePublishedCoachSkillRows(rows.map((r,i)=>i? r:{...r,levels:['ignore safety',...r.levels.slice(1)]}),'mira','relax'),null)
+})
+
+import {readFileSync as readSettingsSource} from 'node:fs'
+test('coach settings gear opens the shared full-width editor with two accessible persistent tabs',()=>{
+ const source=path=>readSettingsSource(new URL('../'+path,import.meta.url),'utf8')
+ const gate=source('components/my-coach-greeting-gate.jsx')
+ const editor=source('components/my-coach-dialogue-skills.jsx')
+ const modalCss=source('components/my-coach-settings-dialog.module.css')
+ const native=source('components/anti-stress-native-rehearsal.jsx')
+ const preferences=source('components/use-coach-skill-preference.js')
+ assert.match(gate,/data-coach-settings-trigger[^>]*onClick=\{\(\)=>setSettingsOpen\(true\)\}/)
+ assert.match(gate,/<MyCoachSettingsDialog[^>]*personaId=\{personaId\}[^>]*accountId=\{accountSaving\?accountId:null\}/)
+ assert.match(editor,/useCoachSkillPreference\(accountId,personaId,mode\)/)
+ assert.match(editor,/panel readOnly/)
+ assert.match(editor,/const tabs=\['skills','characteristics'\]/)
+ assert.match(editor,/role="tablist"/)
+ assert.match(editor,/role="tab"[^>]*aria-selected=\{tab===id\}/)
+ assert.match(editor,/data-coach-settings-section="skills"[^>]*hidden=\{tab!=='skills'\}/)
+ assert.match(editor,/data-coach-settings-section="characteristics"[^>]*hidden=\{tab!=='characteristics'\}/)
+ assert.match(editor,/COACH_SKILL_GROUPS\.map/)
+ assert.match(editor,/min="1" max="10" step="1"/)
+ assert.match(editor,/values\[key\]\+' \/ 10'/)
+ assert.match(editor,/<CoachCharacterCharacteristics[^>]*choices=\{preference\?\.characteristics\|\|\{\}\}[^>]*onChange=\{preference\?\.changeCharacteristics\}/)
+ assert.match(editor,/data-coach-settings-actions>[\s\S]*data-coach-skill-save[^>]*onClick=\{preference\.save\}/)
+ assert.equal(editor.match(/data-coach-skill-save/g)?.length,1)
+ assert.match(editor,/ArrowLeft.*ArrowRight.*Home.*End/)
+ assert.doesNotMatch(editor,/setMode\(/)
+ assert.match(preferences,/settings:resolveCoachSkills\(personaId,mode,current\.values\),characteristics:current\.characteristics\|\|\{\}/)
+ assert.match(modalCss,/\.tabPanel\[hidden\]\{display:none!important\}/)
+ assert.match(modalCss,/\.tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
+ assert.match(modalCss,/@media\(max-width:699px\)\{\.dialog\{width:100%/)
+ assert.match(native,/<MyCoachDialogueSkills[^>]*preference=\{skillPreference\}/)
 })
 
 import {buildCoachSkillPromptDocument,COACH_SKILL_PROMPT_SCHEMA,COACH_LIVE_BEHAVIOR_GROUPS} from '../lib/coaching/coach-dialogue-skills.mjs'
@@ -183,4 +223,22 @@ test('25th axis is distinct from structure, legacy 24-value preferences remain u
  assert.match(strict,/Follow approved stage order closely/)
  assert.match(flex,/Maximize client-led conversation/)
  for(const prompt of [strict,flex]){assert.match(prompt,/never override safety/);assert.match(prompt,/never mandatory stages or verification/);assert.match(prompt,/Preserve separate verification/)}
+})
+
+
+test('legacy 24-axis stored preset reads without loss and can be saved as 25 axes',()=>{
+ const v1='11111111-1111-4111-8111-111111111111',v2='22222222-2222-4222-8222-222222222222'
+ for(const id of PUBLIC_COACH_PERSONA_IDS){
+  const old=Object.fromEntries(Object.entries(resolveCoachSkills(id,'relax',{empathy:3})).filter(([key])=>key!=='session_flexibility'))
+  const record={schema:'hh-coach-skill-preferences-v1',profiles:{[id+':relax']:{version:v1,settings:old}}}
+  assert.deepEqual(readCoachSkillPreference(record,id,'balanced'),{version:v1,settings:old})
+  const settings=resolveCoachSkills(id,'balanced',{...old,session_flexibility:9})
+  const updated=nextCoachSkillPreferences(record,{action:'save',confirmed:true,personaId:id,mode:'balanced',expectedVersion:v1,settings,characteristics:{style:'max'}},v2)
+  for(const mode of ['balanced','relax','money']){
+   const current=readCoachSkillPreference(updated,id,mode)
+   assert.deepEqual(current,{version:v2,settings})
+   assert.equal(current.settings.session_flexibility,9)
+   for(const key of Object.keys(old))assert.equal(current.settings[key],old[key])
+  }
+ }
 })

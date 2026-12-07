@@ -142,3 +142,22 @@ test('Clarity archived semantic review is bound to the exact saved release and v
   assert.equal(audit.evidenceCounts.clientReviewed,1)
  }
 })
+
+import {archiveDialogueObservations} from '../lib/personal-coaching/coach-archive-quality.mjs'
+test('private archive exposes bounded descriptive dialogue observations without quotes or semantic ratings',()=>{
+ const u=content=>({role:'user',content}),a=content=>({role:'assistant',content})
+ for(const [generic,q1,q2] of [['Понимаю вас.','Что важно?','Что мешает?'],['I understand.','What matters?','What is difficult?'],['Te entiendo.','¿Qué importa?','¿Qué te preocupa?']]){
+  const turns=[u('PRIVATE_SENTINEL'),a(generic),u('PRIVATE_SENTINEL'),a(q1),u('PRIVATE_SENTINEL'),a(q2),u('PRIVATE_SENTINEL'),a(q1+' '+q2)]
+  const p={...fixture(),turns},report=archiveDialogueObservations(p)
+  assert.equal(report.status,'observed_only');assert.equal(report.eligiblePairs,4);assert.equal(report.genericAcknowledgments,1);assert.equal(report.questionOnlyStreaks,1);assert.equal(report.possibleMultipleQuestions,1)
+  assert.equal(report.overallScore,null);assert.equal(report.semanticStatus,'not_assessed')
+  assert.doesNotMatch(JSON.stringify(report),/PRIVATE_SENTINEL/)
+  assert.deepEqual(archiveQualityProjection(p).dialogueObservations,report)
+  assert.equal(archiveDialogueObservations({...p,provenance:'client_autosaved_unreviewed_draft'}).status,'not_assessed')
+  for(const flag of ['interrupted','unanswered','requestedSavedContext','privateGreetingPrefix','rejected','final']){
+   const restricted=turns.map(r=>({...r,[flag]:flag!=='final'}))
+   assert.equal(archiveDialogueObservations({...p,turns:restricted}).eligiblePairs,0)
+  }
+  assert.equal(archiveDialogueObservations({...p,turns:Array.from({length:300},(_,i)=>i%2? a(generic):u('PRIVATE_SENTINEL'))}).eligiblePairs,100)
+ }
+})

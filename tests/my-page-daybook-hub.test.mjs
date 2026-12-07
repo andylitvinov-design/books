@@ -79,21 +79,41 @@ test('Previous protocol topic is strictly bounded',()=>{
 import {DAYBOOK_DEFAULT_COURSE,daybookExpressCourse,daybookPickerChoices,daybookCurrentCourse,daybookExpressProtocolTopic} from '../lib/app/my-page-daybook.mjs'
 import {EXPRESS_RELAX_LESSONS,expressRelaxJournalProgress} from '../lib/coaching/express-relax.mjs'
 
-test('Express Anti-Stress is the default regardless of a saved goal or paid course',()=>{
- const owned=[{key:'goal:1',id:'1',kind:'goal',title:'Saved goal',href:'/ru/app/daybook'},{key:'growth:2',id:'2',catalogId:'anti-stress-skills',kind:'growth',title:'Owned growth',href:'/ru/app/course'}]
+test('Daybook shows exactly four owner-approved programs in order, even for multiple saved goals',()=>{
+ const owned=Object.freeze([
+  Object.freeze({key:'goal:1',id:'1',kind:'goal',title:'Health',href:'/ru/app/daybook'}),
+  Object.freeze({key:'goal:2',id:'2',kind:'goal',title:'Money',href:'/ru/app/daybook'}),
+  Object.freeze({key:'growth:2',id:'2',catalogId:'anti-stress-skills',kind:'growth',title:'Owned growth',href:'/ru/app/course'})
+ ])
+ const titles={ru:['Самопознание','Экспресс-релакс'],en:['Self Discovery','Express Relax'],es:['Autoconocimiento','Relajación exprés']}
  for(const locale of ['ru','en','es']){
   const choices=daybookPickerChoices(owned,locale)
+  const ids=['self-discovery','express-relax','advanced-anti-stress','dreams-coaching']
+  assert.deepEqual(choices.map(c=>c.id),ids)
+  assert.deepEqual(choices.map(c=>c.title),[...titles[locale],'Pro: Relax Program','Pro: Dreams Coaching'])
+  assert.deepEqual(daybookPickerChoices([],locale).map(c=>c.id),ids)
+  assert.equal(new Set(choices.map(c=>c.key)).size,4)
   assert.equal(daybookCurrentCourse(choices,null).key,DAYBOOK_DEFAULT_COURSE)
-  assert.equal(choices.some(c=>c.id==='acquaintance'),false)
-  assert.equal(daybookCurrentCourse(choices,'not-a-valid-choice').key,DAYBOOK_DEFAULT_COURSE)
-  assert.equal(daybookCurrentCourse(choices,'goal:1').key,'goal:1')
-  assert.equal(choices.filter(c=>c.id==='goal'||c.key==='goal:1').length,1)
-  assert.equal(choices.filter(c=>c.id==='anti-stress-skills'||c.catalogId==='anti-stress-skills').length,1)
-  const available=choices.find(c=>c.key==='catalog:clarity')
-  assert.equal(available.href,'/'+locale+'/my-coach/programs/clarity')
-  assert.equal(available.sessionKind,'course')
-  assert.equal(available.sessions,undefined)
+  for(const invalid of ['not-a-valid-choice','goal:1','goal:2','growth:2','catalog:clarity'])assert.equal(daybookCurrentCourse(choices,invalid).key,DAYBOOK_DEFAULT_COURSE)
+  for(const c of choices)assert.equal(daybookCurrentCourse(choices,c.key),c)
+  assert.equal(choices[0].href,'/'+locale+'/my-coach/programs/self-discovery')
+  assert.equal(choices[0].sessionHref,'/'+locale+'/app/daybook/self-discovery?version=13')
+  assert.equal(choices[1].sessions.length,7)
+  assert.equal(choices[2].href,'/'+locale+'/my-coach/programs/advanced-anti-stress')
+  assert.equal(choices[3].href,'/'+locale+'/my-coach/programs/dreams-coaching')
+  assert.match(choices[2].detail,/^8 /)
+  assert.match(choices[3].detail,/^6 /)
+  for(const c of [choices[0],choices[2],choices[3]])assert.equal(c.sessions,undefined)
  }
+ assert.equal(owned.length,3)
+ assert.equal(owned[0].title,'Health')
+})
+
+test('Daybook course actions use identity rather than menu position and open Self Discovery directly',()=>{
+ const ui=readFileSync(new URL('../components/app/my-page-daybook.jsx',import.meta.url),'utf8')
+ assert.ok(ui.includes("choices.find(c=>c.id==='express-relax')?.title"))
+ assert.ok(!ui.includes('choices[0].title'))
+ assert.ok(ui.includes("course?.kind==='catalog'&&!course.sessionHref?extra.details:sessionLabel"))
 })
 
 test('Seven sessions use canonical coach routes, scoped attempts and verified feedback only',()=>{
