@@ -333,15 +333,15 @@ test('living Express Analysis covers all original intake fields without forcing 
   for(const personaId of ['mira','max','sofia','alex','merlin','harry','genie']){
    const fresh=newAnalysisProtocol({id,personaId,locale}),prompt=analysisVoiceInstruction(personaId,locale,fresh)
    assert.match(prompt,/person before protocol/)
-   assert.match(prompt,/coverage, not a script/i)
-   assert.match(prompt,/Only request, idealOutcome and priorityQuestion are essential/)
+   assert.match(prompt,/original Google Express Diagnostic Form order/)
+   assert.match(prompt,/Three required existing submission fields remain required/)
    assert.match(prompt,/timer is informational only/)
    assert.doesNotMatch(prompt,/Ask the following exact question wording in order/)
    for(const q of Object.values(EXPRESS_ANALYSIS_OPTIONAL_QUESTIONS[locale]))assert.ok(prompt.includes(q))
    const resumed=appendAnalysisTurn(fresh,{id:'p',role:'client',text:'PRIVATE_VALUE_NOT_IN_RESUME',field:'request',final:true})
    const resume=analysisVoiceInstruction(personaId,locale,resumed)
    assert.doesNotMatch(resume,/PRIVATE_VALUE_NOT_IN_RESUME/)
-   assert.match(resume,/remaining core topics are idealOutcome, biggestDifficulty, attempts, priorityQuestion/)
+   assert.match(resume,/remaining core topics are occupation, biggestDifficulty, concernDuration, attempts, attemptsResult, idealOutcome, importance, alreadyDone, resources, sessionOutcome, priorityQuestion, extraContext/)
   }
  }
  assert.equal(analysisQuestionField('Вы много сил вкладываете, а результата пока нет. Что больше всего мешает вам сейчас?','ru'),'biggestDifficulty')
