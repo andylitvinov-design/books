@@ -8,7 +8,7 @@ import { appFetch } from '@/lib/app/client-fetch'
 import css from './profile-goal-console.module.css'
 import ProfileProgramRequest from './profile-program-request'
 import GoalLandingSections, { GoalLandingSessionDetail } from '@/components/goal-landing-sections'
-import {getPersonalGoalLanding,EGYPTIAN_GOAL_REGISTRATION} from '@/lib/goal-landing.mjs'
+import {getPersonalGoalLanding} from '@/lib/goal-landing.mjs'
 import { GOAL_V2_GROUP } from '@/lib/coaching/my-goal-v2.mjs'
 import { guideGoalV2Progress } from '@/lib/app/daybook-guide.mjs'
 import { collectJournalExport } from '@/lib/app/daybook-journal-export.mjs'
@@ -132,9 +132,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
     {showLanding && <header className={css.programHero} id={supportFormat==='pro'?'temple-mysteries-request':undefined} data-goal-program-landing data-profile-space-scenic>
       <p className={css.programEyebrow}><Target size={20} aria-hidden="true"/>{supportLabel?((supportContext==='consulting'?{en:'CONSULTING',ru:'КОНСАЛТИНГ',es:'CONSULTORÍA'}:{en:'SUPPORT',ru:'ПОДДЕРЖКА',es:'APOYO'})[lang]+' · '+supportLabel):landing.label}</p>
       <h1>{compactLanding?compact.title:supportTitle||coachCourseTitle('goal',lang)}</h1>{compactLanding && <p className={css.heroTagline}>{compact.tagline}</p>}<p className={css.programIntro}>{guided?.compact.intro||supportIntro||landing.intro}</p>
-      {guided && <a href={EGYPTIAN_GOAL_REGISTRATION} className={css.heroAction} data-goal-register data-egyptian-goal-register={guided.tradition==='egyptian'||undefined}>{guided.compact.register}<ChevronRight size={18} aria-hidden="true"/></a>}
-      {compactLanding && <Link href={startHref} prefetch={false} className={css.guidedSecondary} data-goal-vector-entry>{compact.start}<ChevronRight size={18} aria-hidden="true"/></Link>}
-      <ProfileProgramRequest locale={lang} program="goal" request={guided?.request||supportRequest} option={guided?guided.compact.tagline:supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
+      <ProfileProgramRequest locale={lang} program="goal" detailsOnly={compactLanding} request={guided?.request||supportRequest} option={guided?guided.compact.tagline:supportLabel ? (supportTitle||coachCourseTitle('goal',lang))+' · '+supportLabel : undefined}/>
     </header>}
     {showLanding && supportFormat && !compactLanding && formatCards}
     {!selectedGoalId && goals.length > 1 && <div className={css.goalStrip} aria-label={t.goals}>
@@ -212,7 +210,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
               </button>
               <div id={'goal-stage-options-' + id} role="region" aria-labelledby={'goal-stage-button-' + id}
                 className={css.stageOptions} hidden={!expanded} data-goal-stage-options={id}>
-                {compactLanding ? (expanded && <GoalLandingSessionDetail locale={lang} sessionId={id} startHref={goalV2DaybookHref(root, goalId, index + 1)} startLabel={guided?compact.start:t.start} guided={Boolean(guided)} tradition={guided?.tradition}/>) : showLanding ? <a href={'#goal-stage-description-' + id}
+                {compactLanding ? (expanded && <GoalLandingSessionDetail locale={lang} sessionId={id} guided={Boolean(guided)} tradition={guided?.tradition}/>) : showLanding ? <a href={'#goal-stage-description-' + id}
                   className={css.stageStart} data-goal-stage-start={index + 1} data-goal-stage-description-link>
                   <PlayCircle size={21} aria-hidden="true"/><strong>{t.start}</strong><ChevronRight size={18} aria-hidden="true"/>
                 </a> : <Link href={goalV2DaybookHref(root, goalId, index + 1)} prefetch={false}
@@ -231,14 +229,7 @@ export default function ProfileGoalConsole({ locale = 'en', root = '/en/app', ac
       {guided.package.length>0 && <><h2>{guided.packageTitle}</h2>
       <div className={css.guidedPackageGrid}>{guided.package.map(([count,label])=><div key={label}><strong>{count}</strong><span>{label}</span></div>)}</div></>}
       <p className={css.guidedNotice}>{guided.notice}</p>
-      <h2>{guided.finalTitle}</h2><p>{guided.finalLead}</p>
-      <a href={EGYPTIAN_GOAL_REGISTRATION} className={css.heroAction} data-goal-register data-egyptian-goal-register={guided.tradition==='egyptian'||undefined}>{guided.compact.register}<ChevronRight size={18} aria-hidden="true"/></a>
-      {supportFormat && supportSlides && <details><summary>{landing.details}</summary><div data-goal-format-slides={supportFormat}>{supportSlides}</div></details>}
     </section>}
     {showLanding && supportFormat && supportSlides && !compactLanding && <div id={supportFormat!=='basic'?'support-service-details-'+supportFormat:undefined} data-goal-format-slides={supportFormat}>{supportSlides}</div>}
-    {compactLanding && <section className={css.compactProgress}>
-      <h2>{compact.progress}</h2><p>{compact.progressNote}</p>
-      <Link href={startHref} prefetch={false} className={css.guidedSecondary} data-goal-final-start>{compact.start}<ChevronRight size={18} aria-hidden="true"/></Link>
-    </section>}
   </section>
 }
