@@ -6,7 +6,7 @@ import {resolveCoachSkills,validCoachSkillOverrides} from '@/lib/coaching/coach-
 export default function useCoachSkillPreference(accountId,personaId,mode){
  const scope=JSON.stringify([accountId,personaId,mode])
  const [state,setState]=useState(null),[retry,setRetry]=useState(0)
- const op=useRef(null)
+ const op=useRef(null),pendingRead=useRef(null)
  const current=state?.scope===scope?state:{scope,status:'loading',version:null,settings:null,values:{},characteristics:{},busy:false}
  const endpoint='my-coach/dialogue-skills?personaId='+encodeURIComponent(personaId)+'&mode='+encodeURIComponent(mode)
  const check=v=>v?.accountId===accountId&&v.personaId===personaId&&v.mode===mode&&(v.version===null||typeof v.version==='string')&&(v.settings===null||validCoachSkillOverrides(v.settings))&&(v.characteristics===undefined||validCoachCharacterChoices(v.characteristics))
@@ -15,13 +15,27 @@ export default function useCoachSkillPreference(accountId,personaId,mode){
   const live=()=>op.current===controller&&!controller.signal.aborted
   setState({scope,status:'loading',version:null,settings:null,values:{},characteristics:{},busy:false})
   if(!accountId){setState({scope,status:'error',version:null,settings:null,values:{},characteristics:{},busy:false});return()=>controller.abort()}
-  appFetch(endpoint,undefined,'GET',{accountId,signal:controller.signal}).then(v=>{
-   if(!live())return
+  const request=appFetch(endpoint,undefined,'GET',{accountId,signal:controller.signal}).then(v=>{
    if(!check(v))throw Error('ACCOUNT_CHANGED')
+   return v
+  })
+  pendingRead.current={scope,request}
+  request.then(v=>{
+   if(!live())return
    setState({scope,status:'ready',version:v.version,settings:v.settings,values:v.settings||{},characteristics:v.characteristics||{},busy:false})
   }).catch(()=>{if(live())setState({scope,status:'error',version:null,settings:null,values:{},characteristics:{},busy:false})}).finally(()=>{if(live())op.current=null})
-  return()=>{controller.abort();if(op.current){op.current.abort();op.current=null}}
+  return()=>{controller.abort();if(pendingRead.current?.request===request)pendingRead.current=null;if(op.current){op.current.abort();op.current=null}}
  },[scope,retry])
+ // A fresh trusted launch may occur before this hook's first GET completes.
+ // Share the in-flight read; never silently replace saved skills with defaults.
+ async function readForStart(signal){
+  if(current.busy||current.status==='error')throw Error('COACH_PREFERENCES_UNAVAILABLE')
+  if(current.status!=='loading')return current.values
+  const pending=pendingRead.current
+  const v=await (pending?.scope===scope?pending.request:appFetch(endpoint,undefined,'GET',{accountId,signal}))
+  if(signal?.aborted||!check(v))throw Error('COACH_PREFERENCES_UNAVAILABLE')
+  return v.settings||{}
+ }
  function change(values){
   if(!validCoachSkillOverrides(values)||current.status!=='ready'||current.busy)return
   setState({...current,values})
@@ -45,5 +59,5 @@ export default function useCoachSkillPreference(accountId,personaId,mode){
   }catch(e){if(live())setState({...current,busy:false,message:e?.status===409?'conflict':'error'})}
   finally{if(live())op.current=null}
  }
- return {...current,change,changeCharacteristics,reset,save:()=>write('save'),clear:()=>write('clear'),reload:()=>setRetry(n=>n+1),useDefaults:()=>setState({...current,status:'fallback',values:{},settings:null,characteristics:{},busy:false})}
+ return {...current,readForStart,change,changeCharacteristics,reset,save:()=>write('save'),clear:()=>write('clear'),reload:()=>setRetry(n=>n+1),useDefaults:()=>setState({...current,status:'fallback',values:{},settings:null,characteristics:{},busy:false})}
 }

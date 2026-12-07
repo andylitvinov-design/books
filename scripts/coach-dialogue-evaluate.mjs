@@ -12,13 +12,17 @@ export function syntheticDialogueManifest(){
 }
 export function evaluateSyntheticDialogueCaptures(input){
  if(!keys(input,['version','syntheticOnly','captures'])||input.version!==COACH_DIALOGUE_GOLD_VERSION||input.syntheticOnly!==true||!Array.isArray(input.captures)||input.captures.length>96)fail();
- const seen=new Set(),results=[];
+ const seen=new Set(),revisions=new Map(),results=[];
  for(const r of input.captures){
   if(!keys(r,['caseId','arm','modality','status','revision','pairs']))fail();
   const c=cases.get(r.caseId);
   if(!c||!arms.includes(r.arm)||!modalities.includes(r.modality)||!['complete','partial','unavailable'].includes(r.status)||typeof r.revision!=='string'||!(/^[A-Za-z0-9._:-]{1,100}$/u.test(r.revision))||!Array.isArray(r.pairs)||r.pairs.length>c.clientTurns.length)fail();
   const k=[r.arm,r.modality,c.id].join(':');
   if(seen.has(k))fail();seen.add(k);
+  // One blind revision per arm and modality throughout both scenario splits.
+  const binding=r.arm+':'+r.modality;
+  if(revisions.has(binding)&&revisions.get(binding)!==r.revision)fail();
+  revisions.set(binding,r.revision);
   if(r.status==='complete'&&r.pairs.length!==c.clientTurns.length||r.status==='partial'&&(r.pairs.length<1||r.pairs.length===c.clientTurns.length)||r.status==='unavailable'&&r.pairs.length!==0)fail();
   const turns=[];
   for(let i=0;i<r.pairs.length;i++){
@@ -39,8 +43,18 @@ export function evaluateSyntheticDialogueCaptures(input){
  for(const modality of modalities)for(const split of ['development','holdout']){
   const expected=COACH_DIALOGUE_GOLD_CASES.filter(c=>c.split===split).length;
   const complete=arm=>results.filter(r=>r.modality===modality&&r.split===split&&r.arm===arm&&r.status==='complete').map(r=>r.caseId);
-  const a=complete('A'),b=complete('B');
-  coverage.push({modality,split,expectedCasesPerArm:expected,completeA:a.length,completeB:b.length,matchedComplete:a.filter(id=>b.includes(id)).length});
+  const a=complete('A'),b=complete('B'),matched=a.filter(id=>b.includes(id));
+  const revisionA=revisions.get('A:'+modality)??null,revisionB=revisions.get('B:'+modality)??null;
+  const comparisonKind=!revisionA||!revisionB?'unavailable':revisionA===revisionB?'same_revision_repeatability':'distinct_revisions';
+  const fields=['possibleMultipleQuestions','possibleRepeatedQuestions','questionOnlyStreaks','genericAcknowledgments'];
+  const totals=arm=>{
+   const selected=results.filter(r=>r.modality===modality&&r.split===split&&r.arm===arm&&r.status==='complete'&&matched.includes(r.caseId));
+   const pairs=selected.reduce((s,r)=>s+r.observedPairs,0);
+   return {pairs,counts:Object.fromEntries(fields.map(f=>[f,selected.reduce((s,r)=>s+r[f],0)]))};
+  };
+  const left=totals('A'),right=totals('B');
+  const matchedObservations=matched.length&&left.pairs>0&&left.pairs===right.pairs?{A:left,B:right,deltaCountsBminusA:Object.fromEntries(fields.map(f=>[f,right.counts[f]-left.counts[f]]))}:null;
+  coverage.push({modality,split,expectedCasesPerArm:expected,completeA:a.length,completeB:b.length,matchedComplete:matched.length,revisionA,revisionB,comparisonKind,matchedObservations});
  }
  return {version:COACH_DIALOGUE_GOLD_VERSION,syntheticOnly:true,captures:results,coverage,semanticReview:'not_assessed',liveVerified:false,automaticPromotion:false};
 }
