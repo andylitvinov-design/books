@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
-import {getGoalLanding,getEgyptianGoalLanding,EGYPTIAN_GOAL_REGISTRATION} from '../lib/goal-landing.mjs'
+import {getGoalLanding,getEgyptianGoalLanding,getPersonalGoalLanding,EGYPTIAN_GOAL_REGISTRATION} from '../lib/goal-landing.mjs'
 import {STAGES} from '../lib/app/daybook-stages.mjs'
 import {GOAL_V2_GROUP} from '../lib/coaching/my-goal-v2.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
@@ -87,10 +87,30 @@ test('Egyptian practitioner offer is route-scoped, translated and does not chang
  for(const [index,name] of ['Исиды','Осириса','Тефнут','Маат','Хатхор','Амун Ра','Гора','Тота'].entries())assert.ok(ru.lessons[index].channel.includes(name))
  const profile=read('components/app/profile-goal-console.jsx')
  const detail=read('components/goal-landing-sections.jsx')
- assert.ok(profile.includes('const guided=compactLanding?getEgyptianGoalLanding(lang):null'))
+ assert.ok(profile.includes('const guided=compactLanding?getPersonalGoalLanding(lang,goalTradition):null'))
  assert.equal((profile.match(/data-egyptian-goal-register/g)||[]).length,2)
  assert.ok(profile.includes('data-egyptian-goal-methodology'))
  assert.ok(profile.includes('data-egyptian-goal-package'))
  assert.ok(detail.includes('data-egyptian-goal-session-support'))
- assert.ok(detail.includes('guided?getEgyptianGoalLanding(locale):getGoalLanding(locale)'))
+ assert.ok(detail.includes('guided?getPersonalGoalLanding(locale,tradition):getGoalLanding(locale)'))
+})
+
+test('Personal Goal About, Greek and Egyptian keep canonical sessions and isolate tradition content',()=>{
+ for(const locale of ['en','ru','es']){
+  const about=getPersonalGoalLanding(locale), greek=getPersonalGoalLanding(locale,'greek'), egyptian=getPersonalGoalLanding(locale,'egyptian')
+  for(const offer of [about,greek,egyptian])assert.deepEqual(offer.lessons.map(x=>x.sessionId),GOAL_V2_GROUP.sessions.map(x=>x.id))
+  assert.ok(about.lessons.every(x=>x.channel===null && x.bonus===null))
+  assert.equal(new Set(greek.lessons.map(x=>x.channel)).size,8)
+  assert.ok(greek.lessons.every(x=>x.channel && x.bonus===null))
+  assert.equal(new Set(egyptian.lessons.map(x=>x.channel)).size,8)
+  assert.deepEqual(egyptian.package.map(([count])=>count),['8','8','4'])
+  assert.equal(getPersonalGoalLanding(locale,'invalid').tradition,'about')
+ }
+ const greek=getPersonalGoalLanding('ru','greek'),egyptian=getPersonalGoalLanding('ru','egyptian')
+ for(const [i,n] of ['Гермеса','Диониса, Эроса и Пана','Ареса и Артемиды','Афины','Деметры','Посейдона','Зевса','Аполлона / Афродиты'].entries())assert.ok(greek.lessons[i].channel.includes(n))
+ assert.ok(egyptian.lessons[2].channel.includes('Мина и Тефнут'))
+ const page=read('app/[locale]/business/page.tsx')
+ assert.ok(page.includes('data-personal-goal-tradition-tabs'))
+ assert.ok(page.includes('goalTradition={tradition}'))
+ assert.ok(page.includes('data-personal-goal-top-nav'))
 })
