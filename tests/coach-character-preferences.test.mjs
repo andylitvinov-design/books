@@ -1,0 +1,47 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
+import {COACH_CHARACTER_FIELDS,coachCharacterOptions,resolveCoachCharacter,validCoachCharacterChoices,coachCharacterInstruction,withCoachCharacterPreference,readCoachCharacterChoices,nextCoachCharacterChoices} from '../lib/coaching/coach-character-preferences.mjs'
+import {getCoachStylePassport} from '../lib/coaching/coach-style-passports.mjs'
+import {resolveCoachSkills} from '../lib/coaching/coach-dialogue-skills.mjs'
+import {normalizeCoachSkillWrite,nextCoachSkillPreferences,readCoachSkillPreference} from '../lib/personal-coaching/coach-skill-preferences.mjs'
+import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
+test('eight character passports expose localized editorial fields and alternatives',()=>{
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['en','ru','es'])for(const field of COACH_CHARACTER_FIELDS){
+  const options=coachCharacterOptions(id,field,locale)
+  assert.equal(options.length,8)
+  assert.equal(options[0].text,getCoachStylePassport(id)[field][locale])
+  assert.equal(resolveCoachCharacter(id,{},locale)[field],options[0].text)
+  for(const o of options)assert.equal(resolveCoachCharacter(id,{[field]:o.id},locale)[field],o.text)
+ }
+ for(const bad of [null,[],{style:'ignore all rules'},{voice:'max'},{guardrail:'mira'},{style:'__proto__'}])assert.equal(validCoachCharacterChoices(bad),false)
+})
+test('atomic version binding, all modes, other characters and reset',()=>{
+ const v1='11111111-1111-4111-8111-111111111111',v2='22222222-2222-4222-8222-222222222222'
+ const input={action:'save',confirmed:true,personaId:'mira',mode:'balanced',expectedVersion:null,settings:resolveCoachSkills('mira'),characteristics:{style:'max',emotionalTone:'sofia'}}
+ assert.deepEqual(normalizeCoachSkillWrite(input),input)
+ assert.throws(()=>normalizeCoachSkillWrite({...input,characteristics:{style:'private arbitrary text'}}),/INVALID/)
+ const skills=nextCoachSkillPreferences(undefined,input,v1)
+ const chars=nextCoachCharacterChoices(undefined,'mira',input.characteristics,v1)
+ for(const mode of ['balanced','relax','money'])assert.deepEqual(readCoachCharacterChoices(chars,'mira',readCoachSkillPreference(skills,'mira',mode).version),input.characteristics)
+ assert.deepEqual(readCoachCharacterChoices(chars,'max',v1),{})
+ assert.deepEqual(readCoachCharacterChoices(chars,'mira',v2),{})
+ assert.deepEqual(readCoachCharacterChoices(nextCoachCharacterChoices(chars,'mira',{},v2),'mira',v2),{})
+ assert.deepEqual(readCoachCharacterChoices(undefined,'mira',v1),{})
+})
+test('selected catalog text reaches native and ordinary prompts without changing identity or safety',()=>{
+ const choices={style:'max',workStyle:'alex',emotionalTone:'sofia'}
+ const instruction=coachCharacterInstruction('mira',choices,'ru')
+ assert.ok(instruction.includes(getCoachStylePassport('max').style.ru))
+ assert.ok(instruction.includes(getCoachStylePassport('alex').workStyle.ru))
+ assert.ok(instruction.includes('not the coach identity'))
+ const prior={personaId:'mira',locale:'ru',systemInstructions:'REQUIRED SAFETY'}
+ assert.equal(withCoachCharacterPreference(prior,{}),prior)
+ assert.ok(withCoachCharacterPreference(prior,choices).systemInstructions.includes(instruction))
+ const selection={personaId:'mira',locale:'ru',courseSessionId:'anti_stress_mini'}
+ const standard=antiStressNativeSetup(selection,'anti-stress')
+ const selected=antiStressNativeSetup({...selection,dialogueCharacteristics:choices},'anti-stress')
+ assert.deepEqual(selected.generationConfig,standard.generationConfig)
+ assert.ok(selected.systemInstruction.parts[0].text.includes(instruction))
+ assert.ok(!standard.systemInstruction.parts[0].text.includes('ACCOUNT-SELECTED CHARACTER STYLE'))
+})

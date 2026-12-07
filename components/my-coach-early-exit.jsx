@@ -2,6 +2,7 @@
 import {useEffect,useRef} from 'react'
 import {BookOpen,Check,Clock3,FileCheck,Hourglass,Layers,LogOut,Pause,Play,PhoneOff,Sprout,UsersRound,X} from 'lucide-react'
 import styles from './my-coach-early-exit.module.css'
+import {ExpressRelaxNextLesson} from './express-relax-completion'
 const copy={
  en:{title:'Leave this session?',subtitle:'Your session is not completed yet.',time:'Session time',min:'min',exit:'Exit',change:'Choose another coach',close:'Back to session',saved:'Your private draft and elapsed time will be saved. You can choose another coach on the course page. Direct cross-coach resume is not yet available.',unsaved:'Private saving is off. Leaving will not retain this conversation.',error:'Could not confirm the latest private checkpoint. Please retry or return to your session.',saving:'Saving…'},
  ru:{title:'Выйти из сессии?',subtitle:'Ваша сессия ещё не завершена.',time:'Время сессии',min:'мин',exit:'Выйти',change:'Выбрать другого коуча',close:'Вернуться к сессии',saved:'Черновик и пройденное время сохранятся в профиле. На странице курса можно выбрать другого коуча. Прямое продолжение с другим коучем пока недоступно.',unsaved:'Приватное сохранение выключено. При выходе диалог не сохранится.',error:'Не удалось подтвердить сохранение. Повторите попытку или вернитесь к сессии.',saving:'Сохраняем…'},
@@ -23,27 +24,31 @@ const nativePauseCopy={
  es:{title:'Sesión en pausa',interrupted:'Conexión interrumpida',subtitle:'Puedes continuar donde te quedaste.',resume:'Continuar sesión',end:'Finalizar conversación',note:'El micrófono está apagado. El tiempo en pausa no cuenta como tiempo de conversación.',recovery:'Tu sesión no ha terminado. Continúa cuando el canal de voz esté disponible.'}
 }
 const formatNativeTime=value=>Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0')
-export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
+export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLessonCoachId=null,expressFeedback=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
  const t=copy[locale]||copy.en,c=completionCopy[locale]||completionCopy.en,dialog=useRef(null)
  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close()}},[])
  const elapsed=Math.max(0,Number.isFinite(seconds)?seconds:0),value=Math.min(1200,elapsed)
  if(nativeEnd){
   const d=nativeCopy[locale]||nativeCopy.en,total=Number.isFinite(sessionSeconds)&&sessionSeconds>0?sessionSeconds:1200,spent=Math.min(elapsed,total)
   const p=nativePauseCopy[locale]||nativePauseCopy.en,canContinue=nativePaused||nativeInterrupted
-  return <dialog ref={dialog} className={styles.dialog} data-completion={canContinue?undefined:"true"} data-coach-native-end-actions data-coach-native-paused={nativePaused||undefined} data-coach-native-interrupted={nativeInterrupted||undefined} aria-labelledby="coach-exit-title" aria-describedby="coach-exit-description" onCancel={event=>{event.preventDefault();if(!saving)onDismiss()}}>
+  const expressModal=!canContinue&&Boolean(nextLessonCoachId)
+  const short=({ru:{results:'Протокол',switch:'Другой коуч',daybook:'Дневник',exit:'Главная',exercises:'Упражнения',cabinet:'Кабинет'},en:{results:'Protocol',switch:'Other coach',daybook:'Daybook',exit:'Home',exercises:'Exercises',cabinet:'My cabinet'},es:{results:'Protocolo',switch:'Otro coach',daybook:'Diario',exit:'Inicio',exercises:'Ejercicios',cabinet:'Mi espacio'}})[locale]||{results:'Protocol',switch:'Other coach',daybook:'Daybook',exit:'Home',exercises:'Exercises',cabinet:'My cabinet'}
+  return <dialog ref={dialog} className={styles.dialog} data-completion={canContinue?undefined:"true"} data-coach-native-end-actions data-express-relax-modal={expressModal?'true':undefined} data-coach-native-paused={nativePaused||undefined} data-coach-native-interrupted={nativeInterrupted||undefined} aria-labelledby="coach-exit-title" aria-describedby="coach-exit-description" onCancel={event=>{event.preventDefault();if(!saving)onDismiss()}}>
    <button type="button" className={styles.close} aria-label={d.close} onClick={onDismiss} disabled={saving}><X size={23}/></button>
    <div className={styles.art} aria-hidden="true"><span>{canContinue?<Pause size={45} strokeWidth={2}/>:<Check size={53} strokeWidth={2.5}/>}</span><i>✧</i><i>✦</i></div>
    <h2 id="coach-exit-title">{nativeInterrupted?p.interrupted:nativePaused?p.title:d.title}</h2><p id="coach-exit-description" className={styles.subtitle}>{canContinue?p.subtitle:d.subtitle}</p>
    <div className={styles.time}><Clock3 size={28} aria-hidden="true"/><div><strong>{d.time}: {formatNativeTime(spent)} / {formatNativeTime(total)}</strong><progress max={total} value={spent} aria-label={d.time}/></div></div>
    <p className={styles.note}>{nativeInterrupted?p.recovery:nativePaused?p.note:d.note}</p>
    {error&&<p role="alert" className={styles.error}>{d.error}</p>}{saving&&<p role="status">{d.saving}</p>}
+   {expressModal&&(expressFeedback||<ExpressRelaxNextLesson coachId={nextLessonCoachId} locale={locale} busy={saving} compact onContinue={()=>onChoice('next-lesson')}/>)}
    <div className={styles.actions}>
     {canContinue?<><button type="button" className={styles.switch} disabled={saving||resumeDisabled} onClick={onResume} data-native-resume-session><Play size={26}/>{p.resume}</button>
     {nativePaused&&<button type="button" className={styles.exit} disabled={saving} onClick={onFinish} data-native-finish-paused><PhoneOff size={26}/>{p.end}</button>}</>:<>
-    <button type="button" className={styles.switch} disabled={saving} onClick={()=>onChoice('results')} data-native-end-results><FileCheck size={26}/>{d.results}</button>
-    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('switch')} data-native-end-switch><UsersRound size={26}/>{d.switch}</button>
-    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('daybook')} data-native-end-daybook><BookOpen size={26}/>{d.daybook}</button>
-    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exit')} data-native-end-home><LogOut size={26}/>{d.exit}</button></>}
+    <button type="button" className={styles.switch} disabled={saving} onClick={()=>onChoice('results')} data-native-end-results aria-label={d.results}><FileCheck size={26}/>{expressModal?short.results:d.results}</button>
+    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('switch')} data-native-end-switch aria-label={d.switch}><UsersRound size={26}/>{expressModal?short.switch:d.switch}</button>
+    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('daybook')} data-native-end-daybook aria-label={d.daybook}><BookOpen size={26}/>{expressModal?short.daybook:d.daybook}</button>
+    <button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exit')} data-native-end-home aria-label={d.exit}><LogOut size={26}/>{expressModal?short.exit:d.exit}</button>
+    {expressModal&&<><button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('exercises')} data-native-end-exercises><Sprout size={21}/>{short.exercises}</button><button type="button" className={styles.exit} disabled={saving} onClick={()=>onChoice('cabinet')} data-native-end-cabinet><Layers size={21}/>{short.cabinet}</button></>}</>}
    </div>
   </dialog>
  }
