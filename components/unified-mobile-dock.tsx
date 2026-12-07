@@ -19,6 +19,12 @@ const labels = {
   es: { mytube: "MyTube", business: "Consultoría", tests: "Mis tests", practice: "Academia", coach: "Coach IA", services: "Recursos", profile: "Perfil" },
 } as const;
 
+const compactLabels = {
+  ru:{mytube:"MyTube",business:"Цели",tests:"Тесты",practice:"Академ.",coach:"Коуч",services:"Ресурсы",profile:"Профиль"},
+  en:{mytube:"MyTube",business:"Goals",tests:"Tests",practice:"Academy",coach:"Coach",services:"Resources",profile:"Profile"},
+  es:{mytube:"MyTube",business:"Metas",tests:"Tests",practice:"Academia",coach:"Coach",services:"Recursos",profile:"Perfil"},
+} as const;
+
 /** Exactly one screenshot-1 inspired fixed dock on app journeys, for guests and accounts.
  * Every destination is a REAL existing public/protected workflow. */
 export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: PublicLocale }) {
@@ -176,7 +182,7 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
           event.preventDefault();
           router.push(href);
         }}>
-        <Icon size={24} strokeWidth={2} aria-hidden="true" /><span>{label}</span>
+        <Icon size={24} strokeWidth={2} aria-hidden="true" /><span data-dock-compact-label={compactLabels[locale][id]} aria-hidden="true">{label}</span>
       </Link>;
     })}
   </nav>;

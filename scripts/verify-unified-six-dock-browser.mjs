@@ -18,6 +18,11 @@ const labels={
   ru:["Консалтинг","Ресурсы","ИИ-коуч","Мои тесты","Академия","MyTube","Профиль"],
   es:["Consultoría","Recursos","Coach IA","Mis tests","Academia","MyTube","Perfil"],
 };
+const compactLabels={
+  ru:["Цели","Ресурсы","Коуч","Тесты","Академ.","MyTube","Профиль"],
+  en:["Goals","Resources","Coach","Tests","Academy","MyTube","Profile"],
+  es:["Metas","Recursos","Coach","Tests","Academia","MyTube","Perfil"],
+};
 
 // The fixed dock belongs to the ROOT shell, not to individual pages. Check
 // every user-reported route: guest public Studio/Practice/Master, public MyTube,
@@ -73,6 +78,52 @@ async function assertPinnedSixDock(page, id, active) {
     assert.ok(Math.abs(position.rectBottom-position.visibleBottom)<=3,
       id+" "+point+" dock stays at the visual bottom: "+JSON.stringify(position));
   }
+}
+
+async function assertCompactGoal(page,locale,id,exerciseStages=false){
+  const main=page.locator('main[data-business-active-tab="personal-goal"]');
+  await expect(main.locator("[data-goal-program-landing]")).toBeVisible({timeout:30000});
+  const dock=page.locator("[data-hh-unified-dock]");
+  await expect(dock).toBeVisible();
+  const links=dock.locator("[data-unified-dock-item]");
+  await expect(links).toHaveCount(7);
+  const labelsOnPage=await links.evaluateAll(els=>els.map(el=>{
+    const spans=el.querySelectorAll("span"),label=spans[0],rect=el.getBoundingClientRect();
+    return {count:spans.length,text:label?.textContent,aria:el.getAttribute("aria-label"),
+      compact:label?.dataset.dockCompactLabel,visible:label?getComputedStyle(label,"::after").content:null,
+      size:label?getComputedStyle(label).fontSize:null,width:rect.width,height:rect.height};
+  }));
+  assert.deepEqual(labelsOnPage.map(x=>x.text),labels[locale],id+" single original localized label");
+  assert.deepEqual(labelsOnPage.map(x=>x.compact),compactLabels[locale],id+" approved compact copy");
+  assert.ok(labelsOnPage.every(x=>x.count===1&&x.aria&&x.aria.startsWith(x.text)&&
+    x.visible===JSON.stringify(x.compact)&&x.size==="0px"&&x.width>=44&&x.height>=44),id+" compact visual labels, full accessible names and 44px targets");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),id+" no horizontal document overflow");
+  const steps=main.locator("[data-goal-step]");
+  await expect(steps).toHaveCount(8);
+  await expect(main.locator("[data-goal-landing-screen]")).toHaveCount(0);
+  await expect(main.locator("[data-goal-compact-session]")).toHaveCount(0);
+  if(exerciseStages){
+    for(let n=1;n<=8;n++){
+      const step=main.locator('[data-goal-step="'+n+'"]');
+      await step.click();
+      await expect(step).toHaveAttribute("aria-expanded","true");
+      const detail=main.locator('[data-goal-compact-session="'+n+'"]');
+      await expect(detail).toBeVisible();
+      await expect(main.locator("[data-goal-compact-session]")).toHaveCount(1);
+      const start=detail.locator('[data-goal-description-start="'+n+'"]');
+      await expect(start).toBeVisible();
+      const target=new URL(await start.getAttribute("href"),origin);
+      assert.equal(target.pathname,"/"+(locale==="es"?"en":locale)+"/app/daybook",id+" canonical Daybook path");
+      assert.equal(target.searchParams.get("stage"),String(n),id+" matching session");
+      assert.equal(target.searchParams.get("goalVersion"),"2",id+" v2 entry");
+      await detail.locator("summary").click();
+      await expect(detail.locator("details")).toHaveAttribute("open","");
+      await step.click();
+      await expect(step).toHaveAttribute("aria-expanded","false");
+      await expect(main.locator("[data-goal-compact-session]")).toHaveCount(0);
+    }
+  }
+  results.push({id,compactGoal:true,localizedLabels:7,stages:8,exerciseStages});
 }
 
 async function inspect(browserType,locale,width){
@@ -383,6 +434,9 @@ async function inspect(browserType,locale,width){
       }
     }
   }
+  // Reuse the existing browser matrix; no new workflow, browser or provider call.
+  await page.goto(origin+"/"+locale+"/business?tab=personal-goal",{waitUntil:"domcontentloaded",timeout:75000});
+  await assertCompactGoal(page,locale,id+":personal-goal",browserType===webkit&&locale==="ru"&&width===390);
   // Owner-approved 07 Nov Ideas → Voice Warm Peach color QA. Same real
   // public Studio/editor, never a painted mock or an extra test server.
   if(browserType===webkit && (width===390 || (locale==="ru" && width===320))){
@@ -655,13 +709,15 @@ try{
  await page.locator('[data-business-format-tab="advanced"]').click();
  await expect(page.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
  await expect(page.locator("[data-goal-program-landing]")).toBeVisible();
- await expect(page.locator("[data-goal-landing-screen]")).toHaveCount(8);
+ await assertCompactGoal(page,"ru","chromium:business-tab-switch",true);
  await expect(page.locator("[data-goal-format-tabs]")).toHaveCount(0);
  await expect(page.locator("[data-potential-program]")).toHaveCount(0);
  await expect(page.locator('[data-business-tab="extra-support"]')).toHaveCount(0);
  await page.locator('[data-business-tab="consulting"]').click();
  await expect(page.locator('[data-business-landing]')).toHaveAttribute("data-business-format","basic");
  await expect(page.locator("[data-profile-business]")).toBeVisible();
+ await expect(dock.locator("span")).toHaveText(labels.ru);
+ assert.ok(await dock.locator("span").evaluateAll(els=>els.every(el=>getComputedStyle(el,"::after").content==="none"||getComputedStyle(el,"::after").content==="normal")),"ordinary Business restores original visual labels");
  await page.goto(origin+"/ru/services",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator("[data-goal-format-tabs] button strong")).toHaveText(["Алхимия души","Ритуалы и инициации"]);
  await expect(page.locator("[data-profile-course-catalog]")).toHaveCount(0);
