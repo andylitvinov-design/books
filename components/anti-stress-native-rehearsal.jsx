@@ -501,6 +501,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      return
     }
     const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
+    Object.assign(reply,r.inputGate.filterOpeningReplay(reply.content,reply.audio))
     if(reply.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
     const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)

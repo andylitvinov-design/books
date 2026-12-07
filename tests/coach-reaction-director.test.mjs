@@ -1045,3 +1045,16 @@ test('native dialogue supplies reply scene and stable client turn context to the
   assert.equal(coachReactionIntent({phase,clientText:client,coachText:reply,coachScene:selectCoachVisualScene({phase,text:reply})}).kind,kind,client+':'+reply)
  }
 })
+
+test('active sessions retain screened HD presence on unavailable reaction playback and detect stalls',()=>{
+ const src=readFileSync(new URL('../components/my-coach-motion-media.jsx',import.meta.url),'utf8')
+ const player=readFileSync(new URL('../lib/coaching/coach-reaction-playback.mjs',import.meta.url),'utf8')
+ assert.ok(src.includes("sessionContext||inViewport"))
+ assert.ok(src.includes("approved-reserve-loop"))
+ assert.ok(src.includes("screened?.group===cameraGroup&&screened?.anchorHash===released?.anchorHash"))
+ assert.ok(src.includes(":reserveActive?<CoachPresentationLayers"))
+ assert.ok(player.includes("function armStall(i)"))
+ assert.ok(player.includes("armStall(i);playPrepared(i,token)"))
+ assert.ok(player.includes("fail(i,slot.id,{slot})"))
+ assert.ok(player.includes("clearStall();clearPending()"))
+})
