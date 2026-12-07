@@ -1,6 +1,8 @@
 import {requireAdminActor} from '@/lib/prescriptions/admin'
 import {getAppConfig} from '@/lib/app/config'
-import {consumeRate} from '@/lib/app/database'
+import {consumeRateBatch} from '@/lib/app/database'
+import {ownerSimliStartBudget} from '@/lib/coaching/live-avatar-pilot.mjs'
+import {readSimliChannel} from '@/lib/coaching/lukas-simli-readiness.mjs'
 import {PRIVATE_HEADERS,readBody} from '@/lib/app/http'
 import {privateStorageClient} from '@/lib/clients/session-delivery-storage.js'
 import {readSavedCoachGreeting} from '@/lib/coaching/coach-greeting-mp3-store.mjs'
@@ -65,8 +67,9 @@ export async function POST(request){
       if(locale==='ru'){const duration=mp3Info(bytes).seconds;if(duration<10||duration>30)throw Error('STATIC_AUDIO_INVALID')}
       return bytes
     },reserve:async()=>{
-      await consumeRate(config,{op:'owner-caesar-static-video-day'},1,86400)
-      await consumeRate(config,{op:'owner-simli-start-day'},2,86400)
+      await consumeRateBatch(config,ownerSimliStartBudget(true))
+      const channel=await readSimliChannel({apiKey:process.env.SIMLI_API_KEY}).catch(()=>null)
+      if(channel?.activeCount!==0)throw Error('STATIC_ATTEMPT_LOCKED')
     }})
     if(result.job==='greeting-ru')return json({...result,archiveTicket:staticArchiveTicket(result,actor.id,config.encryptionKey)})
     return json(result)
