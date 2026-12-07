@@ -53,7 +53,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
           <ChevronDown size={24} aria-hidden="true"/>
          </summary>
          {lesson.provisional&&<p className={styles.question}>{t.provisional}</p>}
-         {lang==='ru'&&n===1&&<Link className={styles.lessonLink} href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Начать занятие →</Link>}
+         {lang==='ru'&&n===1&&<Link className={styles.lessonLink} href="/ru/app/daybook/self-discovery?version=13&lesson=1" prefetch={false}>Начать занятие →</Link>}
          {lesson.tests.map(test=><div className={styles.v13Test} key={test.name} data-assessment-v13-test={test.name}>
           <div><strong>{test.name}</strong><span className={styles.v13Time}><Clock3 size={16} aria-hidden="true"/> {time(test.min,test.max)} {t.min}</span></div>
           <p>{test.scales[lang]}</p>
@@ -75,7 +75,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
    <p>{t.notice}</p>
    <Link className={styles.cta} href={'/'+lang+'/app/daybook/self-discovery?version=13'} prefetch={false} data-assessment-v13-hub>{({ru:'Открыть доступные тесты и мою динамику',en:'Open available tests and my progress',es:'Abrir pruebas disponibles y mi evolución'})[lang]} →</Link>
    <p><Link href={'/'+lang+'/app/daybook/self-discovery'} prefetch={false}>{t.start}</Link></p>
-   {lang==='ru'&&<><p>Первое занятие V13.1 уже доступно отдельно: PHQ-9, GAD-7, WHO-5 (перенос результата из официального бланка) и карта самочувствия.</p><Link className={styles.cta} data-assessment-v13-first-start href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Пройти занятие 1 · Моё самочувствие →</Link></>}
+   {lang==='ru'&&<><p>Отдельная практика «Моё самочувствие»: PHQ-9, GAD-7, WHO-5 (перенос результата из официального бланка) и карта самочувствия. Её отчёт не заменяет подтверждённые результаты тестов курса.</p><Link className={styles.cta} data-assessment-v13-first-start href="/ru/app/daybook/self-discovery/wellbeing" prefetch={false}>Открыть отдельную практику · Моё самочувствие →</Link></>}
  </section><section className={styles.v13Receive}><h2>{e.receive}</h2>{e.items.map(item=><p key={item}><CheckCircle2 size={24} aria-hidden="true"/><span>{item}</span></p>)}</section><section className={styles.v13Finish}><h2>{e.finish}</h2></section></>
  return <CourseLanding lang={lang} id={publicId} title={e.title} badge={e.eyebrow} tagline={e.brand} description={e.lead} heroExtras={heroExtras} art="personality-v13" beforeProgram={<>{about}{programme}</>} footer={result} startHref={'/'+lang+'/app/daybook/self-discovery?version=13'} startLabel={e.start} steps={t.steps} archiveHref={'/'+lang+'/app/daybook/self-discovery?theme=integration&view=results#my-discovery-reports'} archiveLabel={t.archive}/>
 }
