@@ -1406,7 +1406,7 @@ async function handle(request, { params }) {
         ownerTrial:practitionerEmailAllowed(actor),
       })
       await consumeRateBatch(config,liveQuota.attempts)
-      start={...start,policy:await withPublishedCoachGraph(config,actor,start.policy)}
+      start={...start,policy:await withPublishedCoachGraph(config,actor,start.policy,{courseSessionId:start.courseSessionId})}
       let directLease=null,directWindowNow
       if(sharedFreeCoachingAllowanceEnabled(config)&&vendor.provider==='gemini_live_free'){
         const scope=directCoachRecoveryScope(request.headers,liveBody)
