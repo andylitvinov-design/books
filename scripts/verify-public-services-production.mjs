@@ -714,6 +714,16 @@ try {
       await openServiceCard("pro");
       await expect(formatTabs.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
       await expect(dashboard).toHaveAttribute("data-support-format","pro");
+      const temple=programs.locator("[data-temple-mysteries]");
+      await expect(temple).toBeVisible();
+      await expect(programs.locator("#temple-mysteries-request h1")).toHaveText({en:"Temple Mysteries",ru:"Храмовые мистерии",es:"Misterios del templo"}[locale]);
+      await expect(temple.locator("[data-temple-energy-level=\"2\"]")).toBeVisible();
+      await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
+      await expect(temple.locator("[data-temple-stage]")).toHaveCount(6);
+      await expect(temple.locator("[data-temple-stage-minutes]")).toHaveText([ "15–30", "30", "30", "30", "30", "20–30" ].map(n=>n+" "+(locale==="ru"?"мин":"min")));
+      await expect(temple.locator("[data-temple-duration]")).toBeVisible();
+      await expect(temple.locator("[data-temple-request-link]")).toHaveAttribute("href","#temple-mysteries-request");
+      if(width===390) await page.screenshot({path:output+"/support-temple-mysteries-"+locale+"-390.png",fullPage:false});
       await expect(programs.locator("[data-potential-program]")).toHaveCount(0);
       await expect(programs.locator("[data-support-psychotherapy]")).toHaveCount(0);
       await expect(programs.locator('[data-extra-help-detail="homeopathy"]')).toHaveCount(0);
