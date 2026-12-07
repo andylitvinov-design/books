@@ -396,3 +396,9 @@ test('authenticated shared skill loader never substitutes defaults for a failed 
  const anonymous=await load(async()=>{throw Error('must not read')}).withSavedCoachSkillPolicy(config,null,persona,null,'relax')
  assert.deepEqual(anonymous.settings,{})
 })
+
+
+test('Carmen canonical compiler and admission stay consistent without provider calls',async()=>{
+ const {verifyCarmenCanonicalContract}=await import('./fixtures/carmen-canonical-contract.mjs')
+ assert.equal(verifyCarmenCanonicalContract(),'closed','Carmen is not publicly admitted until recorded visual, acoustic and first-party media gates pass')
+})

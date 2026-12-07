@@ -477,6 +477,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             const stillImage = id === 'harry'
               ? '/images/holistic-house/my-coach-motion/harry-soft-still.webp'
               : id === 'genie' ? '/images/holistic-house/my-coach-motion/genie-natural-opening-v2-rail-w256.webp'
+              : id === 'carmen' ? '/images/holistic-house/my-coach-motion/carmen-review-v1/carmen-anchor.jpg'
               : id === 'caesar' ? '/images/holistic-house/my-coach-motion/caesar-emblem.svg'
               : `/images/holistic-house/my-coach-motion/${id}-still.webp`
             const railSrcSet=id==='genie'?stillImage+' 256w, '+stillImage.replace('-w256.webp','-w512.webp')+' 512w':undefined
@@ -486,7 +487,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               onClick={() => { setActivatedCoach(id); if(id!==selectedId)setSelectedMethod(''); setSelectedId(id); setSettings(normalizeCoachSettings(id)) }}>
               <span className={heroStyles.railPortrait} data-persona={id} data-genie-roster-photo={id==='genie'?'webp':undefined} aria-hidden="true">
                 <picture>
-                  <source media="(prefers-reduced-motion: reduce)" type={id==='caesar'?'image/svg+xml':'image/webp'}
+                  <source media="(prefers-reduced-motion: reduce)" type={id==='carmen'?'image/jpeg':id==='caesar'?'image/svg+xml':'image/webp'}
                     srcSet={railSrcSet||stillImage} sizes={railSizes} />
                   <img
                     className={heroStyles.railPhoto}
