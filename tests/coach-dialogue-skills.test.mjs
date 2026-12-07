@@ -4,9 +4,9 @@ import {PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/public-persona-ids.mjs'
 import {COACH_SKILL_KEYS,COACH_SKILL_BASE,resolveCoachSkills,coachSkillsInstruction,validCoachSkillOverrides,coachSkillsModeForNative} from '../lib/coaching/coach-dialogue-skills.mjs'
 import {COACH_SKILL_CATALOG,COACH_SKILL_GROUPS,coachSkillMeaning} from '../lib/coaching/coach-skill-catalog.mjs'
 import {readCoachSkillPreference,nextCoachSkillPreferences,normalizeCoachSkillWrite} from '../lib/personal-coaching/coach-skill-preferences.mjs'
-test('25 traits, 125 distinct editorial anchors, all ten scores, eight complete character profiles',()=>{
- assert.equal(COACH_SKILL_KEYS.length,25)
- assert.equal(new Set(Object.values(COACH_SKILL_CATALOG).flatMap(v=>v.anchors)).size,125)
+test('26 traits, 130 distinct editorial anchors, all ten scores, eight complete character profiles',()=>{
+ assert.equal(COACH_SKILL_KEYS.length,26)
+ assert.equal(new Set(Object.values(COACH_SKILL_CATALOG).flatMap(v=>v.anchors)).size,130)
  for(const k of COACH_SKILL_KEYS){
   assert.ok(COACH_SKILL_GROUPS.includes(COACH_SKILL_CATALOG[k].group))
   for(const lang of ['en','ru','es']){assert.ok(COACH_SKILL_CATALOG[k].labels[lang]);assert.ok(COACH_SKILL_CATALOG[k].description[lang])}
@@ -179,7 +179,7 @@ test('13 groups cover every axis exactly once and preserve exact level behavior'
   const overrides=Object.fromEntries(COACH_SKILL_KEYS.map(k=>[k,n]))
   const d=buildCoachSkillPromptDocument(id,mode,overrides),full=coachSkillsInstruction(id,mode,overrides)
   assert.equal(d.schema,COACH_SKILL_PROMPT_SCHEMA)
-  assert.equal(d.dimensions.length,25)
+  assert.equal(d.dimensions.length,26)
   assert.ok(Object.isFrozen(d)&&Object.isFrozen(d.dimensions)&&Object.isFrozen(d.scores))
   for(const g of COACH_LIVE_BEHAVIOR_GROUPS)assert.ok(full.split('\n').some(l=>l.startsWith(g.label+': ')))
   for(const a of d.dimensions){assert.equal(a.source,'selected');assert.equal(a.instruction,coachSkillMeaning(a.key,n).instruction);assert.ok(full.includes(a.key+' '+n+'/10: '+a.instruction))}
@@ -212,7 +212,7 @@ test('only exact DB editorial bound to its character and mode can supply instruc
 
 test('25th axis is distinct from structure, legacy 24-value preferences remain usable',()=>{
  for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money']){
-  const previous=Object.fromEntries(Object.entries(resolveCoachSkills(id,mode)).filter(([k])=>k!=='session_flexibility'))
+  const previous=Object.fromEntries(Object.entries(resolveCoachSkills(id,mode)).filter(([k])=>!['session_flexibility','sexuality'].includes(k)))
   assert.equal(Object.keys(previous).length,24)
   const resolved=resolveCoachSkills(id,mode,previous)
   for(const [k,v] of Object.entries(previous))assert.equal(resolved[k],v)
@@ -240,5 +240,24 @@ test('legacy 24-axis stored preset reads without loss and can be saved as 25 axe
    assert.equal(current.settings.session_flexibility,9)
    for(const key of Object.keys(old))assert.equal(current.settings[key],old[key])
   }
+ }
+})
+
+test('sexuality exact levels retain professional boundaries and do not change other axes',()=>{
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const mode of ['balanced','relax','money']){
+ const current=resolveCoachSkills(id,mode),old24=Object.fromEntries(Object.entries(current).filter(([k])=>!['session_flexibility','sexuality'].includes(k)))
+ assert.equal(Object.keys(old24).length,24)
+ for(const [k,v] of Object.entries(old24))assert.equal(resolveCoachSkills(id,mode,old24)[k],v)
+ for(let n=1;n<=10;n++){
+ const selected={...old24,session_flexibility:3,sexuality:n},d=buildCoachSkillPromptDocument(id,mode,selected)
+ assert.equal(d.scores.structure,current.structure)
+ assert.equal(d.scores.session_flexibility,3)
+ assert.equal(d.scores.sexuality,n)
+ const full=coachSkillsInstruction(id,mode,selected),compact=coachSkillsCompactInstruction(id,mode,selected)
+ assert.ok(full.includes('sexuality '+n+'/10: '+coachSkillMeaning('sexuality',n).instruction))
+ assert.ok(compact.includes('sexuality '+n+' '+coachSkillCompactMeaning('sexuality',n)))
+ assert.match(full,/never flirt, sexualize the client, roleplay erotic contact, seek intimate details, imply attraction, or expand the authorized session scope/)
+ assert.match(compact,/never permits flirting, sexualizing the client, erotic roleplay, intimate probing or expanded scope/)
+ }
  }
 })

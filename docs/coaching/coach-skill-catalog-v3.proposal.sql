@@ -2,7 +2,7 @@
 -- Do not apply until approved production release. No personal records.
 begin;
 alter table app_private.hh_coach_skill_definitions drop constraint hh_coach_skill_definitions_ordinal_check;
-alter table app_private.hh_coach_skill_definitions add constraint hh_coach_skill_definitions_ordinal_check check (ordinal between 1 and 25);
+alter table app_private.hh_coach_skill_definitions add constraint hh_coach_skill_definitions_ordinal_check check (ordinal between 1 and 26);
 insert into app_private.hh_coach_skill_definitions(release_id,skill_key,ordinal,skill_group,labels,descriptions) values
  ('hh-coach-skill-catalog-v3','empathy',1,'contact','{"en":"Empathy","ru":"Эмпатия","es":"Empatía"}','{"en":"Understanding what the speaker means and feels.","ru":"Понимание переживания и смысла сказанного.","es":"Comprensión de la vivencia y su significado."}'),
  ('hh-coach-skill-catalog-v3','emotion',2,'contact','{"en":"Emotional focus","ru":"Фокус на эмоциях","es":"Enfoque emocional"}','{"en":"Attention to stated feelings and needs.","ru":"Внимание к выраженным чувствам и потребностям.","es":"Atención a sentimientos y necesidades expresados."}'),
@@ -28,7 +28,8 @@ insert into app_private.hh_coach_skill_definitions(release_id,skill_key,ordinal,
  ('hh-coach-skill-catalog-v3','creativity',22,'reflection','{"en":"Creative exploration","ru":"Креативность","es":"Creatividad"}','{"en":"Exploring imaginative and realistic alternatives.","ru":"Исследование творческих и реалистичных альтернатив.","es":"Exploración de alternativas creativas y realistas."}'),
  ('hh-coach-skill-catalog-v3','optimism',23,'contact','{"en":"Grounded optimism","ru":"Реалистичный оптимизм","es":"Optimismo realista"}','{"en":"Recognizing credible possibilities without promises.","ru":"Реалистичная надежда без обещаний результата.","es":"Reconocimiento de posibilidades reales sin promesas."}'),
  ('hh-coach-skill-catalog-v3','autonomy',24,'contact','{"en":"Autonomy support","ru":"Поддержка самостоятельности","es":"Autonomía"}','{"en":"Supporting choice, agency and independence.","ru":"Поддержка выбора, авторской позиции и самостоятельности.","es":"Apoyo a la elección, la agencia y la independencia."}'),
- ('hh-coach-skill-catalog-v3','session_flexibility',25,'strategy','{"en":"Session flexibility","ru":"Гибкость диалога","es":"Flexibilidad del diálogo"}','{"en":"1: follow the approved script; 10: follow the client within required checkpoints.","ru":"1 — по сценарию; 10 — за клиентом с сохранением обязательных этапов.","es":"1: seguir el guion; 10: seguir al cliente dentro de los pasos obligatorios."}');
+ ('hh-coach-skill-catalog-v3','session_flexibility',25,'strategy','{"en":"Session flexibility","ru":"Гибкость диалога","es":"Flexibilidad del diálogo"}','{"en":"1: follow the approved script; 10: follow the client within required checkpoints.","ru":"1 — по сценарию; 10 — за клиентом с сохранением обязательных этапов.","es":"1: seguir el guion; 10: seguir al cliente dentro de los pasos obligatorios."}'),
+ ('hh-coach-skill-catalog-v3','sexuality',26,'delivery','{"en":"Sexuality","ru":"Сексуальность","es":"Sexualidad"}','{"en":"Character''s professional expressiveness and comfort with approved general adult sexuality topics. 1: reserved; 10: open and natural. Never flirt or widen session scope.","ru":"Манера самовыражения персонажа и открытость к допустимым общим темам сексуальности взрослых. 1 — сдержанно; 10 — открыто и естественно. Без флирта и выхода за рамки сессии.","es":"Expresividad profesional y apertura a temas generales autorizados de sexualidad adulta. 1: reservada; 10: abierta y natural. Sin coqueteo ni ampliar el alcance."}');
 insert into app_private.hh_coach_skill_bands(release_id,skill_key,band,instruction,compact_instruction) values
  ('hh-coach-skill-catalog-v3','empathy',1,'Acknowledge explicitly expressed distress respectfully','respect'),
  ('hh-coach-skill-catalog-v3','empathy',2,'Briefly reflect the stated feeling and the situation that elicited it','reflect situation'),
@@ -154,7 +155,12 @@ insert into app_private.hh_coach_skill_bands(release_id,skill_key,band,instructi
  ('hh-coach-skill-catalog-v3','session_flexibility',2,'Explore a relevant detour and offer a natural transition back without reasking answered items','explore then bridge'),
  ('hh-coach-skill-catalog-v3','session_flexibility',3,'Let the client''s answer shape the next optional question while tracking required checkpoints','answer shapes next'),
  ('hh-coach-skill-catalog-v3','session_flexibility',4,'Follow the client''s meaningful thread, flexibly reorder or omit optional prompts, and track uncovered required items','follow and track'),
- ('hh-coach-skill-catalog-v3','session_flexibility',5,'Maximize client-led conversation within approved scope and stage constraints; silently track required checkpoints and negotiate remaining priorities at closure','client led');
+ ('hh-coach-skill-catalog-v3','session_flexibility',5,'Maximize client-led conversation within approved scope and stage constraints; silently track required checkpoints and negotiate remaining priorities at closure','client led'),
+ ('hh-coach-skill-catalog-v3','sexuality',1,'Use neutral wording and briefly acknowledge an in-scope general topic of sexuality if raised.','neutral acknowledgment'),
+ ('hh-coach-skill-catalog-v3','sexuality',2,'Use clear, respectful language to distinguish affection, attraction and boundaries in approved general education.','clear boundaries'),
+ ('hh-coach-skill-catalog-v3','sexuality',3,'Express warmth and vitality in a professional, non-suggestive manner; use general education if explicitly relevant.','warm vitality'),
+ ('hh-coach-skill-catalog-v3','sexuality',4,'When requested and in scope, discuss attraction or desire in general adult educational terms, emphasizing mutual consent.','open education'),
+ ('hh-coach-skill-catalog-v3','sexuality',5,'Use the most open, natural professional manner toward approved general adult sexuality topics; remain nonromantic and never eroticize the interaction.','open nonromantic');
 insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,score) values
  ('hh-coach-skill-catalog-v3','mira','empathy',9),
  ('hh-coach-skill-catalog-v3','mira','emotion',8),
@@ -181,6 +187,7 @@ insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,sc
  ('hh-coach-skill-catalog-v3','mira','optimism',8),
  ('hh-coach-skill-catalog-v3','mira','autonomy',9),
  ('hh-coach-skill-catalog-v3','mira','session_flexibility',8),
+ ('hh-coach-skill-catalog-v3','mira','sexuality',5),
  ('hh-coach-skill-catalog-v3','max','empathy',6),
  ('hh-coach-skill-catalog-v3','max','emotion',5),
  ('hh-coach-skill-catalog-v3','max','action',9),
@@ -206,6 +213,7 @@ insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,sc
  ('hh-coach-skill-catalog-v3','max','optimism',9),
  ('hh-coach-skill-catalog-v3','max','autonomy',8),
  ('hh-coach-skill-catalog-v3','max','session_flexibility',5),
+ ('hh-coach-skill-catalog-v3','max','sexuality',4),
  ('hh-coach-skill-catalog-v3','sofia','empathy',9),
  ('hh-coach-skill-catalog-v3','sofia','emotion',9),
  ('hh-coach-skill-catalog-v3','sofia','action',5),
@@ -231,6 +239,7 @@ insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,sc
  ('hh-coach-skill-catalog-v3','sofia','optimism',7),
  ('hh-coach-skill-catalog-v3','sofia','autonomy',10),
  ('hh-coach-skill-catalog-v3','sofia','session_flexibility',8),
+ ('hh-coach-skill-catalog-v3','sofia','sexuality',5),
  ('hh-coach-skill-catalog-v3','alex','empathy',6),
  ('hh-coach-skill-catalog-v3','alex','emotion',4),
  ('hh-coach-skill-catalog-v3','alex','action',8),
@@ -256,6 +265,7 @@ insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,sc
  ('hh-coach-skill-catalog-v3','alex','optimism',7),
  ('hh-coach-skill-catalog-v3','alex','autonomy',9),
  ('hh-coach-skill-catalog-v3','alex','session_flexibility',4),
+ ('hh-coach-skill-catalog-v3','alex','sexuality',3),
  ('hh-coach-skill-catalog-v3','merlin','empathy',8),
  ('hh-coach-skill-catalog-v3','merlin','emotion',7),
  ('hh-coach-skill-catalog-v3','merlin','action',4),
@@ -281,6 +291,7 @@ insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,sc
  ('hh-coach-skill-catalog-v3','merlin','optimism',8),
  ('hh-coach-skill-catalog-v3','merlin','autonomy',9),
  ('hh-coach-skill-catalog-v3','merlin','session_flexibility',9),
+ ('hh-coach-skill-catalog-v3','merlin','sexuality',3),
  ('hh-coach-skill-catalog-v3','harry','empathy',8),
  ('hh-coach-skill-catalog-v3','harry','emotion',7),
  ('hh-coach-skill-catalog-v3','harry','action',8),
@@ -306,6 +317,7 @@ insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,sc
  ('hh-coach-skill-catalog-v3','harry','optimism',9),
  ('hh-coach-skill-catalog-v3','harry','autonomy',9),
  ('hh-coach-skill-catalog-v3','harry','session_flexibility',7),
+ ('hh-coach-skill-catalog-v3','harry','sexuality',5),
  ('hh-coach-skill-catalog-v3','genie','empathy',8),
  ('hh-coach-skill-catalog-v3','genie','emotion',7),
  ('hh-coach-skill-catalog-v3','genie','action',6),
@@ -331,6 +343,7 @@ insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,sc
  ('hh-coach-skill-catalog-v3','genie','optimism',9),
  ('hh-coach-skill-catalog-v3','genie','autonomy',9),
  ('hh-coach-skill-catalog-v3','genie','session_flexibility',8),
+ ('hh-coach-skill-catalog-v3','genie','sexuality',6),
  ('hh-coach-skill-catalog-v3','caesar','empathy',7),
  ('hh-coach-skill-catalog-v3','caesar','emotion',5),
  ('hh-coach-skill-catalog-v3','caesar','action',9),
@@ -355,7 +368,8 @@ insert into app_private.hh_coach_skill_scores(release_id,persona_id,skill_key,sc
  ('hh-coach-skill-catalog-v3','caesar','creativity',7),
  ('hh-coach-skill-catalog-v3','caesar','optimism',8),
  ('hh-coach-skill-catalog-v3','caesar','autonomy',9),
- ('hh-coach-skill-catalog-v3','caesar','session_flexibility',4);
+ ('hh-coach-skill-catalog-v3','caesar','session_flexibility',4),
+ ('hh-coach-skill-catalog-v3','caesar','sexuality',4);
 insert into app_private.hh_coach_skill_modifiers(release_id,mode,skill_key,delta) values
  ('hh-coach-skill-catalog-v3','balanced','empathy',0),
  ('hh-coach-skill-catalog-v3','balanced','emotion',0),
@@ -382,6 +396,7 @@ insert into app_private.hh_coach_skill_modifiers(release_id,mode,skill_key,delta
  ('hh-coach-skill-catalog-v3','balanced','optimism',0),
  ('hh-coach-skill-catalog-v3','balanced','autonomy',0),
  ('hh-coach-skill-catalog-v3','balanced','session_flexibility',0),
+ ('hh-coach-skill-catalog-v3','balanced','sexuality',0),
  ('hh-coach-skill-catalog-v3','relax','empathy',1),
  ('hh-coach-skill-catalog-v3','relax','emotion',2),
  ('hh-coach-skill-catalog-v3','relax','action',-2),
@@ -407,6 +422,7 @@ insert into app_private.hh_coach_skill_modifiers(release_id,mode,skill_key,delta
  ('hh-coach-skill-catalog-v3','relax','optimism',0),
  ('hh-coach-skill-catalog-v3','relax','autonomy',1),
  ('hh-coach-skill-catalog-v3','relax','session_flexibility',1),
+ ('hh-coach-skill-catalog-v3','relax','sexuality',0),
  ('hh-coach-skill-catalog-v3','money','empathy',0),
  ('hh-coach-skill-catalog-v3','money','emotion',0),
  ('hh-coach-skill-catalog-v3','money','action',2),
@@ -431,7 +447,8 @@ insert into app_private.hh_coach_skill_modifiers(release_id,mode,skill_key,delta
  ('hh-coach-skill-catalog-v3','money','creativity',1),
  ('hh-coach-skill-catalog-v3','money','optimism',1),
  ('hh-coach-skill-catalog-v3','money','autonomy',0),
- ('hh-coach-skill-catalog-v3','money','session_flexibility',-1);
+ ('hh-coach-skill-catalog-v3','money','session_flexibility',-1),
+ ('hh-coach-skill-catalog-v3','money','sexuality',0);
 insert into app_private.hh_coach_skill_levels(release_id,level_version,skill_key,score,instruction,compact_instruction) values
  ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','empathy',1,'Respond courteously to the actual point without initiating emotional exploration','courteous facts'),
  ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','empathy',2,'Acknowledge explicitly expressed distress respectfully','respect'),
@@ -682,13 +699,23 @@ insert into app_private.hh_coach_skill_levels(release_id,level_version,skill_key
  ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','session_flexibility',7,'Prefer the client''s meaningful topic over the next optional prompt; bridge back when appropriate','prefer client thread'),
  ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','session_flexibility',8,'Follow the client''s meaningful thread, flexibly reorder or omit optional prompts, and track uncovered required items','follow and track'),
  ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','session_flexibility',9,'Treat the script as an internal map; prioritize expressed needs and recover missing required checkpoints naturally','script as map'),
- ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','session_flexibility',10,'Maximize client-led conversation within approved scope and stage constraints; silently track required checkpoints and negotiate remaining priorities at closure','client led');
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','session_flexibility',10,'Maximize client-led conversation within approved scope and stage constraints; silently track required checkpoints and negotiate remaining priorities at closure','client led'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',1,'Keep the manner entirely professional and task-focused; do not introduce intimacy or sexuality.','reserved professional'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',2,'Use neutral wording and briefly acknowledge an in-scope general topic of sexuality if raised.','neutral acknowledgment'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',3,'Speak without embarrassment about an approved general adult topic when explicitly requested; avoid intimate probing.','neutral openness'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',4,'Use clear, respectful language to distinguish affection, attraction and boundaries in approved general education.','clear boundaries'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',5,'Use an open, nonjudgmental tone about embodiment and healthy sexuality only within approved scope.','open grounded'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',6,'Express warmth and vitality in a professional, non-suggestive manner; use general education if explicitly relevant.','warm vitality'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',7,'Support confidence and healthy self-expression using nonpersonal, nonsexual encouragement; never solicit intimate details.','embodied confidence'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',8,'When requested and in scope, discuss attraction or desire in general adult educational terms, emphasizing mutual consent.','open education'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',9,'Use confident, natural expressiveness and, where permitted, clarify general values, autonomy and consent without personal probing.','confident boundaries'),
+ ('hh-coach-skill-catalog-v3','hh-coach-skill-levels-v2','sexuality',10,'Use the most open, natural professional manner toward approved general adult sexuality topics; remain nonromantic and never eroticize the interaction.','open nonromantic');
 do $$ begin
- if (select count(*) from app_private.hh_coach_skill_definitions where release_id='hh-coach-skill-catalog-v3')<>25 or
- (select count(*) from app_private.hh_coach_skill_bands where release_id='hh-coach-skill-catalog-v3')<>125 or
- (select count(*) from app_private.hh_coach_skill_scores where release_id='hh-coach-skill-catalog-v3')<>200 or
- (select count(*) from app_private.hh_coach_skill_modifiers where release_id='hh-coach-skill-catalog-v3')<>75 or
- (select count(*) from app_private.hh_coach_skill_levels where release_id='hh-coach-skill-catalog-v3' and level_version='hh-coach-skill-levels-v2')<>250 then raise exception 'Incomplete v3 skill release'; end if;
+ if (select count(*) from app_private.hh_coach_skill_definitions where release_id='hh-coach-skill-catalog-v3')<>26 or
+ (select count(*) from app_private.hh_coach_skill_bands where release_id='hh-coach-skill-catalog-v3')<>130 or
+ (select count(*) from app_private.hh_coach_skill_scores where release_id='hh-coach-skill-catalog-v3')<>208 or
+ (select count(*) from app_private.hh_coach_skill_modifiers where release_id='hh-coach-skill-catalog-v3')<>78 or
+ (select count(*) from app_private.hh_coach_skill_levels where release_id='hh-coach-skill-catalog-v3' and level_version='hh-coach-skill-levels-v2')<>260 then raise exception 'Incomplete v3 skill release'; end if;
  if exists (select skill_key from app_private.hh_coach_skill_levels where release_id='hh-coach-skill-catalog-v3' and level_version='hh-coach-skill-levels-v2' group by skill_key having count(*)<>10 or count(distinct instruction)<>10 or count(distinct compact_instruction)<>10) then raise exception 'Incomplete or duplicate exact levels'; end if;
 end $$;
 commit;
