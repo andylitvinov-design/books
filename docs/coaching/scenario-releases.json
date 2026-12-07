@@ -331,6 +331,35 @@
           "archive": "docs/coaching/scenario-archive/express-antistress-20261206-five-minute-attuned/relax-chat-preferences.mjs.txt"
         }
       ]
+    },
+    {
+      "id": "express-antistress-20261207-trust-first",
+      "scope": "express-antistress",
+      "state": "candidate",
+      "commit": "0b303db2f0b7ef4236129551aba3ee99898484e4",
+      "note": "Owner requested removing separate worldview confirmation, warmth and concrete empathic feedback before every next question. Preserve standalone Caesar and existing resume checkpoints. Requires CI and authenticated live acceptance.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "e21338bc6d6b73fa219f5a5fd028adb21c3a600b",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261207-trust-first/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "e48189a4cf645956e56521c7b1e17581cce83ace",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261207-trust-first/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "53a03315b1f27ec73ef1361fcf7b37cb14f536fe",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261207-trust-first/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "cfa5dd9f5632827363c728c6b3f37693fa191709",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261207-trust-first/relax-chat-preferences.mjs.txt"
+        }
+      ]
     }
   ]
 }
