@@ -299,3 +299,43 @@ test('version-bound extra axes keep the v1 rollback record readable and ignore s
   assert.deepEqual(readCoachSkillPreferenceWithExtensions(normalized.base,normalized.extensions,id,'relax'),{version:v2,settings:selected})
  }
 })
+
+import {COACH_LIVE_PROMPT_SECTIONS,compileCoachLivePrompt,appendCoachLivePromptSection,inspectCoachLivePrompt,partitionCoachLivePolicy} from '../lib/coaching/coach-live-prompt.mjs'
+import {geminiFreeLiveSetup,normalizeGeminiFreeLiveStart} from '../lib/coaching/gemini-live-free.mjs'
+import {lockedCoachSessionVoice} from '../lib/coaching/gemini-voice-catalog.mjs'
+test('live prompt has nine sections, no truncation and private metadata-only diagnostics',()=>{
+ const input=Object.fromEntries(COACH_LIVE_PROMPT_SECTIONS.map(s=>[s.key,[s.key+' authored text',s.key+' authored text']]))
+ input.scenario=['long protected '+ 'x'.repeat(13000)]
+ const text=compileCoachLivePrompt(input),metrics=inspectCoachLivePrompt(text)
+ assert.equal(metrics.sectionCount,9)
+ assert.equal(metrics.characters,Array.from(text).length)
+ assert.equal(metrics.budget,'technical_audit')
+ assert.ok(text.includes(input.scenario[0]))
+ assert.equal(text.split('behavior authored text').length,2)
+ assert.ok(!JSON.stringify(metrics).includes('long protected'))
+ const updated=appendCoachLivePromptSection(text,'tools','reviewed director instruction')
+ assert.match(updated,/\[07 TOOLS\][\s\S]*reviewed director instruction[\s\S]*\[08 GUARDRAILS\]/)
+ assert.equal(inspectCoachLivePrompt(updated).sectionCount,9)
+ assert.throws(()=>compileCoachLivePrompt({...input,unknown:[]}),/INVALID/)
+ assert.throws(()=>inspectCoachLivePrompt('unstructured'),/HEADER_INVALID/)
+})
+test('partition preserves nonowned material and exact selected skill and safety blocks',()=>{
+ const full=coachSkillsInstruction('mira','relax',{empathy:9})
+ const original=['identity','authorial line',full,'exact safety','selected characteristics','graph hint'].join('\n')
+ const p=partitionCoachLivePolicy(original,['exact safety'])
+ assert.deepEqual(p.behavior,[full])
+ assert.deepEqual(p.guardrails,['exact safety'])
+ assert.deepEqual(p.personality,['identity\nauthorial line\nselected characteristics\ngraph hint'])
+})
+test('native and ordinary Gemini setups share the nine-section contract',()=>{
+ for(const personaId of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en']){
+  const voiceName=lockedCoachSessionVoice(personaId,locale)
+  if(!voiceName)continue
+  const native=antiStressNativeSetup({personaId,locale,courseSessionId:'acquaintance_public',dialogueSkills:{empathy:9}},'acquaintance').systemInstruction.parts[0].text
+  assert.equal(inspectCoachLivePrompt(native).sectionCount,9)
+  assert.match(native,/empathy 9\/10:/)
+  assert.match(native,/nonpersonal/)
+  const start=normalizeGeminiFreeLiveStart({personaId,locale,voiceName,settings:{},consent:true,voiceConsent:true,trainingUseConsent:true})
+  assert.equal(inspectCoachLivePrompt(geminiFreeLiveSetup(start).systemInstruction.parts[0].text).sectionCount,9)
+ }
+})

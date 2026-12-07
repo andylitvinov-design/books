@@ -11,8 +11,8 @@ import { ArrowRight, BookOpen, Heart, RotateCcw, Search, ShieldCheck, SlidersHor
 import {
   PUBLIC_COACH_PERSONA_IDS, PUBLIC_COACH_RAIL_IDS, PUBLIC_COACH_PERSONAS, PUBLIC_COACH_TOPICS, coachSessionHref, coachStagePrompt, getCoachPersona, COACH_METHOD_CODES, resolveCoachMethodId,
   localCoachText, normalizeCoachSettings,
-} from '@/lib/coaching/persona-registry.mjs'
-import {getCoachStylePassport} from '@/lib/coaching/coach-style-passports.mjs'
+} from '@/lib/coaching/persona-registry-public.mjs'
+import {getPublicCoachStylePassport} from '@/lib/coaching/coach-style-passports-public.mjs'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
 import MyCoachExpressStart from './my-coach-express-start'
@@ -350,7 +350,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
     const haystack = [
       persona.id, persona.name[lang], persona.role[lang], persona.description[lang],
       persona.suitable[lang], categories[persona.topic],
-      ...['archetype','style','workStyle'].map(key=>localCoachText(getCoachStylePassport(persona.id)?.[key],lang)),
+      ...['archetype','style','workStyle'].map(key=>localCoachText(getPublicCoachStylePassport(persona.id)?.[key],lang)),
       ...persona.related.map(id => categories[id]), ...persona.methods,
     ].join(' ')
     return normalizeSearch(haystack).includes(normalizeSearch(search))
@@ -363,7 +363,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const displayedCoaches = visibleList
   const coachModes = directoryMode === 'all' || directoryMode === 'ai' || directoryMode === 'human'
   const selected = getCoachPersona(selectedId) || PUBLIC_COACH_PERSONAS[0]
-  const selectedPassport = getCoachStylePassport(selected.id)
+  const selectedPassport = getPublicCoachStylePassport(selected.id)
   const safeSettings = normalizeCoachSettings(selected.id, settings)
   const updateSettings = (field, value) => setSettings(previous =>
     normalizeCoachSettings(selected.id, { ...previous, [field]: value }))

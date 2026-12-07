@@ -141,3 +141,43 @@ test('goal entry stays lightweight, preserves all canonical IDs and exact public
   assert.equal(entry.introductoryCoachHref(url),url);
  }
 });
+
+test('public coach registry preserves canonical metadata, links and all settings without prompt engine imports',async()=>{
+ const publicRegistry=await import('../lib/coaching/persona-registry-public.mjs');
+ const full=await import('../lib/coaching/persona-registry.mjs');
+ const publicPassports=await import('../lib/coaching/coach-style-passports-public.mjs');
+ const fullPassports=await import('../lib/coaching/coach-style-passports.mjs');
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ assert.deepEqual(Object.keys(full).sort(),[...Object.keys(publicRegistry),'buildCoachBehaviorPolicy'].sort());
+ for(const key of Object.keys(publicRegistry))assert.equal(full[key],publicRegistry[key]);
+ assert.deepEqual([...read('lib/coaching/persona-registry-public.mjs').matchAll(/^import .* from ['"]([^'"]+)['"]/gm)].map(m=>m[1]),['./public-persona-ids.mjs']);
+ assert.doesNotMatch(read('lib/coaching/coach-style-passports-public.mjs'),/^import /m);
+ assert.doesNotMatch(read('lib/coaching/persona-registry-public.mjs'),/buildCoachBehaviorPolicy|coachPersonalityBaseInstruction|buildCoachBiographyInstruction/);
+ assert.equal(publicPassports.COACH_STYLE_PASSPORTS_VERSION,fullPassports.COACH_STYLE_PASSPORTS_VERSION);
+ assert.deepEqual(Object.keys(publicPassports.PUBLIC_COACH_STYLE_PASSPORTS),Object.keys(fullPassports.COACH_STYLE_PASSPORTS));
+ for(const id of full.PUBLIC_COACH_PERSONA_IDS){
+  const published=publicPassports.getPublicCoachStylePassport(id),privatePassport=fullPassports.getCoachStylePassport(id);
+  assert.ok(published&&privatePassport);
+  for(const [key,value] of Object.entries(published))assert.equal(privatePassport[key],value);
+  assert.ok(Object.hasOwn(privatePassport,'characterSignature')&&Object.hasOwn(privatePassport,'signatureSpeech'));
+  assert.ok(!Object.hasOwn(published,'characterSignature')&&!Object.hasOwn(published,'signatureSpeech'));
+  for(const locale of ['en','ru','es']){
+   for(const settings of [{},{warmth:1,directness:5,pace:'fast',depth:'deep'},{warmth:'3',directness:2,pace:'slow',depth:'light'},{warmth:99,pace:'invalid'}]){
+    assert.deepEqual(publicRegistry.normalizeCoachSettings(id,settings),full.normalizeCoachSettings(id,settings));
+    assert.equal(publicRegistry.coachSessionHref(locale,id,settings),full.coachSessionHref(locale,id,settings));
+    for(const stage of ['goal','reality','resources','options','action'])assert.equal(publicRegistry.coachStagePrompt(id,stage,locale,settings),full.coachStagePrompt(id,stage,locale,settings));
+   }
+  }
+ }
+ for(const id of [null,undefined,'unknown','__proto__','constructor',{}]){
+  assert.equal(publicPassports.getPublicCoachStylePassport(id),null);
+  assert.equal(publicRegistry.getCoachPersona(id),null);
+ }
+ for(const file of ['components/my-coach-catalog.jsx','components/my-coach-express-start.jsx']){
+  assert.match(read(file),/from ['"][^'"]*persona-registry-public\.mjs['"]/);
+  assert.doesNotMatch(read(file),/from ['"][^'"]*persona-registry\.mjs['"]/);
+ }
+ assert.match(read('components/my-coach-catalog.jsx'),/from ['"][^'"]*coach-style-passports-public\.mjs['"]/);
+ assert.doesNotMatch(read('components/my-coach-catalog.jsx'),/from ['"][^'"]*coach-style-passports\.mjs['"]/);
+ assert.match(read('components/my-coach-motion-media.jsx'),/from ['"][^'"]*public-persona-ids\.mjs['"]/);
+});
