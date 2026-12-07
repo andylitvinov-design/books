@@ -34,12 +34,12 @@ import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
 import {canResumeNativePractice,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction} from '@/lib/coaching/native-practice-resume.mjs'
-import {canEndPreviousNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
+import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
-import {nativeContinuitySupported,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeChoiceCue,resumeAcknowledgementCue,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
@@ -131,15 +131,16 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
  const busyLabel=ru?'У вас есть незавершённый разговор.':'You have an unfinished conversation.'
  const waitLabel=ru?'Голосовой канал ещё зарезервирован. Новая беседа будет доступна после освобождения.':'The voice window is still reserved. You can start a new conversation after it is released.'
- const activeDialogueRelease=sampleProtocol?.courseSessionId===topic&&sampleProtocol?.locale===locale&&sampleProtocol?.resumeCoachId===personaId?sampleProtocol.releaseId:null
+ const activeDialogueRelease=sampleProtocol?.courseSessionId===topic&&sampleProtocol?.locale===locale&&(sampleProtocol?.activeCoachId??sampleProtocol?.resumeCoachId)===personaId?sampleProtocol.releaseId:null
  const preferredDialogueEdition=nativeAttunedClarityNewEdition(program,topic,personaId,locale)
  const dialogueEdition=activeDialogueRelease?activeDialogueRelease===NATIVE_ATTUNED_CLARITY_EDITION?activeDialogueRelease:null:preferredDialogueEdition
  const unmarkedExpress=Boolean(sampleProtocol?.compactExpress!==false&&sampleProtocol?.coachId===personaId&&sampleProtocol?.courseSessionId===topic&&sampleProtocol?.locale===locale&&sampleProtocol?.protocolCourseId==='express-relax'&&sampleProtocol.releaseId===undefined)
  const spec=useMemo(()=>{
   if(!t||!ids?.includes(topic))return null
   const options={relaxPreferences:mini,personaId,compactExpress:true,dialogueEdition}
-  return unmarkedExpress?nativeRehearsalProtocolSpec(program,topic,locale,options):nativeRuntimeScenarioSpec(program,topic,locale,options)
- },[t,ids,program,topic,locale,mini,personaId,dialogueEdition,unmarkedExpress])
+  const selected=unmarkedExpress?nativeRehearsalProtocolSpec(program,topic,locale,options):nativeRuntimeScenarioSpec(program,topic,locale,options)
+  return nativeSharedClarityRecovery(selected)&&sampleProtocol?.activeCoachId===personaId&&sampleProtocol?.courseSessionId===topic&&sampleProtocol?.locale===locale?{...selected,resumeCoachId:sampleProtocol.resumeCoachId,activeCoachId:personaId}:selected
+ },[t,ids,program,topic,locale,mini,personaId,dialogueEdition,unmarkedExpress,sampleProtocol?.activeCoachId,sampleProtocol?.resumeCoachId,sampleProtocol?.courseSessionId,sampleProtocol?.locale])
  // Only a genuinely ended canonical seven-lesson Express window offers a new lesson.
  // This is navigation, not completion credit; standalone Caesar and interruptions are excluded.
  const nextLessonCoachId=phase==='ended'&&mini&&spec?.compactExpress===true&&spec.protocolCourseId==='express-relax'&&spec.coachId===personaId&&expressRelaxCompletionTarget(locale,personaId)?personaId:null
@@ -262,13 +263,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    if(r.pendingRecovery){
     if(r.started)return
     r.started=true;r.turnDirector?.appTurn();r.inputGate.beginCoachTurn()
-    r.socket.send(JSON.stringify(resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0)));return
+    r.socket.send(JSON.stringify(resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,false,r.pendingRecovery.previousCoachId??null)));return
    }
    r.started=true
    if(!r.entrySaved){void persistEntry(r);return}
    r.entryReady=true;r.attemptClock.start(performance.now())
    publish(r,{elapsed:elapsedVoice(r),remaining:r.attemptClock.remaining(performance.now()),reviewAvailable:Boolean(r.program==='anti-stress'&&r.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&r.token?.expressReview?.model==='whisper-large-v3')})
-   r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveNativeResumeMessage(r.captureSpec,r.resumeCursor):geminiLiveStartMessage()))
+   r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(r.resumeCursor?geminiLiveNativeResumeMessage(r.captureSpec,r.resumeCursor,r.resumeProgress??null):geminiLiveStartMessage()))
   }catch{interruptTransport(r)}
  }
  // Only an incomplete navigation question may be clarified after a technical
@@ -279,7 +280,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(action==='resolve'){void r.resolveRecovery(r.recoveryAction,r.recoverySource);return}
   if(action==='clarify'){
    r.turnDirector?.appTurn();r.inputGate.beginCoachTurn()
-   r.socket.send(JSON.stringify(resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,true)))
+   r.socket.send(JSON.stringify(resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,true,r.pendingRecovery.previousCoachId??null)))
   }
  }
  async function resumeParked(r,trusted){
@@ -361,6 +362,11 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     else if(v?.voiceWindow?.busy!==true)setNotice(old=>old||safeError(t,'NATIVE_TOKEN_BUSY'))
    }return v})
  }
+ function retireExpiredPrevious(previous){
+  if(!canRetireExpiredNativeWindow(previous,nativeWindow,accountId,Date.now(),performance.now()))return false
+  previous.expire()
+  return nativeWindow!==previous
+ }
  function offerPrevious(r){
   if(!r||r.accountId!==accountId||r.closed)return
   switchRef.current=r;setSwitchOpen(true);setNotice(busyLabel)
@@ -379,6 +385,25 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   },1000)
   return ()=>clearInterval(timer)
  },[waitDeadline])
+ // A suspended Safari tab can miss the prior runtime's timeout. Recheck the
+ // exact detached window on foreground or expiry; never mint from this effect.
+ useEffect(()=>{
+  if(!switchOpen)return
+  const previous=switchRef.current
+  if(!previous)return
+  const reconcile=()=>{
+   if(switchRef.current!==previous)return
+   const retired=retireExpiredPrevious(previous)
+   if(retired||previous.closed&&nativeWindow===null){
+    switchRef.current=null;setSwitchOpen(false);setNotice('');refreshWindow()
+   }
+  }
+  const deadline=previous.expiryMonotonic
+  const timer=Number.isFinite(deadline)?setTimeout(reconcile,Math.max(0,deadline-performance.now())+100):null
+  document.addEventListener('visibilitychange',reconcile)
+  reconcile()
+  return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',reconcile)}
+ },[switchOpen,accountId])
  useLayoutEffect(()=>{
   switchRef.current=null;waitRef.current=null;setSwitchOpen(false);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
   setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false
@@ -389,6 +414,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const view={active,waveRef,setTopic,refreshWindow,ownerSimliPilot,ownerSimliAllowed:r=>syntheticNativeCaesarAllowed(ownerSimliScope.current,r),stopOwnerSimli:()=>ownerSimliPilot.current?.stop(),setters:{phase:setPhase,endActionsOpen:setEndActionsOpen,notice:setNotice,turns:setTurns,drafts:setDrafts,remaining:setRemaining,sampleProtocol:setSampleProtocol,protocolOpen:setProtocolOpen,elapsed:setElapsed,matchedStageId:setMatchedStageId,micMuted:setMicMuted,outputMuted:setOutputMuted,captionIssue:setCaptionIssue,micReady:setMicReady,reviewAvailable:setReviewAvailable,reviewEnabled:setReviewEnabled,reviewStatus:setReviewStatus,recoveryChoice:setRecoveryChoice}}
   viewRef.current=view
   if(nativeWindow&&nativeWindow.accountId!==accountId)nativeWindow.stop()
+  if(nativeWindow)retireExpiredPrevious(nativeWindow)
   if(matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic)&&ids.includes(nativeWindow.courseSessionId)&&(!nativeWindow.view||nativeWindow.parked))attachView(nativeWindow,view)
   else if(nativeWindow&&nativeWindow.accountId===accountId&&!matchesWindow(nativeWindow,accountId,personaId,locale,program,initialTopic))offerPrevious(nativeWindow)
   const abort=new AbortController()
@@ -509,7 +535,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        const row=rows.find(v=>v.role==='client')
        const action=chooseResume(row?.text,r.locale,{humanSpeech:human,rejected:!row||row.rejected===true,allowContinue:r.pendingRecovery.remaining!==0})
        if(action)void r.resolveRecovery(action,'voice')
-       else{r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,true)))}
+       else{r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,true,r.pendingRecovery.previousCoachId??null)))}
       }
      }
      if(packet.goAway)reconnect(r)
@@ -568,6 +594,10 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  async function start(trusted,selectedTopic=topic,decision=null){
   if(trusted!==true||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
+  // Only a deliberate Start may acquire a new microphone. Retiring an already
+  // expired detached runtime does not authorize a new credential.
+  const retired=Boolean(nativeWindow&&retireExpiredPrevious(nativeWindow))
+  if(retired){switchRef.current=null;setSwitchOpen(false);setNotice('');refreshWindow()}
   if(active.current){if(active.current.parked)void active.current.resume(trusted);return}
   if(nativeWindow){
    if(matchesWindow(nativeWindow,accountId,personaId,locale,program,selectedTopic)&&viewRef.current&&(!nativeWindow.view||nativeWindow.parked)){
@@ -578,8 +608,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(reviewBeforeLeave(true))return
   setReviewPrompt('')
   if(skillPreference.status==='error'||skillPreference.busy)return
-  if(checkingWindow||nativeVoiceWaitSeconds(waitRef.current,performance.now())>0)return
-  if(capability?.available===false)return
+  if(!retired&&(checkingWindow||nativeVoiceWaitSeconds(waitRef.current,performance.now())>0))return
+  if(!retired&&capability?.available===false)return
   if(decision&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision||decision.releaseId!==choice.releaseId||decision.scenarioReleaseId!==choice.scenarioReleaseId))return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
@@ -596,7 +626,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   // Admission before microphone; no checkpoint is bound before explicit choice.
   // A continued visit never inherits voice consent or a previous answer.
   r.presentation.sampleProtocol=null;r.presentation.endActionsOpen=false;setEndError(false)
-  r.stop=()=>stop(r);r.park=()=>park(r);r.resume=trusted=>resumeParked(r,trusted)
+  r.stop=()=>stop(r);r.park=()=>park(r);r.resume=trusted=>resumeParked(r,trusted);r.expire=()=>finishProviderWindow(r)
   nativeWindow=r;attachView(r,viewRef.current)
   const current=()=>nativeWindow===r&&!r.closed
   r.visibilityHandler=event=>{if(event.type==='pagehide'||document.visibilityState==='hidden')r.park()}
@@ -615,7 +645,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    if(verified?.available!==true||verified.model!=='gemini-3.1-flash-live-preview'){stop(r,'error',verified?.reason==='owner_required'?'NATIVE_TOKEN_OWNER_REQUIRED':verified?.reason||'connection_check_failed');return}
    // Existing same-window resume returns before this check. A server
    // snapshot is advisory; the mint transaction remains authoritative.
-   if(nativeVoiceWaitSeconds(waitRef.current,performance.now())>0){
+   if((retired&&verified.voiceWindow?.busy!==false)||nativeVoiceWaitSeconds(waitRef.current,performance.now())>0){
     stop(r,'idle');return
    }
    // Keep the original trusted gesture for AudioContext, then wait for the
@@ -633,7 +663,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      r.entryData={action:action??'new',source,checkpoint:action?recovery:null}
      if(nativeContinuitySupported(captureSpec)){
       const restored=recovery?.kind==='resume'&&action==='continue'?recovery.entry:null
-    if(restored){sessionId=restored.id;r.resumeCursor=recovery.cursor;if(nativeEditionChoiceRequired(recovery,preferredSpec,previousSpec)){if(r.token)throw Error('NATIVE_RECOVERY_EDITION_LOCKED');captureSpec=previousSpec;r.captureSpec=captureSpec}else if(legacyExpressSpec&&recovery.scenarioReleaseId===undefined){captureSpec=legacyExpressSpec;r.captureSpec=captureSpec}}
+    if(restored){sessionId=restored.id;r.resumeCursor=recovery.cursor;if(nativeEditionChoiceRequired(recovery,preferredSpec,previousSpec)){if(r.token)throw Error('NATIVE_RECOVERY_EDITION_LOCKED');captureSpec=previousSpec;r.captureSpec=captureSpec}else if(legacyExpressSpec&&recovery.scenarioReleaseId===undefined){captureSpec=legacyExpressSpec;r.captureSpec=captureSpec}
+     captureSpec=nativeRecoverySpec(recovery,captureSpec);r.captureSpec=captureSpec
+    }
     const timezone=restored?.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone
     const localDay=restored?.localDay||localJournalDay(new Date().toISOString(),timezone)
     r.reviewedSave=nativeReviewedSaveSession({accountId,sessionId,spec:captureSpec,...(restored?{minimumRevision:restored.revision}:{}),create:()=>{
@@ -646,9 +678,12 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    
      r.attemptClock=createNativeAttemptClock(geminiOwnerPracticeWindow(program,selectedTopic,r.personaId),r.reviewedSave?.status().elapsed??0)
    r.lastClockCheckpoint=elapsedVoice(r)
-   r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null})
+   // Only validated field states enter the new conversation. Stored values
+   // remain in the owner-facing protocol and never seed provider history.
+   r.resumeProgress=r.resumeCursor&&nativeSharedClarityRecovery(captureSpec)?nativeProgressSnapshot(captureSpec,r.reviewedSave.status().saved,r.resumeCursor):null
+   r.protocolCapture=createNativeRehearsalCapture(sessionId,captureSpec,{resumeCursor:r.resumeCursor??null,progress:r.resumeProgress})
    if(program==='anti-stress')r.practicePacer=createAntiStressGuidedVoicePacer(selectedTopic,locale,{coachId:r.personaId,resuming:Boolean(r.resumeCursor),canStart:()=>r.protocolCapture.canPractice?.()??!relaxPreferences})
-   publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor?{matchedStageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
+   publish(r,{sampleProtocol:reviewedPresentation(r,r.protocolCapture.snapshot()),...(r.resumeCursor?{matchedStageId:r.resumeProgress?r.resumeProgress.stageId:nativeCheckpointStage(captureSpec,r.resumeCursor)}:{})})
      interruptedAttempts.clear({...r,captureSpec:preferredSpec})
      if(previousSpec)interruptedAttempts.clear({...r,captureSpec:previousSpec})
      if(legacyExpressSpec)interruptedAttempts.clear({...r,captureSpec:legacyExpressSpec})
@@ -669,11 +704,15 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(!await flushNativeReviewedScope(accountId,legacyExpressSpec)||!current()){if(current())stop(r,'error',step);return}
      await recoverNativeJournalOutbox({accountId,spec:legacyExpressSpec,fetcher:appFetch,signal:r.abort.signal})
     }
-    if(previousSpec){
-     if(!await flushNativeReviewedScope(accountId,previousSpec)||!current()){if(current())stop(r,'error',step);return}
-     await recoverNativeJournalOutbox({accountId,spec:previousSpec,fetcher:appFetch,signal:r.abort.signal})
+    // A coach change must also drain the original coach's protected queue.
+    // Reuse exact authored scopes; never retag a journal or replay its text.
+    for(const edition of [...(previousSpec?[previousSpec]:[]),captureSpec]){
+     for(const recoverySpec of nativeSharedRecoverySpecs(edition)){
+      if(!await flushNativeReviewedScope(accountId,recoverySpec)||!current()){if(current())stop(r,'error',step);return}
+      await recoverNativeJournalOutbox({accountId,spec:recoverySpec,fetcher:appFetch,signal:r.abort.signal})
+      if(!current())return
+     }
     }
-    await recoverNativeJournalOutbox({accountId,spec:captureSpec,fetcher:appFetch,signal:r.abort.signal})
     const recovery=await findNativeSessionCheckpoint({accountId,spec:preferredSpec,previousSpec,fetcher:appFetch,signal:r.abort.signal})
     if(!current())return
     
@@ -686,7 +725,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
       const previewSpec=requiresEditionChoice?previousSpec:legacyExpressSpec&&recovery.scenarioReleaseId===undefined?legacyExpressSpec:preferredSpec
       const preview=nativeRecoveryProtocolPreview(recovery,previewSpec)
       if(!preview){stop(r,'error','protocol-recovery');return}
-      publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,requiresEditionChoice,preview}})
+      publish(r,{recoveryChoice:{accountId,personaId,locale,courseSessionId:selectedTopic,id:recovery.entry.id,revision:recovery.entry.revision,cursor:recovery.cursor,continueAt:recovery.continueAt,remaining:recovery.remaining,releaseId:recovery.releaseId,scenarioReleaseId:recovery.scenarioReleaseId,originalCoachId:recovery.originalCoachId,previousCoachId:recovery.previousCoachId,requiresEditionChoice,preview}})
       // A historical Clarity attempt is bound to a different server-locked
       // prompt. Resolve continue/restart before mint rather than swap the
       // edition after opening the voice window or consume a second mint.
@@ -839,7 +878,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.pendingRecovery)r.turnDirector=createFreeTurnDirector({capture:{planHumanReply:()=>({instruction:'Wait silently for the separate application navigation decision. Do not speak or begin practice.',holdAudio:true}),verifiedContinuation:()=>null}})
      else r.configureDirector()
     }
-    r.token=Object.freeze(token);r.expiresAtMs=token.expiresAtMs
+    r.token=Object.freeze(token);r.expiresAtMs=token.expiresAtMs;r.expiryMonotonic=performance.now()+Math.max(0,token.expiresAtMs-now)
    
    const tick=()=>{if(current()&&!r.earlyCompleted){
     const now=Date.now(),remaining=r.attemptClock.remaining(performance.now())
