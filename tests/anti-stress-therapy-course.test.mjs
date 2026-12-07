@@ -928,7 +928,7 @@ test('native logical clock excludes outages and durably resumes the exact remain
   assert.equal(q.setCursor(snapshot,nativeInitialCursor(spec),0),true);assert.equal(await q.flush(),true)
   assert.equal(q.setElapsed(snapshot,105),true);assert.equal(await q.flush(),true)
   assert.equal(q.setElapsed(snapshot,104),false)
-  const last=writes.at(-1),entry={...last,revision:last.revision+1},budget=geminiOwnerPracticeWindow(program,courseSessionId)
+  const last=writes.at(-1),entry={...last,revision:last.revision+1},budget=geminiOwnerPracticeWindow(program,courseSessionId,spec.coachId)
   assert.equal(readNativeCheckpoint(entry,spec).elapsed,105)
   assert.equal(readNativeCheckpoint({...entry,tags:[...entry.tags,'native-elapsed-v1-0']},spec),null)
   const rec=await findNativeSessionCheckpoint({accountId:'owner',spec,fetcher:async()=>({entries:[entry],nextCursor:null})})
@@ -1072,8 +1072,8 @@ test('Express voice uses open spoken questions, personal purpose and internal-on
  }
 })
 
-test('Express authorial timing preserves three minutes and closing reserve',async()=>{
- const {EXPRESS_DIALOGUE_TIMING:p,expressPracticeBudget,expressDialogueTimingInstruction}=await import('../lib/coaching/express-dialogue-timing.mjs')
+test('Express authorial timing preserves legacy Mini and five-minute live closing reserve',async()=>{
+ const {EXPRESS_DIALOGUE_TIMING:p,EXPRESS_RELAX_LIVE_TIMING:live,expressPracticeBudget,expressDialogueTimingInstruction}=await import('../lib/coaching/express-dialogue-timing.mjs')
  const {antiStressMiniScenario}=await import('../lib/coaching/anti-stress-course.mjs')
  const {antiStressGuidedVoicePlan}=await import('../lib/coaching/anti-stress-guided-voice.mjs')
  const {EXPRESS_RELAX_LESSONS,expressRelaxGuidance}=await import('../lib/coaching/express-relax.mjs')
@@ -1081,8 +1081,8 @@ test('Express authorial timing preserves three minutes and closing reserve',asyn
  assert.deepEqual(p.phaseBounds,[0,22,37,42,54,60,70,73,85,160,180]);assert.equal(p.practiceEndSeconds+p.closingReserveSeconds,p.durationSeconds)
  for(const {coachId} of EXPRESS_RELAX_LESSONS)for(const locale of ['en','ru']){
   const scenario=antiStressMiniScenario(locale),plan=antiStressGuidedVoicePlan(scenario,coachId),spec=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId})
-  assert.deepEqual(plan.stages.map(s=>s.from),p.stageBounds.slice(0,-1));assert.deepEqual(spec.voicePlan,plan)
-  assert.equal(plan.targetPracticeSeconds,75);assert.ok(expressRelaxGuidance(coachId,locale,{nonpersonal:true}).includes(expressDialogueTimingInstruction()))
+  assert.deepEqual(plan.stages.map(s=>s.from),live.stageBounds.slice(0,-1));assert.deepEqual(spec.voicePlan,plan)
+  assert.equal(plan.targetPracticeSeconds,155);assert.ok(expressRelaxGuidance(coachId,locale,{nonpersonal:true}).includes(expressDialogueTimingInstruction({coachId})))
  }
  assert.equal(expressPracticeBudget(50,130),110);assert.equal(expressPracticeBudget(75,105),85);assert.equal(expressPracticeBudget(130,50),30)
  for(const [elapsed,remaining] of [[131,49],[50,49],[130,49],[-1,180],[NaN,180],[0,Infinity]])assert.equal(expressPracticeBudget(elapsed,remaining),null)
@@ -1103,8 +1103,8 @@ test('Express pacer shares the effective credential deadline and late return cue
  }
  assert.equal(start(50,49).nextCue(19000,67,32),null)
  assert.equal(start(131,49).nextCue(19000,148,32),null)
- assert.match(start(50,130).nextCue(105000,153,27)?.realtimeInput.text||'',/return-to-the-room/)
- assert.match(start(130,50).nextCue(26000,154,26)?.realtimeInput.text||'',/return-to-the-room/)
+ assert.match(start(110,190).nextCue(148000,256,44)?.realtimeInput.text||'',/return-to-the-room/)
+ assert.match(start(205,95).nextCue(53000,256,44)?.realtimeInput.text||'',/return-to-the-room/)
 })
 
 
