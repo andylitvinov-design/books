@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
-import {getGoalLanding} from '../lib/goal-landing.mjs'
+import {getGoalLanding,getEgyptianGoalLanding,EGYPTIAN_GOAL_REGISTRATION} from '../lib/goal-landing.mjs'
 import {STAGES} from '../lib/app/daybook-stages.mjs'
 import {GOAL_V2_GROUP} from '../lib/coaching/my-goal-v2.mjs'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
@@ -66,4 +66,31 @@ test('compact consulting landing keeps exact session identities and original met
  assert.match(dockCss,/data-business-active-tab="personal-goal"/)
  assert.match(dockCss,/main\[data-business-active-tab="personal-goal"\][^\n]+\[data-dock-compact-label\]::after\{content:attr\(data-dock-compact-label\)/)
  assert.doesNotMatch(dockCss,/\[data-hh-unified-dock\] \[data-dock-compact-label\]\{display:none\}/)
+})
+
+test('Egyptian practitioner offer is route-scoped, translated and does not change goal session IDs',()=>{
+ assert.equal(EGYPTIAN_GOAL_REGISTRATION,'https://t.me/AndyTherapist')
+ for(const locale of ['ru','en','es']){
+  const offer=getEgyptianGoalLanding(locale),original=getGoalLanding(locale)
+  assert.deepEqual(offer.lessons.map(l=>l.sessionId),original.lessons.map(l=>l.sessionId))
+  assert.equal(offer.lessons.length,8)
+  assert.deepEqual(offer.package.map(([count])=>count),['8','8','4'])
+  assert.equal(offer.methodology.length,3)
+  assert.equal(new Set(offer.lessons.map(l=>l.channel)).size,8)
+  for(const lesson of offer.lessons) {
+   assert.ok(lesson.title&&lesson.channel&&lesson.bonus&&lesson.outcome)
+   assert.equal(lesson.points.length,3)
+  }
+  assert.ok(offer.notice.length>100)
+ }
+ const ru=getEgyptianGoalLanding('ru')
+ for(const [index,name] of ['Исиды','Осириса','Тефнут','Маат','Хатхор','Амун Ра','Гора','Тота'].entries())assert.ok(ru.lessons[index].channel.includes(name))
+ const profile=read('components/app/profile-goal-console.jsx')
+ const detail=read('components/goal-landing-sections.jsx')
+ assert.ok(profile.includes('const guided=compactLanding?getEgyptianGoalLanding(lang):null'))
+ assert.equal((profile.match(/data-egyptian-goal-register/g)||[]).length,2)
+ assert.ok(profile.includes('data-egyptian-goal-methodology'))
+ assert.ok(profile.includes('data-egyptian-goal-package'))
+ assert.ok(detail.includes('data-egyptian-goal-session-support'))
+ assert.ok(detail.includes('guided?getEgyptianGoalLanding(locale):getGoalLanding(locale)'))
 })
