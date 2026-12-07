@@ -77,7 +77,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
   // Approved unbound portrait has four quick offers, not the legacy course
   // selector. Verify the real signed-in surface before entering the selected
-  // course. Neither reading the links nor opening the Free consent starts voice.
+  // course. Reading the links and the provider disclosure must not start voice.
   const quick=gate.locator('[data-coach-approved-quick-actions]')
   await expect(quick).toBeAttached()
   await expect(quick).toHaveAttribute('aria-hidden','true')
@@ -99,13 +99,28 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const offerBoxes=await quick.locator(':scope > button, :scope > a').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
   assert.equal(offerBoxes.length,4,'exactly four quick offers')
   for(let i=0;i<offerBoxes.length;i++){assert.ok(offerBoxes[i].height>=44);assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2);assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2);if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers')}
-  await quick.locator('[data-coach-greeting-relax]').click()
-  const consent=quick.locator('[data-coach-quick-voice-consent]')
-  await expect(consent).toBeVisible()
-  await consent.getByRole('button',{name:'Cancel',exact:true}).click()
-  await expect(consent).toHaveCount(0)
+  // The current approved direct entry discloses provider terms before the
+  // explicit trusted tap. Verify the isolated denial without any mic or network.
+  const quickRelax=quick.locator('[data-coach-greeting-relax]')
+  const quickNotice=quick.locator('[data-coach-quick-voice-notice]')
+  await expect(quickNotice).toBeVisible()
+  await expect(quickRelax).toHaveAttribute('aria-describedby','hh-quick-native-voice')
+  await expect(quickNotice).toHaveAttribute('id','hh-quick-native-voice')
+  assert.ok((await quickNotice.innerText()).trim())
+  await expect(quick.locator('[data-coach-quick-voice-consent]')).toHaveCount(0)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
+  await quickRelax.click()
+  const quickNative=coachPage.locator('[data-coach-native-entry-panel]')
+  const quickRehearsal=quickNative.locator('[data-coach-native-rehearsal="anti-stress"]')
+  await expect(quickRehearsal).toBeVisible({timeout:15000})
+  await expect(quickRehearsal.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+  await expect(quickRehearsal.locator('[data-coach-microphone-icon]')).toBeDisabled()
+  await expect(quickRehearsal.locator('input[type="checkbox"]')).toHaveCount(0)
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+  await quickNative.getByRole('button',{name:'Back to session selection',exact:true}).click()
+  await expect(quickNative).toHaveCount(0)
   // The legacy contract remains applicable to an explicitly selected course.
   await coachPage.goto(origin+'/en/coaching/sessions?coach=merlin&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
   const slot=gate.locator('[data-coach-greeting-cta-slot]')
