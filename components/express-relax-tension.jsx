@@ -19,7 +19,7 @@ export default function ExpressRelaxTension({spec,snapshot,accountId,beforeOpen,
  const id=snapshot?.id
  useEffect(()=>{
   if(!id||!accountId){setState(empty);setReady(false);return}
-  const item=nativeReviewedSaveSession({sessionId:id,accountId,create:()=>{
+  const item=nativeReviewedSaveSession({sessionId:id,accountId,spec,create:()=>{
    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone
    const localDay=localJournalDay(new Date().toISOString(),timezone)
    const saver=createNativeJournalSaver(appFetch,accountId,spec)

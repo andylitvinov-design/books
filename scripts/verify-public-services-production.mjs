@@ -7,7 +7,6 @@ const { chromium } = require(process.env.HH_PLAYWRIGHT_PACKAGE || "playwright");
 const { expect } = require((process.env.HH_PLAYWRIGHT_PACKAGE || "playwright") + "/test");
 import assert from "node:assert/strict";
 import { COACH_COURSE_IDS, coachCourseDetailsHref, coachCourseTitle } from "../lib/coaching/course-catalog.mjs";
-import { getEgyptianGoalLanding, EGYPTIAN_GOAL_REGISTRATION } from "../lib/goal-landing.mjs";
 import { inferAssistPreferences } from "../lib/assist/service-match.mjs";
 import { rankAssistProducts } from "../lib/assist/product-recommendations.mjs";
 import { rankDiscoveryVideos } from "../lib/video-discovery/ranker.mjs";
@@ -869,50 +868,16 @@ try {
       await expect(business).toHaveAttribute("data-business-format","advanced");
       await expect(business.locator('[data-business-format-tab="advanced"]')).toHaveAttribute("aria-current","page");
       await expect(business.locator("[data-goal-program-landing]")).toBeVisible();
-      // The approved Personal Goal offer has eight accessible in-place stages,
-      // not the obsolete eight always-mounted screens. Exercise every stage and
-      // retain the original diagnostics link, now inside the tools disclosure.
-      const goal = business.locator('[data-profile-goal-console][data-goal-compact="true"]');
-      const offer = getEgyptianGoalLanding(locale);
-      await expect(goal).toBeVisible();
-      await expect(goal.locator('[data-goal-landing-screen]')).toHaveCount(0);
-      const stageButtons = goal.locator('button[data-goal-step]');
-      await expect(stageButtons).toHaveCount(8);
-      assert.deepEqual(await stageButtons.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-goal-step'))),['1','2','3','4','5','6','7','8']);
-      await expect(goal.locator('[data-egyptian-goal-register]')).toHaveCount(2);
-      for(const registration of await goal.locator('[data-egyptian-goal-register]').all())
-        await expect(registration).toHaveAttribute('href',EGYPTIAN_GOAL_REGISTRATION);
-      await expect(goal.locator('[data-egyptian-goal-methodology] li')).toHaveCount(3);
-      await expect(goal.locator('[data-egyptian-goal-package] strong').filter({hasText:/^[0-9]+$/})).toHaveText(['8','8','4']);
-      await expect(goal.locator('[data-goal-compact-session]')).toHaveCount(0);
-      for(let n=1;n<=8;n++){
-        const button=goal.locator('button[data-goal-step="'+n+'"]');
-        const lesson=offer.lessons[n-1];
-        await expect(button).toHaveAttribute('aria-expanded','false');
-        await expect(button).toContainText(lesson.title);
-        await expect(button).toContainText(lesson.channel);
-        await button.click();
-        await expect(button).toHaveAttribute('aria-expanded','true');
-        await expect(goal.locator('[data-goal-compact-session]')).toHaveCount(1);
-        const detail=goal.locator('[data-goal-compact-session="'+n+'"]');
-        await expect(detail).toBeVisible();
-        await expect(detail.locator('[data-goal-art]')).toHaveCount(1);
-        await expect(detail.locator('li')).toHaveText(lesson.points);
-        await expect(detail).toContainText(lesson.outcome);
-        await expect(detail.locator('[data-egyptian-goal-session-support]')).toContainText(lesson.channel);
-        await expect(detail.locator('[data-egyptian-goal-session-support]')).toContainText(lesson.bonus);
-        await expect(detail.locator('[data-goal-description-start="'+n+'"]')).toHaveAttribute('href','/'+(locale==='es'?'en':locale)+'/app/daybook?tab=stages&stage='+n+'&level=1&step=1&goalVersion=2');
-        await assertViewport(page,locale+"/consulting-personal-goal/"+width+"/stage-"+n);
-        await button.click();
-        await expect(button).toHaveAttribute('aria-expanded','false');
-        await expect(goal.locator('[data-goal-compact-session]')).toHaveCount(0);
-      }
-      const tools=goal.locator('[data-egyptian-goal-package] > details');
-      await expect(tools).toHaveCount(1);
-      await tools.locator('summary').click();
-      const diagnostics=tools.locator('[data-goal-format-slides="basic"] [data-express-part="diagnostics"] a[href="/'+locale+'/services/free-situation-review"]');
-      await expect(diagnostics).toHaveCount(1);
-      await expect(diagnostics).toBeVisible();
+      await expect(business.locator("[data-goal-landing-screen]")).toHaveCount(0);
+      await expect(business.locator("[data-goal-step]")).toHaveCount(8);
+      await expect(business.locator("[data-personal-goal-tradition-tabs] a")).toHaveCount(3);
+      await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-final-start]")).toHaveCount(0);
+      const goalRequest=business.locator("[data-goal-program-landing] [data-program-request-trigger]");
+      await expect(goalRequest).toHaveCount(1);
+      await goalRequest.click();
+      await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=telegram]")).toBeVisible();
+      await expect(business.locator("[data-goal-program-landing] [data-messenger-only-channel=whatsapp]")).toBeVisible();
+      await goalRequest.click();
       await expect(business.locator("[data-goal-format-tabs]")).toHaveCount(0);
       await expect(business.locator("[data-potential-program]")).toHaveCount(0);
       await expect(business.locator("[data-business-session]")).toHaveCount(0);

@@ -299,7 +299,7 @@ function GoalFormatCards({locale,format,onChange,formats=GOAL_FORMATS}) {
   </section>
 }
 
-export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, personalGoalStandalone = false, businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null }) {
+export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultCount = null, accountId = null, embeddedSection = null, homeDiscovery = false, supportLanding = false, personalGoalStandalone = false, goalTradition = 'about', businessStandalone = false, businessFormat = null, formatTitle = null, formatIntro = null, formatRequest = null, businessOverview = null, businessSupplement = null }) {
   const selected = Object.hasOwn(TEXT, locale) ? locale : 'en'
   const t = TEXT[selected]
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]
@@ -521,6 +521,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       supportFormat={goalFormatsActive?goalFormat:null}
       supportLabel={goalFormatsActive?currentFormat.title[selected]:null}
       supportContext={personalGoalStandalone?"consulting":"support"}
+      goalTradition={goalTradition}
       supportTitle={goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'?(chosenTradition.title?.[selected]||TEMPLE_MYSTERIES[selected].title):currentFormat.title[selected]):null}
       supportRequest={goalFormatsActive && goalFormat==='pro'?TEMPLE_MYSTERIES[selected].request+(chosenTradition.title?' '+chosenTradition.title[selected]+'.':''):undefined}
       supportIntro={goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'&&chosenTradition.description?chosenTradition.description[selected]:currentFormat[selected][1]):null}
@@ -640,6 +641,6 @@ export function StandaloneBusinessProgram({locale = "en",businessFormat=null,for
 }
 
 /** The original My Goal landing, without the unrelated Support tabs. */
-export function StandalonePersonalGoalProgram({locale = "en"}) {
-  return <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} personalGoalStandalone={true}/>;
+export function StandalonePersonalGoalProgram({locale = "en", goalTradition = "about"}) {
+  return <ProfileSpaceDashboard locale={locale} root={"/"+(locale==="es"?"en":locale)+"/app"} homeDiscovery={true} supportLanding={true} personalGoalStandalone={true} goalTradition={goalTradition}/>;
 }
