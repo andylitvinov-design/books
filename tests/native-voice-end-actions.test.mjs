@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {nativeMiniFarewell} from '../lib/coaching/native-mini-farewell.mjs'
 
 const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
@@ -50,6 +51,31 @@ test('provider expiry preserves an unfinished attempt while a completed clock ma
  }
 })
 
+
+test('Mini recognizes a completed farewell but never a question, quoted example or rejected caption',()=>{
+ for(const [locale,text,expected] of [["ru","Спасибо, что уделили время на этот отдых. Хорошего дня!",true],["ru","До свидания.",true],["ru","Наша практика завершена. Берегите себя!",true],["en","Thank you for taking this time. Have a good day!",true],["en","Goodbye.",true],["ru","Хорошего дня?",false],["ru","Представьте, что кто-то говорит: «Хорошего дня!»",false],["ru","Спасибо. Хотите продолжить?",false],["ru","Хорошего дня! Теперь начнем упражнение.",false],["ru","Визуализируйте солнечное утро. Хорошего дня!",false],["en","Imagine someone says \"Have a good day!\"",false],["en","Thank you. Shall we start again?",false]])assert.equal(nativeMiniFarewell([{role:'coach',text}],locale),expected,text)
+ assert.equal(nativeMiniFarewell([{role:'client',text:'Хорошего дня!'}],'ru'),false)
+ assert.equal(nativeMiniFarewell([{role:'coach',text:'Хорошего дня!',rejected:true}],'ru'),false)
+ assert.equal(nativeMiniFarewell([],'ru'),false)
+})
+
+test('early Mini finish retires the socket once and drains queued farewell audio',()=>{
+ const body=native.slice(native.indexOf(' function finishMiniFarewell(r)'),native.indexOf(' function park(r)'))
+ for(const playing of [true,false]){
+  const events=[]
+  const r={socket:{close:()=>events.push('closed')},ready:true,closed:false,resumeHandle:'resume',interval:1,reconnectTimer:2,setupTimer:3,socketErrorTimer:4,practicePacer:{reset:()=>events.push('pacer')},player:{playing}}
+  const finish=new Function('nativeWindow','clearInterval','clearTimeout','releaseCapture','publish','stop',body+';return finishMiniFarewell')(r,()=>events.push('interval'),()=>events.push('timer'),()=>events.push('mic'),()=>events.push('publish'),()=>events.push('ended'))
+  finish(r);finish(r)
+  assert.equal(r.earlyCompleted,true);assert.equal(r.ready,false);assert.equal(r.socket,null);assert.equal(r.resumeHandle,null)
+  assert.equal(events.filter(x=>x==='closed').length,1)
+  assert.ok(events.includes('mic'));assert.ok(events.includes('interval'));assert.ok(events.includes('pacer'))
+  assert.equal(events.includes('ended'),!playing)
+ }
+ assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
+ assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
+ assert.match(native,/function reconnect\(r\)\{\s*if\(r\.earlyCompleted\)return/)
+ assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\);return\}\s*if\(packet\.goAway\)reconnect\(r\)/)
+})
 
 test('native Express end modal reuses the next coach portrait card and flushes before continuation',()=>{
  const card=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
