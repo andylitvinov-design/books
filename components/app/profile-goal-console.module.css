@@ -247,3 +247,16 @@
 .console[data-goal-compact=true] .compactTools h2,.console[data-goal-compact=true] .compactProgress h2{margin:0 0 8px!important;text-align:left;color:#143d3a!important;font:700 23px/1.2 Georgia,serif!important}
 .console[data-goal-compact=true] .compactTools>p,.console[data-goal-compact=true] .compactProgress>p{margin:0 0 10px!important;text-align:left;color:#344a39!important;font:400 15px/1.45 system-ui,sans-serif!important}
 .console[data-goal-compact=true] .compactTools>details>summary{cursor:pointer;min-height:44px;padding:10px 0;box-sizing:border-box;color:#086348;font:650 15px/1.3 system-ui,sans-serif}
+
+/* Egyptian practitioner offer: only on the public consulting landing. */
+.console[data-goal-compact=true] .guidedSecondary{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;border:1px solid #e9d3aa;border-radius:14px;background:#fff5df;color:#143d3a!important;text-decoration:none;text-align:center;font:650 14px/1.3 system-ui,sans-serif!important;box-sizing:border-box;overflow-wrap:anywhere}
+.console[data-goal-compact=true] .guidedMethodList{display:grid;gap:9px;list-style:none;counter-reset:guided;margin:0;padding:0}
+.console[data-goal-compact=true] .guidedMethodList li{position:relative;counter-increment:guided;padding:11px 10px 11px 44px;border:1px solid #e9dfd1;border-radius:13px;background:#fffaf0;min-width:0}
+.console[data-goal-compact=true] .guidedMethodList li::before{content:counter(guided);position:absolute;left:10px;top:11px;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#086348;color:#fff8e5;font:700 15px/1 system-ui}
+.console[data-goal-compact=true] .guidedMethodList strong{font:700 16px/1.3 system-ui,sans-serif!important;color:#143d3a!important}
+.console[data-goal-compact=true] .guidedMethodList p{margin:4px 0 0!important;font:400 14px/1.45 system-ui,sans-serif!important;color:#344a39!important;text-align:left;overflow-wrap:anywhere}
+.console[data-goal-compact=true] .guidedPackageGrid{display:grid;gap:8px;margin:0 0 14px}
+.console[data-goal-compact=true] .guidedPackageGrid>div{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:10px;border:1px solid #e5cba0;border-radius:12px;background:#fff4dc;padding:10px}
+.console[data-goal-compact=true] .guidedPackageGrid strong{color:#086348!important;font:700 30px/1 Georgia,serif!important;text-align:center}
+.console[data-goal-compact=true] .guidedPackageGrid span{color:#143d3a!important;font:650 15px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+.console[data-goal-compact=true] .compactTools>p.guidedNotice{color:#435044!important;font:400 12px/1.5 system-ui,sans-serif!important;margin-bottom:14px!important}
