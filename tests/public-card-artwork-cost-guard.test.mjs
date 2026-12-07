@@ -202,4 +202,10 @@ test("only the two large My Coach course originals get additional responsive wid
   assert.ok(verifier.includes("if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}"));
   assert.match(verifier,/for\(const dpr of \[1,2,3\]\)await verifyCourseArtworkDpr\(browser,browserType\.name\(\),dpr\);/);
   assert.match(verifier,/deviceScaleFactor:dpr,javaScriptEnabled:false/);
+  // The independent browser oracle must use the same reviewed source pins as the generator.
+  for (const [key,item] of responsive) {
+    const basename = key.split("/").at(-1);
+    assert.ok(verifier.includes("'"+basename+"','"+item.sha.slice(0,16)+"'"),
+      "Browser artwork hash differs from the pinned manifest: "+key);
+  }
 });
