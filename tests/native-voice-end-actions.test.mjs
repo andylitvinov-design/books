@@ -73,7 +73,7 @@ test('early Mini finish retires the socket once and drains queued farewell audio
  }
  assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
  assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
- assert.match(native,/function reconnect\(r\)\{\s*if\(r\.earlyCompleted\)return/)
+ assert.match(native,/function reconnect\(r\)\{\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*if\(!canResumeNativePractice\(r\)\)/)
  assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\);return\}\s*if\(packet\.goAway\)reconnect\(r\)/)
 })
 
@@ -114,4 +114,25 @@ test('native Express feedback appears only in the compact popup with real rating
  assert.ok(css.includes('data-express-relax-modal=true] .actions{grid-template-columns:repeat(2,minmax(0,1fr))'))
  assert.ok(css.includes('data-express-relax-modal=true] .actions button{min-height:44px'))
  assert.ok(cardCss.includes('data-compact=true] .stars button{min-width:44px;min-height:44px'))
+})
+
+test('retire only the exact detached expired voice window, never an active or unverified one',async()=>{
+ const {canRetireExpiredNativeWindow:eligible}=await import('../lib/coaching/native-voice-window.mjs')
+ const old={accountId:'owner',parked:true,view:null,expiresAtMs:10000,expiryMonotonic:5000,expire(){}}
+ assert.equal(eligible(old,old,'owner',10000,5000),true)
+ for(const [wall,mono] of [[9999,5000],[10000,4999],[20000,4999],[NaN,5000],[10000,NaN]])assert.equal(eligible(old,old,'owner',wall,mono),false)
+ assert.equal(eligible(old,{...old},'owner',10000,5000),false)
+ assert.equal(eligible(old,old,'other',10000,5000),false)
+ for(const change of [{parked:false},{view:{}},{resuming:true},{closed:true},{expiresAtMs:null},{expiryMonotonic:undefined},{expire:undefined}]){
+  const candidate={...old,...change}
+  assert.equal(eligible(candidate,candidate,'owner',10000,5000),false)
+ }
+ const start=native.slice(native.indexOf('async function start(trusted'),native.indexOf('function chooseRecoveryManually'))
+ assert.ok(start.indexOf('retireExpiredPrevious(nativeWindow)')<start.indexOf('if(nativeWindow){'))
+ assert.match(start,/retired&&verified\.voiceWindow\?\.busy!==false/)
+ assert.ok(start.indexOf('const verified=await readiness')<start.indexOf('getUserMedia({'))
+ assert.ok(native.includes('r.expire=()=>finishProviderWindow(r)'))
+ const effect=native.slice(native.indexOf('// A suspended Safari tab'),native.indexOf('useLayoutEffect(()=>{\n  switchRef.current=null'))
+ assert.match(effect,/visibilitychange/)
+ assert.doesNotMatch(effect,/\bstart\(|getUserMedia|native-live-token/)
 })
