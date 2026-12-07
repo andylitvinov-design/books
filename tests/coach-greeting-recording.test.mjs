@@ -432,3 +432,25 @@ test('Russian Merlin greeting and all three opening revisions use Algieba withou
  assert.deepEqual(h.objects.get('v2/ru/merlin.mp3'),original)
  assert.equal(h.fishCalls,0)
 })
+
+
+test('Carmen v15 is a fixed RU/EN Despina editorial recording; not public coach admission',async()=>{
+ const h=harness({env:{...free,VERCEL:'1'}})
+ for(const locale of ['ru','en']){
+  const path=coachIntroAudioPath('carmen',locale)
+  assert.equal(path,'/api/coaching/intro/'+locale+'/carmen?v=15')
+  const req=()=>new Request('https://holistichouse.vercel.app'+path,{headers:{'x-vercel-ip-country':'CA'}})
+  const archive=await h.GET(new Request(req().url+'&archive=1'));assert.equal(archive.status,404)
+  const before=h.syntheses.length
+  const first=await h.GET(req());assert.equal(first.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.equal(h.syntheses.at(-1).voiceName,'Despina');assert.equal(h.syntheses.at(-1).text,getCoachPresentation('carmen',locale).text)
+  const replay=await h.GET(req());assert.equal(replay.status,200);assert.equal(h.syntheses.length,before+1)
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()),Buffer.from(await replay.arrayBuffer()))
+ }
+ assert.ok(!COACH_OPENING_PUBLIC_IDS.includes('carmen'))
+ assert.equal(coachIntroAudioPath('carmen','es'),null)
+ const unsupported=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/es/carmen?v=15'));assert.equal(unsupported.status,400)
+ const wrong=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/mira?v=15'));assert.equal(wrong.status,400)
+ const old=await h.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/carmen?v=2'));assert.equal(old.status,400)
+ const blocked=harness({env:{...free,VERCEL:'1'}});assert.equal((await blocked.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/carmen?v=15',{headers:{'x-vercel-ip-country':'DE'}}))).status,503);assert.equal(blocked.syntheses.length,0)
+})

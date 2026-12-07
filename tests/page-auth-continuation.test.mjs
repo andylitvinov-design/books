@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {safePageAuthReturnPath,pageAuthSuccessPath,rememberPageAuthAction,takePageAuthAction,PAGE_AUTH_KEY} from '../lib/app/page-auth-continuation.mjs'
+import {safePageAuthReturnPath,pageAuthReturnPath,pageAuthSuccessPath,rememberPageAuthAction,takePageAuthAction,PAGE_AUTH_KEY} from '../lib/app/page-auth-continuation.mjs'
 import {coachSessionHref, PUBLIC_COACH_PERSONA_IDS} from '../lib/coaching/persona-registry.mjs'
 import {introductoryCoachHref, goalCoachHref} from '../lib/coaching/coach-program-topics.mjs'
 import {clarityCoachHref} from '../lib/coaching/clarity-course.mjs'
@@ -157,4 +157,42 @@ test('an explicit course, day, or saved run retains its exact address', () => {
     base + '&greetingProgram=clarity&greetingTopic=clarity_day_3',
   ]
   for (const href of addresses) assert.equal(introductoryCoachHref(href), href)
+})
+
+test('V13 sign-in preserves exact public lesson, phase and audio; rejects private, duplicate, malformed and cross-locale paths',()=>{
+ const continuation='self-discovery-v13-daybook'
+ for(const locale of ['en','ru','es']){
+  const root='/'+locale+'/app/daybook/self-discovery'
+  for(const query of ['?version=13','?version=13&lesson=1','?version=13&lesson=16&phase=practice&audio=1']){
+   const path=root+query,b=browser(path),action={coachId:null},input={continuation,locale,kind:'program'}
+   assert.equal(rememberPageAuthAction({...input,action},b,now),path)
+   assert.equal(safePageAuthReturnPath(path,continuation,locale),true)
+   b.location=new URL(pageAuthSuccessPath(path,continuation,locale),b.location)
+   assert.deepEqual(takePageAuthAction(input,b,now+1),action)
+   assert.equal(b.location.pathname+b.location.search,path)
+   assert.equal(takePageAuthAction(input,b,now+2),null)
+  }
+  for(const suffix of ['', '?version=8','?version=13&version=13','?version=13&lesson=0','?version=13&lesson=17','?version=13&lesson=01','?version=13&lesson=1&lesson=2','?version=13&phase=practice','?version=13&audio=1','?version=13&lesson=1&audio=0','?version=13&lesson=1&phase=unknown','?version=13&token=private','?version=13&next=evil'])assert.equal(safePageAuthReturnPath(root+suffix,continuation,locale),false,suffix)
+  assert.equal(pageAuthReturnPath(root+'?version=13&lesson=1&lesson=2',continuation,locale),null)
+  assert.equal(safePageAuthReturnPath('/'+locale+'/my-coach?version=13',continuation,locale),false)
+  assert.equal(safePageAuthReturnPath(root+'?version=13',continuation,locale==='ru'?'en':'ru'),false)
+  assert.equal(safePageAuthReturnPath(root+'?version=13','self-discovery-daybook',locale),false)
+ }
+})
+
+
+test('Express Analysis continuation is bound to the exact locale, seven supported coaches and optional opaque attempt',()=>{
+ const continuation='my-coach-action',id='12345678-1234-4234-8234-123456789abc'
+ for(const locale of ['en','ru','es']){
+  const root='/'+locale+'/coaching/intake'
+  for(const coach of ['mira','max','sofia','alex','merlin','harry','genie'])for(const attempt of ['', '&attempt='+id]){
+   const path=root+'?express=1&coach='+coach+attempt
+   assert.equal(safePageAuthReturnPath(path,continuation,locale),true)
+   assert.equal(pageAuthReturnPath(path,continuation,locale),path)
+   assert.equal(pageAuthSuccessPath(path,continuation,locale),path+'&hh_resume='+continuation)
+  }
+  for(const query of ['', '?express=0&coach=mira','?express=1&coach=caesar','?express=1&coach=mira&attempt=invalid','?express=1&coach=mira&coach=max','?express=1&coach=mira&attempt='+id+'&attempt='+id,'?express=1&express=1&coach=mira','?express=1&coach=mira&token=private'])assert.equal(safePageAuthReturnPath(root+query,continuation,locale),false,query)
+  assert.equal(pageAuthReturnPath(root+'?express=1&coach=mira&coach=max',continuation,locale),null)
+  assert.equal(safePageAuthReturnPath(root+'?express=1&coach=mira',continuation,locale==='ru'?'en':'ru'),false)
+ }
 })

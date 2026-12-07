@@ -219,3 +219,31 @@
 @media(min-width:700px){.console[data-profile-goal-console]{padding:14px}.console .programHero,.console .activeHero{padding:24px}.console .benefit{grid-template-columns:94px minmax(0,1fr)}.console .programActions{max-width:520px}.console .programIntro{font-size:17px!important}}
 
 .console[data-profile-goal-console] button.step[data-current-week="true"]{border-color:#267348;background:#edf3e3;box-shadow:0 0 0 1px #26734833}
+
+/* Existing enquiry header is the single request target for Temple Mysteries. */
+.console .programHero[id="temple-mysteries-request"]{scroll-margin-top:90px}
+
+/* Personal Goal consulting only: premium minimalism, preserve account and Support layouts. */
+.console[data-goal-compact=true] .programHero{min-height:0;padding:14px 13px;gap:6px}
+.console[data-goal-compact=true] .programHero h1{font:700 clamp(28px,7.3vw,34px)/1.08 Georgia,serif!important;margin:0!important}
+.console[data-goal-compact=true] .heroTagline{font:700 clamp(19px,5.2vw,23px)/1.2 Georgia,serif!important;color:#fff5dc!important;margin:0!important;text-wrap:balance}
+.console[data-goal-compact=true] .programIntro{font:400 15px/1.4 system-ui,sans-serif!important;max-width:36ch}
+.console[data-goal-compact=true] .heroAction{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:9px 12px;border:1px solid #d8b575;border-radius:14px;background:#086348;color:#fff8e5!important;text-decoration:none;text-align:center;font:700 16px/1.25 system-ui,sans-serif!important;box-sizing:border-box}
+.console[data-goal-compact=true] .programHero [data-profile-program-request]{margin-top:0}
+.console[data-goal-compact=true] .programHero [data-program-request-trigger]{min-height:44px;border:1px solid #ead4ac!important;border-radius:14px;background:#fff5df!important;color:#143d3a!important;box-shadow:none;font:650 14px/1.2 system-ui,sans-serif!important}
+.console[data-goal-compact=true] .benefitGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.console[data-goal-compact=true] .benefit{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-height:0;min-width:0;padding:11px 10px;gap:6px;background:var(--hh-light-surface,#fffcf7);box-shadow:none;border-color:#e9dfd1}
+.console[data-goal-compact=true] .benefitIcon{color:#086348;flex:none}
+.console[data-goal-compact=true] .benefit strong{font:700 16px/1.25 system-ui,sans-serif!important;overflow-wrap:break-word}
+.console[data-goal-compact=true] .benefit small{font:400 13px/1.35 system-ui,sans-serif!important;overflow-wrap:break-word}
+.console[data-goal-compact=true] .benefits h2,.console[data-goal-compact=true] .stepsTitle{font:700 clamp(23px,6vw,27px)/1.2 Georgia,serif!important;margin:8px 0!important}
+.console[data-goal-compact=true] .stepsTitle:before,.console[data-goal-compact=true] .stepsTitle:after{display:none}
+.console[data-goal-compact=true] button.step{min-height:58px;box-shadow:none;background:var(--hh-light-surface,#fffcf7);border-color:#e9dfd1;padding:8px}
+.console[data-goal-compact=true] button.step[aria-expanded=true]{border-color:#086348;background:#eef3e9}
+.console[data-goal-compact=true] .stepBody strong{font:700 15px/1.25 system-ui,sans-serif!important;overflow-wrap:break-word}
+.console[data-goal-compact=true] .stepBody small{font:400 13px/1.35 system-ui,sans-serif!important;overflow-wrap:break-word}
+.console[data-goal-compact=true] .stageOptions{padding:4px;border-color:#e9dfd1;background:#f5ecdc;margin:4px 0 8px}
+.console[data-goal-compact=true] .compactTools,.console[data-goal-compact=true] .compactProgress{min-width:0;margin:14px 0 0;padding:14px;border:1px solid #e9dfd1;border-radius:18px;background:var(--hh-light-surface,#fffcf7)}
+.console[data-goal-compact=true] .compactTools h2,.console[data-goal-compact=true] .compactProgress h2{margin:0 0 8px!important;text-align:left;color:#143d3a!important;font:700 23px/1.2 Georgia,serif!important}
+.console[data-goal-compact=true] .compactTools>p,.console[data-goal-compact=true] .compactProgress>p{margin:0 0 10px!important;text-align:left;color:#344a39!important;font:400 15px/1.45 system-ui,sans-serif!important}
+.console[data-goal-compact=true] .compactTools>details>summary{cursor:pointer;min-height:44px;padding:10px 0;box-sizing:border-box;color:#086348;font:650 15px/1.3 system-ui,sans-serif}

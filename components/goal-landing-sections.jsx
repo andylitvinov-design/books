@@ -37,3 +37,22 @@ export default function GoalLandingSections({locale='en',showHeading=true,stageS
   })}
  </section>
 }
+
+/** Compact, route-scoped view of a single canonical session. The parent owns expansion. */
+export function GoalLandingSessionDetail({locale='en',sessionId,startHref,startLabel}){
+ const t=getGoalLanding(locale),lesson=t.lessons.find(item=>item.sessionId===sessionId)
+ if(!lesson)return null
+ return <article className={styles.compactDetail} id={'goal-stage-description-'+lesson.sessionId} data-goal-compact-session={lesson.number} aria-label={lesson.title}>
+  <div className={styles.artwork} data-goal-art={lesson.id} aria-hidden="true"/>
+  <div className={styles.compactContent}>
+   <p className={styles.compactPhase}>{lesson.phase}</p>
+   <h3>{t.practice}</h3>
+   <ul>{lesson.points.map(point=><li key={point}>{point}</li>)}</ul>
+   <div className={styles.compactOutcome}><strong>{t.result}</strong><p>{lesson.outcome}</p></div>
+   <details className={styles.compactMethods}><summary>{lesson.methodLabel} · {lesson.bonusLabel}</summary>
+    <p>{lesson.methods}</p><p><strong>{lesson.bonusLabel}:</strong> {lesson.bonus}</p>
+   </details>
+   <Link href={startHref} prefetch={false} className={styles.compactStart} data-goal-description-start={lesson.number} data-goal-stage-start={lesson.number}>{startLabel}</Link>
+  </div>
+ </article>
+}

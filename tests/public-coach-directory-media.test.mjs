@@ -82,3 +82,15 @@ test('public catalog and featured cards do not import full course/session metada
  assert.match(page,/catalogData=\{getMyCoachCatalogData\(locale,goalCourseId\?'goal':day\?'clarity':null\)\}/);
  assert.doesNotMatch(read('lib/my-coach-catalog-view.mjs'),/^import /m);
 });
+
+test('Genie chooser uses responsive derivatives of the approved frame in both motion preferences',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const catalog=read('components/my-coach-catalog.jsx');
+ const rail=catalog.slice(catalog.indexOf('const stillImage ='),catalog.indexOf('data-my-coach-rail role=')>catalog.indexOf('const stillImage =')?catalog.indexOf('data-my-coach-rail role='):catalog.indexOf('className={heroStyles.benefitTiles}'));
+ assert.match(rail,/genie-natural-opening-v2-rail-w256\.webp/);
+ assert.match(rail,/srcSet=\{railSrcSet\|\|stillImage\} sizes=\{railSizes\}/);
+ assert.match(rail,/srcSet=\{railSrcSet\}\s+sizes=\{railSizes\}/);
+ assert.doesNotMatch(rail,/genie-natural-opening-v2\.webp/);
+ assert.match(read('scripts/prepare-samir-motion-mp4.mjs'),/prepareGenieRailPosters\(temporaryFrame,posterRoot\)/);
+ assert.match(read('components/my-coach-motion-media.jsx'),/genie-natural-opening-v2\.webp/);
+});

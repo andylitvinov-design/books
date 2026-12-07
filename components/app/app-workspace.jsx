@@ -1784,6 +1784,7 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
 function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null }) {
   const { offerAfterCompletion } = useSubscription()
   const sourceParams=useSearchParams()
+  const discoveryAutoAdvance=Boolean(discoveryExercise||sourceParams.get('from')==='self-discovery')
   const voiceScope=discoveryExercise?.session||(discoveryExercise?.lesson?'v13.1-l'+String(discoveryExercise.lesson).padStart(2,'0'):discoveryExercise?.exercise===3?discoveryExercise.theme:null)
   const [voiceMode,setVoiceMode]=useDiscoveryVoiceMode(voiceScope,discoveryExercise?.audio?'audio':'text')
   const c = COPY[locale],
@@ -1809,7 +1810,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           quickText: 'Все вопросы на одной странице. Ответы сохраняются при выборе.',
           guided: 'Guided',
           guidedTitle: 'С сопровождением',
-          guidedText: 'Один вопрос на экране, затем кнопка «Далее».',
+          guidedText: discoveryAutoAdvance?'Один вопрос на экране. Выбор ответа открывает следующий вопрос.':'Один вопрос на экране, затем кнопка «Далее».',
           same: 'В обоих режимах используются те же вопросы и тот же расчёт результата.',
           tap: 'Ответы сохраняются автоматически, без перехода между вопросами.',
           guidedPrompt: 'Не спешите. Выберите вариант, который ближе всего к вашему ощущению.',
@@ -1825,7 +1826,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           quickText: 'All questions on one scrollable page, with automatic saving.',
           guided: 'Guided',
           guidedTitle: 'Calm & guided',
-          guidedText: 'One question per screen, with a clear Next button.',
+          guidedText: discoveryAutoAdvance?'One question per screen. Choosing an answer opens the next question.':'One question per screen, with a clear Next button.',
           same: 'Both use the same questions and produce the same result.',
           tap: 'Answers save automatically without changing pages.',
           guidedPrompt: 'Take your time. Choose the answer that feels closest to your experience.',
@@ -1875,6 +1876,9 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           : def?.timeframe === 'right-now'
             ? (locale === 'ru' ? 'Как вы чувствуете себя сейчас' : 'How you feel right now')
             : (locale === 'ru' ? 'В целом, не только сегодня' : 'In general, not only today')
+  const autoAdvance=Boolean(def)&&discoveryAutoAdvance&&mode==='guided'&&!hasTraumaAdministration(def)
+  // A revisited select may retain its current value without firing onChange.
+  const manualGuidedNext=!autoAdvance||Boolean(question&&['scale-select','day-count'].includes(question.inputType)&&Object.prototype.hasOwnProperty.call(run?.answers||{},question.id))
   async function save(answers = {}, progress = index) {
     if (inflight.current || completion.current) return null
     inflight.current = true
@@ -1911,7 +1915,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     if (!questionId) return
     const answers = { ...(run.answers || {}), [questionId]: value }
     const firstMissing = def.questions.findIndex(item => !Object.prototype.hasOwnProperty.call(answers, item.id))
-    const progress = mode === 'quick' ? (firstMissing < 0 ? def.questions.length : firstMissing) : index
+    const progress = mode === 'quick' ? (firstMissing < 0 ? def.questions.length : firstMissing) : autoAdvance&&questionId===question?.id ? index+1 : index
     await save({ [questionId]: value }, progress)
   }
   async function next() {
@@ -2116,7 +2120,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
           <p className="hh-quick-hint">{modeCopy.tap}</p>
         </div>
       ) : question ? (
-        <fieldset className="hh-runner-question" disabled={busy || Boolean(operation.current) || Boolean(completion.current)}>
+        <fieldset key={question.id} className="hh-runner-question" disabled={busy || Boolean(operation.current) || Boolean(completion.current)}>
           <legend>
             {def.key === 'hh-bach-flower-profile' && <p className="hh-kicker">{bachSectionName(question.section)}</p>}
             <TraumaSectionInstructions question={question} />
@@ -2181,7 +2185,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
         </div>
       )}
       {(isContext || (mode === 'quick' && allAnswered) ||
-        (mode === 'guided' && index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
+        (mode === 'guided' && !autoAdvance && index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
         (golden ? <button type="button" className={discoveryGoldenStyles.primary}
           disabled={busy || Boolean(operation.current) || Boolean(completion.current) || !allAnswered}
           onClick={()=>finish('report')}>{v13Row?(discoveryExercise.locale==='ru'?'Сохранить и продолжить':discoveryExercise.locale==='es'?'Guardar y continuar':'Save and continue'):(discoveryExercise.locale==='ru'?'Сохранить и посмотреть результат':discoveryExercise.locale==='es'?'Guardar y ver el resultado':'Save and view result')}</button> :
@@ -2201,8 +2205,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
             {c.back}
           </button>
         )}
-        {!isContext && mode === 'guided' &&
-          !(index === def.questions.length - 1 && allAnswered && !def.optionalContext.length) && (
+        {!isContext && mode === 'guided' && manualGuidedNext &&
+          (autoAdvance||!(index === def.questions.length - 1 && allAnswered && !def.optionalContext.length)) && (
           <button
             className="hh-primary"
             disabled={busy || run.answers[question.id] === undefined || Boolean(operation.current) || Boolean(completion.current)}

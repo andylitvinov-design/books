@@ -286,20 +286,58 @@ export function ContactChannelChooser({
   // to unlock the cart. Only the original signed HttpOnly cookie + RLS can read
   // the practitioner's confirmed booking status.
   useEffect(() => {
-    if (!bookingSku) return;
+    const expectedPath = "/" + locale + "/services/alchemy-of-soul";
+    if (!bookingSku || pathname !== expectedPath) return;
     let active = true;
-    fetch("/api/service-enquiries/booking-status", {
-      credentials: "same-origin", cache: "no-store",
-    }).then(response => response.ok ? response.json() : null)
-      .then(status => {
-        if (!active || !status || status.bookingSku !== bookingSku ||
-            !/^HH-[A-F0-9]{12}$/.test(status.referenceCode || "")) return;
-        setSaved({ saved: true, referenceCode: status.referenceCode });
-        setBookingConfirmed(status.booked === true);
-        setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
-      }).catch(() => { /* No signed proof or offline: never unlock payment. */ });
-    return () => { active = false; };
-  }, [bookingSku, enquiryResetKey]);
+    let frame = 0;
+    let request: AbortController | null = null;
+    const current = () => active && window.location.pathname === expectedPath &&
+      document.visibilityState === "visible";
+    const cancel = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      request?.abort();
+      request = null;
+    };
+    const refresh = () => {
+      cancel();
+      if (!current()) return;
+      // React may mount an outgoing tree during a rapid history restore.
+      // Wait for the committed visible frame; never start a stale fetch.
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          if (!current()) return;
+          const controller = new AbortController();
+          request = controller;
+          void fetch("/api/service-enquiries/booking-status", {
+            credentials: "same-origin", cache: "no-store", signal: controller.signal,
+          }).then(response => response.ok ? response.json() : null)
+            .then(status => {
+              if (!current() || controller.signal.aborted || request !== controller ||
+                  !status || status.bookingSku !== bookingSku ||
+                  !/^HH-[A-F0-9]{12}$/.test(status.referenceCode || "")) return;
+              setSaved({ saved: true, referenceCode: status.referenceCode });
+              setBookingConfirmed(status.booked === true);
+              setBookingStartsAt(status.booked === true && typeof status.startsAt === "string" ? status.startsAt : null);
+            }).catch(() => { /* No signed proof, navigation cancellation or offline: never unlock payment. */ });
+        });
+      });
+    };
+    const hide = () => { cancel(); };
+    const visibility = () => { if (current()) refresh(); else cancel(); };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", restore);
+    document.addEventListener("visibilitychange", visibility);
+    refresh();
+    return () => {
+      active = false;
+      cancel();
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", restore);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [bookingSku, enquiryResetKey, pathname, locale]);
 
   async function checkBookingStatus() {
     if (!bookingSku) return;

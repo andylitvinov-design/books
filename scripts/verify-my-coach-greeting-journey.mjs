@@ -179,10 +179,22 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       const quick=page.locator('[data-my-coach-greeting-gate="'+personaId+'"] [data-coach-approved-quick-actions]')
       await quick.waitFor({state:'attached'})
       assert.equal(await quick.locator('[data-coach-greeting-relax]').count(),1)
-      assert.equal(await quick.locator('[data-coach-greeting-express-analysis]').getAttribute('href'),'/'+routeLocale+'/coaching/intake?express=1&coach='+personaId)
+      assert.equal(await quick.locator('button[data-coach-greeting-relax], a').count(),4)
+      assert.equal(await quick.locator('[data-coach-quick-pro-relax]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/advanced-anti-stress?coach='+personaId)
+      assert.equal(await quick.locator('[data-coach-quick-pro-dreams]').getAttribute('href'),'/'+routeLocale+'/my-coach/programs/dreams-coaching?coach='+personaId)
+      assert.equal(await page.locator('[data-coach-greeting-player], [data-coach-greeting-tiles]').count(),0)
       assert.equal(await quick.locator('[data-coach-quick-goal]').getAttribute('href'),'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&clarityDay=1')
       assert.equal(await quick.getAttribute('aria-hidden'),'true')
       assert.equal(await quick.getAttribute('data-greeting-actions-visible'),'false')
+      await page.locator('[data-my-coach-greeting-gate="'+personaId+'"] [data-coach-greeting-play]:enabled').waitFor()
+      await page.locator('[data-my-coach-greeting-gate="'+personaId+'"] button[data-coach-greeting-course-badge]').click()
+      const programs=page.locator('[data-coach-course-sheet="courses"]')
+      await programs.waitFor({state:'visible'})
+      const analysis=programs.locator('a[data-coach-course-express-analysis]')
+      assert.equal(await analysis.getAttribute('href'),'/'+routeLocale+'/coaching/intake?express=1&coach='+personaId)
+      assert.equal(await analysis.getAttribute('data-coach-greeting-action-seconds'),'340')
+      await programs.locator('header button').click()
+      await programs.waitFor({state:'hidden'})
       assert.equal(await page.evaluate(()=>window.__hhCaptureAttempts),0)
     }
     await page.goto(origin+'/'+routeLocale+'/coaching/sessions?coach='+personaId+'&greetingProgram=clarity',{waitUntil:'domcontentloaded',timeout:90000})
@@ -232,18 +244,41 @@ export async function verifyMyCoachGreetingJourney(browser, origin, locale, {exp
       })
     })
     const previewGeometry=await greetingGeometry()
-    const expectedPortraitHeight=await page.evaluate(()=>{
+    // 06 Dec owner-approved immersive presentation: the frame fills the
+    // available screen below the mobile navigation, independent of CTA content.
+    const expectedPortraitHeight=await gate.locator('[data-coach-greeting-cinema]').evaluate(card=>{
       const probe=document.createElement('div')
-      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:clamp(230px,40svh,420px)'
-      document.body.append(probe)
+      probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;height:calc(var(--hh-coach-visible-height,100dvh) - 56px)'
+      card.append(probe)
       const height=probe.getBoundingClientRect().height
       probe.remove()
       return height
     })
+    assert.ok(expectedPortraitHeight>=600,'Mobile greeting reserves a nearly full-screen portrait')
     assert.ok(Math.abs(previewGeometry[0][3]-expectedPortraitHeight)<=1.5,
-      'Initial greeting uses compact independent portrait height, not the entire course card')
+      'Initial greeting uses the approved immersive viewport-height portrait')
     assert.ok(Math.abs(previewGeometry[2][3]-expectedPortraitHeight)<=1.5,
-      'The actual motion-media element fills only the standard frame')
+      'The actual motion-media element fills the immersive frame')
+    assert.ok(Math.abs(previewGeometry[0][2]-previewGeometry[2][2])<=1.5,
+      'Motion media fills the entire frame width')
+    const settingsTrigger=gate.locator('[data-coach-settings-trigger]')
+    const [frameBox,settingsBox]=await Promise.all([gate.locator('[data-coach-greeting-media-frame]').boundingBox(),settingsTrigger.boundingBox()])
+    assert.ok(frameBox&&settingsBox&&settingsBox.width>=44&&settingsBox.height>=44,'Settings has a usable touch target')
+    assert.ok(settingsBox.x>=frameBox.x+frameBox.width/2&&settingsBox.y>=frameBox.y&&settingsBox.y+settingsBox.height<=frameBox.y+100,'Settings is in the upper right of the portrait')
+    await settingsTrigger.click()
+    const settingsDialog=gate.locator('[data-coach-settings-dialog]')
+    await settingsDialog.waitFor()
+    const dialogBox=await settingsDialog.boundingBox()
+    assert.ok(dialogBox&&Math.abs(dialogBox.width-390)<=1.5,'Settings dialog spans the mobile screen')
+    assert.equal(await settingsDialog.getByRole('tab').count(),2)
+    assert.equal(await settingsDialog.locator('[data-coach-settings-section="skills"]').isVisible(),true)
+    await settingsDialog.locator('[data-coach-settings-tab="characteristics"]').click()
+    assert.equal(await settingsDialog.locator('[data-coach-settings-section="skills"]').isVisible(),false)
+    assert.equal(await settingsDialog.locator('[data-coach-settings-section="characteristics"]').isVisible(),true)
+    assert.equal(await settingsDialog.locator('[data-coach-character-field]').count(),6)
+    await settingsDialog.locator('header button').click()
+    await settingsDialog.waitFor({state:'hidden'})
+    assert.equal(await settingsTrigger.getAttribute('aria-expanded'),'false')
     const assertStableGreetingGeometry=async()=>{
       const actual=await greetingGeometry()
       for(let i=0;i<actual.length;i++)for(let j=0;j<4;j++){

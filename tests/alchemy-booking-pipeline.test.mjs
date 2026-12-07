@@ -69,3 +69,26 @@ test('server checks practitioner/RLS, prevents double booking and separates paym
   assert.match(chooser,/credentials: "same-origin", cache: "no-store"/)
   assert.match(chooser,/data-booking-cart-link/)
 })
+
+
+test('automatic booking status read is scoped to the visible Alchemy route and cancels stale history reads',()=>{
+  const chooser=read('components/contact-channel-chooser.tsx')
+  const start=chooser.indexOf('const expectedPath = "/" + locale + "/services/alchemy-of-soul"')
+  const end=chooser.indexOf('async function checkBookingStatus()',start)
+  const effect=chooser.slice(start,end)
+  assert.ok(start>0&&end>start)
+  assert.match(effect,/pathname !== expectedPath/)
+  assert.match(effect,/window\.location\.pathname === expectedPath/)
+  assert.match(effect,/document\.visibilityState === "visible"/)
+  assert.match(effect,/request\?\.abort\(\)/)
+  assert.match(effect,/signal: controller\.signal/)
+  assert.match(effect,/controller\.signal\.aborted \|\| request !== controller/)
+  for(const event of ['pagehide','pageshow','visibilitychange']){
+    assert.ok(effect.includes('addEventListener("'+event+'"'))
+    assert.ok(effect.includes('removeEventListener("'+event+'"'))
+  }
+  assert.match(effect,/credentials: "same-origin", cache: "no-store"/)
+  assert.match(effect,/status\.bookingSku !== bookingSku/)
+  assert.match(effect,/setBookingConfirmed\(status\.booked === true\)/)
+  assert.match(chooser.slice(end),/async function checkBookingStatus\(\)[\s\S]*?fetch\("\/api\/service-enquiries\/booking-status"/)
+})

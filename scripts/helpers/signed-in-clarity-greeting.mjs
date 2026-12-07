@@ -75,7 +75,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   assert.equal(catalog.status(),200,'The real signed-in owner catalog must work with transport writes disabled')
   assert.deepEqual((await catalog.json()).runs,[])
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
-  // Approved unbound portrait has three quick offers, not the legacy course
+  // Approved unbound portrait has four quick offers, not the legacy course
   // selector. Verify the real signed-in surface before entering the selected
   // course. Neither reading the links nor opening the Free consent starts voice.
   const quick=gate.locator('[data-coach-approved-quick-actions]')
@@ -83,14 +83,21 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quick).toHaveAttribute('aria-hidden','true')
   await expect(quick).toHaveAttribute('inert','')
   await expect(quick.locator('[data-coach-greeting-relax]')).toHaveCount(1)
-  await expect(quick.locator('[data-coach-greeting-express-analysis]')).toHaveAttribute('href','/en/coaching/intake?express=1&coach=merlin')
+  await expect(quick.locator('[data-coach-express-analysis-pending]')).toHaveCount(0)
+  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('Express Relax')
+  await expect(quick.locator('[data-coach-greeting-relax]')).toContainText('7 × 5 min')
+  await expect(quick.locator('[data-coach-quick-goal]')).toContainText('Express Coaching')
+  await expect(quick.locator('[data-coach-quick-pro-relax]')).toContainText('Pro: Relax Program')
+  await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
+  await expect(quick.locator('[data-coach-quick-pro-relax]')).toHaveAttribute('href',/\/my-coach\/programs\/advanced-anti-stress(?:\?|$)/)
+  await expect(quick.locator('[data-coach-quick-pro-dreams]')).toHaveAttribute('href',/\/my-coach\/programs\/dreams-coaching(?:\?|$)/)
   await expect(quick.locator('[data-coach-quick-goal]')).toHaveAttribute('href','/en/coaching/sessions?coach=merlin&clarityDay=1')
   await expect(gate.locator('[data-coach-greeting-play]')).toBeEnabled()
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(quick).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
   await expect(quick).not.toHaveAttribute('inert','')
   const offerBoxes=await quick.locator(':scope > button, :scope > a').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
-  assert.equal(offerBoxes.length,3,'exactly three quick offers')
+  assert.equal(offerBoxes.length,4,'exactly four quick offers')
   for(let i=0;i<offerBoxes.length;i++){assert.ok(offerBoxes[i].height>=44);assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2);assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2);if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers')}
   await quick.locator('[data-coach-greeting-relax]').click()
   const consent=quick.locator('[data-coach-quick-voice-consent]')
@@ -130,10 +137,10 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(relax).toBeEnabled()
   await expect(session).toBeEnabled()
   await expect(meet).toHaveAccessibleName(/Meet me/)
-  await expect(relax).toHaveAccessibleName(/Relax chat.*3 min/)
+  await expect(relax).toHaveAccessibleName(/Relax chat.*5 min/)
   await expect(session).toHaveAccessibleName(/Coaching session.*20 min/)
   await expect(meet).toHaveAttribute('data-coach-greeting-action-seconds','180')
-  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','180')
+  await expect(relax).toHaveAttribute('data-coach-greeting-action-seconds','300')
   await expect(session).toHaveAttribute('data-coach-greeting-session-id','clarity_day_1')
   // The actual allowlisted owner now receives the native entry for all three
   // greeting actions. Isolated CI has no eligible provider configuration.
@@ -156,7 +163,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(progress).toHaveAttribute('data-coach-stage-index','1')
    const minutes=progress.locator('[data-coach-minute-ruler]')
    await expect(minutes).toHaveAttribute('aria-valuenow','0')
-   await expect(minutes).toHaveAttribute('aria-valuemax',program==='clarity'?'20':'3')
+   await expect(minutes).toHaveAttribute('aria-valuemax',program==='clarity'?'20':program==='anti-stress'?'5':'3')
    await expect(minutes.locator('[data-elapsed="true"]')).toHaveCount(0)
    const toggle=progress.locator('button[aria-controls="native-live-protocol"]')
    await expect(toggle).toBeVisible()

@@ -95,7 +95,7 @@ test('Russian Mira Live alone retains Erinome and the Russian presentation voice
   assert.match(live,/без английского или иного иностранного акцента/)
   assert.match(live,/после переподключения/)
   const en=coachVocalDelivery('mira','en','Sulafat',mode)
-  assert.equal(coachLiveVocalDelivery('mira','en','Sulafat',mode),en)
+  assert.ok(coachLiveVocalDelivery('mira','en','Sulafat',mode).startsWith(en+' '));assert.match(coachLiveVocalDelivery('mira','en','Sulafat',mode),/PRESENTATION VOICE CONTINUITY/)
   assert.equal(coachLiveVocalDelivery('mira','ru','Gacrux',mode),coachVocalDelivery('mira','ru','Gacrux',mode))
  }
  const start=normalizeGeminiFreeLiveStart(body)
