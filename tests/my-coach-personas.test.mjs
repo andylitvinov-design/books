@@ -1,4 +1,5 @@
 import './coach-personality-matrix.test.mjs';
+import './coach-personality-reference.test.mjs';
 import test from 'node:test'
 import './coach-character-signature.test.mjs'
 import './page-auth-continuation.test.mjs'
