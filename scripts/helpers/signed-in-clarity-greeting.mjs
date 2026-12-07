@@ -77,7 +77,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
   // Approved unbound portrait has four quick offers, not the legacy course
   // selector. Verify the real signed-in surface before entering the selected
-  // course. Neither reading the links nor opening the Free consent starts voice.
+  // course. Reading the links and the inline voice notice must not start voice.
   const quick=gate.locator('[data-coach-approved-quick-actions]')
   await expect(quick).toBeAttached()
   await expect(quick).toHaveAttribute('aria-hidden','true')
@@ -91,7 +91,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toContainText('Pro: Dreams Coaching')
   await expect(quick.locator('[data-coach-quick-pro-relax]')).toHaveAttribute('href',/\/my-coach\/programs\/advanced-anti-stress(?:\?|$)/)
   await expect(quick.locator('[data-coach-quick-pro-dreams]')).toHaveAttribute('href',/\/my-coach\/programs\/dreams-coaching(?:\?|$)/)
-  await expect(quick.locator('[data-coach-quick-goal]')).toHaveAttribute('href','/en/coaching/sessions?coach=merlin&clarityDay=1')
+  await expect(quick.locator('[data-coach-quick-goal]')).toHaveAttribute('href','/en/coaching/intake?express=1&coach=merlin')
   await expect(gate.locator('[data-coach-greeting-play]')).toBeEnabled()
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(quick).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
@@ -99,11 +99,10 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const offerBoxes=await quick.locator(':scope > button, :scope > a').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
   assert.equal(offerBoxes.length,4,'exactly four quick offers')
   for(let i=0;i<offerBoxes.length;i++){assert.ok(offerBoxes[i].height>=44);assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2);assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2);if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers')}
-  await quick.locator('[data-coach-greeting-relax]').click()
-  const consent=quick.locator('[data-coach-quick-voice-consent]')
-  await expect(consent).toBeVisible()
-  await consent.getByRole('button',{name:'Cancel',exact:true}).click()
-  await expect(consent).toHaveCount(0)
+  await expect(quick.locator('[data-coach-quick-voice-notice]')).toBeVisible()
+  await expect(quick.locator('[data-coach-greeting-relax]')).toHaveAttribute('aria-describedby','hh-quick-native-voice')
+  await expect(quick.locator('[data-coach-quick-voice-consent]')).toHaveCount(0)
+  await expect(quick.locator('[data-coach-express-diagnostic]')).toHaveCount(1)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   // The legacy contract remains applicable to an explicitly selected course.
