@@ -4,7 +4,7 @@ import {createCaesarVideoService} from '../lib/coaching/caesar-video-service.mjs
 const actor={id:'11111111-1111-4111-8111-111111111111'}
 const id='22222222-2222-4222-8222-222222222222'
 const body={action:'start',nonSensitiveConsent:true,privacyConsentVersion:'caesar-video-v1'}
-const contract={validUntilSeconds:9000,customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,tokenTtlSeconds:300,caesarCoachingAudioApproved:true}
+const contract={validUntilSeconds:9000,customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,tokenTtlSeconds:300,caesarCoachingAudioApproved:true,caesarModelImprovementOptOutVerified:true,caesarComposeTokenPolicy:'provider-enforced-single-use'}
 const state={contract,providerRemaining:2800,cycleEndSeconds:5000,monthEndSeconds:5000,freeOnly:true,providerCycleVerified:true,channelActiveCount:0,providerCycle:'cycle',overheadSeconds:5,apiKey:'synthetic'}
 function fixture({google=true,ledger=true,active=true,provider=state,reader=true,failMint=false,failReserve=false,busyMint=false,busyReserve=false,expiredReservation=null}={}){
   const calls=[]
@@ -42,4 +42,12 @@ test('status needs a verified active account and both ledgers, and never reserve
   assert.deepEqual((await f.handle({action:'status'})).body,{allowed:true,approvedForConsent:true})
   assert.deepEqual(f.calls,['account','ledger','provider'])
   assert.equal((await f.handle({action:'status',sessionId:id})).status,400)
+})
+
+test('contradictory reusable-token evidence and missing opt-out deny the route before allocation',async()=>{
+  for(const evidence of [{caesarComposeTokenPolicy:'reusable'},{caesarModelImprovementOptOutVerified:false}]){
+    const f=fixture({provider:{...state,contract:{...contract,...evidence}}})
+    assert.deepEqual(await f.handle(body),{status:503,body:{allowed:false,code:'UNAVAILABLE',allocation:'none'}})
+    assert.ok(!f.calls.some(x=>Array.isArray(x)&&['reserve','mint'].includes(x[0])))
+  }
 })

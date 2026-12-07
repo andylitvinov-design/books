@@ -7,7 +7,7 @@ const now=1796040000
 const apiKey='synthetic-simli-key'
 const access={actor:{id:'actor'},googleVerified:true}
 const approval={provider_cycle:'synthetic-cycle',cycle_start_seconds:now-3600,cycle_end_seconds:now+3600,month_end_seconds:now+3600,free_seconds:3000,overhead_seconds:5,
- contract:{customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,caesarCoachingAudioApproved:true,tokenTtlSeconds:300,validUntilSeconds:now+3600}}
+ contract:{customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,caesarCoachingAudioApproved:true,caesarModelImprovementOptOutVerified:true,caesarComposeTokenPolicy:'provider-enforced-single-use',tokenTtlSeconds:300,validUntilSeconds:now+3600}}
 const historyRow={id:'fa6c66a8-e93e-4eec-9821-a17c84c0f312',startTime:now-120,endTime:now-50,endReason:'closed',sessionTotalTime:69.3,estimatedCost:{simliBilledSeconds:80.1}}
 
 function fixture({row=approval,activeCount=0,history=[historyRow]}={}){
@@ -72,5 +72,20 @@ test('eligibility reveals only a first-party attestation, without contacting Sim
     const blocked=fixture({row})
     assert.equal(await blocked.read(access,'status'),null)
     assert.deepEqual(blocked.events,['db'])
+  }
+})
+
+test('known reusable tokens, incomplete billing and unverified opt-out deny status and start without telemetry',async()=>{
+  for(const evidence of [
+    {caesarComposeTokenPolicy:'reusable'},
+    {caesarComposeTokenPolicy:undefined},
+    {caesarModelImprovementOptOutVerified:false},
+    {caesarModelImprovementOptOutVerified:undefined},
+    {billingSecondsVerified:false},
+    {accountHistoryComplete:false}
+  ]){
+    const f=fixture({row:{...approval,contract:{...approval.contract,...evidence}}})
+    for(const action of ['status','start','end'])assert.equal(await f.read(access,action),null)
+    assert.deepEqual(f.events,['db','db','db'])
   }
 })

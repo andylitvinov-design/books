@@ -7,7 +7,7 @@ const now=2000
 const access={actor:{id:'caller'},googleVerified:true}
 const id='4d95dde8-5e56-413c-94a3-d1d17740e19a'
 const reservation={sessionId:id,createdAtSeconds:1400,latestPossibleEndSeconds:1835,videoSeconds:100,providerReserved:105,mintAttempted:true}
-const contract={validUntilSeconds:3000,customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,caesarCoachingAudioApproved:true,tokenTtlSeconds:300}
+const contract={validUntilSeconds:3000,customerUseApproved:true,privacyApproved:true,freeHardStopVerified:true,singleUseVerified:true,accountHistoryComplete:true,billingSecondsVerified:true,durationSecondsVerified:true,finalHistoryVerified:true,sharedStartsVerified:true,caesarCoachingAudioApproved:true,caesarModelImprovementOptOutVerified:true,caesarComposeTokenPolicy:'provider-enforced-single-use',tokenTtlSeconds:300}
 const state={apiKey:'synthetic',providerCycleVerified:true,freeOnly:true,channelActiveCount:0,contract}
 const history=[{id:'ecceb4a2-61b1-42c1-b52e-8f0f731f1225',sessionAggregator:'hh-caesar-'+id,face_id:SIMLI_CAESAR_FACE,startTime:1460,endTime:1480,endReason:'closed',sessionTotalTime:19.2,estimatedCost:{simliBilledSeconds:24}}]
 
@@ -50,4 +50,10 @@ test('no valid provider state, no due reservation or an active channel produces 
  const noDue=fixture(null)
  await reconcileExpiredCaesarVideo(noDue.options)
  assert.deepEqual(noDue.calls,[['read',{access}]])
+})
+
+test('reusable token evidence cannot release an ambiguous Caesar reservation',async()=>{
+  const f=fixture()
+  await reconcileExpiredCaesarVideo({...f.options,state:{...state,contract:{...contract,caesarComposeTokenPolicy:'reusable'}}})
+  assert.deepEqual(f.calls,[])
 })
