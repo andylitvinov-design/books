@@ -2,6 +2,7 @@ import Link from 'next/link'
 import {ArrowRight} from 'lucide-react'
 import CoachPromotionalPrice from './coach-promotional-price'
 import {catalogCourseHref} from '@/lib/my-coach-catalog-view.mjs'
+import {courseCardArtworkSrcSet} from '@/lib/public-card-artwork'
 import styles from './my-coach-featured-courses.module.css'
 
 // Only featured discovery order and short editorial text live here.
@@ -40,8 +41,10 @@ export default function MyCoachFeaturedCourses({locale='en',courses=[],choice,co
     const href=catalogCourseHref(p,coachId)
     if(!href)return null
     const title=p.title
+    const source='/images/holistic-house/'+(art[p.artId||p.id]||'messenger-zen-stones.svg')
+    const srcSet=courseCardArtworkSrcSet(source)
     return <li key={p.id} className={styles.card} data-my-coach-featured-course={p.id}>
-     <img className={styles.art} src={'/images/holistic-house/'+(art[p.artId||p.id]||'messenger-zen-stones.svg')} alt="" width={160} height={160} loading="lazy" decoding="async" fetchPriority="low"/>
+     <img className={styles.art} src={source} srcSet={srcSet} sizes={srcSet?'300px':undefined} alt="" width={160} height={160} loading="lazy" decoding="async" fetchPriority="low"/>
      <div className={styles.body}>
       <h3>{title}</h3>
       <p>{p.description}</p>

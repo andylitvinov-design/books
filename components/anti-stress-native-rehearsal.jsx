@@ -36,7 +36,7 @@ import {canEndPreviousNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSecond
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
-import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,flushNativeReviewedScope} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
+import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,flushNativeReviewedScope,nativeProtocolNavigationBlock} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage} from '@/lib/coaching/native-session-continuity.mjs'
 import {chooseResume,resumeChoiceCue,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import styles from './my-coach-greeting-gate.module.css'
@@ -106,6 +106,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const [captionIssue,setCaptionIssue]=useState(false),[micReady,setMicReady]=useState(false)
  const [reviewAvailable,setReviewAvailable]=useState(false),[reviewEnabled,setReviewEnabled]=useState(false),[reviewStatus,setReviewStatus]=useState(null)
  const [expanded,setExpanded]=useState(false),[protocolOpen,setProtocolOpen]=useState(false)
+ const protocolReviewRef=useRef(null)
+ const [reviewPrompt,setReviewPrompt]=useState('')
  const [endActionsOpen,setEndActionsOpen]=useState(false),[endSaving,setEndSaving]=useState(false),[endError,setEndError]=useState(false)
  const endBusyRef=useRef(false)
  const ru=locale==='ru'
@@ -374,7 +376,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  },[waitDeadline])
  useLayoutEffect(()=>{
   switchRef.current=null;waitRef.current=null;setSwitchOpen(false);setWaitDeadline(null);setWaitSeconds(0);setCheckingWindow(false)
-  setEndActionsOpen(false);setEndSaving(false);setEndError(false);endBusyRef.current=false
+  setEndActionsOpen(false);setEndSaving(false);setEndError(false);setReviewPrompt('');endBusyRef.current=false
   setRecoveryChoice(null);setCapability(null);setPhase('idle');setNotice('');setSampleProtocol(null);setElapsed(0);setMatchedStageId(null);setTurns([]);setDrafts({user:'',assistant:''});setMicMuted(false);setOutputMuted(false);setPortraitVisible(true);setCaptionIssue(false);setMicReady(false);setReviewAvailable(false);setReviewEnabled(false);setReviewStatus(null)
   interruptedAttempts.setAccount(accountId)
   if(!accountId||!t||!ids?.length)return
@@ -557,6 +559,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    }else offerPrevious(nativeWindow)
    return
   }
+  if(reviewBeforeLeave(true))return
+  setReviewPrompt('')
   if(skillPreference.status==='loading'||skillPreference.status==='error'||skillPreference.busy)return
   if(checkingWindow||nativeVoiceWaitSeconds(waitRef.current,performance.now())>0)return
   if(capability?.available===false)return
@@ -810,6 +814,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r?.pendingRecovery){if(r.ready&&!r.parked&&r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech)void r.resolveRecovery(action,'manual');return}
   if(!ongoing)void start(true,choice.courseSessionId,{...choice,action})
  }
+ function reviewBeforeLeave(requireSaved=false){
+  const block=nativeProtocolNavigationBlock(sampleProtocol,accountId,protocolReviewRef.current?.getState(),{requireSaved})
+  if(!block)return false
+  setEndActionsOpen(false);setProtocolOpen(true)
+  setReviewPrompt(block==='review'?(ru?'Перед выходом или новой сессией подтвердите распознанные ответы либо явно пропустите их. Затем повторите действие.':'Before leaving or starting another session, confirm the captured answers or explicitly skip them. Then repeat your action.'):(ru?'Дождитесь подтверждения сохранения ответов или повторите сохранение.':'Wait for the answers to be saved or retry the save.'))
+  requestAnimationFrame(()=>document.getElementById('native-live-protocol')?.scrollIntoView({block:'start'}))
+  return true
+ }
+ function backFromNative(){
+  if(!active.current&&reviewBeforeLeave(true))return
+  onBack?.()
+ }
  async function chooseEndAction(action){
   if(phase!=='ended'||endBusyRef.current)return
   if(action==='results'){
@@ -818,7 +834,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   const lang=['en','ru','es'].includes(locale)?locale:'en'
   const href=action==='next-lesson'?(nextLessonCoachId?expressRelaxCompletionTarget(lang,nextLessonCoachId)?.href:null):action==='exercises'?(nextLessonCoachId?expressRelaxExercisesHref(lang,nextLessonCoachId):null):action==='cabinet'?(nextLessonCoachId?'/'+lang+'/app/portrait':null):{switch:'/'+lang+'/my-coach',daybook:'/'+lang+'/app/daybook',exit:'/'+lang}[action]
-  if(!href)return
+  if(!href||reviewBeforeLeave())return
+  setReviewPrompt('')
   endBusyRef.current=true;setEndSaving(true);setEndError(false)
   const currentView=viewRef.current
   try{
@@ -855,7 +872,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    {personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<div ref={setOwnerSimliPortrait} style={{position:'absolute',inset:0,zIndex:0,pointerEvents:'none'}}/>}
    <div className={styles.nativeHeroShade} aria-hidden="true"/>
    <div className={styles.nativeHeroTop}>
-    {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={onBack} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}
+    {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={backFromNative} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}
     <span className={styles.nativeHeroBadge}>{ru?'AI-КОУЧ · ЖИВОЙ ДИАЛОГ':'AI COACH · LIVE DIALOGUE'}<i data-live={phase==='listening'||phase==='speaking'?'true':'false'}/></span>
     <button type="button" className={styles.nativeHeroIcon} data-native-hero-expand aria-label={expanded?(ru?'Свернуть видео':'Collapse video'):(ru?'Развернуть видео':'Expand video')} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={21}/>:<Maximize2 size={21}/>}</button>
    </div>
@@ -881,7 +898,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     <div><strong>{ru?'Перейти к новой беседе?':'Switch to a new conversation?'}</strong></div>
     <p>{ru?'Можно завершить предыдущий разговор или вернуться к нему. Ранее сохранённые записи остаются в истории.':'You can end the previous conversation or return to it. Previously saved records remain in your history.'}</p>
     <button type="button" data-native-end-previous onClick={endPrevious}>{ru?'Завершить предыдущий разговор':'End previous conversation'}</button>
-    {onBack&&<button type="button" onClick={onBack}>{ru?'Вернуться к выбору сессий':'Return to session selection'}</button>}
+    {onBack&&<button type="button" onClick={backFromNative}>{ru?'Вернуться к выбору сессий':'Return to session selection'}</button>}
    </div>
   </section>}
   {!ongoing&&!switchOpen&&(checkingWindow||waitSeconds>0||notice===safeError(t,'NATIVE_TOKEN_BUSY'))&&<section className={styles.nativeSessionProgress} data-native-voice-window aria-label={ru?'Голосовой канал':'Voice window'}>
@@ -922,7 +939,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    <div id="native-live-protocol" className={styles.nativeProgressDetails} hidden={!protocolOpen}>
     <div><strong>{protocolLabel}</strong><span>{clock(elapsed)} / {clock(seconds)}</span></div>
      <small>{ru?'Зелёная шкала показывает ход диалога, а не подтверждение ответов. Статус проверки данных указан отдельно в протоколе. Таймер не заполняет протокол.':'The green rail shows dialogue progress, not answer verification. Review status remains separate in the protocol. The timer does not fill the protocol.'}</small>
-    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.protocolSessionId||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing}/>
+    {reviewPrompt&&<p role="status" data-native-review-before-leave>{reviewPrompt}</p>}
+    <NativeRehearsalProtocol key={sampleProtocol?.id||spec.protocolSessionId||spec.courseSessionId} spec={spec} snapshot={sampleProtocol} accountId={accountId} running={ongoing} reviewStateRef={protocolReviewRef}/>
    </div>
   </section>
   <section className={dialogue.liveTranscript} data-coach-live-transcript aria-label={t.transcript}>

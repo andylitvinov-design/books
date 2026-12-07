@@ -197,3 +197,143 @@ test('legacy Harry title and anchor remain readable without relabelling or fresh
   saver.close()
  }
 })
+
+
+test('Russian authored question matching accepts omitted ё but never invents consent or binds two questions',async()=>{
+ const {matchNativeRehearsalQuestion,nativeRuntimeScenarioSpec}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ let checked=0
+ for(const field of spec.fields){
+  for(const question of [field.question,...(!['start_permission','practice_permission'].includes(field.id)?field.questionVariants||[]:[])]){
+   if(!question.includes('ё'))continue
+   assert.equal(matchNativeRehearsalQuestion(spec,question.replace(/ё/gu,'е'))?.id,field.id)
+   checked++
+  }
+ }
+ assert.ok(checked>0)
+ const fixture={mode:'relax-preferences',compactExpress:true,fields:[
+  {id:'neutral_anchor',question:'На чём вам удобно остановить внимание?'},
+  {id:'practice_permission',question:'Хотите лёгкое движение?'}
+ ]}
+ assert.equal(matchNativeRehearsalQuestion(fixture,'Понимаю. На чем вам удобно остановить внимание')?.id,'neutral_anchor')
+ assert.equal(matchNativeRehearsalQuestion(fixture,'Понимаю. Хотите легкое движение'),null)
+ assert.equal(matchNativeRehearsalQuestion(fixture,'Хотите лёгкое движение? На чем вам удобно остановить внимание?'),null)
+})
+
+test('native review guards retain captured and confirmed answers until review and exact readback',async()=>{
+ const {nativeProtocolReviewState,nativeProtocolNavigationBlock}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const row={fieldId:'neutral_anchor',label:'Опора',status:'candidate',value:'Стул'}
+ const later={...row,value:'Пол'},snapshot={id:'session',rows:[row]},accountId='owner'
+ const get=(status,excluded=[],shot=snapshot)=>({...nativeProtocolReviewState(shot,status,excluded),accountId})
+ const pending=get({state:'saved',reviewed:[],saved:[]})
+ assert.equal(pending.pending,1)
+ assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,pending),'review')
+ assert.equal(nativeProtocolNavigationBlock(snapshot,'other',pending),'review')
+ assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,null),'review')
+ assert.equal(get({reviewed:[later],saved:[later],state:'saved'}).pending,1)
+ const review=get({state:'saving',reviewed:[row],saved:[],pendingOperations:1})
+ assert.equal(review.pending,0)
+ assert.equal(review.unsaved,1)
+ assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,review),null)
+ assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,review,{requireSaved:true}),'save')
+ const failed=get({state:'error',reviewed:[row],saved:[]})
+ assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,failed,{requireSaved:true}),'save')
+ const saved=get({state:'saved',reviewed:[row],saved:[row]})
+ assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,saved,{requireSaved:true}),null)
+ const explicitlySkipped=get({state:'saved',reviewed:[],saved:[]},[{fieldId:row.fieldId,value:row.value}])
+ assert.equal(explicitlySkipped.pending,0)
+ assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,explicitlySkipped,{requireSaved:true}),null)
+ assert.equal(get({state:'saved',reviewed:[],saved:[]},[{fieldId:row.fieldId,value:row.value}],{id:'session',rows:[later]}).pending,1)
+ const {readFileSync}=await import('node:fs')
+ const panel=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
+ const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.match(panel,/useImperativeHandle\(reviewStateRef/)
+ assert.match(panel,/setReviewRejected\(!accepted\)/)
+ assert.equal(panel.split('data-native-confirm-all').length-1,2)
+ assert.equal(panel.split('data-native-save-check=').length-1,2)
+ assert.match(host,/if\(reviewBeforeLeave\(true\)\)return/)
+ assert.match(host,/if\(!href\|\|reviewBeforeLeave\(\)\)return/)
+ assert.match(host,/if\(!active.current&&reviewBeforeLeave\(true\)\)return/)
+ assert.ok(host.includes('if(!await flushNativeReviewedScope(accountId,spec))'))
+ assert.ok(host.includes('reviewStateRef={protocolReviewRef}'))
+})
+
+test('all native Mini authored answers pass microphone evidence, canonical capture, explicit review and outbox readback',async()=>{
+ const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {NativeCoachInputGate}=await import('../lib/coaching/native-coach-input-gate.mjs')
+ const {createNativeReviewedAutosave,readExpressRelaxCheckpoint}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ const {createNativeJournalSaver}=await import('../lib/coaching/native-journal-outbox.mjs')
+ const accountId='owner',day='2026-12-07'
+ let sessionIndex=0,operationIndex=0
+ const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
+  const id=uid(++sessionIndex),spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{personaId,relaxPreferences:true,compactExpress:true})
+  const capture=createNativeRehearsalCapture(id,spec),gate=new NativeCoachInputGate()
+  const expected=['start_permission',...(personaId==='genie'?[]:['coach_reflection']),'opening_preference','neutral_anchor','practice_permission','practice_feedback']
+  let at=1,stored=null,corruptNext=false
+  const receipts=new Map(),staged=new Map()
+  const outbox={
+   async stage(scope,draft){
+    const recordKey=JSON.stringify([scope,draft.id,draft.revision])
+    const operation=staged.get(recordKey)??{recordKey,draft:structuredClone(draft),operationId:uid(1000+(++operationIndex))}
+    staged.set(recordKey,operation);return operation
+   },
+   async remove(scope,operation){assert.ok(staged.delete(operation.recordKey))}
+  }
+  const fetcher=async(path,body,method,options)=>{
+   assert.equal(options.accountId,accountId)
+   if(method==='GET'){
+    assert.equal(path,'daybook-journal?id='+encodeURIComponent(id))
+    if(corruptNext){corruptNext=false;return {entry:{...stored,text:stored.text+'\n\naltered readback'}}}
+    return {entry:structuredClone(stored)}
+   }
+   assert.equal(path,'daybook-journal')
+   if(receipts.has(body.operationId))return {saved:true,entry:structuredClone(receipts.get(body.operationId))}
+   assert.equal(body.revision,stored?.revision??0)
+   assert.equal(method,body.revision===0?'POST':'PATCH')
+   const {operationId,...fields}=body
+   stored={...structuredClone(fields),revision:body.revision+1}
+   receipts.set(operationId,stored);return {saved:true,entry:structuredClone(stored)}
+  }
+  const transport=createNativeJournalSaver(fetcher,accountId,spec,{outbox})
+  const saver=createNativeReviewedAutosave({sessionId:id,accountId,spec,timezone:'UTC',localDay:day,stage:transport.stage,save:(draft,op)=>transport.save(draft,op)})
+  assert.equal(saver.setEntryCheck(capture.snapshot(),{action:'new',source:'automatic'}),true)
+  assert.equal(await saver.flush(),true)
+  assert.equal(saver.status().saved.length,0)
+  const first=spec.fields[0]
+  const forged=gate.observedContent({inputTranscription:{text:first.options[0].value},turnComplete:true})
+  assert.equal(forged.inputTranscription,undefined)
+  assert.equal(capture.observe(forged,at++),null)
+  for(const fieldId of expected){
+   const field=spec.fields.find(f=>f.id===fieldId)
+   gate.beginCoachTurn()
+   capture.observe(gate.observedContent({outputTranscription:{text:field.question.replace(/ё/gu,'е')},turnComplete:true}),at++)
+   gate.finishCoachTurn()
+   gate.noteSentFrame(.05,60)
+   assert.equal(gate.userSpeech,true)
+   const answer=gate.observedContent({inputTranscription:{text:field.options[0].value},turnComplete:true})
+   const reply=gate.filterHumanReply(answer,[],at)
+   assert.equal(capture.observe(reply.content,at++)?.rows.at(-1).fieldId,fieldId)
+   gate.finishCoachTurn()
+  }
+  const snapshot=capture.snapshot()
+  assert.deepEqual(snapshot.rows.map(row=>row.fieldId),expected)
+  assert.equal(saver.status().saved.length,0,'No unreviewed caption is stored as an answer')
+  corruptNext=true
+  assert.equal(saver.approveMany(snapshot,snapshot.rows),true)
+  assert.equal(await saver.flush(),false,'A modified readback must never acknowledge success')
+  assert.equal(saver.status().saved.length,0)
+  assert.equal(saver.status().state,'error')
+  assert.ok(staged.size>0,'The exact reviewed operation remains available for retry')
+  assert.equal(await saver.flush(),true)
+  assert.deepEqual(saver.status().saved,snapshot.rows)
+  assert.equal(staged.size,0)
+  assert.deepEqual(readExpressRelaxCheckpoint(stored,spec).rows,snapshot.rows)
+  assert.equal(saver.setCursor(snapshot,'complete',20),true)
+  assert.equal(await saver.flush(),true)
+  assert.equal(readExpressRelaxCheckpoint(stored,spec).cursor,'complete')
+  assert.deepEqual(readExpressRelaxCheckpoint(stored,spec).rows,snapshot.rows)
+  saver.close()
+ }
+ assert.equal(sessionIndex,16)
+})

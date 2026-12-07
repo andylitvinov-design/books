@@ -4,6 +4,8 @@ import {ArrowLeft,ArrowRight,BarChart3,BookOpen,Check,ChevronDown,ChevronRight,F
 import {journeyCards,journeyCurrent,journeyMeasurementSummary} from '@/lib/app/personality-v13-course-path.mjs'
 import pathStyles from './personality-v13-path.module.css'
 import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
+import {V13ReflectionSummary} from './personality-v13-reflection'
+import {V13_REFLECTION_COPY,latestV13Reflections} from '@/lib/app/personality-v13-reflection.mjs'
 import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
@@ -38,18 +40,20 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
  const active=useRef(null),pending=useRef(null),inFlight=useRef(false)
  useEffect(()=>{
   const token={};active.current=token;pending.current=null;inFlight.current=false;setBusy(false);setError(false);setJournal({phase:'loading',entries:[]})
-  if(ready)collectJournalExport(appFetch,state.id,()=>active.current===token).then(data=>{if(active.current===token)setJournal({phase:'ready',entries:data.entries})}).catch(e=>{if(active.current===token){if(e?.status===401||e?.status===403||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setJournal({phase:'error',entries:[]})}})
+  if(ready)collectJournalExport(appFetch,state.id,()=>active.current===token).then(data=>{if(active.current===token)setJournal({phase:'ready',accountId:state.id,entries:data.entries})}).catch(e=>{if(active.current===token){if(e?.status===401||e?.status===403||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setJournal({phase:'error',entries:[]})}})
   return()=>{active.current=null;pending.current?.saver?.discard();pending.current=null;inFlight.current=false}
  },[ready,state.id,retry,onSessionLost])
- const confirmed=ready&&journal.phase==='ready'
- const progress=useMemo(()=>v13Progress(journal.entries,state.results,state.runs,state.id,verifiedHistoryResult),[journal.entries,state.results,state.runs,state.id])
+ const confirmed=ready&&journal.phase==='ready'&&journal.accountId===state.id
+ const progress=useMemo(()=>v13Progress(confirmed?journal.entries:[],state.results,state.runs,state.id,verifiedHistoryResult),[confirmed,journal.entries,state.results,state.runs,state.id])
+ const reflections=useMemo(()=>confirmed?latestV13Reflections(journal.entries):null,[confirmed,journal.entries])
+ const reflectionCopy=V13_REFLECTION_COPY[locale]||V13_REFLECTION_COPY.en
  const allSlots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
  const retake=id=>v13RetakeHref(id,locale,entries)
  const v=pathCopy[locale]||pathCopy.en
  const [tab,setTab]=useState('feed'),[opened,setOpened]=useState(null),[lessonNumber,setLessonNumber]=useState(initialLesson)
  const activeLesson=v13Lesson(lessonNumber)
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
- const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),locale==='ru'&&ready)
+ const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),locale==='ru'&&ready,reflections)
  const current=journeyCurrent(cards)
  const measurementSummary=confirmed?journeyMeasurementSummary(cards):null
  const measurementCopy=({ru:{available:'Измерено из доступных методик',unavailable:'Пока недоступны'},en:{available:'Measured among available instruments',unavailable:'Not yet available'},es:{available:'Medidas entre las pruebas disponibles',unavailable:'Aún no disponibles'}})[locale]||{available:'Measured among available instruments',unavailable:'Not yet available'}
@@ -73,7 +77,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
  }
  const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
 
- if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={activeLesson.number} row={activeLesson} locale={locale} initialPractice={initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
+ if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} accountId={state.id} reflectionRecord={reflections.get(activeLesson.lesson.id)||null} onSessionLost={onSessionLost} onReflectionSaved={entry=>{if(active.current)setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(r=>r.id!==entry.id)]}:old)}} row={activeLesson} locale={locale} initialPractice={initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
  return <main className={styles.page+' '+pathStyles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
   <header className={pathStyles.hero} style={{backgroundImage:'linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url('+hero+')'}}>
    <div className={pathStyles.brand}><Link href={'/'+locale+'/my-page#my-courses'} aria-label={v.back} prefetch={false}><ArrowLeft size={23}/></Link><Flower2 size={35} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
@@ -86,12 +90,12 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
    <button type="button" aria-pressed={tab==='results'} onClick={()=>{interacted.current=true;setTab('results')}}><BarChart3 size={23} aria-hidden="true"/><span>{v.results}</span></button>
   </nav>
   {!ready&&<section className={pathStyles.notice}><p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>{state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={onRetry}>{t.retry}</button>}</section>}
-  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
+  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b><p data-v13-reflection-progress>{reflectionCopy.progress}: {reflections.size} / 16 · {reflectionCopy.track}</p>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
   {tab==='feed'&&<div className={pathStyles.timeline} data-v13-course-path>
   {cards.map((card,mi)=>{
    const m=modules[mi],active=current?.module===mi,finished=card.lessons.every(l=>l.done)
    const selected=card.lessons.find(l=>l.number===opened)
-   const nextInModule=card.lessons.find(l=>l.number===current?.number)||card.lessons.find(l=>l.actionable&&!l.done)||card.lessons[0]
+   const nextInModule=card.lessons.find(l=>l.number===current?.number)||card.lessons.find(l=>l.actionable&&!l.done)||card.lessons.find(l=>l.reflectionActionable)||card.lessons[0]
    return <section className={pathStyles.module} key={m.id} data-v13-module={mi+1} data-current={active?'true':undefined} ref={active?currentNode:null}>
     <div className={pathStyles.marker} data-status={finished?'done':active?'current':card.lessons.some(l=>l.available)?'available':'locked'} aria-hidden="true">{finished?<Check/>:active?<Play fill="currentColor"/>:card.lessons.some(l=>l.available)?<span>{mi+1}</span>:<Lock/>}</div>
     <button type="button" className={pathStyles.moduleHead} onClick={()=>openLesson(nextInModule.number)} aria-expanded={Boolean(selected)}>
@@ -101,7 +105,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
     <div className={pathStyles.lessonRail}>
      {card.lessons.map(l=>{
       const lesson=m.lessons[l.index],isCurrent=current?.number===l.number
-      const status=l.done?'done':isCurrent?'current':l.available?'available':ready?'locked':'unknown'
+      const status=isCurrent?'current':l.done?'done':l.available?'available':ready?'locked':'unknown'
       return <button key={lesson.id} type="button" id={'v13-lesson-'+l.number} data-v13-lesson={l.number} data-lesson-status={status} aria-current={isCurrent?'step':undefined} aria-expanded={opened===l.number} aria-label={t.lesson+' '+l.number+'. '+lesson.title[locale]+'. '+(v[status]||v.pending)} onClick={()=>openLesson(l.number)}>
        <span className={pathStyles.node}>{status==='done'?<Check size={19}/>:status==='current'?<Play size={18} fill="currentColor"/>:status==='locked'?<Lock size={15}/>:l.number}</span><span className={pathStyles.lessonNo}>{t.lesson} {l.number}</span><strong>{lesson.title[locale]}</strong>
       </button>
@@ -118,6 +122,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   </div>}
   {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab>
    {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries}/>}
+   {confirmed&&<section className={pathStyles.report} data-v13-reflection-results><h2>{reflectionCopy.track}</h2><p>{reflectionCopy.progress}: {reflections.size} / 16</p><p>{reflectionCopy.note}</p>{modules.flatMap(m=>m.lessons).map((l,i)=>{const record=reflections.get(l.id);return record?<details key={l.id}><summary>{i+1}. {l.title[locale]} · {record.sum}/16</summary><V13ReflectionSummary result={record} locale={locale}/><button type="button" className={pathStyles.secondary} onClick={()=>openLesson(i+1)}>{reflectionCopy.open} →</button></details>:null})}</section>}
    {ready?modules.map((m,mi)=>{
     const slots=m.lessons.flatMap(l=>l.tests)
     const history=v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)

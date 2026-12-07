@@ -45,3 +45,27 @@ test('selected catalog text reaches native and ordinary prompts without changing
  assert.ok(selected.systemInstruction.parts[0].text.includes(instruction))
  assert.ok(!standard.systemInstruction.parts[0].text.includes('ACCOUNT-SELECTED CHARACTER STYLE'))
 })
+
+test('recompiling a saved character style is idempotent and reset removes only the owned block',()=>{
+ for(const id of PUBLIC_COACH_PERSONA_IDS)for(const locale of ['ru','en','es']){
+  const alternatives=PUBLIC_COACH_PERSONA_IDS.filter(other=>other!==id)
+  const base=Object.freeze({personaId:id,locale,systemInstructions:'LOCKED IDENTITY\nREQUIRED SAFETY',settings:Object.freeze({warmth:4}),allowedMethods:['grow']})
+  for(const a of alternatives)for(const b of alternatives){
+   const firstChoices={style:a,signatureQuestion:b}
+   const nextChoices={workStyle:b,emotionalTone:a}
+   const first=withCoachCharacterPreference(base,firstChoices)
+   assert.equal(withCoachCharacterPreference(first,firstChoices),first)
+   // Reapplication can follow unrelated server-authored guidance.
+   const enriched={...first,systemInstructions:first.systemInstructions+'\nCURRENT SCENARIO'}
+   const next=withCoachCharacterPreference(enriched,nextChoices)
+   assert.equal(next.systemInstructions,base.systemInstructions+'\nCURRENT SCENARIO\n'+coachCharacterInstruction(id,nextChoices,locale))
+   assert.equal(next.settings,base.settings)
+   assert.equal(next.allowedMethods,base.allowedMethods)
+   assert.equal(next.systemInstructions.split('ACCOUNT-SELECTED CHARACTER STYLE:').length,2)
+   assert.equal(withCoachCharacterPreference(next,{}).systemInstructions,base.systemInstructions+'\nCURRENT SCENARIO')
+   assert.equal(withCoachCharacterPreference(next,{style:'arbitrary text'}),next)
+   const duplicate={...first,systemInstructions:first.systemInstructions+'\n'+coachCharacterInstruction(id,firstChoices,locale)}
+   assert.equal(withCoachCharacterPreference(duplicate,nextChoices).systemInstructions,base.systemInstructions+'\n'+coachCharacterInstruction(id,nextChoices,locale))
+  }
+ }
+})
