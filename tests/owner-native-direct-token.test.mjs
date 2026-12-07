@@ -397,8 +397,9 @@ test('native Russian dialogue keeps the same single language in token, initial a
   const setup=JSON.parse(options.body).bidiGenerateContentSetup
   assert.deepEqual(setup.inputAudioTranscription,{languageCodes:['ru-RU']})
   assert.match(setup.systemInstruction.parts[0].text,/SESSION LANGUAGE LOCK: Russian \(ru-RU\)/)
-  assert.match(setup.systemInstruction.parts[0].text,/never try alternative languages/)
-  assert.match(setup.systemInstruction.parts[0].text,/do not advance the scenario/)
+  assert.match(setup.systemInstruction.parts[0].text,/Preserve ordinary code-switching, names, acronyms and product names/)
+  assert.match(setup.systemInstruction.parts[0].text,/never translate or guess an ambiguous phrase/i)
+  assert.match(setup.systemInstruction.parts[0].text,/do not advance the scenario/i)
   return {ok:true,json:async()=>({name:credential})}
  }})
  for(const handle of [null,'fixture-resume']){
@@ -413,7 +414,8 @@ test('native dialogue does not display or capture known foreign-language input',
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'Да',languageCode:'ru-RU'}},'ru'),{inputTranscription:{text:'Да',languageCode:'ru-RU'}})
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'7'}},'ru'),{inputTranscription:{text:'7'}})
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'hola',languageCode:'es-ES'}},'en'),{})
- assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:"Да, J'ai un"},interimInputTranscription:{text:'Да, hello'}},'ru'),{})
+ const mixed={inputTranscription:{text:"Да, J'ai un"},interimInputTranscription:{text:'Да, hello'}}
+ assert.deepEqual(filterGeminiSessionInput(mixed,'ru'),mixed)
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'Хорошо, 7 из 10'}},'ru'),{inputTranscription:{text:'Хорошо, 7 из 10'}})
  assert.ok(content.inputTranscription,'provider frame is not mutated')
 })
@@ -433,8 +435,23 @@ test('native call drives the existing reaction player rather than holding the po
 
 test('native evidence filter marks rejected language only when explicitly requested',()=>{
  const outputTranscription={text:'Hello'}
- assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'да hello'},outputTranscription},'ru',{markRejected:true}),{inputRejected:true,outputTranscription})
+ assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'hello there'},outputTranscription},'ru',{markRejected:true}),{inputRejected:true,outputTranscription})
  assert.deepEqual(filterGeminiSessionInput({inputTranscription:{text:'да'}},'ru',{markRejected:true}),{inputTranscription:{text:'да'}})
+})
+
+test('mixed speech and names survive the Native transcript and protocol script gates',async()=>{
+ const {nativeCaptionScriptCompatible}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ for(const [locale,text] of [['ru','Я устал от работы в IT'],['ru','Меня тревожит deadline'],['ru','Мне тяжело говорить с John'],['ru','Встреча в Zoom'],['ru','John'],['en','I work with Иван'],['es','Hablo con Иван']]){
+  const inputTranscription={text,finished:true}
+  assert.deepEqual(filterGeminiSessionInput({inputTranscription},locale,{markRejected:true}),{inputTranscription})
+  if(locale!=='es')assert.equal(nativeCaptionScriptCompatible(text,locale),true)
+ }
+ assert.equal(nativeCaptionScriptCompatible('hello there','ru'),false)
+ assert.equal(nativeCaptionScriptCompatible('你好','ru'),false)
+ assert.equal(nativeCaptionScriptCompatible('Добрый день','en'),false)
+ assert.equal(nativeCaptionScriptCompatible('Иван Иванов','en'),true,'name compatibility is not confirmed field evidence')
+ const tagged={inputTranscription:{text:'Моя работа в IT',languageCode:'en-US'}}
+ assert.deepEqual(filterGeminiSessionInput(tagged,'ru',{markRejected:true}),tagged)
 })
 
 
