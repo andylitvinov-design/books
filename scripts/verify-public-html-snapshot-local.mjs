@@ -460,19 +460,19 @@ async function verifyFeaturedCourseArtwork(page,browserName,dpr){
   assert.equal(info.src,'/images/holistic-house/'+source);
   assert.equal(info.dpr,dpr);
   assert.ok(info.decoded&&info.cssWidth>0&&info.cssHeight>0);
-  if(dpr===1)assert.equal(info.chosen,'/images/holistic-house/static-card-media/'+hash+'-w384.webp');
+  if(dpr<=2)assert.equal(info.chosen,'/images/holistic-house/static-card-media/'+hash+'-w'+(dpr===1?384:640)+'.webp');
   else assert.equal(info.chosen,info.src);
   console.log(JSON.stringify({check:'public-responsive-course-artwork',browser:browserName,id,...info}));
  }
 }
-async function verifyHighDprCourseArtwork(browser,browserName){
- const context=await browser.newContext({...mobile,deviceScaleFactor:3,javaScriptEnabled:false,reducedMotion:'reduce',serviceWorkers:'block'});
+async function verifyCourseArtworkDpr(browser,browserName,dpr){
+ const context=await browser.newContext({...mobile,deviceScaleFactor:dpr,javaScriptEnabled:false,reducedMotion:'reduce',serviceWorkers:'block'});
  try{
   const page=await context.newPage();
   const response=await page.goto(base+'/en/my-coach',{waitUntil:'domcontentloaded',timeout:30000});
   assert.equal(response?.status(),200);
   assert.equal(response?.headers()['x-hh-public-html'],'build-static-v1');
-  await verifyFeaturedCourseArtwork(page,browserName,3);
+  await verifyFeaturedCourseArtwork(page,browserName,dpr);
  }finally{await context.close();}
 }
 async function verifyHeroWithoutHydration(browser,browserName){
@@ -534,14 +534,16 @@ async function verifyHeroWithoutHydration(browser,browserName){
    await verifyGenieRailArtwork(page,browserName,mode);
    await page.screenshot({path:'artifacts/my-coach-css/'+browserName+'-'+mode+'-first-screen.png',animations:'disabled'});
    console.log(JSON.stringify({check:'public-hero-without-hydration',browser:browserName,mode,blocked,...visible}));
-   if(mode==='no-js')await verifyFeaturedCourseArtwork(page,browserName,1);
   }finally{await context.close();}
  }
 }
 for(const browserType of [chromium,webkit]){
  const browser=await browserType.launch({headless:true});
  try{
-  if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyHighDprCourseArtwork(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
+  if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}
+  // Course artwork is a separate contract from critical CSS. Always run
+  // the no-JS responsive selection checks on the real snapshot builds.
+  for(const dpr of [1,2,3])await verifyCourseArtworkDpr(browser,browserType.name(),dpr);
   for(const item of PUBLIC_DOCUMENTS){
    const context=await browser.newContext(mobile);
    try{

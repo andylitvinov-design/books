@@ -198,4 +198,8 @@ test("only the two large My Coach course originals get additional responsive wid
   assert.match(featured, /src=\{source\} srcSet=\{srcSet\} sizes=\{srcSet\?'300px':undefined\}/);
   assert.match(featured, /loading="lazy" decoding="async" fetchPriority="low"/);
   assert.doesNotMatch(featured, /\/_next\/image/);
+  const verifier=read("scripts/verify-public-html-snapshot-local.mjs");
+  assert.ok(verifier.includes("if(critical){await verifyHeroWithoutHydration(browser,browserType.name());await verifyFirstHeroNetwork(browser,browserType.name());}"));
+  assert.match(verifier,/for\(const dpr of \[1,2,3\]\)await verifyCourseArtworkDpr\(browser,browserType\.name\(\),dpr\);/);
+  assert.match(verifier,/deviceScaleFactor:dpr,javaScriptEnabled:false/);
 });
