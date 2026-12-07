@@ -55,7 +55,7 @@ export function GoalLandingSessionDetail({locale='en',sessionId,startHref,startL
    </div>) : <details className={styles.compactMethods}><summary>{lesson.methodLabel} · {lesson.bonusLabel}</summary>
     <p>{lesson.methods}</p><p><strong>{lesson.bonusLabel}:</strong> {lesson.bonus}</p>
    </details>}
-   <Link href={startHref} prefetch={false} className={styles.compactStart} data-goal-description-start={lesson.number} data-goal-stage-start={lesson.number}>{startLabel}</Link>
+   {startHref && <Link href={startHref} prefetch={false} className={styles.compactStart} data-goal-description-start={lesson.number} data-goal-stage-start={lesson.number}>{startLabel}</Link>}
   </div>
  </article>
 }
