@@ -172,3 +172,15 @@ test('question reminder is anchored to the unanswered question, not the opening'
  assert.doesNotMatch(reminder,/Рад нашей встрече/)
  assert.equal(gate.nextQuestionReminder(32000),null)
 })
+
+test('confirmed local barge reopens microphone without admitting echoed coach captions',()=>{
+ const gate=new NativeCoachInputGate();gate.beginCoachTurn();gate.playbackStart()
+ assert.equal(gate.beginHumanInterruption(1000,'Сегодня мы начнем нашу практику спокойно'),true)
+ assert.equal(gate.canSend(1000),true);assert.equal(gate.userSpeech,false)
+ gate.noteSentFrame(.03,64);assert.equal(gate.userSpeech,true)
+ const echo=gate.observedContent({inputTranscription:{text:'Сегодня мы начнем нашу практику спокойно'}})
+ assert.equal(echo.inputTranscription,undefined)
+ const human=gate.observedContent({inputTranscription:{text:'Подождите, хочу сказать другое'}})
+ assert.equal(human.inputTranscription.text,'Подождите, хочу сказать другое')
+ gate.finishCoachTurn();assert.equal(gate.bargeCoachText,'')
+})
