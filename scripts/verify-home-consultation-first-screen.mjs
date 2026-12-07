@@ -202,7 +202,10 @@ for(const engine of [chromium,webkit]){
         await first.locator(':scope > summary').click();
         await first.locator('[data-assessment-v13-test="PHQ-9"]').waitFor({state:'visible'});
         assert.equal(await first.evaluate(el=>el.open),true);
-        if(locale==='ru')assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': preserve real first lesson');
+        if(locale==='ru'){
+         assert.equal(await first.getByRole('link').getAttribute('href'),'/ru/app/daybook/self-discovery?version=13&lesson=1',name+': preserve canonical V13 first lesson');
+         assert.equal(await overview.locator('[data-assessment-v13-first-start]').getAttribute('href'),'/ru/app/daybook/self-discovery/wellbeing',name+': separate native wellbeing practice remains available');
+        }
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();

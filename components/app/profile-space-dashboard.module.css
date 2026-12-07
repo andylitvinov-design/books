@@ -1277,3 +1277,13 @@
 
 /* Resources now contains two support directions; Consulting supplies its own navigation. */
 .dashboard[data-support-format] .profileTabs[data-goal-format-tabs]{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Temple Mysteries — Academy-style navigation on the warm brown shell. */
+.dashboard[data-support-format] .supportTopNav{display:grid;gap:6px;margin:0 0 7px;padding:3px 0 7px;min-width:0;background:radial-gradient(ellipse at 50% 10%,#684016 0%,#2b1a10 56%,#21160d 100%);border-radius:12px 12px 0 0}
+.dashboard[data-support-format] .supportTopNav .profileTabs[data-goal-format-tabs]{margin:0;padding:0;gap:6px;background:none;border:0;box-shadow:none}
+.dashboard[data-support-format] .supportTopNav .profileTabs[data-goal-format-tabs] button{min-height:46px;border-radius:999px}
+.templeTraditionTabs{display:flex;align-items:stretch;gap:4px;min-width:0;max-width:100%;overflow-x:auto;padding:2px 1px 3px;scrollbar-width:thin;scrollbar-color:#b58a45 transparent}
+.templeTraditionTabs button{flex:1 0 auto;min-height:44px;min-width:0;padding:6px clamp(4px,1.25vw,11px);border:1px solid #e8c98e;border-radius:999px;background:linear-gradient(145deg,#fff8e7,#f7dfb1);color:#173f30!important;font:700 clamp(10.5px,2.7vw,15px)/1.12 Georgia,serif!important;white-space:nowrap;box-sizing:border-box;cursor:pointer;box-shadow:0 2px 6px #10090555}
+.templeTraditionTabs button[aria-pressed=true]{background:linear-gradient(135deg,#087a52,#03452f);color:#fff4d9!important;border:2px solid #e6c16c;box-shadow:0 0 0 1px #f7dfac}
+.templeTraditionTabs button:focus-visible{outline:2px solid #fff0b5;outline-offset:-3px}
+@media(min-width:700px){.dashboard[data-support-format] .supportTopNav{gap:9px;padding:8px 0 10px}.templeTraditionTabs{gap:8px}.templeTraditionTabs button{min-height:48px}}

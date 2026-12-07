@@ -6,6 +6,8 @@ import Image from 'next/image'
 import {COACH_COURSE_IDS,coachCourseTitle,coachCourseDetailsHref} from '@/lib/coaching/course-catalog.mjs'
 import ProfileProgramRequest from './profile-program-request'
 import { ExtraHelpPanel } from './extra-help-panel'
+import TempleMysteriesLanding from './temple-mysteries-landing'
+import { TEMPLE_MYSTERIES, TEMPLE_TRADITIONS } from '@/lib/app/temple-mysteries.mjs'
 import { PotentialProgram, potentialProgramCopy } from '@/components/potential-program'
 import { personalServiceCopy, personalServiceImages, servicePageShared } from '@/data/personal-service-pages'
 import dynamic from 'next/dynamic'
@@ -249,9 +251,9 @@ const GOAL_FORMATS = [
     ru:[potentialProgramCopy.ru.title,potentialProgramCopy.ru.intro],
     es:[potentialProgramCopy.es.title,potentialProgramCopy.es.intro]},
   {id:'pro', title:{en:'Rituals & Initiations',ru:'Ритуалы и инициации',es:'Rituales e iniciaciones'}, Icon:Sparkles, art:'homepage-constellations.svg',
-    en:['Archetypal Support','Constellations, energy practices and symbolic artifacts.'],
-    ru:['Архетипическая поддержка','Расстановки, энергопрактики и символические артефакты.'],
-    es:['Apoyo arquetípico','Constelaciones, prácticas energéticas y artefactos simbólicos.']},
+    en:[TEMPLE_MYSTERIES.en.card,TEMPLE_MYSTERIES.en.intro],
+    ru:[TEMPLE_MYSTERIES.ru.card,TEMPLE_MYSTERIES.ru.intro],
+    es:[TEMPLE_MYSTERIES.es.card,TEMPLE_MYSTERIES.es.intro]},
 ]
 const GOAL_FORMAT_LABEL = {en:'Choose your type of support',ru:'Выберите направление поддержки',es:'Elige tu tipo de apoyo'}
 
@@ -303,10 +305,12 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
   const videoHint = {en:'Create videos for yourself, loved ones and work.',ru:'Создавайте видео для себя, близких и работы.',es:'Crea vídeos para ti, tus seres queridos y el trabajo.'}[selected]
   const [localSection, setSection] = useState('clarity')
   const [goalFormat,setGoalFormat] = useState(personalGoalStandalone?'basic':supportLanding?'advanced':'basic')
+  const [templeTradition,setTempleTradition] = useState('overview')
   const [serviceScrollRequest,setServiceScrollRequest] = useState(null)
   const [therapyCatalogueRequested,setTherapyCatalogueRequested] = useState(false)
   function openGoalFormatDetails(id) {
     setGoalFormat(id)
+    if (id==='pro') setTempleTradition('overview')
     setServiceScrollRequest({id})
   }
   useEffect(() => {
@@ -381,6 +385,7 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
     ? GOAL_FORMATS.filter(item=>item.id==='basic')
     : supportLanding ? GOAL_FORMATS.filter(item=>item.id!=='basic') : GOAL_FORMATS
   const currentFormat = GOAL_FORMATS.find(item=>item.id===goalFormat)
+  const chosenTradition = TEMPLE_TRADITIONS.find(item=>item.id===templeTradition) || TEMPLE_TRADITIONS[0]
   const supportNavigation = !embeddedSection && !supportLanding && <nav className={styles.profileTabs} aria-label={navigation.label} data-goal-profile-tabs data-profile-mode-switch>
     {tabs.map(({ id, title, icon: Icon }) => <button key={id} type="button"
       className={section === id ? styles.profileTabActive : styles.profileTab}
@@ -399,11 +404,17 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       </Link>)}
     </nav>}
     {!goalFormatsActive && supportNavigation}
-    {goalFormatsActive && !personalGoalStandalone && <nav className={styles.profileTabs} aria-label={GOAL_FORMAT_LABEL[selected]} data-goal-format-tabs>
-      {visibleGoalFormats.map(({id,title,Icon})=><button key={id} type="button" data-goal-format-tab={id}
-        aria-pressed={goalFormat===id} className={goalFormat===id?styles.profileTabActive:styles.profileTab}
-        onClick={()=>setGoalFormat(id)}><Icon size={23} aria-hidden="true"/><strong>{title[selected]}</strong></button>)}
-    </nav>}
+    {goalFormatsActive && !personalGoalStandalone && <div className={styles.supportTopNav} data-support-top-nav>
+      <nav className={styles.profileTabs} aria-label={GOAL_FORMAT_LABEL[selected]} data-goal-format-tabs>
+        {visibleGoalFormats.map(({id,title,Icon})=><button key={id} type="button" data-goal-format-tab={id}
+          aria-pressed={goalFormat===id} className={goalFormat===id?styles.profileTabActive:styles.profileTab}
+          onClick={()=>{setGoalFormat(id);if(id==='pro')setTempleTradition('overview')}}><Icon size={23} aria-hidden="true"/><strong>{title[selected]}</strong></button>)}
+      </nav>
+      {goalFormat==='pro' && <nav className={styles.templeTraditionTabs} data-temple-tradition-tabs aria-label={{en:'Temple traditions',ru:'Храмовые традиции',es:'Tradiciones del templo'}[selected]}>
+        {TEMPLE_TRADITIONS.map(item=><button key={item.id} type="button" data-temple-tradition={item.id} aria-pressed={templeTradition===item.id}
+          onClick={()=>setTempleTradition(item.id)}>{item.label[selected]}</button>)}
+      </nav>}
+    </div>}
     {section === 'business' && !supportLanding && <section className={styles.businessProgram} aria-label={b.title} data-profile-business>
       <header className={styles.businessHero} data-business-format-hero={businessFormat||undefined}>
         <p className={styles.businessEyebrow}><BriefcaseBusiness size={19} aria-hidden="true"/>{b.label}</p>
@@ -510,8 +521,9 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
       supportFormat={goalFormatsActive?goalFormat:null}
       supportLabel={goalFormatsActive?currentFormat.title[selected]:null}
       supportContext={personalGoalStandalone?"consulting":"support"}
-      supportTitle={goalFormatsActive && goalFormat!=='basic'?currentFormat.title[selected]:null}
-      supportIntro={goalFormatsActive && goalFormat!=='basic'?currentFormat[selected][1]:null}
+      supportTitle={goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'?(chosenTradition.title?.[selected]||TEMPLE_MYSTERIES[selected].title):currentFormat.title[selected]):null}
+      supportRequest={goalFormatsActive && goalFormat==='pro'?TEMPLE_MYSTERIES[selected].request+(chosenTradition.title?' '+chosenTradition.title[selected]+'.':''):undefined}
+      supportIntro={goalFormatsActive && goalFormat!=='basic'?(goalFormat==='pro'&&chosenTradition.description?chosenTradition.description[selected]:currentFormat[selected][1]):null}
       formatCards={goalFormatsActive?<GoalFormatCards locale={selected} format={goalFormat} onChange={openGoalFormatDetails} formats={visibleGoalFormats}/>:null}
       supportSlides={!goalFormatsActive?null:goalFormat==='basic'?<>
         <ExpressProgramOverview locale={selected} copy={c} onlyPart="diagnostics"/>
@@ -529,8 +541,11 @@ export function ProfileSpaceDashboard({ locale = 'en', root = '/en/app', resultC
           <ImageryTherapySlides locale={selected}/>
         </details>
       </>:<>
-        <ExtraHelpPanel locale={selected} proMode/>
-        <ExpressProgramOverview locale={selected} copy={c} onlyPart="constellations"/>
+        <TempleMysteriesLanding locale={selected} tradition={chosenTradition.id}/>
+        {chosenTradition.id==='overview' && <>
+          <ExtraHelpPanel locale={selected} proMode/>
+          <ExpressProgramOverview locale={selected} copy={c} onlyPart="constellations"/>
+        </>}
       </>}>
       <ProfileSpaceFocus locale={selected} root={root} accountId={accountId} />
     </ProfileGoalConsole>}

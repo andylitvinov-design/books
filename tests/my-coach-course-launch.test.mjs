@@ -429,7 +429,7 @@ test('approved compact quick landing and legacy bound-session actions preserve d
  const approved=greeting.slice(quick,visible)
  const miniPosition=approved.indexOf('data-coach-greeting-relax'),goal=approved.indexOf('data-coach-quick-goal'),proRelax=approved.indexOf('data-coach-quick-pro-relax'),dreams=approved.indexOf('data-coach-quick-pro-dreams')
  assert.ok(miniPosition>0&&goal>miniPosition&&proRelax>goal&&dreams>proRelax)
- assert.match(approved,/Express Relax<\/strong><small>7 × 3 min/)
+ assert.match(approved,/Express Relax<\/strong><small>7 × 5 min/)
  assert.match(approved,/Express Coaching<\/strong><small>20 min/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'advanced-anti-stress',personaId\)/)
  assert.match(approved,/coachCourseLaunchHref\(lang,'dreams-coaching',personaId\)/)

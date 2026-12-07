@@ -302,6 +302,35 @@
           "archive": "docs/coaching/scenario-archive/express-antistress-20261206-harry-responsive/relax-chat-preferences.mjs.txt"
         }
       ]
+    },
+    {
+      "id": "express-antistress-20261206-five-minute-attuned",
+      "scope": "express-antistress",
+      "state": "baseline",
+      "commit": "15402a494ce03ebbfcc7f8f22c5bf5c3f146c31c",
+      "note": "Owner-requested five-minute live timing and response-first empathy; retain original/rejected/Harry archives without mutation. Runtime release needs CI and actual acceptance.",
+      "files": [
+        {
+          "path": "lib/coaching/express-dialogue-timing.mjs",
+          "blob": "17a5ba47e0111c500c99e399857f2f6f38415c3f",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-five-minute-attuned/express-dialogue-timing.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax-attunement.mjs",
+          "blob": "e48189a4cf645956e56521c7b1e17581cce83ace",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-five-minute-attuned/express-relax-attunement.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/express-relax.mjs",
+          "blob": "122ceb1a9251b3fb3c596f5277995de58f958bd3",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-five-minute-attuned/express-relax.mjs.txt"
+        },
+        {
+          "path": "lib/coaching/relax-chat-preferences.mjs",
+          "blob": "92ab8342145cbb35e97a8ab24cd737becfeb629c",
+          "archive": "docs/coaching/scenario-archive/express-antistress-20261206-five-minute-attuned/relax-chat-preferences.mjs.txt"
+        }
+      ]
     }
   ]
 }

@@ -5,7 +5,7 @@ import {compareExpressReview} from '../lib/coaching/express-stt-review-client.mj
 import {speechReviewWav} from '../lib/coaching/coach-speech-review.mjs'
 const now=Date.UTC(2026,11,4,14,0)
 const env={HH_EXPRESS_STT_REVIEW_ENABLED:'true',HH_EXPRESS_STT_GROQ_FREE_CONFIRMED:'true',HH_EXPRESS_STT_GROQ_ZDR_CONFIRMED:'true',HH_EXPRESS_STT_NONCLINICAL_APPROVED:'true',HH_EXPRESS_STT_GROQ_API_KEY:'gsk_'+'x'.repeat(40),HH_EXPRESS_STT_TICKET_SECRET:'s'.repeat(43),HH_EXPRESS_STT_GROQ_VERIFIED_AT:new Date(now).toISOString()}
-const selection={courseSessionId:'anti_stress_mini',personaId:'mira',locale:'ru'},input={owner:'owner',program:'anti-stress',selection,country:'CA',expiresAtMs:now+180000,env,now}
+const selection={courseSessionId:'anti_stress_mini',personaId:'mira',locale:'ru'},input={owner:'owner',program:'anti-stress',selection,country:'CA',expiresAtMs:now+300000,env,now}
 const verified={owner:'owner',country:'CA',env,now}
 test('Express review is default-off, exact-scope, time-limited and signed',()=>{
  assert.equal(expressReviewConfig({},now),null)
@@ -15,10 +15,10 @@ test('Express review is default-off, exact-scope, time-limited and signed',()=>{
  for(const country of ['DE','GB','',null])assert.equal(issueExpressReviewGrant({...input,country}),null)
  for(const [k,v] of [['courseSessionId','anti_stress_ground'],['personaId','caesar'],['locale','es']])assert.equal(issueExpressReviewGrant({...input,selection:{...selection,[k]:v}}),null)
  assert.equal(issueExpressReviewGrant({...input,program:'clarity'}),null)
- assert.equal(issueExpressReviewGrant({...input,expiresAtMs:now+180001}),null)
+ assert.equal(issueExpressReviewGrant({...input,expiresAtMs:now+300001}),null)
  const grant=issueExpressReviewGrant(input);assert.ok(grant)
  assert.equal(verifyExpressReviewGrant(grant.ticket,verified).claims.personaId,'mira')
- for(const bad of [{owner:'other'},{country:'US'},{now:now+180000},{env:{...env,HH_EXPRESS_STT_GROQ_ZDR_CONFIRMED:'false'}}])assert.equal(verifyExpressReviewGrant(grant.ticket,{...verified,...bad}),null)
+ for(const bad of [{owner:'other'},{country:'US'},{now:now+300000},{env:{...env,HH_EXPRESS_STT_GROQ_ZDR_CONFIRMED:'false'}}])assert.equal(verifyExpressReviewGrant(grant.ticket,{...verified,...bad}),null)
  assert.equal(verifyExpressReviewGrant(grant.ticket+'x',verified),null)
 })
 const good={text:'Не семь, а четыре',language:'russian',segments:[{text:'Не семь, а четыре',avg_logprob:-.3,no_speech_prob:.05,compression_ratio:1.2}]}
