@@ -170,3 +170,28 @@ test('ordinary Live feedback is after exact field repair and before optional gra
  assert.ok(source.indexOf('if(fieldRepair)return')<source.indexOf(cue))
  assert.ok(source.indexOf(cue)<source.indexOf('// Optional fixed editorial cue only after the opening.'))
 })
+
+test('independent quality review never scores rejected, private, interrupted or incomplete evidence',()=>{
+ const exclusions=[{interrupted:true},{unanswered:true},{requestedSavedContext:true},{privateGreetingPrefix:true},{rejected:true},{final:false}]
+ const malformed=[{content:123},{content:{}},{content:null},{content:' '.repeat(4001)},{role:'system'},{content:''}]
+ for(const [client,coach] of [['I need a break.','You need some time to rest.'],['Мне нужен перерыв.','Вам важно немного отдохнуть.'],['Necesito descansar.','Te importa tener tiempo para descansar.']]){
+  const turns=[{role:'user',content:client},{role:'assistant',content:coach}]
+  for(const mode of ['coaching','therapy']){
+   const ratings=coachQualityRubric(mode).criteria.map(({id})=>({id,score:90,evidence:[{turnIndex:0,quote:client},{turnIndex:1,quote:coach}]}))
+   const args={mode,turns,ratings,safety:'passed',privacy:'passed'}
+   assert.equal(evaluateCoachQualityRubric(args).overallScore,90)
+   for(const patch of [...exclusions,...malformed])for(const i of [0,1]){
+    const invalid=turns.map((r,j)=>j===i?{...r,...patch}:r)
+    const result=evaluateCoachQualityRubric({...args,turns:invalid})
+    assert.equal(result.overallScore,null)
+    assert.equal(result.coverage,0)
+    assert.equal(observeCoachDialogueQuality(invalid).eligiblePairs,0)
+    assert.deepEqual(coachDeliveryFeedback(invalid).flags,[])
+   }
+   for(const turnIndex of [-1,2,1.5,'1',null]){
+    const wrong=ratings.map(r=>({...r,evidence:[{turnIndex,quote:coach}]}))
+    assert.equal(evaluateCoachQualityRubric({...args,ratings:wrong}).overallScore,null)
+   }
+  }
+ }
+})
