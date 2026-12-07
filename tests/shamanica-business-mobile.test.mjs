@@ -44,7 +44,7 @@ test("Business mobile fits the approved illustrated screen with one real help tr
  const compact=read("components/shamanica-business-content.module.css");
  const shell=read("components/shamanica-mobile.tsx");
  const shellCss=read("components/shamanica-mobile.module.css");
- const siteBanner=read("components/sitewide-antistress-banner.tsx");
+ const siteBanner=read("components/sitewide-review-ribbon.tsx");
  const help=read("components/sitewide-ihelp.tsx");
  assert.match(shellCss,/shamanic-lounge-hd\.avif/);
  assert.match(compact,/shamanic-cards-business-hd\.avif/);
