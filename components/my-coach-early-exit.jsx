@@ -2,6 +2,7 @@
 import {useEffect,useRef} from 'react'
 import {BookOpen,Check,Clock3,FileCheck,Hourglass,Layers,LogOut,Pause,Play,PhoneOff,Sprout,UsersRound,X} from 'lucide-react'
 import styles from './my-coach-early-exit.module.css'
+import {ExpressRelaxNextLesson} from './express-relax-completion'
 const copy={
  en:{title:'Leave this session?',subtitle:'Your session is not completed yet.',time:'Session time',min:'min',exit:'Exit',change:'Choose another coach',close:'Back to session',saved:'Your private draft and elapsed time will be saved. You can choose another coach on the course page. Direct cross-coach resume is not yet available.',unsaved:'Private saving is off. Leaving will not retain this conversation.',error:'Could not confirm the latest private checkpoint. Please retry or return to your session.',saving:'Saving…'},
  ru:{title:'Выйти из сессии?',subtitle:'Ваша сессия ещё не завершена.',time:'Время сессии',min:'мин',exit:'Выйти',change:'Выбрать другого коуча',close:'Вернуться к сессии',saved:'Черновик и пройденное время сохранятся в профиле. На странице курса можно выбрать другого коуча. Прямое продолжение с другим коучем пока недоступно.',unsaved:'Приватное сохранение выключено. При выходе диалог не сохранится.',error:'Не удалось подтвердить сохранение. Повторите попытку или вернитесь к сессии.',saving:'Сохраняем…'},
@@ -23,7 +24,7 @@ const nativePauseCopy={
  es:{title:'Sesión en pausa',interrupted:'Conexión interrumpida',subtitle:'Puedes continuar donde te quedaste.',resume:'Continuar sesión',end:'Finalizar conversación',note:'El micrófono está apagado. El tiempo en pausa no cuenta como tiempo de conversación.',recovery:'Tu sesión no ha terminado. Continúa cuando el canal de voz esté disponible.'}
 }
 const formatNativeTime=value=>Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0')
-export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
+export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nextLessonCoachId=null,nativePaused=false,nativeInterrupted=false,resumeDisabled=false,onResume,onFinish,sessionSeconds=1200,completion=false,reviewComplete=false,saving,error,privateSave,saved=false,locked=false,claritySession=false,verifiedTime=false,crossCoach=false,onDismiss,onChoice}){
  const t=copy[locale]||copy.en,c=completionCopy[locale]||completionCopy.en,dialog=useRef(null)
  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close()}},[])
  const elapsed=Math.max(0,Number.isFinite(seconds)?seconds:0),value=Math.min(1200,elapsed)
@@ -37,6 +38,7 @@ export default function MyCoachEarlyExit({locale,seconds,nativeEnd=false,nativeP
    <div className={styles.time}><Clock3 size={28} aria-hidden="true"/><div><strong>{d.time}: {formatNativeTime(spent)} / {formatNativeTime(total)}</strong><progress max={total} value={spent} aria-label={d.time}/></div></div>
    <p className={styles.note}>{nativeInterrupted?p.recovery:nativePaused?p.note:d.note}</p>
    {error&&<p role="alert" className={styles.error}>{d.error}</p>}{saving&&<p role="status">{d.saving}</p>}
+   {!canContinue&&nextLessonCoachId&&<ExpressRelaxNextLesson coachId={nextLessonCoachId} locale={locale} busy={saving} onContinue={()=>onChoice('next-lesson')}/>}
    <div className={styles.actions}>
     {canContinue?<><button type="button" className={styles.switch} disabled={saving||resumeDisabled} onClick={onResume} data-native-resume-session><Play size={26}/>{p.resume}</button>
     {nativePaused&&<button type="button" className={styles.exit} disabled={saving} onClick={onFinish} data-native-finish-paused><PhoneOff size={26}/>{p.end}</button>}</>:<>

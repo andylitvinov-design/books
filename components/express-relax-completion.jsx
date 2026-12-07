@@ -14,16 +14,19 @@ function Meter({label,value,missing}){
  const color=known?(value<=3?'#42824d':value<=6?'#d8a347':'#e8a32b'):'#d9cfba'
  return <div className={styles.meter}><span>{label}</span><svg viewBox="0 0 140 81" role="img" aria-label={label+': '+(known?value+'/10':missing)}><path d="M12 70 A58 58 0 0 1 128 70" pathLength="100" fill="none" stroke="#e7decd" strokeWidth="10" strokeLinecap="round"/>{known&&value>0&&<path d="M12 70 A58 58 0 0 1 128 70" pathLength="100" fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={value*10+' 100'}/>}<text x="70" y="66" textAnchor="middle" fill="#173c2b" fontSize="29" fontWeight="650">{known?value:'—'}{known&&<tspan fontSize="15">/10</tspan>}</text></svg>{!known&&<small>{missing}</small>}</div>
 }
-export function ExpressRelaxNextLesson({coachId,locale='en',busy=false}){
+export function ExpressRelaxNextLesson({coachId,locale='en',busy=false,onContinue}){
  const target=expressRelaxCompletionTarget(locale,coachId),t=copy[locale]
  if(!target||!t)return null
  // A blocked save has no navigable href (including modified clicks or long presses).
  const linkProps={href:busy?undefined:target.href,role:busy?'link':undefined,'aria-disabled':busy?'true':undefined,tabIndex:busy?-1:undefined}
- if(target.kind==='results')return <a className={styles.primary} data-express-relax-results-link {...linkProps}>{t.results}<ArrowRight size={21} aria-hidden="true"/></a>
+ // The native end modal must flush reviewed data before navigation, even on modified clicks.
+ // A real button has no independent href or automatic microphone start.
+ const continueButton=(label,marker,ariaLabel)=> <button type="button" className={styles.primary} {...marker} aria-label={ariaLabel} disabled={busy} aria-disabled={busy||undefined} onClick={onContinue}>{label}<ArrowRight size={21} aria-hidden="true"/></button>
+ if(target.kind==='results')return onContinue?continueButton(t.results,{'data-express-relax-results-link':true},t.results):<a className={styles.primary} data-express-relax-results-link {...linkProps}>{t.results}<ArrowRight size={21} aria-hidden="true"/></a>
  return <section className={styles.next} data-express-relax-next={target.coachId} aria-label={t.nextHeading}>
   <p className={styles.nextLabel}>{t.nextHeading}</p>
   <div className={styles.nextInfo}><img width={84} height={88} alt="" src={target.portrait} decoding="async"/><div><small>{t.session} {target.position} {t.of} {target.total} · {target.minutes} {t.minutes}</small><h3>{target.name} · {target.title}</h3><p>{target.description}</p></div></div>
-  <a className={styles.primary} data-express-relax-next-link aria-label={t.next+' · '+target.name} {...linkProps}>{t.next}<ArrowRight size={21} aria-hidden="true"/></a>
+  {onContinue?continueButton(t.next,{'data-express-relax-next-link':true},t.next+' · '+target.name):<a className={styles.primary} data-express-relax-next-link aria-label={t.next+' · '+target.name} {...linkProps}>{t.next}<ArrowRight size={21} aria-hidden="true"/></a>}
  </section>
 }
 export default function ExpressRelaxCompletion({spec,state,ready,onRate,onRetry,children}){

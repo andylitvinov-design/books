@@ -49,3 +49,17 @@ test('provider expiry preserves an unfinished attempt while a completed clock ma
   assert.deepEqual(events,[expected])
  }
 })
+
+
+test('native Express end modal reuses the next coach portrait card and flushes before continuation',()=>{
+ const card=readFileSync(new URL('../components/express-relax-completion.jsx',import.meta.url),'utf8')
+ assert.match(native,/nextLessonCoachId=phase==='ended'&&mini&&spec\?\.compactExpress===true&&spec\.protocolCourseId==='express-relax'&&spec\.coachId===personaId&&expressRelaxCompletionTarget\(locale,personaId\)\?personaId:null/)
+ assert.match(native,/nativeEnd nextLessonCoachId=\{nextLessonCoachId\}/)
+ assert.match(modal,/!canContinue&&nextLessonCoachId&&<ExpressRelaxNextLesson[^\n]+busy=\{saving\} onContinue=\{\(\)=>onChoice\('next-lesson'\)\}/)
+ assert.match(native,/action==='next-lesson'\?\(nextLessonCoachId\?expressRelaxCompletionTarget\(lang,nextLessonCoachId\)\?\.href:null\)/)
+ const choose=native.slice(native.indexOf('async function chooseEndAction'),native.indexOf('useImperativeHandle(ref,()=>'))
+ assert.ok(choose.indexOf('await flushNativeReviewedScope(accountId,spec)')<choose.indexOf('window.location.assign(href)'))
+ assert.match(card,/const continueButton=.*<button type="button"[^\n]+disabled=\{busy\}[^\n]+onClick=\{onContinue\}/)
+ assert.match(card,/onContinue\?continueButton\(t\.next/)
+ assert.match(card,/target\.kind==='results'\)return onContinue\?continueButton\(t\.results/)
+})
