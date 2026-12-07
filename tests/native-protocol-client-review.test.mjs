@@ -90,3 +90,24 @@ test('cancel and rejected speech are not corrections or saved answers',()=>{
  d.coach(en.fields[1].question);d.human('A chair could help')
  assert.deepEqual(cap.snapshot().rows.map(row=>row.fieldId),['support'])
 })
+
+test('fresh Clarity final answer keeps earlier missing points open',()=>{
+ const cap=createNativeRehearsalCapture(id,en),d=driver(cap)
+ d.coach(en.fields[0].question);d.human('A concrete outcome')
+ d.coach(en.fields[2].question);d.human('8')
+ assert.equal(cap.checkpointCursor(),'f1')
+ assert.match(cap.nextCorrection().realtimeInput.text,/One informational point remains unresolved/)
+ d.coach(en.fields[1].question);d.human('Skip')
+ assert.equal(cap.checkpointCursor(),'complete')
+ assert.equal(cap.snapshot().rows.find(row=>row.fieldId==='support')?.status,'skipped')
+})
+test('a clearly marked unrelated answer is not recorded as the requested field',()=>{
+ const cap=createNativeRehearsalCapture(id,en),d=driver(cap)
+ d.coach(en.fields[1].question);d.human('My goal: to achieve a concrete outcome')
+ assert.deepEqual(cap.snapshot().rows,[])
+ const cue=cap.nextCorrection().realtimeInput.text
+ assert.match(cue,/Field: support/)
+ assert.match(cue,/mismatch/)
+ d.coach(en.fields[1].question);d.human('A neutral chair could help')
+ assert.equal(cap.snapshot().rows[0].fieldId,'support')
+})
