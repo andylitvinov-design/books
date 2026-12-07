@@ -6,12 +6,12 @@ import {getCoachProgramComparison} from '../lib/coach-program-comparison.mjs'
 import {coachCourseEntryHref} from '../lib/coaching/course-catalog.mjs'
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
 import {expressRelaxScript} from '../lib/coaching/express-relax-scripts.mjs'
-test('one course, every existing non-Caesar coach once, seven methods and 21 minutes',()=>{
+test('one course, every existing non-Caesar coach once, seven methods and 35 minutes',()=>{
  assert.deepEqual([...EXPRESS_RELAX_LESSONS.map(x=>x.coachId)].sort(),PUBLIC_COACH_PERSONA_IDS.filter(x=>x!=='caesar').sort())
  assert.equal(EXPRESS_RELAX_LESSONS.length,7)
  assert.equal(new Set(EXPRESS_RELAX_LESSONS.map(x=>x.methodId)).size,7)
- assert.equal(EXPRESS_RELAX_DURATION_SECONDS,1260)
- assert.ok(EXPRESS_RELAX_LESSONS.every(x=>x.durationSeconds===180))
+ assert.equal(EXPRESS_RELAX_DURATION_SECONDS,2100)
+ assert.ok(EXPRESS_RELAX_LESSONS.every(x=>x.durationSeconds===300))
  assert.equal(expressRelaxLesson('caesar'),null)
  assert.equal(expressRelaxLesson('samir'),null)
  for(const locale of ['en','ru','es']){
