@@ -73,7 +73,7 @@ test('early Mini finish retires the socket once and drains queued farewell audio
  }
  assert.match(native,/onEnd:\(\)=>\{if\(current\(\)\)\{if\(r\.earlyCompleted\)\{stop\(r\);return\}/)
  assert.match(native,/const tick=\(\)=>\{if\(current\(\)&&!r\.earlyCompleted\)/)
- assert.match(native,/function reconnect\(r\)\{\s*if\(r\.earlyCompleted\)return/)
+ assert.match(native,/function reconnect\(r\)\{\s*r\.duplex\?\.reset\(\);r\.bargeFence\?\.reset\(\);r\.player\?\.setVolume\?\.\(1\)\s*if\(r\.earlyCompleted\)return\s*if\(!canResumeNativePractice\(r\)\)/)
  assert.match(native,/nativeMiniFarewell\(captionRows,r\.locale\)\)\{finishMiniFarewell\(r\);return\}\s*if\(packet\.goAway\)reconnect\(r\)/)
 })
 
