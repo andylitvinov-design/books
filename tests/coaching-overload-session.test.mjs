@@ -1,4 +1,3 @@
-import * as courseCatalog from '../lib/coaching/course-catalog.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -53,11 +52,11 @@ test('the prioritisation question may use one authored reality follow-up in the 
 
 test('private coaching routes suppress the global promotional ribbon, while public routes retain it',()=>{
   const require=createRequire(import.meta.url)
-  const output=ts.transpileModule(read('components/sitewide-antistress-banner.tsx'),{
+  const output=ts.transpileModule(read('components/sitewide-review-ribbon.tsx'),{
     compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},
   }).outputText
   const catalog = {}
-  const catalogSource = ts.transpileModule(read('lib/shamanica-personal-catalog.ts'),{
+  const catalogSource = ts.transpileModule(read('lib/shamanica-route-scope.ts'),{
     compilerOptions:{module:ts.ModuleKind.CommonJS},
   }).outputText
   runInNewContext(catalogSource,{exports:catalog})
@@ -66,9 +65,7 @@ test('private coaching routes suppress the global promotional ribbon, while publ
   const modules={react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'next/link':({children})=>React.createElement('a',null,children),'next/image':empty,
     'next/navigation':{usePathname:()=>pathname},'lucide-react':{ArrowRight:empty,ChevronDown:empty,Sparkles:empty},
-    '@/lib/shamanica-personal-catalog':catalog,
-    '../lib/coaching/course-catalog.mjs':courseCatalog,
-    '@/lib/public-card-artwork':{cardArtworkUrl:()=>''},'@/components/static-portrait':{StaticPortrait:empty},
+    '@/lib/shamanica-route-scope':catalog,
     './sitewide-antistress-banner.module.css':{}}
   const exports={}
   runInNewContext(output,{exports,require:name=>{if(Object.hasOwn(modules,name))return modules[name];throw Error(name)}})
