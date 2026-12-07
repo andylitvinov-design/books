@@ -38,7 +38,7 @@ export default function SelfDiscoveryCourse({locale='en',publicId='personality-a
   es:{lead:'Explora cuerpo y energía, relaciones, personalidad y realización.',labels:['módulos','lecciones','métodos previstos'],sub:'16 pasos para conocerte',start:'Empezar gratis',lesson:'Empezar lección',detail:'Información de acceso y resultados'}
  }[lang]
  const methodCount=new Set(MODULES.flatMap(group=>group.lessons.flatMap(lesson=>lesson.tests.map(test=>test.name)))).size
- const heroExtras=<><div className={styles.v13Facts}>{[MODULES.length,MODULES.reduce((n,g)=>n+g.lessons.length,0),methodCount].map((value,i)=>{const Icon=FACTS[i];return <div key={i} data-course-count={i===1?value:undefined}><Icon size={23} aria-hidden="true"/><strong>{value}</strong><span>{compactCopy.labels[i]}</span></div>})}</div><p className={styles.v13Access}>{e.access}</p></>
+ const heroExtras=<><div className={styles.v13Facts} data-assessment-v13-about>{[MODULES.length,MODULES.reduce((n,g)=>n+g.lessons.length,0),methodCount].map((value,i)=>{const Icon=FACTS[i];return <div key={i} data-course-count={i===1?value:undefined}><Icon size={23} aria-hidden="true"/><strong>{value}</strong><span>{compactCopy.labels[i]}</span></div>})}</div><p className={styles.v13Access}>{e.access}</p></>
  const programme=<section className={styles.program+' '+styles.v13Programme} id="assessment-v13-program" data-course-session-details aria-labelledby="assessment-v13-heading">
    <h2 id="assessment-v13-heading">{e.program}</h2><p className={styles.subtitle}>{compactCopy.sub}</p>
    {MODULES.map((group,index)=>{
