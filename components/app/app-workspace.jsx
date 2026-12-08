@@ -1782,7 +1782,12 @@ function RunnerAnswerChoices({ definition, question, selected, onChoose, locale,
   )
 }
 
-function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null }) {
+export function V13InlineRunner({id,owner,definitionId,locale,displayLocale,lesson,audio,onReturn}){
+  return <SubscriptionProvider key={owner} accountId={owner} locale={locale}>
+    <Runner key={id} id={id} locale={locale} initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio}} embeddedOwner={owner} embeddedDefinition={definitionId} onExit={onReturn} onComplete={onReturn}/>
+  </SubscriptionProvider>
+}
+function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode = false, discoveryExercise = null, embeddedOwner = null, embeddedDefinition = null }) {
   const { offerAfterCompletion } = useSubscription()
   const sourceParams=useSearchParams()
   const discoveryAutoAdvance=Boolean(discoveryExercise||sourceParams.get('from')==='self-discovery')
@@ -1839,7 +1844,8 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
   async function load() {
     setError(null)
     try {
-      const value = await appFetch('runs/' + id)
+      const value = await appFetch('runs/' + id,undefined,'GET',{accountId:embeddedOwner})
+      if(embeddedOwner&&(value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition||!v13LessonForDefinition(getDefinitionById(value.definitionId),discoveryExercise.lesson)))throw Error('V13_RUN_UNVERIFIED')
       operation.current = null
       completion.current = null
       setRun(value)
@@ -1897,7 +1903,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       payload = operation.current?.body || body
     operation.current = { id: payload.operationId, body: payload }
     try {
-      const next = await appFetch(`runs/${id}/save`, payload)
+      const next = await appFetch(`runs/${id}/save`, payload,'POST',{accountId:embeddedOwner})
       operation.current = null
       setRun(next)
       if (next.safetySignal) setSafetyAcknowledged(false)
@@ -1938,7 +1944,7 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
       setBusy(true)
       setError(null)
       const pending = completion.current
-      const result = pending.result || await appFetch(`runs/${id}/submit`, { expectedRevision: pending.revision })
+      const result = pending.result || await appFetch(`runs/${id}/submit`, { expectedRevision: pending.revision },'POST',{accountId:embeddedOwner})
       pending.result = result
       // The offer is queued only after server persistence. Course sequencing stays nonblocking.
       if (result?.id&&!discoveryExercise?.session&&!discoveryExercise?.lesson) offerAfterCompletion(`test:${result.id}`)
@@ -1951,13 +1957,13 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     }
   }
   async function exit() {
-    if (await save()) await onExit()
+    if (await save()) {try{await onExit()}catch(e){setError(e)}}
   }
   async function discard() {
     if (completion.current || inflight.current || finishing.current) return
     setBusy(true)
     try {
-      await appFetch(`runs/${id}/discard`, { expectedRevision: run.revision })
+      await appFetch(`runs/${id}/discard`, { expectedRevision: run.revision },'POST',{accountId:embeddedOwner})
       await onExit()
     } catch (e) {
       setError(e)
@@ -1981,9 +1987,10 @@ function Runner({ id, locale, onExit, onComplete, initialMode = null, courseMode
     return (
       <section className="hh-panel">
         <p>{c.result}</p>
-        <Link href={`/${locale}/app/history`} prefetch={false}>
+        {embeddedOwner?<button type="button" onClick={()=>void onExit().catch(setError)}>{c.back}</button>:<Link href={`/${locale}/app/history`} prefetch={false}>
           {c.history}
-        </Link>
+        </Link>}
+        {embeddedOwner&&error&&<p role="alert">{message(error,c)}</p>}
         {discoveryExercise?.session&&<Link href={discoveryExercise.practiceHref} prefetch={false}>{c.back}</Link>}
       </section>
     )

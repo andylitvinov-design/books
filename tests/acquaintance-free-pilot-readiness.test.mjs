@@ -12,7 +12,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
 // Execute the real configuration functions without importing a server-only
 // app module or initializing unrelated live-engine graph state.
 const projectSource=read('lib/coaching/gemini-unbilled-project.mjs')
-const projectStart=projectSource.indexOf('function configuredFreeProject(')
+const projectStart=projectSource.indexOf('function freeProjectUnavailableReason(')
 const projectEnd=projectSource.indexOf('// The two staff rehearsals',projectStart)
 assert.ok(projectStart>=0&&projectEnd>projectStart)
 const modelDeclaration=read('lib/coaching/gemini-live-free.mjs').match(/^export const GEMINI_FREE_LIVE_MODEL=([^\n]+)$/m)

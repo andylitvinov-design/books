@@ -5,18 +5,22 @@ import {journeyCards,journeyCurrent,journeyMeasurementSummary} from '@/lib/app/p
 import pathStyles from './personality-v13-path.module.css'
 import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
 import V13WhoResult from './v13-who-result'
-import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
+import V13ExternalResult from './v13-external-result'
+import {hasExternalForm,externalRecorded,externalRecords,displayedExternalValues} from '@/lib/app/v13-external-results.mjs'
+import {v14Lesson as v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {v13Progress,launchV13Measurement} from '@/lib/app/personality-v13-progress.mjs'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import {buildExplorerEntries} from '@/lib/assessments/test-explorer'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
-import {PERSONALITY_ASSESSMENT_V13_MODULES as modules} from '@/lib/app/personality-assessment-v13.mjs'
+import {V14_COURSE_MODULES as modules,V14_COURSE_X,v14ReuseHistory} from '@/lib/app/personality-v14-course.mjs'
 import {v13LibraryHref,v13OwnedHistory,v13RetakeHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
 import {TestDynamics} from './test-dynamics'
 import PersonalityStar from './personality-star'
 import styles from './self-discovery.module.css'
+const V13InlineRunner=dynamic(()=>import('./app-workspace').then(m=>m.V13InlineRunner))
 const copy={
  ru:{title:'Моё самопознание',intro:'4 модуля · 16 занятий. Здесь можно открыть уже доступные методики библиотеки и посмотреть сохранённые личные измерения. Остальные методики V13.1 проходят проверку.',legacy:'Действующий курс V8',signin:'Войдите, чтобы открыть тесты и личные результаты.',loading:'Загружаем ваш кабинет…',error:'Не удалось подтвердить загрузку.',retry:'Повторить',lesson:'Занятие',items:'вопросов',min:'мин',open:'Открыть тест',pending:'Ожидает проверки или регистрации',unavailable:'Пока недоступно в бесплатном курсе',report:'Отчёт модуля: личная история тестов',note:'Здесь учитываются результаты той же методики из всей вашей личной истории, а не факт завершения занятия. Тесты с неподтверждёнными версиями и различными языками не объединяются. Это самооценка, не диагноз.',wellbeing:'Практическое занятие 1 · Моё самочувствие',source:'Язык оригинального опросника',no:'Пока нет подтверждённых результатов',all:'Вся история тестов',unvalidated:'Перевод HH, самостоятельная валидация не подтверждена.'},
  en:{title:'My self-discovery',intro:'4 modules · 16 lessons. Open currently available library questionnaires and review saved personal measurements. The other V13.1 instruments are under review.',legacy:'Current V8 course',signin:'Sign in to open tests and your personal results.',loading:'Opening your account…',error:'Loading could not be confirmed.',retry:'Retry',lesson:'Lesson',items:'items',min:'min',open:'Open test',pending:'Pending review or registration',unavailable:'Not currently available in the free course',report:'Module report: personal test history',note:'Matching results from your entire private test history are shown, not proof of lesson completion. Unverified or different-language versions are not combined. Self-assessment, not a diagnosis.',wellbeing:'Lesson 1 · My wellbeing',source:'Questionnaire language',no:'No verified results yet',all:'Full test history',unvalidated:'HH translation, not independently validated.'},
@@ -31,7 +35,9 @@ const pathCopy={
 }
 const art=['my-page-course-stones.webp','reiki-week-sunrise-approved.webp','my-page-mountain-sunrise.webp','reiki-week-world-tree-approved.webp']
 const hero='/images/holistic-house/reiki-approved-sunrise-v3.webp'
-export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,onSessionLost,signIn,initialLesson=null,initialPractice=false,initialAudio=false}){
+export default function PersonalityAssessmentV13Hub({locale='en',state:initialState,onRetry,onSessionLost,signIn,initialLesson=null,initialPractice=false,initialAudio=false}){
+ const [snapshot,setSnapshot]=useState(null),[inlineRun,setInlineRun]=useState(null),[practiceLesson,setPracticeLesson]=useState(null)
+ const state=snapshot?.id===initialState.id&&initialState.phase==='ready'?snapshot:initialState
  const t=copy[locale]||copy.en, ready=state.phase==='ready'&&Boolean(state.id)
  const entries=useMemo(()=>ready?{en:buildExplorerEntries({locale:'en',audience:'account'}),ru:buildExplorerEntries({locale:'ru',audience:'account'})}:{},[ready])
  const x=progressCopy[locale]||progressCopy.en
@@ -43,20 +49,23 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   return()=>{active.current=null;pending.current?.saver?.discard();pending.current=null;inFlight.current=false}
  },[ready,state.id,retry,onSessionLost])
  const confirmed=ready&&journal.phase==='ready'&&journal.accountId===state.id
- const progress=useMemo(()=>v13Progress(confirmed?journal.entries:[],state.results,state.runs,state.id,verifiedHistoryResult),[confirmed,journal.entries,state.results,state.runs,state.id])
+ const progress=useMemo(()=>v14ReuseHistory(v13Progress(confirmed?journal.entries:[],state.results,state.runs,state.id,verifiedHistoryResult),state.results,confirmed?state.id:null,v13OwnedHistory,verifiedHistoryResult),[confirmed,journal.entries,state.results,state.runs,state.id])
  const allSlots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
  const retake=id=>v13RetakeHref(id,locale,entries)
  const v=pathCopy[locale]||pathCopy.en
  const [tab,setTab]=useState('feed'),[opened,setOpened]=useState(null),[lessonNumber,setLessonNumber]=useState(initialLesson)
  const activeLesson=v13Lesson(lessonNumber)
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
- const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),false,null)
+ const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),false,null,slot=>hasExternalForm(slot)?{recorded:externalRecorded(journal.entries,slot)}:null)
  const current=journeyCurrent(cards)
  const selectedLesson=cards.flatMap(c=>c.lessons).find(l=>l.number===opened)
  const footerLesson=selectedLesson||current
  const measurementSummary=confirmed?journeyMeasurementSummary(cards):null
  const measurementCopy=({ru:{available:'Измерено из доступных методик',unavailable:'Пока недоступны'},en:{available:'Measured among available instruments',unavailable:'Not yet available'},es:{available:'Medidas entre las pruebas disponibles',unavailable:'Aún no disponibles'}})[locale]||{available:'Measured among available instruments',unavailable:'Not yet available'}
  const completed=cards.flatMap(c=>c.lessons).filter(l=>l.done).length
+ const externalSlots=allSlots.filter(hasExternalForm),externalSaved=confirmed?externalSlots.filter(s=>externalRecorded(journal.entries,s)).length:0
+ const allPractices=cards.flatMap(c=>c.lessons).filter(l=>l.practiceDone).length
+ const externalSummary=({ru:{scores:'Внешние личные результаты',lessons:'Занятия с сохранёнными базовыми показателями (включая внешние и историю)'},en:{scores:'External self-entered results',lessons:'Lessons with basic scores recorded (including external and history)'},es:{scores:'Resultados personales externos',lessons:'Lecciones con resultados básicos guardados (incluidos externos e historial)'}})[locale]
  useEffect(()=>{
   if(confirmed&&!hasScrolled.current&&!interacted.current&&tab==='feed'&&currentNode.current&&(completed>0||current?.started)){
    hasScrolled.current=true;currentNode.current.scrollIntoView({block:'start',behavior:'auto'})
@@ -69,14 +78,27 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   if(!confirmed||!footerLesson)return
   interacted.current=true;setTab('feed');setLessonNumber(footerLesson.number);setOpened(null)
  }
+ async function returnToPractice(token=active.current){
+  const owner=state.id
+  const [boot,saved]=await Promise.all([appFetch('bootstrap',undefined,'GET',{accountId:owner}),collectJournalExport(appFetch,owner,()=>active.current===token)])
+  if(active.current!==token)return
+  if(boot.account.id!==owner||boot.account.onboardingState!=='active'||boot.results.some(r=>r?.accountId&&r.accountId!==owner))throw Object.assign(Error('ACCOUNT_CHANGED'),{code:'ACCOUNT_CHANGED'})
+  setSnapshot({...state,results:boot.results,runs:boot.runs})
+  setJournal({phase:'ready',accountId:owner,entries:saved.entries})
+  setInlineRun(null)
+ }
+ async function closeInline(){
+  try{await returnToPractice()}catch(e){if(e?.status===401||e?.status===403||e?.code==='ACCOUNT_CHANGED'){onSessionLost?.();return}throw e}
+ }
  async function launch(s,p,lessonFlow=false,audio=false){
   if(!confirmed||inFlight.current)return
   const token=active.current;inFlight.current=true;setBusy(true);setError(false)
-  try{const href=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,isCurrent:()=>active.current===token});if(active.current===token)window.location.assign(href)}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
+  try{const target=await launchV13Measurement({slot:s,pin:p,locale,entries:entries[p.locale]||[],owner:state.id,fetcher:appFetch,pending,lessonFlow,audio,inline:lessonFlow,isCurrent:()=>active.current===token});if(active.current===token){if(lessonFlow){setPracticeLesson(activeLesson.number);if(target.completed)await returnToPractice(token);else setInlineRun({...target,owner:state.id,lesson:activeLesson.number,locale:p.locale,audio})}else window.location.assign(target)}}catch(e){if(active.current===token){if(e?.status===401||e?.status===403&&e?.code!=='V13_TEST_UNAVAILABLE'||e?.code==='ACCOUNT_CHANGED')onSessionLost?.();else setError(true)}}finally{if(active.current===token){inFlight.current=false;setBusy(false)}}
  }
  const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
 
- if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
+ if(ready&&confirmed&&inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number)return <V13InlineRunner key={state.id+':'+inlineRun.runId} id={inlineRun.runId} owner={state.id} definitionId={inlineRun.definitionId} locale={inlineRun.locale} displayLocale={locale} lesson={inlineRun.lesson} audio={inlineRun.audio} onReturn={closeInline}/>
+ if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={practiceLesson===activeLesson.number||initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{setPracticeLesson(null);if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
  return <main className={styles.page+' '+pathStyles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
   <header className={pathStyles.hero} style={{backgroundImage:'linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url('+hero+')'}}>
    <div className={pathStyles.brand}><Link href={'/'+locale+'/my-page#my-courses'} aria-label={v.back} prefetch={false}><ArrowLeft size={23}/></Link><Flower2 size={35} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span><select className={pathStyles.language} data-v13-page-language aria-label={locale==='ru'?'Язык страницы':locale==='es'?'Idioma de la página':'Page language'} value={locale} disabled={busy} onChange={event=>{
@@ -85,7 +107,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
     const {pathname,search,hash}=window.location
     window.location.assign(pathname.replace(/^\/(en|ru|es)(?=\/|$)/,'/'+next)+search+hash)
    }}><option value="en" lang="en">EN</option><option value="ru" lang="ru">RU</option><option value="es" lang="es">ES</option></select><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
-   <h1>{t.title}</h1><p>{v.subtitle}</p>
+   <h1>{t.title}</h1><p>{v.subtitle} · V14.1</p>
   </header>
   <nav className={pathStyles.tabs} aria-label={t.title}>
    <Link href={'/'+(locale==='es'?'en':locale)+'/app/messages?section=ai'} prefetch={false}><MessageCircle size={23} aria-hidden="true"/><span>{v.dialog}</span></Link>
@@ -94,7 +116,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
    <button type="button" aria-pressed={tab==='results'} onClick={()=>{interacted.current=true;setTab('results')}}><BarChart3 size={23} aria-hidden="true"/><span>{v.results}</span></button>
   </nav>
   {!ready&&<section className={pathStyles.notice}><p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>{state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={onRetry}>{t.retry}</button>}</section>}
-  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
+  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b><p data-v13-external-summary>{externalSummary.scores}: {externalSaved}/{externalSlots.length} · {externalSummary.lessons}: {allPractices}/16</p>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
   {tab==='feed'&&<div className={pathStyles.timeline} data-v13-course-path>
   {cards.map((card,mi)=>{
    const m=modules[mi],active=current?.module===mi,finished=card.lessons.every(l=>l.done)
@@ -118,16 +140,41 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
     {selected&&(()=>{const l=m.lessons[selected.index];return <section className={pathStyles.detail} data-v13-lesson-preview aria-label={l.title[locale]}><div className={pathStyles.detailHead}><h3>{l.title[locale]}</h3>{confirmed&&<small>{v.measured}: {selected.measured}/{l.tests.length}</small>}</div>
      <ul className={pathStyles.tests}>{l.tests.map(s=>{
       const record=confirmed?progress.get(s.slotId):null
-      const measured=Boolean(record?.measured?.length)
+      const measured=Boolean(record?.measured?.length||record?.history?.length)
       const available=confirmed&&s.pins.some(p=>v13LibraryHref(s,p,locale,entries[p.locale]||[]))
-      const status=measured?x.measured:record?.unverified?x.unknown:record?.started?.length?x.started:confirmed&&!available?v.locked:null
-      return <li key={s.slotId}><span><strong>{s.name}</strong><small>{s.scales[locale]}</small></span>{status&&<small data-v13-measured={measured?'true':undefined} className={pathStyles.testStatus}>{measured&&<Check size={14} aria-hidden="true"/>}{status}</small>}</li>
+      const status=measured?x.measured:confirmed&&externalRecorded(journal.entries,s)?externalSummary.scores:record?.unverified?x.unknown:record?.started?.length?x.started:confirmed&&!available?v.locked:null
+      return <li key={s.slotId}><span><strong>{s.name}</strong> <small>{s.tier==='A'?'Basic A':'Advanced B'}</small><small>{s.scales[locale]}</small></span>{status&&<small data-v13-measured={measured?'true':undefined} className={pathStyles.testStatus}>{measured&&<Check size={14} aria-hidden="true"/>}{status}</small>}</li>
      })}</ul></section>})()}
    </section>
   })}
   </div>}
   {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab>
-   {confirmed&&<section className={pathStyles.report}><h2>WHO-5</h2><V13WhoResult locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></section>}
+   {confirmed&&<section className={pathStyles.report}><h2>{externalSummary.scores} · {externalSaved}/{externalSlots.length}</h2>{externalSlots.map(slot=>{const Result=slot.definitionKey==='who-5'?V13WhoResult:V13ExternalResult;return <details key={slot.slotId}><summary>{slot.name} · {slot.scales[locale]}</summary><Result slot={slot} locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></details>})}</section>}
+   {ready&&<section className={pathStyles.report} data-v13-lesson-scores>
+    <h2>{({ru:'Результаты 16 занятий',en:'Results of the 16 lessons',es:'Resultados de las 16 lecciones'})[locale]}</h2>
+    <p>{({ru:'Баллы тестов курса и лучи звезды личности измеряют разные свойства. Здесь показаны исходные шкалы каждого занятия; результаты из истории не считаются завершением занятия.',en:'Course test scores and personality star rays measure different constructs. Here are the original lesson scales; history results do not establish lesson completion.',es:'Las pruebas del curso y los ejes de la estrella miden constructos distintos. Aquí se muestran las escalas originales; el historial no acredita la finalización.'})[locale]}</p>
+    {modules.flatMap(m=>m.lessons).map((lesson,i)=>{
+     const scoreCopy=({ru:{course:'В занятии',history:'Из личной истории',external:'Внешний результат (самостоятельный ввод)',range:'Диапазон'},en:{course:'In this lesson',history:'From personal history',external:'External result (self-entered)',range:'Range'},es:{course:'En esta lección',history:'Del historial personal',external:'Resultado externo (autoregistrado)',range:'Rango'}})[locale]
+     const format=n=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(n)
+     return <section key={lesson.id} data-v13-lesson-score={i+1}><h3>{i+1}. {lesson.title[locale]}</h3>
+      {lesson.tests.map(slot=>{
+       const course=confirmed?(progress.get(slot.slotId)?.measured||[]):[]
+       const history=v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult)
+       const latest=Object.values(history.reduce((out,r)=>{const k=r.instrumentLocale;if(!out[k]||Date.parse(r.measurementAt)>Date.parse(out[k].measurementAt))out[k]=r;return out},{}))
+       const external=confirmed&&hasExternalForm(slot)?externalRecords(journal.entries,slot.definitionKey):[]
+       return <div key={slot.slotId} data-v13-lesson-test={slot.definitionKey}><strong>{slot.name}</strong> <small>{slot.tier==='A'?'Basic A':'Advanced B'}</small>
+        {latest.map(r=><div key={r.id}><small>{course.some(c=>c.id===r.id)?scoreCopy.course:scoreCopy.history} · {r.instrumentLocale.toUpperCase()}</small>
+         {(r.dimensions||[]).filter(d=>Number.isFinite(d.value)&&Number.isFinite(d.min)&&Number.isFinite(d.max)&&d.min<d.max&&d.value>=d.min&&d.value<=d.max).map(d=><div key={d.key}><span>{d.sourceConstruct||d.label||slot.scales[locale]}: <b>{format(d.value)}</b> · {scoreCopy.range} {format(d.min)}–{format(d.max)}</span><meter min={d.min} max={d.max} value={d.value} aria-label={d.sourceConstruct||d.key}/></div>)}
+         <Link href={'/'+r.instrumentLocale+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{({ru:'Открыть результат',en:'Open result',es:'Abrir resultado'})[locale]}</Link>
+        </div>)}
+        {external.slice(0,slot.definitionKey==='ecr-rs'?external.length:1).map(r=><div key={r.id}><small>{scoreCopy.external}{r.target?' · '+r.target:''}</small>{(slot.definitionKey==='who-5'?[{key:'who-5',label:{en:'Well-being',ru:'Благополучие',es:'Bienestar'},value:r.score,min:0,max:100}]:displayedExternalValues(r)).map(d=><div key={d.key}>{d.label[locale]}: <b>{format(d.value)}</b> · {scoreCopy.range} {format(d.min)}–{format(d.max)}<meter min={d.min} max={d.max} value={d.value} aria-label={d.label[locale]}/></div>)}</div>)}
+        {!latest.length&&!external.length&&<p>{t.no}</p>}
+       </div>
+      })}
+     </section>
+    })}
+   </section>}
+   <section className={pathStyles.report} data-v14-shared-x><h2>BESSI-96 · X</h2><p>{({ru:'Единый дополнительный профиль навыков: 96 вопросов, семь лучей звезды. Пока методика не допущена; повторное прохождение по занятиям не требуется.',en:'One shared skills profile: 96 questions, seven star rays. Admission pending; no repeated lesson attempts.',es:'Un perfil de habilidades compartido: 96 preguntas, siete ejes. Pendiente de aprobación; sin repetir por lección.'})[locale]} · {V14_COURSE_X.axisIds.length}</p></section>
    {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries}/>}
    {ready?modules.map((m,mi)=>{
     const slots=m.lessons.flatMap(l=>l.tests)
