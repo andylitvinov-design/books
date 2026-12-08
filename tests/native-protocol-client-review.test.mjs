@@ -170,6 +170,93 @@ function readyRelax(spec){
  return {cap,d}
 }
 
+function reachRelaxField(spec,fieldId){
+ const cap=createNativeRehearsalCapture(id,spec),d=driver(cap)
+ for(let step=0;step<spec.fields.length;step++){
+  const field=spec.fields.find(value=>value.id===(cap.checkpointCursor()||'start_permission'))
+  assert.ok(field,fieldId)
+  if(field.id===fieldId)return {cap,d,field}
+  d.coach(field.question);d.human(field.options[0].answers[0])
+ }
+ assert.fail('Field was not reached: '+fieldId)
+}
+
+test('Express exhausted clarification cannot automatically reopen from another uncertain reply',()=>{
+ for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[undefined]:[undefined,PREVIOUS_EXPRESS_SCENARIO_RELEASE])for(const compactExpress of release||personaId==='caesar'?[true]:[false,true]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress,...(release?{scenarioReleaseId:release}:{})})
+  for(const fieldId of ['start_permission','opening_preference','neutral_anchor','practice_permission','practice_feedback',...(!compactExpress?['practice_followup']:[])]){
+   const {cap,d,field}=reachRelaxField(spec,fieldId),unknown=locale==='ru'?'Не знаю':'Not sure',before=cap.snapshot().rows
+   for(let attempt=0;attempt<2;attempt++){
+    d.coach(field.question)
+    const plan=cap.planHumanReply(unknown)
+    d.human(unknown)
+    if(plan.awaitVerification)cap.verifiedContinuation(plan.awaitVerification)
+    else cap.nextCorrection()
+   }
+   assert.deepEqual(cap.snapshot().rows,before,fieldId)
+   assert.equal(cap.canPractice(),false,fieldId)
+   assert.doesNotMatch(cap.planHumanReply(unknown).instruction,/Ask only the current question exactly|Ask exactly one question/,fieldId)
+   d.human(unknown);d.reject()
+   assert.deepEqual(cap.snapshot().rows,before,'unbound speech cannot fill the point: '+fieldId)
+   assert.equal(cap.canPractice(),false,fieldId)
+   // A real delivered question and explicit valid answer remain authoritative.
+   d.coach(field.question);d.human(field.options[0].answers[0])
+   assert.equal(cap.snapshot().rows.find(row=>row.fieldId===field.id)?.value,field.options[0].value,fieldId)
+  }
+ }
+})
+
+test('non-held Express clarification uses final ASR, preserving a valid answer and closing a second invalid one',()=>{
+ for(const locale of ['ru','en'])for(const validFinal of [false,true]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira',compactExpress:false})
+  const {cap,d,field}=reachRelaxField(spec,'practice_followup'),unknown=locale==='ru'?'Не знаю':'Not sure'
+  d.coach(field.question);cap.planHumanReply(unknown);d.human(unknown);cap.nextCorrection()
+  d.coach(field.question)
+  const answer=field.options[0].answers[0],other=field.options[1].answers[0]
+  cap.planHumanReply(validFinal?unknown:answer)
+  d.human(validFinal?answer:answer+(locale==='ru'?' или ':' or ')+other)
+  const row=cap.snapshot().rows.find(value=>value.fieldId===field.id)
+  if(validFinal)assert.equal(row?.value,field.options[0].value)
+  else{
+   assert.equal(row,undefined)
+   assert.doesNotMatch(cap.planHumanReply(unknown).instruction,/Ask only the current question exactly/)
+  }
+ }
+})
+
+test('an explicit review reopens an exhausted Express point through fresh readiness',()=>{
+ for(const locale of ['ru','en'])for(const release of [undefined,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira',compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
+  const {cap,d,field}=reachRelaxField(spec,'opening_preference'),unknown=locale==='ru'?'Не знаю':'Not sure'
+  for(let attempt=0;attempt<2;attempt++){d.coach(field.question);cap.planHumanReply(unknown);d.human(unknown);cap.verifiedContinuation(field.id)}
+  d.human((locale==='ru'?'Вернёмся к пункту ':'Please return to field ')+(spec.fields.indexOf(field)+1))
+  assert.match(cap.verifiedContinuation('protocol_review').realtimeInput.text,/CONTINUE_AT=opening_preference/)
+  d.coach(expressRelaxResumeReadiness(locale));d.human(locale==='ru'?'Да':'Yes')
+  d.coach(field.question);d.human(field.options[0].answers[0])
+  assert.equal(cap.snapshot().rows.find(value=>value.fieldId===field.id)?.value,field.options[0].value)
+  assert.equal(cap.canPractice(),false)
+ }
+})
+
+test('restored Express readiness retains its bounded clarification without a Free Director callback',()=>{
+ for(const personaId of ['mira','caesar'])for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[undefined]:[undefined,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
+  const cap=createNativeRehearsalCapture(id,spec,{resumeCursor:'opening_preference'}),d=driver(cap),unknown=locale==='ru'?'Не знаю':'Not sure'
+  for(let attempt=0;attempt<2;attempt++){
+   d.coach(expressRelaxResumeReadiness(locale));d.human(unknown)
+   if(attempt===0)assert.ok(cap.nextCorrection())
+   else assert.equal(cap.nextCorrection(),null)
+  }
+  assert.deepEqual(cap.snapshot().rows,[])
+  assert.equal(cap.canPractice(),false)
+  assert.doesNotMatch(cap.planHumanReply(unknown).instruction,/Ask only the current question exactly/)
+  d.coach(expressRelaxResumeReadiness(locale));d.human(locale==='ru'?'Да':'Yes')
+  assert.equal(cap.snapshot().rows[0]?.fieldId,'start_permission')
+  assert.equal(cap.checkpointCursor(),'opening_preference')
+  assert.equal(cap.canPractice(),false)
+ }
+})
+
 test('all Express coaches and executable editions recheck consent after an explicit variant correction',()=>{
  for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[undefined]:[undefined,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
   const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
