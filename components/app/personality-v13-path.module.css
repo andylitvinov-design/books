@@ -50,3 +50,9 @@
 .page :is(a,button,summary):focus-visible{outline:3px solid #bb8731;outline-offset:2px}
 @media(max-width:359px){.page{padding-inline:8px;gap:9px}.hero{margin-inline:-8px;padding-inline:10px}.brand{gap:5px}.brand>svg{width:25px}.page .brand button{padding:5px 7px}.moduleTitle{font-size:19px}.moduleSub{font-size:12px}.moduleHead{gap:7px}.lessonRail{margin-inline:5px}.lessonRail strong{font-size:10px}.lessonNo{font-size:10px}.node{width:30px;height:30px}.art{flex-basis:25%}.timeline{padding-left:12px}.marker{left:-18px;width:31px;height:31px}}
 @media(prefers-reduced-motion:reduce){.page *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* Native page locale picker keeps the existing header and iHelp on one row. */
+.page .brand .language{flex:none;min-height:44px;width:55px;padding:0 3px 0 6px;border:1px solid #e3bb7b;border-radius:12px;background:#fff4d9;color:#075238;font:750 12px/1 system-ui,sans-serif;cursor:pointer;color-scheme:light}
+.page .brand .language:focus-visible{outline:2px solid #fff8e7;outline-offset:2px}
+.page .brand .language:disabled{opacity:.65;cursor:default}
+@media(max-width:359px){.page .brand .language{width:50px;padding-left:4px}.brand>svg{display:none}.brand>span{font-size:15px}}
