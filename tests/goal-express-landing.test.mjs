@@ -140,3 +140,35 @@ test('Personal Goal tradition and talisman tabs have eight standalone full scree
  assert.ok(ui.includes('data-goal-session-channel={guided&&lesson.channel?tradition:undefined}'))
  assert.ok(ui.includes('lesson.supportPurpose'))
 })
+
+test('Personal Goal channel galleries map exactly to all deity groups and real local photos',async()=>{
+ const {GOAL_CHANNEL_PHOTOS,getGoalChannelPhotos,goalChannelPhotoPath,goalChannelPhotoSource,goalChannelPhotoLicense}=await import('../lib/goal-channel-photos.mjs')
+ const expected={greek:[['hermes'],['dionysus-eros','pan'],['ares','artemis'],['athena'],['demeter'],['poseidon'],['zeus'],['apollo','aphrodite']],egyptian:[['isis'],['osiris'],['min','tefnut'],['maat'],['hathor'],['amun-ra'],['horus'],['thoth']]}
+ const ids=[]
+ for(const tradition of ['greek','egyptian']){
+  assert.deepEqual(GOAL_CHANNEL_PHOTOS[tradition].map(group=>group.map(p=>p.id)),expected[tradition])
+  for(let n=1;n<=8;n++){
+   const group=getGoalChannelPhotos(tradition,n)
+   assert.equal(group.length,expected[tradition][n-1].length)
+   for(const photo of group){
+    ids.push(photo.id)
+    for(const lang of ['en','ru','es'])assert.ok(photo.names[lang])
+    assert.ok(photo.author&&photo.license)
+    assert.match(goalChannelPhotoSource(photo),/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/)
+    assert.match(goalChannelPhotoLicense(photo),/^https:\/\/creativecommons\.org\//)
+    const file=new URL('../public'+goalChannelPhotoPath(photo),import.meta.url)
+    assert.ok(existsSync(file),'Missing real channel photo: '+photo.id)
+    const data=readFileSync(file)
+    assert.equal(data.subarray(0,4).toString(),'RIFF')
+    assert.equal(data.subarray(8,12).toString(),'WEBP')
+    assert.ok(data.length>=1000&&data.length<=350000,photo.id)
+   }
+  }
+ }
+ assert.equal(new Set(ids).size,20)
+ assert.deepEqual(getGoalChannelPhotos('about',1),[])
+ assert.deepEqual(getGoalChannelPhotos('talisman',1),[])
+ const ui=read('components/goal-landing-sections.jsx')
+ assert.ok(ui.includes('getGoalChannelPhotos(tradition,lesson.number)'))
+ assert.ok(ui.includes('data-goal-channel-photo={photo.id}'))
+})

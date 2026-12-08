@@ -905,11 +905,24 @@ try {
           await expect(screen).toBeVisible();
           await expect(screen.locator("h2")).not.toBeEmpty();
           await expect(screen.locator("ul li")).toHaveCount(3);
+          const photoIds=tradition==="greek"?[["hermes"],["dionysus-eros","pan"],["ares","artemis"],["athena"],["demeter"],["poseidon"],["zeus"],["apollo","aphrodite"]]:tradition==="egyptian"?[["isis"],["osiris"],["min","tefnut"],["maat"],["hathor"],["amun-ra"],["horus"],["thoth"]]:null;
+          if(photoIds){
+            await screen.scrollIntoViewIfNeeded();
+            const images=screen.locator("[data-goal-channel-photo]");
+            await expect(images).toHaveCount(photoIds[n-1].length);
+            for(const [i,id] of photoIds[n-1].entries()){
+              const image=images.nth(i);
+              await expect(image).toHaveAttribute("data-goal-channel-photo",id);
+              await expect(image).toHaveAttribute("src","/images/goal-channel-photos/"+id+".webp");
+              await expect.poll(()=>image.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+            }
+            await expect(screen.locator("[data-goal-art]")).toHaveCount(0);
+          }
         }
         await expect(business.locator("[data-goal-program-landing] [data-program-request-trigger]")).toHaveCount(1);
         await expect(business.locator("[data-goal-register],[data-goal-vector-entry],[data-goal-description-start]")).toHaveCount(0);
         await assertViewport(page,locale+"/personal-goal/"+tradition+"/"+width);
-        if(width===390)for(const n of [1,8])await overview.locator('[data-program-session="'+n+'"]').screenshot({path:output+'/personal-goal-'+tradition+'-'+locale+'-'+n+'-390.png'});
+        if(width===390)for(const n of (locale==="ru"&&tradition!=="talisman"?[1,2,3,4,5,6,7,8]:[1,8]))await overview.locator('[data-program-session="'+n+'"]').screenshot({path:output+'/personal-goal-'+tradition+'-'+locale+'-'+n+'-390.png'});
       }
       await page.goto(origin+"/"+locale+"/business?tab=extra-support",{waitUntil:"domcontentloaded"});
       await expect(business).toHaveAttribute("data-business-format","basic");
