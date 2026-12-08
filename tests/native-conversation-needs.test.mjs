@@ -9,6 +9,7 @@ import {createAntiStressObservedTranscript} from '../lib/coaching/anti-stress-ob
 import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
 import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {protocolAnswerClass} from '../lib/coaching/coach-protocol-validation-gate.mjs'
+import {chooseResume} from '../lib/coaching/native-resume-voice-choice.mjs'
 
 function directorFixture(){
  const plans=[],verified=[]
@@ -190,4 +191,54 @@ test('native prompt adds the shared boundary policy without replacing consent or
  assert.match(prompt,/Do not diagnose or give medical advice/)
  assert.match(prompt,/No questions during guidance/)
  assert.equal(advanceCoachConversationNeeds(null,'No questions.').noQuestions,true)
+})
+
+test('native recovery accepts the audited natural restart requests only with verified speech',()=>{
+ const phrases=['Ну давайте лучше начнём сначала','Нет, я хочу начать сначала','  НУ, ДАВАЙТЕ ЛУЧШЕ НАЧНЕМ СНАЧАЛА!  ']
+ for(const phrase of phrases)for(const allowContinue of [true,false]){
+  assert.equal(chooseResume(phrase,'ru',{humanSpeech:true,allowContinue}),'restart',phrase)
+  assert.equal(chooseResume(phrase,'ru',{allowContinue}),null,'a transcript alone is not microphone evidence')
+  assert.equal(chooseResume(phrase,'ru',{humanSpeech:true,rejected:true,allowContinue}),null,'rejected speech cannot navigate')
+ }
+ assert.equal(chooseResume('Ну давайте лучше начнём сначала','en',{humanSpeech:true}),null,'the selected language stays authoritative')
+ assert.equal(chooseResume('Ну давайте лучше начнём сначала'.padEnd(161,' '),'ru',{humanSpeech:true}),null,'the existing bounded input contract remains')
+})
+
+test('native recovery never extracts navigation from quotations, reports, conditions or negation',()=>{
+ const cases=[
+  ['ru',[
+   '«Начать сначала»','"Ну давайте лучше начнём сначала."',"'Нет, я хочу начать сначала.'",'“Продолжим”',
+   'Он сказал: ну давайте лучше начнём сначала','Вчера я сказала: нет, я хочу начать сначала',
+   'Если будет время, давайте начнём сначала','Может быть, я захочу начать сначала',
+   'Не начинай сначала','Нет, я не хочу начать сначала','Ну давайте лучше не начнём сначала',
+   'Не продолжайте','Продолжим или начнём сначала',
+  ]],
+  ['en',[
+   '"Let\'s start over."',"'Restart'",'“Continue”','‘Let’s continue’',
+   'My friend said start over','Yesterday I said restart','If we have time, start over',
+   'Maybe I will want to start over','Do not restart',"I don't want to start over",'Do not continue','Continue or restart',
+  ]],
+ ]
+ for(const [locale,phrases] of cases)for(const phrase of phrases)for(const allowContinue of [true,false])
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowContinue}),null,locale+': '+phrase)
+})
+
+test('native recovery retains explicit Continue and the existing expired-checkpoint confirmation boundary',()=>{
+ for(const [locale,phrase,action] of [
+  ['ru','Да, продолжим!','continue'],['ru','Давай заново','restart'],
+  ['en',"Let's continue",'continue'],['en','Let’s continue with you','continue'],
+  ['en',"Let's start over",'restart'],['en','Let’s start over','restart'],
+ ]){
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true}),action,phrase)
+  assert.equal(chooseResume(phrase,locale,{humanSpeech:true,allowContinue:false}),action==='restart'?'restart':null,phrase)
+ }
+ for(const [locale,yes] of [['ru','Да'],['en','Yes']]){
+  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:true}),null,'yes never chooses between Continue and Restart')
+  // Existing transport contract: an expired checkpoint offers only a new attempt.
+  assert.equal(chooseResume(yes,locale,{humanSpeech:true,allowContinue:false}),'restart')
+  assert.equal(chooseResume(yes,locale,{allowContinue:false}),null)
+  assert.equal(chooseResume(yes,locale,{humanSpeech:true,rejected:true,allowContinue:false}),null)
+  assert.equal(chooseResume('"'+yes+'"',locale,{humanSpeech:true,allowContinue:false}),null)
+  assert.equal(chooseResume('',locale,{humanSpeech:true,allowContinue:false}),null,'silence never chooses a new attempt')
+ }
 })

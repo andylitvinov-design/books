@@ -45,6 +45,13 @@ never evidence that the answer is meaningful or that consent was given.
 Silence is not a failed answer. A timed repeat requires an observed reply that
 actually needs repair and remains limited to the existing unanswered question.
 
+Recovery accepts the audited explicit requests “Ну давайте лучше начнём сначала”
+and “Нет, я хочу начать сначала”. Quoted commands, reported or conditional speech,
+negation and mixed choices do not navigate. English contractions retain their
+existing behavior. A bare yes still cannot choose between Continue and Restart;
+the existing expired-checkpoint confirmation applies only when Continue is
+unavailable. Navigation is separate from practice permission and progress.
+
 The separately gated Express pilot also resolves Harry’s current neutral choices
 against the exact authored edition and existing registry instructions. Historical
 Daybook variants remain unchanged and cannot authorize a different exercise by

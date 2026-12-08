@@ -507,9 +507,9 @@ test('greeting portrait leaves identity and action row unobstructed without drop
  const disclosure=approved.indexOf('data-coach-quick-voice-notice')
  assert.ok(disclosure>approved.indexOf('data-coach-quick-goal'))
  assert.match(approved,/aria-describedby=\{nativeOwner\?'hh-quick-native-voice':undefined\} onClick=\{event=>void openRelax\(event.nativeEvent.isTrusted\)\}/)
- assert.match(approved,/id="hh-quick-native-voice" data-coach-quick-voice-notice>\{nativeVoiceStartNotice\(lang\)\}/)
+ assert.match(approved,/id="hh-quick-native-voice" data-coach-quick-voice-notice>\{nativeVoiceStartNotice\(lang,personaId\)\}/)
  assert.doesNotMatch(approved,/setQuickVoiceConsent|Agree and start|data-coach-quick-voice-consent/)
- assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-native-voice">[\s\S]*?<summary>[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
  assert.match(greeting.slice(main,fieldsetEnd),/<details className=\{styles.entryVoiceNotice\} id="hh-greeting-course-voice">[\s\S]*?<summary>[\s\S]*?\{liveNotice\}/)
  assert.equal((greeting.match(/<CoachingDailyAllowance /g)||[]).length,1)
  assert.match(greeting.slice(allowance),/<CoachingDailyAllowance value=\{allowance\}/)
@@ -530,7 +530,7 @@ test('Express course entry bypasses only the greeting playback, not eligibility 
  const greeting=read('components/my-coach-greeting-gate.jsx')
  assert.match(greeting,/aria-describedby=\{nativeOwner\?'hh-express-relax-voice':undefined\}/)
  assert.ok(greeting.indexOf('id="hh-express-relax-voice"')>greeting.indexOf('</fieldset>'))
- assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang\)/)
+ assert.match(greeting,/id="hh-express-relax-voice">[\s\S]*?nativeVoiceStartNotice\(lang,personaId\)/)
 })
 
 test('all My Coach launch modes render one shared Express visual system while preserving launch boundaries',()=>{
