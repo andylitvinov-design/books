@@ -26,6 +26,7 @@ import {createNativeRehearsalCapture,nativeRehearsalProtocolSpec,nativeRuntimeSc
 import {NATIVE_ATTUNED_CLARITY_EDITION,nativeAttunedClarityNewEdition} from '@/lib/coaching/native-attuned-clarity.mjs'
 import {createAntiStressGuidedVoicePacer} from '@/lib/coaching/anti-stress-guided-voice.mjs'
 import {nativeMiniFarewell} from '@/lib/coaching/native-mini-farewell.mjs'
+import {createNativeCompletionGate} from '@/lib/coaching/native-completion-consent.mjs'
 import {createExpressReviewCapture} from '@/lib/coaching/express-stt-review-client.mjs'
 import {createAntiStressObservedTranscript,markMissingNativeCaption,finalizedObservedInputBoundary} from '@/lib/coaching/anti-stress-observed-transcript.mjs'
 import {NativeCoachInputGate} from '@/lib/coaching/native-coach-input-gate.mjs'
@@ -180,7 +181,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!r||nativeWindow!==r)return
   nativeWindow=null
   if(r.view?.active.current===r)r.view.active.current=null
-  let saveIssue=false,needsReview=false,emptyProtocol=false
+  let saveIssue=false,needsReview=false
   try{
    pauseAttempt(r)
    if(r.protocolCapture&&r.entryReady){
@@ -197,7 +198,6 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(r.autoSaveProtocol&&!saveNeutralProtocol(r,captured))saveIssue=true
     const shot=reviewedPresentation(r,captured)
     const review=nativeProtocolReviewState(shot,r.reviewedSave?.status())
-    emptyProtocol=next==='ended'&&shot.rows.length===0&&elapsedVoice(r)>0
     needsReview=review.pending>0
     publish(r,{sampleProtocol:shot,...(needsReview||!shot.rows.length?{protocolOpen:true}:{})})
    }
@@ -208,7 +208,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   if(saveIssue&&!localNotice&&!code)localNotice=safeError(t,'protocol-recovery')
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
-  publish(r,{phase:next,endActionsOpen:(next==='ended'||recoverable)&&!needsReview&&!emptyProtocol,autoSaveProtocol:false,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
+  publish(r,{phase:next,endActionsOpen:next==='ended'||(recoverable&&!needsReview),autoSaveProtocol:false,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
   if(r.tokenRequestStarted)r.view?.refreshWindow?.()
   r.view=null
  }
@@ -227,7 +227,8 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(r.earlyCompleted){stop(r);return}
   console.info('HH_NATIVE_FREE_WINDOW_END',r.attemptClock?.elapsed(performance.now())??0,r.attemptClock?.remaining(performance.now())??null)
   if(!r.attemptClock?.exhausted(performance.now()))interruptTransport(r)
-  else stop(r)
+  else if(r.completionGate?.confirmed())stop(r)
+  else interruptTransport(r,'provider',ru?'Время голосового канала истекло. Готовность завершить не подтверждена.':'The voice window expired without confirmed readiness to finish.')
  }
  function releaseCapture(r){
   r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)
@@ -249,6 +250,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function park(r){
   if(nativeWindow!==r||r.closed)return
+  r.completionGate?.reset();r.completionTurnAudio=false
   if(r.earlyCompleted){stop(r);return}
   void Promise.resolve(r.reviewedSave?.flush()).catch(()=>{})
   // Before requesting a credential there is no reservation to retain.
@@ -480,6 +482,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  function reconnect(r){
   r.duplex?.reset();r.bargeFence?.reset();r.player?.setVolume?.(1)
   if(r.earlyCompleted)return
+  r.completionGate?.reset();r.completionTurnAudio=false
   if(!canResumeNativePractice(r)){interruptTransport(r);return}
   r.recoveryAck?.abort();const preserveQuestion=r.inputGate.resetTransport(performance.now())
   r.view?.stopOwnerSimli?.();pauseAttempt(r);r.ready=false;r.practicePacer?.reset();r.turnDirector?.reset();r.player?.stop();r.protocolCapture?.resetBoundary({preserveQuestion});r.captionCapture?.reset();r.safetyGuard?.reset();r.reviewCapture?.reset();r.reviewCapture=null;publish(r,{captionIssue:false,micReady:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''}})
@@ -607,7 +610,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     }
     const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
     Object.assign(reply,r.inputGate.filterOpeningReplay(reply.content,reply.audio))
-    if(reply.audio.length&&!r.parked&&!suppressed)r.practicePacer?.noteAudio()
+    if(reply.audio.length&&!r.parked&&!suppressed){r.practicePacer?.noteAudio();r.completionTurnAudio=true}
     const observed=suppressed&&reply.content?{...reply.content,outputTranscription:undefined,modelTurn:undefined}:reply.content
     r.turnDirector?.observeInput(observed)
     const sample=!r.parked?r.protocolCapture?.observe(observed,Date.now()):null
@@ -629,7 +632,14 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(packet.interrupted){r.turnDirector?.reset();r.reviewCapture?.reset();r.player.stop();r.inputGate.playbackEnd(performance.now());r.inputGate.finishCoachTurn();if(!r.parked)publish(r,{phase:'listening'})}
     if(!packet.interrupted&&!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
     if(packet.turnComplete){r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn()}
-    if(packet.turnComplete&&!packet.interrupted&&!r.parked&&!suppressed&&r.program==='anti-stress'&&r.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&nativeMiniFarewell(captionRows,r.locale)){finishMiniFarewell(r);return}
+    if(packet.interrupted){r.completionGate.reset();r.completionTurnAudio=false}
+    if(packet.turnComplete){
+     const coachAudio=r.completionTurnAudio===true;r.completionTurnAudio=false
+     if(!packet.interrupted&&!r.parked&&!suppressed&&!r.outputMuted){
+      r.completionGate.observe(captionRows,{turnComplete:true,coachAudio})
+      if(coachAudio&&r.completionGate.confirmed()&&nativeMiniFarewell(captionRows,r.locale)){finishMiniFarewell(r);return}
+     }
+    }
     if(nativeGoAwayReady(r))reconnect(r)
    }catch{interruptTransport(r)}
   }
@@ -688,7 +698,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(decision&&(!choice||choice.courseSessionId!==selectedTopic||decision.id!==choice.id||decision.revision!==choice.revision||decision.releaseId!==choice.releaseId||decision.scenarioReleaseId!==choice.scenarioReleaseId))return
   const readiness=readinessRef.current
   if(!readiness||!viewRef.current)return
-  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,startupRetries:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
+  const r={accountId,personaId,locale,program,courseSessionId:selectedTopic,canResume:geminiOwnerPracticeCanResume(program,selectedTopic),ready:false,closed:false,earlyCompleted:false,context:null,stream:null,socket:null,abort:new AbortController(),captionCapture:createAntiStressObservedTranscript(),completionGate:createNativeCompletionGate(locale),completionTurnAudio:false,safetyGuard:createNativeVoiceSafetyGuard(locale),reconnects:0,startupRetries:0,started:false,resumeHandle:null,micMuted:false,outputMuted:false,parked:false,tokenRequestStarted:false,socketAttempted:false,pauseGeneration:0,inputGate:new NativeCoachInputGate(),duplex:new NativeDuplexCapture(),bargeFence:new NativeBargeFence(),presentation:{phase:'connecting',notice:'',turns:[],drafts:{user:'',assistant:''},remaining:null,elapsed:0,matchedStageId:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null}}
   // Mini captures only allowlisted neutral exercise choices.
   const relaxPreferences=program==='anti-stress'&&selectedTopic===ANTI_STRESS_MINI_SESSION_ID
   const selectedEdition=nativeAttunedClarityNewEdition(program,selectedTopic,personaId,locale)
@@ -996,7 +1006,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
      if(r.reviewedSave&&passed-r.lastClockCheckpoint>=(token.sessionSeconds<=180?15:30)){
       r.lastClockCheckpoint=passed;r.reviewedSave.setElapsed(r.protocolCapture.snapshot(),passed)
      }
-     if(r.attemptClock.exhausted(performance.now())){stop(r);return}
+     if(r.attemptClock.exhausted(performance.now())){finishProviderWindow(r);return}
      if(!r.parked&&r.ready&&r.socket?.readyState===1&&!r.micMuted&&!r.outputMuted&&Math.min(r.expiresAtMs-now,remaining*1000)>10000){
       if(r.inputGate.canSend(performance.now())&&!r.inputGate.userSpeech&&!r.inputGate.isReflecting()){
        const verified=r.turnDirector?.nextContinuation({elapsedSeconds:passed,remainingSeconds:Math.min(remaining,(r.expiresAtMs-now)/1000)})
