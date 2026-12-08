@@ -70,8 +70,15 @@ test('private coaching routes suppress the global promotional ribbon, while publ
     '../lib/coaching/course-catalog.mjs':courseCatalog,
     '@/lib/public-card-artwork':{cardArtworkUrl:()=>''},'@/components/static-portrait':{StaticPortrait:empty},
     './sitewide-antistress-banner.module.css':{}}
+  const resolveModule=name=>{if(Object.hasOwn(modules,name))return modules[name];throw Error(name)}
+  const documentPath={}
+  const documentPathSource=ts.transpileModule(read('components/document-pathname.tsx'),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},
+  }).outputText
+  runInNewContext(documentPathSource,{exports:documentPath,require:resolveModule})
+  modules['./document-pathname']=documentPath
   const exports={}
-  runInNewContext(output,{exports,require:name=>{if(Object.hasOwn(modules,name))return modules[name];throw Error(name)}})
+  runInNewContext(output,{exports,require:resolveModule})
   for(const locale of ['en','ru','es']){
     for(const path of [`/${locale}/app/coaching`,`/${locale}/app/coaching/greek`]){
       pathname=path
@@ -92,5 +99,11 @@ test('private coaching routes suppress the global promotional ribbon, while publ
     // Ordinary public discovery pages still retain the existing ribbon.
     pathname=`/${locale}/academy`
     assert.match(renderToStaticMarkup(React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})),/data-sitewide-personal-review-banner/)
+    // The server snapshot follows the document being hydrated, not a router
+    // pathname already advanced by a browser history traversal.
+    const renderDocument=initialPath=>renderToStaticMarkup(React.createElement(documentPath.DocumentPathProvider,{pathname:initialPath},React.createElement(exports.SitewideAntistressBanner,{initialLocale:locale})))
+    assert.equal(renderDocument(`/${locale}/app/coaching`),'')
+    pathname=`/${locale}/app/coaching`
+    assert.match(renderDocument(`/${locale}/academy`),/data-sitewide-personal-review-banner/)
   }
 })
