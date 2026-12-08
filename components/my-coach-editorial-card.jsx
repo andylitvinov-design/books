@@ -1,6 +1,6 @@
 'use client'
 
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Sparkles} from 'lucide-react'
 import styles from './my-coach-catalog.module.css'
 import heroStyles from './my-coach-mira-landing.module.css'
@@ -19,6 +19,27 @@ export function MyCoachEditorialShortcut({preview,locale,onOpen}){
   <strong>{preview.name}</strong>
  </a>
 }
+// Only load original first-party silent media after the visitor opens the card.
+// The greeting plays once; listening loops independently of audio playback.
+function EditorialMotion({preview}){
+ const [allowed,setAllowed]=useState(false)
+ const [listening,setListening]=useState(false)
+ const [failed,setFailed]=useState(false)
+ useEffect(()=>{
+  const preference=window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  const sync=()=>setAllowed(!preference?.matches)
+  sync()
+  preference?.addEventListener?.('change',sync)
+  return()=>preference?.removeEventListener?.('change',sync)
+ },[])
+ if(!preview.motion||!allowed||failed)return null
+ return <video key={listening?'listening':'opening'} data-editorial-motion={preview.id}
+  src={listening?preview.motion.listening:preview.motion.opening} poster={preview.portrait||undefined}
+  muted playsInline autoPlay loop={listening} preload="metadata"
+  onEnded={()=>setListening(true)} onError={()=>{if(!listening)setListening(true);else setFailed(true)}}
+  aria-hidden="true" style={{width:'100%',maxHeight:320,aspectRatio:'1 / 1',objectFit:'cover',borderRadius:12,display:'block',marginBottom:12}}/>
+}
+
 export default function MyCoachEditorialCard({preview,locale,categories,open=false,onToggle}){
  const c=copy[locale]||copy.en
  const [portraitFailed,setPortraitFailed]=useState(false)
@@ -38,6 +59,7 @@ export default function MyCoachEditorialCard({preview,locale,categories,open=fal
    <p className={styles.cardMeta} style={{marginTop:8}}>{c.status}</p>
   </div>
   {open&&<section className={styles.profile} id={id+'-profile'} aria-label={preview.name}>
+   <EditorialMotion key={preview.id} preview={preview}/>
    <p className={styles.profileAbout}>{preview.description}</p>
    <div className={styles.profileFacts}>
     <div><h3>{c.archetype}</h3><p>{preview.archetype}</p></div>

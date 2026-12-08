@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
+import {expressRelaxDialogueOpening} from '../lib/coaching/express-relax.mjs'
+import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,matchNativeRehearsalQuestion} from '../lib/coaching/native-rehearsal-protocol.mjs'
 
 test('opening and playback cannot feed back into Gemini, including the acoustic tail',()=>{
  const gate=new NativeCoachInputGate()
@@ -185,6 +187,63 @@ test('confirmed local barge reopens microphone without admitting echoed coach ca
  const human=gate.observedContent({inputTranscription:{text:'Подождите, хочу сказать другое'}})
  assert.equal(human.inputTranscription.text,'Подождите, хочу сказать другое')
  gate.finishCoachTurn();assert.equal(gate.bargeCoachText,'')
+})
+
+
+test('every authored native Mini welcome is blocked on a later turn including Caesar after a meditation and reconnect',()=>{
+ for(const coachId of ['caesar','mira','max','harry','genie','alex','sofia','merlin'])for(const locale of ['en','ru']){
+  const welcome=expressRelaxDialogueOpening(coachId,locale)
+  assert.ok(welcome,coachId+' '+locale)
+  const g=new NativeCoachInputGate()
+  g.noteCompletedRows([{role:'coach',text:welcome}],1000)
+  g.finishCoachTurn()
+  g.noteCompletedRows([{role:'coach',text:locale==='en'?'Gently return your attention to the space around you.':'Мягко верните внимание к пространству вокруг вас.'}],100000)
+  g.finishCoachTurn()
+  g.resetTransport(101000)
+  assert.deepEqual(g.filterOpeningReplay({modelTurn:{}},['held']).audio,[],coachId+' '+locale)
+  const replay=g.filterOpeningReplay({outputTranscription:{text:welcome},turnComplete:true},['replay'])
+  assert.deepEqual(replay.audio,[],coachId+' '+locale)
+  assert.equal(replay.content.outputTranscription,undefined)
+  g.finishCoachTurn()
+  const valid=locale==='en'?'Thank you. Take a moment to rest.':'Спасибо. Побудьте немного в покое.'
+  const next=g.filterOpeningReplay({outputTranscription:{text:valid},turnComplete:true},['valid'])
+  assert.deepEqual(next.audio,['valid'])
+  assert.equal(next.content.outputTranscription.text,valid)
+ }
+})
+
+test('Caesar contractions do not bypass replay guard; a normal empathic response is not a new welcome',()=>{
+ const g=new NativeCoachInputGate()
+ g.noteCompletedRows([{role:'coach',text:expressRelaxDialogueOpening('caesar','en')}],1000)
+ g.finishCoachTurn()
+ assert.deepEqual(g.filterOpeningReplay({outputTranscription:{text:'I’m glad we’ve met.'}},['replay']).audio,[])
+ g.finishCoachTurn()
+ const valid=g.filterOpeningReplay({outputTranscription:{text:'I am glad these minutes suited you.'},turnComplete:true},['valid'])
+ assert.deepEqual(valid.audio,['valid'])
+ assert.equal(valid.content.outputTranscription.text,'I am glad these minutes suited you.')
+})
+
+test('unverified opening repair retains exact consent but never replays the authored introduction',()=>{
+ for(const coachId of ['caesar','mira','max','harry','genie','alex','sofia','merlin'])for(const locale of ['en','ru']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const cap=createNativeRehearsalCapture('repair',spec)
+  const question=spec.fields[0].question
+  const suffix=question.slice([...question.matchAll(/[.!…]\s+/gu)].at(coachId==='caesar'?-3:-2).index).replace(/^[.!…]\s+/u,'')
+  assert.equal(matchNativeRehearsalQuestion(spec,suffix)?.id,'start_permission')
+  const wrong=locale==='en'?'Gently return your attention to the space around you.':'Мягко верните внимание к пространству вокруг вас.'
+  cap.observe({outputTranscription:{text:wrong,finished:true},turnComplete:true},1000)
+  assert.equal(cap.canPractice(),false)
+  const correction=cap.nextCorrection()?.realtimeInput.text
+  assert.ok(correction,coachId+' '+locale)
+  assert.ok(correction.includes(suffix),coachId+' '+locale)
+  assert.ok(!correction.includes(question),coachId+' '+locale)
+  assert.ok(correction.includes('Never greet, introduce yourself'))
+  assert.equal(cap.nextCorrection(),null)
+  assert.equal(cap.canPractice(),false)
+  const plan=createNativeRehearsalCapture('unbound',spec).planHumanReply('yes')
+  assert.ok(plan.instruction.includes(suffix))
+  assert.ok(!plan.instruction.includes(question))
+ }
 })
 
 
