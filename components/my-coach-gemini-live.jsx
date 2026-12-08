@@ -1,4 +1,5 @@
 'use client'
+import {readCoachBackgroundAccent} from '@/lib/coaching/coach-background-director.mjs'
 import {suspectSpokenLanguage} from '@/lib/coaching/coach-speech-evidence.mjs'
 import {isCoachBargeEcho,isCoachPlaybackPhrase} from '@/lib/personal-coaching/coach-barge-in.mjs'
 import {GeminiLiveSpeakerGuard} from '@/lib/coaching/gemini-live-echo.mjs'
@@ -523,8 +524,11 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
           p.onOpeningProgress?.(data.openingProgress)
         // This is the NEXT-turn reviewed Director hint, never a replacement
         // for client words, approval, provider consent, or authoritative state.
-        const guidance=typeof data.guidance==='string'?data.guidance.trim():''
-        if(guidance&&guidance.length<=620){
+        const guidance=readCoachBackgroundAccent(data)
+        // No routine per-turn steering. Only important compact guidance, at
+        // the existing safe idle boundary; never wait for it to speak.
+        if(!guidance){r.pendingDirectorHint='';r.latestDirectorHint='';r.lastSentDirectorHint=''}
+        else if(guidance!==r.lastSentDirectorHint){
           r.latestDirectorHint=guidance
           r.pendingDirectorHint=guidance
           flushSideband(r)
@@ -653,7 +657,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
     if(r.pendingDirectorHint){
       try{
         const packet=geminiLiveDirectorMessage(r.pendingDirectorHint)
-        if(sendSocket(r,packet))r.pendingDirectorHint=''
+        if(sendSocket(r,packet)){r.lastSentDirectorHint=r.pendingDirectorHint;r.pendingDirectorHint=''}
       }catch{r.pendingDirectorHint=''}
     }
   }
@@ -919,7 +923,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
         notify(r.checkpointCurrent===false?t.resumedEarlier:'')
         // Same logical conversation: restore only the last server-reviewed
         // checkpoint, not archived facts or an artificial new user utterance.
-        r.pendingDirectorHint=r.latestDirectorHint||''
+        r.pendingDirectorHint='';r.latestDirectorHint=''
         flushSideband(r)
       }
       if(r.context.state!=='running')handleAudioContextState(r)
@@ -1611,7 +1615,7 @@ const MyCoachGeminiLive=forwardRef(function MyCoachGeminiLive({
       playbackNoticeShown:false,
       reconnectSoon:false,resumeAfterDrain:false,liveToken:null,backpressureChunks:0,
       checkpointSerial:0,lastAssistantTurnFinished:false,lastHumanAudioAt:0,
-      pendingDirectorHint:'',latestDirectorHint:'',sidebandTimer:null,
+      pendingDirectorHint:'',latestDirectorHint:'',lastSentDirectorHint:'',sidebandTimer:null,
       bargeDetector:new GeminiLiveBargeDetector(),duplexCapture:new NativeDuplexCapture(),pendingMic:[],speakerGuard:new GeminiLiveSpeakerGuard(),speakerCaptureHeld:false,allowAcousticBargeIn:p.allowAcousticBargeIn!==false,
       reconnects:0,voiceName:p.voiceName,locale:p.locale,personaId:p.personaId,
       settings:p.settings,courseSessionId:p.courseSessionId,courseScenarioVersion:p.courseScenarioVersion,dialogueRelease:p.dialogueRelease,expressIntro:p.expressIntro,
