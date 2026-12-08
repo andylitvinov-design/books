@@ -23,7 +23,7 @@ test('translation review package is exact, complete for selected sources, and ne
   for(const v of [original.answerScale.min,original.answerScale.max]){
    const answers=Object.fromEntries(original.questions.map(q=>[q.id,q.min??v]))
    const translated={...original,questions:f.questions,responseAnchors:f.responseAnchors}
-   assert.deepEqual(scoreAssessment(translated,answers).dimensions,scoreAssessment(original,answers).dimensions)
+   assert.throws(()=>scoreAssessment(translated,answers),/INVALID_PROVENANCE/) // review-only drafts are intentionally not registered
   }
   assert.ok(!slots.find(s=>s.definitionKey===f.key).pins.some(p=>p.contentHash===f.candidateHash))
  }

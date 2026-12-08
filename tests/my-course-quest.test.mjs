@@ -75,7 +75,8 @@ test('guided tests remain original instrument and autosave while course links la
   assert.match(runner, /data-course-quiz=\{courseMode \? 'true' : undefined\}/)
   assert.match(runner, /RunnerAnswerChoices/)
   assert.match(runner, /run\.answers\[question\.id\]/)
-  assert.match(runner, /await appFetch\(\`runs\/\$\{id\}\/save\`, payload\)/)
+  // Embedded Self Discovery binds the same canonical autosave to the active account.
+  assert.match(runner, /await appFetch\(\`runs\/\$\{id\}\/save\`, payload,\s*'POST',\s*\{\s*accountId:\s*embeddedOwner\s*\}\)/)
   assert.match(runner, /run\.safetySignal && !safetyAcknowledged/)
   assert.match(runnerCss, /\.questRunner :global\(\.hh-runner-question\)/)
   assert.match(runnerCss, /\.questRunner :global\(\.hh-scale button\[aria-pressed=true\]\)/)

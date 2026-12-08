@@ -15,7 +15,7 @@ export default function AssessmentVoice({item,locale='en',mode='text',onModeChan
  const t={...(COPY[locale]||COPY.en),...(COACH_COPY[locale]||COACH_COPY.en)}
  const speed=1
  const [status,setStatus]=useState('idle'),[source,setSource]=useState(null)
- const active=useRef(null),epoch=useRef(0),manualStart=useRef(null),verifiedRecording=useRef(null)
+ const active=useRef(null),epoch=useRef(0),manualStart=useRef(null),verifiedRecording=useRef(null),coachHash=useRef(null)
  const id=item?.id,lang=item?.locale,question=item?.text
  // Verify reviewed recording metadata before a tap, so a ready recording can play in the browser gesture.
  useEffect(()=>{
@@ -39,13 +39,15 @@ export default function AssessmentVoice({item,locale='en',mode='text',onModeChan
   const current=()=>epoch.current===token&&document.visibilityState!=='hidden'
   if(coachId&&!deviceOnly){
    const parts=discoveryAudioParts(question)
-   const hash=await audioTextHash(question).catch(()=>null)
+   const cachedHash=coachHash.current
+   const hash=cachedHash?.question===question?cachedHash.hash:await audioTextHash(question).catch(()=>null)
+   if(hash)coachHash.current={question,hash}
    if(!current())return
    const first=discoveryCoachAudioHref({id,locale:lang,coachId,part:0,hash})
    if(!parts.length||!first){setStatus('coachMissing');return}
    const audio=new Audio();audio.playbackRate=speed;active.current={kind:'recording',audio};let part=0
    const fail=()=>{if(current()){stop();setStatus('coachMissing')}}
-   const next=()=>{if(!current())return;const url=discoveryCoachAudioHref({id,locale:lang,coachId,part,hash});if(!url){fail();return}setStatus('loading');audio.src=url;audio.play().catch(fail)}
+   const next=()=>{if(!current())return;const url=discoveryCoachAudioHref({id,locale:lang,coachId,part,hash});if(!url){fail();return}setStatus('loading');audio.src=url;audio.play().catch(error=>{if(current()){stop();setStatus(error?.name==='NotAllowedError'?'blocked':'coachMissing')}})}
    audio.onplaying=()=>{if(current()){setSource('coach');setStatus('playing')}}
    audio.onerror=fail;audio.onended=()=>{if(!current())return;part++;if(part<parts.length)next();else{active.current=null;setStatus('ready')}}
    next();return
@@ -99,6 +101,15 @@ export default function AssessmentVoice({item,locale='en',mode='text',onModeChan
    if(enabled&&id){manualStart.current=play;void play()}
    onModeChange('audio')
   }else void play()
+ }
+ if(variant==='portraitOverlay'){
+  const playing=['playing','loading'].includes(status)
+  const failure=['blocked','coachMissing'].includes(status)
+  return <div className={styles.portraitOverlay} data-assessment-voice={mode}>
+   <button type="button" className={styles.overlayPlay} disabled={!enabled||!id} aria-label={playing?t.stop:t.replay} onClick={()=>{if(playing){stop();setStatus('ready')}else startAudio()}}><span aria-hidden="true">{playing?'■':'▶'}</span></button>
+   {failure&&<small role="status">{t[status]}</small>}
+   {status==='coachMissing'&&<button type="button" className={styles.portraitText} onClick={()=>void play(true)}>{t.device}</button>}
+  </div>
  }
  if(variant==='portrait')return <div className={styles.portrait} data-assessment-voice={mode}>
   <button type="button" className={styles.play} disabled={!enabled||!id} aria-label={['playing','loading'].includes(status)?t.stop:t.replay} onClick={()=>{if(['playing','loading'].includes(status)){stop();setStatus('ready')}else if(mode==='text')onModeChange('audio');else void play()}}>{['playing','loading'].includes(status)?'■':'▶'}</button>
