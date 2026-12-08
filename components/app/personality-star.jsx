@@ -9,11 +9,12 @@ const copy={
 }
 const colors=['#438e81','#b77b8c','#6188b1','#b99a58']
 const coords=points=>points.map(p=>p.join(',')).join(' ')
-export default function PersonalityStar({locale='en',progress,confirmed,results,owner,verify,entries,renderGroups}){
+export default function PersonalityStar({locale='en',progress,confirmed,results,owner,verify,entries,renderGroups,testCoverage}){
  const t=copy[locale]||copy.en
  const [expanded,setExpanded]=useState(false),[language,setLanguage]=useState('all')
  const courseResultIds=useMemo(()=>new Set(confirmed?Array.from(progress.values()).flatMap(p=>p.measured.map(r=>r.id)):[]),[confirmed,progress])
- const axes=useMemo(()=>buildPersonalityStar(results,{expanded,instrumentLocale:language,owner,verify,courseResultIds}),[results,expanded,language,owner,verify,courseResultIds])
+ const fullAxes=useMemo(()=>buildPersonalityStar(results,{expanded:true,instrumentLocale:language,owner,verify,courseResultIds}),[results,language,owner,verify,courseResultIds])
+ const axes=expanded?fullAxes:fullAxes.filter(a=>a.main)
  const messages={
  ru:{version:'V14.1 · рабочая карта профиля',registered:'Зарегистрировано',review:'Ожидает проверки методики',candidate:'Кандидат: не допущен',course:'Из курса',history:'Из личной истории',open:'Открыть тест',norm:'Популяционная средняя не установлена для данной версии и языка.',export:'Печать / сохранить PDF',origin:'Звезда использует подтверждённые результаты курса и личной библиотеки; это не отметка о завершении занятия.'},
  en:{version:'V14.1 · draft profile map',registered:'Registered',review:'Instrument review pending',candidate:'Candidate: not admitted',course:'Course',history:'Personal history',open:'Open test',norm:'A population mean has not been established for this version and language.',export:'Print / save PDF',origin:'The star uses verified course and personal library results; it is not evidence of lesson completion.'},
@@ -83,7 +84,8 @@ export default function PersonalityStar({locale='en',progress,confirmed,results,
   </svg>
   <div className={styles.legend}><span><i className={styles.current}/>{t.current}</span>{axes.some(a=>a.personalMean!==null)&&<span><i style={{background:'#b38a42'}}/>{t.mean}</span>}<span><i className={styles.reference}/>{t.reference}</span></div>
   <div className={styles.legend}>{t.groups.map((label,i)=><span key={label}><i style={{background:colors[i]}}/>{label}</span>)}</div>
-  {!count&&<p>{t.waiting}</p>}
+  {Number.isInteger(testCoverage)&&<p className={styles.note}>{({ru:'Тесты с результатами',en:'Tests with results',es:'Pruebas con resultados'})[locale]}: {testCoverage}</p>}
+  {!count&&(!expanded&&fullAxes.some(a=>a.value!==null)?<button type="button" className={styles.print} onClick={()=>setExpanded(true)}>{({ru:'Показать измеренные дополнительные оси',en:'Show measured additional rays',es:'Mostrar ejes adicionales medidos'})[locale]}</button>:<p>{testCoverage>0?({ru:'Результаты тестов уже есть. В выбранной звезде пока нет подтверждённых измерений соответствующих осей. Смотрите баллы в сферах ниже.',en:'Test results are available. The selected star has no verified measurements of matching rays yet. See scores in the groups below.',es:'Hay resultados de pruebas. La estrella seleccionada aún no tiene mediciones verificadas de los ejes correspondientes. Consulta las puntuaciones en los grupos inferiores.'})[locale]:t.waiting}</p>)}
   <details className={styles.details}><summary>{({ru:"Как читать звезду",en:"How to read the star",es:"Cómo leer la estrella"})[locale]}</summary><p className={styles.note}>{t.note} {messages.norm}</p><p className={styles.note}>{messages.origin}</p><p className={styles.note}>{({ru:"В режиме «Все языки» каждый луч показывает последнее подтверждённое измерение своей шкалы. Средние по разным языковым версиям не объединяются. Контекстные тесты без соответствующего луча показаны в группах ниже.",en:"All languages shows the latest verified measurement of each ray, without averaging across language editions. Contextual tests without a matching ray appear in the groups below.",es:"Todos los idiomas muestra la última medición verificada de cada eje sin promediar versiones de distintos idiomas. Las pruebas contextuales sin eje correspondiente aparecen en los grupos inferiores."})[locale]}</p></details><button type="button" className={styles.print} disabled={!count} onClick={printReport}>{messages.export}</button>
   {printBlocked&&<p role="alert" className={styles.note}>{t.printBlocked}</p>}
   {!renderGroups&&<details className={styles.details} open={detailOpen} onToggle={e=>setDetailOpen(e.currentTarget.open)}><summary>{t.details}</summary>{t.groups.map((group,i)=><section key={group}><h3>{group}</h3>{groupAxes(i).map(renderAxis)}</section>)}</details>}
