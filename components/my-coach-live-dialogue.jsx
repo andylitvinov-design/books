@@ -512,7 +512,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [restoredClarityTimeKnown,setRestoredClarityTimeKnown]=useState(false)
   const [restoredRelay,setRestoredRelay]=useState(false)
   const [restoredPrivateVoice,setRestoredPrivateVoice]=useState(false)
-  const privateTextOnly=initialGoalCourseId===NEW_YEAR_DREAM_ID||(restoredDraft&&!restoredRelay)||freshPrivateProfile||Boolean(courseGate)||courseGateBusy||Boolean(courseGateAttemptRef.current)
+  const privateTextOnly=(restoredDraft&&!restoredRelay)||freshPrivateProfile||initialGoalCourseId===NEW_YEAR_DREAM_ID||Boolean(courseGate)||courseGateBusy||Boolean(courseGateAttemptRef.current)
   const initialDraftRevision=useRef(0)
   const restoredOpeningScope=useRef(null),restoredProfileCheckin=useRef(null),restoredMethod=useRef(null)
   // Only the existing server-verified archive may supply a structured result.

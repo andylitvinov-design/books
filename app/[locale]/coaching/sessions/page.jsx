@@ -1,3 +1,5 @@
+import {NEW_YEAR_DREAM_ID} from '@/lib/coaching/new-year-dream-session.mjs'
+import {newYearDreamHref} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {discoveryLesson} from '@/lib/app/self-discovery-lessons.mjs'
 import {approvedExpressProvider} from '@/lib/app/coach-express-relay.js'
 import {clarityResumeRunId} from '@/lib/coaching/clarity-resume-scope.mjs'
@@ -54,6 +56,10 @@ export default async function PublicCoachingPage({params,searchParams}){
  const businessCourseId=typeof query?.businessCourse==='string'&&businessDaybookCoachSession(query?.businessCourse)?.id
  if(query?.businessRunId!==undefined&&(!businessRunId||!businessCourseId))notFound()
  if(query?.businessCourse!==undefined&&(!businessRunId||!businessCourseId||!selection||day||courseRunId||goalCourseId||query?.greetingTopic!==undefined||query?.greetingProgram!==undefined))notFound()
+ if(goalCourseId===NEW_YEAR_DREAM_ID){
+  if(!selection||day||courseRunId||businessCourseId||businessRunId||continueAcquaintance||query?.greetingProgram!==undefined||query?.greetingTopic!==undefined)notFound()
+  redirect(newYearDreamHref(locale,selection.personaId))
+ }
  let catalog=null
  try{
    // Read exactly the same published, reviewed Supabase reference catalog used
