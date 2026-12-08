@@ -8,7 +8,7 @@ import {ANTI_STRESS_SESSION_IDS} from '@/lib/coaching/coach-program-mode.mjs'
 import {ANTI_STRESS_MINI_SESSION_ID,ANTI_STRESS_COURSE} from '@/lib/coaching/anti-stress-course.mjs'
 import MyCoachMotionMedia from './my-coach-motion-media'
 import SimliDialoguePilot from './simli-dialogue-pilot'
-import {syntheticNativeCaesarAllowed} from '@/lib/coaching/simli-speech-relay.mjs'
+import {syntheticNativeCaesarAllowed,ownerSimliPhaseAllowsVideo} from '@/lib/coaching/simli-speech-relay.mjs'
 import {coachReactionIntent} from '@/lib/coaching/coach-reaction-director.mjs'
 import {selectCoachVisualScene} from '@/lib/coaching/coach-visual-cues.mjs'
 import {getCoachPersona,localCoachText} from '@/lib/coaching/persona-registry.mjs'
@@ -119,8 +119,9 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  const running=['connecting','listening','speaking','thinking','reconnecting'].includes(phase)
  const paused=phase==='paused',ongoing=running||paused
  // This remains the existing closed 60-second owner test, not the 5-minute customer product.
- ownerSimliScope.current={enabled:process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true',mini,visible:portraitVisible&&!outputMuted&&['listening','speaking'].includes(phase),accountId,personaId,locale,program,courseSessionId:topic}
+ ownerSimliScope.current={enabled:process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true',mini,visible:portraitVisible&&!outputMuted&&ownerSimliPhaseAllowsVideo(phase),accountId,personaId,locale,program,courseSessionId:topic}
  const ownerSimliEligible=Boolean(active.current?.view===viewRef.current&&syntheticNativeCaesarAllowed(ownerSimliScope.current,active.current))
+  const ownerSimliUnavailable=personaId==='caesar'&&mini&&portraitVisible&&ownerSimliPhaseAllowsVideo(phase)&&!ownerSimliEligible
  const listeningLabel=phase==='thinking'?(ru?'Готовлю продолжение диалога…':'Preparing the conversation…'):phase==='listening'&&!micReady&&!micMuted?(ru?'Микрофон готовится…':'Microphone getting ready…'):t?.[phase]
  const continueLabel=ru?'Продолжить разговор':'Continue conversation'
  const pausedLabel=ru?'Разговор на паузе · нажмите Play':'Conversation paused · press Play'
@@ -1012,6 +1013,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    {portraitVisible?<MyCoachMotionMedia personaId={personaId} phase={phase==='speaking'||phase==='listening'||phase==='thinking'?phase:'idle'} reactionIntent={reactionIntent} context="session"/>:<div className={styles.nativePortraitOff}><VideoOff size={36} aria-hidden="true"/><span>{controls.video}</span></div>}
    {personaId==='caesar'&&process.env.NEXT_PUBLIC_HH_SIMLI_OWNER_DIALOGUE_PILOT==='true'&&<div ref={setOwnerSimliPortrait} style={{position:'absolute',inset:0,zIndex:0,pointerEvents:'none'}}/>}
    <div className={styles.nativeHeroShade} aria-hidden="true"/>
+    {ownerSimliUnavailable&&<small role="status" data-caesar-video-status="voice-only" style={{position:'absolute',top:66,left:12,right:12,zIndex:2,color:'white',textShadow:'0 1px 4px #000',fontSize:12}}>{({ru:'Только голос · живое видео недоступно для этого режима.',en:'Voice only · live video is unavailable for this session mode.',es:'Solo voz · vídeo en directo no disponible en este modo.'})[locale]||'Voice only · live video unavailable.'}</small>}
    <div className={styles.nativeHeroTop}>
     {onBack&&<button type="button" data-native-hero-back className={styles.nativeHeroIcon} onClick={backFromNative} aria-label={backLabel}><ArrowLeft size={20} aria-hidden="true"/></button>}
     <span className={styles.nativeHeroBadge}>{ru?'AI-КОУЧ · ЖИВОЙ ДИАЛОГ':'AI COACH · LIVE DIALOGUE'}<i data-live={phase==='listening'||phase==='speaking'?'true':'false'}/></span>

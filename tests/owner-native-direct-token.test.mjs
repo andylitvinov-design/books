@@ -215,8 +215,9 @@ test('invalid or already expired reservation never becomes a fresh token window'
   assert.throws(()=>ownerNativeMintDeadline(grant,180,now),/NATIVE_TOKEN_WINDOW/)
  }
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
- assert.ok(server.includes('ownerNativeMintDeadline(grant,maxSeconds,mintNow)'))
- assert.match(server,/now:mintNow,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
+ assert.ok(server.includes('await reserve(config,actor,project,program,transportSeconds)'))
+ assert.ok(server.includes('ownerNativeMintDeadline(grant,transportSeconds,mintNow)'))
+ assert.match(server,/now:mintNow,transportSeconds,enableTurnDirector:false,signal:AbortSignal\.any\(\[request\.signal,AbortSignal\.timeout\(12000\)\]\)/)
  assert.ok(server.includes('retireRejected(config,actor,grant)'))
 })
 
@@ -570,7 +571,7 @@ test('native Free and shared Free never use the newly configured Paid credential
 
 test('Express production native mint restores original tool-free setup for every admitted coach and locale',async()=>{
  const server=readFileSync(new URL('../lib/app/owner-native-direct-token.js',import.meta.url),'utf8')
- assert.match(server,/now:mintNow,enableTurnDirector:false,signal:/)
+ assert.match(server,/now:mintNow,transportSeconds,enableTurnDirector:false,signal:/)
  for(const personaId of ['mira','harry','sofia','alex','merlin','genie','max'])for(const locale of ['ru','en']){
   const now=Date.now(),selection={personaId,locale,courseSessionId:'anti_stress_mini'};let body
   const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:false,fetcher:async(_url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
