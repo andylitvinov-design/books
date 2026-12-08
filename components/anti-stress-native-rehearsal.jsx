@@ -32,7 +32,7 @@ import {NativeDuplexCapture,NativeBargeFence} from '@/lib/coaching/native-duplex
 import {lockedCoachSessionVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
 import {createNativeVoiceSafetyGuard} from '@/lib/coaching/native-voice-safety.mjs'
 import {createFreeTurnDirector,FREE_TURN_DIRECTOR_VERSION,freeTurnDirectorEligible} from '@/lib/coaching/free-coach-turn-director.mjs'
-import {canResumeNativePractice,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError,createNativeRecoveryFence,nativeInterruptedAttemptId,nativePendingChoiceAction,nativeParkedEntryEligible,nativeParkedCheckpointMatches} from '@/lib/coaching/native-practice-resume.mjs'
 import {canEndPreviousNativeWindow,canRetireExpiredNativeWindow,nativeVoiceWaitDeadline,nativeVoiceWaitSeconds} from '@/lib/coaching/native-voice-window.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coaching/native-journal-outbox.mjs'
@@ -466,15 +466,15 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   r.socketAttempted=true
   let socket
   try{socket=new WebSocket(geminiLiveSocketUrl(r.token.token));socket.binaryType='arraybuffer'}
-  catch{interruptTransport(r,'socket');return}
-  r.socket=socket;r.ready=false
+  catch{if(resume&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r,'socket');return}
+  r.socket=socket;r.ready=false;r.goAwayPending=false
   let opened=false,setupSent=false
   const current=()=>nativeWindow===r&&!r.closed&&r.socket===socket
   socket.onopen=()=>{
    if(!current())return
    opened=true
    try{socket.send(JSON.stringify(geminiOwnerPracticeSetup(r.token.model,r.token.voiceName,r.locale,r.program,r.courseSessionId,resume?r.resumeHandle:null,r.token.turnDirector??null,r.personaId)));setupSent=true}
-   catch{interruptTransport(r,'setup')}
+   catch{if(resume&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r,'setup')}
   }
   socket.onmessage=e=>{
    if(!current())return
@@ -497,17 +497,18 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     const filtered=r.bargeFence.filter(value.serverContent,packet)
     if(filtered!==value.serverContent){value.serverContent=filtered;packet=readGeminiLiveServerMessage(JSON.stringify(value))}
     if(packet.resumable!==null)r.resumeHandle=packet.resumeHandle
+    if(packet.goAway)r.goAwayPending=true
     if(packet.setupComplete){
      if(r.ready)throw Error()
      clearTimeout(r.setupTimer);r.ready=true
      if(!r.parked){if(r.entryReady)r.attemptClock.start(performance.now());publish(r,{phase:'listening'});continueConnection(r)}
     }
     if(!r.ready)return
-    if(!r.entryReady&&!r.pendingRecovery){if(packet.goAway)reconnect(r);return}
+    if(!r.entryReady&&!r.pendingRecovery){if(nativeGoAwayReady(r))reconnect(r);return}
     // No app cue or genuine microphone turn: discard unsolicited model speech
     // and its empty completion boundary; keep listening to the same question.
     if(r.inputGate.rejectUnsolicited(packet)){
-     if(packet.goAway)reconnect(r)
+     if(nativeGoAwayReady(r))reconnect(r)
      return
     }
     // A controlled socket must obtain a local plan before any human reply is
@@ -544,7 +545,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        else{r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,true,r.pendingRecovery.previousCoachId??null)))}
       }
      }
-     if(packet.goAway)reconnect(r)
+     if(nativeGoAwayReady(r))reconnect(r)
      return
     }
     const reply=r.turnDirector?{content:inputObserved,audio:packet.audio}:r.inputGate.filterHumanReply(inputObserved,packet.audio,Date.now())
@@ -569,7 +570,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(!packet.interrupted&&!r.parked&&!suppressed)for(const data of reply.audio)if(!r.player.append(data))throw Error()
     if(packet.turnComplete){r.turnDirector?.complete();if(!packet.interrupted&&!r.parked)void r.reviewCapture?.complete(captionRows,r.inputGate.userSpeech);r.inputGate.finishCoachTurn()}
     if(packet.turnComplete&&!packet.interrupted&&!r.parked&&!suppressed&&r.program==='anti-stress'&&r.courseSessionId===ANTI_STRESS_MINI_SESSION_ID&&nativeMiniFarewell(captionRows,r.locale)){finishMiniFarewell(r);return}
-    if(packet.goAway)reconnect(r)
+    if(nativeGoAwayReady(r))reconnect(r)
    }catch{interruptTransport(r)}
   }
   // WebSocket error is opaque in Safari. Do not destroy the socket before
@@ -603,7 +604,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    clearTimeout(r.socketErrorTimer)
    finishSocketFailure(e.code)
   }
-  clearTimeout(r.setupTimer);r.setupTimer=setTimeout(()=>{if(current()&&!r.ready)interruptTransport(r,'setup')},15000)
+  clearTimeout(r.setupTimer);r.setupTimer=setTimeout(()=>{if(current()&&!r.ready){if(resume&&canResumeNativePractice(r))reconnect(r);else interruptTransport(r,'setup')}},15000)
  }
  async function start(trusted,selectedTopic=topic,decision=null,explicitEntry=false){
   if(trusted!==true||!accountId||!ids?.includes(selectedTopic)||document.visibilityState==='hidden')return
