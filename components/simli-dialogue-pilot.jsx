@@ -18,10 +18,10 @@ async function post(endpoint,body,signal){
   return response
 }
 const testConsent={freeOnly:true,nonSensitiveTest:true,privacyConsent:true}
-const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null},ref){
+const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',locale='en',personaId='alex',text='',revision='',phase='',blocked=false,portraitTarget=null,autoStart=false,onAutoAttempt},ref){
   const t=copy[locale]||copy.en
   const endpoint=portraitTarget?nativeOwnerEndpoint:adminEndpoint
-  const [available,setAvailable]=useState(false),[consent,setConsent]=useState(false),[state,setState]=useState('idle')
+  const [available,setAvailable]=useState(false),[checked,setChecked]=useState(false),[consent,setConsent]=useState(false),[state,setState]=useState('idle')
   const video=useRef(null),audio=useRef(null),run=useRef(null),mounted=useRef(false)
   function report(value){if(mounted.current)setState(value)}
   function stop(current=run.current,status='ended'){
@@ -58,7 +58,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     const controller=new AbortController()
     // Readiness only; no token, synthesis or provider request.
     const readiness=endpoint===nativeOwnerEndpoint?post(endpoint,{action:'status'},controller.signal):fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal:controller.signal})
-    readiness.then(r=>r.ok?r.json():null).then(data=>{if(!controller.signal.aborted)setAvailable(data?.[target]===true)}).catch(()=>{})
+    readiness.then(r=>r.ok?r.json():null).then(data=>{if(!controller.signal.aborted){setAvailable(data?.[target]===true);setChecked(true)}}).catch(()=>{if(!controller.signal.aborted)setChecked(true)})
     const hide=()=>{if(document.hidden)stop()}
     const leave=()=>stop()
     document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',leave)
@@ -66,8 +66,13 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   },[target,endpoint])
   useEffect(()=>{stop();setConsent(false)},[revision,text,personaId,locale])
   useEffect(()=>{if(blocked||phase==='paused'||phase==='idle')stop()},[blocked,phase])
-  async function start(){
-    if(!available||!consent||blocked||run.current||document.hidden||!video.current||!audio.current)return
+  const automatic=autoStart===true&&Boolean(portraitTarget)&&target==='coach'
+  useEffect(()=>{
+    if(automatic&&available&&!blocked&&['listening','speaking'].includes(phase)&&state==='idle')void start(true)
+  },[automatic,available,blocked,phase,state])
+  async function start(fromSession=false){
+    if(!available||(!consent&&!(automatic&&fromSession===true))||blocked||run.current||document.hidden||!video.current||!audio.current)return
+    if(fromSession===true&&(!automatic||onAutoAttempt?.()!==true))return
     if(target==='chatbot'&&(!text.trim()||text.length>500))return
     let settleStart
     const current={controller:new AbortController(),stopped:false,startSettled:new Promise(resolve=>{settleStart=resolve})}
@@ -128,10 +133,11 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
       settleStart()
     }
   }
-  if(!available)return null
+  if(!available)return automatic&&checked?<small role="status">{t.failed}</small>:null
   const busy=['connecting','playing','stopping','unconfirmed'].includes(state)
   const visibleMedia=state==='connecting'||state==='playing'
   const videoElement=<video ref={video} autoPlay playsInline muted aria-label={t[target]} style={portraitTarget?{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',objectPosition:'center 30%',opacity:state==='playing'?1:0,pointerEvents:'none'}:{display:visibleMedia?'block':'none',width:'100%',maxHeight:'30vh',objectFit:'contain',background:'#222'}}/>
+  if(automatic)return <>{createPortal(videoElement,portraitTarget)}<audio ref={audio} autoPlay muted style={{display:'none'}}/>{state!=='idle'&&state!=='playing'&&<small role="status" data-owner-simli-dialogue="coach">{t[state]||t.failed}</small>}</>
   return <section aria-label={t[target]} data-owner-simli-dialogue={target} style={{width:'100%',padding:'8px 0',display:'grid',gap:6}}>
     <strong>{t[target]}</strong>
     <small>{t.ready} {target==='coach'?t.mirror:t.reply}</small>
