@@ -275,15 +275,16 @@ test('immersive owner call keeps both real waves inside the portrait and the exi
 })
 
 
-test('native dialogue keeps the actual chat and reveals all protocol fields with one accordion',()=>{
+test('native dialogue keeps the actual chat and reveals executable and saved protocol fields with one accordion',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(panel,/localCoachText\(persona\?\.(role|approach|description)/)
  assert.match(panel,/spec=\{spec\} snapshot=\{sampleProtocol\}/)
  assert.doesNotMatch(protocol,/<details|<summary/)
- // Compact Express may omit only stages without protocol fields. All other stages and fields remain visible.
- assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|spec\.fields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
- assert.match(protocol,/const fields=spec\.fields\.filter\(field=>field\.stage===stage\.id\)/)
+ // The exact executable edition supplies required fields; saved optional history remains visible.
+ assert.match(protocol,/const visibleFields=nativeVisibleProtocolFields\(spec,\[\.\.\.rows,\.\.\.status\.reviewed\]\)/)
+ assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|visibleFields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
+ assert.match(protocol,/const fields=visibleFields\.filter\(field=>field\.stage===stage\.id\)/)
  assert.match(protocol,/fields\.map\(field=>\{/)
  assert.match(protocol,/data-native-protocol-field=\{field\.id\}/)
  assert.match(protocol,/data-native-field-status/)
@@ -461,14 +462,17 @@ test('mixed speech and names survive the Native transcript and protocol script g
 
 
 import {FREE_TURN_DIRECTOR_VERSION,FREE_TURN_DIRECTOR_TOOL,freeTurnDirectorEligible,createFreeTurnDirector} from '../lib/coaching/free-coach-turn-director.mjs'
-test('owner Free turn director tool is locked in the token and mirrored on resume only in the explicit Express pilot',async()=>{
+test('new owner tokens cannot re-enable the retired synchronous turn Director; legacy setup remains compatible',async()=>{
  const selection={personaId:'sofia',locale:'ru',courseSessionId:'anti_stress_mini'},now=Date.now();let body
  const token=await issueOwnerNativeDirectToken(project,selection,'anti-stress',now+170000,{now,enableTurnDirector:true,fetcher:async(url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({name:credential})}}})
- assert.equal(token.turnDirector,FREE_TURN_DIRECTOR_VERSION);assert.ok(body.fieldMask.includes('tools'));assert.match(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/SYNCHRONOUS TURN DIRECTOR/)
- for(const handle of [null,'fixture-resume'])assert.deepEqual(geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',handle,token.turnDirector).setup.tools,body.bidiGenerateContentSetup.tools)
- assert.equal(body.bidiGenerateContentSetup.tools[0].functionDeclarations[0].name,FREE_TURN_DIRECTOR_TOOL)
+ assert.equal(token.turnDirector,undefined);assert.ok(body.fieldMask.includes('tools'));assert.doesNotMatch(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/SYNCHRONOUS TURN DIRECTOR/)
+ assert.match(body.bidiGenerateContentSetup.systemInstruction.parts[0].text,/LIVE DIALOGUE OWNERSHIP/)
+ assert.deepEqual(body.bidiGenerateContentSetup.tools,[])
+ for(const handle of [null,'fixture-resume'])assert.equal(geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',handle,null).setup.tools,undefined)
+ const legacy=geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_mini',null,FREE_TURN_DIRECTOR_VERSION).setup
+ assert.equal(legacy.tools[0].functionDeclarations[0].name,FREE_TURN_DIRECTOR_TOOL)
  assert.equal(freeTurnDirectorEligible('clarity','clarity_day_1','sofia'),false);assert.equal(freeTurnDirectorEligible('anti-stress','anti_stress_mini','caesar'),false)
- assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_ground',null,token.turnDirector))
+ assert.throws(()=>geminiOwnerPracticeSetup(token.model,token.voiceName,'ru','anti-stress','anti_stress_ground',null,FREE_TURN_DIRECTOR_VERSION))
 })
 test('local director blocks undirected speech and replay; tool receives no arbitrary arguments',()=>{
  const plans=[],d=createFreeTurnDirector({capture:{planHumanReply:(text,options)=>{plans.push({text,options});return {instruction:'authored static',awaitVerification:'ready',holdAudio:true}},verifiedContinuation:field=>({field})}})
@@ -714,6 +718,9 @@ test('owner Mini reserves setup/recovery margin without increasing the authored 
   let called=0
   const token=await issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds,fetcher:async(_url,options)=>{called++;const body=JSON.parse(options.body);assert.equal(Date.parse(body.expireTime),deadline);assert.equal(body.uses,1);assert.ok(Date.parse(body.newSessionExpireTime)<=now+30000);return {ok:true,json:async()=>({name:credential})}}})
   assert.equal(called,1);assert.equal(token.sessionSeconds,seconds);assert.equal(token.transportSeconds,transportSeconds)
+  assert.equal(token.voiceDelivery?.voiceName,token.voiceName)
+  assert.equal(token.voiceDelivery?.locale,selection.locale)
+  assert.equal(token.voiceDelivery?.mode,'therapy')
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline+1,{now,transportSeconds,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds:transportSeconds+1,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
  }
