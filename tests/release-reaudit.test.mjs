@@ -571,3 +571,18 @@ test('shared first-paint navigation and locale read the original document during
  assert.match(verifier,/\['rapid-history', 'loaded-history'\]/);
  assert.ok(verifier.includes('No uncaught browser errors during CSP navigation'));
 });
+
+// Keep explicit click navigation; do not start optional viewport RSC requests.
+
+test('About and core service links never prefetch speculative RSC on history restoration',()=>{
+ for(const path of ['app/[locale]/about/page.tsx','app/es/about/page.tsx','components/core-service-detail.tsx']){
+  const source=read(path);
+  const links=source.match(/<Link(?=\s)[^>]*>/g)||[];
+  assert.equal(links.length,3,path);
+  for(const link of links){assert.match(link,/\bprefetch=\{false\}/,path);assert.match(link,/\bhref=/,path)}
+ }
+ const source=read('scripts/verify-release-reaudit.mjs');
+ assert.match(source,/\['rapid-history', 'loaded-history'\]/);
+ assert.ok(source.includes('No unexplained JavaScript diagnostics during CSP navigation'));
+ assert.ok(source.includes('No uncaught browser errors during CSP navigation'));
+});
