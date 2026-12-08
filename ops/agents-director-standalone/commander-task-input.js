@@ -282,13 +282,13 @@
       status.textContent='Автоматически подобраны '+bundle.selected.map(s=>s.title).join(', ')+'. Проверяю доступность ИИ владельца…';}
     }catch(e){status.textContent='Основной промпт сохранён. Каталог навыков временно недоступен: '+String(e.message||e).slice(0,80)}
    }
-   const auth=await fetch('/api/pm-agent-chat?action=status',{credentials:'same-origin',cache:'no-store'});
-   if(!auth.ok){status.textContent='Локальный промпт готов. Для расширенного ИИ-разбора войдите кодом владельца PR Monitor (без Google).';return}
+   const auth=await (global.HHCommanderOwnerSession?.request||fetch)('/api/pm-agent-chat?action=status',{credentials:'same-origin',cache:'no-store'});
+   if(!auth.ok){status.textContent='Локальный промпт готов. Не удалось подтвердить доступ к ИИ. Повторите проверку существующей сессии.';return}
    const data=await auth.json();
    if(data.authenticated!==true||data.modes?.openrouter!==true){
     status.textContent='Локальный промпт готов. Бесплатная модель пока не подключена.';return;
    }
-   const res=await fetch('/api/pm-agent-chat?action=decompose',{method:'POST',credentials:'same-origin',cache:'no-store',
+   const res=await (global.HHCommanderOwnerSession?.request||fetch)('/api/pm-agent-chat?action=decompose',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({message:raw})});
    let plan;try{plan=await res.json()}catch{throw Error('ответ сервера не распознан')}
    if(!res.ok||plan.reportType!=='AI_TASK_PLAN_NOT_EXECUTION'||typeof plan.reply!=='string'||plan.reply.trim().length<80)
@@ -437,10 +437,10 @@
     if(raw.length<8){reviewStatus.textContent='Сначала уточните текст задачи.';reviewText.focus();return}
     const token=++analysisEpoch;counselResult.hidden=false;counselAnswer.textContent='Запрашиваю рекомендации у доступной бесплатной модели…';council.disabled=true;
     try{
-     const r=await fetch('/api/pm-agent-chat?action=council',{method:'POST',credentials:'same-origin',cache:'no-store',
+     const r=await (global.HHCommanderOwnerSession?.request||fetch)('/api/pm-agent-chat?action=council',{method:'POST',credentials:'same-origin',cache:'no-store',
       headers:{'Content-Type':'application/json'},body:JSON.stringify({message:raw})});
      let response;try{response=await r.json()}catch{throw Error('Ответ сервера не распознан')}
-     if(!r.ok)throw Error(r.status===401?'Требуется вход кодом владельца в разделе «Задачи» → «Чат с AI-исполнителями».':String(response.error||'Совет ИИ недоступен'));
+     if(!r.ok)throw Error(r.status===401?'Сессия владельца завершена. Восстановите существующий вход Holistic House.':String(response.error||'Совет ИИ недоступен'));
      if(response.reportType!=='AI_COUNCIL_SINGLE_FREE_MODEL_NOT_EXECUTION'||typeof response.reply!=='string'||!response.reply.trim())throw Error('Подтверждённый совет не получен');
      if(token===analysisEpoch&&!dialog.hidden&&!review.hidden&&reviewText.value.trim()===raw)
       counselAnswer.textContent=response.reply.trim();

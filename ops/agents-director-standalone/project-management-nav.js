@@ -1,8 +1,43 @@
 'use strict';
+// One shared owner-session coordinator for every protected Commander view.
+function createSharedOwnerSession(fetcher,locks){
+ let pending=null;
+ const verify=async()=>{
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+  try{
+   const r=await fetcher('/api/commander-session',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'},signal:ctrl.signal});
+   const j=await r.json().catch(()=>({}));
+   if(r.ok&&j.authenticated===true&&j.owner===true)return j;
+   throw Object.assign(Error(j.error||'OWNER_CHECK_UNAVAILABLE'),{status:r.status});
+  }finally{clearTimeout(timer)}
+ };
+ async function refresh(){
+  if(pending)return pending;
+  // Serialize refresh-cookie rotation across tabs where Web Locks is supported.
+  pending=Promise.resolve().then(()=>locks?.request?locks.request('hh-commander-owner-session',verify):verify());
+  try{return await pending}finally{pending=null}
+ }
+ async function read(send){
+  const r=await send();
+  if(r.status!==401)return r;
+  await refresh();
+  return send();
+ }
+ async function request(url,opts={}){
+  if(typeof url!=='string'||!/^\/api\/(?:commander-drafts|commander-chats|commander-codex|pm-agent-chat)(?:\?|$)/.test(url))throw Error('OWNER_API_NOT_ALLOWED');
+  const send=()=>fetcher(url,{...opts,credentials:'same-origin',cache:'no-store',redirect:'error'});
+  if(['GET','HEAD'].includes(String(opts.method||'GET').toUpperCase()))return read(send);
+  // Verify before a mutation; never automatically replay a write.
+  await refresh();return send();
+ }
+ return {refresh,read,request};
+}
+if(typeof module==='object'&&module.exports)module.exports={createSharedOwnerSession};
 /* Shared Commander chrome on every monitor page. No public write authority. */
 (function(){
  if(typeof document==='undefined'||window.__HH_COMMANDER_SHELL_V1)return;
  window.__HH_COMMANDER_SHELL_V1=true;
+ window.HHCommanderOwnerSession=window.HHCommanderOwnerSession||createSharedOwnerSession(window.fetch.bind(window),window.navigator?.locks);
  const paths={home:'/briefing.html',tasks:'/project-management-public.html',agents:'/agents.html',projects:'/projects.html',monitor:'https://holistic-house-pr-observatory.vercel.app/',chats:'/chats.html',automations:'/automations.html'};
  const glyphs={home:'<path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-7h6v7"/>',tasks:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 12 3 3 5-6"/>',agents:'<rect x="5" y="7" width="14" height="13" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9 17h6"/>',projects:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>'};
  glyphs.automations='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M8 3l-1 2M16 3l1 2"/>';
@@ -27,7 +62,7 @@
   document.addEventListener('click',e=>{if(!head.contains(e.target)){menu.hidden=true;more.setAttribute('aria-expanded','false')}});
   document.body.prepend(head);
   const codexControl=make('section');codexControl.id='hh-codex-pr-control';codexControl.setAttribute('aria-label','Управление Codex Cloud');codexControl.textContent='Доводить PR через Codex · проверяем настройку…';head.after(codexControl);
-  const codexScript=make('script');codexScript.src='/commander-codex-pr-control.js?v=20261207-session-v2';document.head.append(codexScript);
+  const codexScript=make('script');codexScript.src='/commander-codex-pr-control.js?v=20261208-shared-session';document.head.append(codexScript);
   const nav=make('nav');nav.id='hh-cc-dock';nav.setAttribute('aria-label','Agent Commander · основные разделы');
   const active=(location.pathname===paths.tasks||location.pathname==='/task-editor.html')?'tasks':
    location.pathname===paths.agents?'agents':location.pathname===paths.automations?'automations':location.pathname===paths.projects?'projects':
@@ -51,7 +86,7 @@
   const skillCss=make('link');skillCss.rel='stylesheet';skillCss.href='/commander-skills.css?v=20261107-skills-v1';document.head.append(skillCss);
   const skillJs=make('script');skillJs.src='/commander-skills.js?v=20261107-skills-v1';skillJs.async=false;document.head.append(skillJs);
   const loader=make('script');loader.id='hh-cc-task-input-loader';loader.async=false;
-  loader.src='/commander-task-input.js?v=20261107-press-to-talk-v1';
+  loader.src='/commander-task-input.js?v=20261208-shared-session';
   loader.onerror=()=>{loader.dataset.failed='true'};
   loader.onload=()=>{loader.dataset.loaded='true'};
   document.head.append(loader);

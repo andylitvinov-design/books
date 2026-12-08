@@ -114,6 +114,7 @@
  };
  let ownerRefreshPromise=null;
  async function refreshOwnerSession(){
+  if(win.HHCommanderOwnerSession)return win.HHCommanderOwnerSession.refresh();
   if(ownerRefreshPromise)return ownerRefreshPromise;
   ownerRefreshPromise=(async()=>{
    const controller=new AbortController(),timer=win.setTimeout(()=>controller.abort(),10000);
@@ -132,6 +133,8 @@
   try{return await ownerRefreshPromise}finally{ownerRefreshPromise=null}
  }
  async function request(url,method='GET',body,retried=false){
+  if(url==='/api/commander-session'&&win.HHCommanderOwnerSession)return win.HHCommanderOwnerSession.refresh();
+  if(method!=='GET'&&method!=='HEAD'&&win.HHCommanderOwnerSession)await win.HHCommanderOwnerSession.refresh();
   const timeoutMs=url===AI+'?action=council'?45000:13000;
   const controller=new AbortController(),timer=win.setTimeout(()=>controller.abort(),timeoutMs);
   let r;
@@ -143,7 +146,7 @@
    if(error?.name==='AbortError')throw Error('Сервер не ответил за 13 секунд. Повторите проверку соединения.');
    throw error;
   }finally{win.clearTimeout(timer)}
-  if(r.status===401&&!retried&&url!=='/api/commander-session'){
+  if(r.status===401&&!retried&&url!=='/api/commander-session'&&(!win.HHCommanderOwnerSession||method==='GET'||method==='HEAD')){
    await refreshOwnerSession();
    return request(url,method,body,true);
   }
@@ -1300,6 +1303,6 @@ async function update(e){
   }
   show('login',true);
   info('Не удалось проверить защищённую сессию. Повторите проверку; Google-вход не запускается из-за временной ошибки сервера.');
-  win.HHGoogleOwnerSSO?.mount(el('google-owner'),s=>info(s));
+  // Temporary outages and denied permissions are not grounds for another login.
  });
 })(window,document);

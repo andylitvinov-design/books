@@ -39,7 +39,7 @@ if(typeof module==='object'&&module.exports)module.exports={createOwnerSession};
  const bar=el('div','hh-cpc-row');bar.append(el('strong','','PR в обработке Codex'));const reload=btn('Обновить','hh-cpc-details');bar.append(reload);
  const list=el('div','hh-cpc-list');panel.append(bar,list);root.replaceChildren(row,status,panel);
  let state=null,busy=false,seq=0;
- const ownerSession=createOwnerSession(fetch.bind(window));
+ const ownerSession=window.HHCommanderOwnerSession||createOwnerSession(fetch.bind(window));
  async function request(action,body){
   async function send(){
    const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
