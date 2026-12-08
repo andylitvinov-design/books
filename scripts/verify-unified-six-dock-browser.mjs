@@ -758,14 +758,17 @@ try{
  await page.locator('[data-goal-format-tab="pro"]').click();
  await expect(page.locator('[data-goal-format-tab="pro"]')).toHaveAttribute("aria-pressed","true");
  await expect(page.locator("[data-potential-program]")).toHaveCount(0);
- const personalExtra=page.locator('[data-extra-help][data-extra-help-variant="personal"]');
- await expect(personalExtra).toBeVisible();
- for(const selector of ["[data-extra-help-card]","[data-extra-help-detail]"]){
-   assert.deepEqual(await personalExtra.locator(selector).evaluateAll((nodes,sel)=>nodes.map(node=>node.getAttribute(sel.slice(1,-1))),selector),["energy","artifacts","constellations"]);
- }
+ // #6443 removed the overview's duplicate offers and Extra Help tail.
+ const templeOverview=page.locator("[data-temple-mysteries]");
+ await expect(templeOverview).toBeVisible();
+ await expect(templeOverview.locator("[data-temple-benefit]")).toHaveCount(3);
+ await expect(templeOverview.locator("[data-temple-stage]")).toHaveCount(7);
+ await expect(page.locator("[data-extra-help]")).toHaveCount(0);
+ await expect(page.locator("[data-express-part]")).toHaveCount(0);
  await expect(page.locator("[data-profile-business]")).toHaveCount(0);
- await personalExtra.locator('[data-extra-help-card="energy"]').click();
- await expect(personalExtra.locator('[data-extra-help-detail="energy"]')).toBeInViewport();
+ await expect(page.locator('[data-goal-format-tab="advanced"]')).toBeVisible();
+ await page.locator('[data-goal-format-tab="advanced"]').click();
+ await expect(page.locator("[data-potential-program]")).toBeVisible();
  await page.goto(origin+"/ru/academy/principles-of-energywork",{waitUntil:"domcontentloaded",timeout:75000});
  await expect(page.locator('[data-energywork-screen="intro"]')).toBeVisible({timeout:30000});
  await page.locator('[data-unified-dock-item="profile"]').click();
