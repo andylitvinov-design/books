@@ -5,6 +5,8 @@ import {journeyCards,journeyCurrent,journeyMeasurementSummary} from '@/lib/app/p
 import pathStyles from './personality-v13-path.module.css'
 import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
 import V13WhoResult from './v13-who-result'
+import V13ExternalResult from './v13-external-result'
+import {hasExternalForm,externalRecorded} from '@/lib/app/v13-external-results.mjs'
 import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
@@ -50,11 +52,14 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
  const [tab,setTab]=useState('feed'),[opened,setOpened]=useState(null),[lessonNumber,setLessonNumber]=useState(initialLesson)
  const activeLesson=v13Lesson(lessonNumber)
  const currentNode=useRef(null),hasScrolled=useRef(false),interacted=useRef(false)
- const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),false,null)
+ const cards=journeyCards(modules,progress,confirmed,(slot)=>Boolean(slot.pins.some(p=>v13LibraryHref(slot,p,locale,entries[p.locale]||[]))),false,null,slot=>hasExternalForm(slot)?{recorded:externalRecorded(journal.entries,slot)}:null)
  const current=journeyCurrent(cards)
  const measurementSummary=confirmed?journeyMeasurementSummary(cards):null
  const measurementCopy=({ru:{available:'Измерено из доступных методик',unavailable:'Пока недоступны'},en:{available:'Measured among available instruments',unavailable:'Not yet available'},es:{available:'Medidas entre las pruebas disponibles',unavailable:'Aún no disponibles'}})[locale]||{available:'Measured among available instruments',unavailable:'Not yet available'}
  const completed=cards.flatMap(c=>c.lessons).filter(l=>l.done).length
+ const externalSlots=allSlots.filter(hasExternalForm),externalSaved=confirmed?externalSlots.filter(s=>externalRecorded(journal.entries,s)).length:0
+ const allPractices=cards.flatMap(c=>c.lessons).filter(l=>l.practiceDone).length
+ const externalSummary=({ru:{scores:'Внешние личные результаты',lessons:'Занятия со всеми сохранёнными показателями (включая внешние)'},en:{scores:'External self-entered results',lessons:'Lessons with all scores recorded (including external)'},es:{scores:'Resultados personales externos',lessons:'Lecciones con todos los resultados guardados (incluidos externos)'}})[locale]
  useEffect(()=>{
   if(confirmed&&!hasScrolled.current&&!interacted.current&&tab==='feed'&&currentNode.current&&(completed>0||current?.started)){
    hasScrolled.current=true;currentNode.current.scrollIntoView({block:'start',behavior:'auto'})
@@ -92,7 +97,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
    <button type="button" aria-pressed={tab==='results'} onClick={()=>{interacted.current=true;setTab('results')}}><BarChart3 size={23} aria-hidden="true"/><span>{v.results}</span></button>
   </nav>
   {!ready&&<section className={pathStyles.notice}><p role={state.phase==='error'?'alert':'status'}>{state.phase==='error'?t.error:state.phase==='guest'?t.signin:t.loading}</p>{state.phase==='guest'&&signIn}{state.phase==='error'&&<button type="button" className={pathStyles.secondary} onClick={onRetry}>{t.retry}</button>}</section>}
-  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
+  {ready&&<section className={pathStyles.progress} data-v13-verified-progress><div><strong>{v.progress}</strong><span>{confirmed?completed+' / 16':v.pending}</span></div>{confirmed&&<><progress max={16} value={completed} aria-label={v.progress}/><b>{Math.round(completed/16*100)}%</b><p data-v13-external-summary>{externalSummary.scores}: {externalSaved}/{externalSlots.length} · {externalSummary.lessons}: {allPractices}/16</p>{measurementSummary&&<p data-v13-available-measurements>{measurementCopy.available}: {measurementSummary.measured} / {measurementSummary.measured+measurementSummary.remaining} · {measurementCopy.unavailable}: {measurementSummary.unavailable}</p>}</>}{journal.phase==='error'&&<button type="button" onClick={()=>setRetry(n=>n+1)}>{x.retry}</button>}{error&&<p role="alert">{x.error}</p>}</section>}
   {tab==='feed'&&<div className={pathStyles.timeline} data-v13-course-path>
   {cards.map((card,mi)=>{
    const m=modules[mi],active=current?.module===mi,finished=card.lessons.every(l=>l.done)
@@ -122,7 +127,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   })}
   </div>}
   {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab>
-   {confirmed&&<section className={pathStyles.report}><h2>WHO-5</h2><V13WhoResult locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></section>}
+   {confirmed&&<section className={pathStyles.report}><h2>{externalSummary.scores} · {externalSaved}/{externalSlots.length}</h2>{externalSlots.map(slot=>{const Result=slot.definitionKey==='who-5'?V13WhoResult:V13ExternalResult;return <details key={slot.slotId}><summary>{slot.name} · {slot.scales[locale]}</summary><Result slot={slot} locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></details>})}</section>}
    {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries}/>}
    {ready?modules.map((m,mi)=>{
     const slots=m.lessons.flatMap(l=>l.tests)
