@@ -137,6 +137,34 @@
     return new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'America/Toronto'}).format(new Date(s));
   }
   function needsAutoRefresh(rows){return Array.isArray(rows)&&rows.some(r=>active.has(r.status));}
-  return {prNumber,safeRow,rowsFromStatus,matchingCI,present,safeHistoricalLiveProof,
+
+  function safeCodexControl(v){
+    if(!v||v.schema!=='HH_CODEX_PR_CONTROL_V1'||typeof v.enabled!=='boolean'||
+       typeof v.canWrite!=='boolean'||!Number.isSafeInteger(v.revision)||v.revision<0||
+       v.revision===0&&(v.enabled||v.updatedAt!==null)||
+       v.revision>0&&(typeof v.updatedAt!=='string'||!Number.isFinite(Date.parse(v.updatedAt))))return null;
+    return {enabled:v.enabled,revision:v.revision,canWrite:v.canWrite,updatedAt:v.updatedAt};
+  }
+  const codexStages={ASSIGNED:'Назначен · запуск не подтверждён',STARTED:'Codex работает',PATCHED:'Изменения подготовлены',CI:'Проверки CI',MERGED:'Merge',BLOCKED:'Заблокирован',CANCELLED:'Остановлен'};
+  function safeCodexDetails(v){
+    if(!v||v.coverage!=='LATEST_REGISTRY_PAGE_MAX_20'||v.source!=='DISPATCHER_RECEIPTS_AND_GITHUB_MERGE_READBACK'||!Array.isArray(v.items))return null;
+    const items=[],seen=new Set();
+    for(const e of v.items.slice(0,10)){
+      const n=prNumber(e?.prNumber);
+      if(!n||seen.has(n)||!Object.prototype.hasOwnProperty.call(codexStages,e.stage)||
+       !SHA.test(e.headSha||'')||!/^[a-f0-9]{64}$/.test(e.taskRefHash||'')||
+       !Number.isFinite(Date.parse(e.updatedAt||''))||
+       !/^https:\/\/github\.com\/andylitvinov-design\/books\/issues\/1419#issuecomment-[1-9]\d*$/.test(e.receiptUrl||''))continue;
+      const started=typeof e.startedAt==='string'&&Number.isFinite(Date.parse(e.startedAt))?Date.parse(e.startedAt):null;
+      const merged=typeof e.mergedAt==='string'&&Number.isFinite(Date.parse(e.mergedAt))?Date.parse(e.mergedAt):null;
+      if(['STARTED','PATCHED','CI','MERGED'].includes(e.stage)&&started===null)continue;
+      const verified=e.stage==='MERGED'&&e.mergeVerified===true&&SHA.test(e.mergeSha||'')&&started!==null&&merged!==null&&merged>=started;
+      seen.add(n);items.push({prNumber:n,stage:e.stage,label:e.stage==='MERGED'&&!verified?'Merge ожидает подтверждения':codexStages[e.stage],
+       startedAt:started===null?null:e.startedAt,updatedAt:e.updatedAt,mergeVerified:verified,
+       mergeMinutes:verified?Math.round((merged-started)/6000)/10:null,receiptUrl:e.receiptUrl});
+    }
+    return {items,coverage:v.coverage};
+  }
+  return {prNumber,safeRow,rowsFromStatus,matchingCI,present,safeHistoricalLiveProof,safeCodexControl,safeCodexDetails,
     shortSHA,time,needsAutoRefresh,UUID,SHA};
 });
