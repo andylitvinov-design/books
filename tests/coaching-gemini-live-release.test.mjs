@@ -46,3 +46,22 @@ import './my-coach-training-portrait.test.mjs'
 
 import './acquaintance-free-pilot-readiness.test.mjs'
 import './acquaintance-free-pilot-availability.test.mjs'
+
+import {buildCoachBackgroundAccent,readCoachBackgroundAccent,nativeBackgroundAccent} from '../lib/coaching/coach-background-director.mjs'
+test('background Director is silent on ordinary turns and sends only compact significant accents',()=>{
+ for(const signal of ['green','unknown','yellow'])assert.equal(buildCoachBackgroundAccent({drift:{signal}}),null)
+ assert.equal(buildCoachBackgroundAccent({directive:{},terminal:true,drift:{signal:'red'}}),null)
+ const red=buildCoachBackgroundAccent({drift:{signal:'red',codes:['possible_repeated_question'],persistentRepeat:true}})
+ assert.match(red,/Avoid repeating/)
+ assert.equal(readCoachBackgroundAccent({guidance:'OLD DIRECTOR SCRIPT'}),null)
+ assert.equal(readCoachBackgroundAccent({backgroundAccent:red}),red)
+ assert.equal(readCoachBackgroundAccent({backgroundAccent:'x'.repeat(281)}),null)
+ assert.match(buildCoachBackgroundAccent({directive:{noQuestions:true,noAdvice:true}}),/No questions until invited/)
+ assert.match(buildCoachBackgroundAccent({fieldRepair:{fieldId:'goal',action:'leave_open',guidance:'PRIVATE_ANSWER'}}),/Leave unresolved field goal/)
+ assert.equal(buildCoachBackgroundAccent({fieldRepair:{fieldId:'private text',action:'clarify'}}),null)
+ const cue=text=>({realtimeInput:{text}})
+ assert.equal(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: opening_preference. Repair reason: recognition.')),null)
+ assert.match(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: practice_permission. Repair reason: recognition.')).text,/No inferred permission/)
+ assert.match(nativeBackgroundAccent(cue('[APPLICATION NATIVE RESUME ORDER] Field: goal. Repair reason: out_of_order.')).text,/Unresolved protocol field goal/)
+ assert.deepEqual(nativeBackgroundAccent(cue('[APPLICATION PROTOCOL REVIEW — NOT HUMAN SPEECH OR CONSENT] The client explicitly requests a review')), {explicitReview:true})
+})
