@@ -122,7 +122,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await quickRelax.click()
   const quickNative=coachPage.locator('[data-coach-native-entry-panel] [data-coach-native-rehearsal="anti-stress"]')
   await expect(quickNative).toBeVisible({timeout:15000})
-  await expect(quickNative.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+  await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
   await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
   await expect(quickNative.locator('input[type="checkbox"]')).toHaveCount(0)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
@@ -173,7 +173,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await button.click()
    const rehearsal=nativePanel.locator('[data-coach-native-rehearsal="'+program+'"]')
    await expect(rehearsal).toBeVisible({timeout:15000})
-   await expect(rehearsal.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+   await expect(rehearsal.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
    await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
    await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount(0)
    // Provider denial keeps the restored native call UI idle and provisional.
