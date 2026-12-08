@@ -988,7 +988,7 @@ test('Merlin, Caesar and Russian Mira receive distinct sustained Live styles, wi
    assert.ok(delivery.includes(MERLIN_RU_LIVE_DELIVERY));assert.match(delivery,/70–80 words per minute/);assert.match(delivery,/1.5–2.5 seconds/)
   }else if(id==='caesar'){
    assert.ok(!tts.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
-   assert.ok(delivery.startsWith(tts+' '));assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+   if(locale==='ru')assert.ok(delivery.startsWith(tts+' '));else assert.match(delivery,/75–85 words per minute/);assert.ok(delivery.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
    assert.match(delivery,/low-register resonant baritone/);assert.match(delivery,/after reconnecting/)
   }else if(id==='mira'&&locale==='ru'){
    assert.ok(delivery.startsWith(tts+' '));assert.ok(delivery.includes(MIRA_RU_LIVE_DELIVERY))
