@@ -40,7 +40,7 @@ test('native Relax Chat receives its assigned practice and keeps its nonpersonal
 })
 
 import {expressRelaxPrivateTemplates,expressRelaxPrivateResult} from '../lib/coaching/express-relax-private-template.mjs'
-import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec,nativeRehearsalStageRail} from '../lib/coaching/native-rehearsal-protocol.mjs'
 import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
  const order=['mira','max','harry','genie','alex','sofia','merlin']
@@ -839,4 +839,41 @@ test('five-minute Relax verified continuation requires a standalone empathic sta
   assert.match(answer('neutral_anchor'),/REQUIRED EMPATHIC STEP/)
   assert.ok(!c.canPractice())
  }
+})
+
+
+test('Compact Express protocol rail cannot pass uncaptured checkpoints or another release',()=>{
+ for(const locale of ['ru','en'])for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true})
+  const c=createNativeRehearsalCapture('protocol-rail-fixture',spec);let at=1
+  const field=id=>spec.fields.find(f=>f.id===id)
+  const ask=f=>c.observe({outputTranscription:{text:f.question},turnComplete:true},at++)
+  const reply=t=>c.observe({inputTranscription:{text:t},turnComplete:true},at++)
+  const empty=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+  assert.equal(empty.position,1);assert.equal(empty.recorded,0);assert.equal(empty.blockedByProtocol,true);assert.equal(empty.observedPosition,2)
+  ask(field('start_permission'));reply(field('start_permission').options[0].value)
+  const ready=nativeRehearsalStageRail(spec,c.snapshot(),'state',93)
+  assert.equal(ready.position,2);assert.equal(ready.recorded,1);assert.ok(!ready.blockedByProtocol)
+  const drift=nativeRehearsalStageRail(spec,c.snapshot(),'integration',93)
+  assert.equal(drift.position,2);assert.equal(drift.blockedByProtocol,true)
+  const wrong=nativeRehearsalStageRail(spec,{...c.snapshot(),releaseId:'different-release'},'state',93)
+  assert.equal(wrong.position,1);assert.equal(wrong.recorded,0)
+ }
+})
+test('Harry owner-device wording binds feedback only; short duration is not consent or a comfort classification',()=>{
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:'harry',compactExpress:true})
+ const c=createNativeRehearsalCapture('harry-duration-feedback',spec);let at=1
+ const field=id=>spec.fields.find(f=>f.id===id)
+ const ask=text=>c.observe({outputTranscription:{text},turnComplete:true},at++)
+ const reply=text=>c.observe({inputTranscription:{text},turnComplete:true},at++)
+ for(const id of ['start_permission','opening_preference','neutral_anchor','practice_permission']){const f=field(id);ask(f.question);reply(f.options[0].value)}
+ assert.equal(c.canPractice(),true)
+ const feedback='Как вам была эта короткая практика?'
+ assert.equal(matchNativeRehearsalQuestion(spec,feedback)?.id,'practice_feedback')
+ assert.equal(matchNativeRehearsalQuestion(spec,'Удобно. '+feedback)?.id,'practice_feedback')
+ ask(feedback);reply('короткая')
+ assert.ok(!c.snapshot().rows.some(r=>r.fieldId==='practice_feedback'))
+ assert.equal(c.checkpointCursor(),'practice_feedback')
+ ask(feedback);reply(field('practice_feedback').options[0].value)
+ assert.equal(c.snapshot().rows.find(r=>r.fieldId==='practice_feedback')?.value,field('practice_feedback').options[0].value)
 })
