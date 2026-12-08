@@ -1,4 +1,6 @@
 import test from 'node:test'
+// Keep the Carmen mirror regressions in the existing release test entrypoint.
+import './carmen-review-media.test.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
