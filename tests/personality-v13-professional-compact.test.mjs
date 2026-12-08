@@ -30,3 +30,25 @@ test('V13 cover uses automatic narration and inline portrait playback, without d
  assert.match(voice,/NotAllowedError/)
  assert.match(css,/data-portrait-overlay=true\] \.coachPortrait\{height:clamp/)
 })
+
+test('all seven discovery coaches select the screened native HD presence and never enlarge an SD fallback',async()=>{
+ const {DISCOVERY_COACH_IDS,V13_DISCOVERY_COACHES}=await import('../lib/app/discovery-coach-profile.mjs')
+ const {protectedCoachPresence}=await import('../lib/coaching/coach-reaction-v4-registry.mjs')
+ const {REACTION_V4_RELEASED}=await import('../lib/coaching/coach-reaction-v4-release.mjs')
+ const {qualityScreenedPublicPresence}=await import('../lib/coaching/coach-reaction-quality.mjs')
+ const {stagedV8Presentation}=await import('../lib/coaching/coach-reaction-v8.mjs')
+ const welcome=read('components/app/discovery-welcome.jsx'),css=read('components/app/discovery-golden-frame.module.css')
+ for(const coach of DISCOVERY_COACH_IDS){
+  const pinned=protectedCoachPresence(coach,REACTION_V4_RELEASED)
+  const clip=stagedV8Presentation(coach,REACTION_V4_RELEASED,qualityScreenedPublicPresence(coach,REACTION_V4_RELEASED,pinned))
+  assert.ok(clip?.src&&clip.poster,coach)
+  assert.ok(Math.min(clip.width,clip.height)>=1080,coach)
+  assert.ok(clip.src.includes('/reaction-v4/')||clip.src.includes('/reaction-v8/'),coach)
+  if(coach==='harry')assert.equal(clip.id,'HAR-01')
+ }
+ assert.equal(Object.keys(V13_DISCOVERY_COACHES).length,16)
+ assert.match(welcome,/qualityScreenedPublicPresence\(coachId,REACTION_V4_RELEASED,pinned\)/)
+ assert.match(welcome,/video\.videoWidth!==presence\.width\|\|video\.videoHeight!==presence\.height/)
+ assert.doesNotMatch(welcome,/harry-soft-|natural-calm-v2\.mp4/)
+ assert.match(css,/\.coachVisual\{[^}]*object-fit:contain/)
+})
