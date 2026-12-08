@@ -149,7 +149,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state:initialSt
   })}
   </div>}
   {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab data-v13-lesson-scores>
-   {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries} renderGroups={({groupAxes,renderAxis})=>modules.map((m,mi)=>{
+   {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries} testCoverage={allSlots.filter(slot=>v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult).length||(confirmed&&hasExternalForm(slot)&&externalRecorded(journal.entries,slot))).length} renderGroups={({groupAxes,renderAxis})=>modules.map((m,mi)=>{
     const axes=groupAxes(mi),axisCount=axes.filter(a=>a.value!==null).length
     const slots=m.lessons.flatMap(l=>l.tests)
     const history=v13OwnedHistory(slots,state.results,state.id,verifiedHistoryResult)
