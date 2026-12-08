@@ -195,12 +195,117 @@ async function watchdogHealth(sql){
    ageMinutes:Number.isSafeInteger(Number(r.age_minutes))?Number(r.age_minutes):null};
  }catch{return {status:'HEALTH_UNAVAILABLE',watchdogLastRun:null,ageMinutes:null}}
 }
+
+/* HH_CODEX_PR_CONTROL_V1. Authenticated owner control, no new executor. */
+const CODEX_CONTROL='business_brain.commander_codex_control';
+const CODEX_SCHEMA='HH_CODEX_PR_CONTROL_V1';
+const CODEX_TRACE='HH_CODEX_PR_TRACE_V1';
+const CODEX_STAGES=new Set(['ASSIGNED','STARTED','PATCHED','CI','MERGED','BLOCKED','CANCELLED']);
+const codexDate=v=>{
+ if(v instanceof Date)v=v.toISOString();
+ return typeof v==='string'&&v.length<=40&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
+};
+function codexState(row,canWrite){
+ if(!row)return {schema:CODEX_SCHEMA,enabled:false,revision:0,updatedAt:null,canWrite:canWrite===true};
+ const rev=Number(row.revision),at=codexDate(row.updated_at);
+ if(typeof row.enabled!=='boolean'||!Number.isSafeInteger(rev)||rev<1||!at)
+  throw Error('CODEX_CONTROL_INVALID_READBACK');
+ return {schema:CODEX_SCHEMA,enabled:row.enabled,revision:rev,updatedAt:at,canWrite:canWrite===true};
+}
+async function readCodexState(sql,owner,canWrite){
+ const rows=await sql.unsafe('select enabled,revision,updated_at from '+CODEX_CONTROL+
+  ' where owner_id=$1::uuid limit 2',[owner]);
+ if(rows.length>1)throw Error('CODEX_CONTROL_DUPLICATE');
+ return codexState(rows[0],canWrite);
+}
+function cleanCodexTrace(comment){
+ if(comment?.user?.login!=='andylitvinov-design'||comment?.user?.type!=='User'||
+    !Number.isSafeInteger(comment.id)||comment.id<1||
+    typeof comment.body!=='string'||comment.body.length>40000)return null;
+ const lines=comment.body.split(/\r?\n/);
+ if(lines[0]!=='<!-- HH_CODEX_PR_TRACE_V1 -->')return null;
+ let e;try{e=JSON.parse(lines[1]||'')}catch{return null}
+ if(e?.schema!==CODEX_TRACE||e.provider!=='CODEX_CLOUD'||e.repository!==REPO||
+   e.environment!=='books'||e.taskVerified!==true||!validNum(e.prNumber)||
+   !SHA.test(e.headSha||'')||!/^[a-f0-9]{64}$/.test(e.taskRefHash||'')||
+   !CODEX_STAGES.has(e.stage)||!codexDate(e.updatedAt))return null;
+ const startedAt=codexDate(e.startedAt),updatedAt=codexDate(e.updatedAt);
+ if((['STARTED','PATCHED','CI','MERGED'].includes(e.stage)&&!startedAt)||
+   startedAt&&Date.parse(startedAt)>Date.parse(updatedAt))return null;
+ return {prNumber:e.prNumber,headSha:e.headSha,taskRefHash:e.taskRefHash,
+  stage:e.stage,startedAt,updatedAt,mergeSha:e.stage==='MERGED'&&SHA.test(e.mergeSha||'')?e.mergeSha:null,
+  mergedAt:null,mergeMinutes:null,mergeVerified:false,
+  receiptUrl:'https://github.com/'+REPO+'/issues/1419#issuecomment-'+comment.id};
+}
+async function readCodexDetails(){
+ // Existing single-writer Dispatcher registry, explicit details only. No raw
+ // task IDs, prompts or comment bodies are returned. Bounded coverage.
+ const root='https://api.github.com/repos/'+REPO;
+ const get=async(path,max)=>{
+  const r=await fetch(root+path,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(2500),
+   headers:{Accept:'application/vnd.github+json','User-Agent':'HH-Commander-Codex-Control'}});
+  if(!r.ok)throw Error('CODEX_REGISTRY_HTTP_'+r.status);
+  const raw=await r.text();if(raw.length>max)throw Error('CODEX_REGISTRY_OVERSIZED');
+  return {data:JSON.parse(raw),link:r.headers.get('link')||''};
+ };
+ const query='/issues/1419/comments?per_page=20';
+ let page=await get(query,700000);
+ const last=page.link.match(/<([^>]+)>;\s*rel="last"/);
+ if(last){
+  const u=new URL(last[1]),p=u.searchParams.get('page');
+  if(u.origin!=='https://api.github.com'||!/^\d{1,9}$/.test(p||''))
+   throw Error('CODEX_REGISTRY_PAGE_INVALID');
+  if(Number(p)>1)page=await get(query+'&page='+p,700000);
+ }
+ if(!Array.isArray(page.data)||page.data.length>20)throw Error('CODEX_REGISTRY_INVALID');
+ const records=page.data.map(cleanCodexTrace).filter(Boolean).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
+ const seen=new Set(),items=[];
+ for(const e of records){if(seen.has(e.prNumber))continue;seen.add(e.prNumber);items.push(e);if(items.length>=10)break}
+ await Promise.all(items.filter(e=>e.stage==='MERGED').slice(0,5).map(async e=>{
+  try{
+   const p=(await get('/pulls/'+e.prNumber,250000)).data,at=codexDate(p.merged_at);
+   if(p.number!==e.prNumber||p.base?.repo?.full_name!==REPO||p.head?.repo?.full_name!==REPO||
+    p.merged!==true||!at||!e.mergeSha||p.merge_commit_sha!==e.mergeSha||
+    !e.startedAt||Date.parse(at)<Date.parse(e.startedAt))return;
+   e.mergedAt=at;e.mergeVerified=true;e.mergeMinutes=Math.round((Date.parse(at)-Date.parse(e.startedAt))/6000)/10;
+  }catch{/* No independent merge proof, no duration. */}
+ }));
+ return {items,coverage:'LATEST_REGISTRY_PAGE_MAX_20',source:'DISPATCHER_RECEIPTS_AND_GITHUB_MERGE_READBACK'};
+}
+async function codexOwnerAction(sql,owner,canWrite,body,action,origin){
+ const allowed=new Set(action==='codex_status'?['action','details']:['action','enabled','expectedRevision']);
+ if(Object.keys(body).some(k=>!allowed.has(k)))return json(400,{error:'CODEX_CONTROL_EXTRA_FIELDS'},origin);
+ if(action==='codex_status'){
+  if(body.details!==undefined&&typeof body.details!=='boolean')return json(400,{error:'CODEX_CONTROL_DETAILS_INVALID'},origin);
+  const control=await readCodexState(sql,owner,canWrite);let details=null;
+  if(body.details===true){
+   try{details=await readCodexDetails()}
+   catch{details={items:[],coverage:'UNAVAILABLE',source:'DISPATCHER_REGISTRY_UNVERIFIED'}}
+  }
+  return json(200,{schema:FUNCTION,ownerOnly:true,codexControl:control,details},origin);
+ }
+ if(canWrite!==true)return json(403,{error:'OWNER_ACCESS_DENIED'},origin);
+ const expected=body.expectedRevision;
+ if(typeof body.enabled!=='boolean'||!Number.isSafeInteger(expected)||expected<0||expected>=9007199254740990)
+  return json(400,{error:'CODEX_CONTROL_VALUE_INVALID'},origin);
+ const rows=expected===0
+  ?await sql.unsafe('insert into '+CODEX_CONTROL+' (owner_id,enabled,revision,updated_at) '+
+    'select user_id,$2::boolean,1,now() from business_brain.owner_access where user_id=$1::uuid and can_read and can_write '+
+    'on conflict(owner_id) do nothing returning enabled,revision,updated_at',[owner,body.enabled])
+  :await sql.unsafe('update '+CODEX_CONTROL+' c set enabled=$2::boolean,revision=c.revision+1,updated_at=now() '+
+    'from business_brain.owner_access a where c.owner_id=$1::uuid and a.user_id=c.owner_id and a.can_read and a.can_write '+
+    'and c.revision=$3::bigint returning c.enabled,c.revision,c.updated_at',[owner,body.enabled,expected]);
+ if(rows.length!==1)return json(409,{error:'CODEX_CONTROL_REVISION_CHANGED'},origin);
+ return json(200,{schema:FUNCTION,ownerOnly:true,codexControl:codexState(rows[0],true)},origin);
+}
+
 async function ownerAction(sql,req,body,action,origin){
  const owner=await authenticatedOwner(req);
  if(!owner)return json(401,{error:'OWNER_SESSION_REQUIRED'},origin);
  const acl=await sql.unsafe('select can_read,can_write from business_brain.owner_access where user_id=$1::uuid limit 1',[owner]);
- if(acl.length!==1||acl[0].can_read!==true||(action==='submit'&&acl[0].can_write!==true))
+ if(acl.length!==1||acl[0].can_read!==true||(['submit','codex_set'].includes(action)&&acl[0].can_write!==true))
   return json(403,{error:'OWNER_ACCESS_DENIED'},origin);
+ if(action==='codex_status'||action==='codex_set')return codexOwnerAction(sql,owner,acl[0].can_write===true,body,action,origin);
  if(action==='history'){
   const pr=Number(body.prNumber),page=body.page===undefined?1:Number(body.page);
   if(!validNum(pr)||!Number.isSafeInteger(page)||page<1||page>1000)
@@ -241,8 +346,10 @@ async function ownerAction(sql,req,body,action,origin){
    ?await sql.unsafe('select * from '+T+' where owner_id=$1::uuid order by created_at desc limit 20',[owner])
    :await sql.unsafe('select * from '+T+' where owner_id=$1::uuid and pr_number=$2 order by created_at desc limit 5',[owner,pr]);
   const watchdog=await watchdogHealth(sql);
+  let codexControl=null;
+  try{codexControl=await readCodexState(sql,owner,acl[0].can_write===true)}catch{/* Native queue remains available; Codex fails closed. */}
   return json(200,{schema:FUNCTION,items:rows.map(publicRow),ownerOnly:true,
-   watchdogHealth:watchdog},origin);
+   watchdogHealth:watchdog,codexControl},origin);
  }
  const n=Number(body.prNumber),id=body.requestId,chatNumber=body.chatNumber===undefined?null:Number(body.chatNumber);
  if(!validNum(n)||!UUID.test(id||'')||chatNumber!==null&&(!Number.isSafeInteger(chatNumber)||chatNumber<1))
@@ -395,7 +502,7 @@ Deno.serve(async request=>{
  if(!body||typeof body!=='object'||Array.isArray(body)||typeof body.action!=='string')
   return json(400,{error:'INVALID_ENVELOPE'},origin);
  const action=body.action;
- if(!['submit','status','history','next','finish','arm_dispatch'].includes(action))return json(400,{error:'UNKNOWN_ACTION'},origin);
+ if(!['submit','status','history','codex_status','codex_set','next','finish','arm_dispatch'].includes(action))return json(400,{error:'UNKNOWN_ACTION'},origin);
  if(['next','finish','arm_dispatch'].includes(action)&&!(await checkOidc(request)))
   return json(401,{error:'GITHUB_WORKFLOW_OIDC_DENIED'},origin);
  const dbUrl=Deno.env.get('SUPABASE_DB_URL');
