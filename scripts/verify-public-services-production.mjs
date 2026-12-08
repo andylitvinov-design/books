@@ -720,7 +720,8 @@ try {
       const temple=programs.locator("[data-temple-mysteries]");
       await expect(temple).toBeVisible();
       await expect(programs.locator("#temple-mysteries-request h1")).toHaveText({en:"Temple Mysteries",ru:"Храмовые мистерии",es:"Misterios del templo"}[locale]);
-      await expect(temple.locator("[data-temple-energy-level=\"2\"]")).toBeVisible();
+      await expect(temple.locator("[data-temple-energy-level]")).toHaveCount(0);
+      await expect(programs.locator("[data-goal-format-card]")).toHaveCount(0);
       await expect(temple.locator("[data-temple-benefit]")).toHaveCount(3);
       await expect(temple.locator("[data-temple-stage]")).toHaveCount(7);
       await expect(temple.locator("[data-temple-stage-minutes]")).toHaveText([ "10", "20", "30", "30", "30", "20", "30" ].map(n=>n+" "+(locale==="ru"?"мин":"min")));
@@ -765,25 +766,12 @@ try {
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-program-landing]")).toBeVisible();
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
-      await expect(programs.locator('[data-express-part="constellations"] a[href="/'+locale+'/services/business-consulting"]')).toHaveCount(1);
-      await expect(programs.locator("[data-express-part]")).toHaveCount(1);
-      const extra=programs.locator("[data-extra-help]");
-      await expect(extra).toBeVisible();
+      await expect(programs.locator("[data-express-part]")).toHaveCount(0);
+      await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
       await expect(programs.locator("[data-profile-business]")).toHaveCount(0);
-      await expect(extra.locator("[data-extra-help-submenu]")).toHaveCount(0);
-      await expect(extra.locator("[data-extra-help-card]")).toHaveCount(3);
-      await expect(extra.locator("[data-extra-help-detail]")).toHaveCount(3);
-      for(const id of ["energy","artifacts","constellations"]){
-        const card=extra.locator('[data-extra-help-card="'+id+'"]');
-        const detail=extra.locator('[data-extra-help-detail="'+id+'"]');
-        await card.click();
-        await expect(detail).toBeVisible();
-        await expect(detail.locator("[data-extra-help-cta]")).toHaveCount(1);
-        if(width===390)await page.screenshot({path:output+"/support-extra-"+id+"-"+locale+"-390.png",fullPage:false});
-        await detail.locator('a[href="#extra-help-overview"]').click();
-      }
       await assertScenicGutter(page, programs, width, locale + "/support-goal-pro");
-      await openServiceCard("advanced");
+      await formatTabs.locator('[data-goal-format-tab="advanced"]').click();
+      await expect(programs.locator("[data-potential-program]")).toBeVisible();
       await expect(programs.locator("[data-goal-landing-screen]")).toHaveCount(0);
       await expect(programs.locator("[data-extra-help]")).toHaveCount(0);
       await expect(programs.locator("[data-goal-profile-tab]")).toHaveCount(0);
