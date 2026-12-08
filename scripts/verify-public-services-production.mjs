@@ -2230,8 +2230,10 @@ try {
     await visible(main.locator('h1#business-hero-title'));
     assert.equal(await main.locator("h1").count(), 1);
     const portrait = main.locator('.person img, img[alt="Andrey Litvinov"]').first();
-    assert.ok(await portrait.evaluate(img => img.complete && img.naturalWidth > 20),
-      "Business practitioner portrait should load: " + label);
+    await expect.poll(
+      () => portrait.evaluate(img => img.complete && img.naturalWidth > 20),
+      { message: "Business practitioner portrait should load: " + label, timeout: 15000 },
+    ).toBe(true);
     const free = main.locator('a[data-business-cta="free-hero"]');
     const href = await free.getAttribute("href");
     assert.equal(href, "/" + locale + "/services/free-situation-review?topic=business",

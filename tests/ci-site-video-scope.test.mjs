@@ -321,6 +321,7 @@ test('Core prebuild delegation requires exact event, reviewed protected policy, 
   throw Error('unexpected git '+args.join(' '));
  };
  assert.equal(verifiedCorePrebuildOwner(env,git()),true);
+ assert.equal(verifiedCorePrebuildOwner(env,git({policy:'9e0da24ec49147ad819be43ddb475921ba4b2e3c'})),true);
  for(const path of ['lib/app/session.js','app/api/app/my-coach/route.js','next.config.ts','middleware.ts','package.json'])
   assert.equal(verifiedCorePrebuildOwner(env,git({rows:['M',path]})),true,path);
  for(const path of ['docs/guide.md','public/images/example.png','tests/my-coach.test.mjs','lib/ci/specialist-aggregate.mjs','app/[locale]/about/page.tsx','components/app/messages-bottom-navigation.jsx'])

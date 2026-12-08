@@ -118,14 +118,18 @@ test("the dedicated video appears on every service detail, with accurate EN/RU/E
   assert.match(css, /@media \(max-width: 767px\)/);
 });
 
-test("six identity-verified public intro videos use YouTube on Play while retaining original HeyGen source", () => {
+test("public intro playback requires verified English YouTube and preserves the other approved mirrors", () => {
   const player = read("components/site-video-player.tsx");
   const minimal = read("components/site-video-minimal.module.css");
   for (const id of ["Y4K4piEwwA8", "s30Y42IwPcg", "ILyRWyHtJoE", "AE8Pelpo424", "Cz6SxXJNZbw", "Q9NvYECKWuc"]) {
     assert.ok(player.includes(id), "published mirror not accessible: " + id);
   }
   assert.match(player, /existingYouTubeMirrors/);
-  // Keep the approved mirrors and eligible source links for the other languages.
+  // English HeyGen records stay as source metadata. Playback requires a verified YouTube upload.
+  assert.match(player, /const englishYoutubeOnly = isHeygen && video\.language === "en"/);
+  assert.match(player, /await resolveVerifiedEnglishYouTubeId\(video\.heygenId,\s*controller\.signal\)/);
+  assert.match(player, /const mirrorLink = mirrorId && !englishYoutubeOnly && !internalOnly/);
+  assert.match(player, /const directFallbackLink = isHeygen && !englishYoutubeOnly && !playbackYouTubeId/);
   assert.match(player, /\(mirrorLink \|\| \(directFallbackLink && externalLink\)\)/);
   assert.match(player, /\{mirrorLink \|\| externalLink\}/);
   assert.match(player, /data-video-direct-watch=\{directFallbackLink \? "heygen-fallback" : undefined\}/);
@@ -133,17 +137,18 @@ test("six identity-verified public intro videos use YouTube on Play while retain
   assert.match(player, /youtube-nocookie\.com\/embed\/\$\{playbackYouTubeId\}/);
   assert.match(player, /: englishYoutubeOnly \? null : `https:\/\/app\.heygen\.com\/embeds\//);
   assert.match(player, /data-video-playback=\{playbackYouTubeId \? "youtube" : "heygen"\}/);
-  assert.match(player, /!playbackYouTubeId && showRecovery/);
+  assert.match(player, /!englishYoutubeOnly && !playbackYouTubeId && showRecovery/);
   assert.match(player, /data-video-recovery="heygen"/);
   assert.match(player, /transcriptRef\.current\.open = true/);
   assert.match(minimal, /\.quickWatch/);
   assert.match(minimal, /\.recovery/);
 });
 
-test("method showcases expose direct original HeyGen fallback and release tests handle open galleries", () => {
+test("method showcases expose original HeyGen links for non-English videos and release tests handle open galleries", () => {
   const showcase = read("components/service-video-showcase.tsx");
   const css = read("components/service-video-showcase.module.css");
   const verifier = read("scripts/verify-page-video-release.mjs");
+  assert.match(showcase, /video\.video\.heygenId && video\.video\.language !== "en" && \(/);
   assert.ok(showcase.includes("siteVideoWatchUrl(video.video)"));
   assert.ok(showcase.includes("className={styles.original}"));
   assert.ok(showcase.includes('target="_blank" rel="noopener noreferrer"'));
