@@ -177,7 +177,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   if(!r||nativeWindow!==r)return
   nativeWindow=null
   if(r.view?.active.current===r)r.view.active.current=null
-  let saveIssue=false,needsReview=false
+  let saveIssue=false,needsReview=false,emptyProtocol=false
   try{
    pauseAttempt(r)
    if(r.protocolCapture&&r.entryReady){
@@ -185,6 +185,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
     if(r.autoSaveProtocol&&!saveNeutralProtocol(r,captured))saveIssue=true
     const shot=reviewedPresentation(r,captured)
     const reviewed=r.reviewedSave?.status().reviewed||[]
+    emptyProtocol=next==='ended'&&shot.rows.length===0&&elapsedVoice(r)>0
     needsReview=shot.rows.some(row=>!reviewed.some(saved=>saved.fieldId===row.fieldId&&saved.status===row.status&&saved.value===row.value))
     publish(r,{sampleProtocol:shot,...(needsReview||!shot.rows.length?{protocolOpen:true}:{})})
    }
@@ -195,7 +196,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   }
   if(saveIssue&&!localNotice&&!code)localNotice=safeError(t,'protocol-recovery')
   r.view?.waveRef.current?.style.setProperty('--coach-mic-level','0')
-  publish(r,{phase:next,endActionsOpen:(next==='ended'||recoverable)&&!needsReview,autoSaveProtocol:false,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
+  publish(r,{phase:next,endActionsOpen:(next==='ended'||recoverable)&&!needsReview&&!emptyProtocol,autoSaveProtocol:false,remaining:r.started?r.attemptClock?.remaining(performance.now())??null:null,micMuted:false,outputMuted:false,captionIssue:false,micReady:false,reviewAvailable:false,reviewEnabled:false,reviewStatus:null,drafts:{user:'',assistant:''},...(localNotice?{notice:localNotice}:code?{notice:safeError(t,code)}:{})})
   if(r.tokenRequestStarted)r.view?.refreshWindow?.()
   r.view=null
  }
