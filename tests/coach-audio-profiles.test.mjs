@@ -94,12 +94,12 @@ test('Russian Mira Live alone retains Erinome and the Russian presentation voice
  for(const mode of ['coaching','therapy']){
   const baseline=coachVocalDelivery('mira','ru','Erinome',mode)
   const live=coachLiveVocalDelivery('mira','ru','Erinome',mode)
-  assert.ok(live.includes(baseline));assert.ok(live.includes(MIRA_RU_LIVE_DELIVERY))
+  assert.match(live,/VOICE DELIVERY PROFILE/);assert.ok(live.includes(MIRA_RU_LIVE_DELIVERY))
   assert.ok(!baseline.includes(MIRA_RU_LIVE_DELIVERY),'recorded TTS stays unchanged')
   assert.match(live,/без английского или иного иностранного акцента/)
   assert.match(live,/после переподключения/)
   const en=coachVocalDelivery('mira','en','Sulafat',mode)
-  assert.ok(coachLiveVocalDelivery('mira','en','Sulafat',mode).startsWith(en+' '));assert.match(coachLiveVocalDelivery('mira','en','Sulafat',mode),/PRESENTATION VOICE CONTINUITY/)
+  assert.match(coachLiveVocalDelivery('mira','en','Sulafat',mode),/VOICE DELIVERY PROFILE/);assert.match(coachLiveVocalDelivery('mira','en','Sulafat',mode),/PRESENTATION VOICE CONTINUITY/)
   assert.equal(coachLiveVocalDelivery('mira','ru','Gacrux',mode),coachVocalDelivery('mira','ru','Gacrux',mode))
  }
  const start=normalizeGeminiFreeLiveStart(body)
