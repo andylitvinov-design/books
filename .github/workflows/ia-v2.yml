@@ -59,6 +59,8 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-slim
     timeout-minutes: 7
+    outputs:
+      source_only: ${{ steps.source_scope.outputs.source_only }}
     permissions:
       contents: read
       pull-requests: read
@@ -75,6 +77,7 @@ jobs:
             /scripts/ia-v2-loopback-proxy.mjs
             /scripts/ia-public-navigation-diagnostics.mjs
             /scripts/ci-pr-readiness.mjs
+            /scripts/ci-specialist-source-only.mjs
             /tests/ia-v2-loopback-proxy.test.mjs
             /tests/ia-public-navigation-diagnostics.test.mjs
             /app/holistic-house-home.css
@@ -107,6 +110,20 @@ jobs:
           node --check scripts/ia-public-navigation-diagnostics.mjs
           node --check scripts/ci-pr-readiness.mjs
           node --test tests/ia-v2-loopback-proxy.test.mjs tests/ia-public-navigation-diagnostics.test.mjs
+      - name: Prove existing preflight-test-only diff on exact merge
+        id: source_scope
+        if: github.event_name == 'pull_request'
+        env:
+          HH_SOURCE_HEAD: ${{ github.event.pull_request.head.sha }}
+          HH_SOURCE_BASE: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f scripts/ci-specialist-source-only.mjs ]] && git diff --quiet HEAD^1 HEAD -- scripts/ci-specialist-source-only.mjs; then
+            node scripts/ci-specialist-source-only.mjs ia
+          else
+            echo 'source_only=false' >> "$GITHUB_OUTPUT"
+          fi
   verify:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     needs: [browser_preflight]
@@ -114,14 +131,14 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17-alpine
+        image: ${{ needs.browser_preflight.outputs.source_only != 'true' && 'postgres:17-alpine' || '' }}
         env:
           POSTGRES_DB: hh_app_test
           POSTGRES_PASSWORD: synthetic-ci-admin
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U postgres -d hh_app_test" --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
-        image: redis:7-alpine
+        image: ${{ needs.browser_preflight.outputs.source_only != 'true' && 'redis:7-alpine' || '' }}
         ports: ['6379:6379']
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 5
     env:
@@ -132,7 +149,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 120
+          fetch-depth: ${{ needs.browser_preflight.outputs.source_only == 'true' && 2 || 120 }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -154,7 +171,12 @@ jobs:
             ref: process.env.GITHUB_REF, productionAccess: false
           }, null, 2));
           JS
+      - name: Record preflight-only evidence for unchanged IA runtime
+        if: needs.browser_preflight.outputs.source_only == 'true'
+        run: |
+          echo 'Only the existing, executed Node diagnostic tests changed; no app/DB/browser code changed.' >> "$GITHUB_STEP_SUMMARY"
       - name: Detect exact Mobile Dock-only batch before costly IA work (fail closed)
+        if: needs.browser_preflight.outputs.source_only != 'true'
         id: dock-scope
         env:
           HH_PR_EVENT: ${{ github.event_name }}
@@ -203,26 +225,26 @@ jobs:
       # These contract suites are deliberately not part of the fast-lane diff allowlist.
       # They are trusted unchanged tests from the production base, never self-modified by the PR.
       - name: Mobile Dock geometry and iPhone keyboard contracts
-        if: ${{ steps.dock-scope.outputs.dock_only == 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only == 'true' }}
         run: node --test tests/mobile-visual-dock.test.mjs tests/messages-iphone-keyboard-layout.test.mjs
       - name: Load original checksum-verified FFmpeg for npm ci
         uses: ./.github/actions/ci-ffmpeg-static
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
       - run: npm ci --no-audit --no-fund
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
       # Keep IA-owned auth, encryption, ownership and navigation contracts on
       # every non-dock PR. Only the exact five-file dock scope uses focused tests;
       # all ambiguous or mixed changes retain the complete IA release suite.
       - name: Install SHA-verified FFmpeg into package after npm ci
         uses: ./.github/actions/ci-ffmpeg-static
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         with:
           stage: materialize
       # Loopback and public diagnostics already ran in the mandatory preflight
       # on the exact same event SHA; both are built-in-only source contracts.
       # Keep all remaining security, DB, browser and application checks.
       - name: IA security, ownership and navigation contracts
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -269,10 +291,10 @@ jobs:
           }
           HH_IA_TEST_DEDUP
       - name: Application, CRM and billing functional contracts
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         run: npm run test:app
       - name: Guest test access and privacy contracts
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         run: >-
           node --conditions=react-server --test
           --test-name-pattern='public picker transparently|public selector sends|guest results display'
@@ -281,7 +303,7 @@ jobs:
       # Ambiguous changes retain FULL IA. Auth, CRM/RLS, browser, native/PWA,
       # source validators, and production build remain separately required.
       - name: Select exact-merge Messenger fast lane (fail closed)
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         id: messenger-scope
         env:
           HH_PR_EVENT: ${{ github.event_name }}
@@ -368,41 +390,41 @@ jobs:
           appendFileSync(process.env.GITHUB_OUTPUT,'messenger_only='+messengerOnly+'\noperator_only='+operatorOnly+'\npractitioner_meditation_only='+practitionerMeditationOnly+'\n')
           JS
       - name: Relevant Messenger, CRM and private-media IA unit contracts
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' && steps.messenger-scope.outputs.messenger_only == 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' && steps.messenger-scope.outputs.messenger_only == 'true' }}
         run: |
           node --test --test-concurrency=2 tests/messages-*.test.mjs tests/practitioner-direct-messages.test.mjs tests/crm-messenger.test.mjs tests/public-enquiry-reply-handoff.test.mjs
           # Server-only imports have React Server conditional exports in Next.js.
           # Execute the full private-media policy tests with their real server condition.
           node --conditions=react-server --test tests/direct-message-media-transport.test.mjs
       - name: Exact operator-only contact consent and tenant authorization contracts
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' && steps.messenger-scope.outputs.operator_only == 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' && steps.messenger-scope.outputs.operator_only == 'true' }}
         run: node --test tests/public-enquiry-operator-contact.test.mjs tests/public-enquiry-operator-ui.test.mjs
       # Original IA security/app contracts above remain mandatory outside the exact dock-only lane.
       # Repository-wide historical inventory stays on explicit maintenance/manual runs.
       # An additional exact-HEAD private-media suite; existing IA auth, RLS,
       # guest browser and production build remain mandatory and unchanged.
       - name: Private meditation owner, authentication, media and safe course contracts
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' && steps.messenger-scope.outputs.practitioner_meditation_only == 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' && steps.messenger-scope.outputs.practitioner_meditation_only == 'true' }}
         run: |
           node --test tests/practitioner-meditation-studio.test.mjs tests/practitioner-preview-auth.test.mjs tests/practitioner-bridge.test.mjs tests/admin-login-security.test.mjs tests/course-slide-recorder.test.mjs tests/practice-course-materials-navigation.test.mjs tests/practitioner-course-builder.test.mjs tests/practitioner-course-quick-start.test.mjs tests/practice-single-owner-cabinet.test.mjs tests/growth-studio-benchmark-quick-compose.test.mjs tests/ci-practitioner-meditation-scope.test.mjs
       - name: Source-content validators
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         run: npm run validate:remedy-inventory && npm run validate:remedy-content && npm run validate:remedy-images
       - name: Full lint outside production PR (core release-ready owns production lint)
         if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}
         run: npm run lint
       - run: npm run native:check && npm run pwa:check
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
       # Read-only restores from the production-seeded cache used by Core.
       # PR jobs never publish shared cache entries; a miss is a safe full build.
       - name: Restore trusted production-owned scenario media cache
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         uses: actions/cache/restore@v4
         with:
           path: public/audio/mandala/scenarios
           key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}
       - name: Restore trusted production Next compiler cache
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -410,7 +432,7 @@ jobs:
             tsconfig.tsbuildinfo
           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
       - name: Real IA browser build with verified Core prebuild reuse
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         env:
           HH_PR_HEAD: ${{ github.event.pull_request.head.sha }}
           HH_EVENT_BASE: ${{ github.event.pull_request.base.sha }}
@@ -429,14 +451,19 @@ jobs:
             if (process.env.GITHUB_EVENT_NAME!=='pull_request' || process.env.GITHUB_BASE_REF!=='codex/public-book-library' ||
                 merge!==process.env.GITHUB_SHA || head!==process.env.HH_PR_HEAD || !/^[a-f0-9]{40}$/.test(process.env.HH_EVENT_BASE||'')) process.exit(1);
             if (base!==process.env.HH_EVENT_BASE) git('merge-base','--is-ancestor',process.env.HH_EVENT_BASE,base);
-            // Reviewed immutable Core policy and router; a later change restores full IA prebuild.
-            if (git('rev-parse',base+':.github/workflows/hh-pr-core-release.yml')!=='5e3a459dc70f8bcd5a83e9e8cbe31b0a5dbf0189' ||
+            // Reviewed immutable Core policies and router. Both versions require
+            // npm prebuild on existing private app UI edits (FULL); an unknown
+            // policy or router version always restores the full IA prebuild.
+            const reviewedCore=new Set(['5e3a459dc70f8bcd5a83e9e8cbe31b0a5dbf0189','aed6d70922680f3c664aa793d066309a90ce8214']);
+            if (!reviewedCore.has(git('rev-parse',base+':.github/workflows/hh-pr-core-release.yml')) ||
                 git('rev-parse',base+':scripts/ci-quick-route.mjs')!=='80665a0c3531989d71e93d6e69ef6ef6d53ef900') process.exit(1);
             const fields=execFileSync('git',['diff','--no-renames','--name-status','-z',base,merge],{encoding:'utf8'}).split('\0');
             if(fields.pop()!=='' || !fields.length || fields.length%2) process.exit(1);
-            // Every admitted file is an existing Messenger JSX/CSS or test. At least
-            // one non-Dock Messenger UI file is required: protected Core then routes FULL.
-            const ui=/^components\/app\/(?:messages-(?!bottom-navigation\.)[a-z0-9-]+|crm-messenger|public-enquiry-(?:contact|reply|operator-reply))(?:\.module)?\.(?:jsx|tsx|css)$/;
+            // Existing private App component JSX/TSX/CSS edits route FULL in
+            // the pinned Core policy, not public TEXT/ASSETS or exact DOCK.
+            // Require a real UI edit; no arbitrary runtime, config or new
+            // source file qualifies. IA still compiles and runs its DB/browser tests.
+            const ui=/^components\/app\/(?!messages-bottom-navigation\.)[a-z0-9-]+(?:\.module)?\.(?:jsx|tsx|css)$/;
             const test=/^tests\/messages-[a-z0-9-]+\.test\.mjs$/;
             let hasUI=false;
             for(let i=0;i<fields.length;i+=2){
@@ -450,7 +477,7 @@ jobs:
           } catch { process.exit(1); }
           HH_IA_CORE_PROOF
           then
-            echo 'Exact Messenger UI diff: Core owns duplicate prebuild tests and lint.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Exact existing private App UI diff: protected Core owns duplicate prebuild tests and lint; IA retains real build and browser/DB acceptance.' >> "$GITHUB_STEP_SUMMARY"
             node scripts/ensure-owner-video-renderer.mjs
             node scripts/cache-ancient-coaching-photos.mjs
             npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs
@@ -466,25 +493,38 @@ jobs:
         run: npx --no-install tsc --noEmit
 
       - name: Restore production-owned Playwright browsers (read-only)
-        if: steps.dock-scope.outputs.dock_only != 'true'
+        if: needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true'
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: hh-public-browser-blobs-${{ runner.os }}-${{ runner.arch }}-pw1.63.0-v1
       - name: Isolated browser tools and Redis CLI
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         run: |
-          if [ -f /etc/apt/apt-mirrors.txt ]; then printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null; fi
-          npm install --prefix /tmp/ia222-browser-tools --no-package-lock --ignore-scripts @playwright/test@1.63.0
+          set -euo pipefail
+          npm install --prefix /tmp/ia222-browser-tools --no-package-lock --no-audit --no-fund --ignore-scripts @playwright/test@1.63.0
           ln -s /tmp/ia222-browser-tools/node_modules/@playwright node_modules/@playwright
-          /tmp/ia222-browser-tools/node_modules/.bin/playwright install --with-deps chromium webkit
-          sudo apt-get update -qq && sudo apt-get install -y redis-tools
+          # Cached binaries plus a real launch prove runtime readiness. Only
+          # repair OS dependencies on a genuine launch failure.
+          pw=/tmp/ia222-browser-tools/node_modules/.bin/playwright
+          if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then
+            "$pw" install chromium webkit
+            if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then
+              if [ -f /etc/apt/apt-mirrors.txt ]; then printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null; fi
+              /tmp/ia222-browser-tools/node_modules/.bin/playwright install --with-deps chromium webkit
+              node scripts/ci-playwright-launch-proof.cjs chromium webkit
+            fi
+          fi
+          if ! command -v redis-cli >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y redis-tools
+          fi
+          redis-cli --version
           openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/ia222-key.pem -out /tmp/ia222-cert.pem -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
       - name: Initialize disposable owner database with real app migrations
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         run: node --conditions=react-server tests/helpers/app-db-setup.mjs
       - name: Synthetic encrypted-store and owner/client browser acceptance
-        if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
+        if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         run: npm run verify:ia-v2
         env:
           NODE_EXTRA_CA_CERTS: /tmp/ia222-cert.pem

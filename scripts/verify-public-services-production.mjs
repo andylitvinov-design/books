@@ -2418,7 +2418,9 @@ try {
   }
   // Reuse this existing browser run for the three My Reiki program variants.
   // Each hero and continuation card must share the same two in-deck edges.
-  for (const [locale, width, program] of [["en", 390, "free"], ["ru", 320, "master"], ["es", 430, "pro"]]) {
+  const reikiCases = [["en", 390, "free"], ["ru", 320, "master"], ["es", 430, "pro"]];
+  // Previously both PR shards ran all three identical journeys.
+  for (const [locale, width, program] of localesFor(reikiCases, 0)) {
     const page = await createPage(width);
     try {
       await page.goto(origin + "/" + locale + "/academy/principles-of-energywork" + (program === "free" ? "" : "?program=" + program), {waitUntil:"domcontentloaded"});
