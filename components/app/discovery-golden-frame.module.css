@@ -135,3 +135,8 @@
 
 /* V13 owner-approved full-height cover; no standalone audio or bottom navigation row. */
 .frame[data-compact-course=true] .courseTitle{display:flex;align-items:center;gap:4px;text-align:center;min-height:44px}.courseTitle p{flex:1;font:700 clamp(12px,3.2vw,15px)/1.2 system-ui,sans-serif;margin:0;overflow-wrap:anywhere;padding-right:44px}.courseExit{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;background:transparent;color:#fff2d7;cursor:pointer}.frame[data-compact-course=true] .card{padding:9px}.frame[data-compact-course=true] .footer{padding:0}.welcome[data-portrait-overlay=true]{gap:10px}.welcome[data-portrait-overlay=true] .coachPortrait{height:clamp(210px,42dvh,440px);aspect-ratio:auto;min-height:0}.welcome[data-portrait-overlay=true] .coachName{padding-right:4px}@media(max-height:650px){.welcome[data-portrait-overlay=true] .coachPortrait{height:clamp(160px,35dvh,230px)}}
+
+/* V13 questions share the compact course header and bottom action area. */
+.frame[data-compact-course=true] .runnerCard{padding:0}
+.courseRunnerActions{display:grid;gap:6px}
+.courseRunnerActions .secondary{justify-content:center;min-height:44px;font-weight:700}
