@@ -56,7 +56,11 @@ async function assertPinnedSixDock(page, id, active) {
         labels:links.map(link=>{
           const label=link.querySelector('[data-dock-compact-label]'),box=link.getBoundingClientRect();
           const visualLabel=label&&getComputedStyle(label,'::after');
-          return {width:box.width,height:box.height,color:getComputedStyle(link).color,expected:label?.dataset.dockCompactLabel,
+          const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+          const value=label?.dataset.dockCompactLabel||'';
+          ctx.font=visualLabel?`${visualLabel.fontWeight} ${visualLabel.fontSize} ${visualLabel.fontFamily}`:'9px sans-serif';
+          const textWidth=ctx.measureText(value).width+(parseFloat(visualLabel?.letterSpacing)||0)*value.length;
+          return {width:box.width,height:box.height,textWidth,color:getComputedStyle(link).color,expected:label?.dataset.dockCompactLabel,
             rendered:visualLabel?.content,font:parseFloat(visualLabel?.fontSize||'0'),whiteSpace:label&&getComputedStyle(label).whiteSpace,
             aria:link.getAttribute('aria-label'),icon:link.querySelector('svg')?.getBoundingClientRect().width};
         })};
@@ -66,6 +70,7 @@ async function assertPinnedSixDock(page, id, active) {
     assert.ok(visual.height>=66&&visual.height<=102,id+" compact height including safe area");
     assert.ok(visual.labels.every((entry,index)=>entry.width>=44&&entry.height>=44&&entry.aria&&
       entry.rendered===JSON.stringify(entry.expected)&&entry.font>=9&&entry.whiteSpace==="nowrap"&&
+      entry.textWidth<=entry.width-2&&
       entry.color==="rgb(255, 248, 232)"&&entry.icon===(index===3?44:20)),id+" consistent accessible icons and compact labels "+JSON.stringify(visual));
   }
   const oldDock='[data-support-mobile-bottom-nav]:visible,'+

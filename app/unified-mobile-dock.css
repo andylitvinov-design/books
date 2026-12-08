@@ -293,7 +293,7 @@ body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="tests"] spa
  }
  body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]::after{
   content:attr(data-dock-compact-label);display:block;
-  font-size:clamp(9px,2.85vw,11px);line-height:1.15;letter-spacing:-.32px;color:inherit;
+  font-size:clamp(9px,2.35vw,10.5px);line-height:1.15;letter-spacing:-.42px;color:inherit;
  }
  body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item]:not([data-unified-dock-item="tests"]) svg{
   width:20px!important;height:20px!important;
@@ -314,4 +314,9 @@ body:has([data-reiki-practitioner-landing]) [data-unified-dock-item="tests"] spa
   top:30px!important;padding:2px 3px!important;color:#fff!important;
   background:linear-gradient(135deg,#0d8e76,#119e84 60%,#0c715b)!important;
  }
+}
+
+/* Keep the longest localized labels clear of their neighbors on narrow phones. */
+@media(max-width:354px){
+ body:has(nav[data-hh-unified-dock]) nav[data-hh-unified-dock] [data-unified-dock-item] [data-dock-compact-label]::after{letter-spacing:-.58px}
 }
