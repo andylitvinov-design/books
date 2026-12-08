@@ -12,6 +12,8 @@ on:
       # only source/test changes launch this specialist.
       - 'scripts/ci-public-services-plan.mjs'
       - 'tests/ci-public-services-plan.test.mjs'
+      - 'scripts/ci-public-services-browser-schedule.mjs'
+      - 'tests/ci-public-services-browser-schedule.test.mjs'
       # Alchemy landing/form and consent are direct browser surfaces, not generic *service* filenames.
       - 'components/alchemy-soul-landing.tsx'
       - 'components/alchemy-soul-landing.module.css'
@@ -318,7 +320,7 @@ jobs:
           HH_PUBLIC_VERIFIED_MERGE: ${{ steps.ancestry.outputs.merge }}
         run: node scripts/ci-public-services-plan.mjs
       - name: Verify fail-closed Public Services routing
-        run: node --test tests/ci-public-services-plan.test.mjs
+        run: node --test tests/ci-public-services-plan.test.mjs tests/ci-public-services-browser-schedule.test.mjs
       - name: Verify independent public CI release proof (no store/payment browsers)
         if: ${{ github.event_name == 'pull_request' && steps.scope.outputs.release_proof == 'true' }}
         run: node --test tests/ci-public-release-evidence.test.mjs
@@ -575,6 +577,17 @@ jobs:
             run_case "verify-direction-focus-mobile.mjs" node scripts/verify-direction-focus-mobile.mjs || failed=1
             return "$failed"
           }
+          # Full PR acceptance uses the same three-process ceiling as the
+          # former two lanes plus nested main shard. Dynamic scheduling keeps
+          # the freed worker busy; manual and focused runs retain old behavior.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$HH_PUBLIC_CASES" == all ]]; then
+            node scripts/ci-public-services-browser-schedule.mjs || status=1
+            if (( status != 0 )); then
+              echo "::error::Full Public Services browser queue failed"
+              cat artifacts/public-services-production/timings.csv
+              exit 1
+            fi
+          else
           lane_a &
           lane_a_pid=$!
           lane_b &
@@ -614,6 +627,7 @@ jobs:
             wait "$lane_a_pid" || { echo "::error::Public Services acceptance lane A failed"; status=1; }
             wait "$lane_b_pid" || { echo "::error::Public Services acceptance lane B failed"; status=1; }
           fi
+          fi # full PR queue / existing focused and manual lanes
           # Measure unladen production TTFB *after* browsers finish, never under
           # concurrent test load; do not save HTML, Flight bodies or private data.
           if [[ "$HH_PUBLIC_METRICS" == true ]]; then
