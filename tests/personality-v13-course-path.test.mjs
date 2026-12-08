@@ -79,5 +79,5 @@ test('V13 lesson keeps canonical assessment inline and refreshes exact owner dat
  const hub=read('components/app/personality-assessment-v13-hub.jsx'),runner=read('components/app/app-workspace.jsx'),progress=read('lib/app/personality-v13-progress.mjs')
  for(const s of ['inline:lessonFlow','else window.location.assign(target)','inlineRun?.owner===state.id&&inlineRun.lesson===activeLesson?.number','setPracticeLesson(activeLesson.number)','practiceLesson===activeLesson.number','boot.account.id!==owner','collectJournalExport(appFetch,owner'])assert.ok(hub.includes(s),s)
  assert.ok(progress.includes("if(inline&&lessonFlow)return {runId:run.id,definitionId:pin.id,completed:run.status==='completed'}"))
- for(const s of ['export function V13InlineRunner(','value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition','initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio}} embeddedOwner={owner}','onExit={onReturn} onComplete={onReturn}'])assert.ok(runner.includes(s),s)
+ for(const s of ['export function V13InlineRunner(','value.accountId!==embeddedOwner||value.definitionId!==embeddedDefinition','initialMode="guided" discoveryExercise={{lesson,locale:displayLocale,audio,lessonProgress}} embeddedOwner={owner}','onExit={onReturn} onComplete={onReturn}'])assert.ok(runner.includes(s),s)
 })
