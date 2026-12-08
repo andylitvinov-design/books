@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {nativeMiniFarewell} from '../lib/coaching/native-mini-farewell.mjs'
+import {nativeProtocolReviewState} from '../lib/coaching/native-rehearsal-reviewed-save.mjs'
 
 const native=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
 const modal=readFileSync(new URL('../components/my-coach-early-exit.jsx',import.meta.url),'utf8')
@@ -22,15 +23,17 @@ test('review and empty protocol notices take precedence over the native end menu
  const cases=[
   {next:'ended',rows:[row],reviewed:[row],elapsed:150,protocolOpen:undefined,menu:true},
   {next:'ended',rows:[row],reviewed:[],elapsed:150,protocolOpen:true,menu:false},
+  {next:'ended',rows:[row],reviewed:[],excluded:[row],elapsed:150,protocolOpen:undefined,menu:true},
+  {next:'ended',rows:[row],reviewed:[row],deleted:true,elapsed:150,protocolOpen:undefined,menu:true},
   {next:'ended',rows:[],reviewed:[],elapsed:150,protocolOpen:true,menu:false},
   {next:'error',rows:[],reviewed:[],elapsed:150,recoverable:true,protocolOpen:true,menu:true},
   {next:'idle',rows:[],reviewed:[],elapsed:0,protocolOpen:true,menu:false},
  ]
- for(const {next,rows,reviewed,elapsed,recoverable,protocolOpen,menu} of cases){
+ for(const {next,rows,reviewed,excluded=[],deleted=false,elapsed,recoverable,protocolOpen,menu} of cases){
   const snapshot={rows},presentation={}
-  const attempt={entryReady:true,protocolCapture:{snapshot:()=>snapshot},reviewedSave:{status:()=>({reviewed}),flush:()=>true}}
-  const stop=new Function('nativeWindow','pauseAttempt','reviewedPresentation','elapsedVoice','publish','clean',body+';return stop')(
-   attempt,()=>{},(_attempt,captured)=>captured,()=>elapsed,(_attempt,patch)=>Object.assign(presentation,patch),()=>{}
+  const attempt={entryReady:true,protocolCapture:{snapshot:()=>snapshot},reviewedSave:{status:()=>({reviewed,excluded,deleted}),flush:()=>true}}
+  const stop=new Function('nativeWindow','pauseAttempt','reviewedPresentation','elapsedVoice','publish','clean','nativeProtocolReviewState',body+';return stop')(
+   attempt,()=>{},(_attempt,captured)=>captured,()=>elapsed,(_attempt,patch)=>Object.assign(presentation,patch),()=>{},nativeProtocolReviewState
   )
   stop(attempt,next,null,null,recoverable)
   assert.deepEqual(presentation.sampleProtocol,snapshot)
