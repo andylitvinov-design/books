@@ -55,7 +55,7 @@ test('Merge never marks LIVE green; Watchdog and AI have separate proofs',()=>{
  assert.equal(M.needsAutoRefresh([row]),false);
  assert.equal(M.needsAutoRefresh([item]),true);
 });
-test('only three owner operations are accepted; no Worker/OIDC routes from UI',()=>{
+test('only allowlisted owner operations are accepted; no Worker/OIDC routes from UI',()=>{
  assert.deepEqual(API.parseBody({action:'status'}).body,{action:'status'});
  assert.deepEqual(API.parseBody({action:'history',prNumber:4940}).body,
   {action:'history',prNumber:4940,page:1});
@@ -181,7 +181,7 @@ test('Tasks uses existing auth and distinguishes missing session from denied or 
   const nodes=new Map(),store=new Map(initial),redirects=[],calls=[];
   function node(){return {hidden:true,disabled:true,dataset:{},replaceChildren(){},append(){},setAttribute(){},addEventListener(){}}}
   const doc={getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)},createElement:node};
-  const win={HHPRCompletionMobileModel:{rowsFromStatus:()=>[],time:()=>'',needsAutoRefresh:()=>false},
+  const win={HHPRCompletionMobileModel:{rowsFromStatus:()=>[],time:()=>'',needsAutoRefresh:()=>false,safeCodexControl:()=>null,safeCodexDetails:()=>null},
    location:{replace:url=>redirects.push(url)},sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
    addEventListener(){},setInterval(){return 1},
    fetch:async(url)=>{calls.push(url);return url==='/api/commander-session'?
@@ -249,5 +249,36 @@ test('compact merge row shows verified LIVE and uses same timer with merge-bound
  assert.match(source,/prior\?\.mergeSha===item\.mergeSha/);
  assert.match(source,/state\.liveProofs\.get\(n\)!==pending/);
  assert.match(source,/if\(due\)void loadLiveProof\(due\.prNumber\)/);
+ assert.equal((source.match(/win\.setInterval\(/g)||[]).length,1);
+});
+
+test('Codex switch requires a typed verified server revision and rejects phantom ON',()=>{
+ const off={schema:'HH_CODEX_PR_CONTROL_V1',enabled:false,revision:0,updatedAt:null,canWrite:true};
+ assert.equal(M.safeCodexControl(off).enabled,false);
+ assert.equal(M.safeCodexControl({...off,enabled:true}),null);
+ assert.equal(M.safeCodexControl({...off,enabled:'false'}),null);
+ assert.equal(M.safeCodexControl({...off,revision:1,updatedAt:'2026-12-08T01:00:00Z',enabled:true}).enabled,true);
+ assert.equal(M.safeCodexControl(null),null);
+ assert.deepEqual(API.parseBody({action:'codex_set',enabled:true,expectedRevision:0}).body,{action:'codex_set',enabled:true,expectedRevision:0});
+ assert.equal(API.parseBody({action:'codex_set',enabled:'true',expectedRevision:0}).error,'CODEX_CONTROL_VALUE_INVALID');
+ assert.equal(API.parseBody({action:'codex_set',enabled:true,expectedRevision:0,ownerId:'forged'}).error,'EXTRA_FIELDS_NOT_ALLOWED');
+ assert.deepEqual(API.parseBody({action:'codex_status',details:true}).body,{action:'codex_status',details:true});
+ assert.equal(API.parseBody({action:'codex_status',details:'true'}).error,'CODEX_CONTROL_DETAILS_INVALID');
+});
+test('Codex details show actual merge duration only with independent merge proof',()=>{
+ const row={prNumber:6415,stage:'MERGED',headSha:SHA,taskRefHash:'c'.repeat(64),startedAt:'2026-12-08T01:00:00Z',updatedAt:'2026-12-08T01:10:00Z',mergeSha:MSHA,mergedAt:'2026-12-08T01:10:00Z',mergeVerified:true,receiptUrl:'https://github.com/andylitvinov-design/books/issues/1419#issuecomment-123'};
+ const payload=items=>({items,coverage:'LATEST_REGISTRY_PAGE_MAX_20',source:'DISPATCHER_RECEIPTS_AND_GITHUB_MERGE_READBACK'});
+ assert.equal(M.safeCodexDetails(payload([row])).items[0].mergeMinutes,10);
+ assert.equal(M.safeCodexDetails(payload([{...row,mergeVerified:false}])).items[0].mergeMinutes,null);
+ assert.equal(M.safeCodexDetails(payload([{...row,receiptUrl:'https://evil.example'}])).items.length,0);
+ assert.equal(M.safeCodexDetails(payload([{...row,startedAt:null}])).items.length,0);
+ assert.equal(M.safeCodexDetails({items:[]}),null);
+});
+test('control is above manual PR input and no optimistic write or second timer is introduced',()=>{
+ const html=read('project-management-public.html'),source=read('pr-completion-mobile.js');
+ assert.ok(html.indexOf('id="pm-codex-switch"')<html.indexOf('id="pm-pr-number"'));
+ assert.match(html,/id="pm-codex-switch"[^>]+disabled/);
+ assert.match(source,/api\('codex_set',\{enabled:desired,expectedRevision:before.revision\},false\)/);
+ assert.match(source,/api\('codex_status'\)/);
  assert.equal((source.match(/win\.setInterval\(/g)||[]).length,1);
 });
