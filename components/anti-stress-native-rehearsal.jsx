@@ -39,7 +39,7 @@ import {createNativeJournalSaver,recoverNativeJournalOutbox} from '@/lib/coachin
 import {localJournalDay} from '@/lib/app/daybook-journal-contract.mjs'
 import {createNativeReviewedAutosave,nativeReviewedSaveSession,findNativeSessionCheckpoint,nativeRecoveryProtocolPreview,flushNativeReviewedScope,nativeProtocolNavigationBlock,nativeSharedClarityRecovery,nativeSharedRecoverySpecs,nativeRecoverySpec,nativeReviewedPresentation} from '@/lib/coaching/native-rehearsal-reviewed-save.mjs'
 import {nativeContinuitySupported,nativeCheckpointStage,nativeProgressSnapshot} from '@/lib/coaching/native-session-continuity.mjs'
-import {chooseResume,resumeChoiceCue,resumeAcknowledgementCue,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume,resumeChoiceCue,resumeNavigationReplyCue,resumeAcknowledgementCue,createResumeAcknowledgement,sameResume,nativeEditionChoiceRequired} from '@/lib/coaching/native-resume-voice-choice.mjs'
 import styles from './my-coach-greeting-gate.module.css'
 import dialogue from './my-coach-live-dialogue.module.css'
 
@@ -540,7 +540,13 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
        const row=rows.find(v=>v.role==='client')
        const action=chooseResume(row?.text,r.locale,{humanSpeech:human,rejected:!row||row.rejected===true,allowContinue:r.pendingRecovery.remaining!==0})
        if(action)void r.resolveRecovery(action,'voice')
-       else{r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,true,r.pendingRecovery.previousCoachId??null)))}
+       else{
+         // Actual questions or comments are not recognition failures or decisions.
+         // Explain navigation without copying answers or moving the checkpoint.
+         const heard=row&&!row.rejected&&typeof row.text==='string'&&row.text.trim()
+         const cue=heard?resumeNavigationReplyCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,r.pendingRecovery.previousCoachId??null,r.pendingRecovery,r.presentation.recoveryChoice?.preview):resumeChoiceCue(r.locale,r.personaId,r.pendingRecovery.remaining!==0,true,r.pendingRecovery.previousCoachId??null)
+         r.turnDirector?.appTurn();r.inputGate.beginCoachTurn();r.socket.send(JSON.stringify(cue))
+        }
       }
      }
      if(packet.goAway)reconnect(r)
