@@ -700,7 +700,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
   const previousSpec=selectedEdition?nativeRehearsalProtocolSpec(program,selectedTopic,locale,{personaId}):legacyExpressSpec?nativeRuntimeScenarioSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,scenarioReleaseId:isDeepRestSpec(preferredSpec)?TRUST_FIRST_EXPRESS_SCENARIO_RELEASE:PREVIOUS_EXPRESS_SCENARIO_RELEASE}):null
   const olderSpec=legacyExpressSpec&&isDeepRestSpec(preferredSpec)?nativeRuntimeScenarioSpec(program,selectedTopic,locale,{relaxPreferences,personaId,compactExpress:true,scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}):null
   const olderSpecs=olderSpec?[olderSpec]:[]
-  const previousFor=recovery=>olderSpec&&recovery?.releaseId===olderSpec.releaseId?olderSpec:previousSpec
+  const previousFor=recovery=>legacyExpressSpec&&recovery?.kind==='resume'&&recovery.scenarioReleaseId===undefined?legacyExpressSpec:olderSpec&&recovery?.releaseId===olderSpec.releaseId?olderSpec:previousSpec
   r.captureSpec=captureSpec
   const matchesRecoveryFence=recovery=>interruptedAttempts.matches({...r,captureSpec:preferredSpec},recovery)&&(!previousSpec||interruptedAttempts.matches({...r,captureSpec:previousSpec},recovery))&&(!legacyExpressSpec||interruptedAttempts.matches({...r,captureSpec:legacyExpressSpec},recovery))&&(!olderSpec||interruptedAttempts.matches({...r,captureSpec:olderSpec},recovery))
   // Admission before microphone; no checkpoint is bound before explicit choice.

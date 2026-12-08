@@ -50,3 +50,15 @@ test('deep-rest return is timed from the first heard practice audio, not from co
  assert.equal(p.nextCue(122999,151,149),null)
  assert.match(p.nextCue(184000,212,88)?.realtimeInput.text||'',/return-to-the-room/)
 })
+
+test('unmarked Express checkpoints retain the Trust First voice admission without relabeling the journal',async()=>{
+ const {TRUST_FIRST_EXPRESS_SCENARIO_RELEASE}=await import('../lib/coaching/express-scenario-releases.mjs')
+ const {nativeRehearsalProtocolSpec,nativeScenarioReleaseId}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {nativeEditionChoiceRequired}=await import('../lib/coaching/native-resume-voice-choice.mjs')
+ for(const locale of ['ru','en']){
+  const options={relaxPreferences:true,personaId:'mira',compactExpress:true},old=nativeRehearsalProtocolSpec('anti-stress','anti_stress_mini',locale,options),current=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,options)
+  assert.equal(old.releaseId,undefined)
+  assert.equal(nativeScenarioReleaseId(old),TRUST_FIRST_EXPRESS_SCENARIO_RELEASE)
+  assert.equal(nativeEditionChoiceRequired({kind:'resume',releaseId:undefined},current,old),true)
+ }
+})
