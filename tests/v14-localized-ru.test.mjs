@@ -7,6 +7,7 @@ import {V14_LOCALIZED_RU_DEFINITIONS as defs} from '../data/assessments/v14-loca
 import {V14_LOCALIZED_RU_PINS as pins} from '../data/assessments/v14-localized-pins.mjs'
 import {getDefinitionById,getAssessmentDefinition} from '../lib/assessments/definitions.js'
 import {scoreAssessment} from '../lib/assessments/scoring.js'
+import {interpretationBandModel} from '../lib/assessments/interpretation-registry.js'
 import {V14_COURSE_SLOTS as slots} from '../lib/app/personality-v14-course.mjs'
 import {v14RussianEntries} from '../lib/app/personality-v14-localized-entry.mjs'
 import {v13LibraryHref} from '../lib/app/personality-v13-journey.mjs'
@@ -26,7 +27,16 @@ test('24 separate RU editions preserve the source order, anchors, exact scoring,
   assert.equal(d.responseAnchors.length,original.responseAnchors.length)
   for(const v of [d.answerScale.min,d.answerScale.max]){
    const answers=Object.fromEntries(d.questions.map(q=>[q.id,q.min??v]))
-   assert.deepEqual(scoreAssessment(d,answers).dimensions,scoreAssessment(original,answers).dimensions)
+   const result=scoreAssessment(d,answers)
+   assert.deepEqual(result.dimensions,scoreAssessment(original,answers).dimensions)
+   for(const dimension of result.dimensions){
+    const model=interpretationBandModel(result,dimension,'ru')
+    assert.equal(model.verified,true,d.key)
+    assert.equal(model.basis,'descriptive',d.key)
+    assert.deepEqual(model.bands,[])
+    assert.ok(model.limitations.some(n=>n.includes('валидация')))
+    assert.equal(interpretationBandModel({...result,contentHash:'invalid'},dimension,'ru').verified,false)
+   }
   }
   const slot=slots.find(s=>s.definitionKey===d.key)
   assert.ok(slot.pins.some(p=>p.id===d.id))

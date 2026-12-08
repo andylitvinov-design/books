@@ -7,6 +7,7 @@ import {V14_LOCALIZED_ES_DEFINITIONS as defs} from '../data/assessments/v14-loca
 import {V14_LOCALIZED_ES_PINS as pins,V14_LOCALIZED_IDS} from '../data/assessments/v14-localized-pins.mjs'
 import {getDefinitionById,getAssessmentDefinition} from '../lib/assessments/definitions.js'
 import {scoreAssessment} from '../lib/assessments/scoring.js'
+import {interpretationBandModel} from '../lib/assessments/interpretation-registry.js'
 import {registeredV14LocalizedIds} from '../lib/app/personality-v14-registration.mjs'
 import {V14_COURSE_SLOTS as slots} from '../lib/app/personality-v14-course.mjs'
 import {v14LocalizedEntries} from '../lib/app/personality-v14-localized-entry.mjs'
@@ -30,7 +31,16 @@ test('23 Spanish versions preserve numeric keys, exact source and server registr
   assert.deepEqual(d.scoring,original.scoring);assert.deepEqual(d.factors,original.factors)
   for(const v of [d.answerScale.min,d.answerScale.max]){
    const answers=Object.fromEntries(d.questions.map(q=>[q.id,q.min??v]))
-   assert.deepEqual(scoreAssessment(d,answers).dimensions,scoreAssessment(original,answers).dimensions)
+   const result=scoreAssessment(d,answers)
+   assert.deepEqual(result.dimensions,scoreAssessment(original,answers).dimensions)
+   for(const dimension of result.dimensions){
+    const model=interpretationBandModel(result,dimension,'en')
+    assert.equal(model.verified,true,d.key)
+    assert.equal(model.basis,'descriptive',d.key)
+    assert.deepEqual(model.bands,[])
+    assert.ok(model.limitations.some(n=>n.includes('psychometric validation')))
+    assert.equal(interpretationBandModel({...result,contentHash:'invalid'},dimension,'en').verified,false)
+   }
   }
   const slot=slots.find(s=>s.definitionKey===d.key)
   assert.ok(slot.pins.some(p=>p.id===d.id))

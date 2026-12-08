@@ -1,3 +1,5 @@
+import './v14-localized-ru.test.mjs'
+import './v14-localized-es.test.mjs'
 import './personality-v14-source-completion.test.mjs'
 import './ipip-neo120-facets-2026.test.mjs'
 import test from 'node:test'
