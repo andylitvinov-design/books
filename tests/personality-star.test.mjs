@@ -23,12 +23,12 @@ test('exact V14.1 named 16/48 rays, same primary IDs, four balanced groups, no f
  assert.deepEqual(full.filter(a=>a.main),basic)
  for(let i=0;i<4;i++)assert.equal(full.filter(a=>a.group===i).length,12)
  assert.ok(full.every(a=>a.value===null&&a.raw===null&&a.populationMean===null&&a.key&&a.dimension&&a.label.ru&&a.label.en&&a.label.es))
- assert.equal(full.filter(a=>a.status==='registered').length,24)
- assert.equal(full.filter(a=>a.main&&a.status==='registered').length,11)
+ assert.equal(full.filter(a=>a.status==='registered').length,25)
+ assert.equal(full.filter(a=>a.main&&a.status==='registered').length,12)
  assert.equal(starGeometry(full).segments.length,0)
  assert.equal(starGeometry(full).complete,false)
 })
-test('all 24 registered rays resolve exact source pin, scorer-produced dimension and range',()=>{
+test('all 25 registered rays resolve exact source pin, scorer-produced dimension and range',()=>{
  const axes=PERSONALITY_STAR_AXES.filter(a=>a.status==='registered')
  const rows=new Map()
  for(const axis of axes){
@@ -41,7 +41,7 @@ test('all 24 registered rays resolve exact source pin, scorer-produced dimension
   rows.set(axis.key,result)
  }
  const result=project([...rows.values()])
- assert.equal(result.filter(a=>a.value!==null).length,24)
+ assert.equal(result.filter(a=>a.value!==null).length,25)
  assert.ok(result.filter(a=>a.status!=='registered').every(a=>!a.pins.length&&a.value===null))
  for(const a of result.filter(a=>a.source)){
   assert.equal(a.value,100*(a.raw.value-a.raw.min)/(a.raw.max-a.raw.min))

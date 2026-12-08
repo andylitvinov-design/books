@@ -119,3 +119,16 @@
 .wellbeingCover .introDisclosure summary{min-height:36px;line-height:1.25;padding:9px 0;font-size:14px}
 .wellbeingCover .coverNotice{font-size:12px;line-height:1.3;margin:5px 0;color:#72502c}
 @media(max-height:650px){.welcome[data-compact=true] .coachPortrait{height:clamp(90px,19dvh,130px)}}
+
+/* V13 professional assessments: compact question card; retain required scale instructions and safety. */
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true]{gap:5px;padding:10px!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-runner-head){gap:3px;padding-bottom:4px!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-runner-instructions){font-size:12px!important;line-height:1.25!important;margin:2px 0 5px!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-runner-question){margin:2px 0!important;padding:2px 0!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-runner-question h1){font:700 clamp(20px,5.5vw,26px)/1.16 Georgia,serif!important;margin:2px 0 8px!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-scale){gap:5px!important;margin:0!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-scale.hh-scale-words button){display:flex!important;align-items:center;gap:8px;min-height:44px!important;padding:7px 9px!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-scale button span){font-size:14px!important;line-height:1.2!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-runner-actions){gap:5px!important;padding-top:5px!important}
+.frame[data-discovery-mobile-v2] .runner[data-discovery-v13-question=true] :global(.hh-runner-actions .hh-primary){min-height:48px!important;font-size:16px!important}
+@media(max-height:680px){.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .mobileBrand{font-size:20px}.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .header>p{margin:2px 0 4px}.frame[data-discovery-mobile-v2]:has(.runner[data-discovery-v13-question=true]) .rail li>span{width:27px;height:27px}}

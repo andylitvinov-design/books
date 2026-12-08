@@ -38,7 +38,7 @@ test('all runnable compact reports provide semantic summaries rather than numeri
   }
   // Four new one-scale IPIP forms and a four-scale ONS form extend the old
   // 2574 source/language/response-case checks; the six NEО facets add 36 further checks.
-  assert.equal(checked, 2574 + (4 + 4 + 8 + 8 + 6) * 2 * 3)
+  assert.equal(checked, 2574 + (4 + 4 + 8 + 8 + 6 + 2) * 2 * 3)
 })
 
 test('semantic descriptions preserve independent construct detail for decimal means', () => {
