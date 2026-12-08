@@ -980,3 +980,29 @@ test('IA cheap preflight checks out only its source contracts, not the full webs
   assert.ok(preflight.includes('test "$(git rev-parse HEAD^2)" = "$HH_EVENT_HEAD_SHA"'));
   assert.match(ia,/needs: \[browser_preflight\]/);
 });
+
+
+test('Specialist PR failures stop unrelated browser cases without making skipped coverage a success', () => {
+  const s=workflow('hh-public-services-production.yml');
+  assert.ok(s.includes('wait -n -p finished "$lane_a_pid" "$lane_b_pid"'));
+  assert.ok(s.includes('kill "$lane_a_pid" "$lane_b_pid"'));
+  assert.ok(s.includes('if (( code != 0 )) && [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit "$code"; fi'));
+  const lane=s.split('          lane_b() {')[1];
+  assert.ok(lane.indexOf('verify-home-consultation-first-screen.mjs') < lane.indexOf('verify-holistic-support-recommendations-mobile.mjs'));
+  assert.ok(s.includes('Public Services acceptance failed; stopping remaining PR cases'));
+});
+
+test('IA and public performance restore pinned browser caches and repair only after actual launch failure', () => {
+  const ia=workflow('ia-v2.yml'), perf=workflow('hh-public-performance-audit.yml');
+  for (const s of [ia,perf]) {
+    assert.ok(s.includes('hh-public-browser-blobs-${{ runner.os }}-${{ runner.arch }}-pw1.63.0-v1'));
+    assert.ok(s.includes('install --with-deps chromium webkit'));
+    assert.doesNotMatch(s,/continue-on-error:\s*true/);
+  }
+  assert.ok(ia.includes('if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then'));
+  assert.ok(ia.includes('if ! command -v redis-cli >/dev/null; then'));
+  assert.ok(perf.includes('if ! proof; then'));
+  assert.ok(perf.includes('await engine.launch({headless: true, timeout: 15000})'));
+  assert.ok(perf.includes('Restore protected production Next compiler cache for build-required audits'));
+  assert.ok(perf.includes('Actual Next production build and public document generation'));
+});

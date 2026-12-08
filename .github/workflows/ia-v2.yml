@@ -443,11 +443,24 @@ jobs:
       - name: Isolated browser tools and Redis CLI
         if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}
         run: |
-          if [ -f /etc/apt/apt-mirrors.txt ]; then printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null; fi
-          npm install --prefix /tmp/ia222-browser-tools --no-package-lock --ignore-scripts @playwright/test@1.63.0
+          set -euo pipefail
+          npm install --prefix /tmp/ia222-browser-tools --no-package-lock --no-audit --no-fund --ignore-scripts @playwright/test@1.63.0
           ln -s /tmp/ia222-browser-tools/node_modules/@playwright node_modules/@playwright
-          /tmp/ia222-browser-tools/node_modules/.bin/playwright install --with-deps chromium webkit
-          sudo apt-get update -qq && sudo apt-get install -y redis-tools
+          # Cached binaries plus a real launch prove runtime readiness. Only
+          # repair OS dependencies on a genuine launch failure.
+          pw=/tmp/ia222-browser-tools/node_modules/.bin/playwright
+          if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then
+            "$pw" install chromium webkit
+            if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then
+              if [ -f /etc/apt/apt-mirrors.txt ]; then printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null; fi
+              "$pw" install --with-deps chromium webkit
+              node scripts/ci-playwright-launch-proof.cjs chromium webkit
+            fi
+          fi
+          if ! command -v redis-cli >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y redis-tools
+          fi
+          redis-cli --version
           openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/ia222-key.pem -out /tmp/ia222-cert.pem -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
       - name: Initialize disposable owner database with real app migrations
         if: ${{ steps.dock-scope.outputs.dock_only != 'true' }}

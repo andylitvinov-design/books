@@ -96,6 +96,20 @@ jobs:
       - name: Verify critical CSS compiler and restoration contracts
         if: steps.snapshot_scope.outputs.critical_css == 'true'
         run: node --test tests/public-home-css-delivery.test.mjs tests/public-coach-directory-media.test.mjs
+      - name: Restore protected production npm cache for build-required audits
+        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.npm
+          key: node-cache-${{ runner.os }}-x64-npm-${{ hashFiles('package-lock.json') }}
+      - name: Restore protected production Next compiler cache for build-required audits
+        if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .next/cache
+            tsconfig.tsbuildinfo
+          key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
       - name: Stage checksum-verified FFmpeg before npm lifecycle
         if: ${{ (github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true' }}
         uses: ./.github/actions/ci-ffmpeg-static
@@ -244,11 +258,39 @@ jobs:
           HH_PUBLIC_HTML_STATIC_PILOT: 'true'
           NEXT_TELEMETRY_DISABLED: '1'
         run: node scripts/build-public-html-snapshots.mjs --prepare && npm run build && node scripts/build-public-html-snapshots.mjs
+      - name: Restore production-owned Playwright browsers (read-only)
+        if: steps.snapshot_scope.outputs.changed == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: hh-public-browser-blobs-${{ runner.os }}-${{ runner.arch }}-pw1.63.0-v1
       - name: Install pinned Chromium and WebKit
         if: steps.snapshot_scope.outputs.changed == 'true'
         run: |
+          set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/hh-static-browser" --no-package-lock --no-audit --no-fund --ignore-scripts playwright@1.63.0
-          "$RUNNER_TEMP/hh-static-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+          pw="$RUNNER_TEMP/hh-static-browser/node_modules/.bin/playwright"
+          proof() {
+            node --input-type=module - "$RUNNER_TEMP/hh-static-browser/node_modules/playwright/index.mjs" <<'JS'
+          import { pathToFileURL } from 'node:url';
+          const { chromium, webkit } = await import(pathToFileURL(process.argv[2]).href);
+          for (const engine of [chromium, webkit]) {
+            const browser = await engine.launch({headless: true, timeout: 15000});
+            try {
+              const page = await browser.newPage();
+              await page.goto('data:text/html,<title>HH browser readiness</title>');
+              if (await page.title() !== 'HH browser readiness') throw Error('Browser readiness mismatch');
+            } finally { await browser.close(); }
+          }
+          JS
+          }
+          if ! proof; then
+            "$pw" install chromium webkit
+            if ! proof; then
+              "$pw" install --with-deps chromium webkit
+              proof
+            fi
+          fi
       - name: Verify local production document routing, isolation and hydration
         if: steps.snapshot_scope.outputs.changed == 'true'
         env:
