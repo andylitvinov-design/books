@@ -279,7 +279,9 @@ export function verifiedEquivalentPriorCoreBuild(identity, previousHead, read) {
 // prebuild test commands, never compilation, generated media, CSP, DB or E2E.
 // A protected policy change deliberately restores the complete local prebuild.
 // Exact event merge + both parents are required (no moving-base guessing).
-const PREBUILD_CORE_POLICY = 'aed6d70922680f3c664aa793d066309a90ce8214';
+// #6419 adds source-verified static media reuse without changing the
+// mandatory Core build condition or npm prebuild/test command.
+const PREBUILD_CORE_POLICIES = new Set(['aed6d70922680f3c664aa793d066309a90ce8214','9e0da24ec49147ad819be43ddb475921ba4b2e3c']);
 const PREBUILD_CORE_ROUTER = '80665a0c3531989d71e93d6e69ef6ef6d53ef900';
 const PREBUILD_COMMAND = "node scripts/ensure-owner-video-renderer.mjs && node scripts/cache-ancient-coaching-photos.mjs && node --test tests/psychic-alchemy-featured-video.test.mjs && npm run test:coaching:release && node --test tests/public-coaching-discovery.test.mjs && node --test tests/tests-coaching-switchboard.test.mjs && node scripts/generate-soft-ocean-melody.mjs && node scripts/build-public-card-artwork.mjs && node scripts/build-report-pdf-art.mjs && node scripts/prepare-my-coach-natural-mp4.mjs";
 export function verifiedCorePrebuildOwner(env=process.env,git=execFileSync) {
@@ -288,10 +290,11 @@ export function verifiedCorePrebuildOwner(env=process.env,git=execFileSync) {
   try {
     const opts={encoding:'utf8',maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe'],timeout:4000};
     const get=(...args)=>String(git('git',args,opts));
-    for(const [file,sha] of [[CORE_WORKFLOW,PREBUILD_CORE_POLICY],['scripts/ci-quick-route.mjs',PREBUILD_CORE_ROUTER]]){
-      if(get('rev-parse',identity.base+':'+file).trim()!==sha ||
-         get('rev-parse','HEAD:'+file).trim()!==sha)return false;
-    }
+    const core=get('rev-parse',identity.base+':'+CORE_WORKFLOW).trim();
+    if(!PREBUILD_CORE_POLICIES.has(core)||get('rev-parse','HEAD:'+CORE_WORKFLOW).trim()!==core)return false;
+    const router='scripts/ci-quick-route.mjs';
+    if(get('rev-parse',identity.base+':'+router).trim()!==PREBUILD_CORE_ROUTER||
+       get('rev-parse','HEAD:'+router).trim()!==PREBUILD_CORE_ROUTER)return false;
     const scripts=JSON.parse(get('show','HEAD:package.json')).scripts;
     if(scripts.build!=='next build'||scripts.prebuild!==PREBUILD_COMMAND||
        scripts.preprebuild||scripts.postprebuild||scripts.postbuild||
