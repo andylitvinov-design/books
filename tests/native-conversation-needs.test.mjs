@@ -1,3 +1,4 @@
+import './native-protocol-client-review.test.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advanceCoachConversationNeeds,COACH_CONVERSATION_NEEDS_INSTRUCTION} from '../lib/coaching/coach-conversation-needs.mjs'
