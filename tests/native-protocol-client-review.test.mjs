@@ -200,6 +200,28 @@ test('all Express coaches and executable editions recheck consent after an expli
  }
 })
 
+test('stop during a known or unresolved Express correction closes once and cannot restore old practice permission',()=>{
+ for(const locale of ['ru','en'])for(const release of [undefined,PREVIOUS_EXPRESS_SCENARIO_RELEASE])for(const unknown of [false,true]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:'mira',compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
+  const {cap,d}=readyRelax(spec),before=cap.snapshot().rows
+  const target=unknown?99:spec.fields.findIndex(field=>field.id==='neutral_anchor')+1
+  d.human((locale==='ru'?'Вернёмся к пункту ':'Please return to field ')+target)
+  assert.ok(cap.nextCorrection())
+  d.human(locale==='ru'?'Стоп':'Please stop')
+  assert.equal(cap.canPractice(),false)
+  assert.deepEqual(cap.snapshot().rows,before)
+  const closure=cap.verifiedContinuation(unknown?'protocol_review':'neutral_anchor')?.realtimeInput.text
+  assert.match(closure,/Respect the stop/)
+  assert.match(closure,/without another question, exercise or result claim/)
+  assert.equal(cap.nextCorrection(),null)
+  assert.equal(cap.verifiedContinuation('practice_permission'),null)
+  const permission=spec.fields.find(field=>field.id==='practice_permission')
+  d.coach(permission.question);d.human(permission.options[0].answers[0])
+  assert.equal(cap.canPractice(),false)
+  assert.deepEqual(cap.snapshot().rows,before)
+ }
+})
+
 test('Express review leaves unknown, cancelled and refused corrections unresolved without restarting practice',()=>{
  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'mira',compactExpress:true})
  for(const ending of ['cancel','stop','refuse','feedback']){
