@@ -64,3 +64,19 @@ test('V14.1 §16.1–16.9 exact A/B plan, all 48 rays, no legacy loss or repeate
  assert.equal(c[0].lessons[0].done,false)
  assert.equal(c[0].lessons[0].actionable,false)
 })
+
+test('V14 current plan: every basic and optional slot has an exact native pin or source-linked private import',()=>{
+ assert.equal(V14_COURSE_SLOTS.length,56)
+ assert.equal(V14_COURSE_SLOTS.filter(s=>!s.pins.length).length,18)
+ assert.ok(V14_COURSE_SLOTS.every(s=>s.pins.length||hasExternalForm(s)))
+ const cards=journeyCards(V14_COURSE_MODULES,new Map(),true,s=>s.pins.length>0,false,null,s=>hasExternalForm(s)?{recorded:false}:null)
+ assert.equal(cards.flatMap(c=>c.lessons).filter(l=>l.actionable).length,16)
+ for(const [key,n] of [['iri-28',4],['icq-15',5],['sccs-12',1],['bpnsfs-24',6],['vq-10',2],['bscs-13',1],['psy-flex-6',1]]){
+  const form=V13_EXTERNAL[key],slot=V14_COURSE_SLOTS.find(s=>s.definitionKey===key)
+  assert.ok(hasExternalForm(slot));assert.equal(form.fields.length,n)
+  const raw=Object.fromEntries(form.fields.map(f=>[f.key,String(f.max)]))
+  const record=readExternal({...externalDraft(key,raw,null,'es',id,date,'UTC'),revision:1})
+  assert.ok(record)
+  assert.equal(displayedExternalValues(record).length,n)
+ }
+})

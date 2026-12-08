@@ -218,3 +218,217 @@ export const V14_LOCALIZED_RU_PINS=Object.freeze({
   }
 })
 export const V14_LOCALIZED_RU_IDS=Object.freeze(Object.values(V14_LOCALIZED_RU_PINS).map(p=>p.id))
+
+export const V14_LOCALIZED_ES_PINS=Object.freeze({
+  "ipip-attending-to-emotions-10": {
+    "id": "911369e5-8f23-52a4-a068-9717281aa776",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:26158d787e25a4aaa58960fc6407b7b3976ceebb2c2fec0864b55bfd65f0fedc",
+    "questionCount": 10
+  },
+  "ipip-empathic-concern-10": {
+    "id": "d7f0bba4-e063-516e-aa26-737fe94bc3eb",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:008b78039cd8af1a87cf6b4e01607c5824e9a16eed3f0dcd49380bcd51c8fb15",
+    "questionCount": 10
+  },
+  "ipip-responsive-distress-10": {
+    "id": "0f863817-f2b4-51f1-ad55-a21a6305ba38",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:1ad05d1b390a12382da8f08f41b55bd627b7b2b98457f0ab3d13c877586c2cda",
+    "questionCount": 10
+  },
+  "ipip-ipc-32": {
+    "id": "48a1cba9-1aff-56c3-ad8e-c74accf4a118",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:013c39f78f43366c77e078a2a0e65746d29b87d7a36111dffd4fee8e67135c73",
+    "questionCount": 32
+  },
+  "mini-ipip-20": {
+    "id": "12dd6b41-9c6f-551e-a0b0-63263d0405e8",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:63bf24512c82ee726087b367c566dc46acc9382a4f05b20be51c9572b42fbad7",
+    "questionCount": 20
+  },
+  "ipip-locus-of-control-internality-10": {
+    "id": "5b32e0b4-ba03-5ab7-ae33-42ff3fc1230f",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:521e19b5bb03c049407f669d1bd9ed281ee95bf85b61a345e9850173160360c0",
+    "questionCount": 10
+  },
+  "ipip-aspect-industriousness-10": {
+    "id": "37462e76-e724-54fa-a573-2a9dc5f317ff",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:32670df1b2fecacbbb3ee44a6b50912f31587b8cf0fc5802ccfd68327c6b8192",
+    "questionCount": 10
+  },
+  "ipip-optimism-10": {
+    "id": "76741d07-6d97-5d9c-a1eb-8ceaf7a6fbe8",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:24d1473b193c4158bf46bb1924a76342ec3c8099f861ca69addb380a432e24af",
+    "questionCount": 10
+  },
+  "rses-10": {
+    "id": "c4995372-d5fb-5dcb-a4d8-175b9f241ecb",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:c0bca12419e4649421ca07a3591708942a277d3b482ea007ae4725f0f042a363",
+    "questionCount": 10
+  },
+  "ipip-via-r-teamwork-4": {
+    "id": "eb7094e4-39c2-589e-ae20-d70f31aaa423",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:26cb43c0b574b6b8d21bd11efffe9ba7e3735077f3722a168a2fa4288d375c4e",
+    "questionCount": 4
+  },
+  "ipip-via-r-judgment-4": {
+    "id": "512e32f2-5097-5052-a65a-e7544bd65de8",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:e99c367f0b1b9c0fc3427a0cfbc3ae4467762da4e4c0b2fa2c874958c5981fe5",
+    "questionCount": 4
+  },
+  "ipip-via-r-love-of-learning-4": {
+    "id": "b5df1572-2765-5bb6-a404-62ef18dcc9ee",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:fc5ea46bf9a7352a1d0ccf3fcb7bbc0da0ed0c084869a6ef1e534b1697197800",
+    "questionCount": 4
+  },
+  "ipip-neo120-a1-trust-4": {
+    "id": "312fd8cc-b0d9-563d-a4d1-a2b2116250a5",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:f9dc8fe82ed7275f21849012c752a5360bb09e18aac621388ac3021935701593",
+    "questionCount": 4
+  },
+  "ipip-neo120-c3-dutifulness-4": {
+    "id": "f9fb1252-df7d-5db9-af99-77204b09506e",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:b99762c28169f6db41feed75fab5d37167a74746d380a2e94b73e260aeddde5c",
+    "questionCount": 4
+  },
+  "ipip-neo120-c4-achievement-striving-4": {
+    "id": "5d3cccd2-414e-505d-a6bf-492b269c7428",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:b91e9432007649a61b92699bec28b26be40ff5e2fc3d098f53b283010d5ec8f4",
+    "questionCount": 4
+  },
+  "ipip-neo120-c5-self-discipline-4": {
+    "id": "201cfb42-86d6-581d-a32e-a8682809b8fb",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:dfdd6ba8c4deec194e4c833ffc3b0de04a62d880e9814d3493462bb998a86f1c",
+    "questionCount": 4
+  },
+  "ipip-neo120-c6-cautiousness-4": {
+    "id": "a20695fd-bbca-5af2-a896-e6186ddc3223",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:9c3ddce67566358438da2f61937fc95a8f43757f1c6fed90141d86ec0b332524",
+    "questionCount": 4
+  },
+  "ipip-neo120-e3-assertiveness-4": {
+    "id": "3143d7e7-d6aa-58c4-a312-68f3ac7fcee4",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:4860c46cc2164516bdde09e45ce372c535f9edcff39c269def5723a4449a0fda",
+    "questionCount": 4
+  },
+  "ipip-aspect-orderliness-10": {
+    "id": "c7caa3bb-8c26-57e0-ac22-635135dff493",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:4014c4f11b8d75b14b1c1be76e15c1545e9b2980d4c189d9bc5ac0036d74eb19",
+    "questionCount": 10
+  },
+  "ipip-via-r-curiosity-4": {
+    "id": "5a7c92bf-c141-52a9-a4bf-9f453f7c6a73",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:7b1f9002512027974466021b50f8c78f3865c9db9cd6d6c587a55b9f2df678c2",
+    "questionCount": 4
+  },
+  "ipip-via-r-perseverance-4": {
+    "id": "12a7d13b-8db8-55bb-a5cc-6bf953142f28",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:08e4e82f01b7fe5c7cce2b854a159dc20cfd1ca9b40c2680d1765b6ee964cde3",
+    "questionCount": 4
+  },
+  "ipip-via-r-creativity-4": {
+    "id": "0e127b7d-793c-5bde-a875-86cbfe896ed5",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:53a51c6c9d3373a97c7bf1b4ed0fff8257f3859ce292563b9c86cf53d560d869",
+    "questionCount": 4
+  },
+  "ipip-via-r-zest-4": {
+    "id": "e9a5e9bd-959a-5370-aa41-ddfeac1595d7",
+    "locale": "es",
+    "version": "v1",
+    "translationVersion": "hh-es-v1-unvalidated",
+    "scoringVersion": "v1",
+    "contentHash": "sha256:2a09a975fde032ced382077ddb7d1d6abafa4100d09e2d0a2afc38026a309347",
+    "questionCount": 4
+  }
+})
+export const V14_LOCALIZED_ES_IDS=Object.freeze(Object.values(V14_LOCALIZED_ES_PINS).map(p=>p.id))
+export const V14_LOCALIZED_PINS=Object.freeze({ru:V14_LOCALIZED_RU_PINS,es:V14_LOCALIZED_ES_PINS})
+export const V14_LOCALIZED_IDS=Object.freeze([...V14_LOCALIZED_RU_IDS,...V14_LOCALIZED_ES_IDS])
+export const v14LocalePins=key=>[V14_LOCALIZED_RU_PINS[key],V14_LOCALIZED_ES_PINS[key]].filter(Boolean)
