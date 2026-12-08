@@ -19,7 +19,7 @@ import MyCoachExpressStart from './my-coach-express-start'
 import MyCoachCommunicationStyle from './my-coach-communication-style'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
-import MyCoachEditorialCard from './my-coach-editorial-card'
+import MyCoachEditorialCard, { MyCoachEditorialShortcut } from './my-coach-editorial-card'
 import { HeaderCreditProfile } from './header-credit-profile'
 import { MandatoryMessengerActions } from './mandatory-messenger-actions'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
@@ -327,6 +327,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const [activatedCoach,setActivatedCoach]=useState(null)
   const [selectedMethod,setSelectedMethod]=useState('')
   const [expandedId, setExpandedId] = useState(null)
+  const [editorialOpenId,setEditorialOpenId]=useState(null)
+  const [pendingEditorialId,setPendingEditorialId]=useState(null)
   const [directoryMode, setDirectoryMode] = useState('all')
   const [humanExpanded, setHumanExpanded] = useState(false)
   const [humanContactOpen, setHumanContactOpen] = useState(false)
@@ -362,11 +364,27 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   }) : list, [list, sortBy, topic])
   // All and AI-only views use the same registered public personas.
   const displayedCoaches = visibleList
-  const visibleEditorialPreviews = editorialPreviews.filter(preview => {
+  const editorialOptions=editorialPreviews.filter(preview=>!PUBLIC_COACH_PERSONA_IDS.includes(preview.id))
+  const visibleEditorialPreviews = editorialOptions.filter(preview => {
     if (PUBLIC_COACH_PERSONA_IDS.includes(preview.id) || onlyFavorites || paceFilter !== 'any') return false
     if (topic !== 'all' && preview.topic !== topic && !preview.related.includes(topic)) return false
     return !search.trim() || normalizeSearch([preview.id,preview.name,preview.role,preview.description,preview.archetype,preview.style,preview.workStyle,categories[preview.topic],...preview.related.map(key=>categories[key])].join(' ')).includes(normalizeSearch(search))
   })
+  const editorialCount=editorialOptions.length
+  const editorialCountNote=editorialCount ? ({ru:` · ${editorialCount} презентации новых коучей`,en:` · ${editorialCount} new coach introductions`,es:` · ${editorialCount} presentaciones de nuevos coaches`})[lang] : ''
+  const openEditorial = id => {
+    setDirectoryMode('ai');setSearch('');setTopic('all');setOnlyFavorites(false);setPaceFilter('any')
+    setEditorialOpenId(id);setPendingEditorialId(id)
+  }
+  useEffect(()=>{
+    if(!pendingEditorialId)return
+    const el=document.getElementById('my-coach-editorial-'+pendingEditorialId)
+    if(el){
+      el.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+      document.getElementById(el.id+'-toggle')?.focus({preventScroll:true})
+    }
+    setPendingEditorialId(null)
+  },[pendingEditorialId])
   const coachModes = directoryMode === 'all' || directoryMode === 'ai' || directoryMode === 'human'
   const selected = getCoachPersona(selectedId) || PUBLIC_COACH_PERSONAS[0]
   const selectedPassport = getPublicCoachStylePassport(selected.id)
@@ -476,6 +494,9 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <h2>{hw.choose}</h2>
           <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
+        {editorialOptions.length>0&&<div className={styles.editorialShortcutRail} data-my-coach-editorial-rail role="group" aria-label={({ru:'Знакомство с новыми коучами',en:'Meet new coaches',es:'Conoce a los nuevos coaches'})[lang]}>
+          {editorialOptions.map(preview=><MyCoachEditorialShortcut key={preview.id} preview={preview} locale={lang} onOpen={()=>openEditorial(preview.id)}/>)}
+        </div>}
         <div className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose}>
           {PUBLIC_COACH_RAIL_IDS.map(id => {
             const persona = getCoachPersona(id)
@@ -526,7 +547,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
       )}
       <section className={[heroStyles.directoryHeading, styles.compactHeading].join(" ")} id="all-coaches" aria-label={hw.browse}>
         <a href="#my-coach-top" className={heroStyles.directoryBack} aria-label={hw.back}>‹</a>
-        <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro}</p></div>
+        <div><h2>My Coach</h2><p>{directoryMode === 'human' ? h.intro : directoryMode === 'ai' ? hw.browse+editorialCountNote : directoryMode === 'express' ? extra.diagnosticLead : directoryMode === 'tao' ? extra.taoLead : h.combinedIntro+editorialCountNote}</p></div>
       </section>
 
 
@@ -638,7 +659,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             <RotateCcw size={15} aria-hidden="true" />{d.clear}</button>
         </div>
         {(displayedCoaches.length || visibleEditorialPreviews.length) ? <div className={styles.cardGrid}>
-          {visibleEditorialPreviews.map(preview=><MyCoachEditorialCard key={preview.id} preview={preview} locale={lang} categories={categories}/>)}
+          {visibleEditorialPreviews.map(preview=><MyCoachEditorialCard key={preview.id} preview={preview} locale={lang} categories={categories} open={editorialOpenId===preview.id} onToggle={()=>setEditorialOpenId(current=>current===preview.id?null:preview.id)}/>)}
           {displayedCoaches.map(persona => {
             const isSelected = selected.id === persona.id
             const isExpanded = expandedId === persona.id
