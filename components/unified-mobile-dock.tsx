@@ -3,20 +3,26 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BriefcaseBusiness, Clapperboard, Film, Leaf, MessageCircle, UserRound } from "lucide-react";
-import type { PublicLocale } from "@/lib/public-locales";
+import { BriefcaseBusiness, Clapperboard, HandHeart, Leaf, ClipboardCheck, UserRound } from "lucide-react";
+import { isPublicInstallPath, type PublicLocale } from "@/lib/public-locales";
 import { UNIFIED_DOCK_IDS, isUnifiedMobileDockHomePath, isUnifiedMobileDockPath, isUnifiedMobileDockAppPath, isUnifiedMobileDockEditorialPath, unifiedMobileDockActive, unifiedMobileDockHref } from "@/lib/unified-mobile-dock.mjs";
 import styles from "./unified-mobile-dock.module.css";
 import { visualDockBottomOffset, visualKeyboardOpen } from "@/lib/mobile-visual-bottom.mjs";
 
 const icons = {
-  mytube: Clapperboard, video: Film, ai: MessageCircle,
-  practice: Leaf, coach: UserRound, services: BriefcaseBusiness, profile: UserRound,
+  mytube: Clapperboard, business: BriefcaseBusiness, tests: ClipboardCheck,
+  practice: Leaf, coach: UserRound, services: HandHeart, profile: UserRound,
 } as const;
 const labels = {
-  ru: { mytube: "MyTube", video: "MyVideo", ai: "ИИ/Чат", practice: "Шаманик", coach: "Мой коуч", services: "Поддержка", profile: "Профиль" },
-  en: { mytube: "MyTube", video: "MyVideo", ai: "AI/Chat", practice: "Shamanic", coach: "My Coach", services: "Support", profile: "Profile" },
-  es: { mytube: "MyTube", video: "MyVideo", ai: "IA/Chat", practice: "Shamanic", coach: "Mi coach", services: "Apoyo", profile: "Perfil" },
+  ru: { mytube: "MyTube", business: "Консалтинг", tests: "Мои тесты", practice: "Академия", coach: "ИИ-коуч", services: "Ресурсы", profile: "Профиль" },
+  en: { mytube: "MyTube", business: "Consulting", tests: "My Tests", practice: "Academy", coach: "AI Coach", services: "Resources", profile: "Profile" },
+  es: { mytube: "MyTube", business: "Consultoría", tests: "Mis tests", practice: "Academia", coach: "Coach IA", services: "Recursos", profile: "Perfil" },
+} as const;
+
+const compactLabels = {
+  ru:{mytube:"MyTube",business:"Цели",tests:"Тесты",practice:"Академ.",coach:"Коуч",services:"Ресурсы",profile:"Профиль"},
+  en:{mytube:"MyTube",business:"Goals",tests:"Tests",practice:"Academy",coach:"Coach",services:"Resources",profile:"Profile"},
+  es:{mytube:"MyTube",business:"Metas",tests:"Tests",practice:"Academia",coach:"Coach",services:"Recursos",profile:"Perfil"},
 } as const;
 
 /** Exactly one screenshot-1 inspired fixed dock on app journeys, for guests and accounts.
@@ -26,7 +32,7 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
   const router = useRouter();
   const localeMatch = pathname.match(/^\/(ru|en|es)(?:\/|$)/);
   const locale = (localeMatch?.[1] || initialLocale) as PublicLocale;
-  const visible = isUnifiedMobileDockPath(pathname);
+  const visible = isUnifiedMobileDockPath(pathname) && !isPublicInstallPath(pathname);
   const editorialOnly = !isUnifiedMobileDockAppPath(pathname) && isUnifiedMobileDockEditorialPath(pathname);
   const homeRoute = isUnifiedMobileDockHomePath(pathname);
   const navRef = useRef<HTMLElement>(null);
@@ -165,10 +171,9 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
         className={styles.item} data-unified-dock-item={id}
         aria-label={ariaLabel} aria-current={active === id ? "page" : undefined}
         onClick={event => {
-          if (id === "video") setHash("");
           // Keep public tabs in an installed iPhone app's current document.
-          // AI and Profile retain their separate private CSP reload.
-          if (!["mytube", "video", "practice", "coach", "services"].includes(id) ||
+          // Tests and Profile retain their separate private CSP reload.
+          if (!["mytube", "business", "practice", "coach", "services"].includes(id) ||
               event.defaultPrevented || event.button !== 0 || event.metaKey ||
               event.ctrlKey || event.shiftKey || event.altKey) return;
           const standalone = window.matchMedia?.("(display-mode: standalone)")?.matches ||
@@ -177,7 +182,7 @@ export function UnifiedMobileDock({ initialLocale = "en" }: { initialLocale?: Pu
           event.preventDefault();
           router.push(href);
         }}>
-        <Icon size={24} strokeWidth={2} aria-hidden="true" /><span>{label}</span>
+        <Icon size={24} strokeWidth={2} aria-hidden="true" /><span data-dock-compact-label={compactLabels[locale][id]} aria-hidden="true">{label}</span>
       </Link>;
     })}
   </nav>;

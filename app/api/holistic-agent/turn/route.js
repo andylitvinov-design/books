@@ -3,7 +3,8 @@ import { AppError, onlyKeys } from "@/lib/assessments/contracts";
 import { getAppConfig, requireSameOrigin } from "@/lib/app/config";
 import { createRequestAuth } from "@/lib/app/session";
 import { createAppRepository } from "@/lib/app/repository";
-import { consumeRate } from "@/lib/app/database";
+import { consumeRate, consumeRateBatch } from "@/lib/app/database";
+import { waveGeminiPublicEligibility, waveGeminiPublicQuota, waveGeminiPublicReadiness, waveGeminiPublicReply } from "@/lib/holistic-support/wave-gemini-public.mjs";
 import { PRIVATE_HEADERS, readBody, safeError } from "@/lib/app/http";
 import { coreServiceOffers } from "@/data/core-service-offers";
 import { englishGuidedMeditations } from "@/data/academy/english-guided-meditations";
@@ -15,7 +16,14 @@ import { buildPortraitRecommendations } from "@/lib/profile/portrait-recommendat
 import { AXIS_REFS, publishedAxisOffers } from "@/lib/holistic-support/axis-offer-matcher.mjs";
 import { interpretSupportUtterance, explainUserQuestion } from "@/lib/holistic-support/guide-dialogue.mjs";
 import { ruleConversationReply } from "@/lib/holistic-support/rule-conversation.mjs";
+import {isChatModelStatusQuestion,chatModelStatusReply} from "@/lib/holistic-support/chat-model-status.mjs";
 import { friendConversationReply } from "@/lib/holistic-support/friend-mind.mjs";
+import {waveDialogueEntryTurn} from "@/lib/holistic-support/wave-dialogue-entry.mjs";
+import {prepareWaveRecovery,confirmWaveRecovery,requireWaveRecovery,waveHistoryConsentStamp,issueWaveArchiveReceipt,advanceWaveRecovery} from "@/lib/holistic-support/wave-session-recovery.mjs";
+import {rememberWaveGoalQuestion,waveGoalCheckpointForReply,waveDialoguePreferences} from "@/lib/holistic-support/wave-goal-dialogue.mjs";
+import {readOwnChatHistory,readOwnChatHistoryConsentRevision} from "@/lib/holistic-support/agent-chat-history-store.js";
+import {validateChatPair,validChatTurnId} from "@/lib/holistic-support/agent-chat-history-policy.mjs";
+import { threeJourneyTurn,waveGoalFollowupSlot } from "@/lib/holistic-support/three-journeys.mjs";
 import { progressConversationTurn,progressDialogueReply } from "@/lib/holistic-support/dialogue-progression.mjs";
 import { nativeSecretaryTurn } from "@/lib/holistic-support/native-secretary.mjs";
 import { waveNativeTurn,WAVE_NATIVE_ROUTER_VERSION } from "@/lib/holistic-support/wave-native-router.mjs";
@@ -123,7 +131,7 @@ function validNativeSession(value) {
 function inputOf(body) {
   onlyKeys(body,["locale","message","history","mode","ownedInferenceConsent","selectedGoal",
     "chosenAxes","usePrivateProfile","usePrivateHistory","preferredFormat","feedback","useAgentMemory",
-    "judgmentContext","judgmentChoice","nativeSession","companionMode","companionTone"]);
+    "judgmentContext","judgmentChoice","nativeSession","companionMode","companionTone","journeyPath","journeyNoAdvice","journeyNoQuestions","waveTurnId"]);
   if (!LOCALES.has(body.locale) || typeof body.message !== "string" ||
     !body.message.trim() || body.message.length > 3000 ||
     !MODES.has(body.mode) || typeof body.ownedInferenceConsent !== "boolean" ||
@@ -136,10 +144,15 @@ function inputOf(body) {
     (body.preferredFormat !== undefined && body.preferredFormat !== null &&
       !GUIDE_FORMATS.has(body.preferredFormat)) ||
     (body.feedback !== undefined && !validFeedback(body.feedback)) ||
+    (body.journeyPath !== undefined && body.journeyPath !== null &&
+      !["therapy","consultation","goal"].includes(body.journeyPath)) ||
+    (body.journeyNoAdvice !== undefined && typeof body.journeyNoAdvice !== "boolean") ||
+    (body.journeyNoQuestions !== undefined && typeof body.journeyNoQuestions !== "boolean") ||
     (body.companionMode !== undefined && body.companionMode !== null && body.companionMode !== "friend") ||
     (body.companionTone !== undefined && body.companionTone !== null &&
       (!["friendly","confiding","tender"].includes(body.companionTone) || body.companionMode !== "friend")) ||
     (body.nativeSession !== undefined && body.nativeSession !== null && !validNativeSession(body.nativeSession)) ||
+    (body.waveTurnId !== undefined && !validChatTurnId(body.waveTurnId)) ||
     (body.judgmentContext !== undefined && body.judgmentContext !== null &&
       (typeof body.judgmentContext !== "string" || body.judgmentContext.length > 1600 ||
         !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(body.judgmentContext))) ||
@@ -172,8 +185,29 @@ function preflight(text,locale) {
   if(reviewPracticeBoundary(text,locale))return {status:"human_review"};
   return {status:"clear"};
 }
+// Authenticated, no-store readiness for owner acceptance and support.
+// A configured gate does NOT establish Google billing, quota or a successful model call.
+// No conversation content, account identifier, secret, quota reservation or Google request.
+export async function GET(request) {
+  let auth;
+  try {
+    const config=getAppConfig();
+    auth=createRequestAuth(request,config);
+    const actor=await auth.verified();
+    const status=waveGeminiPublicReadiness({
+      eligible:waveGeminiPublicEligibility(actor.wavePublicGeminiEligibility),
+    });
+    return auth.apply(NextResponse.json({status,scope:"public_topics",providerCall:false,modelUsed:false},{headers:PRIVATE_HEADERS}));
+  } catch(error) {
+    const e=safeError(error);
+    const response=NextResponse.json({error:e.code},{status:e.status,headers:PRIVATE_HEADERS});
+    return auth?auth.apply(response):response;
+  }
+}
+
 export async function POST(request) {
   let auth;
+  let waveRecoveryLane=null;
   try {
     // The verified, non-clinical rules guide has no model, billing or external sends.
     // Experimental browser/owned inference still needs the explicit production gate.
@@ -183,7 +217,22 @@ export async function POST(request) {
     const actor = await auth.verified();
     const repository = createAppRepository(config);
     await repository.ensureAccount(actor);
-    const body = inputOf(await readBody(request,32000));
+    const input=await readBody(request,32000);
+    const recoveryContext={key:config.encryptionKey,actor,now:Date.now()};
+    const readRecoveryArchive=async()=>process.env.HH_AGENT_CHAT_HISTORY_ENABLED==="true"?
+      readOwnChatHistory(config,actor,{includeConsentRevision:true}).catch(()=>null):null;
+    if(input?.action==="prepare-recovery"||input?.action==="confirm-recovery"){
+      const confirming=input.action==="confirm-recovery";
+      onlyKeys(input,["action","lane","sessionId",...(confirming?["mode","challenge"]:[])]);
+      await consumeRate(config,{op:"wave-session-recovery",actorId:actor.id},36,3600);
+      try{
+        const archive=await readRecoveryArchive();
+        const result=confirming?confirmWaveRecovery(input,archive,input.mode,input.challenge,recoveryContext):
+          prepareWaveRecovery(input,archive,recoveryContext);
+        return auth.apply(NextResponse.json(result,{headers:PRIVATE_HEADERS}));
+      }catch{throw new AppError("WAVE_RECOVERY_REQUIRED",409);}
+    }
+    const body = inputOf(input);
     if(body.judgmentChoice==null)body.locale=detectConversationLocale(body.message,body.locale);
     const experimentalEnabled=process.env.HH_AGENT_CHAT_ENABLED==="true" &&
       (process.env.VERCEL_ENV!=="production" ||
@@ -199,6 +248,27 @@ export async function POST(request) {
     const recentUnsafe = body.history.some(turn => turn.role==="user" &&
       preflight(turn.text,body.locale).status!=="clear");
     if (recentUnsafe && safety.status==="clear") safety.status="human_review";
+    const recoveryLane=body.companionMode??body.journeyPath;
+    let verifiedWave=null;
+    let wavePreferences=null;
+    async function assertWaveRecovery(lane){
+      try{
+        const grant=requireWaveRecovery(lane,request.headers.get("x-hh-wave-recovery"),recoveryContext);
+        if(grant.mode==="continue"&&(process.env.HH_AGENT_CHAT_HISTORY_ENABLED!=="true"||
+           waveHistoryConsentStamp(await readOwnChatHistoryConsentRevision(config,actor))!==grant.stamp))
+          throw Error("WAVE_RECOVERY_REQUIRED");
+        verifiedWave=grant;
+        const turns=grant.preferences?[]:body.history;
+        wavePreferences=waveDialoguePreferences([...turns,{role:"user",text:body.message}],grant.preferences);
+      }catch{
+        waveRecoveryLane=lane;
+        throw new AppError("WAVE_RECOVERY_REQUIRED",409);
+      }
+    }
+    if(safety.status==="clear"&&recoveryLane){
+      if(body.mode!=="rules")throw new AppError("WAVE_RECOVERY_REQUIRED",409);
+      await assertWaveRecovery(recoveryLane);
+    }
     // Read-only plan after authentication, safety and throttling; never a permission.
     const dialogueDirector=body.mode==="rules"&&safety.status==="clear"&&!recentUnsafe&&
       body.judgmentContext==null&&body.judgmentChoice==null&&
@@ -212,7 +282,12 @@ export async function POST(request) {
         psychologistConsent:false,selectedService:false,safety}):null;
     // Verify signed continuations before reading optional state or producing an
     // early answer. Judgment is evaluated once for this exact safe turn.
-    const judgmentEligible=body.mode==="rules"&&safety.status==="clear"&&!recentUnsafe;
+    // A user-selected dialogue journey owns ordinary safe free-text turns;
+    // otherwise generic Judgment Mind would intercept fear/procrastination and
+    // silently bypass that explicit choice. Signed judgment continuations still
+    // take precedence and MUST be verified normally.
+    const judgmentEligible=body.mode==="rules"&&safety.status==="clear"&&!recentUnsafe&&
+      (body.journeyPath==null||body.judgmentContext!=null||body.judgmentChoice!=null);
     const judgmentContext=judgmentEligible&&body.judgmentContext
       ?verifyJudgmentChoice({config,actor,token:body.judgmentContext,history:body.history}):null;
     if(judgmentEligible&&body.judgmentContext&&!judgmentContext)throw new AppError("INVALID_JUDGMENT_CONTEXT",400);
@@ -241,7 +316,7 @@ export async function POST(request) {
     // Wave Magic Director shares modes and empathy after host authentication/safety.
     const wavePlan=planWaveMagicTurn({message:body.message,locale:body.locale,
       history:body.history,selectedGoal:body.selectedGoal,safety,channel:"web"});
-    const finish=async (data,{pendingAdviceConfirmation=false}={})=>{
+    const finish=async (data,{pendingAdviceConfirmation=false,archiveLane=null,archiveTopic=null}={})=>{
       // Exposes only phase and explicit-evidence flags, never a client transcript.
       if(dialogueDirector&&data?.status!=="safety_handoff")
         data={...data,dialogueDirector:publicDialogueDirectorState(dialogueDirector)};
@@ -284,8 +359,35 @@ export async function POST(request) {
         }
         data={...data,nativeSession:{id:nativeFrame.id,revision:outcome.state.revision}};
       }
+      let archiveWave=archiveLane&&verifiedWave?.lane===archiveLane?verifiedWave:null;
+      if(archiveWave?.lane==="goal"){
+        const goalCheckpoint=waveGoalCheckpointForReply({reply:data.reply,stage:data.journey?.stage,topic:archiveTopic,message:body.message},
+          archiveWave.goalCheckpoint,body.history);
+        const questionSlot=waveGoalFollowupSlot(goalCheckpoint,data.reply,body.locale);
+        archiveWave={...archiveWave,goalCheckpoint:rememberWaveGoalQuestion(goalCheckpoint,questionSlot)};
+      }
+      if(archiveWave){
+        archiveWave={...archiveWave,preferences:wavePreferences};
+        data={...data,waveRecoveryProof:advanceWaveRecovery(archiveWave,{},recoveryContext)};
+      }
+      if(archiveWave&&body.waveTurnId&&
+         process.env.HH_AGENT_CHAT_HISTORY_ENABLED==="true"){
+        const pair=validateChatPair(body.message,data.reply);
+        if(pair)try{
+          const consentRevision=await readOwnChatHistoryConsentRevision(config,actor);
+          if(consentRevision&&(!archiveWave.stamp||waveHistoryConsentStamp(consentRevision)===archiveWave.stamp))
+            data={...data,waveReceipt:issueWaveArchiveReceipt(archiveWave,body.waveTurnId,pair,
+              {...recoveryContext,consentRevision,now:Date.now()})};
+        }catch{/* The account history can be unavailable while rules dialogue remains usable. */}
+      }
       return auth.apply(NextResponse.json(data,{headers:PRIVATE_HEADERS}));
     };
+    // Answer model-identity questions before generic conversation routing. The
+    // disclosure never represents a successful Gemini call or overrides safety.
+    if(safety.status==="clear"&&!recentUnsafe&&body.judgmentContext==null&&body.judgmentChoice==null&&isChatModelStatusQuestion(body.message)&&(!stateEvent||stateEvent.type==="ordinary")){
+      const reply=chatModelStatusReply({locale:body.locale});
+      return await finish({status:"clarify",reply,source:"chat-model-status",modelUsed:false,memorySaved:false,userAuthorized:true,suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,browserModelAllowed:false,decision:{status:"clarify",message:reply,question:null,suggestions:[]}});
+    }
     // A verified current-session refusal applies to later emotional statements.
     // Safety handoffs and signed continuations retain priority; factual and
     // explicitly requested workflows continue through their normal owners.
@@ -389,6 +491,74 @@ export async function POST(request) {
         suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,browserModelAllowed:false,
         decision:{status:'clarify',message:reply,question:null,suggestions:[]}});
     }
+    // Public-knowledge Gemini is optional presentation, not a second Director.
+    // Exact topic allowlist + verified eligibility; no private text leaves us.
+    const publicGemini=body.mode==="rules"&&safety.status==="clear"&&!recentUnsafe&&
+      !judgmentPriority&&body.judgmentContext==null&&body.judgmentChoice==null&&
+      body.usePrivateProfile!==true&&body.usePrivateHistory!==true&&
+      body.useAgentMemory!==true&&body.preferredFormat==null&&
+      (!body.chosenAxes||body.chosenAxes.length===0)&&
+      body.selectedGoal==null&&(!stateEvent||stateEvent.type==="ordinary")&&
+      body.journeyPath==null&&body.companionMode==null
+      ?await waveGeminiPublicReply({message:body.message,locale:body.locale,history:body.history,
+        eligible:waveGeminiPublicEligibility(actor.wavePublicGeminiEligibility),
+        reserve:()=>consumeRateBatch(config,waveGeminiPublicQuota(actor.id)),
+        signal:AbortSignal.timeout(8000)}):null;
+    if(publicGemini)return await finish({
+      status:"clarify",reply:publicGemini.reply,modelUsed:true,source:publicGemini.source,
+      memorySaved:false,userAuthorized:true,suggestions:[],
+      usedSavedTestEvidence:false,usedSavedVideoHistory:false,browserModelAllowed:false,
+      decision:{status:"clarify",message:publicGemini.reply,question:null,suggestions:[]},
+    });
+    // Three owner-selected conversational journeys in the EXISTING Messenger.
+    // They are not clinical diagnosis, booking authority, consent, or a second
+    // state machine. Safety, signed choices, factual tasks and provider gates
+    // stay above; ordinary non-selected chat keeps its previous behavior.
+    const entryInput={message:body.message,locale:body.locale,history:body.history,path:body.journeyPath,
+      goalCheckpoint:verifiedWave?.goalCheckpoint,verifiedPreferences:wavePreferences,
+      preferenceNoAdvice:body.journeyNoAdvice===true,preferenceNoQuestions:body.journeyNoQuestions===true};
+    let entryNavigation=body.mode==="rules" &&
+      safety.status==="clear" && !recentUnsafe && !judgmentPriority &&
+      body.judgmentContext==null && body.judgmentChoice==null &&
+      body.usePrivateProfile!==true && body.usePrivateHistory!==true &&
+      body.useAgentMemory!==true && body.preferredFormat==null &&
+      (!body.chosenAxes || body.chosenAxes.length===0) &&
+      body.companionMode==null && (!nativeFrame || stateEvent?.type==="ordinary")
+      ?waveDialogueEntryTurn(entryInput):null;
+    if(entryNavigation?.path&&entryNavigation.path!==recoveryLane){
+      await assertWaveRecovery(entryNavigation.path);
+      entryNavigation=waveDialogueEntryTurn({...entryInput,goalCheckpoint:verifiedWave?.goalCheckpoint,
+        verifiedPreferences:wavePreferences});
+      if(entryNavigation?.path&&entryNavigation.path!==verifiedWave?.lane)throw new AppError("WAVE_RECOVERY_REQUIRED",409);
+    }
+    const finishWaveJourney=entry=>finish({
+      status:"clarify",reply:entry.reply,modelUsed:false,source:entry.source,
+      memorySaved:false,userAuthorized:true,
+      journey:{path:entry.path,stage:entry.stage??null,action:entry.action??null},
+      suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,browserModelAllowed:false,
+      decision:{status:"clarify",message:entry.reply,question:null,suggestions:[]},
+    },{archiveLane:entry.path,archiveTopic:entry.topic});
+    if(entryNavigation)return await finishWaveJourney(entryNavigation);
+    const scopedJourney=body.mode==="rules" && body.journeyPath &&
+      safety.status==="clear" && !recentUnsafe && !judgmentPriority &&
+      body.judgmentContext==null && body.judgmentChoice==null &&
+      body.usePrivateProfile!==true && body.usePrivateHistory!==true &&
+      body.useAgentMemory!==true && body.preferredFormat==null &&
+      (!body.chosenAxes || body.chosenAxes.length===0) &&
+      body.companionMode==null &&
+      (!nativeFrame || stateEvent?.type==="ordinary")
+      ?threeJourneyTurn({path:body.journeyPath,message:body.message,
+          history:body.history,locale:body.locale,goalCheckpoint:verifiedWave?.goalCheckpoint,verifiedPreferences:wavePreferences,
+          preferenceNoAdvice:body.journeyNoAdvice===true,
+          preferenceNoQuestions:body.journeyNoQuestions===true}):null;
+    if(scopedJourney)return await finish({
+      status:"clarify",reply:scopedJourney.reply,modelUsed:false,
+      source:scopedJourney.version,memorySaved:false,userAuthorized:true,
+      journey:{path:body.journeyPath,stage:scopedJourney.stage,action:scopedJourney.action},
+      suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,
+      browserModelAllowed:false,
+      decision:{status:"clarify",message:scopedJourney.reply,question:null,suggestions:[]},
+    },{archiveLane:body.journeyPath});
     // Friend Mind is a selected conversational tone, not an authorization.
     // All origin, account, rate, safety and signed-choice checks precede it.
     // Do not read private memory, enter a service funnel, or bypass a real task.
@@ -399,14 +569,14 @@ export async function POST(request) {
       body.useAgentMemory!==true && body.preferredFormat==null &&
       (!body.chosenAxes || body.chosenAxes.length===0)
       ? friendConversationReply({message:body.message,locale:body.locale,
-          history:body.history,tone:body.companionTone||"friendly"}) : null;
+          history:body.history,tone:body.companionTone||"friendly",preferenceNoQuestions:wavePreferences?.noQuestions}) : null;
     if(friendTurn)return await finish({
       status:"clarify",reply:friendTurn.reply,modelUsed:false,
       mindRole:"friend",source:friendTurn.source,memorySaved:false,userAuthorized:true,
       suggestions:[],usedSavedTestEvidence:false,usedSavedVideoHistory:false,
       browserModelAllowed:false,
       decision:{status:"clarify",message:friendTurn.reply,question:null,suggestions:[]},
-    });
+    },{archiveLane:"friend"});
     // Preserve the production complaint path after the same safety and consent
     // gates, while committing any verified state through the common finish path.
     const complaint=safety.status==="clear"&&!recentUnsafe &&
@@ -430,7 +600,14 @@ export async function POST(request) {
       (!body.chosenAxes||body.chosenAxes.length===0)
       ?waveNativeTurn({message:body.message,locale:body.locale,history:body.history,
         selectedChoiceId:nativeFrame?.state?.selectedChoiceId??null}):null;
-    if(waveReply)return await finish({
+    const nativeLane=waveReply?.journey?.path;
+    if(nativeLane){
+      if(verifiedWave?.lane!==nativeLane)await assertWaveRecovery(nativeLane);
+      const resumed=waveDialogueEntryTurn({...entryInput,path:nativeLane,continueJourney:true,
+        goalCheckpoint:verifiedWave?.goalCheckpoint,verifiedPreferences:wavePreferences});
+      if(resumed?.path===nativeLane)return await finishWaveJourney(resumed);
+    }
+    if(waveReply&&!nativeLane)return await finish({
       status:"clarify",reply:waveReply.reply,modelUsed:false,
       source:WAVE_NATIVE_ROUTER_VERSION,
       memorySaved:false,userAuthorized:true,suggestions:[],
@@ -756,7 +933,8 @@ export async function POST(request) {
     });
   } catch (error) {
     const e=safeError(error);
-    const response=NextResponse.json({error:e.code},{status:e.status,headers:PRIVATE_HEADERS});
+    const response=NextResponse.json({error:e.code,
+      ...(e.code==="WAVE_RECOVERY_REQUIRED"&&waveRecoveryLane?{waveRecoveryLane}:{})},{status:e.status,headers:PRIVATE_HEADERS});
     return auth?auth.apply(response):response;
   }
 }

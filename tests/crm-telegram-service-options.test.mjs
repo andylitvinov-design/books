@@ -1,22 +1,55 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import * as jsxRuntime from 'react/jsx-runtime'
+import ts from 'typescript'
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import {TELEGRAM_SERVICE_OPTIONS,telegramServiceOption,telegramServiceOptionStart,telegramServiceOptionRequestUrl,telegramServiceOptionDirectBotUrl} from '../lib/assist/telegram-service-options.mjs'
 import {v3ServiceStart,v3ServiceTitle,v3Context,v3ServiceCopy} from '../lib/crm/telegram-ai-diagnostic-v3.mjs'
 const src=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
+function loadOfferCards(){
+ const source=src('components/services-three-visible-options.tsx')
+ const compiled=ts.transpileModule(source,{fileName:'services-three-visible-options.tsx',
+  compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const exports={}
+ const dependencies=new Map([
+  ['react/jsx-runtime',jsxRuntime],['next/image',{default:'img'}],
+  ['./services-three-visible-options.module.css',{default:{}}],
+  ['@/components/services-card-actions',{ServicesCardActions:'services-card-actions'}],
+  ['../lib/coaching/course-catalog.mjs',{coachCourseTitle}],
+  ['@/lib/assist/telegram-service-options.mjs',{telegramServiceOptionDirectBotUrl}]
+ ])
+ runInNewContext(compiled,{exports,require(id){
+  assert.ok(dependencies.has(id),'unrecognized Services import '+id)
+  return dependencies.get(id)
+ }})
+ return exports.ServicesThreeVisibleOptions
+}
 test('all 33 published Services offers use exact signed Telegram RU/EN/ES titles; two historic course links still work',()=>{
- const catalogue=src('components/services-three-visible-options.tsx');
- const groups=[...catalogue.matchAll(/^  ([a-z]+): \[/gm)];
- const published=new Map();
- for(let i=0;i<groups.length;i++){
-  const group=groups[i][1];
-  const section=catalogue.slice(groups[i].index,groups[i+1]?.index??catalogue.indexOf('\n};',groups[i].index));
-  for(const match of section.matchAll(/\{\s*id:"([^"]+)", name:\["([^"]+)","([^"]+)","([^"]+)"\]/g)){
-   const id=group+'_'+match[1];
-   assert.equal(published.has(id),false,'duplicate published offer '+id);
-   published.set(id,{ru:match[2],en:match[3],es:match[4]});
+ const offerCards=loadOfferCards()
+ const groups=['reiki','browse','reading','consultation','services','business','video','courses','coach','magical','homeopathy']
+ const published=new Map()
+ for(const group of groups){
+  for(const locale of ['ru','en','es']){
+   const cards=offerCards({id:group,locale}).props.children
+   assert.equal(cards.length,3,group+' must publish exactly three offers')
+   for(const card of cards){
+    const id=group+'_'+card.key
+    const actions=card.props.children.find(child=>child.type==='services-card-actions')
+    const heading=card.props.children.flatMap(child=>child.props.children||[]).find(child=>child.type==='h3')
+    const labels=published.get(id)||{}
+    assert.ok(actions, id+' has a real service action')
+    assert.equal(heading?.props.children,actions.props.title,id+': visible title matches signed action context')
+    const direct=telegramServiceOptionDirectBotUrl(id,locale)
+    if(direct)assert.equal(actions.props.telegramUrl,direct,id+': rendered bot destination')
+    assert.equal(Object.hasOwn(labels,locale),false,'duplicate published offer '+id+':'+locale)
+    labels[locale]=actions.props.title
+    published.set(id,labels)
+   }
   }
  }
+ assert.deepEqual(published.get('courses_opora'),{ru:'Антистресс: ключевые навыки',en:'Anti-Stress: Key Skills',es:'Antiestrés: habilidades clave'})
  assert.equal(published.size,33,'published eleven groups each have three real offers');
  assert.equal(Object.keys(TELEGRAM_SERVICE_OPTIONS).length,37,'two review offers and two older course links remain valid');
  assert.deepEqual(Object.keys(TELEGRAM_SERVICE_OPTIONS).filter(id=>!published.has(id)).sort(),

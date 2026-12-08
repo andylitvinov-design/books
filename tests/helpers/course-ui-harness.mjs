@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import ts from 'typescript'
+import * as coachCourseCatalog from '../../lib/coaching/course-catalog.mjs'
 import * as coursePrograms from '../../lib/inner-growth/course-programs.js'
 import * as momentTrends from '../../lib/inner-growth/course-moment-trends.js'
 import * as adaptation from '../../lib/inner-growth/course-adaptation.js'
@@ -26,7 +27,7 @@ import * as oporaV5 from '../../lib/inner-growth/anti-stress-skills-v5.js'
 import * as oporaV6 from '../../lib/inner-growth/anti-stress-skills-v6.js'
 import * as oporaV7 from '../../lib/inner-growth/anti-stress-skills-v7.js'
 import * as antiStressBlueprint from '../../lib/inner-growth/anti-stress-blueprint.js'
-import { ENERGYWORK_REVIEW_MIN_CHARS } from '../../data/academy/energywork-ai-schema.js'
+import { ENERGYWORK_REVIEW_MIN_CHARS, ENERGYWORK_VERSION } from '../../data/academy/energywork-ai-schema.js'
 
 const sources = Object.fromEntries(['course-completion-review', 'antistress-module-finder', 'course-entry-selector', 'course-slide-player', 'live-activity-control', 'notification-settings', 'my-course', 'course-today', 'course-immersive-start', 'opora-first-week-invite', 'course-r3-steps', 'account-test-battery', 'my-courses-dashboard', 'course-preset-catalog'].map(name => [name,
   readFileSync(new URL('../../components/app/' + name + '.jsx', import.meta.url), 'utf8')]))
@@ -66,10 +67,12 @@ export function mount(name, { props, search = '', fetcher, enterCourse = false, 
   const renderedChildren = new Set()
   const jsx = (type, props, key) => renderedChildren.has(type) ? type(props) : ({ type, props, key })
   const modules = {
+    '../../lib/coaching/course-catalog.mjs': coachCourseCatalog,
+    '@/lib/coaching/course-catalog.mjs': coachCourseCatalog,
     react: hooks, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     'next/link': moduleFor('Link'), 'next/image': moduleFor('Image'), 'lucide-react': new Proxy({}, { get: (_, key) => stub(String(key)) }),
     '@/lib/inner-growth/anti-stress-blueprint': antiStressBlueprint,
-    '@/data/academy/energywork-ai-schema.js': { ENERGYWORK_REVIEW_MIN_CHARS },
+    '@/data/academy/energywork-ai-schema.js': { ENERGYWORK_REVIEW_MIN_CHARS, ENERGYWORK_VERSION },
     'next/navigation': { useRouter: () => ({ push: value => navigations.push(value), replace: value => navigations.push(value) }), useSearchParams: () => new URLSearchParams(url.search) },
     '@/lib/inner-growth/course-model': { COURSE_STEPS: [], GROWTH_GOALS: {}, COURSE_TOPICS: [], suggestedCourseTopics: () => ({ topics: [] }) },
     '@/lib/inner-growth/trauma-phase-outcomes':phaseOutcomes, '@/lib/inner-growth/anti-stress-measurement-contract':measureContract, '@/lib/inner-growth/trauma-phase-catalog':phaseCatalog, '@/lib/inner-growth/antistress-module-router': moduleRouter, '@/lib/inner-growth/antistress-module-lessons': moduleLessons,

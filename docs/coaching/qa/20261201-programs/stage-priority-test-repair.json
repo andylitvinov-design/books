@@ -1,0 +1,544 @@
+{
+  "schema": "HH_STAGE_PRIORITY_TEST_REPAIR_V1",
+  "preparedAt": "2026-12-01 18:16:34 UTC",
+  "status": "immutable test-only repair, native pending",
+  "base": {
+    "commit": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+    "tree": "4ec1f6db8bfa6058915f475e11dd46bf6529abae",
+    "testBlob": "97efd95be09b0871d8f966d44d8204e85b3660d7",
+    "hostBlob": "838cc9d94800dc525290d784a1012e4ed2796659"
+  },
+  "changedFiles": [
+    {
+      "path": "tests/my-coach-session-progress.test.mjs",
+      "sha": "f0bdd24a8d94a8702e30c882a2656eb90ce0b56c",
+      "mode": "100644",
+      "purpose": "Replace one obsolete source matcher in the existing Mobile progress callback with execution of the actual host stagePosition expression."
+    }
+  ],
+  "actualNativeFailure": {
+    "workflow": "HH Personal Coaching Session",
+    "runId": 46711511009,
+    "jobId": 142871975053,
+    "head": "49d35d106cee9703f89cbab76145bf8408dbb0e2",
+    "attempt": 1,
+    "conclusion": "failure",
+    "failedStep": "Verify private GROW model, old programme pause and course discovery",
+    "earlyGroups": [
+      {
+        "tests": 433,
+        "pass": 433,
+        "fail": 0
+      },
+      {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0
+      },
+      {
+        "tests": 51,
+        "pass": 51,
+        "fail": 0
+      },
+      {
+        "tests": 22,
+        "pass": 22,
+        "fail": 0
+      }
+    ],
+    "lastGroup": {
+      "tests": 438,
+      "pass": 436,
+      "fail": 2,
+      "skipped": 0
+    },
+    "rootCause": "Two imported executions of the same outdated source assertion in tests/my-coach-session-progress.test.mjs:108 expect Clarity before generic and omit the accepted acquaintance projection. Runtime uses Acquaintance -> Clarity -> generic, avoiding the proven authored-v5 generic adapter crash.",
+    "excerpt": [
+      "not ok 53 - Mobile progress shares one active stage projection and is still server-evidence-driven",
+      "location: tests/my-coach-session-progress.test.mjs:108:1",
+      "The input did not match /const stagePosition=approvedClarity\\?\\.position\\|\\|groupedSessionPosition\\(openingPosition,detailPosition/",
+      "not ok 279 - Mobile progress shares one active stage projection and is still server-evidence-driven",
+      "# tests 438",
+      "# pass 436",
+      "# fail 2",
+      "# skipped 0"
+    ],
+    "laterFocusedSteps": "relay, eslint, tsc and build were skipped after failure; no acceptance claim for them"
+  },
+  "nativeVoiceReceipt": {
+    "suite": "tests/coaching-live-voice.test.mjs",
+    "blob": "623304b11dbde90253fbf9009f96f408db4a91d8",
+    "actualNamedCallbacks": 33,
+    "pass": 33,
+    "fail": 0,
+    "eachObservedOnce": true,
+    "unchangedTypescriptParserCallbacks": "Both previously portable-pending parser callbacks actually PASS in this native log.",
+    "names": [
+      {
+        "name": "voice release requires explicit live voice and existing Brain approval with no new provider key",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "voice input rejects missing consent, different IDs, injected fields, overlong text and forged roles",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "language selector is authoritative for ambiguous text; Cyrillic and Spanish accents auto-detect",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "voice feeds reviewed Coaching Brain method selector, not a second model or prompt",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "provider policy remains zero-price free-only, no collecting providers and no fallback escalation",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "Brain mode is always disclosed; safety is terminal and offline is not called AI",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "private voice route is account-bound and reuses the pre-existing Brain zero-cost + crisis gates",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "mic permission is only for signed-in coaching routes and voice conversation remounts on session change or Restart",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "mobile controls include explicit mic/pause/manual interrupt, language, text fallback and safety stop",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "voice JSX and server route parse as ES2022 without introducing a duplicate session runner",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "My Coach persona dialogue keeps consented Free Live, text, owner and model-readiness boundaries",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "My Coach host, legacy speech component and microphone configuration parse as ES2022",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "selected persona opens immersive My Coach session with real avatar, stages and consented voice",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "My Coach displays live voice in the transcript without recording/uploading a media file",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "approved live-session visual hierarchy keeps a real voice pipeline, readable transcript and functional mobile controls",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "standalone Fish expiry and consent remain enforced while My Coach dynamic speech is disabled",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "iOS 27 Safari automatically restarts a silent recognizer and settles real phrases",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "Safari MP3 autoplay denial is recoverable on one tap without another synthesis",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "Gemini WAV never enters WebCodecs MP3 on iPhone, even when fast voice is enabled",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "My Coach uses archive-only greeting replay while standalone speech keeps clean transcription and tap recovery",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "iOS Safari settles final speech once and keeps interim-only speech editable",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "a silent iPhone recognizer retries automatically without stopping to record a file",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "My Coach archive replay animates only after actual playback and cannot synthesize a private reply",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "quality-first coach never offers the old robotic wizard/device voice",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "My Coach preserves complete text replies and replays only its exact authored opening",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "iPhone buffered MP3 animates from decoded actual waveform without another service call",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "one iPhone Play primes the MP3 audio element and blocked cloud speech never requires Replay",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "one Play unlocks Web Audio and speaks the fetched MP3 after asynchronous synthesis",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "Web Audio unlock is used only for WebKit phones; desktop retains streaming MP3",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "Gemini Live is the default and Basic/Pro returns to a two-way Free stream with visible Play consent",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "iOS 27 output routing yields the receiver to the speaker, restores mic, and leaves other browsers untouched",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "Safari iOS 27 silent output recovers by asynchronous ambient to playback cycle without cloud retries",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "AI coach never claims to run on unverified OpenAI GPT-4",
+        "pass": 1,
+        "fail": 0
+      }
+    ]
+  },
+  "repair": {
+    "oneChangedCallback": true,
+    "otherElevenCallbacksByteIdentical": true,
+    "allOtherOriginalAssertionsByteIdentical": true,
+    "reversalToBaseline": true,
+    "assertionPolicy": "Actual identity and lazy evaluation: Acquaintance wins with simultaneous Clarity; Clarity wins without Acquaintance; generic fallback receives exact opening/detail/locale/course/stage bindings and is not evaluated when an authored position exists. Existing mobile/desktop/server evidence/checklist/ruler assertions retained. No skip, timeout, workflow or runtime change."
+  },
+  "portable": {
+    "runtime": "V8 portable actual module/callback execution; explicit Node filesystem/assert and browser media adapters; not native Node/TypeScript/browser",
+    "tests": 12,
+    "pass": 12,
+    "pending": 0,
+    "assertions": 129,
+    "callbacks": [
+      {
+        "name": "Director evidence starts at one, advances in order, never on phrasing or elapsed time",
+        "status": "PASS",
+        "assertions": 6
+      },
+      {
+        "name": "Sixth milestone requires confirmed client review, not just assistant summary",
+        "status": "PASS",
+        "assertions": 5
+      },
+      {
+        "name": "TGROW can use six genuine steps; corrections may reset previously supported progress",
+        "status": "PASS",
+        "assertions": 4
+      },
+      {
+        "name": "Invalid or forged progress is not promoted to a verified stage",
+        "status": "PASS",
+        "assertions": 4
+      },
+      {
+        "name": "Six-step opening progress is visible before the existing methodology checklist on mobile",
+        "status": "PASS",
+        "assertions": 21
+      },
+      {
+        "name": "Five semantic meaning stages follow only client evidence, not model words or timers",
+        "status": "PASS",
+        "assertions": 7
+      },
+      {
+        "name": "Alternative methods keep their authentic steps; non-prefix method evidence is rejected",
+        "status": "PASS",
+        "assertions": 5
+      },
+      {
+        "name": "Mobile progress shares one active stage projection and is still server-evidence-driven",
+        "status": "PASS",
+        "assertions": 29
+      },
+      {
+        "name": "provisional step header matches the actual method checklist (not GROW for every persona)",
+        "status": "PASS",
+        "assertions": 6
+      },
+      {
+        "name": "one expanded checklist uses method-authentic stages and no false checkmarks",
+        "status": "PASS",
+        "assertions": 23
+      },
+      {
+        "name": "compact 20-minute ruler follows the existing active clock, not the stage index",
+        "status": "PASS",
+        "assertions": 18
+      },
+      {
+        "name": "course rail follows arbitrary published stage IDs and their authored order",
+        "status": "PASS",
+        "assertions": 1
+      }
+    ],
+    "executedSourceHashes": [
+      {
+        "path": "tests/my-coach-session-progress.test.mjs",
+        "actual": "f0bdd24a8d94a8702e30c882a2656eb90ce0b56c",
+        "expected": "f0bdd24a8d94a8702e30c882a2656eb90ce0b56c"
+      },
+      {
+        "path": "lib/coaching/coach-session-progress.mjs",
+        "actual": "ddbc2e4c8bcccafa05919d37b75eda493c72d2ff",
+        "expected": "ddbc2e4c8bcccafa05919d37b75eda493c72d2ff"
+      },
+      {
+        "path": "lib/coaching/session-timebox.mjs",
+        "actual": "6ad552bac9f34a703645603e68e0ed221e5a122e",
+        "expected": "6ad552bac9f34a703645603e68e0ed221e5a122e"
+      },
+      {
+        "path": "lib/coaching/coach-session-stage-view.mjs",
+        "actual": "8d19cfd47c68b4abb1ea63c6df38589da11aa9c4",
+        "expected": "8d19cfd47c68b4abb1ea63c6df38589da11aa9c4"
+      },
+      {
+        "path": "lib/coaching/clarity-protocol-template.mjs",
+        "actual": "e58235cc13b1da0054514e4c235660a7eadf7d68",
+        "expected": "e58235cc13b1da0054514e4c235660a7eadf7d68"
+      },
+      {
+        "path": "lib/coaching/clarity-dialogue-scope.mjs",
+        "actual": "267e28fc29e895a5ef8136992b862eb495cfd59c",
+        "expected": "267e28fc29e895a5ef8136992b862eb495cfd59c"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases.mjs",
+        "actual": "0655b699c0d48f025eeca237917aa5cbf2e4196e",
+        "expected": "0655b699c0d48f025eeca237917aa5cbf2e4196e"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/active.mjs",
+        "actual": "c8e6bacc15dfe97caaebc08cf1d9986062b5288d",
+        "expected": "c8e6bacc15dfe97caaebc08cf1d9986062b5288d"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/catalog.mjs",
+        "actual": "3dd912a73895ad510c46a0853e018af4af0be792",
+        "expected": "3dd912a73895ad510c46a0853e018af4af0be792"
+      },
+      {
+        "path": "lib/coaching/protocol-template-contract.mjs",
+        "actual": "54b4f8ffcf9c86b3f4cdf0e8486aea895c868a32",
+        "expected": "54b4f8ffcf9c86b3f4cdf0e8486aea895c868a32"
+      },
+      {
+        "path": "lib/assessments/contracts.js",
+        "actual": "a40fe093e4a226af2f88286427d1cbf722166055",
+        "expected": "a40fe093e4a226af2f88286427d1cbf722166055"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases-content.mjs",
+        "actual": "f71c38cde0e7d822cdf2bbf3e330a3c736d0eb44",
+        "expected": "f71c38cde0e7d822cdf2bbf3e330a3c736d0eb44"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies.mjs",
+        "actual": "e9161a1503aaa6f9b4371fdbcae69288bcb77f04",
+        "expected": "e9161a1503aaa6f9b4371fdbcae69288bcb77f04"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/coaching/clarity-course-scenarios.mjs",
+        "actual": "36acb179c68e3b1ad4683a9d0421a1c06a4472ee",
+        "expected": "36acb179c68e3b1ad4683a9d0421a1c06a4472ee"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/coaching/clarity-day-one-scenario.mjs",
+        "actual": "c8747804e7a216513940f0f4f7c89ffaa18a2159",
+        "expected": "c8747804e7a216513940f0f4f7c89ffaa18a2159"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/d9ecd5641eff246de464ad30c4f323623094c1fb103b4e2b05302664317946df/profile/development-vectors.mjs",
+        "actual": "169bcee4f7fec5f291bf7097a8e06843a9fdcbea",
+        "expected": "169bcee4f7fec5f291bf7097a8e06843a9fdcbea"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-course-scenarios.mjs",
+        "actual": "acfa50e3b0f4713031ce8b2e4b579aeac6e41c4f",
+        "expected": "acfa50e3b0f4713031ce8b2e4b579aeac6e41c4f"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/coaching/clarity-day-one-scenario.mjs",
+        "actual": "5c52f2abc468224dcf5ed75ce8cff734a62dbb8a",
+        "expected": "5c52f2abc468224dcf5ed75ce8cff734a62dbb8a"
+      },
+      {
+        "path": "lib/coaching/clarity-scenario-releases/bodies/e34310f2021251f98faf07041f4429941ed429ba4773d9cc9d3b528c38e70362/profile/development-vectors.mjs",
+        "actual": "169bcee4f7fec5f291bf7097a8e06843a9fdcbea",
+        "expected": "169bcee4f7fec5f291bf7097a8e06843a9fdcbea"
+      },
+      {
+        "path": "lib/coaching/session-blueprint.mjs",
+        "actual": "33045fe029c212ad488d59436afbf69a9f578a2f",
+        "expected": "33045fe029c212ad488d59436afbf69a9f578a2f"
+      },
+      {
+        "path": "lib/coaching/goal-first-session.mjs",
+        "actual": "95db54ca8fe7b3aabba38e12b40897a2275f0a24",
+        "expected": "95db54ca8fe7b3aabba38e12b40897a2275f0a24"
+      },
+      {
+        "path": "lib/coaching/goal-session-scenarios.mjs",
+        "actual": "c52828fbe2761308c048ea38877121b8176cb670",
+        "expected": "c52828fbe2761308c048ea38877121b8176cb670"
+      },
+      {
+        "path": "lib/coaching/business-daybook-coach-scenarios.mjs",
+        "actual": "31e730e30d27f44c1cd51e13c5a000042845f06d",
+        "expected": "31e730e30d27f44c1cd51e13c5a000042845f06d"
+      },
+      {
+        "path": "lib/app/business-daybook.mjs",
+        "actual": "87ffd54a669ccd3953fab8005cfc221b5b82d967",
+        "expected": "87ffd54a669ccd3953fab8005cfc221b5b82d967"
+      },
+      {
+        "path": "lib/coaching/coach-protocol-relevance.mjs",
+        "actual": "fa672412ae49dec7217e00d50e5979cb2f7b8317",
+        "expected": "fa672412ae49dec7217e00d50e5979cb2f7b8317"
+      },
+      {
+        "path": "lib/coaching/coach-private-recall.mjs",
+        "actual": "716eea4d580bfd79a24c73886a5a242a742c693d",
+        "expected": "716eea4d580bfd79a24c73886a5a242a742c693d"
+      },
+      {
+        "path": "lib/coaching/coach-protocol-validation-gate.mjs",
+        "actual": "89f3b3ab56b18501849fe5ff8c0fdd9202c56cc0",
+        "expected": "89f3b3ab56b18501849fe5ff8c0fdd9202c56cc0"
+      },
+      {
+        "path": "lib/coaching/clarity-course-scenarios.mjs",
+        "actual": "acfa50e3b0f4713031ce8b2e4b579aeac6e41c4f",
+        "expected": "acfa50e3b0f4713031ce8b2e4b579aeac6e41c4f"
+      },
+      {
+        "path": "lib/coaching/clarity-day-one-scenario.mjs",
+        "actual": "5c52f2abc468224dcf5ed75ce8cff734a62dbb8a",
+        "expected": "5c52f2abc468224dcf5ed75ce8cff734a62dbb8a"
+      },
+      {
+        "path": "lib/profile/development-vectors.mjs",
+        "actual": "87d658b0dfd8ec02ec4d615f68d6ee2ad9ec7921",
+        "expected": "87d658b0dfd8ec02ec4d615f68d6ee2ad9ec7921"
+      },
+      {
+        "path": "lib/coaching/coach-profile-intake.mjs",
+        "actual": "573c4782d35c33dcea03d4d7fae55b37f328c106",
+        "expected": "573c4782d35c33dcea03d4d7fae55b37f328c106"
+      },
+      {
+        "path": "lib/coaching/coach-opening-protocol.mjs",
+        "actual": "002a256696fbe75945be1c2a27a331f19f804c7d",
+        "expected": "002a256696fbe75945be1c2a27a331f19f804c7d"
+      },
+      {
+        "path": "lib/coaching/coach-early-contact.mjs",
+        "actual": "29a094b8717ab3e674cb49cac25b09d313e1dc55",
+        "expected": "29a094b8717ab3e674cb49cac25b09d313e1dc55"
+      },
+      {
+        "path": "lib/coaching/coach-opening-revisions.mjs",
+        "actual": "f6bdafa4ddafd8bd15a90dbbc9be3109ae0a9b3e",
+        "expected": "f6bdafa4ddafd8bd15a90dbbc9be3109ae0a9b3e"
+      },
+      {
+        "path": "lib/coaching/coach-opening-questions-20261128/index.mjs",
+        "actual": "e4084107e68103cd4dde0b76520f034e9a62a998",
+        "expected": "e4084107e68103cd4dde0b76520f034e9a62a998"
+      },
+      {
+        "path": "lib/coaching/coach-opening-questions-20261128/personas.mjs",
+        "actual": "7783f6d5d1736c00c93689c854c40b8f0651f690",
+        "expected": "7783f6d5d1736c00c93689c854c40b8f0651f690"
+      },
+      {
+        "path": "lib/coaching/coach-opening-questions-20261128/genie.mjs",
+        "actual": "c33f52e78812999579c964ef607eb0d7c524daa4",
+        "expected": "c33f52e78812999579c964ef607eb0d7c524daa4"
+      },
+      {
+        "path": "lib/coaching/genie-coach-identity.mjs",
+        "actual": "3ff3ca305ee71be36eb978c220c13738ccf76146",
+        "expected": "3ff3ca305ee71be36eb978c220c13738ccf76146"
+      }
+    ],
+    "syntax": "PASS"
+  },
+  "mutationsCaught": [
+    {
+      "name": "Clarity incorrectly overrides an existing acquaintance position",
+      "caught": true,
+      "wholeChangedCallbackExecuted": true,
+      "assertions": 6,
+      "error": "Error: equal: [object Object] != [object Object]"
+    },
+    {
+      "name": "Acquaintance projection omitted, exposing generic authored-stage crash",
+      "caught": true,
+      "wholeChangedCallbackExecuted": true,
+      "assertions": 6,
+      "error": "Error: equal: [object Object] != [object Object]"
+    },
+    {
+      "name": "Generic adapter eagerly evaluated despite an authored projection",
+      "caught": true,
+      "wholeChangedCallbackExecuted": true,
+      "assertions": 6,
+      "error": "Error: authored Acquaintance or Clarity must not evaluate the generic stage adapter"
+    }
+  ],
+  "operations": {
+    "refUpdated": false,
+    "ciRerun": false,
+    "providerCalled": false,
+    "productionChanged": false,
+    "nativeExecutionOfRepair": false
+  },
+  "note": "Programs is the sole source/ref writer. Root owns the separate compact-profile test; Programs owns the separate Clarity test. This carrier intentionally contains neither."
+}

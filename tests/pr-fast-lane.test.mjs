@@ -201,7 +201,8 @@ const directDependencies = {
   "hh-app-browser.yml": ["scripts/helpers/isolated-browser-diagnostics.mjs", "scripts/verify-account-status-filters.mjs", "scripts/verify-asrs6-pdf.mjs", "scripts/verify-asrs6.mjs", "scripts/verify-bach-personal-report-browser.mjs", "scripts/verify-mhc-sf.mjs", "scripts/verify-personality-types.mjs"],
   "hh-app-r1.yml": ["scripts/verify-eight-v2-registry-proposal.mjs", "tests/author-score-clusters.test.mjs", "tests/cabinet-today.test.mjs", "tests/canonical-pdf.test.mjs", "tests/checkin-course-result-integrity.test.mjs", "tests/checkin-scoring-analysis-quality.test.mjs", "tests/consultation-draft-preview.test.mjs", "tests/consultation-report-language.test.mjs", "tests/course-banner/browser.mjs", "tests/distance-homeopathy-report.test.mjs", "tests/free-course-banner.test.mjs", "tests/full-assessment-library-quality.test.mjs", "tests/hh-original-review-ledger.test.mjs", "tests/historical-interpretation-coverage.test.mjs", "tests/personal-analysis-cabinet.test.mjs", "tests/professional-test-expansion-2026.test.mjs", "tests/psi-monitoring.test.mjs", "tests/psychometric-validity-directory.test.mjs", "tests/public-test-match-paging.test.mjs", "tests/session-publication-review.test.mjs"],
   "hh-billing-isolated.yml": ["tests/talisman-google-checkout.test.mjs"],
-  "hh-public-services-production.yml": ["components/academy-course-video-playlist.tsx", "lib/practitioners/taoist-talisman-cart.js", "scripts/fixtures/holistic-support-directory.mjs", "scripts/measure-hh-public-ttfb.mjs", "scripts/verify-alchemy-one-screen.mjs", "scripts/verify-business-quiz-mobile.mjs", "scripts/verify-contact-channel-chooser-browser.mjs", "scripts/verify-direction-focus-mobile.mjs", "scripts/verify-home-consultation-first-screen.mjs", "scripts/verify-ideas-mobile-browser.mjs", "scripts/verify-reiki-mobile-order-browser.mjs", "scripts/verify-service-cart-browser.mjs", "scripts/verify-storefront-shop-browser.mjs", "scripts/verify-talisman-google-checkout-browser.mjs", "tests/goal-support-offers.test.mjs", "tests/practitioner-homeopathy-canonical-route.test.mjs", "tests/practitioner-remote-energy-support.test.mjs", "tests/service-alchemy-one-screen-story.test.mjs", "tests/talisman-google-checkout.test.mjs", "tests/temple-insights-compact-cta.test.mjs", "tests/temple-support-hub.test.mjs"],
+  "library-public-feed.yml": ["scripts/verify-ideas-mobile-browser.mjs"],
+  "hh-public-services-production.yml": ["components/academy-course-video-playlist.tsx", "lib/practitioners/taoist-talisman-cart.js", "scripts/fixtures/holistic-support-directory.mjs", "scripts/measure-hh-public-ttfb.mjs", "scripts/verify-alchemy-one-screen.mjs", "scripts/verify-business-quiz-mobile.mjs", "scripts/verify-contact-channel-chooser-browser.mjs", "scripts/verify-direction-focus-mobile.mjs", "scripts/verify-home-consultation-first-screen.mjs", "scripts/verify-reiki-mobile-order-browser.mjs", "scripts/verify-service-cart-browser.mjs", "scripts/verify-storefront-shop-browser.mjs", "scripts/verify-talisman-google-checkout-browser.mjs", "tests/goal-support-offers.test.mjs", "tests/practitioner-homeopathy-canonical-route.test.mjs", "tests/practitioner-remote-energy-support.test.mjs", "tests/service-alchemy-one-screen-story.test.mjs", "tests/talisman-google-checkout.test.mjs", "tests/temple-insights-compact-cta.test.mjs", "tests/temple-support-hub.test.mjs"],
   'ia-v2.yml': [
     'scripts/verify-ia-v2.mjs',
     'scripts/ia-v2-loopback-proxy.mjs',
@@ -308,6 +309,11 @@ const classifierCases = [
   ['Source Preflight contract edit', 'scripts/ci-source-preflight.mjs', null, 'edit', false, 'pull_request', false, true],
   ['ESLint repair contract edit', 'scripts/ci-deterministic-eslint-repair.mjs', null, 'edit', false, 'pull_request', false, true],
   ['CI workflow validation test edit', 'tests/ci-workflow-globs.test.mjs', null, 'edit', false, 'pull_request', false, true],
+  ['CI-only lib/ci/coach-only-impact.mjs edit', 'lib/ci/coach-only-impact.mjs', null, 'edit', false, 'pull_request', false, true],
+  ['CI-only tests/ci-coach-only-impact.test.mjs edit', 'tests/ci-coach-only-impact.test.mjs', null, 'edit', false, 'pull_request', false, true],
+  ['CI-only scripts/ci-site-video-scope.mjs edit', 'scripts/ci-site-video-scope.mjs', null, 'edit', false, 'pull_request', false, true],
+  ['CI-only tests/ci-site-video-scope.test.mjs edit', 'tests/ci-site-video-scope.test.mjs', null, 'edit', false, 'pull_request', false, true],
+  ['Coach CI proof plus private API stays full Core', 'lib/ci/coach-only-impact.mjs', 'app/api/app/my-coach/engines/route.js', 'mixed', false],
   ['CI YAML plus runtime code', '.github/workflows/example.yml', 'app/api/payments/route.js', 'mixed', false],
   ['CI YAML rename to runtime file', '.github/workflows/example.yml', 'components/example.tsx', 'rename', false],
   ['dependency lockfile edit', 'package-lock.json', null, 'edit', false],
@@ -377,6 +383,11 @@ for (const [name, from, to, operation, expected, event = 'pull_request', missing
           'CI workflow YAML edit', 'CI workflow YAML deletion',
           'CI source aggregator edit', 'CI policy test edit',
           'Core CI workflow edit', 'Source Preflight contract edit', 'ESLint repair contract edit',
+          'CI-only lib/ci/coach-only-impact.mjs edit',
+          'CI-only tests/ci-coach-only-impact.test.mjs edit',
+          'CI-only scripts/ci-site-video-scope.mjs edit',
+          'CI-only tests/ci-site-video-scope.test.mjs edit',
+          'Coach CI proof plus private API stays full Core',
           'CI workflow validation test edit', 'CI YAML plus runtime code',
           'CI YAML rename to runtime file', 'dependency lockfile edit',
         ]).has(name);
@@ -525,7 +536,17 @@ test('App R1 and IA retain specialist tests but avoid duplicate global validatio
     assert.ok(ia.includes('tests/' + file), file + ' remains in the IA PR lane');
   }
   assert.match(ia, /name: Full unit inventory outside production PR[\s\S]*?if: \$\{\{ github\.event_name != 'pull_request' \}\}[\s\S]*?run: npm run test:unit/);
-  assert.match(ia, /run: npm run build/);
+  // IA must always perform real compilation before its isolated browser run.
+  // The reviewed exact Messenger UI lane reuses only Core prebuild tests/lint;
+  // all unproven candidates must still execute the original complete build.
+  const build=ia.split('- name: Real IA browser build with verified Core prebuild reuse')[1]
+    ?.split('- name: Full TypeScript outside production PR')[0];
+  assert.ok(build, 'IA real build step must remain');
+  assert.match(build, /steps\.dock-scope\.outputs\.dock_only != 'true'/);
+  assert.match(build, /if node --input-type=commonjs - <<'HH_IA_CORE_PROOF'/);
+  assert.match(build, /then\s+echo[^\n]*\n[\s\S]*?\.\/node_modules\/\.bin\/next build --no-lint\s+else\s+npm run build\s+fi/);
+  assert.match(build, /HEAD\^1/);
+  assert.match(build, /HEAD\^2/);
   assert.match(ia, /run: npm run verify:ia-v2/);
 });
 
@@ -969,7 +990,11 @@ test('Core lint executes once with a full safety fallback before mandatory Next 
   const buildStep=scope.indexOf('name: Exact proposed release production build and TypeScript check');
   assert.ok(lintStep >= 0 && buildStep > lintStep, 'Hard-gated ESLint precedes production build');
   assert.match(scope, /npx --no-install eslint "\$\{files\[@\]\}"/);
-  assert.match(scope, /if \[\[ "\$full_lint" == true \]\]; then\s+npm run lint/);
+  const fullLint=scope.split('if [[ "$full_lint" == true ]]; then')[1]?.split('elif (( ${#files[@]} > 0 )); then')[0] || '';
+  assert.match(fullLint, /^\s*(?:#[^\n]*\n\s*)*npm run lint\s*$/);
+  assert.doesNotMatch(scope, /npm run lint -- --concurrency/);
+  assert.doesNotMatch(fullLint, /\|\|\s*true|continue-on-error/);
+  assert.match(scope, /if \[\[ "\$EVENT_NAME" != pull_request \|\| -z "\$BASE_SHA" \]\]; then\s+npm run lint\s+exit 0/);
   for (const sensitive of ['eslint.config.*','.eslintrc*','package.json','package-lock.json','tsconfig.json']) {
     assert.ok(scope.includes(sensitive), 'Missing whole-repository lint fallback: '+sensitive);
   }
@@ -1744,18 +1769,23 @@ test('Public Services planner/source test stay in the narrow Core CI-only lane',
   assert.match(core, /ci-specialist-aggregate\.mjs/, 'real independent Specialist remains mandatory');
 });
 
-test('App R1 banner matrix runs REAL preinstalled Playwright only when applicable, never repeated apt install',()=>{
+test('App R1 shared banner job runs BOTH real preinstalled Playwright engines only when applicable',()=>{
   const source=workflow('hh-app-r1.yml');
   const section=source.split('  course-banner-browser:\n')[1]?.split('\n  database:\n')[0];
   assert.ok(section,'course-banner-browser must exist');
-  assert.match(section,/runs-on: \$\{\{ matrix\.browser != 'none' && 'ubuntu-24\.04' \|\| 'ubuntu-slim' \}\}/);
+  assert.match(section,/runs-on: \$\{\{ needs\.impact\.outputs\.banner == 'true' && 'ubuntu-24\.04' \|\| 'ubuntu-slim' \}\}/);
   assert.match(section,/timeout-minutes: 15/);
-  assert.match(section,/browser: \$\{\{ fromJSON\(needs\.impact\.outputs\.banner == 'true'/);
+  assert.doesNotMatch(section,/^    strategy:|matrix\.browser/m);
+  for(const engine of ['chromium','webkit']) {
+    assert.ok(section.includes('run_engine '+engine+' & '+engine+'_pid=$!'));
+    assert.ok(section.includes('wait "$'+engine+'_pid" ||'));
+  }
+  assert.ok(section.includes('exit "$status"'));
   assert.match(section,/if: needs\.impact\.outputs\.banner != 'true'/);
   assert.match(section,/if: needs\.impact\.outputs\.banner == 'true'/);
   assert.match(section,/mcr\.microsoft\.com\/playwright:v1\.63\.0-noble/);
   assert.match(section,/docker run --rm --init --ipc=host --network none/);
-  assert.match(section,/-e HH_TEST_BROWSER="\$HH_TEST_BROWSER"/);
+  assert.match(section,/-e HH_TEST_BROWSER="\$browser"/);
   assert.match(section,/node tests\/course-banner\/browser\.mjs/);
   assert.match(section,/PLAYWRIGHT_BROWSERS_PATH/);
   assert.doesNotMatch(section,/^\s+.*\/bin\/playwright install --with-deps/m);
@@ -1821,4 +1851,63 @@ test('four high-traffic specialist workflows cancel obsolete PR HEADs only',()=>
       'only new source SHA may cancel old PR HEAD; manual and push remain independent');
     assert.doesNotMatch(s,/^  cancel-in-progress: true$/m, 'unconditional cancellation is forbidden');
   }
+});
+
+
+test('Public Services reuses exact production compiler and scenario caches without bypassing candidate build or ancestry',()=>{
+  const s=workflow('hh-public-services-production.yml');
+  const p=workflow('hh-static-image-cost-guard.yml');
+  const local=s.indexOf('name: Restore PR-isolated Next.js compiler cache');
+  const shared=s.indexOf('name: Restore protected production compiler cache on PR-local miss');
+  const media=s.indexOf('name: Restore protected production scenario music for browser build');
+  const build=s.indexOf('name: Production build and public browser acceptance');
+  assert.ok(local>=0 && local<shared && shared<media && media<build);
+  const sharedBlock=s.slice(shared,media);
+  assert.ok(sharedBlock.includes("steps.next_cache.outputs.cache-matched-key == ''"));
+  assert.ok(sharedBlock.includes("github.event.pull_request.base.ref == 'codex/public-book-library'"));
+  assert.match(sharedBlock,/path: \|\n\s+\.next\/cache\n\s+tsconfig\.tsbuildinfo/);
+  for(const [prefix,section] of [['hh-core-next-v2-',sharedBlock],['hh-core-media-v1-',s.slice(media,build)]]){
+    const key=p.split('\n').find(line=>line.includes('key: '+prefix))?.trim();
+    assert.ok(key&&section.includes(key),'identical protected cache key '+prefix);
+    assert.match(section,/actions\/cache\/restore@v4/);
+    assert.doesNotMatch(section,/actions\/cache\/save@v4|restore-keys:/);
+  }
+  assert.ok(s.includes('npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs &&'));
+  assert.ok(s.includes('!s.preprebuild && !s.postprebuild && !s.postbuild'));
+  assert.ok(s.includes('./node_modules/.bin/next build --no-lint'));
+  assert.ok(s.includes('else\n              npm run build\n            fi'));
+  assert.ok(s.includes('if [[ "$EVENT_BASE_SHA" == "$tested_base" ]]; then\n            relation=identical\n          else'));
+  assert.ok(s.includes('x.behind_by!==0||x.base_commit?.sha!==process.env.EVENT_BASE_SHA||x.merge_base_commit?.sha!==process.env.EVENT_BASE_SHA'));
+  assert.ok(s.includes('mapfile -t tested_parents'));
+});
+
+test('Coach and Site Video CI-only classifiers keep exact policy contracts executable',()=>{
+ const core=workflow('hh-pr-core-release.yml'),video=workflow('site-video-browser.yml');
+ const scope=core.split('# CI-only allowlist is exact')[1]?.split('*) ci_only=false')[0]||'';
+ for(const name of ["lib/ci/coach-only-impact.mjs","tests/ci-coach-only-impact.test.mjs","scripts/ci-site-video-scope.mjs","tests/ci-site-video-scope.test.mjs"])assert.ok(scope.includes(name+'|\\'),name);
+ assert.match(core,/node --test[^\n]*tests\/ci-coach-only-impact\.test\.mjs/);
+ assert.match(video,/node --test tests\/ci-site-video-scope\.test\.mjs/);
+});
+
+
+test('Core lint narrows only immutable BASE-proven additive prebuild test registrations',async()=>{
+  const {classifyPackageImpact}=await import('../lib/ci/specialist-aggregate.mjs');
+  const before={name:'fixture',scripts:{prebuild:'npm run test:coaching:release',lint:'eslint .','test:coaching:release':'node --test tests/coach-old.test.mjs'},dependencies:{next:'15.5.21'}};
+  const after=structuredClone(before); after.scripts['test:coaching:release']+=' tests/coach-new.test.mjs';
+  const changed=['package.json','tests/coach-new.test.mjs','components/example.tsx'];
+  const classify=(value,paths=changed)=>classifyPackageImpact({changed:paths,basePackage:JSON.stringify(before),currentPackage:JSON.stringify(value)}).mode;
+  assert.equal(classify(after),'core');
+  assert.equal(classify(after,[...changed,'package-lock.json']),'full');
+  assert.equal(classify(after,['package.json']),'full');
+  for(const mutate of [x=>x.scripts.lint='echo skipped',x=>x.dependencies.next='15.5.22',x=>x.scripts.prebuild='echo skipped',x=>x.scripts['test:coaching:release']='node --test tests/coach-new.test.mjs',x=>x.scripts['test:coaching:release']+=' && echo changed']){
+    const candidate=structuredClone(after); mutate(candidate); assert.equal(classify(candidate),'full');
+  }
+  const step=workflow('hh-pr-core-release.yml').split('id: changed_lint')[1].split('      - name: Mobile Dock')[0];
+  assert.ok(step.includes('git show "$BASE_SHA:lib/ci/specialist-aggregate.mjs"'));
+  assert.ok(step.includes("impact.mode!=='core'"));
+  assert.ok(step.includes('git diff --no-renames --name-only -z'));
+  assert.ok(step.includes('manifest_touched=true'));
+  assert.match(step,/else\s+full_lint=true/);
+  assert.ok(step.includes('npm run lint'));
+  assert.ok(step.includes('npx --no-install eslint "${files[@]}"'));
 });

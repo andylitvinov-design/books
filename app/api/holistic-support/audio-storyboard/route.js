@@ -4,6 +4,10 @@
  * Editing, shot matching and rendering remain local on the original Studio.
  */
 import {NextResponse} from "next/server";
+import {isBoundedCoachReviewWav} from "@/lib/coaching/coach-speech-review-wav.mjs";
+import {coachSpeechReviewEnabled,isCoachSpeechReviewRequest,coachOrdinarySpeechReviewEnabled} from "@/lib/coaching/coach-speech-review-config.mjs";
+import {shouldUseCoachLargeV3,coachWhisperReviewQuality} from "@/lib/coaching/coach-stt-model.mjs";
+import {coachSpeechReviewGlossary} from "@/lib/coaching/coach-speech-review-glossary.mjs";
 import {AppError} from "@/lib/assessments/contracts";
 import {getAppConfig,requireSameOrigin} from "@/lib/app/config";
 import {createRequestAuth} from "@/lib/app/session";
@@ -43,6 +47,8 @@ export async function POST(request){
     const form=await request.formData();
     const file=form.get("file");
     const language=form.get("locale");
+    const output=form.get("output");
+    if(output!==null&&output!=="text")throw new AppError("AUDIO_STT_OUTPUT_INVALID",400);
     if(form.get("consent")!=="yes")
       throw new AppError("AUDIO_STT_CONSENT_REQUIRED",400);
     if(!LANGUAGE.has(language)||!(file instanceof File)||
@@ -55,8 +61,24 @@ export async function POST(request){
     // Separate the quotas without removing the verified FREE-only provider gate.
     // The coach lane is authenticated so a public caller cannot claim its quota.
     const purpose=form.get("purpose");
+    const textOnly=output==="text";
+    const reviewScope=form.get("review_scope");
+    if(reviewScope!==null&&(reviewScope!=="ordinary"||purpose!=="my_coach"||!textOnly||!isCoachSpeechReviewRequest({purpose,filename:file.name,review:form.get("review")})))throw new AppError("AUDIO_STT_PURPOSE_INVALID",400);
+    if(textOnly&&purpose!==null&&purpose!=="ali_chat"&&purpose!=="my_coach")throw new AppError("AUDIO_STT_PURPOSE_INVALID",400);
     if(purpose==="my_coach"){
       const actor=await createRequestAuth(request,config).verified();
+      // Authenticated legacy clients must obey the same My Coach provider
+      // admission as the current UI; Basic dictation is not a review bypass.
+      if(!coachSpeechReviewEnabled(process.env))throw new AppError("AUDIO_STT_REVIEW_DISABLED",503);
+      if(reviewScope==="ordinary"&&!coachOrdinarySpeechReviewEnabled(process.env))throw new AppError("AUDIO_STT_REVIEW_DISABLED",503);
+      if(isCoachSpeechReviewRequest({purpose,filename:file.name,review:form.get("review")})&&(!textOnly||!coachSpeechReviewEnabled(process.env)))
+        throw new AppError("AUDIO_STT_REVIEW_DISABLED",503);
+      if(isCoachSpeechReviewRequest({purpose,filename:file.name,review:form.get("review")})){
+        const long=process.env.HH_MY_COACH_STT_LONG_REVIEW_ENABLED==="true";
+        if(file.type!=="audio/wav"||file.size>(long?35:12)*32000+44||
+          !isBoundedCoachReviewWav(new Uint8Array(await file.arrayBuffer()),{long}))
+          throw new AppError("AUDIO_STT_INVALID_FILE",400);
+      }
       await consumeRate(config,{op:"my-coach-stt-free-user-minute",userId:actor.id},8,60);
       await consumeRate(config,{op:"my-coach-stt-free-user-day",userId:actor.id},120,86400);
       await consumeRate(config,{op:"my-coach-stt-free-global-minute"},12,60);
@@ -80,17 +102,44 @@ export async function POST(request){
     const multipart=new FormData();
     multipart.set("file",file,file.name.replace(/[^a-z0-9._-]/gi,"_").slice(-70));
     multipart.set("model","whisper-large-v3-turbo");
-    multipart.set("response_format","verbose_json");
-    multipart.set("timestamp_granularities[]","segment");
+    // The background review can switch independently of Basic's response path.
+    // The model-specific flag requires confirmed free entitlement; no retry on another model.
+    if(shouldUseCoachLargeV3({purpose,textOnly,fileName:file.name,
+      freeConfirmed:process.env.HH_MY_COACH_STT_LARGE_V3_FREE_CONFIRMED,
+      basicEnabled:process.env.HH_MY_COACH_STT_LARGE_V3_BASIC_ENABLED}))
+      multipart.set("model","whisper-large-v3");
+    // Never forward a client-provided prompt, prior dialogue or profile.
+    const glossary=coachSpeechReviewGlossary({purpose,textOnly,filename:file.name,language,
+      enabled:process.env.HH_MY_COACH_STT_GLOSSARY_ENABLED==="true"});
+    if(glossary)multipart.set("prompt",glossary);
+    // Plain chat dictation needs text only; do not reject a short phrase for missing timecodes.
+    const coachReview=purpose==="my_coach"&&textOnly&&isCoachSpeechReviewRequest({purpose,filename:file.name,review:form.get("review")});
+    // Quality-sensitive protocol reviews use the full model only after verified
+    // free entitlement; never silently downgrade or bypass the existing gate.
+    if(coachReview&&multipart.get("model")!=="whisper-large-v3")throw new AppError("AUDIO_STT_HIGH_QUALITY_UNAVAILABLE",503);
+    multipart.set("response_format",textOnly&&!coachReview?"json":"verbose_json");
+    if(!textOnly||coachReview)multipart.set("timestamp_granularities[]","segment");
+    if(coachReview)multipart.set("temperature","0");
     if(language!=="auto")multipart.set("language",language);
     const provider=await fetch(GROQ_TRANSCRIPT_URL,{
       method:"POST",cache:"no-store",redirect:"error",
-      signal:AbortSignal.timeout(18000),
+      signal:purpose==="my_coach"&&textOnly?AbortSignal.any([request.signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(18000),
       headers:{Authorization:"Bearer "+process.env.HH_FIRST_VIDEO_GROQ_API_KEY},
       body:multipart
     });
+    if(provider.status===429)throw new AppError("AUDIO_STT_RATE_LIMITED",429);
     if(!provider.ok)throw new AppError("AUDIO_STT_PROVIDER_UNAVAILABLE",503);
     const result=await provider.json();
+    if(textOnly){
+      if(coachReview&&!coachWhisperReviewQuality(result))throw new AppError("AUDIO_STT_RECOGNITION_UNCERTAIN",422);
+      const recognized=typeof result?.text==="string"?result.text.replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/gu," ").trim():"";
+      const text=purpose==="my_coach"?recognized:recognized.slice(0,2000);
+      if(!text)throw new AppError("AUDIO_STT_EMPTY",422);
+      if(purpose==="my_coach"&&isSpeechTranscriptLanguageMismatch({requested:language,detected:result.language,text}))
+        throw new AppError("AUDIO_STT_LANGUAGE_MISMATCH",422);
+      return NextResponse.json({version:"hh-audio-dictation-v1",text,provider:"groq_free_confirmed",charged:false,locallyStored:false,
+        ...(purpose==="my_coach"?{model:multipart.get("model")}:{})},{headers:PRIVATE_HEADERS});
+    }
     const transcript=normalizeTimedTranscript(result);
     if(!transcript)throw new AppError("AUDIO_STT_TIMECODES_UNAVAILABLE",502);
     // Never display a likely English transcription of detected Russian speech.

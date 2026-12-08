@@ -1,3 +1,5 @@
+import { IPIP_NEO_FACET_CATALOG } from './ipip-neo120-facets-2026.js'
+import { V13_ADDITIONAL_CATALOG } from './personality-v13-source-additions.js'
 import { HH_SPLIT_V2_KEYS } from './hh-split-reflections-v2.js'
 import { IPIP_FIVE_CATALOG } from './ipip-five-2026.js'
 import { IPIP_THREE_CATALOG } from './ipip-three-2026.js'
@@ -621,6 +623,7 @@ export const MONITORING_CATALOG = deepFreeze([
     "startable": true,
     "access": "account",
     "rightsStatus": "cleared",
+    "free": true,
     "title": {
       "en": "Recharge Decoder",
       "ru": "Декодер восстановления"
@@ -662,6 +665,7 @@ export const MONITORING_CATALOG = deepFreeze([
     "startable": true,
     "access": "account",
     "rightsStatus": "cleared",
+    "free": true,
     "title": {
       "en": "Boundary Radar",
       "ru": "Радар границ"
@@ -719,7 +723,7 @@ export const MONITORING_CATALOG = deepFreeze([
       description: {
         en: 'Original non-clinical reflection: difficulty and coping or context are shown separately. No validated cutoffs.',
         ru: 'Авторская неклиническая саморефлексия: трудности и совладание или контекст показаны отдельно. Без валидированных порогов.',
-      } } : item),
+      }, ...(item.key === 'hh-money-pressure' ? { guestEligible: false } : {}) } : item),
   ...EXPANDED_CATALOG_V3,
   ...EXPANDED_CATALOG_V4,
   ...RELATIONSHIPS_INTIMACY_CATALOG,
@@ -734,6 +738,8 @@ export const MONITORING_CATALOG = deepFreeze([
   ...IPIP_VIA_R_PROFILE_96_CATALOG,
   ...CFPB_FINANCIAL_WELLBEING_SHORT_CATALOG,
   ...ADDITIONAL_PROFESSIONAL_CATALOG,
+  ...V13_ADDITIONAL_CATALOG,
+  ...IPIP_NEO_FACET_CATALOG,
   {
     key: 'mspss',
     version: 'v1',

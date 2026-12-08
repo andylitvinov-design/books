@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { applyPrBrowserBudget, decideHeavyImpact, readTestedCandidateChanges } from '../scripts/ci-heavy-impact.mjs';
 import { parsePrTrigger, matchesTrigger } from '../lib/ci/specialist-aggregate.mjs';
 
@@ -123,13 +124,20 @@ test('CI-only App R1 policy and new routing tests skip obsolete unrelated app an
   ]) assert.deepEqual(decideHeavyImpact('app-r1', source), strict);
 });
 
-test('App Browser keeps one core Chromium PR job and makes full old matrix manual', () => {
+test('App Browser runs source contracts and final receipt in one PR runner; full browser matrix remains non-PR', () => {
   const yaml = read('hh-app-browser.yml');
   assert.match(yaml, /workflow_dispatch:/);
   assert.match(yaml, /matrix: \$\{\{ fromJSON\(github\.event_name == 'workflow_dispatch'/);
   assert.match(yaml, /"browser":"chromium","suite":"core"/);
   assert.match(yaml, /"browser":"webkit","suite":"extended"/);
-  assert.match(yaml, /browser-journey-complete/);
+  assert.match(yaml, /  browser:\n[\s\S]*?    if: github\.event_name != 'pull_request'/);
+  const [matrix, receipt] = yaml.split('  browser-journey-complete:\n');
+  assert.ok(receipt);
+  assert.ok(!matrix.includes('Fast App R1 browser-source contracts on PR'));
+  assert.match(receipt, /runs-on: ubuntu-slim/);
+  for (const command of ['node --check scripts/verify-document-hydration.mjs', 'node --check scripts/verify-app-r1.mjs', 'node --check scripts/verify-my-memory-browser.mjs', 'node --check scripts/verify-compassion-assessments.mjs', 'node --check scripts/verify-relationships-assessments.mjs', 'node --test tests/ci-heavy-impact.test.mjs']) assert.ok(receipt.includes(command), command);
+  assert.ok(receipt.includes('run: test "$MATRIX_RESULT" = skipped'));
+  assert.ok(receipt.includes('run: test "$MATRIX_RESULT" = success'));
   assert.match(yaml, /verify-app-r1/);
   assert.match(yaml, /Initialize empty synthetic database/);
   assert.match(yaml, /- run: npm ci --no-audit --no-fund\n\s+if: github.event_name != 'pull_request'/,
@@ -210,7 +218,12 @@ test('App R1 workflow: sensitive changes retain unit + DB + browser, scope is fa
   assert.match(yaml, /if: needs\.impact\.outputs\.full_app == 'true'/);
   assert.match(yaml, /Independent native\/PWA contracts/);
   assert.match(yaml, /run: npm run test:app:db/);
-  assert.ok(yaml.includes("browser: ${{ fromJSON(needs.impact.outputs.banner == 'true' && '[\"chromium\",\"webkit\"]' || '[\"none\"]') }}"), 'Both browser engines remain when applicable');
+  const banner= yaml.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+  for (const engine of ['chromium','webkit']) {
+    assert.ok(banner.includes('run_engine '+engine+' & '+engine+'_pid=$!'), engine+' must execute when applicable');
+    assert.ok(banner.includes('wait "$'+engine+'_pid" ||'),engine+' failure must block');
+  }
+  assert.ok(banner.includes('exit "$status"'),'both actual browser exits determine the result');
 });
 
 test('Mandala PR retains units and runs full media browser only manually or for dedicated voice release branches', () => {
@@ -379,7 +392,11 @@ test('App R1 impact uses sparse checkout and one strictly routed no-op browser',
   assert.ok(yaml.includes('sparse-checkout: |\n            scripts'),
     'The exact synthetic-merge diff must avoid pulling full media blobs');
   assert.ok(yaml.includes('fetch-depth: 2'), 'Verified diff requires both merge parents');
-  assert.ok(yaml.includes("browser: ${{ fromJSON(needs.impact.outputs.banner == 'true' && '[\"chromium\",\"webkit\"]' || '[\"none\"]') }}"),
+  const banner=yaml.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+  assert.doesNotMatch(banner,/^    strategy:|matrix\.browser/m,'no duplicate matrix runner');
+  assert.ok(banner.includes("if: needs.impact.outputs.banner == 'true'"));
+  assert.ok(banner.includes("if: needs.impact.outputs.banner != 'true'"));
+  assert.ok(banner.includes('run_engine chromium &') && banner.includes('run_engine webkit &'),
     'Both browser engines run on actual scope; one no-op job otherwise');
   assert.ok(yaml.includes('run: test "$HH_ROUTED_SCOPE" = false'),
     'Missing routing results must fail closed, never claim a passing browser run');
@@ -586,7 +603,7 @@ test('App R1 no-op lanes use only slim runners and skip PostgreSQL', () => {
     assert.ok(source.includes('runs-on: ' + '$' + '{{ ' + expression + ' }}'),
       'runner selection must be exactly guarded by trusted impact');
   route(unit, "needs.impact.outputs.profile == 'true' && 'ubuntu-latest' || 'ubuntu-slim'");
-  route(browser, "matrix.browser != 'none' && 'ubuntu-24.04' || 'ubuntu-slim'");
+  route(browser, "needs.impact.outputs.banner == 'true' && 'ubuntu-24.04' || 'ubuntu-slim'");
   route(db, "needs.impact.outputs.database == 'true' && 'ubuntu-latest' || 'ubuntu-slim'");
   assert.ok(db.includes('image: ' + '$' + "{{ needs.impact.outputs.database == 'true' && 'postgres:17-alpine' || '' }}"),
     'PostgreSQL starts only when the verified impact includes database');
@@ -605,4 +622,116 @@ test('App R1 no-op lanes use only slim runners and skip PostgreSQL', () => {
   assert.ok(browser.includes('chromium') && browser.includes('webkit'));
   assert.match(unit, /node --conditions=react-server --test tests\/app-auth-pkce\.integration\.mjs/);
   assert.doesNotMatch(yaml, /continue-on-error:\s*true/);
+});
+
+test('Messenger focused and isolated RLS contracts avoid unrelated media install lifecycle and fixed-list PR lint', () => {
+  const yaml=read('hh-messages-wellness-v2.yml');
+  const productionPR="github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library'";
+  const standalone="github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library'";
+  for(const job of ['focused','guest-contact-audit-db']){
+    const block=yaml.split(new RegExp('^  '+job+':\\n','m'))[1].split(/^  [a-z][a-z-]+:\s*$/m)[0];
+    assert.ok(block.includes("github.event.pull_request.draft == false"));
+    const install=block.slice(block.indexOf('Install locked dependencies for protected PR contracts'),block.indexOf('Stage checksum-verified FFmpeg'));
+    assert.ok(install.includes(productionPR));
+    assert.ok(install.includes('npm ci --ignore-scripts --no-audit --no-fund'));
+    for(const name of ['Stage checksum-verified FFmpeg before npm lifecycle','Materialize checksum-verified FFmpeg for package runtime']){
+      assert.ok(block.slice(block.indexOf(name),block.indexOf(name)+260).includes(standalone),name);
+    }
+  }
+  for(const name of ['Lint guest reply composer and recipient policy','Lint edited Messages components and route']){
+    assert.ok(yaml.slice(yaml.indexOf(name),yaml.indexOf(name)+250).includes(standalone),name);
+  }
+  assert.ok(yaml.includes('tests/direct-message-media-transport.test.mjs'));
+  assert.ok(yaml.includes('tests/public-enquiry-reply-handoff.test.mjs'));
+  assert.ok(yaml.includes('tests/public-enquiry-contact-audit-rls.integration.mjs'));
+  assert.ok(yaml.includes('image: postgres:17'));
+  assert.match(yaml,/^  workflow_dispatch:/m);
+  assert.ok(matchesTrigger(parsePrTrigger(yaml,'hh-messages-wellness-v2.yml'),['.github/workflows/hh-messages-wellness-v2.yml'],'codex/public-book-library'));
+  assert.ok(read('hh-pr-core-release.yml').includes('Lint changed JS/TS sources on PR; full lint for manual/merge queue'));
+});
+
+
+test('Course Banner uses four reviewed locked dependencies or original full install on any changed source',()=>{
+ const y=read('hh-app-r1.yml');
+ const section=y.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+ assert.ok(section.includes('Plan reviewed minimal Course Banner dependencies'));
+ for(const p of ['tests/course-banner/browser.mjs','components/app/free-course-banner.jsx',
+   'components/app/compact-assessment-report.jsx','lib/assessments/result-overview.js',
+   'lib/assessments/assessment-evidence-status.js','package.json','package-lock.json']) assert.ok(section.includes(p),p);
+ assert.ok(section.includes('hash-object'));
+ assert.ok(section.includes("const names=['react','react-dom','scheduler','typescript']"));
+ assert.ok(section.includes('sha512-'));
+ assert.ok(section.includes('npm ci --prefix "$HH_BANNER_DEPS" --include=dev --ignore-scripts --no-audit --no-fund'));
+ assert.equal((section.match(/steps\.banner-deps\.outputs\.minimal != 'true'/g)||[]).length,3);
+ assert.ok(section.includes('npm ci --no-audit --no-fund'));
+ assert.ok(section.includes('stage: materialize'));
+ assert.ok(section.includes('mcr.microsoft.com/playwright:v1.63.0-noble'));
+ assert.ok(section.includes('node tests/course-banner/browser.mjs'));
+ assert.doesNotMatch(section,/continue-on-error:\s*true/);
+});
+
+test('Course Banner exact four-package proof tolerates only unrelated scripts and lock entries',()=>{
+  const y=read('hh-app-r1.yml');
+  const src=y.split('// HH_BANNER_DEPENDENCY_PROOF_BEGIN')[1]?.split('// HH_BANNER_DEPENDENCY_PROOF_END')[0];
+  assert.ok(src);
+  const prove=Function(src+';return reviewedBannerDependencies')();
+  const manifest={"name":"books-catalog","version":"0.1.0","private":true,"type":"module","dependencies":{"@capacitor/android":"^7.6.9","@capacitor/app":"^7.1.2","@capacitor/browser":"^7.0.5","@capacitor/cli":"^7.6.9","@capacitor/core":"^7.6.9","@capacitor/ios":"^7.6.9","@capacitor/preferences":"^7.0.4","@capacitor/share":"^7.0.4","@radix-ui/react-accordion":"^1.2.12","@radix-ui/react-scroll-area":"^1.2.10","@radix-ui/react-separator":"^1.1.8","@radix-ui/react-slot":"^1.2.4","@supabase/ssr":"0.12.7","@supabase/supabase-js":"2.114.0","class-variance-authority":"^0.7.1","clsx":"^2.1.1","ffmpeg-static":"5.3.0","livekit-client":"2.23.0","livekit-server-sdk":"2.19.2","lucide-react":"^0.511.0","mediabunny":"1.65.0","next":"^15.5.21","pg":"8.16.3","react":"^19.0.0","react-dom":"^19.0.0","server-only":"0.0.1","simli-client":"3.2.0","stripe":"^23.0.0","tailwind-merge":"^3.3.0","web-push":"^3.6.7"},"devDependencies":{"@types/node":"^22.15.21","@types/react":"^19.0.12","@types/react-dom":"^19.0.4","acorn":"8.16.0","autoprefixer":"^10.4.21","eslint":"^9.25.0","eslint-config-next":"^15.3.2","postcss":"^8.5.23","tailwindcss":"^3.4.17","typescript":"^5.8.3"},"allowScripts":{"ffmpeg-static@5.3.0":true},"overrides":{"nanoid":"3.3.18","postcss":"$postcss","sharp":"0.35.0"},"engines":{"node":">=22"},"scripts":{"build":"next build"}};
+  const lock={"lockfileVersion":3,"packages":{"":{"name":"books-catalog","version":"0.1.0","dependencies":{"@capacitor/android":"^7.6.9","@capacitor/app":"^7.1.2","@capacitor/browser":"^7.0.5","@capacitor/cli":"^7.6.9","@capacitor/core":"^7.6.9","@capacitor/ios":"^7.6.9","@capacitor/preferences":"^7.0.4","@capacitor/share":"^7.0.4","@radix-ui/react-accordion":"^1.2.12","@radix-ui/react-scroll-area":"^1.2.10","@radix-ui/react-separator":"^1.1.8","@radix-ui/react-slot":"^1.2.4","@supabase/ssr":"0.12.7","@supabase/supabase-js":"2.114.0","class-variance-authority":"^0.7.1","clsx":"^2.1.1","ffmpeg-static":"5.3.0","livekit-client":"2.23.0","livekit-server-sdk":"2.19.2","lucide-react":"^0.511.0","mediabunny":"1.65.0","next":"^15.5.21","pg":"8.16.3","react":"^19.0.0","react-dom":"^19.0.0","server-only":"0.0.1","simli-client":"3.2.0","stripe":"^23.0.0","tailwind-merge":"^3.3.0","web-push":"^3.6.7"},"devDependencies":{"@types/node":"^22.15.21","@types/react":"^19.0.12","@types/react-dom":"^19.0.4","acorn":"8.16.0","autoprefixer":"^10.4.21","eslint":"^9.25.0","eslint-config-next":"^15.3.2","postcss":"^8.5.23","tailwindcss":"^3.4.17","typescript":"^5.8.3"},"engines":{"node":">=22"}},"node_modules/react":{"version":"19.2.5","resolved":"https://registry.npmjs.org/react/-/react-19.2.5.tgz","integrity":"sha512-llUJLzz1zTUBrskt2pwZgLq59AemifIftw4aB7JxOqf1HY2FDaGDxgwpAPVzHU1kdWabH7FauP4i1oEeer2WCA==","license":"MIT","engines":{"node":">=0.10.0"}},"node_modules/react-dom":{"version":"19.2.5","resolved":"https://registry.npmjs.org/react-dom/-/react-dom-19.2.5.tgz","integrity":"sha512-J5bAZz+DXMMwW/wV3xzKke59Af6CHY7G4uYLN1OvBcKEsWOs4pQExj86BBKamxl/Ik5bx9whOrvBlSDfWzgSag==","license":"MIT","dependencies":{"scheduler":"^0.27.0"},"peerDependencies":{"react":"^19.2.5"}},"node_modules/scheduler":{"version":"0.27.0","resolved":"https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz","integrity":"sha512-eNv+WrVbKu1f3vbYJT/xtiF5syA5HPIMtf9IgY/nKg0sWqzAUEvqY/xm7OcZc/qafLx/iO9FgOmeSAp4v5ti/Q==","license":"MIT"},"node_modules/typescript":{"version":"5.9.3","resolved":"https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz","integrity":"sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==","dev":true,"license":"Apache-2.0","bin":{"tsc":"bin/tsc","tsserver":"bin/tsserver"},"engines":{"node":">=14.17"}}}};
+  assert.equal(prove(manifest,lock),true);
+  const unrelated=structuredClone(lock);
+  unrelated.packages['node_modules/unrelated']={version:'1.0.0'};
+  assert.equal(prove({...manifest,scripts:{build:'next build',extra:'node --test tests/example.test.mjs'}},unrelated),true);
+  const badManifest=structuredClone(manifest);badManifest.dependencies.react='^20';
+  assert.equal(prove(badManifest,lock),false);
+  const override=structuredClone(manifest);override.overrides.react='20.0.0';
+  assert.equal(prove(override,lock),false);
+  for(const name of ['react','react-dom','scheduler','typescript']){
+    const bad=structuredClone(lock);bad.packages['node_modules/'+name].integrity='sha512-changed';
+    assert.equal(prove(manifest,bad),false,name);
+  }
+  const nested=structuredClone(lock);nested.packages['node_modules/react-dom/node_modules/scheduler']={version:'0.0.0'};
+  assert.equal(prove(manifest,nested),false);
+  assert.equal(prove(manifest,{...lock,lockfileVersion:2}),false);
+  assert.ok(y.includes("fs.existsSync('.npmrc')"));
+});
+
+test('Course Banner allocates one shared setup but fails closed unless both real engines pass', () => {
+  const y=read('hh-app-r1.yml');
+  const lane=y.split('  course-banner-browser:\n')[1].split('  database:\n')[0];
+  assert.doesNotMatch(lane,/^    strategy:|matrix\.browser/m);
+  assert.equal((lane.match(/- run: npm ci --no-audit --no-fund/g)||[]).length,1);
+  assert.equal((lane.match(/name: Install isolated exact-version Playwright test tools/g)||[]).length,1);
+  assert.match(lane,/name: course-banner-synthetic-both/);
+  assert.match(lane,/path: artifacts\/course-banner\//);
+  const block=lane.split('      - name: EN/RU course disclosure, keyboard and narrow-screen acceptance in pinned browsers\n')[1];
+  assert.ok(block);
+  assert.match(block,/if: needs\.impact\.outputs\.banner == 'true'/);
+  const run=block.split('        run: |\n')[1].split('\n      - uses:')[0].split('\n').map(l=>l.slice(10)).join('\n');
+  assert.match(run,/docker run --rm --init --ipc=host --network none/);
+  assert.match(run,/node tests\/course-banner\/browser\.mjs/);
+  // Execute the actual workflow shell with a deterministic fake Docker command:
+  // no image pull, service, external network, or extra browser allocation in CI-policy tests.
+  const stub=[
+    'docker() {',
+    '  if [[ "$1" == pull ]]; then printf "pull\\n"; [[ "$FAIL_PULL" != 1 ]]; return; fi',
+    '  [[ "$1" == run ]] || return 90',
+    '  local browser=missing',
+    '  for arg in "$@"; do case "$arg" in HH_TEST_BROWSER=*) browser=${arg#HH_TEST_BROWSER=} ;; esac; done',
+    '  printf "%s\\n" "$browser"',
+    '  [[ "$FAIL_ENGINE" != "$browser" && "$FAIL_ENGINE" != both ]]',
+    '}',
+  ].join('\n');
+  for(const failure of ['none','chromium','webkit','both','pull']) {
+    const result=spawnSync('bash',['-c',stub+'\n'+run],{
+      encoding:'utf8',timeout:10000,
+      env:{...process.env,GITHUB_WORKSPACE:'/tmp/hh-banner-synthetic',FAIL_ENGINE:failure,FAIL_PULL:failure==='pull'?'1':'0'},
+    });
+    assert.ifError(result.error);
+    assert.equal(result.signal,null);
+    assert.equal(result.status,failure==='none'?0:1,failure+': '+result.stdout+' '+result.stderr);
+    const lines=result.stdout.split(/\r?\n/);
+    assert.equal(lines.filter(l=>l==='pull').length,1);
+    for(const browser of ['chromium','webkit'])
+      assert.equal(lines.filter(l=>l===browser).length,failure==='pull'?0:1,failure+' '+browser);
+  }
 });

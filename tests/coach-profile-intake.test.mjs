@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {COACH_PROFILE_AXES,coachProfileProgress,coachProfileNextReply,coachProfileScorePair,
  coachProfileProtocolSnapshot} from '../lib/coaching/coach-profile-intake.mjs'
-import {coachOpeningProgress} from '../lib/coaching/coach-opening-protocol.mjs'
+import {coachOpeningProgress,coachOpeningNextReply,coachOpeningFocusExchange,coachOpeningQuestion,coachOpeningNameCandidate,COACH_OPENING_QUESTION_BANK} from '../lib/coaching/coach-opening-protocol.mjs'
 import {coachOpeningTurn} from '../lib/coaching/coach-opening-entry.mjs'
 
 test('baseline profile has eight distinct RU/EN/ES self-rating axes',()=>{
@@ -74,4 +74,87 @@ test('no false prior session may be claimed without separately authorized contex
  const p=coachOpeningProgress({locale:'ru',turns:['да','Анна'],priorSession:{name:'Анна',topic:'Работа'},allowPrior:false})
  assert.equal(p.prior,null)
  assert.equal(p.answers.continuity.kind,'new')
+})
+
+test('incidental numeric details cannot populate profile; labelled multilingual scores can',()=>{
+ for(const text of ['у меня 2 детей и 5 лет опыта','I have 2 children and 7 years of experience','tengo 3 hijos y 8 años de experiencia','-3 и 8','вчера 3 сегодня 7','3.5 и 8','3 или 8'])assert.equal(coachProfileScorePair(text),null,text)
+ for(const text of ['Сейчас 3, хочу 7','сейчас три балла, хотелось бы семь','now three, desired seven','ahora 3, quiero 7']){
+  const value=coachProfileScorePair(text)
+  assert.equal(value?.current,3,text);assert.equal(value?.desired,7,text)
+ }
+})
+
+test('focus is a starting point, and short contextual replies are recognized in RU/EN/ES',()=>{
+ for(const [locale,yes,name,focus,kind] of [
+  ['ru','да','Андрей','трудность','challenge'],
+  ['ru','да','Андрей','цель','goal'],
+  ['ru','да','Андрей','разобраться в себе','self_exploration'],
+  ['en','yes','Anna','difficulty','challenge'],
+  ['en','yes','Anna','understand myself','self_exploration'],
+  ['es','sí','Ana','dificultad','challenge'],
+  ['es','sí','Ana','conocerme','self_exploration'],
+ ]){
+  for(const personaId of Object.keys(COACH_OPENING_QUESTION_BANK)){
+   const question=coachOpeningQuestion(personaId,'focus',locale)
+   const history=[yes,name]
+   const p=coachOpeningProgress({locale,personaId,turns:[...history,focus]})
+   assert.equal(p.answers.focus.kind,kind)
+   assert.equal(p.current,'feelings')
+   assert.equal(p.completed,false)
+   assert.equal(coachOpeningFocusExchange([{role:'assistant',content:question}],focus),kind)
+   assert.equal(coachOpeningFocusExchange([{role:'assistant',content:question,interrupted:true}],focus),'')
+  }
+ }
+ const oldQuestion='Что вам сейчас было бы полезнее: цель, трудность или личный профиль?'
+ assert.equal(coachOpeningFocusExchange([{role:'assistant',content:oldQuestion}],'трудность'),'challenge')
+ assert.equal(coachOpeningFocusExchange([{role:'assistant',content:oldQuestion}],'да'),'')
+ assert.equal(coachOpeningFocusExchange([{role:'assistant',content:oldQuestion}],'проблема и цель'),'')
+ assert.equal(coachOpeningFocusExchange([{role:'assistant',content:oldQuestion}],'трудность?'),'')
+ assert.equal(coachOpeningNameCandidate('трудность'),'')
+ // The authored persona reaction acknowledges the chosen focus without
+ // advancing past the still-unanswered feelings and confirmation gates.
+ for(const [locale,turns,acknowledgement,question] of [
+  ['en',['yes','Andrew','difficulty'],"I'd look for what can support you through this.",'How are you feeling in yourself right now?'],
+  ['ru',['да','Андрей','трудность'],'Я бы поискала, что поможет вам опереться в этой ситуации.','Как вы себя сейчас чувствуете?'],
+  ['es',['sí','Andrés','dificultad'],'Buscaría qué puede sostenerte en esta situación.','¿Cómo te sientes por dentro ahora mismo?'],
+ ]){
+  const p=coachOpeningProgress({locale,personaId:'mira',turns})
+  assert.equal(p.answers.focus.kind,'challenge')
+  assert.equal(p.current,'feelings')
+  assert.equal(p.completed,false)
+  assert.equal(coachOpeningQuestion('mira','feelings',locale),question)
+  assert.equal(coachOpeningNextReply(p),acknowledgement+' '+question)
+ }
+ assert.equal(coachOpeningProgress({locale:'ru',turns:['трудность']}).current,'invitation')
+ assert.equal(coachOpeningProgress({locale:'ru',turns:['нет','трудность']}).declined,true)
+})
+
+test('explicit continuation advances pending consent, never triggers unsolicited postponement or becomes a name',()=>{
+ const samples={
+  ru:['Давай продолжим.','Продолжим','Идём дальше','Давайте продолжать'],
+  en:["Let's continue.","Continue","Let's proceed","Resume"],
+  es:['Continuemos.','Seguimos','Sigamos','Adelante']
+ }
+ const histories={ru:['да','Анна','цель','спокойно'],en:['yes','Anna','goal','calm'],es:['sí','Ana','meta','tranquila']}
+ const unclear={ru:'не знаю',en:'maybe',es:'no sé'}
+ const refusals={ru:'Давай не будем',en:"Let's not continue",es:'No continuemos'}
+ for(const [locale,phrases] of Object.entries(samples)){
+  for(const personaId of Object.keys(COACH_OPENING_QUESTION_BANK)){
+   for(const phrase of phrases){
+    const p=coachOpeningProgress({locale,personaId,turns:[phrase]})
+    assert.equal(p.current,'name',personaId+' '+phrase)
+    assert.equal(p.answers.invitation.kind,'accepted')
+    assert.equal(coachOpeningNameCandidate(phrase),'')
+    const ready=coachOpeningProgress({locale,personaId,turns:[...histories[locale],phrase]})
+    assert.equal(ready.completed,true,personaId+' '+locale+' final confirmation')
+   }
+   const p=coachOpeningProgress({locale,personaId,turns:[unclear[locale]]})
+   assert.equal(p.current,'invitation')
+   assert.doesNotMatch(coachOpeningNextReply(p),/отлож|другой день|postpon|another day|leave it|otro d[ií]a|dejarlo/iu)
+   const no=coachOpeningProgress({locale,personaId,turns:[refusals[locale]]})
+   assert.equal(no.declined,true)
+  }
+ }
+ assert.equal(coachOpeningProgress({locale:'ru',turns:['Давай продолжим?']}).current,'invitation')
+ assert.equal(coachOpeningProgress({locale:'ru',turns:['«Давай продолжим»']}).current,'invitation')
 })

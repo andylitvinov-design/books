@@ -39,6 +39,176 @@ const results=[]
 const pageErrors=[]
 function pass(label){results.push(label);console.log('PASS: '+label)}
 function pause(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
+
+// Bounded, observation-only evidence for editor A. Never await an action stream,
+// replay a request, alter a Redis operation, or serialize cookies/form content.
+function createEditorASaveDiagnostic(origin, now = () => performance.now()) {
+  const maxBodyBytes = 65536
+  const maxBridgeOperations = 24
+  const errorLabels = new Set(['unauthorized', 'storage', 'conflict', 'approval', 'destination', 'master', 'validation'])
+  const transportLabels = new Set(['net::ERR_ABORTED', 'net::ERR_FAILED', 'net::ERR_CONNECTION_RESET', 'net::ERR_CONNECTION_CLOSED'])
+  const processLabels = new Set(['ENOENT', 'ETIMEDOUT', 'ECONNRESET', 'EPIPE', 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', 'ERR_ASSERTION'])
+  let active = false, startedAt = null, actionRequest = null, actionResponse = null
+  const state = { phase: 'editor-a-publish', beforeRevision: null, afterRevision: null,
+    acknowledgedCasRevision: null, request: null, response: null, body: { state: 'not-observed' },
+    bridge: [], omittedBridgeOperations: 0 }
+  const elapsed = () => startedAt === null ? 0 : Math.max(0, Math.round(now() - startedAt))
+  const safe = fn => (...args) => { try { return fn(...args) } catch { return null } }
+  const revisionOf = value => {
+    if (typeof value !== 'string' || value.length > 200000) return null
+    try {
+      const record = JSON.parse(value)
+      return record?.key === 'home-intro:en' && Number.isSafeInteger(record.revision) && record.revision >= 0
+        ? record.revision : null
+    } catch { return null }
+  }
+  const actionSummary = text => {
+    const result = []
+    if (typeof text !== 'string' || text.length > maxBodyBytes) return result
+    // Flight JSON records only: never scan strings, nested records, HTML or the
+    // complete RSC payload for error-looking text.
+    for (const line of text.split('\n', 64)) {
+      if (line.length > 8192) continue
+      const match = /^[0-9a-f]{1,8}:(E?)(\{.*\})$/i.exec(line)
+      if (!match) continue
+      let value
+      try { value = JSON.parse(match[2]) } catch { continue }
+      const entry = {}
+      if (!match[1] && typeof value.ok === 'boolean') {
+        entry.ok = value.ok
+        if (value.ok === false && errorLabels.has(value.error)) entry.error = value.error
+      }
+      if (match[1] === 'E' && typeof value.digest === 'string' && /^(?:[a-f0-9]{8,64}|[0-9]{1,20})$/i.test(value.digest)) {
+        entry.digest = value.digest
+      }
+      if (Object.keys(entry).length) result.push(entry)
+      if (result.length === 8) break
+    }
+    return result
+  }
+  return {
+    start: safe(beforeRevision => {
+      if (startedAt !== null) return
+      startedAt = now()
+      active = true
+      state.beforeRevision = Number.isSafeInteger(beforeRevision) ? beforeRevision : null
+    }),
+    request: safe(request => {
+      if (!active || actionRequest || request.url() !== origin + '/admin/videos' || request.method() !== 'POST') return
+      const raw = request.postData()
+      if (typeof raw !== 'string' || raw.length > 500000) return
+      let args
+      try { args = JSON.parse(raw) } catch { return }
+      const input = Array.isArray(args) && args.length === 1 ? args[0] : null
+      if (input?.slot !== 'home-intro' || input.locale !== 'en' || input.intent !== 'publish' ||
+          !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) return
+      actionRequest = request
+      state.request = { slot: input.slot, locale: input.locale, intent: input.intent,
+        expectedRevision: input.expectedRevision, observedAtMs: elapsed() }
+    }),
+    response: safe(response => {
+      if (!actionRequest || response.request() !== actionRequest) return
+      actionResponse = response
+      const type = (response.headers()['content-type'] || '').split(';', 1)[0].trim().toLowerCase()
+      state.response = { status: response.status(), contentType:
+        ['text/x-component', 'application/json', 'text/html', 'text/plain'].includes(type) ? type : 'other',
+        observedAtMs: elapsed(), finishedAtMs: null }
+    }),
+    // requestfinished proves the network body has completed. Size and identity
+    // encoding must be known before reading it; all promises are caught and
+    // detached from the verifier's pass/fail and timeout paths.
+    async finished(request) {
+      try {
+        if (request !== actionRequest || !actionResponse || !state.response) return
+        state.response.finishedAtMs = elapsed()
+        const response = actionResponse
+        const encoding = (response.headers()['content-encoding'] || 'identity').toLowerCase().trim()
+        if (encoding !== 'identity') { state.body = { state: 'not-read-encoded' }; return }
+        state.body = { state: 'complete-size-pending' }
+        const sizes = await request.sizes()
+        const bytes = sizes?.responseBodySize
+        if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > maxBodyBytes) {
+          state.body = { state: 'not-read-unbounded' }; return
+        }
+        state.body = { state: 'complete-read-pending' }
+        const text = await response.text()
+        if (typeof text !== 'string' || text.length > maxBodyBytes) {
+          state.body = { state: 'not-parsed-oversize' }; return
+        }
+        state.body = { state: 'complete', summary: actionSummary(text) }
+      } catch { state.body = { state: 'unavailable' } }
+    },
+    failed: safe(request => {
+      if (request !== actionRequest || !state.request) return
+      const failure = request.failure()?.errorText
+      state.request.failure = transportLabels.has(failure) ? failure : 'transport-unclassified'
+      state.request.failedAtMs = elapsed()
+    }),
+    bridgeStart: safe((cmd, response) => {
+      if (!active || !['HGET', 'HGETALL', 'EVAL'].includes(cmd[0])) return null
+      if (state.bridge.length === maxBridgeOperations) { state.omittedBridgeOperations++; return null }
+      const operation = { operation: cmd[0], startedAtMs: elapsed(), endedAtMs: null,
+        outcome: 'pending', errorCode: null, observedRevision: null,
+        responseFinishedAtMs: null, responseClosedAtMs: null, closedBeforeFinish: null }
+      state.bridge.push(operation)
+      response.once('finish', safe(() => { operation.responseFinishedAtMs = elapsed() }))
+      response.once('close', safe(() => {
+        operation.responseClosedAtMs = elapsed()
+        operation.closedBeforeFinish = operation.responseFinishedAtMs === null
+      }))
+      return operation
+    }),
+    bridgeEnd: safe((operation, cmd, stdout, error) => {
+      if (!operation) return
+      operation.endedAtMs = elapsed()
+      if (error) {
+        operation.outcome = 'failed'
+        operation.errorCode = processLabels.has(error.code) ? error.code
+          : Number.isInteger(error.code) ? 'child-exit' : 'unclassified'
+        return
+      }
+      operation.outcome = 'completed'
+      if (typeof stdout !== 'string' || stdout.length > 200000) return
+      let result
+      try { result = JSON.parse(stdout) } catch { operation.outcome = 'invalid-json'; return }
+      if (cmd[0] === 'HGET' && cmd[2] === 'home-intro:en') operation.observedRevision = revisionOf(result)
+      if (cmd[0] === 'EVAL' && cmd[4] === 'home-intro:en' && [0, 1, '0', '1'].includes(result)) {
+        operation.outcome = Number(result) === 1 ? 'cas-accepted' : 'cas-rejected'
+        if (Number(result) === 1) {
+          operation.observedRevision = revisionOf(cmd[6])
+          state.acknowledgedCasRevision = operation.observedRevision
+        }
+      }
+    }),
+    complete: safe(afterRevision => {
+      state.afterRevision = Number.isSafeInteger(afterRevision) ? afterRevision : null
+      active = false
+    }),
+    snapshot: safe(stage => {
+      const at = elapsed()
+      return { schema: 'hh-site-video-editor-a-diagnostic-v1',
+        stage: stage === 'after-save' ? 'after-save' : 'verifier-failure',
+        elapsedMs: at, ...state, bridge: state.bridge.map(operation => ({ ...operation,
+          elapsedMs: Math.max(0, (operation.endedAtMs ?? at) - operation.startedAtMs) })),
+        revisionEvidence: { before: 'existing direct Redis HGET before A',
+          after: state.afterRevision === null ? 'not reached; no independent after-readback'
+            : 'existing direct Redis HGET after A',
+          acknowledgedCas: 'accepted bridge EVAL only; not an independent after-readback' } }
+    }),
+  }
+}
+const editorASaveDiagnostic = createEditorASaveDiagnostic(origin)
+function writeEditorASaveDiagnostic(stage) {
+  try {
+    const snapshot = editorASaveDiagnostic.snapshot(stage)
+    if (!snapshot) return
+    const json = JSON.stringify(snapshot, null, 2)
+    if (json.length > 24000) return
+    writeFileSync(evidence + '/editor-a-diagnostic.json', json)
+    console.error('Synthetic editor A diagnostic:', json)
+  } catch {}
+}
+
 let provider, storeServer, app, browser
 mkdirSync(evidence,{recursive:true})
 assert.equal(process.env.CI,'true')
@@ -128,6 +298,7 @@ try{
   storeServer=httpsServer({
     key:readFileSync('/tmp/video-test-key.pem'),cert:readFileSync('/tmp/video-test-cert.pem')
   },async(request,response)=>{
+    let diagnosticOperation = null
     try{
       assert.equal(request.method,'POST')
       assert.equal(request.headers.authorization,'Bearer '+testToken)
@@ -139,10 +310,13 @@ try{
       const site=key===namespace&&['HGET','HGETALL','EVAL'].includes(cmd[0])
       const session=/^prescription:session:[a-f0-9]{64}$/.test(key||'')&&['SET','GET','DEL'].includes(cmd[0])
       assert.ok(site||session,'Isolated test Redis command outside video or admin-session namespace')
+      if (site) diagnosticOperation = editorASaveDiagnostic.bridgeStart(cmd, response)
       const {stdout}=await exec('redis-cli',['-h','127.0.0.1','-p','6379','--json',...cmd.map(String)],{maxBuffer:4*1024*1024})
       response.writeHead(200,{'Content-Type':'application/json'})
       response.end(JSON.stringify({result:JSON.parse(stdout)}))
+      editorASaveDiagnostic.bridgeEnd(diagnosticOperation, cmd, stdout)
     }catch(error){
+      editorASaveDiagnostic.bridgeEnd(diagnosticOperation, null, null, error)
       console.error('Isolated browser Redis contract error:',error.message)
       response.writeHead(400,{'Content-Type':'application/json'})
       response.end(JSON.stringify({error:'Invalid isolated test command'}))
@@ -254,6 +428,29 @@ try{
         await save('publish')
         const destination = await editor.locator('.site-video-editor-heading > a').getAttribute('href')
         await navigate(destination)
+        // Owner editor links must open the actual compatibility catalogue, not
+        // the new Support programs entry. Verify the real public disclosure.
+        const methodSlots = ['method-hypnotherapy', 'method-constellations']
+        const archivedSlots = ['service-business', 'service-alchemy', 'service-archetypal', 'consultation']
+        if (slot.id === 'services-intro') {
+          assert.equal(destination, '/' + locale + '/services?assist=quiz#meet-andrey')
+          const about = page.locator('[data-services-unified-panel="about"]')
+          await expect(about).toHaveAttribute('data-expanded', 'true')
+          await expect(about.locator('[data-video-slot="services-intro"] .site-video-player').filter({ hasText: title })).toBeVisible()
+        } else if (methodSlots.includes(slot.id) || archivedSlots.includes(slot.id)) {
+          assert.equal(destination, '/' + locale + '/services?assist=quiz#method-videos')
+          const gallery = page.locator('[data-services-unified-panel="mytube"]')
+          await expect(gallery).toHaveAttribute('data-expanded', 'true')
+          await expect(gallery.locator('#method-videos')).toBeVisible()
+          if (archivedSlots.includes(slot.id)) {
+            const archive = gallery.locator('#method-videos details').filter({ has: page.locator('[data-video-slot="' + slot.id + '"]') })
+            await expect(archive).toHaveCount(1)
+            await expect(archive).not.toHaveAttribute('open', '')
+            await archive.locator(':scope > summary').click()
+            await expect(archive).toHaveAttribute('open', '')
+          }
+          await expect(gallery.locator('[data-video-slot="' + slot.id + '"] .site-video-player').filter({ hasText: title })).toBeVisible()
+        }
         if (slot.id === 'home-intro') {
           // The public Home design intentionally suppresses the archived
           // intro even when its admin record is validly published. Keep the
@@ -261,9 +458,9 @@ try{
           await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
           assert.ok(!(await page.content()).includes(title),
             'Retired Home intro must not leak a published admin title: '+locale)
-          // The approved dialogue-first Home has no legacy testimonial gallery.
+          // The approved My Coach Home has no legacy testimonial gallery.
           // Keep testing the real published home and the withdrawn video gate.
-          await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1);
+          await expect(page.locator('[data-my-coach-catalog]')).toHaveCount(1);
           await expect(page.locator('[data-personal-testimonials="home"]')).toHaveCount(0);
           continue
         }
@@ -298,13 +495,60 @@ try{
     await navigate('/?lang=ru')
     await expect(page.locator('[data-video-slot="home-intro"]')).toHaveCount(0)
     pass('Draft changes preserve published snapshot; EN/RU are isolated')
+    // Prove both tabs started from the same real isolated Redis revision and
+    // correlate B's real action with its expectedRevision before asserting UI.
+    const revision = async () => {
+      const {stdout} = await exec('redis-cli',['-h','127.0.0.1','-p','6379','--raw','HGET',namespace,'home-intro:en'])
+      const record=JSON.parse(stdout)
+      assert.equal(record.key,'home-intro:en')
+      assert.ok(Number.isSafeInteger(record.revision))
+      return record.revision
+    }
     const second = await adminContext.newPage()
     await openEditor(second)
+    const beforeA=await revision()
+    editorASaveDiagnostic.start(beforeA)
+    editor.on('request', editorASaveDiagnostic.request)
+    editor.on('response', editorASaveDiagnostic.response)
+    editor.on('requestfinished', request => { void editorASaveDiagnostic.finished(request) })
+    editor.on('requestfailed', editorASaveDiagnostic.failed)
     await fill('QA editor A accepted')
     await save('publish')
+    const afterA=await revision()
+    editorASaveDiagnostic.complete(afterA)
+    writeEditorASaveDiagnostic('after-save')
+    assert.equal(afterA,beforeA+1,'A must advance the exact same record once')
     await fill('QA editor B retained edits', second)
+    const responsePromise=second.waitForResponse(response => {
+      const request=response.request()
+      if(response.url()!==origin+'/admin/videos'||request.method()!=='POST')return false
+      try {
+        const args=JSON.parse(request.postData()||'')
+        const input=Array.isArray(args)&&args.length===1?args[0]:null
+        return input?.slot==='home-intro'&&input.locale==='en'&&input.intent==='draft'&&
+          input.title==='QA editor B retained edits'&&Number.isSafeInteger(input.expectedRevision)
+      } catch { return false }
+    }, {timeout:30000})
     await second.getByRole('button', { name: 'Save draft', exact: true }).click()
-    await expect(second.locator('[aria-live="polite"]')).toContainText('changed in another window')
+    const response=await responsePromise
+    // The visible conflict proves the action result was received and handled.
+    // Do not require the underlying response stream to close first.
+    await expect(second.locator('[aria-live="polite"]')).toContainText('changed in another window', {timeout: 30000})
+    // This action takes one plain serializable object, not FormData. Parse the
+    // actual captured JSON body; never infer the revision from UI labels.
+    let requestArgs
+    try { requestArgs=JSON.parse(response.request().postData()||'') }
+    catch { throw Error('Synthetic admin action request was not JSON; inspect transport before proceeding') }
+    assert.ok(Array.isArray(requestArgs)&&requestArgs.length===1&&requestArgs[0]&&typeof requestArgs[0]==='object',
+      'Expected one serializable admin action argument')
+    const submittedRevision=requestArgs[0].expectedRevision
+    const afterB=await revision()
+    console.log('Synthetic stale-writer diagnostic',JSON.stringify({beforeA,afterA,
+      submittedRevision:Number.isSafeInteger(submittedRevision)?submittedRevision:null,afterB,httpStatus:response.status()}))
+    assert.equal(response.status(),200,'real admin action must respond')
+    assert.ok(Number.isSafeInteger(submittedRevision),'B must submit a numeric revision')
+    assert.equal(submittedRevision,beforeA,'B must submit its pre-A revision')
+    assert.equal(afterB,afterA,'B must not alter the newer record')
     await second.getByRole('button', { name: 'Refresh list and keep edits', exact: true }).click()
     await expect(second.locator('[aria-live="polite"]')).toContainText('List refreshed.')
     await expect(second.locator('input[name="title"]')).toHaveValue('QA editor B retained edits')
@@ -315,8 +559,8 @@ try{
     pass('Concurrent edit rejected; refresh keeps edits and resets review; republish works')
     assert.equal(await page.locator('iframe').count(), 0)
     // Even after an owner republish, the withdrawn intro stays absent from the
-    // new Ali-first Home; do not require the retired testimonial gallery.
-    await expect(page.locator('[data-home-dialogue-entry]')).toHaveCount(1)
+    // My Coach Home; do not require the retired testimonial gallery.
+    await expect(page.locator('[data-my-coach-catalog]')).toHaveCount(1)
     await expect(page.locator('[data-personal-testimonials="home"]')).toHaveCount(0)
     pass('Archived unpublished-quality home introduction cannot reappear in public')
     await save('hide', second)
@@ -353,6 +597,7 @@ try{
   writeFileSync(evidence+'/results.json',JSON.stringify({mode:'isolated Postgres+Supabase+Redis verified owner',passed:results},null,2))
   console.log('VERIFIED: '+results.length+' synthetic signed-in owner and publication scenario groups')
 }catch(error){
+  writeEditorASaveDiagnostic('verifier-failure')
   try{console.error('Isolated admin dev log tail:',readFileSync(evidence+'/admin-dev.log','utf8').slice(-6000))}catch{}
   throw error
 }finally{

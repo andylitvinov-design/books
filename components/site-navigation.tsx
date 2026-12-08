@@ -1,6 +1,6 @@
 "use client";
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useDocumentPathname } from './document-pathname';
 import { useEffect, useRef } from 'react';
 import { ArrowRight, Menu, Sparkles } from 'lucide-react';
 import { CartNavLink } from '@/components/commerce/cart-nav-link';
@@ -41,7 +41,7 @@ const siteMenuCopy = {
 } as const;
 
 export function SiteNavigation({ locale, onLocaleChange, compact = false }: Props) {
-  const pathname = usePathname();
+  const pathname = useDocumentPathname();
   const languageRef = useRef<HTMLDetailsElement>(null);
   const siteMenuRef = useRef<HTMLDetailsElement>(null);
   const preference = useNavigationLocale(locale);

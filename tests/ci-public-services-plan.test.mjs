@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { matchesGlob } from 'node:path';
-import { parsePrTrigger } from '../lib/ci/specialist-aggregate.mjs';
+import { parsePrTrigger, matchesTrigger, expectedWorkflows } from '../lib/ci/specialist-aggregate.mjs';
 import { requiresRealMediaWebKit } from '../lib/ci/merge-check-light.mjs';
 import test from 'node:test';
 import { approvedTelegramPresentation } from '../lib/crm/telegram-presentation.mjs';
-import { PUBLIC_BROWSER_CASES, PUBLIC_SOURCE_TESTS, planPublicServicesChangedPaths, planPublicServicesEvent, requiresPublicServicesHeavyPr, publicPlaywrightEngines, isTrustedMandalaOwnerPath, isTrustedCoreCiOwnerPath, verifiedCriticalPublicCases, REVIEWED_VOICE_2629_DELTA, REVIEWED_PHRASES_3006_DELTA , exactReleaseProofAddition, EXACT_RELEASE_PROOF_BLOBS, planPrivatePractitionerMediaRows, PRIVATE_PRACTITIONER_MEDIA_OWNERS, PRIVATE_PRACTITIONER_MEDIA_REVIEWED_ADDITIONS } from '../scripts/ci-public-services-plan.mjs';
+import { PUBLIC_BROWSER_CASES, PUBLIC_SOURCE_TESTS, verifiedDockOrderOnly, planPublicServicesChangedPaths, planPublicServicesEvent, refinePublicServicesPlan, publicServicesDependencyFree, isDependencyFreePublicTest, requiresPublicServicesHeavyPr, publicPlaywrightEngines, isTrustedMandalaOwnerPath, isTrustedCoreCiOwnerPath, verifiedCriticalPublicCases, REVIEWED_VOICE_2629_DELTA, REVIEWED_PHRASES_3006_DELTA , exactReleaseProofAddition, EXACT_RELEASE_PROOF_BLOBS, planPrivatePractitionerMediaRows, PRIVATE_PRACTITIONER_MEDIA_OWNERS, PRIVATE_PRACTITIONER_MEDIA_REVIEWED_ADDITIONS } from '../scripts/ci-public-services-plan.mjs';
 
 const workflow = name => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
 const verifyPinnedPublicBrowsers = src => {
@@ -137,10 +137,10 @@ test('any verified complex PR uses its real owner browser cases instead of all 1
   assert.equal(simulate([['D','components/commerce/service-cart.tsx']]).mode,'full');
 });
 
-test('13 current browser owners are unique and the old contact UI duplicate is retired', () => {
+test('14 current browser owners are unique and the old contact UI duplicate is retired', () => {
   const source = workflow('hh-public-services-production.yml');
-  assert.equal(PUBLIC_BROWSER_CASES.length, 13);
-  assert.equal(new Set(PUBLIC_BROWSER_CASES).size, 13);
+  assert.equal(PUBLIC_BROWSER_CASES.length, 14);
+  assert.equal(new Set(PUBLIC_BROWSER_CASES).size, 14);
   for (const name of PUBLIC_BROWSER_CASES) {
     assert.ok(source.includes('run_case "' + name + '" node scripts/' + name),
       'missing real suite: ' + name);
@@ -522,12 +522,35 @@ test('only proven alternative owner suites exclude unrelated full Public Service
     'components/holistic-support-mobile.tsx',
     'components/mandala-meditation-client.tsx',
     'scripts/verify-holistic-master-browser.mjs',
-    'scripts/verify-ideas-mobile-browser.mjs',
     'app/api/payments/talismans/checkout/route.js',
     'tests/temple-support-hub.test.mjs',
     'scripts/ci-public-services-plan.mjs',
     'tests/ci-public-services-plan.test.mjs',
   ]) assert.equal(covers(pub,file),true,'production-impact path must trigger Public Services: '+file);
+});
+
+test('isolated Ideas browser harness has one mandatory Library owner, without losing mixed Public Services coverage', () => {
+  const libraryPath='.github/workflows/library-public-feed.yml';
+  const publicPath='.github/workflows/hh-public-services-production.yml';
+  const library=workflow('library-public-feed.yml');
+  const services=workflow('hh-public-services-production.yml');
+  const file='scripts/verify-ideas-mobile-browser.mjs';
+  const catalog=new Map([[libraryPath,library],[publicPath,services]]);
+  const baseRef='codex/public-book-library';
+  assert.equal(matchesTrigger(parsePrTrigger(library,libraryPath),[file],baseRef),true);
+  assert.equal(matchesTrigger(parsePrTrigger(services,publicPath),[file],baseRef),false);
+  const selected=changed=>expectedWorkflows({base:catalog,current:catalog,changed,target:baseRef});
+  assert.deepEqual([...selected([file])],[libraryPath]);
+  for(const critical of ['app/api/payments/talismans/checkout/route.js','components/contact-channel-chooser.tsx','components/holistic-support-mobile.tsx','middleware.ts']) {
+    const mixed=selected([file,critical]);
+    assert.ok(mixed.includes(libraryPath),critical+' must preserve Ideas browser owner');
+    assert.ok(mixed.includes(publicPath),critical+' must preserve Public Services owner');
+  }
+  assert.ok(library.includes('node scripts/verify-ideas-mobile-browser.mjs ||'));
+  assert.ok(library.includes('await engine.launch('));
+  assert.ok(library.includes('run: npm run build -- --no-lint'));
+  assert.doesNotMatch(library,/continue-on-error:\s*true/);
+  assert.ok(services.includes('run_case "verify-ideas-mobile-browser.mjs" node scripts/verify-ideas-mobile-browser.mjs || failed=1'));
 });
 
 test('workflow-only policy changes are enforced by actionlint and Core without extra Public Services E2E', () => {
@@ -1518,7 +1541,7 @@ test('private practitioner meditation is publicly smoke-tested without unrelated
 test('private media declarations initialize before CLI main to avoid hidden full-suite routing',()=>{
   const src=readFileSync(new URL('../scripts/ci-public-services-plan.mjs',import.meta.url),'utf8');
   const declaration=src.indexOf('const privatePractitionerFiles = new Set(');
-  const entry=src.indexOf('\nfunction main() {');
+  const entry=src.indexOf('\nasync function main() {');
   const execute=src.lastIndexOf('main();');
   assert.ok(declaration>=0 && entry>declaration && execute>entry,
     'private media ownership constants must be initialized before direct CLI invocation');
@@ -1811,4 +1834,373 @@ test('Coach-only shared App dispatcher keeps Public Services source contracts bu
   const notPure=(_bin,args)=>args[0]==='diff'
     ? 'M'+z+'app/api/app/[...path]/route.js'+z+'M'+z+'app/api/payments/route.js'+z : git(_bin,args);
   assert.equal(planPublicServicesEvent(env,notPure).mode,'full','mixed payments always require real browser acceptance');
+});
+
+test('authenticated immutable merge proof avoids shallow-history fallback, never accepts a mismatched tuple', () => {
+  const base='a'.repeat(40), head='b'.repeat(40), first='c'.repeat(40), merge='d'.repeat(40), z=String.fromCharCode(0);
+  const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_SHA:merge,
+    HH_PUBLIC_BASE_SHA:base,HH_PUBLIC_HEAD_SHA:head,
+    HH_PUBLIC_VERIFIED_EVENT_BASE:base,HH_PUBLIC_VERIFIED_TESTED_BASE:first,
+    HH_PUBLIC_VERIFIED_HEAD:head,HH_PUBLIC_VERIFIED_MERGE:merge};
+  const git=(_cmd,args)=>{
+    if(args[0]==='rev-parse')return Buffer.from(({HEAD:merge,'HEAD^1':first,'HEAD^2':head})[args[1]]+'\n');
+    if(args[0]==='merge-base')throw Error('old event base is outside depth 2');
+    if(args[0]==='diff'){
+      assert.equal(args[4],first);
+      return Buffer.from('M'+z+'scripts/verify-academy-messenger-order.mjs'+z);
+    }
+    throw Error('unavailable BASE owner '+args[0]);
+  };
+  const plan=planPublicServicesEvent(env,git);
+  assert.equal(plan.mode,'focused');
+  assert.equal(plan.cases,'verify-academy-messenger-order.mjs');
+  assert.equal(publicPlaywrightEngines(plan),'chromium webkit');
+  assert.equal(requiresPublicServicesHeavyPr(plan),true);
+  for(const key of ['GITHUB_SHA','HH_PUBLIC_VERIFIED_EVENT_BASE','HH_PUBLIC_VERIFIED_TESTED_BASE',
+    'HH_PUBLIC_VERIFIED_HEAD','HH_PUBLIC_VERIFIED_MERGE']){
+    const bad=planPublicServicesEvent({...env,[key]:'e'.repeat(40)},git);
+    assert.equal(bad.mode,'full',key);
+    assert.equal(bad.reason,'MISMATCHED_VERIFIED_ANCESTRY');
+  }
+  assert.equal(planPublicServicesEvent({...env,HH_PUBLIC_VERIFIED_HEAD:''},git).mode,'full');
+  const without=Object.fromEntries(Object.entries(env).filter(([key])=>!key.startsWith('HH_PUBLIC_VERIFIED_')));
+  assert.equal(planPublicServicesEvent(without,git).mode,'full');
+  assert.equal(planPublicServicesEvent({...env,GITHUB_EVENT_NAME:'workflow_dispatch'},git).cases,'all');
+  const yaml=workflow('hh-public-services-production.yml');
+  assert.ok(yaml.includes('id: ancestry'));
+  for(const field of ['event_base','tested_base','head','merge'])assert.ok(yaml.includes('steps.ancestry.outputs.'+field));
+});
+
+test('BASE-owned existing isolated Services UI gets its own browser cases; shared/unknown changes stay full',()=>{
+  const trigger=parsePrTrigger(workflow('hh-public-services-production.yml'));
+  const services=['components/services-assist-mobile.tsx','components/services-assist-quiz.tsx',
+    'components/services-conversion-hero.tsx','components/services-unified-catalog.module.css'];
+  const alchemy='components/alchemy-soul-landing.tsx',topics='components/holistic-support-topic-filter.tsx';
+  for(const file of services){
+    assert.deepEqual(verifiedCriticalPublicCases(file,trigger),
+      ['verify-public-services-production.mjs','verify-service-cart-browser.mjs']);
+  }
+  assert.deepEqual(verifiedCriticalPublicCases(alchemy,trigger),
+    ['verify-alchemy-one-screen.mjs','verify-public-services-production.mjs']);
+  assert.deepEqual(verifiedCriticalPublicCases(topics,trigger),
+    ['verify-holistic-topics-browser.mjs','verify-holistic-support-recommendations-mobile.mjs','verify-public-services-production.mjs']);
+  const base='a'.repeat(40),head='b'.repeat(40),z=String.fromCharCode(0);
+  const simulate=rows=>planPublicServicesEvent({GITHUB_EVENT_NAME:'pull_request',
+    HH_PUBLIC_BASE_SHA:base,HH_PUBLIC_HEAD_SHA:head},(_cmd,args)=>{
+      if(args[0]==='rev-parse')return Buffer.from(head+'\n');
+      if(args[0]==='merge-base')return Buffer.alloc(0);
+      if(args[0]==='show')return Buffer.from(workflow('hh-public-services-production.yml'));
+      if(args[0]==='diff')return Buffer.from(rows.flat().join(z)+z);
+      throw Error('Unexpected command');
+    });
+  for(const file of [...services,alchemy,topics]){
+    const plan=simulate([['M',file]]);
+    assert.equal(plan.reason,'PROTECTED_PUBLIC_OWNER_CASES',file);
+    assert.equal(plan.mode,'focused');
+    assert.equal(requiresPublicServicesHeavyPr(plan),true);
+    assert.equal(simulate([['A',file]]).mode,'full');
+    assert.equal(simulate([['D',file]]).mode,'full');
+    assert.equal(simulate([['M',file],['M','middleware.ts']]).mode,'full');
+    assert.equal(simulate([['M',file],['M','app/api/payments/unknown/route.js']]).mode,'full');
+  }
+  for(const file of ['components/services-brand-new.tsx','components/services-personal-consultation-mobile.tsx',
+    'app/api/public/unknown/route.js','lib/commerce/shared.js']){
+    assert.equal(verifiedCriticalPublicCases(file,trigger),null,file);
+  }
+});
+
+test('Public Services, practitioner editor and Home delegate only duplicate PR lint to required Core',()=>{
+  const core=workflow('hh-pr-core-release.yml');
+  assert.ok(core.includes('npx --no-install eslint "${files[@]}"'));
+  const pub=workflow('hh-public-services-production.yml');
+  assert.equal((pub.match(/then npx --no-install eslint /g)||[]).length,2);
+  assert.ok(pub.includes('"$GITHUB_BASE_REF" != codex/public-book-library'));
+  assert.ok(pub.includes('node --test tests/contact-channel-chooser.test.mjs'));
+  const practice=workflow('practice-visual-services.yml');
+  assert.ok(practice.includes("name: Lint all changed components\n        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library' }}"));
+  const home=workflow('hh-home-conversation.yml');
+  assert.ok(home.includes('if [[ "$GITHUB_EVENT_NAME" != pull_request || "$GITHUB_BASE_REF" != codex/public-book-library ]]; then'));
+  assert.ok(home.includes('HH_TEST_BROWSER=webkit node tests/home-conversation-browser.mjs'));
+});
+
+test('CI-only Public Services plus Home/Practice lint policy does not build the storefront',()=>{
+  const base='a'.repeat(40),head='b'.repeat(40),z=String.fromCharCode(0);
+  const paths=['.github/workflows/hh-public-services-production.yml',
+    '.github/workflows/hh-home-conversation.yml','.github/workflows/practice-visual-services.yml',
+    'scripts/ci-public-services-plan.mjs','tests/ci-public-services-plan.test.mjs',
+    'tests/ci-pr-selective-workflows.test.mjs'];
+  const simulate=rows=>planPublicServicesEvent({GITHUB_EVENT_NAME:'pull_request',
+    HH_PUBLIC_BASE_SHA:base,HH_PUBLIC_HEAD_SHA:head},(_cmd,args)=>{
+      if(args[0]==='rev-parse')return Buffer.from(head+'\n');
+      if(args[0]==='merge-base')return Buffer.alloc(0);
+      if(args[0]==='show')return Buffer.from(workflow(args[1].split('/').at(-1)));
+      if(args[0]==='diff')return Buffer.from(rows.flat().join(z)+z);
+      throw Error('Unexpected git request');
+    });
+  const rows=paths.map(path=>['M',path]);
+  const plan=simulate(rows);
+  assert.deepEqual([plan.mode,plan.reason,plan.build,plan.browser,plan.metrics,plan.cases],
+    ['contracts','INDEPENDENT_OWNER_OR_CORE',false,false,false,'none']);
+  assert.equal(requiresPublicServicesHeavyPr(plan),false);
+  for(const path of ['middleware.ts','app/api/payments/unknown/route.js',
+    'components/holistic-support-mobile.tsx','.github/workflows/unknown-new.yml']){
+    assert.equal(simulate([...rows,['M',path]]).mode,'full',path);
+  }
+  for(const path of paths.slice(1,3)){
+    assert.equal(simulate([['A',path]]).mode,'full',path+' added');
+    assert.equal(simulate([['D',path]]).mode,'full',path+' deleted');
+  }
+  assert.equal(planPublicServicesEvent({GITHUB_EVENT_NAME:'workflow_dispatch'}).cases,'all');
+});
+
+
+test('Public Services parallel acceptance preserves both shards and manual full coverage', () => {
+  const src = readFileSync(new URL('../scripts/verify-public-services-production.mjs', import.meta.url), 'utf8');
+  const yaml = workflow('hh-public-services-production.yml');
+  assert.ok(yaml.includes('HH_PUBLIC_SERVICES_PARALLEL:'));
+  assert.ok(src.includes('["0", "1"].map'));
+  assert.ok(src.includes('results.every(Boolean)'));
+  assert.ok(src.includes('code === 0 && signal === null'));
+  assert.ok(src.includes('"/shard-" + shard'));
+  assert.equal((src.match(/for\s*\(const locale of localesFor\(/g) || []).length, 8);
+  assert.equal((src.match(/if \(includesShard\("[01]"\)\)/g) || []).length, 2);
+  const partition = (locales, offset, shard) => shard === 'all' ? locales : locales.filter((_, index) => (index + offset) % 2 === Number(shard));
+  for (const locales of [['en','ru'],['en','ru','es'],['ru','en','es']]) {
+    for (const offset of [0,1]) {
+      assert.deepEqual(partition(locales, offset, 'all'), locales);
+      const combined = [...partition(locales, offset, '0'), ...partition(locales, offset, '1')];
+      assert.equal(new Set(combined).size, locales.length);
+      assert.deepEqual(combined.sort(), [...locales].sort());
+    }
+  }
+});
+
+
+test('Public Services uses protected composed ownership only for the exact verified merge', async () => {
+  const base='a'.repeat(40),head='b'.repeat(40),merge='c'.repeat(40);
+  const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',
+    GITHUB_SHA:merge,HH_PUBLIC_BASE_SHA:base,HH_PUBLIC_HEAD_SHA:head,
+    HH_PUBLIC_VERIFIED_EVENT_BASE:base,HH_PUBLIC_VERIFIED_TESTED_BASE:base,
+    HH_PUBLIC_VERIFIED_HEAD:head,HH_PUBLIC_VERIFIED_MERGE:merge};
+  const plan={mode:'full',reason:'ADDED_REMOVED_OR_UNSAFE_DIFF_STATUS',
+    build:true,browser:true,metrics:true,cases:'all'};
+  let loaded=0;
+  const dispatcher='app/api/app/[...path]/route.js';
+  const publicOwner='.github/workflows/hh-public-services-production.yml';
+  const ownerSource=workflow('hh-public-services-production.yml');
+  const sources=new Map([[publicOwner,ownerSource]]);
+  const pkg=readFileSync(new URL('../package.json',import.meta.url),'utf8');
+  const mockGit=(_bin,args)=>{
+    if(args[0]==='rev-parse')return ({HEAD:merge,'HEAD^1':base,'HEAD^2':head})[args[1]];
+    if(args[0]==='diff'&&args[1]==='--quiet')return '';
+    if(args[0]==='show')return args[1];
+    throw Error('unexpected git request');
+  };
+  const fakePolicy={
+    worktreeSources:()=>({base:sources,current:sources,basePackage:pkg,currentPackage:pkg}),
+    checkoutChangedRows:()=>[{status:'M',filename:dispatcher}],
+    loadTrustedTypescript:()=>({trusted:true}),
+    independentDispatcherAdvisories:(files,rows,expected,readSource,parser)=>{
+      assert.equal(files.testedMergeSha,merge);
+      assert.equal(rows[0].filename,dispatcher);
+      assert.equal(readSource('base',dispatcher),base+':'+dispatcher);
+      assert.equal(readSource('merge',dispatcher),merge+':'+dispatcher);
+      assert.ok(parser.trusted);
+      return new Set([publicOwner]);
+    },
+  };
+  const deps={git:mockGit,loadPolicy:async()=>{loaded++;return fakePolicy}};
+  const refined=await refinePublicServicesPlan(plan,env,deps);
+  assert.deepEqual(refined,{mode:'contracts',reason:'PROTECTED_COMPOSED_COACH_OWNERS',
+    build:false,browser:false,metrics:false,cases:'none'});
+  assert.equal(requiresPublicServicesHeavyPr(refined),false);
+  assert.equal(loaded,1);
+  for(const bad of [
+    {...env,GITHUB_EVENT_NAME:'workflow_dispatch'},
+    {...env,GITHUB_BASE_REF:'main'},
+    {...env,HH_PUBLIC_VERIFIED_HEAD:''},
+    {...env,GITHUB_SHA:head},
+  ])assert.strictEqual(await refinePublicServicesPlan(plan,bad,deps),plan);
+  assert.equal(loaded,1);
+  const changedPolicy={...deps,git:(bin,args)=>{
+    if(args[0]==='diff')throw Error('policy changed');
+    return mockGit(bin,args);
+  }};
+  assert.strictEqual(await refinePublicServicesPlan(plan,env,changedPolicy),plan);
+  assert.equal(loaded,1);
+  for(const overrides of [
+    {independentDispatcherAdvisories:()=>new Set()},
+    {loadTrustedTypescript:()=>null},
+    {checkoutChangedRows:()=>[{status:'M',filename:'app/api/payments/route.js'}]},
+  ])assert.strictEqual(await refinePublicServicesPlan(plan,env,
+    {...deps,loadPolicy:async()=>({...fakePolicy,...overrides})}),plan);
+  assert.strictEqual(await refinePublicServicesPlan(plan,env,
+    {...deps,loadPolicy:async()=>{throw Error('old base policy')}}),plan);
+});
+
+
+test('independent Public Services routing never installs unrelated app dependencies or browser caches',()=>{
+  const eligible={mode:'contracts',reason:'PROTECTED_COMPOSED_COACH_OWNERS',
+    build:false,browser:false,metrics:false,cases:'none'};
+  for(const reason of ['INDEPENDENT_OWNER_OR_CORE','PROTECTED_COMPOSED_COACH_OWNERS','EXACT_MY_COACH_ONLY_SHARED_API'])
+    assert.equal(publicServicesDependencyFree({...eligible,reason}),true);
+  for(const changes of [
+    {mode:'full'}, {mode:'focused'}, {build:true}, {browser:true}, {metrics:true},
+    {cases:'verify-service-cart-browser.mjs'}, {reason:'MODIFIED_PUBLIC_TESTS_ONLY'},
+    {reason:'EXISTING_NODE_SOURCE_TESTS_ONLY'}, {reason:'MANUAL_OR_NON_PR_EVENT'},
+    {reason:'ADDED_REMOVED_OR_UNSAFE_DIFF_STATUS'}, {reason:'UNKNOWN'},
+  ])assert.equal(publicServicesDependencyFree({...eligible,...changes}),false);
+  const yaml=workflow('hh-public-services-production.yml');
+  assert.ok(!yaml.includes('cache: npm'),'do not restore the package cache before routing');
+  for(const name of [
+    'Resolve npm cache only for dependent Public Services checks',
+    'Restore npm package cache only when application dependencies are needed',
+    'Load original checksum-verified FFmpeg for npm ci',
+    'Install SHA-verified FFmpeg into package after npm ci',
+    'Holistic Support first screen, private handoff and Coaching Lounge contracts',
+    'Energy Love Business inline focus regression',
+    'Canonical Homeopathy / Alchemy service routing regression',
+  ]){
+    const step=yaml.split('      - name: '+name+'\n')[1]?.split('\n      - ')[0];
+    assert.ok(step?.includes("steps.scope.outputs.dependency_free != 'true'"),name);
+  }
+  assert.match(yaml,/run: npm ci --include=dev --no-audit --no-fund\n        if: .*dependency_free/);
+  const smoke=yaml.split('      - name: Fast public consent, service and Reiki contract tests\n')[1]?.split('\n      - ')[0];
+  assert.ok(smoke?.includes('tests/public-service-enquiries.test.mjs'));
+  assert.ok(!smoke?.includes("steps.scope.outputs.dependency_free != 'true'"),
+    'protected composed owner routes still execute dependency-free consent/booking tests');
+  assert.match(yaml,/steps.scope.outputs.pr_heavy == 'true'/);
+});
+
+
+test('reviewed Node-only public test edits need no application install but still execute exact tests',()=>{
+  const paths=[
+    'tests/holistic-support-topics.test.mjs','tests/remote-energy-support-mobile-compact.test.mjs',
+    'tests/alchemy-soul-mobile-landing.test.mjs','tests/alchemy-soul-spanish-parity.test.mjs',
+  ];
+  const base='a'.repeat(40),head='b'.repeat(40),z=String.fromCharCode(0);
+  const env={GITHUB_EVENT_NAME:'pull_request',HH_PUBLIC_BASE_SHA:base,HH_PUBLIC_HEAD_SHA:head};
+  const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+  const run=(files,readSource=source)=>planPublicServicesEvent(env,(_bin,args)=>{
+    if(args[0]==='rev-parse')return head;
+    if(args[0]==='merge-base')return '';
+    if(args[0]==='diff')return files.flatMap(path=>['M',path]).join(z)+z;
+    if(args[0]==='show'&&args[1].startsWith('HEAD:'))return readSource(args[1].slice(5));
+    throw Error('unavailable source');
+  });
+  for(const path of paths)assert.equal(isDependencyFreePublicTest(path,source(path)),true,path);
+  const fast=run(paths);
+  assert.equal(fast.reason,'MODIFIED_PUBLIC_TESTS_ONLY');
+  assert.equal(publicServicesDependencyFree(fast),true);
+  for(const append of ["\nimport ts from 'typescript';","\nimport '../lib/unknown.mjs';",
+    "\nawait import('unknown');","\nconst dependency = require('unknown');"]){
+    assert.equal(publicServicesDependencyFree(run(paths,path=>source(path)+append)),false);
+  }
+  assert.equal(publicServicesDependencyFree(run([...paths,'tests/direction-extras.test.mjs'])),false);
+  assert.equal(publicServicesDependencyFree(run(paths,()=>{throw Error('missing');})),false);
+  const yaml=workflow('hh-public-services-production.yml');
+  assert.match(yaml,/Run exact modified public unit tests \(no unrelated browser matrix\)/);
+  assert.match(yaml,/node --test "\$\{files\[@\]\}"/);
+  assert.ok(!yaml.includes('uses: actions/cache@v4'),'read-only restore, no shared cache writes');
+  assert.ok(yaml.includes('compression-level: 0'));
+});
+
+// WebKit can defer offscreen loading=lazy artwork even when decode() is called.
+test('Home real photo acceptance scrolls into view before checking natural dimensions and decode',()=>{
+ const source=readFileSync(new URL('../scripts/verify-home-consultation-first-screen.mjs',import.meta.url),'utf8');
+ // The old Samir homepage is being replaced by My Coach in #5845. A future
+ // explicit route migration may remove this complete old-photo contract,
+ // but while the legacy check exists it must not silently swallow failures.
+ if(!source.includes('data-home-dialogue-entry'))return;
+ const start=source.indexOf("const photos=root.locator('img')");
+ const end=source.indexOf('name+": real photo assets loaded',start);
+ assert.ok(start>=0&&end>start,'legacy page must still check every real photo');
+ const block=source.slice(start,end);
+ assert.ok(block.indexOf('scrollIntoViewIfNeeded')<block.indexOf('img.complete&&img.naturalWidth>0'));
+ assert.ok(block.indexOf('img.complete&&img.naturalWidth>0')<block.indexOf('await img.decode()'));
+ assert.match(block,/photoCount>0/);
+ assert.match(block,/graphics\.length,photoCount/);
+ assert.match(block,/img\.width>0&&img\.height>0/);
+ assert.match(block,/throw new Error\(name\+"\: actual photo failed to load\/decode/);
+ assert.doesNotMatch(block,/catch\s*\{\s*\}|loading\s*=/);
+});
+
+test('exact dock permutation keeps the three real Public Services cases and independent Library browser',()=>{
+  const paths=["lib/unified-mobile-dock.mjs","scripts/verify-holistic-master-browser.mjs","scripts/verify-home-consultation-first-screen.mjs","scripts/verify-unified-six-dock-browser.mjs","tests/unified-six-dock.test.mjs"];
+  const old=['mytube','business','services','ai','coach','practice','profile'];
+  const next=['mytube','coach','practice','ai','business','services','profile'];
+  const labels={
+    en:['MyTube','Business','Support','AI/Chat','My Coach','Academy','Profile'],
+    ru:['MyTube','Бизнес','Поддержка','ИИ/Чат','Мой коуч','Академия','Профиль'],
+    es:['MyTube','Negocios','Apoyo','IA/Chat','Mi coach','Academia','Perfil'],
+  };
+  const routes={mytube:'mytube',business:'business',services:'services',ai:'app/messages?section=ai',
+    coach:'my-coach',practice:'shamanica',profile:'my-page'};
+  const fixture=(order,changed)=>new Map([
+    [paths[0],'export const UNIFIED_DOCK_IDS=Object.freeze('+JSON.stringify(order)+');\nexport function route(){return "/business";}\n'],
+    [paths[1],'    assert.deepEqual(dockIds,'+JSON.stringify(order)+',\n      label+": one original seven-destination navigation");\n'+
+      (changed?'    // The approved third dock item is Academy (existing Shamanica route), not retired Study.':"    // Production's approved sixth dock item is Shamanica, not retired Study.")+'\n    assert.equal(actualHref,expectedHref);\n'],
+    [paths[2],'       '+JSON.stringify(order)+',name+": seven dock targets");\n     assert.equal(errors.length,0);\n'],
+    [paths[3],'const ids='+JSON.stringify(order)+';\nconst labels={\n'+Object.keys(labels).map(locale=>
+      '  '+locale+':'+JSON.stringify(order.map(id=>labels[locale][old.indexOf(id)]))+',').join('\n')+'\n};\nassert.equal(visible,true);\n'],
+    [paths[4],' assert.deepEqual(UNIFIED_DOCK_IDS,'+JSON.stringify(order)+');\n'+
+      '  assert.deepEqual(UNIFIED_DOCK_IDS.map(id=>unifiedMobileDockHref(locale,id)),[\n'+
+      order.map(id=>'   "/"+locale+"/'+routes[id]+'"').join(',\n')+'\n  ]);\n assert.equal(privateRoute,null);\n'],
+  ]);
+  const before=fixture(old,false),after=fixture(next,true);
+  const rows=paths.flatMap(p=>['M',p]);
+  const reader=(side,path)=>(side==='base'?before:after).get(path);
+  assert.equal(verifiedDockOrderOnly(rows,reader),true);
+  assert.equal(verifiedDockOrderOnly(rows,(side,path)=>before.get(path)),false);
+  for(const bad of [
+    [...rows,'M','app/api/payments/checkout/route.js'],
+    ['A',...rows.slice(1)],['D',...rows.slice(1)],
+    rows.slice(0,-2),[...rows.slice(0,-2),'M',paths[0]],
+  ])assert.equal(verifiedDockOrderOnly(bad,reader),false);
+  for(const [path,edit] of [
+    [paths[0],s=>s.replace('return "/business"','return "/admin"')],
+    [paths[0],s=>s.replace('"mytube","coach"','"other","coach"')],
+    [paths[1],s=>s.replace('assert.equal(actualHref,expectedHref);','')],
+    [paths[2],s=>s.replace('assert.equal(errors.length,0)','assert.equal(errors.length,1)')],
+    [paths[3],s=>s.replace('"My Coach","Academy"','"Different","Academy"')],
+    [paths[4],s=>s.replace('"/"+locale+"/shamanica"','"/"+locale+"/practice"')],
+  ]){
+    const bad=new Map(after);bad.set(path,edit(bad.get(path)));
+    assert.notEqual(bad.get(path),after.get(path),path+' test must mutate');
+    assert.equal(verifiedDockOrderOnly(rows,(side,p)=>(side==='base'?before:bad).get(p)),false,path);
+  }
+  const base='a'.repeat(40),head='b'.repeat(40),merge='c'.repeat(40);
+  const event={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',
+    GITHUB_SHA:merge,HH_PUBLIC_BASE_SHA:base,HH_PUBLIC_HEAD_SHA:head,
+    HH_PUBLIC_VERIFIED_EVENT_BASE:base,HH_PUBLIC_VERIFIED_TESTED_BASE:base,
+    HH_PUBLIC_VERIFIED_HEAD:head,HH_PUBLIC_VERIFIED_MERGE:merge};
+  const library=workflow('library-public-feed.yml'),services=workflow('hh-public-services-production.yml');
+  const simulate=(eventOverride={},changed=rows,breakOwner=false,brokenAfter=after)=>
+    planPublicServicesEvent({...event,...eventOverride},(_cmd,args)=>{
+      if(args[0]==='rev-parse')return ({HEAD:merge,'HEAD^1':base,'HEAD^2':head})[args[1]]+'\n';
+      if(args[0]==='diff')return changed.join('\0')+'\0';
+      if(args[0]==='merge-base')return '';
+      if(args[0]==='show'){
+        const i=args[1].indexOf(':'),sha=args[1].slice(0,i),path=args[1].slice(i+1);
+        if(path==='.github/workflows/library-public-feed.yml')
+          return library+(breakOwner&&sha===merge?'\n# changed owner\n':'');
+        if(path==='.github/workflows/hh-public-services-production.yml')return services;
+        const s=(sha===base?before:brokenAfter).get(path);
+        if(s!==undefined)return s;
+      }
+      throw Error('unavailable source '+args.join(' '));
+    });
+  const p=simulate();
+  assert.equal(p.reason,'PROTECTED_DOCK_ORDER_ONLY');
+  assert.deepEqual(p.cases.split(','),[
+    'verify-public-services-production.mjs','verify-holistic-master-browser.mjs',
+    'verify-home-consultation-first-screen.mjs']);
+  assert.equal(p.build,true);assert.equal(p.browser,true);
+  assert.equal(requiresPublicServicesHeavyPr(p),true);
+  assert.equal(publicPlaywrightEngines(p),'chromium webkit');
+  assert.equal(simulate({HH_PUBLIC_VERIFIED_MERGE:undefined}).mode,'full');
+  assert.equal(simulate({GITHUB_BASE_REF:'main'}).mode,'full');
+  assert.equal(simulate({},rows,true).mode,'full');
+  assert.equal(simulate({},[...rows,'M','middleware.ts']).mode,'full');
+  assert.equal(simulate({GITHUB_EVENT_NAME:'workflow_dispatch'}).mode,'full');
 });

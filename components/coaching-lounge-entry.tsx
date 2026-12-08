@@ -165,8 +165,8 @@ export function CoachingLoungeEntry({ locale, selected, onSelect }: {
   </div>;
 }
 
-export function CoachingLoungeOffers({ locale, selected, onSelect }: {
-  locale: Locale; selected: Choice; onSelect: (next: Choice) => void;
+export function CoachingLoungeOffers({ locale, selected, onSelect, discoveryContext }: {
+  locale: Locale; selected: Choice; onSelect: (next: Choice) => void; discoveryContext?: string | null;
 }) {
   const t = copy[locale];
   const offers = offersFor(locale);
@@ -211,8 +211,8 @@ export function CoachingLoungeOffers({ locale, selected, onSelect }: {
       {selected === "free" ? <FreeDiagnosticStart locale={locale} /> : (
         <div id="coaching-session-request" data-coaching-session-request>
           <CompactLeadCapture locale={locale} variant="inline" sourcePath={"/" + locale + "/coaching"}
-            serviceTitle="Personal Coaching Session with Andrey"
-            title={t.formTitle} lead={t.formLead} disclaimer={t.formDisclaimer}
+            serviceTitle={"Personal Coaching Session with Andrey"+(discoveryContext?" — Self Discovery: "+discoveryContext:"")}
+            title={t.formTitle} lead={discoveryContext?discoveryContext+" · "+t.formLead:t.formLead} disclaimer={t.formDisclaimer}
             formatOptions={t.formats} formatLabel={t.formatLabel} />
         </div>
       )}

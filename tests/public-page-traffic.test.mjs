@@ -123,6 +123,7 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
  // noninterruptive UX review, not a silent addition of another popup.
  const mounted=[...layout.matchAll(/<([A-Z][A-Za-z0-9]*)\b/g)].map(match=>match[1])
  assert.deepEqual(mounted,[
+  'DocumentPathProvider', // Context only: stable SSR state for existing navigation.
   'PwaRegistration',
   'NativeLinkHandler',
   'NativeExternalLinks',
@@ -130,7 +131,7 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
   'Ga4Analytics',
   'SitewideAntistressBanner',
   'HomePersonalSpaceProvider',
-  'SitewideLeadCapture',
+  'SitewideLeadCaptureDeferred',
   'AnalyticsConsent',
   'PublicPageTraffic',
   'MobileBottomNavigation',
@@ -139,6 +140,10 @@ test('P0 nonessential popup policy: approved global shell only, no automatic req
   // Owner-requested iHelp is a small button; the dialogue exists only after an explicit click.
   'SitewideIHelp'
  ],'Unexpected global widget: review for nonessential auto-open prompts before changing this guard')
+ const deferred=readFileSync(new URL('../components/sitewide-lead-capture-deferred.tsx',import.meta.url),'utf8')
+ assert.match(deferred,/if \(!route\) return null;/)
+ assert.match(deferred,/if \(Capture\) return <Capture \/>;/)
+ assert.doesNotMatch(deferred,/<(?:dialog|AlertDialog|Modal|Toast|BottomSheet)\b/)
  const dock=readFileSync(new URL('../components/unified-mobile-dock.tsx',import.meta.url),'utf8')
  assert.match(dock,/if \(!visible\) return null;/,'Global MyTube nav stays route-scoped')
  assert.match(dock,/<nav ref=\{navRef\} data-hh-unified-dock/,'Only the approved navigation region is mounted')
@@ -167,6 +172,9 @@ test('owner-invoked sitewide iHelp reuses the existing guest-safe agent and neve
  assert.match(trigger,/\[data-orders-clients-hub\]/)
  assert.doesNotMatch(trigger,/useEffect\(\(\)=>\{\s*setOpen\(true\)/)
  assert.match(chat,/data-hh-ihelp-actions/)
- assert.match(chat,/data-hh-ihelp-ask/)
+ const start=readFileSync(new URL('../components/assistant-start.tsx',import.meta.url),'utf8')
+ assert.match(chat,/import \{AssistantStart\} from "@\/components\/assistant-start"/)
+ assert.match(chat,/<AssistantStart locale=\{locale\} pageHelp section=\{pageHelp.section\} onAsk=\{\(\)=>\{\s*composerRef.current\?\.focus\(/)
+ assert.match(start,/<button[^>]+data-hh-ihelp-ask=\{pageHelp\|\|undefined\} onClick=\{onAsk\}/)
  assert.match(chat,/data-page-help=\{pageHelp\?/)
 });

@@ -28,6 +28,11 @@ async function revealMirrorAdvanced(page,engine="chromium"){
     if(await mirror.getAttribute("data-hh-mirror-screen")==="landing"){
       const entry=mirror.locator('[data-hh-mirror-enter="me"]');
       if(engine==="webkit")await entry.tap();else await entry.click();
+      await expect(mirror).toHaveAttribute("data-hh-mirror-screen","format");
+    }
+    if(await mirror.getAttribute("data-hh-mirror-screen")==="format"){
+      const format=mirror.locator('[data-hh-mirror-video-format="basic"]');
+      if(engine==="webkit")await format.tap();else await format.click();
       await expect(mirror).toHaveAttribute("data-hh-mirror-screen","topic");
     }
     for(let n=0;n<3 && await mirror.getAttribute("data-hh-mirror-step")!=="1";n++){
@@ -225,17 +230,35 @@ async function verifyWorkspaceHydration(browser,locale){
       await expect(mirror).toHaveAttribute("data-hh-mirror-screen","landing");
     };
     const purpose=mirror.locator('[data-hh-mirror-purpose-step]');
+    const chooseSecondFormat=async(formatId)=>{
+      await expect(mirror).toHaveAttribute("data-hh-mirror-screen","format");
+      const format=mirror.locator('[data-hh-mirror-video-format]');
+      await expect(format).toHaveCount(3);
+      await expect(format.first()).toHaveAttribute("data-hh-mirror-video-format","pro");
+      for(const width of [320,354,390,430]){
+        await page.setViewportSize({width,height:840});
+        const g=await format.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {y:r.y,w:r.width,h:r.height,bottom:r.bottom};}));
+        assert.ok(g[0].w>1.8*g[1].w&&g[0].h>g[1].h,"featured photo dominates "+width);
+        assert.ok(g[1].y>g[0].y&&Math.abs(g[1].y-g[2].y)<3,"two smaller formats below "+width);
+        assert.ok(g[2].bottom<840-64,"formats above fixed dock "+width);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"format no horizontal overflow "+width);
+      }
+      await page.setViewportSize({width:390,height:840});
+      await mirror.locator('[data-hh-mirror-video-format="'+formatId+'"]').click();
+      await expect(mirror).toHaveAttribute("data-hh-mirror-screen","topic");
+      await expect(mirror).toHaveAttribute("data-hh-mirror-selected-format",formatId);
+    };
     const confirmPurposeAndFormat=async(goalId,formatId)=>{
       await expect(mirror).toHaveAttribute("data-hh-mirror-screen","purpose");
       await expect(purpose.locator('[data-video-ideas-goal-choice]')).toHaveCount(3);
       await purpose.locator('[data-video-ideas-goal-choice="'+goalId+'"]').click();
       await purpose.locator('[data-video-ideas-goal-next]').click();
-      await expect(mirror).toHaveAttribute("data-hh-mirror-screen","format");
-      await mirror.locator('[data-hh-mirror-video-format="'+formatId+'"]').click();
       await expect(studio).toHaveAttribute("data-active-workspace","editor");
+      await expect(studio).toHaveAttribute("data-hh-mirror-planned-format",formatId);
     };
     await mirror.locator('[data-hh-mirror-enter="me"]').click();
     await expect(mirror).toHaveAttribute("data-hh-mirror-mode","me");
+    await chooseSecondFormat("pro");
     await stepIs(1);
     const choices=mirror.locator('[data-hh-mirror-goal-choice]');
     await expect(choices).toHaveCount(4);
@@ -283,6 +306,7 @@ async function verifyWorkspaceHydration(browser,locale){
     await backLanding();
     await mirror.locator('[data-hh-mirror-enter="work"]').click();
     await expect(mirror).toHaveAttribute("data-hh-mirror-mode","business");
+    await chooseSecondFormat("vip");
     await stepIs(1);
     const work=mirror.locator('[data-hh-mirror-goal-choice]');
     await expect(work).toHaveCount(4);
@@ -300,9 +324,11 @@ async function verifyWorkspaceHydration(browser,locale){
     await backLanding();
     await mirror.locator('[data-hh-mirror-enter="others"]').click();
     await expect(mirror).toHaveAttribute("data-hh-mirror-mode","present");
+    await chooseSecondFormat("basic");
     await stepIs(1);
     await backLanding();
     await mirror.locator('[data-hh-mirror-enter="me"]').click();
+    await chooseSecondFormat("basic");
     await stepIs(1);
     await openDescription();
     await expect(mirror.locator('[data-hh-mirror-composer] textarea')).toBeVisible();
@@ -318,6 +344,8 @@ async function verifyWorkspaceHydration(browser,locale){
     await expect(page.locator('[data-video-ideas-goal-panel]')).toBeVisible();
     await page.locator('[data-video-quick-control="video"]').click();
     await stepIs(1);
+    await mirror.locator('[data-hh-mirror-back-to-format]').click();
+    await chooseSecondFormat("pro");
     await mirror.locator('[data-hh-mirror-goal-choice="love"]').click();
     await stepIs(2);
     await mirror.locator('[data-hh-mirror-subcategory]').first().click();
@@ -458,6 +486,68 @@ async function verifyWorkspaceHydration(browser,locale){
       phase(browser.browserType().name(),"text-hit-targets-"+width);
     }
     await page.setViewportSize({width:390,height:840});
+    // The current Personal journey intentionally has a static photo hero on
+    // mobile. Test the actual Canvas in the visible Standard Montage Text
+    // preview instead of restoring a deleted player or forcing hidden controls.
+    const textSize=page.locator('[data-video-montage-text] [data-video-ideas-text-size]');
+    const filmCanvas=page.locator('[data-mandala-cinematic-canvas]');
+    const heroPlaying=page.locator('[data-video-mandala-hero]');
+    const textSizeSettings=page.locator('[data-video-montage-text] [data-video-text-size-settings]');
+    await expect(textSizeSettings.locator("summary")).toBeVisible();
+    await expect(textSize).toBeHidden();
+    await textSizeSettings.locator("summary").tap();
+    await expect(textSize).toBeVisible();
+    await textSize.press("Home");
+    await expect(textSize).toHaveValue("0");
+    await expect(heroPlaying).toHaveAttribute("data-preview-playing","false");
+    const phrasePixels=()=>filmCanvas.evaluate(async canvas=>{
+      // Read the real existing Canvas; two animation frames let React paint.
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const ctx=canvas.getContext("2d");
+      if(!ctx||!canvas.width||!canvas.height)throw Error("Montage preview Canvas unavailable");
+      const x=Math.floor(canvas.width*.09),y=Math.floor(canvas.height*.57);
+      const w=Math.floor(canvas.width*.82),h=Math.floor(canvas.height*.32);
+      const bytes=ctx.getImageData(x,y,w,h).data;
+      let hash=2166136261;
+      for(let i=0;i<bytes.length;i+=73)hash=Math.imul(hash^bytes[i],16777619)>>>0;
+      return hash;
+    });
+    const smallPixels=await phrasePixels();
+    await textSize.press("End");
+    await expect(textSize).toHaveValue("2");
+    await expect(heroPlaying).toHaveAttribute("data-preview-playing","false");
+    await expect.poll(phrasePixels,{timeout:12000}).not.toBe(smallPixels);
+    // Check all three real sizes while editing, before opening playback.
+    // Do not send keyboard/range events into the editor while the mobile
+    // player is active and has scrolled the page to a different control.
+    await textSize.press("Home");
+    await expect(textSize).toHaveValue("0");
+    await textSize.press("ArrowRight");
+    await expect(textSize).toHaveValue("1");
+    await expect(heroPlaying).toHaveAttribute("data-preview-playing","false");
+    await textSizeSettings.locator("summary").tap();
+    await expect(textSize).toBeHidden();
+    // Preview is local, not an export, provider call or payment action.
+    await previewText.tap();
+    await expect(heroPlaying).toHaveAttribute("data-preview-playing","true");
+    await expect(filmCanvas).toBeVisible({timeout:15000});
+    const firstFrame=await phrasePixels();
+    await expect.poll(phrasePixels,{timeout:9000,intervals:[450,450,450]}).not.toBe(firstFrame);
+    // Pause with the actual accessible player control. Never force a hidden
+    // input or simulate a playback state. Return to the visible Text editor.
+    const pausePreview=heroPlaying.locator('[data-video-preview-toggle]');
+    await expect(pausePreview).toBeVisible();
+    await expect(pausePreview).toHaveAttribute("aria-pressed","true");
+    await pausePreview.tap();
+    await expect(heroPlaying).toHaveAttribute("data-preview-playing","false");
+    if(!await textSizeSettings.locator("summary").isVisible()){
+      await openVisibleMontageText(page,engine,"standard");
+    }
+    await expect(textSizeSettings.locator("summary")).toBeVisible();
+    await expect(textSize).toHaveValue("1");
+    if(await textSizeSettings.evaluate(node=>node.open))await textSizeSettings.locator("summary").tap();
+    await expect(textSize).toBeHidden();
+    phase(engine,"montage-text-real-canvas-preview");
     await reviewStory.tap();
     await expect(page.locator('[data-video-montage-tab="concept"]')).toHaveAttribute("aria-pressed","true");
     await expect(page.locator('[data-video-montage-concept]')).toBeVisible();
@@ -1058,7 +1148,7 @@ for(const [engine,browserType] of [["webkit",webkit],["chromium",chromium]]
         window.__hhRecordedVideoBlobs=recordedVideos;
         URL.createObjectURL=function(blob){
           const uri=originalCreate.call(URL,blob);
-          if(blob instanceof File && /^holistic-house-voice-\d+\.(?:m4a|webm)$/.test(blob.name))
+          if(blob instanceof File && /^(?:holistic-house-voice-\d+|my-voice)\.(?:m4a|webm)$/.test(blob.name))
             recordedFiles.set(uri,blob);
           if(blob instanceof Blob && blob.type.startsWith("video/"))recordedVideos.set(uri,blob);
           return uri;
@@ -1281,6 +1371,82 @@ for(const [engine,browserType] of [["webkit",webkit],["chromium",chromium]]
       await expect(compactGrid.locator('[data-video-audio-compact-track]')).toHaveCount(4);
       await expect(page.locator('[data-video-audio-compact-upload]')).toHaveCount(1);
       await expect(page.locator('[data-video-audio-mode]')).toHaveCount(0);
+      // Deterministic CI microphone input; actual MediaRecorder, File and player.
+      const montageMicAvailable=await page.evaluate(()=>{
+        if(!navigator.mediaDevices||typeof MediaRecorder==="undefined"||
+          !["audio/mp4","audio/webm;codecs=opus","audio/webm"].some(type=>MediaRecorder.isTypeSupported(type)))return false;
+        const ctx=new AudioContext(),tone=ctx.createOscillator(),gain=ctx.createGain(),dest=ctx.createMediaStreamDestination();
+        gain.gain.value=.2;tone.frequency.value=330;
+        tone.connect(gain);gain.connect(dest);tone.start();
+        const devices=navigator.mediaDevices;
+        const old=Object.getOwnPropertyDescriptor(devices,"getUserMedia");
+        const oldDevices=Object.getOwnPropertyDescriptor(navigator,"mediaDevices");
+        const stats={requests:0,resumeError:null};
+        // Start the synthetic WebAudio input within the actual Record gesture.
+        // WebKit may otherwise leave the source suspended or clone a muted
+        // synthetic track. The real MediaRecorder and decoded PCM checks stay.
+        const getSyntheticAudio=async()=>{
+          stats.requests++;
+          try { if(ctx.state!=="running")await ctx.resume(); }
+          catch(error){stats.resumeError=String(error?.name||"AudioContextError");throw error;}
+          return dest.stream;
+        };
+        // WebKit can resolve a different MediaDevices wrapper on a later
+        // gesture. Install the fixture on a stable navigator instance and
+        // verify the exact callable before interacting with the real UI.
+        Object.defineProperty(devices,"getUserMedia",{configurable:true,value:getSyntheticAudio});
+        Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:devices});
+        if(navigator.mediaDevices.getUserMedia!==getSyntheticAudio)throw Error("Montage microphone fixture not installed");
+        window.__hhMontageMic={ctx,tone,old,oldDevices,devices,dest,stats,getSyntheticAudio};return true;
+      });
+      if(engine==="chromium")assert.ok(montageMicAvailable,"Chromium Montage microphone fixture available");
+      if(montageMicAvailable){
+        try{
+          const mic=page.locator('[data-video-montage-voice-record]');
+          if(engine==="webkit")await mic.tap();else await mic.click();
+          try { await expect(mic).toHaveAttribute("aria-pressed","true",{timeout:10000}); }
+          catch(error){
+            console.error("Montage real recorder diagnostic",await page.evaluate(()=>{
+              const f=window.__hhMontageMic;
+              return {state:f?.ctx.state,stats:f?.stats,fixtureInstalled:navigator.mediaDevices?.getUserMedia===f?.getSyntheticAudio,tracks:f?.dest.stream.getAudioTracks().map(t=>({state:t.readyState,muted:t.muted,enabled:t.enabled})),
+                warning:document.querySelector("[data-video-montage-audio] [role=alert]")?.textContent};
+            }));
+            throw error;
+          }
+          assert.equal(await page.evaluate(()=>window.__hhMontageMic.stats.requests),1,"one deliberate microphone request");
+          await page.evaluate(()=>window.__hhMontageMic.ctx.resume());
+          await page.waitForTimeout(1500);
+          if(engine==="webkit")await mic.tap();else await mic.click();
+          const card=page.locator('[data-video-montage-voice-card]');
+          await expect(card).toContainText(/my-voice\.(m4a|webm)/,{timeout:15000});
+          await expect(page.locator('[data-video-audio-compact-rights]')).toHaveCount(0);
+          await expect(page.locator('[data-video-audio-rights]')).toHaveCount(0);
+          const play=card.locator('[data-video-recorded-audio-play]');
+          await expect(play).toBeVisible();await play.click();
+          const audio=card.locator('[data-video-audio-player]');
+          await expect.poll(()=>audio.evaluate(el=>el.currentTime),{timeout:10000}).toBeGreaterThan(.15);
+          const output=await audio.evaluate(async el=>{
+            const file=window.__hhOwnVoiceFiles?.get(el.getAttribute("src"));
+            if(!(file instanceof File))return {muted:el.muted,rms:0};
+            const decoded=await window.__hhMontageMic.ctx.decodeAudioData(await file.arrayBuffer());
+            const samples=decoded.getChannelData(0);
+            let energy=0;for(const sample of samples)energy+=sample*sample;
+            return {muted:el.muted,rms:Math.sqrt(energy/samples.length)};
+          });
+          assert.equal(output.muted,false,"native preview not muted");
+          assert.ok(output.rms>.003,"captured track contains audible PCM");
+        }finally{
+          await page.evaluate(async()=>{
+            const fixture=window.__hhMontageMic;
+            if(fixture.old)Object.defineProperty(fixture.devices,"getUserMedia",fixture.old);
+            else delete fixture.devices.getUserMedia;
+            if(fixture.oldDevices)Object.defineProperty(navigator,"mediaDevices",fixture.oldDevices);
+            else delete navigator.mediaDevices;
+            fixture.dest.stream.getTracks().forEach(track=>track.stop());
+            fixture.tone.stop();await fixture.ctx.close();delete window.__hhMontageMic;
+          });
+        }
+      }
       await page.locator('[data-video-audio-compact-silent]').click();
       const choices=compactGrid.locator('[data-video-audio-compact-select]');
       await choices.nth(0).click();

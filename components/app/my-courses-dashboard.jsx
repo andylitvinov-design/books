@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpenCheck, Check, ChevronDown, Crown, HeartHandshake, Leaf, LockKeyhole, Play, Plus, Sparkles, Star, X } from 'lucide-react'
 import { GROWTH_GOALS, COURSE_TOPICS } from '@/lib/inner-growth/course-model'
+import {courseProgramFromTopics} from '@/lib/inner-growth/course-programs'
+import {coachCourseTitle} from '@/lib/coaching/course-catalog.mjs'
 import { COURSE_PLANS } from '@/lib/inner-growth/course-plans'
 import { canStartCheckout, PURCHASABLE_PLAN_KEYS } from '@/lib/billing/public-plan'
 import { useSubscription } from './subscription-access'
@@ -54,6 +56,7 @@ const copy={
 function topicName(course,language){
   const preset=getCoursePreset(course.presetId)
   if(preset) return preset.title[language]
+  if(courseProgramFromTopics(course.focusTags)?.id==='stress')return coachCourseTitle('anti-stress-skills',language)
   if(typeof course.title==='string'&&course.title.trim())return course.title
   const byTag=COURSE_TOPICS.find(topic=>course.focusTags?.includes(topic.id))
   const byGoal=GROWTH_GOALS[course.goals?.[0]]
@@ -207,6 +210,19 @@ export default function MyCoursesDashboard({
           <small className={styles.bonusEyebrow}>{locale==='ru'?'БОНУС · БЕСПЛАТНО':'BONUS · FREE'}</small>
           <strong>{locale==='ru'?'Практик Рейки':'Reiki Practitioner'}</strong>
           <small>{locale==='ru'?'Бесплатные уроки и практики. Инициация отдельно.':'Free lessons and practices. Initiation is separate.'}</small>
+        </span>
+        <span className={styles.bonusArrow} aria-hidden="true"><ArrowRight size={20}/></span>
+      </Link>
+      <Link className={styles.bonusCard} data-reiki-practitioner-daybook-bonus
+        href={'/' + (locale==='ru'?'ru':'en') + '/academy/principles-of-energywork/daybook'} prefetch={false}>
+        <span className={styles.bonusPhoto} aria-hidden="true">
+          <img src="/images/holistic-house/reiki-approved-sunrise-v3.webp"
+            width={176} height={140} alt="" loading="lazy" decoding="async"/>
+        </span>
+        <span className={styles.bonusBody}>
+          <small className={styles.bonusEyebrow}>{locale==='ru'?'ДНЕВНИК ПРАКТИКИ':locale==='es'?'DIARIO DE PRÁCTICA':'PRACTICE JOURNAL'}</small>
+          <strong>{locale==='ru'?'Практик Рейки — Daybook':'Reiki Practitioner — Daybook'}</strong>
+          <small>{locale==='ru'?'5 недель · Уроки, практики и ваши записи. Прогресс общий с классической версией.':locale==='es'?'5 semanas · Curso en inglés. Se conserva tu progreso en ambas versiones.':'5 weeks of lessons, practices and reflections. Both formats share your progress.'}</small>
         </span>
         <span className={styles.bonusArrow} aria-hidden="true"><ArrowRight size={20}/></span>
       </Link>

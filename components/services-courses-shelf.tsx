@@ -1,4 +1,5 @@
 "use client";
+import {coachCourseTitle} from '../lib/coaching/course-catalog.mjs'
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -45,7 +46,7 @@ const content = {
       dionysus: { title: "Путь Диониса", label: "Греческие мистерии", description: "Телесность, радость жизни и древнегреческие символические традиции", status: "Архивная программа" },
       tantra: { title: "Тантра Рейки", label: "Энергопрактики", description: "Бесплатное знакомство с практикой и возможность запросить инициацию", status: "Бесплатный старт" },
       yggdrasil: { title: "Рейки Иггдрасиль", label: "Северная традиция", description: "Древо Жизни, символические практики и ступени обучения", status: "Обучающая программа" },
-      opora: { title: "ОПОРА · Антистресс", label: "Самоподдержка", description: "14 занятий и шесть бережных маршрутов самоподдержки", status: "Начать курс" },
+      opora: { title: coachCourseTitle('anti-stress-skills', 'ru'), label: "Самоподдержка", description: "14 занятий и шесть бережных маршрутов самоподдержки", status: "Начать курс" },
       practitioner: { title: "Бесплатный курс практикующего Рейки", label: "Основы Рейки", description: "Пять вводных занятий на английском языке", status: "Бесплатный старт · EN" },
       kundalini: { title: "Кундалини Рейки", label: "Энергопрактики", description: "Обзор программы и индивидуальное обучение по согласованию", status: "Программа обучения" },
       egypt: { title: "Египетские мистерии", label: "Храмовые традиции", description: "Семь открытых уроков школы Осириса на русском языке.", status: "Бесплатные уроки · RU" },
@@ -67,7 +68,7 @@ const content = {
       dionysus: { title: "Path of Dionysus", label: "Greek mysteries", description: "Embodiment, joy of life and Greek symbolic traditions", status: "Programme archive" },
       tantra: { title: "Tantra Reiki", label: "Energy practices", description: "Free introductory learning with an optional initiation request", status: "Free introduction" },
       yggdrasil: { title: "Reiki Yggdrasil", label: "Nordic tradition", description: "The Tree of Life, symbolic practices and learning stages", status: "Learning programme" },
-      opora: { title: "OPORA · Anti-Stress", label: "Wellbeing", description: "14 lessons with six gentle paths for self-support", status: "Start the course" },
+      opora: { title: coachCourseTitle('anti-stress-skills', 'en'), label: "Wellbeing", description: "14 lessons with six gentle paths for self-support", status: "Start the course" },
       practitioner: { title: "Free Reiki Practitioner Course", label: "Reiki foundations", description: "Five introductory lessons in the original English course", status: "Free introduction · EN" },
       kundalini: { title: "Kundalini Reiki", label: "Energy practices", description: "Explore the programme and enquire about individual learning", status: "Learning programme" },
       egypt: { title: "Egyptian mysteries", label: "Temple traditions", description: "Seven publicly available Osiris lessons, with original Russian instruction.", status: "Free lessons · RU" },
@@ -89,7 +90,7 @@ const content = {
       dionysus: { title: "Camino de Dioniso", label: "Misterios griegos", description: "El cuerpo, la alegría de vivir y las tradiciones simbólicas griegas", status: "Archivo del programa" },
       tantra: { title: "Tantra Reiki", label: "Prácticas energéticas", description: "Formación introductoria gratuita y solicitud opcional de iniciación", status: "Inicio gratis" },
       yggdrasil: { title: "Reiki Yggdrasil", label: "Tradición nórdica", description: "Árbol de la Vida, prácticas simbólicas y etapas de estudio", status: "Programa formativo" },
-      opora: { title: "OPORA · Antiestrés", label: "Bienestar", description: "14 lecciones y seis rutas suaves de apoyo personal", status: "Empezar el curso" },
+      opora: { title: coachCourseTitle('anti-stress-skills', 'es'), label: "Bienestar", description: "14 lecciones y seis rutas suaves de apoyo personal", status: "Empezar el curso" },
       practitioner: { title: "Curso gratuito para practicantes de Reiki", label: "Fundamentos de Reiki", description: "Cinco clases iniciales del curso original en inglés", status: "Inicio gratis · EN" },
       kundalini: { title: "Kundalini Reiki", label: "Prácticas energéticas", description: "Explora el programa y consulta la formación individual", status: "Programa de formación" },
       egypt: { title: "Misterios egipcios", label: "Tradiciones de templo", description: "Siete lecciones abiertas de Osiris, con instrucción original en ruso.", status: "Lecciones gratis · RU" },

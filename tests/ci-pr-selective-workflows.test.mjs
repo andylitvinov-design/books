@@ -465,8 +465,18 @@ test('public Ali support screens run one focused conversation owner, not three u
   const owned=source('hh-home-conversation.yml');
   assert.ok(owned.includes('node --test')&&owned.includes('tests/messenger-support-quiz.test.mjs'),
     'public Ali consent/need selection unit test must run, not just trigger');
-  assert.ok(owned.includes('npx eslint')&&owned.includes('components/app/messenger-support-quiz.tsx'),
-    'public Ali component JSX must be linted by focused owner');
+  // Production PRs have one changed-source lint owner (required Core).
+  // The specialist still owns actual conversation contracts and standalone lint.
+  const standaloneLint = owned.slice(owned.indexOf('- name: Check affected TypeScript and React UI'),
+    owned.indexOf("- name: Build with the project's production dependencies"));
+  assert.ok(standaloneLint.includes('if [[ "$GITHUB_EVENT_NAME" != pull_request || "$GITHUB_BASE_REF" != codex/public-book-library ]]; then'),
+    'only protected production PRs may delegate this duplicate lint');
+  assert.ok(standaloneLint.includes('npx --no-install eslint')&&standaloneLint.includes('components/app/messenger-support-quiz.tsx'),
+    'standalone public Ali component lint must remain');
+  const core = source('hh-pr-core-release.yml');
+  assert.ok(core.includes('Lint changed JS/TS sources on PR; full lint for manual/merge queue')&&
+    core.includes('npx --no-install eslint "${files[@]}"')&&core.includes('hh-merge-check:'),
+    'production PRs must retain the mandatory changed-source lint owner');
   const quiz='tests/messenger-support-quiz.test.mjs';
   assert.equal(matchesTrigger(trigger('hh-home-conversation.yml'),[quiz],TARGET),true);
   assert.equal(matchesTrigger(trigger('hh-pr-core-release.yml'),[quiz],TARGET),true);
@@ -570,4 +580,75 @@ test('second-wave visual QA is opt-in or mock-harness-only while protected owner
     'hh-app-browser.yml','hh-public-services-production.yml']){
     assert.ok(trigger(name),name+': mandatory security, private, payment or Core gate missing');
   }
+});
+
+test('Home and Practitioner protected PR source contracts install only the locked standalone TypeScript compiler', () => {
+  const names=['hh-home-conversation.yml','practice-visual-services.yml'];
+  const blocks=names.map(name => {
+    const yaml=source(name);
+    const start=yaml.indexOf('      - name: Install only locked TypeScript for protected PR source contracts');
+    const end=yaml.indexOf('      - name: Install complete dependencies for standalone QA');
+    assert.ok(start>=0 && end>start,name);
+    const block=yaml.slice(start,end);
+    assert.ok(block.includes("github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'codex/public-book-library'"));
+    assert.ok(block.includes("lock.packages?.['node_modules/typescript']"));
+    assert.ok(block.includes('entry.integrity') && block.includes('entry.resolved'));
+    assert.ok(block.includes('entry.hasInstallScript') && block.includes('peerDependencies'));
+    assert.ok(block.includes('npm ci --prefix "$tmp" --include=dev --ignore-scripts'));
+    assert.ok(block.includes('npm ci --include=dev --no-audit --no-fund'),'unsupported lock metadata must retain full install');
+    assert.ok(yaml.slice(end).includes("github.event_name != 'pull_request' || github.event.pull_request.base.ref != 'codex/public-book-library'"));
+    assert.match(yaml,/^  workflow_dispatch:/m);
+    return block;
+  });
+  assert.equal(blocks[0],blocks[1],'both source-contract owners must use identical lockfile/integrity policy');
+  const home=source(names[0]);
+  const push=home.split(/^  push:/m)[1].split(/^  workflow_dispatch:/m)[0];
+  assert.ok(!push.includes('.github/workflows/hh-home-conversation.yml'),'CI-only edits must not trigger the full postmerge product build');
+  assert.ok(push.includes('components/home-conversation-guide.*') && push.includes('tests/home-conversation-browser.mjs'));
+  assert.ok(home.includes('HH_TEST_BROWSER=chromium node tests/home-conversation-browser.mjs'));
+  assert.ok(home.includes('HH_TEST_BROWSER=webkit node tests/home-conversation-browser.mjs'));
+  const practice=source(names[1]);
+  assert.ok(practice.includes('tests/remote-support-privacy-contract.test.mjs'));
+  assert.ok(practice.includes('tests/practice-google-return-and-services-v5.test.mjs'));
+});
+
+test('dedicated Coach routes avoid unrelated Axis/Practice and metadata-only recording CI while retaining private owners',()=>{
+  const isolated=['app/api/app/my-coach/qa/route.js','app/api/app/my-coach/rating/route.js',
+    'app/api/app/my-coach/engines/route.js','app/api/app/my-coach/protocol/route.js','app/api/app/my-coach/voice/synthesize/route.js'];
+  for(const file of isolated){
+    for(const name of ['hh-profile-axis-matching.yml','practice-google-browser.yml'])
+      assert.equal(matchesTrigger(trigger(name),[file],TARGET),false,name+': unrelated Coach endpoint');
+    for(const name of ['hh-pr-core-release.yml','hh-personal-coaching-session.yml','hh-app-r1.yml','ia-v2.yml'])
+      assert.equal(matchesTrigger(trigger(name),[file],TARGET),true,name+': lost private Coach gate');
+  }
+  for(const file of isolated.slice(0,3))
+    assert.equal(matchesTrigger(trigger('hh-private-audio-e2e.yml'),[file],TARGET),false,'metadata-only Coach endpoints must not invoke recording QA');
+  for(const file of isolated.slice(3))
+    assert.equal(matchesTrigger(trigger('hh-private-audio-e2e.yml'),[file],TARGET),true,'private protocol/voice stays protected');
+  for(const [name,owned] of [
+    ['hh-profile-axis-matching.yml','lib/holistic-support/axis-offer-matcher.mjs'],
+    ['practice-google-browser.yml','components/app/practice-inner-navigation.jsx'],
+    ['hh-private-audio-e2e.yml','lib/app/session.js'],
+  ]){
+    const t=trigger(name);
+    assert.equal(matchesTrigger(t,['app/api/app/[...path]/route.js'],TARGET),true,name+': common dispatcher stays protected');
+    assert.equal(matchesTrigger(t,[isolated[0],owned],TARGET),true,name+': mixed real change must still execute QA');
+  }
+});
+
+// #5863 separates verified engine capability metadata from the shared API.
+test('only the literal Coach engines route avoids unrelated private recording E2E',()=>{
+ const audio=trigger('hh-private-audio-e2e.yml');
+ const metadata='app/api/app/my-coach/engines/route.js';
+ assert.equal(matchesTrigger(audio,[metadata],TARGET),false);
+ for(const file of ['app/api/app/my-coach/engines/nested/route.js','app/api/app/my-coach/protocol/route.js','app/api/app/my-coach/voice/synthesize/route.js','lib/app/session.js','lib/app/config.js','middleware.ts','package-lock.json','app/api/app/[...path]/route.js']){
+  assert.equal(matchesTrigger(audio,[file],TARGET),true,file);
+  assert.equal(matchesTrigger(audio,[metadata,file],TARGET),true,'mixed '+file);
+ }
+ for(const name of ['hh-pr-core-release.yml','hh-personal-coaching-session.yml','hh-app-r1.yml','ia-v2.yml'])
+  assert.equal(matchesTrigger(trigger(name),[metadata],TARGET),true,name+' retains owner');
+ const push=source('hh-private-audio-e2e.yml').split(/^  push:/m)[1]?.split(/^concurrency:|^permissions:|^jobs:/m)[0]||'';
+ assert.match(push,/app\/api\/app\/\*\*/);
+ assert.doesNotMatch(push,/!app\/api\/app\/my-coach\/engines/);
+ assert.match(source('hh-personal-coaching-session.yml'),/node --test[^\n]*tests\/my-coach-session-protocol\.test\.mjs/);
 });

@@ -409,3 +409,13 @@ for (const locale of ['en', 'ru']) {
     assert.deepEqual(input, before)
   })
 }
+
+// Exercise the thematic discovery catalog in the existing registered app suite.
+import './self-discovery-themes.test.mjs'
+import './self-discovery-eight-lessons.test.mjs'
+
+import './self-discovery-vector-history.test.mjs'
+
+import './self-discovery-golden-practice.test.mjs'
+
+import './self-discovery-v4-progress.test.mjs'

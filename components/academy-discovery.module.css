@@ -447,3 +447,21 @@
   .legacyVideos h4 { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .legacyToggle svg { transition: none; } }
+
+.coachCourseList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .5rem 1rem;
+  list-style: none;
+  padding: 0;
+}
+.coachCourseList a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 44px;
+  color: inherit;
+  text-underline-offset: .2em;
+}
+.coachCourseList svg { flex-shrink: 0; }

@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import {redirect} from 'next/navigation'
-import {requireAdminRequest} from '@/lib/prescriptions/admin'
+import {requireAdminActor} from '@/lib/prescriptions/admin'
+import {practitionerEmailAllowed} from '@/lib/app/practitioner-access'
+import AntiStressMiniProbe from '@/components/app/anti-stress-mini-probe'
+import CoachEmotionStudio from '@/components/coach-emotion-studio'
 import {getAppConfig} from '@/lib/app/config'
 import {closeDatabase} from '@/lib/app/database'
 import {readOwnerMyCoachQa} from '@/lib/app/my-coach-qa-store'
@@ -18,7 +21,8 @@ const names={mira:'Мира',max:'Макс',sofia:'София',alex:'Алекс'
 
 /** Admin-only, no client messages or IDs, and no public-facing coach rating. */
 export default async function CoachQualityMonitorPage(){
-  if(!await requireAdminRequest())redirect('/admin/login')
+  const actor=await requireAdminActor()
+  if(!actor)redirect('/admin/login')
   let snapshot=null,unavailable=false
   try{snapshot=await readOwnerMyCoachQa(getAppConfig())}
   catch{unavailable=true}
@@ -43,6 +47,9 @@ export default async function CoachQualityMonitorPage(){
       Сбор качественных метрик не активирован: никакие новые сессии автоматически не отслеживаются.
       Клиентское согласие и подключение событий диалога обязательны перед включением.
     </p>:null}
+    {process.env.HH_MY_COACH_ANTI_STRESS_MINI_SYNTHETIC_ENABLED==='true'&&practitionerEmailAllowed(actor)&&
+      <section className={styles.section}><h2>Anti-Stress Mini</h2><AntiStressMiniProbe accountId={actor.id}/></section>}
+    <CoachEmotionStudio/>
     <section className={styles.section}>
       <h2>Статистика по коучам</h2>
       {!snapshot?.cohorts?.length?<p className={styles.empty}>

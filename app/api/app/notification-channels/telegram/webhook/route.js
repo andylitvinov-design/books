@@ -3,6 +3,8 @@ import {getAppConfig} from '@/lib/app/config'
 import {PRIVATE_HEADERS} from '@/lib/app/http'
 import {verifyClientTelegramSecret} from '@/lib/app/client-telegram-policy'
 import {receiveClientTelegramWebhook} from '@/lib/app/client-telegram-webhook'
+import {isBasicGoalTelegramCommand} from '@/lib/app/basic-goal-telegram-code.mjs'
+import {receiveBasicGoalTelegramReportRequest} from '@/lib/app/basic-goal-telegram-delivery'
 import {receiveSubscriberAiTelegramUpdate,drainSubscriberAiOutbox,answerSubscriberAiCallback} from '@/lib/app/subscriber-ai-telegram'
 import {dispatchPractitionerMessagePush} from '@/lib/app/client-message-push'
 import {dispatchClientTelegramNotification} from '@/lib/app/client-telegram-dispatch'
@@ -32,6 +34,11 @@ export async function POST(request){
  }catch{return new NextResponse('Invalid update',{status:400,headers:PRIVATE_HEADERS})}
  try{
   const config=getAppConfig()
+  // An explicit report /start must not become an owner or AI dialogue.
+  if(isBasicGoalTelegramCommand(update)){
+    await receiveBasicGoalTelegramReportRequest(config,update)
+    return NextResponse.json({ok:true},{headers:PRIVATE_HEADERS})
+  }
    // Verified Dot webhook serves owner-only video before ordinary audio inbox.
    // Outside an active video collection it declines and audio handling is unchanged.
    const video=await receiveOwnerTelegramVideoWebhook(config,update,{channel:'practice'})
