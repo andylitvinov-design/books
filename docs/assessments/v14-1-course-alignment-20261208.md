@@ -1,0 +1,7 @@
+# V14.1 course alignment (08 Dec 2026)
+Owner decision: align all course tests with V14.1. Source: https://docs.google.com/document/d/197vB7jJIthHGWNH3ZSeX5Sxc8m5xftOKKt3v3jDKr5E/edit — §16.1–16.9, retain §18 A/B/X catalogue semantics.
+25 A slots, 31 B slots, 56 unique instruments; X BESSI once, HOLD. A is the ordinary basic path; B voluntary/contextual. 48 exact ray IDs mapped to source keys; 7 X rays not fabricated.
+All 31 V13 IDs/pins/receipts preserved; CDC HRQOL-4 moves to lesson 16 per source, original link remains valid. CDC Symptoms is a different instrument. MLQ and ECR-RS aliases are editorial only, not canonical admission.
+Existing verified account history avoids compulsory retesting but never becomes a course receipt. Missing, external, unvalidated, nonmatching source/language or candidate measurements are not promoted to verified star scores. BRS/DERS/MLQ external totals stay external; DERS subscales are not derived from total.
+No new database or provider. New source slots reuse already pinned registry versions and existing selectable/free/rights/safety checks. NEO exact existing account-only opt-in counts; explicit start. Unregistered seven new A/B candidates stay HOLD. BESSI stays HOLD.
+Existing #6438 inline course runner must be integrated before production. Preserve #6379 reflection and #6434/#6436 layout work; merge-first, no direct deployment. Signed-in mobile, exact-head CI and release evidence required. 

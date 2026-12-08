@@ -7,14 +7,14 @@ import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
 import V13WhoResult from './v13-who-result'
 import V13ExternalResult from './v13-external-result'
 import {hasExternalForm,externalRecorded,externalRecords,displayedExternalValues} from '@/lib/app/v13-external-results.mjs'
-import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
+import {v14Lesson as v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
 import {v13Progress,launchV13Measurement} from '@/lib/app/personality-v13-progress.mjs'
 import Link from 'next/link'
 import {buildExplorerEntries} from '@/lib/assessments/test-explorer'
 import {verifiedHistoryResult} from '@/lib/assessments/verified-history'
-import {PERSONALITY_ASSESSMENT_V13_MODULES as modules} from '@/lib/app/personality-assessment-v13.mjs'
+import {V14_COURSE_MODULES as modules,V14_COURSE_X,v14ReuseHistory} from '@/lib/app/personality-v14-course.mjs'
 import {v13LibraryHref,v13OwnedHistory,v13RetakeHref,v13SourceQuery} from '@/lib/app/personality-v13-journey.mjs'
 import {TestDynamics} from './test-dynamics'
 import PersonalityStar from './personality-star'
@@ -45,7 +45,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   return()=>{active.current=null;pending.current?.saver?.discard();pending.current=null;inFlight.current=false}
  },[ready,state.id,retry,onSessionLost])
  const confirmed=ready&&journal.phase==='ready'&&journal.accountId===state.id
- const progress=useMemo(()=>v13Progress(confirmed?journal.entries:[],state.results,state.runs,state.id,verifiedHistoryResult),[confirmed,journal.entries,state.results,state.runs,state.id])
+ const progress=useMemo(()=>v14ReuseHistory(v13Progress(confirmed?journal.entries:[],state.results,state.runs,state.id,verifiedHistoryResult),state.results,confirmed?state.id:null,v13OwnedHistory,verifiedHistoryResult),[confirmed,journal.entries,state.results,state.runs,state.id])
  const allSlots=modules.flatMap(m=>m.lessons.flatMap(l=>l.tests))
  const retake=id=>v13RetakeHref(id,locale,entries)
  const v=pathCopy[locale]||pathCopy.en
@@ -59,7 +59,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
  const completed=cards.flatMap(c=>c.lessons).filter(l=>l.done).length
  const externalSlots=allSlots.filter(hasExternalForm),externalSaved=confirmed?externalSlots.filter(s=>externalRecorded(journal.entries,s)).length:0
  const allPractices=cards.flatMap(c=>c.lessons).filter(l=>l.practiceDone).length
- const externalSummary=({ru:{scores:'Внешние личные результаты',lessons:'Занятия со всеми сохранёнными показателями (включая внешние)'},en:{scores:'External self-entered results',lessons:'Lessons with all scores recorded (including external)'},es:{scores:'Resultados personales externos',lessons:'Lecciones con todos los resultados guardados (incluidos externos)'}})[locale]
+ const externalSummary=({ru:{scores:'Внешние личные результаты',lessons:'Занятия с сохранёнными базовыми показателями (включая внешние и историю)'},en:{scores:'External self-entered results',lessons:'Lessons with basic scores recorded (including external and history)'},es:{scores:'Resultados personales externos',lessons:'Lecciones con resultados básicos guardados (incluidos externos e historial)'}})[locale]
  useEffect(()=>{
   if(confirmed&&!hasScrolled.current&&!interacted.current&&tab==='feed'&&currentNode.current&&(completed>0||current?.started)){
    hasScrolled.current=true;currentNode.current.scrollIntoView({block:'start',behavior:'auto'})
@@ -88,7 +88,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
     const {pathname,search,hash}=window.location
     window.location.assign(pathname.replace(/^\/(en|ru|es)(?=\/|$)/,'/'+next)+search+hash)
    }}><option value="en" lang="en">EN</option><option value="ru" lang="ru">RU</option><option value="es" lang="es">ES</option></select><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
-   <h1>{t.title}</h1><p>{v.subtitle}</p>
+   <h1>{t.title}</h1><p>{v.subtitle} · V14.1</p>
   </header>
   <nav className={pathStyles.tabs} aria-label={t.title}>
    <Link href={'/'+(locale==='es'?'en':locale)+'/app/messages?section=ai'} prefetch={false}><MessageCircle size={23} aria-hidden="true"/><span>{v.dialog}</span></Link>
@@ -140,7 +140,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
        const history=v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult)
        const latest=Object.values(history.reduce((out,r)=>{const k=r.instrumentLocale;if(!out[k]||Date.parse(r.measurementAt)>Date.parse(out[k].measurementAt))out[k]=r;return out},{}))
        const external=confirmed&&hasExternalForm(slot)?externalRecords(journal.entries,slot.definitionKey):[]
-       return <div key={slot.slotId} data-v13-lesson-test={slot.definitionKey}><strong>{slot.name}</strong>
+       return <div key={slot.slotId} data-v13-lesson-test={slot.definitionKey}><strong>{slot.name}</strong> <small>{slot.tier==='A'?'Basic A':'Advanced B'}</small>
         {latest.map(r=><div key={r.id}><small>{course.some(c=>c.id===r.id)?scoreCopy.course:scoreCopy.history} · {r.instrumentLocale.toUpperCase()}</small>
          {(r.dimensions||[]).filter(d=>Number.isFinite(d.value)&&Number.isFinite(d.min)&&Number.isFinite(d.max)&&d.min<d.max&&d.value>=d.min&&d.value<=d.max).map(d=><div key={d.key}><span>{d.sourceConstruct||d.label||slot.scales[locale]}: <b>{format(d.value)}</b> · {scoreCopy.range} {format(d.min)}–{format(d.max)}</span><meter min={d.min} max={d.max} value={d.value} aria-label={d.sourceConstruct||d.key}/></div>)}
          <Link href={'/'+r.instrumentLocale+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{({ru:'Открыть результат',en:'Open result',es:'Abrir resultado'})[locale]}</Link>
@@ -152,6 +152,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
      </section>
     })}
    </section>}
+   <section className={pathStyles.report} data-v14-shared-x><h2>BESSI-96 · X</h2><p>{({ru:'Единый дополнительный профиль навыков: 96 вопросов, семь лучей звезды. Пока методика не допущена; повторное прохождение по занятиям не требуется.',en:'One shared skills profile: 96 questions, seven star rays. Admission pending; no repeated lesson attempts.',es:'Un perfil de habilidades compartido: 96 preguntas, siete ejes. Pendiente de aprobación; sin repetir por lección.'})[locale]} · {V14_COURSE_X.axisIds.length}</p></section>
    {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries}/>}
    {ready?modules.map((m,mi)=>{
     const slots=m.lessons.flatMap(l=>l.tests)

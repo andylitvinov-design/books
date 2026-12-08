@@ -30,3 +30,34 @@ test('external records are range-checked, scoped, separate from verified complet
  assert.equal(cards[1].lessons[1].done,false)
  assert.equal(nextExternalPractice(modules[1].lessons[1],[],[]).definitionKey,'ecr-rs')
 })
+
+import {V14_COURSE_MODULES,V14_COURSE_SLOTS,V14_COURSE_X,v14ReuseHistory} from '../lib/app/personality-v14-course.mjs'
+import {PERSONALITY_STAR_AXES} from '../lib/app/personality-star.mjs'
+import {v13LessonForSlot,v14Lesson,nextV13Practice} from '../lib/app/personality-v13-lesson-flow.mjs'
+test('V14.1 §16.1–16.9 exact A/B plan, all 48 rays, no legacy loss or repeated X',()=>{
+ const lessons=V14_COURSE_MODULES.flatMap(m=>m.lessons)
+ assert.equal(lessons.length,16)
+ assert.equal(V14_COURSE_SLOTS.length,56)
+ assert.equal(lessons.flatMap(l=>l.basicTests).length,25)
+ assert.equal(lessons.flatMap(l=>l.optionalTests).length,31)
+ assert.equal(new Set(V14_COURSE_SLOTS.map(s=>s.definitionKey)).size,56)
+ assert.equal(new Set(V14_COURSE_SLOTS.map(s=>s.slotId)).size,56)
+ assert.ok(slots.every(s=>V14_COURSE_SLOTS.some(v=>v.slotId===s.slotId&&v.definitionKey===s.definitionKey&&JSON.stringify(v.pins)===JSON.stringify(s.pins))))
+ assert.deepEqual(lessons[0].basicTests.map(s=>s.definitionKey),['ipip-via-r-zest-4'])
+ assert.deepEqual(lessons[0].optionalTests.map(s=>s.definitionKey),['phq-9','gad-7','who-5'])
+ assert.equal(v13LessonForSlot('v13.1-l04:cdc-hrqol-4'),16)
+ assert.equal(v14Lesson(16).lesson.tests.some(s=>s.definitionKey==='cdc-hrqol-4'),true)
+ assert.equal(V14_COURSE_X.axisIds.length,7)
+ assert.ok(PERSONALITY_STAR_AXES.every(a=>V14_COURSE_X.axisIds.includes(a.id)||V14_COURSE_SLOTS.some(s=>s.axisIds.includes(a.id))))
+ for(const a of PERSONALITY_STAR_AXES.filter(a=>a.status==='registered'))assert.ok(V14_COURSE_SLOTS.some(s=>s.definitionKey===a.key&&a.pins.every(p=>s.pins.some(x=>x.id===p.id&&x.contentHash===p.contentHash))),a.key)
+ const r={id:'known',accountId:'owner'}
+ const map=new Map(V14_COURSE_SLOTS.map(s=>[s.slotId,{measured:[],started:[]}]))
+ const slot=lessons[0].basicTests[0]
+ v14ReuseHistory(map,[r],'owner',()=>[r],()=>true)
+ assert.deepEqual(map.get(slot.slotId).measured,[])
+ assert.deepEqual(map.get(slot.slotId).history,[r])
+ assert.equal(nextV13Practice(lessons[0],map,true,'en',{}),null)
+ const c=journeyCards(V14_COURSE_MODULES,map,true,()=>true,false,null,()=>null)
+ assert.equal(c[0].lessons[0].done,false)
+ assert.equal(c[0].lessons[0].actionable,false)
+})
