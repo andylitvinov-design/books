@@ -4,7 +4,7 @@ import { TEMPLE_MYSTERIES, TEMPLE_STAGE_MINUTES, TEMPLE_TRADITIONS } from '@/lib
 import styles from './temple-mysteries-landing.module.css'
 
 const benefitIcons = [Sparkles, Heart, Compass]
-const stageIcons = [BookOpen, Compass, Network, Heart, Gem, Flame]
+const stageIcons = [BookOpen, Heart, Sparkles, Gem, Network, Flame, Compass]
 
 export default function TempleMysteriesLanding({locale='en',tradition='overview'}) {
   const lang = Object.hasOwn(TEMPLE_MYSTERIES,locale) ? locale : 'en'
@@ -50,6 +50,7 @@ export default function TempleMysteriesLanding({locale='en',tradition='overview'
           <div className={styles.stageCopy}>
             <div className={styles.stageTop}><Icon size={19} aria-hidden="true"/><h3>{title}</h3></div>
             <span className={styles.minutes} data-temple-stage-minutes={index+1}>{min===max?min:min+'–'+max} {t.min}</span>
+            {index===0 && <p><strong data-temple-free>{t.free}</strong></p>}
             <p>{description}</p>
           </div>
         </li>
