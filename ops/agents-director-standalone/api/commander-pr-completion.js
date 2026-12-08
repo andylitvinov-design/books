@@ -17,18 +17,7 @@ function parseBody(raw){
  if(typeof raw==='string'){try{b=JSON.parse(raw)}catch{return {error:'INVALID_JSON'}}}
  if(!b||typeof b!=='object'||Array.isArray(b))return {error:'INVALID_BODY'};
  const action=b.action;
- if(!['submit','status','history','codex_status','codex_set'].includes(action))return {error:'ACTION_NOT_ALLOWED'};
- if(action==='codex_status'||action==='codex_set'){
-  const allowed=new Set(action==='codex_status'?['action','details']:['action','enabled','expectedRevision']);
-  if(Object.keys(b).some(k=>!allowed.has(k)))return {error:'EXTRA_FIELDS_NOT_ALLOWED'};
-  if(action==='codex_status'){
-   if(b.details!==undefined&&typeof b.details!=='boolean')return {error:'CODEX_CONTROL_DETAILS_INVALID'};
-   return {body:{action,...(b.details===undefined?{}:{details:b.details})}};
-  }
-  if(typeof b.enabled!=='boolean'||!Number.isSafeInteger(b.expectedRevision)||b.expectedRevision<0||b.expectedRevision>=9007199254740990)
-   return {error:'CODEX_CONTROL_VALUE_INVALID'};
-  return {body:{action,enabled:b.enabled,expectedRevision:b.expectedRevision}};
- }
+ if(!['submit','status','history'].includes(action))return {error:'ACTION_NOT_ALLOWED'};
  const allowed=action==='status'?new Set(['action','prNumber']):
   action==='history'?new Set(['action','prNumber','page']):
    new Set(['action','prNumber','requestId']);

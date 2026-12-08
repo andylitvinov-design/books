@@ -259,11 +259,6 @@ test('Codex switch requires a typed verified server revision and rejects phantom
  assert.equal(M.safeCodexControl({...off,enabled:'false'}),null);
  assert.equal(M.safeCodexControl({...off,revision:1,updatedAt:'2026-12-08T01:00:00Z',enabled:true}).enabled,true);
  assert.equal(M.safeCodexControl(null),null);
- assert.deepEqual(API.parseBody({action:'codex_set',enabled:true,expectedRevision:0}).body,{action:'codex_set',enabled:true,expectedRevision:0});
- assert.equal(API.parseBody({action:'codex_set',enabled:'true',expectedRevision:0}).error,'CODEX_CONTROL_VALUE_INVALID');
- assert.equal(API.parseBody({action:'codex_set',enabled:true,expectedRevision:0,ownerId:'forged'}).error,'EXTRA_FIELDS_NOT_ALLOWED');
- assert.deepEqual(API.parseBody({action:'codex_status',details:true}).body,{action:'codex_status',details:true});
- assert.equal(API.parseBody({action:'codex_status',details:'true'}).error,'CODEX_CONTROL_DETAILS_INVALID');
 });
 test('Codex details show actual merge duration only with independent merge proof',()=>{
  const row={prNumber:6415,stage:'MERGED',headSha:SHA,taskRefHash:'c'.repeat(64),startedAt:'2026-12-08T01:00:00Z',updatedAt:'2026-12-08T01:10:00Z',mergeSha:MSHA,mergedAt:'2026-12-08T01:10:00Z',mergeVerified:true,receiptUrl:'https://github.com/andylitvinov-design/books/issues/1419#issuecomment-123'};
@@ -274,11 +269,14 @@ test('Codex details show actual merge duration only with independent merge proof
  assert.equal(M.safeCodexDetails(payload([{...row,startedAt:null}])).items.length,0);
  assert.equal(M.safeCodexDetails({items:[]}),null);
 });
-test('control is above manual PR input and no optimistic write or second timer is introduced',()=>{
- const html=read('project-management-public.html'),source=read('pr-completion-mobile.js');
- assert.ok(html.indexOf('id="pm-codex-switch"')<html.indexOf('id="pm-pr-number"'));
- assert.match(html,/id="pm-codex-switch"[^>]+disabled/);
- assert.match(source,/api\('codex_set',\{enabled:desired,expectedRevision:before.revision\},false\)/);
- assert.match(source,/api\('codex_status'\)/);
- assert.equal((source.match(/win\.setInterval\(/g)||[]).length,1);
+test('only the deployed owner RPC owns the switch and Tasks does not mount a second control',()=>{
+ const html=read('project-management-public.html'),nav=read('project-management-nav.js');
+ const control=read('commander-codex-pr-control.js'),rpcApi=read('api/commander-codex.js');
+ assert.doesNotMatch(html,/pm-codex-switch/);
+ assert.equal((nav.match(/codexControl.id='hh-codex-pr-control'/g)||[]).length,1);
+ assert.match(nav,/head.after\(codexControl\)/);
+ assert.match(control,/\/api\/commander-codex\?action=/);
+ assert.match(rpcApi,/await codexPRControl\(req,/);
+ for(const action of ['codex_status','codex_set'])
+  assert.deepEqual(API.parseBody({action}),{error:'ACTION_NOT_ALLOWED'});
 });
