@@ -245,20 +245,51 @@ jobs:
       # Keep all remaining security, DB, browser and application checks.
       - name: IA security, ownership and navigation contracts
         if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
-        run: >-
-          node --conditions=react-server --test
-          tests/ia-v2.test.mjs tests/ia-preview-verifier.test.mjs tests/admin-session-lifecycle.test.mjs
-          tests/app-auth-pkce.integration.mjs
-          tests/app-migration-contract.test.mjs tests/app-guest-report-migration.test.mjs
-          tests/app-http-security.test.mjs tests/prescriptions.test.mjs
-          tests/prescription-access.test.mjs tests/client-account-document-save.test.mjs
-          tests/practitioner-private-relay.test.mjs tests/admin-login-security.test.mjs
-          tests/remote-support-privacy-contract.test.mjs tests/client-session-recorder-auth.test.mjs
-          tests/practitioner-preview-auth.test.mjs tests/admin-auth-refresh.test.mjs
-          tests/oauth-public-pages.test.mjs tests/public-security-headers.test.mjs
-          tests/crm-security-contract.test.mjs tests/session-delivery-security.test.mjs
-          tests/practice-telegram-auth-fetch.test.mjs tests/crm-consent.test.mjs
-          tests/manual-billing-security.test.mjs
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'HH_IA_TEST_DEDUP'
+          import {readFileSync} from 'node:fs';
+          import {spawnSync} from 'node:child_process';
+          const owned=[
+            'tests/ia-v2.test.mjs',
+            'tests/ia-preview-verifier.test.mjs',
+            'tests/admin-session-lifecycle.test.mjs',
+            'tests/app-auth-pkce.integration.mjs',
+            'tests/app-migration-contract.test.mjs',
+            'tests/app-guest-report-migration.test.mjs',
+            'tests/app-http-security.test.mjs',
+            'tests/prescriptions.test.mjs',
+            'tests/prescription-access.test.mjs',
+            'tests/client-account-document-save.test.mjs',
+            'tests/practitioner-private-relay.test.mjs',
+            'tests/admin-login-security.test.mjs',
+            'tests/remote-support-privacy-contract.test.mjs',
+            'tests/client-session-recorder-auth.test.mjs',
+            'tests/practitioner-preview-auth.test.mjs',
+            'tests/admin-auth-refresh.test.mjs',
+            'tests/oauth-public-pages.test.mjs',
+            'tests/public-security-headers.test.mjs',
+            'tests/crm-security-contract.test.mjs',
+            'tests/session-delivery-security.test.mjs',
+            'tests/practice-telegram-auth-fetch.test.mjs',
+            'tests/crm-consent.test.mjs',
+            'tests/manual-billing-security.test.mjs',
+          ];
+          const scripts=JSON.parse(readFileSync('package.json','utf8')).scripts||{};
+          // The very next step executes npm run test:app unconditionally
+          // in the same non-dock job. Only literal files under identical
+          // Node flags qualify; hooks, shell changes or unknown syntax
+          // keep all original IA security contracts.
+          const match=/^node --conditions=react-server --test (tests\/[a-zA-Z0-9_.\/-]+\.mjs(?: tests\/[a-zA-Z0-9_.\/-]+\.mjs)*) && npm run test:monetization$/.exec(scripts['test:app']||'');
+          const covered=new Set(match&&!scripts['pretest:app']&&!scripts['posttest:app']?match[1].split(' '):[]);
+          const remaining=owned.filter(file=>!covered.has(file));
+          console.log('IA duplicate same-job contracts delegated to test:app:',owned.filter(file=>covered.has(file)).join(', '));
+          if(remaining.length){
+            const result=spawnSync(process.execPath,['--conditions=react-server','--test',...remaining],{stdio:'inherit'});
+            if(result.error||result.status!==0)process.exit(result.status||1);
+          }
+          HH_IA_TEST_DEDUP
       - name: Application, CRM and billing functional contracts
         if: ${{ needs.browser_preflight.outputs.source_only != 'true' && steps.dock-scope.outputs.dock_only != 'true' }}
         run: npm run test:app
