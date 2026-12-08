@@ -26,10 +26,8 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){menu.hidden=true;more.setAttribute('aria-expanded','false')}});
   document.addEventListener('click',e=>{if(!head.contains(e.target)){menu.hidden=true;more.setAttribute('aria-expanded','false')}});
   document.body.prepend(head);
-  if(location.pathname!==paths.tasks){
-   const codexLink=make('a','hh-cpc-details','Управление PR через Codex');
-   codexLink.href=paths.tasks+'#pm-codex-title';head.after(codexLink);
-  }
+  const codexControl=make('section');codexControl.id='hh-codex-pr-control';codexControl.setAttribute('aria-label','Управление Codex Cloud');codexControl.textContent='Доводить PR через Codex · проверяем настройку…';head.after(codexControl);
+  const codexScript=make('script');codexScript.src='/commander-codex-pr-control.js?v=20261207-v1';document.head.append(codexScript);
   const nav=make('nav');nav.id='hh-cc-dock';nav.setAttribute('aria-label','Agent Commander · основные разделы');
   const active=(location.pathname===paths.tasks||location.pathname==='/task-editor.html')?'tasks':
    location.pathname===paths.agents?'agents':location.pathname===paths.automations?'automations':location.pathname===paths.projects?'projects':

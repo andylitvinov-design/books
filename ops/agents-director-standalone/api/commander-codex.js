@@ -4,6 +4,7 @@
  * No client token, paid fallback, automatic retry, merge or inferred LIVE.
  */
 const {callStore,sendJson,isOriginAllowed}=require('../lib/commander-private-store');
+const {codexPRControl,controlArgs}=require('../lib/commander-codex-pr-control');
 const REPO='andylitvinov-design/books',BASE='codex/bootstrap-books';
 const API='https://api.github.com/repos/'+REPO;
 const INBOX='https://github.com/andylitvinov-design/books/issues/3890';
@@ -147,8 +148,13 @@ module.exports=async function(req,res){
  if(req.method==='POST'&&!isOriginAllowed(req))return sendJson(res,403,{error:'CROSS_ORIGIN_DENIED'});
  try{await requireOwner(req)}catch(e){return sendJson(res,e.status||503,{error:e.code||safeString(e.message||'OWNER_SESSION_REQUIRED',100)})}
  const u=new URL(req.url,'https://holistic-house-pr-monitor.vercel.app');
- if(['pr-control','pr-history'].includes(u.searchParams.get('action')))
-  return sendJson(res,410,{error:'CODEX_PR_CONTROL_MOVED',canonicalPath:'/project-management-public.html#pm-codex-title'});
+ if(['pr-control','pr-history'].includes(u.searchParams.get('action'))){
+  try{
+   if(Number(req.headers?.['content-length']||0)>1000)return sendJson(res,413,{error:'PAYLOAD_TOO_LARGE'});
+   const j=await codexPRControl(req,controlArgs(req.method,u.searchParams.get('action'),req.body));
+   return sendJson(res,j.conflict?409:200,j);
+  }catch(e){return sendJson(res,e.status||503,{error:e.code||'CODEX_CONTROL_UNAVAILABLE'})}
+ }
  if(req.method==='GET'&&u.searchParams.get('action')==='status'){
   let eligibleForDispatch=false,readinessError=null;
   if(ready())try{await preflight();eligibleForDispatch=true}catch(e){readinessError=safeString(e.message||'PRECHECK_FAILED',100)}
