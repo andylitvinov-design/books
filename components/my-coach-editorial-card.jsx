@@ -3,6 +3,7 @@
 import {useState} from 'react'
 import {Sparkles} from 'lucide-react'
 import styles from './my-coach-catalog.module.css'
+import heroStyles from './my-coach-mira-landing.module.css'
 
 const copy={
  ru:{intro:'Знакомство',show:'О коуче',close:'Свернуть',status:'Живые сессии пока недоступны',archetype:'Архетип',style:'Стиль',work:'Подход',listen:'Аудиоприветствие',unavailable:'Запись пока недоступна. Текст приветствия — ниже.',textOnly:'На этом языке пока доступен только текст.'},
@@ -12,10 +13,11 @@ const copy={
 export function MyCoachEditorialShortcut({preview,locale,onOpen}){
  const c=copy[locale]||copy.en
  const [failed,setFailed]=useState(false)
- return <button type="button" className={styles.editorialShortcut} onClick={onOpen} aria-label={c.intro+': '+preview.name} data-my-coach-editorial-shortcut={preview.id}>
-  <span className={styles.editorialShortcutPortrait} aria-hidden="true">{preview.symbol}{preview.portrait&&!failed&&<img src={preview.portrait} width={36} height={36} loading="lazy" decoding="async" alt="" onError={()=>setFailed(true)}/>}</span>
-  <span><strong>{preview.name}</strong><small>{c.intro}</small></span>
- </button>
+ return <a href={'#my-coach-editorial-'+preview.id} className={heroStyles.railCard+' '+styles.editorialShortcut}
+  onClick={event=>{event.preventDefault();onOpen()}} aria-label={c.intro+': '+preview.name} title={preview.name+' · '+c.intro} data-my-coach-editorial-shortcut={preview.id}>
+  <span className={heroStyles.railPortrait+' '+styles.editorialShortcutPortrait} aria-hidden="true">{preview.symbol}{preview.portrait&&!failed&&<img src={preview.portrait} width={136} height={152} loading="lazy" decoding="async" alt="" onError={()=>setFailed(true)}/>}</span>
+  <strong>{preview.name}</strong>
+ </a>
 }
 export default function MyCoachEditorialCard({preview,locale,categories,open=false,onToggle}){
  const c=copy[locale]||copy.en

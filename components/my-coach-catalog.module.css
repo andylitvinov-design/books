@@ -469,12 +469,10 @@
 .cardPortrait[data-persona=harry],.avatarLarge[data-persona=harry]{background-image:url('/images/holistic-house/my-coach-motion/harry-still.svg');background-size:cover;background-position:center 24%;background-repeat:no-repeat}
 .cardPortrait[data-persona=merlin] .avatarSymbol,.cardPortrait[data-persona=harry] .avatarSymbol{display:none}
 
-/* Editorial-only entries: compact first-screen shortcuts, separate from selectable live personas. */
-.editorialShortcutRail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 10px}
-.editorialShortcut{display:flex;align-items:center;gap:9px;text-align:start;border:1px solid #ded4c2;background:#fbf7f0;color:#273d35;border-radius:13px;padding:6px 10px;min-height:48px;cursor:pointer;min-width:0}
-.editorialShortcut:focus-visible{outline:2px solid #3d7765;outline-offset:2px}
-.editorialShortcutPortrait{position:relative;display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:50%;background:#f2e7d1;overflow:hidden;font-size:22px}
+/* Append editorial introduction links to the existing horizontal rail; preserve the first six live tiles and fold. */
+.editorialShortcut{text-decoration:none;min-width:0}
+.editorialShortcut:focus-visible{outline:2px solid #3d7765;outline-offset:-2px}
+.editorialShortcut .editorialShortcutPortrait{position:relative;display:grid;place-items:center;background:#f2e7d1!important;background-image:none!important;overflow:hidden;font-size:22px}
 .editorialShortcutPortrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.editorialShortcut strong,.editorialShortcut small{display:block;line-height:1.2;overflow-wrap:anywhere}
-.editorialShortcut strong{font-size:13px}.editorialShortcut small{font-size:10px;color:#57675e;margin-top:2px}
+.editorialShortcut strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card[data-my-coach-editorial-card]{scroll-margin-top:90px}

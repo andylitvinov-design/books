@@ -494,9 +494,6 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
           <h2>{hw.choose}</h2>
           <a href="#all-coaches">{hw.all} <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
-        {editorialOptions.length>0&&<div className={styles.editorialShortcutRail} data-my-coach-editorial-rail role="group" aria-label={({ru:'Знакомство с новыми коучами',en:'Meet new coaches',es:'Conoce a los nuevos coaches'})[lang]}>
-          {editorialOptions.map(preview=><MyCoachEditorialShortcut key={preview.id} preview={preview} locale={lang} onOpen={()=>openEditorial(preview.id)}/>)}
-        </div>}
         <div className={heroStyles.coachRail} data-my-coach-rail role="group" aria-label={hw.choose}>
           {PUBLIC_COACH_RAIL_IDS.map(id => {
             const persona = getCoachPersona(id)
@@ -532,6 +529,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
               <strong>{localCoachText(persona.shortName ?? persona.name, lang)}</strong>
             </button>
           })}
+          {editorialOptions.map(preview=><MyCoachEditorialShortcut key={preview.id} preview={preview} locale={lang} onOpen={()=>openEditorial(preview.id)}/>)}
         </div>
         </>}
       </section>
