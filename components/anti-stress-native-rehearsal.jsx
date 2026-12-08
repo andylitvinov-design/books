@@ -195,7 +195,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
  }
  function finishProviderWindow(r){
   if(r.earlyCompleted){stop(r);return}
-  console.info('HH_NATIVE_FREE_WINDOW_END',elapsedVoice(r),r.attemptClock?.remaining(performance.now())??null)
+  console.info('HH_NATIVE_FREE_WINDOW_END',r.attemptClock?.elapsed(performance.now())??0,r.attemptClock?.remaining(performance.now())??null)
   if(!r.attemptClock?.exhausted(performance.now()))interruptTransport(r)
   else stop(r)
  }
@@ -923,6 +923,7 @@ export default forwardRef(function AntiStressNativeRehearsal({accountId,personaI
    
    const tick=()=>{if(current()&&!r.earlyCompleted){
     const now=Date.now(),remaining=r.attemptClock.remaining(performance.now())
+     if(nativeGoAwayReady(r,now)){reconnect(r);return}
     publish(r,{remaining:r.pendingRecovery?r.pendingRecovery.remaining:remaining})
      if(r.entryReady){
      const passed=elapsedVoice(r)
