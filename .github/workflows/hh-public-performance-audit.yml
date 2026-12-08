@@ -117,6 +117,12 @@ jobs:
             .next/cache
             tsconfig.tsbuildinfo
           key: hh-core-next-v2-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}
+      - name: Restore production-owned scenario audio for build-required audits
+        if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
+        uses: actions/cache/restore@v4
+        with:
+          path: public/audio/mandala/scenarios
+          key: hh-core-media-v1-${{ runner.os }}-${{ hashFiles('scripts/generate-scenario-melodies.mjs', 'scripts/generate-mandala-melodies.mjs', 'lib/mandala/scenario-audio-catalog.mjs', 'scripts/vercel-static-media-cache.mjs', '.github/actions/ci-ffmpeg-static/action.yml') }}
       - name: Stage checksum-verified FFmpeg before npm lifecycle
         if: ${{ steps.snapshot_scope.outputs.source_only != 'true' && ((github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'perf(home):')) || steps.snapshot_scope.outputs.changed == 'true') }}
         uses: ./.github/actions/ci-ffmpeg-static
@@ -235,6 +241,12 @@ jobs:
           fi
           export CHROME_PATH
           "$CHROME_PATH" --version
+          # Resolve/install the exact same Lighthouse CLI once, not via npx
+          # on each of the twelve matched measurements. Preserve same-runner
+          # sequential comparisons so browser load does not bias the result.
+          npm install --prefix "$RUNNER_TEMP/hh-lighthouse-tools" --no-package-lock --no-audit --no-fund lighthouse@13.6.0
+          lighthouse="$RUNNER_TEMP/hh-lighthouse-tools/node_modules/.bin/lighthouse"
+          test "$("$lighthouse" --version)" = '13.6.0'
           for pass in 1 2; do
             for lang in en ru es; do
               path="/"
@@ -243,7 +255,7 @@ jobs:
                 origin="http://127.0.0.1:3398"
                 if [[ "$candidate" == after ]]; then origin="http://127.0.0.1:3399"; fi
                 echo "Lighthouse 13.6: $candidate $lang pass=$pass (mobile simulated slow 4G)"
-                timeout 135s npx --yes lighthouse@13.6.0 "$origin$path" \
+                timeout 135s "$lighthouse" "$origin$path" \
                   --quiet --port=9222 --chrome-flags="--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu" \
                   --only-categories=performance --throttling-method=simulate \
                   --output=json --output-path="artifacts/home-perf/$candidate-$lang-$pass.json"

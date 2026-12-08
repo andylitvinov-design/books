@@ -1038,3 +1038,28 @@ test('specialist test-only fast paths retain exact SHA and fail closed on runtim
   for(const file of sourceOnlyTests.ia) assert.ok(ia.split('\n  verify:')[0].includes(file));
   for(const file of sourceOnlyTests.perf) assert.ok(perf.includes(file),file);
 });
+
+
+test('reviewed Core versions deduplicate IA prebuild only on existing private App UI',()=>{
+  const ia=workflow('ia-v2.yml');
+  const build=ia.split('- name: Real IA browser build with verified Core prebuild reuse')[1].split('- name: Full TypeScript outside production PR')[0];
+  assert.ok(build.includes('aed6d70922680f3c664aa793d066309a90ce8214'));
+  assert.ok(build.includes('80665a0c3531989d71e93d6e69ef6ef6d53ef900'));
+  assert.ok(build.includes("fields[i]!=='M'"));
+  assert.ok(build.includes('if(!hasUI) process.exit(1)'));
+  assert.ok(build.includes('messages-bottom-navigation'));
+  assert.ok(build.includes('npm run build'));
+  assert.ok(build.includes('./node_modules/.bin/next build --no-lint'));
+  assert.ok(ia.includes('run: npm run verify:ia-v2'));
+});
+test('performance audit resolves Lighthouse once and retains all twelve matched runs',()=>{
+  const perf=workflow('hh-public-performance-audit.yml');
+  assert.equal((perf.match(/npm install --prefix "\$RUNNER_TEMP\/hh-lighthouse-tools"/g)||[]).length,1);
+  assert.ok(perf.includes('lighthouse@13.6.0'));
+  assert.ok(perf.includes('timeout 135s "$lighthouse" "$origin$path"'));
+  assert.ok(perf.includes('for pass in 1 2; do'));
+  assert.ok(perf.includes('for lang in en ru es; do'));
+  assert.ok(perf.includes('for candidate in before after; do'));
+  assert.ok(perf.includes('node scripts/report-home-mobile-compare.mjs artifacts/home-perf'));
+  assert.ok(perf.includes('Restore production-owned scenario audio for build-required audits'));
+});

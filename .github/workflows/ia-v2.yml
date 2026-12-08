@@ -420,14 +420,19 @@ jobs:
             if (process.env.GITHUB_EVENT_NAME!=='pull_request' || process.env.GITHUB_BASE_REF!=='codex/public-book-library' ||
                 merge!==process.env.GITHUB_SHA || head!==process.env.HH_PR_HEAD || !/^[a-f0-9]{40}$/.test(process.env.HH_EVENT_BASE||'')) process.exit(1);
             if (base!==process.env.HH_EVENT_BASE) git('merge-base','--is-ancestor',process.env.HH_EVENT_BASE,base);
-            // Reviewed immutable Core policy and router; a later change restores full IA prebuild.
-            if (git('rev-parse',base+':.github/workflows/hh-pr-core-release.yml')!=='5e3a459dc70f8bcd5a83e9e8cbe31b0a5dbf0189' ||
+            // Reviewed immutable Core policies and router. Both versions require
+            // npm prebuild on existing private app UI edits (FULL); an unknown
+            // policy or router version always restores the full IA prebuild.
+            const reviewedCore=new Set(['5e3a459dc70f8bcd5a83e9e8cbe31b0a5dbf0189','aed6d70922680f3c664aa793d066309a90ce8214']);
+            if (!reviewedCore.has(git('rev-parse',base+':.github/workflows/hh-pr-core-release.yml')) ||
                 git('rev-parse',base+':scripts/ci-quick-route.mjs')!=='80665a0c3531989d71e93d6e69ef6ef6d53ef900') process.exit(1);
             const fields=execFileSync('git',['diff','--no-renames','--name-status','-z',base,merge],{encoding:'utf8'}).split('\0');
             if(fields.pop()!=='' || !fields.length || fields.length%2) process.exit(1);
-            // Every admitted file is an existing Messenger JSX/CSS or test. At least
-            // one non-Dock Messenger UI file is required: protected Core then routes FULL.
-            const ui=/^components\/app\/(?:messages-(?!bottom-navigation\.)[a-z0-9-]+|crm-messenger|public-enquiry-(?:contact|reply|operator-reply))(?:\.module)?\.(?:jsx|tsx|css)$/;
+            // Existing private App component JSX/TSX/CSS edits route FULL in
+            // the pinned Core policy, not public TEXT/ASSETS or exact DOCK.
+            // Require a real UI edit; no arbitrary runtime, config or new
+            // source file qualifies. IA still compiles and runs its DB/browser tests.
+            const ui=/^components\/app\/(?!messages-bottom-navigation\.)[a-z0-9-]+(?:\.module)?\.(?:jsx|tsx|css)$/;
             const test=/^tests\/messages-[a-z0-9-]+\.test\.mjs$/;
             let hasUI=false;
             for(let i=0;i<fields.length;i+=2){
@@ -441,7 +446,7 @@ jobs:
           } catch { process.exit(1); }
           HH_IA_CORE_PROOF
           then
-            echo 'Exact Messenger UI diff: Core owns duplicate prebuild tests and lint.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Exact existing private App UI diff: protected Core owns duplicate prebuild tests and lint; IA retains real build and browser/DB acceptance.' >> "$GITHUB_STEP_SUMMARY"
             node scripts/ensure-owner-video-renderer.mjs
             node scripts/cache-ancient-coaching-photos.mjs
             npm_lifecycle_event=prebuild node scripts/generate-soft-ocean-melody.mjs
