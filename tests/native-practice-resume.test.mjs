@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {canResumeNativePractice,canRetryNativeStartup,nativeRetryableProviderError} from '../lib/coaching/native-practice-resume.mjs'
+import {canResumeNativePractice,nativeGoAwayReady,canRetryNativeStartup,nativeRetryableProviderError} from '../lib/coaching/native-practice-resume.mjs'
 const fixture={canResume:true,started:true,token:{token:'fixture'},resumeHandle:'fixture-handle',expiresAtMs:20000,reconnects:0}
 test('bounded recovery requires original valid handle and lease',()=>{
  assert.equal(canResumeNativePractice(fixture,1000),true)
@@ -115,4 +115,16 @@ test('native startup retry never mints a second credential; interrupted modal re
  assert.match(modal,/data-native-recovery-recheck/)
  assert.match(modal,/data-native-recovery-wait/)
  assert.match(modal,/data-native-interruption-detail/)
+})
+
+test('GoAway waits for a quiet resumable checkpoint',()=>{
+ const base={...fixture,ready:true,goAwayPending:true,inputGate:{},player:{}}
+ assert.equal(nativeGoAwayReady(base,1000),true)
+ for(const patch of [{goAwayPending:false},{ready:false},{parked:true},{earlyCompleted:true},{resumeHandle:null},{inputGate:{userSpeech:true}},{inputGate:{coachPending:true}},{inputGate:{playing:true}},{player:{playing:true}},{reconnects:4}])assert.equal(nativeGoAwayReady({...base,...patch},1000),false)
+ assert.equal(nativeGoAwayReady(base,15001),false)
+ const source=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
+ assert.doesNotMatch(source,/if\(packet.goAway\)reconnect\(r\)/)
+ assert.match(source,/r\.goAwayPending=true/)
+ assert.match(source,/if\(nativeGoAwayReady\(r\)\)reconnect\(r\)/)
+ assert.match(source,/if\(current\(\)&&!r.ready\)\{if\(resume&&canResumeNativePractice\(r\)\)reconnect\(r\)/)
 })

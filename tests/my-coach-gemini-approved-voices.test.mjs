@@ -61,7 +61,7 @@ test('Caesar preserves his presentation voice across live coaching and relaxatio
     for(const mode of ['coaching','therapy']){
       const baseline=coachVocalDelivery('caesar',locale,voice,mode)
       const live=coachLiveVocalDelivery('caesar',locale,voice,mode)
-      assert.ok(live.startsWith(baseline+' '));assert.ok(live.includes(CAESAR_LIVE_VOCAL_CONTINUITY));assert.match(live,/PRESENTATION VOICE CONTINUITY/)
+      if(locale==='ru')assert.ok(live.startsWith(baseline+' '));else assert.doesNotMatch(live,/120 words per minute|95 words per minute/);assert.ok(live.includes(CAESAR_LIVE_VOCAL_CONTINUITY));assert.match(live,/PRESENTATION VOICE CONTINUITY/)
       assert.ok(!baseline.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
       assert.match(live,/low-register resonant baritone/)
       assert.match(live,/after reconnecting/)
@@ -84,7 +84,7 @@ test('every approved public coach keeps the localized presentation identity in e
   if(id==='meditations')continue
   for(const [locale,voice] of [['ru',ru],['en',en]])for(const mode of ['coaching','therapy']){
    const live=coachLiveVocalDelivery(id,locale,voice,mode),recorded=coachVocalDelivery(id,locale,voice,mode)
-   assert.ok(live.startsWith(recorded+' '));assert.match(live,/PRESENTATION VOICE CONTINUITY/)
+   if(id!=='caesar'||locale!=='en')assert.ok(live.startsWith(recorded+' '));assert.match(live,/PRESENTATION VOICE CONTINUITY/)
    assert.ok(live.includes('Keep the approved '+voice+' voice'));assert.ok(!recorded.includes('PRESENTATION VOICE CONTINUITY'))
    assert.ok(!coachLiveVocalDelivery(id,locale,'InvalidVoice',mode).includes('PRESENTATION VOICE CONTINUITY'))
   }

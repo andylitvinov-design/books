@@ -424,3 +424,25 @@ test('native resume dispatches the acknowledgement before verification and gates
  assert.match(recovery,/if\(!r\.recoveryAcknowledged\)/)
  assert.match(source,/r\.recoveryAck\?\.playbackEnd\(\)/)
 })
+
+// Regression: the timer/cursor alone must not be treated as saved responses.
+test('explicit Mini neutral autosave uses the existing reviewed storage gate',async()=>{
+ const {nativeAutoSaveNeutralProtocol}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ for(const locale of ['ru','en']){
+  const value=locale==='ru'?'Да':'Yes'
+  const row={fieldId:'start_permission',label:'Readiness',status:'candidate',value}
+  const spec={mode:'relax-preferences',compactExpress:true,coachId:'alex',fields:[{id:row.fieldId,label:row.label,options:[{value}]}]}
+  const snapshot={id:'session',rows:[row]}
+  const reviewed=[];let calls=0
+  const controller={status:()=>({reviewed}),approveMany:(snap,selection)=>{assert.equal(snap,snapshot);calls++;reviewed.push(...selection);return true}}
+  assert.equal(nativeAutoSaveNeutralProtocol(spec,snapshot,controller,false),false)
+  assert.equal(nativeAutoSaveNeutralProtocol({...spec,compactExpress:false},snapshot,controller,true),false)
+  assert.equal(nativeAutoSaveNeutralProtocol({...spec,mode:'clarity'},snapshot,controller,true),false)
+  assert.equal(nativeAutoSaveNeutralProtocol(spec,{...snapshot,rows:[{...row,value:'unverified raw transcript'}]},controller,true),false)
+  assert.equal(calls,0)
+  assert.equal(nativeAutoSaveNeutralProtocol(spec,snapshot,controller,true),true)
+  assert.deepEqual(reviewed,[{fieldId:row.fieldId,status:row.status,value}])
+  assert.equal(nativeAutoSaveNeutralProtocol(spec,snapshot,controller,true),true)
+  assert.equal(calls,1)
+ }
+})
