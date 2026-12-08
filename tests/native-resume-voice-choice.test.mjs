@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
-import {chooseResume as choose,resumeChoiceCue as cue,resumeNavigationContext as navigationContext,resumeNavigationReplyCue as navigationReply,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume as choose,resumeContinueQuestion,resumeChoiceCue as cue,resumeNavigationContext as navigationContext,resumeNavigationReplyCue as navigationReply,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
 test('explicit microphone evidence is required',()=>{
  for(const [locale,phrase,expected] of [['ru','Продолжим!','continue'],['ru','Начнём заново','restart'],['en','Continue please','continue'],['en',"Let's start over",'restart']]){
   assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
@@ -284,7 +284,8 @@ test('native review guards retain captured and confirmed answers until review an
  assert.match(panel,/useImperativeHandle\(reviewStateRef/)
  assert.match(panel,/setReviewRejected\(!accepted\)/)
  assert.equal(panel.split('data-native-confirm-all').length-1,2)
- assert.equal(panel.split('data-native-save-check=').length-1,2)
+ assert.equal(panel.split('data-native-save-check=').length-1,1)
+ assert.equal(panel.split('<ProtocolFieldChecks ru={ru} row={row} checked={checked} persisted={persisted}/>').length-1,2)
  assert.match(host,/if\(reviewBeforeLeave\(true\)\)return/)
  assert.match(host,/if\(!href\|\|reviewBeforeLeave\(\)\)return/)
  assert.match(host,/if\(!active.current&&reviewBeforeLeave\(true\)\)return/)
@@ -397,13 +398,20 @@ test('native Mini accepts real caption punctuation and changed greetings without
    const b=openingBoundaries.at(-requiredSentences)
    welcome=(locale==='ru'?'Рад вас видеть. ':'Good to see you. ')+start.question.slice(b.index+b[0].length)
    const end=openingBoundaries.at(-1)
-   assert.notEqual(matchNativeRehearsalQuestion(spec,start.question.slice(end.index+end[0].length))?.id,'start_permission')
+   const terminal=start.question.slice(end.index+end[0].length)
+   const selfContainedHarry=personaId==='harry'&&['Хотите попробовать простой способ немного расслабиться?','Would you like to try a simple way to release a little tension?'].includes(terminal)
+   assert.equal(matchNativeRehearsalQuestion(spec,terminal)?.id,selfContainedHarry?'start_permission':undefined)
    if(personaId==='caesar'){
     const shortened=openingBoundaries.at(-2)
     assert.notEqual(matchNativeRehearsalQuestion(spec,start.question.slice(shortened.index+shortened[0].length))?.id,'start_permission')
    }
   }
   assert.equal(matchNativeRehearsalQuestion(spec,welcome)?.id,'start_permission')
+  const prefix=locale==='ru'?'Рад снова встретиться. ':'Good to meet again. '
+  // A full welcome prefixed by another greeting can match both the full
+  // authored question and its topic suffix; both refer to the same field.
+  assert.equal(matchNativeRehearsalQuestion(spec,prefix+start.question)?.id,'start_permission')
+  assert.equal(matchNativeRehearsalQuestion(spec,(prefix+start.question).replace(/\?$/u,''))?.id,'start_permission')
   assert.equal(matchNativeRehearsalQuestion(spec,start.question.replace(/[‐‑‒–—―-]+/gu,' '))?.id,'start_permission')
   capture.observe({outputTranscription:{text:welcome},turnComplete:true},1)
   assert.equal(capture.observe({inputTranscription:{text:start.options[0].value},turnComplete:true},2)?.rows[0].fieldId,'start_permission')
@@ -477,5 +485,32 @@ test('explicit Mini neutral autosave uses the existing reviewed storage gate',as
   assert.deepEqual(reviewed,[{fieldId:row.fieldId,status:row.status,value}])
   assert.equal(nativeAutoSaveNeutralProtocol(spec,snapshot,controller,true),true)
   assert.equal(calls,1)
+ }
+})
+
+
+test('short affirmatives require the observed single-option continuation question',()=>{
+ for(const [locale,question,reply,binary] of [['ru','Хотите продолжить с того места, где остановились?','хочу','Продолжить или начать заново?'],['en','Would you like to continue where you left off?','yes','Continue or restart?']]){
+  assert.equal(resumeContinueQuestion(question,locale),true)
+  assert.equal(resumeContinueQuestion(binary,locale),false)
+  assert.equal(choose(reply,locale,{humanSpeech:true}),null)
+  assert.equal(choose(reply,locale,{humanSpeech:true,continueOffered:true}),'continue')
+  assert.equal(choose(reply,locale,{humanSpeech:true,continueOffered:true,rejected:true}),null)
+  assert.notEqual(choose(reply,locale,{humanSpeech:true,continueOffered:true,allowContinue:false}),'continue')
+ }
+ assert.equal(choose('продолжим?','ru',{humanSpeech:true}),null)
+})
+test('verified native navigation resumes compact checkpoints without fabricating readiness or practice consent',async()=>{
+ const {nativeRuntimeScenarioSpec,createNativeRehearsalCapture}=await import('../lib/coaching/native-rehearsal-protocol.mjs')
+ const {geminiLiveNativeResumeMessage}=await import('../lib/coaching/gemini-live-transport.mjs')
+ for(const locale of ['ru','en'])for(const coachId of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const capture=createNativeRehearsalCapture('verified-resume',spec,{resumeCursor:'opening_preference',navigationConfirmed:true})
+  assert.equal(capture.checkpointCursor(),'opening_preference')
+  assert.equal(capture.snapshot().rows.length,0)
+  assert.equal(capture.canPractice(),false)
+  const cue=geminiLiveNativeResumeMessage(spec,'opening_preference',null,{navigationConfirmed:true}).clientContent.turns[0].parts[0].text
+  assert.match(cue,/NAVIGATION_CONFIRMED=1/)
+  assert.doesNotMatch(cue,/Готовы продолжить\?|Are you ready to continue\?/)
  }
 })
