@@ -108,3 +108,14 @@ test('Russian Mira Live alone retains Erinome and the Russian presentation voice
   assert.equal(setup.speechConfig.languageCode,undefined,'no unsupported native speechConfig field')
  }
 })
+
+// Both token mint and browser setup use the same native endpointer.
+test('native Express endpointer is faster without changing long-practice or ordinary mode',async()=>{
+ const {geminiOwnerPracticeSetup}=await import('../lib/coaching/gemini-live-transport.mjs')
+ for(const locale of ['ru','en'])for(const id of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+  const voice=approvedGeminiVoice(id,locale),setup=(program,course)=>geminiOwnerPracticeSetup('gemini-3.1-flash-live-preview',voice,locale,program,course,null,null,id).setup
+  assert.equal(setup('anti-stress','anti_stress_mini').realtimeInputConfig.automaticActivityDetection.silenceDurationMs,750)
+  assert.equal(setup('anti-stress',ANTI_STRESS_SESSION_IDS[0]).realtimeInputConfig.automaticActivityDetection.silenceDurationMs,1400)
+  assert.equal(setup('clarity','clarity_day_1').realtimeInputConfig.automaticActivityDetection.silenceDurationMs,900)
+ }
+})
