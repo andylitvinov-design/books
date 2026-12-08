@@ -152,7 +152,7 @@ for(const engine of [chromium,webkit]){
     const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:"reduce",serviceWorkers:"block"});
     const name=engine.name()+":"+locale+":"+width;const errors=[];
     page.on("pageerror",e=>errors.push(e.message.slice(0,200)));
-    page.on("console",m=>{if(m.type()==="error")errors.push(m.text().slice(0,200))});
+    page.on("console",m=>{if(m.type()==="error")errors.push((m.text()+" @ "+(m.location().url||page.url())).slice(0,500))});
     try{
      const dictationCalls=locale==="ru"&&width===390?await installDictationMock(page):null;
      const response=await page.goto(origin+path,{waitUntil:"domcontentloaded",timeout:60000});
@@ -196,6 +196,7 @@ for(const engine of [chromium,webkit]){
         assert.equal(await overview.locator("[data-assessment-v13-lesson]").count(),16,name+": sixteen lessons");
         const first=overview.locator('[data-course-module="1"]');
         const lesson=first.locator('[data-assessment-v13-lesson="1"]');
+        assert.equal(await first.locator('[data-assessment-v13-lesson]').count(),4,name+': four lesson rows in the first module');
         const programme=overview.locator('[data-course-session-details]');
         assert.equal(await programme.locator('details').count(),4,name+': only modules may disclose content');
         assert.equal(await programme.locator('[data-assessment-v13-test]').count(),0,name+': no individual test rows');
