@@ -209,8 +209,8 @@ for(const engine of [chromium,webkit]){
         const headerStart=overview.locator("[data-course-landing-start]");
         assert.equal(await headerStart.count(),1,name+": marked header action");
         const startLabel=(await headerStart.innerText()).trim();
-        assert.equal(startLabel,({en:"Start free",ru:"Начать бесплатно",es:"Empezar gratis"})[locale],name+": compact localized enrollment action");
-        assert.equal(await overview.locator("h1").innerText(),"Personality Assessment V13.1",name+": accurate enrollment version in the course title");
+        assert.equal((await overview.locator("h1").innerText()).trim(),"Personality Assessment V13.1",name+": accurate course version");
+        assert.equal(startLabel,{en:"Start free",ru:"Начать бесплатно",es:"Empezar gratis"}[locale],name+": approved localized enrollment action");
         const starts=overview.getByRole("link",{name:startLabel,exact:true});
         assert.equal(await starts.count(),2,name+": two primary actions");
         for(const start of await starts.all())assert.equal(await start.getAttribute("href"),"/"+locale+"/app/daybook/self-discovery?version=13",name+": existing protected V13 hub");
