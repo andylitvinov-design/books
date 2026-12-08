@@ -77,7 +77,8 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   const gate=coachPage.locator('[data-my-coach-greeting-gate="merlin"]')
   // Approved unbound portrait has four quick offers, not the legacy course
   // selector. Verify the real signed-in surface before entering the selected
-  // course. Neither reading the links nor opening the Free consent starts voice.
+  // course. The disclosed Relax action opens the existing native entry; an
+  // unavailable provider must still deny voice before microphone acquisition.
   const quick=gate.locator('[data-coach-approved-quick-actions]')
   await expect(quick).toBeAttached()
   await expect(quick).toHaveAttribute('aria-hidden','true')
@@ -96,14 +97,34 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
   await gate.locator('[data-coach-greeting-play]').click()
   await expect(quick).toHaveAttribute('data-greeting-actions-visible','true',{timeout:30000})
   await expect(quick).not.toHaveAttribute('inert','')
-  const offerBoxes=await quick.locator(':scope > button, :scope > a').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
+  const quickOffers=quick.locator(':scope > button, :scope > a')
+  // Visibility attributes change before the 250ms reveal animation settles.
+  // Trial actionability waits for stable geometry without activating a session.
+  await quickOffers.first().click({trial:true,timeout:30000})
+  const offerBoxes=await quickOffers.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}}))
   assert.equal(offerBoxes.length,4,'exactly four quick offers')
-  for(let i=0;i<offerBoxes.length;i++){assert.ok(offerBoxes[i].height>=44);assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2);assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2);if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers')}
-  await quick.locator('[data-coach-greeting-relax]').click()
-  const consent=quick.locator('[data-coach-quick-voice-consent]')
-  await expect(consent).toBeVisible()
-  await consent.getByRole('button',{name:'Cancel',exact:true}).click()
-  await expect(consent).toHaveCount(0)
+  for(let i=0;i<offerBoxes.length;i++){
+    const diagnostic='quick offer '+(i+1)+'; boxes='+JSON.stringify(offerBoxes)
+    assert.ok(offerBoxes[i].height>=44,'minimum 44px target: '+diagnostic)
+    assert.ok(Math.abs(offerBoxes[i].x-offerBoxes[0].x)<2,'aligned offer left edges: '+diagnostic)
+    assert.ok(Math.abs(offerBoxes[i].width-offerBoxes[0].width)<2,'matching offer widths: '+diagnostic)
+    if(i)assert.ok(offerBoxes[i].y>=offerBoxes[i-1].bottom,'vertical nonoverlapping offers: '+diagnostic)
+  }
+  const quickRelax=quick.locator('[data-coach-greeting-relax]')
+  const voiceNotice=quick.locator('[data-coach-quick-voice-notice]')
+  await expect(voiceNotice).toBeVisible()
+  await expect(voiceNotice).toHaveAttribute('id','hh-quick-native-voice')
+  await expect(voiceNotice).toContainText('Choosing live voice consents to sending audio to Google Gemini Free')
+  await expect(quickRelax).toHaveAttribute('aria-describedby','hh-quick-native-voice')
+  await expect(quick.locator('[data-coach-quick-voice-consent]')).toHaveCount(0)
+  assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
+  assert.deepEqual(unexpectedVoice,[])
+  await quickRelax.click()
+  const quickNative=coachPage.locator('[data-coach-native-entry-panel] [data-coach-native-rehearsal="anti-stress"]')
+  await expect(quickNative).toBeVisible({timeout:15000})
+  await expect(quickNative.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
+  await expect(quickNative.locator('[data-coach-microphone-icon]')).toBeDisabled()
+  await expect(quickNative.locator('input[type="checkbox"]')).toHaveCount(0)
   assert.equal(await coachPage.evaluate(()=>window.__hhClarityMicStarts),0)
   assert.deepEqual(unexpectedVoice,[])
   // The legacy contract remains applicable to an explicitly selected course.
@@ -152,7 +173,7 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await button.click()
    const rehearsal=nativePanel.locator('[data-coach-native-rehearsal="'+program+'"]')
    await expect(rehearsal).toBeVisible({timeout:15000})
-   await expect(rehearsal.getByRole('status')).toHaveText('The existing Free Gemini voice configuration is unavailable.')
+   await expect(rehearsal.getByRole('status')).toHaveText('Free Gemini voice is disabled by the service configuration.')
    await expect(rehearsal.locator('a[href*="google-free-proof"]')).toHaveCount(0)
    await expect(rehearsal.locator('input[type="checkbox"]')).toHaveCount(0)
    // Provider denial keeps the restored native call UI idle and provisional.
@@ -175,17 +196,17 @@ export async function verifySignedInClarityGreeting(context,origin,ownerId,db){
    await expect(toggle).toHaveAttribute('aria-expanded','true')
    await expect(protocol).toBeVisible()
    if(program==='anti-stress'){
-    // The current compact Express protocol renders all six authored fields
-    // before the first turn. Admission denial must leave every value empty,
+    // Merlin's current Express protocol omits the legacy reflection question
+    // on a fresh entry. Admission denial must leave every visible value empty,
     // every field pending, and every confirmation/write action unavailable.
     await expect(protocol).toHaveAttribute('data-express-protocol-session','express_relax_merlin')
     await expect(protocol).toHaveAttribute('data-express-protocol-version','hh-express-relax-preferences-v4-merlin')
-    await expect(protocol).toContainText('Captured: 0/6')
+    const expectedFields=['start_permission','opening_preference','neutral_anchor','practice_permission','practice_feedback']
+    await expect(protocol).toContainText('Captured: 0/'+expectedFields.length)
     await expect(protocol).toContainText('Saved: 0')
     const fields=protocol.locator('[data-native-protocol-field]')
-    await expect(fields).toHaveCount(6)
-    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),
-      ['start_permission','coach_reflection','opening_preference','neutral_anchor','practice_permission','practice_feedback'])
+    await expect(fields).toHaveCount(expectedFields.length)
+    assert.deepEqual(await fields.evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolField)),expectedFields)
     assert.deepEqual(await protocol.locator('[data-native-protocol-stage]').evaluateAll(nodes=>nodes.map(node=>node.dataset.nativeProtocolStage)),
       ['contact-state','preference','practice','result'])
     await expect(protocol.locator('[data-native-protocol-field]:not([data-native-field-status="pending"])')).toHaveCount(0)

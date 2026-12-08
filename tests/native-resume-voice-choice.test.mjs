@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ACTIVE_EXPRESS_SCENARIO_RELEASE,PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
-import {chooseResume as choose,resumeChoiceCue as cue,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
+import {chooseResume as choose,resumeChoiceCue as cue,resumeNavigationContext as navigationContext,resumeNavigationReplyCue as navigationReply,resumeAcknowledgementCue as ackCue,createResumeAcknowledgement as acknowledgement,sameResume as same,createNativeEntryCheck as entry,nativeEntryCheckLine as line,readNativeEntryCheck as read,nativeEntryCheckLabel as label} from '../lib/coaching/native-resume-voice-choice.mjs'
 test('explicit microphone evidence is required',()=>{
  for(const [locale,phrase,expected] of [['ru','Продолжим!','continue'],['ru','Начнём заново','restart'],['en','Continue please','continue'],['en',"Let's start over",'restart']]){
   assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
@@ -12,6 +12,16 @@ test('explicit microphone evidence is required',()=>{
  assert.equal(choose('продолжим','ru',{humanSpeech:true,allowContinue:false}),null)
  assert.equal(choose('начнем заново','ru',{humanSpeech:true,allowContinue:false}),'restart')
 })
+test('natural Phase 0 filler words do not turn a clear choice into a clarification',()=>{
+ for(const [locale,phrase,expected] of [['ru','Ну, заново.','restart'],['ru','Ну, сначала','restart'],['ru','Ладно, давайте начнём заново','restart'],['ru','Ну, продолжим, пожалуйста','continue'],['en','Well, start over.','restart'],['en','Okay, continue please','continue']]){
+  assert.equal(choose(phrase,locale,{humanSpeech:true}),expected)
+  assert.equal(choose(phrase,locale),null)
+  assert.equal(choose(phrase,locale,{humanSpeech:true,rejected:true}),null)
+ }
+ for(const phrase of ['Ну, не заново','Ну, заново или продолжить','Ну, может заново','Ну, «заново»','Ну, заново?','Ну, я не знаю'])assert.equal(choose(phrase,'ru',{humanSpeech:true}),null,phrase)
+ assert.equal(choose('Ну, продолжим','ru',{humanSpeech:true,allowContinue:false}),null)
+ assert.equal(choose('Ну, заново','ru',{humanSpeech:true,allowContinue:false}),'restart')
+})
 test('application-owned localized cue',()=>{
  for(const locale of ['ru','en'])for(const coach of ['mira','harry','sofia','alex','merlin','genie','max']){
   const packet=cue(locale,coach)
@@ -19,6 +29,29 @@ test('application-owned localized cue',()=>{
   assert.match(packet.clientContent.turns[0].parts[0].text,/NOT HUMAN SPEECH OR CONSENT/)
  }
  assert.match(cue('ru','mira').clientContent.turns[0].parts[0].text,/Рада вас видеть/)
+})
+test('Phase 0 answers contextual questions without exposing previous answers or implying a choice',()=>{
+ const recovery={kind:'resume',entry:{id:'private-note',revision:4,text:'PRIVATE_HISTORY'},cursor:'practice_feedback',remaining:95}
+ const preview={id:'private-note',revision:4,fields:[{id:'one'},{id:'two'}],rows:[{fieldId:'one',status:'candidate',value:'PRIVATE_ANSWER',label:'PRIVATE_LABEL'}]}
+ assert.deepEqual(navigationContext(recovery,preview),{checkpoint:'practice_feedback',savedAnswerCount:1,total:2})
+ assert.deepEqual(navigationContext(recovery,{...preview,rows:[]}),{checkpoint:'practice_feedback',savedAnswerCount:0,total:2})
+ assert.equal(navigationContext(recovery,{...preview,revision:3}),null)
+ assert.equal(navigationContext({...recovery,cursor:'PRIVATE_CURSOR'},preview),null)
+ assert.equal(navigationContext(recovery,{...preview,rows:[preview.rows[0],preview.rows[0]]}),null)
+ for(const [locale,question] of [['ru','А где мы остановились?'],['en','Where did we leave off?']]){
+  for(const coach of ['mira','harry','sofia','alex','merlin','genie','max','caesar']){
+   assert.equal(choose(question,locale,{humanSpeech:true}),null)
+   const packet=navigationReply(locale,coach,true,null,recovery,preview)
+   assert.equal(packet.clientContent.turnComplete,true)
+   const text=packet.clientContent.turns[0].parts[0].text
+   assert.match(text,/CONTEXTUAL FOLLOW-UP/)
+   assert.match(text,/Answer a direct question first/)
+   assert.match(text,/"checkpoint":"practice_feedback","savedAnswerCount":1,"total":2/)
+   assert.doesNotMatch(text,/PRIVATE_|private-note|revision/)
+   assert.match(text,/Do not begin the scenario/)
+   assert.match(navigationReply(locale,coach,false,null,recovery,preview).clientContent.turns[0].parts[0].text,/only an explicit restart/)
+  }
+ }
 })
 test('stale checkpoint does not match',()=>{
  const x={kind:'resume',entry:{id:'a',revision:2},cursor:'start_permission',remaining:96}
@@ -241,10 +274,10 @@ test('native review guards retain captured and confirmed answers until review an
  assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,failed,{requireSaved:true}),'save')
  const saved=get({state:'saved',reviewed:[row],saved:[row]})
  assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,saved,{requireSaved:true}),null)
- const explicitlySkipped=get({state:'saved',reviewed:[],saved:[]},[{fieldId:row.fieldId,value:row.value}])
+ const explicitlySkipped=get({state:'saved',reviewed:[],saved:[]},[{fieldId:row.fieldId,status:row.status,value:row.value}])
  assert.equal(explicitlySkipped.pending,0)
  assert.equal(nativeProtocolNavigationBlock(snapshot,accountId,explicitlySkipped,{requireSaved:true}),null)
- assert.equal(get({state:'saved',reviewed:[],saved:[]},[{fieldId:row.fieldId,value:row.value}],{id:'session',rows:[later]}).pending,1)
+ assert.equal(get({state:'saved',reviewed:[],saved:[]},[{fieldId:row.fieldId,status:row.status,value:row.value}],{id:'session',rows:[later]}).pending,1)
  const {readFileSync}=await import('node:fs')
  const panel=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  const host=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
@@ -336,7 +369,7 @@ test('all native Mini authored answers pass microphone evidence, canonical captu
   const recovery={kind:'resume',entry:stored,cursor:checkpoint.cursor,elapsed:checkpoint.elapsed}
   const preview=nativeRecoveryProtocolPreview(recovery,spec)
   assert.deepEqual(preview.rows,snapshot.rows)
-  assert.equal(preview.fields.length,spec.fields.length)
+  assert.equal(preview.fields.length,expected.length)
   assert.equal(preview.id,id)
   assert.equal(nativeRecoveryProtocolPreview({...recovery,cursor:'complete'},spec),null)
   assert.equal(nativeRecoveryProtocolPreview({...recovery,entry:{...stored,locale:locale==='ru'?'en':'ru'}},spec),null)
@@ -423,4 +456,26 @@ test('native resume dispatches the acknowledgement before verification and gates
  assert.ok(recovery.indexOf('bindSession(latest')<recovery.indexOf('await persistEntry(r)'))
  assert.match(recovery,/if\(!r\.recoveryAcknowledged\)/)
  assert.match(source,/r\.recoveryAck\?\.playbackEnd\(\)/)
+})
+
+// Regression: the timer/cursor alone must not be treated as saved responses.
+test('explicit Mini neutral autosave uses the existing reviewed storage gate',async()=>{
+ const {nativeAutoSaveNeutralProtocol}=await import('../lib/coaching/native-rehearsal-reviewed-save.mjs')
+ for(const locale of ['ru','en']){
+  const value=locale==='ru'?'Да':'Yes'
+  const row={fieldId:'start_permission',label:'Readiness',status:'candidate',value}
+  const spec={mode:'relax-preferences',compactExpress:true,coachId:'alex',fields:[{id:row.fieldId,label:row.label,options:[{value}]}]}
+  const snapshot={id:'session',rows:[row]}
+  const reviewed=[];let calls=0
+  const controller={status:()=>({reviewed}),approveMany:(snap,selection)=>{assert.equal(snap,snapshot);calls++;reviewed.push(...selection);return true}}
+  assert.equal(nativeAutoSaveNeutralProtocol(spec,snapshot,controller,false),false)
+  assert.equal(nativeAutoSaveNeutralProtocol({...spec,compactExpress:false},snapshot,controller,true),false)
+  assert.equal(nativeAutoSaveNeutralProtocol({...spec,mode:'clarity'},snapshot,controller,true),false)
+  assert.equal(nativeAutoSaveNeutralProtocol(spec,{...snapshot,rows:[{...row,value:'unverified raw transcript'}]},controller,true),false)
+  assert.equal(calls,0)
+  assert.equal(nativeAutoSaveNeutralProtocol(spec,snapshot,controller,true),true)
+  assert.deepEqual(reviewed,[{fieldId:row.fieldId,status:row.status,value}])
+  assert.equal(nativeAutoSaveNeutralProtocol(spec,snapshot,controller,true),true)
+  assert.equal(calls,1)
+ }
 })

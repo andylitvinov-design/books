@@ -336,6 +336,13 @@ test('owner review restores a paused batch and applies confirm, correction and s
  assert.throws(()=>review({expectedRevision:3}),/CONFLICT/)
  assert.throws(()=>review({batchId:'turn-1'}),/CONFLICT/)
  assert.throws(()=>review({decisions:[...action.decisions.slice(0,2),{fieldId:'practice_consent',decision:'confirm'}]}),/CONFLICT/)
+ for(const value of ['Не знаю','Может быть','Покажите протокол','I do not know','Show the protocol','No sé','¿Qué significa?'])
+  assert.throws(()=>review({decisions:action.decisions.map(decision=>decision.decision==='correct'?{...decision,value}:decision)}),/CONFLICT/,value)
+ const ambiguous={...restored,turns:restored.turns.map(turn=>({...turn,text:turn.text.replace(values[1],'I do not know')}))}
+ assert.equal(antiStressPendingBatch(ambiguous).fields[1].value,'I do not know','legacy pending history remains readable')
+ assert.throws(()=>applyAntiStressOwnerBatch(run,sessionId,protocolId,ambiguous,{...action,decisions:action.decisions.map(decision=>decision.fieldId==='context'?{fieldId:'context',decision:'confirm'}:decision)}),/CONFLICT/)
+ const skippedUnknown=applyAntiStressOwnerBatch(run,sessionId,protocolId,ambiguous,{...action,decisions:action.decisions.map(decision=>decision.fieldId==='context'?{fieldId:'context',decision:'skip'}:decision)})
+ assert.equal(skippedUnknown.rows.find(row=>row.fieldId==='context').status,'skipped')
  const saved=review()
  assert.equal(saved.revision,5)
  assert.deepEqual(saved.rows.map(r=>[r.fieldId,r.status,r.value]),[
@@ -347,6 +354,51 @@ test('owner review restores a paused batch and applies confirm, correction and s
  const memory=projectAntiStressPrivateMemory(run,sessionId,protocolId,saved,1)
  assert.deepEqual(memory.fields,[])
  assert.equal(applyAntiStressOwnerBatch(run,sessionId,protocolId,saved,action),saved)
+})
+
+test('new Therapy observations cannot confirm uncertainty or a question through an exact model echo',async()=>{
+ const {antiStressExactObservedReview,antiStressReviewEcho}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ for(const [locale,yes,valid,uncertain] of [
+  ['ru','Да','Тихий сад',['Не знаю','Может быть','Да, но я не уверен']],
+  ['en','Yes','A quiet garden',['I do not know','Maybe','Yes, but I am not sure']],
+  ['es','Sí','Un jardín tranquilo',['No sé','Quizás','Sí, pero no estoy seguro']],
+ ]){
+  const scenario=antiStressScenario('anti_stress_ground',locale),field=scenario.fields.find(field=>field.id==='resource_selected')
+  const scope={kind:'turn',proof:'server_observed_final_turn',scenarioVersion:scenario.version,sessionId:scenario.sessionId,courseRunId:'run',protocolId:'protocol',segmentId:'segment',connectionId:'lease',coachId:'mira'}
+  const row=(n,role,text)=>({...scope,turnId:'live-turn-'+n,role,text,atMs:n})
+  const input=(answer,ack=yes)=>({sessionId:scenario.sessionId,locale,turns:[row(1,'coach',field.question),row(2,'client',answer),row(3,'coach',antiStressReviewEcho(answer,locale)),row(4,'client',ack)]})
+  assert.equal(antiStressExactObservedReview({...input(valid),live:true})?.value,valid)
+  for(const answer of uncertain)assert.equal(antiStressExactObservedReview({...input(answer),live:true}),null,locale+': '+answer)
+  assert.equal(antiStressExactObservedReview({...input(valid,yes+'?'),live:true}),null)
+  // Replay of historical evidence keeps its original semantics.
+  assert.equal(antiStressExactObservedReview(input(uncertain[0]))?.value,uncertain[0])
+ }
+})
+
+test('live Therapy batch uses the same confirmation gate and preserves explicit skip',async()=>{
+ const {antiStressObservedBatch,antiStressBatchReviewEcho}=await import('../lib/coaching/anti-stress-observed-review.mjs')
+ for(const [locale,yes,skip,values] of [
+  ['en','Yes','Skip',['My name is Robin','Work has been busy','I feel tense today']],
+  ['ru','Да','Пропустить',['Меня зовут Робин','Работа требует много времени','Я чувствую напряжение']],
+  ['es','Sí','Omitir',['Me llamo Robin','El trabajo ocupa mucho tiempo','Me siento tenso']],
+ ]){
+  const sessionId='anti_stress_ground',scenarioVersion='hh-anti-stress-v2-s1-ground-2.0'
+  const scenario=antiStressScenario(sessionId,locale,{version:scenarioVersion})
+  const fields=['name','context','initial_state'].map(id=>scenario.fields.find(field=>field.id===id))
+  const scope={kind:'turn',proof:'server_observed_final_turn',sessionId,scenarioVersion,courseRunId:'run',protocolId:'protocol',segmentId:'segment',connectionId:'lease',coachId:'mira'}
+  const row=(n,role,text)=>({...scope,turnId:'batch-turn-'+n,role,text,atMs:n})
+  const turns=[row(1,'coach',fields[0].question),row(2,'client',values.join('; ')),row(3,'coach',antiStressBatchReviewEcho(fields.map((field,i)=>({label:field.label,quote:values[i]})),locale))]
+  const input={sessionId,scenarioVersion,locale,turns,live:true}
+  assert.equal(antiStressObservedBatch(input)?.fields.length,3,locale)
+  assert.equal(antiStressObservedBatch({...input,decision:true,turns:[...turns,row(4,'client',yes)]})?.fields.length,3)
+  assert.equal(antiStressObservedBatch({...input,decision:true,turns:[...turns,row(4,'client',yes+'?')]}),null)
+  assert.ok(antiStressObservedBatch({...input,decision:true,turns:[...turns,row(4,'client',skip)]})?.fields.every(field=>field.status==='skipped'))
+  const unknown={en:'I do not know',ru:'Не знаю',es:'No sé'}[locale]
+  const ambiguousTurns=turns.map(turn=>({...turn,text:turn.text.replace(values[1],unknown)}))
+  assert.equal(antiStressObservedBatch({...input,turns:ambiguousTurns,live:false})?.fields.length,3)
+  assert.equal(antiStressObservedBatch({...input,turns:ambiguousTurns}),null)
+  assert.equal(antiStressObservedBatch({...input,decision:true,turns:[...ambiguousTurns,row(4,'client',yes)]}),null)
+ }
 })
 
 test('finalization keeps the same protocol and one immutable revision across retries and reads',async()=>{

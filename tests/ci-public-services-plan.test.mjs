@@ -5,7 +5,7 @@ import { parsePrTrigger, matchesTrigger, expectedWorkflows } from '../lib/ci/spe
 import { requiresRealMediaWebKit } from '../lib/ci/merge-check-light.mjs';
 import test from 'node:test';
 import { approvedTelegramPresentation } from '../lib/crm/telegram-presentation.mjs';
-import { PUBLIC_BROWSER_CASES, PUBLIC_SOURCE_TESTS, verifiedDockOrderOnly, planPublicServicesChangedPaths, planPublicServicesEvent, refinePublicServicesPlan, publicServicesDependencyFree, isDependencyFreePublicTest, requiresPublicServicesHeavyPr, publicPlaywrightEngines, isTrustedMandalaOwnerPath, isTrustedCoreCiOwnerPath, verifiedCriticalPublicCases, REVIEWED_VOICE_2629_DELTA, REVIEWED_PHRASES_3006_DELTA , exactReleaseProofAddition, EXACT_RELEASE_PROOF_BLOBS, planPrivatePractitionerMediaRows, PRIVATE_PRACTITIONER_MEDIA_OWNERS, PRIVATE_PRACTITIONER_MEDIA_REVIEWED_ADDITIONS } from '../scripts/ci-public-services-plan.mjs';
+import { publicServicesCacheSaveBudget, PUBLIC_BROWSER_CASES, PUBLIC_SOURCE_TESTS, verifiedDockOrderOnly, isTempleProgramDelta, planTempleProgramsOnly, planPublicServicesChangedPaths, planPublicServicesEvent, refinePublicServicesPlan, publicServicesDependencyFree, isDependencyFreePublicTest, verifiedAddedPublicUnitTest, verifiedAddedPublicDependencyTest, requiresPublicServicesHeavyPr, publicPlaywrightEngines, isTrustedMandalaOwnerPath, isTrustedCoreCiOwnerPath, verifiedCriticalPublicCases, REVIEWED_VOICE_2629_DELTA, REVIEWED_PHRASES_3006_DELTA , exactReleaseProofAddition, EXACT_RELEASE_PROOF_BLOBS, planPrivatePractitionerMediaRows, PRIVATE_PRACTITIONER_MEDIA_OWNERS, PRIVATE_PRACTITIONER_MEDIA_REVIEWED_ADDITIONS } from '../scripts/ci-public-services-plan.mjs';
 
 const workflow = name => readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
 const verifyPinnedPublicBrowsers = src => {
@@ -2203,4 +2203,156 @@ test('exact dock permutation keeps the three real Public Services cases and inde
   assert.equal(simulate({},rows,true).mode,'full');
   assert.equal(simulate({},[...rows,'M','middleware.ts']).mode,'full');
   assert.equal(simulate({GITHUB_EVENT_NAME:'workflow_dispatch'}).mode,'full');
+});
+
+
+test('new standalone Node-only public contracts run exact tests instead of a full browser build',()=>{
+  const path='tests/holistic-new-regression.test.mjs';
+  const src="import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('regression',()=>assert.equal(1,1));\n";
+  const tree='100644 blob '+'c'.repeat(40)+'\t'+path+'\n';
+  const base='a'.repeat(40),head='b'.repeat(40),z=String.fromCharCode(0);
+  assert.equal(verifiedAddedPublicUnitTest(path,src,tree),true);
+  const run=(rows,source=src,entry=tree)=>planPublicServicesEvent({
+    GITHUB_EVENT_NAME:'pull_request',HH_PUBLIC_BASE_SHA:base,HH_PUBLIC_HEAD_SHA:head,
+  },(_bin,args)=>{
+    if(args[0]==='rev-parse')return head;
+    if(args[0]==='merge-base')return '';
+    if(args[0]==='diff')return rows.flat().join(z)+z;
+    if(args[0]==='show'&&args[1]==='HEAD:'+path)return source;
+    if(args[0]==='ls-tree')return entry;
+    throw Error('missing evidence');
+  });
+  const good=run([['A',path]]);
+  assert.deepEqual([good.mode,good.reason,good.build,good.browser,good.cases],
+    ['contracts','MODIFIED_PUBLIC_TESTS_ONLY',false,false,'none']);
+  assert.equal(publicServicesDependencyFree(good),true);
+  for(const source of [src+"import ts from 'typescript';",src+"await import('unknown');",
+    "import assert from 'node:assert/strict';", ""]) {
+    assert.equal(run([['A',path]],source).mode,'full');
+  }
+  for(const entry of [tree.replace('100644','120000'),tree.replace(path,'tests/other.test.mjs'),''])
+    assert.equal(run([['A',path]],src,entry).mode,'full');
+  for(const rows of [
+    [['A',path],['M','app/api/payments/checkout/route.js']],
+    [['A',path],['M','components/sitewide-lead-capture.tsx']],
+    [['A',path],['M','package.json']],
+    [['D',path]],[['T',path]],[['R100',path]],[['A',path],['A',path]],
+  ]) assert.equal(run(rows).mode,'full');
+  const wf=workflow('hh-public-services-production.yml');
+  assert.ok(wf.includes('git diff --no-renames --name-status -z HEAD^1 HEAD > "$rows"'));
+  assert.ok(wf.includes('"$status" == M || "$status" == A'));
+  assert.ok(wf.includes('[[ -f "$file" && ! -L "$file" ]]'));
+  assert.ok(wf.includes('node --test "${files[@]}"'));
+});
+
+
+test('new public unit contracts using existing lib or pinned TypeScript run exact npm tests, never a duplicate browser build',()=>{
+  const base='a'.repeat(40),head='b'.repeat(40),z=String.fromCharCode(0);
+  const path='tests/holistic-new-dependency.test.mjs',lib='lib/holistic-support/recommendation-engine.js';
+  const tree='100644 blob '+'c'.repeat(40)+'\t'+path+'\n';
+  const moduleTree='100644 blob '+'d'.repeat(40)+'\t'+lib+'\n';
+  const pkg=JSON.stringify({devDependencies:{typescript:'^5.8.3'}});
+  const lock=JSON.stringify({packages:{'':{devDependencies:{typescript:'^5.8.3'}},
+    'node_modules/typescript':{version:'5.8.3',integrity:'sha512-YWJj'}}});
+  const header="import test from 'node:test';\nimport assert from 'node:assert/strict';\n";
+  const body="test('unit',()=>assert.equal(1,1));\n";
+  const ts=header+"import { runInNewContext } from 'node:vm';\nimport compiler from 'typescript';\n"+body;
+  const local=header+"import {\n  recommendSupportByLowestScores,\n} from '../"+lib+"';\n"+body;
+  const readBase=(kind,file)=>kind==='tree'&&file===lib?moduleTree:
+    kind==='source'&&file==='package.json'?pkg:
+    kind==='source'&&file==='package-lock.json'?lock:'';
+  for(const src of [ts,local]){
+    assert.equal(verifiedAddedPublicDependencyTest(path,src,tree,readBase),true);
+    assert.equal(verifiedAddedPublicUnitTest(path,src,tree),false);
+  }
+  const run=(source,rows=[['A',path]],reader=readBase)=>planPublicServicesEvent({
+    GITHUB_EVENT_NAME:'pull_request',HH_PUBLIC_BASE_SHA:base,HH_PUBLIC_HEAD_SHA:head,
+  },(_bin,args)=>{
+    if(args[0]==='rev-parse')return head;
+    if(args[0]==='merge-base')return '';
+    if(args[0]==='diff')return rows.flat().join(z)+z;
+    if(args[0]==='show'&&args[1]==='HEAD:'+path)return source;
+    if(args[0]==='show'&&args[1].startsWith(base+':'))return reader('source',args[1].slice(base.length+1));
+    if(args[0]==='ls-tree'&&args[1]==='HEAD')return tree;
+    if(args[0]==='ls-tree'&&args[1]===base)return reader('tree',args[3]);
+    throw Error('unavailable source proof');
+  });
+  for(const source of [ts,local]){
+    const p=run(source);
+    assert.deepEqual([p.mode,p.reason,p.build,p.browser,p.cases],
+      ['contracts','MODIFIED_PUBLIC_TESTS_ONLY',false,false,'none']);
+    assert.equal(publicServicesDependencyFree(p),false,'npm dependencies still installed');
+    for(const mixed of ['app/api/payments/checkout/route.js','middleware.ts','package-lock.json','lib/unknown.mjs'])
+      assert.equal(run(source,[['A',path],['M',mixed]]).mode,'full',mixed);
+  }
+  for(const source of [
+    header+"import x from 'unknown-package';\n"+body,
+    header+"import x from '../lib/../config.js';\n"+body,
+    header+"import x from '../lib/missing.js';\n"+body,
+    ts+"await import('unknown');",
+    ts+"import 'unknown';",
+    ts+"const x=require('unknown');",
+  ])assert.equal(run(source).mode,'full',source);
+  assert.equal(run(ts,[['A',path]],()=> '').mode,'full');
+  assert.equal(run(local,[['A',path]],(kind,file)=>readBase(kind,file).replace('100644','120000')).mode,'full');
+  assert.equal(verifiedAddedPublicDependencyTest(path,ts,tree.replace('100644','120000'),readBase),false);
+  assert.equal(verifiedAddedPublicDependencyTest(path,ts,tree,(kind,file)=>file==='package-lock.json'?lock.replace('sha512-','sha1-'):readBase(kind,file)),false);
+});
+
+
+test('protected Temple leaf-only edits keep the real program matrix without unrelated browser suites',()=>{
+  const wf=workflow('hh-public-services-production.yml');
+  const harness=readFileSync(new URL('../scripts/verify-public-services-production.mjs',import.meta.url),'utf8');
+  const leaves=['components/app/temple-mysteries-landing.jsx','components/app/temple-mysteries-landing.module.css','lib/app/temple-mysteries.mjs','lib/app/temple-channel-pages.mjs'];
+  const tests=['tests/temple-mysteries.test.mjs','tests/temple-tradition-pages.test.mjs'];
+  for(const leaf of leaves){
+    const rows=['M',leaf,...tests.flatMap(path=>['M',path])];
+    assert.equal(isTempleProgramDelta(rows),true);
+    const p=planTempleProgramsOnly(rows,wf,harness);
+    assert.deepEqual(p,{mode:'focused',reason:'PROTECTED_TEMPLE_PROGRAMS_ONLY',build:true,browser:true,metrics:false,cases:'verify-public-services-production.mjs',section:'programs'});
+    assert.equal(requiresPublicServicesHeavyPr(p),true);
+    assert.equal(publicServicesDependencyFree(p),false);
+    for(const extra of ['components/app/profile-space-dashboard.jsx','lib/academy/tantra-reiki-stages.ts','app/api/app/auth/route.js','app/api/payments/route.js','middleware.ts','next.config.ts','package-lock.json','scripts/verify-public-services-production.mjs','scripts/ci-public-services-plan.mjs','.github/workflows/hh-public-services-production.yml']){
+      assert.equal(planTempleProgramsOnly([...rows,'M',extra],wf,harness),null,extra);
+    }
+    for(const status of ['A','D','R100','T'])assert.equal(planTempleProgramsOnly([status,leaf],wf,harness),null,status);
+    assert.equal(planTempleProgramsOnly(['M',leaf,'M',leaf],wf,harness),null);
+    assert.equal(planTempleProgramsOnly(rows,wf.replace('HH_PUBLIC_SERVICES_SECTION:','UNRELATED:'),harness),null);
+    assert.equal(planTempleProgramsOnly(rows,wf,harness.replace('if (section === "all") {','if (true) {')),null);
+  }
+  assert.equal(planTempleProgramsOnly(tests.flatMap(path=>['M',path]),wf,harness),null);
+  assert.equal(planTempleProgramsOnly(['M',leaves[0]],wf.replace("      - 'components/app/temple-mysteries-landing.jsx'\n",''),harness),null);
+  assert.ok(harness.indexOf('await expect(temple.locator("[data-temple-benefit]"))')<harness.indexOf('if (section === "all") {'));
+  assert.ok(harness.indexOf('if (section === "all") {')<harness.indexOf('assert.deepEqual(diagnostics.pageErrors, [], "Unexpected browser page errors")'));
+  assert.ok(harness.includes('for (const locale of localesFor(["en", "ru", "es"], 0))'));
+  assert.ok(harness.includes('for (const width of [320, 390, 430, 1188])'));
+  assert.ok(wf.includes('run: node --test tests/temple-mysteries.test.mjs tests/temple-tradition-pages.test.mjs'));
+  assert.equal((harness.match(/await page\.goto\(origin \+ "\/" \+ locale \+ "\/services\?assist=quiz"/g)||[]).length,2);
+});
+
+test('optional Public Services cache write never consumes the completed acceptance tail (#6411)',()=>{
+ const s=100000;
+ const budget=(seconds,size)=>publicServicesCacheSaveBudget(s,s+seconds,size);
+ assert.equal(budget(60,1024),true);
+ assert.equal(budget(15*60,128*1024),true);
+ assert.equal(budget(15*60+1,1),false);
+ assert.equal(budget(60,128*1024+1),false);
+ assert.equal(budget(22*60,501750),false);
+ assert.equal(budget(60,501750),false);
+ for(const v of [0,-1,NaN,Infinity,0.5,'1',undefined])
+  assert.equal(publicServicesCacheSaveBudget(s,s+1,v),false);
+ assert.equal(publicServicesCacheSaveBudget(0,s,1),false);
+ assert.equal(publicServicesCacheSaveBudget(s,s-1,1),false);
+ const y=workflow('hh-public-services-production.yml');
+ const tail=y.split('- name: Check optional PR-local compiler cache write budget')[1];
+ assert.ok(tail);
+ assert.match(tail,/success\(\) && github\.event_name == 'pull_request' && steps\.public_acceptance\.outcome == 'success'/);
+ assert.ok(tail.includes("steps.public_acceptance.outputs.build_ok == 'true'"));
+ assert.match(tail,/publicServicesCacheSaveBudget\(start,now,1\)/);
+ assert.match(tail,/timeout:3000/);
+ assert.match(tail,/success\(\) && steps\.cache_budget\.outputs\.save == 'true'/);
+ assert.doesNotMatch(tail,/always\(\)|continue-on-error:\s*true/);
+ assert.ok(y.indexOf('Record Public Services job budget start')<y.indexOf('uses: actions/checkout@v4'));
+ assert.match(y,/timeout-minutes: 23/);
+ verifyPinnedPublicBrowsers(y);
 });

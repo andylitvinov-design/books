@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createStaticMediaCache, isPcmWav } from '../scripts/vercel-static-media-cache.mjs';
+import { createStaticMediaCache, isPcmWav, ciStaticMediaCacheRoot, staticMediaCacheEnabled } from '../scripts/vercel-static-media-cache.mjs';
 
 const valid = b => b.toString().startsWith('approved');
 function fixture(t) {
@@ -54,4 +54,32 @@ test('disabled/missing fingerprint never reads cache; unavailable cache keeps ge
 test('WAV validation rejects wrong duration and malformed input',()=>{
   assert.equal(isPcmWav(Buffer.alloc(0),22050,32),false);
   assert.equal(isPcmWav(Buffer.alloc(44+22050*32*2),22050,32),false);
+});
+
+test('public CI cache is explicitly scoped to Actions temp; Vercel and local defaults unchanged',()=>{
+  const env={CI:'true',GITHUB_ACTIONS:'true',HH_CI_STATIC_MEDIA_CACHE:'1',RUNNER_TEMP:tmpdir()};
+  assert.equal(ciStaticMediaCacheRoot(env),join(tmpdir(),'hh-static-media'));
+  assert.equal(staticMediaCacheEnabled(env),true);
+  for(const override of [{CI:'false'},{GITHUB_ACTIONS:'false'},{HH_CI_STATIC_MEDIA_CACHE:'0'},{RUNNER_TEMP:'relative'},{RUNNER_TEMP:undefined}]) {
+    assert.equal(ciStaticMediaCacheRoot({...env,...override}),null);
+    assert.equal(staticMediaCacheEnabled({...env,...override}),false);
+  }
+  assert.equal(ciStaticMediaCacheRoot({...env,VERCEL_ENV:'production'}),null);
+  assert.equal(staticMediaCacheEnabled({VERCEL_ENV:'production'}),true);
+  assert.equal(staticMediaCacheEnabled({}),false);
+});
+
+test('Core and protected producer use the same versioned public media cache; PR never saves it',()=>{
+  const core=readFileSync('.github/workflows/hh-pr-core-release.yml','utf8');
+  const producer=readFileSync('.github/workflows/hh-static-image-cost-guard.yml','utf8');
+  const cacheKey=s=>s.split('\n').find(line=>line.includes('key: hh-core-static-media-v1-'))?.trim();
+  assert.ok(cacheKey(core));
+  assert.equal(cacheKey(core),cacheKey(producer));
+  assert.ok(cacheKey(core).includes('steps.ci_static_node.outputs.node-version'));
+  assert.ok(cacheKey(core).includes('package-lock.json'));
+  assert.ok(core.includes("HH_CI_STATIC_MEDIA_CACHE: '1'"));
+  assert.doesNotMatch(core,/actions\/cache\/save@v4/);
+  assert.ok(producer.includes("steps.ci_static_media_cache.outputs.cache-hit != 'true'"));
+  assert.ok(producer.includes("github.ref == 'refs/heads/codex/public-book-library'"));
+  assert.ok(producer.indexOf('Prove generated WebP images are usable and bounded')<producer.indexOf('Save production-only public WAV and WebP cache'));
 });

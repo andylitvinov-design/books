@@ -83,7 +83,7 @@ function explainPublishedLevel(code, locale) {
 
 // Only presentation changes here: instrument scores, banding and recommendations
 // are still sourced from the existing versioned result-report registry.
-export function CompactAssessmentReport({ result, previous = null, report, locale = 'en', focusScaleKey = null }) {
+export function CompactAssessmentReport({ result, previous = null, report, locale = 'en', focusScaleKey = null, inDiscoveryCourse = false }) {
   const ru = locale === 'ru'
   const sections = Array.isArray(report?.sections) ? report.sections : []
   const phq4 = result?.definitionKey === 'phq-4' && report?.verified !== false &&
@@ -108,7 +108,7 @@ export function CompactAssessmentReport({ result, previous = null, report, local
   // boundary stable for legacy records without fabricating an instrument value.
   if (!sections.length) return <section data-personal-result-report data-compact-assessment-report>
     <small>{report.rulesVersion}</small>
-    <FreeCourseBanner locale={locale} compact/>
+    {!inDiscoveryCourse && <FreeCourseBanner locale={locale} compact/>}
   </section>
   const selectedIndex = activeIndex < sections.length ? activeIndex : 0
   const section = sections[selectedIndex]
@@ -454,6 +454,6 @@ export function CompactAssessmentReport({ result, previous = null, report, local
     </div>
     <MotivatorMind report={report} result={result} locale={locale} focusScaleKey={focusScaleKey} />
     <span id="hh-assessment-next-step" aria-hidden="true"/>
-    <FreeCourseBanner locale={locale} compact/>
+    {!inDiscoveryCourse && <FreeCourseBanner locale={locale} compact/>}
   </section>
 }

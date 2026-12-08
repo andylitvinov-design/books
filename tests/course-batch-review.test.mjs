@@ -20,7 +20,7 @@ const openingByLocale={
  ru:['Да','Меня зовут Анна','Новая тема','Хочу поработать над целью','Спокойно','Да'],
  es:['Sí','Me llamo Ana','Un tema nuevo','Quiero trabajar en una meta','Tranquila','Sí'],
 }
-function session(locale='en') {
+function session(locale='en',{batch=true}={}) {
   const openingAnswers = openingByLocale[locale]
   const personaId = 'mira', time = '2026-11-20T18:12:00.000Z'
   const opening = coachOpeningProtocolSnapshot(coachOpeningProgress({turns: openingAnswers, locale, personaId}))
@@ -35,12 +35,39 @@ function session(locale='en') {
     return coachCourseGateView(value, template)
   }
   const start = step('course-gate-start')
-  const prompt = step('course-gate-answer', { promptId: start.prompt.id, content: source(locale) })
+  const prompt = batch?step('course-gate-answer', { promptId: start.prompt.id, content: source(locale) }):start
   return { step, prompt, get value() {return value}, get last() {return last} }
 }
 
 const reviewOnly={reviewOnly:true}
 const gateInput=(value,action,extra={})=>({action,id:value.protocol.id,revision:value.revision,requestId:randomUUID(),consent:true,...extra})
+test('repeated uncertain answers stop automatic voice clarification while keeping explicit answer and skip available',()=>{
+ for(const [locale,uncertain,answer,yes,skip] of [
+  ['ru','Не знаю','Я работаю в небольшой команде','Да','Пропустить'],
+  ['en','I do not know','I work in a small team','Yes','Skip'],
+  ['es','No sé','Trabajo en un equipo pequeño','Sí','Omitir'],
+ ])for(const finish of ['answer','skip']){
+  const owner=session(locale,{batch:false}),firstId=owner.prompt.prompt.fieldId
+  let view=owner.prompt
+  for(let attempt=0;attempt<3;attempt++){
+   view=owner.step('course-gate-answer',{promptId:view.prompt.id,content:uncertain})
+   assert.equal(view.prompt.fieldId,firstId)
+   assert.equal(view.prompt.repairAction,attempt===0?'clarify':'leave_open')
+   assert.equal(view.acceptedCount,0)
+   assert.equal(view.completed,false)
+   assert.equal(view.paused,false)
+   assert.ok(coachExpandedGateReadbackMatches(template.sessionId,locale,owner.value.protocol.turns,view,template))
+  }
+  view=owner.step('course-gate-answer',{promptId:view.prompt.id,content:finish==='skip'?skip:answer})
+  if(finish==='answer'){
+   assert.equal(view.prompt.kind,'confirm')
+   assert.equal(view.prompt.repairAction,undefined)
+   view=owner.step('course-gate-answer',{promptId:view.prompt.id,content:yes})
+  }
+  assert.equal(view.acceptedCount,1)
+  assert.notEqual(view.prompt?.fieldId,firstId)
+ }
+})
 test('server review-only batch/confirmation preserves old evidence without issuing a new substantive question',()=>{
  for(const locale of ['en','ru','es']){
   const owner=session(locale),before=structuredClone(owner.value.protocol.turns)

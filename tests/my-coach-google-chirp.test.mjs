@@ -1,3 +1,4 @@
+import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {generateKeyPairSync,verify} from 'node:crypto'
@@ -173,7 +174,7 @@ test('fixed public Play greeting chooses cost-gated Google when configured; neve
  }
  class FakeError extends Error{constructor(code,status){super(code);this.status=status}}
  const sandbox={
-  NextResponse:ResponseStub,getAppConfig:()=>({}),
+  parseEditorialCoachArchivePath,NextResponse:ResponseStub,getAppConfig:()=>({}),
   consumeRate:async(_config,actor,limit,interval)=>{recorded.push({actor,limit,interval})},
   safeError:error=>({code:error.message,status:error.status||500}),AppError:FakeError,
   getCoachPresentation:()=>({text:editorialGreeting}),

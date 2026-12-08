@@ -15,6 +15,7 @@ import {coachSpokenText} from '@/lib/coaching/coach-spoken-text.mjs'
 import {readSavedCoachGreeting,saveCoachGreetingOnce,isMp3Bytes} from '@/lib/coaching/coach-greeting-mp3-store.mjs'
 import {geminiCoachTtsConfig,normalizeGeminiCoachTtsInput,synthesizeGeminiCoachTts} from '@/lib/coaching/gemini-coach-tts.mjs'
 import {approvedGeminiVoice} from '@/lib/coaching/gemini-voice-catalog.mjs'
+import {parseEditorialCoachArchivePath} from '@/lib/coaching/editorial-coach-archive.mjs'
 import {encodeCoachGreetingMp3} from '@/lib/coaching/coach-greeting-mp3.mjs'
 
 export const runtime='nodejs'
@@ -76,17 +77,30 @@ export async function GET(request){
     if(request.headers.get('sec-fetch-site')==='cross-site')
       throw new AppError('MY_COACH_INTRO_CROSS_SITE',403)
     const url=new URL(request.url)
+    // Immutable path alias works even when a proxy strips or appends query parameters.
+    // No synthesis, rate grant or storage write is reachable through this branch.
+    const editorialArchive=parseEditorialCoachArchivePath(url.pathname)
+    if(editorialArchive){
+      const {personaId,locale,version}=editorialArchive
+      let saved
+      try{saved=await readSavedCoachGreeting(getAppConfig(),personaId,locale,fetch,request.headers.get('range'),version)}
+      catch{throw new AppError('MY_COACH_INTRO_STORAGE_UNAVAILABLE',503)}
+      if(!saved)throw new AppError('MY_COACH_INTRO_RECORDING_UNAVAILABLE',404)
+      return storedAudioResponse(saved)
+    }
     const archiveOnly=url.searchParams.get('archive')==='1'
     // The explicit archive-only query is read-only: no rate grant, provider call or storage write on miss.
     if(archiveOnly){
-      if(!/^\?(?:v=(?:[2-9]|1[0-5])&archive=1|archive=1&v=(?:[2-9]|1[0-5]))$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
+      if(!/^\?(?:v=(?:[2-9]|1[0-6])&archive=1|archive=1&v=(?:[2-9]|1[0-6]))$/.test(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
       url.searchParams.delete('archive')
     }
-    const match=/^\/api\/coaching\/intro\/(en|ru|es)\/(mira|max|sofia|alex|merlin|harry|genie|caesar|lea|noah|iris|ray|carmen)\/?$/.exec(url.pathname)
-    if(!match||!['','?v=2','?v=3','?v=4','?v=5','?v=6','?v=7','?v=8','?v=9','?v=10','?v=11','?v=12','?v=13','?v=14','?v=15'].includes(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
+    const match=/^\/api\/coaching\/intro\/(en|ru|es)\/(mira|max|sofia|alex|merlin|harry|genie|caesar|lea|noah|iris|ray|carmen|cleopatra)\/?$/.exec(url.pathname)
+    if(!match||!['','?v=2','?v=3','?v=4','?v=5','?v=6','?v=7','?v=8','?v=9','?v=10','?v=11','?v=12','?v=13','?v=14','?v=15','?v=16'].includes(url.search))throw new AppError('MY_COACH_INTRO_INVALID',400)
     const [,locale,personaId]=match
-    const version=['?v=10','?v=11','?v=12','?v=13','?v=14','?v=15'].includes(url.search)?url.search.slice(1).replace('=',''):url.search==='?v=9'?'v9':url.search==='?v=8'?'v8':url.search==='?v=7'?'v7':url.search==='?v=6'?'v6':url.search==='?v=5'?'v5':url.search==='?v=4'?'v4':url.search==='?v=3'?'v3':'v2'
+    const version=['?v=10','?v=11','?v=12','?v=13','?v=14','?v=15','?v=16'].includes(url.search)?url.search.slice(1).replace('=',''):url.search==='?v=9'?'v9':url.search==='?v=8'?'v8':url.search==='?v=7'?'v7':url.search==='?v=6'?'v6':url.search==='?v=5'?'v5':url.search==='?v=4'?'v4':url.search==='?v=3'?'v3':'v2'
     const carmenRecording=personaId==='carmen'&&version==='v15'&&(locale==='ru'||locale==='en')
+    const cleopatraRecording=personaId==='cleopatra'&&version==='v16'&&(locale==='ru'||locale==='en')
+    if((personaId==='cleopatra'||version==='v16')&&!cleopatraRecording)throw new AppError('MY_COACH_INTRO_INVALID',400)
     if((personaId==='carmen'||version==='v15')&&!carmenRecording)throw new AppError('MY_COACH_INTRO_INVALID',400)
     const merlinRevision=['v10','v11','v12','v13'].includes(version)
     if(merlinRevision&&(personaId!=='merlin'||locale!=='ru'))throw new AppError('MY_COACH_INTRO_INVALID',400)
@@ -101,7 +115,7 @@ export async function GET(request){
     if(!introduction||introduction.length>900)
       throw new AppError('MY_COACH_INTRO_INVALID',400)
     const config=getAppConfig()
-    const useRecordedGreeting=carmenRecording||merlinRevision||openingRecording||url.search==='?v=2'||url.search==='?v=3'||url.search==='?v=4'||url.search==='?v=5'||url.search==='?v=6'||url.search==='?v=7'
+    const useRecordedGreeting=cleopatraRecording||carmenRecording||merlinRevision||openingRecording||url.search==='?v=2'||url.search==='?v=3'||url.search==='?v=4'||url.search==='?v=5'||url.search==='?v=6'||url.search==='?v=7'
     if(useRecordedGreeting){
       // Storage failure must not be interpreted as a cache miss: that would
       // trigger paid TTS again on every transient outage.
@@ -115,7 +129,7 @@ export async function GET(request){
 
     // Cached public MP3s are playable everywhere. Creating an uncached Clarity
     // opening uses the free provider only in its eligible ingress region.
-    if((openingRecording||carmenRecording)&&(process.env.VERCEL!=='1'||!mayRenderPublicGeminiAudio(geolocation(request).country)))
+    if((openingRecording||carmenRecording||cleopatraRecording)&&(process.env.VERCEL!=='1'||!mayRenderPublicGeminiAudio(geolocation(request).country)))
       throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
 
     // Never record a new voice into Caesar's obsolete v2 cache key.
@@ -124,7 +138,7 @@ export async function GET(request){
     // fixed editorial greeting leaves the server, never a visitor's words.
     // Reuse the existing Free-tier approval/key and shared 24/day TTS budget;
     // no Paid fallback, voice substitution, or repeated synthesis on cache hits.
-    const voiceName=carmenRecording?intro?.approvedVoice:useRecordedGreeting?(personaId==='merlin'&&locale==='ru'&&!merlinRevision&&version!=='v14'?'Sadaltager':locale==='en'&&!['v4','v6','v7','v8','v9','v14'].includes(version)&&Object.hasOwn(LEGACY_EN_GREETING_VOICES,personaId)?LEGACY_EN_GREETING_VOICES[personaId]:locale==='ru'&&version==='v2'&&personaId==='alex'?'Alnilam':locale==='ru'&&version==='v2'&&personaId==='max'?'Orus':approvedGeminiVoice(personaId,locale)):null
+    const voiceName=(carmenRecording||cleopatraRecording)?intro?.approvedVoice:useRecordedGreeting?(personaId==='merlin'&&locale==='ru'&&!merlinRevision&&version!=='v14'?'Sadaltager':locale==='en'&&!['v4','v6','v7','v8','v9','v14'].includes(version)&&Object.hasOwn(LEGACY_EN_GREETING_VOICES,personaId)?LEGACY_EN_GREETING_VOICES[personaId]:locale==='ru'&&version==='v2'&&personaId==='alex'?'Alnilam':locale==='ru'&&version==='v2'&&personaId==='max'?'Orus':approvedGeminiVoice(personaId,locale)):null
     const gemini=voiceName?geminiCoachTtsConfig(process.env,'gemini_tts_free'):null
     if(gemini){
       let input
@@ -134,6 +148,7 @@ export async function GET(request){
           voiceConsent:true,cloudVoiceConsent:true,trainingUseConsent:true},{preserveRecordedVoice:true})
       }catch{throw new AppError('MY_COACH_INTRO_INVALID',400)}
       if(carmenRecording)await consumeRate(config,{op:'my-coach-carmen-v15-'+locale},1,86400)
+      if(cleopatraRecording)await consumeRate(config,{op:'my-coach-cleopatra-v16-'+locale},1,86400)
       await consumeRate(config,{op:'my-coach-gemini-public-intro-minute'},3,60)
       await consumeRate(config,{op:'my-coach-gemini_tts_free-global-day'},24,86400)
       let audio
@@ -145,7 +160,7 @@ export async function GET(request){
       return await persistGreeting(config,personaId,locale,audio,version)
     }
     // New approved versioned greetings must be Gemini, never a substituted voice.
-    if(carmenRecording||openingRecording||voiceName||(personaId==='caesar'&&version!=='v7')||version==='v3'||version==='v4'||version==='v5'||version==='v6')throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
+    if(cleopatraRecording||carmenRecording||openingRecording||voiceName||(personaId==='caesar'&&version!=='v7')||version==='v3'||version==='v4'||version==='v5'||version==='v6')throw new AppError('MY_COACH_INTRO_TTS_UNAVAILABLE',503)
 
     // Google is the owner-approved long-term voice ONLY when every existing
     // GCP project, billing, consent and service-account flag is configured.

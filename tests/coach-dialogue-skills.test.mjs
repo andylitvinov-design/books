@@ -76,15 +76,18 @@ test('saved settings fit native entry and become locked Gemini behavioral instru
  assert.match(expected,/humor 1\/10: Avoid jokes/)
  assert.match(expected,/nonpersonal/)
  const now=Date.now()
- let called=0
+ const requests=[]
  await issueOwnerNativeDirectToken({apiKey:'AIza'+'f'.repeat(36),model:'gemini-3.1-flash-live-preview'},parsed,'anti-stress',now+180000,{now,fetcher:async(url,options)=>{
-  called++
-  const body=JSON.parse(options.body)
-  assert.ok(body.fieldMask.includes('systemInstruction'))
-  assert.ok(body.bidiGenerateContentSetup.systemInstruction.parts[0].text.includes(expected))
+  requests.push(options.body)
   return {ok:true,json:async()=>({name:'auth_tokens/fixture-only-token'})}
  }})
- assert.equal(called,1)
+ assert.equal(requests.length,1)
+ const body=JSON.parse(requests[0])
+ assert.ok(body.fieldMask.split(',').includes('systemInstruction'))
+ const locked=body.bidiGenerateContentSetup.systemInstruction.parts[0].text
+ for(const section of expected.split(/\n\n(?=\[\d{2} [^\n]+\]\n)/)){
+  assert.ok(locked.includes(section),section.split('\n')[0])
+ }
 })
 
 import {coachSkillsCompactInstruction,coachSkillsModeForCourse,withCoachSkillPolicy} from '../lib/coaching/coach-dialogue-skills.mjs'
@@ -169,7 +172,12 @@ test('coach settings gear opens the shared full-width editor with two accessible
  assert.match(modalCss,/\.tabPanel\[hidden\]\{display:none!important\}/)
  assert.match(modalCss,/\.tabs\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
  assert.match(modalCss,/@media\(max-width:699px\)\{\.dialog\{width:100%/)
- assert.match(native,/<MyCoachDialogueSkills[^>]*preference=\{skillPreference\}/)
+ assert.doesNotMatch(native,/MyCoachDialogueSkills|MyCoachSettingsDialog|data-coach-settings-trigger/)
+ assert.match(native,/useCoachSkillPreference\(accountId,personaId,skillMode\)/)
+ assert.match(native,/skillPreference\.status==='error'[^\n]*data-coach-preference-load-error[^\n]*onClick=\{skillPreference\.reload\}/)
+ assert.match(editor,/<details key=\{group\}><summary>/)
+ assert.doesNotMatch(editor,/meaning\.band\.labels|mods\[key\]/)
+ assert.match(modalCss,/\.actions>button:not\(\[data-coach-skill-save\]\)\{flex:1/)
 })
 
 import {buildCoachSkillPromptDocument,COACH_SKILL_PROMPT_SCHEMA,COACH_LIVE_BEHAVIOR_GROUPS} from '../lib/coaching/coach-dialogue-skills.mjs'
