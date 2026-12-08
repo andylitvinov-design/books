@@ -1,6 +1,7 @@
-'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'../supabase/functions/agent-commander-pr-completion-v1/index.ts'),'utf8');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const src=readFileSync(new URL('../supabase/functions/agent-commander-pr-completion-v1/index.ts',import.meta.url),'utf8');
 const A=new Function('Deno',src.replace(/^import postgres[^\n]+\n/,'')+'\nreturn {codexState,cleanCodexTrace,codexOwnerAction};')({serve(){}});
 const at='2026-12-08T01:00:00.000Z',row={enabled:true,revision:'2',updated_at:at};
 const t={schema:'HH_CODEX_PR_TRACE_V1',provider:'CODEX_CLOUD',repository:'andylitvinov-design/books',environment:'books',taskVerified:true,prNumber:6415,headSha:'a'.repeat(40),taskRefHash:'b'.repeat(64),stage:'STARTED',startedAt:at,updatedAt:at};
