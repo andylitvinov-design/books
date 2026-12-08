@@ -4,6 +4,7 @@ import {ArrowLeft,ArrowRight,BarChart3,BookOpen,Check,ChevronDown,ChevronRight,F
 import {journeyCards,journeyCurrent,journeyMeasurementSummary} from '@/lib/app/personality-v13-course-path.mjs'
 import pathStyles from './personality-v13-path.module.css'
 import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
+import V13WhoResult from './v13-who-result'
 import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
@@ -75,7 +76,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
  }
  const launchRetake=id=>{for(const s of allSlots){const p=s.pins.find(p=>p.id===id);if(p&&retake(id)){void launch(s,p);return}}}
 
- if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
+ if(ready&&activeLesson&&confirmed)return <PersonalityV13LessonPlayer key={state.id+':'+activeLesson.number} row={activeLesson} locale={locale} initialPractice={initialPractice&&initialLesson===activeLesson.number} initialAudio={initialAudio&&initialLesson===activeLesson.number} confirmed={confirmed} progress={progress} entries={entries} busy={busy} error={error} pending={pending.current} owner={state.id} journalEntries={journal.entries} onWhoSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)} onLaunch={(s,p,audio)=>launch(s,p,true,audio)} onExit={()=>{if(initialLesson)window.location.assign('/'+locale+'/app/daybook/self-discovery?version=13');else{setLessonNumber(null);setOpened(null)}}}/>
  return <main className={styles.page+' '+pathStyles.page} data-cabinet-theme="daybook" data-personality-assessment-v13-hub>
   <header className={pathStyles.hero} style={{backgroundImage:'linear-gradient(90deg,#172d1bea 0%,#263922ab 48%,#60472033 100%),url('+hero+')'}}>
    <div className={pathStyles.brand}><Link href={'/'+locale+'/my-page#my-courses'} aria-label={v.back} prefetch={false}><ArrowLeft size={23}/></Link><Flower2 size={35} aria-hidden="true"/><span>Holistic House<small>MY COACH</small></span><button type="button" data-daybook-inline-help aria-label="iHelp" aria-haspopup="dialog" aria-controls="hh-ihelp-panel" onClick={()=>window.dispatchEvent(new Event('hh:open-ihelp'))}><MessageCircle size={17} aria-hidden="true"/> iHelp</button></div>
@@ -121,6 +122,7 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   })}
   </div>}
   {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab>
+   {confirmed&&<section className={pathStyles.report}><h2>WHO-5</h2><V13WhoResult locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></section>}
    {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries}/>}
    {ready?modules.map((m,mi)=>{
     const slots=m.lessons.flatMap(l=>l.tests)
