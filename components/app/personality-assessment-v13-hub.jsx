@@ -6,7 +6,7 @@ import pathStyles from './personality-v13-path.module.css'
 import PersonalityV13LessonPlayer from './personality-v13-lesson-player'
 import V13WhoResult from './v13-who-result'
 import V13ExternalResult from './v13-external-result'
-import {hasExternalForm,externalRecorded} from '@/lib/app/v13-external-results.mjs'
+import {hasExternalForm,externalRecorded,externalRecords,displayedExternalValues} from '@/lib/app/v13-external-results.mjs'
 import {v13Lesson} from '@/lib/app/personality-v13-lesson-flow.mjs'
 import {appFetch} from '@/lib/app/client-fetch'
 import {collectJournalExport} from '@/lib/app/daybook-journal-export.mjs'
@@ -128,6 +128,30 @@ export default function PersonalityAssessmentV13Hub({locale='en',state,onRetry,o
   </div>}
   {tab==='results'&&<div className={pathStyles.results} data-v13-results-tab>
    {confirmed&&<section className={pathStyles.report}><h2>{externalSummary.scores} · {externalSaved}/{externalSlots.length}</h2>{externalSlots.map(slot=>{const Result=slot.definitionKey==='who-5'?V13WhoResult:V13ExternalResult;return <details key={slot.slotId}><summary>{slot.name} · {slot.scales[locale]}</summary><Result slot={slot} locale={locale} owner={state.id} entries={journal.entries} onSaved={entry=>setJournal(old=>old.phase==='ready'&&old.accountId===state.id?{...old,entries:[entry,...old.entries.filter(x=>x.id!==entry.id)]}:old)}/></details>})}</section>}
+   {ready&&<section className={pathStyles.report} data-v13-lesson-scores>
+    <h2>{({ru:'Результаты 16 занятий',en:'Results of the 16 lessons',es:'Resultados de las 16 lecciones'})[locale]}</h2>
+    <p>{({ru:'Баллы тестов курса и лучи звезды личности измеряют разные свойства. Здесь показаны исходные шкалы каждого занятия; результаты из истории не считаются завершением занятия.',en:'Course test scores and personality star rays measure different constructs. Here are the original lesson scales; history results do not establish lesson completion.',es:'Las pruebas del curso y los ejes de la estrella miden constructos distintos. Aquí se muestran las escalas originales; el historial no acredita la finalización.'})[locale]}</p>
+    {modules.flatMap(m=>m.lessons).map((lesson,i)=>{
+     const scoreCopy=({ru:{course:'В занятии',history:'Из личной истории',external:'Внешний результат (самостоятельный ввод)',range:'Диапазон'},en:{course:'In this lesson',history:'From personal history',external:'External result (self-entered)',range:'Range'},es:{course:'En esta lección',history:'Del historial personal',external:'Resultado externo (autoregistrado)',range:'Rango'}})[locale]
+     const format=n=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(n)
+     return <section key={lesson.id} data-v13-lesson-score={i+1}><h3>{i+1}. {lesson.title[locale]}</h3>
+      {lesson.tests.map(slot=>{
+       const course=confirmed?(progress.get(slot.slotId)?.measured||[]):[]
+       const history=v13OwnedHistory([slot],state.results,state.id,verifiedHistoryResult)
+       const latest=Object.values(history.reduce((out,r)=>{const k=r.instrumentLocale;if(!out[k]||Date.parse(r.measurementAt)>Date.parse(out[k].measurementAt))out[k]=r;return out},{}))
+       const external=confirmed&&hasExternalForm(slot)?externalRecords(journal.entries,slot.definitionKey):[]
+       return <div key={slot.slotId} data-v13-lesson-test={slot.definitionKey}><strong>{slot.name}</strong>
+        {latest.map(r=><div key={r.id}><small>{course.some(c=>c.id===r.id)?scoreCopy.course:scoreCopy.history} · {r.instrumentLocale.toUpperCase()}</small>
+         {(r.dimensions||[]).filter(d=>Number.isFinite(d.value)&&Number.isFinite(d.min)&&Number.isFinite(d.max)&&d.min<d.max&&d.value>=d.min&&d.value<=d.max).map(d=><div key={d.key}><span>{d.sourceConstruct||d.label||slot.scales[locale]}: <b>{format(d.value)}</b> · {scoreCopy.range} {format(d.min)}–{format(d.max)}</span><meter min={d.min} max={d.max} value={d.value} aria-label={d.sourceConstruct||d.key}/></div>)}
+         <Link href={'/'+r.instrumentLocale+'/app/results/'+encodeURIComponent(r.id)+'?'+v13SourceQuery(locale)} prefetch={false}>{({ru:'Открыть результат',en:'Open result',es:'Abrir resultado'})[locale]}</Link>
+        </div>)}
+        {external.slice(0,slot.definitionKey==='ecr-rs'?external.length:1).map(r=><div key={r.id}><small>{scoreCopy.external}{r.target?' · '+r.target:''}</small>{(slot.definitionKey==='who-5'?[{key:'who-5',label:{en:'Well-being',ru:'Благополучие',es:'Bienestar'},value:r.score,min:0,max:100}]:displayedExternalValues(r)).map(d=><div key={d.key}>{d.label[locale]}: <b>{format(d.value)}</b> · {scoreCopy.range} {format(d.min)}–{format(d.max)}<meter min={d.min} max={d.max} value={d.value} aria-label={d.label[locale]}/></div>)}</div>)}
+        {!latest.length&&!external.length&&<p>{t.no}</p>}
+       </div>
+      })}
+     </section>
+    })}
+   </section>}
    {ready&&<PersonalityStar key={state.id} locale={locale} progress={progress} confirmed={confirmed} results={state.results} owner={state.id} verify={verifiedHistoryResult} entries={entries}/>}
    {ready?modules.map((m,mi)=>{
     const slots=m.lessons.flatMap(l=>l.tests)
