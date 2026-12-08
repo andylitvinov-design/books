@@ -901,3 +901,79 @@
  .landing .landingKindButton span{padding-inline:5px}
  .compactCourseCard strong{font-size:12px}
 }
+
+
+/* 2026-12-08 owner-approved My Coach mock. Scope to the existing catalog only.
+   Preserve the real media and auth action; reserve a separate CTA strip so
+   its hitbox never covers the portrait. Shared dock is maintained in #6439. */
+:global([data-my-coach-catalog]) {
+  background:linear-gradient(#23170f 0 222px,#f8efdd 222px 100%) !important;
+}
+:global([data-my-coach-catalog]) .stickyHeader {
+  background:#23170f; border-radius:0; color:#fff4da;
+  backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+:global([data-my-coach-catalog]) .stickyHeader > a {color:#fff4da;font-weight:700}
+:global([data-my-coach-catalog]) .stickyHeader .localePill,
+:global([data-my-coach-catalog]) .stickyHeader .helpPill {
+  color:#fff4da;background:#36271a;border-color:#d8bc81;box-shadow:none;
+}
+.landing .heroHeading {padding:10px 4px 8px!important;background:#23170f}
+.landing .heroHeading .titleRow h1 {color:#fff5df!important;font-size:clamp(30px,5vw,52px)!important}
+.landing .heroHeading .tagline {color:#fff5df;max-width:none;font-size:clamp(13px,1.65vw,18px);margin:3px 0 4px}
+.landing .landingKindSwitch {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%}
+.landing .landingKindButton {width:100%;min-width:0;min-height:44px;font-size:clamp(12px,1.55vw,17px)}
+.landing .landingKindButton span {width:100%;min-height:39px;gap:5px;padding:5px 4px;border:1px solid #dec58d;background:#fff3dc;color:#164532}
+.landing .landingKindButton[aria-pressed=true] span {background:linear-gradient(135deg,#087455,#034332);color:#fff5df;border-color:#e4c36f}
+.landing .landingKindButton svg {flex:none}
+.landing .heroStage[data-my-coach-hero] {border:2px solid #e2c17a;box-shadow:0 0 0 5px #fff4dc,0 5px 15px #5d45243b;min-height:400px;gap:8px}
+.landing .heroStage[data-my-coach-hero] .heroPortrait {
+  inset:0 0 58px!important;height:auto!important;max-height:none;
+  background-position:60% 35%!important;
+}
+.landing .heroStage[data-my-coach-hero] .heroPortrait :global([data-coach-motion-context="hero"]) :is(img,video) {object-position:60% 35%}
+.landing .heroStage[data-my-coach-hero]::before {
+  background:linear-gradient(90deg,#132b22c9 0%,#132b2244 36%,transparent 66%),linear-gradient(0deg,#20392e 0 52px,transparent 112px)!important;
+}
+.landing .heroStage[data-my-coach-hero] .stageGreeting {margin-top:clamp(12px,3vw,46px)}
+.landing .heroStage[data-my-coach-hero] .stageActions {margin:auto 0 0;min-height:48px}
+.landing .heroStage[data-my-coach-hero] .talkButton,
+.landing .heroStage[data-my-coach-hero] .stageActions :global([data-my-coach-mira-talk]) {
+  background:linear-gradient(115deg,#ffe999,#ffba25);color:#281d0b;
+  border:1.5px solid #fff0b9;box-shadow:0 3px 10px #201a143b;
+}
+.landing .programPanel {margin:8px 0 0!important}
+.landing .compactCourseCard {border-color:#36765c;background:#fff5e3;min-height:48px}
+.landing .compactCourseCard .compactCourseArt {display:block;width:44px;height:38px;flex:none;border-radius:7px;background:#f3dfbb center/cover no-repeat}
+.compactCourseArt[data-art=lotus] {background-image:url('/images/holistic-house/magic-mirror-lotus.webp')!important}
+.compactCourseArt[data-art=stones] {background-image:url('/images/holistic-house/messenger-zen-stones.svg')!important}
+.compactCourseArt[data-art=mountain] {background-image:url('/images/holistic-house/course-focus-mountain-boy.webp')!important}
+.landing .coachRailHeading h2 {color:#103e31}
+@media(max-width:540px){
+  :global([data-my-coach-catalog]) {background:linear-gradient(#23170f 0 166px,#f8efdd 166px 100%)!important;padding-inline:10px}
+  .landing .heroHeading {padding:2px 0 5px!important}
+  .landing .heroHeading .titleRow h1 {font-size:clamp(27px,8vw,34px)!important}
+  .landing .landingKindButton {font-size:clamp(11px,3.25vw,14px)}
+  .landing .landingKindButton span {min-height:37px;gap:3px}
+  .landing .landingKindButton svg {width:14px;height:14px}
+  .landing:has(> .heroStage) {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(min-content,1fr) auto auto auto}
+  .landing .heroStage[data-my-coach-hero] {height:auto;min-height:clamp(225px,calc(100svh - 415px),420px);max-height:none;padding:8px 9px;gap:4px}
+  .landing .heroStage[data-my-coach-hero] .stageGreeting {margin:clamp(12px,3svh,25px) 0 0 5px;width:43%;max-width:43%}
+  .landing .heroStage[data-my-coach-hero] .stageActions {margin:auto 0 0;min-height:44px}
+  .landing .heroStage[data-my-coach-hero] .talkButton,
+  .landing .heroStage[data-my-coach-hero] .stageActions :global([data-my-coach-mira-talk]) {min-height:44px;padding:5px 9px;font-size:clamp(13px,3.7vw,17px)}
+  .landing .heroStage[data-my-coach-hero] .heroPortrait {inset:0 0 51px!important}
+  .landing .heroStage[data-my-coach-hero]::before {background:linear-gradient(90deg,#132b22c9 0%,#132b2244 36%,transparent 66%),linear-gradient(0deg,#20392e 0 45px,transparent 93px)!important}
+  .landing .programPanel {margin:7px 0 0!important}
+  .landing .compactCourseCard {padding:4px;gap:4px}
+  .landing .compactCourseCard .compactCourseArt {width:37px;height:35px}
+  .landing .compactCourseCard strong {font-size:clamp(11px,3.1vw,15px)}
+  .landing .compactCourseCard small {font-size:10px}
+  .landing .coachRailHeading {margin:3px 0 1px}
+  .landing .coachRailHeading h2 {font-size:clamp(15px,4.4vw,21px)}
+  .landing .coachRailHeading a {padding:4px 7px;min-height:32px}
+}
+@media(max-width:355px){
+  .landing .landingKindButton svg {display:none}
+  .landing .compactCourseCard .compactCourseArt {width:28px;height:30px}
+}
