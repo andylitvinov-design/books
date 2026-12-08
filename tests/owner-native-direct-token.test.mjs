@@ -717,6 +717,9 @@ test('owner Mini reserves setup/recovery margin without increasing the authored 
   let called=0
   const token=await issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds,fetcher:async(_url,options)=>{called++;const body=JSON.parse(options.body);assert.equal(Date.parse(body.expireTime),deadline);assert.equal(body.uses,1);assert.ok(Date.parse(body.newSessionExpireTime)<=now+30000);return {ok:true,json:async()=>({name:credential})}}})
   assert.equal(called,1);assert.equal(token.sessionSeconds,seconds);assert.equal(token.transportSeconds,transportSeconds)
+  assert.equal(token.voiceDelivery?.voiceName,token.voiceName)
+  assert.equal(token.voiceDelivery?.locale,selection.locale)
+  assert.equal(token.voiceDelivery?.mode,'therapy')
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline+1,{now,transportSeconds,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
   await assert.rejects(issueOwnerNativeDirectToken(project,selection,program,deadline,{now,transportSeconds:transportSeconds+1,fetcher:async()=>{throw Error('unexpected provider')}}),/NATIVE_TOKEN_WINDOW_OVER_MAX/)
  }
