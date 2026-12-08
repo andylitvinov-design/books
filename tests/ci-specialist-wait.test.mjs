@@ -4,7 +4,7 @@ import { verify, requiresCurrentProductionBase, classifyPrState, diagnoseAggrega
 import { createRequire } from 'node:module';
 import { verifyStableProtectedBase, observeProtectedBaseDrift, independentPackageOnlyAdvisories, verifiedCoachDispatcherIsolation, independentDispatcherAdvisories, provenNonApplicableWorkflows, withCompletedSpecialistEvidence, mergeReadyReceipt, verifiedEquivalentProtectedMergeTree } from '../scripts/ci-specialist-aggregate.mjs';
 import { inspectJobs, trustedRequiredJobs, inspectWorkflowRuns } from '../lib/ci/specialist-aggregate.mjs';
-import { safeComposedIndependentAdvance, safeIsolatedFeatureAdvance, safeUnrelatedPublicLeafAdvance, safeIndependentRouterPolicyAdvance, safeMixedProtectedAdvance, safeDetachedCiSourceAdvance, safeStandaloneVideoAfterSpecialistScopeAdvance, safeNonOverlappingProductAdvance, safeIndependentMixedCandidateAdvance, normalizeIdenticalProtectedOverlap, safeDetachedBenchmarkAdvance, safeTrustedPolicyAdvance, safeAdditiveProtectedProductAdvance, safeIndependentOwnerHarnessAdvance } from '../lib/ci/production-base-impact.mjs';
+import { safeComposedIndependentAdvance, safeIsolatedFeatureAdvance, safeUnrelatedPublicLeafAdvance, safeIndependentRouterPolicyAdvance, safeMixedProtectedAdvance, safeDetachedCiSourceAdvance, safeStandaloneVideoAfterSpecialistScopeAdvance, safeNonOverlappingProductAdvance, safeIndependentMixedCandidateAdvance, normalizeIdenticalProtectedOverlap, safeDetachedBenchmarkAdvance, safeTrustedPolicyAdvance, safeAdditiveProtectedProductAdvance, safeIndependentOwnerHarnessAdvance, safeReviewedCoveragePreservingCiAdvance } from '../lib/ci/production-base-impact.mjs';
 
 const repo = 'andylitvinov-design/books', head = 'a'.repeat(40), base = 'b'.repeat(40);
 const path = '.github/workflows/mobile.yml';
@@ -1840,4 +1840,34 @@ test('P0: more than twelve protected overlapping paths reuse only a byte-identic
  for(const p of ['.github/workflows/hh-pr-core-release.yml','package.json','supabase/migrations/x.sql','lib/ci/x.mjs','lib/app/private-memory.js','app/layout.tsx','lib/auth/x.mjs','tests/ci-specialist-wait.test.mjs'])
   assert.equal(await prove({...f,cmp:{...f.cmp,files:[{filename:p,status:'modified'}]},rows:[{filename:p,status:'M'}]}),false,p);
  assert.equal(await verifiedEquivalentProtectedMergeTree({commit:async()=>{throw Error('GitHub unavailable')}},f.ctx,f.live,f.target,f.cmp,f.rows,f.tested),false);
+});
+
+test('reviewed coverage-preserving CI promotion keeps the already executed checks (observed #6411)',()=>{
+ const from='63b2b03ceb454d358d288cb7667382d754cd170e',to='ba70bae0e0ee6f6ca923ae7e87c8cd109c29cfff',next='d'.repeat(40);
+ const files=[{"filename":".github/workflows/ia-v2.yml","sha":"4da13932e72b60791c3958f9f4a53df18429c175","additions":45,"deletions":14,"changes":59},{"filename":".github/workflows/release-reaudit.yml","sha":"5c9f3ceadb6a5b11822a733e7466b27012e1184a","additions":28,"deletions":1,"changes":29},{"filename":"scripts/ci-site-video-scope.mjs","sha":"3e9103a80367eb871e294fdbed9a274bf184d153","additions":41,"deletions":1,"changes":42},{"filename":"tests/ci-site-video-scope.test.mjs","sha":"657a879c2389c2da17b66e33e23e4397f8be45c8","additions":35,"deletions":1,"changes":36},{"filename":"tests/ci-workflow-globs.test.mjs","sha":"228c39a8488d2fbeb63f510ab4f38a0857b5cd9a","additions":28,"deletions":0,"changes":28}].map(row=>({...row,status:'modified'}));
+ const delta={status:'ahead',ahead_by:1,behind_by:0,total_commits:1,
+   base_commit:{sha:from},merge_base_commit:{sha:from},commits:[{sha:to}],files};
+ const candidate=['lib/coaching/coach-session-director.mjs','components/my-coach-gemini-live.jsx',
+   'tests/coach-client-led-dialogue.test.mjs'];
+ const accept=(d=delta,p=candidate)=>safeReviewedCoveragePreservingCiAdvance(d,from,to,p);
+ assert.equal(accept(),true);
+ for(const bad of [
+   {...delta,files:files.slice(1)},
+   {...delta,files:[...files,files[0]]},
+   {...delta,files:files.map((r,i)=>i===0?{...r,sha:'f'.repeat(40)}:r)},
+   {...delta,files:files.map((r,i)=>i===0?{...r,additions:r.additions+1}:r)},
+   {...delta,commits:[]},{...delta,status:'diverged'},
+   {...delta,files:files.map((r,i)=>i===0?{...r,status:'renamed',previous_filename:'old.yml'}:r)}
+ ])assert.equal(accept(bad),false);
+ for(const p of [files[0].filename,'package.json','lib/ci/required-gate-policy.mjs',
+   '.github/workflows/hh-pr-core-release.yml','scripts/ci-quick-route.mjs'])
+   assert.equal(accept(delta,[...candidate,p]),false);
+ const mixed={...delta,ahead_by:2,total_commits:2,commits:[{sha:to},{sha:next}],
+   files:[...files,{filename:'public/images/independent-tarot.webp',status:'added'}]};
+ assert.equal(safeMixedProtectedAdvance(mixed,from,next,candidate),true);
+ for(const path of ['package-lock.json','app/api/auth/route.js','lib/coaching/coach-session-director.mjs',
+   '.github/workflows/hh-pr-core-release.yml']){
+   assert.equal(safeMixedProtectedAdvance({...mixed,files:[...mixed.files,{filename:path,status:'modified'}]},
+      from,next,candidate),false,path);
+ }
 });
