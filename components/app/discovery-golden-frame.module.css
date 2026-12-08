@@ -140,3 +140,20 @@
 .frame[data-compact-course=true] .runnerCard{padding:0}
 .courseRunnerActions{display:grid;gap:6px}
 .courseRunnerActions .secondary{justify-content:center;min-height:44px;font-weight:700}
+
+/* Shared V14 assessment introduction: visual, compact and readable on mobile. */
+.testIntro{display:grid;gap:8px;align-content:start;padding:2px 3px 10px}
+.testIntroArt{display:flex;align-items:flex-end;min-height:110px;height:clamp(110px,22dvh,190px);background-size:cover;background-position:center;border-radius:14px;overflow:hidden;padding:10px;border:1px solid #d7b46d}
+.testIntroArt span{max-width:100%;padding:6px 10px;border-radius:999px;background:#073e31e8;color:#fff8e7;font-size:12px;font-weight:750;line-height:1.25}
+.card .testIntro h1{margin:3px 0 0;color:#164b36;font-size:clamp(24px,6.4vw,34px);line-height:1.12}
+.card .testIntroMethod{margin:0;font-size:13px!important;color:#806344!important;font-weight:650}
+.card .testIntroDescription{margin:3px 0 4px;font-size:15px!important;line-height:1.45!important}
+.testIntroMeta{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 5px}
+.testIntroMeta span{display:inline-flex;align-items:center;gap:5px;padding:7px 9px;border:1px solid #ddc9a2;border-radius:10px;background:#fffaf0;color:#375442;font-size:13px;line-height:1.25;font-weight:650}
+.testIntroMeta svg{flex:none}
+.testIntroDetails{border-top:1px solid #e1cda8;margin-top:3px;padding-top:3px}
+.testIntroDetails summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;list-style:none;cursor:pointer;color:#28513d;font-size:14px;font-weight:700}
+.testIntroDetails summary::-webkit-details-marker{display:none}
+.testIntroDetails[open] summary svg{transform:rotate(180deg)}
+.testIntroDetails [data-v13-planned-slot]{padding:9px 0;border-top:1px solid #e8d8bd}
+@media(max-height:670px){.testIntroArt{height:105px;min-height:105px}.testIntro{gap:6px}}
