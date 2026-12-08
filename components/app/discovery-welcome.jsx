@@ -19,16 +19,17 @@ function CoachVisual({coachId}){
  const [video,poster]=MEDIA[coachId]
  return motion&&!failed?<video className={styles.coachVisual} src={ROOT+video} poster={ROOT+poster} muted autoPlay loop playsInline preload="metadata" aria-hidden="true" onError={()=>setFailed(true)}/>:<img className={styles.coachVisual} src={ROOT+poster} alt="" decoding="async"/>
 }
-export default function DiscoveryWelcome({locale='en',itemId,text,mode='text',onModeChange,enabled=true,coachId,children,displayText=text,compact=false}){
+export default function DiscoveryWelcome({locale='en',itemId,text,mode='text',onModeChange,enabled=true,coachId,children,displayText=text,compact=false,portraitOverlay=false}){
  const t=COPY[locale]||COPY.en
  const coach=DISCOVERY_COACH_IDS.includes(coachId)?coachId:null
  const name=coach?localCoachText(getCoachPersona(coach)?.name,locale):null
- return <div className={styles.welcome} data-discovery-welcome data-compact={compact?'true':undefined}>
+ return <div className={styles.welcome} data-discovery-welcome data-portrait-overlay={portraitOverlay?"true":undefined} data-compact={compact?'true':undefined}>
   {coach&&<div className={styles.coachPortrait} data-discovery-coach={coach} role="group" aria-label={t.coach+' '+name}>
    <CoachVisual key={coach} coachId={coach}/>
    <div className={styles.coachName}><small>{t.coach}</small><strong>{name}</strong><small>{t.visual}</small></div>
+   {portraitOverlay&&enabled&&<AssessmentVoice locale={locale} item={{id:itemId,locale,text}} mode={mode} onModeChange={onModeChange} enabled={enabled} coachId={coach} variant="portraitOverlay"/>}
   </div>}
-  {coach&&enabled&&<div className={styles.portraitAudio}><AssessmentVoice locale={locale} item={{id:itemId,locale,text}} mode={mode} onModeChange={onModeChange} enabled={enabled} coachId={coach} variant="portrait"/></div>}
+  {coach&&enabled&&!portraitOverlay&&<div className={styles.portraitAudio}><AssessmentVoice locale={locale} item={{id:itemId,locale,text}} mode={mode} onModeChange={onModeChange} enabled={enabled} coachId={coach} variant="portrait"/></div>}
   <section className={styles.welcomeText}><p className={styles.welcomeKicker}><Sprout size={20} aria-hidden="true"/>{t.hello}</p><h1>{t.title}</h1><p>{displayText}</p>{children}</section>
  </div>
 }
