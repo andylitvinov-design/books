@@ -192,7 +192,7 @@ test('confirmed local barge reopens microphone without admitting echoed coach ca
 
 
 test('every authored native Mini welcome is blocked on a later turn including Caesar after a meditation and reconnect',()=>{
- for(const coachId of ['caesar','mira','max','harry','samir','alex','sofia','merlin'])for(const locale of ['en','ru']){
+ for(const coachId of ['caesar','mira','max','harry','genie','alex','sofia','merlin'])for(const locale of ['en','ru']){
   const welcome=expressRelaxDialogueOpening(coachId,locale)
   assert.ok(welcome,coachId+' '+locale)
   const g=new NativeCoachInputGate()
@@ -225,7 +225,7 @@ test('Caesar contractions do not bypass replay guard; a normal empathic response
 })
 
 test('unverified opening repair retains exact consent but never replays the authored introduction',()=>{
- for(const coachId of ['caesar','mira','max','harry','samir','alex','sofia','merlin'])for(const locale of ['en','ru']){
+ for(const coachId of ['caesar','mira','max','harry','genie','alex','sofia','merlin'])for(const locale of ['en','ru']){
   const spec=relaxChatPreferenceSpec({program:'anti-stress',courseSessionId:'anti_stress_mini',locale},coachId,{compactExpress:true})
   const cap=createRelaxChatPreferenceCapture('repair',spec,matchNativeRehearsalQuestion)
   const question=spec.fields[0].question
