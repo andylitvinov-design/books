@@ -1,4 +1,5 @@
 'use client'
+import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_TIME} from '@/lib/coaching/new-year-dream-session.mjs'
 import {clarityCourseId,clarityCourseDay,clarityReturnHref,clarityCoachHref,clarityHomeworkCandidates,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
 
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
@@ -511,7 +512,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   const [restoredClarityTimeKnown,setRestoredClarityTimeKnown]=useState(false)
   const [restoredRelay,setRestoredRelay]=useState(false)
   const [restoredPrivateVoice,setRestoredPrivateVoice]=useState(false)
-  const privateTextOnly=(restoredDraft&&!restoredRelay)||freshPrivateProfile||Boolean(courseGate)||courseGateBusy||Boolean(courseGateAttemptRef.current)
+  const privateTextOnly=initialGoalCourseId===NEW_YEAR_DREAM_ID||(restoredDraft&&!restoredRelay)||freshPrivateProfile||Boolean(courseGate)||courseGateBusy||Boolean(courseGateAttemptRef.current)
   const initialDraftRevision=useRef(0)
   const restoredOpeningScope=useRef(null),restoredProfileCheckin=useRef(null),restoredMethod=useRef(null)
   // Only the existing server-verified archive may supply a structured result.
@@ -1444,8 +1445,8 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
   // A local preview is not a trusted time-limit receipt. No automatic close
   // on a browser clock or provider timeout while the transport gate is off.
   const timeUnverifiedText=({ru:'Время сессии не подтверждено',en:'Session time not verified',es:'Tiempo de sesión no verificado'})[conversationLang]
-  const sessionTimebox=coachTimeboxState(sessionClockStarted&&openingProgress.completed&&!openingProgress.declined&&!sessionTimeUnknown?Math.floor(activeSessionSeconds):null)
-  const minuteRuler=coachMinuteRuler(sessionTimebox.elapsedSeconds,logicalTime?.budgetSeconds)
+  const sessionTimebox=coachTimeboxState(sessionClockStarted&&openingProgress.completed&&!openingProgress.declined&&!sessionTimeUnknown?Math.floor(activeSessionSeconds):null,selectedCourseId)
+  const minuteRuler=coachMinuteRuler(sessionTimebox.elapsedSeconds,selectedCourseId===NEW_YEAR_DREAM_ID?NEW_YEAR_DREAM_TIME.target:logicalTime?.budgetSeconds)
   const openingActive=!openingProgress.completed
   // Session 0 is distinct from method coaching. Existing saved values are
   // consulted ONLY in an owner-authorized preview, never from model prose.
@@ -3442,6 +3443,7 @@ export default function MyCoachLiveDialogue({expressAvailable=false,locale='en',
     const accountId=protocolOwnerRef.current
     if(!accountId||!protocolOwnerReady||intent?.accountId!==accountId||intent.personaId!==personaId)return false
     const {courseSessionId:id,kind}=intent
+    if(id===NEW_YEAR_DREAM_ID){setError(({ru:'Приватный голосовой запуск этой практики пока недоступен.',en:'Private live voice for this practice is not yet available.',es:'La voz privada para esta práctica aún no está disponible.'})[conversationLang]);return false}
     if(typeof id!=='string'||!id||intent.courseRunId!==(courseRunId||null))return false
     const boundCourseId=clarityCourseId(clarityDay)||initialBusinessCourseId||goalTopic?.id
     if(boundCourseId&&id!==boundCourseId)return false

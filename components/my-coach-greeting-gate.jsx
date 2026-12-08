@@ -1,4 +1,5 @@
 'use client'
+import {NEW_YEAR_DREAM_ID,NEW_YEAR_DREAM_TIME} from '@/lib/coaching/new-year-dream-session.mjs'
 import {newYearDreamCard,newYearDreamHref} from '@/lib/coaching/new-year-dream-entry.mjs'
 import {expressTimingForCoach} from '@/lib/coaching/express-dialogue-timing.mjs'
 import {clarityCourseId,clarityCourseDay,clarityCoachHref,CLARITY_COURSE_GROUP,CLARITY_COURSE_SECONDS} from '@/lib/coaching/clarity-course.mjs'
@@ -258,7 +259,7 @@ export default function MyCoachGreetingGate({goalTopic=null,personaId,locale='en
    businessLesson?coachCourseLocal(businessLesson.title,lang):goalTopic?coachCourseLocal(goalTopic.title,lang):selectedTopic&&clarityCourseDay(selectedTopic)?CLARITY_COURSE_GROUP.sessions[clarityCourseDay(selectedTopic)-1].title[lang]:sessionCourse.title
  // Durations come from the selected authored scenario. A saved percentage is
  // never converted into an invented remaining-time or provider allowance.
- const sessionSeconds=businessLesson?businessDaybookCoachBlueprint(businessLesson.id,lang).durationSeconds:
+ const sessionSeconds=selectedTopic===NEW_YEAR_DREAM_ID?NEW_YEAR_DREAM_TIME.target:businessLesson?businessDaybookCoachBlueprint(businessLesson.id,lang).durationSeconds:
    !freshIntroduction&&sessionProgram==='clarity'?CLARITY_COURSE_SECONDS:
    sessionProgram==='anti-stress'?ANTI_STRESS_SESSION_SECONDS:null
  const sessionMinutes=sessionSeconds===null?null:sessionSeconds/60
