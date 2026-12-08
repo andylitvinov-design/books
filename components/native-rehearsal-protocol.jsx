@@ -68,7 +68,7 @@ export default function NativeRehearsalProtocol({spec,snapshot,accountId,running
   {id:'contact-state',label:ru?'Контакт и состояние':'Contact and state',fields:['start_permission','coach_reflection','opening_preference']},
   {id:'preference',label:ru?'Потребность и опора':'Preferred support',fields:['neutral_anchor']},
   {id:'practice',label:ru?'Практика':'Practice',fields:['practice_permission']},
-  {id:'result',label:ru?'Результат':'Result',fields:['practice_feedback']}
+  {id:'result',label:ru?'Результат':'Result',fields:['practice_feedback','practice_followup']}
  ]
  if(status.deleted)return <section className={styles.panel} data-native-rehearsal-protocol data-native-protocol-deleted>
   <h3>{t.title}</h3>
