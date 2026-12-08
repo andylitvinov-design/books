@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {approvedGeminiVoice,coachLiveVocalDelivery,coachVocalDelivery,ALEX_LIVE_VOCAL_CONTINUITY} from '../lib/coaching/gemini-voice-catalog.mjs'
+import {approvedGeminiVoice,coachLiveVocalDelivery,coachVocalDelivery,ALEX_LIVE_VOCAL_CONTINUITY,CAESAR_LIVE_VOCAL_CONTINUITY} from '../lib/coaching/gemini-voice-catalog.mjs'
 import {CoachLiveOutputLevel} from '../lib/coaching/coach-live-output.mjs'
 import {greetingSpeechRms,archivedCoachReferenceRms} from '../lib/coaching/coach-presentation-reference.mjs'
 
@@ -50,4 +50,19 @@ test('only an immutable archived greeting is fetched and decoded; no synthesis o
   ok:true,headers:new Headers({'content-type':'audio/mpeg','content-length':'4'}),arrayBuffer:async()=>new ArrayBuffer(4)
  }))
  assert.ok(Math.abs(found-.16)<.001)
+})
+
+test('Caesar keeps the firm presentation style and explicit live pace in both modes',()=>{
+ for(const locale of ['ru','en'])for(const mode of ['coaching','therapy']){
+  const voice=approvedGeminiVoice('caesar',locale)
+  const live=coachLiveVocalDelivery('caesar',locale,voice,mode)
+  assert.ok(live.includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+  assert.match(live,/80–95 words per minute/)
+  assert.ok(!coachVocalDelivery('caesar',locale,voice,mode).includes(CAESAR_LIVE_VOCAL_CONTINUITY))
+ }
+ const level=new CoachLiveOutputLevel('caesar')
+ assert.equal(level.setReferenceRms(.18),true)
+ const quiet=new Float32Array(24000).fill(.04)
+ level.push(quiet)
+ assert.ok(quiet.at(-1)>.15&&quiet.at(-1)<.19)
 })

@@ -43,7 +43,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
   return()=>{audio?.pause();if(dialog?.open)dialog.close()}
  },[showSpecialist])
  function closeSpecialist(){if(lock.current)return;audioRef.current?.pause();setSpeaking(false);setShowSpecialist(false)}
- function openSpecialist(){setAudioError(false);setSpeaking(false);setShowSpecialist(true)}
+ function openSpecialist(){setAudioError(false);setSpeaking(false);setShowSpecialist(true);const audio=audioRef.current;if(audio){audio.currentTime=0;void audio.play().catch(error=>{setSpeaking(false);if(error?.name!=='NotAllowedError'&&error?.name!=='AbortError')setAudioError(true)})}}
  async function playSpecialist(){const audio=audioRef.current;if(!audio)return;if(!audio.paused){audio.pause();return}try{await audio.play()}catch{setAudioError(true);setSpeaking(false)}}
  const [consent,setConsent]=useState(false)
  const [busy,setBusy]=useState(false),[error,setError]=useState(false),[link,setLink]=useState(''),[waLink,setWaLink]=useState(''),[waAccount,setWaAccount]=useState(null)
@@ -138,6 +138,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
  return <section className={styles.panel} lang={lang} data-express-analysis-submission>
   {protocol&&showCompletion&&<ExpressAnalysisProtocolReadyDialog protocol={protocol} revision={revision} accountId={accountId} onDismiss={()=>setShowCompletion(false)}/>}
   <header><h2>{t.title}</h2><p>{protocol?t.saved:t.loading}</p></header>
+  {audioPath&&<audio key={audioPath} ref={audioRef} src={audioPath} preload="none" onPlaying={()=>setSpeaking(true)} onPause={()=>setSpeaking(false)} onEnded={()=>setSpeaking(false)} onError={()=>{setAudioError(true);setSpeaking(false)}}/>}
   {protocol&&<button type="button" data-express-analysis-specialist onClick={openSpecialist}>{specialist.title}</button>}
   {protocol&&<button type="button" className={styles.fallback} onClick={()=>setShowCompletion(true)}>{({ru:'Получить протокол сессии',en:'Get session protocol',es:'Recibir protocolo de sesión'})[lang]}</button>}
   {protocol&&<details><summary>{t.preview}</summary>{COACHING_FIELDS.filter(f=>protocol.answers[f.id]).map(f=><div key={f.id}><strong>{f.label[lang]}</strong><p>{protocol.answers[f.id]}</p></div>)}
@@ -155,7 +156,7 @@ export default function ExpressAnalysisSubmissionPanel({locale='en',attemptId,re
   {showSpecialist&&protocol&&<dialog ref={specialistDialog} className={styles.specialistDialog} data-express-analysis-specialist-dialog aria-labelledby="analysis-specialist-title" onCancel={e=>{e.preventDefault();closeSpecialist()}}>
    <div className={styles.specialistPortrait}><MyCoachMotionMedia personaId={protocol.personaId} context="session" phase={speaking?'speaking':'idle'}/></div>
    <h2 id="analysis-specialist-title">{specialist.heading}</h2>
-   {audioPath&&!audioError&&<><audio ref={audioRef} src={audioPath} preload="none" onPlaying={()=>setSpeaking(true)} onPause={()=>setSpeaking(false)} onEnded={()=>setSpeaking(false)} onError={()=>{setAudioError(true);setSpeaking(false)}}/><button type="button" className={styles.fallback} onClick={()=>void playSpecialist()}>{speaking?specialist.pause:specialist.listen}</button></>}
+   {audioPath&&!audioError&&<button type="button" className={styles.fallback} onClick={()=>void playSpecialist()}>{speaking?specialist.pause:specialist.listen}</button>}
    {(!audioPath||audioError)&&<small role="status">{specialist.audioUnavailable}</small>}
    <p>{specialist.intro}</p>
    {!view?<p role="status">{t.loading}</p>:view.receipt?<><p role="status">{specialist.sent}</p><a className={styles.specialistChannel} data-channel={selectedChannel} href={specialistMessengerUrl(selectedChannel,view.receipt.referenceCode)||undefined} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{selectedChannel==='whatsapp'?specialist.whatsapp:specialist.telegram}</a></>:!view.ready?<><p role="status">{t.unavailable}</p><button type="button" disabled>{specialist.telegram}</button><button type="button" disabled>{specialist.whatsapp}</button></>:<section className={styles.review}>
