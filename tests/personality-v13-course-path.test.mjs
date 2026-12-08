@@ -37,7 +37,7 @@ test('approved layout, actual receipts, separate history and direct canonical la
  assert.doesNotMatch(h,/localStorage|sessionStorage|appFetch\('runs'/)
 })
 
-test('available measurements are distinct from full completion; optional native practice cannot trap Continue',()=>{
+test('available measurements are distinct from full completion; PHQ-9 stays in the canonical lesson flow',()=>{
  const first=modules[0].lessons[0].tests[1]
  const p=new Map(ready);p.set(first.slotId,{measured:[{}],started:[]})
  const allowed=s=>s.slotId===first.slotId
@@ -53,8 +53,9 @@ test('available measurements are distinct from full completion; optional native 
  const player=readFileSync(new URL('../components/app/personality-v13-lesson-player.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(hub,/if\(number===1&&locale==='ru'\)\{window\.location\.assign/)
  assert.match(hub,/data-v13-available-measurements/)
- assert.match(player,/row.number===1&&locale==='ru'&&stage!==2/)
- assert.match(player,/href="\/ru\/app\/daybook\/self-discovery\/wellbeing"/)
+ assert.match(player,/const action=pin=>onLaunch\(next.slot,pin,false\)/)
+ assert.match(player,/next.slot.definitionKey==='phq-9'/)
+ assert.match(player,/Includes a safety question/)
 })
 
 test('lesson preview is a compact non-launching list and footer opens selected lesson',()=>{
