@@ -19,6 +19,7 @@ import MyCoachExpressStart from './my-coach-express-start'
 import MyCoachCommunicationStyle from './my-coach-communication-style'
 import MyCoachFeaturedCourses from './my-coach-featured-courses'
 import MyCoachMotionMedia from './my-coach-motion-media'
+import MyCoachEditorialCard from './my-coach-editorial-card'
 import { HeaderCreditProfile } from './header-credit-profile'
 import { MandatoryMessengerActions } from './mandatory-messenger-actions'
 import { whatsappEnquiryUrl, telegramEnquiryUrlFromWhatsApp } from '@/lib/whatsapp-enquiry'
@@ -293,7 +294,7 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   const hw = miraCopy[lang]
   const programs = programLandingCopy[lang]
   const courseCopy = courseSelectorCopy[lang]
-  const {courseOptions,legacyOptions} = catalogData
+  const {courseOptions,legacyOptions,editorialPreviews=[]} = catalogData
   const [courseChoice, setCourseChoice] = useState(goalCourseId ? 'goal' : clarityDay ? 'clarity' : 'express-relax')
   const [courseDirection, setCourseDirection] = useState('relax')
   const [courseJoined,setCourseJoined]=useState(false)
@@ -361,6 +362,11 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
   }) : list, [list, sortBy, topic])
   // All and AI-only views use the same registered public personas.
   const displayedCoaches = visibleList
+  const visibleEditorialPreviews = editorialPreviews.filter(preview => {
+    if (PUBLIC_COACH_PERSONA_IDS.includes(preview.id) || onlyFavorites || paceFilter !== 'any') return false
+    if (topic !== 'all' && preview.topic !== topic && !preview.related.includes(topic)) return false
+    return !search.trim() || normalizeSearch([preview.id,preview.name,preview.role,preview.description,preview.archetype,preview.style,preview.workStyle,categories[preview.topic],...preview.related.map(key=>categories[key])].join(' ')).includes(normalizeSearch(search))
+  })
   const coachModes = directoryMode === 'all' || directoryMode === 'ai' || directoryMode === 'human'
   const selected = getCoachPersona(selectedId) || PUBLIC_COACH_PERSONAS[0]
   const selectedPassport = getPublicCoachStylePassport(selected.id)
@@ -631,7 +637,8 @@ export default function MyCoachCatalog({ locale = 'en', clarityDay = null, cours
             onClick={() => { setTopic('all'); setSearch(''); setPaceFilter('any'); setOnlyFavorites(false); setSortBy('all') }}>
             <RotateCcw size={15} aria-hidden="true" />{d.clear}</button>
         </div>
-        {displayedCoaches.length ? <div className={styles.cardGrid}>
+        {(displayedCoaches.length || visibleEditorialPreviews.length) ? <div className={styles.cardGrid}>
+          {visibleEditorialPreviews.map(preview=><MyCoachEditorialCard key={preview.id} preview={preview} locale={lang} categories={categories}/>)}
           {displayedCoaches.map(persona => {
             const isSelected = selected.id === persona.id
             const isExpanded = expandedId === persona.id
