@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
-import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,verifiedEquivalentPriorCoreBuild} from '../scripts/ci-site-video-scope.mjs';
+import {needsFullSiteVideoBrowser,classifyExactSiteVideo,exactCoreBuildIdentity,exactCoreIdentityLog,verifiedCompletedCoreBuild,verifiedEquivalentPriorCoreBuild,verifiedCorePrebuildOwner} from '../scripts/ci-site-video-scope.mjs';
 
 const one=filename=>[{filename,status:'modified'}];
 test('reviewed public-display changes can defer repeated Chromium and Redis E2E',()=>{
@@ -296,4 +296,38 @@ test('Core reuses identical prior content only through the protected reader, oth
  assert.match(core,/steps\.reuse_build\.outputs\.reused != 'true'/);
  assert.match(core,/run: npm run build -- --no-lint/);
  assert.ok(core.includes('Confirm one-runner Core and independent specialist release evidence'));
+});
+
+test('Core prebuild delegation requires exact event, reviewed protected policy, unchanged router, lifecycle and actual runtime delta',()=>{
+ const sha='a'.repeat(40), merge='b'.repeat(40), base='c'.repeat(40);
+ const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'codex/public-book-library',GITHUB_REPOSITORY:'owner/repo',HH_PR_NUMBER:'7',GITHUB_SHA:merge,HH_HEAD_SHA:sha,HH_EVENT_BASE_SHA:base};
+ const scripts={build:'next build',prebuild:"node scripts/ensure-owner-video-renderer.mjs && node scripts/cache-ancient-coaching-photos.mjs && node --test tests/psychic-alchemy-featured-video.test.mjs && npm run test:coaching:release && node --test tests/public-coaching-discovery.test.mjs && node --test tests/tests-coaching-switchboard.test.mjs && node scripts/generate-soft-ocean-melody.mjs && node scripts/build-public-card-artwork.mjs && node scripts/build-report-pdf-art.mjs && node scripts/prepare-my-coach-natural-mp4.mjs",'test:coaching:release':'node --test tests/coach.test.mjs'};
+ const core='HH_CORE_BUILD_IDENTITY_V1\nExact proposed release production build and TypeScript check\nrun: npm run build -- --no-lint';
+ const git=({rows=['M','app/layout.tsx'],manifest=scripts,policy='aed6d70922680f3c664aa793d066309a90ce8214',router='80665a0c3531989d71e93d6e69ef6ef6d53ef900',headCore=core,head=sha}={})=>(_bin,args)=>{
+  const [cmd,arg]=args;
+  if(cmd==='rev-parse'){
+   if(arg==='HEAD')return merge;
+   if(arg==='HEAD^1')return base;
+   if(arg==='HEAD^2')return head;
+   if(arg.endsWith(':.github/workflows/hh-pr-core-release.yml'))return policy;
+   if(arg.endsWith(':scripts/ci-quick-route.mjs'))return router;
+  }
+  if(cmd==='show'){
+   if(arg==='HEAD:package.json')return JSON.stringify({scripts:manifest});
+   if(arg==='HEAD:.github/workflows/hh-pr-core-release.yml')return headCore;
+   if(arg===base+':.github/workflows/hh-pr-core-release.yml')return core;
+  }
+  if(cmd==='diff')return rows.join('\0')+'\0';
+  throw Error('unexpected git '+args.join(' '));
+ };
+ assert.equal(verifiedCorePrebuildOwner(env,git()),true);
+ for(const path of ['lib/app/session.js','app/api/app/my-coach/route.js','next.config.ts','middleware.ts','package.json'])
+  assert.equal(verifiedCorePrebuildOwner(env,git({rows:['M',path]})),true,path);
+ for(const path of ['docs/guide.md','public/images/example.png','tests/my-coach.test.mjs','lib/ci/specialist-aggregate.mjs','app/[locale]/about/page.tsx','components/app/messages-bottom-navigation.jsx'])
+  assert.equal(verifiedCorePrebuildOwner(env,git({rows:['M',path]})),false,path);
+ for(const change of [{policy:'f'.repeat(40)},{router:'f'.repeat(40)},{headCore:core+' changed'},{head:'f'.repeat(40)},{manifest:{...scripts,postbuild:'node custom.js'}},{manifest:{...scripts,prebuild:scripts.prebuild+' && node custom.js'}},{rows:['R100','lib/app/x.js']},{rows:['M','lib/app/../x.js']},{rows:[]}])
+  assert.equal(verifiedCorePrebuildOwner(env,git(change)),false,JSON.stringify(change));
+ for(const change of [{GITHUB_EVENT_NAME:'push'},{GITHUB_EVENT_NAME:'workflow_dispatch'},{GITHUB_BASE_REF:'main'},{HH_EVENT_BASE_SHA:'f'.repeat(40)},{HH_HEAD_SHA:'f'.repeat(40)}])
+  assert.equal(verifiedCorePrebuildOwner({...env,...change},git()),false);
+ assert.equal(verifiedCorePrebuildOwner(env,()=>{throw Error('missing checkout')}),false);
 });

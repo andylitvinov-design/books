@@ -1,7 +1,8 @@
 import {NativeCoachInputGate} from '../lib/coaching/native-coach-input-gate.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createNativeRehearsalCapture,nativeProtocolReviewRequest} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {createNativeRehearsalCapture,nativeProtocolReviewRequest,nativeRehearsalProtocolSpec,nativeRehearsalReviewedRow,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 import {nativeProgressSnapshot} from '../lib/coaching/native-session-continuity.mjs'
 import {expressRelaxResumeReadiness} from '../lib/coaching/express-relax-resume.mjs'
 
@@ -111,6 +112,119 @@ test('a clearly marked unrelated answer is not recorded as the requested field',
  assert.match(cue,/mismatch/)
  d.coach(en.fields[1].question);d.human('A neutral chair could help')
  assert.equal(cap.snapshot().rows[0].fieldId,'support')
+})
+
+test('spoken ratings use the validated number and remain reviewable without another question',()=>{
+ for(const [spec,answer] of [[en,'four'],[en,'4 out of 10'],[ru,'четыре'],[ru,'4 из 10'],[en,'zero'],[ru,'ноль']]){
+  const cap=createNativeRehearsalCapture(id,spec),d=driver(cap)
+  d.coach(spec.fields[2].question);d.human(answer)
+  const row=cap.snapshot().rows.find(value=>value.fieldId==='confidence')
+  assert.equal(row?.value,/zero|ноль/u.test(answer)?'0':'4',answer)
+  assert.deepEqual(nativeRehearsalReviewedRow(spec,row),row)
+  assert.doesNotMatch(cap.nextCorrection()?.realtimeInput.text||'',/Repair reason: format/)
+ }
+ for(const answer of ['four or seven','11','4?','not sure']){
+  const cap=createNativeRehearsalCapture(id,en),d=driver(cap)
+  d.coach(en.fields[2].question);d.human(answer)
+  assert.deepEqual(cap.snapshot().rows,[],answer)
+ }
+})
+
+test('native live answers share the private field relevance check without rejecting ordinary compound replies',()=>{
+ for(const [fieldId,question,wrong,right] of [
+  ['timing','When could the example action happen?','I feel anxious','Tomorrow afternoon'],
+  ['feelings','How might the participant feel?','My deadline is Friday','A mixture of relief and uncertainty'],
+  ['support','What support might help?','My goal is to open a shop','Support from a colleague and time to reflect'],
+ ]){
+  const spec={...en,fields:[{id:fieldId,stage:'support',label:fieldId,kind:'text',question}]}
+  const cap=createNativeRehearsalCapture(id,spec),d=driver(cap)
+  d.coach(question);d.human(wrong)
+  assert.deepEqual(cap.snapshot().rows,[],fieldId)
+  assert.match(cap.nextCorrection().realtimeInput.text,/mismatch/)
+  d.coach(question);d.human(right)
+  assert.equal(cap.snapshot().rows[0]?.value,right)
+ }
+})
+
+test('every generic native course leaves early gaps open after the last question',()=>{
+ for(const courseSessionId of ['anti_stress_ground','anti_stress_calm','anti_stress_resource'])for(const locale of ['ru','en']){
+  const spec=nativeRehearsalProtocolSpec('anti-stress',courseSessionId,locale,{personaId:'mira'})
+  const cap=createNativeRehearsalCapture(id,spec),d=driver(cap),last=spec.fields.at(-1)
+  d.coach(last.question);d.human(last.kind==='rating'?'5':locale==='ru'?'Спокойная нейтральная опора для примера':'A calm neutral anchor for the example')
+  assert.equal(cap.snapshot().rows.length,1)
+  assert.equal(cap.checkpointCursor(),'f0')
+  assert.match(cap.nextCorrection().realtimeInput.text,/One informational point remains unresolved/)
+  assert.equal(cap.canPractice(),false)
+  assert.equal(cap.nextCorrection(),null)
+ }
+})
+
+function readyRelax(spec){
+ const cap=createNativeRehearsalCapture(id,spec),d=driver(cap)
+ for(let step=0;step<8&&!cap.canPractice();step++){
+  const field=spec.fields.find(field=>field.id===(cap.checkpointCursor()||'start_permission'))
+  assert.ok(field)
+  d.coach(field.question);d.human(field.options[0].answers[0])
+ }
+ assert.equal(cap.canPractice(),true)
+ return {cap,d}
+}
+
+test('all Express coaches and executable editions recheck consent after an explicit variant correction',()=>{
+ for(const personaId of ['mira','max','harry','genie','alex','sofia','merlin','caesar'])for(const locale of ['ru','en'])for(const release of personaId==='caesar'?[undefined]:[undefined,PREVIOUS_EXPRESS_SCENARIO_RELEASE]){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId,compactExpress:true,...(release?{scenarioReleaseId:release}:{})})
+  const {cap,d}=readyRelax(spec),anchor=spec.fields.find(field=>field.id==='neutral_anchor')
+  const before=cap.snapshot(),number=spec.fields.indexOf(anchor)+1
+  const request=locale==='ru'?'Вернёмся к пункту '+number:'Please return to field '+number
+  assert.equal(cap.planHumanReply(request).holdAudio,true)
+  d.human(request)
+  assert.equal(cap.canPractice(),false)
+  assert.equal(cap.snapshot().id,before.id)
+  assert.equal(cap.snapshot().releaseId,before.releaseId)
+  assert.deepEqual(cap.snapshot().rows,before.rows,'navigation never edits a reviewed value')
+  const cue=cap.verifiedContinuation('protocol_review')
+  assert.match(cue.realtimeInput.text,/CONTINUE_AT=neutral_anchor/)
+  assert.equal(cap.nextCorrection(),null)
+  // Neither the old permission nor an undelivered affirmative unlocks practice.
+  d.human(locale==='ru'?'Да':'Yes')
+  assert.equal(cap.canPractice(),false)
+  d.coach(expressRelaxResumeReadiness(locale));d.human(locale==='ru'?'Да':'Yes')
+  assert.equal(cap.canPractice(),false)
+  d.coach(anchor.question);d.human(anchor.options[1].answers[0])
+  assert.equal(cap.snapshot().rows.find(row=>row.fieldId==='neutral_anchor').value,anchor.options[1].value)
+  assert.equal(cap.canPractice(),false)
+  const permission=spec.fields.find(field=>field.id==='practice_permission')
+  d.coach(permission.question);d.human(permission.options[0].answers[0])
+  assert.equal(cap.canPractice(),true)
+  assert.match(cap.verifiedContinuation('practice_permission').realtimeInput.text,new RegExp(JSON.stringify(anchor.options[1].value)))
+ }
+})
+
+test('Express review leaves unknown, cancelled and refused corrections unresolved without restarting practice',()=>{
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'mira',compactExpress:true})
+ for(const ending of ['cancel','stop','refuse','feedback']){
+  const {cap,d}=readyRelax(spec),before=cap.snapshot().rows
+  d.human('Please return to field 99')
+  assert.equal(cap.canPractice(),false)
+  assert.match(cap.nextCorrection().realtimeInput.text,/identity is unresolved/)
+  d.human('not sure')
+  assert.equal(cap.nextCorrection(),null)
+  assert.equal(cap.planHumanReply('',{rejected:true}).holdAudio,true)
+  assert.equal(cap.verifiedContinuation('protocol_review'),null)
+  assert.deepEqual(cap.snapshot().rows,before)
+  if(ending==='cancel'||ending==='stop'){
+   d.human(ending==='cancel'?'Never mind':'Stop')
+   assert.equal(cap.canPractice(),false)
+   assert.deepEqual(cap.snapshot().rows,before)
+  }else{
+   const field=spec.fields.find(field=>field.id===(ending==='feedback'?'practice_feedback':'neutral_anchor'))
+   d.human(String(spec.fields.indexOf(field)+1))
+   assert.match(cap.nextCorrection().realtimeInput.text,new RegExp('CONTINUE_AT='+field.id))
+   d.coach(expressRelaxResumeReadiness('en'));d.human(ending==='refuse'?'No':'Yes')
+   if(ending==='feedback'){d.coach(field.question);d.human(field.options[0].answers[0])}
+   assert.equal(cap.canPractice(),false)
+  }
+ }
 })
 
 

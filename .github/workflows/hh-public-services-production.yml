@@ -545,6 +545,9 @@ jobs:
               tail -n 3 "$log" || true
             fi
             printf '%s,%s,%s\n' "$label" "$outcome" "$((SECONDS-started))" >> artifacts/public-services-production/timings.csv
+            # On PRs, stop this lane immediately after a real case failure.
+            # Full manual QA continues to collect every diagnostic.
+            if (( code != 0 )) && [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then exit "$code"; fi
             return "$code"
           }
           # Balanced by measured run 45528356162 (about 521s vs 518s,
@@ -560,10 +563,10 @@ jobs:
           }
           lane_b() {
             local failed=0
+            run_case "verify-home-consultation-first-screen.mjs" node scripts/verify-home-consultation-first-screen.mjs || failed=1
             run_case "verify-holistic-support-recommendations-mobile.mjs" node scripts/verify-holistic-support-recommendations-mobile.mjs || failed=1
             run_case "verify-ideas-mobile-browser.mjs" node scripts/verify-ideas-mobile-browser.mjs || failed=1
             run_case "verify-holistic-master-browser.mjs" node scripts/verify-holistic-master-browser.mjs || failed=1
-            run_case "verify-home-consultation-first-screen.mjs" node scripts/verify-home-consultation-first-screen.mjs || failed=1
             run_case "verify-business-quiz-mobile.mjs" node scripts/verify-business-quiz-mobile.mjs || failed=1
             run_case "verify-reiki-mobile-order-browser.mjs" node scripts/verify-reiki-mobile-order-browser.mjs || failed=1
             run_case "verify-talisman-google-checkout-browser.mjs" node scripts/verify-talisman-google-checkout-browser.mjs || failed=1
@@ -577,8 +580,40 @@ jobs:
           lane_b &
           lane_b_pid=$!
           trap 'kill "$lane_a_pid" "$lane_b_pid" "$SERVER_PID" 2>/dev/null || true' EXIT
-          wait "$lane_a_pid" || { echo "::error::Public Services acceptance lane A failed"; status=1; }
-          wait "$lane_b_pid" || { echo "::error::Public Services acceptance lane B failed"; status=1; }
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # Fail immediately on the first failed lane rather than waiting
+            # for an unrelated multi-minute successful lane. Success still
+            # requires both lanes; manual QA still collects all case evidence.
+            finished=''
+            if wait -n -p finished "$lane_a_pid" "$lane_b_pid"; then
+              if [[ "${finished:-}" == "$lane_a_pid" ]]; then
+                wait "$lane_b_pid" || status=1
+              elif [[ "${finished:-}" == "$lane_b_pid" ]]; then
+                wait "$lane_a_pid" || status=1
+              else
+                status=1
+              fi
+            else
+              wait_code=$?
+              # bash wait -n may see no running job if both fast lanes
+              # already exited. Reap their exact statuses, never infer PASS.
+              if (( wait_code == 127 )) && [[ -z "${finished:-}" ]]; then
+                wait "$lane_a_pid" || status=1
+                wait "$lane_b_pid" || status=1
+              else
+                status=1
+                kill "$lane_a_pid" "$lane_b_pid" 2>/dev/null || true
+              fi
+            fi
+            if (( status != 0 )); then
+              echo "::error::Public Services acceptance failed; stopping remaining PR cases"
+              cat artifacts/public-services-production/timings.csv
+              exit 1
+            fi
+          else
+            wait "$lane_a_pid" || { echo "::error::Public Services acceptance lane A failed"; status=1; }
+            wait "$lane_b_pid" || { echo "::error::Public Services acceptance lane B failed"; status=1; }
+          fi
           # Measure unladen production TTFB *after* browsers finish, never under
           # concurrent test load; do not save HTML, Flight bodies or private data.
           if [[ "$HH_PUBLIC_METRICS" == true ]]; then
