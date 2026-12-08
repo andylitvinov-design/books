@@ -849,15 +849,55 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','My Coach to Support stays same-policy');
-          const diagnosticsLink = cspPage.locator('[data-express-part="diagnostics"] a[href="/en/services/free-situation-review"]');
+          // Resources now opens Soul Alchemy; the former diagnostics tab moved to Consulting.
+          const therapy = cspPage.locator('details[data-support-individual-therapy]');
+          await expect(therapy).toHaveCount(1);
+          await expect(therapy.locator('summary')).toBeVisible();
+          await therapy.locator('summary').click();
+          const diagnosticsLink = therapy.locator('[data-express-part="homeopathy"] a[href="/en/services/alchemy-of-soul"]');
           await expect(diagnosticsLink).toHaveCount(1);
+          await expect(therapy).toHaveAttribute('open', '');
+          // The opened disclosure inserts a lazy catalogue ABOVE this link.
+          // On rapid WebKit navigation, mere visibility can precede that layout change.
+          await expect(therapy.locator('[data-goal-homeopathy-slides]')).toBeVisible({ timeout: 20000 });
           await expect(diagnosticsLink).toBeVisible();
+          await diagnosticsLink.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+          await expect.poll(() => diagnosticsLink.evaluate(el => new Promise(resolve => {
+            const hit = () => {
+              const r = el.getBoundingClientRect();
+              return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
+            };
+            const a = hit();
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              const b = hit();
+              resolve(el.isConnected && b.width > 0 && b.height > 0 &&
+                Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 &&
+                Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1 &&
+                b.x >= 0 && b.x < innerWidth && b.y >= 0 && b.y < innerHeight &&
+                el.contains(document.elementFromPoint(b.x, b.y)));
+            }));
+          })), { timeout: 20000, message: 'Soul Alchemy link must settle after lazy layout and receive the click' }).toBe(true);
+          await cspPage.evaluate(() => {
+            window.__hhAlchemyClickEvidence = null;
+            document.addEventListener('click', event => {
+              const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+              window.__hhAlchemyClickEvidence = { href: link?.getAttribute('href') || null, trusted: event.isTrusted };
+            }, { capture: true, once: true });
+          });
           await diagnosticsLink.click();
-          await expect(cspPage).toHaveURL(origin + '/en/services/free-situation-review');
-          await expect(cspPage.locator('main[data-free-entry-landing="situation"]')).toBeVisible();
+          try {
+            await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul', { timeout: 20000 });
+          } catch (error) {
+            const clickEvidence = await cspPage.evaluate(() => window.__hhAlchemyClickEvidence).catch(() => null);
+            throw new Error(`${error.message}; alchemyClick=${JSON.stringify(clickEvidence)}`);
+          }
+          const actualAlchemyClick = await cspPage.evaluate(() => window.__hhAlchemyClickEvidence);
+          assert.equal(actualAlchemyClick?.href, '/en/services/alchemy-of-soul');
+          assert.equal(actualAlchemyClick?.trusted, true);
+          await expect(cspPage.locator('main[data-core-service-detail="alchemy"]')).toBeVisible();
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
-          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','Support diagnostics stays same-policy');
+          assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),'public-home-before-about','Resources Soul Alchemy stays same-policy');
           await expect(cspPage.locator('.site-main-menu-trigger')).toBeVisible();
           await cspPage.locator('.site-main-menu-trigger').click();
           const publicAbout = cspPage.locator('.site-main-menu-more [data-nav-item="about"]');
@@ -881,7 +921,7 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
           assert.equal(await cspPage.evaluate(() => window.__cspDocumentProbe),
-            'public-home-before-about', 'Diagnostics About preserves same-policy soft navigation');
+            'public-home-before-about', 'Alchemy About preserves same-policy soft navigation');
           const actualAboutClick = await cspPage.evaluate(() => window.__hhAboutClickEvidence);
           assert.equal(actualAboutClick?.href, '/en/about');
           assert.equal(actualAboutClick?.trusted, true);
@@ -902,9 +942,9 @@ async function exercise(engine, browserType, width) {
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
           await expect.poll(() => cspPage.evaluate(() => window.__cspInitDocumentProbe), { message: 'Restored interrupted router must be replaced with a fresh document' }).not.toBe(interruptedDocumentProbe);
-          historyPhase = 'back-to-diagnostics';
-          await traverseHistory('back', '/en/services/free-situation-review', 'public-video', 'main[data-free-entry-landing="situation"]');
-          await expect(cspPage).toHaveURL(origin + '/en/services/free-situation-review');
+          historyPhase = 'back-to-alchemy';
+          await traverseHistory('back', '/en/services/alchemy-of-soul', 'public-video', 'main[data-core-service-detail="alchemy"]');
+          await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
           historyPhase = 'back-to-support';
@@ -933,9 +973,9 @@ async function exercise(engine, browserType, width) {
           await traverseHistory('forward', '/en/services', 'public-video', 'main[data-support-programs-only]');
           await expect(cspPage).toHaveURL(origin + '/en/services');
           await waitForDocument();
-          historyPhase = 'forward-to-diagnostics';
-          await traverseHistory('forward', '/en/services/free-situation-review', 'public-video', 'main[data-free-entry-landing="situation"]');
-          await expect(cspPage).toHaveURL(origin + '/en/services/free-situation-review');
+          historyPhase = 'forward-to-alchemy';
+          await traverseHistory('forward', '/en/services/alchemy-of-soul', 'public-video', 'main[data-core-service-detail="alchemy"]');
+          await expect(cspPage).toHaveURL(origin + '/en/services/alchemy-of-soul');
           await expect(cspPage.locator('body')).toHaveAttribute('data-csp-class', 'public-video');
           await waitForDocument();
           historyPhase = 'forward-to-public';
@@ -950,7 +990,7 @@ async function exercise(engine, browserType, width) {
           await waitForDocument();
           // This marker observes existing URL/CSP assertions, without waiting.
           await cspPage.evaluate(() => {
-            const allowed = ['/', '/en/about', '/en/services', '/en/services/free-situation-review', '/en/academy/reiki/tantra-reiki'];
+            const allowed = ['/', '/en/about', '/en/services', '/en/services/alchemy-of-soul', '/en/academy/reiki/tantra-reiki'];
             if (!['127.0.0.1', 'localhost'].includes(location.hostname) || !allowed.includes(location.pathname) || location.search || location.hash) return;
             const key = '__cspRequestTelemetry';
             try {
