@@ -453,7 +453,7 @@ jobs:
             "$pw" install chromium webkit
             if ! node scripts/ci-playwright-launch-proof.cjs chromium webkit; then
               if [ -f /etc/apt/apt-mirrors.txt ]; then printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null; fi
-              "$pw" install --with-deps chromium webkit
+              /tmp/ia222-browser-tools/node_modules/.bin/playwright install --with-deps chromium webkit
               node scripts/ci-playwright-launch-proof.cjs chromium webkit
             fi
           fi
