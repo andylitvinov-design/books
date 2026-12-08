@@ -41,7 +41,7 @@ test('native Relax Chat receives its assigned practice and keeps its nonpersonal
 
 import {expressRelaxPrivateTemplates,expressRelaxPrivateResult} from '../lib/coaching/express-relax-private-template.mjs'
 import {nativeRehearsalProtocolSpec,nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
-import {PREVIOUS_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
+import {PREVIOUS_EXPRESS_SCENARIO_RELEASE,TRUST_FIRST_EXPRESS_SCENARIO_RELEASE} from '../lib/coaching/express-scenario-releases.mjs'
 test('approved v2 order, coach assignment, seven private templates and unique rehearsal versions',()=>{
  const order=['mira','max','harry','genie','alex','sofia','merlin']
  assert.deepEqual(EXPRESS_RELAX_LESSONS.map(x=>x.coachId),order)
@@ -367,7 +367,7 @@ test('Seven Arts sequence, live cue and updated distinct Max/Harry anchors',()=>
 
 test('new trust-first and historical attuned live paths follow verified state and hypothesis before separate practice permission',()=>{
  for(const historical of [false,true])for(const locale of ['ru','en'])for(const lesson of EXPRESS_RELAX_LESSONS){
-  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,...(historical?{scenarioReleaseId:PREVIOUS_EXPRESS_SCENARIO_RELEASE}:{})})
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:lesson.coachId,compactExpress:true,scenarioReleaseId:historical?PREVIOUS_EXPRESS_SCENARIO_RELEASE:TRUST_FIRST_EXPRESS_SCENARIO_RELEASE})
   const c=createNativeRehearsalCapture('compact-fixture',spec);let t=1
   const field=id=>spec.fields.find(f=>f.id===id)
   const ask=id=>c.observe({outputTranscription:{text:field(id).question},turnComplete:true},t++)

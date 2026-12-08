@@ -1,9 +1,52 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {deepRestCoachIds,deepRestScript,deepRestBudget,DEEP_REST_RELEASE,deepRestCloseAllowed,deepRestQuestion} from '../lib/coaching/express-deep-rest.mjs'
-import {relaxChatPreferenceFields} from '../lib/coaching/relax-chat-preferences.mjs'
-import {nativeRuntimeScenarioSpec} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {relaxChatPreferenceFields} from '../lib/coaching/relax-chat-preferences-v20261208.mjs'
+import {nativeRuntimeScenarioSpec,createNativeRehearsalCapture,nativeRehearsalJournalDraft,nativeRehearsalCaptureInstruction} from '../lib/coaching/native-rehearsal-protocol.mjs'
+import {antiStressNativeSetup} from '../lib/coaching/anti-stress-free-native.mjs'
+import {createAntiStressGuidedVoicePacer} from '../lib/coaching/anti-stress-guided-voice.mjs'
+import {expressRelaxResumeCue} from '../lib/coaching/express-relax-resume.mjs'
 test('seven distinct localized three-block scripts',()=>{assert.equal(deepRestCoachIds.length,7);for(const locale of ['ru','en','es']){const values=deepRestCoachIds.map(id=>deepRestScript(id,locale));assert.equal(new Set(values.map(x=>x.join(' '))).size,7);assert.ok(values.every(x=>x.length===3&&x.every(y=>y.length>80)))}})
 test('minimum and closing reserve',()=>{assert.equal(deepRestBudget(95,205),150);assert.equal(deepRestBudget(125,175),120);assert.equal(deepRestBudget(126,174),null);assert.equal(deepRestBudget(30,270),180);assert.equal(deepRestBudget(95,174),null)})
 test('normal finish needs separate positive evidence',()=>{for(const locale of ['ru','en']){const spec={releaseId:DEEP_REST_RELEASE,coachId:'mira',locale};const fields=relaxChatPreferenceFields(locale,'mira',{compactExpress:true,deepRest:true});assert.equal(fields.at(-1).question,deepRestQuestion(locale));const row={fieldId:'practice_followup',status:'candidate',value:fields.at(-1).options[0].value};assert.equal(deepRestCloseAllowed(spec,{rows:[]},'complete'),false);assert.equal(deepRestCloseAllowed(spec,{rows:[row]},'practice_followup'),false);assert.equal(deepRestCloseAllowed(spec,{rows:[row]},'complete'),true);assert.equal(deepRestCloseAllowed(spec,{rows:[{...row,value:fields.at(-1).options[1].value}]},'complete'),false)}})
 test('runtime pin adds finish field and protects duration',()=>{for(const coachId of deepRestCoachIds){const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','ru',{relaxPreferences:true,personaId:coachId,compactExpress:true});assert.equal(spec.releaseId,DEEP_REST_RELEASE);assert.equal(spec.voicePlan.minPracticeSeconds,120);assert.equal(spec.fields.at(-1).id,'practice_followup')}})
+
+test('active deep-rest prompt, negative readiness, explicit finish and journal use the exact release',()=>{
+ for(const coachId of deepRestCoachIds)for(const locale of ['ru','en']){
+  const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini',locale,{relaxPreferences:true,personaId:coachId,compactExpress:true})
+  const prompt=antiStressNativeSetup({personaId:coachId,locale,courseSessionId:spec.courseSessionId},'anti-stress').systemInstruction.parts[0].text
+  assert.ok(prompt.includes(nativeRehearsalCaptureInstruction(spec)))
+  assert.ok(prompt.includes(deepRestQuestion(locale)))
+  for(const block of deepRestScript(coachId,locale))assert.ok(prompt.includes(block))
+  const cap=createNativeRehearsalCapture('deep-rest-fixture',spec);let t=1000
+  const ask=id=>cap.observe({outputTranscription:{text:spec.fields.find(f=>f.id===id).question},turnComplete:true},t++)
+  const answer=value=>cap.observe({inputTranscription:{text:value},turnComplete:true},t++)
+  for(const id of ['start_permission','opening_preference','neutral_anchor','practice_permission','practice_feedback']){ask(id);assert.ok(answer(spec.fields.find(f=>f.id===id).options[0].value),coachId+' '+locale+' '+id)}
+  assert.equal(cap.checkpointCursor(),'practice_followup')
+  assert.equal(deepRestCloseAllowed(spec,cap.snapshot(),cap.checkpointCursor()),false)
+  ask('practice_followup');assert.ok(answer(locale==='ru'?'Нет':'No'))
+  assert.equal(cap.checkpointCursor(),'practice_followup')
+  assert.equal(deepRestCloseAllowed(spec,cap.snapshot(),cap.checkpointCursor()),false)
+  assert.match(expressRelaxResumeCue('practice_followup',locale,{compactExpress:true,deepRest:true}),/CONTINUE_AT=practice_followup/)
+  ask('practice_followup');assert.ok(answer(locale==='ru'?'Да':'Yes'))
+  assert.equal(cap.checkpointCursor(),'complete')
+  assert.equal(deepRestCloseAllowed(spec,cap.snapshot(),cap.checkpointCursor()),true)
+  const note=nativeRehearsalJournalDraft({...cap.snapshot(),resumeCursor:'complete'},{timezone:'UTC',localDay:'2026-12-08'})
+  assert.ok(note.text.includes(deepRestQuestion(locale)===undefined?'':spec.fields.at(-1).label+': '+spec.fields.at(-1).options[0].value))
+  assert.ok(note.text.includes(DEEP_REST_RELEASE))
+ }
+})
+test('deep-rest return is timed from the first heard practice audio, not from consent or transcript completion',()=>{
+ const spec=nativeRuntimeScenarioSpec('anti-stress','anti_stress_mini','en',{relaxPreferences:true,personaId:'merlin',compactExpress:true})
+ const invite=spec.fields.find(f=>f.id==='practice_permission').question
+ const p=createAntiStressGuidedVoicePacer('anti_stress_mini','en',{coachId:'merlin',deepRest:true,canStart:()=>true})
+ p.noteAudio();p.playbackStart(1000);p.observe({outputTranscription:{text:invite},turnComplete:true},1100,29,271);p.playbackEnd(1500)
+ p.observe({inputTranscription:{text:'Yes'}},2000,30,270)
+ p.noteAudio();p.playbackStart(3000);p.observe({outputTranscription:{text:'Rest.'},turnComplete:true},4000,32,268);p.playbackEnd(5000)
+ assert.match(p.nextCue(30000,58,242)?.realtimeInput.text||'',/block 2 of 3/)
+ p.noteAudio();p.playbackStart(31000);p.observe({outputTranscription:{text:'Stay here.'},turnComplete:true},32000,60,240);p.playbackEnd(33000)
+ assert.match(p.nextCue(58000,86,214)?.realtimeInput.text||'',/block 3 of 3/)
+ p.noteAudio();p.playbackStart(59000);p.observe({outputTranscription:{text:'Quiet.'},turnComplete:true},60000,88,212);p.playbackEnd(61000)
+ assert.equal(p.nextCue(122999,151,149),null)
+ assert.match(p.nextCue(184000,212,88)?.realtimeInput.text||'',/return-to-the-room/)
+})
