@@ -110,6 +110,15 @@ test('exact CI routing-only edits retain source tests without unrelated runtime 
 });
 
 
+test('mixed #6418 CI-only owners do not allocate an unrelated Site Video browser build',()=>{
+ const rows=["scripts/ci-site-video-scope.mjs","tests/ci-site-video-scope.test.mjs",".github/workflows/ia-v2.yml",".github/workflows/release-reaudit.yml","tests/ci-workflow-globs.test.mjs"].map(filename=>({filename,status:'modified'}));
+ assert.equal(needsFullSiteVideoBrowser(rows),false);
+ for(const path of ['lib/app/session.js','app/api/app/site-video/route.js','components/site-video-player.tsx','package-lock.json','supabase/migrations/20261207_x.sql','.github/workflows/unknown.yml'])
+  assert.equal(needsFullSiteVideoBrowser([...rows,...one(path)]),true,path);
+ for(const status of ['added','removed','renamed'])
+  assert.equal(needsFullSiteVideoBrowser([{...rows[0],status},...rows.slice(1)]),true,status);
+});
+
 const coreHead='a'.repeat(40),coreMerge='b'.repeat(40),coreBase='c'.repeat(40);
 const coreRepo='andylitvinov-design/books',corePath='.github/workflows/hh-pr-core-release.yml';
 const coreBuild='Exact proposed release production build and TypeScript check';
@@ -238,6 +247,46 @@ test('new HEAD with identical source and proposed merge tree reuses only a real 
  assert.equal(verifiedEquivalentPriorCoreBuild(identity,oldHead,read({runs:[{...run,repository:{full_name:'other/repo'}}]})),null);
  assert.equal(verifiedEquivalentPriorCoreBuild(identity,coreHead,read()),null);
  assert.equal(verifiedEquivalentPriorCoreBuild(identity,oldHead,()=>{throw Error('API denied')}),null);
+});
+
+test('pure source sync after protected BASE advance reuses real prior build only on exact identical merge tree',()=>{
+ const previousHead='d'.repeat(40),oldMerge='e'.repeat(40),oldBase='f'.repeat(40),mergeTree='2'.repeat(40);
+ const run={...coreRun,head_sha:previousHead,repository:{full_name:coreRepo},
+   pull_requests:[{number:5701,head:{sha:previousHead},base:{ref:'codex/public-book-library'}}]};
+ const oldLog=[checkout,oldMerge,'HH_CORE_BUILD_IDENTITY_V1 5701 101 2 '+oldMerge+' '+previousHead+' '+oldBase,readiness].join('\n');
+ const commits={
+   [previousHead]:{sha:previousHead,tree:{sha:'1'.repeat(40)}},
+   [coreHead]:{sha:coreHead,tree:{sha:mergeTree},parents:[{sha:previousHead},{sha:coreBase}]},
+   [coreMerge]:{sha:coreMerge,tree:{sha:mergeTree},parents:[{sha:coreBase},{sha:coreHead}]},
+   [oldMerge]:{sha:oldMerge,tree:{sha:mergeTree},parents:[{sha:oldBase},{sha:previousHead}]},
+ };
+ const comparison={status:'ahead',base_commit:{sha:oldBase},merge_base_commit:{sha:oldBase},
+   behind_by:0,ahead_by:1,total_commits:1,commits:[{sha:coreBase}],
+   files:[{filename:'components/coach-presentation.jsx',status:'modified'}]};
+ const read=({delta=comparison,patch={},priorRun=run,job=coreJob,log=oldLog}={})=>(endpoint,raw)=>{
+   if(endpoint.includes('/git/commits/')){const sha=endpoint.split('/').at(-1);return {...commits[sha],...patch[sha]};}
+   if(endpoint.includes('/workflows/'))return {workflow_runs:[priorRun]};
+   if(endpoint.includes('/attempts/2/jobs'))return {total_count:1,jobs:[job]};
+   if(endpoint.endsWith('/jobs/201/logs')&&raw)return log;
+   if(endpoint.endsWith('/compare/'+oldBase+'...'+coreBase+'?per_page=100'))return delta;
+   throw Error('unexpected endpoint '+endpoint);
+ };
+ const prove=options=>verifiedEquivalentPriorCoreBuild(coreIdentity,previousHead,read(options));
+ assert.deepEqual(prove(),{runId:101,attempt:2,jobId:201,previousHead,mergeTree});
+ for(const path of ['package-lock.json','.github/workflows/hh-pr-core-release.yml','supabase/migrations/x.sql','lib/security/x.js','app/api/app/private/route.js','lib/coaching/private-memory.mjs','app/layout.tsx','tests/ci-workflow-globs.test.mjs'])
+   assert.equal(prove({delta:{...comparison,files:[{filename:path,status:'modified'}]}}),null,path);
+ for(const delta of [{...comparison,status:'diverged'},{...comparison,commits:[]},
+   {...comparison,total_commits:2},{...comparison,base_commit:{sha:coreBase}},
+   {...comparison,files:Array(300).fill(comparison.files[0])},
+   {...comparison,files:[{...comparison.files[0],status:'renamed',previous_filename:'components/old.jsx'}]}])
+   assert.equal(prove({delta}),null);
+ assert.equal(prove({priorRun:{...run,pull_requests:[]}}),null);
+ assert.equal(prove({priorRun:{...run,pull_requests:[{...run.pull_requests[0],number:99}]}}),null);
+ assert.equal(prove({patch:{[oldMerge]:{tree:{sha:'3'.repeat(40)}}}}),null);
+ assert.equal(prove({patch:{[oldMerge]:{parents:[{sha:coreBase},{sha:previousHead}]}}}),null);
+ assert.equal(prove({patch:{[coreHead]:{parents:[{sha:coreBase},{sha:previousHead}]}}}),null);
+ assert.equal(prove({job:{...coreJob,conclusion:'failure'}}),null);
+ assert.equal(prove({log:oldLog.replace('5701','99')}),null);
 });
 
 test('Core reuses identical prior content only through the protected reader, otherwise runs real build',()=>{
