@@ -881,14 +881,15 @@ test('off-stage question is a high-priority red signal and permitted course ques
  assert.equal(direct.signal,'unknown')
 })
 
-test('Gemini Live has one compact Director-led coaching hierarchy and practical one-question method discipline',()=>{
+test('Gemini Live owns conversation; the Director supplies only background protocol accents',()=>{
  const liveSource=load('lib/coaching/gemini-live-free.mjs')
- assert.match(liveSource,/LIVE DIRECTOR CONTROL — one coach, one next move/)
- assert.match(liveSource,/latest valid APPLICATION DIRECTOR CHECKPOINT is the single current steering instruction/)
+ assert.match(liveSource,/LIVE DIRECTOR CONTROL — background protocol oversight only/)
+ assert.match(liveSource,/Gemini owns the current conversation/)
+ assert.match(liveSource,/optional advice about a significant gap/)
  assert.match(liveSource,/ask at most ONE relevant, non-repeated open question/)
- assert.match(liveSource,/YELLOW, reconnect gently/)
- assert.match(liveSource,/RED, make the repair the priority/)
- assert.match(liveSource,/UNKNOWN means do not assume the previous turn was checked/)
+ assert.match(liveSource,/Do not force a return, interrupt, repeat an answered question or delay a response/)
+ assert.match(liveSource,/backgroundAccent:buildCoachBackgroundAccent/)
+ assert.doesNotMatch(liveSource,/single current steering instruction/)
  assert.match(liveSource,/Never announce traffic-light colors/)
  assert.match(liveSource,/client-led topic change may require a fresh agreement/)
  assert.match(liveSource,/no model invocation, second fee, DB transcript/)
@@ -1185,4 +1186,32 @@ test('interrupted, private or unfinished pairs never become voice drift signals'
  const older={role:'assistant',content:'What matters?',requestedSavedContext:true}
  const latest={role:'assistant',content:'What matters?'}
  assert.equal(review([older,u,latest]).codes.includes('possible_repeated_question'),false)
+})
+
+import {buildCoachBackgroundAccent,readCoachBackgroundAccent,nativeBackgroundAccent,miniBackgroundAccent} from '../lib/coaching/coach-background-director.mjs'
+test('background Director is silent on ordinary turns and sends only compact significant accents',()=>{
+ for(const signal of ['green','unknown','yellow'])assert.equal(buildCoachBackgroundAccent({drift:{signal}}),null)
+ assert.equal(buildCoachBackgroundAccent({directive:{},terminal:true,drift:{signal:'red'}}),null)
+ const red=buildCoachBackgroundAccent({drift:{signal:'red',codes:['possible_repeated_question'],persistentRepeat:true}})
+ assert.match(red,/Avoid repeating/)
+ assert.equal(readCoachBackgroundAccent({guidance:'OLD DIRECTOR SCRIPT'}),null)
+ assert.equal(readCoachBackgroundAccent({backgroundAccent:red}),red)
+ assert.equal(readCoachBackgroundAccent({backgroundAccent:'x'.repeat(281)}),null)
+ assert.match(buildCoachBackgroundAccent({directive:{noQuestions:true,noAdvice:true}}),/No questions until invited/)
+ assert.match(buildCoachBackgroundAccent({fieldRepair:{fieldId:'goal',action:'leave_open',guidance:'PRIVATE_ANSWER'}}),/Leave unresolved field goal/)
+ assert.equal(buildCoachBackgroundAccent({fieldRepair:{fieldId:'private text',action:'clarify'}}),null)
+ const cue=text=>({realtimeInput:{text}})
+ assert.equal(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: opening_preference. Repair reason: recognition.')),null)
+ assert.match(nativeBackgroundAccent(cue('[APPLICATION RELAX ORDER] Field: practice_permission. Repair reason: recognition.')).text,/No inferred permission/)
+ assert.match(nativeBackgroundAccent(cue('[APPLICATION NATIVE RESUME ORDER] Field: goal. Repair reason: out_of_order.')).text,/Unresolved protocol field goal/)
+ assert.deepEqual(nativeBackgroundAccent(cue('[APPLICATION PROTOCOL REVIEW — NOT HUMAN SPEECH OR CONSENT] The client explicitly requests a review')), {explicitReview:true})
+})
+
+test('gated Mini relay omits ordinary steering but retains separate practice permission',()=>{
+ const mini=(action,extra={})=>'Mini180 application cue, not a human utterance or consent: '+JSON.stringify({action,stage:'ground',...extra})
+ assert.equal(miniBackgroundAccent(mini('listen-and-reflect')),null)
+ assert.equal(miniBackgroundAccent(mini('gentle-integration')),null)
+ assert.equal(miniBackgroundAccent(mini('guide-one-cue-and-wait',{instruction:'Approved cue'})).text,mini('guide-one-cue-and-wait',{instruction:'Approved cue'}))
+ assert.match(miniBackgroundAccent(mini('guide-one-cue-and-wait'),{recognitionFailed:true}).text,/Do not infer an answer or permission/)
+ assert.equal(miniBackgroundAccent(mini('invite-practice-consent')).key,'invite-practice-consent:ground')
 })
