@@ -11,6 +11,17 @@
 .rail li>span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f7e4bc;border:1px solid #d9b16f;color:#654520;font:750 16px Georgia,serif}
 .rail li[aria-current=step]>span,.rail li[data-complete=true]>span{background:#075b3d;border:2px solid #f6d48e;color:#fff8e7;box-shadow:0 0 8px #ffd58a75}
 .rail small{font-size:clamp(11px,3vw,13px);line-height:1.1}
+/* Named test steps: retain the golden rail; scroll instead of truncating long test names. */
+.frame[data-discovery-mobile-v2] .namedRail{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#c49c59 transparent;padding:3px 2px 4px;align-items:start}
+.namedRail li{align-content:start}
+.namedRail small{overflow-wrap:anywhere;text-align:center;padding:0 1px}
+.railStep{display:grid;justify-items:center;align-content:start;gap:3px;position:relative;z-index:1;width:100%;min-height:44px;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.frame .railStep:disabled{opacity:.85;cursor:default}
+.railStep>span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f7e4bc;border:1px solid #d9b16f;color:#654520;font:800 16px system-ui,sans-serif}
+.rail li[aria-current=step]>.railStep>span,.rail li[data-complete=true]>.railStep>span{background:#075b3d;border:2px solid #f6d48e;color:#fff8e7;box-shadow:0 0 8px #ffd58a75}
+.rail li[aria-current=step]>.railStep>span{box-shadow:0 0 0 2px #f4cf8477,0 0 12px #f6c76e}
+.frame .railStep:focus-visible{outline:2px solid #f6d48e;outline-offset:-1px;border-radius:5px}
+@media(max-height:740px){.railStep>span{width:29px;height:29px}}
 .card{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(150deg,#fffaf0,#fff0d7);border:1px solid #e0bc7c;border-radius:20px;padding:clamp(12px,4vw,22px);box-shadow:0 4px 18px #21120860}
 .card h1,.card h2{font:700 clamp(24px,6.6vw,34px)/1.15 Georgia,serif;letter-spacing:-.025em;color:#392313;margin:4px 0 12px;overflow-wrap:anywhere}
 .card p{margin:7px 0;line-height:1.42;color:#543c27}
