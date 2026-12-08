@@ -3,15 +3,24 @@
 import {useState} from 'react'
 import {Sparkles} from 'lucide-react'
 import styles from './my-coach-catalog.module.css'
+import heroStyles from './my-coach-mira-landing.module.css'
 
 const copy={
  ru:{intro:'Знакомство',show:'О коуче',close:'Свернуть',status:'Живые сессии пока недоступны',archetype:'Архетип',style:'Стиль',work:'Подход',listen:'Аудиоприветствие',unavailable:'Запись пока недоступна. Текст приветствия — ниже.',textOnly:'На этом языке пока доступен только текст.'},
  en:{intro:'Introduction',show:'About the coach',close:'Close',status:'Live sessions are not available yet',archetype:'Archetype',style:'Style',work:'Approach',listen:'Recorded greeting',unavailable:'The recording is not available yet. Read the greeting below.',textOnly:'Only the text is available in this language for now.'},
  es:{intro:'Presentación',show:'Sobre el coach',close:'Cerrar',status:'Las sesiones en directo aún no están disponibles',archetype:'Arquetipo',style:'Estilo',work:'Enfoque',listen:'Saludo grabado',unavailable:'La grabación aún no está disponible. Lee el saludo abajo.',textOnly:'Por ahora solo está disponible el texto en este idioma.'}
 }
-export default function MyCoachEditorialCard({preview,locale,categories}){
+export function MyCoachEditorialShortcut({preview,locale,onOpen}){
  const c=copy[locale]||copy.en
- const [open,setOpen]=useState(false)
+ const [failed,setFailed]=useState(false)
+ return <a href={'#my-coach-editorial-'+preview.id} className={heroStyles.railCard+' '+styles.editorialShortcut}
+  onClick={event=>{event.preventDefault();onOpen()}} aria-label={c.intro+': '+preview.name} title={preview.name+' · '+c.intro} data-my-coach-editorial-shortcut={preview.id}>
+  <span className={heroStyles.railPortrait+' '+styles.editorialShortcutPortrait} aria-hidden="true">{preview.symbol}{preview.portrait&&!failed&&<img src={preview.portrait} width={136} height={152} loading="lazy" decoding="async" alt="" onError={()=>setFailed(true)}/>}</span>
+  <strong>{preview.name}</strong>
+ </a>
+}
+export default function MyCoachEditorialCard({preview,locale,categories,open=false,onToggle}){
+ const c=copy[locale]||copy.en
  const [portraitFailed,setPortraitFailed]=useState(false)
  const [audioFailed,setAudioFailed]=useState(false)
  const id='my-coach-editorial-'+preview.id
@@ -25,7 +34,7 @@ export default function MyCoachEditorialCard({preview,locale,categories}){
    <h2>{preview.name}</h2><p className={styles.role}>{preview.role}</p>
    <div className={styles.cardTags}>{[preview.topic,...preview.related.slice(0,2)].map(topic=><span key={topic}>{categories[topic]}</span>)}</div>
    <p className={styles.cardMeta}><Sparkles size={13} aria-hidden="true"/>{c.intro}</p>
-   <div className={styles.cardFooter}><button type="button" className={styles.cardButton} aria-expanded={open} aria-controls={id+'-profile'} onClick={()=>setOpen(value=>!value)}>{open?c.close:c.show}</button></div>
+   <div className={styles.cardFooter}><button type="button" className={styles.cardButton} id={id+'-toggle'} aria-expanded={open} aria-controls={id+'-profile'} onClick={onToggle}>{open?c.close:c.show}</button></div>
    <p className={styles.cardMeta} style={{marginTop:8}}>{c.status}</p>
   </div>
   {open&&<section className={styles.profile} id={id+'-profile'} aria-label={preview.name}>
