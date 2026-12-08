@@ -40,7 +40,7 @@ export function BusinessGoalBooking({locale}:{locale:PublicLocale}) {
       <CalendarCheck size={29} aria-hidden="true"/><p>{t.subtitle}</p><h1 id="business-booking-title">{t.title}</h1>
       <p>{t.intro}</p>
     </header>
-    <form className={styles.bookingForm} data-business-booking-form onSubmit={submit} onChange={()=>{setPrepared("");setCopyStatus("");setInvalid(false);}}>
+    <form method="post" className={styles.bookingForm} data-business-booking-form onSubmit={submit} onChange={()=>{setPrepared("");setCopyStatus("");setInvalid(false);}}>
       <label>{t.name}<input name="name" required autoComplete="name" maxLength={60} data-business-booking-field="name"/></label>
       <label>{t.goal}<textarea name="goal" required rows={3} maxLength={220} placeholder={t.placeholder} data-business-booking-field="goal"/></label>
       <label>{t.format}<select name="format" defaultValue="0" data-business-booking-field="format">
