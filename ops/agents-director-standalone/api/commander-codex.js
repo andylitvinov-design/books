@@ -68,7 +68,7 @@ function taskBody(x){
 async function requireOwner(req){
  const result=await callStore(req,'status',{}, {method:'GET'});
  if(result.status!==200||result.data?.owner!==true||result.data?.privateStoreConfigured!==true)
-  throw Object.assign(Error(result.data?.error||'OWNER_SESSION_REQUIRED'),{status:result.status===401?401:403});
+  throw Object.assign(Error(result.status===401?'OWNER_SESSION_REQUIRED':result.status===403||result.status===200?'OWNER_ACCESS_DENIED':'OWNER_CHECK_UNAVAILABLE'),{status:result.status===401?401:result.status===403||result.status===200?403:503});
  return true;
 }
 async function preflight(){
