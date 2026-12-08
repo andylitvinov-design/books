@@ -733,6 +733,21 @@ try {
         const tradition=programs.locator('[data-temple-tradition-panel="'+id+'"]');
         await expect(tradition).toBeVisible();
         await expect(tradition.locator("[data-temple-tradition-source]")).toHaveAttribute("href","/"+locale+"/academy/"+path);
+        const channelPages=tradition.locator("[data-temple-channel-page]");
+        await expect(channelPages).toHaveCount({greek:12,egyptian:9,tantra:9,norse:0}[id]);
+        const pageIds=await channelPages.evaluateAll(cards=>cards.map(card=>card.getAttribute("data-temple-channel-page")));
+        if(new Set(pageIds).size!==pageIds.length) throw new Error("Duplicate channel pages: "+id);
+        for(const channelPage of await channelPages.all()){
+          await expect(channelPage.locator("h2")).toBeVisible();
+          await expect(channelPage.locator("h3")).toBeVisible();
+          await expect(channelPage.locator("p").first()).toBeVisible();
+          if(id==="tantra") await expect(channelPage.locator("ul li").first()).toBeVisible();
+        }
+        if(width===390 && id!=="norse"){
+          await channelPages.first().scrollIntoViewIfNeeded();
+          await page.screenshot({path:output+"/support-temple-"+id+"-"+locale+"-390.png",fullPage:false});
+          await traditionTabs.scrollIntoViewIfNeeded();
+        }
         await expect(programs.locator("[data-temple-stage]")).toHaveCount(0);
         await assertViewport(page,locale+"/temple-"+id+"/"+width);
       }

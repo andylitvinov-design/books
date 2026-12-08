@@ -16,7 +16,8 @@ test('both editorial introductions are localized and do not expand session admis
    assert.equal(editorialCoachPreviews(locale).some(item=>item.id===row.id),!PUBLIC_COACH_PERSONA_IDS.includes(row.id))
   }
   assert.equal(rows[1].portrait,null)
-  assert.match(rows[0].portrait,/^\/images\/holistic-house\/my-coach-motion\/carmen-review-v1\/carmen-anchor\.jpg$/)
+  assert.equal(editorialCoachPreviews(locale,[],false)[0].portrait,null)
+  assert.match(editorialCoachPreviews(locale,[],true)[0].portrait,/^\/images\/holistic-house\/my-coach-motion\/carmen-review-v1\/carmen-anchor\.jpg$/)
   assert.deepEqual(editorialCoachPreviews(locale,['carmen']).map(row=>row.id),['cleopatra'])
   assert.deepEqual(editorialCoachPreviews(locale,['carmen','cleopatra']),[])
  }
