@@ -275,15 +275,16 @@ test('immersive owner call keeps both real waves inside the portrait and the exi
 })
 
 
-test('native dialogue keeps the actual chat and reveals all protocol fields with one accordion',()=>{
+test('native dialogue keeps the actual chat and reveals executable and saved protocol fields with one accordion',()=>{
  const panel=readFileSync(new URL('../components/anti-stress-native-rehearsal.jsx',import.meta.url),'utf8')
  const protocol=readFileSync(new URL('../components/native-rehearsal-protocol.jsx',import.meta.url),'utf8')
  assert.doesNotMatch(panel,/localCoachText\(persona\?\.(role|approach|description)/)
  assert.match(panel,/spec=\{spec\} snapshot=\{sampleProtocol\}/)
  assert.doesNotMatch(protocol,/<details|<summary/)
- // Compact Express may omit only stages without protocol fields. All other stages and fields remain visible.
- assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|spec\.fields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
- assert.match(protocol,/const fields=spec\.fields\.filter\(field=>field\.stage===stage\.id\)/)
+ // The exact executable edition supplies required fields; saved optional history remains visible.
+ assert.match(protocol,/const visibleFields=nativeVisibleProtocolFields\(spec,\[\.\.\.rows,\.\.\.status\.reviewed\]\)/)
+ assert.match(protocol,/spec\.stages\.filter\(stage=>!lesson\|\|visibleFields\.some\(field=>field\.stage===stage\.id\)\)\.map\(stage=>\{/)
+ assert.match(protocol,/const fields=visibleFields\.filter\(field=>field\.stage===stage\.id\)/)
  assert.match(protocol,/fields\.map\(field=>\{/)
  assert.match(protocol,/data-native-protocol-field=\{field\.id\}/)
  assert.match(protocol,/data-native-field-status/)
