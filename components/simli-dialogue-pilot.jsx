@@ -3,8 +3,9 @@ import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {connectSimliAvatar} from '@/lib/coaching/live-avatar-renderers.mjs'
 import {watchLukasVideo} from '@/lib/coaching/lukas-video-evidence.mjs'
-import {createSimliSpeechRelay,ownerSimliPhaseAllowsVideo} from '@/lib/coaching/simli-speech-relay.mjs'
+import {createSimliSpeechRelay,ownerSimliPhaseAllowsConnection} from '@/lib/coaching/simli-speech-relay.mjs'
 import {GeminiLivePcmResampler} from '@/lib/coaching/gemini-live-transport.mjs'
+import {OWNER_NATIVE_CAESAR_VIDEO_SECONDS} from '@/lib/coaching/live-avatar-pilot.mjs'
 const adminEndpoint='/api/admin/coach-live-avatar'
 const nativeOwnerEndpoint='/api/app/my-coach/owner-caesar-video'
 const copy={
@@ -72,7 +73,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
   useEffect(()=>{if(blocked||phase==='paused'||phase==='idle')stop()},[blocked,phase])
   const automatic=autoStart===true&&Boolean(portraitTarget)&&target==='coach'
   useEffect(()=>{
-    if(automatic&&available&&!blocked&&ownerSimliPhaseAllowsVideo(phase)&&state==='idle')void start(true)
+    if(automatic&&available&&!blocked&&ownerSimliPhaseAllowsConnection(phase)&&state==='idle')void start(true)
   },[automatic,available,blocked,phase,state])
   async function start(fromSession=false){
     if(!available||(!consent&&!(automatic&&fromSession===true))||blocked||run.current||document.hidden||!video.current||!audio.current)return
@@ -82,7 +83,7 @@ const SimliDialoguePilot=forwardRef(function SimliDialoguePilot({target='coach',
     const current={controller:new AbortController(),stopped:false,startSettled:new Promise(resolve=>{settleStart=resolve})}
     run.current=current;setFailure('');report('connecting')
     // Count startup time against the browser budget, not only playback.
-    current.timer=setTimeout(()=>stop(current),55000)
+    current.timer=setTimeout(()=>stop(current),automatic?OWNER_NATIVE_CAESAR_VIDEO_SECONDS*1000:55000)
     try{
       const signal=current.controller.signal
       let sample

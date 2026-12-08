@@ -1,3 +1,4 @@
+import {parseEditorialCoachArchivePath} from '../lib/coaching/editorial-coach-archive.mjs'
 import './my-coach-greeting-mp3-store.test.mjs'
 import test from 'node:test'
 import {coachIntroAudioPath,coachSessionOpeningAudioPath,startDirectCoachIntroAudio} from '../lib/personal-coaching/direct-coach-intro-audio.mjs'
@@ -59,7 +60,7 @@ function harness({env=free,lookupError=false,writeError=false,synthError=false}=
     if(range)return new Response(null,{status:416,headers:{'Content-Range':`bytes */${audio.length}`}})
     return new Response(audio,{headers:{'Content-Type':'audio/mpeg','Content-Length':String(audio.length)}})
   }
-  const deps={NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
+  const deps={parseEditorialCoachArchivePath,NextResponse:Response,URL,Buffer,AbortSignal,process:{env},
     getAppConfig:()=>config,consumeRate:async(_c,bucket,limit,seconds)=>rates.push({bucket,limit,seconds}),
     safeError:error=>({code:error.code||'INTERNAL_ERROR',status:error.status||500}),AppError,
     getCoachPresentation,coachOpeningIntro,coachSessionOpeningLine,coachSpokenText,coachOpeningRecordingLine,
@@ -483,4 +484,43 @@ test('Cleopatra v16 records fixed RU/EN Callirrhoe only, with immutable replay a
  assert.equal((await blocked.GET(new Request('https://holistichouse.vercel.app/api/coaching/intro/ru/cleopatra?v=16',{headers:{'x-vercel-ip-country':'DE'}}))).status,503)
  assert.equal(blocked.syntheses.length,0)
  assert.equal(h.fishCalls,0)
+})
+
+test('editorial path aliases serve only exact immutable archived recordings, including proxy queries and ranges',async()=>{
+ const origin='https://holistichouse.vercel.app'
+ const mp3=await encodedFixture()
+ const h=harness({env:{}})
+ for(const [id,version] of [['carmen','v15'],['cleopatra','v16']])for(const locale of ['ru','en']){
+  const path='/api/coaching/intro/'+locale+'/'+id+'-'+version
+  assert.equal((await h.GET(new Request(origin+path))).status,404)
+  h.objects.set(version+'/'+locale+'/'+id+'.mp3',mp3)
+  for(const suffix of ['', '?proxy=1&v=2&text=ignored', '/']){
+   const response=await h.GET(new Request(origin+path+suffix))
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('content-type'),'audio/mpeg')
+   assert.equal(response.headers.get('accept-ranges'),'bytes')
+   assert.match(response.headers.get('cache-control'),/immutable/)
+   assert.deepEqual(Buffer.from(await response.arrayBuffer()),mp3)
+  }
+  const partial=await h.GET(new Request(origin+path,{headers:{Range:'bytes=0-1'}}))
+  assert.equal(partial.status,206)
+  assert.equal(partial.headers.get('content-range'),'bytes 0-1/'+mp3.length)
+  assert.deepEqual(Buffer.from(await partial.arrayBuffer()),mp3.subarray(0,2))
+  const invalid=await h.GET(new Request(origin+path,{headers:{Range:'bytes=99999999-'}}))
+  assert.equal(invalid.status,416)
+  assert.equal(invalid.headers.get('content-range'),'bytes */'+mp3.length)
+  const cross=await h.GET(new Request(origin+path,{headers:{'sec-fetch-site':'cross-site'}}))
+  assert.equal(cross.status,403)
+ }
+ for(const path of ['/es/carmen-v15','/ru/carmen-v16','/en/cleopatra-v15','/ru/mira-v15']){
+  assert.equal((await h.GET(new Request(origin+'/api/coaching/intro'+path))).status,400)
+ }
+ const failure=harness({lookupError:true})
+ assert.equal((await failure.GET(new Request(origin+'/api/coaching/intro/en/carmen-v15'))).status,503)
+ for(const candidate of [h,failure]){
+  assert.equal(candidate.syntheses.length,0)
+  assert.equal(candidate.rates.length,0)
+  assert.equal(candidate.writes,0)
+  assert.equal(candidate.fishCalls,0)
+ }
 })
